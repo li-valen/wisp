@@ -32,7 +32,7 @@ final class LaTeXCompileTests: XCTestCase {
     }
 
     /// Fonts of LaTeX itself and of amssymb that tectonic would have to fetch first.
-    private static let notCached: Set<String> = ["mathsf", "mathtt", "mathit", "mathfrak", "textsf", "textsl", "textit", "emph", "textbf"]
+    private static let notCached: Set<String> = ["mathsf", "mathtt", "mathit", "mathfrak", "textsf", "textsl", "textit", "emph", "textbf", "texttt"]
 
     func testEveryCommandWithArgumentsCompiles() throws {
         let one = MathVocabulary.oneArgument.union(MathVocabulary.fonts.keys).union(MathVocabulary.texts.keys).subtracting(Self.notCached).sorted().map { #"\\#($0){A}"# }
