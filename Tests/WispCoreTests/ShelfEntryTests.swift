@@ -70,6 +70,54 @@ final class ShelfEntryTests: XCTestCase {
         XCTAssertEqual(ShelfSearch.best(for: "Rank-Nullity", in: boards).map(\.id), boards.prefix(2).map(\.id))
     }
 
+    func testTheSearchFindsWhateverFitsBest() {
+        let boards = [
+            entry("Rank-nullity theorem"), entry("Rank-nullity theorem", "twice"), entry("Dimension formula", "steps"), entry("Orthogonal projection"),
+            entry("To be or not"), entry("Eigenvalues", "ring"),
+        ]
+        for text in [
+            "rank and nullity", "the rank of the nullity", "proof of rank nullity", "the dimension formula", "a formula for the dimension", "project",
+            "to be or not", "the", "eigen value", "my ring", "with steps",
+        ] {
+            let best = ShelfSearch.best(for: text, in: boards)
+            XCTAssertEqual(best.filter { $0.matches(text) }, best, text)
+            XCTAssertEqual(boards.filter { $0.matches(text) }.isEmpty, best.isEmpty, text)
+        }
+        XCTAssertEqual(ShelfSearch.best(for: "rank and nullity", in: boards).count, 2)
+    }
+
+    func testWholeWordsComeBeforeBeginningsAndThoseBeforeTheMiddleOfAWord() {
+        let strings = entry("Strings"), node = entry("Fields", "a ring"), rings = entry("Rings and ideals"), ringed = entry("Ringed spaces")
+        let steps = [[strings], [node, strings], [ringed, node, strings], [rings, ringed, node, strings]]
+        for boards in steps { XCTAssertEqual(ShelfSearch.best(for: "ring", in: boards.reversed()).map(\.title), [boards[0].title]) }
+        XCTAssertEqual(ShelfSearch.best(for: "eigen value", in: [entry("Eigenvalues")]).count, 1, "Two words for one that was heard")
+    }
+
+    func testATitleNeedsTheWholeWordWhenTheRequestMayBeAboutSomethingElse() {
+        let boards = [entry("Orthogonal projection"), entry("Eigenvalues"), entry("Kernels", "a project")]
+        XCTAssertEqual(ShelfSearch.titled("project", in: boards), [])
+        XCTAssertEqual(ShelfSearch.titled("the orthogonal projections", in: boards), [boards[0]])
+        XCTAssertEqual(ShelfSearch.titled("eigenvalue", in: boards), [boards[1]])
+    }
+
+    func testTheLastOneIsTheOneThatWasClosedLast() {
+        func board(_ kind: String, age: TimeInterval) -> ShelfEntry {
+            ShelfEntry(title: kind, kind: kind, date: Date(timeIntervalSince1970: 1_798_000_000 - age), lines: [])
+        }
+        let (new, chart, tree) = (board("flow", age: 1), board("chart", age: 2), board("tree", age: 3))
+        let all = [new, chart, tree]
+        func last(_ kind: String? = nil, open: [ShelfEntry] = [], closed: [ShelfEntry] = []) -> ShelfEntry? {
+            ShelfSearch.last(kind: kind, in: all, open: open.map(\.id), closed: closed.map(\.id))
+        }
+        XCTAssertEqual(last(), new, "Nothing was closed since the start")
+        XCTAssertEqual(last(closed: [new, tree, chart]), chart)
+        XCTAssertEqual(last(open: [chart], closed: [new, tree, chart]), tree)
+        XCTAssertEqual(last("flow", closed: [new, tree, chart]), new)
+        XCTAssertEqual(last(closed: [tree, board("flow", age: 0)]), tree, "One that was deleted since does not count")
+        XCTAssertEqual(last("chart", open: all), chart, "It is open, so that is the one")
+        XCTAssertNil(last("timeline"))
+    }
+
     // MARK: Too many
 
     func testTheOldestGoesFirstAndAPinnedOneLast() {

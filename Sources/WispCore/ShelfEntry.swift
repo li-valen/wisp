@@ -27,8 +27,9 @@ public struct ShelfEntry: Equatable, Sendable, Identifiable {
         index = ShelfIndex(title: title, lines: lines)
     }
 
-    /// Whether every word of a search is on the board. An empty search finds everything.
-    public func matches(_ search: String) -> Bool { index.holds(ShelfIndex.words(in: search)) }
+    /// Whether every word of a search is on the board, without words such as "the" and "and" unless there are no others. An empty
+    /// search finds everything.
+    public func matches(_ search: String) -> Bool { index.holds(ShelfIndex.withoutFillers(ShelfIndex.words(in: search))) }
 
     /// The entries that have to go so that no more than `limit` are left: the oldest first, and pinned ones only when nothing
     /// else is left. The one that was just added is never among them.

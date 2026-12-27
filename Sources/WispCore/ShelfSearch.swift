@@ -2,7 +2,7 @@ import Foundation
 
 /// The words of a board in a form that is quick to search.
 struct ShelfIndex: Equatable, Sendable {
-    /// Each word with a space before it.
+    /// The words with a space on both sides of each.
     private let title: String
     private let everything: String
     private let titleWords: [String]
@@ -20,13 +20,22 @@ struct ShelfIndex: Equatable, Sendable {
 
     func holds(_ search: [String]) -> Bool { search.allSatisfy { Self.has($0, in: everything) } }
 
-    /// How well a board fits what was asked for, best first. Nil when a word is missing.
-    enum Fit: Int, CaseIterable { case sameTitle, title, words }
+    /// How well a board fits what was asked for, best first. Whole words count more than words that only start like it, and
+    /// those more than letters somewhere inside, which are often a coincidence but also find "eigen value".
+    enum Fit: CaseIterable { case sameTitle, titleWords, titleStarts, words, starts, parts }
 
-    func fit(_ search: [String]) -> Fit? {
-        if titleWords == search { return .sameTitle }
-        if search.allSatisfy({ Self.has($0, in: title) }) { return .title }
-        return holds(search) ? .words : nil
+    /// Nil when a word is missing.
+    func fit(_ search: [String]) -> Fit? { Fit.allCases.first { fits(search, $0) } }
+
+    private func fits(_ search: [String], _ fit: Fit) -> Bool {
+        switch fit {
+        case .sameTitle: titleWords == search
+        case .titleWords: search.allSatisfy { Self.isWord($0, in: title) }
+        case .titleStarts: search.allSatisfy { title.contains(" " + $0) }
+        case .words: search.allSatisfy { Self.isWord($0, in: everything) }
+        case .starts: search.allSatisfy { everything.contains(" " + $0) }
+        case .parts: holds(search)
+        }
     }
 
     /// Small letters without accents. Signs and spaces only separate words.
@@ -41,19 +50,46 @@ struct ShelfIndex: Equatable, Sendable {
         return rest.isEmpty ? words : rest
     }
 
-    private static func joined(_ words: [String]) -> String { words.map { " " + $0 }.joined() }
+    private static func joined(_ words: [String]) -> String { " " + words.joined(separator: " ") + " " }
+
+    /// Whether this is one of the words, or the singular or plural of one.
+    private static func isWord(_ word: String, in text: String) -> Bool {
+        let forms = [word, word + "s"] + (word.hasSuffix("s") && word.count > shortest ? [String(word.dropLast())] : [])
+        return forms.contains { text.contains(" " + $0 + " ") }
+    }
 
     private static func has(_ word: String, in text: String) -> Bool { text.contains(word.count < shortest ? " " + word : word) }
 }
 
 public enum ShelfSearch {
     /// The boards that fit a spoken request best: by their whole title, then by words in it, then by any words on them. More
-    /// than one is returned when they fit equally well.
+    /// than one is returned when they fit equally well. `ShelfEntry.matches` finds all of them for the same text.
     public static func best(for request: String, in entries: [ShelfEntry]) -> [ShelfEntry] {
+        best(for: request, in: entries, by: ShelfIndex.Fit.allCases)
+    }
+
+    /// The boards with these words in the title. For a request that may not be about a board at all, so nothing less will do:
+    /// "the project timeline" is not a board about projections.
+    public static func titled(_ request: String, in entries: [ShelfEntry]) -> [ShelfEntry] {
+        best(for: request, in: entries, by: [.sameTitle, .titleWords])
+    }
+
+    private static func best(for request: String, in entries: [ShelfEntry], by fits: [ShelfIndex.Fit]) -> [ShelfEntry] {
         let search = ShelfIndex.withoutFillers(ShelfIndex.words(in: request))
         guard !search.isEmpty else { return [] }
         let found = Dictionary(grouping: entries) { $0.index.fit(search) }
-        return ShelfIndex.Fit.allCases.lazy.compactMap { found[$0] }.first ?? []
+        return fits.lazy.compactMap { found[$0] }.first ?? []
+    }
+
+    /// The board that was closed last, of those that are still there and not open again. When none was closed, such as after a
+    /// start of Wisp, it is the newest one, and one that is open only when there is no other.
+    /// - Parameters:
+    ///   - entries: The newest first.
+    ///   - closed: The one that was closed last at the end.
+    public static func last(kind: String?, in entries: [ShelfEntry], open: [UUID], closed: [UUID]) -> ShelfEntry? {
+        let all = entries.filter { kind == nil || $0.kind == kind }
+        let away = all.filter { !open.contains($0.id) }
+        return closed.reversed().lazy.compactMap { id in away.first { $0.id == id } }.first ?? away.first ?? all.first
     }
 }
 
