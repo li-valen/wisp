@@ -2,6 +2,20 @@
 public enum HandoverScope: Equatable, Sendable {
     case all
     case nextStep
+    /// By its number, from 1.
+    case step(Int)
+}
+
+/// What came before the words. The less it was about doing something, the more plainly the words have to say what is wanted.
+public enum HandoverCue: Int, Comparable, Sendable {
+    /// Something was marked, whatever the question was.
+    case marked
+    /// The question was how to do something.
+    case howTo
+    /// And Wisp has just offered to do it.
+    case offered
+
+    public static func < (one: HandoverCue, other: HandoverCue) -> Bool { one.rawValue < other.rawValue }
 }
 
 /// Recognizes "do it for me". It has to be the whole sentence, apart from words such as "okay" and "please": anything more
@@ -12,14 +26,22 @@ public enum HandoverWords {
     /// What the slip says, and what is asked when it is clicked.
     public static let onTheSlip = "Do it for me"
 
-    private static let all = sentences(
-        "do it", "do that", "do it all", "do all of it", "do all of that", "do the whole thing", "do everything", "do the rest"
+    private static let plain = sentences("do it", "do it all", "do all of it")
+    /// "Can you do that?" can also mean whether that is allowed. These need a how-to before them, or "for me".
+    private static let vague = sentences(
+        "do that", "do all of that", "do the whole thing", "do everything", "do the rest", "do the steps", "do all the steps",
+        "do all of the steps"
     )
-    private static let nextStep = sentences(
-        "do the next step", "do the first step", "do the next one", "do the first one", "do the next", "do one step", "do step one"
-    )
+    /// Without "for me" it is about something that comes next.
+    private static let onlyForMe = sentences("do this")
+    private static let onlyAfterAnOffer = sentences("go ahead")
+    private static let nextStep = sentences("do the next step", "do the first step", "do one step")
+    /// After an explanation this is the next problem on the sheet, also with "for me".
+    private static let nextOne = sentences("do the next one", "do the first one", "do the next")
+    private static let numbers = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+
     private static let openings = sentences(
-        "can you", "could you", "would you", "will you", "you can", "you", "go ahead and", "go on and", "i want you to", "id like you to"
+        "can you", "could you", "would you", "will you", "you", "go ahead and", "go on and", "i want you to", "id like you to"
     )
     /// These change nothing, wherever they stand.
     private static let empty: Set<String> = ["please", "just", "only", "um", "uh", "wisp"]
@@ -30,16 +52,27 @@ public enum HandoverWords {
     private static let after: Set<String> = ["now", "then", "thanks", "ok", "okay", "right"]
 
     /// Nil if the sentence is anything else.
-    public static func scope(of sentence: String) -> HandoverScope? {
-        let words = core(of: sentence.spokenWords.filter { !empty.contains($0) })
-        if all.contains(words) { return .all }
-        return nextStep.contains(words) ? .nextStep : nil
+    public static func scope(of sentence: String, after cue: HandoverCue) -> HandoverScope? {
+        let (words, isForMe) = core(of: sentence.spokenWords.filter { !empty.contains($0) })
+        if plain.contains(words) || (isForMe && onlyForMe.contains(words)) { return .all }
+        if vague.contains(words) { return isForMe || cue >= .howTo ? .all : nil }
+        if onlyAfterAnOffer.contains(words) { return cue >= .offered ? .all : nil }
+        if nextStep.contains(words) || (cue >= .howTo && nextOne.contains(words)) { return .nextStep }
+        return step(words)
     }
 
-    private static func core(of words: [String]) -> [String] {
+    /// "Do step two".
+    private static func step(_ words: [String]) -> HandoverScope? {
+        guard words.count == 3, words.starts(with: ["do", "step"]) else { return nil }
+        let number = numbers.firstIndex(of: words[2]).map { $0 + 1 } ?? Int(words[2])
+        return number.flatMap { (1...numbers.count).contains($0) ? .step($0) : nil }
+    }
+
+    private static func core(of words: [String]) -> (words: [String], isForMe: Bool) {
         var rest = withoutOpening(words[...])
         while let last = rest.last, after.contains(last) { rest = rest.dropLast() }
-        return Array(rest.suffix(2) == ["for", "me"] ? rest.dropLast(2) : rest)
+        let isForMe = rest.suffix(2) == ["for", "me"]
+        return (Array(isForMe ? rest.dropLast(2) : rest), isForMe)
     }
 
     /// "Okay, can you go ahead and do it" is "do it".

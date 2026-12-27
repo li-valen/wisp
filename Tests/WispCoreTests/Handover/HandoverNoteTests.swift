@@ -28,6 +28,13 @@ final class HandoverNoteTests: XCTestCase {
         XCTAssertFalse(text.contains("Do all of it"), text)
     }
 
+    func testAStepIsNamedByItsNumber() {
+        let text = note(.step(2))
+        XCTAssertTrue(text.contains("Do only step 2"), text)
+        XCTAssertTrue(text.contains("then stop"), text)
+        XCTAssertFalse(text.contains("Do all of it"), text)
+    }
+
     func testWhatIsNotKnownIsLeftOut() {
         let text = note(labels: [], app: nil)
         XCTAssertFalse(text.contains("marked"), text)
@@ -50,11 +57,6 @@ final class HandoverNoteTests: XCTestCase {
     }
 
     func testItNamesNoLineThatActs() {
-        for scope in [HandoverScope.all, .nextStep] { XCTAssertFalse(note(scope).contains("@"), "Only the engine knows its mark") }
-    }
-
-    func testThatNothingWasDoneIsOneSentence() {
-        XCTAssertEqual(HandoverNote.nothingDone.filter { $0 == "." }.count, 1)
-        XCTAssertTrue(HandoverNote.nothingDone.hasSuffix("."))
+        for scope in [HandoverScope.all, .nextStep, .step(3)] { XCTAssertFalse(note(scope).contains("@"), "Only the engine knows its mark") }
     }
 }

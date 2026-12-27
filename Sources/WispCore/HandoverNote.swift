@@ -1,8 +1,5 @@
 /// What Claude is told when the person hands over what was just shown. It goes in front of their words, with new pictures.
 public enum HandoverNote {
-    /// Said after an answer to a handover that carried out no step. It must never sound as if something was done.
-    public static let nothingDone = "I haven't done anything yet."
-
     private enum Limit {
         static let question = 500, answer = 2000, name = 120, labels = 12
     }
@@ -27,6 +24,9 @@ public enum HandoverNote {
         switch scope {
         case .all: return "Do all of it that is left."
         case .nextStep: return "Do only the next step that is left, then stop, even if there is more to do."
+        case let .step(number):
+            return "Do only step \(number) of what you showed, then stop, even if there is more to do. If a step before it has to come "
+                + "first, say so instead."
         }
     }
 
