@@ -1,5 +1,5 @@
-// That an app may answer with something that does not hold the place, mostly its menu bar, comes from Freefall's AX.swift, and who shows
-// Open and Save panels from its Executor.swift (MIT, see THIRD_PARTY.md).
+// That an app may answer with something that does not hold the place, mostly its menu bar, comes from Freefall's AX.swift (MIT, see
+// THIRD_PARTY.md).
 import AppKit
 import ApplicationServices
 import WispHandsCore

@@ -14,6 +14,8 @@ question. So:
 - It ends with the task, whatever has ended that: `AppState.isActing` goes back, and the return of `Hands.run` ends it once more. It never lingers for the
   voice or the companion. Turning the switch "Watch the screen during tasks" off ends it at once as well, and the task goes on.
 - With the switch off, or when the stream fails, tasks work as they do without any of this, with single pictures.
+- While the window that the task works in is covered, a second, very small stream keeps it awake (section 2, `WindowStream`). It begins with the first look or step behind another window, and ends when the
+  window is in front again or the task is over. With the switch off there is none.
 
 It is an addition to HANDS.md, whose rules hold here too. Every part goes in through one of its protocols, so taking a part out leaves
 what was there before. One small file of the hands belongs to it: `peek`, section 5. **No part may make a step fail that would have
@@ -80,6 +82,9 @@ for a capture.
 - `hold` waits at most `WatchTiming.start`. A display without a frame by then joins `displays` when it has one; if none has,
   it is `.failed`. A second `hold` during the start waits for the same start. A cancelled `hold` is no hold, and the last one
   to go stops the start.
+- **`WindowStream`** is no part of all this and shows nothing to anybody. macOS lets an app sleep one second after its window is covered: Chrome then neither paints nor scrolls, reports nothing, and its accessibility tree stands still, so the list and every picture show the past. A stream
+  of the display with nothing but that window in it (`SCContentFilter(display:including:)`), four by four pixels once a second, wakes it: the list was right after 60 ms and a picture after 117, so the first look waits 150. A stream of the window alone, single pictures and LiveScreen's own stream do not wake it. macOS puts
+  its sharing sign on the window, and the app names that sign as a window of its own, before all others (`MacDesktop.isSharingSign`). It is the hands' `WindowWaking`. Refused or ended by the person, it is not tried again before the window was in front. A window that lies wholly under another one of the same browser stays asleep all the same.
 - `allDisplays` also names the ones that have not shown a frame yet, and throws the reason when nothing is captured. `LiveTask.open`
   goes by that: a late display is asked for its frame like the others and gets a single picture. Without that, a click on it would be
   refused as if it were unplugged.
@@ -191,8 +196,8 @@ and after that it no longer notices a change that Claude does not know of. `Elem
 nothing. Where that is missing, `ToldElements` remembers what was learnt and refuses a button with a namesake that it cannot vouch
 for.
 
-A listing that wraps another one has to pass on all of its protocol, also what has a default: `inFront`, `judges` and `taskBegins`, and with
-HeadStart `preview` and `adopt`. Nothing fails without them, but the hands no longer notice that another app is in front.
+A listing that wraps another one has to pass on all of its protocol, also what has a default: `inFront`, `workplace`, `work(in:)`, `sight`, `hasVisited`, `judges` and `taskBegins`, and with
+HeadStart `preview` and `adopt`. Nothing fails without them, but the task would work in whatever the person has in front. The same goes for whoever wraps the hands: `perform` with `mayTakeFront`, and `giveFront` (`HandsWrapperTests`).
 
 `TargetFollower` does the same continuously, so that a label or a drawing stays on its thing while the user scrolls. It
 always looks for the first look, not the last one, or small errors add up. `.lost` means hide it; it may come back.
@@ -305,7 +310,7 @@ has a part in them. What it does between two turns of a task concerns LiveWatch:
 | HandsPeek, HeadStartPasses | what the hands and the head start need passed on |
 
 `LiveWatch`, the macOS side: LiveScreen, StreamRun (keeps the streams going), DisplaySource (what LiveScreen needs of macOS),
-MacScreens and DisplayStream (ScreenCaptureKit), SampleReader, FrameIntake, BufferPicture, PointerArrow, HostTime.
+MacScreens and DisplayStream (ScreenCaptureKit), SampleReader, FrameIntake, BufferPicture, PointerArrow, HostTime. WindowStream: a covered window kept awake.
 
 Tests: `Tests/LiveWatchFakes` has `VirtualClock`, `FakeFeed`, made-up pictures and stand-ins for every protocol.
 `Tests/LiveWatchTests/Whole` has a Mac that can be seen as pixels and as controls, and a camera. `Tests/LiveWatchTests/Bench` is measured by
@@ -390,6 +395,8 @@ late a frame arrives. That has to be looked at in the app before `frameWait` and
 
 ## 12. Known limits
 
+- **A window behind another one:** `TrackedListing` looks up a pixel or a row in the picture of the display, and that shows what lies on top. So these mostly fail as `.gone` there, and `LiveSettler` waits for the person's own scrolling to end. Both, and a picture of the window alone for Claude, come next.
+- `WindowStream` together with LiveScreen's streams was never run for longer than a few seconds, and not at all on another desktop, with a second display or for a window with a sheet.
 - Only what can be seen is watched: a change behind a window or on another Space is none. Neither is one between two colors of the
   same brightness, as only gray is compared. Protected video is black in the pictures.
 - Nothing is watched before the first step. What moved while Claude was thinking about the question is only noticed by a later step.

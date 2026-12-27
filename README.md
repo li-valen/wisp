@@ -106,7 +106,8 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
 - **Let it do things:** say what you want done, such as "open Notes and write a list with milk and eggs" or "reply that I'm coming".
   Wisp says one sentence, does it, looks again when it has to, and says when it is done. How it went is also shown beside the ember, because
   the panel closes with the first step and the sound may be off. If it gives up, it says why, and whether part of it was done. Ask *how* to do something, and it shows
-  and explains instead of doing it. There are no apps to allow. If you go to another app, tab or chat meanwhile, what was meant for the first one is not typed there: Wisp looks again.
+  and explains instead of doing it. There are no apps to allow. You can go to another app meanwhile, with Command+Tab, and type there: Wisp goes on in the app and window it began in, and presses, chooses and types there without your
+  mouse and keyboard. Shortcuts, menus, drags and a few other steps need that window in front: then Wisp tries another way, or says so. If you go to another tab or chat of the app it works in, what was meant for the first one is not typed there: Wisp looks again.
   An app with the same window title for every chat, such as WhatsApp, does not tell Wisp that you switched, so stay in the chat there until it is written.
 - **Do it for me:** when Wisp has just shown you where to click, say "do it for me", or only "do the next step" or "do step two". This works for
   three minutes. After a question like "how do I export this", a small slip of paper also hangs beside what it showed: click it, and it is the same as
@@ -116,9 +117,10 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
 - **The sharing sign:** from its first step until it is done, Wisp follows what happens on the screen. It then waits for a page that is still
   loading, and clicks a thing where it is now, also if it has moved. For that time, and never for a mere question, macOS shows that your screen is being
   shared. Nobody else sees it. Turn off "Watch the screen during tasks" in the panel if you don't want this: Wisp then does the same with single pictures. If you
-  end the sharing in the menu bar instead, Wisp stops what it is doing.
+  end the sharing in the menu bar instead, Wisp stops what it is doing. While another window lies over the one that Wisp works in, macOS puts its sign on that window, too: Wisp keeps it awake then,
+  because a covered browser stops to load and to scroll.
 - **Stop it:** press Esc twice, click, scroll, or press your shortcut. Moving the mouse stops it only while it drags something. Wisp lets go of every key and button at once.
-  It works with your mouse and keyboard, so keep your hands off them until it is done. Between two steps the mouse stops only what is still to come, so you may reach for it
+  While the window it works in is in front, it uses your mouse and keyboard, so keep your hands off them then. Between two steps the mouse stops only what is still to come, so you may reach for it
   once you see that it worked. Wisp then shows if something was already sent, deleted, paid or handed in. Your next question tells Claude how far it got, so "go on" works.
 - **Risky steps:** Wisp asks before it sends, pays, deletes for good or hands in your personal details, and does everything else without
   asking. You hear a short sound, and the question comes up on the screen where it happens. Before something is sent it names the window, which mostly says to whom. Click Go ahead or No. The question never takes your keyboard, so a Return that you type cannot
@@ -199,8 +201,8 @@ you let go.** The pictures are then taken the moment you let go of the keys, and
 With "Head start" on, one more picture is taken when you let go, to see whether the screen is still the same. All of these are single pictures, so macOS shows no sign that the screen is shared.
 
 While Wisp does something for you, it sends Anthropic another picture of the screens it works on after each round of steps, until it is done or you stop it. With "Watch the screen
-during tasks" on, which it is at first, Wisp also follows all your screens during that time, from the first step to the end, and macOS shows its sign for it. Apart from those pictures, that stays in the memory of this
-Mac: it is never sent, saved or logged, and it is gone when the task is over. An answer without steps never starts it, and neither does holding the keys.
+during tasks" on, which it is at first, Wisp also follows all your screens during that time, from the first step to the end, and macOS shows its sign for it. While its window is covered it also captures four by four pixels of
+that window once a second, only to keep it awake, and looks at none of them. Apart from those pictures, that stays in the memory of this Mac: it is never sent, saved or logged, and it is gone when the task is over. An answer without steps never starts it, and neither does holding the keys.
 
 | What | Where it goes |
 | --- | --- |
@@ -243,8 +245,8 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
   scrolled and which app comes to the front, so that the mark can go. With hints first on, Wisp looks up the number of the window in
   front, to notice that you went on to something else. The number is not sent or stored. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
   its hints it looks at which apps are running, by their ids only.
-- While Wisp does something for you, and only then, it also notices Esc, clicks, scrolling and mouse movement, so that you can stop it. It
-  looks at no other key. What it reads of an app through Accessibility is the front window when you ask, and what it is about to use. In a terminal that is the last command, when
+- While Wisp does something for you, and only then, it also notices Esc, clicks, scrolling and mouse movement, so that you can stop it, and when you last used the mouse, a key, Command or Return, so that it can
+  tell an app that you went to from one that it has opened. It never looks at what you type. What it reads of an app through Accessibility is the front window when you ask, and what it is about to use. In a terminal that is the last command, when
   Wisp did not type all of it: it stays on this Mac. With each question Wisp also notes where windows are and whose, without their titles, to notice one that has come up over a place it is about to click.
 - While "Do it for me" hangs on the screen, and while Wisp still talks about something that it may offer to do, it notices that you click in another
   app, to take the slip away. It looks at nothing else of that click. It also compares the number of the window in front with the one from before.

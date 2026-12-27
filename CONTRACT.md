@@ -66,7 +66,8 @@ A feature brings files of its own and joins at these places. Later ones go into 
   screen (`ProofWords.mayMeanSomethingElse`), so there steps count, and the note says that a proof only gets words. Nobody may hear "sure" and then see nothing happen. Sentences that Wisp answers by itself never
   get as far as the hands.
 - Whatever watches the screens continuously begins in `AppState.willAct` and ends when `isActing` goes back. That is every way in which a task
-  ends: done, stopped, failed, a locked screen, a new question, quitting. Only `Camera.feed` can capture continuously, and only `Camera.screens` has one.
+  ends: done, stopped, failed, a locked screen, a new question, quitting. Only `Camera.feed` can capture continuously, and only `Camera.screens` has one. The one other stream is `WindowStream`, which
+  only `Senses.live` has: four by four pixels of the window that a task works in, while others cover it, to keep its app awake. The hands turn it on and off with that task.
 - A window of Wisp's that can take clicks or keys stands back while `AppState.isActing`: it goes, or lets clicks through, and it does not take
   Escape. Otherwise it would get what is meant for the app behind it. The one exception is the question before a risky step. The mouse is free while that is
   open, so other windows can come back meanwhile: `onAct` is called once more after a yes, and the shelf does not open. A window that opens by itself takes no click as a yes in its first
@@ -248,6 +249,8 @@ real app. In short: `HandsLoop.run(_:pictures:canAct:)` asks Claude, hands words
 complete, then looks again. `lookAhead()` reads the controls of the front window while the pictures are taken, the list is written as soon as those are there, and no
 question waits for either. `peek()` does the same for a question that may never be asked, and `use(_:)` makes a list count: what `e7` means only
 changes with the list that Claude gets (`ElementListing.preview` and `adopt`).
+A task works in one app and window, the workplace, whatever comes to the front (`ElementListing.work(in:)`). While that is behind, `BehindHands` presses, types and scrolls there without the
+person's mouse and keyboard, and `NeedsHands` says that a step cannot do without them. `LeftOutApps` is the one place that says which apps no list and no picture may show; it is empty so far, and pictures do not ask it yet.
 `InputGate` is the only way to the mouse and keyboard, and `stop` lets go of everything before it returns. Adapted from Freefall (MIT, see THIRD_PARTY.md).
 
 ## HeadStartCore (pure) and HeadStartMac (macOS): starting before the person has finished talking
@@ -453,7 +456,7 @@ Handover.swift, ShownMark.swift, AppState+Handover.swift   final class Handover:
   // words as well, and until the next question. A click on an older slip asks with new pictures and without the note, and when another window is in front, the note says so.
   // All of it is handed over once, one step as often as it is said, and what was stopped can be said again. `leaveThePoint`: the companion stays as long as
   // the slip hangs under its label, and nobody waits for that with the pictures of the answer in hand.
-HandoverSlip.swift, SlipPlacement.swift, MarkInk.swift, NotingHands.swift   struct HandoverSlip: View; final class SlipWindow { init(_: Handover); static panel(at:calm:onClick:) }; enum SlipPlacement { frame(for:on:clearOf:pointer:ink:) -> CGRect? }; struct MarkInk { init?(on: DrawnScreen), covered(in:) }; struct NotingHands: HandsActing; enum HandsNews { began, ended }
+HandoverSlip.swift, SlipPlacement.swift, MarkInk.swift, NotingHands.swift   struct HandoverSlip: View; final class SlipWindow { init(_: Handover); static panel(at:calm:onClick:) }; enum SlipPlacement { frame(for:on:clearOf:pointer:ink:) -> CGRect? }; struct MarkInk { init?(on: DrawnScreen), covered(in:) }; struct NotingHands: HandsActing; enum HandsNews { began, ended, postponed }
   // The slip is one of Wisp's own windows, so no picture shows it. It never takes the keyboard and has one size and shape: the pointer and a press only change its color. It is just below menus, and in its
   // first 0.4 s clicks go through it. Never on the control that it is about (its frame comes from the list of controls, `Hands.control(at:)`, or else 90 by 30 points count), a mark, a label, the companion or
   // within 45 points of the pointer. If that leaves no place, there is no slip. On a board only if there is nothing else. MarkInk draws the marks once more, small, because the canvas does not say where it put the labels.

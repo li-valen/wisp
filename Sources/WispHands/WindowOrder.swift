@@ -1,3 +1,4 @@
+// That Open and Save panels belong to a process of macOS comes from Freefall's Executor.swift (MIT, see THIRD_PARTY.md).
 import CoreGraphics
 import Foundation
 
