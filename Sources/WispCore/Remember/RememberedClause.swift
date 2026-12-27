@@ -125,10 +125,12 @@ extension RememberedClause {
     /// About something that was said before, and not about the person.
     static let talking: Set<String> = ["said", "asked", "told", "mentioned", "showed"]
     private static let bareSubjects = firstPerson.union(["call", "always", "never"])
-    private static let subjects = firstPerson.union(["we", "we're", "our", "you", "you're", "he", "she", "they", "it", "it's", "there", "in", "on", "when", "if", "call", "always", "never", "this"])
-    private static let verbs: Set<String> = [
-        "is", "are", "was", "were", "has", "have", "had", "can", "can't", "should", "must", "will", "won't", "isn't", "aren't", "doesn't", "don't", "always", "never",
-        "goes", "means", "likes", "hates", "loves", "works", "lives", "needs", "wants", "starts", "ends", "begins", "runs", "uses", "comes", "takes",
+    private static let person = firstPerson.union(["me", "mine", "myself"])
+    private static let verbs: Set<String> = ["is", "are", "was", "were", "has", "goes", "lives", "works", "starts", "ends", "likes", "means"]
+    /// Without May, which mostly is another word.
+    private static let days = [
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february", "march", "april", "june", "july", "august", "september",
+        "october", "november", "december",
     ]
     private static let mostInName = 3
     private static let noNames: Set<String> = [
@@ -139,20 +141,34 @@ extension RememberedClause {
     private static func isWhole(_ clause: SaidWords, after start: Start) -> Bool {
         let words = clause.small
         guard let first = words.first, !pointsAtScreen(words), !asksForMore(clause), !isSetting(words, after: start) else { return false }
+        if start == .name { return (3 ... 2 + mostInName).contains(words.count) && noNames.isDisjoint(with: words.dropFirst(2)) }
+        guard words.count > 1, !isAboutAProblem(words) else { return false }
         switch start {
-        case .name:
-            return (3 ... 2 + mostInName).contains(words.count) && noNames.isDisjoint(with: words.dropFirst(2))
-        case .standing:
-            return words.count > 1 && !["what", "why", "where", "how", "who"].contains(first)
-        case .that where !subjects.contains(first):
-            return words.count > 1 && words.dropFirst().contains(where: verbs.contains) || (first.hasSuffix("'s") && words.count > 1)
-        case .bare where first == "my":
-            return words.contains(where: verbs.contains)
-        case .bare where !bareSubjects.contains(first):
-            return false
-        case .that, .bare:
-            return words.count > 1 && !(firstPerson.contains(first) && words.dropFirst().first { $0 != "just" }.map(talking.contains) ?? false)
+        case .name, .standing: return !["what", "why", "where", "how", "who"].contains(first)
+        case .that: return firstPerson.contains(first) ? isFact(words) : isAboutThePerson(words)
+        case .bare: return bareSubjects.contains(first) && isFact(words) && (first != "my" || words.contains(where: verbs.contains))
         }
+    }
+
+    /// "Remember that V is finite-dimensional" is for the problem at hand, and that is over tomorrow. "I code in C" is not.
+    private static func isAboutAProblem(_ words: [String]) -> Bool {
+        let isLetter = { (word: String) in word.count == 1 && word != "a" && word != "i" && word.first?.isLetter ?? false }
+        return words[0] == "my" ? isLetter(words[1]) : !firstPerson.contains(words[0]) && words.contains(where: isLetter)
+    }
+
+    /// The same goes for most of what is about neither the person nor a day: "remember that the kernel is a subspace".
+    private static func isAboutThePerson(_ words: [String]) -> Bool {
+        let hasDay = words.enumerated().contains { index, word in
+            days.contains { word == $0 || word == $0 + "s" } || (word == "may" && words.dropFirst(index + 1).first?.first?.isNumber ?? false)
+        }
+        return hasDay || bareSubjects.contains(words[0]) || !person.isDisjoint(with: words)
+    }
+
+    /// Neither about something that was said before, nor something that is still to be done: "I need to leave at five" is a reminder.
+    private static func isFact(_ words: [String]) -> Bool {
+        let rest = words.dropFirst().drop { $0 == "just" || $0 == "am" || $0 == "still" }
+        guard firstPerson.contains(words[0]), let verb = rest.first else { return true }
+        return !talking.contains(verb) && !(["need", "want", "have", "trying", "going"].contains(verb) && rest.dropFirst().first == "to")
     }
 
     /// "This is my thesis" means nothing tomorrow. "This semester" does.
@@ -184,7 +200,7 @@ extension RememberedClause {
         let sentences = clause.said.contains(#/[.!?;]\s/#) ? later.filter { !$0.isEmpty } : []
         return isJoined || sentences.contains { words in
             let first = words.first { !connectors.contains($0) && $0 != "also" } ?? ""
-            return !subjects.contains(first)
+            return !bareSubjects.contains(first)
         }
     }
 

@@ -169,7 +169,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   write to Anna", and once Wisp works in it. "In this app" is the one in front. Say "forget that" right after it, or later "forget that I use Arc" or "forget everything
   about me". "What do you know about me?" opens the list, which is under More in the panel. The cross takes something off, and Undo brings it back until you close the list.
   There is room for 12 things, and for 5 more in each of 10 apps, with up to 200 characters each. Say it as a sentence of its own: if you say more than that, Claude gets it like
-  any question, and nothing is kept. Wisp turns down passwords, keys and card numbers. Forget conversation leaves the list alone.
+  any question, and nothing is kept. The same goes for what belongs to the problem at hand, such as "remember that V is finite-dimensional": Claude knows that for the last 10 questions. Wisp turns down passwords, keys and card numbers. Forget conversation leaves the list alone.
 
 Wisp listens in the first language in your system settings that macOS can recognize, and answers in the language of the
 question, with a voice for that language if one is installed.

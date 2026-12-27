@@ -16,7 +16,7 @@ public enum RememberWish: Equatable, Sendable {
 /// Finds the sentences that are for Wisp's memory. Only the person's own whole sentence counts, and the words are English: whoever says
 /// more than that asks a question, and Claude gets it as it is.
 ///
-/// "Remember to buy milk" is a reminder and no fact. "I use Arc", "I prefer the left one" and "my name is Sam" alone are kept by nobody: they
+/// "Remember to buy milk" is a reminder and no fact, and "remember that V is finite-dimensional" belongs to the problem at hand. "I use Arc", "I prefer the left one" and "my name is Sam" alone are kept by nobody: they
 /// are mostly answers to something that Claude has asked.
 public enum RememberWords {
     private static let fixed: [String: RememberWish] = {

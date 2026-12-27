@@ -119,8 +119,8 @@ public extension Remembered {
 
     /// For a question that also asks to remember or forget something, but says more than that. Nobody may promise what did not happen.
     static let unchanged = """
-    A note from Wisp: nothing was kept or forgotten for good just now, so don't say that it was. If that is what they wanted, tell them in a few \
-    words to say it alone, such as "remember that I use Arc" or "forget that I use Arc". Answer the rest.
+    A note from Wisp: nothing was kept or forgotten for good just now, so don't say that it was. If this only matters for the moment, just go by it. If \
+    they want it for good, tell them in a few words to say that alone, beginning with "remember that I", "from now on" or "forget that I".
     """
 
     private static func list(_ lines: [String]) -> String { lines.map { "\n- \($0)" }.joined() }

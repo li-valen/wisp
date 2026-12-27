@@ -36,6 +36,10 @@ final class RememberWordsTests: XCTestCase {
         assertKept("Don't forget that I use Arc", "I use Arc")
         assertKept("Keep in mind that I'm a beginner, please", "I'm a beginner")
         assertKept("Remember that I use Arc. I also use Slack.", "I use Arc. I also use Slack")
+        assertKept("Remember that Lena's birthday is on May 4", "Lena's birthday is on May 4")
+        assertKept("Remember that we meet on Fridays", "We meet on Fridays")
+        assertKept("Remember that I code in C", "I code in C")
+        assertKept("Remember that when I say pset I mean problem set", "When I say pset I mean problem set")
         assertKept("Remember that this semester I take Math 12", "This semester I take Math 12")
         assertKept("Um, so remember that iPhones are what I develop for", "iPhones are what I develop for")
     }
@@ -59,7 +63,6 @@ final class RememberWordsTests: XCTestCase {
         assertKept("Remember to answer in French", "Answer in French")
         assertKept("Remember to answer in French from now on", "Answer in French")
         assertKept("Remember to call me Sam", "Call me Sam")
-        assertKept("Remember that you're talking to a math student", "You're talking to a math student")
         assertKept("Shorter answers from now on", "Shorter answers")
         assertKept("From now on don't use emojis", "Don't use emojis")
     }
@@ -120,6 +123,22 @@ final class RememberWordsTests: XCTestCase {
     }
 
     // MARK: - Questions for Claude
+
+    /// Said to Claude for the problem at hand. Kept for good, it would go along with every question and be wrong for the next problem.
+    static let forTheProblem = [
+        "Remember that V is the space of polynomials", "Remember that T is linear", "Remember that the kernel is a subspace", "Remember that it is finite-dimensional",
+        "Remember that we assume the field is algebraically closed", "Remember that if n is even this fails", "Remember that you can't divide by zero",
+        "Remember that I want to prove that V is finite-dimensional", "Remember that I need to show closure", "Remember that I'm trying to show closure",
+        "From now on V is fixed", "From now on call the kernel K", "Remember that we showed that already", "Remember that I need to leave at five",
+        "Remember that my T is linear", "Remember that the limit may not exist",
+    ]
+
+    func testWhatBelongsToTheProblemAtHandIsForClaude() {
+        for sentence in Self.forTheProblem {
+            XCTAssertNil(wish(sentence), sentence)
+            XCTAssertTrue(RememberWords.asksForMemory(sentence), sentence)
+        }
+    }
 
     static let forClaude = [
         "Remember to buy milk", "Remind me to buy milk", "Remember", "Remember this", "Remember that", "Remember the milk", "Do you remember what I asked",

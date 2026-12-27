@@ -241,7 +241,7 @@ Remember/ KnownApp.swift, RememberWords.swift, RememberedClause.swift, SaidWords
   struct KnownApp { name, bundleID; isSame(as:) }; struct AppNames { named, inFront }; enum RememberWish { keep(String, in: KnownApp?), unknownApp, forgetLast, forget(String), forgetAll, tell }
   enum RememberWords { static func wish(in:apps:) -> RememberWish?; static func mayBecomeWish(_ soFar:) -> Bool; static func asksForMemory(_:) -> Bool }
   // Whole sentences in English. What is kept has to make sense tomorrow, without the screen: not "remember that this is my thesis", nothing with a request behind it, and "remember to buy milk" is a
-  // reminder. "I prefer the left one" and "my name is Sam" alone are answers to Claude. asksForMemory: a question that also asks for it but was not taken, so that Claude does not say "I'll remember".
+  // reminder. It has to be about the person or a day: "remember that V is finite-dimensional" is for the problem at hand, and Claude has that in the conversation. "I prefer the left one" and "my name is Sam" alone are answers to Claude. asksForMemory: a question that also asks for it but was not taken, so that Claude does not say "I'll remember".
   // The voice and the question before risky steps are settings, and nobody may promise them ("from now on don't ask before you send").
   struct Remembered: Equatable { facts, apps: [AppNotes], places; keeping(_:in:) throws -> Remembered (Refusal: tooLong, secret, full, fullFor, tooManyApps), without(_: Set<Place>), places(named:) -> [Place];
     instructions, note(for:inFront:) -> String?, note(for: KnownApp) -> String?; json(), init(json:) throws }
