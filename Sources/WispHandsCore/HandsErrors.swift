@@ -13,6 +13,12 @@ extension AccessError: LocalizedError {
     }
 }
 
+/// `HandsBrain` throws this at the end of a reply that got as long as it may be. All that came counts, but its last line may be half of
+/// one.
+public struct ReplyCutOff: Error {
+    public init() {}
+}
+
 extension HandsFailure: LocalizedError {
     public var errorDescription: String? { "Wisp could not do that: \(note)." }
 }

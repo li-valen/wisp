@@ -5,7 +5,8 @@ import CoreGraphics
 
 /// Claude, over whichever connection is on.
 public protocol HandsBrain: Sendable {
-    /// Streams the reply to one turn. Cancelling the task that reads it, or dropping the stream, cancels the question.
+    /// Streams the reply to one turn. Cancelling the task that reads it, or dropping the stream, cancels the question. Ends with
+    /// `ReplyCutOff` when the reply got too long.
     func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error>
 }
 

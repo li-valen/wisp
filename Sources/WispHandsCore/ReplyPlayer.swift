@@ -64,6 +64,8 @@ final class ReplyPlayer {
             // A cancelled stream ends quietly, so without this a cut-off line would count as complete.
             try Task.checkCancellation()
             if take(splitter.finish(), into: queue) { close() }
+        } catch is ReplyCutOff {
+            if take(splitter.cut(), into: queue) { close() }
         } catch {
             isBroken = true
             throw error

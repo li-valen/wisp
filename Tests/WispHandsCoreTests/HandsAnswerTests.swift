@@ -30,6 +30,31 @@ final class HandsAnswerTests: XCTestCase {
         XCTAssertNil(turns.first?.look.list.app)
     }
 
+    // MARK: - Cut off
+
+    func testHalfAStepAtTheEndOfAReplyThatGotTooLongDoesNotRun() async throws {
+        let brain = StreamingBrain(log: kit.log) { turn, write in
+            guard turn.number == 1 else { return write("Never mind.") }
+            write("Here.\n@do key cmd+n\n@do click 640 3")
+            throw ReplyCutOff()
+        }
+        let outcome = try await kit.loop(brain).run()
+        XCTAssertEqual(outcome, .answered)
+        XCTAssertEqual(kit.performed.count, 1)
+        XCTAssertEqual(brain.turns.last?.results.map(\.status), [.ok, .failed(.unreadable)])
+        XCTAssertEqual(kit.stage.heard, "Here.\n|Never mind.|")
+    }
+
+    func testWordsThatGotTooLongAreHeardToTheEnd() async throws {
+        let brain = StreamingBrain(log: kit.log) { _, write in
+            write("A long story. It goes")
+            throw ReplyCutOff()
+        }
+        let outcome = try await kit.loop(brain).run()
+        XCTAssertEqual(outcome, .answered)
+        XCTAssertEqual(kit.stage.heard, "A long story. It goes|")
+    }
+
     // MARK: - A list that is late
 
     func testTheQuestionDoesNotWaitForTheList() async throws {
