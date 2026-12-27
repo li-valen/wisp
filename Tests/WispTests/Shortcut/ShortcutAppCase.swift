@@ -62,7 +62,7 @@ class ShortcutAppCase: PlanTestCase {
         for _ in 0..<3 {
             window.setContentSize(window.contentView?.fittingSize ?? .zero)
             window.contentView?.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.03))
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
         }
     }
 
