@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 @testable import LiveWatch
-import LiveWatchCore
+@testable import LiveWatchCore
 import LiveWatchFakes
 import WispHandsCore
 import XCTest
@@ -24,6 +24,7 @@ class WatchedTaskCase: XCTestCase {
     let clock = VirtualClock()
     let stage = MadeUpStage()
     private let work = WorkCount()
+    private var changes: (any ChangeWatching)?
 
     /// A Mac with one window, thing 1, on the main display.
     func mac(
@@ -42,13 +43,17 @@ class WatchedTaskCase: XCTestCase {
     ) async throws -> HandsOutcome {
         let feed = LiveScreen(screens: mac.capture, clock: clock)
         let live = parts(mac, feed)
-        let hold = try await finish(Task { try await live.begin() }, on: mac)
+        changes = await (live.tools.settling as? LiveSettler)?.changes
+        let question = live.question()
+        _ = try await finish(Task { [clock] in
+            try await question.look(seenAfter: clock.now, pointer: Self.pointer)
+        }, on: mac)
         let begin = clock.now
         try await pass(on: mac) { self.clock.now >= begin + watched }
         let look = try await finish(Task { [clock] in
-            try await live.look(seenAfter: clock.now, pointer: Self.pointer)
+            try await question.look(seenAfter: clock.now, pointer: Self.pointer)
         }, on: mac)
-        await live.open(with: look, memory: .kept)
+        await question.open(with: look, memory: .kept)
         let tools = live.tools
         let loop = HandsLoop(
             brain: live.brain(claude), pictures: CountedPictures(pictures: live.gate, work: work),
@@ -58,7 +63,7 @@ class WatchedTaskCase: XCTestCase {
         )
         let task = Task { try await loop.run("Do it", pictures: look.pictures) }
         let result = await Task { try await self.finish(task, on: mac) }.result
-        await live.end(hold)
+        await question.end()
         XCTAssertEqual(mac.capture.capturing.count, 0, "nothing is captured once the question is over")
         for display in mac.displays { XCTAssertNil(feed.newest(of: display.id)) }
         return try result.get()
@@ -94,6 +99,8 @@ class WatchedTaskCase: XCTestCase {
             guard clock.now < giveUp else { return XCTFail("still going after a minute: \(mac.clicked)") }
             await clock.advance(by: WatchTiming.frameInterval)
             try mac.tick()
+            // Comparing takes a while in a debug build. Once it answers, it has taken in the newest pictures.
+            _ = await changes?.lastChange(since: clock.now)
             try await rest(unless: isOver)
         }
     }

@@ -1,8 +1,8 @@
 import CoreGraphics
 import WispHandsCore
 
-/// The parts put together around the hands. The app makes one and keeps it, and hands `tools`, `gate` and `brain(_:)` to its
-/// `HandsLoop`. While nothing is held, all of it does what the hands did without it.
+/// The parts put together around the hands. The app makes one and keeps it, and gives `tools`, `gate` and `brain(_:)` to its
+/// `HandsLoop`. While no question is open, the tools do what the hands' own did.
 @MainActor
 public final class LiveParts {
     /// The hands' own tools with a listing that follows what moves and a settler that also looks.
@@ -11,10 +11,10 @@ public final class LiveParts {
     public let gate: SendGate
     /// The parts that Claude can name in the reply that is being written. See `SendGate.origins`.
     public private(set) var origins: [Int: PartOrigin] = [:]
-    private let feed: any LiveFeed
-    private let changes: ChangeWatch
+    fileprivate let feed: any LiveFeed
+    fileprivate let changes: ChangeWatch
     private let listing: TrackedListing
-    private var holds: Set<FeedHold> = []
+    private var questions = 0
 
     /// `pointer` is in Quartz points. `oldest`: see `SendGate`.
     public init(
@@ -40,21 +40,66 @@ public final class LiveParts {
         GatedBrain(brain: brain, gate: gate) { [weak self] in self?.origins = $0 }
     }
 
-    // MARK: - One question
-
-    /// Turns the feed on for one question. Give the hold back with `end`, whatever comes of the question. Throws
-    /// `LiveFeedError`, and then nothing is on.
-    public func begin() async throws -> FeedHold {
-        let hold = try await feed.hold()
-        holds.insert(hold)
-        await changes.begin()
-        return hold
+    /// Turns the feed on for a question. Call it as soon as it is clear that there is one: the first picture takes a moment, and
+    /// what moves by itself is only known after three seconds.
+    public func question() -> LiveQuestion {
+        questions += 1
+        return LiveQuestion(parts: self)
     }
 
-    /// Every screen as it is at that moment or later. For the first turn, and for a head start as often as it likes. A display
-    /// that is unplugged just then is left out.
+    fileprivate func open(with look: FirstLook, memory: PictureMemory) async {
+        origins = [:]
+        await gate.begin(with: look, memory: memory)
+    }
+
+    /// After the last question no picture is kept. If another one has begun meanwhile, what is remembered may be its own.
+    fileprivate func questionEnded() async {
+        questions -= 1
+        guard questions == 0 else { return }
+        // Side by side, so that both are over before anything that a new question does.
+        async let pictures: Void = gate.forget()
+        async let lists: Void = listing.forget()
+        _ = await (pictures, lists)
+    }
+}
+
+/// The watching that one question needs, until its answer is over. The feed is on as long as any question has not ended.
+@MainActor
+public final class LiveQuestion {
+    private let parts: LiveParts
+    private let start: Task<FeedHold, Error>
+    private var isOver = false
+
+    fileprivate init(parts: LiveParts) {
+        self.parts = parts
+        start = Task {
+            let hold = try await parts.feed.hold()
+            await parts.changes.begin()
+            return hold
+        }
+    }
+
+    /// Every screen as it is at that moment or later, once the feed is on. For the first turn, and for a head start as often as
+    /// it likes. A display that is unplugged just then is left out. Throws `LiveFeedError`, also when the feed would not go on:
+    /// then take the pictures in another way.
     public func look(seenAfter moment: ContinuousClock.Instant, pointer: CGPoint) async throws -> FirstLook {
-        try await Self.look(at: feed, seenAfter: moment, pointer: pointer)
+        _ = try await start.value
+        return try await Self.look(at: parts.feed, seenAfter: moment, pointer: pointer)
+    }
+
+    /// The question is asked about this look, over a connection with that memory. From here on the parts work for it.
+    public func open(with look: FirstLook, memory: PictureMemory) async {
+        guard !isOver else { return }
+        await parts.open(with: look, memory: memory)
+    }
+
+    /// The question is over, however it went. Returns once its share of the feed is given back.
+    public func end() async {
+        guard !isOver else { return }
+        isOver = true
+        start.cancel()
+        if case let .success(hold) = await start.result { await parts.feed.release(hold) }
+        await parts.questionEnded()
     }
 
     private nonisolated static func look(
@@ -76,22 +121,6 @@ public final class LiveParts {
         of display: CGDirectDisplayID, seenAfter moment: ContinuousClock.Instant, from feed: any LiveFrames
     ) async throws -> LiveFrame? {
         do { return try await feed.frame(of: display, seenAfter: moment) } catch LiveFeedError.noSuchDisplay { return nil }
-    }
-
-    /// The question is asked about this look, over a connection with that memory.
-    public func open(with look: FirstLook, memory: PictureMemory) async {
-        origins = [:]
-        await gate.begin(with: look, memory: memory)
-    }
-
-    /// The question is over, however it went. After the last one nothing is captured any more, and no picture is kept.
-    public func end(_ hold: FeedHold) async {
-        guard holds.remove(hold) != nil else { return }
-        await feed.release(hold)
-        // A new question may have begun meanwhile, and what is remembered is its own by then.
-        guard holds.isEmpty else { return }
-        await gate.forget()
-        await listing.forget()
     }
 }
 

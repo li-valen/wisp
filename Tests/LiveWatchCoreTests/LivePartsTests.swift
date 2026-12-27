@@ -13,42 +13,83 @@ final class LivePartsTests: XCTestCase {
     private let blank = GrayImage.plain(width: 640, height: 400)
     private lazy var feed = FakeFeed(displays: [display])
 
-    private func parts() -> LiveParts {
+    private func parts(_ list: ElementList = ElementList(app: nil, elements: [])) -> LiveParts {
+        let dialog = ActionContext(kind: .button, name: "Restart")
         let tools = HandsTools(
-            listing: FakeListing(log: log), hands: NoHands(), settling: FakeEventSettling(log: log, clock: clock),
+            listing: FakeListing(log: log, list: list, context: dialog), hands: NoHands(), settling: FakeEventSettling(log: log, clock: clock),
             watcher: NoWatcher(), poster: NoPoster()
         )
         return LiveParts(feed: feed, tools: tools, clock: clock) { .zero }
     }
 
+    private let button = ScreenElement(
+        id: ElementID(1), kind: .button, name: "Save", frame: CGRect(x: 90, y: 90, width: 60, height: 30)
+    )
+
     func testTheEndOfAnOldQuestionLeavesTheNewOneAlone() async throws {
         let live = parts()
-        let frame = feed.show(blank, on: display, at: clock.now)
-        let first = try await live.begin()
-        await live.open(with: try FirstLook([frame], pointer: .zero), memory: .kept)
-        let second = try await live.begin()
-        await live.open(with: try FirstLook([frame], pointer: .zero), memory: .kept)
-        await live.end(first)
-        await live.end(first)
+        feed.show(blank, on: display, at: clock.now)
+        let (first, second) = (live.question(), live.question())
+        for question in [first, second] {
+            await question.open(with: try await question.look(seenAfter: clock.now, pointer: .zero), memory: .kept)
+        }
+        await first.end()
+        await first.end()
         XCTAssertEqual(feed.holdCount, 1)
         let during = await live.gate.picture(number: 1)
         XCTAssertNotNil(during)
-        await live.end(second)
+        await second.end()
         XCTAssertEqual(feed.holdCount, 0)
         let after = await live.gate.picture(number: 1)
         XCTAssertNil(after, "no picture is kept")
     }
 
-    func testWithoutAFeedNothingIsHeld() async throws {
+    /// The new question reads its list while the old one is still ending, and its feed may not be on yet.
+    func testWhatANewQuestionHasReadIsNotForgottenWithTheOldOne() async throws {
+        let live = parts(ElementList(app: nil, elements: [button]))
+        feed.show(blank, on: display, at: clock.now)
+        let old = live.question()
+        let look = try await old.look(seenAfter: clock.now, pointer: .zero)
+        let new = live.question()
+        await live.tools.listing.begin()
+        _ = try await live.tools.listing.read()
+        await old.end()
+        await new.open(with: look, memory: .kept)
+        // Something else lies there now, and only the list can tell.
+        feed.show(.speckled(width: 640, height: 400), on: display, at: clock.now)
+        let click = HandCommand.click(.pixel(PicturePixel(x: 40, y: 35)))
+        do {
+            _ = try await live.tools.listing.aim(click, on: [display.numbered(1)])
+            XCTFail("the button is not there any more")
+        } catch {
+            XCTAssertEqual(error as? HandsFailure, .gone)
+        }
+        await new.end()
+    }
+
+    func testWithoutAFeedTheReasonIsThrownAndNothingIsHeld() async throws {
         let live = parts()
         feed.fail(.notAllowed)
+        let question = live.question()
         do {
-            _ = try await live.begin()
+            _ = try await question.look(seenAfter: clock.now, pointer: .zero)
             XCTFail("it is not allowed")
         } catch {
             XCTAssertEqual(error as? LiveFeedError, .notAllowed)
         }
+        await question.end()
         XCTAssertEqual(feed.holdCount, 0)
+    }
+
+    func testAQuestionThatEndsWhileTheFeedStartsHoldsNothing() async throws {
+        let live = parts()
+        let question = live.question()
+        await question.end()
+        XCTAssertEqual(feed.holdCount, 0)
+        do {
+            _ = try await question.look(seenAfter: clock.now, pointer: .zero)
+            XCTFail("it is over")
+        } catch {}
     }
 
     func testAFirstLookHasEveryDisplayThatIsThere() async throws {
@@ -56,11 +97,12 @@ final class LivePartsTests: XCTestCase {
         feed.connect([display, second, third])
         let live = parts()
         for screen in [third, second, display] { feed.show(blank, on: screen, at: clock.now) }
-        let all = try await live.look(seenAfter: clock.now, pointer: CGPoint(x: 2000, y: 10))
+        let question = live.question()
+        let all = try await question.look(seenAfter: clock.now, pointer: CGPoint(x: 2000, y: 10))
         XCTAssertEqual(all.pictures.map(\.screen), [second.numbered(1), display.numbered(2), third.numbered(3)])
         feed.connect([])
         do {
-            _ = try await live.look(seenAfter: clock.now, pointer: .zero)
+            _ = try await question.look(seenAfter: clock.now, pointer: .zero)
             XCTFail("nothing is there")
         } catch {
             XCTAssertEqual(error as? LiveFeedError, .off)
@@ -71,7 +113,7 @@ final class LivePartsTests: XCTestCase {
         let live = parts()
         let frame = feed.show(blank, on: display, at: clock.now)
         let first = try FirstLook([frame], pointer: .zero)
-        await live.open(with: first, memory: .kept)
+        await live.question().open(with: first, memory: .kept)
         feed.show(blank.painting(PixelRect(x: 300, y: 200, width: 20, height: 20), shade: 0), on: display, at: clock.now)
         let claude = NotingBrain()
         let brain = live.brain(claude)
