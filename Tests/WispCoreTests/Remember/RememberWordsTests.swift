@@ -67,11 +67,9 @@ final class RememberWordsTests: XCTestCase {
     func testWhatIsSaidAboutOneAppCountsOnlyThere() {
         assertKept("Remember that in Mail I sign with Best, Sam", "I sign with Best, Sam", in: Self.mail)
         assertKept("Remember that in the Mail app, I sign with Best, Sam.", "I sign with Best, Sam", in: Self.mail)
-        assertKept("Remember that I sign with Best, Sam in Mail", "I sign with Best, Sam", in: Self.mail)
         assertKept("In Mail, remember that I sign with Best, Sam", "I sign with Best, Sam", in: Self.mail)
         assertKept("Remember that when I'm in Mail I sign with Best, Sam", "I sign with Best, Sam", in: Self.mail)
         assertKept("From now on, in Mail, sign with Best, Sam", "Sign with Best, Sam", in: Self.mail)
-        assertKept("Remember that for Mail I sign with Best, Sam", "I sign with Best, Sam", in: Self.mail)
         assertKept("From now on, whenever I'm in Mail, be formal", "Be formal", in: Self.mail)
         assertKept("In Mail from now on sign with Best, Sam", "Sign with Best, Sam", in: Self.mail)
         assertKept("Remember that in VS Code I use tabs", "I use tabs", in: Self.code)
@@ -83,6 +81,10 @@ final class RememberWordsTests: XCTestCase {
     func testWhatIsNoAppStaysInTheSentence() {
         assertKept("Remember that in French I say tu", "In French I say tu")
         assertKept("Remember that I was born in Lisbon", "I was born in Lisbon")
+        // Where something is written is no app that it only counts in.
+        assertKept("Remember that I write my letters in Word", "I write my letters in Word")
+        assertKept("From now on open documents in Word", "Open documents in Word")
+        assertKept("Remember that for mail I use Spark", "For mail I use Spark")
         assertKept("From now on answer in French", "Answer in French")
     }
 
@@ -210,6 +212,16 @@ final class RememberWordsTests: XCTestCase {
             XCTAssertNil(wish(sentence), sentence)
             XCTAssertFalse(RememberWords.mayBecomeWish(sentence), sentence)
         }
+    }
+
+    /// That reads the application folders, which takes a moment.
+    func testNobodyLooksForAppsBecauseOfAQuestion() {
+        var lookups: [String] = []
+        let apps = AppNames(named: { lookups += [$0]; return nil }, inFront: { lookups += ["front"]; return nil })
+        for sentence in Self.ordinary + ["In Excel how do I freeze the first row?", "In this app, what is the red button for?", "When I'm in Mail the window is too small", "Remember that I use Arc"] {
+            _ = (RememberWords.wish(in: sentence, apps: apps), RememberWords.mayBecomeWish(sentence), RememberWords.asksForMemory(sentence))
+        }
+        XCTAssertEqual(lookups, [])
     }
 
     /// Between the last word and the question, and once for every word that is heard.

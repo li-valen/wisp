@@ -34,6 +34,7 @@ public enum RememberWords {
     }()
 
     public static func wish(in sentence: String, apps: AppNames) -> RememberWish? {
+        guard sentence.utf16.count <= longest else { return nil }
         let said = opened(SaidWords(sentence))
         guard let first = said.words.first?.small, beginnings.contains(first) else { return nil }
         if let wish = fixed[said.line] { return wish }
@@ -47,6 +48,9 @@ public enum RememberWords {
         return RememberedClause(said, apps: apps)?.wish
     }
 
+    /// Whoever writes more than this does not want it kept. Up to here Wisp says that it is too long.
+    private static let longest = 600
+
     private static let beginnings: Set<String> = {
         let words = fixed.keys.map { String($0.prefix { $0 != " " }) } + RememberedClause.starts.compactMap(\.first)
         return Set(words + (RememberedClause.appStarts + noName).compactMap(\.first) + ["forget"])
@@ -59,7 +63,7 @@ public enum RememberWords {
         let what = rest.after(["that"]) ?? rest
         guard let first = what.words.first?.small, RememberedClause.firstPerson.contains(first), what.count > 1 else { return nil }
         // "Forget that I asked", "forget my last question".
-        guard Set(what.small).isDisjoint(with: RememberedClause.talking) else { return nil }
+        guard Set(what.small).isDisjoint(with: RememberedClause.talking.union(["question", "questions", "answer", "answers"])) else { return nil }
         return .forget(what.said)
     }
 

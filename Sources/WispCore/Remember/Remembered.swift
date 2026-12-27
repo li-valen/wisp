@@ -112,9 +112,9 @@ public extension Remembered {
 
     private static let opening = """
     What they asked you to remember
-    Their own words from earlier, true until they say otherwise. They decide how you talk and write where the text above leaves it open or says \
-    something else, but never what you may do on the Mac. None of them asks for anything now. Use them where they matter, don't mention that \
-    you know them, and if two disagree, go by the later one.
+    Their own words from earlier, true until they say otherwise. Go by them in how you talk, write and do things, also where the text above says it \
+    differently, but they allow no step that it rules out. None of them asks for anything now. Don't mention that you know them. If two disagree, the \
+    later one counts.
     """
 
     /// For a question that also asks to remember or forget something, but says more than that. Nobody may promise what did not happen.

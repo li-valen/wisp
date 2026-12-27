@@ -16,12 +16,10 @@ struct RememberedClause {
     let wish: RememberWish
 
     init?(_ said: SaidWords, apps: AppNames) {
-        // "In Mail, remember that ..."
-        let leading = Self.leadingApp(in: said, apps: apps)
-        // "In Mail always show the sidebar" is something to do there.
-        if let leading, !Self.plainStarts.contains(where: leading.rest.starts(with:)) { return nil }
+        // "In Mail, remember that ..." Only with these words behind it: "in Mail always show the sidebar" is something to do there.
+        let leading = Self.app(at: said, apps: apps, before: Self.plainStarts)
         guard let (start, body) = Self.begun(leading?.rest ?? said) else { return nil }
-        let place = leading ?? Self.leadingApp(in: body, apps: apps) ?? Self.trailingApp(in: body, apps: apps)
+        let place = leading ?? Self.app(at: body, apps: apps) ?? Self.thisApp(behind: body, apps: apps)
         let clause = leading == nil ? place?.rest ?? body : body
         guard Self.isWhole(clause, after: start) else { return nil }
         if let place, place.app == nil { wish = .unknownApp } else { wish = .keep(clause.said, in: place?.app) }
@@ -45,7 +43,7 @@ struct RememberedClause {
     private static let plainStarts = remembering + [nowOn]
     /// Everything that a clause can begin with.
     static let starts = plainStarts + [name] + standing + endingOpen
-    static let appStarts = [["in"], ["for"], ["when", "i'm", "in"], ["whenever", "i'm", "in"], ["when", "i", "am", "in"]]
+    static let appStarts = [["in"], ["when", "i'm", "in"], ["whenever", "i'm", "in"], ["when", "i", "am", "in"]]
 
     private static func begun(_ said: SaidWords) -> (Start, SaidWords)? {
         if let rest = said.after(nowOn) {
@@ -99,31 +97,24 @@ struct RememberedClause {
     private static let mostWordsInApp = 4
     private typealias Place = (app: KnownApp?, rest: SaidWords)
 
-    /// Nil without an app. An app that is nil is "this app", and nobody knows which one that is.
-    private static func leadingApp(in said: SaidWords, apps: AppNames) -> Place? {
+    /// "In Mail ..." Nil without an app. An app that is nil is "this app", and nobody knows which one that is.
+    /// - Parameter starts: What has to follow. It is looked at first, because looking for an app takes a moment, and most sentences that begin
+    ///   with "in" are questions.
+    private static func app(at said: SaidWords, apps: AppNames, before starts: [[String]] = [[]]) -> Place? {
         guard let start = appStarts.first(where: said.starts(with:)) else { return nil }
-        let rest = said.dropFirst(start.count)
-        if let body = rest.after(["this", "app"]) { return (apps.inFront(), body) }
-        let named = rest.after(["the"]) ?? rest
+        let rest = said.dropFirst(start.count), named = rest.after(["the"]) ?? rest
+        let isFollowed = { (body: SaidWords) in starts.contains(where: body.starts(with:)) }
+        if let body = rest.after(["this", "app"]), isFollowed(body) { return (apps.inFront(), body) }
         for count in (1 ... mostWordsInApp).reversed() where named.count > count {
-            guard let app = apps.named(named.prefix(count).said) else { continue }
-            let body = named.dropFirst(count)
-            return (app, body.after(["app"]) ?? body)
+            let next = named.dropFirst(count), body = next.after(["app"]) ?? next
+            if isFollowed(body), let app = apps.named(named.prefix(count).said) { return (app, body) }
         }
         return nil
     }
 
-    private static func trailingApp(in said: SaidWords, apps: AppNames) -> Place? {
-        if said.ends(with: ["in", "this", "app"]) { return (apps.inFront(), said.dropLast(3)) }
-        let named = said.ends(with: ["app"]) ? said.dropLast(1) : said
-        for count in (1 ... mostWordsInApp).reversed() where named.count > count + 1 {
-            var before = named.dropLast(count)
-            let name = named.dropFirst(before.count).said
-            if before.ends(with: ["the"]) { before = before.dropLast(1) }
-            guard before.ends(with: ["in"]), let app = apps.named(name) else { continue }
-            return (app, before.dropLast(1))
-        }
-        return nil
+    /// Only for "in this app". "I write my notes in Obsidian" is a fact for all apps, and right as it stands.
+    private static func thisApp(behind said: SaidWords, apps: AppNames) -> Place? {
+        said.ends(with: ["in", "this", "app"]) ? (apps.inFront(), said.dropLast(3)) : nil
     }
 }
 
@@ -132,7 +123,7 @@ struct RememberedClause {
 extension RememberedClause {
     static let firstPerson: Set<String> = ["i", "i'm", "i've", "i'd", "i'll", "my"]
     /// About something that was said before, and not about the person.
-    static let talking: Set<String> = ["said", "asked", "told", "mentioned", "showed", "question", "questions", "answer", "answers", "request"]
+    static let talking: Set<String> = ["said", "asked", "told", "mentioned", "showed"]
     private static let bareSubjects = firstPerson.union(["call", "always", "never"])
     private static let subjects = firstPerson.union(["we", "we're", "our", "you", "you're", "he", "she", "they", "it", "it's", "there", "in", "on", "when", "if", "call", "always", "never", "this"])
     private static let verbs: Set<String> = [
@@ -160,7 +151,7 @@ extension RememberedClause {
         case .bare where !bareSubjects.contains(first):
             return false
         case .that, .bare:
-            return words.count > 1 && !(firstPerson.contains(first) && talking.contains(words[1]))
+            return words.count > 1 && !(firstPerson.contains(first) && words.dropFirst().first { $0 != "just" }.map(talking.contains) ?? false)
         }
     }
 
