@@ -103,6 +103,7 @@ final class AppState: ObservableObject {
         isShutDown = true
         gate.close()
         cancel()
+        speaker.shutdown()
         await connector.shutdown()
     }
 

@@ -8,4 +8,7 @@ struct Senses {
     var cues: any CuePlaying = SoundCues()
     var drawings = Drawings()
     var clipboard = Clipboard.general
+
+    /// What the app uses. The default speaker, which tests get, has no natural voice, so that no test can ever fetch it.
+    static var live: Senses { Senses(speaker: Speaker(natural: NaturalVoice())) }
 }

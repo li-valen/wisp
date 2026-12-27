@@ -1,7 +1,7 @@
 # Wisp: module contract
 
 Wisp is a macOS menu bar companion. Hold Control+Option, speak, release. It captures the screens, asks Claude,
-speaks the answer with a macOS voice, and draws while it talks: it flies its on-screen companion to a UI element and labels
+speaks the answer with a natural voice, and draws while it talks: it flies its on-screen companion to a UI element and labels
 it, marks things on the screens, and explains the rest on a board.
 Logic adapted from github.com/farzaa/clicky (MIT, LICENSE keeps that notice).
 
@@ -19,10 +19,10 @@ cream paper, for boards, marks, companion, panel and icons. No triangle, no blue
 4. Math, the sounds and the double press for the panel stay.
 
 ## Rules
-Swift 5.10 language mode, macOS 14.2+, no third-party packages but SwiftMath 1.8.1 for WispMath, no telemetry, no auto-updater, no login item unless the
+Swift 5.10 language mode, macOS 14.2+, no third-party packages but SwiftMath 1.8.1 for WispMath, and FluidAudio 0.18.8 for the natural voice, no telemetry, no auto-updater, no login item unless the
 user turns it on. Files under 400 lines, functions under 50. Value types and new copies over mutation. Never swallow
-errors. Never print or log the API key, transcripts, responses or screenshots. Wisp's own only network host is
-api.anthropic.com. With the Claude plan it makes no connection itself: the official `claude` command does, and that picks its
+errors. Never print or log the API key, transcripts, responses or screenshots. Wisp's own network hosts are
+api.anthropic.com and, for the files of the natural voice and nothing else, huggingface.co with its storage hosts (hf.co). With the Claude plan it makes no connection itself: the official `claude` command does, and that picks its
 own Anthropic hosts.
 
 ## Connections
@@ -96,6 +96,15 @@ Transcript.swift, ChannelPicker.swift, RetryPolicy.swift, SpokenLanguage.swift
   // words, is spoken in the language of the question.
 DoublePress.swift
   struct DoublePress: Equatable { init(); func tapped(from:, to:) -> (state: DoublePress, isDouble: Bool) }  // two taps too short for a question, at most 400 ms apart
+SpokenText.swift, SpokenMath.swift, SpokenCode.swift, SpokenWords.swift, SpokenNames.swift
+  enum SpokenText { static func reading(of: String) -> String }; enum SpokenNames { static let pronunciations: [String: String] }
+  // How a sentence is said by the natural voice: keys, code, versions, units and math in words. Ordered lists of patterns. Some
+  // results are odd on purpose ("thee app", "rekord"): those are entries of SpokenNames. Never show or log a reading, and never
+  // give it to the macOS voice.
+BreathGroups.swift, SpeechTrim.swift, SpeechLevel.swift
+  enum BreathGroups { static let longest; static func split(_:longest:) -> [String] }  // no piece over six seconds, see KokoroVoice
+  enum SpeechTrim { static func pause(after:) -> Double; static func trimmed(_:sampleRate:pause:) -> [Float] }  // both ends are zero, so nothing clicks
+  enum SpeechLevel { static func raised(_:sampleRate:) -> [Float] }  // 9 dB louder with soft peaks, because Kokoro is that much quieter than the macOS voices
 LaTeXWish.swift, LaTeXWords.swift, LaTeXSentence.swift
   struct LaTeXWish: Equatable { place: Place (board, screen), kinds: [Kind] (lines, diagram), isAll, isPointedAt, isOneFormula, hasReasons, mayBeNew }
   enum LaTeXWords { static func wish(in question: String) -> LaTeXWish?; static func isUnclearCopy(_ question: String) -> Bool }
@@ -148,13 +157,32 @@ ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: 
   // Cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge, JPEG
   // quality 0.6. All displays at once, off the main actor. The displays are looked up when the keys go down and looked up again if
   // they changed by the release; the pictures themselves are only ever taken at the release.
-Senses.swift          struct Senses { permissions, dictation, speaker, camera, cues, drawings, clipboard }  // what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
+Senses.swift          struct Senses { permissions, dictation, speaker, camera, cues, drawings, clipboard; static var live }  // what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
 Permissions.swift     final class Permissions: ObservableObject { @Published private(set) var screen, microphone, speech, accessibility: Bool; var allGranted: Bool; func refresh(); func request(_ kind: Kind); enum Kind: CaseIterable { case screen, microphone, speech, accessibility }; needsFirstPicture, takeFirstPicture(), pictureAttempted(isAllowed:) }  // refresh must never prompt; macOS 15+ asks a second question at the first picture, and a "no" there makes screen false
 Accessibility.swift   enum AccessibilityAccess { isGranted, prompt() }  // for all apps, also on macOS 27.3+ where single apps can be allowed; enum Announcer { announce(_:) }  // VoiceOver
 Hotkey.swift          final class Hotkey { var onPress: (() -> Void)?; var onRelease: (() -> Void)?; var onInterrupt: (() -> Void)?; func start() -> Bool; func stop() }  // listen-only CGEvent tap, flagsChanged ONLY (never key contents), plus the system's count of key presses; every press ends in exactly one release or interrupt; start() is idempotent
 HotkeyGate.swift      final class HotkeyGate: ObservableObject { enum Status { case ready, notAllowed, voiceOver, locked }; status, hotkey, onLock, open(), refresh(), close() }  // off while VoiceOver is on or the Mac is locked
 Dictation.swift, Ears.swift, MicrophoneFeed.swift, InputDevice.swift   final class Dictation: ObservableObject { init(ears: any Ears); @Published private(set) var level: Double; @Published private(set) var isReady: Bool; func start() throws; func finish() async throws -> String; func cancel() }  // AVAudioEngine + SFSpeechRecognizer; on-device when supported; never a recognizer for another language; isReady once sound arrives; finish() returns with the recognizer's final text, or earlier once SpeechEnd says that on-device text has settled, and always within 2.5 s. Then start() and cancel() no longer touch that question; only cancelling the task that waits for finish() does. MicrophoneFeed dates sound by the tap's time and the latency the device reports
-Speaker.swift         final class Speaker: NSObject, ObservableObject { @Published private(set) var isSpeaking: Bool; func prepare(); func expectAnswer(to question: String); func enqueue(_ sentence: String); func pause(); func resume(); func stop() }  // AVSpeechSynthesizer, best installed voice for the language of the answer. prepare() has the synthesizer say one word into memory, which takes about 0.3 s off the first answer; it runs at launch and after every stop()
+Speaker.swift         final class Speaker: NSObject, ObservableObject { @Published private(set) var isSpeaking: Bool; func prepare(); func expectAnswer(to question: String); func enqueue(_ sentence: String); func pause(); func resume(); func stop(); func shutdown(); let natural: NaturalVoice? }  // the natural voice when it is ready and the answer is in English, otherwise AVSpeechSynthesizer with the best installed voice for the language of the answer (Voice/VoicePicker.swift). prepare() starts getting the natural voice and has the synthesizer say one word into memory, which takes about 0.3 s off its first answer, so that it can also step in without a gap; it runs at launch and after every stop()
+  // An answer changes from the natural voice to the macOS voice once at most, never back, and the macOS voice waits until everything
+  // the natural one made was heard. Speaker(makeSynthesizer:) has no natural voice: tests and the bench use that.
+Voice/NaturalVoice.swift, VoiceParts.swift   final class NaturalVoice: ObservableObject { @Published status: Status, style: VoiceStyle; onHandedBack, onQuiet; getReady(), tryAgain(), use(_:), turnOff(); canSpeak(_:), expectSpeech(), speak(_:), pause(), resume(), stop() }; struct VoiceParts { static func standard() }; struct LoadGuard
+  // Fetches, loads, speaks, and hands back every sentence it cannot say. A sentence is made as a whole before it is played, so a
+  // failure never repeats or loses words. Three failures in a row, or two crashes while loading, turn it off until Try again.
+  // Errors of FluidAudio can quote an answer: they are never shown or logged, only VoiceProblem's own texts are.
+Voice/KokoroVoice.swift, VoiceSupport.swift   protocol SentenceVoice; struct KokoroVoice: SentenceVoice; enum VoiceSupport { problem(on:isAppleSilicon:) }; enum KokoroRoute { graphics, neuralEngine }
+  // The only files that import FluidAudio. It runs with offlineMode on and its log off. Kokoro ANE v3, English. No sentence may be
+  // longer than the fast models take (240 frames, about 84 sounds): above that Core ML takes 0.2 to 3 s and up to 1 GB, and on macOS 26.6 the
+  // neuralEngine route crashes there. graphics is for macOS 15 to 26, neuralEngine for 27, as FluidAudio advises.
+Voice/VoiceFileList.swift, VoiceFile.swift, VoiceStore.swift, VoiceDownload.swift   actor VoiceStore { isComplete, complete(from:onProgress:), tidy(), distrust() }; protocol VoiceDownloading; struct HuggingFace
+  // The list has the commit, size and SHA-256 of every file and is written by scripts/make-voice-files.py. It belongs to the exact
+  // FluidAudio version in Package.swift: change both together, or neither. Files go to ~/Library/Application Support/Wisp/voice
+  // (361 MB to fetch, 430 MB kept), are not backed up, and get their names only after the check. A download nobody asked for just
+  // now leaves hotspots and Low Data Mode alone.
+Voice/SpeechPlayer.swift, SpeechTape.swift   protocol SpeechOutput; final class SpeechPlayer: SpeechOutput; final class SpeechTape
+  // One tape of samples that the audio thread reads: no gaps, 8 ms fades on pause and stop. The place is on the tape and not in the
+  // engine, so speech goes on when the output device changes. The engine runs from the question on and stops 3 s after the last word.
+Voice/VoiceStyle.swift, PanelVoice.swift   struct VoiceStyle { name: VoiceName?, speed }  // UserDefaults "voice" and "voiceSpeed"; nil is the macOS voice. Heart at 1.15 unless the owner changes it, from 0.8 to 1.5. Four of Kokoro's own voices. No voice cloning of any kind, and no way to add a voice
 SpeedMarks.swift      enum Milestone { released, transcript, pictures, asked, firstText, firstSpeech }  // signposts, names only, never content
 Theme.swift           enum Theme { ink: CanvasTheme (always light), colors, fonts }; struct EmberShape: Shape; EmberDrawing, EmberArt  // the ember in ink, for the companion, the panel and the menu bar
 CompanionInk.swift    EmberView, ListeningRing, ThinkingOrbit, SpeakingPulse  // the ring gets larger and heavier with the voice, and stays round
@@ -208,4 +236,6 @@ displays. `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders them ov
 under .build/plan-tests; dictation, camera, voice and whole questions with the stand-ins in Speed/StandIns.swift and Speed/SpokenScript.swift, where sound
 arrives late and in pieces and the recognizer only knows the words that reached it. SpeedBench is skipped
 unless scripts/bench.sh runs it, and measures the same code against Fixtures/mock-api, a proxy on 127.0.0.1 that plays the API. No test may touch the real Keychain, the real `claude` or the network. `WISP_REAL_CLAUDE=1` runs one test with
-the real command, signed out.
+the real command, signed out. WispTests/Voice: the natural voice with stand-ins, and its player with an engine that renders into
+memory. `WISP_REAL_VOICE=<folder>` runs RealVoiceTests with the real models: they fetch 361 MB into that folder and write recordings
+there. Use a release build. No test may ever play a sound.

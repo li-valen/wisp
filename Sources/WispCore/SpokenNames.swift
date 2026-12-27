@@ -1,0 +1,43 @@
+/// Names that the natural voice's own dictionary does not know or gets wrong, in the phonetic letters that Kokoro uses.
+public enum SpokenNames {
+    public static let pronunciations: [String: String] = [
+        // Small words as they sound in the middle of a sentence. `SpokenWords` picks the second form.
+        "a": "ɐ", "A": "ˈA", "the": "ðə", "thee": "ði", "to": "tə", "tuh": "tu",
+        // The verb is far more common in help with a Mac than "a close call".
+        "close": "klˈOz", "cloce": "klˈOs", "content": "kˈɑntˌɛnt", "rekord": "ɹəkˈɔɹd", "liv": "lˈɪv",
+        "AM": "ˌAˈɛm",
+        "PM": "pˌiˈɛm",
+        "JSON": "ʤˈAsˌɑn",
+        "yammel": "jˈæməl",
+        "tommel": "tˈɑməl",
+        "PyTorch": "pˈItˌɔɹʧ",
+        "NumPy": "nˈʌmpˌI",
+        "LaTeX": "lˈAtɛk",
+        "kubectl": "kjˈub kəntɹˌOl",
+        "Kubernetes": "kˌubəɹnˈɛTiz",
+        "nginx": "ˈɛnʤən ˈɛks",
+        "PostgreSQL": "pˈOstɡɹɛs kjˌuˈɛl",
+        "Postgres": "pˈOstɡɹɛs",
+        "SQLite": "ˈɛs kjˌu ˈɛl ˌIt",
+        "MySQL": "mˈI ˈɛs kjˌu ˈɛl",
+        "SQL": "ˈɛs kjˌu ˈɛl",
+        "sudo": "sˈudu",
+        "npm": "ˈɛn pˌi ˈɛm",
+        "regex": "ɹˈɛʤɛks",
+        "GUI": "ɡˈui",
+        "Xcode": "ˈɛkskˌOd",
+        "VSCode": "vˌi ˈɛs kˈOd",
+        "iPhone": "ˈIfˌOn",
+        "iPad": "ˈIpˌæd",
+        "iOS": "ˌI ˌO ˈɛs",
+        "IOS": "ˌI ˌO ˈɛs",
+        "macOS": "mˈæk ˌO ˈɛs",
+        "Wisp": "wˈɪsp",
+        "GIF": "ɡˈɪf",
+        "ChatGPT": "ʧˌæt ʤˌi pˌi tˈi",
+        "iCloud": "ˈIklˌWd",
+        "AirPods": "ˈɛɹpˌɑdz",
+        "WiFi": "wˈIfˌI",
+        "wifi": "wˈIfˌI",
+    ]
+}
