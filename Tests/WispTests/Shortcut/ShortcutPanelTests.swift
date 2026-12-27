@@ -156,18 +156,20 @@ final class ShortcutPanelTests: ShortcutAppCase {
     }
 
     func testEscBelongsToThePanelWhileKeysAreRecorded() throws {
-        let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
-        _ = drawings.begin(question: "How?", on: TwoDisplays.pictures(), isDrawing: true)
-        _ = drawings.words(in: "@board flow \"Steps\"\n@node a \"One\" start\n") + drawings.finish()
-        let boards = drawings.boards
-        XCTAssertEqual(boards.count, 1)
-        func isTaken(isHovering: Bool = false, isRecording: Bool) -> Bool {
-            DrawingWindows.needsEscape(for: boards, isHovering: isHovering, isRecording: isRecording)
-        }
-        XCTAssertTrue(isTaken(isRecording: false))
-        XCTAssertFalse(isTaken(isRecording: true))
-        XCTAssertFalse(isTaken(isHovering: true, isRecording: true))
-        XCTAssertFalse(DrawingWindows.needsEscape(for: [], isHovering: false, isRecording: false))
+        // Without a board there is no window, and the real key is never registered here.
+        let store = ShortcutStore(defaults: try settings(), keyboard: fake.keyboard)
+        let windows = DrawingWindows(Drawings(displays: { TwoDisplays.all }, pointer: { .zero }), store)
+        XCTAssertFalse(windows.escape.isLent)
+        store.change()
+        XCTAssertFalse(windows.escape.isLent)
+        store.record()
+        XCTAssertTrue(windows.escape.isLent)
+        windows.escape.set(isOn: true)  // as for an open board
+        XCTAssertFalse(windows.escape.isTaken)
+        windows.escape.set(isOn: false)
+        store.hear(.keyDown(OrdinaryKey(code: 53, typed: "\u{1B}"), []))
+        XCTAssertFalse(windows.escape.isLent)
+        XCTAssertEqual(store.stage, .resting)
     }
 
     func testAResetIsSaidOnce() async throws {

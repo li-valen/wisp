@@ -9,9 +9,16 @@ import os
 @MainActor
 final class EscapeKey {
     var onPress: (() -> Void)?
+    /// Set while a new shortcut is recorded: Escape ends that, and for this the panel has to get the key. Whatever wants it
+    /// here gets it back afterwards.
+    var isLent = false {
+        didSet { update() }
+    }
+    var isTaken: Bool { key != nil }
 
     private static let log = Logger(subsystem: "com.valen.wisp", category: "escape")
 
+    private var isWanted = false
     private var key: EventHotKeyRef?
     private var handler: EventHandlerRef?
 
@@ -22,8 +29,14 @@ final class EscapeKey {
 
     /// Does nothing if it is already on or off. When macOS refuses, the board still has its close button.
     func set(isOn: Bool) {
-        guard isOn != (key != nil) else { return }
-        if isOn { register() } else { unregister() }
+        isWanted = isOn
+        update()
+    }
+
+    private func update() {
+        let isDue = isWanted && !isLent
+        guard isDue != isTaken else { return }
+        if isDue { register() } else { unregister() }
     }
 
     private func register() {

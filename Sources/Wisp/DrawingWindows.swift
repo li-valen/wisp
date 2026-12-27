@@ -8,13 +8,11 @@ import SwiftUI
 @MainActor
 final class DrawingWindows {
     private let drawings: Drawings
-    private let escape = EscapeKey()
+    let escape = EscapeKey()
     private var marks: [DrawnScreen.ID: (frame: CGRect, panel: NSPanel)] = [:]
     private var boards: [OpenBoard.ID: BoardWindow] = [:]
     /// The board under the pointer, which is the one that Escape closes.
     private var hovered: OpenBoard.ID?
-    /// While a new shortcut is recorded, Escape ends that, and for this the panel has to get the key.
-    private var isRecording = false
     private var subscriptions: Set<AnyCancellable> = []
 
     init(_ drawings: Drawings, _ shortcuts: ShortcutStore) {
@@ -23,7 +21,7 @@ final class DrawingWindows {
         // @Published announces a value before storing it, so only the value passed in is current.
         drawings.$screens.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
         drawings.$boards.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
-        shortcuts.$stage.sink { [weak self] in self?.recordingChanged(isOn: $0 == .recording) }.store(in: &subscriptions)
+        shortcuts.$stage.sink { [weak self] in self?.escape.isLent = $0 == .recording }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.drawings.displaysChanged() }.store(in: &subscriptions)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
@@ -88,17 +86,7 @@ final class DrawingWindows {
     /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
     /// pointer is on it.
     private func takeEscape(for open: [OpenBoard]) {
-        escape.set(isOn: Self.needsEscape(for: open, isHovering: hovered != nil, isRecording: isRecording))
-    }
-
-    static func needsEscape(for open: [OpenBoard], isHovering: Bool, isRecording: Bool) -> Bool {
-        !isRecording && (isHovering || open.contains { !$0.isPinned })
-    }
-
-    private func recordingChanged(isOn: Bool) {
-        guard isOn != isRecording else { return }
-        isRecording = isOn
-        takeEscape(for: drawings.boards)
+        escape.set(isOn: hovered != nil || open.contains { !$0.isPinned })
     }
 
     private func closeOne() {
