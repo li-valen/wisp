@@ -50,7 +50,7 @@ enum MathSymbols {
 
     /// Characters that people type instead of a command, and those the typesetter would set badly.
     static let characters: [Character: String] = [
-        "*": #"\ast"#, "·": #"\cdot"#, "…": #"\ldots"#, "⋯": #"\cdots"#, "−": "-", "–": "-", "’": #"\prime"#, "′": #"\prime"#,
+        "*": #"\ast"#, "#": "\\#", "%": "\\%", "·": #"\cdot"#, "…": #"\ldots"#, "⋯": #"\cdots"#, "−": "-", "–": "-", "’": #"\prime"#, "′": #"\prime"#,
         "⟨": #"\langle"#, "⟩": #"\rangle"#, "‖": #"\|"#, "∣": #"\mid"#, "∗": #"\ast"#, "⊲": #"\triangleleft"#, "⊴": #"\trianglelefteq"#,
         "⊵": #"\trianglerighteq"#, "⊳": #"\triangleright"#, "≔": #"\coloneqq"#, "□": #"\square"#, "∎": #"\qed"#, "⇝": #"\leadsto"#,
     ]

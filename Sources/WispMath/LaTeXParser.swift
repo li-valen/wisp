@@ -13,7 +13,7 @@ struct LaTeXParser {
         guard source.utf8.count <= maxLength else { throw LaTeXError("too long") }
         var parser = LaTeXParser(tokens: LaTeXLexer.tokens(in: source))
         let table = try parser.rows()
-        guard parser.next == nil else { throw LaTeXError("unexpected \(parser.tokens[parser.position])") }
+        guard parser.next == nil, table.rules.isEmpty else { throw LaTeXError("unexpected \(parser.next.map { "\($0)" } ?? "line")") }
         guard table.rows.count <= 1 else { return [.table(LaTeXTable(name: "aligned", alignments: [], bars: [:], rules: [], rows: table.rows))] }
         return Array((table.rows.first ?? []).joined(separator: [.mark]))
     }

@@ -106,13 +106,13 @@ final class LaTeXParserTests: XCTestCase {
     private func lead(_ source: String) throws -> String? {
         let nodes = try LaTeXParser.parse(source)
         guard let index = MathRelations.main(in: nodes) else { return nil }
-        return try LaTeXWriter().write(Array(nodes[..<index]))
+        return LaTeXWriter().write(Array(nodes[..<index]))
     }
 
     func testTheMainRelationIsFound() throws {
         XCTAssertEqual(try lead("Tv = Sv = 0"), "Tv")
         XCTAssertEqual(try lead("= 0"), "")
-        XCTAssertEqual(try lead(#"\{ v : Tv = 0 \} = \ker T"#), #"\{ v:Tv=0\} "#, "a relation inside braces does not count")
+        XCTAssertEqual(try lead(#"\{ v : Tv = 0 \} = \ker T"#), #"\{ v:Tv=0\}"#, "a relation inside braces does not count")
         XCTAssertEqual(try lead(#"v \in V \implies Tv = 0"#), #"v\in V"#, "an implication binds loosest")
         XCTAssertEqual(try lead(#"\implies (T - \lambda) v = 0"#), #"\implies (T-\lambda )v"#, "a leading implication only connects lines")
         XCTAssertEqual(try lead(#"x \in U \subseteq V"#), #"x\in U"#)
@@ -124,6 +124,6 @@ final class LaTeXParserTests: XCTestCase {
 
     func testLongLinesBreakAtFurtherRelationsOfTheSameStrength() throws {
         let nodes = try LaTeXParser.parse(#"a = b = c \in d = e"#)
-        XCTAssertEqual(try MathRelations.split(nodes).tail.map { try LaTeXWriter().write($0) }, ["=b", #"=c\in d"#, "=e"])
+        XCTAssertEqual(MathRelations.split(nodes).tail.map { LaTeXWriter().write($0) }, ["=b", #"=c\in d"#, "=e"])
     }
 }
