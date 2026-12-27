@@ -17,6 +17,8 @@ struct MarkShape {
     let label: String
     /// True when a label reads best on the side the arrow comes from.
     let away: CGVector?
+    /// True for a mark that runs through dense text, where a finer pen hides less.
+    let isFine: Bool
 
     static let pinRadius: CGFloat = 12.5
     static let pinReach: CGFloat = 23
@@ -29,7 +31,9 @@ struct MarkShape {
         }
         switch command {
         case let .circle(around, label, _): self = Self.ring(rect(around), index, label)
-        case let .box(around, label, _): self = Self.box(ground.fitted(rect(around)), index, label)
+        case let .box(around, label, _):
+            let isFine = ground.isCrowded(rect(around))
+            self = Self.box(ground.fitted(rect(around), isFine: isFine), isFine: isFine, index, label)
         case let .arrow(from, to, label, _): self = Self.arrow(point(from), point(to), index, label)
         case let .underline(at, width, label, _):
             let width = width * scale.width
@@ -41,7 +45,8 @@ struct MarkShape {
     }
 
     private init(
-        _ kind: Kind, _ index: Int, _ label: String, routes: [[CGPoint]], anchor: CGRect, zones: [CGRect], away: CGVector? = nil
+        _ kind: Kind, _ index: Int, _ label: String, routes: [[CGPoint]], anchor: CGRect, zones: [CGRect], away: CGVector? = nil,
+        isFine: Bool = false
     ) {
         self.kind = kind
         self.index = index
@@ -50,6 +55,7 @@ struct MarkShape {
         self.anchor = anchor
         self.zones = zones
         self.away = away
+        self.isFine = isFine
     }
 
     /// A loop that keeps clear of the corners without running far past the sides of a wide element.
@@ -70,10 +76,10 @@ struct MarkShape {
     }
 
     /// `frame` is where the line runs.
-    private static func box(_ frame: CGRect, _ index: Int, _ label: String) -> MarkShape {
+    private static func box(_ frame: CGRect, isFine: Bool, _ index: Int, _ label: String) -> MarkShape {
         let route = NodeShape.rounded(radius: 9).path(in: frame).corners
         let outer = frame.insetBy(dx: -4, dy: -4)
-        return MarkShape(.loop, index, label, routes: [route], anchor: outer, zones: [outer])
+        return MarkShape(.loop, index, label, routes: [route], anchor: outer, zones: [outer], isFine: isFine)
     }
 
     /// Bows a little, so that it reads as drawn by hand and not as part of the app under it.
@@ -100,7 +106,7 @@ struct MarkShape {
             let part = CGFloat(step) / 12
             return CGPoint(x: at.x - 2 + (width + 4) * part, y: at.y + 1 - sin(part * .pi) * 1.4 - part)
         }
-        let words = CGRect(x: at.x - 4, y: at.y - 24, width: width + 8, height: 30)
+        let words = CGRect(x: at.x - 4, y: at.y - 24, width: width + 8, height: 28.5)
         return MarkShape(.line, index, label, routes: [route], anchor: words, zones: [words])
     }
 

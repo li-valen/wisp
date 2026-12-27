@@ -44,8 +44,9 @@ private struct Ring {
     private static let nodeGap: CGFloat = 12
     private static let lineGap: CGFloat = 7
     private static let shortestLine: CGFloat = 28
-    /// From a line to the nearest corner of its label.
-    private static let labelAir: CGFloat = 9
+    /// From a line to the nearest corner of the words, which fill the middle of the frame of their label.
+    private static let labelAir: CGFloat = 10
+    private static let wordsInset: CGFloat = 0.2
     private static let slides = 6
 
     let nodes: [SizedNode]
@@ -163,15 +164,15 @@ private extension Ring {
         }
     }
 
-    /// Slides a label toward its line until the nearest corner is as far away as it should be. It can never slide too far,
-    /// since no step is longer than the room that is left.
+    /// Slides a label toward its line until the nearest corner of its words is as far away as it should be. It can never slide
+    /// too far, since no step is longer than the room that is left.
     func near(_ line: [CGPoint], at point: CGPoint, along normal: CGVector, _ label: SizedLabel) -> LaidOutBoard.Label {
         func placed(_ distance: CGFloat) -> LaidOutBoard.Label {
             label.label(centeredAt: CGPoint(x: point.x + normal.dx * distance, y: point.y + normal.dy * distance))
         }
         let start = abs(normal.dx) * label.size.width / 2 + abs(normal.dy) * label.size.height / 2 + Self.labelAir
         let distance = (0 ..< Self.slides).reduce(start) { distance, _ in
-            let frame = placed(distance).frame
+            let frame = placed(distance).frame.insetBy(dx: 0, dy: label.size.height * Self.wordsInset)
             let air = zip(line, line.dropFirst()).map { frame.distance(toLineFrom: $0, to: $1) }.min() ?? Self.labelAir
             return distance - (air - Self.labelAir)
         }

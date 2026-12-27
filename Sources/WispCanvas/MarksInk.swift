@@ -24,7 +24,9 @@ struct MarkSheet: InkSource {
     func elements(_: CanvasTheme) -> [InkElement] {
         let shapes = shapes
         let ink = MarkInk()
-        return shapes.map(ink.mark) + MarkLabels(bounds: bounds, texture: texture).placed(shapes).map(ink.tag)
+        let owners = Dictionary(shapes.map { ($0.index, $0) }, uniquingKeysWith: { first, _ in first })
+        let tags = MarkLabels(bounds: bounds, texture: texture).placed(shapes)
+        return shapes.map(ink.mark) + tags.compactMap { tag in owners[tag.index].map { ink.tag(tag, of: $0) } }
     }
 }
 
@@ -33,6 +35,9 @@ private struct MarkInk {
     private static let weight: CGFloat = 3.8
     private static let edge: CGFloat = 2.4
     private static let rim: CGFloat = 5
+    private static let fineWeight: CGFloat = 2.8
+    private static let fineRim: CGFloat = 3.6
+    private static let leaderWeight: CGFloat = 1.8
     private let core = CanvasTheme.brandCoral
     private let plum = CanvasTheme.brandPlum
     private let cream = CanvasTheme.brandCream
@@ -42,8 +47,11 @@ private struct MarkInk {
         let parts: [InkElement.Part]
         switch shape.kind {
         case .loop:
-            let pen = InkPen(weight: Self.weight, wobble: 1.5, entry: 0.4, exit: 0.3, taper: 26)
-            parts = cased([(.loop(shape.routes[0], pen: pen, overshoot: 26, drift: 4, seed: seed), 0 ... 1)])
+            let isFine = shape.isFine
+            let pen = InkPen(weight: isFine ? Self.fineWeight : Self.weight, wobble: isFine ? 0.7 : 1.5, entry: 0.4, exit: 0.3, taper: 26)
+            // In dense text the end lies along the start, and not across the row above.
+            let loop = InkStroke.loop(shape.routes[0], pen: pen, overshoot: isFine ? 14 : 26, drift: isFine ? 0.5 : 4, seed: seed)
+            parts = cased([(loop, 0 ... 1)], rim: isFine ? Self.fineRim : Self.rim)
         case .line:
             let pen = InkPen(weight: Self.weight, wobble: 0.6, entry: 0.6, exit: 0.35, taper: 22)
             parts = cased([(.line(shape.routes[0], pen: pen, seed: seed), 0 ... 1)])
@@ -57,20 +65,34 @@ private struct MarkInk {
         return InkElement(key: .mark(shape.index), frame: shape.anchor, settles: isPin, parts: parts)
     }
 
-    func tag(_ tag: MarkTag) -> InkElement {
+    /// The rim comes first, so that the slip has an edge on a dark screen too.
+    func tag(_ tag: MarkTag, of shape: MarkShape) -> InkElement {
         let path = NodeShape.rounded(radius: 9).path(in: tag.frame)
         var down = CGAffineTransform(translationX: 1.5, y: 2.5)
         let pen = InkPen(weight: 1.6, wobble: 0.7, entry: 0.6, exit: 0.4)
         let outline = InkStroke.loop(path.corners, pen: pen, seed: inkSeed("tag\(tag.index)"))
         let origin = CGPoint(x: tag.frame.minX + MarkLabels.padding.width, y: tag.frame.minY + MarkLabels.padding.height)
-        let leader = tag.leader.map { leader -> [InkElement.Part] in
-            let pen = InkPen(weight: 1.8, wobble: 0.8, entry: 0.7, exit: 0.9)
-            return cased([(.line([leader.from, leader.to], pen: pen, seed: inkSeed("leader\(tag.index)")), 0 ... 0.7)])
-        }
-        return InkElement(key: .tag(tag.index), frame: tag.frame, settles: true, parts: (leader ?? []) + [
-            .fill(path.copy(using: &down) ?? path, plum.opacity(0.5)), .fill(path, cream), .pen(outline, plum),
+        let leader = tag.leader.map { self.leader(from: $0.from, to: $0.to, of: shape) } ?? []
+        return InkElement(key: .tag(tag.index), frame: tag.frame, settles: true, parts: leader + [
+            .pen(outline.widened(by: 3), cream), .fill(path.copy(using: &down) ?? path, plum.opacity(0.5)), .fill(path, cream), .pen(outline, plum),
             .text(tag.text, at: origin, scale: 1, plum),
         ])
+    }
+
+    /// The thin line from a mark to its label. It starts on the outer edge of the ink of the mark, and its rim starts further
+    /// out, so that it cuts nothing.
+    private func leader(from start: CGPoint, to end: CGPoint, of shape: MarkShape) -> [InkElement.Part] {
+        let pen = InkPen(weight: Self.leaderWeight, wobble: 0.8, entry: 0.8, exit: 0.9)
+        let isPin = if case .pin = shape.kind { true } else { false }
+        let inkEdge = isPin ? 0.9 : ((shape.isFine ? Self.fineWeight : Self.weight) + Self.edge) / 2
+        let length = start.distance(to: end)
+        func stroke(from distance: CGFloat) -> InkStroke {
+            .line([start.moved(toward: end, by: min(distance / max(length, 0.001), 0.8)), end], pen: pen, seed: inkSeed("leader\(shape.index)"))
+        }
+        let (rim, line) = (stroke(from: inkEdge + (Self.leaderWeight + Self.rim) / 2), stroke(from: inkEdge + Self.leaderWeight / 2))
+        return [(rim, Self.rim, cream.opacity(0.92)), (line, Self.edge, plum), (line, 0, core)].map { stroke, extra, color in
+            .pen(stroke.widened(by: extra), color, during: 0 ... 0.7)
+        }
     }
 
     private func arrow(_ route: [CGPoint], seed: UInt64) -> [(InkStroke, ClosedRange<CGFloat>)] {
@@ -98,8 +120,8 @@ private struct MarkInk {
     }
 
     /// All the rims first and all the cores last, so that strokes that meet become one.
-    private func cased(_ strokes: [(stroke: InkStroke, window: ClosedRange<CGFloat>)]) -> [InkElement.Part] {
-        [(Self.rim, cream.opacity(0.92)), (Self.edge, plum), (0, core)].flatMap { extra, color in
+    private func cased(_ strokes: [(stroke: InkStroke, window: ClosedRange<CGFloat>)], rim: CGFloat = rim) -> [InkElement.Part] {
+        [(rim, cream.opacity(0.92)), (Self.edge, plum), (0, core)].flatMap { extra, color in
             strokes.map { .pen($0.stroke.widened(by: extra), color, during: $0.window) }
         }
     }

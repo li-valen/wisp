@@ -9,21 +9,34 @@ struct MarkGround {
 
     /// How far outside an element its box runs, when nothing speaks against it.
     private static let boxAir: CGFloat = 5
-    /// How wide a line is with its rim.
+    /// How wide a line is with its rim, and a fine one.
     private static let lineWidth: CGFloat = 8
+    private static let fineWidth: CGFloat = 6
+    /// Text this near a box is hidden by its pen, and this many edges are more than an icon or a border.
+    private static let crowdedReach: CGFloat = 6
+    private static let crowdedEdges: CGFloat = 60
     private static let pinGap: CGFloat = 8
 
     // MARK: Boxes and lines
 
     /// The box around an element, with each side in the emptiest place near it.
-    func fitted(_ rect: CGRect) -> CGRect {
-        let half = Self.lineWidth / 2
+    func fitted(_ rect: CGRect, isFine: Bool = false) -> CGRect {
+        let half = (isFine ? Self.fineWidth : Self.lineWidth) / 2
         func air(_ band: (CGFloat) -> CGRect) -> CGFloat { quietest(-3 ... 9, near: Self.boxAir, band) }
         let left = air { CGRect(x: rect.minX - $0 - half, y: rect.minY, width: half * 2, height: rect.height) }
         let right = air { CGRect(x: rect.maxX + $0 - half, y: rect.minY, width: half * 2, height: rect.height) }
         let top = air { CGRect(x: rect.minX, y: rect.minY - $0 - half, width: rect.width, height: half * 2) }
         let bottom = air { CGRect(x: rect.minX, y: rect.maxY + $0 - half, width: rect.width, height: half * 2) }
         return CGRect(x: rect.minX - left, y: rect.minY - top, width: rect.width + left + right, height: rect.height + top + bottom)
+    }
+
+    /// Whether there is text right along the box that would go around an element.
+    func isCrowded(_ rect: CGRect) -> Bool {
+        guard let texture else { return false }
+        let (line, reach) = (fitted(rect), Self.crowdedReach)
+        let bands = [line.minY, line.maxY].map { CGRect(x: line.minX, y: $0 - reach, width: line.width, height: reach * 2) }
+            + [line.minX, line.maxX].map { CGRect(x: $0 - reach, y: line.minY, width: reach * 2, height: line.height) }
+        return bands.map(texture.edges).reduce(0, +) > Self.crowdedEdges
     }
 
     /// Where a line under some words starts, between them and whatever comes below.

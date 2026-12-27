@@ -10,14 +10,13 @@ struct InkElement: Sendable {
         /// `guess` is the dotted line that stands in for an edge until it arrives.
         case edge(Board.Edge.ID), head(Board.Edge.ID), guess(Board.Edge.ID), node(String), outline(String), tick(String)
         case bar(String), dot(Int)
-        case mark(Int), tag(Int), leader(Int)
+        case mark(Int), tag(Int)
 
         /// The element that this one arrives with, such as the line of an arrowhead.
         var companion: Key? {
             switch self {
             case let .head(id): return .edge(id)
             case let .outline(id): return .node(id)
-            case let .leader(index): return .tag(index)
             default: return nil
             }
         }
