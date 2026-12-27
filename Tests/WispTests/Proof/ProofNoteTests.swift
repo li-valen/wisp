@@ -10,12 +10,12 @@ final class ProofNoteTests: XCTestCase {
         let open = named.reduce(opened) { $0.answered($1, at: start) }
         let words: [ProofRequest: String] = [
             .start: "Check my proof", .next: "Next gap", .changed: "I fixed it", .again: "Look again", .why: "Why is that a gap?",
-            .fix: "How do I fix it?",
+            .fix: "How do I fix it?", .show: "Where was the gap?",
         ]
         return try XCTUnwrap(ProofCheck.following(open, question: try XCTUnwrap(words[request]), at: start))
     }
 
-    private static let all: [ProofRequest] = [.start, .next, .changed, .again, .why, .fix]
+    private static let all: [ProofRequest] = [.start, .next, .changed, .again, .why, .fix, .show]
 
     func testNoNoteIsLongerThanAHundredAndFiftyWords() throws {
         for request in Self.all {
@@ -62,6 +62,13 @@ final class ProofNoteTests: XCTestCase {
         for (isDrawing, mark) in [(true, "@underline"), (false, "@point")] {
             let rules = ProofNote.rules(for: .why, isDrawing: isDrawing)
             XCTAssertTrue(rules.contains(mark) && rules.contains("no other gaps") && !rules.contains("Then find"), rules)
+        }
+    }
+
+    func testSeeingTheGapAgainMarksThatOneOnly() {
+        for (isDrawing, mark) in [(true, "@underline"), (false, "@point")] {
+            let rules = ProofNote.rules(for: .show, isDrawing: isDrawing)
+            XCTAssertTrue(rules.contains(mark) && rules.contains("look for no other gap") && !rules.contains("Then find"), rules)
         }
     }
 

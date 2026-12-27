@@ -14,6 +14,8 @@ public enum ProofRequest: Equatable, Sendable {
     case why
     /// How to close the last gap.
     case fix
+    /// Where the last gap is, because its mark is gone.
+    case show
 }
 
 /// Tells from its words whether a question asks to check a proof. The words are English, like those of `BoardQuestion`.
@@ -31,6 +33,14 @@ public enum ProofWords {
 
     /// Whether it mentions a proof, and not only "my work" or "this solution", which can be anything on the screen.
     public static func namesProof(_ question: String) -> Bool { ProofStart.naming.matches(plain(question)) }
+
+    /// Whether the proof in question is one that Wisp drew: "the proof on the board", or "this proof" with the pointer on a board. Only for
+    /// when a board is open. "My proof" is always the person's, because the pointer may just rest on a board.
+    public static func meansBoard(_ question: String, isPointingAtOne: Bool) -> Bool {
+        let text = plain(question)
+        guard !ProofStart.owned.matches(text) else { return false }
+        return ProofStart.onBoard.matches(text) || (isPointingAtOne && ProofStart.pointedAt.matches(text))
+    }
 
     /// The words in small letters with one space between them. Commas and ends of sentences are words of their own, "," and ".".
     /// Apostrophes go without a space, so "what's" and "whats" are one word however they were typed or recognized.
@@ -52,6 +62,9 @@ public enum ProofWords {
 /// Patterns for a question that asks for a check by itself.
 enum ProofStart {
     static let naming = WordPattern("\\b(?:\(proofs)|prove[dn]?)\\b")
+    static let owned = WordPattern("\\b\(own)\(kind) \(checkable)\\b")
+    static let onBoard = WordPattern("\\b(?:the|this|that|your) boards?\\b")
+    static let pointedAt = WordPattern("\\b(?:this|that|these|those)\(kind) \(checkable)\\b")
     static let patterns = [
         "(?<!\(notAsked))\\b(?:check|recheck|verify|proofread|review|look over|look through|read over|read through)(?: over| through)? "
             + "(?:\(named)(?! with me\\b)|(?<!read over |read through )\(vague)\(end))",
@@ -80,6 +93,7 @@ enum ProofStart {
         + "|readers?)\\b)"
 
     private static let own = "(?:my|our|his|her|their)"
+    private static let checkable = "(?:proof|argument|solution|derivation|work)s?"
     private static let any = "(?:\(own)|this|that|these|those|the)"
     /// "linear algebra" in "my linear algebra proof", but not "box for" in "the box for work".
     private static let kind = "(?: (?!(?:for|to|in|at|of|on|from|with|and|or|if|is|that|about|after|before|by|next)\\b)\\w+){0,2}"

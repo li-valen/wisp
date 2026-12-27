@@ -42,7 +42,7 @@ public struct ProofCheck: Equatable, Sendable {
     /// The check with the answer to its question.
     public func answered(_ words: String, at now: ContinuousClock.Instant) -> ProofCheck {
         let short = words.count > Self.longestNamed ? words.prefix(Self.longestNamed) + "\u{2026}" : words[...]
-        let isGap = request != .fix && request != .why
+        let isGap = ![.fix, .why, .show].contains(request)
         return ProofCheck(
             request: request, named: isGap ? (named + [String(short)]).suffix(Self.mostNamed) : named, isAboutProof: isAboutProof, app: app,
             isAnswered: true, usedAt: now

@@ -12,7 +12,7 @@ enum ProofNote {
 
     // MARK: - The rules
 
-    /// At most 150 words. They agree with the math chapter of the system prompt: a hint first, the solution only when asked for.
+    /// At most 150 words. Whoever has a proof checked wants to finish it alone, so there is a hint first and the solution only when asked for.
     /// Every one has a way out, because words like "how do I fix it" can be about something else after all.
     static func rules(for request: ProofRequest, isDrawing: Bool) -> String {
         let mark = isDrawing ? "Mark it with @underline or @box, labeled \"gap\"" : "Point at it with @point, labeled \"gap\""
@@ -23,6 +23,7 @@ enum ProofNote {
         case .again: return search(again, mark)
         case .why: return reason(mark)
         case .fix: return hint
+        case .show: return reminder(mark)
         }
     }
 
@@ -62,6 +63,15 @@ enum ProofNote {
     The person asks how to close the last gap you named in their proof. If the question is about something else, just answer it.
     Give one hint in one or two sentences, then stop. No corrected line and no full repair, unless they ask for the whole repair.
     """
+
+    /// The mark went when the person scrolled or changed to another app.
+    private static func reminder(_ mark: String) -> String {
+        """
+        The person wants to see the last gap you named in their proof once more. If the question is about something else, just answer it.
+        \(mark) again, where that step is now, and say in one sentence what is missing there. Then stop, and look for no other gap. If that \
+        step isn't in the picture, say so.
+        """
+    }
 
     // MARK: - The selection
 

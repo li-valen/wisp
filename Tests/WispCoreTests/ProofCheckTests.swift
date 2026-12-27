@@ -30,6 +30,16 @@ final class ProofCheckTests: XCTestCase {
         XCTAssertEqual(check("Next gap", after: why)?.request, .next, "The check is still open")
     }
 
+    /// The person looked something up, and the mark is gone. That names nothing new, and nothing starts over.
+    func testSeeingTheGapAgainKeepsWhatWasNamed() throws {
+        let open = ["Zero is left out.", "A basis is missing."].reduce(try XCTUnwrap(check("Check my proof"))) { $0.answered($1, at: start) }
+        let seen = try XCTUnwrap(check("Where's the gap?", after: open, inApp: 2))
+        XCTAssertEqual(seen.request, .show)
+        XCTAssertEqual(seen.answered("Here, in line two.", at: start).named, ["Zero is left out.", "A basis is missing."])
+        XCTAssertEqual(check("Where's the gap?")?.request, .start)
+        XCTAssertEqual(check("Where's the gap?", after: try XCTUnwrap(check("Check my proof")))?.request, .start, "Nothing was named yet")
+    }
+
     /// The network was gone, or Claude had too much to do. Nothing was named, and nobody changed the proof.
     func testAfterACheckThatFailedItStartsAnew() throws {
         let failed = try XCTUnwrap(check("Check my proof"))

@@ -20,11 +20,11 @@ enum ProofFollowUp {
     private static let phrases: [(request: ProofRequest, pattern: WordPattern, isVague: Bool)] = [
         (.changed, whole(changed), false), (.again, whole(again), false), (.again, whole(doubt), true), (.fix, whole(fixTheGap), false),
         (.fix, whole(fix), true), (.next, whole(nextGap), false), (.next, whole(next), true), (.why, whole(whyAGap), false),
-        (.why, whole(why), true),
+        (.why, whole(why), true), (.show, whole(seen), false),
     ]
     private static func whole(_ words: String) -> WordPattern { WordPattern("\\b(?:\(words))\\b") }
 
-    private static let known = "(?:\([changed, again, doubt, fixTheGap, fix, nextGap, next, whyAGap, why, filler].joined(separator: "|"))) "
+    private static let known = "(?:\([changed, again, doubt, fixTheGap, fix, nextGap, next, whyAGap, why, seen, filler].joined(separator: "|"))) "
     private static let onlyKnown = WordPattern("^(?:\(known))+$")
     private static let endingInAgain = WordPattern("(?<!\(notAsked))\\b(?:\(again)) (?:\(known))*$")
     /// "How do I check it" is not asked of Claude.
@@ -84,6 +84,12 @@ enum ProofFollowUp {
         "why (?:does|doesnt) \(sameOne)(?: not)? (?:work|matter)", "why(?: not| is that)?", "how (?:so|come)",
         "what do you mean(?: by (?:it|this|that))?", "what does that mean", "i (?:dont|do not) (?:get|understand|see)(?: (?:why|\(it)))?",
         "explain(?: \(sameOne))?", "whats (?:wrong|missing)(?: with (?:it|this|that))?",
+    ].joined(separator: "|")
+
+    /// The mark is gone, because the person scrolled or looked something up. "Find the gap" and "where is the first gap" start anew.
+    private static let seen = [
+        "(?:wheres|where is|where was|show me|show|point at|point to) (?:the|that|this)(?: last| same)? (?:gap|hole)(?: again| once more)?",
+        "(?:mark|underline) (?:it|that|this|(?:the|that|this)(?: last| same)? (?:gap|hole))(?: again| once more)?",
     ].joined(separator: "|")
 
     /// Words around a follow-up that change nothing.

@@ -132,6 +132,20 @@ final class ProofWordsTests: XCTestCase {
         ] { XCTAssertFalse(ProofWords.namesProof(question), question) }
     }
 
+    /// Wisp drew it, so it is not the person's to be checked, and no picture shows it.
+    func testAProofOnABoardOfWisp() {
+        for question in ["Is the proof on this board right?", "Is the proof on the board complete?", "Check the argument on that board"] {
+            for isPointing in [true, false] { XCTAssertTrue(ProofWords.meansBoard(question, isPointingAtOne: isPointing), question) }
+        }
+        for question in ["Is this proof complete?", "Does that argument hold?", "Is this solution right?", "Check this induction proof"] {
+            XCTAssertTrue(ProofWords.meansBoard(question, isPointingAtOne: true), question)
+            XCTAssertFalse(ProofWords.meansBoard(question, isPointingAtOne: false), question)
+        }
+        for question in ["Check my proof", "Is my proof on the board right?", "Check the proof on the whiteboard", "Find the gap", "Next gap"] {
+            XCTAssertFalse(ProofWords.meansBoard(question, isPointingAtOne: true), question)
+        }
+    }
+
     private static let followUps: [(String, ProofRequest)] = [
         ("Next gap", .next), ("next one", .next), ("Anything else?", .next), ("Okay, what's the next gap?", .next),
         ("Is there anything else wrong?", .next), ("Any other gaps?", .next), ("Go on", .next),
@@ -161,9 +175,15 @@ final class ProofWordsTests: XCTestCase {
         ("Why is that a gap?", .why), ("Why doesn't that follow?", .why), ("Why?", .why), ("What do you mean?", .why),
         ("I don't get it", .why),
         ("Why does this step not follow?", .why), ("Okay, but why is that wrong?", .why), ("I don't see the problem", .why),
+        ("Show me the gap again", .show), ("Can you mark it again?", .show), ("Where was the gap?", .show), ("Okay, show me the last gap", .show),
     ]
 
     func testFollowUpsOnlyCountWhileACheckIsOpen() {
+        // By itself this asks for a check.
+        XCTAssertEqual(ProofWords.request(in: "Where's the gap?", isOpen: true), .show)
+        for question in ["Find the gap", "Where's the first gap?"] {
+            XCTAssertEqual(ProofWords.request(in: question, isOpen: true), .start, question)
+        }
         for (question, request) in Self.followUps {
             XCTAssertEqual(ProofWords.request(in: question, isOpen: true), request, question)
             XCTAssertNil(ProofWords.request(in: question.replacing("my proof", with: "it"), isOpen: false), question)
