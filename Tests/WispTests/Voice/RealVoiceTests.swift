@@ -100,6 +100,32 @@ final class RealVoiceTests: XCTestCase {
         try write(sound, "interrupted.wav")
     }
 
+    /// How long it is silent when the macOS voice has to take over in the middle of an answer.
+    func testTakeover() async throws {
+        let rig = try await VoiceRig.ready()
+        defer { rig.remove() }
+        rig.voice.when("Then choose Export.", .fail)
+        let speaker = Speaker(natural: rig.natural) { SilentSynthesizer() }
+        speaker.prepare()
+        try await Task.sleep(for: .seconds(1))
+        let firstSound = expectation(description: "the macOS voice is heard")
+        nonisolated(unsafe) var heard = ContinuousClock.now
+        SilentSynthesizer.onFirstSound = { _ in
+            heard = .now
+            firstSound.fulfill()
+        }
+        defer { SilentSynthesizer.onFirstSound = nil }
+        speaker.expectAnswer(to: "How do I export this?")
+        speaker.enqueue("Open the File menu.")
+        speaker.enqueue("Then choose Export.")
+        try await until("the first is made") { rig.output.waiting.count == 1 && rig.voice.said.count == 2 }
+        try await Task.sleep(for: .milliseconds(200))
+        let ended = clock.now
+        rig.output.finishAll()
+        await fulfillment(of: [firstSound], timeout: 5)
+        print("REAL takeover:", Self.ms(ended.duration(to: heard)), "from the end of the natural voice to the macOS voice, plus the pause between sentences")
+    }
+
     /// Hundreds of sentences in a row, for crashes, failures and memory that grows. Nothing is played or recorded.
     func testEndurance() async throws {
         let voice = KokoroVoice(folder: root.appending(path: "voice"))
