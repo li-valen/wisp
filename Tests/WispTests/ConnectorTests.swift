@@ -21,12 +21,10 @@ final class ConnectorTests: PlanTestCase {
     }
 
     private static let savedKey = "sk-ant-test"
-    private static let suite = "com.valen.wisp.tests"
 
+    /// Settings in the test's own folder instead of the user's preferences.
     private func defaults() throws -> UserDefaults {
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: Self.suite))
-        defaults.removePersistentDomain(forName: Self.suite)
-        return defaults
+        try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path))
     }
 
     private func connector(_ vault: Vault, defaults: UserDefaults, command: String? = nil) throws -> Connector {
@@ -59,10 +57,6 @@ final class ConnectorTests: PlanTestCase {
 
     override func setUp() async throws {
         StubAPI.reset()
-    }
-
-    override func tearDown() async throws {
-        UserDefaults.standard.removePersistentDomain(forName: Self.suite)
     }
 
     // MARK: Choosing
