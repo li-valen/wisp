@@ -11,6 +11,9 @@ struct BoardInk {
     /// How far the highlight reaches past the node that the voice is at. Less than the margin of the sheet and than the
     /// air between nodes, and lines stop at its edge.
     static let haloReach: CGFloat = 7
+    private static let shortestSwash: CGFloat = 48
+    /// From the line of the title to its underline, which stays 3 points clear of the longest descender.
+    private static let swashDrop: CGFloat = 3.5
 
     let board: LaidOutBoard
     let theme: CanvasTheme
@@ -22,7 +25,7 @@ struct BoardInk {
         let focused = board.nodes.first { $0.id == board.focusedID }
         let under = [title].compactMap { $0 } + board.groups.enumerated().map { group($1, index: $0) } + [focused.map(focusWash)].compactMap { $0 }
         let cards = board.columns.enumerated().flatMap { column($1, index: $0) }
-        let shapes = board.nodes.map(node) + [focused.map(focusRing)].compactMap { $0 }
+        let shapes = board.nodes.flatMap(node) + [focused.map(focusRing)].compactMap { $0 }
         // Arrowheads lie on top, since one that meets a slanted border would lose half of itself under the node.
         return under + cards + chart + axis + lines + ticks + shapes + board.edges.compactMap(arrowhead)
     }
@@ -38,8 +41,8 @@ struct BoardInk {
         // The layout gives the title a line of a set height, which is lower than usual on a very small board.
         let scale = min(1, label.frame.height / BoardLayout.titleHeight)
         let text = InkText(label.text, type: .title, width: label.frame.width / scale, height: label.frame.height / scale)
-        let base = label.frame.minY + text.size.height * scale + 1.5 * scale
-        let length = min(max(text.size.width * 0.34, 48), 108) * scale
+        let base = label.frame.minY + (text.size.height + Self.swashDrop) * scale
+        let length = min(swashLength(label.text), text.size.width) * scale
         let swash = InkStroke.line(
             [CGPoint(x: label.frame.minX + 1, y: base + 1.4), CGPoint(x: label.frame.minX + length, y: base - 1)],
             pen: InkPen(weight: 4.6 * scale, wobble: 0.9, entry: 0.75, exit: 0.3, taper: 26), seed: inkSeed(label.text)
@@ -47,6 +50,15 @@ struct BoardInk {
         return InkElement(key: .title, frame: label.frame, parts: [
             .text(text, at: label.frame.origin, scale: scale, theme.ink), .pen(swash, theme.accent, during: 0.2 ... 1),
         ])
+    }
+
+    /// The underline ends where a word does: the first one, or the second when the first is very short.
+    private func swashLength(_ title: String) -> CGFloat {
+        let words = title.split(separator: " ")
+        let ends = [1, 2].map { count in
+            InkTextSizes.shared.size(of: words.prefix(count).joined(separator: " "), in: .title, width: .greatestFiniteMagnitude).width
+        }
+        return ends[0] < Self.shortestSwash ? ends[1] : ends[0]
     }
 
     private func group(_ group: LaidOutBoard.Group, index: Int) -> InkElement {
@@ -61,7 +73,9 @@ struct BoardInk {
 
     // MARK: Nodes
 
-    private func node(_ node: Node) -> InkElement {
+    /// A shape with its words, and the outline. While the node has the highlight, the coral ring is its outline. The plain one
+    /// is an element of its own, so that it gives way to the ring on a node that is there already, and never comes with it.
+    private func node(_ node: Node) -> [InkElement] {
         let (style, scale) = (theme.node(node.kind), board.scale)
         let path = node.shape.path(in: node.frame)
         // The marker sits a touch off the outline, as if it was put down first and inked after.
@@ -69,11 +83,15 @@ struct BoardInk {
         let fill = path.copy(using: &slip) ?? path
         let outline = InkStroke.loop(path.corners, pen: pen(style.weight, entry: 0.55, exit: 0.35, taper: 9), seed: inkSeed(node.id))
         let text = LaidOutBoard.Label(text: node.text, frame: node.textFrame)
-        return InkElement(
+        let shape = InkElement(
             key: .node(node.id), frame: node.frame, settles: true,
-            parts: [.fill(fill, style.fill), .pen(outline, style.outline, during: 0 ... 0.9)] + detail(of: node, style)
+            parts: [.fill(fill, style.fill)] + detail(of: node, style)
                 + [.label(text, .node(node.kind), scale: scale, color: style.text, isCentered: true)]
         )
+        guard node.id != board.focusedID else { return [shape] }
+        return [shape, InkElement(
+            key: .outline(node.id), frame: node.frame, settles: true, host: .node(node.id), parts: [.pen(outline, style.outline, during: 0 ... 0.9)]
+        )]
     }
 
     /// The final answer is boxed twice, and data has the rim of a drum.
@@ -112,7 +130,7 @@ struct BoardInk {
     /// A highlighter behind the node that the voice has reached, just as wide on every side.
     private func focusWash(_ node: Node) -> InkElement {
         InkElement(
-            key: .focusWash(node.id), frame: node.frame, host: .node(node.id),
+            key: .focusWash(node.id), frame: node.frame, settles: true, host: .node(node.id),
             parts: halo(of: node.id).map { [.fill($0, theme.accent.opacity(0.34))] } ?? []
         )
     }
@@ -124,6 +142,6 @@ struct BoardInk {
         )
         // Coral on coral would leave the start without an outline.
         let color = node.kind == .start ? theme.node(.start).outline : theme.accent
-        return InkElement(key: .focusRing(node.id), frame: node.frame, host: .node(node.id), parts: [.pen(outline, color)])
+        return InkElement(key: .focusRing(node.id), frame: node.frame, settles: true, host: .node(node.id), parts: [.pen(outline, color)])
     }
 }

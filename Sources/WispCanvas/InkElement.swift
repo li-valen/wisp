@@ -8,9 +8,19 @@ struct InkElement: Sendable {
         case group(String), column(Int), item(Int, Int)
         case focusWash(String), focusRing(String)
         /// `guess` is the dotted line that stands in for an edge until it arrives.
-        case edge(Board.Edge.ID), head(Board.Edge.ID), guess(Board.Edge.ID), node(String), tick(String)
+        case edge(Board.Edge.ID), head(Board.Edge.ID), guess(Board.Edge.ID), node(String), outline(String), tick(String)
         case bar(String), dot(Int)
-        case mark(Int), tag(Int)
+        case mark(Int), tag(Int), leader(Int)
+
+        /// The element that this one arrives with, such as the line of an arrowhead.
+        var companion: Key? {
+            switch self {
+            case let .head(id): return .edge(id)
+            case let .outline(id): return .node(id)
+            case let .leader(index): return .tag(index)
+            default: return nil
+            }
+        }
     }
 
     /// What it is made of, in the order it is drawn.
@@ -78,6 +88,8 @@ extension InkElement {
     /// How far along the arrival is, and how to show it.
     struct Stage {
         var progress: CGFloat = 1
+        /// How far along the element is that this one is part of. A ring swells with its node, and not on a node that is there.
+        var hostProgress: CGFloat?
         var opacity: CGFloat = 1
         /// Nil when the element is where the layout puts it.
         var pose: InkPose?
@@ -97,7 +109,7 @@ extension InkElement {
             context.endTransparencyLayer()
             return
         }
-        place(in: context, progress: progress, pose: stage.pose)
+        place(in: context, progress: stage.hostProgress ?? progress, pose: stage.pose)
         drawParts(in: context, progress: progress, opacity: stage.opacity, pose: stage.pose)
     }
 

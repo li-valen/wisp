@@ -65,13 +65,15 @@ struct InkMotion: Sendable {
         )
     }
 
-    /// When several things arrive together, the ones with words go first and lines follow. An arrowhead goes with its line.
+    /// When several things arrive together, the ones with words go first and lines follow. What belongs to another element, such
+    /// as an arrowhead, comes with it.
     private func waits(for keys: [InkElement.Key]) -> [InkElement.Key: TimeInterval] {
-        let ordered = keys.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element)
+        let ordered = keys.filter { $0.companion == nil }.enumerated()
+            .sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element)
         let waits = ordered.enumerated().map { (key: $1, wait: min(TimeInterval($0) * Self.waitStep, CanvasTheme.longestWait)) }
         let found = Dictionary(waits.map { ($0.key, $0.wait) }, uniquingKeysWith: { first, _ in first })
-        return found.reduce(into: found) { result, item in
-            if case let .head(id) = item.key { result[item.key] = found[.edge(id)] ?? item.value }
+        return keys.reduce(into: found) { result, key in
+            if let companion = key.companion { result[key] = found[companion] ?? 0 }
         }
     }
 
@@ -91,7 +93,10 @@ struct InkMotion: Sendable {
         }
         for element in elements {
             let pose = isFade ? nil : pose(of: element, at: now)
-            element.draw(in: context, .init(progress: progress(of: element.key, at: now), pose: pose, isFade: isFade))
+            let hostProgress = element.host.map { progress(of: $0, at: now) }
+            element.draw(in: context, .init(
+                progress: progress(of: element.key, at: now), hostProgress: hostProgress, pose: pose, isFade: isFade
+            ))
         }
     }
 
