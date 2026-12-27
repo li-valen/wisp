@@ -121,7 +121,11 @@ actor VoiceStore {
         guard try handle.seekToEnd() == file.size else { return false }
         try handle.seek(toOffset: 0)
         var hash = SHA256()
-        while let data = try handle.read(upToCount: Self.hashChunk), !data.isEmpty { hash.update(data: data) }
+        while try autoreleasepool(invoking: {
+            guard let data = try handle.read(upToCount: Self.hashChunk), !data.isEmpty else { return false }
+            hash.update(data: data)
+            return true
+        }) {}
         return hash.finalize().hex == file.sha256
     }
 
