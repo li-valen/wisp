@@ -8,6 +8,7 @@ let package = Package(
     dependencies: [.package(url: "https://github.com/mgriebling/SwiftMath", exact: "1.8.1")],
     targets: [
         .target(name: "WispMath", dependencies: [.product(name: "SwiftMath", package: "SwiftMath")]),
+        .executableTarget(name: "MathShots", dependencies: ["WispMath"]),
         .testTarget(name: "WispMathTests", dependencies: ["WispMath"]),
     ]
 )
