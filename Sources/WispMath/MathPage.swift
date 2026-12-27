@@ -13,10 +13,10 @@ struct MathPage {
         /// Where the column of notes starts when the formulas are short.
         static let notesStart: CGFloat = 0.58
         /// Less height than this under the last line would look like a mistake.
-        static let smallestRest: CGFloat = 0.14
+        static let smallestRest: CGFloat = 0.22
         /// Above and below a line, in em.
         static let rowPadding: CGFloat = 0.34
-        static let largestExtraPadding: CGFloat = 0.6
+        static let largestExtraPadding: CGFloat = 1.6
         static let betweenParts: CGFloat = 0.4
         static let plainSize: CGFloat = 0.72
     }
@@ -191,7 +191,7 @@ extension MathPage {
         let count = CGFloat(arrangement.rows.count)
         let spare = max(0, room - arrangement.height) / count
         let share = min(spare, Metrics.largestExtraPadding * arrangement.attempt.em)
-        let isNearlyFull = (spare - share) * count < size.height * Metrics.smallestRest
+        let isNearlyFull = count == 1 || (spare - share) * count < size.height * Metrics.smallestRest
         let extra = isSettled ? (isNearlyFull ? spare : share) : 0
         var y = top
         return zip(arrangement.rows, 1...).map { box, number in
@@ -206,7 +206,9 @@ extension MathPage {
         let gap = isNarrow && box.note != nil ? min(8, frame.height * 0.08) : 0
         let content = box.contentHeight + (isNarrow ? note.height + gap : 0)
         let top = frame.midY - content / 2
-        let corner = isNarrow ? CGPoint(x: margin, y: top + box.contentHeight + gap) : CGPoint(x: size.width - notesWidth + margin, y: frame.midY - note.height / 2)
+        // Under its own formula, as far to the right as it fits.
+        let left = max(margin, min(box.formulas.map(\.frame.minX).min() ?? margin, size.width - margin - note.width))
+        let corner = isNarrow ? CGPoint(x: left, y: top + box.contentHeight + gap) : CGPoint(x: size.width - notesWidth + margin, y: frame.midY - note.height / 2)
         return LaidOutMathBoard.Row(
             id: id, frame: frame,
             formulas: box.formulas.map { .init(layout: $0.layout, origin: CGPoint(x: $0.origin.x, y: $0.origin.y + top), em: $0.em) },
