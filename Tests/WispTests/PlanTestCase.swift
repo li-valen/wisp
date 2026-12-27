@@ -1,0 +1,105 @@
+import Foundation
+import WispCore
+import XCTest
+@testable import Wisp
+
+/// Runs the client against `Fixtures/fake-claude`, each test in its own folder under `.build`.
+class PlanTestCase: XCTestCase {
+    struct Launch {
+        let pid: pid_t
+        let entry: [String: Any]
+    }
+
+    private(set) var folder = URL(filePath: "/")
+
+    override func setUpWithError() throws {
+        let package = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        folder = package.appending(path: ".build/plan-tests/\(UUID().uuidString)", directoryHint: .notDirectory)
+        try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        let left = try launches().filter { isAlive($0.pid) }
+        left.forEach { kill($0.pid, SIGKILL) }
+        XCTAssertTrue(left.isEmpty, "Processes left behind: \(left.count)")
+        try FileManager.default.removeItem(at: folder)
+    }
+
+    var config: URL { folder.appending(path: "config dir", directoryHint: .notDirectory) }
+
+    func setup(command: String? = nil, change: (inout PlanSetup.Limits) -> Void = { _ in }) throws -> PlanSetup {
+        let fake = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil)).appending(path: "fake-claude")
+        var limits = PlanSetup.Limits()
+        limits.silence = .seconds(5)
+        limits.windDown = .milliseconds(400)
+        limits.quit = .milliseconds(300)
+        change(&limits)
+        return PlanSetup(
+            commandCandidates: [URL(filePath: "/nowhere/claude"), URL(filePath: command ?? fake.path)],
+            configDirectory: config,
+            workDirectory: folder.appending(path: "work", directoryHint: .notDirectory),
+            limits: limits
+        )
+    }
+
+    // MARK: What the fake saw
+
+    func setMode(_ name: String) throws { try Data().write(to: config.appending(path: "mode-\(name)")) }
+
+    private func log() throws -> [Launch] {
+        let file = config.appending(path: "log.jsonl")
+        guard FileManager.default.fileExists(atPath: file.path) else { return [] }
+        return try Data(contentsOf: file).split(separator: UInt8(ascii: "\n")).map { line in
+            let entry = try XCTUnwrap(JSONSerialization.jsonObject(with: line) as? [String: Any])
+            return Launch(pid: pid_t(try XCTUnwrap(entry["pid"] as? Int)), entry: entry)
+        }
+    }
+
+    func launches() throws -> [Launch] { try log().filter { $0.entry["start"] != nil } }
+
+    /// The content of every question that reached a process: text, or a description of an image.
+    func questions() throws -> [[Any]] { try log().compactMap { $0.entry["turn"] as? [Any] } }
+
+    /// True for zombies too: they still answer signal 0 until someone collects their exit status.
+    func isAlive(_ pid: pid_t) -> Bool { kill(pid, 0) == 0 }
+
+    func eventually(_ what: String, within seconds: Double = 5, _ check: () throws -> Bool) async throws {
+        let deadline = Date.now.addingTimeInterval(seconds)
+        while Date.now < deadline {
+            if try check() { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTFail("Never happened: \(what)")
+    }
+
+    // MARK: Asking
+
+    struct Outcome {
+        var pieces: [String] = []
+        var error: Error?
+        var text: String { pieces.joined() }
+        var planError: PlanError? { error as? PlanError }
+    }
+
+    func read(_ stream: AsyncThrowingStream<String, Error>) async -> Outcome {
+        var outcome = Outcome()
+        do {
+            for try await piece in stream { outcome.pieces.append(piece) }
+        } catch {
+            outcome.error = error
+        }
+        return outcome
+    }
+
+    func ask(_ client: PlanClient, _ prompt: String, model: ClaudeModel = .opus, system: String = "S") async -> Outcome {
+        await read(client.ask(images: [], prompt: prompt, model: model, system: system))
+    }
+
+    /// Starts a question and returns once its first words arrived.
+    func askUntilFirstWord(_ client: PlanClient, _ prompt: String) async throws -> AsyncThrowingStream<String, Error>.Iterator {
+        var iterator = await client.ask(images: [], prompt: prompt, model: .opus, system: "S").makeAsyncIterator()
+        let first = try await iterator.next()
+        XCTAssertNotNil(first)
+        return iterator
+    }
+}

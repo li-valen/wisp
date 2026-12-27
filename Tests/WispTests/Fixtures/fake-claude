@@ -1,0 +1,125 @@
+#!/usr/bin/python3
+"""Stands in for `claude`. The last text of a question names the scenario. What it was given goes to log.jsonl in
+CLAUDE_CONFIG_DIR, and files there named mode-* change how it starts. Signed-out and interrupted events are recordings
+of the real command; streamed text follows the published types."""
+import json, os, queue, signal, sys, threading, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+HOME = os.environ["CLAUDE_CONFIG_DIR"]
+inbox = queue.Queue()
+
+def mode(name): return os.path.exists(os.path.join(HOME, "mode-" + name))
+def log(**entry):
+    with open(os.path.join(HOME, "log.jsonl"), "a") as f: f.write(json.dumps({"pid": os.getpid(), **entry}) + "\n")
+def raw(data): sys.stdout.buffer.write(data); sys.stdout.buffer.flush()
+def emit(event): raw(json.dumps(event, ensure_ascii=False).encode() + b"\n")
+def recording(name):
+    with open(os.path.join(HERE, name + ".jsonl")) as f: return [json.loads(line) for line in f]
+
+SIGNED_OUT, INTERRUPTED = recording("signed-out"), recording("interrupted")
+
+def stream(event, parent=None): return {"type": "stream_event", "event": event, "parent_tool_use_id": parent, "session_id": "s", "uuid": "u"}
+def delta(text): return stream({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}})
+def begin(source="none"):
+    emit({**SIGNED_OUT[0], "apiKeySource": source}); emit(SIGNED_OUT[1])
+    emit(stream({"type": "message_start", "message": {"content": []}}))
+def result(text, **fields):
+    emit({**SIGNED_OUT[3], "is_error": False, "terminal_reason": "completed", "stop_reason": "end_turn", "result": text, **fields})
+def answer(*parts, pause=0.0):
+    begin()
+    for part in parts: emit(delta(part)); time.sleep(pause)
+    result("".join(parts))
+def failure(code, text, status=None):
+    message = {"role": "assistant", "content": [{"type": "text", "text": text}]}
+    emit({**SIGNED_OUT[2], "message": message, "error": code})
+    result(text, is_error=True, terminal_reason="api_error", api_error_status=status)
+
+def interrupted(timeout):
+    try: request = inbox.get(timeout=timeout)
+    except queue.Empty: return None
+    return request["request_id"] if request["type"] == "control_request" else None
+def receipt(request): emit({**INTERRUPTED[0], "response": {**INTERRUPTED[0]["response"], "request_id": request}})
+
+def end_before_receipt(request):
+    """The answer ended just as it was cancelled. A question sent before the receipt is hit by the interrupt."""
+    emit(INTERRUPTED[-1])
+    try: inbox.get(timeout=0.1)
+    except queue.Empty: return receipt(request)
+    receipt(request); begin(); emit(INTERRUPTED[-1])
+
+def slow(late=0, end_first=False):
+    begin()
+    for n in range(200):
+        emit(delta("OLD%d " % n))
+        request = interrupted(0.02)
+        if request is None: continue
+        if end_first: return end_before_receipt(request)
+        receipt(request)
+        for _ in range(late): emit(delta("OLD-LATE ")); time.sleep(0.02)
+        emit(INTERRUPTED[-2]); return emit(INTERRUPTED[-1])
+    result("too late")
+def stubborn():
+    begin()
+    while True: emit(delta("OLD ")); time.sleep(0.02)
+def hang(): begin(); time.sleep(600)
+def hard_hang(): signal.signal(signal.SIGTERM, signal.SIG_IGN); hang()
+def crash(): begin(); emit(delta("Half an ")); raw(b'{"type":"stream_ev'); os._exit(3)
+def crash_once():
+    marker = os.path.join(HOME, "crashed")
+    if os.path.exists(marker): return answer("Recovered.")
+    open(marker, "w").close(); os._exit(3)
+def chopped():
+    begin()
+    for text in ("Hé", "llo 👋", " line\u2028two"):
+        data = json.dumps(delta(text), ensure_ascii=False).encode() + b"\n"
+        for start in range(0, len(data), 7): raw(data[start:start + 7]); time.sleep(0.001)
+    result("ignored")
+def noisy():
+    sys.stderr.write("x" * 5_000_000); sys.stderr.flush(); answer("Still here.")
+def limit():
+    begin()
+    emit({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": 4102444800, "rateLimitType": "five_hour"}, "uuid": "u", "session_id": "s"})
+    failure("rate_limit", "You've hit your session limit", 429)
+def strange():
+    raw(b"a stray notice\n\n"); begin(); emit({"type": "brand_new", "x": [1]}); emit(stream({"type": "ping"}))
+    emit(stream({"type": "content_block_delta", "delta": {"type": "thinking_delta", "thinking": "SECRET"}}))
+    emit({**delta("HELPER"), "parent_tool_use_id": "t1"}); emit(delta("Fine.")); result("Fine.")
+
+SCENARIOS = {
+    "hello": lambda: answer("Hel", "lo ", "there.", pause=0.02), "slow": slow, "late": lambda: slow(late=5),
+    "end-first": lambda: slow(end_first=True), "stubborn": stubborn, "hang": hang, "hard-hang": hard_hang,
+    "crash": crash, "crash-always": lambda: os._exit(3), "crash-once": crash_once, "chopped": chopped, "noisy": noisy,
+    "signed-out": lambda: [emit(event) for event in SIGNED_OUT], "limit": limit, "strange": strange,
+    "limit-undated": lambda: (begin(), failure("rate_limit", "limit", 429)),
+    "overloaded": lambda: (begin(), failure("overloaded", "Overloaded", 529)),
+    "other": lambda: (begin(), failure("model_not_found", "No such model")),
+    "refused": lambda: (begin(), result("no", stop_reason="refusal")),
+    "whole": lambda: (begin(), result("All at once.")), "empty": lambda: (begin(), result("")),
+    "api-key": lambda: (begin("ANTHROPIC_API_KEY"), time.sleep(0.2), emit(delta("PAID")), result("PAID")),
+    "flood": lambda: [raw(b"z" * 1_000_000 + b"\n") for _ in range(60)],
+    "garbled": lambda: (begin(), raw(b'{"type":"stream_event","event":{"type":\n'), emit(delta("rest")), result("rest")),
+    "endless-line": lambda: (begin(), raw(b"{" + b"x" * 6_000_000), time.sleep(600)),
+    "endless-answer": lambda: (begin(), [emit(delta("y" * 60_000)) for _ in range(40)], time.sleep(600)),
+}
+
+def read_input():
+    for line in sys.stdin.buffer:
+        inbox.put(json.loads(line))
+    if not mode("keep-running"): os._exit(0)
+
+def main():
+    log(start=True, args=sys.argv[1:], env=sorted(os.environ), cwd=os.getcwd(), cwd_files=os.listdir("."))
+    if sys.argv[1:3] == ["auth", "status"]:
+        if mode("hang"): time.sleep(600)
+        with open(os.path.join(HOME, "auth.json")) as f: text = f.read()
+        print(text); sys.exit(0 if '"loggedIn": true' in text else 1)
+    if mode("deaf"): time.sleep(600)
+    threading.Thread(target=read_input, daemon=True).start()
+    while True:
+        message = inbox.get()
+        if message["type"] != "user": continue
+        content = message["message"]["content"]
+        log(turn=[b["text"] if b["type"] == "text" else {"image": len(b["source"]["data"]), "type": b["source"]["media_type"]} for b in content])
+        SCENARIOS[content[-1]["text"]]()
+
+main()
