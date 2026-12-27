@@ -59,6 +59,14 @@ public final class FakeFeed: LiveFeed, @unchecked Sendable {
         }
     }
 
+    /// The displays there are now, also ones that lie elsewhere or have another size. Their old frames are gone.
+    public func connect(_ displays: [LiveDisplay]) {
+        lock.withLock {
+            frames = frames.filter { _, frame in displays.contains(frame.display) }
+            watched = displays
+        }
+    }
+
     public var holdCount: Int { lock.withLock { holds.count } }
 
     // MARK: - LiveFeed

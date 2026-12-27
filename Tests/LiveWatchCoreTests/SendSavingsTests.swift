@@ -74,10 +74,10 @@ final class SendSavingsTests: XCTestCase {
         let gate = SendGate(frames: feed, comparing: told, memory: .kept, overview: overview, clock: clock) { .zero }
         let gray = try XCTUnwrap(GrayImage(width: 1596, height: 1036, bytes: [UInt8](repeating: 9, count: 1596 * 1036)))
         feed.show(gray, on: Self.display, at: clock.now)
-        var all = [try await gate.pictures(of: nil)]
+        var all = [try await gate.turn(of: nil)]
         for areas in work.looks {
             told.areas = areas
-            all.append(try await gate.pictures(of: 1))
+            all.append(try await gate.turn(of: 1))
         }
         return all
     }
@@ -130,7 +130,7 @@ final class SendSavingsTests: XCTestCase {
                 await gate.begin(with: [frame], pointer: .zero)
                 told.areas = part.looks[0]
                 let start = ContinuousClock.now
-                _ = try await gate.pictures(of: 1)
+                _ = try await gate.turn(of: 1)
                 times.append(start.duration(to: .now))
             }
             times.sort()

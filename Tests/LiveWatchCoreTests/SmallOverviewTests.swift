@@ -22,7 +22,7 @@ final class SmallOverviewTests: XCTestCase {
     private func look(_ gate: SendGate, spots: Int) async throws -> [HandsPicture] {
         let spot = PixelRect(x: 400, y: 300, width: 9 * spots, height: 20)
         feed.show(first.painting(spot, shade: 0), on: display, at: clock.now)
-        return try await gate.pictures(of: nil)
+        return try await gate.turn(of: nil)
     }
 
     func testItComesWithAPartAndIsNotNeededWithAWholePicture() async throws {
@@ -46,7 +46,7 @@ final class SmallOverviewTests: XCTestCase {
         let known = await gate.picture(number: 3)
         XCTAssertNil(known)
         feed.show(first.painting(PixelRect(x: 100, y: 100, width: 50, height: 50), shade: 0), on: display, at: clock.now)
-        let pictures = try await gate.pictures(of: 3)
+        let pictures = try await gate.turn(of: 3)
         XCTAssertEqual(pictures.map(\.screen.number), [4, 5])
     }
 

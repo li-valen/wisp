@@ -10,8 +10,10 @@ struct SentRecord: Sendable {
         let partsSince: Int
     }
 
-    /// The display each number belongs to, number 1 first. A number is never taken back.
+    /// The display each number belongs to, number 1 first. Also of pictures that Claude may never get.
     private var owners: [CGDirectDisplayID] = []
+    /// The highest number that Claude has seen. One up to here is never given to anything else.
+    private var lastSent = 0
     /// The displays' own numbers. The others are parts and overviews.
     private var numbers: [CGDirectDisplayID: Int] = [:]
     private var wholes: [CGDirectDisplayID: Whole] = [:]
@@ -44,7 +46,7 @@ struct SentRecord: Sendable {
         return display(of: number).flatMap { numbers[$0] == number ? wholes[$0]?.picture : nil }
     }
 
-    // MARK: - What comes next
+    // MARK: - Numbers
 
     /// Gives the ones that are new the next numbers.
     func numbering(_ displays: [CGDirectDisplayID]) -> SentRecord {
@@ -63,48 +65,43 @@ struct SentRecord: Sendable {
         return (next, next.owners.count)
     }
 
-    func addingWhole(of frame: LiveFrame) -> (record: SentRecord, screen: ScreenFrame) {
-        let display = frame.display
-        guard let number = numbers[display.id] else { return numbering([display.id]).addingWhole(of: frame) }
-        let screen = display.numbered(number)
-        var next = self
-        if whole(of: display) == nil {
-            // Its parts show places that are somewhere else now.
-            next.parts = parts.filter { $0.value.display != display.id }
-        }
-        next.wholes[display.id] = Whole(
-            picture: SentPicture(screen: screen, display: display.id, part: display.bounds, gray: frame.gray),
-            partsSince: 0
-        )
-        return (next, screen)
+    // MARK: - What Claude gets
+
+    /// Claude has these now, whole pictures and parts. `numbers` are those of everything it got. The ones that were taken for
+    /// something it did not get are free again.
+    func having(_ pictures: [SentPicture], numbers sent: [Int]) -> SentRecord {
+        var next = pictures.reduce(self) { $0.adding($1) }
+        next.lastSent = max(lastSent, sent.max() ?? 0)
+        next.owners = Array(owners.prefix(max(next.lastSent, numbers.values.max() ?? 0)))
+        return next
     }
 
-    /// The part gets the next free number. Nil when there is no whole picture that it could be a part of.
-    func addingPart(_ area: PixelRect, of frame: LiveFrame) -> (record: SentRecord, screen: ScreenFrame)? {
-        let id = frame.display.id
-        guard let known = whole(of: frame.display), let gray = frame.gray.cropped(to: area),
-              let filled = known.picture.gray.taking(area, from: frame.gray) else { return nil }
-        var (next, number) = takingNumber(for: id)
-        let screen = frame.display.numbered(number, showing: area)
-        next.parts[number] = SentPicture(screen: screen, display: id, part: area, gray: gray)
-        next.wholes[id] = Whole(
-            picture: SentPicture(
-                screen: known.picture.screen, display: id, part: known.picture.part, gray: filled
-            ),
-            partsSince: known.partsSince + 1
-        )
-        return (next, screen)
+    private func adding(_ picture: SentPicture) -> SentRecord {
+        let (id, number) = (picture.display, picture.screen.number)
+        var next = self
+        if numbers[id] == number {
+            // After a move or with another size, its parts show places that are somewhere else now.
+            if wholes[id]?.picture.screen != picture.screen { next.parts = parts.filter { $0.value.display != id } }
+            next.wholes[id] = Whole(picture: picture, partsSince: 0)
+        } else if let known = wholes[id], let filled = known.picture.gray.filling(picture.part, with: picture.gray) {
+            next.parts[number] = picture
+            next.wholes[id] = Whole(
+                picture: SentPicture(screen: known.picture.screen, display: id, part: known.picture.part, gray: filled),
+                partsSince: known.partsSince + 1
+            )
+        }
+        return next
     }
 }
 
 private extension GrayImage {
-    /// This picture with that area as it is in the other one. Nil unless both are of the same size and have the area.
-    func taking(_ area: PixelRect, from other: GrayImage) -> GrayImage? {
-        guard bounds == other.bounds, bounds.contains(area) else { return nil }
+    /// This picture with that area as in the other one, which shows nothing else. Nil unless the sizes fit.
+    func filling(_ area: PixelRect, with other: GrayImage) -> GrayImage? {
+        guard bounds.contains(area), other.width == area.width, other.height == area.height else { return nil }
         var mixed = bytes
-        for row in area.y..<area.maxY {
-            let line = (row * width + area.x)..<(row * width + area.maxX)
-            mixed[line] = other.bytes[line]
+        for row in 0..<area.height {
+            let start = (area.y + row) * width + area.x
+            mixed.replaceSubrange(start..<(start + area.width), with: other.bytes[(row * area.width)..<((row + 1) * area.width)])
         }
         return GrayImage(width: width, height: height, bytes: mixed)
     }

@@ -36,7 +36,7 @@ final class SendGateMappingTests: XCTestCase {
                 shown[display.id] = new
                 feed.show(new, on: display, at: clock.now)
             }
-            let pictures = try await gate.pictures(of: nil)
+            let pictures = try await gate.turn(of: nil)
             for picture in pictures {
                 try look(at: picture, on: shown, adding: &claude)
                 let isPart = picture.label.contains("only the part")
@@ -103,7 +103,7 @@ final class SendGateMappingTests: XCTestCase {
             let spot = PixelRect(x: display.pixelWidth - 90, y: 210, width: 30, height: 30)
             let second = first.painting(spot, shade: 128)
             feed.show(second, on: display, at: clock.now)
-            let pictures = try await gate.pictures(of: 1)
+            let pictures = try await gate.turn(of: 1)
             XCTAssertEqual(pictures.map(\.screen.number), [2])
             let loaded = await gate.picture(number: 2)
             let known = try XCTUnwrap(loaded)

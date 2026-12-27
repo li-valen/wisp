@@ -3,43 +3,59 @@ import Dispatch
 import Foundation
 import WispHandsCore
 
-/// Takes the pictures of a task and sends only what Claude does not have yet: a whole screen, the part that changed, or
-/// nothing. Remembers what was sent, in memory and for this task only.
+/// Takes the pictures of a task, and of each screen only what Claude does not have yet: all of it, the part that changed, or
+/// nothing. Remembers what Claude has, in memory and for this task only.
+///
+/// A picture that was taken is not one that Claude has. The hands leave out a screen that turned out not to matter, and a head
+/// start takes looks that it then throws away. So only what `sent` names counts.
 public actor SendGate: PictureTaking, SentPictures {
     /// A picture that was decided on but is not made yet.
     private struct Order: Sendable {
         let screen: ScreenFrame
+        /// What Claude has once it gets it. Nil for an overview, whose pixels lead nowhere exactly.
+        let content: SentPicture?
         let label: String
         let jpeg: @Sendable () throws -> Data
     }
 
+    /// A picture that was handed out, and may or may not go to Claude.
+    private struct Offer {
+        let picture: HandsPicture
+        let content: SentPicture?
+    }
+
     private let frames: any LiveFrames
     private let comparing: any PictureComparing
-    private let memory: PictureMemory
     private let hasOverview: Bool
+    private let oldest: Duration
     private let clock: any WatchClock
     private let pointer: @Sendable () -> CGPoint
+    private var memory: PictureMemory
     private var record = SentRecord()
+    private var offers: [Offer] = []
     /// Counts the tasks, so that a look which outlives its task is noticed.
     private var task = 0
 
-    /// `pointer` is in Quartz points. With `overview`, each part comes with a small gray picture of the whole screen. Claude
-    /// still has the last whole picture, so that is off at first.
+    /// `pointer` is in Quartz points. `oldest` is how long ago a frame may last have been true: longer than nothing only when
+    /// the screen has settled before each look. With `overview`, each part comes with a small gray picture of the whole screen;
+    /// Claude still has the last whole one, so that is off at first.
     public init(
         frames: any LiveFrames, comparing: any PictureComparing, memory: PictureMemory, overview: Bool = false,
-        clock: any WatchClock = SystemWatchClock(), pointer: @escaping @Sendable () -> CGPoint
+        oldest: Duration = WatchTiming.present, clock: any WatchClock = SystemWatchClock(),
+        pointer: @escaping @Sendable () -> CGPoint
     ) {
         self.frames = frames
         self.comparing = comparing
         self.memory = memory
         hasOverview = overview
+        self.oldest = oldest
         self.clock = clock
         self.pointer = pointer
     }
 
-    // MARK: - The first turn
+    // MARK: - The task
 
-    /// Whole pictures, the screen with the pointer first and as number 1. Remembers nothing.
+    /// Whole pictures for the first turn, the screen with the pointer first and as number 1. Remembers nothing.
     public static func pictures(of frames: [LiveFrame], pointer: CGPoint) throws -> [HandsPicture] {
         guard !frames.isEmpty else { throw LiveFeedError.noSuchDisplay }
         return try developed(pointerFirst(frames, pointer, \.display).enumerated().map { index, frame in
@@ -47,35 +63,50 @@ public actor SendGate: PictureTaking, SentPictures {
         })
     }
 
-    /// A new task: Claude has exactly what `pictures(of:pointer:)` makes of these.
-    public func begin(with frames: [LiveFrame], pointer: CGPoint) {
-        task += 1
-        record = Self.pointerFirst(frames, pointer, \.display).reduce(SentRecord()) { $0.addingWhole(of: $1).record }
+    /// A new task: Claude has exactly what `pictures(of:pointer:)` makes of these. `memory` is that of the connection that is
+    /// on now; without it, it stays what it was.
+    public func begin(with frames: [LiveFrame], pointer: CGPoint, memory: PictureMemory? = nil) {
+        forget()
+        self.memory = memory ?? self.memory
+        let shown = Self.pointerFirst(frames, pointer, \.display).enumerated().map { index, frame in
+            Self.content(of: frame, number: index + 1)
+        }
+        record = SentRecord().numbering(shown.map(\.display)).having(shown, numbers: shown.map(\.screen.number))
     }
 
-    // MARK: - The turns after it
+    /// Claude gets exactly these now. Call it with the pictures of each turn right before they go out.
+    public func sent(_ pictures: [HandsPicture]) {
+        let gone = offers.filter { offer in
+            pictures.contains { $0.screen == offer.picture.screen && $0.jpeg == offer.picture.jpeg }
+        }
+        record = record.having(gone.compactMap(\.content), numbers: gone.map(\.picture.screen.number))
+        offers = []
+    }
 
-    /// Also takes the number of a part and then means its screen. What is returned counts as seen.
+    /// The task is over. No picture is kept, and a look that is still under way fails.
+    public func forget() {
+        task += 1
+        (record, offers) = (SentRecord(), [])
+    }
+
+    // MARK: - The turns after the first
+
+    /// Also takes the number of a part and then means its screen.
     public func pictures(of screen: Int?) async throws -> [HandsPicture] {
         let (task, pointer) = (task, pointer())
-        let moment = clock.now - WatchTiming.present
-        let fresh = try await freshFrames(for: screen, seenAfter: moment, pointer: pointer)
+        let fresh = try await freshFrames(for: screen, seenAfter: clock.now - oldest, pointer: pointer)
         guard task == self.task else { throw CancellationError() }
-        let (seen, orders) = fresh.reduce((record, [Order]())) { sofar, frame in
-            let (seen, orders) = look(at: frame, having: sofar.0, pointer: pointer)
-            return (seen, sofar.1 + orders)
+        let (taken, orders) = fresh.reduce((record, [Order]())) { sofar, frame in
+            let (next, orders) = look(at: frame, having: sofar.0, pointer: pointer)
+            return (next, sofar.1 + orders)
         }
         let pictures = try Self.developed(orders)
-        record = seen
+        record = taken
+        offers += zip(pictures, orders).map { Offer(picture: $0, content: $1.content) }
         return pictures
     }
 
-    /// Nil also for a display that has moved or changed its size since: its pixels would lead to another place.
-    public func picture(number: Int) -> SentPicture? {
-        guard let picture = record.picture(number: number) else { return nil }
-        if let display = frames.newest(of: picture.display)?.display, record.whole(of: display) == nil { return nil }
-        return picture
-    }
+    public func picture(number: Int) -> SentPicture? { record.picture(number: number) }
 
     private func freshFrames(
         for screen: Int?, seenAfter moment: ContinuousClock.Instant, pointer: CGPoint
@@ -117,12 +148,17 @@ public actor SendGate: PictureTaking, SentPictures {
 
     // MARK: - What to send
 
+    /// Takes the numbers that the pictures need. What they show only counts once they are sent.
     private func look(at frame: LiveFrame, having record: SentRecord, pointer: CGPoint) -> (SentRecord, [Order]) {
-        let need = need(for: frame, having: record)
-        if need == .nothing { return (record, []) }
-        if case let .part(area) = need, let sent = part(area, of: frame, having: record, pointer: pointer) { return sent }
-        let (next, screen) = record.addingWhole(of: frame)
-        return (next, [Self.whole(frame, number: screen.number, of: next.displays.count, pointer: pointer)])
+        let record = record.numbering([frame.display.id])
+        guard let number = record.number(of: frame.display.id) else { return (record, []) }
+        switch need(for: frame, having: record) {
+        case .nothing: return (record, [])
+        case let .part(area):
+            if let part = part(area, of: frame, number: number, having: record, pointer: pointer) { return part }
+        case .whole: break
+        }
+        return (record, [Self.whole(frame, number: number, of: record.displays.count, pointer: pointer)])
     }
 
     private func need(for frame: LiveFrame, having record: SentRecord) -> PictureNeed {
@@ -133,21 +169,23 @@ public actor SendGate: PictureTaking, SentPictures {
         )
     }
 
-    /// Nil when it cannot be a part of the picture that Claude has.
+    /// Nil when it does not lie in the frame. `number` is that of the whole screen.
     private func part(
-        _ area: PixelRect, of frame: LiveFrame, having record: SentRecord, pointer: CGPoint
+        _ area: PixelRect, of frame: LiveFrame, number: Int, having record: SentRecord, pointer: CGPoint
     ) -> (SentRecord, [Order])? {
         let display = frame.display
-        guard let number = record.number(of: display.id),
-              let (next, screen) = record.addingPart(area, of: frame) else { return nil }
-        let tip = Self.tip(of: pointer, on: display)
-        let order = Order(screen: screen, label: PicturePrompt.label(part: screen.number, of: number)) {
+        guard frame.gray.bounds == display.bounds, let gray = frame.gray.cropped(to: area),
+              gray.width == area.width, gray.height == area.height else { return nil }
+        let (next, own) = record.takingNumber(for: display.id)
+        let (screen, tip) = (display.numbered(own, showing: area), Self.tip(of: pointer, on: display))
+        let content = SentPicture(screen: screen, display: display.id, part: area, gray: gray)
+        let order = Order(screen: screen, content: content, label: PicturePrompt.label(part: own, of: number)) {
             try frame.picture.jpeg(of: area, pointer: tip)
         }
         guard hasOverview else { return (next, [order]) }
         let (last, small) = next.takingNumber(for: display.id)
         let overview = Order(
-            screen: SmallOverview.screen(number: small, of: display),
+            screen: SmallOverview.screen(number: small, of: display), content: nil,
             label: PicturePrompt.label(overview: small, of: number)
         ) { [gray = frame.gray] in
             try SmallOverview.jpeg(of: gray)
@@ -158,9 +196,14 @@ public actor SendGate: PictureTaking, SentPictures {
     private static func whole(_ frame: LiveFrame, number: Int, of count: Int, pointer: CGPoint) -> Order {
         let tip = tip(of: pointer, on: frame.display)
         let label = PicturePrompt.label(number: number, of: count, hasPointer: tip != nil)
-        return Order(screen: frame.display.numbered(number), label: label) {
+        return Order(screen: frame.display.numbered(number), content: content(of: frame, number: number), label: label) {
             try frame.picture.jpeg(of: frame.display.bounds, pointer: tip)
         }
+    }
+
+    private static func content(of frame: LiveFrame, number: Int) -> SentPicture {
+        let display = frame.display
+        return SentPicture(screen: display.numbered(number), display: display.id, part: display.bounds, gray: frame.gray)
     }
 
     // MARK: - Making the pictures

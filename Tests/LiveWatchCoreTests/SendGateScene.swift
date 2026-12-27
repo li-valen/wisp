@@ -84,6 +84,15 @@ enum SendGateScene {
     }
 }
 
+extension SendGate {
+    /// One turn: takes the pictures, and Claude gets them.
+    func turn(of screen: Int?) async throws -> [HandsPicture] {
+        let pictures = try await pictures(of: screen)
+        sent(pictures)
+        return pictures
+    }
+}
+
 extension SendGateScene.DrawnPart {
     init?(_ picture: HandsPicture) {
         let text = String(decoding: picture.jpeg, as: UTF8.self)
