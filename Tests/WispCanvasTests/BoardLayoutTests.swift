@@ -207,7 +207,7 @@ private extension BoardLayoutTests {
 }
 
 /// Every check returns a list of problems in words.
-private extension LaidOutBoard {
+extension LaidOutBoard {
     subscript(id: String) -> CGRect { nodes.first { $0.id == id }?.frame ?? .null }
 
     var labels: [Label] {
@@ -287,7 +287,7 @@ private extension LaidOutBoard {
     }
 }
 
-private extension LaidOutBoard.Node {
+extension LaidOutBoard.Node {
     /// Distance to the border, worked out apart from the layout's own geometry. Negative inside.
     func distance(to point: CGPoint) -> CGFloat {
         let (x, y) = (abs(point.x - frame.midX), abs(point.y - frame.midY))
@@ -322,14 +322,14 @@ private extension [CGPoint] {
 // MARK: - Boards to lay out
 
 /// Seven points a letter, 17 a line.
-private func layout(_ board: Board, in size: CGSize) -> LaidOutBoard {
+func layout(_ board: Board, in size: CGSize) -> LaidOutBoard {
     BoardLayout.layout(board, in: size) { text, _, width in
         let full = CGFloat(text.count) * 7
         return CGSize(width: min(full, width), height: 17 * max(1, (full / width).rounded(.up)))
     }
 }
 
-private struct SeededRandom: RandomNumberGenerator {
+struct SeededRandom: RandomNumberGenerator {
     var seed: UInt64
     mutating func next() -> UInt64 {
         seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
@@ -337,7 +337,7 @@ private struct SeededRandom: RandomNumberGenerator {
     }
 }
 
-private extension Board {
+extension Board {
     /// "a>b b>c:not_yet" makes nodes as they are first named. A name that ends in ? is a decision.
     init(_ kind: BoardKind, _ lines: String, title: String = "", groups: [Group] = []) {
         self = lines.split(separator: " ").reduce(Board(kind: kind, title: title, groups: groups)) { board, line in
