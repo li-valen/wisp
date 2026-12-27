@@ -13,9 +13,10 @@ extension LaidOutMathBoard {
         let end = rows.compactMap(\.note?.frame.maxX).max() ?? margin
         let offset = min(width * Self.marginShare - margin, width - edge - end).rounded(.down)
         guard offset > 0 else { return self }
+        let right = max(rows.map(\.frame.maxX).max() ?? 0, end + offset)
         return LaidOutMathBoard(
-            board: board, size: CGSize(width: max(size.width, end + offset + edge), height: size.height), room: room,
-            rows: rows.map { $0.withNote(movedBy: offset) }, margin: margin + offset, em: em
+            board: board, size: CGSize(width: max(size.width, right + edge), height: size.height), room: room,
+            rows: rows.map { $0.withNote(movedBy: offset, endingAt: right) }, margin: margin + offset, em: em
         )
     }
 
@@ -32,9 +33,11 @@ extension LaidOutMathBoard {
         let bottom = new.last?.frame.maxY ?? last.frame.maxY
         guard bottom <= place.maxY + 0.01 || new.isEmpty else { return nil }
         let right = new.map(\.frame.maxX).max() ?? 0
+        let column = new.isEmpty ? nil : sheet.notesLeft.map { edge + $0 - MathPage.Metrics.besideMargin }
         return LaidOutMathBoard(
-            board: longer, size: CGSize(width: max(self.size.width, (right + edge).rounded(.up)), height: max(self.size.height, (bottom + edge).rounded(.up))),
-            room: room, rows: rows + new, margin: margin ?? (new.isEmpty ? nil : sheet.notesLeft.map { edge + $0 - MathPage.Metrics.besideMargin }), em: em
+            board: longer,
+            size: CGSize(width: max(self.size.width, (right + edge).rounded(.up)), height: max(self.size.height, (bottom + edge).rounded(.up))),
+            room: room, rows: rows + new, margin: margin ?? column, em: em
         )
     }
 }
@@ -141,12 +144,10 @@ private struct MathContinuation {
 }
 
 private extension LaidOutMathBoard.Row {
-    func withNote(movedBy offset: CGFloat) -> LaidOutMathBoard.Row {
-        let note = note?.moved(by: CGPoint(x: offset, y: 0))
-        let width = max(frame.width, (note?.frame.maxX ?? 0) - frame.minX)
-        return LaidOutMathBoard.Row(
-            id: id, frame: CGRect(origin: frame.origin, size: CGSize(width: width, height: frame.height)), formulas: formulas,
-            relation: relation, words: words, note: note
+    func withNote(movedBy offset: CGFloat, endingAt right: CGFloat) -> LaidOutMathBoard.Row {
+        LaidOutMathBoard.Row(
+            id: id, frame: CGRect(x: frame.minX, y: frame.minY, width: right - frame.minX, height: frame.height), formulas: formulas,
+            relation: relation, words: words, note: note?.moved(by: CGPoint(x: offset, y: 0))
         )
     }
 
