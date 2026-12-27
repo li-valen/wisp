@@ -36,7 +36,7 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
    | Screen Recording | taking the picture that goes with each question |
    | Microphone | hearing you while you hold the keys |
    | Speech Recognition | turning what you said into text |
-   | Accessibility | noticing your shortcut while you are in another app. Not needed for one with an ordinary key, such as Control+Space |
+   | Accessibility | noticing your shortcut while you are in another app, and reading the text you selected while Wisp checks a proof. Not needed for a shortcut with an ordinary key, such as Control+Space: Wisp then reads a proof from the picture alone |
 
    After you turn on Screen Recording, macOS may ask you to quit and reopen Wisp. From macOS 15 on, it also asks once more
    before the first picture. Click Continue in the panel to answer that during setup. macOS may repeat the question from
@@ -65,8 +65,8 @@ Wisp is free, but Claude's answers are not. The connection decides who pays:
 After your first question, only you change the connection. When the plan is signed out, at its limit or failing, Wisp says so
 and stops there. It does not turn to a saved API key, because that would bill a different account.
 
-Each question sends one picture per display, so a second monitor makes every question cost more. You can switch models in
-the panel:
+Each question sends one picture per display, so a second monitor makes every question cost more. A check of a proof sends a
+sharper picture of the screen with the pointer, which counts up to a bit more than twice as much. You can switch models in the panel:
 
 - **Fast** is Claude Haiku 5.5, the quickest and cheapest.
 - **Balanced** is Claude Sonnet 5.6, the default.
@@ -94,6 +94,15 @@ the panel:
   does not work, or when the Globe key does something of its own.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
+- **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that does
+  not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I fix it" or
+  what you changed, such as "I added the base case". Any other question ends the check, and so do 15 minutes without a word. The mark
+  stays while you think, for up to five minutes. It goes with your next question, or once you scroll there or switch to another app,
+  because it would then sit on the wrong line. Esc removes it, too, until 20 seconds after Wisp stops talking. After that, Esc goes to
+  the app in front again.
+- **Hints first:** turn it on in the panel, or say "tutor mode on". For an exercise, a proof or a bug, Wisp then gives you one nudge. Say
+  "another hint" for the next one or "show me" for the rest, or press the buttons in the panel. The small gray embers show how many are
+  left. Say "just give me the answers" to turn it off and hear the rest. A check of a proof and a question for LaTeX are answered as usual.
 - **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
   and Claude clears them when the subject changes. When there are three or more and no screen has a free place for another, the
   oldest one goes. Close a board yourself with its button or Esc. Pin it to keep it whatever you ask; then Esc closes it only
@@ -147,6 +156,8 @@ hears no question, it drops them and sends nothing.
 | What you circle while you ask | To Anthropic with that question: where it is, and one sharp picture of each place with a little around it. On a board, the names of what you circled and the text of that board. With the Claude plan, Claude Code keeps the sharp pictures and the places and sends them again for as long as it does the pictures of your screens. Wisp itself follows the pointer only while you hold the keys, and forgets its way with the answer. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. While boards are open, the text of one of them and the titles of the others go along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are. The panel says beforehand how many boards that is, and has an Undo until you close it. Turn off "Keep my boards" in the panel, and no new ones are kept. |
+| Text you selected in the app in front | Only when you ask for a check and call it a proof, as in "check my proof", and with what you say to go on with that check, such as "next gap" or "I fixed it": to Anthropic with that question, up to 6,000 characters, including what is scrolled out of view. Not with "check my work" or "check this solution". Never from a password field, and Wisp never reads the clipboard. With the Claude plan, Claude Code keeps it in memory as long as the pictures. |
+| Hints that you have not asked for yet | In memory on this Mac only, until you ask for them, ask something else or click Forget conversation. They are not on the shelf, in the panel or in anything you copy. "Another hint" sends nothing, unless the connection was lost before all hints were here: the pictures taken when the keys went up are dropped. With the Claude plan, Claude Code remembers the whole answer that it wrote. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
@@ -167,8 +178,10 @@ hears no question, it drops them and sends nothing.
 - The keyboard shortcut watches modifier keys such as Control and Option. While you hold them, Wisp also checks whether
   the Mac's count of key presses went up, to notice other apps' shortcuts. With some shortcuts it also looks at the count of
   clicks and drags. Those are only numbers: Wisp never sees what you type or click. If you choose an ordinary key such as F5,
-  macOS tells Wisp when that one key goes down and up. While a board is open, macOS also tells Wisp when you press Esc, and no
-  other key. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
+  macOS tells Wisp when that one key goes down and up. While a board is open, and for a while after a proof check, macOS also tells
+  Wisp when you press Esc, and no other key. While the mark of a proof check is on the screen, macOS tells Wisp when something is
+  scrolled and which app comes to the front, so that the mark can go. With hints first on, Wisp looks up the number of the window in
+  front, to notice that you went on to something else. The number is not sent or stored. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
   its hints it looks at which apps are running, by their ids only.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
@@ -187,7 +200,9 @@ build/Wisp.app/Contents/MacOS/Wisp --self-test
 
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
 without opening Wisp. `ShortcutShots` does the same for the shortcut's row, and `ShelfShots` and `BoardExportTests` for the shelf, the
-buttons above a board, the panel and saved boards. The tests stay offline, too: a small script stands in for Claude Code, and the API
+buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints.
+`scripts/proof-trials.sh` prints what Wisp would send to have each proof in [Trials/proofs](Trials/proofs/EXPECTED.md) checked, without
+sending it. The tests stay offline, too: a small script stands in for Claude Code, and the API
 answers from inside the test. The self-test checks the bundle and how requests are built. It opens no windows and asks for no
 permissions.
 
