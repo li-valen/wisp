@@ -8,10 +8,10 @@ final class StepRunner {
 
     /// Where the last step acted. Nil when it had no place, such as a key.
     private(set) var lastPlace: CGPoint?
-    /// The app and window that keys, menus and pixels are meant for: what Claude saw, or what a step of this reply has brought
+    /// The app and window that keys and menus are meant for: what Claude saw, or what a step of this reply has brought
     /// to the front since. Nil when that is not known.
     private(set) var view: FrontApp?
-    /// Whether something was opened that is not in front yet.
+    /// Whether something was opened that is not in front yet, or something has come up that Claude has not seen.
     private(set) var needsLook = false
     private(set) var isActing = false
     private let parts: HandsParts
@@ -20,6 +20,15 @@ final class StepRunner {
     private let clock: TaskClock
     /// Every screen, as in the pictures Claude is looking at.
     private var screens: [ScreenFrame] = []
+    /// The app and window in that picture. A pixel only means something there, whatever a step has brought up since.
+    private var seen: FrontApp?
+    /// Whether a step has done something since Claude looked. Titles may be different because of it.
+    private var hasActed = false
+    /// Whether a step has failed because the window was called something else. Some pages change their title all the time, "Messenger" and "Anna
+    /// messaged you", so that counts once in a task. After that Claude has looked again, and the app decides.
+    private var hasDoubtedTitle = false
+    /// Whether what Claude saw was in front right before the step. A button can be pressed behind another app.
+    private var wasInFront = true
     /// Whether the last step that was no wait may have brought something to the front.
     private var mayHaveMoved = false
     private var memory = StepMemory()
@@ -41,9 +50,8 @@ final class StepRunner {
     /// Call it before the first step of each reply, with what Claude answers to.
     func begin(on look: ScreenLook) {
         screens = look.screens
-        view = look.list.app
-        needsLook = false
-        mayHaveMoved = false
+        (view, seen) = (look.list.app, look.list.app)
+        (needsLook, mayHaveMoved, hasActed) = (false, false, false)
         memory.saw(look.list)
     }
 
@@ -69,6 +77,7 @@ final class StepRunner {
             // One yes is for the whole step.
             isAllowed = isAllowed || risk != nil
             let last = try await ready(part, first, risk: risk, isFirst: all == step)
+            await noteFront(before: part.command)
             try await act(part.command, at: last)
             if let risk { memory.allowed(risk, in: last.context) }
             left = rest
@@ -83,9 +92,9 @@ final class StepRunner {
         try await parts.settling.settle(moment)
         try checkGate()
         guard case let .after(command) = moment else { return }
-        // Waiting is mostly for what the step before it has set off.
-        if case .wait = command {} else { mayHaveMoved = command.mayBringSomethingUp }
-        if mayHaveMoved { view = await parts.listing.inFront() }
+        var isWait = false
+        if case .wait = command { isWait = true } else { mayHaveMoved = command.mayBringSomethingUp }
+        if mayHaveMoved { lookInFront(await parts.listing.inFront(), afterWait: isWait) }
     }
 
     func end() async {
@@ -93,6 +102,42 @@ final class StepRunner {
         guard isActing else { return }
         isActing = false
         await parts.settling.end()
+    }
+
+    // MARK: - What is in front
+
+    /// What the step has brought up is where the next one belongs. Not if the person was in another app already: a button that was pressed
+    /// behind it changes nothing there. And not what comes up during a wait, which can take long: nobody knows who brought it, so Claude
+    /// looks first.
+    private func lookInFront(_ now: FrontApp?, afterWait: Bool) {
+        let isSame = now.flatMap { now in view.map(now.isSame) } ?? true
+        guard isSame || wasInFront else { return }
+        if afterWait, !isSame { needsLook = true }
+        view = now
+    }
+
+    /// Keys, menus and pixels were compared with what is in front when they were aimed. An element is found wherever it is.
+    private func noteFront(before command: HandCommand) async {
+        wasInFront = true
+        guard command.mayBringSomethingUp, !command.standsAlone, !command.needsWhatClaudeSaw, let view,
+              let front = await parts.listing.inFront() else { return }
+        wasInFront = front.isSame(as: view)
+    }
+
+    /// The user may have gone to another app, tab or chat while Claude was writing, or another one may have come up by itself.
+    private func isInView(_ command: HandCommand, _ app: FrontApp?) -> Bool {
+        if command.hasPixel, let seen {
+            guard let app, app.isSame(as: seen), app.frame == nil || seen.frame == nil || app.frame == seen.frame else { return false }
+        }
+        guard command.needsWhatClaudeSaw, let view else { return true }
+        guard let app, app.isSame(as: view) else { return false }
+        return hasActed || isSameByTitle(app.showsSame(as: view))
+    }
+
+    private func isSameByTitle(_ isSame: Bool) -> Bool {
+        if isSame || hasDoubtedTitle { return true }
+        hasDoubtedTitle = true
+        return false
     }
 
     // MARK: - Watching for a stop
@@ -130,6 +175,7 @@ final class StepRunner {
     private func act(_ command: HandCommand, at aim: Aim) async throws {
         try checkGate()
         // Noted first, because it may fail with half of the text typed.
+        hasActed = true
         memory.willDo(command, in: aim.context)
         let effect = try await parts.hands.perform(command, aim: aim, through: stop.gate)
         memory.hasDone(command)
@@ -156,7 +202,7 @@ final class StepRunner {
     /// A yes is for what was asked about, and what has only now become risky was never asked about.
     private func isStillRight(_ step: HandStep, _ first: ActionContext, _ last: ActionContext, _ risk: Risk?) -> Bool {
         let now = settings.askBeforeRisky ? self.risk(of: step, in: last) : nil
-        if risk != nil { return now == risk && last.isSamePlace(as: first) }
+        if risk != nil { return now == risk && last.isSamePlace(as: first) && last.hasSameFocus(as: first) && isSameByTitle(last.showsSame(as: first)) }
         return now == nil && (!step.command.hasPixel || last.isSameThing(as: first))
     }
 
@@ -177,14 +223,6 @@ final class StepRunner {
             try await settle(.endOfTurn)
             return try await parts.listing.aim(command, on: screens)
         }
-    }
-
-    /// The user may have gone to another app while Claude was writing, or another one may have come up by itself.
-    private func isInView(_ command: HandCommand, _ app: FrontApp?) -> Bool {
-        guard command.needsWhatClaudeSaw, let view else { return true }
-        guard let app, app.isSame(as: view) else { return false }
-        guard command.hasPixel, let seen = view.frame, let now = app.frame else { return true }
-        return now == seen
     }
 
     private func show(_ aim: Aim, for command: HandCommand) async {

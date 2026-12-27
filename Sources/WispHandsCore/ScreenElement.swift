@@ -95,9 +95,16 @@ public struct FrontApp: Equatable, Sendable {
         self.frame = frame
     }
 
-    /// Whatever its window is called by now: many titles count unread mail or show what is running.
+    /// Whatever its window is called by now.
     public func isSame(as other: FrontApp) -> Bool {
         bundleID == other.bundleID && name == other.name
+    }
+
+    /// Whether it shows the same chat, tab or document as well, as far as the title says. Only its letters count, because many titles
+    /// count unread mail or time. Without a title on either side nothing is known, and then the app decides.
+    func showsSame(as other: FrontApp) -> Bool {
+        let (one, two) = (window.filter(\.isLetter), other.window.filter(\.isLetter))
+        return isSame(as: other) && (one.isEmpty || two.isEmpty || one == two)
     }
 }
 

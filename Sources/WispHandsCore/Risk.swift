@@ -58,7 +58,13 @@ public struct ActionContext: Equatable, Sendable {
         self.hasPersonalDetails = hasPersonalDetails
     }
 
-    /// Whether a yes for the one is a yes for the other. The title of the window may change meanwhile, and does when mail comes.
+    // A yes for the one is a yes for the other only in the same chat, tab or document. While the question is open, the person may go to another
+    // one, where the field has the same name. What is not known on both sides says nothing.
+
+    func hasSameFocus(as other: ActionContext) -> Bool { focus.flatMap { focus in other.focus.map { $0 == focus } } ?? true }
+    func showsSame(as other: ActionContext) -> Bool { app.flatMap { app in other.app.map(app.showsSame) } ?? true }
+
+    /// Whether nothing around has changed. The title of the window may, and does when mail comes.
     func isSamePlace(as other: ActionContext) -> Bool {
         let isSameApp = app.map { app in other.app.map(app.isSame) ?? false } ?? (other.app == nil)
         return isSameApp && kind == other.kind && name == other.name && dialog == other.dialog
