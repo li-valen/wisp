@@ -51,6 +51,10 @@ final class Matrix2Tests: XCTestCase {
             entries: "1 2 1 1", determinant: "= -1", trace: "= 2", eigenvalues: #"= 1 \pm \sqrt{2}"#,
             lines: [([sqrt(2), -1], #"1 - \sqrt{2}"#), ([sqrt(2), 1], #"1 + \sqrt{2}"#)]
         ),
+        Case(
+            entries: "5 2 2 1", determinant: "= 1", trace: "= 6", eigenvalues: #"= 3 \pm 2\sqrt{2}"#,
+            lines: [([1, -1 - sqrt(2)], #"3 - 2\sqrt{2}"#), ([1, sqrt(2) - 1], #"3 + 2\sqrt{2}"#)]
+        ),
         // Decimals that end are exact, too. Others are rounded, and say so.
         Case(entries: "0.5 0 0 0.25", determinant: "= 0.125", trace: "= 0.75", eigenvalues: #"= 0.25, 0.5"#, lines: [([0, 1], "0.25"), ([1, 0], "0.5")]),
         Case(entries: "0.6 -0.8 0.8 0.6", determinant: "= 1", trace: "= 1.2", eigenvalues: #"= 0.6 \pm 0.8i"#),
@@ -79,6 +83,34 @@ final class Matrix2Tests: XCTestCase {
             }
         }
         XCTAssertGreaterThanOrEqual(Self.cases.count, 20)
+    }
+
+    /// What stands on the lines themselves. "×3 + 2√2" would say something else.
+    func testFactorsReadAsOneThingAndSayWhenTheyAreRounded() throws {
+        for (entries, factors) in [
+            ("5 2 2 1", [#"×$(3 - 2\sqrt{2})$"#, #"×$(3 + 2\sqrt{2})$"#]), ("1 2 1 1", [#"×$(1 - \sqrt{2})$"#, #"×$(1 + \sqrt{2})$"#]),
+            ("2 1 1 3", [#"×$(5 - \sqrt{5})/2$"#, #"×$(5 + \sqrt{5})/2$"#]), ("20 20 20 -20", [#"×$-20\sqrt{2}$"#, #"×$20\sqrt{2}$"#]),
+            ("2 0 0 1/2", ["×$1/2$", "×$2$"]), ("1 1 0 1", ["×$1$"]), ("0.5 0 0 0.25", ["×$0.25$", "×$0.5$"]),
+            ("0.5 0.3 0.2 0.1", [#"$\approx$ ×$-0.016$"#, #"$\approx$ ×$0.62$"#]),
+        ] {
+            XCTAssertEqual(Matrix2(entries)?.facts.eigenlines.map(\.factor.factor), factors, entries)
+        }
+    }
+
+    func testPlacesSayWhenTheyAreRounded() throws {
+        func image(_ entries: String, _ x: String, _ y: String) throws -> String {
+            let vector = PlaneVector(try XCTUnwrap(PlaneNumber(x)), try XCTUnwrap(PlaneNumber(y)))
+            let ends = try XCTUnwrap(Matrix2(entries)).image(of: vector)
+            return PlaneValue.point(ends[0], ends[1])
+        }
+        XCTAssertEqual(try image("2 1 1 3", "1", "2"), "(4, 7)")
+        XCTAssertEqual(try image("1/2 1/3 0 1", "1", "1"), "(5/6, 1)")
+        XCTAssertEqual(try image("0.5 0.3 0.2 0.1", "1/3", "2"), #"\approx (0.77, 0.27)"#)
+        for (word, mark, isShortened) in [("0.70710678", #"\approx 0.707"#, true), ("0.125", "0.125", false), ("-1/3", "-1/3", false), ("20", "20", false)] {
+            let entry = try XCTUnwrap(PlaneNumber(word))
+            XCTAssertEqual(PlaneValue(entry).mark, mark, word)
+            XCTAssertEqual(entry.isShortened, isShortened, word)
+        }
     }
 
     func testKernelAndImageAreThereForRankOneOnly() throws {

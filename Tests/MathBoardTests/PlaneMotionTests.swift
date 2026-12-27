@@ -59,6 +59,20 @@ final class PlaneMotionTests: XCTestCase {
         }
     }
 
+    /// Every line stays, but none is drawn, and going straight would squeeze the plane through the origin.
+    func testHalfATurnTurns() throws {
+        for (entries, factor) in [("-1 0 0 -1", 1.0), ("-2 0 0 -2", 2), ("-1/3 0 0 -1/3", 1.0 / 3)] {
+            let motion = PlaneMotion(try XCTUnwrap(Matrix2(entries)))
+            for part in Self.moments {
+                let place = motion.map(at: part) * SIMD2(1, 0)
+                XCTAssertEqual(simd_length(place), 1 + (factor - 1) * part, accuracy: 1e-9, "\(entries) at \(part)")
+                XCTAssertEqual(abs(atan2(place.y, place.x)), .pi * part, accuracy: 1e-9, "\(entries) at \(part)")
+            }
+        }
+        let growing = PlaneMotion(try XCTUnwrap(Matrix2("2 0 0 2"))).map(at: 0.5) * SIMD2(1, 0)
+        XCTAssertEqual(growing, [1.5, 0], "and a plane that only grows does not")
+    }
+
     func testAPlaneThatTurnsNeverGoesFlatOnTheWay() throws {
         var source = ParserTestRandom(state: 5)
         for _ in 0 ..< 1_000 {

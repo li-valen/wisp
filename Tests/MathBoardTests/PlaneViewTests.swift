@@ -40,6 +40,28 @@ final class PlaneViewTests: XCTestCase {
         XCTAssertEqual(moment(next, 23), 1)
     }
 
+    /// To follow a vector is what its line is for, whether or not the view has room for it already.
+    func testANewVectorIsCarriedAlong() {
+        let first = show(plane("@matrix 2 1 1 3"))
+        for vector in ["1 1", "1 2", "3 3", "0 1"] {
+            let added = show(plane("@matrix 2 1 1 3\n@vector \(vector) \"w\""), after: first, at: 10)
+            XCTAssertEqual([moment(added, 10), moment(added, 10 + PlaneShow.fade), moment(added, 13)], [0, 0, 1], vector)
+            let focused = show(plane("@matrix 2 1 1 3\n@vector \(vector) \"w\"\n@focus w"), after: added, at: 11)
+            XCTAssertEqual(moment(focused, 11.5), moment(added, 11.5), "a highlight joins in")
+            let later = show(plane("@matrix 2 1 1 3\n@vector \(vector) \"w\"\n@focus eigen"), after: focused, at: 20)
+            XCTAssertEqual(moment(later, 20), 1, "and starts nothing")
+            let changed = show(plane("@matrix 2 1 1 3\n@vector -1 1 \"w\"\n@focus eigen"), after: later, at: 30)
+            XCTAssertEqual([moment(changed, 30), moment(changed, 33)], [0, 1], "one that changes is a new one")
+        }
+        let moving = show(plane("@matrix 2 1 1 3\n@vector 1 1 \"w\""), after: first, at: 1)
+        XCTAssertEqual(moment(moving, 1.5), moment(first, 1.5), "one that comes while the plane moves joins in")
+        // A highlight just before it does not keep it from moving.
+        let fading = show(plane("@matrix 2 1 1 3\n@focus area"), after: first, at: 10)
+        XCTAssertEqual(moment(show(plane("@matrix 2 1 1 3\n@vector 1 1 \"w\""), after: fading, at: 10.1), 10.2), 0)
+        let still = show(plane("@matrix 2 1 1 3\n@vector 1 1 \"w\""), after: first, at: 10, isStill: true)
+        XCTAssertEqual(moment(still, 10), 1, "and with Reduce Motion it fades in where it ends")
+    }
+
     func testIsPlayedAgainWhenAskedAndOnlyThen() {
         let first = show(plane("@matrix 2 1 1 3"))
         let again = show(first.plane.replayed(), after: first, at: 10)
@@ -52,7 +74,27 @@ final class PlaneViewTests: XCTestCase {
         let show = show(plane("@matrix 2 1 1 3"), isStill: true)
         for time in [0, 0.1, 0.5, 3] { XCTAssertEqual(moment(show, time), 1) }
         XCTAssertEqual(show.end.timeIntervalSince(start), PlaneShow.fade, accuracy: 1e-9)
-        XCTAssertEqual(moment(self.show(show.plane.replayed(), after: show, at: 5, isStill: true), 5), 1)
+    }
+
+    /// Two still pictures, the start and then the end, so that a request to see it again has an answer.
+    func testWithReduceMotionAReplayShowsTheStartAndThenTheEnd() {
+        let first = show(plane("@matrix 2 1 1 3"), isStill: true)
+        let again = show(first.plane.replayed(), after: first, at: 5, isStill: true)
+        let length = again.end.timeIntervalSince(start) - 5
+        XCTAssertEqual(length, PlaneShow.fade * 2 + PlaneShow.glance, accuracy: 1e-9)
+        func arrival(_ time: TimeInterval) -> (new: Double, old: Double) { again.arrival(at: start.addingTimeInterval(5 + time)) }
+        for step in 0 ... 60 {
+            let time = Double(step) / 60 * length * 1.2
+            XCTAssertTrue([0, 1].contains(moment(again, 5 + time)), "nothing is ever on the way")
+            XCTAssertTrue(arrival(time).new == 1 || arrival(time).old == 1, "one of the two is always all there, at \(time)")
+        }
+        XCTAssertNotNil(again.old)
+        XCTAssertEqual(arrival(0).new, 0, "the end is what was there")
+        XCTAssertEqual([moment(again, 5 + length / 2), arrival(length / 2).new, arrival(length / 2).old], [0, 1, 0], "then only the start")
+        XCTAssertLessThan(arrival(length - 0.001).new, 0.05, "which leaves again")
+        XCTAssertEqual([moment(again, 5 + length + 0.001), arrival(length + 0.001).new], [1, 1], "and the end stays")
+        let twice = show(again.plane.replayed(), after: again, at: 5.5, isStill: true)
+        XCTAssertEqual(twice.end, again.end, "asked twice, it does not begin anew")
     }
 
     func testTheOldDrawingStaysUntilTheNewOneIsThere() {
@@ -163,6 +205,11 @@ final class PlaneViewTests: XCTestCase {
         XCTAssertLessThan(difference(try picture(of: window.contentView), try still(feed.plane)), 0.002)
         spin(0.5)
         XCTAssertEqual(feed.frames, frames)
+        let end = try picture(of: window.contentView)
+        feed.plane = feed.plane.replayed()
+        wait(for: "the start is there") { feed.frames > frames && (try? difference(end, picture(of: window.contentView))) ?? 0 > 0.004 }
+        waitForRest(feed)
+        XCTAssertLessThan(difference(end, try picture(of: window.contentView)), 0.002, "and then the end again")
     }
 
     // MARK: Pictures

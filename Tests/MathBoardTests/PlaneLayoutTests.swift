@@ -117,9 +117,41 @@ final class PlaneLayoutTests: XCTestCase {
         XCTAssertEqual(shear.labels.filter { $0.tint == .line }.count, 1)
         XCTAssertNil(shear.facts.note)
         XCTAssertTrue(rotation.labels.allSatisfy { $0.tint != .line })
-        XCTAssertEqual(rotation.facts.note, "No direction stays put.")
+        XCTAssertEqual(rotation.facts.note, "No line stays put.")
         XCTAssertTrue(rotation.lines.contains { $0.id == PlaneLayout.FactID.note })
-        XCTAssertTrue(rotation.spokenSummary.contains("No direction stays put"), rotation.spokenSummary)
+        XCTAssertTrue(rotation.spokenSummary.contains("No line stays put"), rotation.spokenSummary)
+    }
+
+    /// Half a turn moves every direction to the opposite one. What stays is the line.
+    func testANoteIsTrueAndFitsOnOneLine() throws {
+        let line = LabelText("x", type: .node(.note), width: 100, isCentered: false).size.height
+        for (entries, note) in [
+            ("-1 0 0 -1", "Lines through 0 stay."), ("2 0 0 2", "Lines through 0 stay."), ("1/20 0 0 1/20", "Lines through 0 stay."),
+            ("0 -1 1 0", "No line stays put."), ("1 0 0 1", "Nothing moves."), ("0 0 0 0", "Everything lands on 0."),
+        ] {
+            for width in stride(from: 560.0, through: 900, by: 20) {
+                let plane = plane("@matrix " + entries, in: CGSize(width: width, height: 560))
+                XCTAssertEqual(plane.facts.note, note)
+                let fact = try XCTUnwrap(plane.lines.first { $0.id == PlaneLayout.FactID.note })
+                XCTAssertEqual(fact.frame.height, line, "\(note) at \(width)")
+            }
+        }
+    }
+
+    /// The basis is there anyway. Its arrows get the name, and no second arrow with the same numbers.
+    func testAVectorOfTheBasisIsNotDrawnTwice() {
+        let named = plane("@vector 1 0 \"e1\"\n@vector 0 1 \"e2\"\n@vector 1 1 \"w\"\n@matrix 2 1 1 2")
+        let ids = Set(named.labels.map(\.id))
+        XCTAssertTrue(ids.isSuperset(of: ["vector e1", "vector e2", "vector w", "basis0", "basis1", "image w"]), "\(ids)")
+        XCTAssertFalse(ids.contains("image e1") || ids.contains("image e2"), "\(ids)")
+        func highlights(_ focus: String) -> Int {
+            let plane = plane("@vector 1 0 \"e1\"\n@matrix 2 1 1 2\n@focus \(focus)")
+            let wash = CanvasTheme.light.accent.opacity(0.3)
+            return PlaneInk(plane, .light).all(at: 1).flatMap(\.element.parts).filter { if case .fill(_, wash) = $0 { true } else { false } }.count
+        }
+        XCTAssertEqual(highlights("e1"), 1, "its highlight goes to the arrow that is there")
+        XCTAssertEqual(highlights("basis"), 2)
+        XCTAssertEqual(highlights("area"), 0)
     }
 
     func testTheAreaSaysWhatBecameOfTheSquare() {
@@ -136,6 +168,8 @@ final class PlaneLayoutTests: XCTestCase {
         for part in ["What it does", "One across goes to 2, 1", "One up goes to 1, 3", "Determinant 5", "trace 5", "v goes to 4, 7"] {
             XCTAssertTrue(summary.contains(part), summary)
         }
+        let rounded = plane("@vector 1/3 2 \"v\"\n@matrix 0.5 0.3 0.2 0.1").spokenSummary
+        for part in ["Determinant -0.01", "eigenvalues about -0.016, 0.62", "v goes to about 0.77, 0.27"] { XCTAssertTrue(rounded.contains(part), rounded) }
         for lines in Self.eight { XCTAssertFalse(plane(lines).spokenSummary.contains { "$\\{}".contains($0) }, plane(lines).spokenSummary) }
     }
 
@@ -176,7 +210,8 @@ final class PlaneLayoutTests: XCTestCase {
     /// of the processor, because the clock on the wall also counts what else the Mac is busy with.
     func testAFrameTakesUnderFourMilliseconds() throws {
         let scale: CGFloat = 2
-        for lines in Self.eight + ["@vector 1 2 \"v\"\n@vector -2 1 \"w\"\n@vector 2 -1 \"x\"\n@vector -1 -2 \"y\"\n@matrix 1/4 0 0 1/4"] {
+        let vectors = "@vector 1 2 \"v\"\n@vector -2 1 \"w\"\n@vector 2 -1 \"x\"\n@vector -1 -2 \"y\"\n"
+        for lines in Self.eight + ["1/4 0 0 1/4", "2 5 1 3", "5 2 2 1", "20 19 19 18", "1/20 0 0 1/20"].map({ vectors + "@matrix " + $0 }) {
             let plane = plane(lines)
             let ink = PlaneInk(plane, .light)
             let background = try XCTUnwrap(ink.background(displayScale: scale))
