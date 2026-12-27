@@ -99,7 +99,7 @@ hears no question, it drops them and sends nothing.
 | What | Where it goes |
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
-| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do. |
+| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
@@ -111,6 +111,9 @@ hears no question, it drops them and sends nothing.
   servers it talks to. Wisp starts it without tools, without your Claude Code settings and memory files, without
   saved sessions, and with telemetry, error reports and self-updates turned off. One Claude Code process starts when you first
   hold the keys or ask, stays ready between questions, and ends when you quit Wisp or switch to the API key.
+- Claude Code uses your plan sign-in as soon as it starts, before you have asked anything: it looks up your account at Anthropic.
+  So even a quick tap of Control+Option can cause such a request, and so does Wisp's check whether you are signed in. Neither
+  sends anything you say or see. With each question, Claude Code also sends your account's email address.
 - The keyboard shortcut watches modifier keys such as Control and Option. While you hold them, Wisp also checks whether the
   Mac's count of key presses went up, to notice other apps' shortcuts. That is only a number: it never sees what you type.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
@@ -140,7 +143,7 @@ mapping coordinates, and telling a question from another app's shortcut. `Source
 
 `scripts/bench.sh` times the way from letting go of the keys to the first spoken word, offline and without a sound. The
 microphone, the recognizer, the screen, Claude and the loudspeaker are stand-ins with fixed delays, and everything between
-them is Wisp's own code. Run it without arguments to see the options.
+them is Wisp's own code. Run it without arguments to see the options, such as how loud the voice is and how late the microphone.
 
 To time real questions, ask some and then run this. It shows when each step was reached, and nothing about its content:
 
