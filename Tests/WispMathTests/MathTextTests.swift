@@ -29,12 +29,13 @@ final class MathTextTests: XCTestCase {
     // MARK: Lines
 
     func testMathSitsOnTheBaselineOfTheWords() throws {
-        let block = MathText.block("H$H$H", MathTypeface(size: 200, weight: .heavy), width: 2_000)
-        let pixels = Pixels(Int(block.size.width) + 20, Int(block.size.height)) { block.draw(in: $0, at: .zero, ink) }
+        let block = MathText.block("H$H$", MathTypeface(size: 200, weight: .heavy), width: 2_000)
+        let pixels = Pixels(Int(block.size.width), Int(block.size.height)) { block.draw(in: $0, at: .zero, ink) }
         func bottom(_ columns: Range<Int>) -> Int? { (0..<pixels.height).last { y in columns.contains { pixels[$0, y].alpha > 127 } } }
-        let third = Int(block.size.width / 3)
-        let (word, math) = (try XCTUnwrap(bottom(0..<third / 2)), try XCTUnwrap(bottom(third + third / 3..<2 * third - third / 3)))
-        XCTAssertEqual(Double(word), Double(math), accuracy: 8)
+        // The left stem of the word, and the right stem of the formula.
+        let (word, math) = (try XCTUnwrap(bottom(0..<40)), try XCTUnwrap(bottom(pixels.width - 40..<pixels.width)))
+        XCTAssertEqual(Double(word), Double(math), accuracy: 6)
+        XCTAssertEqual(Double(word), block.baseline, accuracy: 3)
     }
 
     func testWordsWrapAndNothingIsWiderThanAsked() {
