@@ -123,13 +123,17 @@ public struct HandsLimits: Equatable, Sendable {
     public let time: Duration
     public let stepsPerTurn: Int
     public let failedTurnsInARow: Int
+    /// How old a list from `HandsLoop.lookAhead` may be. Wisp has the words at most 2.5 s after the end of the question.
+    public let lookAge: Duration
 
     public init(
-        turns: Int = 30, time: Duration = .seconds(300), stepsPerTurn: Int = 25, failedTurnsInARow: Int = 3
+        turns: Int = 30, time: Duration = .seconds(300), stepsPerTurn: Int = 25, failedTurnsInARow: Int = 3,
+        lookAge: Duration = .seconds(3)
     ) {
         self.turns = turns
         self.time = time
         self.stepsPerTurn = stepsPerTurn
         self.failedTurnsInARow = failedTurnsInARow
+        self.lookAge = lookAge
     }
 }

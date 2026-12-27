@@ -156,7 +156,7 @@ final class HandsStepTests: XCTestCase {
         let start = ContinuousClock.now
         let outcome = try await loop.run()
         XCTAssertEqual(outcome, .done("Sent."))
-        XCTAssertGreaterThanOrEqual(start.duration(to: .now), .milliseconds(700) + StepRunner.afterAnswer)
+        XCTAssertGreaterThanOrEqual(start.duration(to: .now), .milliseconds(700) + HandsTiming.afterAnswer)
         XCTAssertEqual(watcher.starts, 2)
         XCTAssertNil(watcher.onStop)
         // Watching goes on before the step runs.

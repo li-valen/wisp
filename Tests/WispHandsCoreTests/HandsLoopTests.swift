@@ -113,6 +113,41 @@ final class HandsLoopTests: XCTestCase {
         }
     }
 
+    // MARK: - Looking ahead
+
+    func testAListThatWasReadAheadIsUsedOnce() async throws {
+        let brain = ScriptedBrain(["Yes.", "No."])
+        let loop = kit.loop(brain)
+        loop.lookAhead()
+        await waitUntil("the list") { [log = kit.log] in log.all == ["begin listing", "read"] }
+        _ = try await loop.run()
+        XCTAssertEqual(kit.log.all, ["begin listing", "read"])
+        _ = try await loop.run()
+        XCTAssertEqual(kit.log.all, ["begin listing", "read", "begin listing", "read"])
+    }
+
+    func testAListOfAnEarlierMomentIsNotUsed() async throws {
+        let loop = kit.loop(ScriptedBrain(["Yes."]), limits: HandsLimits(lookAge: .milliseconds(20)))
+        loop.lookAhead()
+        try await Task.sleep(for: .milliseconds(40))
+        _ = try await loop.run()
+        XCTAssertEqual(kit.log.all, ["begin listing", "read", "begin listing", "read"])
+    }
+
+    func testLookingAheadStopsTheOldTaskAndWaitsForItsEnd() async throws {
+        let kit = kit
+        let hands = ScriptedHands(log: kit.log) { _, _, _ in try await Task.sleep(for: .seconds(60)) }
+        let loop = kit.loop(ScriptedBrain(["@do key a\n", "Yes."]), hands: hands)
+        let old = Task { try await loop.run() }
+        await waitUntil("the step") { kit.performed.count == 1 }
+        loop.lookAhead()
+        let new = try await loop.run("New", pictures: LoopKit.onePicture)
+        let first = try await old.value
+        XCTAssertEqual(first, .stopped(.app))
+        XCTAssertEqual(new, .answered)
+        XCTAssertEqual(Array(kit.log.all.suffix(3)), ["end settling", "begin listing", "read"])
+    }
+
     // MARK: - Limits
 
     func testStepsOverTheLimitDoNotRun() async throws {

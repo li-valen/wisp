@@ -77,6 +77,9 @@ public enum HandsTiming {
     public static let flight: Duration = .milliseconds(160)
     /// No answer to `confirm` by then is a no.
     public static let confirm: Duration = .seconds(30)
+    /// After a yes: the question has to go away, the app gets the keyboard back, and the hand comes to rest. Moves count
+    /// as a stop when three come within this time.
+    public static let afterAnswer: Duration = .milliseconds(250)
     /// How long an app may take to come to the front.
     public static let launch: Duration = .seconds(8)
     /// One call to an app through accessibility.

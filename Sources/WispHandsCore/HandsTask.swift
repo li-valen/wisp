@@ -18,22 +18,32 @@ final class HandsTask {
         runner = StepRunner(parts: parts, settings: settings, stop: stop, clock: clock)
     }
 
-    func begin(_ request: String, pictures: [HandsPicture], after earlier: HandsTask?) -> Task<HandsOutcome, Error> {
+    /// `list` is one that was read ahead of time.
+    func begin(
+        _ request: String, pictures: [HandsPicture], list: Task<ElementList, Error>?, after earlier: HandsTask?
+    ) -> Task<HandsOutcome, Error> {
         let work = Task {
             // Both use the same watcher and listeners, so the earlier task has to be done with them.
-            _ = await earlier?.work?.result
-            return try await run(request, pictures: pictures)
+            await earlier?.isOver()
+            return try await run(request, pictures: pictures, list: list)
         }
         self.work = work
         stop.cancels(work)
         return work
     }
 
-    private func run(_ request: String, pictures: [HandsPicture]) async throws -> HandsOutcome {
+    /// Returns once nothing of it is left running.
+    func isOver() async {
+        _ = await work?.result
+    }
+
+    private func run(
+        _ request: String, pictures: [HandsPicture], list: Task<ElementList, Error>?
+    ) async throws -> HandsOutcome {
         clock.start()
         let result: Result<HandsOutcome, Error>
         do {
-            result = .success(try await takeTurns(request, pictures: pictures))
+            result = .success(try await takeTurns(request, on: try await firstLook(pictures, list)))
         } catch {
             result = .failure(error)
         }
@@ -58,11 +68,8 @@ final class HandsTask {
 
     // MARK: - Turns
 
-    private func takeTurns(_ request: String, pictures: [HandsPicture]) async throws -> HandsOutcome {
-        await parts.listing.begin()
-        var look = ScreenLook(
-            pictures: pictures, screens: pictures.map(\.screen), list: try await parts.listing.read()
-        )
+    private func takeTurns(_ request: String, on first: ScreenLook) async throws -> HandsOutcome {
+        var look = first
         var results: [StepResult] = []
         var earlier: [TurnRecord] = []
         var failedInARow = 0
@@ -87,6 +94,13 @@ final class HandsTask {
     }
 
     // MARK: - Looking
+
+    private func firstLook(_ pictures: [HandsPicture], _ list: Task<ElementList, Error>?) async throws -> ScreenLook {
+        let screens = pictures.map(\.screen)
+        if let list { return ScreenLook(pictures: pictures, screens: screens, list: try await list.value) }
+        await parts.listing.begin()
+        return ScreenLook(pictures: pictures, screens: screens, list: try await parts.listing.read())
+    }
 
     /// Takes only the picture of the screen in use: each one costs time and tokens.
     private func lookAgain(on screens: [ScreenFrame]) async throws -> ScreenLook {

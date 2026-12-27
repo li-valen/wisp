@@ -3,10 +3,6 @@ import CoreGraphics
 /// Carries out the steps of one task, one after the other: aims, asks if the step is risky, shows it, acts.
 @MainActor
 final class StepRunner {
-    /// After a yes: the question has to go away, the app gets the keyboard back, and the hand comes to rest. Moves count
-    /// as a stop when three come within this time.
-    static let afterAnswer: Duration = .milliseconds(250)
-
     /// Every screen, as in the pictures Claude is looking at.
     var screens: [ScreenFrame] = []
     /// Where the last step acted. Nil when it had no place, such as a key.
@@ -142,7 +138,7 @@ final class StepRunner {
             throw HandsStopped(reason: .declined)
         }
         clock.start()
-        try await Task.sleep(for: Self.afterAnswer)
+        try await Task.sleep(for: HandsTiming.afterAnswer)
         try startWatching()
     }
 }
