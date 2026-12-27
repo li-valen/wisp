@@ -27,8 +27,9 @@ public struct ScreenMark: Equatable, Sendable {
     }
 
     /// The same, with what only the app knows.
-    public func with(isCircled: Bool) -> ScreenMark {
-        ScreenMark(front: front, displays: displays, pointer: pointer, inputs: inputs, isCircled: isCircled)
+    /// - Parameter ownClicks: Clicks in the app's own window, which change nothing on the screen.
+    public func with(isCircled: Bool, ownClicks: UInt32 = 0) -> ScreenMark {
+        ScreenMark(front: front, displays: displays, pointer: pointer, inputs: inputs &- ownClicks, isCircled: isCircled)
     }
 
     func isSame(as other: ScreenMark) -> Bool {

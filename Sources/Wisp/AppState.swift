@@ -74,6 +74,7 @@ final class AppState: ObservableObject {
             if isPanelOpen != oldValue { isShowingMore = isPanelOpen && shortcuts.needsUser }
             refreshSetup()
             guard !isPanelOpen else { return }
+            dropTalk()  // or nobody could see that the microphone is on
             shelf.endUndo()
             if phase == .idle { notice = nil }
         }
@@ -92,7 +93,7 @@ final class AppState: ObservableObject {
     var draft: ReplyDraft?
     var answering: Answering?
     let cues: any CuePlaying
-    private var press: Press?
+    var press: Press?
     private var isShutDown = false
     private var shownProblem: Problem?
     private var replyTask: Task<Void, Never>?
@@ -214,9 +215,9 @@ final class AppState: ObservableObject {
     /// Opens the microphone at once, so that no word is lost. What Wisp says or shows only pauses or stays, because until the keys have
     /// been down for a moment this may be a shortcut for another app, or the first of two taps. That includes a question that was asked
     /// just now and is still being turned into text, and the reason why one failed. The marks of a proof check stay until the keys go up.
-    /// Only what Wisp does on the Mac ends at once, whatever the keys turn out to be for.
-    func beginListening() {
-        guard !isShutDown else { return }
+    /// Only what Wisp does on the Mac ends at once, whatever the keys turn out to be for. A click is always meant, so then all of it ends at once.
+    func beginListening(by way: Press.Way = .keys) {
+        guard !isShutDown, !isTalking else { return }
         let wasActing = isActing
         if wasActing { cancel() }
         let isAnswering = phase == .thinking || phase == .speaking
@@ -225,20 +226,24 @@ final class AppState: ObservableObject {
         let problem = setupProblem(for: .speaking) ?? openMicrophone()
         let takeover = problem == nil ? Task {
             do { try await pause(for: Timing.shortestQuestion) } catch { return }  // let go, or interrupted
-            takeOver()
-            onHold?()
+            if way == .keys {
+                takeOver()
+                onHold?()
+            }
             readyHeadStart()
         } : nil
         let displays = problem == nil ? Task { try await camera.find() } : nil
         press = Press(
-            startedAt: .now, problem: problem, takeover: takeover, displays: displays, before: isAnswering ? .idle : phase, hasStoppedTask: wasActing
+            way: way, startedAt: .now, problem: problem, takeover: takeover, displays: displays, before: isAnswering ? .idle : phase,
+            hasStoppedTask: wasActing
         )
+        if problem != nil, way == .click { finishListening() }  // which says it
         guard problem == nil else { return }
         trail.begin()
         connector.warm(model: model, system: system)
         hands.getReady()
         cues.play(.listen)
-        if !isAnswering { phase = .listening }
+        if way == .click { takeOver() } else if !isAnswering { phase = .listening }
         beginHeadStart(found: displays)
     }
 
@@ -260,13 +265,14 @@ final class AppState: ObservableObject {
     func finishListening() {
         guard let press else { return }  // stopped while the keys were down
         mark(.released)
-        guard press.startedAt.duration(to: .now) >= Timing.shortestQuestion else { return finishTap(press) }
+        let (isHold, isClick) = (press.startedAt.duration(to: .now) >= Timing.shortestQuestion, press.way == .click)
+        guard isHold || isClick else { return finishTap(press) }
         stopReply()  // the circle of the last question fades, and this one's stays until the answer begins
         typed.answered()
         let marks = trail.finish()
         endPress()
         if let problem = press.problem { return fail(problem) }
-        onHold?()  // the timer can be a moment later than the keys
+        if !isClick { onHold?() }  // the timer can be a moment later than the keys
         cues.play(.heard)
         phase = .thinking
         let traced = Traced(marks, on: drawings.boards)
@@ -279,7 +285,7 @@ final class AppState: ObservableObject {
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !question.isEmpty else {
-                return fail("Wisp did not hear any words. Keep \(shortcutName) down while you talk.")
+                return fail(press.nothingHeard(keys: shortcutName))
             }
             let own = ownAnswer(to: Sentence(text: question, board: pointedAt, isAboutScreen: traced.isOnScreen))
             if own != nil { headStart.stopAnswer() }  // the live words may have sounded like a question
@@ -293,23 +299,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    private func finishTap(_ tap: Press) {
-        abandonListening()
-        noteTap(from: tap.startedAt, to: .now)
-    }
-
-    /// The keys were not held for a question after all. What was heard is thrown away, a paused answer goes on, and a message is there again.
-    func abandonListening() {
-        guard let press else { return }
-        endPress()
-        dropHeadStart()
-        dictation.cancel()
-        speaker.resume()
-        if phase == .listening { phase = press.before }
-        if press.hasStoppedTask { notice = hands.log.words(forStopBy: .talkShortcut) }
-    }
-
-    private func endPress() {
+    func endPress() {
         press?.takeover?.cancel()
         press = nil
         trail.drop()  // `finish()` came first if there is a question

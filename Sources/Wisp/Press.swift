@@ -1,7 +1,10 @@
-/// The shortcut being held. The microphone is open for exactly as long as this exists.
+/// The shortcut being held, or a talk that a click in the panel began. The microphone is open for exactly as long as this exists.
 struct Press {
+    enum Way { case keys, click }
+
+    let way: Way
     let startedAt: ContinuousClock.Instant
-    /// Reported when the keys are let go, because until then this may be another app's shortcut.
+    /// Reported when the keys are let go, because until then this may be another app's shortcut. After a click it is reported at once.
     let problem: Problem?
     /// Waits until the hold is long enough for a question, and then ends an answer that was still running.
     let takeover: Task<Void, Never>?
@@ -11,4 +14,9 @@ struct Press {
     let before: AppState.Phase
     /// Whether it ended something that Wisp was doing. If this turns out to be another app's shortcut, somebody has to say so.
     let hasStoppedTask: Bool
+
+    /// - Parameter keys: The name of the shortcut.
+    func nothingHeard(keys: String) -> String {
+        "Wisp did not hear any words. " + (way == .keys ? "Keep \(keys) down while you talk." : "Click the microphone, talk, and click it again.")
+    }
 }

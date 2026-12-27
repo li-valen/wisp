@@ -113,7 +113,7 @@ private extension Permissions.Kind {
     func reason(for shortcut: String?) -> String {
         switch self {
         case .screen: return "To see what you ask about"
-        case .microphone: return "To hear you while you hold the shortcut"
+        case .microphone: return "To hear what you ask"
         case .speech: return "To turn your question into text"
         case .accessibility:
             return (shortcut.map { "To notice \($0), to click" } ?? "To click") + " and type for you, and to read a proof you select"

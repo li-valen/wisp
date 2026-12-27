@@ -37,7 +37,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Wisp records your question while you hold Control+Option, and stops when you let go.</string>
+	<string>Wisp records your question while you hold Control+Option, and stops when you let go. A click on the microphone in its panel does the same until the next click.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSScreenCaptureUsageDescription</key>

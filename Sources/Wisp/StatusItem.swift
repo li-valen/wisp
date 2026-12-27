@@ -106,7 +106,7 @@ final class StatusItem: NSObject {
     private func watchOutsideClicks() {
         guard outsideClicks == nil else { return }
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            guard let self, self.state.canAsk, !self.state.isWaitingForUser else { return }
+            guard let self, self.state.canAsk, !self.state.isWaitingForUser, !self.state.isTalking else { return }
             // A click on the icon belongs to togglePanel, which would open the panel again if it closed here.
             if let icon = self.iconFrame, icon.contains(NSEvent.mouseLocation) { return }
             self.dismissPanel()
@@ -128,8 +128,9 @@ final class StatusItem: NSObject {
         panel.hasShadow = true
         panel.level = .floating
         panel.hidesOnDeactivate = false
+        panel.allowsToolTipsWhenApplicationIsInactive = true  // Wisp never is the active app
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.onCancel = { [weak self] in self?.dismissPanel() }
+        panel.onCancel = { [weak self] in if self?.state.dropTalk() == false { self?.dismissPanel() } }
         panel.onKeyChange = { [weak self] isKey in self?.state.drawings.isPanelTyping = isKey }
         return panel
     }

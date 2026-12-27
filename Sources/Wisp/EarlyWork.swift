@@ -32,6 +32,10 @@ final class EarlyWork: HeadStartWork {
     /// not be the new one's.
     private var hold = 0
     private var releasedHold = 0
+    /// A click on the microphone began it. Then no key belongs to another app's shortcut.
+    private var isByClick = false
+    /// Clicks on the microphone since then. macOS counts them like any other, and they change nothing on the screen.
+    private var ownClicks: UInt32 = 0
 
     init(mac: EarlyMac?, camera: Camera, connector: Connector) {
         self.mac = mac
@@ -39,10 +43,12 @@ final class EarlyWork: HeadStartWork {
         self.connector = connector
     }
 
-    func begin(found displays: Task<[Shot], Error>?) {
+    func begin(found displays: Task<[Shot], Error>?, isByClick: Bool = false) {
         (self.displays, covered, isOpen) = (displays, nil, true)
+        (self.isByClick, ownClicks) = (isByClick, 0)
         hold += 1
     }
+    func noteOwnClick() { ownClicks += 1 }
     func end() { (displays, covered, isOpen) = (nil, nil, false) }
 
     /// The keys went up.
@@ -70,11 +76,11 @@ final class EarlyWork: HeadStartWork {
         return mac.apps()
     }
 
-    var keyPresses: UInt32 { state.flatMap { state in mac?.keyPresses(state.shortcuts.shortcut) } ?? 0 }
+    var keyPresses: UInt32 { isByClick ? 0 : state.flatMap { state in mac?.keyPresses(state.shortcuts.shortcut) } ?? 0 }
 
     func mark() -> ScreenMark {
         let mark = mac?.mark() ?? ScreenMark(front: "", displays: [], pointer: .zero, inputs: 0)
-        return mark.with(isCircled: state?.trail.isMarking ?? false)
+        return mark.with(isCircled: state?.trail.isMarking ?? false, ownClicks: ownClicks)
     }
 
     func leave(for words: String) -> EarlyLeave { state?.earlyLeave(for: words) ?? .none }
