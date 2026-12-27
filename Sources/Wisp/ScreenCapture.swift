@@ -170,9 +170,12 @@ enum ScreenCapture {
         return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
     }
 
-    /// The size a display with this many pixels is sent at.
+    /// The size a display with this many pixels is sent at. Even, unless it is a sharper one: a live picture always is, because two pixels
+    /// share a color there, and a pixel of the question's picture has to be the same place in it.
     nonisolated static func pictureSize(for native: PixelSize, maxEdge: Int = usualEdge) -> PixelSize {
-        ImageSizing.claudeSize(for: native, maxEdge: maxEdge)
+        let size = ImageSizing.claudeSize(for: native, maxEdge: maxEdge)
+        guard maxEdge == usualEdge else { return size }
+        return PixelSize(width: max(size.width / 2 * 2, 2), height: max(size.height / 2 * 2, 2))
     }
 
     /// Takes and encodes all pictures at the same time. A picture's place in the result, counted from 1, is the screen number
