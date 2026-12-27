@@ -63,6 +63,7 @@ final class DiaryShots: DiaryTestCase {
             entry(-2.4, "Reply that I'm coming, and ask her when it starts", "Sure, I'll tell her you're coming. Okay, I left it and stopped there.", mail, .declined),
             entry(-1.5, "Open Notes and write a list with milk and eggs", "Sure, one shopping list. The list is in Notes, but sharing it did not work.", list),
             entry(-0.4, "Where is Save?", "It is up here, the first button from the left."),
+            entry(-0.3, "And where is it in the other window?", nil),
             entry(-0.2, "Is this the page where I can see all of the invoices from last year, also those that were never paid, and can I export them from here as one file?", "Yes."),
             entry(0, "How does a hash table work?", "Think of a row of drawers. The key decides which drawer", [], .interrupted),
         ]

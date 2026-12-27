@@ -1,4 +1,5 @@
 import WispCore
+import WispHandsCore
 import XCTest
 @testable import Wisp
 
@@ -6,6 +7,7 @@ import XCTest
 @MainActor
 class DiaryTestCase: HandsTestCase {
     var questionsFolder: URL { folder.appending(path: "questions", directoryHint: .isDirectory) }
+    var boardsFolder: URL { folder.appending(path: "boards", directoryHint: .isDirectory) }
     private(set) var copied: [String] = []
 
     /// - Parameter keeps: What the switch is when Wisp starts. Nil leaves it as it was.
@@ -24,7 +26,7 @@ class DiaryTestCase: HandsTestCase {
                 find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { CGPoint(x: 700, y: 500) }
             ),
             drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), tutor: Tutor(window: { 7 }),
-            diary: Diary(folder: questionsFolder),
+            shelf: BoardShelf(folder: boardsFolder), diary: Diary(folder: questionsFolder),
             clipboard: Clipboard(write: { [weak self] item in
                 self?.copied += [item.string(forType: .string) ?? ""]
                 return true
@@ -36,7 +38,37 @@ class DiaryTestCase: HandsTestCase {
             }
         ), defaults: defaults)
         if app.diary.isOn { try await eventually("the questions were read") { app.diary.isLoaded } }
+        try await eventually("the boards were read") { app.shelf.isLoaded }
         return app
+    }
+
+    /// What Claude writes from here on, one reply for each question. `answer` starts from the first question of the test each time.
+    func script(_ replies: String...) {
+        StubAPI.script(replies.map { [$0.replacingOccurrences(of: "@do ", with: StepMark.ofThisLaunch.text + " ")] })
+    }
+
+    /// Asks for two steps and stops in the middle of the second one.
+    /// - Parameter reply: Ends with a step that presses a key, which then takes half a minute.
+    func stop(
+        _ app: AppState, _ hands: NotedHands, _ question: String, answering reply: String, by stop: @MainActor (AppState) -> Void = { $0.cancel() }
+    ) async throws {
+        hands.slows = { if case .key = $0 { .seconds(30) } else { .zero } }
+        let before = hands.performed.count
+        script(reply)
+        app.ask(question)
+        try await eventually("it acts") { hands.performed.count == before + 2 }
+        stop(app)
+    }
+
+    /// Whether Claude got these words with the last question.
+    func assertPrompt(has words: String, line: UInt = #line) throws {
+        let prompt = try sent(StubAPI.questions.count - 1).prompt
+        XCTAssertTrue(prompt.contains(words), prompt, line: line)
+    }
+
+    func assertPrompt(lacks words: String, line: UInt = #line) throws {
+        let prompt = try sent(StubAPI.questions.count - 1).prompt
+        XCTAssertFalse(prompt.contains(words), prompt, line: line)
     }
 
     /// An answer that goes on for half a minute, so that a busy Mac cannot be done with it before a test cuts it off.

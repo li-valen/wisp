@@ -51,6 +51,13 @@ final class DiaryEntryTests: XCTestCase {
         XCTAssertEqual(entry([Step(words: "press Return", state: .failed)]).outcome, "Nothing was done")
     }
 
+    /// Claude was done and had said nothing that could be used, or it was taken back.
+    func testDoneWithoutAWordIsNoAnswer() {
+        XCTAssertEqual(entry(answer: nil).outcome, "No answer came")
+        XCTAssertEqual(entry(answer: nil).visibleEnding, .brokeOff)
+        XCTAssertEqual(entry(Array(steps.prefix(2)), answer: nil).outcome, "2 steps", "it did something")
+    }
+
     func testTheListOfStepsMayHaveLostItsBeginning() {
         let many = Array(repeating: Step(words: "press Tab", state: .done), count: DiaryEntry.mostSteps)
         XCTAssertEqual(entry(many).outcome, "20 or more steps")
@@ -91,14 +98,16 @@ final class DiaryEntryTests: XCTestCase {
 
     // MARK: - What was typed
 
+    /// Only the names in a step can repeat something. The words around them are Wisp's own.
     func testATypedTextIsOnlyKeptAsItsLength() {
+        let typed = ["Dear Anna, thank you", "characters", "Notes"].reduce(TypedText()) { $0.adding($1) }
         let entry = DiaryEntry(
-            date: .now, question: "Fill this in for me", answer: "I wrote “Dear Anna, thank you” and the code 4711.",
-            steps: [Step(words: "type 21 characters", state: .done), Step(words: "click \"Dear Anna, thank you\"", state: .done)], ending: .answered,
-            typed: ["Dear Anna, thank you", "4711", "Dear Anna", "I", ""]
+            date: .now, question: "Write Dear Anna, thank you", answer: "I wrote “Dear Anna, thank you”.",
+            steps: ["open \"Notes\"", "type 20 characters into \"Body\"", "click \"Dear Anna, thank you\""].map { Step(words: $0, state: .done) }, ending: .answered,
+            typed: typed
         )
-        XCTAssertEqual(entry.answer, "I wrote “[20 characters]” and the code [4 characters].")
-        XCTAssertEqual(entry.steps.last?.words, "click \"[20 characters]\"")
-        XCTAssertEqual(entry.question, "Fill this in for me")
+        XCTAssertEqual(entry.answer, "I wrote “[20 characters]”.")
+        XCTAssertEqual(entry.steps.map(\.words), ["open \"[5 characters]\"", "type 20 characters into \"Body\"", "click \"[20 characters]\""])
+        XCTAssertEqual(entry.question, "Write Dear Anna, thank you", "as it was asked")
     }
 }

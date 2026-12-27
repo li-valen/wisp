@@ -25,19 +25,20 @@ final class Diary: ObservableObject {
     /// Opens the window with the questions.
     var onShow: (() -> Void)?
 
-    /// The question whose answer is on its way, and what was typed for it.
+    /// The question whose answer is on its way.
     private struct Page {
         let question: String
         let date: Date
-        var typed: [String] = []
-
-        func typing(_ text: String) -> Page { Page(question: question, date: date, typed: typed + [text]) }
     }
 
     private let files: DiaryFiles?
     private var file: URL?
     private var defaults = UserDefaults.standard
     private var page: Page?
+    /// What was typed since the conversation began. Only here, so that a later answer that repeats it can be told from others.
+    private var typed = TypedText()
+    /// The last of it, which is only looked at when an answer is over.
+    private var newlyTyped: [String] = []
     private var readingSince = Date.now
     /// Goes on with the conversation of the book. False if there is a newer one.
     private var recall: (DiaryBook) -> Bool = { _ in false }
@@ -64,7 +65,8 @@ final class Diary: ObservableObject {
 
     /// Deletes what is there. If that fails the switch goes back on, because the questions are still kept.
     func turnOff() {
-        (isOn, isLoaded, page, book, deleted, unreadable) = (false, false, nil, DiaryBook(), [], 0)
+        (isOn, isLoaded, book, unreadable) = (false, false, DiaryBook(), 0)
+        letGo()
         defaults.set(false, forKey: Self.switchKey)
         files?.run({ try $0.deleteAll() }) { [weak self] result in
             guard case let .failure(error) = result, let self else { return }
@@ -95,26 +97,37 @@ final class Diary: ObservableObject {
 
     // MARK: - Keeping
 
+    /// Whether the end of an answer has still to be written down. Ask before anything is put together for that.
+    var isWaiting: Bool { page != nil }
+
     /// A question goes out to Claude.
     func begin(_ question: String) {
-        if isOn { page = Page(question: question, date: .now) }
+        guard isOn else { return }
+        page = Page(question: question, date: .now)
     }
 
-    /// What was typed is remembered until the answer is over, to take it out of that.
+    /// What was typed is remembered, to take it out of this answer and of those that come after it.
     func note(_ news: HandsNews) {
-        if case let .began(.type(text, _), _) = news { page = page?.typing(text) }
+        if isOn, case let .began(.type(text, _), _) = news { newlyTyped += [text] }
+    }
+
+    private func readTyped() -> TypedText {
+        (typed, newlyTyped) = (newlyTyped.reduce(typed) { $0.adding($1) }, [])
+        return typed
     }
 
     /// The answer is over. Does nothing if that was said already.
+    /// - Parameter note: What Claude has to be told about the task.
     func end(answer: String?, steps: [DiaryEntry.Step], ending: DiaryEntry.Ending, note: String?) {
         guard let page else { return }
         self.page = nil
-        let entry = DiaryEntry(date: page.date, question: page.question, answer: answer, steps: steps, ending: ending, typed: page.typed)
-        change { $0.adding(entry, note: note.map { TypedText.hidden(in: $0, page.typed) }) }
+        let typed = readTyped()
+        let entry = DiaryEntry(date: page.date, question: page.question, answer: answer, steps: steps, ending: ending, typed: typed)
+        change { $0.adding(entry, note: note.map(typed.hiddenInNames)) }
     }
 
     /// More of the answer to the last question was told.
-    func goOn(_ question: String, with words: String) { change { $0.continuing(question, with: words) } }
+    func goOn(_ question: String, with words: String) { change { $0.continuing(question, with: readTyped().hidden(in: words)) } }
     /// The last answer was taken back.
     func withdraw(_ question: String) { change { $0.withdrawing(question) } }
 
@@ -122,7 +135,7 @@ final class Diary: ObservableObject {
 
     /// Deletes the questions of the conversation: those that Claude still has.
     func forgetConversation() {
-        (page, deleted) = (nil, [])
+        letGo()
         change { $0.forgettingTalk(at: .now) }
     }
 
@@ -146,8 +159,14 @@ final class Diary: ObservableObject {
     }
 
     func removeAll() {
-        (book, deleted, unreadable) = (DiaryBook(), [], 0)
+        (book, unreadable, deleted) = (DiaryBook(), 0, [])
         save("deleted") { try $0.deleteAll() }
+    }
+
+    /// Everything that is only in memory.
+    private func letGo() {
+        (page, typed, newlyTyped) = (nil, TypedText(), [])
+        deleted = []
     }
 
     // MARK: - The file

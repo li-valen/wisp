@@ -42,14 +42,14 @@ public struct DiaryEntry: Codable, Equatable, Sendable, Identifiable {
     public let steps: [Step]
     public let ending: Ending
 
-    /// - Parameter typed: What Wisp typed for it. Where the answer or the name of a step repeats that, only its length stays.
-    public init(id: UUID = UUID(), date: Date, question: String, answer: String?, steps: [Step], ending: Ending, typed: [String] = []) {
+    /// - Parameter typed: What Wisp typed. Where the answer or the name of a step repeats that, only its length stays.
+    public init(id: UUID = UUID(), date: Date, question: String, answer: String?, steps: [Step], ending: Ending, typed: TypedText = TypedText()) {
         self.id = id
         // As exact as the file has it, so that what is read back is equal.
         self.date = Date(timeIntervalSince1970: date.timeIntervalSince1970)
         self.question = question
-        self.answer = answer.map { TypedText.hidden(in: $0, typed) }
-        self.steps = steps.map { Step(words: TypedText.hidden(in: $0.words, typed), state: $0.state) }
+        self.answer = answer.map(typed.hidden)
+        self.steps = steps.map { Step(words: typed.hiddenInNames(of: $0.words), state: $0.state) }
         self.ending = ending
     }
 
@@ -66,16 +66,5 @@ public struct DiaryEntry: Codable, Equatable, Sendable, Identifiable {
         guard !words.isEmpty else { return true }
         let text = ([question, answer ?? ""] + steps.map(\.words)).joined(separator: "\n")
         return words.allSatisfy(text.localizedStandardContains)
-    }
-}
-
-/// What Wisp typed can be a letter or a code. It is named by its length wherever something else quotes it.
-public enum TypedText {
-    /// Shorter ones are in every other word.
-    private static let shortest = 3
-
-    public static func hidden(in text: String, _ typed: [String]) -> String {
-        typed.filter { $0.count >= shortest }.sorted { $0.count > $1.count }
-            .reduce(text) { $0.replacingOccurrences(of: $1, with: "[\($1.count) characters]") }
     }
 }
