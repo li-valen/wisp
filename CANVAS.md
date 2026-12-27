@@ -42,7 +42,7 @@ BoardLayout+Sheet    BoardLayout.layout(_:preferring:upTo:)   // the first size 
   // Rows always run forward. Each line has a place of its own on a node, so none runs over the path of another. A board
   // that is too large folds, then breaks its text sooner, then turns, then closes its gaps, and only then shrinks.
   // Under 4 ms for 40 nodes in release.
-CanvasTheme.swift    colors, type steps, light and dark
+CanvasTheme.swift    colors, type steps. In Wisp every view is light, see CONTRACT.md
 ScreenTexture.swift  struct ScreenTexture { init?(_ image: CGImage, size: CGSize); init?(data: Data, size: CGSize) }
   // Where the screen has something to read. Make it off the main thread, once per screenshot.
 BoardView.swift      BoardView(laidOut:progress:showsPaper:)

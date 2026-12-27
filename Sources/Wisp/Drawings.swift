@@ -276,7 +276,8 @@ extension Drawings {
     private static func openingHeight(of board: LiveBoard) -> CGFloat {
         guard !board.hasMath else { return 360 }
         switch board.ink.kind {
-        case .flow, .timeline: return 360
+        case .flow: return 360
+        case .timeline: return 400
         case .tree, .compare: return 420
         case .chart: return 440
         case .cycle: return Layout.largestBoard.height  // even three things in a ring are this high
