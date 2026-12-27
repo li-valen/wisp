@@ -20,10 +20,10 @@ struct ShortcutSection: View {
     /// The keys go between the title and the button. A long row of them gets a line of its own.
     private var row: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { title; keys(hasNames: true); Spacer(minLength: 0); button }
-            HStack(spacing: 8) { title; keys(hasNames: false); Spacer(minLength: 0); button }
+            HStack(spacing: 8) { title; keys(hasNames: true).frame(maxWidth: .infinity, alignment: .leading); button }
+            HStack(spacing: 8) { title; keys(hasNames: false).frame(maxWidth: .infinity, alignment: .leading); button }
             VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) { title; Spacer(minLength: 0); button }
+                HStack(spacing: 8) { title.frame(maxWidth: .infinity, alignment: .leading); button }
                 keys(hasNames: false)
             }
         }
@@ -79,7 +79,7 @@ struct ShortcutSection: View {
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in shortcuts.refreshHint() }
         }
         if shortcuts.shortcut.key != nil {
-            Text("Other apps do not get \(shortcuts.shortcut.name) while Wisp is running.").panelCaption()
+            Text("Other apps do not get it while Wisp runs.").panelCaption()
         }
         Text("Tap \(shortcuts.shortcut.tapName) twice to open this panel.").panelCaption()
     }

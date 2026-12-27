@@ -13,6 +13,8 @@ final class ShortcutShots: ShortcutAppCase {
         var apps: Set<String> = []
         var isGlobeKeyBusy = false
         var isFnNeededForF1 = false
+        /// Another key was pressed that somebody else takes, and then all are up.
+        var isKeyLost = false
         var prepare: (ShortcutStore) -> Void = { _ in }
     }
 
@@ -30,6 +32,7 @@ final class ShortcutShots: ShortcutAppCase {
         Scene(name: "recording", isFnNeededForF1: true) { $0.record() },
         Scene(name: "recording-keys") { $0.record(); $0.hear(.modifiers([.command, .shift])) },
         Scene(name: "refusal") { $0.record(); $0.hear(.modifiers(.option)); $0.hear(.modifiers([])) },
+        Scene(name: "refusal-taken", isKeyLost: true) { $0.record(); $0.hear(.modifiers([.command, .shift])) },
         Scene(name: "refusal-key") {
             let space = OrdinaryKey(code: 49, typed: " ")
             $0.record()
@@ -64,6 +67,10 @@ final class ShortcutShots: ShortcutAppCase {
         if let saved = scene.saved { defaults.set(try JSONEncoder().encode(saved), forKey: ShortcutStore.defaultsKey) }
         let store = ShortcutStore(defaults: defaults, keyboard: fake.keyboard)
         scene.prepare(store)
+        if scene.isKeyLost {
+            fake.keyPresses += 1
+            store.hear(.modifiers([]))
+        }
         return store
     }
 

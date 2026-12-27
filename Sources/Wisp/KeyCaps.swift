@@ -15,6 +15,7 @@ struct KeyCaps: View {
         HStack(spacing: 4) {
             ForEach(caps, id: \.self) { KeyCapView(cap: $0, hasName: hasNames || $0.symbol == nil, isPressed: isPressed) }
         }
+        .fixedSize()  // or a name would stick out of its cap
         .accessibilityHidden(true)  // the row says the name
     }
 }

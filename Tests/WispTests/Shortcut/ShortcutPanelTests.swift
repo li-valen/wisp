@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import SwiftUI
 import WispCore
 import XCTest
 @testable import Wisp
@@ -94,10 +95,21 @@ final class ShortcutPanelTests: ShortcutAppCase {
         let texts = texts(in: window)
         for expected in [
             "Hold Fn and F5, ask about your screen, then let go.", "Tap Fn and F5 together twice to open this panel.",
-            "Other apps do not get Fn and F5 while Wisp is running.",
+            "Other apps do not get it while Wisp runs.",
         ] { XCTAssertTrue(texts.contains(expected), expected) }
         app.isPanelOpen = false
         await app.shutdown()
+    }
+
+    func testACapIsNeverNarrowerThanItsName() {
+        let caps = TalkShortcut.made([.control, .option, .shift, .command], OrdinaryKey(code: 121, typed: "")).caps
+        for hasNames in [true, false] {
+            var widths: [CGFloat] = []
+            let row = KeyCaps(caps: caps, hasNames: hasNames).onGeometryChange(for: CGFloat.self, of: \.size.width) { widths.append($0) }
+            settle(window(row))
+            settle(window(row.frame(width: 60)))
+            XCTAssertEqual(Set(widths).count, 1, "\(widths)")
+        }
     }
 
     func testAnOrdinaryKeyNeedsNoAccessibility() async throws {
