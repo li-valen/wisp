@@ -1,0 +1,73 @@
+import WispCore
+import WispHandsCore
+import XCTest
+@testable import Wisp
+
+/// The pictures between two looks at the screen. All of them are blank here.
+@MainActor
+final class TaskCameraTests: XCTestCase {
+    private var pointer = CGPoint(x: 5, y: 5)
+    private var frames = [CGRect(x: 0, y: 0, width: 100, height: 80), CGRect(x: 100, y: 0, width: 100, height: 80)]
+    private var hidesWisp = true
+    private var searches = 0
+
+    private func camera() -> Camera {
+        let picture = SyntheticScreen.blank(PixelSize(width: 100, height: 80))
+        return Camera(find: { [unowned self] in
+            searches += 1
+            return frames.map { Shot(displayFrame: $0, hidesWisp: hidesWisp) { picture } }
+        }, displayFrames: { [unowned self] in frames }, pointer: { [unowned self] in pointer })
+    }
+
+    func testAScreenKeepsItsNumberWhereverThePointerGoes() async throws {
+        let camera = camera(), taskCamera = TaskCamera(camera: camera)
+        let first = taskCamera.begin(with: try await camera.capture())
+        XCTAssertEqual(first.map(\.screen.number), [1, 2])
+        pointer = CGPoint(x: 150, y: 5)
+        let later = try await taskCamera.pictures(of: 1)
+        XCTAssertEqual(later.map(\.screen), [first[0].screen])
+        XCTAssertEqual(later.map(\.label), ["Screen 1 of 2"])
+        let all = try await taskCamera.pictures(of: nil)
+        XCTAssertEqual(all.map(\.label), ["Screen 1 of 2", "Screen 2 of 2, with the mouse pointer on it"])
+        let none = try await taskCamera.pictures(of: 3)
+        XCTAssertEqual(none.count, 0)
+    }
+
+    /// It outlives the answer, and the pictures must not.
+    func testItKeepsNoPicture() async throws {
+        let camera = camera(), taskCamera = TaskCamera(camera: camera)
+        let taken = try await camera.capture()
+        XCTAssertFalse(taskCamera.begin(with: taken).contains { $0.jpeg.isEmpty })
+        let later = try await taskCamera.pictures(of: 2)
+        XCTAssertTrue(taskCamera.screens.allSatisfy(\.image.jpeg.isEmpty))
+        XCTAssertEqual(taskCamera.screens(with: later).map(\.image.jpeg.isEmpty), [true, false], "Only what was taken now is looked at")
+    }
+
+    /// Looking for the displays takes longer than a picture, so a task does it once, unless something has changed.
+    func testTheDisplaysAreLookedForOncePerTask() async throws {
+        let camera = camera(), taskCamera = TaskCamera(camera: camera)
+        _ = taskCamera.begin(with: try await camera.capture())
+        searches = 0
+        taskCamera.getReady()
+        for _ in 0..<3 { _ = try await taskCamera.pictures(of: 1) }
+        XCTAssertEqual(searches, 1)
+        frames.reverse()
+        _ = try await taskCamera.pictures(of: 1)
+        XCTAssertEqual(searches, 2, "the displays have changed places")
+        hidesWisp = false
+        _ = taskCamera.begin(with: try await camera.capture())
+        searches = 0
+        for _ in 0..<2 { _ = try await taskCamera.pictures(of: 1) }
+        XCTAssertGreaterThan(searches, 2, "Wisp's own windows would be in the picture")
+    }
+
+    func testAScreenThatWasUnpluggedIsNotReplacedByAnother() async throws {
+        let camera = camera(), taskCamera = TaskCamera(camera: camera)
+        _ = taskCamera.begin(with: try await camera.capture())
+        frames = [frames[0]]
+        do {
+            _ = try await taskCamera.pictures(of: 2)
+            XCTFail("The numbers that Claude knows are wrong now")
+        } catch { XCTAssertEqual(error as? ScreenCaptureError, .noDisplay) }
+    }
+}

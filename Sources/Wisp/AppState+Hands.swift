@@ -14,6 +14,7 @@ extension AppState {
     // MARK: - Claude
 
     func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
+        try Task.checkCancellation()  // a newer answer may be on its way
         guard let answering else { throw CancellationError() }
         let isFirst = turn.number == 1
         if !isFirst { lookAgain(at: turn.look) }
