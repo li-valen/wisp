@@ -182,6 +182,7 @@ final class PointerTrailTests: XCTestCase {
         XCTAssertEqual(stage.window?.frame, frame)
         XCTAssertEqual(stage.window?.canBecomeKey, false)
         XCTAssertEqual(stage.window?.isVisible, false)
+        XCTAssertEqual(stage.layer?.contentsAreFlipped(), false, "Or everything would be upside down in the window")
         pane.close()
     }
 }

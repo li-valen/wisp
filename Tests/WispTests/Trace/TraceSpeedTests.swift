@@ -40,9 +40,11 @@ final class TraceSpeedTests: TraceTestCase {
         XCTAssertLessThan(slow - fast, .milliseconds(30))
     }
 
+    /// With everything that the real window does at each step, but no window.
     func testOneReadOfThePointerIsNothingToAFrame() {
         var place = CGPoint.zero
         let trail = PointerTrail(pointer: { place }, isMotionReduced: { false })
+        let window = TrailWindow(trail, displays: { [TwoDisplays.laptop.frame] }) { _, _ in .init(show: {}, fade: { $0() }, close: {}) }
         trail.begin()
         let start = ProcessInfo.processInfo.systemUptime + 1
         let circle = ScriptedPointer([.around(CGRect(x: 300, y: 300, width: 500, height: 400), seconds: 4.5)])
@@ -52,8 +54,9 @@ final class TraceSpeedTests: TraceTestCase {
                 trail.read(at: start + Double(step) / 60)
             }
         }
+        XCTAssertEqual(window.count, 1)
         trail.drop()
         print("one read of the pointer: \(took / 270)")
-        XCTAssertLessThan(took / 270, .milliseconds(2))
+        XCTAssertLessThan(took / 270, .milliseconds(5))
     }
 }
