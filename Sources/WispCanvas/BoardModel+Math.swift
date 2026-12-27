@@ -56,13 +56,13 @@ public extension Board {
         public let latex: String
         public let kind: MapKind
         /// The side of the label for someone who walks along the arrow, or nil to let the layout pick.
-        public let side: MapSide?
+        public let side: LabelSide?
         /// 0 is straight. Positive curves to the walker's left, negative to the right, up to `CanvasLimits.bend`.
         public let bend: Int
         public var id: ID { ID(from: from, to: to, latex: latex, bend: bend) }
 
         public init(
-            from: String, to: String, latex: String = "", kind: MapKind = .plain, side: MapSide? = nil, bend: Int = 0
+            from: String, to: String, latex: String = "", kind: MapKind = .plain, side: LabelSide? = nil, bend: Int = 0
         ) {
             self.from = from
             self.to = to

@@ -21,7 +21,7 @@ final class CanvasPromptTests: XCTestCase {
         let names = ["point", "circle", "box", "arrow", "underline", "step", "board", "node", "edge", "group", "bar",
                      "dot", "col", "item", "focus", "clear", "math", "obj", "map", "commute"].map { "@\($0)" }
         let kinds = BoardKind.allCases.map(\.rawValue) + NodeKind.allCases.map(\.rawValue)
-            + MapKind.allCases.map(\.rawValue) + MapSide.allCases.map(\.rawValue) + ["bend"]
+            + MapKind.allCases.map(\.rawValue) + LabelSide.allCases.map(\.rawValue) + ["bend"]
         for word in names + kinds { XCTAssertTrue(CanvasPrompt.instructions.contains(word), word) }
     }
 

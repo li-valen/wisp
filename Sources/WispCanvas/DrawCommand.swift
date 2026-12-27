@@ -29,7 +29,7 @@ public enum DrawCommand: Equatable, Sendable {
     /// Sides are those of someone who walks from `from` to `to`. A positive `bend` curves to the left, a negative one
     /// to the right. Without a `side`, the app picks one.
     case map(
-        from: String, to: String, latex: String = "", kind: MapKind = .plain, side: MapSide? = nil, bend: Int = 0
+        from: String, to: String, latex: String = "", kind: MapKind = .plain, side: LabelSide? = nil, bend: Int = 0
     )
     /// At least three objects, each listed once, whose maps enclose a face that commutes.
     case commute(ids: [String])
@@ -68,7 +68,7 @@ public enum MapKind: String, CaseIterable, Sendable {
 }
 
 /// The side of its arrow that a map's label is on. Raw values are the words used in the stream.
-public enum MapSide: String, CaseIterable, Sendable {
+public enum LabelSide: String, CaseIterable, Sendable {
     case left, right
 }
 

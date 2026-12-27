@@ -31,7 +31,7 @@ final class MathParserTests: XCTestCase {
         for kind in MapKind.allCases {
             XCTAssertEqual(draw(#"@map a b "f" \#(kind.rawValue)"#), .map(from: "a", to: "b", latex: "f", kind: kind))
         }
-        for side in MapSide.allCases {
+        for side in LabelSide.allCases {
             XCTAssertEqual(draw(#"@map a b "f" \#(side.rawValue)"#), .map(from: "a", to: "b", latex: "f", side: side))
         }
     }
@@ -122,6 +122,9 @@ final class MathParserTests: XCTestCase {
             let latex = String(repeating: bomb, count: 60)
             XCTAssertEqual(pieces("@math \"\(latex)\"\nBye"), [.speech("Bye")], bomb)
         }
+        // Ten braces, but a hundred levels.
+        let hidden = String(repeating: String(repeating: #"\sqrt"#, count: 9) + "{", count: 10)
+        XCTAssertEqual(pieces("@math \"\(hidden)x\""), [])
         let depth = CanvasLimits.mathDepth
         let fine = String(repeating: "{", count: depth) + "x" + String(repeating: "}", count: depth)
         XCTAssertEqual(draw("@math \"\(fine)\""), .math(latex: fine))

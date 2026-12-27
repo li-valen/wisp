@@ -48,7 +48,7 @@ public enum CanvasPrompt {
 
     ## Math
     - For math, send one step per line: @math "latex" "why". The why is a few plain words, or left out. Lines align at \#
-    their first relation, so a line that carries on starts with it: "= 0".
+    their first relation, so use no &, and start a line that carries on with it: "= 0".
     - For diagram, place objects by row and column from the top left: @obj id 1 2 "latex". Join them with \#
     @map from to "latex" kind. The kinds are plain, mono, epi, iso, dashed for a map that must exist, and equal. No kind \#
     means plain. After it, left or right sets the label's side, and bend 1 or bend -1 parts two maps between the same \#

@@ -93,7 +93,7 @@ struct DrawFields {
 // MARK: - Math
 
 extension DrawFields {
-    typealias MapStyle = (kind: MapKind, side: MapSide?, bend: Int)
+    typealias MapStyle = (kind: MapKind, side: LabelSide?, bend: Int)
 
     /// LaTeX with something in it.
     mutating func latex(limit: Int) throws -> String {
@@ -116,12 +116,12 @@ extension DrawFields {
 
     /// The words after a map's label, in any order and each at most once.
     mutating func mapStyle() throws -> MapStyle {
-        var kind: MapKind?, side: MapSide?, bend: Int?
+        var kind: MapKind?, side: LabelSide?, bend: Int?
         while !rest.isEmpty {
             let word = try word()
             if kind == nil, let next = MapKind(rawValue: word) {
                 kind = next
-            } else if side == nil, let next = MapSide(rawValue: word) {
+            } else if side == nil, let next = LabelSide(rawValue: word) {
                 side = next
             } else if bend == nil, word == "bend" {
                 bend = try bendAmount()
