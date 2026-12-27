@@ -223,15 +223,3 @@ final class Tutor: ObservableObject {
     /// The first of the `untold` lines is told now.
     func toldLine() { untold = Array(untold.dropFirst()) }
 }
-
-/// The window that the person works in.
-enum FrontWindow {
-    /// Its number, which says nothing about what is in it. Asks for no permission.
-    static func number() -> CGWindowID? {
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-        let front = windows?.first { window in
-            window[kCGWindowLayer as String] as? Int == 0 && window[kCGWindowOwnerPID as String] as? Int32 != ProcessInfo.processInfo.processIdentifier
-        }
-        return front?[kCGWindowNumber as String] as? CGWindowID
-    }
-}
