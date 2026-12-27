@@ -22,7 +22,7 @@ public struct MarksView: View {
     }
 
     public var body: some View {
-        InkStage(source: sheet, theme: .light, progress: progress)
+        InkStage(source: sheet, theme: .light, size: sheet.size, progress: progress)
             .frame(width: sheet.size.width, height: sheet.size.height)
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)

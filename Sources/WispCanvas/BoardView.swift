@@ -34,7 +34,7 @@ public struct BoardView: View {
                     .frame(width: laidOut.size.width, height: laidOut.size.height)
                     .animation(isMotionReduced ? nil : .easeOut(duration: isGrowing ? InkMotion.unroll : InkMotion.glide), value: laidOut.size)
             }
-            InkStage(source: laidOut, theme: theme, progress: progress)
+            InkStage(source: laidOut, theme: theme, size: inkSize, progress: progress)
                 .frame(width: inkSize.width, height: inkSize.height)
                 .allowsHitTesting(false)
         }
