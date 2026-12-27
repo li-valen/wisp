@@ -7,7 +7,7 @@ import WispCore
 /// answer has been handed out, so nothing is ever spoken twice. Cancelling the task that reads the stream closes the connection. As with any
 /// `AsyncThrowingStream`, the loop then ends without an error, so callers check `Task.isCancelled` after it.
 struct ClaudeClient: Sendable {
-    static let sharedSession = URLSession(configuration: privateConfiguration)
+    static let sharedSession = URLSession(configuration: configuration())
 
     private static let allowedHost = "api.anthropic.com"
     private static let idleTimeout: TimeInterval = 60
@@ -42,7 +42,7 @@ struct ClaudeClient: Sendable {
     // MARK: - Request
 
     /// Keeps nothing on disk: requests carry the API key and pictures of the screen.
-    private static var privateConfiguration: URLSessionConfiguration {
+    static func configuration() -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil

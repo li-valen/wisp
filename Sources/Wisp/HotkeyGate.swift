@@ -15,11 +15,13 @@ final class HotkeyGate: NSObject, ObservableObject {
     /// Called when the Mac is locked or another user takes over the screen.
     var onLock: (() -> Void)?
 
+    private var isOpen = false
     private var isLocked = false
     private var subscriptions: Set<AnyCancellable> = []
 
     /// Starts watching for VoiceOver and the lock screen, and turns the hotkey on if it may be.
     func open() {
+        isOpen = true
         let distributed = DistributedNotificationCenter.default()
         // Wisp is never the active app, and by default such notifications would wait until it is.
         distributed.addObserver(
@@ -44,8 +46,10 @@ final class HotkeyGate: NSObject, ObservableObject {
         refresh()
     }
 
-    /// Turns the hotkey on or off to match the current state. Never prompts, so a permission poll can call it.
+    /// Turns the hotkey on or off to match the current state. Never prompts, so a permission poll can call it. Does nothing
+    /// before `open()`.
     func refresh() {
+        guard isOpen else { return }
         let next = currentStatus()
         if next == .voiceOver || next == .locked { hotkey.stop() }
         if status != next { status = next }

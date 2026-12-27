@@ -39,9 +39,14 @@ struct Shot: Sendable {
 /// Takes the pictures that go with a question. Tests and the speed bench put stand-ins here.
 @MainActor
 struct Camera {
-    let capture: () async throws -> [CapturedScreen]
+    /// Every display, in the order the pictures are numbered.
+    let find: () async throws -> [Shot]
 
-    static let screens = Camera(capture: ScreenCapture.all)
+    static let screens = Camera(find: ScreenCapture.shots)
+
+    func capture() async throws -> [CapturedScreen] {
+        try await ScreenCapture.develop(try await find())
+    }
 }
 
 enum ScreenCaptureError: LocalizedError, Equatable {
@@ -70,12 +75,6 @@ enum ScreenCapture {
     private static let rehearsalEdge = 16
     nonisolated private static let jpegQuality = 0.8
 
-    /// Captures every display, the one under the pointer first. A picture's place in the result, counted from 1, is the
-    /// screen number in its label, so one failed display fails the whole call instead of shifting the numbers.
-    static func all() async throws -> [CapturedScreen] {
-        try await readingErrors { try await develop(try await shots()) }
-    }
-
     /// Takes one tiny picture and throws it away, only to have macOS ask what it asks before a first picture.
     static func rehearse() async throws {
         try await readingErrors {
@@ -89,7 +88,7 @@ enum ScreenCapture {
         }
     }
 
-    private static func readingErrors<Result>(_ capture: () async throws -> Result) async throws -> Result {
+    private nonisolated static func readingErrors<Result>(_ capture: () async throws -> Result) async throws -> Result {
         // Asking ScreenCaptureKit without permission would put up a system prompt in the middle of a question.
         guard CGPreflightScreenCaptureAccess() else { throw ScreenCaptureError.permissionNeeded }
 
@@ -104,7 +103,11 @@ enum ScreenCapture {
 
     /// Every display, the one under the pointer first. Displays without an NSScreen, such as the copies in a mirrored set,
     /// are left out: nothing could be drawn on them.
-    private static func shots() async throws -> [Shot] {
+    static func shots() async throws -> [Shot] {
+        try await readingErrors(findShots)
+    }
+
+    private static func findShots() async throws -> [Shot] {
         let pointer = NSEvent.mouseLocation  // before anything that takes time, while it is still where the user meant
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let ownProcess = ProcessInfo.processInfo.processIdentifier
@@ -114,7 +117,9 @@ enum ScreenCapture {
             // At the very top of a screen the pointer's y equals maxY, which CGRect.contains would call outside.
             let hasCursor = NSMouseInRect(pointer, screen.frame, false)
             let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
-            return Shot(displayFrame: screen.frame, hasCursor: hasCursor) { try await picture(of: filter) }
+            return Shot(displayFrame: screen.frame, hasCursor: hasCursor) {
+                try await readingErrors { try await picture(of: filter) }
+            }
         }
         return all.filter(\.hasCursor) + all.filter { !$0.hasCursor }
     }
@@ -138,7 +143,8 @@ enum ScreenCapture {
         ImageSizing.claudeSize(for: native, maxEdge: maxEdge)
     }
 
-    /// Takes and encodes the pictures and numbers them in the given order.
+    /// Takes and encodes the pictures. A picture's place in the result, counted from 1, is the screen number in its label, so
+    /// one failed display fails the whole call instead of shifting the numbers.
     static func develop(_ shots: [Shot]) async throws -> [CapturedScreen] {
         guard !shots.isEmpty else { throw ScreenCaptureError.noDisplay }
         var captured: [CapturedScreen] = []
