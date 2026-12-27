@@ -71,7 +71,7 @@ final class DrawingTests: XCTestCase {
         for fixture in DiagramFixture.all {
             let plain = Diagram(objects: fixture.diagram.objects, maps: fixture.diagram.maps)
             let laidOut = DiagramLayout.layout(plain, in: size, typesetter: BoxTypesetter()).settled()
-            let picture = try Picture(laidOut)
+            let picture = try Picture(.still(laidOut), laidOut.size)
             for frame in laidOut.objects.map(\.frame) + laidOut.arrows.compactMap(\.label?.frame) {
                 XCTAssertEqual(picture.inkCount(in: frame), 0, "\(fixture.name) \(frame)")
             }
@@ -80,6 +80,26 @@ final class DrawingTests: XCTestCase {
                 XCTAssertGreaterThan(picture.inkCount(in: CGRect(x: back.x - 1, y: back.y - 1, width: 2, height: 2)), 0, "\(fixture.name)")
             }
         }
+    }
+
+    /// With Reduce Motion the whole arrow fades in where it is. Otherwise it grows from its tail at full strength.
+    func testReduceMotionFadesInsteadOfDrawingOn() throws {
+        let laidOut = DiagramLayout.layout(DiagramFixture.square.diagram, in: size, typesetter: BoxTypesetter())
+        let arrow = try laidOut.arrow("a", "b")
+        let entering = Dictionary(uniqueKeysWithValues: laidOut.parts.map { ($0, 0.2) })
+        func picture(isReduced: Bool) throws -> Picture {
+            let scene = DiagramScene.still(laidOut, DiagramProgress(entering: entering))
+            return try Picture(DiagramScene(board: scene.board, progress: scene.progress, focus: scene.focus, isReduced: isReduced), laidOut.size)
+        }
+        let (faded, drawn) = (try picture(isReduced: true), try picture(isReduced: false))
+        func spot(_ part: CGFloat) -> CGRect {
+            let point = arrow.route.point(at: arrow.route.length * part)
+            return CGRect(x: point.x - 1, y: point.y - 1, width: 2, height: 2)
+        }
+        XCTAssertGreaterThan(faded.inkCount(in: spot(0.9), above: 10), 0)
+        XCTAssertEqual(faded.inkCount(in: spot(0.9), above: 100), 0)
+        XCTAssertEqual(drawn.inkCount(in: spot(0.9), above: 10), 0)
+        XCTAssertGreaterThan(drawn.inkCount(in: spot(0.2), above: 100), 0)
     }
 
     @MainActor
@@ -122,31 +142,31 @@ final class DrawingTests: XCTestCase {
     }
 }
 
-/// One settled diagram as pixels at scale 1.
+/// One moment of a diagram as pixels at scale 1.
 private struct Picture {
     private let context: CGContext
     private let paper: [UInt8]
     private let bytes: UnsafeMutablePointer<UInt8>
 
-    init(_ laidOut: LaidOutDiagram) throws {
-        let (width, height) = (Int(laidOut.size.width), Int(laidOut.size.height))
+    init(_ scene: DiagramScene, _ size: CGSize) throws {
+        let (width, height) = (Int(size.width), Int(size.height))
         context = try XCTUnwrap(CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
         context.translateBy(x: 0, y: CGFloat(height))
         context.scaleBy(x: 1, y: -1)
-        DiagramPainter(theme: .light, scene: .still(laidOut), typesetter: BoxTypesetter(), cg: context).paint()
+        DiagramPainter(theme: .light, scene: scene, typesetter: BoxTypesetter(), cg: context).paint()
         bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
         paper = (0 ..< 3).map { [bytes] in bytes[$0] }
     }
 
-    func inkCount(in frame: CGRect) -> Int {
+    func inkCount(in frame: CGRect, above least: Int = 40) -> Int {
         let area = frame.intersection(CGRect(x: 0, y: 0, width: context.width, height: context.height)).integral
         guard !area.isNull else { return 0 }
         return (Int(area.minY) ..< min(Int(area.maxY), context.height)).reduce(0) { count, y in
             count + (Int(area.minX) ..< min(Int(area.maxX), context.width)).filter { x in
-                (0 ..< 3).contains { abs(Int(bytes[(y * context.width + x) * 4 + $0]) - Int(paper[$0])) > 40 }
+                (0 ..< 3).contains { abs(Int(bytes[(y * context.width + x) * 4 + $0]) - Int(paper[$0])) > least }
             }.count
         }
     }

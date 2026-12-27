@@ -29,10 +29,10 @@ struct Shots {
         try save("streaming", isDark, layout(diagram), DiagramProgress(entering: parts))
     }
 
-    /// Every kind of part at four moments of its entrance.
+    /// The last object of a square at four moments of its entrance, with its two maps and the face.
     private func motion() throws {
-        let laidOut = settled(DiagramFixture.cube.diagram.applying(.commute(ids: ["a", "b", "c", "d"])))
-        let parts = laidOut.objects.map { DiagramPart.object($0.id) } + laidOut.arrows.map { .map($0.id) } + laidOut.faces.map { .face($0.id) }
+        let laidOut = settled(DiagramFixture.square.diagram)
+        let parts = [.object("d")] + laidOut.arrows.filter { $0.id.to == "d" }.map { DiagramPart.map($0.id) } + laidOut.faces.map { .face($0.id) }
         let sheet = VStack(spacing: 8) {
             ForEach([[0.12, 0.3], [0.5, 0.8]], id: \.self) { row in
                 HStack(spacing: 8) {

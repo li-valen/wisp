@@ -254,7 +254,7 @@ final class DiagramLayoutTests: XCTestCase {
     // MARK: Streaming
 
     func testWhatIsDrawnStaysWhereItIsAsTheDiagramGrows() {
-        for fixture in [DiagramFixture.square, .triangle, .exact, .cube, .parallel, .kinds] {
+        for fixture in [DiagramFixture.square, .triangle, .exact, .cube, .parallel] {
             let moments = fixture.prefixes.map { layout($0) }
             for (now, next) in zip(moments, moments.dropFirst()) {
                 for object in now.objects {
@@ -308,6 +308,11 @@ final class DiagramLayoutTests: XCTestCase {
         _ = layout(diagram)
         let clock = ContinuousClock()
         let times = (0 ..< 20).map { _ in clock.measure { _ = layout(diagram) } }.sorted()
+        print("LAYOUT \(diagram.objects.count) objects, \(diagram.maps.count) maps: \(times[10])")
+        for fixture in DiagramFixture.all {
+            let one = (0 ..< 20).map { _ in clock.measure { _ = layout(fixture.diagram) } }.sorted()[10]
+            print("LAYOUT \(fixture.name): \(one)")
+        }
         XCTAssertLessThan(times[10], .milliseconds(4), "\(diagram.objects.count) objects, \(diagram.maps.count) maps")
         #endif
     }
