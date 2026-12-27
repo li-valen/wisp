@@ -4,6 +4,21 @@ import Combine
 import os
 import Speech
 
+/// How macOS answers without being asked to prompt. Tests put their own answers here.
+struct PermissionReader {
+    let screen: () -> Bool
+    let microphone: () -> Bool
+    let speech: () -> Bool
+    let accessibility: () -> Bool
+
+    static let system = PermissionReader(
+        screen: { CGPreflightScreenCaptureAccess() },
+        microphone: { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized },
+        speech: { SFSpeechRecognizer.authorizationStatus() == .authorized },
+        accessibility: { AccessibilityAccess.isGranted }
+    )
+}
+
 /// The four macOS permissions Wisp relies on. Reading them never prompts; only `request(_:)` does.
 @MainActor
 final class Permissions: ObservableObject {
@@ -32,13 +47,15 @@ final class Permissions: ObservableObject {
     private static let log = Logger(subsystem: "com.valen.wisp", category: "permissions")
 
     private let defaults: UserDefaults
+    private let reader: PermissionReader
     private var watcher: Task<Void, Never>?
     /// The switch can read as on although the user turned the second question down.
     private var isPictureDeclined = false
     private var hasPromptedForAccessibility = false
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, reader: PermissionReader = .system) {
         self.defaults = defaults
+        self.reader = reader
         refresh()
     }
 
@@ -54,13 +71,13 @@ final class Permissions: ObservableObject {
     /// Reads the current state. Safe to call often: nothing is published unless something changed.
     func refresh() {
         refreshScreen()
-        update(\.microphone, to: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
-        update(\.speech, to: SFSpeechRecognizer.authorizationStatus() == .authorized)
-        update(\.accessibility, to: AccessibilityAccess.isGranted)
+        update(\.microphone, to: reader.microphone())
+        update(\.speech, to: reader.speech())
+        update(\.accessibility, to: reader.accessibility())
     }
 
     private func refreshScreen() {
-        let isSwitchedOn = CGPreflightScreenCaptureAccess()
+        let isSwitchedOn = reader.screen()
         if !isSwitchedOn {
             // Turning the switch off, or `tccutil reset`, also withdraws the answer to the second question.
             isPictureDeclined = false

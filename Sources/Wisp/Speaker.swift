@@ -49,6 +49,7 @@ enum VoicePicker {
 final class Speaker: NSObject, ObservableObject {
     @Published private(set) var isSpeaking = false
 
+    private let makeSynthesizer: () -> AVSpeechSynthesizer
     private var synthesizer: AVSpeechSynthesizer?
     private var queue: [AVSpeechUtterance] = []
     /// Sentences that arrived during a pause. An idle synthesizer cannot be paused, so they are held back here.
@@ -60,7 +61,8 @@ final class Speaker: NSObject, ObservableObject {
     private var voices: [String: AVSpeechSynthesisVoice?] = [:]
     private var voiceChanges: AnyCancellable?
 
-    override init() {
+    init(makeSynthesizer: @escaping () -> AVSpeechSynthesizer = { AVSpeechSynthesizer() }) {
+        self.makeSynthesizer = makeSynthesizer
         super.init()
         voiceChanges = NotificationCenter.default
             .publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
@@ -125,7 +127,7 @@ final class Speaker: NSObject, ObservableObject {
 
     private func currentSynthesizer() -> AVSpeechSynthesizer {
         if let synthesizer { return synthesizer }
-        let created = AVSpeechSynthesizer()
+        let created = makeSynthesizer()
         created.delegate = self
         synthesizer = created
         return created

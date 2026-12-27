@@ -19,7 +19,7 @@ final class AppState: ObservableObject {
 
     @Published private(set) var phase: Phase = .idle
     @Published var model: ClaudeModel {
-        didSet { UserDefaults.standard.set(model.rawValue, forKey: Self.modelDefaultsKey) }
+        didSet { defaults.set(model.rawValue, forKey: Self.modelDefaultsKey) }
     }
     /// How Wisp reaches Claude, and whether that works.
     @Published private(set) var connection: ConnectionState
@@ -27,13 +27,15 @@ final class AppState: ObservableObject {
     /// Whether Control+Option is being watched, and if not, why.
     @Published private(set) var shortcut: HotkeyGate.Status = .notAllowed
 
-    let permissions = Permissions()
-    let dictation = Dictation()
-    let speaker = Speaker()
+    let permissions: Permissions
+    let dictation: Dictation
+    let speaker: Speaker
     let connector: Connector
 
     /// Called with the place on the desktop that the companion is about to point at.
     var onPoint: ((CGPoint) -> Void)?
+    /// Called at each step of a question, for the speed bench.
+    var onMilestone: ((Milestone) -> Void)?
     /// Setup is only watched while the panel shows it.
     var isPanelOpen = false {
         didSet { refreshSetup() }
@@ -64,6 +66,8 @@ final class AppState: ObservableObject {
         let takeover: Task<Void, Never>?
     }
 
+    private let camera: Camera
+    private let defaults: UserDefaults
     private let gate = HotkeyGate()
     private var overlay: Overlay?
     private var conversation = Conversation()
@@ -76,10 +80,14 @@ final class AppState: ObservableObject {
     private var setupTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 
-    init(connector: Connector) {
+    init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
+        let senses = senses ?? Senses()
+        (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
+        camera = senses.camera
         self.connector = connector
+        self.defaults = defaults
         connection = connector.state
-        let saved = UserDefaults.standard.string(forKey: Self.modelDefaultsKey)
+        let saved = defaults.string(forKey: Self.modelDefaultsKey)
         model = saved.flatMap(ClaudeModel.init(rawValue:)) ?? .opus
         connector.$state.assign(to: &$connection)
     }
@@ -168,7 +176,7 @@ final class AppState: ObservableObject {
 
     /// Opens the microphone at once, so that no word is lost. An answer that is still running only pauses, because until
     /// the keys have been down for a moment this may be a shortcut for another app.
-    private func beginListening() {
+    func beginListening() {
         let isAnswering = (phase == .thinking || phase == .speaking) && !isTranscribing
         if isAnswering { speaker.pause() } else { cancel() }
         refreshSetup()
@@ -197,8 +205,9 @@ final class AppState: ObservableObject {
         phase = .listening
     }
 
-    private func finishListening() {
+    func finishListening() {
         guard let press else { return }  // stopped while the keys were down
+        mark(.released)
         guard press.startedAt.duration(to: .now) >= Timing.shortestQuestion else { return abandonListening() }
         endPress()
         stopReply()
@@ -212,6 +221,7 @@ final class AppState: ObservableObject {
             let transcript = try await dictation.finish()
             try Task.checkCancellation()
             isTranscribing = false
+            mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !question.isEmpty else {
                 return fail("Wisp did not hear any words. Keep both keys down while you talk.")
@@ -260,7 +270,8 @@ final class AppState: ObservableObject {
 
     private func captureScreens() async throws -> [CapturedScreen] {
         do {
-            let screens = try await ScreenCapture.all()
+            let screens = try await camera.capture()
+            mark(.pictures)
             permissions.pictureAttempted(isAllowed: true)
             return screens
         } catch ScreenCaptureError.permissionNeeded {
@@ -274,6 +285,7 @@ final class AppState: ObservableObject {
         let pieces = try await connector.ask(ScreenQuestion(
             prompt: question, images: screens.map(\.image), history: conversation.exchanges, model: model
         ))
+        mark(.asked)
         let reply = PointTagParser.parse(try await speak(pieces, answering: question))
         let answer = reply.spoken.isEmpty ? (reply.target?.label ?? "") : reply.spoken
         guard !answer.isEmpty else { throw ClaudeError.emptyReply }
@@ -294,6 +306,7 @@ final class AppState: ObservableObject {
         var reply = ReplyDraft(question: question)
         for try await delta in pieces {
             try Task.checkCancellation()
+            if reply.text.isEmpty { mark(.firstText) }
             let (next, sentences) = reply.appending(delta)
             reply = next
             draft = next
@@ -306,8 +319,10 @@ final class AppState: ObservableObject {
     }
 
     private func say(_ sentence: String) {
-        if phase != .speaking { phase = .speaking }
+        let isFirst = phase != .speaking
+        if isFirst { phase = .speaking }
         speaker.enqueue(sentence)
+        if isFirst { mark(.firstSpeech) }
     }
 
     private func waitForSpeechToEnd() async throws {
@@ -316,6 +331,11 @@ final class AppState: ObservableObject {
             try await pause(for: Timing.speechPoll)
             quiet = speaker.isSpeaking ? 0 : quiet + 1
         }
+    }
+
+    private func mark(_ milestone: Milestone) {
+        milestone.signpost()
+        onMilestone?(milestone)
     }
 
     /// Sleeps, and throws if the task was cancelled by the time it wakes up.
@@ -362,6 +382,10 @@ final class AppState: ObservableObject {
         fail(Problem(message))
     }
 
+    func dismissFailure() {
+        if case .failed = phase { phase = .idle }
+    }
+
     private func fail(_ problem: Problem) {
         speaker.stop()
         overlay?.returnHome()
@@ -372,28 +396,5 @@ final class AppState: ObservableObject {
 
     private func setupProblem(for purpose: Problem.Purpose) -> Problem? {
         Problem.missingSetup(for: purpose, connection: connection, permissions: permissions)
-    }
-
-    // MARK: - Connection
-
-    /// Switches between the Claude plan and the API key.
-    func use(_ kind: ConnectionKind) {
-        cancel()
-        connector.choose(kind)
-    }
-
-    /// Stores the key in the Keychain. `connection` tells whether it worked, and `phase` carries the reason if not.
-    func saveKey(_ key: String) {
-        do {
-            try connector.saveKey(key)
-            if case .failed = phase { phase = .idle }
-        } catch {
-            fail(error.localizedDescription)
-        }
-    }
-
-    func removeKey() {
-        cancel()
-        do { try connector.removeKey() } catch { fail(error.localizedDescription) }
     }
 }

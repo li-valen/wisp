@@ -29,6 +29,21 @@ extension [CapturedScreen] {
     }
 }
 
+/// One display that a picture can be taken of.
+struct Shot: Sendable {
+    let displayFrame: CGRect
+    let hasCursor: Bool
+    let take: @Sendable () async throws -> CGImage
+}
+
+/// Takes the pictures that go with a question. Tests and the speed bench put stand-ins here.
+@MainActor
+struct Camera {
+    let capture: () async throws -> [CapturedScreen]
+
+    static let screens = Camera(capture: ScreenCapture.all)
+}
+
 enum ScreenCaptureError: LocalizedError, Equatable {
     case permissionNeeded
     case noDisplay
@@ -51,20 +66,14 @@ enum ScreenCaptureError: LocalizedError, Equatable {
 
 @MainActor
 enum ScreenCapture {
-    private static let maxEdge = 1600
+    nonisolated private static let maxEdge = 1600
     private static let rehearsalEdge = 16
     nonisolated private static let jpegQuality = 0.8
-
-    private struct Target {
-        let display: SCDisplay
-        let frame: CGRect
-        let hasCursor: Bool
-    }
 
     /// Captures every display, the one under the pointer first. A picture's place in the result, counted from 1, is the
     /// screen number in its label, so one failed display fails the whole call instead of shifting the numbers.
     static func all() async throws -> [CapturedScreen] {
-        try await readingErrors(captureAll)
+        try await readingErrors { try await develop(try await shots()) }
     }
 
     /// Takes one tiny picture and throws it away, only to have macOS ask what it asks before a first picture.
@@ -93,61 +102,61 @@ enum ScreenCapture {
         }
     }
 
-    private static func captureAll() async throws -> [CapturedScreen] {
+    /// Every display, the one under the pointer first. Displays without an NSScreen, such as the copies in a mirrored set,
+    /// are left out: nothing could be drawn on them.
+    private static func shots() async throws -> [Shot] {
         let pointer = NSEvent.mouseLocation  // before anything that takes time, while it is still where the user meant
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        let targets = targets(in: content, pointer: pointer)
-        guard !targets.isEmpty else { throw ScreenCaptureError.noDisplay }
-
         let ownProcess = ProcessInfo.processInfo.processIdentifier
         let ownApps = content.applications.filter { $0.processID == ownProcess }
-
-        var captured: [CapturedScreen] = []
-        for (index, target) in targets.enumerated() {
-            try Task.checkCancellation()
-            let label = label(number: index + 1, of: targets.count, hasCursor: target.hasCursor)
-            captured.append(try await capture(target, hiding: ownApps, label: label))
-        }
-        return captured
-    }
-
-    /// Displays without an NSScreen, such as the copies in a mirrored set, are left out: nothing could be drawn on them.
-    private static func targets(in content: SCShareableContent, pointer: CGPoint) -> [Target] {
-        let all = NSScreen.screens.compactMap { screen -> Target? in
+        let all = NSScreen.screens.compactMap { screen -> Shot? in
             guard let display = content.displays.first(where: { $0.displayID == screen.wispDisplayID }) else { return nil }
             // At the very top of a screen the pointer's y equals maxY, which CGRect.contains would call outside.
             let hasCursor = NSMouseInRect(pointer, screen.frame, false)
-            return Target(display: display, frame: screen.frame, hasCursor: hasCursor)
+            let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
+            return Shot(displayFrame: screen.frame, hasCursor: hasCursor) { try await picture(of: filter) }
         }
         return all.filter(\.hasCursor) + all.filter { !$0.hasCursor }
     }
 
-    private static func capture(
-        _ target: Target,
-        hiding ownApps: [SCRunningApplication],
-        label: String
-    ) async throws -> CapturedScreen {
-        let filter = SCContentFilter(display: target.display, excludingApplications: ownApps, exceptingWindows: [])
+    private nonisolated static func picture(of filter: SCContentFilter) async throws -> CGImage {
         let scale = CGFloat(filter.pointPixelScale)
-        let native = PixelSize(
+        let size = pictureSize(for: PixelSize(
             width: Int((filter.contentRect.width * scale).rounded()),
             height: Int((filter.contentRect.height * scale).rounded())
-        )
-        let size = ImageSizing.claudeSize(for: native, maxEdge: maxEdge)
-
+        ))
         let configuration = SCStreamConfiguration()
         configuration.width = size.width
         configuration.height = size.height
         configuration.showsCursor = true
         configuration.colorSpaceName = CGColorSpace.sRGB
+        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+    }
 
-        let picture = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+    /// The size a display with this many pixels is sent at.
+    nonisolated static func pictureSize(for native: PixelSize) -> PixelSize {
+        ImageSizing.claudeSize(for: native, maxEdge: maxEdge)
+    }
+
+    /// Takes and encodes the pictures and numbers them in the given order.
+    static func develop(_ shots: [Shot]) async throws -> [CapturedScreen] {
+        guard !shots.isEmpty else { throw ScreenCaptureError.noDisplay }
+        var captured: [CapturedScreen] = []
+        for (index, shot) in shots.enumerated() {
+            try Task.checkCancellation()
+            captured.append(try await develop(shot, number: index + 1, of: shots.count))
+        }
+        return captured
+    }
+
+    private static func develop(_ shot: Shot, number: Int, of count: Int) async throws -> CapturedScreen {
+        let picture = try await shot.take()
         let image = ScreenImage(
             jpeg: try await jpeg(from: picture),
-            label: label,
+            label: label(number: number, of: count, hasCursor: shot.hasCursor),
             size: PixelSize(width: picture.width, height: picture.height)
         )
-        return CapturedScreen(image: image, displayFrame: target.frame, hasCursor: target.hasCursor)
+        return CapturedScreen(image: image, displayFrame: shot.displayFrame, hasCursor: shot.hasCursor)
     }
 
     /// The pixel size is not repeated here: `ClaudeRequestBuilder` adds it from `ScreenImage.size`.

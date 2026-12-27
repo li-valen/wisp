@@ -1,6 +1,5 @@
-import AVFoundation
 import Combine
-import Speech
+import Foundation
 import WispCore
 import os
 
@@ -42,14 +41,14 @@ private final class DictationSession {
     private static let deadline: TimeInterval = 2.2  // leaves room below the promised 2.5 s
     private static let maximumTasks = 30
 
-    private let recognizer: SFSpeechRecognizer
+    private let ears: any Ears
     private let onLevel: MicrophoneFeed.LevelHandler
     private let onLive: MicrophoneFeed.LiveHandler
     private let startedAt = ContinuousClock.now
-    private let request = OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>(uncheckedState: nil)
-    private var microphone: MicrophoneFeed?
+    /// Read by the audio thread for every buffer.
+    private let recognition = OSAllocatedUnfairLock<(any Recognition)?>(uncheckedState: nil)
+    private var microphone: (any Microphone)?
     private var microphoneReport: MicrophoneFeed.Report?
-    private var task: SFSpeechRecognitionTask?
     private var taskNumber = 0
     private var hasTaskEnded = false
     private var recognitionError: DictationError?
@@ -59,20 +58,19 @@ private final class DictationSession {
     private var waiters: [CheckedContinuation<String, Error>] = []
 
     init(
-        recognizer: SFSpeechRecognizer, onLevel: @escaping MicrophoneFeed.LevelHandler,
-        onLive: @escaping MicrophoneFeed.LiveHandler
+        ears: any Ears, onLevel: @escaping MicrophoneFeed.LevelHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) {
-        self.recognizer = recognizer
+        self.ears = ears
         self.onLevel = onLevel
         self.onLive = onLive
     }
 
     private var isListening: Bool { !isFinishing && outcome == nil }
 
-    func begin() {
-        let feed = MicrophoneFeed(
-            format: recognize().nativeAudioFormat,
-            onAudio: { [request] buffer in request.withLockUnchecked { $0?.append(buffer) } },
+    func begin() throws {
+        let feed = ears.microphone(
+            format: try recognize().format,
+            onAudio: { [recognition] buffer in recognition.withLockUnchecked { $0?.append(buffer) } },
             onLevel: { [weak self] level in
                 if let self, self.isListening { self.onLevel(level) }
             },
@@ -97,43 +95,42 @@ private final class DictationSession {
     func end(_ result: Result<String, Error>) {
         guard outcome == nil else { return }
         outcome = result
-        microphone?.stop()
-        task?.cancel()
-        request.withLockUnchecked { $0 = nil }
+        microphone?.stop { _ in }
+        let last = recognition.withLockUnchecked { current in
+            defer { current = nil }
+            return current
+        }
+        last?.cancel()
         waiters.forEach { $0.resume(with: result) }
         waiters = []
     }
 
-    private func recognize() -> SFSpeechAudioBufferRecognitionRequest {
-        let next = SFSpeechAudioBufferRecognitionRequest()
-        next.taskHint = .dictation
-        next.addsPunctuation = true
-        next.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+    private func recognize() throws -> any Recognition {
         taskNumber += 1
         hasTaskEnded = false
-        request.withLockUnchecked { $0 = next }
-        // The recognizer calls back on the main queue unless told otherwise.
-        task = recognizer.recognitionTask(with: next) { [weak self, taskNumber] result, error in
-            self?.receive(result, error, from: taskNumber)
-        }
+        let next = try ears.recognize { [weak self, taskNumber] in self?.receive($0, from: taskNumber) }
+        recognition.withLockUnchecked { $0 = next }
         return next
     }
 
-    private func receive(_ result: SFSpeechRecognitionResult?, _ error: Error?, from number: Int) {
+    private func receive(_ news: Heard, from number: Int) {
         guard number == taskNumber, !hasTaskEnded, outcome == nil else { return }
-        let isFinal = result?.isFinal ?? false
-        if let result {
-            let heard = transcript.hearing(result.bestTranscription.formattedString)
-            transcript = isFinal || result.speechRecognitionMetadata != nil ? heard.settling() : heard
+        if let text = news.text {
+            let heard = transcript.hearing(text)
+            transcript = news.isFinal || news.endsStretch ? heard.settling() : heard
         }
-        guard isFinal || error != nil else { return }
+        guard news.isFinal || news.error != nil else { return }
         hasTaskEnded = true
-        recognitionError = error.flatMap(DictationError.from(recognition:))
+        recognitionError = news.error.flatMap(DictationError.from(recognition:))
         if isFinishing { return endIfComplete() }
         // The recognizer gave up during a pause or at its time limit while the keys are still held, so keep listening.
         guard recognitionError == nil || !transcript.text.isEmpty, taskNumber < Self.maximumTasks else { return }
         transcript = transcript.settling()
-        _ = recognize()
+        do {
+            _ = try recognize()
+        } catch {
+            recognitionError = error as? DictationError ?? .recognition(error.localizedDescription)
+        }
     }
 
     private func wrapUp() {
@@ -154,7 +151,7 @@ private final class DictationSession {
     private func microphoneClosed(_ report: MicrophoneFeed.Report) {
         microphoneReport = report
         if !report.hasAudio { return end(.failure(report.error ?? .microphoneStarting)) }
-        request.withLockUnchecked { $0?.endAudio() }
+        recognition.withLockUnchecked { $0?.endAudio() }
         endIfComplete()
     }
 
@@ -178,32 +175,28 @@ final class Dictation: ObservableObject {
     /// Whether sound is arriving. Starting a microphone can take a second, and words said before that are lost.
     @Published private(set) var isReady = false
 
+    private let ears: any Ears
     private var session: DictationSession?
-    private var recognizer: SFSpeechRecognizer?
+
+    init(ears: any Ears = SystemEars()) {
+        self.ears = ears
+    }
 
     /// Checks everything that can be checked at once, then opens the microphone in the background. Problems found later
     /// are thrown by `finish()`. Never prompts for permission.
     func start() throws {
         cancel()
-        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
-            throw DictationError.microphoneNotAllowed
-        }
-        guard SFSpeechRecognizer.authorizationStatus() == .authorized else { throw DictationError.speechNotAllowed }
-        guard MicrophoneFeed.defaultDevice != nil else { throw DictationError.noMicrophone }
-        recognizer = recognizer ?? Self.makeRecognizer()
-        guard let recognizer, recognizer.supportsOnDeviceRecognition || recognizer.isAvailable else {
-            throw DictationError.recognizerUnavailable
-        }
+        try ears.check()
         let started = DictationSession(
-            recognizer: recognizer,
+            ears: ears,
             onLevel: { [weak self] loudness in
                 guard let self else { return }
                 // Rises at once and falls gently, but a microphone that is gone or muted reads as silence.
                 self.level = loudness > 0 ? max(loudness, self.level * Self.decay) : 0
             },
             onLive: { [weak self] isLive in self?.isReady = isLive })
+        try started.begin()
         session = started
-        started.begin()
     }
 
     func finish() async throws -> String {
@@ -222,20 +215,5 @@ final class Dictation: ObservableObject {
     private func resetMeter() {
         level = 0
         isReady = false
-    }
-
-    /// Takes the first of the user's languages that macOS can recognize, on this Mac if possible. A recognizer for
-    /// another language is never a substitute: it would turn every question into nonsense.
-    private static func makeRecognizer() -> SFSpeechRecognizer? {
-        SpokenLanguage.recognitionLocales(preferred: Locale.preferredLanguages, current: .current).lazy
-            .compactMap(recognizer(forOneOf:))
-            .first
-    }
-
-    private static func recognizer(forOneOf locales: [Locale]) -> SFSpeechRecognizer? {
-        let options = locales.compactMap { locale in
-            SFSpeechRecognizer(locale: locale).flatMap { SpokenLanguage.isSameLanguage($0.locale, locale) ? $0 : nil }
-        }
-        return options.first(where: \.supportsOnDeviceRecognition) ?? options.first
     }
 }
