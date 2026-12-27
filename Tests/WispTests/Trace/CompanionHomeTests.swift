@@ -38,6 +38,16 @@ final class CompanionHomeTests: XCTestCase {
         }
     }
 
+    /// On a board of math the line above is the step before.
+    func testItRestsBesideASmallMarkAndNotOnTheLineAbove() {
+        let line = CGRect(x: 900, y: 500, width: 78, height: 38)
+        for pointer in [CGPoint(x: line.midX, y: line.maxY), CGPoint(x: line.minX, y: line.midY), CGPoint(x: line.maxX, y: line.midY)] {
+            let place = home(pointer, [line])
+            XCTAssertTrue(place.x > line.maxX || place.x < line.minX, "\(place)")
+            XCTAssertLessThan(abs(place.y - line.midY), 30, "\(place)")
+        }
+    }
+
     func testItStaysOffEveryMark() {
         let circled = [CGRect(x: 600, y: 400, width: 120, height: 60), CGRect(x: 600, y: 470, width: 120, height: 60), CGRect(x: 730, y: 400, width: 100, height: 130)]
         for area in circled { assertFree(home(CGPoint(x: area.midX, y: area.maxY), circled), of: circled, "\(area)") }
