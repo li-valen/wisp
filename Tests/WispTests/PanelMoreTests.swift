@@ -13,6 +13,7 @@ final class PanelMoreTests: ShortcutAppCase {
         let short = texts(in: window)
         for name in Switch.allCases { XCTAssertEqual(short.filter { $0 == name.title }.count, 1, name.title) }
         XCTAssertTrue(short.contains("More settings"))
+        XCTAssertTrue(short.contains("It looks when you hold the keys or ask."), "true with a head start and during a task, too")
         XCTAssertTrue(short.contains("Closed"))
         for hidden in ["Change the shortcut", "Change the folder for pictures"] { XCTAssertFalse(short.contains(hidden), hidden) }
         let height = window.frame.height

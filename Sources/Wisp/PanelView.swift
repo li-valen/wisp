@@ -194,7 +194,7 @@ private struct PanelFooter: View {
 
     var body: some View {
         HStack {
-            Text("Wisp looks only when you ask.").panelCaption()
+            Text("It looks when you hold the keys or ask.").panelCaption()
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }.buttonStyle(PillStyle(seed: "Quit"))
         }
