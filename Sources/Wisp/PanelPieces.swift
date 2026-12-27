@@ -2,12 +2,27 @@ import AppKit
 import SwiftUI
 import WispCanvas
 
-struct DoneRow: View {
+/// Marks and icons sit in the middle of a column of their own, so that the text next to them always starts on one line.
+struct MarkColumn: ViewModifier {
+    static let width: CGFloat = 24
+    /// Between the column and the text.
+    static let gap: CGFloat = 8
+
+    func body(content: Content) -> some View { content.frame(width: Self.width) }
+}
+
+extension View {
+    func markColumn() -> some View { modifier(MarkColumn()) }
+}
+
+/// One thing that is settled, or that went wrong.
+struct MarkRow: View {
     let text: String
+    var isDone = true
 
     var body: some View {
-        HStack(spacing: 10) {
-            DoneMark().accessibilityHidden(true)
+        HStack(spacing: MarkColumn.gap) {
+            Group { if isDone { DoneMark() } else { FailedMark() } }.markColumn().accessibilityHidden(true)
             Text(text)
             Spacer(minLength: 0)
         }
@@ -16,21 +31,21 @@ struct DoneRow: View {
 
 /// A tick on a dab of sage: this part of the setup is done.
 struct DoneMark: View {
-    static let side: CGFloat = 20
+    static let side: CGFloat = 18
 
-    var body: some View {
-        ZStack {
-            Circle().fill(Theme.sage).padding(1).offset(x: 0.5, y: 0.8)
-            InkGlyphView(glyph: .check, side: Self.side, color: Theme.plum)
-        }
-        .frame(width: Self.side, height: Self.side)
-    }
+    var body: some View { InkDot(color: Theme.sage, side: Self.side, sign: .check) }
+}
+
+/// An exclamation mark on a dab of coral: this went wrong.
+struct FailedMark: View {
+    var body: some View { InkDot(color: Theme.coral, side: DoneMark.side, sign: .bang) }
 }
 
 /// Opens a web page, or says where to go when that does not work.
 struct LinkPill: View {
     let title: String
     let address: String
+    var isProminent = false
     let onFailure: (String) -> Void
 
     var body: some View {
@@ -39,7 +54,7 @@ struct LinkPill: View {
                 return onFailure("The browser did not open. Go to \(address)")
             }
         }
-        .buttonStyle(PillStyle(seed: title))
+        .buttonStyle(PillStyle(isProminent: isProminent, seed: title))
     }
 }
 

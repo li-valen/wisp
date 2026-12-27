@@ -28,9 +28,9 @@ struct PanelView: View {
             PanelHeader(onClose: onClose)
             StatusSection(state: state, permissions: permissions)
             PanelDivider(seed: "status")
-            PermissionsSection(permissions: permissions, isShortcutBroken: state.shortcut == .notAllowed)
+            PermissionsSection(permissions: permissions, isShortcutBroken: isShortcutBroken, next: next)
             PanelDivider(seed: "permissions")
-            ConnectionSection(state: state)
+            ConnectionSection(state: state, isNext: next == .connect)
             PanelDivider(seed: "connection")
             AskSection(state: state, isEnabled: state.canAsk)
             if !state.lastReply.isEmpty { ReplySection(state: state) }
@@ -48,6 +48,12 @@ struct PanelView: View {
         // Holds the top edge still while the window catches up with a new height.
         .frame(maxHeight: .infinity, alignment: .top)
     }
+
+    private var isShortcutBroken: Bool { state.shortcut == .notAllowed }
+
+    private var next: SetupStep? {
+        SetupStep.next(permissions: permissions, isShortcutBroken: isShortcutBroken, connection: state.connection)
+    }
 }
 
 // MARK: - Header and status
@@ -57,10 +63,13 @@ private struct PanelHeader: View {
     @Environment(\.ink) private var ink
 
     private static let ember = EmberDrawing(size: CGSize(width: 21, height: 28), weight: 1.8)
+    private static let crossRoom: CGFloat = 24
+    /// Between the ink of the cross and the edge of its button, so that the ink ends where everything else does.
+    private static let crossInset: CGFloat = 7.4
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            EmberArt(drawing: Self.ember, ink: ink.ink.color).accessibilityHidden(true)
+        HStack(alignment: .top, spacing: MarkColumn.gap) {
+            EmberArt(drawing: Self.ember, ink: ink.ink.color).markColumn().accessibilityHidden(true)
             Text("Wisp")
                 .font(Theme.titleFont)
                 .overlay(alignment: .bottomLeading) {
@@ -68,9 +77,10 @@ private struct PanelHeader: View {
                 }
             Spacer()
             Button(action: onClose) {
-                InkGlyphView(glyph: .cross, side: 17).frame(width: 24, height: 24).contentShape(Rectangle())
+                InkGlyphView(glyph: .cross, side: 17).frame(width: Self.crossRoom, height: Self.crossRoom).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(.trailing, -Self.crossInset)
             .accessibilityLabel("Close")
         }
     }
@@ -81,9 +91,9 @@ private struct StatusSection: View {
     @ObservedObject var permissions: Permissions
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 9) {
+        HStack(alignment: .firstTextBaseline, spacing: MarkColumn.gap) {
             // Its middle goes where the middle of a lowercase letter is.
-            InkDot(color: dotColor).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+            mark.markColumn().alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             Text(message)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,8 +134,13 @@ private struct StatusSection: View {
         }
     }
 
-    private var dotColor: Color {
-        state.phase == .idle && state.isSetUp && state.shortcut == .ready ? Theme.sage : Theme.coral
+    @ViewBuilder private var mark: some View {
+        switch StatusMark(state) {
+        case .ready: InkDot(color: Theme.sage)
+        case .active: InkDot(color: Theme.coral)
+        case .needsYou: InkDot(color: Theme.apricot)
+        case .failed: FailedMark()
+        }
     }
 }
 
@@ -163,7 +178,7 @@ private struct PanelFooter: View {
 
     var body: some View {
         HStack {
-            Text("Wisp looks at your screen only when you ask.").panelCaption()
+            Text("Wisp looks only when you ask.").panelCaption()
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }.buttonStyle(PillStyle(seed: "Quit"))
         }

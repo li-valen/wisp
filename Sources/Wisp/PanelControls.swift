@@ -44,7 +44,7 @@ struct InkSegments<Value: Hashable>: View {
                     InkPatch(radius: 7).fill(ink.apricot.tint.color).padding(3.5).offset(x: 0.5, y: 0.6)
                     // Next to the line of the box, so this one keeps to itself.
                     InkFrame(radius: 7, pen: Pen(weight: 1.1, wobble: 0.4, overshoot: 4, drift: 0.2), seed: name)
-                        .fill(ink.onTint.color).padding(3.5)
+                        .fill(ink.ink.color).padding(3.5)
                 }
             }
             .contentShape(Rectangle())

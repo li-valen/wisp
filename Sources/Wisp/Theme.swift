@@ -14,6 +14,8 @@ enum Theme {
     static let plum = CanvasTheme.brandPlum.color
     /// "Ready": a granted permission, a saved key.
     static let sage = CanvasTheme.brandSage.color
+    /// "This needs you": a step of the setup, or a question from macOS.
+    static let apricot = CanvasTheme.light.apricot.tint.color
 
     /// Headings are in a serif and everything else in a sans, as on a board.
     static let titleFont = Font.system(size: 20, weight: .bold, design: .serif)
