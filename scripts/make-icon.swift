@@ -17,7 +17,6 @@ import UniformTypeIdentifiers
 
 enum Palette {
     static let coral = color(0xFF6B4A)
-    static let apricot = color(0xFFC58A)
     static let cream = color(0xFFF4E8)
     /// The far corner of the paper, for a slight fall of light.
     static let creamShade = color(0xFDEBDA)
@@ -36,7 +35,7 @@ enum Palette {
 
 /// Proportions are fractions of the icon's side.
 struct IconLayout {
-    let tileInset: CGFloat
+    private let tileInset: CGFloat
     let emberHeight: CGFloat
     /// Size of the core, as a part of the ember.
     let coreScale: CGFloat
@@ -45,7 +44,7 @@ struct IconLayout {
     let hasDetail: Bool
 
     /// Follows Apple's macOS icon grid: an 824 pt tile on a 1024 pt canvas.
-    static let regular = IconLayout(tileInset: 100.0 / 1024, emberHeight: 0.53, coreScale: 0.4, penWeight: 0.062, hasDetail: true)
+    static let regular = IconLayout(tileInset: 100.0 / 1024, emberHeight: 0.53, coreScale: 0.42, penWeight: 0.062, hasDetail: true)
     /// At 16 and 32 pixels the ember, its core and the pen grow, and the shadow goes, so the shape stays readable.
     static let small = IconLayout(tileInset: 0.03, emberHeight: 0.74, coreScale: 0.46, penWeight: 0.085, hasDetail: false)
 
@@ -54,15 +53,24 @@ struct IconLayout {
     static func forPixels(_ pixels: Int) -> IconLayout {
         pixels <= largestSmallSize ? .small : .regular
     }
+
+    /// The tile on whole pixels. An edge that falls between two of them turns into a grey border at small sizes.
+    func tile(side: CGFloat) -> CGRect {
+        let inset = (side * tileInset).rounded()
+        return CGRect(x: 0, y: 0, width: side, height: side).insetBy(dx: inset, dy: inset)
+    }
 }
 
 // MARK: - Shapes
 
-/// The ember is drawn 100 units high and then set to size.
+/// The ember is drawn 100 units high and then set to size. It stands upright and has the colors, the core and the slip of
+/// `EmberDrawing` in Theme.swift, so that the icon, the menu bar, the panel and the companion are one character.
 enum Ember {
     static let frame = CGRect(x: 0, y: 0, width: 75, height: 100)
-    /// It leans to the right, as if in a light draft.
-    static let lean: CGFloat = 0.14
+    /// How far the marker is off the line.
+    static let slip = CGVector(dx: 3.4, dy: 5)
+    /// How far the core sits below the middle.
+    static let coreDrop: CGFloat = 0.15
 
     /// The same shape as `EmberShape` in Theme.swift, with y growing downward.
     private static func path(in rect: CGRect) -> CGPath {
@@ -97,12 +105,12 @@ enum Ember {
 struct PenRound {
     let weight: CGFloat
     var wobble: CGFloat = 1.1
-    /// How far the pen runs on past its start, and how far it has drifted outward by then.
-    var overshoot: CGFloat = 38
-    var drift: CGFloat = 4.6
-    /// Thickness at the two ends, as a part of the weight.
-    var ends: (entry: CGFloat, exit: CGFloat) = (0.4, 0.22)
-    var taper: CGFloat = 26
+    /// How far the pen runs on past its start. It stays on its own line and ends in a point, so the lift leaves no notch.
+    var overshoot: CGFloat = 40
+    /// Thickness where the pen comes down, as a part of the weight.
+    var entry: CGFloat = 0.4
+    /// How long it takes to come down, and to lift off again.
+    var taper: CGFloat = 23
     /// Where the slow waves of the line start.
     var phase: CGFloat = 1.3
 
@@ -115,12 +123,11 @@ struct PenRound {
         let ring = Self.samples(of: outline)
         let extra = Int(overshoot / Self.spacing)
         let route = (0...ring.count + extra).map { ring[$0 % ring.count] }
-        let length = CGFloat(route.count - 1) * Self.spacing
+        let (once, length) = (CGFloat(ring.count) * Self.spacing, CGFloat(route.count - 1) * Self.spacing)
         let sides = route.indices.map { index -> (left: CGPoint, right: CGPoint) in
             let (place, normal) = (CGFloat(index) * Self.spacing, Self.normal(of: route, at: index))
-            let past = max(0, CGFloat(index - ring.count)) / CGFloat(extra)
-            let away = wave(place, 130, phase) * wobble + past * drift
-            let half = halfWidth(at: place, of: length, normal: normal)
+            let away = wave(place / once, 2, phase) * wobble
+            let half = halfWidth(at: place, of: length, normal: normal) * (1 + 0.1 * wave(place / once, 3, phase + 2))
             func beside(_ distance: CGFloat) -> CGPoint {
                 CGPoint(x: route[index].x + normal.dx * distance, y: route[index].y + normal.dy * distance)
             }
@@ -135,13 +142,12 @@ struct PenRound {
             return part * part * (3 - 2 * part)
         }
         let nib = 1 - Self.nibContrast / 2 + Self.nibContrast * abs(normal.dx * cos(Self.nibAngle) + normal.dy * sin(Self.nibAngle))
-        let entry = ends.entry + (1 - ends.entry) * rise(place / taper)
-        let exit = ends.exit + (1 - ends.exit) * rise((length - place) / taper)
-        return weight / 2 * nib * (1 + 0.1 * wave(place, 90, phase + 2)) * entry * exit
+        return weight / 2 * nib * (entry + (1 - entry) * rise(place / taper)) * rise((length - place) / taper)
     }
 
-    private func wave(_ place: CGFloat, _ length: CGFloat, _ phase: CGFloat) -> CGFloat {
-        0.84 * sin(place / length * 2 * .pi + phase) + 0.16 * sin(place / length * 4.2 * .pi + phase * 3)
+    /// `count` slow waves for each time around, so that the second time follows the first.
+    private func wave(_ turn: CGFloat, _ count: CGFloat, _ phase: CGFloat) -> CGFloat {
+        0.84 * sin(turn * count * 2 * .pi + phase) + 0.16 * sin(turn * count * 4 * .pi + phase * 3)
     }
 
     /// To the left of the way the line runs, which is outward on a clockwise round.
@@ -213,8 +219,7 @@ extension CGContext {
 }
 
 func drawTile(in context: CGContext, side: CGFloat, layout: IconLayout, pixels: Int) throws {
-    let inset = side * layout.tileInset
-    let rect = CGRect(x: 0, y: 0, width: side, height: side).insetBy(dx: inset, dy: inset)
+    let rect = layout.tile(side: side)
     let tile = Path(roundedRect: rect, cornerRadius: rect.width * 0.225, style: .continuous).cgPath
 
     context.saveGState()
@@ -232,11 +237,13 @@ func drawTile(in context: CGContext, side: CGFloat, layout: IconLayout, pixels: 
     context.addPath(tile)
     context.clip()
     context.drawLinearGradient(light, start: rect.origin, end: CGPoint(x: rect.maxX, y: rect.maxY), options: [])
-    context.addPath(tile)
-    context.setStrokeColor(Palette.edge)
-    // Half of it is clipped away.
-    context.setLineWidth(max(side * 0.006, 2))
-    context.strokePath()
+    if layout.hasDetail {
+        context.addPath(tile)
+        context.setStrokeColor(Palette.edge)
+        // Half of it is clipped away.
+        context.setLineWidth(max(side * 0.006, 2))
+        context.strokePath()
+    }
     context.restoreGState()
 }
 
@@ -247,13 +254,11 @@ func drawEmber(in context: CGContext, side: CGFloat, layout: IconLayout) {
     defer { context.restoreGState() }
     context.translateBy(x: side / 2, y: side / 2)
     context.scaleBy(x: size, y: size)
-    context.rotate(by: Ember.lean)
     context.translateBy(x: -Ember.frame.midX, y: -Ember.frame.midY)
 
-    var slip = CGAffineTransform(translationX: layout.hasDetail ? 3 : 0, y: layout.hasDetail ? 3.4 : 0)
+    var slip = layout.hasDetail ? CGAffineTransform(translationX: Ember.slip.dx, y: Ember.slip.dy) : .identity
     context.fill(Ember.body.copy(using: &slip) ?? Ember.body, Palette.coral)
-    if layout.hasDetail { context.fill(Ember.inner(scale: 0.62, drop: 0.13), Palette.apricot) }
-    context.fill(Ember.inner(scale: layout.coreScale, drop: 0.18), Palette.cream)
+    context.fill(Ember.inner(scale: layout.coreScale, drop: Ember.coreDrop), Palette.cream)
     context.fill(PenRound(weight: layout.penWeight * 100).path(around: Ember.body), Palette.plum)
 }
 

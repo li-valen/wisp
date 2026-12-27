@@ -156,14 +156,17 @@ struct ListeningRing: View {
         if isReady { ring } else { WaitingRing() }
     }
 
+    /// The voice shows in the size and the weight of the line. The marker inside stays thin, because more of it turns brown
+    /// on a dark app and tints the words below.
     private var ring: some View {
         let loudness = level.isFinite ? min(max(level, 0), 1) : 0
         let reach = isMotionReduced ? 0 : loudness
+        let swell = loudness * (isMotionReduced ? VoiceRing.stillSwell : VoiceRing.swell)
         return ZStack {
-            VoiceWash(loudness: reach).fill(Theme.coral.opacity(0.12 + loudness * 0.22))
-            VoiceRing(loudness: reach, layer: .rim).fill(Theme.cream)
-            VoiceRing(loudness: reach, layer: .edge).fill(Theme.plum)
-            VoiceRing(loudness: reach, layer: .core).fill(Theme.coral)
+            VoiceWash(loudness: reach).fill(Theme.coral.opacity(0.1))
+            VoiceRing(loudness: reach, swell: swell, layer: .rim).fill(Theme.cream)
+            VoiceRing(loudness: reach, swell: swell, layer: .edge).fill(Theme.plum)
+            VoiceRing(loudness: reach, swell: swell, layer: .core).fill(Theme.coral)
         }
         .auraFrame()
         .animation(.easeOut(duration: 0.1), value: loudness)
@@ -171,15 +174,16 @@ struct ListeningRing: View {
 }
 
 /// How far the voice pushes the ring outward.
-private enum VoiceReach {
+enum VoiceReach {
     static let restingRadius = 19.0
-    private static let growth = 7.0
-    private static let ripple = 1.2
+    private static let growth = 6.6
+    private static let ripple = 1.3
 
+    /// Few and slow waves. More of them would flatten the sides of a ring this small and give it corners.
     static func reach(at angle: Double, loudness: Double) -> Double {
         // The waves turn as they grow, so a voice that rises and falls keeps the ring alive.
         let turn = loudness * 2.6
-        return loudness * (growth + ripple * (0.55 * sin(6 * angle + turn) + 0.45 * sin(9 * angle - turn * 1.7)))
+        return loudness * (growth + ripple * (0.65 * sin(3 * angle + turn) + 0.35 * sin(5 * angle - turn * 1.7)))
     }
 }
 
@@ -187,12 +191,18 @@ private enum VoiceReach {
 struct VoiceRing: Shape {
     enum Layer: CaseIterable { case rim, edge, core }
 
+    /// How much thicker a loud voice makes the line, and how much when the ring may not grow.
+    static let swell = 0.9
+    static let stillSwell = 2.6
+
     var loudness: Double
+    /// How much thicker the line is than at rest.
+    var swell = 0.0
     let layer: Layer
 
-    var animatableData: Double {
-        get { loudness }
-        set { loudness = newValue }
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(loudness, swell) }
+        set { (loudness, swell) = (newValue.first, newValue.second) }
     }
 
     private static let layers: [Layer: PenStroke] = {
@@ -206,7 +216,7 @@ struct VoiceRing: Shape {
 
     func path(in rect: CGRect) -> Path {
         guard let line = Self.layers[layer] else { return Path() }
-        return Path(line.moved { point in Aura.spread(point) { VoiceReach.reach(at: $0, loudness: loudness) } }.path)
+        return Path(line.widened(by: swell).moved { point in Aura.spread(point) { VoiceReach.reach(at: $0, loudness: loudness) } }.path)
     }
 }
 

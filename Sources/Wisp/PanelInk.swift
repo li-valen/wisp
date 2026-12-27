@@ -113,7 +113,6 @@ struct InkDot: View {
             InkRing().fill(ink.ink.color)
         }
         .frame(width: side, height: side)
-        .accessibilityHidden(true)
     }
 }
 

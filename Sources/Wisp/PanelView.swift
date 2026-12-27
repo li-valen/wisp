@@ -93,7 +93,7 @@ private struct StatusSection: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: MarkColumn.gap) {
             // Its middle goes where the middle of a lowercase letter is.
-            mark.markColumn().alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+            mark.markColumn().accessibilityHidden(true).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             Text(message)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

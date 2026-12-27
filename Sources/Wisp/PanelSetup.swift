@@ -34,7 +34,7 @@ struct PermissionsSection: View {
 
     private var firstPicture: some View {
         HStack(spacing: MarkColumn.gap) {
-            InkDot(color: Theme.apricot).markColumn()
+            InkDot(color: Theme.apricot).markColumn().accessibilityHidden(true)
             Text("macOS asks once more before the first picture.").panelCaption()
             Spacer(minLength: 0)
             Button("Continue", action: permissions.takeFirstPicture)
@@ -59,7 +59,6 @@ private struct PermissionRow: View {
             Spacer(minLength: 0)
             if isGranted {
                 DoneMark()
-                    .accessibilityHidden(false)
                     .accessibilityElement()
                     .accessibilityLabel("On")
             } else {
@@ -150,8 +149,9 @@ struct KeySection: View {
                 Text(reason).panelCaption()
                 entryRow
             case .missing:
+                Text("Use a key that belongs to one workspace. It is billed apart from any claude.ai plan.").panelCaption()
                 entryRow
-                Text("Use a key for one workspace. It is billed apart from your plan, and kept in this Mac's Keychain.").panelCaption()
+                Text(Self.storage).panelCaption()
                 LinkPill(
                     title: "Open the Claude Console", address: "https://platform.claude.com/keys/api-keys",
                     isProminent: isNext && draft.isEmpty, onFailure: state.fail
@@ -160,7 +160,7 @@ struct KeySection: View {
         }
     }
 
-    private static let storage = "Kept in this Mac's Keychain and sent only to Anthropic."
+    private static let storage = "Kept in your Keychain and sent only to Anthropic."
 
     private var entryRow: some View {
         HStack(spacing: 8) {
