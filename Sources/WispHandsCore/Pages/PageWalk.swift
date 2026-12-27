@@ -24,7 +24,8 @@ struct PageWalk {
     private mutating func node<Element: PageElement>(_ element: Element, _ facts: PageFacts<Element>, depth: Int) throws -> PageNode {
         var node = facts.node
         // Only dots, but they would say how long it is.
-        if ElementKind.isPassword(role: node.role, subrole: node.kind) { node.text = "" }
+        node.text = ElementKind.isPassword(role: node.role, subrole: node.kind) ? "" : PageSigns.visible(node.text)
+        node.name = PageSigns.visible(node.name)
         // The name of a link or button is all its text, unless it holds several things.
         let saysAll = Self.named.contains(node.role) && !node.name.isEmpty && facts.children.count < 2
         guard !Self.leaves.contains(node.role), !saysAll else { return node }

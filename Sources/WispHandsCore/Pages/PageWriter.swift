@@ -60,7 +60,6 @@ struct PageWriter {
     /// The tree does not say whether two pieces touch or lie apart, as two prices do. A blank too many does no harm, and a missing one
     /// makes one number of two.
     private mutating func put(_ text: String) {
-        let text = PageSigns.visible(text)
         if let last = line.last, let first = text.first, !last.isWhitespace, !first.isWhitespace, !isCode || last.isLetter && first.isLetter,
            !".,;:!?)]}%’'\"^".contains(first), !"([{$€£#@/“\"^".contains(last) {
             line += " "
@@ -116,16 +115,17 @@ struct PageWriter {
     }
 
     private mutating func control(_ node: PageNode) {
+        let name = node.name.isEmpty ? "" : " " + node.name
         let holds = node.text.isEmpty ? "" : ": " + ElementListText.oneLine(node.text, limit: Self.fieldLimit)
         switch node.role {
         case "AXButton":
             let words = node.name.isEmpty ? oneLine(node) : node.name
             if !words.isEmpty { put(isQuiet ? words : "[button \(words)]") }
-        case "AXPopUpButton": put("[choice \(node.name)\(node.name.isEmpty ? String(holds.dropFirst(2)) : holds)]")
+        case "AXPopUpButton": put("[choice\(name)\(holds)]")
         // Chromium does not say whether it is on.
-        case "AXCheckBox", "AXRadioButton": put("[\(node.name)\(["1": ", on", "0": ", off"][node.text] ?? "")]")
-        case "AXTextArea": put("[text \(node.name)\(node.text.isEmpty ? "" : ": " + node.text)]")
-        default: put(ElementKind.isPassword(role: node.role, subrole: node.kind) ? "[password field]" : "[field \(node.name)\(holds)]")
+        case "AXCheckBox", "AXRadioButton": put("[choice\(name)\(["1": ", on", "0": ", off"][node.text] ?? "")]")
+        case "AXTextArea": put("[text\(name)\(node.text.isEmpty ? "" : ": " + node.text)]")
+        default: put(ElementKind.isPassword(role: node.role, subrole: node.kind) ? "[password field]" : "[field\(name)\(holds)]")
         }
     }
 
@@ -166,7 +166,7 @@ struct PageWriter {
 
     private mutating func table(_ node: PageNode) {
         endLine()
-        if !node.name.isEmpty { lines.append("Table: " + PageSigns.visible(node.name)) }
+        if !node.name.isEmpty { lines.append("Table: " + node.name) }
         var isFirst = true
         for row in node.children where row.role == "AXRow" {
             let cells = cells(of: row)
@@ -210,7 +210,9 @@ enum PageSigns {
     static func visible(_ text: String) -> String {
         guard text.utf8.contains(where: { $0 >= 0x80 || $0 < 0x20 || $0 == 0x7F }) else { return text }
         return String(String.UnicodeScalarView(text.unicodeScalars.filter { scalar in
-            scalar == "\n" || scalar == "\t" || ElementListText.isVisible(scalar) || ElementListText.joiners.contains(scalar)
+            // WebKit's sign for a picture in its plain text is no letter either.
+            guard scalar != "\u{FFFC}" else { return false }
+            return scalar == "\n" || scalar == "\t" || ElementListText.isVisible(scalar) || ElementListText.joiners.contains(scalar)
         }))
     }
 }

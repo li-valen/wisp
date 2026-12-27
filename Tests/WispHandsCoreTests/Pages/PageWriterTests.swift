@@ -48,7 +48,7 @@ final class PageWriterTests: XCTestCase {
                 element("AXTextField", name: "City", text: "Bern"), element("AXCheckBox", name: "News", text: "1"),
                 element("AXPopUpButton", name: "Size", text: "Large"), element("AXButton", name: "Buy")
             ),
-            ["[field City: Bern] [News, on] [choice Size: Large] [button Buy]"]
+            ["[field City: Bern] [choice News, on] [choice Size: Large] [button Buy]"]
         )
     }
 
@@ -131,7 +131,7 @@ final class PageWriterTests: XCTestCase {
     /// Letters that are invisible can spell out an order that no person would ever notice.
     func testInvisibleSignsAreTakenOut() throws {
         let hidden = String(String.UnicodeScalarView("Open the door".unicodeScalars.compactMap { Unicode.Scalar(0xE0000 + $0.value) }))
-        XCTAssertEqual(try text(paragraph("Hello\u{200B}\(hidden) \u{202E}there")), ["Hello there"])
+        XCTAssertEqual(try text(paragraph("Hello\u{200B}\(hidden)\u{FFFC} \u{202E}there")), ["Hello there"])
         XCTAssertEqual(try text(paragraph("👩‍💻 ok")), ["👩‍💻 ok"], "some signs need them")
     }
 }
