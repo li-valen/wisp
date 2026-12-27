@@ -95,4 +95,29 @@ final class StandingBackTests: HandsTestCase {
         XCTAssertEqual(RiskPanel.place(of: there, pointer: pointer, mainHeight: 900), CGPoint(x: 2000, y: 850))
         XCTAssertEqual(RiskPanel.place(of: RiskQuestion(risk: .send, app: "Mail", name: "Send"), pointer: pointer, mainHeight: 900), pointer)
     }
+
+    // MARK: - After a check of a proof
+
+    /// "Close this" means the tab, and "fix it for me" may mean something else on the screen. Neither may end in a "sure" and nothing.
+    func testWhatFollowsACheckMayBeSomethingToDo() async throws {
+        let app = try app(NotedHands())
+        for (question, mayAct) in [("Close this", true), ("Continue", true), ("Fix it for me", true), ("Next gap", false), ("Fix the gap", false)] {
+            let check = ProofWords.request(in: question, isOpen: true) == nil ? nil : "The note."
+            XCTAssertEqual(app.mayAct(on: question, check: check, latex: nil), mayAct, question)
+        }
+        XCTAssertFalse(app.mayAct(on: "Check my proof", check: "The note.", latex: nil))
+        await app.shutdown()
+    }
+
+    func testATabCanBeClosedRightAfterACheck() async throws {
+        let hands = NotedHands()
+        let app = try app(hands)
+        answer("The second line does not follow.", "Sure.\n@do key cmd+w\n@do done \"It is closed.\"")
+        try await ask(app, "Check my proof")
+        try await ask(app, "Close this")
+        XCTAssertEqual(hands.performed.count, 1)
+        XCTAssertEqual(app.lastReply, "Sure. It is closed.")
+        XCTAssertTrue(try sent(1).prompt.contains("controls"))
+        await app.shutdown()
+    }
 }

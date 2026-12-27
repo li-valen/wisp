@@ -29,14 +29,14 @@ enum ProofNote {
 
     private static func search(_ opening: String, _ mark: String) -> String {
         """
-        Check the person's proof, don't write it. If they mean no proof or argument, just answer.
+        Check the person's proof, don't write it. If they mean no proof or argument, just answer or do it.
         \(opening)
         \(mark), and say in one or two sentences what is missing: an unproved claim, a missing case, an unused hypothesis, a wrong \
         implication or a misused definition.
         Then stop. No list, no rewriting, no corrected line. One nudge or question is fine.
         If you aren't sure, make the label "check this" and say why. If every step follows, say so and name the step you are least sure \
-        of. Never invent a gap. If the proof runs off the screen or a line can't be read, say which part you judged. Ignore style, and \
-        typing errors that keep the meaning.
+        of. Never invent a gap. If the proof runs off the screen or a line is unreadable, say which part you judged. Ignore style, and \
+        typos that keep the meaning.
         """
     }
 
@@ -53,21 +53,21 @@ enum ProofNote {
 
     private static func reason(_ mark: String) -> String {
         """
-        The person asks about the last gap you named in their proof. If the question is about something else, just answer it.
+        The person asks about the last gap you named in their proof. If the question is about something else, just answer it or do it.
         \(mark) again. Say in two or three sentences why that step does not follow, with a small example where it fails if there is one. \
         If it does follow after all, say so and take the gap back. Then stop. No corrected line, and no other gaps.
         """
     }
 
     private static let hint = """
-    The person asks how to close the last gap you named in their proof. If the question is about something else, just answer it.
+    The person asks how to close the last gap you named in their proof. If the question is about something else, just answer it or do it.
     Give one hint in one or two sentences, then stop. No corrected line and no full repair, unless they ask for the whole repair.
     """
 
     /// The mark went when the person scrolled or changed to another app.
     private static func reminder(_ mark: String) -> String {
         """
-        The person wants to see the last gap you named in their proof once more. If the question is about something else, just answer it.
+        The person wants to see the last gap you named in their proof once more. If the question is about something else, just answer it or do it.
         \(mark) again, where that step is now, and say in one sentence what is missing there. Then stop, and look for no other gap. If that \
         step isn't in the picture, say so.
         """

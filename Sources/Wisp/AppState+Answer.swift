@@ -47,7 +47,8 @@ extension AppState {
         let request = prompt(for: question, board: board, marked: marked, check: check, on: screens)
         // Only now, because this uses up what was shown and done before.
         drawings.handover.begin(
-            question, isHandover: isHandover(question, marked: marked, check: check), counts: mayAct && marked.boards.isEmpty
+            question, isHandover: isHandover(question, marked: marked, check: check),
+            counts: mayAct && check == nil && marked.boards.isEmpty
         )
         hands.log.begin()
         // Talks, draws and acts while the answer arrives, see AppState+Hands.swift.

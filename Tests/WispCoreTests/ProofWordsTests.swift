@@ -227,6 +227,26 @@ final class ProofWordsTests: XCTestCase {
         XCTAssertEqual(ProofWords.request(in: "Is this other proof right?", isOpen: true), .start)
     }
 
+    /// Wisp can close things. "Close this" by itself is about a window or a tab, also right after a check.
+    func testCloseItIsNoRepair() {
+        for question in ["Close it", "Close this", "Okay, close that, please", "Can you close it?", "Please close this for me"] {
+            XCTAssertNil(ProofWords.request(in: question, isOpen: true), question)
+        }
+        for question in ["Close the gap", "How do I close it?", "Can you help me close that gap?", "Fix it for me"] {
+            XCTAssertEqual(ProofWords.request(in: question, isOpen: true), .fix, question)
+        }
+    }
+
+    /// After a check these can be about something else on the screen, so Claude may still do what is meant.
+    func testWhatCanMeanSomethingElse() {
+        for question in ["Fix it for me", "Continue", "Go on", "Why?", "What else?", "Correct it"] {
+            XCTAssertTrue(ProofWords.mayMeanSomethingElse(question), question)
+        }
+        for question in ["Next gap", "I fixed it", "Check it again", "Fix the gap", "Check my proof", "Show me the gap", "Open Notes", ""] {
+            XCTAssertFalse(ProofWords.mayMeanSomethingElse(question), question)
+        }
+    }
+
     /// Someone may talk for a minute. The words are looked at on the main thread.
     func testALongQuestionIsReadQuickly() {
         let long = String(repeating: "okay so now the next one and then again please is it right ", count: 15) + "weather"  // 196 words

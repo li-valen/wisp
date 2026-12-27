@@ -31,6 +31,10 @@ public enum ProofWords {
         return ProofStart.patterns.contains { $0.matches(text) } ? .start : nil
     }
 
+    /// Whether a question that goes on with a check could mean something else on the screen just as well: "continue", "fix it for me". Then
+    /// whoever asks must still get what they want.
+    public static func mayMeanSomethingElse(_ question: String) -> Bool { ProofFollowUp.isVague(plain(question)) }
+
     /// Whether it mentions a proof, and not only "my work" or "this solution", which can be anything on the screen.
     public static func namesProof(_ question: String) -> Bool { ProofStart.naming.matches(plain(question)) }
 

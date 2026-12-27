@@ -8,10 +8,11 @@ extension AppState {
 
     /// A check of a proof, LaTeX and hints are answers to look at. Nothing is clicked or typed for them, whatever Claude writes.
     /// - Parameters:
-    ///   - check: What `proofs` says about the question, or nil when it asks for no check.
+    ///   - check: What `proofs` says about the question, or nil when it asks for no check. "Continue" and "fix it for me" after one can mean
+    ///     something else on the screen, which only Claude can tell, so there steps count. The note says that a proof only gets words.
     ///   - latex: What it wants as LaTeX, if anything.
     func mayAct(on question: String, check: String?, latex: LaTeXWish?) -> Bool {
-        check == nil && latex == nil && TutorWords.wish(in: question) == nil
+        (check == nil || ProofWords.mayMeanSomethingElse(question)) && latex == nil && TutorWords.wish(in: question) == nil
     }
 
     // MARK: - Claude

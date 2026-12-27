@@ -6,12 +6,19 @@ enum ProofFollowUp {
     /// `text` is a question as `ProofWords` reads it. Nothing else may be in it: "I fixed it, how do I share this file?" is a new
     /// question. Only in front of "check again" there may be anything.
     static func request(in text: String, isElsewhere: Bool) -> ProofRequest? {
-        guard text.split(separator: " ").filter({ $0 != "." && $0 != "," }).count <= mostWords else { return nil }
+        guard isShort(text) else { return nil }
         if onlyKnown.matches(text + " ") {
             return phrases.first { !(isElsewhere && $0.isVague) && $0.pattern.matches(text) }?.request
         }
         return endingInAgain.matches(text + " ") ? .again : nil
     }
+
+    /// Whether it is one that can be about something else on the screen as well, such as "continue" or "fix it for me".
+    static func isVague(_ text: String) -> Bool {
+        isShort(text) && onlyKnown.matches(text + " ") && phrases.first { $0.pattern.matches(text) }?.isVague == true
+    }
+
+    private static func isShort(_ text: String) -> Bool { text.split(separator: " ").filter { $0 != "." && $0 != "," }.count <= mostWords }
 
     // MARK: - What people say
 
@@ -39,6 +46,8 @@ enum ProofFollowUp {
     private static let sameOne = "(?:it|this|that|there|(?:the|that)\(which) (?:gap|hole|step|line|case|part|proof)|this (?:gap|step|line))"
     private static let right = "(?:right|better|correct|fixed|closed|okay|ok|fine)"
     private static let mend = "(?:fix|close|repair|fill|fill in|mend|correct)"
+    /// "Close it" by itself means a window or a tab, and Wisp can do that. "How do I close it" is about the gap.
+    private static let mendIt = "(?:fix|repair|fill|fill in|mend|correct) (?:it|this|that)"
 
     /// A few free words may say what was changed, but not another question.
     private static let changed = "(?:i |ive |i have |we |weve |we have )?(?:just |now |also |already )?(?:fixed|changed|corrected|repaired"
@@ -62,7 +71,7 @@ enum ProofFollowUp {
         + "|what (?:do|should|can|could) (?:i|we) do about (?:the|this|that) \(step)"
     private static let fix = [
         "how (?:do|can|could|would|should) (?:i|we|you) \(mend)(?: (?:it|this|that))?", "how to \(mend)(?: (?:it|this|that))?",
-        "help me \(mend)(?: (?:it|this|that))?", "\(mend) (?:it|this|that)", "(?:a |another |one )?hint",
+        "help me \(mend)(?: (?:it|this|that))?", mendIt, "(?:a |another |one )?hint",
         "what (?:do|should|can|could) (?:i|we) do about (?:it|this|that)", "(?:whats|what is|show me) the (?:fix|repair)",
         "(?:whole|full|complete|entire) (?:fix|repair)",
     ].joined(separator: "|")
