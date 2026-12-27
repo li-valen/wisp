@@ -100,6 +100,10 @@ final class PageWalkTests: XCTestCase {
         ])
     }
 
+    func testIfNobodyCanTellItSaysSo() throws {
+        XCTAssertEqual(try page(prices(knowsPlaces: false)).lines().first, "(Some of its cells are merged, so columns may be shifted.)")
+    }
+
     /// Each place is a trip of its own, and a table can have thousands of cells.
     func testATableWithoutMergedCellsIsNotAskedForPlaces() throws {
         let log = CallLog()

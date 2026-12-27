@@ -98,5 +98,5 @@ extension FakeElement {
         return try walk.read(self)
     }
 
-    func lines(withAddresses: Bool = true) throws -> [String] { PageWriter.lines(of: try walked(), withAddresses: withAddresses) }
+    func lines(_ style: PageWriter.Style = .brief) throws -> [String] { PageWriter.lines(of: try walked(), style).texts }
 }

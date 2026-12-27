@@ -63,6 +63,77 @@ final class PageTextTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(found.note).contains("only the parts"))
     }
 
+    // MARK: - Menus and side parts
+
+    /// A shop with a menu, its text, a box beside it and a foot.
+    private func site() throws -> PageNode {
+        let menu = element("AXGroup", "AXLandmarkNavigation", (0..<120).map { link("Guide number \($0)", to: "https://shop.example/guides/\($0)") }
+            + [link("Webhooks", to: "https://shop.example/guides/webhooks")])
+        let main = element("AXGroup", "AXLandmarkMain", heading("Red shoe", level: 1), paragraph("A shoe for the index finger."))
+        let box = element("AXGroup", "AXLandmarkComplementary", [heading("Good to know")]
+            + (0..<60).map { paragraph("Sentence \($0) of a long box beside the text.") } + [paragraph("Refunds take 30 days.")])
+        let foot = element("AXGroup", "AXLandmarkContentInfo", paragraph("Our shop"), link("Refund policy", to: "https://shop.example/legal/refunds"))
+        return try page(menu, main, box, foot).walked()
+    }
+
+    /// They were one line of 1,500 letters without addresses, also for whoever looked for something in it.
+    func testFindsWhatStandsInTheMenuBesideTheTextAndInTheFoot() throws {
+        let site = try site()
+        XCTAssertTrue(PageText.passages(about: "refund policy", in: site).text.contains("(foot of the page)\nOur shop\n[Refund policy](/legal/refunds)"))
+        XCTAssertTrue(PageText.passages(about: "webhooks", in: site).text.contains("[Webhooks](/guides/webhooks)"))
+        let box = PageText.passages(about: "refunds take", in: site).text
+        XCTAssertTrue(box.hasPrefix("(beside the text)\n## Good to know\n…\n") && box.hasSuffix("Refunds take 30 days."), box)
+    }
+
+    func testAllOfItSaysThatTheseAreShortAndHowToSeeThem() throws {
+        let whole = PageText.whole(of: try site())
+        XCTAssertFalse(whole.text.contains("Webhooks"))
+        let note = try XCTUnwrap(whole.note)
+        XCTAssertTrue(note.contains("shortened") && note.contains("read page \""), note)
+    }
+
+    /// The text goes on below a menu, and what stands above it there is not what the menu ends with.
+    func testAHeadingBelongsToItsPart() throws {
+        let menu = element("AXGroup", "AXLandmarkNavigation", heading("Topics"), paragraph("Lamps"))
+        let tree = try page(heading("Returns"), paragraph("One"), menu, paragraph("Two"), paragraph("Three"), paragraph("You have 30 days.")).walked()
+        XCTAssertEqual(PageText.passages(about: "30 days", in: tree).text, "## Returns\n…\nThree\nYou have 30 days.")
+        XCTAssertTrue(PageText.passages(about: "returns", in: tree).text.hasSuffix("Three\nYou have 30 days."), "its part goes on below the menu")
+    }
+
+    /// "z-index" brought lines about nothing of the kind, because "index" stood in their addresses.
+    func testAddressesAreNotWhatIsLookedFor() throws {
+        let tree = try page(element("AXGroup", link("Start", to: "https://a.example/index.md")), paragraph("Nothing here.")).walked()
+        XCTAssertTrue(try XCTUnwrap(PageText.passages(about: "z-index", in: tree).note).contains("nowhere"))
+    }
+
+    func testSaysWhenTheWordsDoNotStandTogether() throws {
+        XCTAssertTrue(try XCTUnwrap(PageText.passages(about: "policy for lamps", in: try shop(5)).note).contains("Nowhere do these words stand together"))
+    }
+
+    /// Whoever asks for a part sees its links, wherever else on the page they stand.
+    func testEveryLinkThatIsShownHasItsAddress() throws {
+        let again = { element("AXGroup", link("Refunds", to: "https://shop.example/legal/refunds")) }
+        let tree = try page(again(), heading("Far below"), again()).walked()
+        XCTAssertTrue(PageText.passages(about: "far below", in: tree).text.contains("[Refunds](/legal/refunds)"))
+    }
+
+    // MARK: - Very long pages
+
+    /// For each line that fit it looked back to the last heading, and only at the end how much of it was wanted. 20,000 rows took 3.5 s.
+    func testLookingForSomethingInAVeryLongPageIsQuick() throws {
+        let tree = try page(paragraph("Start"), table((0..<20_000).map { [words("Lamp \($0)"), words("in stock")] })).walked()
+        let started = ContinuousClock.now
+        let found = PageText.passages(about: "lamp", in: tree)
+        XCTAssertLessThan(started.duration(to: .now), .seconds(4), "a debug build took over a minute before")
+        XCTAssertTrue(try XCTUnwrap(found.note).contains("more places") && found.text.utf8.count < PageText.passagesLimit + 100)
+    }
+
+    /// Chinese has three bytes for a letter, and costs as much.
+    func testTheLimitIsInBytes() throws {
+        let tree = try page(paragraph(String(repeating: "\u{8D27}", count: 5_000))).walked()
+        XCTAssertLessThanOrEqual(PageText.whole(of: tree, limit: 9_000).text.utf8.count, 9_000 + 10)
+    }
+
     func testCapitalsAndAccentsDoNotMatter() throws {
         let tree = try page(paragraph("Das Café öffnet um 9.")).walked()
         XCTAssertTrue(PageText.passages(about: "CAFE", in: tree).text.contains("Café"))
