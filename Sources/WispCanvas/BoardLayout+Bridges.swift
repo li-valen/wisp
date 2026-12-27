@@ -34,11 +34,11 @@ extension LayerGraph {
 
 /// A line from a node in one row to a node in the next, by way of the gap between the two.
 struct Bridge {
-    private static let lane: CGFloat = 14
-    private static let air: CGFloat = 13
+    private static let lane: CGFloat = 20
+    private static let air: CGFloat = 10
     /// Room for an arrowhead and the bend before it.
-    private static let approach: CGFloat = 25
-    private static let corner: CGFloat = 14
+    private static let approach: CGFloat = 23
+    private static let corner: CGFloat = 13
     /// How far beside each other two lines are when they use the same side of a node.
     private static let step: CGFloat = 14
 

@@ -17,12 +17,15 @@ struct FlowRouter {
         let start: CGFloat
         let end: CGFloat
         let cross: CGFloat
+        /// How steeply a line meets the slanted side of a diamond, away from its middle. Zero anywhere else.
+        var lean: CGFloat = 0
     }
 
     /// Straight line behind an arrowhead.
     private static let headRun: CGFloat = 11
     private static let snap: CGFloat = 5
     private static let corner: CGFloat = 14
+    private static let steepness: CGFloat = 1.1
 
     let graph: LayerGraph
     let places: [CGFloat]
@@ -159,8 +162,9 @@ private extension FlowRouter {
         let node = graph.part.nodes[item]
         let reach = node.shape.reach(half: graph.axis.main(node.size) / 2, across: graph.axis.cross(node.size) / 2, offset: offset)
         let cross = places[item] + offset
-        return isLower ? Run(start: band.middle + reach, end: band.end, cross: cross)
-            : Run(start: band.start, end: band.middle - reach, cross: cross)
+        let lean = node.shape == .diamond && abs(offset) > 1 ? Self.steepness * (offset > 0 ? 1 : -1) : 0
+        return isLower ? Run(start: band.middle + reach, end: band.end, cross: cross, lean: lean)
+            : Run(start: band.start, end: band.middle - reach, cross: cross, lean: lean)
     }
 
     /// Two ends that are only just out of line meet halfway, which makes the line straight.
@@ -195,12 +199,18 @@ private extension FlowRouter {
         for index in runs.indices.dropFirst() {
             let (previous, next) = (runs[index - 1], runs[index])
             guard abs(previous.cross - next.cross) > 0.01 else { continue }
-            let from = previous.end + (index == 1 && isReversed ? Self.headRun : 0)
-            let to = next.start - straightEnds[layers[index]]
+            // A line that leans meets its node at an angle, with nothing straight before it.
+            let way: CGFloat = next.cross > previous.cross ? 1 : -1
+            let (leaves, meets) = (index == 1 && previous.lean * way > 0, index == runs.count - 1 && next.lean * way < 0)
+            let from = leaves ? previous.start : previous.end + (index == 1 && isReversed ? Self.headRun : 0)
+            let to = meets ? next.end : next.start - straightEnds[layers[index]]
             addLine(to: from, previous.cross)
-            let middle = (from + to) / 2
+            let (half, rise) = ((to - from) / 2, abs(next.cross - previous.cross))
+            let (first, last) = (leaves ? min(half, rise * 0.5) : half, meets ? min(half, rise * 0.5) : half)
             segments.append(.init(
-                control1: axis.point(middle, previous.cross), control2: axis.point(middle, next.cross), end: axis.point(to, next.cross)
+                control1: axis.point(from + first, previous.cross + (leaves ? way * min(first * abs(previous.lean), rise * 0.6) : 0)),
+                control2: axis.point(to - last, next.cross - (meets ? way * min(last * abs(next.lean), rise * 0.6) : 0)),
+                end: axis.point(to, next.cross)
             ))
         }
         addLine(to: runs[runs.count - 1].end, runs[runs.count - 1].cross)

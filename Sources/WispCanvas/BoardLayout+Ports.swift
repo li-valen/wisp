@@ -70,7 +70,7 @@ private extension NodeShape {
     /// How far from the middle of a side a line may still meet it, clear of the round corners.
     func portReach(across: CGFloat) -> CGFloat {
         switch self {
-        case .diamond: return across * 0.52
+        case .diamond: return across * 0.5
         case let .rounded(radius): return max(across - min(radius, across) * 0.55, across * 0.4)
         }
     }

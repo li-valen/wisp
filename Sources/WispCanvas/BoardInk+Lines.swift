@@ -4,6 +4,7 @@ import CoreGraphics
 extension BoardInk {
     private static let gapAtCrossing: CGFloat = 5.5
     private static let dash: CGFloat = 5
+    private static let airAtHalo: CGFloat = 1.8
 
     var lines: [InkElement] {
         let routes = board.edges.map { isOnAxis($0) ? [] : route(of: $0) }
@@ -15,9 +16,17 @@ extension BoardInk {
     /// Lines between neighbors on a timeline are the axis itself, so only their label is drawn.
     private func isOnAxis(_ edge: LaidOutBoard.Edge) -> Bool { board.kind == .timeline && edge.curve.segments.count == 1 }
 
+    /// From border to border, or to the edge of a highlight, so that a line never runs over one.
     private func route(of edge: LaidOutBoard.Edge) -> [CGPoint] {
-        edge.curve.evenPoints(spacing: 3).droppingEnd(2.2 * board.scale + clearance(at: edge.to))
-            .reversed().droppingEnd(clearance(at: edge.from)).reversed()
+        let line = edge.curve.evenPoints(spacing: 3).droppingEnd(2.2 * board.scale)
+        return outsideHalo(of: edge.to, Array(outsideHalo(of: edge.from, line.reversed()).reversed()))
+    }
+
+    /// The line without its last stretch where that is inside the highlight.
+    func outsideHalo(of id: String, _ line: [CGPoint]) -> [CGPoint] {
+        guard let halo = halo(of: id, air: Self.airAtHalo) else { return line }
+        let kept = line.count - line.reversed().prefix { halo.contains($0) }.count
+        return kept > 3 ? Array(line.prefix(kept)) : line
     }
 
     private func element(for edge: LaidOutBoard.Edge, route: [CGPoint], crossedBy others: [[CGPoint]]) -> InkElement? {

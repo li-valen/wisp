@@ -101,16 +101,20 @@ struct BoardInk {
 
     // MARK: Focus
 
-    /// How far lines keep from a node: up to its border, or to the edge of its highlight.
-    func clearance(at id: String) -> CGFloat {
-        id == board.focusedID ? (Self.haloReach + 1.5) * board.scale : 0
+    /// The highlight around the node that the voice is at, a little wider by `air`. Nil for every other node.
+    func halo(of id: String, air: CGFloat = 0) -> CGPath? {
+        guard id == board.focusedID, let node = board.nodes.first(where: { $0.id == id }) else { return nil }
+        return node.shape.path(in: node.frame).copy(
+            strokingWithWidth: (Self.haloReach + air) * 2 * board.scale, lineCap: .round, lineJoin: .round, miterLimit: 1
+        )
     }
 
     /// A highlighter behind the node that the voice has reached, just as wide on every side.
     private func focusWash(_ node: Node) -> InkElement {
-        let path = node.shape.path(in: node.frame)
-        let halo = path.copy(strokingWithWidth: Self.haloReach * 2 * board.scale, lineCap: .round, lineJoin: .round, miterLimit: 1)
-        return InkElement(key: .focusWash(node.id), frame: node.frame, host: .node(node.id), parts: [.fill(halo, theme.accent.opacity(0.34))])
+        InkElement(
+            key: .focusWash(node.id), frame: node.frame, host: .node(node.id),
+            parts: halo(of: node.id).map { [.fill($0, theme.accent.opacity(0.34))] } ?? []
+        )
     }
 
     private func focusRing(_ node: Node) -> InkElement {

@@ -19,8 +19,8 @@ enum RingSweep {
         }
     }
 
-    /// How sharply a line may leave the straight way to its goal. It always bends a little, so that a ring looks round.
-    private static let bends: ClosedRange<CGFloat> = 0.24 ... 1.4
+    /// How far from square a line may meet the side of a node.
+    private static let slant: CGFloat = 0.8
     private static let penalty: CGFloat = 4
 
     /// One line for each node, to the next one. The last leads back to the first.
@@ -69,8 +69,10 @@ enum RingSweep {
             }
         }
 
+        /// Part of a circle where the sides of the nodes allow it, so that all lines together look like one ring.
         var curve: EdgeCurve {
-            let (first, last) = (min(max(departure, bends.lowerBound), bends.upperBound), min(max(arrival, bends.lowerBound), bends.upperBound))
+            func bend(_ square: CGFloat) -> CGFloat { max(0.15, min(max(ideal * 0.85, square - slant), square + slant)) }
+            let (first, last) = (bend(departure), bend(arrival))
             let (chord, sweep) = (atan2(end.y - start.y, end.x - start.x), first + last)
             // The handles of a cubic that follows a circle over the same turn.
             let reach = start.distance(to: end) * 2 / 3 * tan(sweep / 4) / sin(sweep / 2)
