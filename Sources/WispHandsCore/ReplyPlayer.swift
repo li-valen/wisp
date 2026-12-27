@@ -73,7 +73,8 @@ final class ReplyPlayer {
                 continue
             }
             stepsRead += 1
-            let isWithinLimit = stepsRead <= stepLimit
+            // "done" does nothing on the Mac, and refusing it would only cost another turn.
+            let isWithinLimit = stepsRead <= stepLimit || piece.isDone
             if isWithinLimit { queue.yield(piece) }
             guard isWithinLimit, !piece.endsReply else {
                 close()
@@ -130,10 +131,13 @@ private extension HandsPiece {
         switch self {
         case .text: return false
         case .unreadable: return true
-        case let .step(step):
-            if case .done = step.command { return true }
-            return false
+        case .step: return isDone
         }
+    }
+
+    var isDone: Bool {
+        if case let .step(step) = self, case .done = step.command { return true }
+        return false
     }
 }
 

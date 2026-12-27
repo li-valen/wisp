@@ -126,6 +126,13 @@ final class HandsLoopTests: XCTestCase {
         XCTAssertEqual(kit.stage.heard, "|Fine.|")
     }
 
+    func testDoneIsNotAStepTooMany() async throws {
+        let brain = ScriptedBrain(["@do key a\n@do key b\n@do done \"Typed.\""])
+        let outcome = try await kit.loop(brain, limits: HandsLimits(stepsPerTurn: 2)).run()
+        XCTAssertEqual(outcome, .done("Typed."))
+        XCTAssertEqual(kit.performed.count, 2)
+    }
+
     func testGivesUpAfterTooManyTurns() async throws {
         let brain = ScriptedBrain(Array(repeating: "@do key down\n", count: 5))
         let outcome = try await kit.loop(brain, limits: HandsLimits(turns: 3)).run()
