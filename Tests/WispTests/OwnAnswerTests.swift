@@ -1,0 +1,79 @@
+import WispCanvas
+import WispCore
+import XCTest
+@testable import Wisp
+
+/// The one place where whole sentences are handled on the Mac before Claude is asked, whichever feature knows them.
+@MainActor
+final class OwnAnswerTests: LaTeXTestCase {
+    private static let latexBoard = "@board math \"LaTeX\"\n@math \"x = 1\"\nThere it is."
+
+    /// Both ways to ask go through the same list.
+    func testAFeatureHearsWhatIsSaidAndWhatIsTyped() async throws {
+        let app = try app(hearing: SpokenScript(timedWords: [.init("Show", 60...150), .init("my", 160...230), .init("boards", 240...400)]))
+        var shown: [String] = []
+        app.shelf.onShow = { shown += [$0] }
+        app.ask("Show my boards.")
+        XCTAssertEqual(shown, [""], "Nothing waits, and nothing happens twice")
+        XCTAssertEqual(app.phase, .idle)
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(600))
+        app.finishListening()
+        XCTAssertEqual(app.phase, .thinking)
+        try await eventually("the shelf was shown") { shown.count > 1 }
+        try await eventually("Wisp was done") { app.phase == .idle }
+        XCTAssertEqual(shown, ["", ""])
+        XCTAssertEqual(StubAPI.questions.count, 0)
+        XCTAssertEqual(heard.all, [])
+        await app.shutdown()
+    }
+
+    /// "LaTeX" is the title of every board that Claude read a formula onto, so both features know that word.
+    func testTheShelfComesBeforeLaTeX() async throws {
+        let app = try app()
+        open(Self.latexBoard, on: app)
+        app.drawings.close(app.drawings.boards[0].id)
+        app.ask("Show me the LaTeX board")
+        XCTAssertEqual(app.drawings.boards.map(\.board.title), ["LaTeX"])
+        XCTAssertEqual(pasted, Self.before, "Showing is not copying")
+        try await ask(app, "Copy the LaTeX")
+        XCTAssertEqual(pasted, "x = 1")
+        XCTAssertEqual(StubAPI.questions.count, 0)
+        await app.shutdown()
+    }
+
+    /// Taking a sentence already does something, so nobody may be asked twice.
+    func testASentenceIsTakenOnce() async throws {
+        var writes = 0
+        let app = try app(clipboard: Clipboard(write: { _ in writes += 1; return true }))
+        open(Self.derivation, on: app)
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Copy that as LaTeX")), .says("Copied."))
+        XCTAssertEqual(writes, 1)
+        await app.shutdown()
+    }
+
+    func testEverythingElseIsForClaude() async throws {
+        let app = try app()
+        open(Self.derivation, on: app)
+        let sentences = [
+            "Where do I save this?", "What does this error mean?", "Why is the kernel a subspace?", "Show me how to export a PDF", "Copy that",
+            "Open the settings", "What is LaTeX?", "Can you explain the second line again, but slower and with an example from the lecture notes?",
+        ]
+        let time = ContinuousClock().measure {
+            for sentence in sentences { XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence)), sentence) }
+        }
+        // This stands between the last word and the question, and gets longer with every feature.
+        XCTAssertLessThan(time / sentences.count, .milliseconds(5))
+        XCTAssertEqual(pasted, Self.before)
+        await app.shutdown()
+    }
+
+    func testTheNotesComeBeforeTheQuestionInTheirOrder() async throws {
+        let app = try app()
+        let question = "Give me the LaTeX for this"
+        let whole = app.prompt(for: question, board: "The open board")
+        XCTAssertEqual(whole.components(separatedBy: "\n\n"), ["The open board", LaTeXNote.rules, question])
+        XCTAssertEqual(app.prompt(for: "Where is Save?", board: nil), "Where is Save?")
+        await app.shutdown()
+    }
+}

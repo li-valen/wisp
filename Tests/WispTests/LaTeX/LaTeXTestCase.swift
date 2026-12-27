@@ -33,7 +33,8 @@ class LaTeXTestCase: PlanTestCase {
     static let flow = "@board flow \"Login\"\n@node a \"Sign in\" start"
 
     let heard = Heard()
-    let pasteboard = NSPasteboard.withUniqueName()
+    /// Made when it is needed: there is an instance for every test in every process, and macOS drops pasteboards when there are too many.
+    private(set) lazy var pasteboard = NSPasteboard.withUniqueName()
     /// Where the mouse pointer is.
     var pointer = CGPoint(x: 700, y: 500)
 

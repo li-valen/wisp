@@ -30,6 +30,13 @@ final class ShelfEntryTests: XCTestCase {
         XCTAssertEqual(fields["version"] as? Int, 1)
     }
 
+    /// Files without the number are from boards that lost nothing.
+    func testLinesThatGotLostAreCounted() throws {
+        let math = ShelfEntry(title: "F", kind: "math", date: .now, lines: ["@board math \"F\"", "@math \"x = 1\""], lostLines: 2)
+        XCTAssertEqual(try ShelfEntry(json: try math.json(), id: math.id), math)
+        XCTAssertEqual(try ShelfEntry(json: try flow.json(), id: flow.id).lostLines, 0)
+    }
+
     func testAFileFromANewerWispOrADamagedOneIsNotRead() throws {
         let whole = String(decoding: try flow.json(), as: UTF8.self)
         let newer = whole.replacingOccurrences(of: "\"version\" : 1", with: "\"version\" : 2")

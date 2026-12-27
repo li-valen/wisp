@@ -228,7 +228,7 @@ final class LaTeXBoardChoiceTests: LaTeXTestCase {
     /// Both features know this board, and each keeps what the other one needs.
     func testABoardFromTheShelfIsCopiedWithWhatItLacked() async throws {
         let app = try app()
-        open("@board math \"Two lines\"\n@math \"x = 1\"\n@math nonsense \"\"\n", on: app)
+        open("@board math \"Two lines\"\n@math \"x = 1\"\n@math \"= 2\" by the lemma\n", on: app)
         let board = try XCTUnwrap(app.drawings.boards.first)
         XCTAssertEqual(board.lostLines, 1)
         app.drawings.close(board.id)
