@@ -232,6 +232,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     private func press(_ chord: KeyChord, _ command: HandCommand, aim: Aim, gate: InputGate) async throws {
         guard chord.putsInText else {
             guard try await probe.isInFront(aim.context.app) else { throw HandsFailure.noFocus }
+            try await probe.getsKeyboard()
             return try await run(command, aim: aim, gate: gate)
         }
         let typist = typist(for: aim, gate: gate)

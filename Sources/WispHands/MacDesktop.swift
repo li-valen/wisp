@@ -73,6 +73,11 @@ public struct MacDesktop: AccessDesktop {
         return try Self.window(Self.root(of: app))?.handle(kAXDefaultButtonAttribute)
     }
 
+    public func isKeyboardTaken() throws -> Bool {
+        _ = try Self.callTime.get()
+        return try Self.appWithKeyboard()?.pid() == getpid()
+    }
+
     public func windowOwners() -> WindowOwners? {
         let windows = WindowOrder.windows(), screens = screens(), own = getpid()
         guard !windows.isEmpty else { return nil }

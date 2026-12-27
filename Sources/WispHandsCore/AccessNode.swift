@@ -15,7 +15,7 @@ public protocol AccessNode: Hashable, Sendable {
     func press() throws
     /// Asks for the keyboard focus. Check that it came before typing.
     func takeFocus() throws
-    /// Whether text can be typed into a web page itself, as in some editors. Only asked for a page.
+    /// Whether text can be typed into it although it is no field: a web page itself, as in some editors, or a box on one.
     func isEditable() throws -> Bool
     /// The letter of a menu item's keyboard shortcut, such as "V", or nil.
     func shortcutLetter() throws -> String?
@@ -44,6 +44,8 @@ public protocol AccessDesktop: Sendable {
 
     /// What Return presses in the front window or sheet. Nil when it says nothing about that, as pages do.
     func defaultButton() throws -> Node?
+    /// Whether a window of Wisp's own has the keyboard, although another app is in front. What is typed would land in it.
+    func isKeyboardTaken() throws -> Bool
 
     // The reader works without these, only slower in long web pages, with fewer names in forms and without noticing a window that has
     // come up over another one.
@@ -64,6 +66,7 @@ public protocol AccessDesktop: Sendable {
 
 extension AccessDesktop {
     public func defaultButton() throws -> Node? { nil }
+    public func isKeyboardTaken() throws -> Bool { false }
     public func windowOwners() -> WindowOwners? { nil }
     public func showPage() throws {}
     public func screens() -> [CGRect] { [] }

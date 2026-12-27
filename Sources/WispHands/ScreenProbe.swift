@@ -14,6 +14,8 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
     private static var questions: Int { 8 }
     private static var betweenQuestions: Duration { .milliseconds(50) }
     private static var betweenLooks: Duration { .milliseconds(10) }
+    /// How long the app in front may take to get the keyboard back.
+    private static var keyboardTime: Duration { .milliseconds(200) }
     /// Web pages nest deeply.
     private static var ancestors: Int { 60 }
 
@@ -34,6 +36,13 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
         return app?.isSame(as: front) ?? true
     }
 
+    /// Waits a moment until no window of Wisp's own has the keyboard, as its panel does. Throws if one keeps it: a key would do something
+    /// there, and count as done.
+    func getsKeyboard() async throws {
+        let isFree = try await waits(Self.keyboardTime) { try await !answer(desktop.isKeyboardTaken) }
+        if !isFree { throw HandsFailure.noFocus }
+    }
+
     /// Where the keyboard focus is. Nil when the app does not say.
     func focus() async throws -> Focus? {
         try await answer {
@@ -46,6 +55,19 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
                 throw AccessError.busy  // it moved on while it was read, so ask again
             }
         }
+    }
+
+    /// Whether it is a part of a web page.
+    func isInPage(_ node: Node) async throws -> Bool {
+        var current: Node? = node
+        for _ in 0..<Self.ancestors {
+            guard let here = current else { return false }
+            let role = try await answer(here.outline).role
+            if role == "AXWebArea" { return true }
+            if role == "AXWindow" { return false }
+            current = try await answer(here.parent)
+        }
+        return true  // nothing else is that deep
     }
 
     /// Whether `node` is `container` or somewhere inside it.

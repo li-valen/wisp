@@ -37,6 +37,7 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
     /// Where a key would land right now. Nil when the app does not say. Throws when nothing may be typed there.
     func place() async throws -> Focus? {
         guard try await probe.isInFront(app) else { throw HandsFailure.noFocus }
+        try await probe.getsKeyboard()
         let focus = try await probe.focus()
         let isOrdinary = focus?.outline.kind?.isText == true
         if focus?.outline.isPassword == true || (probe.desktop.isTypingProtected && !isOrdinary) {
@@ -62,11 +63,12 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
         return field
     }
 
-    /// Also true for what the list has no word for, such as a table, where typing begins to edit, or a game.
+    /// Also true for what the list has no word for, such as a table, where typing begins to edit, or a game. Not on a page: there a box
+    /// around a mail or a list can have the focus, and letters are shortcuts, unless it can be edited.
     private func takesText(_ focus: Focus) async throws -> Bool {
         if let kind = focus.outline.kind { return kind.mayHoldText }
-        guard focus.outline.role == "AXWebArea" else { return true }
-        return try await probe.answer(focus.node.isEditable)
+        if try await probe.answer(focus.node.isEditable) { return true }
+        return try await !probe.isInPage(focus.node)
     }
 
     // MARK: - Typing
@@ -107,10 +109,20 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
             guard let focus = try await place() else { return false }
             if focus.node == before.node { return true }
             if let target, try await probe.isInside(focus.node, target) { return true }
-            guard let kind = focus.outline.kind else { return focus.outline.role != "AXWebArea" }
-            if [.item, .row, .cell].contains(kind) { return true }
-            return kind.isText && focus.outline.frame?.origin == before.outline.frame?.origin
+            switch focus.outline.kind {
+            case .item?: return true
+            case nil: if try await takesText(focus) { return true }
+            case .row?, .cell?: if try await !probe.isInPage(focus.node) { return true }
+            case let kind?: return kind.isText && focus.outline.frame?.origin == before.outline.frame?.origin
+            }
+            return try await showsSuggestion(for: before)
         }
+    }
+
+    /// Whether the field says that it still has the focus, although the app names something else: then that is one of its suggestions. A list
+    /// of mails that has taken the focus is not.
+    private func showsSuggestion(for field: Focus) async throws -> Bool {
+        do { return try await probe.answer(field.node.details).isFocused } catch AccessError.gone { return false }
     }
 
     private func waitToLeave(_ focus: Focus) async throws {

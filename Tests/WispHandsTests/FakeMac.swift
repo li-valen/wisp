@@ -16,6 +16,8 @@ final class FakeMac: @unchecked Sendable {
         var frame: CGRect?
         var isEnabled = true
         var isSelected = false
+        /// Whether it takes text although it is no field.
+        var isEditable = false
         /// Of the shortcut of a menu item.
         var letter: String?
         /// The text next to it that says what it is for.
@@ -57,6 +59,8 @@ final class FakeMac: @unchecked Sendable {
     private var changed: ContinuousClock.Instant?
     private var links: [URL] = []
     private var drops: [String] = []
+    /// Whether a window of Wisp's own has the keyboard, as its panel does.
+    private var isOwnPanelOpen = false
     /// Runs after every change of a text or a control.
     private var onChange: Action?
 
@@ -127,6 +131,9 @@ final class FakeMac: @unchecked Sendable {
             changed = .now
         }
     }
+
+    /// The panel takes the keyboard, and the app that is in front stays in front.
+    func openOwnPanel(_ isOpen: Bool) { lock.withLock { isOwnPanelOpen = isOpen } }
 
     /// The user goes to another app, or it comes up by itself.
     func switchTo(_ name: String) {
@@ -316,7 +323,8 @@ extension FakeMac: AccessDesktop {
     func frontWindow() -> MacNode? { node(lock.withLock { front.flatMap { apps[$0]?.window } }) }
     func openMenus() -> [MacNode] { [node(lock.withLock { menu })].compactMap { $0 } }
     func menuBar() -> MacNode? { node(lock.withLock { bar }) }
-    func focusedNode() -> MacNode? { node(lock.withLock { focus }) }
+    func focusedNode() -> MacNode? { node(lock.withLock { isOwnPanelOpen ? nil : focus }) }
+    func isKeyboardTaken() -> Bool { lock.withLock { isOwnPanelOpen } }
     func node(at point: CGPoint) -> MacNode? { node(lock.withLock { hit(point) }) }
     func screens() -> [CGRect] { [Self.screen.frame] }
     func label(of node: MacNode) -> MacNode? { self.node(lock.withLock { items[node.id]?.label }) }
@@ -377,6 +385,7 @@ struct MacNode: AccessNode {
     func press() throws { try mac.pressThroughAccessibility(id) }
     func takeFocus() throws { try mac.giveFocus(to: id) }
     func shortcutLetter() throws -> String? { try item().letter }
+    func isEditable() throws -> Bool { try item().isEditable }
 }
 
 /// What the settler hears of that Mac.
