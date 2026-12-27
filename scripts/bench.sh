@@ -23,7 +23,7 @@ main() {
   cd "$ROOT"
   mkdir -p .build
   LIVEWATCH_BENCH=1 swift test -c release --scratch-path .build/bench -j 6 "${flags[@]}" \
-    --filter "(Watch|EarlyCheck)Bench/.*${1:-}" > "$LOG" 2>&1 || { grep -E 'error|failed' "$LOG" >&2 || true; fail "see $LOG"; }
+    --filter "WatchBench/.*${1:-}" > "$LOG" 2>&1 || { grep -E 'error|failed' "$LOG" >&2 || true; fail "see $LOG"; }
   uptime
   grep '^simulated' "$LOG" || fail "nothing was measured, see $LOG"
 }

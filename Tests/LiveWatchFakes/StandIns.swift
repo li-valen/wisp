@@ -143,22 +143,3 @@ public struct FakeListing: ElementListing {
         }
     }
 }
-
-/// Claude, with the same reply to every turn.
-public struct FakeBrain: HandsBrain {
-    public let log: CallLog
-    public let reply: String
-
-    public init(log: CallLog, reply: String = "") {
-        self.log = log
-        self.reply = reply
-    }
-
-    public func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
-        log.add("turn \(turn.number)")
-        return AsyncThrowingStream { [reply] continuation in
-            continuation.yield(reply)
-            continuation.finish()
-        }
-    }
-}

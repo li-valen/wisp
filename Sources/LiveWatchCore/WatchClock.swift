@@ -37,8 +37,6 @@ public enum WatchTiming {
     public static let restlessStretches = 3
     /// How long changes are remembered.
     public static let memory: Duration = .seconds(10)
-    /// A `ReadyCheck` is of no use after this. Claude's first words usually take about a second.
-    public static let checkAge: Duration = .seconds(3)
 }
 
 public enum WatchLimits {
