@@ -59,6 +59,8 @@ final class Drawings: ObservableObject {
         var cleared: [OpenBoard] = []
         /// The user closed the board, so the rest of the answer must not bring it back.
         var isBoardClosed = false
+        /// The boards that were there before a held rung goes on, and that it must not move.
+        var kept: Set<OpenBoard.ID> = []
         var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false
     }
 
@@ -124,7 +126,19 @@ final class Drawings: ObservableObject {
         hiding?.cancel()
         settleBoard()
         removeMarks()
-        answer = Answer()
+        answer = Answer(board: answer.board, boardID: answer.boardID, isBoardClosed: answer.isBoardClosed)
+    }
+
+    /// Goes on with the answer that was stopped, on the board that it drew on. Everything that is there stays exactly where it
+    /// is. Nothing is marked or pointed at any more, because the screen may have changed since the pictures.
+    func resume(isDrawing: Bool) {
+        hiding?.cancel()
+        (screens, onPoint, onMark) = ([], nil, nil)
+        let isClosed = answer.isBoardClosed || (answer.boardID != nil && openBoard == nil)
+        answer = Answer(
+            isDrawing: isDrawing, pointer: pointer(), board: openBoard?.board ?? answer.board, boardID: openBoard?.id, original: openBoard,
+            isBoardClosed: isClosed, kept: Set(boards.map(\.id))
+        )
     }
 
     /// The answer was taken back, and with it everything it drew.
@@ -199,6 +213,7 @@ final class Drawings: ObservableObject {
     private func drawOnBoard(_ piece: ReplyPiece) {
         guard answer.isDrawing, !answer.isBoardClosed else { return }
         if piece == .draw(.clear) { return wipe() }
+        if isTitle(piece, ofKept: openBoard) { return }
         if let title = Self.newTitle(in: piece), let open = openBoard, open.board.title != title {
             settleBoard()
             (answer.board, answer.boardID) = (LiveBoard(), nil)  // the open one stays, and this one goes beside it
@@ -213,6 +228,12 @@ final class Drawings: ObservableObject {
         case let .draw(.board(_, title)), let .math(.board(_, title)): return title
         case .speech, .draw, .math: return nil
         }
+    }
+
+    /// A later rung may name the board again that it goes on with. That must not start it over.
+    private func isTitle(_ piece: ReplyPiece, ofKept open: OpenBoard?) -> Bool {
+        guard let open, answer.kept.contains(open.id) else { return false }
+        return Self.newTitle(in: piece) == open.board.title
     }
 
     private func wipe() {
@@ -250,6 +271,7 @@ extension Drawings {
         )
         let laidOut = SheetLayout.layout(board, preferring: usual, upTo: most)
         let sheet = isDone ? laidOut.finished() : laidOut.growing()
+        if let open, answer.kept.contains(open.id) { return goOn(from: open, with: board, as: sheet, in: room, isDone: isDone) }
         let start = open?.paper ?? CGSize(width: usual.width, height: min(Self.openingHeight(of: board), usual.height))
         let paper = CGSize(width: max(start.width, sheet.size.width), height: max(start.height, sheet.size.height))
         let size = BoardCard.size(for: paper)
@@ -261,6 +283,16 @@ extension Drawings {
             answer.boardID = new.id
             boards = Self.thinned(boards + [new])
         }
+        (answer.hasDrawn, answer.hasUnsettledBoard) = (true, !isDone)
+    }
+
+    /// Without room for more, the longer board opens beside the old one.
+    private func goOn(from open: OpenBoard, with board: LiveBoard, as sheet: LaidOutSheet, in room: CGRect, isDone: Bool) {
+        guard let longer = open.continued(with: board, as: sheet, in: room) else {
+            answer.boardID = nil
+            return show(board, isDone: isDone)
+        }
+        replace(longer)
         (answer.hasDrawn, answer.hasUnsettledBoard) = (true, !isDone)
     }
 
