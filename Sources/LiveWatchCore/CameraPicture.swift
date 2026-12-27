@@ -4,8 +4,8 @@ import Foundation
 import ImageIO
 
 extension GrayImage {
-    /// A picture that Claude got as a JPEG, in the same shades as a frame of the live view. Nil if that cannot be read. About 10 ms for a
-    /// whole screen, so stay off the main thread.
+    /// A picture that Claude got as a JPEG, in the same shades as a frame of the live view. Nil if that cannot be read. Takes a few
+    /// milliseconds for a whole screen, so stay off the main thread.
     public init?(jpeg: Data) {
         guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
               let picture = CGImageSourceCreateImageAtIndex(source, 0, nil),

@@ -1,6 +1,6 @@
 import CoreGraphics
 @testable import LiveWatch
-import LiveWatchCore
+@testable import LiveWatchCore
 import LiveWatchFakes
 import WispHandsCore
 import XCTest
@@ -18,6 +18,13 @@ final class StepBench: XCTestCase {
 
     private func gate(_ memory: PictureMemory) -> SendGate {
         SendGate(frames: feed, comparing: PictureDiff(), memory: memory, oldest: .seconds(600)) { .zero }
+    }
+
+    /// In the middle of a task: before that, the listing underneath does all of it alone.
+    private func openGate(_ memory: PictureMemory) async throws -> SendGate {
+        let gate = gate(memory)
+        try await gate.open(on: feed.displays.map(\.id))
+        return gate
     }
 
     private func show(scrolledBy offset: Int, letter: Int? = nil) throws {
@@ -56,9 +63,20 @@ final class StepBench: XCTestCase {
         XCTAssertGreaterThan(parts, 5)
     }
 
+    /// Once in a task, when the live view begins. No step waits for it.
+    func testReadingTheCamerasPicture() async throws {
+        try show(scrolledBy: 0)
+        let frame = try XCTUnwrap(feed.newest(of: 1))
+        let jpeg = try frame.picture.jpeg(of: frame.display.bounds, pointer: nil)
+        try await measure("read a JPEG of the camera") { _ = GrayImage(jpeg: jpeg) }
+        let gray = try XCTUnwrap(GrayImage(jpeg: jpeg))
+        let given = SentPicture(screen: screens[0], display: 1, part: gray.bounds, gray: gray)
+        try await measure("compare it with the first frame") { _ = ScreenGlance(given: given, now: frame) }
+    }
+
     func testAimingAtAPixel() async throws {
         try show(scrolledBy: 0)
-        let gate = gate(.kept)
+        let gate = try await openGate(.kept)
         let listing = TrackedListing(listing: FakeListing(log: CallLog()), sent: gate, frames: feed)
         _ = await gate.send(try await gate.pictures(of: 1))
         let click = HandCommand.click(.pixel(PicturePixel(x: 700, y: 520)))
@@ -81,7 +99,8 @@ final class StepBench: XCTestCase {
             )
         }
         let list = ElementList(app: nil, elements: rows)
-        let listing = TrackedListing(listing: FakeListing(log: CallLog(), list: list), sent: gate(.kept), frames: feed)
+        let gate = try await openGate(.kept)
+        let listing = TrackedListing(listing: FakeListing(log: CallLog(), list: list), sent: gate, frames: feed)
         let click = HandCommand.click(.element(ElementID(40)))
         let screens = screens
         try show(scrolledBy: 0)

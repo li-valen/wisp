@@ -201,7 +201,7 @@ always looks for the first look, not the last one, or small errors add up. `.los
 
 **What Claude has begins with the camera's pictures.** Every turn of every answer goes through `send`, also while nothing is watched, and what
 came from the camera is noted by its number, unread. When the live view begins, `open(on:for:)` gives the hands' screens their
-displays under the numbers that Claude uses, and reads the camera's newest JPEGs of this answer (`CameraPicture.swift`, about 10 ms each, not on
+displays under the numbers that Claude uses, and reads the camera's newest JPEGs of this answer (`CameraPicture.swift`, about 4 ms each, not on
 the actor). From then on a pixel is looked up in just the picture that Claude has: from the camera or from here, and never in an older one.
 
 - A JPEG is a little off at the edges of letters, and the mouse pointer is in the camera's pictures. The search blurs both and allows for the
@@ -372,6 +372,7 @@ Simulated: `scripts/watch-bench.sh`, 27 December, 08:45, release build, Apple M5
 | A label that follows its thing, on top of that | 1.4 to 10% while the picture changes |
 | From a picture's arrival until ChangeWatch says so | 0.4 to 1.1 ms |
 | Taking the next look: nothing new, a part, a whole screen | 0.07 ms, 2.6 ms, 2.6 ms with the JPEG (target 15) |
+| When the live view begins, beside the steps: reading a JPEG of the camera, comparing it with the first frame | 4.0 ms, 0.6 ms |
 | What following adds to an aim at a pixel: nothing moved, the page has scrolled | 0.4 ms, 1.3 ms (limit 10) |
 | What checking adds to an aim at a row of a list of 80: nothing moved, something changed beside it | 0.02 ms, 1.0 ms and the second look of the hands' reader, which may take up to 150 |
 | Memory while it is on, without the stream's own five buffers of 12 MB | 3.3 MB, and less than 1 MB after the end |

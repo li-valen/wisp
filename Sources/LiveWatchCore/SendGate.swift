@@ -159,7 +159,7 @@ public actor SendGate: PictureTaking, SentPictures {
 
     // MARK: - The camera's pictures
 
-    /// Off this actor and all at once, because reading one takes about 10 ms and a step may be asking something meanwhile.
+    /// Off this actor and all at once, because it takes a few milliseconds and a step may be asking something meanwhile.
     private static func read(_ jpegs: [Data]) async -> [Data: GrayImage] {
         await withTaskGroup(of: (Data, GrayImage?).self) { group in
             for jpeg in Set(jpegs) { group.addTask { (jpeg, GrayImage(jpeg: jpeg)) } }
