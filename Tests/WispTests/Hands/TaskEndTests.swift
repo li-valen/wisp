@@ -114,6 +114,24 @@ final class TaskEndTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// Control+Option+Left for a window manager. The task ends at once, and somebody has to say so.
+    func testAnotherAppsShortcutThatEndsATaskSaysSo() async throws {
+        let hands = NotedHands(commandTime: .seconds(30))
+        let app = try app(hands)
+        answer("@do key a\n", "Yes.")
+        app.ask("Type")
+        try await eventually("it acts") { !hands.performed.isEmpty }
+        app.beginListening()
+        app.abandonListening()
+        XCTAssertEqual(app.phase, .idle)
+        XCTAssertEqual(app.notice, "Stopped.")
+        try await ask(app, "Is it there?")
+        app.beginListening()
+        app.abandonListening()
+        XCTAssertNil(app.notice, "nothing was going on")
+        await app.shutdown()
+    }
+
     func testGivingUpSaysWhyAndHowFarItGot() {
         let log = TaskLog()
         func gaveUp(_ failure: HandsFailure, afterDoing isDone: Bool, _ limit: HandsLimit = .failures) -> String {

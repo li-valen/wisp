@@ -217,7 +217,8 @@ final class AppState: ObservableObject {
     /// Only what Wisp does on the Mac ends at once, whatever the keys turn out to be for.
     func beginListening() {
         guard !isShutDown else { return }
-        if isActing { cancel() }
+        let wasActing = isActing
+        if wasActing { cancel() }
         let isAnswering = phase == .thinking || phase == .speaking
         if isAnswering { speaker.pause() }
         refreshSetup()
@@ -229,7 +230,9 @@ final class AppState: ObservableObject {
             readyHeadStart()
         } : nil
         let displays = problem == nil ? Task { try await camera.find() } : nil
-        press = Press(startedAt: .now, problem: problem, takeover: takeover, displays: displays, before: isAnswering ? .idle : phase)
+        press = Press(
+            startedAt: .now, problem: problem, takeover: takeover, displays: displays, before: isAnswering ? .idle : phase, hasStoppedTask: wasActing
+        )
         guard problem == nil else { return }
         trail.begin()
         connector.warm(model: model, system: system)
@@ -303,6 +306,7 @@ final class AppState: ObservableObject {
         dictation.cancel()
         speaker.resume()
         if phase == .listening { phase = press.before }
+        if press.hasStoppedTask { notice = hands.log.words(forStopBy: .talkShortcut) }
     }
 
     private func endPress() {
