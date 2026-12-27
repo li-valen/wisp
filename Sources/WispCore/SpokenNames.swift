@@ -1,0 +1,33 @@
+/// Names that the natural voice's own dictionary does not know or gets wrong, in the phonetic letters that Kokoro uses.
+public enum SpokenNames {
+    public static let pronunciations: [String: String] = [
+        "AM": "ˌAˈɛm",
+        "PM": "pˌiˈɛm",
+        "JSON": "ʤˈAsˌɑn",
+        "yammel": "jˈæməl",
+        "tommel": "tˈɑməl",
+        "PyTorch": "pˈItˌɔɹʧ",
+        "NumPy": "nˈʌmpˌI",
+        "LaTeX": "lˈAtɛk",
+        "kubectl": "kjˈub kəntɹˌOl",
+        "Kubernetes": "kˌubəɹnˈɛTiz",
+        "nginx": "ˈɛnʤən ˈɛks",
+        "PostgreSQL": "pˈOstɡɹɛs kjˌuˈɛl",
+        "Postgres": "pˈOstɡɹɛs",
+        "SQLite": "ˈɛs kjˌu ˈɛl ˌIt",
+        "MySQL": "mˈI ˈɛs kjˌu ˈɛl",
+        "SQL": "ˈɛs kjˌu ˈɛl",
+        "sudo": "sˈudu",
+        "npm": "ˈɛn pˌi ˈɛm",
+        "regex": "ɹˈɛʤɛks",
+        "GUI": "ɡˈui",
+        "Xcode": "ˈɛkskˌOd",
+        "VSCode": "vˌi ˈɛs kˈOd",
+        "iPhone": "ˈIfˌOn",
+        "iPad": "ˈIpˌæd",
+        "iOS": "ˌI ˌO ˈɛs",
+        "macOS": "mˈæk ˌO ˈɛs",
+        "Wisp": "wˈɪsp",
+        "GIF": "ɡˈɪf",
+    ]
+}
