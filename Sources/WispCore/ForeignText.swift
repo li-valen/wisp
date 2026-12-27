@@ -11,9 +11,19 @@ public enum ForeignText {
 
     /// A name that the text does not mention, so that nothing in it can end its part early.
     private static func unusedName(_ name: String, in text: String) -> String {
-        let text = text.lowercased()
+        let text = folded(text)
         var number = 1
-        while text.contains("\(name)-\(number)") { number += 1 }
+        while mentions(folded("\(name)-\(number)"), text) { number += 1 }
         return "\(name)-\(number)"
+    }
+
+    /// Capital letters count like small ones. This works on bytes, because every question waits for it and `contains` takes far longer.
+    private static func folded(_ text: String) -> [UInt8] { text.utf8.map { $0 | 0x20 } }
+
+    private static func mentions(_ name: [UInt8], _ text: [UInt8]) -> Bool {
+        guard let first = name.first, text.count >= name.count else { return false }
+        return (0...(text.count - name.count)).contains { start in
+            text[start] == first && text[start..<(start + name.count)].elementsEqual(name)
+        }
     }
 }

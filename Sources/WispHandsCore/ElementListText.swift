@@ -21,6 +21,9 @@ enum ElementListText {
         return (head + body + (isCut ? [cutNote] : [])).joined(separator: "\n")
     }
 
+    /// The letters, digits and signs of ASCII.
+    private static let plain: ClosedRange<UInt32> = 0x21...0x7E
+
     /// On one line, with the invisible left out and at most `limit` characters long. Reads no more of a long text than that.
     static func oneLine(_ text: String, limit: Int) -> String {
         let longest = limit * scalarsPerCharacter
@@ -28,7 +31,13 @@ enum ElementListText {
         var count = 0
         var hasGap = false
         for scalar in text.unicodeScalars {
-            if scalar.properties.isWhitespace {
+            if plain.contains(scalar.value) {  // looking up what a character is takes much longer, and most names have only these
+                if hasGap { line.append(" ") }
+                line.append(scalar)
+                count += hasGap ? 2 : 1
+                hasGap = false
+                if count > longest { break }
+            } else if scalar.properties.isWhitespace {
                 hasGap = count > 0
             } else if isVisible(scalar) || (joiners.contains(scalar) && count > 0 && !hasGap) {
                 line.append(contentsOf: hasGap ? [" ", scalar] : [scalar])
