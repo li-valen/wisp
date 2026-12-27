@@ -25,7 +25,7 @@ struct MemorySection: View {
                 Text(Self.example).panelCaption()
             }
         }
-        .background { Reveal(isWanted: memory.isAskedFor) }
+        .background { Reveal(isWanted: memory.isAskedFor, onDone: memory.shown) }
         .onDisappear(perform: memory.closed)
     }
 
@@ -127,9 +127,11 @@ private struct MemoryProblem: View {
     }
 }
 
-/// Scrolls the panel until what is in front of it is in sight. On a laptop the end of the panel is below the edge.
+/// Scrolls the panel once until what is in front of it is in sight, or its beginning if it is long. On a laptop the end of the panel is below
+/// the edge.
 private struct Reveal: NSViewRepresentable {
     let isWanted: Bool
+    let onDone: () -> Void
 
     func makeNSView(context: Context) -> NSView { NSView() }
 
@@ -137,9 +139,12 @@ private struct Reveal: NSViewRepresentable {
         guard isWanted else { return }
         // It has its place only after this pass.
         DispatchQueue.main.async { [weak view] in
-            guard let view, view.enclosingScrollView != nil else { return }
+            guard let view, let clip = view.enclosingScrollView?.contentView else { return }
             view.window?.layoutIfNeeded()
-            view.scrollToVisible(view.bounds)
+            let whole = view.convert(view.bounds, to: clip.documentView)
+            let height = min(whole.height, clip.bounds.height)
+            clip.documentView?.scrollToVisible(CGRect(x: whole.minX, y: whole.minY, width: whole.width, height: height))
+            onDone()
         }
     }
 }

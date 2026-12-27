@@ -70,8 +70,21 @@ final class MemoryShots: ShortcutAppCase {
                 if scene.name == "some" { app.notice = RememberReply.list(app.memory.kept) }
                 _ = try save(panel(app), folder.appending(path: "panel-\(scene.name).png"))
             }
+            if scene.name == "many" { try await saveAsAskedFor(app, folder.appending(path: "panel-asked.png")) }
             await app.shutdown()
         }
+    }
+
+    /// "What do you know about me?" on a laptop, where the whole panel has no room.
+    private func saveAsAskedFor(_ app: AppState, _ file: URL) async throws {
+        app.isPanelOpen = true
+        let window = window(PanelView(state: app, mostHeight: 870, onClose: {}, onSizeChange: { _ in }))
+        guard case let .says(words) = app.memoryAnswer(to: Sentence(text: "What do you know about me?")) else { return XCTFail("It is a question for Wisp") }
+        app.notice = words
+        settle(window)
+        try await Task.sleep(for: .milliseconds(200))
+        settle(window)
+        _ = try save(window, file)
     }
 
     private struct Paper: View {

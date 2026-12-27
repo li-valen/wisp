@@ -59,7 +59,8 @@ final class MemoryPanelTests: ShortcutAppCase {
 
     /// On a laptop the end of the panel is below the edge.
     func testAskingForTheListBringsItIntoSight() async throws {
-        for number in 1 ... 8 { try memory.keep("Fact \(number)", in: nil, after: Conversation()) }
+        for number in 1 ... 12 { try memory.keep("Fact \(number)", in: nil, after: Conversation()) }
+        for number in 1 ... 20 { try memory.keep("A note", in: KnownApp(name: "App \(number % 10)", bundleID: "app.\(number % 10)"), after: Conversation()) }
         let app = try app()
         app.isPanelOpen = true
         let window = window(PanelView(state: app, mostHeight: 560, onClose: {}, onSizeChange: { _ in }))
@@ -73,10 +74,17 @@ final class MemoryPanelTests: ShortcutAppCase {
         XCTAssertNotNil(app.memoryAnswer(to: Sentence(text: "What do you know about me?")))
         settle(window)
         try await Task.sleep(for: .milliseconds(100))
-        XCTAssertGreaterThan(scroller.contentView.bounds.minY, 100)
-        app.isShowingMore = false
+        let place = scroller.contentView.bounds
+        XCTAssertGreaterThan(place.minY, 100)
+        let document = try XCTUnwrap(scroller.documentView)
+        XCTAssertLessThan(place.minY, document.frame.height - place.height - 100, "The beginning of a long list, and not its end")
+        XCTAssertFalse(app.memory.isAskedFor)
+        // Whoever crosses something off stays where they are.
+        scroller.contentView.scroll(to: CGPoint(x: 0, y: place.minY + 120))
+        app.toggleMemory(.fact("Fact 9"))
         settle(window)
-        XCTAssertFalse(app.memory.isAskedFor, "The next time it opens where it always does")
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(scroller.contentView.bounds.minY, place.minY + 120)
         await close(app, window)
     }
 
