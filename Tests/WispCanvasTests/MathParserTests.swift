@@ -116,7 +116,9 @@ final class MathParserTests: XCTestCase {
     /// A LaTeX parser recurses, so nesting without end would overflow its stack.
     func testDropsEndlessNesting() {
         let bombs = [
-            "{", #"\sqrt"#, #"\sqrt "#, #"\left("#, #"\begin{matrix}"#, #"\frac{1}\sqrt{"#, "x^{", #"\sqrt\sqrt{"#,
+            "{", #"\sqrt"#, #"\sqrt "#, #"\left("#, #"\begin{matrix}"#, "x^{", #"\sqrt\sqrt{"#, #"\frac1"#,
+            #"\frac{1}"#, #"\sqrt[3]"#,
+            #"\sqrt[{"#, #"1\over"#, #"\binom n"#, #"\overset{a}"#, #"\color{red}"#, #"\frac{1}\sqrt{"#,
         ]
         for bomb in bombs {
             let latex = String(repeating: bomb, count: 60)
@@ -129,8 +131,18 @@ final class MathParserTests: XCTestCase {
         let fine = String(repeating: "{", count: depth) + "x" + String(repeating: "}", count: depth)
         XCTAssertEqual(draw("@math \"\(fine)\""), .math(latex: fine))
         XCTAssertNil(draw("@math \"{\(fine)}\""))
-        let wide = String(repeating: #"{\sqrt{x}} + \left( y \right) "#, count: 30)
-        XCTAssertNotNil(draw("@math \"\(wide)\""))
+    }
+
+    func testLongFormulasAreNotDeep() {
+        let units = [
+            #"{\sqrt{x}} + "#, #"\left( y \right) "#, #"\frac{1}{2}"#, #"\frac12 + "#, #"\sqrt[3]{x}"#,
+            #"\alpha & \beta \\ "#, #"\binom{n}{k} "#, #"x \in [0, 1], "#, #"{a \over b}"#,
+            #"\begin{matrix} \alpha \end{matrix}"#, "x^2_i", "}",
+        ]
+        for unit in units {
+            let latex = String(repeating: unit, count: CanvasLimits.mathLength / unit.count)
+            XCTAssertNotNil(draw("@math \"\(latex)\""), unit)
+        }
     }
 
     func testStopsAtEveryMathLimit() {
