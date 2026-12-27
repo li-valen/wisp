@@ -19,16 +19,16 @@ extension PageScript {
       const stylesOf = (el, isTarget) => {
         const style = styleOf(el), parent = around(el), outer = parent && low(styleOf(parent).getPropertyValue("display"));
         const display = style.getPropertyValue("display"), position = style.getPropertyValue("position");
-        let out = "display " + display;
+        let out = "display " + styleText(display, 60);
         const add = list => {
           for (let i = 0; i < list.length; i += 2) {
             const value = style.getPropertyValue(list[i]);
             if (value !== "" && value !== list[i + 1] && !(list[i + 1] === "auto" && value === "0px" && at(list[i], 0, "min-"))) {
-              out += "; " + list[i] + " " + clean(value, 120, true);
+              out += "; " + list[i] + " " + styleText(value, 120);
             }
           }
         };
-        if (position !== "static") { out += "; position " + position; add(PLACED); }
+        if (position !== "static") { out += "; position " + styleText(position, 60); add(PLACED); }
         add(COMMON);
         if (has(display, "flex")) add(FLEX);
         if (has(display, "grid")) add(GRID);
@@ -61,8 +61,9 @@ extension PageScript {
       const pseudo = (el, name) => {
         const style = styleOf(el, name), content = style.getPropertyValue("content");
         if (content === "none" || content === "normal" || content === "") return "";
-        return "\n  " + name + " content " + clean(content, 40) + ", display " + style.getPropertyValue("display") + ", position " + style.getPropertyValue("position") +
-          ", " + style.getPropertyValue("width") + " x " + style.getPropertyValue("height") + ", margin " + style.getPropertyValue("margin");
+        const say = property => styleText(style.getPropertyValue(property), 60);
+        return "\n  " + name + " content " + clean(styleText(content, 40), 40) + ", display " + say("display") + ", position " + say("position") +
+          ", " + say("width") + " x " + say("height") + ", margin " + say("margin");
       };
       const describe = (el, isTarget) => openTag(el, isTarget ? 1200 : 300) + "\n  " + sizeOf(el) + (isTarget ? roomAround(el) : "") + "\n  " +
         stylesOf(el, isTarget) + pseudo(el, "::before") + pseudo(el, "::after");

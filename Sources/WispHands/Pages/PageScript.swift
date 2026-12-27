@@ -3,7 +3,8 @@
 /// is nobody's business: scripts, styles, long data, what was typed into fields, keys and tokens.
 ///
 /// It runs in Safari beside the page's own code, which can replace any method. So it uses no JSON and few methods, and a page that wants to can
-/// still hide or forge what is found there. In Chromium it runs in a world of its own.
+/// still notice that it is read, and hide or forge what is found there. But it must not learn what Claude is looking for: `ask.text` is only
+/// ever compared, sign by sign, and never handed to a method. In Chromium the script runs in a world of its own.
 enum PageScript {
     static let source = [opening, texts, secrets, cleaning, writing, finding, layout, answers].joined(separator: "\n")
     /// The answer of a page from another site than the one that was meant.
@@ -35,7 +36,9 @@ enum PageScript {
     static let texts = #"""
 
       const low = text => { const small = text.toLowerCase(); return typeof small === "string" ? small : text; };
+      // Never looks past the end of a text: whatever is asked for there, the page may have put a function in its place.
       const at = (text, i, part) => {
+        if (i + part.length > text.length) return false;
         for (let k = 0; k < part.length; k++) if (text[i + k] !== part[k]) return false;
         return true;
       };
@@ -46,7 +49,7 @@ enum PageScript {
       const isOneOf = (text, list) => { for (let i = 0; i < list.length; i++) if (list[i] === text) return true; return false; };
       const slice = (text, from, to) => { let out = ""; for (let i = from; i < to && i < text.length; i++) out += text[i]; return out; };
       const tired = () => {
-        if (++visited > ask.nodes || (visited % 256 === 0 && +new Date() - started > ask.milliseconds)) wasCut = true;
+        if (++visited % 256 === 0 && +new Date() - started > ask.milliseconds) wasCut = true;
         return wasCut;
       };
     """#
@@ -54,6 +57,15 @@ enum PageScript {
     /// What is found and how it is told, and the end of the function.
     static let answers = #"""
 
+      // Host and path without the signs that browsers write in different ways, as `PageAddress.mark` has them.
+      const markOf = text => {
+        let out = "";
+        for (let i = 0; i < text.length; i++) {
+          if (text[i] === "%") i += 2;
+          else if (sort(text[i]) !== 0 || isOneOf(text[i], ["/", ".", "-", "_", ":"])) out += text[i];
+        }
+        return out;
+      };
       const heading = () => {
         const parent = rootOf(document);
         let out = "Page: " + clean(titleOf(document) || "", 160) + "\nAddress: " + address(window.location.href) + "\n";
@@ -69,7 +81,7 @@ enum PageScript {
         let out = "", count = 0;
         for (let node = parent && first(parent); node; node = next(node)) {
           if (kind(node) !== 1 || node === el || isLeftOut(node, tagOf(node)) || tagOf(node) === "script") continue;
-          if (++count <= 6) out += "\n- " + openTag(node, 160) + " " + sizeOf(node) + ", position " + styleOf(node).getPropertyValue("position");
+          if (++count <= 6) out += "\n- " + openTag(node, 160) + " " + sizeOf(node) + ", position " + styleText(styleOf(node).getPropertyValue("position"), 40);
         }
         return out === "" ? "" : "\nBeside it" + (count > 6 ? ", the first 6 of " + count : "") + ":" + out;
       };
@@ -99,8 +111,7 @@ enum PageScript {
         return "HTML" + (paper.tooDeep ? ", without the deepest parts" : "") + (paper.isFull() ? ", cut at the end" : "") + ":\n" + paper.text();
       };
 
-      try {
-        if (typeof ask.host === "string" && window.location.host !== ask.host) return "this is another page";
+      const answer = () => {
         const top = heading();
         if (typeof ask.x !== "number" && typeof ask.text !== "string") return top + outline(ask.limit - top.length - 80) + (wasCut ? GONE + " stopped, the page is too large\n" : "");
         const found = typeof ask.x === "number" ? placed() : named();
@@ -108,6 +119,12 @@ enum PageScript {
         wasCut = false; visited = 0;
         if (!found) return top + (early ? "Not found in the part that was searched. The page is too large to search all of it.\n" : "No such element was found. Parts of a page that hide from scripts are not searched.\n");
         return top + report(found) + (early ? "The page is too large: only a part of it was searched.\n" : "");
+      };
+
+      try {
+        if (markOf(window.location.host + window.location.pathname) !== ask.page) return "this is another page";
+        const text = answer();
+        return text.length > ask.limit ? slice(text, 0, ask.limit - 2) + GONE + "\n" : text;
       } catch (error) {
         // Not its words: page code can put anything into an error.
         return "This page does not let its code be read.";

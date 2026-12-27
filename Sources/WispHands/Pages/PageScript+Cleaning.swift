@@ -1,17 +1,22 @@
+import WispHandsCore
+
 // Parts of `PageScript`: what is private in a page, and how it is taken out.
 extension PageScript {
+    /// Names from `PageSecrets` as they stand in the script.
+    private static func list(_ names: [String]) -> String { names.map { "\"\($0)\"" }.joined(separator: ", ") }
+
     /// Names and values that sign somebody in.
     static let secrets = #"""
 
-      const SECRET_PARTS = ["token", "csrf", "xsrf", "nonce", "secret", "passw", "credential", "jwt", "apikey", "api-key", "api_key",
-        "signature", "sessionid", "session-id", "session_id", "authenticity", "viewstate"];
-      const SECRET_WORDS = ["auth", "sig", "sid", "key", "pwd", "pass", "code", "state", "otp", "pin", "session", "integrity", "ticket"];
+      const SECRET_PARTS = [\#(list(PageSecrets.parts))], SECRET_WORDS = [\#(list(PageSecrets.words))];
+      const OFTEN_HARMLESS = [\#(list(PageSecrets.oftenHarmless))];
       const isSecretName = (name, value) => {
         const small = low(name);
+        if (value === "") return false;
         for (let i = 0; i < SECRET_PARTS.length; i++) if (has(small, SECRET_PARTS[i])) return true;
         let last = "";
         for (let i = 0; i < small.length; i++) last = isOneOf(small[i], ["-", "_", ".", ":"]) ? "" : last + small[i];
-        return value.length >= 8 && isOneOf(last, SECRET_WORDS);
+        return isOneOf(last, SECRET_WORDS) || (value.length >= \#(PageSecrets.shortestKey) && isOneOf(last, OFTEN_HARMLESS));
       };
       const sort = c => c >= "0" && c <= "9" ? 1 : c >= "a" && c <= "z" ? 2 : c >= "A" && c <= "Z" ? 3 : 0;
       // A long run of letters and digits that change places all the time, as in a key. "iphone15promax2024" and names with dashes stay.
@@ -47,8 +52,8 @@ extension PageScript {
           let c = text[i];
           if (c <= " " || c === "\u00a0" || (c >= "\u007f" && c <= "\u009f") || c === "\u2028" || c === "\u2029") { put(); continue; }
           if (c >= "\ud800" && c <= "\udfff") {
-            const pair = text[i + 1];
-            const isWhole = c <= "\udbff" && pair !== undefined && pair >= "\udc00" && pair <= "\udfff";
+            const pair = i + 1 < text.length ? text[i + 1] : "";
+            const isWhole = c <= "\udbff" && pair >= "\udc00" && pair <= "\udfff";
             c = isWhole ? c + pair : "\ufffd";
             if (isWhole) i++;
           }
@@ -96,23 +101,39 @@ extension PageScript {
         return out.length > 400 ? slice(out, 0, 400) + GONE : out;
       };
 
+      // The value of a style. An address can hold a key, and nobody needs to know which picture it is.
+      const styleText = (value, max) => {
+        let out = "";
+        for (let i = 0; i < value.length && out.length <= 2 * max; i++) {
+          if (at(value, i, "://") || at(value, i, "url(") || at(value, i, "URL(") || at(value, i, "image-set(")) return clean(out, max, true) + GONE;
+          out += value[i];
+        }
+        return clean(out, max, true);
+      };
+      // "/invite?code=..." is one as well.
+      const isAddress = value => has(value, "://") || (has(value, "?") && has(value, "="));
+
       const ADDRESSES = ["href", "src", "action", "formaction", "poster", "cite", "data", "xlink:href", "background", "ping"];
       const NAMES = ["class", "id", "for", "name", "aria-labelledby", "aria-describedby", "aria-controls", "slot", "part"];
       const PRESSED = ["button", "submit", "reset", "checkbox", "radio"];
+      const isOpenValue = (el, tag) => {
+        const type = low(attribute(el, "type"));
+        if (type === "password" || isSecretName(attribute(el, "name"), attribute(el, "value"))) return false;
+        return isOneOf(tag, ["option", "li", "button", "progress", "meter"]) || (tag === "input" && isOneOf(type, PRESSED));
+      };
       const valueOf = (el, tag, name, value) => {
         if (value === "") return "";
         if (at(name, 0, "on") || isOneOf(name, ["srcdoc", "integrity", "srcset", "imagesrcset"]) || isSecretName(name, value)) return GONE;
-        // What somebody typed can be in "value", because some pages write it back there.
-        if (name === "value" && tag === "input" && !isOneOf(low(attribute(el, "type")), PRESSED)) return GONE;
-        if (name === "value" && isSecretName(attribute(el, "name"), value)) return GONE;
+        // What somebody typed can be in "value", because some pages write it back there, also of elements that a page has made up.
+        if (name === "value" && !isOpenValue(el, tag)) return GONE;
         if (tag === "meta" && name === "content") {
-          return isSecretName(attribute(el, "name") + attribute(el, "property"), value) ? GONE : clean(has(value, "://") ? address(value) : value, 200);
+          return isSecretName(attribute(el, "name") + attribute(el, "property"), value) ? GONE : clean(isAddress(value) ? address(value) : value, 200);
         }
         if (isOneOf(name, ADDRESSES)) return address(value);
         if (isOneOf(name, NAMES)) return clean(value, 200, true);
-        if (name === "style") return clean(value, 300, true);
+        if (name === "style") return styleText(value, 300);
         if (at(name, 0, "data-") && (value[0] === "{" || value[0] === "[" || value.length > 120)) return GONE;
-        return looksLikeKey(value) ? GONE : clean(has(value, "://") ? address(value) : value, 120);
+        return looksLikeKey(value) ? GONE : clean(isAddress(value) ? address(value) : value, 120);
       };
     """#
 }

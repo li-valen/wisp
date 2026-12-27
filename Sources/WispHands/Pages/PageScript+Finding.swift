@@ -177,7 +177,7 @@ extension PageScript {
       const NAMING = ["aria-label", "title", "alt", "placeholder", "id", "name"];
       const TITLED = ["a", "button", "summary", "label", "h1", "h2", "h3", "h4", "h5", "h6", "li", "td", "th", "p", "legend"];
       const named = () => {
-        const wanted = low(clean(ask.text, 200, true));
+        const wanted = ask.text;  // small and on one line already, see `PageQuestion`
         let best = null, points = 0, others = 0;
         const score = text => {
           const small = low(clean(text, 300, true));
