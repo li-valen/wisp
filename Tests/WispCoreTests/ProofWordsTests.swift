@@ -62,6 +62,8 @@ final class ProofWordsTests: XCTestCase {
             "Why don't you check my proof?", "check if my proof is right", "Are there any holes in this argument?",
             "Is the argument in this proof sound?", "Check my whole proof again", "Where's the gap?", "Check these proofs",
             "Does this argument really work?", "Look over my proof", "I want you to check my induction proof and be strict",
+            "Do you think my proof is correct?", "Would you say this argument holds?", "Is my solution to problem three correct?",
+            "Can you look at my proof and check it?", "Check that my argument works", "Check my work is right", "Proofread my proof",
         ]
         for question in checks { XCTAssertEqual(ProofWords.request(in: question, isOpen: false), .start, question) }
         let others = [
@@ -69,6 +71,9 @@ final class ProofWordsTests: XCTestCase {
             "Don't check my proof, just read it", "Is this work in progress?", "Check that the settings work", "What time does work start?",
             "Check my calendar after work", "Is the solution hot?", "Find the gap setting", "What went wrong with the build?",
             "Check the first argument of this function", "How to check my work", "Is this right?", "Does this work?",
+            "Why is this proof right?", "Why does this argument work?", "Check the proof is attached", "Check whether this argument is optional",
+            "I already checked my proof, what's the weather?", "Finish my proof", "Is this solution available in blue?",
+            "Look at my proof and tell me which theorem it uses", "I think my proof is right, so what comes after it?",
         ]
         for question in others { XCTAssertNil(ProofWords.request(in: question, isOpen: false), question) }
     }
@@ -80,6 +85,8 @@ final class ProofWordsTests: XCTestCase {
             ("Check again", .again), ("I fixed it", .again), ("I've fixed it, check it again please", .again), ("Okay I fixed that check again", .again),
             ("Check my proof again", .again), ("How about now?", .again), ("Is it right now?", .again), ("I fixed it. What's the next gap?", .again),
             ("How do I fix it?", .fix), ("how can I close the gap", .fix), ("Give me a hint", .fix), ("Fix it for me", .fix),
+            ("Are there any more?", .next), ("Go on to the next one", .next), ("Where is the next one?", .next), ("Is the rest right?", .next),
+            ("Is that all?", .next), ("Done, check it", .again), ("I added the missing case, check again", .again), ("What do I do about it?", .fix),
         ]
         for (question, request) in followUps {
             XCTAssertEqual(ProofWords.request(in: question, isOpen: true), request, question)
@@ -91,6 +98,7 @@ final class ProofWordsTests: XCTestCase {
         for question in [
             "What is next on my calendar?", "I fixed it, how do I share this file?", "How do I fix the printer?", "Check my email again",
             "Anything else on the menu?", "The next slide, please", "Why is that a gap?", "Okay", "Thanks",
+            "Just tell me the answer", "Tell me more", "Next question", "Where is it?",
         ] { XCTAssertNil(ProofWords.request(in: question, isOpen: true), question) }
     }
 
