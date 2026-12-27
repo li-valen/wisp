@@ -50,7 +50,8 @@ struct Simulation {
         let after = try await scene.play(isOn: true, hearsVoice: hearsVoice)
         let wasted = after.record.wasted
         let dollars = (Double(wasted.input) * price.input + Double(wasted.output) * price.output) / 1_000_000
-        let cost = wasted == .none ? "nothing wasted" : "wasted \(wasted.input) in, \(wasted.output) out, $" + String(format: "%.4f", dollars)
+        let cost = wasted == .none ? "nothing wasted"
+            : "wasted \(wasted.input) in, \(wasted.output) out, $" + String(format: "%.4f", dollars)
         print("  " + title.padding(toLength: 28, withPad: " ", startingAt: 0)
             + "first text " + pair(before.firstText, after.firstText)
             + "  sentence " + pair(before.firstSentence, after.firstSentence)
@@ -60,7 +61,8 @@ struct Simulation {
 
     private static func pair(_ before: Duration?, _ after: Duration?) -> String {
         guard let before, let after else { return "-".padding(toLength: 22, withPad: " ", startingAt: 0) }
-        return "\(seconds(before)) -> \(seconds(after)) (\(seconds(after - before, signed: true)))".padding(toLength: 22, withPad: " ", startingAt: 0)
+        let text = "\(seconds(before)) -> \(seconds(after)) (\(seconds(after - before, signed: true)))"
+        return text.padding(toLength: 22, withPad: " ", startingAt: 0)
     }
 
     private static func seconds(_ time: Duration, signed: Bool = false) -> String {

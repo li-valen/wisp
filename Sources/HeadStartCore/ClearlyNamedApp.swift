@@ -22,7 +22,9 @@ public enum ClearlyNamedApp {
     private static let verbs = [["open"], ["launch"], ["switch", "to"], ["öffne"], ["ouvre"], ["abre"], ["打", "开"]]
     private static let articles: Set<String> = ["the", "my"]
     private static let nouns: Set<String> = ["app", "application"]
-    private static let connectors: Set<String> = ["and", "then", "please", "und", "dann", "bitte", "et", "puis", "y", "luego", "并", "然"]
+    private static let connectors: Set<String> = [
+        "and", "then", "please", "und", "dann", "bitte", "et", "puis", "y", "luego", "并", "然",
+    ]
     /// People say "Chrome" and "Word".
     private static let makers: Set<String> = ["google", "microsoft", "adobe"]
 

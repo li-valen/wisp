@@ -34,7 +34,8 @@ public final class TurnOverlap<Look: Sendable> {
     ///   - openConnection: Opens the connection again. Only called when it has not been used for a while.
     public init(
         isOn: Bool, clock: any HeadStartClock, settle: @escaping @MainActor @Sendable () async throws -> Void,
-        lastChange: @escaping @MainActor @Sendable () async -> Moment?, look: @escaping @MainActor @Sendable () async throws -> Look,
+        lastChange: @escaping @MainActor @Sendable () async -> Moment?,
+        look: @escaping @MainActor @Sendable () async throws -> Look,
         openConnection: @escaping @MainActor () -> Void
     ) {
         self.isOn = isOn

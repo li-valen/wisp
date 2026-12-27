@@ -1,8 +1,9 @@
 /// Lets Wisp start before the user has finished talking: gets everything ready while the keys are down, and asks Claude early
 /// once the words have rested. `HeadStartMachine` decides, this carries it out.
 ///
-/// Call `pressed()`, `heard(_:)` with every live transcript, `voice(isTalking:)`, `released()`, and then `answer(to:)` with the final one. Call
-/// `drop()` whenever the hold ends in another way. Switched off, it does nothing until the release, and then only looks.
+/// Call `pressed()`, `heard(_:)` with every live transcript, `voice(isTalking:)`, `released()`, and then `answer(to:)` with
+/// the final one. Call `drop()` whenever the hold ends in another way. Switched off, it does nothing until the release, and
+/// then only looks.
 @MainActor
 public final class HeadStart<Work: HeadStartWork> {
     public typealias Look = Work.Look

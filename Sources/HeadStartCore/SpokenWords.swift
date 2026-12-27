@@ -68,7 +68,7 @@ public struct SpokenWords: Equatable, Sendable {
     private static func belongs(_ character: Character, after previous: Character?, before next: Character?) -> Bool {
         guard !character.isWhitespace else { return false }
         guard breaks.contains(character) else { return true }
-        let isInside = (previous?.isLetter ?? false || previous?.isNumber ?? false) && (next?.isLetter ?? false || next?.isNumber ?? false)
+        let isInside = [previous, next].allSatisfy { $0.map { $0.isLetter || $0.isNumber } ?? false }
         switch character {
         case "'": return isInside
         case ".", "-": return isInside || previous == nil && next?.isNumber ?? false
@@ -78,7 +78,8 @@ public struct SpokenWords: Equatable, Sendable {
     }
 
     private static let breaks: Set<Character> = [
-        ".", ",", ":", ";", "!", "?", "'", "\"", "-", "(", ")", "[", "]", "\u{2026}", "\u{2013}", "\u{2014}", "\u{201C}", "\u{201D}",
+        ".", ",", ":", ";", "!", "?", "'", "\"", "-", "(", ")", "[", "]",
+        "\u{2026}", "\u{2013}", "\u{2014}", "\u{201C}", "\u{201D}",
         "\u{201E}", "\u{00AB}", "\u{00BB}", "\u{00BF}", "\u{00A1}", "\u{3002}", "\u{FF0C}", "\u{3001}", "\u{FF1F}", "\u{FF01}",
         "\u{FF1B}", "\u{FF1A}", "\u{300A}", "\u{300B}", "\u{300C}", "\u{300D}", "\u{FF08}", "\u{FF09}",
     ]
