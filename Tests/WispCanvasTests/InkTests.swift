@@ -15,7 +15,7 @@ final class InkTests: XCTestCase {
             pairs += (papers + [theme.card]).map { (theme.ink, $0) } + papers.map { (theme.softInk, $0) }
             for index in 0 ..< 4 {
                 let (group, column) = (theme.marker(index), theme.columnMarker(index))
-                for wash in papers.map({ group.tint.opacity(theme.washStrength).over($0) }) {
+                for wash in papers.map({ theme.groupWash(index).over($0) }) {
                     pairs += [(group.ink, wash), (theme.coral.ink, wash)]
                 }
                 pairs.append((theme.isHighlightBroad ? theme.onTint : theme.ink, column.tint))
