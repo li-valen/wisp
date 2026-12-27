@@ -7,7 +7,7 @@ public struct PageNode: Equatable, Sendable {
     /// What it says or holds. For a heading in WebKit its level.
     public var text: String
     public var address: String
-    /// Of a cell, from 0.
+    /// Of a cell, from 0. Less if nobody can tell.
     public var column: Int
     public var children: [PageNode]
 
@@ -25,6 +25,8 @@ public protocol PageElement: Sendable {
     func facts() throws -> PageFacts<Self>
     /// The rows of a table. Its children have every cell twice, by row and by column.
     func rows() throws -> [Self]
+    /// Where its left edge is on the screen, also if it is out of view. Nil when the browser does not say.
+    func left() throws -> Double?
     /// All its text in one trip and without any structure. Nil if there is no such thing.
     func plainText() throws -> String?
 }

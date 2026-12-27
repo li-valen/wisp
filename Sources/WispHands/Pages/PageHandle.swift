@@ -21,6 +21,13 @@ extension AXHandle: PageElement {
 
     public func rows() throws -> [AXHandle] { (try value(of: kAXRowsAttribute) as? [AXUIElement] ?? []).map(AXHandle.init) }
 
+    public func left() throws -> Double? {
+        var place = CGPoint.zero
+        guard let value = try value(of: kAXPositionAttribute), CFGetTypeID(value) == AXValueGetTypeID(),
+              AXValueGetValue(value as! AXValue, .cgPoint, &place) else { return nil }  // the type was just checked
+        return place.x
+    }
+
     public func plainText() throws -> String? {
         guard let range = try answer(to: "AXTextMarkerRangeForUIElement", about: element) else { return nil }
         return AXValues.text(try answer(to: "AXStringForTextMarkerRange", about: range))

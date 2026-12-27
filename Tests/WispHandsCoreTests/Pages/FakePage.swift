@@ -8,17 +8,26 @@ struct FakeElement: PageElement {
     var children: [FakeElement] = []
     var ownRows: [FakeElement] = []
     var error: AccessError?
+    /// Where it is on the screen.
+    var x: Double?
     /// What the one-call text gives.
     var plain: String?
     var log = CallLog()
+    /// How long an answer takes.
+    var pause: Duration?
 
     func facts() throws -> PageFacts<FakeElement> {
+        if let pause { Thread.sleep(forTimeInterval: pause / .seconds(1)) }
         log.add(node.role)
         if let error { throw error }
         return PageFacts(node: node, children: children)
     }
 
     func rows() -> [FakeElement] { ownRows }
+    func left() -> Double? {
+        log.add("place")
+        return x
+    }
     func plainText() -> String? { plain }
 
     /// The same tree, every element of it writing into one log.

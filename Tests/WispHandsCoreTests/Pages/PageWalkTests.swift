@@ -76,6 +76,39 @@ final class PageWalkTests: XCTestCase {
         XCTAssertThrowsError(try refused.walked()) { XCTAssertEqual($0 as? AccessError, .notAllowed) }
     }
 
+    // MARK: - Merged cells
+
+    /// "Europe" reaches over two rows, and a cell of "Asia" over two columns. As Chrome 159 tells it: each row is counted from 0, and the
+    /// headers that it names are wrong as well, but the places are right.
+    private func prices(knowsPlaces: Bool = true) -> FakeElement {
+        let columns = [51.0, 105, 147, 211]
+        let rows: [[(String, Int)]] = [
+            [("Region", 0), ("Plan", 1), ("Monthly", 2), ("Yearly", 3)], [("Europe", 0), ("Basic", 1), ("10", 2), ("100", 3)],
+            [("Pro", 1), ("20", 2), ("200", 3)], [("Asia", 0), ("on request", 1), ("300", 3)], [("Africa", 0), ("Basic", 1), ("5", 2)],
+        ]
+        var tree = table(rows.map { $0.map { words($0.0) } })
+        for (row, cells) in rows.enumerated() {
+            for (cell, place) in cells.enumerated() where knowsPlaces { tree.ownRows[row].children[cell].x = columns[place.1] }
+        }
+        return tree
+    }
+
+    func testMergedCellsStayUnderTheirHeader() throws {
+        XCTAssertEqual(try page(prices()).lines(), [
+            "| Region | Plan | Monthly | Yearly |", "|---|---|---|---|", "| Europe | Basic | 10 | 100 |", "|  | Pro | 20 | 200 |",
+            "| Asia | on request |  | 300 |", "| Africa | Basic | 5 |",
+        ])
+    }
+
+    /// Each place is a trip of its own, and a table can have thousands of cells.
+    func testATableWithoutMergedCellsIsNotAskedForPlaces() throws {
+        let log = CallLog()
+        _ = try page(table([[words("a"), words("b")], [words("c"), words("d")]])).logging(to: log).walked()
+        XCTAssertEqual(log.all.filter { $0 == "place" }, [])
+    }
+
+    // MARK: - Nested deeply
+
     func testAPageThatIsNestedWithoutEndIsCut() throws {
         var tree = paragraph("Deep")
         for _ in 0..<1_000 {
