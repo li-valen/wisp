@@ -26,7 +26,8 @@ extension LayerGraph {
     private func isOpenBetweenRows(_ link: Int, places: [CGFloat]) -> Bool {
         let (first, last) = (chains[link][0], chains[link][chains[link].count - 1])
         func others(_ node: Int) -> [Int] { layers[items[node].layer].filter { items[$0].role == .node && $0 != node } }
-        return part.loops[first] == nil && others(first).allSatisfy { places[$0] < places[first] }
+        let isTaken = chains.indices.contains { chains[$0][0] == first && returnsFromBelow($0, places: places) }
+        return part.loops[first] == nil && !isTaken && others(first).allSatisfy { places[$0] < places[first] }
             && others(last).allSatisfy { places[$0] > places[last] }
     }
 }

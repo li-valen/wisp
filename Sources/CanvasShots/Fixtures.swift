@@ -245,8 +245,8 @@ enum MarkFixture {
     @box 318 208 330 108 "This loop never ends"
     @arrow 850 236 660 262 "Add a limit here"
     @underline 328 400 96 "Runs on every key press"
-    @step 1 812 78 "Save"
-    @step 2 1120 30 "Run"
+    @step 1 813 54 "Save"
+    @step 2 1121 54 "Run"
     @step 3 300 630 "Read the error"
     @point 1152 738 "Branch"
     """)

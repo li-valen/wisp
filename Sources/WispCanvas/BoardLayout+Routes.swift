@@ -134,7 +134,9 @@ private extension FlowRouter {
         let chain = graph.chains[link]
         let isReversed = graph.isReversed[link]
         let runs = chain.indices.map { run(at: $0, of: chain, isReversed: isReversed) }
-        let curve = curve(through: runs, layers: chain.map { graph.items[$0].layer }, isReversed: isReversed)
+        let layers = chain.map { graph.items[$0].layer }
+        let curve = graph.returnsFromBelow(link, places: places) ? returning(through: runs, layers: layers, to: chain[0])
+            : curve(through: runs, layers: layers, isReversed: isReversed)
         let label = chain.first { graph.items[$0].role == .label }.flatMap { label(of: link, at: $0) }
         return LaidOutBoard.Edge(id: id, curve: isReversed ? curve.reversed : curve, label: label)
     }
@@ -185,6 +187,22 @@ private extension FlowRouter {
         return EdgeCurve(start: start, segments: segments)
     }
 
+    /// Keeps its lane until it is under its target, and turns up into it. That keeps the end of a loop apart from the
+    /// lines that leave the same node. Runs from the target, like all lines before they are reversed.
+    private func returning(through runs: [Run], layers: [Int], to node: Int) -> EdgeCurve {
+        let (axis, size, lane) = (graph.axis, graph.part.nodes[node].size, runs[1].cross)
+        let (middle, border) = (bands[graph.items[node].layer].middle, places[node] + graph.axis.cross(size) / 2)
+        let round = min(12, lane - border)
+        let bend = round * 0.4477
+        let start = axis.point(middle, border)
+        let turn = axis.point(middle, lane - round)
+        let corner = EdgeCurve.Segment(
+            control1: axis.point(middle, lane - bend), control2: axis.point(middle + bend, lane), end: axis.point(middle + round, lane)
+        )
+        let rest = curve(through: [Run(start: middle + round, end: runs[0].end, cross: lane)] + runs.dropFirst(), layers: layers, isReversed: false)
+        return EdgeCurve(start: start, segments: (start.distance(to: turn) > 0.01 ? [.line(from: start, to: turn)] : []) + [corner] + rest.segments)
+    }
+
     func label(of link: Int, at item: Int) -> LaidOutBoard.Label? {
         guard let label = graph.part.links[link].label else { return nil }
         let axis = graph.axis
@@ -198,6 +216,16 @@ private extension FlowRouter {
         let shaped = graph.part.nodes[node]
         let loop = LoopCurve(axis: graph.axis, sign: 1, center: center(of: node), size: shaped.size, shape: shaped.shape)
         return LaidOutBoard.Edge(id: id, curve: loop.curve, label: link.label.map(loop.label))
+    }
+}
+
+extension LayerGraph {
+    /// Whether the line of a link that runs back has a lane well below its target, with nothing in between.
+    func returnsFromBelow(_ link: Int, places: [CGFloat]) -> Bool {
+        let (target, next) = (chains[link][0], chains[link][1])
+        guard isReversed[link], part.links[link].id != nil, part.loops[target] == nil else { return false }
+        let isLast = layers[items[target].layer].allSatisfy { items[$0].role != .node || places[$0] <= places[target] }
+        return isLast && places[next] > places[target] + items[target].after + 16
     }
 }
 
