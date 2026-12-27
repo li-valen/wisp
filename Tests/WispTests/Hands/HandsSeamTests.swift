@@ -176,7 +176,7 @@ final class HandsSeamTests: HandsTestCase {
         let app = try app(NotedHands())
         try await ask(app, question)
         XCTAssertEqual(heard.all, ["Sure.", "It is in your notes."])
-        XCTAssertNil(app.notice)
+        XCTAssertEqual(app.notice, "It is in your notes.", "how it went, and nothing about a board")
         await app.shutdown()
     }
 

@@ -30,8 +30,8 @@ final class AppState: ObservableObject {
     @Published private(set) var shortcut: HotkeyGate.Status = .notAllowed
     /// The keys to hold, for the middle of a sentence: "Control and Option".
     @Published private(set) var shortcutName = ""
-    /// What Wisp said by itself last, such as what came of a copy. It is shown as well, for whoever has the sound off, until something
-    /// else happens. It is no answer of Claude's, so it is neither in `lastReply` nor in the conversation.
+    /// What Wisp said by itself last, such as what came of a copy, and how a task ended. It is shown as well, for whoever has the sound off,
+    /// until something else happens. What Wisp says by itself is neither in `lastReply` nor in the conversation.
     @Published var notice: String?
     /// Whether the panel shows the settings that are rarely changed.
     @Published var isShowingMore = false

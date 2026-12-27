@@ -132,6 +132,19 @@ final class TaskEndTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// The panel has to go at the first step, and the sound may be off.
+    func testHowATaskWentIsShownAsWell() async throws {
+        let app = try app(NotedHands())
+        answer("Sure.\n@do key cmd+n\n@do done \"It is in your calendar.\"", "Which one is new?", "@do key a\n", "Which calendar? The red one?", "The blue one.")
+        try await ask(app, "Put this into my calendar")
+        XCTAssertEqual(app.notice, "It is in your calendar.")
+        try await ask(app, "What is that?")
+        XCTAssertNil(app.notice, "an answer that only talks is in the panel")
+        try await ask(app, "Put that into my calendar")
+        XCTAssertEqual(app.notice, "The red one?", "Claude waits for an answer")
+        await app.shutdown()
+    }
+
     func testGivingUpSaysWhyAndHowFarItGot() {
         let log = TaskLog()
         func gaveUp(_ failure: HandsFailure, afterDoing isDone: Bool, _ limit: HandsLimit = .failures) -> String {

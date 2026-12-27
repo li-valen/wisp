@@ -1,3 +1,4 @@
+import Foundation
 import WispCore
 import WispHandsCore
 
@@ -61,7 +62,7 @@ extension AppState {
         noteEnd(end, saying: words)
         if case let .stopped(reason) = end, words == nil { return stopped(by: reason) }
         if let words { play(words + "\n") }
-        try await complete(question, on: screens)
+        try await complete(question, on: screens, showing: words ?? end.result)
     }
 
     /// Where the answer points and marks from now on.
@@ -72,7 +73,8 @@ extension AppState {
     }
 
     /// All of the answer is here, and every step is done. Remembers it and waits until the voice is done, too.
-    private func complete(_ question: String, on screens: [CapturedScreen]) async throws {
+    /// - Parameter result: What Wisp or Claude said at the end of a task. It is shown as well: the panel had to go, and the sound may be off.
+    private func complete(_ question: String, on screens: [CapturedScreen], showing result: String?) async throws {
         let hasActed = isActing
         isActing = false
         take(drawings.finish())
@@ -87,6 +89,7 @@ extension AppState {
         if words.isEmpty { say(answer) }
         // Not remembered, or Claude would learn to say it. What Wisp did in another app is no copy of its own.
         if !hasActed, let words = copyAnswer(to: question) { note(words) }
+        if hasActed || result != nil { notice = result ?? Self.lastSentence(of: answer) }
 
         (draft, answering) = (nil, nil)
         remember(Exchange(user: question, assistant: answer))
@@ -97,6 +100,13 @@ extension AppState {
         guard target != nil || drawings.hasPointed || hasActed else { return }
         try await pause(for: Timing.pointLinger)
         leaveThePoint()
+    }
+
+    /// How it went, or what Claude asks back.
+    private static func lastSentence(of answer: String) -> String {
+        var last: String?
+        answer.enumerateSubstrings(in: answer.startIndex..., options: .bySentences) { sentence, _, _, _ in last = sentence ?? last }
+        return (last ?? answer).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Whether a question about a proof is about one that Wisp drew. No picture shows that one, and Claude gets its lines anyway.
@@ -142,4 +152,9 @@ extension AppState {
         onPoint?(destination)
         overlay?.fly(to: destination, label: target.label)
     }
+}
+
+private extension HandsOutcome {
+    /// The sentence that Claude ended a task with.
+    var result: String? { if case let .done(sentence) = self { sentence } else { nil } }
 }
