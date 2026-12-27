@@ -64,7 +64,8 @@ public struct TaskTrace: Equatable, Sendable {
         }
     }
 
-    public func failing(_ failure: HandsFailure) -> TaskTrace { changed { $0.failure = failure } }
+    /// Also between a yes and the step it was for. Then nothing came of the yes.
+    public func failing(_ failure: HandsFailure) -> TaskTrace { changed { ($0.failure, $0.allowed) = (failure, nil) } }
 
     /// Only the first end counts: what comes after is a sign of it.
     public func ended(_ end: End) -> TaskTrace { changed { $0.end = end } }

@@ -39,6 +39,15 @@ final class TaskTraceTests: XCTestCase {
         XCTAssertNil(next.doneRisk, "the yes was for the other one")
     }
 
+    /// They said yes, and by then the button was gone, so nothing was pressed. What works after that was not the mail.
+    func testAYesThatCameToNothingSentNothing() {
+        let question = RiskQuestion(risk: .send, app: "Mail", name: "Send")
+        let trace = TaskTrace().answering(question, isYes: true).failing(.gone)
+            .beginning(.scroll(.down), at: Aim()).ending(hasWorked: true)
+        XCTAssertNil(trace.doneRisk)
+        XCTAssertTrue(trace.hasDone)
+    }
+
     func testThereIsNothingToSayAboutATaskThatEndedByItself() {
         let done = TaskTrace().beginning(click, at: aim("Save")).ending(hasWorked: true)
         XCTAssertNil(done.note, "it goes on")
