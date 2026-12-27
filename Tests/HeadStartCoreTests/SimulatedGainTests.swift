@@ -34,6 +34,12 @@ final class SimulatedGainTests: XCTestCase {
         }
     }
 
+    func testWithoutTheSoundASlowSpeakerUsesUpBothGuessesInMidSentence() async throws {
+        let result = try await Scene.question(linger: .milliseconds(800)).play(isOn: true, hearsVoice: false)
+        XCTAssertFalse(result.usedGuess)
+        XCTAssertEqual(result.record.wordsChanged, 2)
+    }
+
     func testASecondGuessCanStillBeRight() async throws {
         let result = try await Scene.pauseThenMore.play(isOn: true)
         XCTAssertTrue(result.usedGuess)
@@ -44,7 +50,8 @@ final class SimulatedGainTests: XCTestCase {
     func testAnAppThatWasNamedIsOnItsWayBeforeTheRelease() async throws {
         let linger = Duration.milliseconds(800)
         let running = try await Scene.task(linger: linger, notes: true).play(isOn: true)
-        XCTAssertLessThan(try XCTUnwrap(running.firstAction), .zero)
+        // The name was complete 2.3 s before the release, and had to rest for 0.25 s.
+        XCTAssertLessThan(try XCTUnwrap(running.firstAction), .milliseconds(-1900))
         let notRunning = try await Scene.task(linger: linger, notes: false).play(isOn: true)
         try assertClose(notRunning.firstAction, .zero)
         let without = try await Scene.task(linger: linger, notes: true).play(isOn: false)

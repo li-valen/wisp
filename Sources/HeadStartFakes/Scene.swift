@@ -7,6 +7,8 @@ public struct Scene: Sendable {
     public enum Assumed {
         /// Between two words of live transcript.
         public static let word: Duration = .milliseconds(300)
+        /// From a sound to its text.
+        public static let recognizer: Duration = .milliseconds(200)
         /// From letting go of the keys to the final transcript.
         public static let transcript: Duration = .milliseconds(300)
         /// From a request to its first text.
@@ -32,15 +34,13 @@ public struct Scene: Sendable {
         public var spoken = ""
     }
 
-    /// Live transcripts one after the other, each with the pause before it.
+    /// Words said in one go, after a pause.
     public struct Line: Sendable {
         let pause: Duration
         let text: String
-        let isReplacing: Bool
 
-        /// Goes on with these words, a word at a time.
         public static func says(_ text: String, after pause: Duration = Assumed.word) -> Line {
-            Line(pause: pause, text: text, isReplacing: false)
+            Line(pause: pause, text: text)
         }
     }
 
@@ -52,12 +52,12 @@ public struct Scene: Sendable {
     public let final: String?
     public let reply: String
     public let apps: [AppName]
-    /// The first request fails, as with a connection that breaks.
-    public let isFirstRequestLost: Bool
+    /// The connection breaks while the user talks, and works again after that.
+    public let isConnectionLost: Bool
 
     public init(
         _ name: String, lines: [Line], linger: Duration, final: String? = nil, reply: String, apps: [AppName] = [],
-        isFirstRequestLost: Bool = false
+        isConnectionLost: Bool = false
     ) {
         self.name = name
         self.lines = lines
@@ -65,27 +65,27 @@ public struct Scene: Sendable {
         self.final = final
         self.reply = reply
         self.apps = apps
-        self.isFirstRequestLost = isFirstRequestLost
+        self.isConnectionLost = isConnectionLost
     }
 
     private struct Lost: Error {}
 
     @MainActor
-    public func play(isOn: Bool) async throws -> Result {
+    public func play(isOn: Bool, hearsVoice: Bool = true) async throws -> Result {
         let clock = VirtualClock()
-        var requests = 0
-        let work = ScriptedWork(clock: clock) { [reply, isFirstRequestLost] _ in
-            requests += 1
-            if isFirstRequestLost, requests == 1 { return .failing(Lost(), after: .milliseconds(100)) }
+        var isTalking = true
+        let work = ScriptedWork(clock: clock) { [reply, isConnectionLost] _ in
+            if isConnectionLost, isTalking { return .failing(Lost(), after: .milliseconds(100)) }
             return ScriptedWork.Reply(reply, firstText: Assumed.firstText, charactersPerSecond: Assumed.charactersPerSecond)
         }
         (work.apps, work.lookTime, work.inputTokens) = (apps, Assumed.look, Assumed.inputTokens)
         work.openTime = apps.allSatisfy(\.isRunning) ? Assumed.activation : Assumed.launch
         let headStart = HeadStart(work: work, clock: clock, settings: HeadStartSettings(isOn: isOn))
         headStart.pressed()
-        let said = await talk(to: headStart, clock: clock)
+        let said = await talk(to: headStart, clock: clock, hearsVoice: hearsVoice)
         let releasedAt = clock.now + linger
         await clock.run(until: releasedAt)
+        isTalking = false
         headStart.released()
         await clock.run(until: releasedAt + Assumed.transcript)
         let reader = Reader(clock: clock, releasedAt: releasedAt)
@@ -103,11 +103,22 @@ public struct Scene: Sendable {
     }
 
     @MainActor
-    private func talk(to headStart: HeadStart<ScriptedWork>, clock: VirtualClock) async -> String {
+    private func talk(to headStart: HeadStart<ScriptedWork>, clock: VirtualClock, hearsVoice: Bool) async -> String {
         var said = ""
         for line in lines {
-            for (index, word) in line.text.split(separator: " ").enumerated() {
-                await clock.run(until: clock.now + (index == 0 ? line.pause : Assumed.word))
+            let words = line.text.split(separator: " ")
+            for (index, word) in words.enumerated() {
+                let textAt = clock.now + (index == 0 ? line.pause : Assumed.word)
+                // The sound of a line begins a word before its first text, and ends a little before its last.
+                if hearsVoice, index == 0 {
+                    await clock.run(until: textAt - Assumed.word)
+                    headStart.voice(isTalking: true)
+                }
+                if hearsVoice, index == words.count - 1 {
+                    await clock.run(until: textAt - Assumed.recognizer)
+                    headStart.voice(isTalking: false)
+                }
+                await clock.run(until: textAt)
                 said += (said.isEmpty ? "" : " ") + word
                 headStart.heard(said)
             }

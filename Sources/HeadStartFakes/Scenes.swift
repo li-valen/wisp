@@ -42,6 +42,6 @@ extension Scene {
     )
     public static let lostConnection = Scene(
         "the early request fails", lines: [.says("what is the capital of France")], linger: .milliseconds(800), reply: fact,
-        isFirstRequestLost: true
+        isConnectionLost: true
     )
 }

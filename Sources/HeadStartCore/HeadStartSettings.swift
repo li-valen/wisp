@@ -9,8 +9,10 @@ public struct HeadStartSettings: Equatable, Sendable {
 
     /// How long the transcript has to rest before a guess, or an app's name before the app is opened.
     static let steady: Duration = .milliseconds(250)
-    /// After this much rest a new picture is taken if one is needed, so that it is there when the guess goes out.
-    static let lookAhead: Duration = .milliseconds(130)
+    /// So long after the last sound the recognizer may still come up with another word.
+    static let recognizerLag: Duration = .milliseconds(600)
+    /// How long before a guess a new picture is taken if one is needed, so that it is there when the guess goes out.
+    static let lookAhead: Duration = .milliseconds(160)
     static let leastWords = 4
     static let guessesPerHold = 2
     /// Control and Option also start other apps' shortcuts. The same time as for a question in Wisp.

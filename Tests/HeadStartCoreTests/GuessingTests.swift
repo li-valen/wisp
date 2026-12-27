@@ -32,8 +32,8 @@ final class GuessingTests: HeadStartTestCase {
         let last = await say("open notes and write", from: 300)
         await run(last + 400)
         guard case let .asked(_, number)? = work.entries.last else { return XCTFail("nothing was asked") }
-        XCTAssertEqual(work.moment(of: .look(number)), .milliseconds(last + 130))
-        XCTAssertEqual(work.log.last?.at, .milliseconds(last + 280), "as soon as the look is there")
+        XCTAssertEqual(work.moment(of: .look(number)), .milliseconds(last + 90))
+        XCTAssertEqual(work.log.last?.at, .milliseconds(last + 250), "the look is there in time")
     }
 
     func testAnEarlyAnswerThatIsLateGoesThroughAsItArrives() async throws {

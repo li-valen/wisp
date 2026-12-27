@@ -22,6 +22,8 @@ struct Simulation {
     private static func printQuestions() async throws {
         print("Right guess, by the time between the last live word and letting go")
         for linger in Scene.lingers { try await compare(.question(linger: linger), title: "let go after \(seconds(linger))") }
+        print("\nThe same, if only the transcript decides and words come 0.30 apart")
+        try await compare(.question(linger: .milliseconds(800)), title: "let go after 0.80", hearsVoice: false)
     }
 
     @MainActor
@@ -43,8 +45,9 @@ struct Simulation {
     }
 
     @MainActor
-    private static func compare(_ scene: Scene, title: String) async throws {
-        let (before, after) = (try await scene.play(isOn: false), try await scene.play(isOn: true))
+    private static func compare(_ scene: Scene, title: String, hearsVoice: Bool = true) async throws {
+        let before = try await scene.play(isOn: false)
+        let after = try await scene.play(isOn: true, hearsVoice: hearsVoice)
         let wasted = after.record.wasted
         let dollars = (Double(wasted.input) * price.input + Double(wasted.output) * price.output) / 1_000_000
         let cost = wasted == .none ? "nothing wasted" : "wasted \(wasted.input) in, \(wasted.output) out, $" + String(format: "%.4f", dollars)

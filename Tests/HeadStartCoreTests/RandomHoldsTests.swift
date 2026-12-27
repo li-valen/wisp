@@ -56,7 +56,7 @@ final class RandomHoldsTests: XCTestCase {
             (sent, right, opened) = (sent + seen.sent.count, right + seen.rightGuesses, opened + seen.opened)
         }
         // Otherwise the rules above were hardly tried.
-        XCTAssertGreaterThan(sent, 5000)
+        XCTAssertGreaterThan(sent, 3000)
         XCTAssertGreaterThan(right, 400)
         XCTAssertGreaterThan(opened, 1000)
     }
@@ -77,7 +77,9 @@ final class RandomHoldsTests: XCTestCase {
         case 7, 8: return .appIsFront(mark)
         case 9: return .appFailed
         case 10...24: return .looked(Int.random(in: 0..<4, using: &dice) > 0 ? seen.lastLook : number, mark)
-        case 25...49: return .woke(mark)
+        case 25...46: return .woke(mark)
+        case 47: return .voice(isTalking: true)
+        case 48...50: return .voice(isTalking: false)
         default: return .heard(texts.randomElement(using: &dice) ?? "")
         }
     }

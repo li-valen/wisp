@@ -110,7 +110,7 @@ public final class ScriptedWork: HeadStartWork {
         do {
             for piece in reply.pieces {
                 try await clock.sleep(until: start + piece.at)
-                if tellsTokens, piece.at == reply.pieces.first?.at {
+                if tellsTokens, !piece.text.isEmpty, piece.at == reply.pieces.first?.at {
                     hear(.tokens(TokenCount(input: inputTokens, output: 1)))
                 }
                 if !piece.text.isEmpty { hear(.text(piece.text)) }

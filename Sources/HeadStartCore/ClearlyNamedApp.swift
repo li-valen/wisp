@@ -27,10 +27,16 @@ public enum ClearlyNamedApp {
     private static let makers: Set<String> = ["google", "microsoft", "adobe"]
 
     public static func find(in text: String, among apps: [AppName], language: String = "en") -> AppName? {
-        find(in: SpokenWords(text, language: language), among: apps)
+        find(in: SpokenWords(text, language: language), among: apps)?.app
     }
 
-    static func find(in spoken: SpokenWords, among apps: [AppName]) -> AppName? {
+    struct Match {
+        let app: AppName
+        /// Whether the request goes on after the name.
+        let isFollowed: Bool
+    }
+
+    static func find(in spoken: SpokenWords, among apps: [AppName]) -> Match? {
         guard !apps.isEmpty, let request = afterVerb(spoken.words[...]) else { return nil }
         let rest = request.first.map(articles.contains) ?? false ? request.dropFirst() : request
         return match(rest, among: apps) { SpokenWords($0.name).words }
@@ -45,17 +51,15 @@ public enum ClearlyNamedApp {
     /// The app with the longest name that fits, unless there are two of them.
     private static func match(
         _ words: ArraySlice<String>, among apps: [AppName], by naming: (AppName) -> [String]
-    ) -> AppName? {
+    ) -> Match? {
         let fitting = apps.map { (app: $0, words: naming($0)) }.filter { !$0.words.isEmpty && words.starts(with: $0.words) }
         guard let longest = fitting.map(\.words.count).max() else { return nil }
         let best = fitting.filter { $0.words.count == longest }.map(\.app)
-        guard Set(best.map(\.name)).count == 1, isEnd(words.dropFirst(longest)) else { return nil }
-        return best.first(where: \.isRunning) ?? best.first
-    }
-
-    private static func isEnd(_ words: ArraySlice<String>) -> Bool {
-        let rest = words.first.map(nouns.contains) ?? false ? words.dropFirst() : words
-        return rest.first.map(connectors.contains) ?? true
+        guard Set(best.map(\.name)).count == 1, let app = best.first(where: \.isRunning) ?? best.first else { return nil }
+        let after = words.dropFirst(longest)
+        let rest = after.first.map(nouns.contains) ?? false ? after.dropFirst() : after
+        guard let next = rest.first else { return Match(app: app, isFollowed: false) }
+        return connectors.contains(next) ? Match(app: app, isFollowed: true) : nil
     }
 
     private static func withoutMaker(_ words: [String]) -> [String] {

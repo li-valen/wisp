@@ -1,7 +1,7 @@
 /// Lets Wisp start before the user has finished talking: gets everything ready while the keys are down, and asks Claude early
 /// once the words have rested. `HeadStartMachine` decides, this carries it out.
 ///
-/// Call `pressed()`, `heard(_:)` with every live transcript, `released()`, and then `answer(to:)` with the final one. Call
+/// Call `pressed()`, `heard(_:)` with every live transcript, `voice(isTalking:)`, `released()`, and then `answer(to:)` with the final one. Call
 /// `drop()` whenever the hold ends in another way. Switched off, it does nothing until the release, and then only looks.
 @MainActor
 public final class HeadStart<Work: HeadStartWork> {
@@ -22,6 +22,9 @@ public final class HeadStart<Work: HeadStartWork> {
     private var waking: Task<Void, Never>?
     /// Whether this hold goes without a guess because too many were wrong.
     private var isResting = false
+
+    /// The latest news about the voice in this hold.
+    private var isTalking: Bool?
 
     var looksInMemory: Int { looks.count }
 
@@ -50,6 +53,7 @@ public final class HeadStart<Work: HeadStartWork> {
     /// The keys went down.
     public func pressed() {
         drop()
+        isTalking = nil
         isResting = isOn && work.canGuess && !record.mayGuess
         let mayGuess = work.canGuess && record.mayGuess
         apply(.pressed(HoldStart(mark: work.mark(), mayGuess: mayGuess, apps: isOn ? work.apps : [])))
@@ -57,6 +61,14 @@ public final class HeadStart<Work: HeadStartWork> {
 
     /// The live transcript changed. Hand in all of it, not only what is new.
     public func heard(_ transcript: String) { apply(.heard(transcript)) }
+
+    /// Whether the user can be heard talking right now. Call it whenever that may have changed, as often as you like. It keeps
+    /// guesses from going out between two words.
+    public func voice(isTalking: Bool) {
+        guard isTalking != self.isTalking else { return }
+        self.isTalking = isTalking
+        apply(.voice(isTalking: isTalking))
+    }
 
     /// The keys are up. Call it at once, and not when the final transcript is there: what is on the screen now is what the
     /// question is about.

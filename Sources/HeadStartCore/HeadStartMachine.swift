@@ -2,7 +2,7 @@
 /// do. `HeadStart` carries that out.
 ///
 /// The rules it keeps, whatever the order of events:
-/// - Nothing is sent before the words have rested, and nothing at all when the hold was not a question.
+/// - Nothing is sent before the words have rested and the voice is quiet, and nothing at all when the hold was not a question.
 /// - At most two early requests in one hold, never two at a time.
 /// - A guess is only used if the final words are the same and the screen is too. Each one ends in exactly one outcome.
 /// - The only thing done early is to bring forward one app that was clearly named.
@@ -11,6 +11,8 @@ public struct HeadStartMachine: Equatable, Sendable {
         case pressed(HoldStart)
         /// The live transcript, all of it.
         case heard(String)
+        /// Whether the user can be heard. Optional: without it only the transcript counts.
+        case voice(isTalking: Bool)
         /// It is `wakesAt`.
         case woke(ScreenMark)
         case looked(Int, ScreenMark), lookFailed(Int)
@@ -92,7 +94,8 @@ public struct HeadStartMachine: Equatable, Sendable {
     /// When to send `.woke`, or nil if only news can change anything.
     public func wakesAt(after now: Moment) -> Moment? {
         guard settings.isOn, let hold, hold.release == nil else { return nil }
-        let guess = hold.wantsGuess ? [hold.changedAt + HeadStartSettings.lookAhead, hold.guessIsDue] : []
+        let due = hold.wantsGuess ? hold.guessIsDue : nil
+        let guess = due.map { [$0 - HeadStartSettings.lookAhead, $0] } ?? []
         let doubt = hold.guess?.strayedAt.map { $0 + HeadStartSettings.doubt }
         return (guess + [hold.openingIsDue, doubt].compactMap { $0 }).filter { $0 > now }.min()
     }
@@ -117,7 +120,11 @@ public struct HeadStartMachine: Equatable, Sendable {
         case .released(let mark): return releasing(hold, mark: mark, at: now)
         case .heard(let text):
             guard hold.release == nil else { return (hold, []) }
-            return (hold.hearing(text, words: SpokenWords(text, language: settings.language), at: now), [])
+            return opening(hold.hearing(text, words: SpokenWords(text, language: settings.language), at: now), at: now)
+        case .voice(let isTalking):
+            var next = hold
+            next.voice = isTalking ? .talking : .quiet(since: now)
+            return opening(next, at: now)
         case .woke(let mark): return waking(hold, mark: mark, at: now)
         case let .looked(number, mark):
             return guessing(noting(.ready(since: now), of: number, in: hold), mark: mark, at: now, mayLook: false)
@@ -139,22 +146,31 @@ public struct HeadStartMachine: Equatable, Sendable {
             next.guess = nil
             effects = [.settle(guess.number, .wordsChanged)]
         }
-        // An app that is not running is started once the keys are up: some look at Option while they start.
-        if let due = next.openingIsDue, now >= due, let app = next.named?.app, app.isRunning {
-            next.opening = .underWay
-            return (next, effects + [.bringForward(app)])
-        }
+        let opened = opening(next, at: now)
+        guard opened.effects.isEmpty else { return (opened.hold, effects + opened.effects) }
         let step = guessing(next, mark: mark, at: now, mayLook: true)
         return (step.hold, effects + step.effects)
     }
 
+    /// Brings an app forward that was clearly named. One that is not running is started once the keys are up, because some apps
+    /// start in another way while Option is down.
+    private func opening(_ hold: Hold, at now: Moment) -> Step {
+        guard settings.isOn, let due = hold.openingIsDue, now >= due, let app = hold.named?.app else { return (hold, []) }
+        guard app.isRunning || hold.release != nil else { return (hold, []) }
+        var next = hold
+        next.opening = .underWay
+        return (next, [.bringForward(app)])
+    }
+
     /// Sends the words as they are if they have rested and there is a picture that fits. If not, gets that picture.
     private func guessing(_ hold: Hold, mark: ScreenMark, at now: Moment, mayLook: Bool) -> Step {
-        guard settings.isOn, hold.wantsGuess, now >= hold.changedAt + HeadStartSettings.lookAhead else { return (hold, []) }
-        guard hold.isLookFresh(for: mark, at: max(now, hold.guessIsDue)), let look = hold.look else {
+        guard settings.isOn, hold.wantsGuess, let due = hold.guessIsDue, now >= due - HeadStartSettings.lookAhead else {
+            return (hold, [])
+        }
+        guard hold.isLookFresh(for: mark, at: max(now, due)), let look = hold.look else {
             return mayLook ? looking(hold, mark: mark) : (hold, [])
         }
-        guard case .ready = look.state, now >= hold.guessIsDue else { return (hold, []) }
+        guard case .ready = look.state, now >= due else { return (hold, []) }
         var next = hold
         let number = lastNumber + 1
         next.guess = Hold.Guess(number: number, words: hold.words, mark: look.mark, sentAt: now)
@@ -189,17 +205,14 @@ public struct HeadStartMachine: Equatable, Sendable {
     /// The screen as it is now is what the question is about, so everything that is out of date is renewed.
     private func releasing(_ hold: Hold, mark: ScreenMark, at now: Moment) -> Step {
         guard hold.release == nil else { return (hold, []) }
-        var next = hold
-        var effects: [Effect] = []
-        if settings.isOn, let due = hold.openingIsDue, now >= due, let app = hold.named?.app {
-            next.opening = .underWay
-            effects += [.bringForward(app)]
-        }
-        if settings.isOn, now - hold.startedAt > HeadStartSettings.connectionLife { effects += [.openConnection] }
-        next.release = Hold.Release(at: now, mark: mark)
-        guard !hold.isLookFresh(for: mark, at: now) else { return (next, effects) }
-        let step = looking(next, mark: mark)
-        return (step.0, effects + step.1)
+        var released = hold
+        released.release = Hold.Release(at: now, mark: mark)
+        let isConnectionOld = settings.isOn && now - hold.startedAt > HeadStartSettings.connectionLife
+        let opened = opening(released, at: now)
+        let effects = (isConnectionOld ? [.openConnection] : []) + opened.effects
+        guard let next = opened.hold, !next.isLookFresh(for: mark, at: now) else { return (opened.hold, effects) }
+        let looked = looking(next, mark: mark)
+        return (looked.0, effects + looked.1)
     }
 
     /// The screen shows another app now, unless `mark` is nil because it did not open. A guess and a question both need that one.

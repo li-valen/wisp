@@ -36,6 +36,8 @@ struct Hold: Equatable, Sendable {
     struct NamedApp: Equatable, Sendable {
         let app: AppName
         let since: Moment
+        /// Whether the request goes on after the name, so that the name cannot get longer.
+        let isFollowed: Bool
     }
 
     struct Release: Equatable, Sendable {
@@ -43,6 +45,8 @@ struct Hold: Equatable, Sendable {
         let mark: ScreenMark
     }
 
+    /// Unknown until somebody says so. Then only the transcript counts.
+    enum Voice: Equatable, Sendable { case unknown, talking, quiet(since: Moment) }
     enum Opening: Equatable, Sendable { case notYet, underWay, over }
 
     let start: HoldStart
@@ -50,6 +54,7 @@ struct Hold: Equatable, Sendable {
     var text = ""
     var words: SpokenWords
     var changedAt: Moment
+    var voice = Voice.unknown
     var look: Look?
     var guess: Guess?
     var guessesSent = 0
@@ -72,11 +77,20 @@ struct Hold: Equatable, Sendable {
             && guess?.words != words
     }
 
-    var guessIsDue: Moment { max(changedAt + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold) }
+    /// When the words will have rested, or nil while the user can be heard talking. A transcript also rests between two words.
+    var guessIsDue: Moment? {
+        let rested = max(changedAt + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)
+        switch voice {
+        case .unknown: return rested
+        case .talking: return nil
+        // Text that came after the last sound is most likely the end of it.
+        case .quiet(let since): return changedAt >= since ? rested : max(rested, since + HeadStartSettings.recognizerLag)
+        }
+    }
 
     /// When the app that was named may be opened, or nil if there is none left to open.
     var openingIsDue: Moment? {
-        guard opening == .notYet, let named else { return nil }
+        guard opening == .notYet, let named, named.isFollowed || voice != .talking else { return nil }
         return max(named.since + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)
     }
 
@@ -94,8 +108,10 @@ struct Hold: Equatable, Sendable {
         var next = self
         next.text = text
         if words != self.words { (next.words, next.changedAt) = (words, now) }
-        let app = ClearlyNamedApp.find(in: words, among: start.apps)
-        next.named = app.map { named?.app == $0 ? named ?? NamedApp(app: $0, since: now) : NamedApp(app: $0, since: now) }
+        next.named = ClearlyNamedApp.find(in: words, among: start.apps).map { match in
+            let since = named?.app == match.app ? named?.since : nil
+            return NamedApp(app: match.app, since: since ?? now, isFollowed: match.isFollowed)
+        }
         next.guess?.strayedAt = guess?.words == words ? nil : guess?.strayedAt ?? now
         return next
     }
