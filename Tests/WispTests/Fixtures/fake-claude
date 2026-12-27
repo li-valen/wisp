@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """Stands in for `claude`. The last text of a question names the scenario. What it was given goes to log.jsonl in
 CLAUDE_CONFIG_DIR, and files there named mode-* change how it starts. Signed-out and interrupted events are recordings
-of the real command; streamed text follows the published types."""
+of the real command, and the overload and the lost connections follow what it did against a mock API; streamed text follows
+the published types."""
 import json, os, queue, signal, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -25,9 +26,9 @@ SIGNED_OUT, INTERRUPTED = recording("signed-out"), recording("interrupted")
 
 def stream(event, parent=None): return {"type": "stream_event", "event": event, "parent_tool_use_id": parent, "session_id": "s", "uuid": "u"}
 def delta(text): return stream({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": text}})
+def message(kind): emit(stream({"type": "message_" + kind, "message": {"content": []}}))
 def begin(source="none"):
-    emit({**SIGNED_OUT[0], "apiKeySource": source}); emit(SIGNED_OUT[1])
-    emit(stream({"type": "message_start", "message": {"content": []}}))
+    emit({**SIGNED_OUT[0], "apiKeySource": source}); emit(SIGNED_OUT[1]); message("start")
 def result(text, **fields):
     emit({**SIGNED_OUT[3], "is_error": False, "terminal_reason": "completed", "stop_reason": "end_turn", "result": text, **fields})
 def answer(*parts, pause=0.0):
@@ -75,10 +76,17 @@ def crash_once():
     open(marker, "w").close(); os._exit(3)
 def chopped():
     begin()
-    for text in ("Hé", "llo 👋", " line\u2028two"):
+    texts = ("Hé", "llo 👋", " line\u2028two")
+    for text in texts:
         data = json.dumps(delta(text), ensure_ascii=False).encode() + b"\n"
         for start in range(0, len(data), 7): raw(data[start:start + 7]); time.sleep(0.001)
-    result("ignored")
+    result("".join(texts))
+def cut_off(whole, starts_over):
+    """The connection breaks. The command asks again, and streams the new answer or only puts it into the result."""
+    begin(); emit(delta("Open File. ")); emit(delta("Then ")); message("stop")
+    if starts_over:
+        emit({"type": "system", "subtype": "api_retry", "attempt": 1, "session_id": "s", "uuid": "u"}); message("start"); emit(delta(whole))
+    result(whole)
 def bench():
     """What the speed bench asks for: the same model delay and pace as mock-api."""
     time.sleep(SCRIPT["delay_ms"] / 1000)
@@ -104,7 +112,11 @@ SCENARIOS = {
     "crash": crash, "crash-always": lambda: os._exit(3), "crash-once": crash_once, "chopped": chopped, "noisy": noisy,
     "signed-out": lambda: [emit(event) for event in SIGNED_OUT], "limit": limit, "strange": strange,
     "limit-undated": lambda: (begin(), failure("rate_limit", "limit", 429)),
-    "overloaded": lambda: (begin(), failure("overloaded", "Overloaded", 529)),
+    "overloaded": lambda: (begin(), failure("server_error", "API Error: 529 Overloaded.", 529)),
+    "starts-over": lambda: cut_off("Open File. Then click Export.", True),
+    "rest-unstreamed": lambda: cut_off("Open File. Then click Export.", False),
+    "other-unstreamed": lambda: cut_off("Click Export in the File menu.", False),
+    "two-blocks": lambda: (begin(), emit(delta("One. ")), emit(delta("Two.")), result("Two.")),
     "other": lambda: (begin(), failure("model_not_found", "No such model")),
     "refused": lambda: (begin(), result("no", stop_reason="refusal")),
     "whole": lambda: (begin(), result("All at once.")), "empty": lambda: (begin(), result("")),

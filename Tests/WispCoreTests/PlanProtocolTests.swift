@@ -29,6 +29,7 @@ final class PlanProtocolTests: XCTestCase {
         XCTAssertEqual(value(after: "--tools"), "")
         XCTAssertEqual(value(after: "--disallowedTools"), "mcp__*")
         XCTAssertEqual(value(after: "--effort"), "low")
+        XCTAssertEqual(value(after: "--permission-mode"), "default", "The auto mode adds the home folder's path to every question")
         XCTAssertTrue(arguments.contains("--no-session-persistence"))
         XCTAssertFalse(arguments.contains("--bare"), "--bare turns off the plan sign-in")
     }
@@ -98,10 +99,18 @@ final class PlanProtocolTests: XCTestCase {
         )
     }
 
+    func testTheStartOfAnAnswerIsNoticed() {
+        XCTAssertEqual(
+            parse(#"{"type":"stream_event","event":{"type":"message_start","message":{"content":[]}},"parent_tool_use_id":null}"#),
+            .answerStarted
+        )
+    }
+
     func testThinkingHelpersPingsAndUnknownEventsAreIgnored() {
         for json in [
             #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"x"}}}"#,
             #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"x"}},"parent_tool_use_id":"t"}"#,
+            #"{"type":"stream_event","event":{"type":"message_start"},"parent_tool_use_id":"t"}"#,
             #"{"type":"stream_event","event":{"type":"ping"}}"#,
             #"{"type":"system","subtype":"api_retry","attempt":1,"error":"overloaded"}"#,
             #"{"type":"assistant","message":{"content":[{"type":"text","text":"repeat"}]}}"#,

@@ -8,14 +8,24 @@ final class PlanSetupTests: PlanTestCase {
         let environment = PlanSetup.standard.environment(inheriting: [
             "HOME": "/Users/x", "USER": "x", "PATH": "/evil", "ANTHROPIC_API_KEY": "k", "ANTHROPIC_AUTH_TOKEN": "t",
             "ANTHROPIC_BASE_URL": "https://elsewhere", "CLAUDE_CODE_OAUTH_TOKEN": "t", "CLAUDE_CODE_USE_BEDROCK": "1",
-            "CLAUDE_CONFIG_DIR": "/other", "CLAUDE_CODE_SIMPLE": "1", "SOMETHING": "else",
+            "CLAUDE_CONFIG_DIR": "/other", "ANTHROPIC_CONFIG_DIR": "/other", "ANTHROPIC_PROFILE": "work",
+            "CLAUDE_CODE_SIMPLE": "1", "SOMETHING": "else",
         ])
         XCTAssertEqual(Set(environment.keys), [
-            "HOME", "USER", "PATH", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+            "HOME", "USER", "PATH", "CLAUDE_CONFIG_DIR", "ANTHROPIC_CONFIG_DIR", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
             "CLAUDE_CODE_DISABLE_CLAUDE_MDS", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_MAX_RETRIES",
         ])
         XCTAssertEqual(environment["PATH"], "/usr/bin:/bin:/usr/sbin:/sbin")
         XCTAssertEqual(environment["CLAUDE_CONFIG_DIR"], PlanSetup.standard.configDirectory.path)
+    }
+
+    /// Claude Code prefers a Claude Console profile to the plan, bills that account, and does not say so.
+    func testNoConsoleProfileIsWhereTheCommandLooksForOne() throws {
+        let setup = try setup()
+        try setup.createFolders()
+        let place = try XCTUnwrap(setup.environment()["ANTHROPIC_CONFIG_DIR"])
+        XCTAssertTrue(place.hasPrefix(setup.configDirectory.path + "/"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: place))
     }
 
     func testTheSignInCommandNamesExactlyTheFolderWispUses() {

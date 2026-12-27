@@ -10,12 +10,18 @@ final class ConnectorTests: PlanTestCase {
     private final class Vault: @unchecked Sendable {
         var key: String?
         var reads = 0
+        var onRead: (@MainActor () -> Void)?
 
         init(_ key: String?) { self.key = key }
 
         var store: KeyStore {
             KeyStore(
-                read: { self.reads += 1; return self.key }, save: { self.key = $0 }, delete: { self.key = nil }
+                read: {
+                    self.reads += 1
+                    MainActor.assumeIsolated { self.onRead?() }
+                    return self.key
+                },
+                save: { self.key = $0 }, delete: { self.key = nil }
             )
         }
     }
@@ -150,6 +156,21 @@ final class ConnectorTests: PlanTestCase {
         XCTAssertEqual(StubAPI.questions.count, 1)
         XCTAssertEqual(StubAPI.questions.first?.value(forHTTPHeaderField: "x-api-key"), Self.savedKey)
         XCTAssertEqual(try launches().count, 0)
+    }
+
+    /// The Keychain can show a dialog, and the user can change their mind meanwhile.
+    func testAQuestionThatIsStoppedWhileTheKeyIsReadIsNeverSent() async throws {
+        let vault = Vault(Self.savedKey)
+        let connector = try connector(vault, defaults: try defaults())
+        connector.choose(.apiKey)
+        var asking: Task<Outcome, Never>?
+        vault.onRead = { asking?.cancel() }
+        let task = Task { await self.ask(connector, "hello") }
+        asking = task
+        let outcome = await task.value
+        XCTAssertTrue(outcome.error is CancellationError)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(StubAPI.questions.count, 0)
     }
 
     func testHoldingTheKeysOpensTheConnectionWithoutTheKeyOrAnyContent() async throws {
@@ -290,6 +311,28 @@ final class ConnectorTests: PlanTestCase {
         XCTAssertEqual(app.connection.kind, .apiKey)
         XCTAssertFalse(app.canAsk, "There is no key")
         await app.shutdown()
+    }
+
+    func testQuittingEndsARunningSignInCheck() async throws {
+        try setMode("hang")
+        let connector = try connector(Vault(nil), defaults: try defaults())
+        connector.checkPlan()
+        try await eventually("the check started") { try launches().count == 1 }
+        await connector.shutdown()
+        XCTAssertEqual(try launches().filter { isAlive($0.pid) }.count, 0)
+        XCTAssertNil(connector.state.plan, "It did not find out anything")
+        XCTAssertFalse(connector.state.isCheckingPlan)
+    }
+
+    func testAfterItWasStoppedTheConnectionCanBeUsedAndCheckedAgain() async throws {
+        try signIn(true)
+        let connector = try connector(Vault(nil), defaults: try defaults())
+        await connector.shutdown()
+        await check(connector)
+        XCTAssertTrue(connector.state.isReady)
+        let outcome = await ask(connector, "hello")
+        XCTAssertEqual(outcome.text, "Hello there.")
+        await connector.shutdown()
     }
 
     func testQuittingLeavesNoProcessBehind() async throws {

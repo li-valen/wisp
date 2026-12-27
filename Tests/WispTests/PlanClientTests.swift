@@ -40,6 +40,15 @@ final class PlanClientTests: PlanTestCase {
         await client.shutdown()
     }
 
+    /// The result only repeats the last block.
+    func testAnAnswerInTwoBlocksIsComplete() async throws {
+        let client = PlanClient(setup: try setup())
+        let outcome = await ask(client, "two-blocks")
+        XCTAssertEqual(outcome.text, "One. Two.")
+        XCTAssertNil(outcome.error)
+        await client.shutdown()
+    }
+
     func testLargeImagesArriveWholeAndAFloodOfErrorOutputDoesNotBlock() async throws {
         let client = PlanClient(setup: try setup())
         let image = ScreenImage(jpeg: Data(count: 3_000_000), label: "Screen 1", size: PixelSize(width: 10, height: 20))
@@ -76,7 +85,7 @@ final class PlanClientTests: PlanTestCase {
         XCTAssertEqual((entry["cwd"] as? String).map { URL(filePath: $0).lastPathComponent }, "work")
         let names = try XCTUnwrap(entry["env"] as? [String])
         XCTAssertTrue(names.contains("CLAUDE_CONFIG_DIR"))
-        XCTAssertEqual(names.filter { $0.hasPrefix("ANTHROPIC") }, [])
+        XCTAssertEqual(names.filter { $0.hasPrefix("ANTHROPIC") }, ["ANTHROPIC_CONFIG_DIR"])
         await client.shutdown()
     }
 
@@ -107,7 +116,9 @@ final class PlanClientTests: PlanTestCase {
 
     // MARK: Failures
 
-    func testFailuresGetTheirOwnReasonAndTheNextQuestionWorks() async throws {
+    /// The process would send a question that failed again, pictures included, so the next one gets a process that never
+    /// heard of it.
+    func testFailuresGetTheirOwnReasonAndTheNextQuestionStartsFresh() async throws {
         let client = PlanClient(setup: try setup())
         let cases: [(String, PlanError)] = [
             ("signed-out", .signedOut), ("overloaded", .overloaded), ("limit-undated", .usageLimit(resetsAt: nil)),
@@ -118,9 +129,34 @@ final class PlanClientTests: PlanTestCase {
             let failed = await ask(client, prompt)
             XCTAssertEqual(failed.planError, expected, prompt)
             XCTAssertEqual(failed.text, "", prompt)
+            let processes = try launches().count
+            let next = await ask(client, "hello")
+            XCTAssertEqual(next.text, "Hello there.", "after \(prompt)")
+            XCTAssertEqual(try launches().count, processes + 1, "after \(prompt)")
+        }
+        await client.shutdown()
+    }
+
+    // MARK: Lost connections
+
+    func testAnAnswerThatStartsOverIsCutOffInsteadOfSpokenTwice() async throws {
+        let client = PlanClient(setup: try setup())
+        for prompt in ["starts-over", "other-unstreamed"] {
+            let outcome = await ask(client, prompt)
+            XCTAssertEqual(outcome.text, "Open File. Then ", prompt)
+            XCTAssertEqual(outcome.planError, .other("The connection was lost."), prompt)
             let next = await ask(client, "hello")
             XCTAssertEqual(next.text, "Hello there.", "after \(prompt)")
         }
+        XCTAssertEqual(try launches().count, 3)
+        await client.shutdown()
+    }
+
+    func testTheRestOfAnAnswerCanComeWithoutStreaming() async throws {
+        let client = PlanClient(setup: try setup())
+        let outcome = await ask(client, "rest-unstreamed")
+        XCTAssertEqual(outcome.pieces, ["Open File. ", "Then ", "click Export."])
+        XCTAssertNil(outcome.error)
         await client.shutdown()
     }
 
@@ -243,6 +279,16 @@ final class PlanClientTests: PlanTestCase {
         XCTAssertEqual(missing, .missingCLI)
         guard case .unknown = garbage else { return XCTFail("Garbage is not an answer") }
         XCTAssertEqual(try launches().first?.entry["args"] as? [String], ["auth", "status", "--json"])
+    }
+
+    func testCancellingTheCheckEndsTheCommand() async throws {
+        try setMode("hang")
+        let setup = try setup { $0.status = .seconds(60) }
+        let check = Task { await PlanClient.status(setup) }
+        try await eventually("the command started") { try launches().count == 1 }
+        check.cancel()
+        _ = await check.value
+        XCTAssertFalse(isAlive(try XCTUnwrap(try launches().first).pid))
     }
 
     func testStatusGivesUpOnAHangingCommand() async throws {
