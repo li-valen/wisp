@@ -72,8 +72,8 @@ final class Drawings: ObservableObject {
         /// The boards that the pointer was on when the question began.
         var underPointer: Set<OpenBoard.ID> = []
         var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false
-        /// How many boards it started.
-        var newBoards = 0
+        /// How many boards it started, and how many lines of math the last one lost.
+        var newBoards = 0, lostLines = 0
     }
 
     private let displays: @MainActor () -> [Display]
@@ -118,11 +118,11 @@ final class Drawings: ObservableObject {
     }
 
     /// Draws what this piece of the answer completes, and returns the part of it that is to be spoken.
-    func words(in piece: String) -> String { spoken(answer.splitter.feed(piece)) }
+    func words(in piece: String) -> String { spoken(answer.splitter.lines(in: piece)) }
 
     /// The words that were held back at the end of the answer. The board then takes its final size.
     func finish() -> String {
-        let rest = spoken(answer.splitter.finish())
+        let rest = spoken(answer.splitter.lastLines())
         settleBoard()
         answer.pictures = []
         return rest
@@ -161,14 +161,17 @@ final class Drawings: ObservableObject {
         boards = []
     }
 
-    private func spoken(_ pieces: [ReplyPiece]) -> String {
+    private func spoken(_ lines: [AnswerLine]) -> String {
         var words = ""
-        for piece in pieces {
-            switch piece {
-            case let .speech(text): words += text
-            case let .draw(command): draw(command)
-            case .math: drawOnBoard(piece)
+        for line in lines {
+            for piece in line.pieces {
+                switch piece {
+                case let .speech(text): words += text
+                case let .draw(command): draw(command)
+                case .math: drawOnBoard(piece)
+                }
             }
+            if line.isLostMath { answer.lostLines += 1 }
         }
         return words
     }
@@ -223,7 +226,7 @@ final class Drawings: ObservableObject {
             // The open one stays. This one goes beside it, or takes the place of the one that has its title.
             (answer.board, answer.boardID) = (LiveBoard(), boards.last { $0.board.title == title }?.id)
         }
-        if title != nil { answer.newBoards += 1 }
+        if title != nil { (answer.newBoards, answer.lostLines) = (answer.newBoards + 1, 0) }
         answer.board = answer.board.applying(piece)
         if answer.board.hasContent { show(answer.board, isDone: false) }
     }
@@ -257,10 +260,13 @@ final class Drawings: ObservableObject {
 
 extension Drawings {
     private var openBoard: OpenBoard? { answer.boardID.flatMap { id in boards.first { $0.id == id } } }
+    /// The open board as it was before this answer.
+    private var original: OpenBoard? { answer.before?.first { $0.id == answer.boardID } }
 
     /// Lays the board out anew and puts it where it covers nothing that is being talked about.
     private func show(_ board: LiveBoard, isDone: Bool) {
         let open = openBoard
+        let lost = answer.lostLines + (answer.newBoards == 0 ? original?.lostLines ?? 0 : 0)
         let placement = placement()
         guard let display = open.map({ placement.room(around: $0.frame) }) ?? placement.rooms.first else { return }
         let room = open?.room ?? BoardRoom(on: display.size)
@@ -272,9 +278,9 @@ extension Drawings {
         let size = BoardCard.size(for: paper)
         if let open {
             let frame = placement.resized(open.frame, to: size, isHandPlaced: open.isHandPlaced || open.isPinned)
-            replace(open.showing(board, sheet, paper: paper, in: frame))
+            replace(open.showing(board, sheet, paper: paper, in: frame).missing(lost))
         } else if let frame = opening(for: size, upTo: BoardCard.size(for: room.usual)) {
-            let new = OpenBoard(id: UUID(), board: board, laidOut: sheet, paper: paper, room: room, frame: frame)
+            let new = OpenBoard(id: UUID(), board: board, laidOut: sheet, paper: paper, room: room, frame: frame, lostLines: lost)
             answer.boardID = new.id
             boards += [new]
         }
