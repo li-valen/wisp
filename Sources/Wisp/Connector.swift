@@ -91,7 +91,7 @@ final class Connector: ObservableObject {
         switch error {
         case .missingCLI: state.plan = .missingCLI
         case .signedOut, .billsAPIKey: state.plan = .signedOut
-        case .usageLimit, .overloaded, .refused, .emptyReply, .timedOut, .stopped, .other: break
+        case .usageLimit, .overloaded, .refused, .emptyReply, .cutOff, .timedOut, .stopped, .other: break
         }
         return ClaudeError.from(plan: error)
     }

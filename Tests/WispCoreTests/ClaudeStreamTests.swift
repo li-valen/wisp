@@ -183,9 +183,18 @@ final class ClaudeStreamTests: XCTestCase {
     }
 
     func testOrdinaryEventsAreNotErrors() {
-        for event in [StreamEvent.text("a"), .stop(reason: "end_turn"), .stop(reason: "max_tokens"), .ignored] {
+        for event in [StreamEvent.text("a"), .stop(reason: "end_turn"), .ignored] {
             XCTAssertNil(ClaudeError.from(event: event))
         }
+    }
+
+    /// The words are all there, but the last line may be half a step, which must not run.
+    func testAnAnswerThatGotTooLongIsToldApart() {
+        for reason in ["max_tokens", "model_context_window_exceeded"] {
+            XCTAssertEqual(ClaudeError.from(event: .stop(reason: reason)), .cutOff)
+        }
+        XCTAssertEqual(ClaudeError.from(plan: .cutOff), .cutOff)
+        XCTAssertNil(RetryPolicy.wait(beforeRetry: 1, after: .cutOff, retryAfter: nil))
     }
 
     // MARK: Failures of the Claude plan

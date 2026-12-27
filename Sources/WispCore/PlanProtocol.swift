@@ -220,6 +220,7 @@ public enum PlanOutput {
     private static func end(_ event: JSONFields) -> PlanTurnEnd {
         if interruptedReasons.contains(event.string("terminal_reason") ?? "") { return .interrupted }
         if event.string("stop_reason") == "refusal" { return .failed(.refused) }
+        if ClaudeError.cutOffReasons.contains(event.string("stop_reason") ?? "") { return .failed(.cutOff) }
         let subtype = event.string("subtype") ?? "unknown"
         guard event.bool("is_error") == true || subtype != "success" else {
             return .answered(event.string("result") ?? "")
@@ -259,6 +260,7 @@ public enum PlanError: Error, LocalizedError, Equatable, Sendable {
     case overloaded
     case refused
     case emptyReply
+    case cutOff
     case timedOut
     case stopped
     case other(String)
@@ -292,6 +294,7 @@ public enum PlanError: Error, LocalizedError, Equatable, Sendable {
         case .overloaded: "Claude is overloaded right now. Try again in a moment."
         case .refused: "Claude declined to answer that. Try asking in another way."
         case .emptyReply: "Claude sent an empty answer. Try asking again."
+        case .cutOff: "The answer got too long."
         case .timedOut: "Claude took too long to answer."
         case .stopped: "Claude Code stopped before it finished. Try again; if it keeps happening, update Claude Code."
         case let .other(message): "The answer did not come through: \(message)"

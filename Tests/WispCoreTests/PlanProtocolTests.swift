@@ -164,6 +164,7 @@ final class PlanProtocolTests: XCTestCase {
             (#""subtype":"success","is_error":false,"result":"Hi","stop_reason":"end_turn""#, .answered("Hi")),
             (#""subtype":"success","is_error":false"#, .answered("")),
             (#""subtype":"success","is_error":false,"result":"x","stop_reason":"refusal""#, .failed(.refused)),
+            (#""subtype":"success","is_error":false,"result":"x","stop_reason":"max_tokens""#, .failed(.cutOff)),
             (#""subtype":"error_during_execution","is_error":true,"terminal_reason":"aborted_streaming""#, .interrupted),
             (#""subtype":"error_max_turns","is_error":true"#, .failed(.other("Claude Code reported error_max_turns."))),
             (#""subtype":"success","is_error":true,"api_error_status":401,"result":"x""#, .failed(.signedOut)),

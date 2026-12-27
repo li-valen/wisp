@@ -61,12 +61,16 @@ public enum ClaudeError: Error, LocalizedError, Equatable, Sendable {
     case overloaded
     case refused
     case emptyReply
+    /// It got as long as an answer may be. All the words came, but the last line may be half of one, and half a line must not be carried out.
+    case cutOff
     case http(Int, String)
     case stream(String)
     /// Only happens with the Claude plan. See `from(plan:)`.
     case plan(PlanError)
 
     private static let maxMessageLength = 300
+    /// Why Claude stopped in the middle of an answer.
+    static let cutOffReasons: Set<String> = ["max_tokens", "model_context_window_exceeded"]
 
     /// Maps a response with a failing HTTP status.
     public static func from(status: Int, body: Data) -> ClaudeError {
@@ -82,6 +86,7 @@ public enum ClaudeError: Error, LocalizedError, Equatable, Sendable {
     public static func from(event: StreamEvent) -> ClaudeError? {
         switch event {
         case .stop(reason: "refusal"): .refused
+        case let .stop(reason) where cutOffReasons.contains(reason): .cutOff
         case let .error(type, message): known(type: type) ?? .stream(shortened(message))
         case .stop, .text, .ignored: nil
         }
@@ -93,6 +98,7 @@ public enum ClaudeError: Error, LocalizedError, Equatable, Sendable {
         case .overloaded: .overloaded
         case .refused: .refused
         case .emptyReply: .emptyReply
+        case .cutOff: .cutOff
         case .timedOut: .stream("Claude took too long to answer.")
         case let .other(message): .stream(message)
         case .missingCLI, .signedOut, .billsAPIKey, .usageLimit, .stopped: .plan(error)
@@ -108,6 +114,7 @@ public enum ClaudeError: Error, LocalizedError, Equatable, Sendable {
         case .overloaded: "Claude is overloaded right now. Try again in a moment."
         case .refused: "Claude declined to answer that. Try asking in another way."
         case .emptyReply: "Claude sent an empty answer. Try asking again."
+        case .cutOff: "The answer got too long."
         case let .http(status, message): "Claude returned error \(status): \(message)"
         case let .stream(message): "The answer did not come through: \(message)"
         case let .plan(error): error.errorDescription
