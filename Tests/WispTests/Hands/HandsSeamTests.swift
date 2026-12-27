@@ -102,6 +102,24 @@ final class HandsSeamTests: HandsTestCase {
         await app.shutdown()
     }
 
+    // MARK: - Circles
+
+    /// The sharp picture of what was circled is part of the question, and what Claude looks at later is the screen as it is then.
+    func testWhatWasCircledGoesWithTheQuestionOnly() async throws {
+        answer("@do key cmd+n\n", "@do done \"It is there.\"")
+        let app = try app(NotedHands())
+        var traced = Traced([.loop([CGPoint(x: 100, y: 100), CGPoint(x: 200, y: 100), CGPoint(x: 200, y: 200), CGPoint(x: 100, y: 200)])], on: [])
+        traced.closeUps = [ScreenImage(jpeg: Data([0xFF]), label: "Mark 1", size: PixelSize(width: 10, height: 10))]
+        app.phase = .thinking
+        app.run { try await app.respond(to: "Click this", on: TwoDisplays.pictures(), marked: traced) }
+        try await finish(app)
+        XCTAssertEqual(try sent(0).labels.count, 3)
+        XCTAssertTrue(try sent(0).labels.last?.hasPrefix("Mark 1") ?? false)
+        XCTAssertFalse(try sent(1).labels.contains { $0.hasPrefix("Mark 1") })
+        XCTAssertEqual(try sent(1).earlier.first?.hasSuffix("Click this"), true)
+        await app.shutdown()
+    }
+
     // MARK: - Sentences that Wisp answers by itself
 
     func testTheyNeverReachTheHands() async throws {

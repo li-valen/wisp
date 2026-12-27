@@ -21,6 +21,8 @@ final class SpeedBench: PlanTestCase {
         let lookup = number("LOOKUP", 40), capture = number("CAPTURE", 40)
         /// Assumed: how long the natural voice takes to make 100 letters of speech. Below zero, the macOS voice speaks.
         let making = number("MAKING", -1), hasHints = number("HINTS", 0) > 0
+        /// Assumed: how long it takes to read the controls of the window in front, of which there are as many as a list holds.
+        let list = number("LIST", 60)
         let output = environment["WISP_BENCH_OUT"]
 
         private static func number(_ name: String, _ standard: Double) -> Double {
@@ -122,7 +124,7 @@ final class SpeedBench: PlanTestCase {
             permissions: Permissions(defaults: defaults, reader: .allGranted),
             dictation: Dictation(ears: ears),
             speaker: Speaker(natural: rig?.natural, makeSynthesizer: { SilentSynthesizer() }),
-            camera: camera()
+            camera: camera(), hands: { [plan] in NotedHands(readTime: .milliseconds(plan.list), controls: 80).tools }
         ), defaults: defaults)
         // The stand-in for the macOS voice says itself when there is sound, which is later than what macOS reports.
         let hasNatural = rig != nil

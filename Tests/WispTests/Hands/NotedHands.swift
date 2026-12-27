@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import WispHandsCore
 
-/// A Mac with one Send button. Notes what it was asked to do, and does nothing.
+/// A Mac with one Send button, and more if a test wants them. Notes what it was asked to do, and does nothing.
 final class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @unchecked Sendable {
     static let mail = WispHandsCore.FrontApp(name: "Mail", bundleID: "com.apple.mail", window: "Inbox")
 
@@ -11,12 +11,16 @@ final class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPostin
     private var looks = 0
     /// How long each command, and reading the list, takes.
     private let commandTime: Duration, readTime: Duration
+    private let controls: Int
     /// Called on any thread right before a command is done.
     private let onPerform: @Sendable (HandCommand) -> Void
     @MainActor let watcher = NotedWatcher()
 
-    init(commandTime: Duration = .zero, readTime: Duration = .zero, onPerform: @escaping @Sendable (HandCommand) -> Void = { _ in }) {
-        (self.commandTime, self.readTime, self.onPerform) = (commandTime, readTime, onPerform)
+    init(
+        commandTime: Duration = .zero, readTime: Duration = .zero, controls: Int = 1,
+        onPerform: @escaping @Sendable (HandCommand) -> Void = { _ in }
+    ) {
+        (self.commandTime, self.readTime, self.controls, self.onPerform) = (commandTime, readTime, controls, onPerform)
     }
 
     var performed: [String] { lock.withLock { notes } }
@@ -32,8 +36,13 @@ final class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPostin
     func read() async throws -> ElementList {
         lock.withLock { looks += 1 }
         try await Task.sleep(for: readTime)
-        let send = ScreenElement(id: ElementID(1), kind: .button, name: "Send", frame: CGRect(x: 10, y: 10, width: 60, height: 20))
-        return ElementList(app: Self.mail, elements: [send])
+        let buttons = (1...controls).map { number in
+            ScreenElement(
+                id: ElementID(number), kind: .button, name: number == 1 ? "Send" : "Move to folder \(number)",
+                frame: CGRect(x: 10, y: number * 10, width: 60, height: 8)
+            )
+        }
+        return ElementList(app: Self.mail, elements: buttons)
     }
 
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {

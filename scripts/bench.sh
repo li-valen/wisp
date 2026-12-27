@@ -14,6 +14,7 @@
 #   WISP_BENCH_RTT, WISP_BENCH_UPLINK   a network for the API key: round trip, megabits per second up (off)
 #   WISP_BENCH_MAKING  the natural voice speaks, and takes so long to make 100 letters of speech (off: the macOS voice)
 #   WISP_BENCH_HINTS   1 for hints first (0)
+#   WISP_BENCH_LIST    what reading the 80 controls of the window in front takes, which no question waits for (60)
 #   WISP_BENCH_SCREENS, WISP_BENCH_LOOKUP, WISP_BENCH_CAPTURE   displays (1), finding them (40), each picture (40)
 
 set -euo pipefail
