@@ -165,6 +165,21 @@ final class ReadingTests: XCTestCase {
         }
     }
 
+    func testLabelsOnARingAreAllAsNearToTheirLine() throws {
+        let cycle = Board(.cycle, "sun>vapor:evaporates vapor>cloud:cools cloud>rain:gets_heavy rain>river:flows_down river>sun")
+        let laidOut = BoardLayout.layout(cycle, in: wide)
+        for edge in laidOut.edges {
+            guard let label = edge.label else { continue }
+            // The words fill the middle three fifths of the height of their frame.
+            let words = label.frame.insetBy(dx: 0, dy: label.frame.height * 0.2)
+            let points = edge.curve.evenPoints(spacing: 1)
+            let air = try XCTUnwrap(points.map { words.distance(to: $0) }.min()) / laidOut.scale
+            XCTAssertEqual(air, 10, accuracy: 1, label.text)
+            let middle = points[points.count / 2]
+            XCTAssertLessThan(words.distance(to: middle) / laidOut.scale, 24, "\(label.text) is at the middle of its line")
+        }
+    }
+
     func testOneBarStandsOutAndFocusMovesIt() {
         let chart = "@board chart \"Coffee\"\n@bar \"Finland\" 12\n@bar \"Hong Kong\" 9\n@bar \"Iceland\" 9\n"
         func loud(_ stream: String) -> [String] {
