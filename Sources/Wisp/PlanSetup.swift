@@ -13,8 +13,6 @@ struct PlanSetup: Sendable {
         var status: Duration = .seconds(10)
         /// Every question adds screenshots to the process's memory of the conversation, so it is renewed now and then.
         var questionsPerProcess = 10
-        /// Exchanges handed to a new process. Matches what the API connection keeps.
-        var rememberedExchanges = 10
         var replyBytes = 1024 * 1024
     }
 

@@ -3,8 +3,8 @@ import WispCore
 
 /// Answers questions through the user's own Claude plan, by keeping one official `claude` process ready.
 ///
-/// The process remembers the conversation. `history` is a text copy that a replacement process gets with its first
-/// question. At most one question is with the process at a time, and the next is only sent once the previous one has
+/// The process remembers the conversation. Every question also brings the earlier exchanges along as text, but only the
+/// first question to a new process passes them on. At most one question is with the process at a time, and the next is only sent once the previous one has
 /// ended for good, so a cancelled answer can never run into a new one.
 ///
 /// Every failure arrives as a `PlanError`, except a cancelled answer, which ends with `CancellationError`.
@@ -18,6 +18,7 @@ actor PlanClient {
         let id: Int
         let images: [ScreenImage]
         let prompt: String
+        let history: [Exchange]
         let settings: Settings
         let reply: AsyncThrowingStream<String, Error>.Continuation
         var isRetry = false
@@ -51,7 +52,6 @@ actor PlanClient {
     private var stopping: [Int: PlanProcess] = [:]
     private var turn: Turn?
     private var waiting: Question?
-    private var history: [Exchange] = []
     private var limitResetsAt: Date?
     private var watchdog: Task<Void, Never>?
     private var lastID = 0
@@ -77,16 +77,20 @@ actor PlanClient {
     }
 
     /// Asks a question and hands back the answer as it is written. A question still in progress is cancelled first.
+    /// `history` is the conversation so far, for a process that has not heard it.
     func ask(
         images: [ScreenImage],
         prompt: String,
+        history: [Exchange] = [],
         model: ClaudeModel,
         system: String
     ) -> AsyncThrowingStream<String, Error> {
         cancel()
         let (stream, reply) = AsyncThrowingStream<String, Error>.makeStream()
         let settings = Settings(model: model, system: system)
-        let question = Question(id: nextID(), images: images, prompt: prompt, settings: settings, reply: reply)
+        let question = Question(
+            id: nextID(), images: images, prompt: prompt, history: history, settings: settings, reply: reply
+        )
         reply.onTermination = { [weak self] reason in
             guard case .cancelled = reason else { return }
             Task { [weak self] in await self?.cancel(question: question.id) }
@@ -121,21 +125,19 @@ actor PlanClient {
         }
     }
 
-    /// Forgets the conversation.
+    /// Makes the process forget the conversation, by replacing it.
     func resetConversation() {
         cancel()
-        history = []
         guard let old = session, old.questions > 0 else { return }
         closeSession()
         // A failure here is not lost: the next question tries again and reports it.
         try? openSession(old.settings)
     }
 
-    /// Ends the current process and any still quitting, and forgets the conversation. Returns once they are gone. A question
-    /// asked after this call starts a new process, even if this call has not returned yet.
+    /// Ends the current process and any still quitting. Returns once they are gone. A question asked after this call starts
+    /// a new process, even if this call has not returned yet.
     func shutdown() async {
         cancel()
-        history = []
         closeSession()
         for process in stopping.values { await process.waitForExit() }
     }
@@ -208,7 +210,7 @@ actor PlanClient {
             let line = try PlanInput.turn(
                 images: question.images,
                 prompt: question.prompt,
-                history: isNewProcess ? history : []
+                history: isNewProcess ? question.history : []
             )
             session?.process.send(line)
             session?.questions += 1
@@ -272,14 +274,14 @@ actor PlanClient {
                 break
             }
             if current.text.isEmpty { current.question.reply.yield(whole) }
-            remember(Exchange(user: current.question.prompt, assistant: text))
             current.question.reply.finish()
         case .interrupted:
             current.question.reply.finish(throwing: PlanError.stopped)
         case .failed(let reason):
             let error = dated(current.problem ?? reason)
-            // The process may keep using the sign-in it started with, so the next question gets a new one.
-            if error == .signedOut { return fail(with: error) }
+            // The process may keep using the sign-in it started with, and would remember a declined question that the
+            // app has forgotten. So the next question gets a new one.
+            if error == .signedOut || error == .refused { return fail(with: error) }
             current.question.reply.finish(throwing: error)
         }
         endTurn()
@@ -304,10 +306,6 @@ actor PlanClient {
         closeSession()
         // A failure here is not lost: the next question tries again and reports it.
         try? openSession(old.settings)
-    }
-
-    private func remember(_ exchange: Exchange) {
-        history = Array((history + [exchange]).suffix(setup.limits.rememberedExchanges))
     }
 
     /// The reset time arrives in its own event, and only when it changes.
