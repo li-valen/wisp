@@ -1,4 +1,5 @@
 import HeadStartCore
+import LiveWatchFakes
 import os
 import WispCore
 import XCTest
@@ -171,7 +172,8 @@ final class SpeedBench: PlanTestCase {
                 try await Task.sleep(for: lookup)
                 return shots
             },
-            displayFrames: { frames }, pointer: { CGPoint(x: 10, y: 10) }
+            displayFrames: { frames }, pointer: { CGPoint(x: 10, y: 10) },
+            feed: { FakeFeed() }  // there, as in the app, and never asked: no question here acts
         )
     }
 
