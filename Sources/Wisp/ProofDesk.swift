@@ -37,12 +37,31 @@ final class ProofDesk: ObservableObject {
         isAboutBoard: Bool = false
     ) async throws -> (note: String?, screens: [CapturedScreen]) {
         try Task.checkCancellation()
-        check = isAboutBoard ? nil : ProofCheck.following(check, question: question, inApp: frontApp(), at: now())
+        check = following(question, isAboutBoard: isAboutBoard)
         guard let check else {
             endTip()
             return (nil, screens)
         }
         isFast = model == .haiku
+        return try await material(for: check, on: screens, via: connection, isDrawing: isDrawing)
+    }
+
+    /// The same without starting a check, going on with one or ending it, for a question that may never be asked.
+    func preview(
+        _ question: String, on screens: [CapturedScreen], via connection: ConnectionKind, isDrawing: Bool, isAboutBoard: Bool = false
+    ) async throws -> (note: String?, screens: [CapturedScreen]) {
+        guard let check = following(question, isAboutBoard: isAboutBoard) else { return (nil, screens) }
+        return try await material(for: check, on: screens, via: connection, isDrawing: isDrawing)
+    }
+
+    /// The check that this question asks for or goes on with, if any. Changes nothing.
+    func following(_ question: String, isAboutBoard: Bool = false) -> ProofCheck? {
+        isAboutBoard ? nil : ProofCheck.following(check, question: question, inApp: frontApp(), at: now())
+    }
+
+    private func material(
+        for check: ProofCheck, on screens: [CapturedScreen], via connection: ConnectionKind, isDrawing: Bool
+    ) async throws -> (note: String?, screens: [CapturedScreen]) {
         async let sharper = screens.sharpened(upTo: ScreenCapture.sharpEdge(via: connection))
         // "My work" can be anything on the screen, and a selection reaches beyond what the picture shows.
         let selection = check.isAboutProof ? await readSelection() : nil

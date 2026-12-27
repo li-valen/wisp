@@ -60,7 +60,7 @@ final class Drawings: ObservableObject {
     var hasLostBoard: Bool { (earlier ?? answer).drawnID.map { id in !boards.contains { $0.id == id } } ?? false }
 
     let displays: @MainActor () -> [Display]
-    private let pointer: () -> CGPoint
+    let pointer: () -> CGPoint
     var answer = Answer()
     /// The answer before, until something of the new one is here. A question that comes to nothing leaves it as it was.
     private var earlier: Answer?
@@ -92,13 +92,8 @@ final class Drawings: ObservableObject {
         hiding?.cancel()
         earlier = earlier ?? answer
         lookAway()
-        let pointer = pointer()
-        let place = BoardQuestion.subject(
-            of: question, among: boards.map(\.board), underPointer: boards.lastIndex { $0.frame.contains(pointer) }
-        )
-        let asked = boards.last { $0.id == circled.last } ?? place.map { boards[$0] }
-        let staying = isDrawing ? boards : boards.filter { $0.isPinned || $0.id == asked?.id || circled.contains($0.id) }
-        let subject = asked ?? staying.last
+        let about = subject(of: question, isDrawing: isDrawing, circled: circled)
+        let (subject, staying, pointer) = (about.board, about.staying, pointer())
         screens = pictures.enumerated().map { index, picture in
             DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
         }
@@ -109,9 +104,7 @@ final class Drawings: ObservableObject {
         )
         marksTakeEscape = marksStay
         if isDrawing { screens.forEach(readPicture) }
-        return subject.map { subject in
-            BoardText.note(for: subject.board, besides: staying.filter { $0.id != subject.id }.map(\.board.title))
-        }
+        return about.note
     }
 
     /// Draws what this piece of the answer completes, and returns the part of it that is to be spoken.
