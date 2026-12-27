@@ -2,20 +2,6 @@ import AVFoundation
 import WispCore
 @testable import Wisp
 
-/// How a scripted question sounds. The times of the recognizer are assumptions, not measurements of Apple's.
-struct SpokenScript {
-    static let words = ["Where", "do", "I", "find", "the", "chart", "button"]
-
-    /// When the last word ends, counted from the key press.
-    var voiceEnds: Duration = .milliseconds(400)
-    /// How long the recognizer takes to turn a word into text, and to give its final text once the sound has ended.
-    var wordLag: Duration = .milliseconds(250)
-    var finalLag: Duration = .milliseconds(300)
-    /// What the recognizer had heard by then, if it is not the words above.
-    var finalText: String?
-    var error: DictationError?
-}
-
 /// Hears the script instead of a microphone.
 @MainActor
 final class ScriptedEars: Ears {
@@ -35,78 +21,90 @@ final class ScriptedEars: Ears {
 
     func microphone(
         format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
-        onLevel: @escaping MicrophoneFeed.LevelHandler, onLive: @escaping MicrophoneFeed.LiveHandler
+        onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) -> any Microphone {
-        let microphone = ScriptedMicrophone(voiceEnds: script.voiceEnds, onLevel: onLevel, onLive: onLive)
+        let microphone = ScriptedMicrophone(script, format: format, onAudio: onAudio, onSound: onSound, onLive: onLive)
         microphones += [microphone]
         return microphone
     }
 }
 
+/// Knows only the words that reached it in full before the sound ended.
 final class ScriptedRecognition: Recognition, @unchecked Sendable {
     let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
+    var isOnDevice: Bool { script.isOnDevice }
     private let script: SpokenScript
     private let onHeard: @MainActor (Heard) -> Void
-    private let startedAt = ContinuousClock.now
+    private var received: Duration = .zero
+    private var known = 0
     private var tasks: [Task<Void, Error>] = []
 
-    @MainActor
     init(_ script: SpokenScript, onHeard: @escaping @MainActor (Heard) -> Void) {
         self.script = script
         self.onHeard = onHeard
-        let count = SpokenScript.words.count
-        tasks = (1...count).map { number in
-            let time = script.voiceEnds * number / count + script.wordLag
-            return Task { @MainActor in
-                try await Task.sleep(for: time)
-                onHeard(Heard(text: SpokenScript.words.prefix(number).joined(separator: " ")))
-            }
+    }
+
+    func append(_ buffer: AVAudioPCMBuffer) {
+        received += .seconds(Double(buffer.frameLength) / format.sampleRate)
+        while known < script.spoken.count, script.spoken[known].end <= received {
+            known += 1
+            tell(Heard(text: text), after: script.wordLag)
         }
     }
 
-    func append(_ buffer: AVAudioPCMBuffer) {}
-
     func endAudio() {
-        let (script, onHeard) = (script, onHeard)
-        let end = max(.now, startedAt + script.voiceEnds) + script.finalLag
-        tasks += [Task { @MainActor in
-            try await Task.sleep(until: end)
-            let text = script.finalText ?? SpokenScript.words.joined(separator: " ") + "?"
-            onHeard(Heard(text: script.error == nil ? text : nil, isFinal: script.error == nil, error: script.error))
-        }]
+        let final = script.finalText ?? (known == 0 ? "" : text + "?")
+        let news = script.error.map { Heard(error: $0) } ?? Heard(text: final, isFinal: true)
+        tell(news, after: script.finalLag)
     }
 
     func cancel() { tasks.forEach { $0.cancel() } }
+
+    private var text: String { script.spoken.prefix(known).map(\.text).joined(separator: " ") }
+
+    private func tell(_ news: Heard, after wait: Duration) {
+        let onHeard = onHeard
+        tasks += [Task { @MainActor in
+            try await Task.sleep(for: wait)
+            onHeard(news)
+        }]
+    }
 }
 
-/// Reports a voice until the script's last word ends, then a quiet room. It runs until it is stopped.
+/// Delivers the script's voice, then a quiet room, until it is stopped. Like a real one it hands over each piece of sound
+/// some time after it was made, and what is still on its way when it is stopped is lost.
 @MainActor
 final class ScriptedMicrophone: Microphone {
-    private static let bufferLength: Duration = .milliseconds(46)
-    private static let voice = 0.7, room = 0.05
-
     private(set) var stoppedAt: ContinuousClock.Instant?
-    private let voiceEnds: Duration
-    private let onLevel: MicrophoneFeed.LevelHandler
+    private let script: SpokenScript
+    private let buffer: AVAudioPCMBuffer
+    private let onAudio: MicrophoneFeed.AudioHandler
+    private let onSound: MicrophoneFeed.SoundHandler
     private let onLive: MicrophoneFeed.LiveHandler
     private var hasAudio = false
     private var running: Task<Void, Error>?
 
-    init(voiceEnds: Duration, onLevel: @escaping MicrophoneFeed.LevelHandler, onLive: @escaping MicrophoneFeed.LiveHandler) {
-        self.voiceEnds = voiceEnds
-        self.onLevel = onLevel
-        self.onLive = onLive
+    init(
+        _ script: SpokenScript, format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
+        onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
+    ) {
+        let frames = AVAudioFrameCount((script.bufferLength / .seconds(1) * format.sampleRate).rounded())
+        buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
+        buffer.frameLength = frames
+        (self.script, self.onAudio, self.onSound, self.onLive) = (script, onAudio, onSound, onLive)
     }
 
     nonisolated func start() {
         MainActor.assumeIsolated {
             let startedAt = ContinuousClock.now
             running = Task {
-                while true {
-                    try await Task.sleep(for: Self.bufferLength)
+                for number in 0... {
+                    let end = startedAt + script.bufferLength * (number + 1)
+                    try await Task.sleep(until: end + script.microphoneDelay, clock: .continuous)
+                    onAudio(buffer)
                     if !hasAudio { onLive(true) }
                     hasAudio = true
-                    onLevel(startedAt.duration(to: .now) < voiceEnds ? Self.voice : Self.room)
+                    onSound(.init(level: script.level(ofBuffer: number), until: end))
                 }
             }
         }

@@ -11,10 +11,11 @@ final class CameraTests: XCTestCase {
     private static let picture = SyntheticScreen.blank(PixelSize(width: 10, height: 8))
 
     /// The picture of the first display takes longest, so an order by arrival would be noticed.
-    private static func shots(_ frames: [CGRect] = frames, hidesWisp: Bool = true) -> [Shot] {
-        frames.enumerated().map { index, frame in
+    private static func shots(_ frames: [CGRect]? = nil, hidesWisp: Bool = true) -> [Shot] {
+        let picture = picture
+        return (frames ?? Self.frames).enumerated().map { index, frame in
             Shot(displayFrame: frame, hidesWisp: hidesWisp) {
-                try await Task.sleep(for: .milliseconds(100 - index * 40))
+                try await Task.sleep(for: .milliseconds(200 - index * 80))
                 return picture
             }
         }
@@ -39,7 +40,7 @@ final class CameraTests: XCTestCase {
     func testPicturesAreTakenAtTheSameTime() async throws {
         let started = ContinuousClock.now
         _ = try await camera().capture()
-        XCTAssertLessThan(started.duration(to: .now), .milliseconds(170), "One after the other takes 180 ms")
+        XCTAssertLessThan(started.duration(to: .now), .milliseconds(320), "One after the other takes 360 ms")
     }
 
     func testAnEarlierSearchSavesTheSearch() async throws {

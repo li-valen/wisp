@@ -19,6 +19,7 @@ def recording(name):
 SCRIPT, asked = None, 0
 if mode("bench"):
     with open(os.path.join(HERE, "bench.json")) as f: SCRIPT = json.load(f)
+    with open(os.path.join(HOME, "mode-bench")) as f: asked = int(f.read())
 
 SIGNED_OUT, INTERRUPTED = recording("signed-out"), recording("interrupted")
 

@@ -33,7 +33,7 @@ struct PanelView: View {
             ConnectionSection(state: state, isNext: next == .connect)
             PanelDivider(seed: "connection")
             AskSection(state: state, isEnabled: state.canAsk)
-            if !state.lastReply.isEmpty { ReplySection(state: state) }
+            if state.hasMemory { ConversationSection(state: state) }
             PanelDivider(seed: "ask")
             PanelFooter(state: state)
         }

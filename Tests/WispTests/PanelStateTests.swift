@@ -55,27 +55,27 @@ final class PanelStateTests: XCTestCase {
     // MARK: - Cutting a long answer
 
     func testCutGoesThroughTheMiddleOfALine() {
-        let lines = ReplySection.Cut.height / ReplySection.Cut.lineHeight
+        let lines = ConversationSection.Cut.height / ConversationSection.Cut.lineHeight
         XCTAssertEqual(lines - lines.rounded(.down), 0.5, accuracy: 0.01)
     }
 
     func testLineHeightIsThatOfTheBodyFont() {
         let one = NSHostingView(rootView: Text("Ag").font(Theme.bodyFont)).fittingSize.height
         let two = NSHostingView(rootView: Text("Ag\nAg").font(Theme.bodyFont)).fittingSize.height
-        XCTAssertEqual(two - one, ReplySection.Cut.lineHeight, accuracy: 0.01)
+        XCTAssertEqual(two - one, ConversationSection.Cut.lineHeight, accuracy: 0.01)
     }
 
     func testShortAnswerIsNotCut() {
-        XCTAssertEqual(ReplySection.Cut.height(for: 48), 48)
-        XCTAssertEqual(ReplySection.Cut.height(for: 176), 176)
-        XCTAssertEqual(ReplySection.Cut.height(for: 192), ReplySection.Cut.height)
+        XCTAssertEqual(ConversationSection.Cut.height(for: 48), 48)
+        XCTAssertEqual(ConversationSection.Cut.height(for: 176), 176)
+        XCTAssertEqual(ConversationSection.Cut.height(for: 192), ConversationSection.Cut.height)
     }
 
     func testArrowAlwaysMovesOn() {
         for offset in stride(from: CGFloat(-20), through: 600, by: 7) {
-            let page = CGFloat(ReplySection.Cut.nextPage(after: offset)) * ReplySection.Cut.page
-            XCTAssertGreaterThanOrEqual(page - offset, ReplySection.Cut.lineHeight)
-            XCTAssertLessThanOrEqual(page - offset, ReplySection.Cut.page + 20)
+            let page = CGFloat(ConversationSection.Cut.nextPage(after: offset)) * ConversationSection.Cut.page
+            XCTAssertGreaterThanOrEqual(page - offset, ConversationSection.Cut.lineHeight)
+            XCTAssertLessThanOrEqual(page - offset, ConversationSection.Cut.page + 20)
         }
     }
 

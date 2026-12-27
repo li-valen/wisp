@@ -2,56 +2,110 @@ import XCTest
 @testable import WispCore
 
 final class SpeechEndTests: XCTestCase {
+    private static let buffer = 100
     private let start = ContinuousClock.now
     private func at(_ milliseconds: Int) -> SpeechEnd.Instant { start + .milliseconds(milliseconds) }
 
-    /// A voice every 50 ms until `end`, then a quiet room until `release`.
-    private func heard(voiceUntil end: Int, release: Int, room: Double = 0.05) -> SpeechEnd {
-        stride(from: 0, through: release, by: 50).reduce(SpeechEnd()) { result, time in
-            result.hearing(time <= end ? 0.7 : room, at: at(time))
+    /// Sound in pieces of 100 ms: a voice until `end`, then the room until `last`. Each piece arrives `delay` after it was
+    /// said.
+    private func heard(
+        voiceUntil end: Int, upTo last: Int, voice: Double = 0.7, room: Double = 0.05, delay: Int = 0
+    ) -> SpeechEnd {
+        stride(from: Self.buffer, through: last, by: Self.buffer).reduce(SpeechEnd()) { result, time in
+            result.hearing(.init(level: time <= end ? voice : room, until: at(time)), at: at(time + delay))
         }
     }
 
-    func testTheMicrophoneClosesAtOnceAfterAPause() {
-        XCTAssertEqual(heard(voiceUntil: 1000, release: 1300).tail(afterRelease: at(1300)), .zero)
+    // MARK: Closing the microphone
+
+    func testAfterAPauseTheMicrophoneClosesOnceTheSoundUpToTheReleaseIsHere() {
+        XCTAssertFalse(heard(voiceUntil: 1000, upTo: 1400).hasHeard(release: at(1450)))
+        XCTAssertTrue(heard(voiceUntil: 1000, upTo: 1500).hasHeard(release: at(1450)))
+        XCTAssertTrue(heard(voiceUntil: 1000, upTo: 1400).hasHeard(release: at(1400)))
     }
 
-    func testTheMicrophoneStaysOpenForAWordThatIsStillBeingSaid() {
-        XCTAssertEqual(heard(voiceUntil: 1000, release: 1000).tail(afterRelease: at(1000)), SpeechEnd.tail)
-        XCTAssertEqual(heard(voiceUntil: 1000, release: 1250).tail(afterRelease: at(1250)), SpeechEnd.tail)
+    func testAWordThatIsStillBeingSaidGetsATail() {
+        for release in [1000, 1050, 1290] {
+            XCTAssertFalse(heard(voiceUntil: 1000, upTo: release + 99).hasHeard(release: at(release)), "\(release)")
+            XCTAssertTrue(heard(voiceUntil: 1000, upTo: release + 200).hasHeard(release: at(release)), "\(release)")
+        }
+    }
+
+    /// What was said counts, not when it arrived: a word can still be on its way from a wireless microphone although it has
+    /// been silent for a while.
+    func testSoundThatArrivesLateIsWaitedFor() {
+        let late = heard(voiceUntil: 800, upTo: 1200, delay: 200)
+        XCTAssertFalse(late.hasHeard(release: at(1400)))
+        let word = late.hearing(.init(level: 0.7, until: at(1400)), at: at(1600))
+        XCTAssertFalse(word.hasHeard(release: at(1400)), "The word may go on")
+        XCTAssertTrue(word.hearing(.init(level: 0.05, until: at(1500)), at: at(1700)).hasHeard(release: at(1400)))
     }
 
     func testWithoutAnySoundNothingIsAssumed() {
-        XCTAssertEqual(SpeechEnd().tail(afterRelease: at(5000)), SpeechEnd.tail)
+        XCTAssertFalse(SpeechEnd().hasHeard(release: at(5000)))
         XCTAssertNil(SpeechEnd().settlesAt)
         XCTAssertNil(SpeechEnd().reading(at: at(0)).settlesAt)
-        XCTAssertNil(heard(voiceUntil: 500, release: 900).settlesAt, "There is no text")
+        XCTAssertNil(heard(voiceUntil: 500, upTo: 900).settlesAt, "There is no text")
     }
 
-    func testALoudRoomOrAQuietVoiceNeverCountsAsAPause() {
-        XCTAssertEqual(heard(voiceUntil: 500, release: 2000, room: 0.3).tail(afterRelease: at(2000)), SpeechEnd.tail)
-        let whisper = stride(from: 0, through: 2000, by: 50).reduce(SpeechEnd()) { $0.hearing($1 < 500 ? 0.4 : 0, at: at($1)) }
-        XCTAssertEqual(whisper.tail(afterRelease: at(2000)), SpeechEnd.tail)
+    // MARK: Telling voice from silence
+
+    func testAPauseIsNoticedAfterASoftVoiceAndInALoudRoom() {
+        for (voice, room) in [(0.4, 0.0), (0.7, 0.35), (1, 0.6)] {
+            XCTAssertTrue(heard(voiceUntil: 1000, upTo: 1500, voice: voice, room: room).hasHeard(release: at(1500)), "\(voice)")
+        }
     }
+
+    func testAVoiceHardlyLouderThanTheRoomNeverCountsAsAPause() {
+        let end = heard(voiceUntil: 1000, upTo: 2000, voice: 0.4, room: 0.2)
+        XCTAssertFalse(end.hasHeard(release: at(2000)))
+        XCTAssertTrue(end.hasHeard(release: at(1900)))
+    }
+
+    /// The shortcut's own keys can be louder than a soft voice.
+    func testALoudClickDoesNotTurnASoftVoiceIntoSilence() {
+        let clicks = [0.95, 0.95]
+        let end = (1...10).reduce(SpeechEnd()) { result, number in
+            let level = number <= clicks.count ? clicks[number - 1] : 0.4
+            return result.hearing(.init(level: level, until: at(number * 100)), at: at(number * 100))
+        }
+        XCTAssertFalse(end.hasHeard(release: at(1000)))
+    }
+
+    func testAGapBetweenSyllablesIsNotAPause() {
+        let end = [0.7, 0.6, 0.05, 0.7, 0.05, 0.05, 0.7].enumerated().reduce(SpeechEnd()) { result, sound in
+            result.hearing(.init(level: sound.element, until: at((sound.offset + 1) * 100)), at: at((sound.offset + 1) * 100))
+        }
+        XCTAssertFalse(end.hasHeard(release: at(700)))
+    }
+
+    // MARK: Settled text
 
     func testTextSettlesOnceTheLastSoundHadTimeToBecomeText() {
-        let end = heard(voiceUntil: 1000, release: 1200).reading(at: at(1250))
-        XCTAssertEqual(end.settlesAt, at(1600))
+        XCTAssertEqual(heard(voiceUntil: 1000, upTo: 1500).reading(at: at(900)).settlesAt, at(2200))
+    }
+
+    /// New text can belong to the words before the last one.
+    func testTextAfterTheLastSoundDoesNotShortenTheWait() {
+        XCTAssertEqual(heard(voiceUntil: 1000, upTo: 1500).reading(at: at(1250)).settlesAt, at(2200))
     }
 
     func testTextThatIsStillChangingDoesNotSettle() {
-        let end = heard(voiceUntil: 1000, release: 1200).reading(at: at(1250)).reading(at: at(1550))
-        XCTAssertEqual(end.settlesAt, at(1850))
+        let end = heard(voiceUntil: 1000, upTo: 1500).reading(at: at(1250)).reading(at: at(2100))
+        XCTAssertEqual(end.settlesAt, at(2400))
     }
 
-    func testASoundWithoutTextAfterItGetsMoreTime() {
-        let end = heard(voiceUntil: 1000, release: 1200).reading(at: at(900))
-        XCTAssertEqual(end.settlesAt, at(2000), "The last word may still be on its way")
+    func testARecognizerThatWasSlowBeforeGetsMoreTime() {
+        XCTAssertEqual(heard(voiceUntil: 1000, upTo: 1500).reading(at: at(1700)).settlesAt, at(1000 + 1600))
+    }
+
+    func testTheWaitStartsWhenTheSoundArrivesNotWhenItWasSaid() {
+        XCTAssertEqual(heard(voiceUntil: 1000, upTo: 1500, delay: 200).reading(at: at(900)).settlesAt, at(2400))
     }
 
     func testMoreVoiceMovesTheEnd() {
-        let end = heard(voiceUntil: 1000, release: 1200).reading(at: at(1250))
-        XCTAssertEqual(end.hearing(0.7, at: at(1300)).settlesAt, at(2300))
-        XCTAssertEqual(end.hearing(0.05, at: at(1300)).settlesAt, end.settlesAt)
+        let end = heard(voiceUntil: 1000, upTo: 1500).reading(at: at(1250))
+        XCTAssertEqual(end.hearing(.init(level: 0.7, until: at(1600)), at: at(1600)).settlesAt, at(2800))
+        XCTAssertEqual(end.hearing(.init(level: 0.05, until: at(1600)), at: at(1600)).settlesAt, end.settlesAt)
     }
 }

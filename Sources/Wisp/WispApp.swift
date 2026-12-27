@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !isQuitting else { return .terminateLater }
         isQuitting = true
+        statusItem?.hidePanel()  // its buttons could start something new
         Task {
             await state.shutdown()
             sender.reply(toApplicationShouldTerminate: true)

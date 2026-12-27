@@ -1,4 +1,13 @@
 extension AppState {
+    /// Typing a question needs less than speaking one.
+    var canAsk: Bool { connection.missing == nil && permissions.screen }
+    var isSetUp: Bool { connection.isReady && permissions.allGranted }
+
+    /// Does ahead of time what would hold up the first answer.
+    func getReady() {
+        speaker.prepare()
+    }
+
     /// Switches between the Claude plan and the API key.
     func use(_ kind: ConnectionKind) {
         cancel()

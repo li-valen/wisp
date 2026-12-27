@@ -46,8 +46,14 @@ final class HotkeyGate: NSObject, ObservableObject {
         refresh()
     }
 
+    /// Turns the hotkey off for good. A hold in progress ends in an interrupt.
+    func close() {
+        isOpen = false
+        hotkey.stop()
+    }
+
     /// Turns the hotkey on or off to match the current state. Never prompts, so a permission poll can call it. Does nothing
-    /// before `open()`.
+    /// before `open()` or after `close()`.
     func refresh() {
         guard isOpen else { return }
         let next = currentStatus()

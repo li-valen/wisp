@@ -60,6 +60,7 @@ final class Speaker: NSObject, ObservableObject {
     private var isPaused = false
     /// Everything since the last `stop()`. A whole answer tells its language better than one short sentence.
     private var answer = ""
+    private var question = ""
     /// One voice per locale. An entry without a voice means that none is installed.
     private var voices: [String: AVSpeechSynthesisVoice?] = [:]
     private var voiceChanges: AnyCancellable?
@@ -83,6 +84,11 @@ final class Speaker: NSObject, ObservableObject {
         let utterance = AVSpeechUtterance(string: Self.rehearsal)
         utterance.voice = usersVoice
         currentSynthesizer().write(utterance) { _ in }
+    }
+
+    /// What the next sentences answer, which tells their language where they do not. Lasts until `stop()`.
+    func expectAnswer(to question: String) {
+        self.question = question
     }
 
     func enqueue(_ sentence: String) {
@@ -119,7 +125,7 @@ final class Speaker: NSObject, ObservableObject {
     /// stopping can swallow what it is given next. It is made ready right away.
     func stop() {
         isPaused = false
-        answer = ""
+        (question, answer) = ("", "")
         held = []
         guard !queue.isEmpty else { return }
         synthesizer?.delegate = nil
@@ -134,7 +140,7 @@ final class Speaker: NSObject, ObservableObject {
     private var usersVoice: AVSpeechSynthesisVoice? { installedVoice(for: user) }
 
     private func voice(for text: String) -> AVSpeechSynthesisVoice? {
-        installedVoice(for: SpokenLanguage.locale(of: text, user: user)) ?? usersVoice
+        installedVoice(for: SpokenLanguage.locale(ofAnswer: text, to: question, user: user)) ?? usersVoice
     }
 
     private func installedVoice(for locale: Locale) -> AVSpeechSynthesisVoice? {

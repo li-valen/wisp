@@ -57,7 +57,13 @@ struct PlanSetup: Sendable {
     /// happened to inherit can reach the command and move the bill or the traffic elsewhere.
     func environment(inheriting current: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
         let kept = current.filter { Self.inheritedNames.contains($0.key) }
-        return kept.merging(Self.fixedValues) { $1 }.merging(["CLAUDE_CONFIG_DIR": configDirectory.path]) { $1 }
+        let folders = [
+            "CLAUDE_CONFIG_DIR": configDirectory.path,
+            // Claude Code also looks for Claude Console profiles, by default in ~/.config/anthropic, and prefers them to the
+            // plan. They bill another account, and it would not say so. This folder is never created, so it finds none.
+            "ANTHROPIC_CONFIG_DIR": configDirectory.appending(path: "no-profiles").path,
+        ]
+        return kept.merging(Self.fixedValues) { $1 }.merging(folders) { $1 }
     }
 
     private static let inheritedNames: Set<String> = [

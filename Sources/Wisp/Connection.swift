@@ -52,6 +52,8 @@ struct KeyConnection: Connection {
             apiKey: try await savedKey.read(), model: question.model, system: question.system,
             history: question.history, images: question.images, prompt: question.prompt
         )
+        // The Keychain can ask the user first, and sending starts at once.
+        try Task.checkCancellation()
         return client.stream(request)
     }
 

@@ -18,6 +18,9 @@ public enum PlanCommand {
             "--model", model.rawValue,
             "--effort", "low",
             "--system-prompt", system,
+            // There is nothing to permit. But the default is the auto mode, which adds instructions for coding agents and the
+            // path of the home folder to every question.
+            "--permission-mode", "default",
             "--tools", "",
             "--disallowedTools", "mcp__*",
             "--strict-mcp-config",
@@ -136,6 +139,8 @@ public struct PlanLineBuffer: Sendable {
 public enum PlanEvent: Equatable, Sendable {
     /// Sent at the start of every turn. `billsAPIKey` means this process would not use the plan.
     case started(billsAPIKey: Bool)
+    /// The answer starts, or starts over: after a lost connection, Claude Code asks again by itself.
+    case answerStarted
     case text(String)
     /// Why the turn is failing. `finished` still follows.
     case problem(PlanError)
@@ -148,7 +153,8 @@ public enum PlanEvent: Equatable, Sendable {
 }
 
 public enum PlanTurnEnd: Equatable, Sendable {
-    /// Carries the whole answer, in case no part of it was streamed.
+    /// Carries the answer, in case it was not streamed or not all of it. When an answer has several blocks of text, this is
+    /// only the last one.
     case answered(String)
     case interrupted
     case failed(PlanError)
@@ -165,7 +171,7 @@ public enum PlanOutput {
         }
         switch event.string("type") {
         case "system": return started(event)
-        case "stream_event": return text(event)
+        case "stream_event": return streamed(event)
         case "assistant": return problem(event)
         case "rate_limit_event": return limit(event.object("rate_limit_info"))
         case "control_response": return receipt(event.object("response"))
@@ -179,13 +185,18 @@ public enum PlanOutput {
         return .started(billsAPIKey: apiKeySources.contains(event.string("apiKeySource") ?? ""))
     }
 
-    /// Only the main answer's words: not thinking, and not a helper agent's text.
-    private static func text(_ event: JSONFields) -> PlanEvent {
-        guard event.string("parent_tool_use_id") == nil,
-              let inner = event.object("event"), inner.string("type") == "content_block_delta",
-              let delta = inner.object("delta"), delta.string("type") == "text_delta",
-              let text = delta.string("text"), !text.isEmpty
-        else { return .ignored }
+    /// Only the main answer: not thinking, and not a helper agent's text.
+    private static func streamed(_ event: JSONFields) -> PlanEvent {
+        guard event.string("parent_tool_use_id") == nil, let inner = event.object("event") else { return .ignored }
+        switch inner.string("type") {
+        case "message_start": return .answerStarted
+        case "content_block_delta": return text(inner.object("delta"))
+        default: return .ignored
+        }
+    }
+
+    private static func text(_ delta: JSONFields?) -> PlanEvent {
+        guard delta?.string("type") == "text_delta", let text = delta?.string("text"), !text.isEmpty else { return .ignored }
         return .text(text)
     }
 

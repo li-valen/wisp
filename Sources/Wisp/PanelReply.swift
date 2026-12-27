@@ -1,9 +1,11 @@
 import SwiftUI
 import WispCanvas
 
-/// The last answer. A long one scrolls: it is cut through the middle of a line and fades out, so that it never looks
-/// finished when it is not, and an arrow leads on.
-struct ReplySection: View {
+/// The last answer, if there was one, and a way to forget everything that was asked.
+///
+/// A long answer scrolls: it is cut through the middle of a line and fades out, so that it never looks finished when it is
+/// not, and an arrow leads on.
+struct ConversationSection: View {
     enum Cut {
         /// Of a line in `Theme.bodyFont`.
         static let lineHeight: CGFloat = 16
@@ -29,21 +31,14 @@ struct ReplySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Last answer").panelCaption()
+                Text(state.lastReply.isEmpty ? "No answer yet" : "Last answer").panelCaption()
                 Spacer()
                 Button("Forget conversation", action: state.clearHistory)
                     .buttonStyle(.plain)
                     .font(Theme.captionFont)
                     .underline()
             }
-            ScrollViewReader { scroller in
-                ScrollView { answer }
-                    .coordinateSpace(name: Self.space)
-                    // A scroll view has no height of its own, so it follows the text up to a limit.
-                    .frame(height: height)
-                    .mask { fade }
-                    .overlay(alignment: .bottomTrailing) { if hasMore { arrow(scroller) } }
-            }
+            if !state.lastReply.isEmpty { answer }
         }
     }
 
@@ -51,6 +46,17 @@ struct ReplySection: View {
     private var hasMore: Bool { text.maxY > height + 1 }
 
     private var answer: some View {
+        ScrollViewReader { scroller in
+            ScrollView { reply }
+                .coordinateSpace(name: Self.space)
+                // A scroll view has no height of its own, so it follows the text up to a limit.
+                .frame(height: height)
+                .mask { fade }
+                .overlay(alignment: .bottomTrailing) { if hasMore { arrow(scroller) } }
+        }
+    }
+
+    private var reply: some View {
         Text(state.lastReply)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)

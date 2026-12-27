@@ -4,8 +4,11 @@ import WispCore
 /// Answers questions through the user's own Claude plan, by keeping one official `claude` process ready.
 ///
 /// The process remembers the conversation. Every question also brings the earlier exchanges along as text, but only the
-/// first question to a new process passes them on. At most one question is with the process at a time, and the next is only sent once the previous one has
-/// ended for good, so a cancelled answer can never run into a new one.
+/// first question to a new process passes them on. At most one question is with the process at a time, and the next is only
+/// sent once the previous one has ended for good, so a cancelled answer can never run into a new one.
+///
+/// A question that failed ends its process. The process would remember it, pictures included, and send it again with the next
+/// question, although the app has forgotten it.
 ///
 /// Every failure arrives as a `PlanError`, except a cancelled answer, which ends with `CancellationError`.
 actor PlanClient {
@@ -38,6 +41,20 @@ actor PlanClient {
         var text = ""
         var problem: PlanError?
         var cancellation: Cancellation?
+
+        /// What was not streamed of an answer that ended with `end`, or nil if the words so far are from an attempt that was
+        /// given up.
+        func rest(before end: String) -> String? {
+            if text.hasSuffix(end) { return "" }
+            return end.hasPrefix(text) ? String(end.dropFirst(text.count)) : nil
+        }
+
+        /// The status says best why an answer failed: for an overload, Claude Code's own code is only "server_error". When
+        /// nobody is signed in, there is no status.
+        func reason(_ status: PlanError) -> PlanError {
+            guard case .other = status else { return status }
+            return problem ?? status
+        }
     }
 
     private struct Cancellation {
@@ -46,6 +63,9 @@ actor PlanClient {
         var hasReceipt = false
         var hasEnded = false
     }
+
+    /// The same words as with the API key.
+    private static let connectionLost = PlanError.other("The connection was lost.")
 
     private let setup: PlanSetup
     private var session: Session?
@@ -237,6 +257,8 @@ actor PlanClient {
 
         switch event {
         case .started(billsAPIKey: true): fail(with: .billsAPIKey)
+        // Claude Code lost the connection and asks again. Part of the first attempt may have been spoken already.
+        case .answerStarted: if !current.text.isEmpty { fail(with: Self.connectionLost) }
         case .text(let words): append(words)
         case .problem(let problem): turn?.problem = problem
         case .unreadable: fail(with: .other("Part of the reply could not be read."))
@@ -267,27 +289,19 @@ actor PlanClient {
 
     private func finish(_ current: Turn, _ end: PlanTurnEnd) {
         switch end {
-        case .answered(let whole):
-            let text = current.text.isEmpty ? whole : current.text
-            guard text.contains(where: { !$0.isWhitespace }) else {
-                current.question.reply.finish(throwing: PlanError.emptyReply)
-                break
-            }
-            if current.text.isEmpty { current.question.reply.yield(whole) }
+        case .answered(let last):
+            // After a failure in the middle, Claude Code can also fetch the answer again without streaming it.
+            guard let rest = current.rest(before: last) else { return fail(with: Self.connectionLost) }
+            guard (current.text + rest).contains(where: { !$0.isWhitespace }) else { return fail(with: .emptyReply) }
+            if !rest.isEmpty { current.question.reply.yield(rest) }
             current.question.reply.finish()
-        case .interrupted:
-            current.question.reply.finish(throwing: PlanError.stopped)
-        case .failed(let reason):
-            let error = dated(current.problem ?? reason)
-            // The process may keep using the sign-in it started with, and would remember a declined question that the
-            // app has forgotten. So the next question gets a new one.
-            if error == .signedOut || error == .refused { return fail(with: error) }
-            current.question.reply.finish(throwing: error)
+            endTurn()
+        case .interrupted: fail(with: .stopped)
+        case .failed(let status): fail(with: dated(current.reason(status)))
         }
-        endTurn()
     }
 
-    /// Ends the answer with an error and drops the process, because its state is unknown or no use.
+    /// Ends the answer with an error and drops the process.
     private func fail(with error: PlanError) {
         turn?.question.reply.finish(throwing: error)
         closeSession()
@@ -340,29 +354,5 @@ actor PlanClient {
         guard left <= .zero else { return left }
         fail(with: .timedOut)
         return nil
-    }
-}
-
-// MARK: - Sign-in check
-
-extension PlanClient {
-    /// Asks the command itself. Wisp never looks at the sign-in.
-    static func status(_ setup: PlanSetup = .standard) async -> PlanStatus {
-        do {
-            let process = try PlanProcess(setup: setup, arguments: PlanCommand.statusArguments)
-            let timeout = Task {
-                try await Task.sleep(for: setup.limits.status)
-                process.stop()
-            }
-            defer { timeout.cancel() }
-            var output = Data()
-            for await line in process.lines { output += line }
-            await process.waitForExit()
-            return PlanStatus.from(output: output)
-        } catch PlanError.missingCLI {
-            return .missingCLI
-        } catch {
-            return .unknown(error.localizedDescription)
-        }
     }
 }
