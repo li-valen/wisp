@@ -5,7 +5,8 @@ Goals, in order: beautiful, instantly readable, fast. The look must be original 
 plum #2A1A2E, sage #8FBF9F, extra hues that sit with them. Do not imitate HeyClicky, Clicky, Skydive or any other product.
 
 ## Stream protocol (few tokens; the app does layout, never the model)
-A line that starts with "@" is a draw line. Every other line is spoken text. Strings are in double quotes with \" escapes.
+A line that starts with "@" is a draw line. Every other line is spoken text. Strings are in double quotes. Only \" is an escape: every other
+backslash is literal LaTeX, and \\ is a line break, so a quote right after it closes the string.
 On the screen (integer pixels in the screenshot, top-left origin; optional trailing s2 = screen 2):
   @point x y "label"            fly the companion there
   @circle x y w h "label"       ring around the element whose top-left is x,y
@@ -14,21 +15,31 @@ On the screen (integer pixels in the screenshot, top-left origin; optional trail
   @underline x y w "label"
   @step n x y "label"           numbered badge
 On a board (no coordinates):
-  @board flow|tree|cycle|timeline|compare|chart "title"
+  @board flow|tree|cycle|timeline|compare|chart|math|diagram "title"
   @node id "text" [kind]        kind: start, step, decision, data, result, note
   @edge a b "label"
   @group id "title" a b c
   @bar "label" value            chart rows, also @dot "label" x y
   @col "title" / @item "text"   compare columns
-  @focus id                     highlight as the voice reaches it
+  @math "latex" ["note"]        one displayed line of a math board; lines align at their first relation
+  @obj id row col "latex"       an object of a diagram, on a grid that starts at 0 or 1 in the top left
+  @map from to "latex" [kind] [left|right] [bend n]
+                                kind: plain, mono, epi, iso, dashed, equal; the options come in any order; from = to is a
+                                loop; sides are those of a walker along the arrow, and a positive bend curves to the left
+  @commute a b c ...            the face between these objects commutes
+  @focus id                     highlight as the voice reaches it: a node, an object, or a math line by its number from 1
   @clear
+In every string but the LaTeX of @math, @obj and @map, $...$ is inline math. InlineMath.runs(in:) splits it.
 
 ## API (all public)
 DrawCommand.swift    enum DrawCommand: Equatable, Sendable, one case per line above
 DrawParser.swift     struct StreamSplitter { init(); mutating func feed(_ chunk: String) -> [Piece]; mutating func finish() -> [Piece] }
                      enum Piece: Equatable { case speech(String); case draw(DrawCommand) }
   // Works on any chunk boundary. Speech is passed on at once unless the line could still be a draw line. A malformed draw
-  // line is dropped, never spoken. Limits: 60 nodes, 120 edges, 200 marks, label length 120.
+  // line is dropped, never spoken. Limits: 60 nodes, 120 edges, 200 marks, label length 120
+  // (240 with formulas, which are never cut in half), 30 math lines, 30 objects, 60 maps, 30 faces. LaTeX is dropped past
+  // 1000 characters in a line, 240 on an object or map, or 40 levels of nesting. LaTeX that may not parse is passed on:
+  // the renderer shows it as plain text.
 CanvasPrompt.swift   enum CanvasPrompt { static let instructions: String }  // when to draw, when not to, the protocol, 3 short examples
 BoardModel.swift     struct Board: Equatable { ... ; func applying(_ c: DrawCommand) -> Board }  // immutable; unknown ids are tolerated
 BoardLayout.swift    enum BoardLayout { static func layout(_ b: Board, in: CGSize, measure: (String, NodeKind, CGFloat) -> CGSize) -> LaidOutBoard }

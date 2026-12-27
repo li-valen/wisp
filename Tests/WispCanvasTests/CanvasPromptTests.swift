@@ -2,8 +2,8 @@ import WispCanvas
 import XCTest
 
 final class CanvasPromptTests: XCTestCase {
-    /// About 1,600 tokens. The prompt goes out with every request, so growth has to be a decision.
-    private static let maxLength = 6_300
+    /// About 1,500 tokens. The prompt goes out with every request, so growth has to be a decision.
+    private static let maxLength = 6_000
     private static let symbols = CharacterSet(charactersIn: "\\$^_={}@*#`")
 
     private var examples: [String] {
