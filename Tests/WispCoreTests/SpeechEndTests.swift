@@ -34,24 +34,34 @@ final class SpeechEndTests: XCTestCase {
         XCTAssertEqual(whisper.tail(afterRelease: at(2000)), SpeechEnd.tail)
     }
 
+    /// The shortcut's own keys can be louder than a soft voice.
+    func testALoudClickDoesNotTurnASoftVoiceIntoSilence() {
+        let clicks = [0.95, 0.95]
+        let end = stride(from: 0, through: 1000, by: 50).enumerated().reduce(SpeechEnd()) { result, sound in
+            result.hearing(sound.offset < clicks.count ? clicks[sound.offset] : 0.4, at: at(sound.element))
+        }
+        XCTAssertEqual(end.tail(afterRelease: at(1000)), SpeechEnd.tail)
+        XCTAssertEqual(end.reading(at: at(1010)).settlesAt, at(1800))
+    }
+
     func testTextSettlesOnceTheLastSoundHadTimeToBecomeText() {
         let end = heard(voiceUntil: 1000, release: 1200).reading(at: at(1250))
-        XCTAssertEqual(end.settlesAt, at(1600))
+        XCTAssertEqual(end.settlesAt, at(1800))
     }
 
     func testTextThatIsStillChangingDoesNotSettle() {
-        let end = heard(voiceUntil: 1000, release: 1200).reading(at: at(1250)).reading(at: at(1550))
-        XCTAssertEqual(end.settlesAt, at(1850))
+        let end = heard(voiceUntil: 1000, release: 1200).reading(at: at(1250)).reading(at: at(1700))
+        XCTAssertEqual(end.settlesAt, at(2000))
     }
 
     func testASoundWithoutTextAfterItGetsMoreTime() {
         let end = heard(voiceUntil: 1000, release: 1200).reading(at: at(900))
-        XCTAssertEqual(end.settlesAt, at(2000), "The last word may still be on its way")
+        XCTAssertEqual(end.settlesAt, at(2200), "The last word may still be on its way")
     }
 
     func testMoreVoiceMovesTheEnd() {
         let end = heard(voiceUntil: 1000, release: 1200).reading(at: at(1250))
-        XCTAssertEqual(end.hearing(0.7, at: at(1300)).settlesAt, at(2300))
+        XCTAssertEqual(end.hearing(0.7, at: at(1300)).settlesAt, at(2500))
         XCTAssertEqual(end.hearing(0.05, at: at(1300)).settlesAt, end.settlesAt)
     }
 }
