@@ -38,6 +38,8 @@ actor ToldElements {
 
     /// The newest last.
     private var kept: [Kept] = []
+    /// What Claude got last.
+    private var last: ElementList?
     /// The last list with each element.
     private var told: [ElementID: Told] = [:]
     /// Read since, without Claude knowing. The reader has taken its names for the right ones.
@@ -46,7 +48,7 @@ actor ToldElements {
     private var news = 0
 
     func forget() {
-        (told, kept, unseen) = ([:], [], nil)
+        (told, last, kept, unseen) = ([:], nil, [], nil)
         news += 1
     }
 
@@ -62,7 +64,7 @@ actor ToldElements {
         // In a new task the numbers start again. Else the earlier ones stay, but without their pictures, which are large.
         let earlier = known?.isNew == true ? [:] : told.mapValues { Told(list: $0.list, looks: []) }
         told = earlier.merging(list.elements.map { ($0.id, new) }) { $1 }
-        (kept, unseen) = ([], nil)
+        (last, kept, unseen) = (list, [], nil)
         news += 1
     }
 
@@ -70,6 +72,17 @@ actor ToldElements {
     func wasRenamed(_ id: ElementID) -> Bool {
         guard let before = told[id]?.list.element(id), let now = unseen?.element(id) else { return false }
         return !ElementTrack.isLike(before, now)
+    }
+
+    /// Whether there is another control now where Claude saw one of its list. No if either has no name or may change it. Numbers
+    /// do not count, because many names count something or show a time.
+    func isReplaced(at point: CGPoint, by now: ActionContext) -> Bool {
+        let there = last?.elements.filter { $0.frame.contains(point) }.min { $0.frame.size.area < $1.frame.size.area }
+        guard let there, there.kind.isNamedForGood, !there.name.isEmpty, let kind = now.kind, !now.name.isEmpty else {
+            return false
+        }
+        let words = { (name: String) in name.filter { !$0.isNumber } }
+        return kind != there.kind || words(now.name) != words(there.name)
     }
 
     /// Whether the element the reader has found at that place is the one Claude was told about. True if nothing speaks against
@@ -116,4 +129,8 @@ private extension ElementList {
     func hasTwin(of thing: ScreenElement) -> Bool {
         thing.name.isEmpty || elements.contains { $0.id != thing.id && $0.kind == thing.kind && $0.name == thing.name }
     }
+}
+
+private extension CGSize {
+    var area: Double { width * height }
 }

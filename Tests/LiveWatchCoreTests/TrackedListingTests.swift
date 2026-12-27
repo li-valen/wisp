@@ -66,6 +66,36 @@ final class TrackedListingTests: XCTestCase {
         XCTAssertEqual(asked, "aim \(click)", "no such picture")
     }
 
+    /// A dialog comes up while Claude writes, and one of its buttons lies where Claude points.
+    func testAnotherControlInItsPlaceIsNotClicked() async throws {
+        // Pixel 120, 90 is at 280, 185 on the desktop. The row is around the button.
+        let list = ElementList(app: nil, elements: [
+            ScreenElement(id: ElementID(1), kind: .row, name: "Mail", frame: CGRect(x: 110, y: 160, width: 400, height: 60)),
+            ScreenElement(id: ElementID(2), kind: .button, name: "Save (2)", frame: CGRect(x: 250, y: 170, width: 80, height: 30)),
+        ])
+        let click = HandCommand.click(pixel(120, 90))
+        let (before, covered) = (page(scrolledBy: 0), GrayImage.speckled(seed: 8))
+        for (kind, name, now, isRefused) in [
+            (ElementKind.button, "Restart", covered, true), (.link, "Save (2)", covered, true),
+            (.button, "Save (3)", covered, false), (.button, "", covered, false), (nil, "Restart", covered, false),
+            (.button, "Restart", before, false),
+        ] {
+            let feed = FakeFeed(displays: [display])
+            feed.show(before, on: display, at: start)
+            let reader = FakeListing(log: log, list: list, context: ActionContext(kind: kind, name: name))
+            let listing = TrackedListing(listing: reader, sent: FakeSentPictures([whole(before)]), frames: feed)
+            _ = try await listing.read()
+            feed.show(now, on: display, at: start)
+            do {
+                _ = try await listing.aim(click, on: [display.numbered(1)])
+                XCTAssertFalse(isRefused, name)
+            } catch {
+                XCTAssertEqual(error as? HandsFailure, .gone)
+                XCTAssertTrue(isRefused, name)
+            }
+        }
+    }
+
     func testAPixelOfAPartIsAlwaysRewritten() async throws {
         let area = PixelRect(x: 40, y: 60, width: 200, height: 120)
         let sent = [whole(page(scrolledBy: 0)), try part(area, of: page(scrolledBy: 0), number: 3)]

@@ -95,7 +95,7 @@ enum ElementTrack {
     }
 }
 
-private extension ElementKind {
+extension ElementKind {
     /// Not those that are called by what they hold or by a placeholder, which goes away with the first letter. Much like in
     /// HANDS.md's reader.
     var isNamedForGood: Bool {
