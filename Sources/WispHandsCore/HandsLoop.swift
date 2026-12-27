@@ -9,7 +9,7 @@ public final class HandsLoop {
     private let mark: StepMark
     private let prepare: @Sendable () -> Void
     private var current: HandsTask?
-    private var ahead: EarlyList?
+    private var ahead: (list: EarlyList, since: ContinuousClock.Instant)?
 
     public init(
         brain: any HandsBrain, pictures: any PictureTaking, listing: any ElementListing, hands: any HandsActing,
@@ -48,19 +48,34 @@ public final class HandsLoop {
     /// Reads the list of the front window ahead of time. Call it when the user finishes asking, together with taking the
     /// pictures: both then show the same moment. The question never waits for it. If it is not here by then, Claude does without, and
     /// gets one with the next turn. Stops a task that is still running. Nothing has to be undone if no question comes of it.
-    public func lookAhead() {
+    @discardableResult
+    public func lookAhead() -> EarlyList {
+        let list = peek()
+        use(list)
+        return list
+    }
+
+    /// The same for a question that may never be asked. It counts once `use(_:)` gets it.
+    public func peek() -> EarlyList {
         let earlier = current
         earlier?.stop.halt(.app)
         let listing = parts.listing
-        ahead = EarlyList {
+        return EarlyList {
             await earlier?.isOver()
-            await listing.begin()
-            return try await listing.read()
+            return try await listing.preview(isNew: true)
         }
     }
 
+    /// The next question is about this list.
+    public func use(_ list: EarlyList) { ahead = (list, .now) }
+
     /// The pictures that go with the list of `lookAhead` are of these screens. Then it can be written for Claude ahead of time, too.
-    public func expect(_ screens: [ScreenFrame]) { ahead?.screens = screens }
+    public func expect(_ screens: [ScreenFrame]) { ahead?.list.screens = screens }
+
+    /// What Claude would get for the first turn, if `run` were called now with this list. Changes nothing.
+    public static func firstTurn(_ request: String, pictures: [HandsPicture], list: EarlyList?) -> HandsTurn {
+        HandsTurn(number: 1, request: request, look: list?.look(with: pictures) ?? .withoutList(pictures))
+    }
 
     /// `pictures` are of every screen, taken when the user finished asking. A task that is still running is stopped first.
     /// Throws what went wrong with the connection, the pictures or the permissions, and `CancellationError` if the caller
@@ -89,7 +104,7 @@ public final class HandsLoop {
     /// The list of `lookAhead`, once, and only if it belongs to this question.
     private func takeAhead() -> EarlyList? {
         defer { ahead = nil }
-        return ahead.flatMap { $0.start.duration(to: .now) <= limits.lookAge ? $0 : nil }
+        return ahead.flatMap { $0.since.duration(to: .now) <= limits.lookAge ? $0.list : nil }
     }
 
     /// Once this returns, nothing is held down and nothing more is posted. Without a task it does nothing.

@@ -100,16 +100,16 @@ final class HandsTask {
     // MARK: - Looking
 
     private func firstLook(_ pictures: [HandsPicture], _ early: EarlyList?) async throws -> ScreenLook {
-        let screens = pictures.map(\.screen)
-        guard canAct else { return ScreenLook(pictures: pictures, screens: screens, list: .nothing) }
+        guard canAct else { return .withoutList(pictures) }
         if let early {
+            let look = early.look(with: pictures)
+            // What is not here yet has no numbers that Claude could use, and those of the last task are over.
             if early.list == nil { runner.expect(early) }
-            var look = ScreenLook(pictures: pictures, screens: screens, list: early.list ?? .nothing)
-            look.written = early.written(on: screens)
+            if early.list == nil { await parts.listing.begin() } else { await parts.listing.adopt(look.list) }
             return look
         }
         await parts.listing.begin()
-        return ScreenLook(pictures: pictures, screens: screens, list: try await parts.listing.read())
+        return ScreenLook(pictures: pictures, screens: pictures.map(\.screen), list: try await parts.listing.read())
     }
 
     /// Takes only the pictures of the screens in use: each one costs time and tokens. The first one is taken together with the

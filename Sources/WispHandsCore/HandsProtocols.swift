@@ -22,10 +22,15 @@ public protocol ElementListing: Sendable {
     func begin() async
     /// The front window, within `ListLimits`. An app that cannot be read gives an empty list, not an error.
     func read() async throws -> ElementList
+    /// Like `read()`, but the numbers go on meaning what they did until `adopt(_:)` gets the list. So it can be called while
+    /// steps still run, and for a question that may never be asked. `isNew`: for another question, which starts at 1 again.
+    func preview(isNew: Bool) async throws -> ElementList
+    /// Claude's next steps are about this list, so from now on numbers mean what they do in it, and `aim` compares with it.
+    func adopt(_ list: ElementList) async
     /// Finds where the command acts and what is there now. Throws `HandsFailure` when it must not or cannot run.
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim
     /// The app and window in front now. Nil when that is not known, and then nothing is compared with it. A listing that wraps
-    /// another one passes this and `judges` on.
+    /// another one passes this, `judges`, `preview` and `adopt` on.
     func inFront() async -> FrontApp?
     /// Whether the user is asked before risky steps. If not, `aim` leaves out what only that question needs.
     func judges(_ asksBeforeRisky: Bool) async
@@ -34,6 +39,12 @@ public protocol ElementListing: Sendable {
 extension ElementListing {
     public func inFront() async -> FrontApp? { nil }
     public func judges(_ asksBeforeRisky: Bool) async {}
+    // For stand-ins whose numbers never change.
+    public func preview(isNew: Bool) async throws -> ElementList {
+        if isNew { await begin() }
+        return try await read()
+    }
+    public func adopt(_ list: ElementList) async {}
 }
 
 /// Carries out one command. Posts only through the gate, and checks it before everything else it does.
@@ -59,7 +70,13 @@ public protocol ScreenSettling: Sendable {
     func begin() async
     /// Returns as soon as the screen is quiet after what was done last, and at the latest after `HandsTiming`'s limit.
     func settle(_ moment: SettleMoment) async throws
+    /// When the app in front last reported a change. Now, if it cannot be heard, so that no early look is trusted.
+    func lastChange() async -> ContinuousClock.Instant?
     func end() async
+}
+
+extension ScreenSettling {
+    public func lastChange() async -> ContinuousClock.Instant? { .now }
 }
 
 public enum SettleMoment: Equatable, Sendable {

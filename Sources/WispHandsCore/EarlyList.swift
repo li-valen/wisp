@@ -1,12 +1,11 @@
 /// The list of the front window, read ahead of time, together with the pictures. A question takes what is here by then and never waits
-/// for it: most questions need no step.
+/// for it: most questions need no step. What the numbers of any other list mean does not change with it, until a question is asked with it.
 @MainActor
-final class EarlyList {
-    let start = ContinuousClock.now
+public final class EarlyList {
     /// Nil until it was read.
     private(set) var list: ElementList? { didSet { write() } }
     /// Where the pictures of the question are. Known a little later than the list, or a little earlier.
-    var screens: [ScreenFrame]? { didSet { write() } }
+    public var screens: [ScreenFrame]? { didSet { write() } }
     private var written: WrittenList?
     private var reading: Task<Void, Never>?
 
@@ -15,6 +14,27 @@ final class EarlyList {
         reading = Task {
             do { list = try await read() } catch { list = .nothing }
         }
+    }
+
+    /// Returns once the list is here, or after this time. For an early request, which has the time, and to compare two lists.
+    public func isRead(within limit: Duration) async {
+        guard list == nil, let reading else { return }
+        let patience = Task { try await Task.sleep(for: limit) }
+        // Whichever ends first. The list itself goes on being read.
+        let done = Task {
+            await reading.value
+            patience.cancel()
+        }
+        _ = await patience.result
+        done.cancel()
+    }
+
+    /// The first look of a question with these pictures, as far as the list is here.
+    func look(with pictures: [HandsPicture]) -> ScreenLook {
+        let screens = pictures.map(\.screen)
+        var look = ScreenLook(pictures: pictures, screens: screens, list: list ?? .nothing)
+        look.written = written(on: screens)
+        return look
     }
 
     /// The app that was in front, for a step that has to know. By the time Claude wrote one, the list is mostly here.

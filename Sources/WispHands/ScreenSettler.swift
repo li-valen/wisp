@@ -37,6 +37,8 @@ public actor ScreenSettler: ScreenSettling {
         }
     }
 
+    public func lastChange() async -> ContinuousClock.Instant? { events.canHear() ? events.last : .now }
+
     public func end() {
         events.stop()
     }

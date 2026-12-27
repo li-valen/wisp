@@ -111,12 +111,29 @@ public struct ElementList: Equatable, Sendable {
     public let elements: [ScreenElement]
     /// Whether some were left out, for want of room or time.
     public let isCut: Bool
+    /// What the numbers in it stand for.
+    private(set) var memory = ListMemory()
 
     public init(app: FrontApp?, elements: [ScreenElement], isCut: Bool = false) {
         self.app = app
         self.elements = elements
         self.isCut = isCut
     }
+
+    func remembering(_ memory: some Sendable) -> ElementList {
+        var next = self
+        next.memory = ListMemory(memory)
+        return next
+    }
+}
+
+/// What the numbers in a list stand for. Only the reader that made the list can look inside. Lists are compared without it.
+struct ListMemory: Equatable, Sendable {
+    let value: (any Sendable)?
+
+    init(_ value: (any Sendable)? = nil) { self.value = value }
+
+    static func == (one: ListMemory, other: ListMemory) -> Bool { true }
 }
 
 public enum ListLimits {

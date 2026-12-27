@@ -49,19 +49,39 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     /// An app that does not answer, or no permission, gives a list without elements that says it is cut. The task ends with
     /// the reason at its first step, because the watcher needs the same permission.
     public func read() async throws -> ElementList {
+        let list = try await preview(isNew: !hasLooked)
+        remember(list)
+        return list
+    }
+
+    /// Reads without changing what the numbers mean. The list knows what its own stand for. Async like `judges`.
+    public func preview(isNew: Bool) async throws -> ElementList {
+        // Every call below can wait for the app, and the next step would wait behind them.
+        try Task.checkCancellation()
+        let before = isNew ? ElementMemory<Node>() : memory
         var app: FrontApp?
-        defer { hasLooked = true }
         do {
             app = try desktop.frontApp()
-            guard let app else { return ElementList(app: nil, elements: []) }
-            return try await list(app)
+            guard let app else { return ElementList(app: nil, elements: []).remembering(before) }
+            return try await list(app, isNew: isNew, after: before)
         } catch is AccessError {
-            return ElementList(app: app, elements: [], isCut: true)
+            return ElementList(app: app, elements: [], isCut: true).remembering(before)
         }
     }
 
-    private func list(_ app: FrontApp) async throws -> ElementList {
-        if hasLooked { try desktop.showPage() }
+    public func adopt(_ list: ElementList) async {
+        parents = nil
+        remember(list)
+    }
+
+    /// A list that this reader did not make changes nothing.
+    private func remember(_ list: ElementList) {
+        guard let next = list.memory.value as? ElementMemory<Node> else { return }
+        (memory, hasLooked) = (next, true)
+    }
+
+    private func list(_ app: FrontApp, isNew: Bool, after before: ElementMemory<Node>) async throws -> ElementList {
+        if !isNew { try desktop.showPage() }
         let window = try desktop.frontWindow()
         let end = now() + ListLimits.readTime
         var looks = looksForList(until: end)
@@ -73,10 +93,11 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
             walk = try self.walk(window, looks)
         }
         let kept = ElementWalk.listed(walk.found)
-        memory.notePersonalFields(in: walk.found, app: app.bundleID)
+        var next = before
+        next.notePersonalFields(in: walk.found, app: app.bundleID)
         let beside = try textsBeside(kept, looks)
-        let elements = kept.map { memory.number($0, beside: beside[$0.node]) }
-        return ElementList(app: app, elements: elements, isCut: walk.isCut || kept.count < walk.found.count)
+        let elements = kept.map { next.number($0, beside: beside[$0.node]) }
+        return ElementList(app: app, elements: elements, isCut: walk.isCut || kept.count < walk.found.count).remembering(next)
     }
 
     /// What stands beside the controls that have a namesake in the list. Rows and cells are what stands there themselves.

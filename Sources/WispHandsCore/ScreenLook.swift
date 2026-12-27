@@ -83,6 +83,10 @@ public struct ScreenLook: Sendable {
         self.screens = screens
         self.list = list
     }
+
+    static func withoutList(_ pictures: [HandsPicture]) -> ScreenLook {
+        ScreenLook(pictures: pictures, screens: pictures.map(\.screen), list: .nothing)
+    }
 }
 
 /// Where a command will act and what is there, read right before it runs.
