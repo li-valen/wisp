@@ -1,0 +1,118 @@
+import CoreGraphics
+
+/// Turns a diagram into geometry. A pure function of its input: any thread, and the result can be cached.
+///
+/// Rows share a math axis and columns a center. Arrows stop at the edges of labels, and labels touch nothing. While a
+/// diagram streams in, what is drawn stays where it is: the grid grows to the right and down, and only a label that needs
+/// more room than its column has moves the others.
+public enum DiagramLayout {
+    private static let attempts = 14
+    private static let firstExtra: CGFloat = 14
+    private static let extraGrowth: CGFloat = 1.3
+
+    public static func layout(_ diagram: Diagram, in size: CGSize, typesetter: any DiagramTypesetter) -> LaidOutDiagram {
+        let page = DiagramPage(size: size, title: diagram.title)
+        guard !page.area.isEmpty, !diagram.objects.isEmpty else {
+            return LaidOutDiagram(size: size, scale: 1, title: page.title, objects: [], arrows: [], faces: [], focusedID: diagram.focusedID)
+        }
+        let draft = best(of: DiagramDraft.Input(diagram, typesetter))
+        let content = draft.laidOut(size: size, title: page.title)
+        let bounds = content.contentBounds.union(CGRect(
+            x: -DiagramMetrics.leadingRoom, y: -DiagramMetrics.topRoom, width: DiagramMetrics.leadingRoom, height: DiagramMetrics.topRoom
+        ))
+        let zoom = min(1, page.area.width / bounds.width, page.area.height / bounds.height)
+        return content.moved(zoom: zoom, by: page.area.origin - bounds.origin * zoom)
+    }
+
+    /// Lays out until everything is clear, with more room each time between the objects of the arrows that were not.
+    private static func best(of input: DiagramDraft.Input) -> DiagramDraft {
+        let none = DiagramSpacing.Extra(
+            rows: Array(repeating: 0, count: max(0, input.grid.rows - 1)), cols: Array(repeating: 0, count: max(0, input.grid.cols - 1))
+        )
+        var (extra, amount) = (none, firstExtra)
+        var best = DiagramDraft(input, extra: extra)
+        var last = best
+        for _ in 1 ..< attempts where !best.crowded.isEmpty {
+            extra = widened(extra, for: last.crowded, in: input.grid, by: amount)
+            amount *= extraGrowth
+            last = DiagramDraft(input, extra: extra)
+            if last.crowded.count < best.crowded.count { best = last }
+        }
+        return best
+    }
+
+    private static func widened(
+        _ extra: DiagramSpacing.Extra, for crowded: [DiagramLink], in grid: DiagramCells, by amount: CGFloat
+    ) -> DiagramSpacing.Extra {
+        /// The gaps between two tracks, or those around a single one.
+        func gaps(_ a: Int, _ b: Int) -> Set<Int> { a == b ? [a - 1, a] : Set(min(a, b) ..< max(a, b)) }
+        let ends = crowded.map { (grid.cells[$0.from], grid.cells[$0.to]) }
+        let rows = ends.reduce(into: Set<Int>()) { $0.formUnion(gaps($1.0.row, $1.1.row)) }
+        let cols = ends.reduce(into: Set<Int>()) { $0.formUnion(gaps($1.0.col, $1.1.col)) }
+        return DiagramSpacing.Extra(
+            rows: extra.rows.enumerated().map { $1 + (rows.contains($0) ? amount : 0) },
+            cols: extra.cols.enumerated().map { $1 + (cols.contains($0) ? amount : 0) }
+        )
+    }
+}
+
+/// One attempt at a layout, at scale 1 with the left edge of the first column and the top of the first row at zero.
+struct DiagramDraft {
+    /// What stays the same between attempts.
+    struct Input {
+        let diagram: Diagram
+        let grid: DiagramCells
+        let sizes: [DiagramLabelSize]
+        let links: [DiagramLink]
+
+        init(_ diagram: Diagram, _ typesetter: any DiagramTypesetter) {
+            self.diagram = diagram
+            grid = DiagramCells(diagram.objects)
+            sizes = diagram.objects.map { typesetter.safeSize($0.latex, as: .object) }
+            links = DiagramLinker(diagram: diagram, cells: grid.cells, typesetter: typesetter).links()
+        }
+    }
+
+    private let input: Input
+    private let boxes: [CGRect]
+    private let middles: [CGPoint]
+    private let routed: [DiagramRouter.Routed]
+    private let labels: [DiagramLabeler.Placed]
+    private let obstacles: [DiagramObstacle]
+
+    init(_ input: Input, extra: DiagramSpacing.Extra) {
+        self.input = input
+        middles = DiagramSpacing(grid: input.grid, sizes: input.sizes, links: input.links, extra: extra).middles()
+        boxes = zip(middles, input.sizes).map { middle, size in
+            CGRect(x: middle.x - size.width / 2, y: middle.y - size.ascent, width: size.width, height: size.height)
+        }
+        routed = DiagramRouter(cells: input.grid.cells, middles: middles, boxes: boxes, links: input.links).routes()
+        let labeler = DiagramLabeler(routed: routed, boxes: boxes)
+        labels = labeler.placed()
+        obstacles = labeler.obstacles
+    }
+
+    /// The links whose arrow or label has no clear place.
+    var crowded: [DiagramLink] { zip(routed, labels).filter { !$0.isClear || !$1.isClear }.map(\.0.link) }
+
+    func laidOut(size: CGSize, title: LaidOutDiagram.Label?) -> LaidOutDiagram {
+        let cuts = DiagramCrossings(routed: routed, cells: input.grid.cells).cuts()
+        let faces = DiagramFacer(
+            faces: input.diagram.drawableFaces, objects: input.diagram.objects, routed: routed, middles: middles, obstacles: obstacles,
+            boxes: boxes + labels.compactMap(\.label)
+        ).laidOut()
+        return LaidOutDiagram(
+            size: size, scale: 1, title: title,
+            objects: zip(input.diagram.objects, boxes).map { LaidOutDiagram.Object(id: $0.id, latex: $0.latex, frame: $1) },
+            arrows: routed.indices.map { index in
+                let map = routed[index].link.map
+                return LaidOutDiagram.Arrow(
+                    id: map.id, kind: map.kind, route: routed[index].route,
+                    label: labels[index].label.map { LaidOutDiagram.Label(latex: map.latex, frame: $0) },
+                    tilde: labels[index].tilde, cuts: cuts[index]
+                )
+            },
+            faces: faces, focusedID: input.diagram.focusedID
+        )
+    }
+}
