@@ -44,6 +44,7 @@ struct ConversationSection: View {
 
     private var height: CGFloat { Cut.height(for: text.height) }
     private var hasMore: Bool { text.maxY > height + 1 }
+    private var hasEarlier: Bool { text.minY < -1 }
 
     private var answer: some View {
         ScrollViewReader { scroller in
@@ -73,8 +74,10 @@ struct ConversationSection: View {
         .accessibilityHidden(true)
     }
 
+    /// Fades the text out at each end where it goes on.
     private var fade: some View {
         VStack(spacing: 0) {
+            LinearGradient(colors: [hasEarlier ? .clear : .black, .black], startPoint: .top, endPoint: .bottom).frame(height: Cut.fade)
             Color.black
             LinearGradient(colors: [.black, hasMore ? .clear : .black], startPoint: .top, endPoint: .bottom).frame(height: Cut.fade)
         }
