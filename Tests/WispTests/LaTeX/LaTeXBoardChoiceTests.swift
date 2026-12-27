@@ -205,7 +205,7 @@ final class LaTeXBoardChoiceTests: LaTeXTestCase {
 
     func testOnlyABoardWithMathHasTheButton() throws {
         let app = try app()
-        for (stream, hasMath) in [(Self.derivation, true), (Self.diagram, true), (Self.flow, false)] {
+        for (stream, hasMath) in [(Self.derivation, true), (Self.diagram, true), (Self.flow, false), (ShelfFixture.plane, false)] {
             open(stream, on: app)
             XCTAssertEqual(try XCTUnwrap(app.drawings.boards.last).board.latexKind != nil, hasMath, stream)
         }

@@ -118,7 +118,7 @@ final class BoardShelfTests: XCTestCase {
     /// The limit holds for a release build: `swift test -c release -Xswiftc -enable-testing --filter BoardShelfTests`.
     func testFiveHundredBoardsAreReadAndSearchedInNoTime() async throws {
         let files = ShelfFiles(folder: folder)
-        for index in 0 ..< 500 { try files.write(ShelfFixture.entry(ShelfFixture.all[index % 4].1, age: Double(index))) }
+        for index in 0 ..< 500 { try files.write(ShelfFixture.entry(ShelfFixture.all[index % ShelfFixture.all.count].1, age: Double(index))) }
         var best = Duration.seconds(100)
         for _ in 0 ..< 5 {
             let (time, found) = try measured {
@@ -126,7 +126,7 @@ final class BoardShelfTests: XCTestCase {
                 return (entries.count, entries.filter { $0.matches("kernel basis") }.count)
             }
             XCTAssertEqual(found.0, 500)
-            XCTAssertEqual(found.1, 125)
+            XCTAssertEqual(found.1, 500 / ShelfFixture.all.count)
             best = min(best, time)
         }
         print("500 boards read and searched in \(best)")

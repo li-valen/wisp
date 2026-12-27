@@ -20,6 +20,8 @@ final class BoardLinesTests: XCTestCase {
         for (name, text) in ShelfFixture.all { try survives(text, name) }
         try survives(ShelfFixture.tree, "tree")
         try survives("@board compare \"A or B\"\n@col \"A\"\n@item \"Fast\"\n@item \"Loud\"\n@col \"B\"\n@item \"Slow\"\n", "compare")
+        try survives("@board plane \"By name\"\n@vector 3 1 \"my v\"\n@matrix -1/3 0.25 2 0\n@focus \"my v\"\n", "plane with a name of two words")
+        try survives("@matrix 0 1 1 0\n", "a plane without a title")
         try survives("@board timeline \"Space\"\n@node a \"1957: Sputnik\"\n@node b \"1969: Moon\" result\n", "timeline")
         try survives("@board cycle \"Water\"\n@node a \"Rain\"\n@node b \"Sea\"\n@node c \"Cloud\"\n@edge a b\n@edge b c\n@edge c a\n", "cycle")
         try survives("@board diagram \"Bent\"\n@obj a 0 0 \"A\"\n@obj b 0 2 \"B\"\n@map a b \"f\" epi right bend 2\n@map a b \"\"\n@map a a \"g\"\n@focus b\n", "bent")
@@ -39,7 +41,8 @@ final class BoardLinesTests: XCTestCase {
         for text in [
             "@board flow \"Mixed\"\n@node a \"One\"\n@node b \"Two\"\n@edge a b\n@math \"x = 1\"\n@focus b\n",
             "@board flow \"Only math\"\n@math \"x = 1\" \"so\"\n", "@board math \"Odd\"\n@node a \"One\"\n@math \"x = 1\"\n@math \"y = 2\"\n@focus 1\n",
-            "@board math \"No math\"\n@node a \"One\"\n",
+            "@board math \"No math\"\n@node a \"One\"\n", "@board flow \"Plane\"\n@node a \"One\"\n@matrix 1 1 0 1\n@focus a\n",
+            "@board plane \"Both\"\n@node a \"One\"\n@matrix 1 1 0 1\n@focus area\n",
         ] {
             let board = ShelfFixture.board(text)
             let again = ShelfFixture.entry(text).board
@@ -50,7 +53,7 @@ final class BoardLinesTests: XCTestCase {
 
     func testTheTitleIsReadableAndTheKindIsWhatIsSeen() {
         XCTAssertEqual(ShelfFixture.entry(ShelfFixture.diagram).title, "Kill the kernel K first")
-        XCTAssertEqual(ShelfFixture.all.map { ShelfFixture.entry($0.1).kind }, ["flow", "chart", "math", "diagram"])
+        XCTAssertEqual(ShelfFixture.all.map { ShelfFixture.entry($0.1).kind }, ["flow", "chart", "math", "diagram", "plane"])
     }
 
     func testLinesThatAreNoBoardGiveNothing() {

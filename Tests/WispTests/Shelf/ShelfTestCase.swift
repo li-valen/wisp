@@ -60,7 +60,15 @@ enum ShelfFixture {
     @edge v u
 
     """
-    static let all = [("flow", flow), ("chart", chart), ("math", math), ("diagram", diagram)]
+    static let plane = """
+    @board plane "A shear"
+    @vector 1/2 1.5 "v"
+    @vector -1 1
+    @matrix 1 1 0 1
+    @focus eigen
+
+    """
+    static let all = [("flow", flow), ("chart", chart), ("math", math), ("diagram", diagram), ("plane", plane)]
 
     static func board(_ text: String) -> LiveBoard {
         var splitter = AnswerSplitter()
