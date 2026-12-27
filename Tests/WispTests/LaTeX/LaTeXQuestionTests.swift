@@ -116,14 +116,27 @@ final class LaTeXQuestionTests: LaTeXTestCase {
         await app.shutdown()
     }
 
-    /// The second board has the title of the first one, so it takes its place.
-    func testAskingTwiceCopiesTheSecondFormula() async throws {
+    /// Whoever collects formulas from a page keeps all of them, whatever Claude calls them.
+    func testAskingTwiceCopiesTheSecondFormulaAndKeepsTheFirst() async throws {
         let app = try app()
         StubAPI.answer = Self.fromScreen
         try await ask(app, "Give me the LaTeX for this")
+        let first = try XCTUnwrap(app.drawings.boards.first)
+        app.drawings.togglePin(first.id)
         StubAPI.answer = ["@board math \"LaTeX\"\n@math \"x^2\""]
         try await ask(app, "Give me the LaTeX for this")
         XCTAssertEqual(pasted, "x^2")
+        XCTAssertEqual(app.drawings.boards.map { $0.board.math.lines.map(\.latex) }, [first.board.math.lines.map(\.latex), ["x^2"]])
+        XCTAssertEqual(app.shelf.entries.count, 2, "Both are on the shelf")
+        app.drawings.togglePin(first.id)
+        StubAPI.answer = ["@board math \"LaTeX\"\n@math \"x^3\""]
+        try await ask(app, "Give me the LaTeX for this")
+        XCTAssertEqual(app.drawings.boards.count, 3, "Also without a pin")
+        try await ask(app, "Copy all the boards as LaTeX")
+        XCTAssertEqual(pasted?.components(separatedBy: "\n\n").count, 3)
+        XCTAssertEqual(StubAPI.questions.count, 3)
+        app.drawings.boards.dropFirst().forEach { app.drawings.close($0.id) }
+        XCTAssertTrue(pasteboard.setString("x^2", forType: .string))
         // Lines that Claude adds to an open board are no answer to this.
         StubAPI.answer = ["@math \"y = 1\"\nDone."]
         try await ask(app, "Give me the LaTeX for this")
@@ -182,6 +195,30 @@ final class LaTeXQuestionTests: LaTeXTestCase {
         await app.shutdown()
     }
 
+    // MARK: With the sound off
+
+    /// Whoever cannot hear it would paste something old. Claude still never learns to say it.
+    func testWhatCameOfACopyIsShownToo() async throws {
+        let app = try app()
+        open("@board math \"D\"\n@math \"a = \\frac{b}{\"", on: app)
+        try await ask(app, "Copy that as LaTeX")
+        XCTAssertEqual(app.notice, "Line 1 looks wrong, so nothing was copied.")
+        XCTAssertEqual(app.lastReply, "")
+        StubAPI.answer = Self.fromScreen
+        try await ask(app, "Give me the LaTeX for this")
+        XCTAssertEqual(app.notice, "It's on your clipboard.")
+        XCTAssertFalse(app.lastReply.contains("clipboard"))
+        app.beginListening()
+        app.abandonListening()
+        XCTAssertNotNil(app.notice, "A quick tap changes nothing")
+        StubAPI.answer = ["They did."]
+        app.ask("Who won?")
+        XCTAssertNil(app.notice, "Something else is going on now")
+        try await eventually("it was answered") { app.phase == .idle }
+        XCTAssertNil(app.notice)
+        await app.shutdown()
+    }
+
     // MARK: Safety
 
     func testNoOtherQuestionTouchesTheClipboard() async throws {
@@ -201,9 +238,11 @@ final class LaTeXQuestionTests: LaTeXTestCase {
         XCTAssertNil(LaTeXNote.text(for: "What is this?"))
         XCTAssertFalse(VoicePrompt.system(isDrawing: true).contains("LaTeX of the formula"))
         XCTAssertFalse(VoicePrompt.system(isDrawing: true).contains("clipboard"))
-        for line in LaTeXNote.rules.matches(of: #/@board \w+ "LaTeX"/#) {
+        let lines = LaTeXNote.rules.matches(of: #/@board \w+ "title"/#)
+        XCTAssertEqual(lines.count, 2)
+        for line in lines {
             var splitter = AnswerSplitter()
-            guard case .math(.board(_, title: "LaTeX"))? = (splitter.feed(String(line.output)) + splitter.finish()).first else {
+            guard case .math(.board(_, title: "title"))? = (splitter.feed(String(line.output)) + splitter.finish()).first else {
                 return XCTFail("The note teaches a line that cannot be read")
             }
         }

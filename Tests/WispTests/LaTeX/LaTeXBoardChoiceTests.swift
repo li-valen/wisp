@@ -120,6 +120,30 @@ final class LaTeXBoardChoiceTests: LaTeXTestCase {
         await app.shutdown()
     }
 
+    /// Another board must not be copied in place of the one that is meant, and what was on the clipboard must not go for nothing.
+    func testABoardWithoutMathUnderThePointerIsNotSwappedForAnotherOne() async throws {
+        let app = try app()
+        for stream in [Self.derivation, Self.flow, ShelfFixture.plane] { open(stream, on: app) }
+        let (flow, plane) = (app.drawings.boards[1].frame, app.drawings.boards[2].frame)
+        for (frame, words) in [(flow, "There is no math on this board."), (plane, "A moving plane has no LaTeX form.")] {
+            pointer = CGPoint(x: frame.midX, y: frame.midY)
+            for question in ["Copy this board as LaTeX", "Copy that as LaTeX", "Give me the LaTeX for this"] {
+                let said = try await copy(app, question)
+                XCTAssertTrue(said.hasPrefix(words), "\(question): \(said)")
+                XCTAssertEqual(pasted, Self.before, question)
+            }
+        }
+        pointer = CGPoint(x: flow.midX, y: flow.midY)
+        let diagram = try await copy(app, "Copy this diagram as LaTeX")
+        XCTAssertEqual(diagram, "There is no math on this board.", "Boxes and arrows are a diagram, too")
+        for question in ["Copy the derivation as LaTeX", "Copy both boards as LaTeX"] {
+            pasteboard.clearContents()
+            _ = try await copy(app, question)
+            XCTAssertEqual(pasted, Self.copied, "\(question): this names it")
+        }
+        await app.shutdown()
+    }
+
     /// By the time that the words are recognized, the hand may be somewhere else.
     func testThePointerCountsWhereItWasWhenTheKeysWereLetGo() async throws {
         let app = try app(hearing: SpokenScript(timedWords: [
@@ -169,10 +193,16 @@ final class LaTeXBoardChoiceTests: LaTeXTestCase {
             app.drawings.forget()
             try await ask(app, question)
             XCTAssertEqual(try asked(), question)
-            XCTAssertEqual(heard.all.last, "That is it.")
+            XCTAssertEqual(heard.all.suffix(2).joined(separator: " "), "That is it. For the LaTeX of it, say: copy that as LaTeX.")
+            XCTAssertFalse(app.lastReply.contains("LaTeX"), "Claude must not learn to say that")
             XCTAssertEqual(pasted, Self.before, question)
         }
+        StubAPI.answer = ["It is two."]
+        try await ask(app, "Give me the answer to this in LaTeX")
+        XCTAssertEqual(heard.all.last, "It is two.", "There is nothing to copy")
         // With a proof on the board, that one is meant.
+        app.drawings.forget()
+        open("@board math \"Solution\"\n@math \"x = 2\" \"divide by 3\"", on: app)
         _ = try await copy(app, "Give me the proof in LaTeX")
         XCTAssertEqual(pasted, "x = 2")
         await app.shutdown()

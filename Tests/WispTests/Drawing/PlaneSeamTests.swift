@@ -35,6 +35,45 @@ final class PlaneSeamTests: LaTeXTestCase {
         await app.shutdown()
     }
 
+    /// A shear and a rotation side by side. The rotation was shown last.
+    func testThePlaneThatIsPointedAtOrCircledIsPlayed() async throws {
+        let app = try app()
+        open(ShelfFixture.plane, on: app)
+        open("@board plane \"A turn\"\n@matrix 0 -1 1 0", on: app)
+        let (shear, turn) = (app.drawings.boards[0], app.drawings.boards[1])
+        XCTAssertEqual(app.drawings.shownPlane, turn.id)
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Play that again", board: shear)), .done)
+        XCTAssertEqual(app.drawings.boards.map(\.laidOut), [shear.laidOut.replayed, turn.laidOut])
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Again")), .done)
+        XCTAssertEqual(app.drawings.boards[0].laidOut, shear.laidOut.replayed?.replayed, "That one is meant from then on")
+        app.drawings.playAgain(turn.id)  // a click on its paper
+        XCTAssertEqual(app.drawings.shownPlane, turn.id)
+        // After a question that Wisp only answered with words, the pointer still says which one.
+        app.drawings.lookAway()
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Play it again")))
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Play it again", board: turn)), .done)
+        await app.shutdown()
+    }
+
+    func testSomethingCircledOnTheScreenIsNotThePlane() async throws {
+        let app = try app()
+        open(ShelfFixture.plane, on: app)
+        let before = app.drawings.boards
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Show me that again", isAboutScreen: true)))
+        XCTAssertEqual(app.drawings.boards, before)
+        await app.shutdown()
+    }
+
+    /// The motion is over before anybody looks, so it is offered again.
+    func testAPlaneHasAButtonToPlayItAgain() throws {
+        let app = try app()
+        for stream in [ShelfFixture.plane, Self.derivation, Self.flow] { open(stream, on: app) }
+        let widths = app.drawings.boards.map { BoardCard(laidOut: $0.laidOut, paper: $0.paper, isPinned: false, hasLaTeX: $0.board.latexKind != nil).buttonsWidth }
+        let step = BoardButtons.button.width + BoardButtons.gap
+        XCTAssertEqual(widths, [widths[2] + step, widths[2] + step, widths[2]])
+        XCTAssertGreaterThanOrEqual(BoardCard.size(for: .zero).width, widths[0], "There is room for it on a small sheet")
+    }
+
     func testAgainIsAQuestionAfterAnythingElseThatWispDid() async throws {
         let app = try app()
         app.shelf.onShow = { _ in }

@@ -98,12 +98,63 @@ final class ShelfModelTests: ShelfTestCase {
         XCTAssertEqual(model.deleted, "Deleted “\(entry.title)”.")
         model.undo()
         XCTAssertEqual(app.shelf.entries[1], entry)
+        XCTAssertNil(model.deleted)
         await app.shelf.settle()
         XCTAssertEqual(try files().count, 7)
         model.deleteAll()
         XCTAssertEqual(model.days, [])
         await app.shelf.settle()
         XCTAssertEqual(try files(), [])
+        await app.shutdown()
+    }
+
+    /// One that was deleted by mistake is often only noticed after the next one, or once the shelf was closed.
+    func testEveryDeletedSheetCanBePutBackUntilTheNextQuestion() async throws {
+        let (app, model) = try await model()
+        let all = app.shelf.entries
+        let (mistake, meant) = (all[1], all[4])
+        model.delete(mistake)
+        model.delete(meant)
+        XCTAssertEqual(model.deleted, "Deleted “\(meant.title)” and 1 more.")
+        let later = ShelfModel(state: app)
+        later.undo()
+        XCTAssertEqual(later.deleted, "Deleted “\(mistake.title)”.")
+        later.undo()
+        XCTAssertEqual(app.shelf.entries, all)
+        later.undo()
+        XCTAssertEqual(app.shelf.entries, all, "There is no more to put back")
+        await app.shelf.settle()
+        XCTAssertEqual(try files().count, all.count)
+
+        model.delete(mistake)
+        app.ask("Show my boards")
+        XCTAssertEqual(app.shelf.deletedBoards, [mistake], "That is no question")
+        try await ask(app, "Who won?", answer: "They did.")
+        XCTAssertEqual(app.shelf.deletedBoards, [], "Gone from memory, too")
+        model.delete(meant)
+        app.clearHistory()
+        XCTAssertEqual(app.shelf.deletedBoards, [])
+        await app.shutdown()
+    }
+
+    // MARK: Pictures
+
+    func testPicturesOutliveTheWindowAndOnlyAFewAreDrawnAtOnce() async throws {
+        let (app, model) = try await model()
+        let first = await model.pictures.picture(of: app.shelf.entries[0])
+        XCTAssertNotNil(first)
+        let again = ShelfModel(state: app, pictures: model.pictures)
+        XCTAssertIdentical(again.pictures.known(app.shelf.entries[0]), first, "Opening the shelf again draws nothing twice")
+        let entries = app.shelf.entries
+        let drawn = await withTaskGroup(of: Bool.self) { group in
+            for entry in entries { group.addTask { await model.pictures.picture(of: entry) != nil } }
+            return await group.reduce(into: 0) { $0 += $1 ? 1 : 0 }
+        }
+        XCTAssertEqual(drawn, entries.count, "Everyone gets a turn")
+        let cancelled = Task { await ShelfPictures(room: model.pictures.room).picture(of: entries[0]) }
+        cancelled.cancel()
+        let none = await cancelled.value
+        XCTAssertNil(none, "Nobody looks at it any more")
         await app.shutdown()
     }
 

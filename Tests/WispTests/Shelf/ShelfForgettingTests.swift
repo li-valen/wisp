@@ -1,3 +1,4 @@
+import SwiftUI
 import WispCanvas
 import WispCore
 import XCTest
@@ -42,6 +43,7 @@ final class ShelfForgettingTests: ShelfTestCase {
         let before = app.shelf.entries
         let warning = "Also deletes 1 board from this conversation and puts 1 older board back as it was. Pinned, copied and saved ones stay."
         XCTAssertEqual(app.shelf.forgettable.warning, warning)
+        XCTAssertEqual(app.shelf.forgettable.shortWarning, "Also deletes 1 board and puts 1 older board back.")
         app.isPanelOpen = true
         app.clearHistory()
         XCTAssertEqual(app.shelf.entries, [entry])
@@ -68,9 +70,79 @@ final class ShelfForgettingTests: ShelfTestCase {
             ForgottenBoards(deleted: Array(repeating: board, count: deleted), reverted: Array(repeating: board, count: reverted))
         }
         XCTAssertNil(forgotten(0, 0).warning)
+        XCTAssertNil(forgotten(0, 0).shortWarning)
+        XCTAssertEqual([forgotten(15, 0), forgotten(0, 2)].map(\.shortWarning), ["Also deletes 15 boards.", "Also puts 2 older boards back."])
         XCTAssertEqual(forgotten(15, 0).warning, "Also deletes 15 boards from this conversation. Pinned, copied and saved ones stay.")
         XCTAssertEqual(forgotten(0, 2).warning, "Also puts 2 older boards back as they were. Pinned, copied and saved ones stay.")
         XCTAssertEqual([forgotten(15, 0), forgotten(0, 2)].map(\.summary), ["15 boards deleted.", "2 older boards put back as they were."])
+    }
+
+    /// It stands in the panel after nearly every answer.
+    func testTheWarningIsOneLineInThePanel() {
+        let entry = ShelfFixture.entry(ShelfFixture.flow)
+        let shelf = BoardShelf()
+        func height(_ view: some View) -> CGFloat { NSHostingView(rootView: view.frame(width: PanelView.width - 36)).fittingSize.height }
+        let line = height(Text("Last answer").panelCaption())
+        XCTAssertEqual(height(ForgetWarning(shelf: shelf)), 0)
+        shelf.keep(entry)
+        XCTAssertEqual(height(ForgetWarning(shelf: shelf)), line, accuracy: 1)
+        let most = ForgottenBoards(deleted: Array(repeating: entry, count: 88), reverted: Array(repeating: entry, count: 88)).shortWarning ?? ""
+        XCTAssertEqual(height(Text(most).panelCaption()), line, accuracy: 1, "Nothing of it is cut off")
+    }
+
+    // MARK: What belongs to the conversation
+
+    /// Wisp runs for weeks. Boards of answers that it does not remember any more are not a part of what is forgotten.
+    func testOnlyBoardsOfRememberedAnswersAreForgotten() async throws {
+        let shelf = BoardShelf()
+        let old = ShelfFixture.entry(ShelfFixture.tree)
+        shelf.keep(old)
+        shelf.answerEnded()
+        let changed = ShelfFixture.entry(ShelfFixture.flow)
+        shelf.keep(changed)
+        for _ in 1 ..< Conversation.limit { shelf.answerEnded() }
+        XCTAssertEqual(shelf.forgettable.deleted.count, 2, "Ten answers are remembered")
+        // The next answer adds to the second one, and pushes the first answer out.
+        let more = ShelfEntry(id: changed.id, title: changed.title, kind: changed.kind, date: .now, isPinned: false, lines: changed.lines + ["@node z \"New\""])
+        shelf.keep(more)
+        shelf.answerEnded()
+        XCTAssertEqual(shelf.forgettable.deleted.map(\.id), [changed.id])
+        shelf.forgetConversation()
+        XCTAssertEqual(shelf.entries.map(\.id), [old.id])
+        // From then on it is like a board from another day.
+        shelf.keep(ShelfEntry(id: old.id, title: old.title, kind: old.kind, date: .now, isPinned: false, lines: old.lines + ["@node z \"New\""]))
+        XCTAssertEqual(shelf.forgettable.reverted.map(\.id), [old.id])
+        shelf.forgetConversation()
+        XCTAssertEqual(shelf.entries.map(\.lines), [old.lines])
+    }
+
+    func testABoardFromElevenAnswersAgoStays() async throws {
+        let app = try await app()
+        try await ask(app, "How?", answer: ShelfFixture.flow + "So.")
+        for number in 1 ... Conversation.limit { try await ask(app, "Question \(number)", answer: "Answer \(number).") }
+        try await ask(app, "And then?", answer: ShelfFixture.tree + "So.")
+        XCTAssertEqual(app.shelf.forgettable.deleted.map(\.kind), ["tree"])
+        app.clearHistory()
+        XCTAssertEqual(app.shelf.entries.map(\.kind), ["flow"])
+        await app.shutdown()
+    }
+
+    /// The panel says that pinned ones stay, and with keeping off there is no other copy of it.
+    func testAPinnedBoardStaysOpen() async throws {
+        for isKeeping in [true, false] {
+            let app = try await app()
+            app.defaults.set(isKeeping, forKey: Switch.boards.rawValue)
+            try await ask(app, "How?", answer: ShelfFixture.flow + "So.")
+            let pinned = try XCTUnwrap(app.drawings.boards.first)
+            app.drawings.togglePin(pinned.id)
+            try await ask(app, "And then?", answer: ShelfFixture.tree + "So.")
+            app.clearHistory()
+            XCTAssertEqual(app.drawings.boards.map(\.id), [pinned.id], "keeping: \(isKeeping)")
+            XCTAssertEqual(app.drawings.boards.first?.frame, pinned.frame)
+            XCTAssertFalse(app.hasMemory)
+            app.deleteAllBoards()
+            await app.shutdown()
+        }
     }
 
     func testAnOlderBoardThatWasDeletedStaysDeleted() async throws {

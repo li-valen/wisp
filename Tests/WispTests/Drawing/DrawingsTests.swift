@@ -163,6 +163,24 @@ final class DrawingsTests: XCTestCase {
         XCTAssertEqual(drawings.boards, [])
     }
 
+    /// The connection was down, the person stopped it before the first word, or the answer was refused.
+    func testWithDrawingOffAQuestionThatComesToNothingClosesNoBoard() {
+        answer("How?", Self.steps)
+        let before = drawings.boards
+        for isRefused in [false, true] {
+            _ = drawings.begin(question: "Who won the match yesterday?", on: TwoDisplays.pictures(), isDrawing: false)
+            XCTAssertEqual(drawings.boards, before, "There is no answer yet")
+            if isRefused { _ = drawings.words(in: "They ") }
+            XCTAssertEqual(drawings.boards.isEmpty, isRefused)
+            if isRefused { drawings.withdraw() } else { drawings.stop() }
+            XCTAssertEqual(drawings.boards, before)
+        }
+        _ = drawings.begin(question: "Who won the match yesterday?", on: TwoDisplays.pictures(), isDrawing: false)
+        drawings.togglePin(before[0].id)
+        _ = drawings.words(in: "They did.") + drawings.finish()
+        XCTAssertEqual(drawings.boards.map(\.id), before.map(\.id), "It was pinned while Claude thought")
+    }
+
     // MARK: Nothing changes its shape
 
     func testABoardKeepsItsSizeWhileItFillsAndWhenItIsDone() throws {
@@ -201,6 +219,35 @@ final class DrawingsTests: XCTestCase {
         XCTAssertEqual(drawings.boards[0].board, pinned.board)
         drawings.close(pinned.id)
         XCTAssertEqual(drawings.boards.map(\.board.title), ["Final", "Both"])
+    }
+
+    /// Claude likes to use a title again, such as "Row reduction".
+    func testAPinnedBoardIsNotDrawnOver() throws {
+        answer("How?", Self.steps)
+        let pinned = try XCTUnwrap(drawings.boards.first)
+        drawings.togglePin(pinned.id)
+        for _ in 1 ... 2 { answer("And how is the other one done?", "@board flow \"Steps\"\n@node x \"Load\"\nLike so.") }
+        XCTAssertEqual(drawings.boards.map { $0.board.ink.nodes.map(\.text) }, [["One", "Two"], ["Load"]], "Only the loose one is replaced")
+        XCTAssertEqual(drawings.boards[0].id, pinned.id)
+        XCTAssertFalse(drawings.boards[0].frame.intersects(drawings.boards[1].frame))
+        answer("Add a step to the pinned one", "@node c \"Three\"\nThere.")
+        XCTAssertEqual(drawings.boards.count, 2)
+    }
+
+    /// It is as large as the display, and it is not needed once the marks are gone.
+    func testWhatWasMadeOfThePicturesGoesWithTheMarks() async throws {
+        for text in ["Here.", "@circle 1 2 30 40\nHere."] {
+            _ = drawings.begin(question: "Where?", on: TwoDisplays.pictures(), isDrawing: true)
+            for _ in 0 ..< 200 where drawings.screens.contains(where: { $0.texture == nil }) { try await Task.sleep(for: .milliseconds(5)) }
+            XCTAssertTrue(drawings.screens.allSatisfy { $0.texture != nil })
+            _ = stream(text) + drawings.finish()
+            let isMarked = text.contains("circle")
+            XCTAssertEqual(drawings.screens.map { $0.texture != nil }, [isMarked, false], "Labels that are shown need it")
+            drawings.removeMarks()
+            XCTAssertEqual(drawings.screens.map { $0.texture != nil }, [false, false])
+        }
+        drawings.forget()
+        XCTAssertEqual(drawings.screens, [])
     }
 
     func testABoardThatWasClosedDoesNotComeBackWithTheRestOfTheAnswer() throws {

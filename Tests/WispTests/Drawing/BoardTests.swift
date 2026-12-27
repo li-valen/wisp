@@ -72,6 +72,13 @@ final class BoardTests: XCTestCase {
         XCTAssertFalse(BoardText.note(for: LiveBoard(ink: login)).contains("Also open"))
     }
 
+    /// "Save this board" is a click for the person, and Claude has to know which one.
+    func testClaudeHearsWhatTheButtonsAboveABoardDo() {
+        let note = BoardText.note(for: LiveBoard(ink: login))
+        for word in ["save it as a picture", "copy it", "LaTeX", "pin it", "close it"] { XCTAssertTrue(note.contains(word), word) }
+        XCTAssertLessThanOrEqual(BoardText.buttons.split(separator: " ").count, 30)
+    }
+
     // MARK: Placement
 
     private let laptop = Display(frame: CGRect(x: 0, y: 0, width: 1440, height: 900), visibleFrame: CGRect(x: 0, y: 60, width: 1440, height: 810))

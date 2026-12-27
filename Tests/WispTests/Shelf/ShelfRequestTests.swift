@@ -47,7 +47,36 @@ final class ShelfRequestTests: ShelfTestCase {
         await app.shutdown()
     }
 
+    /// Whoever says "reopen the tab" means the browser, whatever letters are on a board.
+    func testSomethingThatIsNotCalledABoardNeedsItsWholeWords() async throws {
+        let app = try await appWithBoards([flow("Looking up a name", "Ask the database"), flow("Kernels", "A mapping to zero"), flow("Rank and nullity")])
+        for (count, sentence) in ["Reopen the tab", "Bring back the app"].enumerated() {
+            try await ask(app, sentence, answer: "Press Command Shift T.")
+            XCTAssertEqual(StubAPI.questions.count, count + 1, sentence)
+        }
+        XCTAssertEqual(titles(app), [])
+        app.ask("Bring back rank nullity")
+        app.ask("Bring back the mapping")
+        app.ask("Bring back the data board")
+        XCTAssertEqual(titles(app), ["Rank and nullity", "Kernels", "Looking up a name"], "Letters are enough for a board")
+        XCTAssertEqual(StubAPI.questions.count, 2)
+        await app.shutdown()
+    }
+
     // MARK: The last one
+
+    /// The first board has the word on it, and the second one was closed.
+    func testReopeningItOpensWhatWasClosed() async throws {
+        let app = try await appWithBoards([flow("Kernels", "What is in it"), flow("Weather")])
+        try await ask(app, "Reopen it", answer: "I can't.")
+        XCTAssertEqual(StubAPI.questions.count, 1, "No board was closed, so it is something else")
+        app.ask("Bring back the weather board")
+        app.drawings.close(app.drawings.boards[0].id)
+        app.ask("Reopen it")
+        XCTAssertEqual(titles(app), ["Weather"])
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        await app.shutdown()
+    }
 
     func testAskingForAChartBringsAChart() async throws {
         let app = try await appWithBoards([ShelfFixture.math, ShelfFixture.chart, ShelfFixture.tree, flow("Steps")])

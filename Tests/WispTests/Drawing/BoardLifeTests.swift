@@ -141,6 +141,7 @@ final class BoardLifeTests: XCTestCase {
         drawings.togglePin(try board("B").id)
         ["E", "F"].forEach { open($0) }
         XCTAssertEqual(titles, ["B", "D", "E", "F"], "A pinned one does not count")
+        drawings.close(try board("B").id)
         drawings.forget()
         displays = TwoDisplays.all
         ["A", "B", "C", "D"].forEach { open($0) }
