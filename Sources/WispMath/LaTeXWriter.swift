@@ -149,7 +149,7 @@ struct LaTeXWriter {
         // Punctuation, as in LaTeX: close to the name of the map, with a clear space after it.
         "colon": #"\rule{0.11em}{0em}\mathord{:}\rule{0.33em}{0em}"#,
         // The bar of the font is heavier than the letters around it. This is as thick as any other rule.
-        "mid": #"\mathrel{\rule[-0.2em]{0.042em}{0.92em}}"#,
+        "mid": #"\mathrel{\rule{0.04em}{0em}\rule[-0.2em]{0.042em}{0.92em}\rule{0.08em}{0em}}"#,
     ]
 
     // MARK: Commands

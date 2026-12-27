@@ -10,8 +10,8 @@ struct MathPen {
     private static let headAngle: CGFloat = 0.47
     private static let ringWeight: CGFloat = 2.6
     /// The highlighter was put down a touch off the ring, by a quicker hand.
-    private static let washSlip = CGPoint(x: 2, y: 2.2)
-    private static let washWobble: CGFloat = 1.6
+    private static let washSlip = CGPoint(x: 1.3, y: 1.7)
+    private static let washWobble: CGFloat = 1.2
 
     /// Lines thin out more slowly than the drawing shrinks, or a dense one would turn gray.
     private var strength: CGFloat { max(0.72, scale.squareRoot()) }
@@ -33,8 +33,10 @@ struct MathPen {
         }
     }
 
-    /// How far the ring and the wash reach past the room they are given.
-    static let ringReach = ringWeight / 2 + washSlip.x
+    /// From the ink of a line to the ring around it.
+    static func lineRoom(em: CGFloat) -> CGSize { CGSize(width: max(10, em * 0.38), height: max(6, em * 0.26)) }
+    /// How far the ring and the highlight reach past that.
+    static let ringReach: CGFloat = ringWeight / 2 + washSlip.y
 
     /// The coral that the voice carries from one thing to the next: a highlighter behind it, and a ring around it. `ink` is
     /// where the formula has ink, and `frame` its place in the layout, which the two move with.

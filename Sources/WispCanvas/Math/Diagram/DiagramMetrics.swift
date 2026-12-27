@@ -32,11 +32,14 @@ enum DiagramMetrics {
     static let objectRoom: CGFloat = 13
     /// From an arrow to its own label.
     static let labelGap: CGFloat = 4
+    /// The same for the wave of an isomorphism, which belongs to its arrow.
+    static let signGap: CGFloat = 2.8
     /// From a label to anything else, and what is tried first so that labels do not crowd a crossing.
     static let clearance: CGFloat = 3.6
     static let comfort: CGFloat = 9
-    /// The same for the label of a connecting map, which passes the labels of all maps that it crosses.
-    static let connectingComfort: [CGFloat] = [26, 18, 12]
+    /// The label of a connecting map keeps this far from the maps that it crosses and from their labels, or it would seem to
+    /// be one of theirs. The most first.
+    static let crossingComfort: [CGFloat] = [48, 40, 32, 24, 16]
     /// From an arrow to an object that is not one of its ends.
     static let bypass: CGFloat = 5.4
     /// The gap on either side of an arrow that passes over another one.
@@ -50,7 +53,9 @@ enum DiagramMetrics {
     static let rowGap: CGFloat = 52
     static let shortestArrow: CGFloat = 30
     /// How much closer together everything is on a board that would otherwise be too small to read.
-    static let tightPitch: CGFloat = 0.62
+    static let tightPitch: CGFloat = 0.45
+    static let tightestArrow: CGFloat = 16
+    static let tightSwing: CGFloat = 0.75
     /// Room to the left of and above the middle of the first object, kept free from the start for what may go there.
     static let leadingRoom: CGFloat = 38
     static let topRoom: CGFloat = 37

@@ -30,10 +30,11 @@ struct MathRowBox {
         /// Every line is at least as tall as if it had a capital and a bracket, for an even rhythm.
         static let ascent: CGFloat = 0.7
         static let descent: CGFloat = 0.24
-        /// From the lowest letter of a line to its reason, when that is underneath. Counted from the baseline, whatever hangs
-        /// below it, so that all of them are as far away.
-        static let underLine: CGFloat = 0.36
-        static let aboveNote: CGFloat = 3
+        /// A reason underneath is counted from the baseline of its line and not from its lowest letter, so that all of them are
+        /// as far away.
+        static let hanging: CGFloat = 0.3
+        /// Type starts a little below the top of its row, so the ring may reach into that.
+        static let aboveNote: CGFloat = -2
     }
 
     let line: MathSetLine
@@ -57,7 +58,7 @@ struct MathRowBox {
     }
 
     private static func under(_ line: MathSetLine, em: CGFloat) -> CGFloat {
-        max(line.height, line.baselines.last + Metrics.underLine * em) + Metrics.aboveNote
+        max(line.height, line.baselines.last + Metrics.hanging * em) + MathPen.lineRoom(em: em).height + MathPen.ringReach + Metrics.aboveNote
     }
 
     /// The small letters of a reason stand level with a minus sign in its line. One of several lines is centered there when the

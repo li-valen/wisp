@@ -31,7 +31,10 @@ struct MathFixture {
 
     /// The densest boards in a window as narrow as a phone.
     private static let small = [augmented, blockReduction, long, snake, proofSteps].map {
-        MathFixture(name: "small-" + $0.name, size: CGSize(width: 380, height: 760), reply: $0.reply)
+        MathFixture(
+            name: "small-" + $0.name, size: CGSize(width: 380, height: 760),
+            reply: $0.reply.replacing("The snake lemma, with exact rows", with: "Snake lemma, exact rows")
+        )
     }
 }
 

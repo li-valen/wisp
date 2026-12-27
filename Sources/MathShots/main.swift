@@ -31,7 +31,16 @@ struct MathShots {
             for (name, scheme) in Self.schemes {
                 try save(SheetView(laidOut: laidOut, progress: 1).environment(\.colorScheme, scheme), as: "\(fixture.name)-\(name)")
             }
-            print("\(fixture.name): \(Int(laidOut.size.width)) x \(Int(laidOut.size.height)), first layout \(time)")
+            print("\(fixture.name): \(Int(laidOut.size.width)) x \(Int(laidOut.size.height)), \(type(of: laidOut)), first layout \(time)")
+        }
+    }
+
+    /// The size of the math, to see that nothing gets too small to read.
+    private func type(of sheet: LaidOutSheet) -> String {
+        switch sheet {
+        case .ink: return "the engine's type"
+        case let .lines(board): return String(format: "formulas at %.0f pt", board.em)
+        case let .diagram(board): return String(format: "labels on maps at %.1f pt", board.scale * LaidOutDiagram.labelSize)
         }
     }
 

@@ -104,7 +104,8 @@ struct DiagramDraft {
         boxes = zip(middles, input.sizes).map { middle, size in
             CGRect(x: middle.x - size.width / 2, y: middle.y - size.ascent, width: size.width, height: size.height)
         }
-        routed = DiagramRouter(cells: input.grid.cells, middles: middles, boxes: boxes, links: input.links).routes()
+        let swing = input.pitch < 1 ? DiagramMetrics.tightSwing : 1
+        routed = DiagramRouter(cells: input.grid.cells, middles: middles, boxes: boxes, links: input.links, swing: swing).routes()
         let labeler = DiagramLabeler(routed: routed, boxes: boxes)
         labels = labeler.placed()
         obstacles = labeler.obstacles

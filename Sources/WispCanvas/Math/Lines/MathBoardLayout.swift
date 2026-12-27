@@ -27,8 +27,9 @@ public enum MathBoardLayout {
         let page = MathPage(area: Page(size: size, title: board.title).area, isSettled: isSettled)
         guard !page.area.isEmpty else { return LaidOutMathBoard(board: board, size: size, room: size, rows: [], margin: nil, em: 0) }
         let lines = lines(of: board)
-        let fit = attempts(from: isSettled ? Size.largest : Size.natural).lazy.compactMap { page.arranged(lines, $0) }.first
-            ?? page.squeezed(lines, from: Size.smallest)
+        let notes = MathNotes(board.lines)
+        let fit = attempts(from: isSettled ? Size.largest : Size.natural).lazy.compactMap { page.arranged(lines, $0, notes) }.first
+            ?? page.squeezed(lines, from: Size.smallest, notes)
         return LaidOutMathBoard(board: board, size: size, room: size, rows: page.placed(fit), margin: page.margin(of: fit), em: fit.attempt.em)
     }
 

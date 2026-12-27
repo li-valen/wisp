@@ -7,8 +7,8 @@ enum MathSigns {
 
     private enum Arrow {
         /// On either side of the label, where the head is.
-        static let besideLabel: CGFloat = 0.32
-        static let besideTwoHeads: CGFloat = 0.5
+        static let besideLabel: CGFloat = 0.42
+        static let besideTwoHeads: CGFloat = 0.6
         static let shortest: CGFloat = 1.3
         static let labelGap: CGFloat = 0.13
         static let above: CGFloat = 0.08
@@ -67,8 +67,8 @@ enum MathSigns {
         let line = CGMutablePath()
         line.addLines(between: [-1, 1].map { CGPoint(x: box.midX + $0 * half / Slash.slope, y: box.midY + $0 * half) })
         let stroke = line.copy(strokingWithWidth: Slash.weight, lineCap: .butt, lineJoin: .miter, miterLimit: 2)
-        // Extra weight would fill the small corners between the lines.
-        return MathLayout(glyph.outline.union(stroke), width: glyph.advance, ascent: box.midY + half, descent: half - box.midY, boldness: 0)
+        // All of the extra weight would fill the small corners between the lines.
+        return MathLayout(glyph.outline.union(stroke), width: glyph.advance, ascent: box.midY + half, descent: half - box.midY, boldness: 0.4)
     }
 
     // MARK: Calligraphic capitals

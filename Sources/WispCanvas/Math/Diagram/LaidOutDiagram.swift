@@ -60,6 +60,9 @@ public struct LaidOutDiagram: Equatable, Sendable {
     public let faces: [Face]
     public let focusedID: String?
 
+    /// The size of the labels on maps at scale 1, in points.
+    public static let labelSize = DiagramMetrics.mapType
+
     /// The box around everything that is drawn, without the title. Null when that is nothing.
     public var contentBounds: CGRect {
         let reach = DiagramMetrics.headHalfWidth * scale

@@ -36,20 +36,19 @@ struct MathPage {
     // MARK: Fitting
 
     /// The board set this way, or nil when it does not fit.
-    func arranged(_ lines: [MathBoardLine], _ attempt: MathAttempt) -> Arrangement? {
-        let arrangement = arrangement(lines, attempt)
+    func arranged(_ lines: [MathBoardLine], _ attempt: MathAttempt, _ notes: MathNotes) -> Arrangement? {
+        let arrangement = arrangement(lines, attempt, notes.scaled(attempt.noteScale) { note(of: $0, scale: attempt.noteScale) })
         return arrangement.map { $0.height <= area.height + 0.01 } == true ? arrangement : nil
     }
 
     /// When nothing fits, the smallest type is scaled down until it does.
-    func squeezed(_ lines: [MathBoardLine], from smallest: CGFloat) -> Arrangement {
+    func squeezed(_ lines: [MathBoardLine], from smallest: CGFloat, _ notes: MathNotes) -> Arrangement {
         let sizes = (0 ..< 40).lazy.map { smallest * pow(0.8, CGFloat($0)) }
-        return sizes.compactMap { arranged(lines, MathAttempt(em: $0, breaksLines: true, shrinksLines: true)) }.first
+        return sizes.compactMap { arranged(lines, MathAttempt(em: $0, breaksLines: true, shrinksLines: true), notes) }.first
             ?? Arrangement(attempt: MathAttempt(em: smallest), rows: [], notesLeft: nil, indent: 0)
     }
 
-    private func arrangement(_ lines: [MathBoardLine], _ attempt: MathAttempt) -> Arrangement? {
-        let notes = lines.map { note(of: $0, attempt) }
+    private func arrangement(_ lines: [MathBoardLine], _ attempt: MathAttempt, _ notes: [MathRowBox.Words?]) -> Arrangement? {
         let lead = (lines.map(\.leadWidth).max() ?? 0) * attempt.em
         // A board that is too narrow for both sides puts the left one on a line of its own.
         let most = attempt.hangsLines ? MathLineSetter.hangingIndent * attempt.em : lead
@@ -87,13 +86,28 @@ struct MathPage {
         return short.contains { notes[$0] != nil } ? short : all
     }
 
-    private func note(of line: MathBoardLine, _ attempt: MathAttempt) -> MathRowBox.Words? {
-        guard !line.line.note.isEmpty else { return nil }
+    private func note(of line: MathBoard.Line, scale: CGFloat) -> MathRowBox.Words? {
+        guard !line.note.isEmpty else { return nil }
         let width = isNarrow ? area.width : area.width * Metrics.notesShare
         // Balanced, as a label that is centered would be, but set flush left.
-        let measured = LabelText(line.line.note, type: .node(.note), width: width / attempt.noteScale, isCentered: true)
-        let text = LabelText(line.line.note, type: .node(.note), width: measured.size.width + 1, isCentered: false)
-        return .init(text: text, scale: min(attempt.noteScale, width / max(text.size.width, 1)))
+        let measured = LabelText(line.note, type: .node(.note), width: width / scale, isCentered: true)
+        let text = LabelText(line.note, type: .node(.note), width: measured.size.width + 1, isCentered: false)
+        return .init(text: text, scale: min(scale, width / max(text.size.width, 1)))
+    }
+}
+
+/// The reasons of a board as type. A board is tried in dozens of sizes, and its reasons only come in four, so each is set once.
+final class MathNotes {
+    private let lines: [MathBoard.Line]
+    private var known: [CGFloat: [MathRowBox.Words?]] = [:]
+
+    init(_ lines: [MathBoard.Line]) { self.lines = lines }
+
+    func scaled(_ scale: CGFloat, _ make: (MathBoard.Line) -> MathRowBox.Words?) -> [MathRowBox.Words?] {
+        if let notes = known[scale] { return notes }
+        let notes = lines.map(make)
+        known[scale] = notes
+        return notes
     }
 }
 

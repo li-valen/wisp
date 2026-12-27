@@ -80,7 +80,7 @@ struct DiagramSpacing {
             guard a.row == b.row, a.col != b.col else { return nil }
             // Room for the head on both sides keeps the label over the middle of its arrow.
             let ends = 2 * max(DiagramMetrics.headsLength(link.map.kind), DiagramMetrics.tailLength) + 2 * DiagramMetrics.clearance
-            let shaft = max(DiagramMetrics.shortestArrow * pitch, link.label.map { $0.width + ends } ?? 0)
+            let shaft = max(pitch < 1 ? DiagramMetrics.tightestArrow : DiagramMetrics.shortestArrow, link.label.map { $0.width + ends } ?? 0)
             return Need(a.col, b.col, (sizes[link.from].width + sizes[link.to].width) / 2 + room + shaft)
         }
         return across + besideNeeds() + loopNeeds(before: .left, after: .right)

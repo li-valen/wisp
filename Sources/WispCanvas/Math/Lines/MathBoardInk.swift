@@ -8,12 +8,9 @@ extension LaidOutMathBoard: InkSource {
     /// The margin line keeps away from a line that is too long for the column.
     private static let besideMargin: CGFloat = 8
 
-    /// From the ink of a line to the ring around it.
-    private static func ringRoom(em: CGFloat) -> CGSize { CGSize(width: max(10, em * 0.38), height: max(6, em * 0.26)) }
-
     func elements(_ theme: CanvasTheme) -> [InkElement] {
         let marks = focused.map { row in
-            MathPen(scale: 1).highlight(row.id, around: row.ink, frame: row.math, room: Self.ringRoom(em: em), host: .node(row.id), theme: theme)
+            MathPen(scale: 1).highlight(row.id, around: row.ink, frame: row.math, room: MathPen.lineRoom(em: em), host: .node(row.id), theme: theme)
         }
         let lines = rows.flatMap { row in [line(row, theme), note(row, theme)].compactMap { $0 } }
         return [marginLine(theme), marks?.wash].compactMap { $0 } + lines + [marks?.ring].compactMap { $0 }

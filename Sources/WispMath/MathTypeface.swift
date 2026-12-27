@@ -28,7 +28,7 @@ public struct MathTypeface: Hashable, Sendable {
 
     /// The size of the math. Small letters and capitals cannot both be as tall as those of the words, so it is halfway.
     var em: CGFloat {
-        mathScale * (font.xHeight / (Self.mathHeights.x + weight) + font.capHeight / (Self.mathHeights.capital + weight)) / 2
+        mathScale * (font.xHeight / Self.mathHeights.x + font.capHeight / Self.mathHeights.capital) / 2
     }
 
     /// How much thicker than its font math is drawn next to these words, in em. Never thinner than they are.
@@ -36,7 +36,7 @@ public struct MathTypeface: Hashable, Sendable {
         if let boldness { return boldness }
         let traits = CTFontCopyTraits(font) as? [CFString: Any]
         let strength = traits?[kCTFontWeightTrait] as? CGFloat ?? 0
-        return max(0, min(0.07, strength * 0.13))
+        return max(0, min(0.07, strength * 0.2))
     }
 
     /// The baseline in a row, from its top.

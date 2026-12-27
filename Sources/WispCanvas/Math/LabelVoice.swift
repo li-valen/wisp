@@ -13,7 +13,7 @@ enum LabelVoice {
     /// The engine's own rule for a lead such as "1843: ".
     private static let longestLead = 14
     /// Titles are bold, and thin math would be the weakest part of them.
-    private static let titleBoldness: CGFloat = 0.095
+    private static let titleBoldness: CGFloat = 0.08
     /// A formula that is all there is in its line may be larger than one among words.
     private static let loneFormula: CGFloat = 1.15
     /// The engine sets rows this much taller than its font.

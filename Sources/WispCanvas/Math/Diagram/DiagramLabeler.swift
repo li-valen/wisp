@@ -47,7 +47,7 @@ struct DiagramLabeler {
             let taken = result.taken + (label.map { [$0.frame] } ?? [])
             // The sign of an isomorphism goes on the side that the label left free.
             let side = label.map { -link.side * $0.spot.side } ?? link.side
-            let sign = link.sign.map { find(CGSize(width: $0.width, height: $0.height), for: index, side: side, avoiding: taken) }
+            let sign = link.sign.map { find(CGSize(width: $0.width, height: $0.height), for: index, side: side, gap: DiagramMetrics.signGap, avoiding: taken) }
             result.places.append(Placed(label: label?.frame, sign: sign?.frame, isClear: (label?.clash ?? 0) + (sign?.clash ?? 0) == 0))
             result.taken = taken + (sign.map { [$0.frame] } ?? [])
         }.places
@@ -55,18 +55,25 @@ struct DiagramLabeler {
 
     // MARK: Search
 
-    private func find(_ size: CGSize, for index: Int, side: CGFloat, avoiding taken: [CGRect]) -> Found {
+    private func find(_ size: CGSize, for index: Int, side: CGFloat, gap: CGFloat = DiagramMetrics.labelGap, avoiding taken: [CGRect]) -> Found {
         let (link, own) = (routed[index].link, ends[index] + [lines[index]])
         let isConnecting = link.path == .connecting
+        let crossed = isConnecting ? crossed(by: index) : []
         let places = Self.spots(isAsked: link.map.side != nil, isDense: isConnecting).map { spot in
-            (spot: spot, frame: frame(of: size, for: index, at: spot.at, side: side * spot.side))
+            (spot: spot, frame: frame(of: size, for: index, at: spot.at, side: side * spot.side, gap: gap))
+        }
+        func isFree(_ box: CGRect, _ room: CGFloat) -> Bool { clash(of: box, for: index, own: own, room: room, avoiding: taken) == 0 }
+        // In the middle of a free stretch between two maps that it crosses.
+        for room in isConnecting ? DiagramMetrics.crossingComfort : [] {
+            let open = places.first { place in
+                place.spot.side > 0 && isFree(place.frame, DiagramMetrics.clearance) && taken.allSatisfy { $0.separation(from: place.frame) >= room / 2 }
+                    && crossed.allSatisfy { lines[$0].separation(from: place.frame, limit: room) >= room }
+            }
+            if let open { return Found(frame: open.frame, spot: open.spot, clash: 0) }
         }
         // With ample room on the side it belongs to, or else with just enough on either.
-        for room in (isConnecting ? DiagramMetrics.connectingComfort : []) + [DiagramMetrics.comfort, DiagramMetrics.clearance] {
-            let open = places.first { place in
-                (place.spot.side > 0 || room == DiagramMetrics.clearance)
-                    && clash(of: place.frame, for: index, own: own, room: room, fromBoxes: isConnecting ? room : nil, avoiding: taken) == 0
-            }
+        for room in [DiagramMetrics.comfort, DiagramMetrics.clearance] {
+            let open = places.first { ($0.spot.side > 0 || room == DiagramMetrics.clearance) && isFree($0.frame, room) }
             if let open { return Found(frame: open.frame, spot: open.spot, clash: 0) }
         }
         let clashes = places.map { place in
@@ -84,23 +91,30 @@ struct DiagramLabeler {
         }.sorted { $0.cost < $1.cost }
     }
 
+    /// The arrows that cross this one.
+    private func crossed(by index: Int) -> [Int] {
+        let route = routed[index].route
+        let samples = stride(from: 0, through: route.length, by: 2).map(route.point)
+        return lines.indices.filter { other in other != index && samples.contains { lines[other].separation(from: $0) < 1 } }
+    }
+
     // MARK: Places
 
     /// The box of a label that is as close to the arrow as it may be at that point.
-    private func frame(of size: CGSize, for index: Int, at part: CGFloat, side: CGFloat) -> CGRect {
+    private func frame(of size: CGSize, for index: Int, at part: CGFloat, side: CGFloat, gap: CGFloat) -> CGRect {
         let route = routed[index].route
         let out = route.direction(at: part * route.length).turnedLeft * side
         let depth = (abs(out.x) * size.width + abs(out.y) * size.height) / 2
-        let start = route.point(at: part * route.length) + out * (lines[index].radius + DiagramMetrics.labelGap + depth)
+        let start = route.point(at: part * route.length) + out * (lines[index].radius + gap + depth)
         // Inside a bend, the arrow comes back toward the label.
         return (0 ..< 14).lazy.map { CGRect(middle: start + out * (CGFloat($0) * 3), size: size) }.first {
-            route.points.count < 3 || lines[index].separation(from: $0, limit: DiagramMetrics.labelGap) > DiagramMetrics.labelGap - 0.4
+            route.points.count < 3 || lines[index].separation(from: $0, limit: gap) > gap - 0.4
         } ?? CGRect(middle: start, size: size)
     }
 
     /// How deep a box is in the room of other things. Zero when it is clear of all of them.
     private func clash(
-        of box: CGRect, for index: Int, own: [DiagramObstacle], room: CGFloat, fromBoxes boxRoom: CGFloat? = nil, avoiding taken: [CGRect]
+        of box: CGRect, for index: Int, own: [DiagramObstacle], room: CGFloat, avoiding taken: [CGRect]
     ) -> CGFloat {
         let start = own.reduce(0) { $0 + max(0, 3 - $1.separation(from: box, limit: 3)) }
         let others = routed.indices.reduce(start) { sum, other in
@@ -111,7 +125,7 @@ struct DiagramLabeler {
             // Boxes that overlap count for more, the more they do.
             let overlap = other.intersection(box)
             let depth = overlap.isNull ? 0 : min(overlap.width, overlap.height)
-            return sum + max(0, (boxRoom ?? DiagramMetrics.clearance) - other.separation(from: box)) + depth
+            return sum + max(0, DiagramMetrics.clearance - other.separation(from: box)) + depth
         }
     }
 

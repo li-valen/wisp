@@ -38,7 +38,8 @@ extension LaidOutDiagram: InkSource {
 private struct DiagramInk {
     private static let signWeight: CGFloat = 1.7
     /// A dashed map strays as a whole, before it is cut into dashes, so that these still lie on one line.
-    private static let dashedWobble: CGFloat = 1.3
+    private static let dashedWobble: CGFloat = 0.6
+    private static let connectingWobble: CGFloat = 1.3
     /// The longest line of a diagram is the one it is about.
     private static let connectingWeight: CGFloat = 2.3
     private static let connectingLength: CGFloat = 420
@@ -69,8 +70,8 @@ private struct DiagramInk {
         let isDashed = arrow.kind == .dashed
         let (line, words) = isDashed ? (theme.accent, theme.coral.ink) : (theme.ink, theme.lilac.ink)
         let seed = "\(id.from)>\(id.to)\(id.latex)\(id.bend)"
-        let shape = ArrowShape(arrow, along: isDashed ? swayed(arrow.route, seed) : nil, scale: scale, seed: inkSeed(seed))
-        let weight = isDashed && arrow.route.length > Self.connectingLength * scale ? Self.connectingWeight : MathPen.line
+        let shape = ArrowShape(arrow, along: isDashed ? swayed(arrow, seed) : nil, scale: scale, seed: inkSeed(seed))
+        let weight = isDashed && isLong(arrow) ? Self.connectingWeight : MathPen.line
         let shaft = shape.lines.map { piece in
             InkElement.Part.pen(
                 pen.stroke(piece.points, weight: weight, wobble: isDashed ? 0 : 0.6, seed: seed), line,
@@ -92,9 +93,11 @@ private struct DiagramInk {
         )
     }
 
-    /// The way a hand takes along a route.
-    private func swayed(_ route: DiagramRoute, _ seed: String) -> DiagramRoute {
-        DiagramRoute(pen.stroke(route.points, wobble: Self.dashedWobble, seed: seed).points)
+    private func isLong(_ arrow: LaidOutDiagram.Arrow) -> Bool { arrow.route.length > Self.connectingLength * scale }
+
+    /// The way a hand takes along the route of an arrow.
+    private func swayed(_ arrow: LaidOutDiagram.Arrow, _ seed: String) -> DiagramRoute {
+        DiagramRoute(pen.stroke(arrow.route.points, wobble: isLong(arrow) ? Self.connectingWobble : Self.dashedWobble, seed: seed).points)
     }
 
     private func tail(_ barbs: [CGPoint], _ color: InkColor) -> [InkElement.Part] {

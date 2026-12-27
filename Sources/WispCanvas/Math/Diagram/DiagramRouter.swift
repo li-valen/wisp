@@ -13,6 +13,8 @@ struct DiagramRouter {
     let middles: [CGPoint]
     let boxes: [CGRect]
     let links: [DiagramLink]
+    /// How far connecting maps swing out, where 1 is as usual.
+    var swing: CGFloat = 1
 
     /// The row above the gap that a connecting map runs through.
     static func connectingGap(from: Int, to: Int) -> Int { (from + to - 1) / 2 }
@@ -107,7 +109,7 @@ struct DiagramRouter {
             let isLabelSide = (link.side * link.way > 0) == onTheLeft
             let label = isLabelSide ? link.label.map { abs(normal.x) * $0.width + abs(normal.y) * $0.height + DiagramMetrics.labelGap } : nil
             // The sign goes on the side that the label leaves free.
-            let sign = (link.label == nil) == isLabelSide ? link.sign.map { abs(normal.x) * $0.width + abs(normal.y) * $0.height + DiagramMetrics.labelGap } : nil
+            let sign = (link.label == nil) == isLabelSide ? link.sign.map { abs(normal.x) * $0.width + abs(normal.y) * $0.height + DiagramMetrics.signGap } : nil
             return (label ?? 0) + (sign ?? 0)
         }
         let gaps = zip(group, group.dropFirst()).map { left, right in
@@ -147,8 +149,8 @@ struct DiagramRouter {
         func edge(_ rows: ClosedRange<Int>, _ side: (CGRect) -> CGFloat) -> [CGFloat] {
             zip(cells, boxes).filter { rows.contains($0.0.row) }.map { side($0.1) }
         }
-        let right = (edge(from.row ... gap, \.maxX).max() ?? boxes[link.from].maxX) + DiagramMetrics.connectingRight
-        let left = (edge(gap + 1 ... to.row, \.minX).min() ?? boxes[link.to].minX) - DiagramMetrics.connectingLeft
+        let right = (edge(from.row ... gap, \.maxX).max() ?? boxes[link.from].maxX) + DiagramMetrics.connectingRight * swing
+        let left = (edge(gap + 1 ... to.row, \.minX).min() ?? boxes[link.to].minX) - DiagramMetrics.connectingLeft * swing
         let above = edge(gap ... gap, \.maxY).max() ?? middles[link.from].y
         let below = edge(gap + 1 ... gap + 1, \.minY).min() ?? middles[link.to].y
         let start = CGPoint(x: boxes[link.from].maxX + DiagramMetrics.objectRoom, y: middles[link.from].y)
