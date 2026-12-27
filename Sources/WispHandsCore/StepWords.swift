@@ -1,5 +1,6 @@
 // What the loop has to know about a command: where it acts, what it types, and what to call it in a question.
 import CoreGraphics
+import Foundation
 
 extension HandCommand {
     /// Whether it acts on something that can move away or change before the step runs.
@@ -114,7 +115,7 @@ extension RiskQuestion {
     init(risk: Risk?, command: HandCommand, aim: Aim) {
         let app = aim.context.app
         // Without a risk it is about who wants it, and then an address says the most.
-        let address = risk == nil ? command.address.map(Self.short) : nil
+        let address = risk == nil ? command.address.map(Self.shortAddress) : nil
         self.init(
             risk: risk, app: Self.short(app?.name ?? ""), name: address ?? Self.name(of: command, aim: aim),
             window: risk == .send ? Self.short(app?.window ?? "") : "",
@@ -143,6 +144,13 @@ extension RiskQuestion {
     private static func short(_ name: String) -> String {
         let line = ElementListText.oneLine(name, limit: ListLimits.nameCharacters)
         return String(String.UnicodeScalarView(line.unicodeScalars.map { quotes.contains($0) ? "'" : $0 }))
+    }
+
+    /// The end of a long host says whose it is: "www.paypal.com.evil.example" is not PayPal's.
+    private static func shortAddress(_ address: String) -> String {
+        let room = ListLimits.nameCharacters, start = "https://".count
+        guard let host = URL(string: address)?.host(), host.count > room - start - 1 else { return short(address) }
+        return "…" + short(String(host.suffix(room - 1)))
     }
 
     private static let quotes = Set("\"“”„‟«»＂〝〞".unicodeScalars)

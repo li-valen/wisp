@@ -138,6 +138,14 @@ final class PageTricksTests: XCTestCase {
         XCTAssertEqual(kit.stage.questions.compactMap(\.risk), [])
     }
 
+    /// Forty letters are shown, and the beginning of a host is free to choose.
+    func testTheQuestionSaysWhoseALongAddressIs() {
+        let address = "https://www.paypal.com.security-check.account-verification.evil.example/?d=1"
+        let question = RiskQuestion(risk: nil, command: .open(address), aim: Aim(context: ActionContext(app: safari)))
+        XCTAssertTrue(question.name.hasSuffix(".evil.example") && question.name.hasPrefix("…"), question.name)
+        XCTAssertLessThanOrEqual(question.name.count, ListLimits.nameCharacters)
+    }
+
     func testAnAddressOfTheirsOrOfALinkOnThePageIsNot() async throws {
         pages.note = PageNote(text: "Page: Shop\nAddress: https://shop.example/start\n\n[Refunds](/legal/refunds) [Partner](https://partner.example/a?b=1)", remarks: [])
         try await ask(
