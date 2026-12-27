@@ -1,9 +1,12 @@
+import Foundation
+
 /// Turns simple LaTeX into text that a person can read, for plain labels and for VoiceOver. Never fails.
 enum PlainLatex {
     static func readable(_ latex: String) -> String {
         var rest = Substring(latex.filter { $0 != "$" })
         let text = text(&rest, isGroup: false)
-        return text.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+        let words = text.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+        return words.replacingOccurrences(of: "⟨ ", with: "⟨").replacingOccurrences(of: " ⟩", with: "⟩")
     }
 
     /// Everything up to the end, or to the brace that closes a group.

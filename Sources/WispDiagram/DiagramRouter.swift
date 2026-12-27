@@ -142,8 +142,8 @@ struct DiagramRouter {
         func edge(_ rows: ClosedRange<Int>, _ side: (CGRect) -> CGFloat) -> [CGFloat] {
             zip(cells, boxes).filter { rows.contains($0.0.row) }.map { side($0.1) }
         }
-        let right = (edge(from.row ... gap, \.maxX).max() ?? boxes[link.from].maxX) + DiagramMetrics.connectingMargin
-        let left = (edge(gap + 1 ... to.row, \.minX).min() ?? boxes[link.to].minX) - DiagramMetrics.connectingMargin
+        let right = (edge(from.row ... gap, \.maxX).max() ?? boxes[link.from].maxX) + DiagramMetrics.connectingRight
+        let left = (edge(gap + 1 ... to.row, \.minX).min() ?? boxes[link.to].minX) - DiagramMetrics.connectingLeft
         let above = edge(gap ... gap, \.maxY).max() ?? middles[link.from].y
         let below = edge(gap + 1 ... gap + 1, \.minY).min() ?? middles[link.to].y
         let start = CGPoint(x: boxes[link.from].maxX + DiagramMetrics.objectRoom, y: middles[link.from].y)

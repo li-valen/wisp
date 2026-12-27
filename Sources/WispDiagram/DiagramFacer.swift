@@ -23,7 +23,8 @@ struct DiagramFacer {
             let outline = outline(around: corners)
             guard abs(outline.signedArea) > Self.smallestArea else { return }
             let badge = badge(in: outline, besides: result.compactMap(\.badge))
-            result.append(LaidOutDiagram.Face(id: face.id, ids: face.ids, outline: outline, badge: badge))
+            let tile = badge.map { tile(in: outline, around: $0) } ?? []
+            result.append(LaidOutDiagram.Face(id: face.id, ids: face.ids, outline: outline, tile: tile, badge: badge))
         }
     }
 
@@ -63,6 +64,24 @@ struct DiagramFacer {
         }.max { $0.score < $1.score }
         guard let best, best.room - DiagramMetrics.clearance >= DiagramMetrics.smallestBadge else { return nil }
         return LaidOutDiagram.Face.Badge(center: best.point, radius: min(DiagramMetrics.badge, best.room - DiagramMetrics.clearance))
+    }
+
+    // MARK: Tile
+
+    /// The largest tile that keeps its distance from everything and still holds the whole sign, or nothing.
+    private func tile(in outline: [CGPoint], around badge: LaidOutDiagram.Face.Badge) -> [CGPoint] {
+        let (corner, gap) = (DiagramMetrics.tileCorner, DiagramMetrics.tileGap)
+        let border = badge.radius + gap / 2 - corner
+        return stride(from: gap, through: 60, by: 3).lazy.map { outline.inset(by: $0 + corner) }.first { tile in
+            guard tile.count > 2 else { return true }
+            let edge = DiagramObstacle(tile + tile.prefix(1), radius: corner)
+            return !boxes.contains { tile.encloses(CGPoint(x: $0.midX, y: $0.midY)) || edge.distance(to: $0, limit: gap) < gap }
+                && !obstacles.contains { line in line.points.contains(where: tile.encloses) || line.comesClose(to: edge, limit: gap * 0.8) }
+        }.flatMap { tile in
+            let isWide = tile.count > 2 && tile.encloses(badge.center)
+                && DiagramObstacle(tile + tile.prefix(1), radius: 0).distance(to: badge.center) >= border
+            return isWide ? tile : nil
+        } ?? []
     }
 
     private func room(around point: CGPoint) -> CGFloat {

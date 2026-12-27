@@ -30,7 +30,7 @@ struct DiagramPainter {
         let frame = CGRect(
             x: title.frame.minX, y: title.frame.midY - size.height * fit / 2, width: size.width * fit, height: size.height * fit
         )
-        entering(frame, scene.progress[.title]) { text(title.latex, as: .title, in: frame, theme.ink) }
+        clipped(frame, Ease.out(scene.progress[.title])) { text(title.latex, as: .title, in: frame, theme.ink) }
     }
 
     // MARK: Objects
@@ -41,7 +41,7 @@ struct DiagramPainter {
         let strength = scene.focus.strength(of: object.id)
         let room = DiagramMetrics.objectRoom * scale
         let block = object.frame.insetBy(dx: -room, dy: -room)
-        entering(object.frame.insetBy(dx: -4 * scale, dy: -4 * scale), part) {
+        enteringBehindCoral(object.frame.insetBy(dx: -4 * scale, dy: -4 * scale), part) {
             text(object.latex, as: .object, in: object.frame, quieted(theme.ink, DiagramShade.text, strength))
         }
         guard strength > 0 else { return }
@@ -74,7 +74,7 @@ struct DiagramPainter {
             fading(part) { stroke(Self.wave(tilde, scale: scale * (scene.isReduced ? 1 : Ease.out(part))), tint(of: arrow, isText: false), width: ArrowShape.lineWidth(scale) * 0.85) }
         }
         guard let label = arrow.label else { return }
-        entering(label.frame.insetBy(dx: -3 * scale, dy: -3 * scale), part) {
+        clipped(label.frame.insetBy(dx: -3 * scale, dy: -3 * scale), Ease.out(part)) {
             text(label.latex, as: .map, in: label.frame, tint(of: arrow, isText: true))
         }
     }
@@ -104,29 +104,20 @@ struct DiagramPainter {
 
     // MARK: Faces
 
-    /// A flat tile between the arrows. It is cut out around them and their labels, so it touches nothing.
+    /// A flat tile between the arrows, with round corners.
     private func paintTile(of face: LaidOutDiagram.Face) {
         let part = Ease.out(scene.progress[.face(face.id)])
-        guard part > 0, let first = face.outline.first else { return }
+        guard part > 0, face.tile.count > 2 else { return }
         let path = CGMutablePath()
-        path.move(to: first)
-        for point in face.outline.dropFirst() { path.addLine(to: point) }
+        path.addLines(between: face.tile)
         path.closeSubpath()
-        let room = 2 * DiagramMetrics.objectRoom * scale
-        cg.saveGState()
-        cg.beginTransparencyLayer(in: path.boundingBox, auxiliaryInfo: nil)
-        fill(path, theme.paper.mixed(with: CanvasTheme.sage, faceShade * part))
-        cg.setBlendMode(.clear)
+        let tint = theme.paper.mixed(with: CanvasTheme.sage, faceShade * part)
+        fill(path, tint)
         cg.addPath(path)
-        cg.setLineWidth(2 * room)
+        cg.setStrokeColor(tint.cgColor)
+        cg.setLineWidth(2 * DiagramMetrics.tileCorner * scale)
         cg.setLineJoin(.round)
         cg.strokePath()
-        for object in board.objects {
-            let hole = object.frame.insetBy(dx: -room, dy: -room)
-            fill(CGPath(roundedRect: hole, cornerWidth: room, cornerHeight: room, transform: nil), theme.paper)
-        }
-        cg.endTransparencyLayer()
-        cg.restoreGState()
     }
 
     /// A ring that runs around the face: either way around gives the same map.
@@ -159,8 +150,8 @@ private enum DiagramShade {
 // MARK: - Motion and shapes
 
 private extension DiagramPainter {
-    /// Opens `body` from its leading edge behind a coral edge, or fades it in when motion is reduced.
-    func entering(_ frame: CGRect, _ part: CGFloat, _ body: () -> Void) {
+    /// Opens `body` from its leading edge, behind a coral slab, or fades it in when motion is reduced.
+    func enteringBehindCoral(_ frame: CGRect, _ part: CGFloat, _ body: () -> Void) {
         guard part > 0 else { return }
         guard part < 1 else { return body() }
         guard !scene.isReduced else { return fading(part, body) }

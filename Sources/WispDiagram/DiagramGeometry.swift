@@ -77,6 +77,20 @@ extension Array where Element == CGPoint {
         return CGRect(x: low.x, y: low.y, width: high.x - low.x, height: high.y - low.y)
     }
 
+    /// The part of the polygon that is at least `distance` inside the line through each of its sides. Always convex.
+    func inset(by distance: CGFloat) -> [CGPoint] {
+        let turn: CGFloat = signedArea > 0 ? -1 : 1
+        return zip(self, dropFirst() + prefix(1)).filter { ($0.1 - $0.0).norm > 0.01 }.reduce(self) { polygon, side in
+            let inward = (side.1 - side.0).unit.turnedLeft * turn
+            func depth(_ point: CGPoint) -> CGFloat { (point - side.0).dot(inward) - distance }
+            return zip(polygon, polygon.dropFirst() + polygon.prefix(1)).flatMap { a, b -> [CGPoint] in
+                let (from, to) = (depth(a), depth(b))
+                let kept = from >= 0 ? [a] : []
+                return (from >= 0) == (to >= 0) ? kept : kept + [a.blended(to: b, from / (from - to))]
+            }
+        }
+    }
+
     /// Whether a point is inside the polygon with these corners.
     func encloses(_ point: CGPoint) -> Bool {
         zip(self, dropFirst() + prefix(1)).reduce(false) { isInside, side in
@@ -104,6 +118,12 @@ struct DiagramObstacle {
         guard bounds.distance(to: box) <= limit else { return limit + 1 }
         guard points.count > 1 else { return points.first.map { box.distance(to: $0) - radius } ?? limit + 1 }
         return zip(points, points.dropFirst()).reduce(limit + 1 + radius) { min($0, box.distance(toSegment: $1.0, $1.1)) } - radius
+    }
+
+    /// Whether the edges of two lines are closer than `limit`, judged by the points of each.
+    func comesClose(to other: DiagramObstacle, limit: CGFloat) -> Bool {
+        guard bounds.distance(to: other.bounds) < limit else { return false }
+        return points.contains { other.distance(to: $0) - radius < limit } || other.points.contains { distance(to: $0) - other.radius < limit }
     }
 
     func distance(to point: CGPoint) -> CGFloat {

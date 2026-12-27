@@ -17,9 +17,9 @@ struct DiagramCrossings {
     /// The gaps of every arrow, in the order of `routed`.
     func cuts() -> [[LaidOutDiagram.Cut]] {
         let crossings = crossings()
-        let nearness = nearness(of: Set(crossings.flatMap { [$0.first, $0.second] }))
+        let depths = depths(of: Set(crossings.flatMap { [$0.first, $0.second] }))
         return crossings.reduce(into: Array(repeating: [], count: routed.count)) { cuts, crossing in
-            let isFirstBelow = isFirstBelow(crossing, nearness)
+            let isFirstBelow = isFirstBelow(crossing, depths)
             let (under, over) = isFirstBelow ? (crossing.first, crossing.second) : (crossing.second, crossing.first)
             let (at, overAt) = isFirstBelow ? (crossing.firstAt, crossing.secondAt) : (crossing.secondAt, crossing.firstAt)
             let isDouble = routed[over].link.map.kind == .equal
@@ -35,9 +35,8 @@ struct DiagramCrossings {
 
     /// The arrows of one face of a cube cross those of another. The face further down is the nearer one and stays whole.
     /// Everywhere else the later map passes over the earlier one, as if it was drawn on top.
-    private func isFirstBelow(_ crossing: Crossing, _ nearness: [Int: CGPoint]) -> Bool {
-        let (first, second) = (nearness[crossing.first] ?? .zero, nearness[crossing.second] ?? .zero)
-        let isBelow = abs(first.y - second.y) > 0.01 ? first.y < second.y : abs(first.x - second.x) > 0.01 ? first.x < second.x : true
+    private func isFirstBelow(_ crossing: Crossing, _ depths: [Int: CGFloat]) -> Bool {
+        let isBelow = (depths[crossing.first] ?? 0) < (depths[crossing.second] ?? 0) + 0.01
         // A gap in a head would spoil it, so an arrow that is crossed there goes on top.
         func isAtAnEnd(_ index: Int, _ at: CGFloat) -> Bool {
             let room = DiagramMetrics.headsLength(routed[index].link.map.kind) + 2 * DiagramMetrics.crossingGap
@@ -47,8 +46,8 @@ struct DiagramCrossings {
         return isFirstAtEnd == isSecondAtEnd ? isBelow : isSecondAtEnd
     }
 
-    /// The middle of the objects of each arrow, together with all crossing arrows it is connected to.
-    private func nearness(of arrows: Set<Int>) -> [Int: CGPoint] {
+    /// The mean row of the objects of each arrow, together with all crossing arrows it is connected to.
+    private func depths(of arrows: Set<Int>) -> [Int: CGFloat] {
         let ordered = arrows.sorted()
         let groups = ordered.reduce(into: [(arrows: [Int], objects: Set<Int>)]()) { groups, index in
             let ends: Set = [routed[index].link.from, routed[index].link.to]
@@ -56,9 +55,9 @@ struct DiagramCrossings {
             groups.removeAll { !$0.objects.isDisjoint(with: ends) }
             groups.append((joined.flatMap(\.arrows) + [index], joined.reduce(ends) { $0.union($1.objects) }))
         }
-        return groups.reduce(into: [:]) { nearness, group in
-            let sum = group.objects.sorted().map { CGPoint(x: cells[$0].col, y: cells[$0].row) }.reduce(.zero, +)
-            for arrow in group.arrows { nearness[arrow] = sum * (1 / CGFloat(group.objects.count)) }
+        return groups.reduce(into: [:]) { depths, group in
+            let sum = group.objects.reduce(0) { $0 + cells[$1].row }
+            for arrow in group.arrows { depths[arrow] = CGFloat(sum) / CGFloat(group.objects.count) }
         }
     }
 

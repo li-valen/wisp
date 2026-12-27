@@ -82,14 +82,17 @@ struct DiagramLabeler {
     }
 
     private func best(_ spots: [Spot], for index: Int, avoiding taken: [CGRect], _ frame: (Spot) -> CGRect) -> Found {
-        var best: Found?
-        for spot in spots {
-            let box = frame(spot)
-            let found = Found(frame: box, spot: spot, clash: clash(of: box, for: index, avoiding: taken))
-            guard found.clash > 0 else { return found }
-            if found.clash < best?.clash ?? .infinity { best = found }
+        let places = spots.map { (spot: $0, frame: frame($0)) }
+        // With ample room on the side it belongs to, or else with just enough on either.
+        for room in [DiagramMetrics.comfort, DiagramMetrics.clearance] {
+            let open = places.first { place in
+                (place.spot.side > 0 || room == DiagramMetrics.clearance)
+                    && clash(of: place.frame, for: index, room: room, avoiding: taken) == 0
+            }
+            if let open { return Found(frame: open.frame, spot: open.spot, clash: 0) }
         }
-        return best ?? Found(frame: .zero, spot: Spot(at: 0.5, side: 1, cost: 0), clash: 1)
+        let clashes = places.map { Found(frame: $0.frame, spot: $0.spot, clash: clash(of: $0.frame, for: index, room: DiagramMetrics.clearance, avoiding: taken)) }
+        return clashes.min { $0.clash < $1.clash } ?? Found(frame: .zero, spot: Spot(at: 0.5, side: 1, cost: 0), clash: 1)
     }
 
     /// The middle of the arrow first, then along it, then the other side. A side that was asked for is given up last.
@@ -115,8 +118,7 @@ struct DiagramLabeler {
     }
 
     /// How deep a box is in the room of other things. Zero when it is clear of all of them.
-    private func clash(of box: CGRect, for index: Int, avoiding taken: [CGRect]) -> CGFloat {
-        let room = DiagramMetrics.clearance
+    private func clash(of box: CGRect, for index: Int, room: CGFloat, avoiding taken: [CGRect]) -> CGFloat {
         let own = (ends[index] + [lines[index]]).reduce(0) { $0 + max(0, 3 - $1.distance(to: box, limit: 3)) }
         let others = routed.indices.reduce(own) { sum, other in
             guard other != index else { return sum }
@@ -126,7 +128,7 @@ struct DiagramLabeler {
             // Boxes that overlap count for more, the more they do.
             let overlap = other.intersection(box)
             let depth = overlap.isNull ? 0 : min(overlap.width, overlap.height)
-            return sum + max(0, room - other.distance(to: box)) + depth
+            return sum + max(0, DiagramMetrics.clearance - other.distance(to: box)) + depth
         }
     }
 

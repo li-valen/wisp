@@ -35,9 +35,13 @@ public struct DiagramRoute: Equatable, Sendable {
 
     /// Straight legs with round corners.
     init(corners: [CGPoint], radius: CGFloat) {
-        let turns = zip(corners, zip(corners.dropFirst(), corners.dropFirst(2))).flatMap { before, rest -> [CGPoint] in
-            let (corner, after) = rest
-            let room = min(radius, (before - corner).norm / 2, (after - corner).norm / 2)
+        // Two turns share the leg between them. The first and the last leg have only one.
+        func room(_ leg: Int) -> CGFloat {
+            (corners[leg + 1] - corners[leg]).norm * (leg == 0 || leg == corners.count - 2 ? 0.9 : 0.5)
+        }
+        let turns = corners.indices.dropFirst().dropLast().flatMap { index -> [CGPoint] in
+            let (before, corner, after) = (corners[index - 1], corners[index], corners[index + 1])
+            let room = min(radius, room(index - 1), room(index))
             let (a, b) = (corner + (before - corner).unit * room, corner + (after - corner).unit * room)
             let (toA, toB) = (a.blended(to: corner, 0.5523), b.blended(to: corner, 0.5523))
             return DiagramRoute(cubic: a, toA, toB, b, pieces: 10).points

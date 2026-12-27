@@ -37,8 +37,10 @@ struct ArrowShape: Equatable {
         tail = kind == .mono && tip > start ? Self.barbs(of: route, scale: scale) : []
         let gaps = arrow.cuts.map { cut in (cut.at * route.length, cut.reach * openness(cut)) }.filter { $0.1 > 0 }
         let whole = kind == .dashed ? Self.dashes(length: route.length - headRoom + scale, scale: scale) : [(start, route.length)]
+        // A gap may leave a crumb of a dash, which is better left out.
+        let crumb = gaps.isEmpty ? 0 : min(DiagramMetrics.crumb * scale, tip / 2)
         let ranges = gaps.reduce(whole.map { ($0.0, min($0.1, end)) }) { ranges, gap in
-            ranges.flatMap { [($0.0, min($0.1, gap.0 - gap.1)), (max($0.0, gap.0 + gap.1), $0.1)] }.filter { $0.1 > $0.0 }
+            ranges.flatMap { [($0.0, min($0.1, gap.0 - gap.1)), (max($0.0, gap.0 + gap.1), $0.1)] }.filter { $0.1 - $0.0 > crumb }
         }
         let lines = ranges.map { route.points(from: $0.0, to: $0.1) }.filter { $0.count > 1 }
         let offset = DiagramMetrics.equalOffset * scale

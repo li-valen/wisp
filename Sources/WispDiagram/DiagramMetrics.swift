@@ -16,6 +16,7 @@ enum DiagramMetrics {
     static let tailHalfWidth: CGFloat = 8
     static let dash: CGFloat = 12
     static let dashGap: CGFloat = 8
+    static let crumb: CGFloat = 4
     static let equalLine: CGFloat = 3.2
     /// From the middle of an equal sign to the middle of each of its lines.
     static let equalOffset: CGFloat = 4.4
@@ -26,8 +27,9 @@ enum DiagramMetrics {
     static let objectRoom: CGFloat = 10
     /// From an arrow to its own label.
     static let labelGap: CGFloat = 6
-    /// From a label to anything else.
+    /// From a label to anything else, and what is tried first so that labels do not crowd a crossing.
     static let clearance: CGFloat = 6
+    static let comfort: CGFloat = 15
     /// From an arrow to an object that is not one of its ends.
     static let bypass: CGFloat = 9
     /// The gap on either side of an arrow that passes over another one.
@@ -54,11 +56,16 @@ enum DiagramMetrics {
     static let loopFoot: CGFloat = 11
     static let loopWidth: CGFloat = 42
 
-    static let connectingMargin: CGFloat = 40
+    /// How far a connecting map swings out past the rows. More on the left, where its head needs a straight end.
+    static let connectingRight: CGFloat = 42
+    static let connectingLeft: CGFloat = 58
     static let connectingRadius: CGFloat = 26
 
     static let badge: CGFloat = 16
     static let smallestBadge: CGFloat = 9
+    /// The tile behind the sign of a commuting face.
+    static let tileCorner: CGFloat = 14
+    static let tileGap: CGFloat = 10
     /// A finished diagram grows to fill its area, up to this size of type.
     static let largestScale: CGFloat = 1.8
 

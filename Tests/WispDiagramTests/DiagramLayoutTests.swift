@@ -216,6 +216,35 @@ final class DiagramLayoutTests: XCTestCase {
         XCTAssertNotNil(layout(square).faces.first?.badge)
     }
 
+    /// A tile has to be clean: nothing on it but the sign. A face with an object in the middle gets the sign alone.
+    func testATileHoldsItsSignAndNothingElse() throws {
+        let square = try XCTUnwrap(layout(DiagramFixture.square.diagram).faces.first)
+        XCTAssertEqual(square.tile.count, 4)
+        XCTAssertTrue(square.tile.encloses(try XCTUnwrap(square.badge).center))
+        let cube = layout(DiagramFixture.cube.diagram.applying(.commute(ids: ["a", "b", "c", "d"])))
+        XCTAssertEqual(cube.faces.first?.tile, [])
+        XCTAssertNotNil(cube.faces.first?.badge)
+        for fixture in DiagramFixture.all {
+            let laidOut = layout(fixture.diagram)
+            let boxes = laidOut.objects.map(\.frame) + laidOut.arrows.compactMap(\.label?.frame)
+            for tile in laidOut.faces.map(\.tile) where !tile.isEmpty {
+                XCTAssertTrue(boxes.allSatisfy { !$0.intersects(tile.bounds) || !tile.contains(where: $0.contains) }, fixture.name)
+            }
+        }
+    }
+
+    func testAllUprightArrowsPassUnderTheSnake() throws {
+        let laidOut = layout(DiagramFixture.snake.diagram)
+        XCTAssertTrue(try laidOut.arrow("kc", "qa").cuts.isEmpty)
+        for (from, to) in [("a", "a2"), ("b", "b2"), ("c", "c2")] { XCTAssertEqual(try laidOut.arrow(from, to).cuts.count, 1) }
+    }
+
+    func testLabelsKeepAwayFromACrossingWhenThereIsRoom() throws {
+        let laidOut = layout(DiagramFixture.cube.diagram)
+        let label = try XCTUnwrap(laidOut.arrow("a", "b").label).frame
+        XCTAssertGreaterThan(try laidOut.arrow("b2", "d2").samples.map(label.gap(to:)).min() ?? 0, 12 * laidOut.scale)
+    }
+
     func testAFaceWithUnknownOrTooFewCornersIsLeftOut() {
         let square = DiagramFixture.square.diagram
         XCTAssertEqual(layout(square.applying(.commute(ids: ["a", "nope", "b"]))).faces.count, 1)

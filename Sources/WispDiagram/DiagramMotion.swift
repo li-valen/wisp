@@ -153,12 +153,14 @@ private extension LaidOutDiagram.Arrow {
 
 private extension LaidOutDiagram.Face {
     func blended(from old: Self, _ part: CGFloat) -> Self {
-        let isSameShape = outline.count == old.outline.count
+        func mix(_ before: [CGPoint], _ after: [CGPoint]) -> [CGPoint] {
+            before.count == after.count ? zip(before, after).map { $0.blended(to: $1, part) } : after
+        }
         let sign = badge.map { new in
             old.badge.map { Badge(center: $0.center.blended(to: new.center, part), radius: $0.radius + (new.radius - $0.radius) * part) } ?? new
         }
         return Self(
-            id: id, ids: ids, outline: isSameShape ? zip(old.outline, outline).map { $0.blended(to: $1, part) } : outline, badge: sign
+            id: id, ids: ids, outline: mix(old.outline, outline), tile: mix(old.tile, tile), badge: sign
         )
     }
 }

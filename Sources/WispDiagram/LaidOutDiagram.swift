@@ -52,6 +52,9 @@ public struct LaidOutDiagram: Equatable, Sendable {
         public let ids: [String]
         /// Runs through the middle of the objects and along the maps between them.
         public let outline: [CGPoint]
+        /// The corners of a flat tile inside the face, clear of lines and labels. Empty when it would be too small. Drawn
+        /// with a round line of `DiagramMetrics.tileCorner` around it.
+        let tile: [CGPoint]
         /// Where the sign goes, or nil when there is no room that is clear of lines and labels.
         public let badge: Badge?
     }
@@ -100,7 +103,7 @@ extension LaidOutDiagram {
             },
             faces: faces.map { face in
                 Face(
-                    id: face.id, ids: face.ids, outline: face.outline.map(place),
+                    id: face.id, ids: face.ids, outline: face.outline.map(place), tile: face.tile.map(place),
                     badge: face.badge.map { Face.Badge(center: place($0.center), radius: $0.radius * zoom) }
                 )
             },
