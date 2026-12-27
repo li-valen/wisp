@@ -45,7 +45,7 @@ extension HintSparks {
     /// What to show, from what is held back and from what Wisp is doing. While Wisp listens or thinks, its ring needs the place.
     @MainActor
     static func looks(of state: AppState, stay: DispatchQueue.SchedulerTimeType.Stride = stay) -> AnyPublisher<Look, Never> {
-        let count = state.tutor.$ladder.map { $0?.left ?? 0 }.removeDuplicates()
+        let count = state.tutor.$offer.map(\.left).removeDuplicates()
         return count.combineLatest(state.$phase.removeDuplicates()).map { count, phase -> AnyPublisher<Look, Never> in
             let (shown, faded) = (Just(Look(count: count)), Just(Look(count: count, isFaded: true)))
             switch phase {

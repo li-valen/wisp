@@ -42,10 +42,11 @@ final class HintSparksTests: TutorTestCase {
         StubAPI.answer = pieces(Self.ladder, of: 9)
         try await ask(app, "How do I do exercise 7?")
         XCTAssertGreaterThan(height(buttons), 0)
-        HintButtons.askForNext(app)
+        app.pressedForMore(all: false)
         try await quiet(app) { heard.all.count == 2 }
         XCTAssertEqual(heard.all.last, Self.words[1][0])
-        HintButtons.askForRest(app)
+        later = .seconds(3600)  // whatever was said since, a button means the ladder that it shows
+        app.pressedForMore(all: true)
         try await quiet(app) { heard.all.count == 5 }
         XCTAssertEqual(Array(heard.all.suffix(3)), Self.words[2] + Self.words[3])
         XCTAssertEqual(height(buttons), 0)

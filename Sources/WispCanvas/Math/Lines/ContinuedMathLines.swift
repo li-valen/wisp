@@ -3,6 +3,22 @@ import WispMath
 
 /// More lines under the ones that are there: in the same type, with the same place for relations and reasons.
 extension LaidOutMathBoard {
+    /// Where the margin is on a board that goes on later, as a share of its paper: the lines of most proofs fit to the left of it, and
+    /// a reason of a few words to the right.
+    fileprivate static let marginShare: CGFloat = 0.58
+
+    /// The board with its margin at least that far to the right, as long as the reasons still fit on the paper.
+    func leavingRoom(on width: CGFloat) -> LaidOutMathBoard {
+        guard let margin, let edge = rows.first?.frame.minX else { return self }
+        let end = rows.compactMap(\.note?.frame.maxX).max() ?? margin
+        let offset = min(width * Self.marginShare - margin, width - edge - end).rounded(.down)
+        guard offset > 0 else { return self }
+        return LaidOutMathBoard(
+            board: board, size: CGSize(width: max(size.width, end + offset + edge), height: size.height), room: room,
+            rows: rows.map { $0.withNote(movedBy: offset) }, margin: margin + offset, em: em
+        )
+    }
+
     /// Nil when the new lines do not fit, or when `longer` is not this board with more lines.
     func continued(with longer: MathBoard, upTo size: CGSize) -> LaidOutMathBoard? {
         let isLonger = longer.title == board.title && longer.lines.starts(with: board.lines)
@@ -10,8 +26,9 @@ extension LaidOutMathBoard {
         let edge = first.frame.minX
         let place = CGRect(x: edge, y: last.frame.maxY, width: size.width - edge * 2, height: size.height - edge - last.frame.maxY)
         guard place.width > 0 else { return nil }
-        let sheet = MathContinuation(of: self, in: place, lines: MathBoardLine.lines(of: longer))
-        guard let new = sheet.rows(upToWidth: min(room.width, size.width) - edge * 2) else { return nil }
+        let paper = min(room.width, size.width)
+        let sheet = MathContinuation(of: self, in: place, usual: paper - edge * 2, lines: MathBoardLine.lines(of: longer))
+        guard let new = sheet.rows() else { return nil }
         let bottom = new.last?.frame.maxY ?? last.frame.maxY
         guard bottom <= place.maxY + 0.01 || new.isEmpty else { return nil }
         let right = new.map(\.frame.maxX).max() ?? 0
@@ -43,6 +60,8 @@ private struct MathContinuation {
 
     /// Under the lines that are there.
     private let area: CGRect
+    /// The width that the board had so far.
+    private let usual: CGFloat
     private let lines: [MathBoardLine]
     private let firstNumber: Int
     private let em: CGFloat
@@ -51,25 +70,29 @@ private struct MathContinuation {
     /// Where the reasons start, or nil when they go under their lines.
     let notesLeft: CGFloat?
 
-    init(of old: LaidOutMathBoard, in area: CGRect, lines all: [MathBoardLine]) {
+    init(of old: LaidOutMathBoard, in area: CGRect, usual: CGFloat, lines all: [MathBoardLine]) {
         let lines = Array(all.dropFirst(old.rows.count))
         let lead = (lines.map(\.leadWidth).max() ?? 0) * old.em
         let anchor = old.rows.lazy.compactMap(\.relation).first.map { $0 - area.minX } ?? min(lead, area.width * Metrics.widestLead)
-        (self.area, self.lines, firstNumber, em, self.anchor) = (area, lines, old.rows.count + 1, old.em, anchor)
-        notesLeft = old.margin.map { $0 + Metrics.besideMargin - area.minX } ?? Self.newColumn(beside: old, lines, in: area, anchor: anchor)
+        (self.area, self.usual, self.lines, firstNumber) = (area, min(usual, area.width), lines, old.rows.count + 1)
+        (em, self.anchor) = (old.em, anchor)
+        let first = Self.newColumn(beside: old, lines, in: area, from: usual * LaidOutMathBoard.marginShare, anchor: anchor)
+        notesLeft = old.margin.map { $0 + Metrics.besideMargin - area.minX } ?? first
     }
 
     /// The first reasons of a board stand to the right of everything, if there is room.
-    private static func newColumn(beside old: LaidOutMathBoard, _ lines: [MathBoardLine], in area: CGRect, anchor: CGFloat) -> CGFloat? {
+    private static func newColumn(
+        beside old: LaidOutMathBoard, _ lines: [MathBoardLine], in area: CGRect, from start: CGFloat, anchor: CGFloat
+    ) -> CGFloat? {
         guard !old.rows.contains(where: { $0.note != nil }), lines.contains(where: { !$0.line.note.isEmpty }) else { return nil }
         let widths = old.rows.map { $0.math.maxX - area.minX } + lines.map { $0.naturalWidth(em: old.em, anchor: max(anchor, $0.leadWidth * old.em)) }
-        let left = max(widths.max() ?? 0, area.width * Metrics.notesStart) + Metrics.besideMargin * 2
+        let left = max((widths.max() ?? 0) + Metrics.besideMargin, start) + Metrics.besideMargin
         return area.width >= Metrics.narrow && area.width - left >= narrowestNotes ? left : nil
     }
 
     /// In the width that the board had so far if that is enough, and otherwise in all there is. Nil when a line has no room.
-    func rows(upToWidth usual: CGFloat) -> [LaidOutMathBoard.Row]? {
-        let known = lines.compactMap { box($0, width: min(usual, area.width)) ?? box($0, width: area.width) ?? smaller($0) }
+    func rows() -> [LaidOutMathBoard.Row]? {
+        let known = lines.compactMap { box($0, width: usual) ?? box($0, width: area.width) ?? smaller($0) }
         guard known.count == lines.count else { return nil }
         let widest = known.filter { !$0.isBeside }.compactMap { $0.note?.size.width }.max() ?? 0
         let page = MathPage(area: area, isSettled: false)
@@ -109,7 +132,7 @@ private struct MathContinuation {
         guard !line.note.isEmpty else { return nil }
         let scale = MathAttempt(em: em).noteScale
         let share = area.width * (area.width < Metrics.narrow ? 1 : Metrics.notesShare)
-        let width = isBeside ? min(share, area.width - (notesLeft ?? 0)) : share
+        let width = isBeside ? min(share, max(usual - (notesLeft ?? 0), Self.narrowestNotes)) : share
         // Balanced, as a label that is centered would be, but set flush left.
         let measured = LabelText(line.note, type: .node(.note), width: width / scale, isCentered: true)
         let text = LabelText(line.note, type: .node(.note), width: measured.size.width + 1, isCentered: false)
@@ -118,6 +141,15 @@ private struct MathContinuation {
 }
 
 private extension LaidOutMathBoard.Row {
+    func withNote(movedBy offset: CGFloat) -> LaidOutMathBoard.Row {
+        let note = note?.moved(by: CGPoint(x: offset, y: 0))
+        let width = max(frame.width, (note?.frame.maxX ?? 0) - frame.minX)
+        return LaidOutMathBoard.Row(
+            id: id, frame: CGRect(origin: frame.origin, size: CGSize(width: width, height: frame.height)), formulas: formulas,
+            relation: relation, words: words, note: note
+        )
+    }
+
     func numbered(_ number: Int) -> LaidOutMathBoard.Row {
         LaidOutMathBoard.Row(id: String(number), frame: frame, formulas: formulas, relation: relation, words: words, note: note)
     }

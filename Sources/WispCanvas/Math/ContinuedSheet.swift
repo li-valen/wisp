@@ -14,6 +14,13 @@ public extension LaidOutSheet {
         return sheet
     }
 
+    /// The sheet of a board that goes on later. Its reasons stand further to the right, so that longer lines fit beside them and
+    /// the column can stay where it is.
+    func leavingRoom(on width: CGFloat) -> LaidOutSheet {
+        guard case let .lines(board) = self else { return self }
+        return .lines(board.leavingRoom(on: width))
+    }
+
     /// A wide object under a narrow one pushes a whole diagram aside. Seen from the old objects, only the paper has moved.
     private func lined(up fresh: LaidOutSheet) -> LaidOutSheet {
         guard case let .diagram(old) = self, case let .diagram(new) = fresh else { return fresh }

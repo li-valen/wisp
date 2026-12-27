@@ -30,6 +30,9 @@ class TutorTestCase: PlanTestCase {
 
     let heard = Heard()
     var places: [CGPoint] = []
+    /// The window in front, and how much later it is than it really is.
+    var window: CGWindowID? = 7
+    var later: Duration = .zero
 
     override func setUp() async throws {
         StubAPI.reset()
@@ -60,7 +63,8 @@ class TutorTestCase: PlanTestCase {
             camera: Camera(
                 find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { CGPoint(x: 700, y: 500) }
             ),
-            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) })
+            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }),
+            tutor: Tutor(window: { [weak self] in self?.window }, now: { [weak self] in .now + (self?.later ?? .zero) })
         ), defaults: defaults)
         app.onPoint = { [weak self] in self?.places += [$0] }
         return app
