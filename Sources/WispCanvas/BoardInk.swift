@@ -16,10 +16,10 @@ struct BoardInk {
 
     var elements: [InkElement] {
         let focused = board.nodes.first { $0.id == board.focusedID }
-        return [title].compactMap { $0 } + board.groups.enumerated().map { group($1, index: $0) }
-            + board.columns.enumerated().flatMap { column($1, index: $0) }
-            + chart + axis + (focused.map { [focusWash($0)] } ?? [])
-            + board.edges.compactMap(edge) + ticks + board.nodes.map(node) + (focused.map { [focusRing($0)] } ?? [])
+        let under = [title].compactMap { $0 } + board.groups.enumerated().map { group($1, index: $0) } + [focused.map(focusWash)].compactMap { $0 }
+        let cards = board.columns.enumerated().flatMap { column($1, index: $0) }
+        let shapes = board.nodes.map(node) + [focused.map(focusRing)].compactMap { $0 }
+        return under + cards + chart + axis + board.edges.compactMap(edge) + ticks + shapes
     }
 
     func pen(_ weight: CGFloat, wobble: CGFloat = 0.8, entry: CGFloat = 1, exit: CGFloat = 1, taper: CGFloat = 10) -> InkPen {
