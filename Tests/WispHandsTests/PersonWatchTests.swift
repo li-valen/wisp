@@ -1,0 +1,100 @@
+import os
+import WispHandsCore
+import XCTest
+@testable import WispHands
+
+/// Whose input it was, on made-up counters of macOS and a made-up time. Nothing is asked of the Mac.
+final class PersonWatchTests: XCTestCase {
+    private struct State {
+        var time: Duration = .zero
+        /// When macOS last counted something of each kind, whoever it came from.
+        var counted: [PersonWatch.Kind: Duration] = [:]
+        var isProtected = false
+        var isHolding = false
+    }
+
+    private final class Counters: Sendable {
+        private let start = ContinuousClock.now
+        private let state = OSAllocatedUnfairLock(initialState: State())
+
+        func change(_ change: @Sendable (inout State) -> Void) { state.withLock { change(&$0) } }
+        func pass(_ milliseconds: Int) { change { $0.time += .milliseconds(milliseconds) } }
+        func count(_ kind: PersonWatch.Kind) { change { $0.counted[kind] = $0.time } }
+
+        var watch: PersonWatch {
+            PersonWatch(
+                counted: { [state] kind in state.withLock { now in now.counted[kind].map { now.time - $0 } } ?? .seconds(100_000) },
+                isProtected: { [state] in state.withLock { $0.isProtected } }, isHolding: { [state] in state.withLock { $0.isHolding } },
+                now: { [state, start] in start + state.withLock { $0.time } }
+            )
+        }
+    }
+
+    private let counters = Counters()
+
+    func testBeforeWispHasPostedAnythingEveryCountIsTheirs() {
+        let watch = counters.watch
+        XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
+        counters.count(.click)
+        counters.pass(300)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(300))
+        XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(300), "a click may change apps")
+        XCTAssertGreaterThan(watch.person.sinceScroll(), .seconds(1_000))
+        counters.count(.move)
+        counters.pass(50)
+        XCTAssertEqual(watch.person.quiet(), .milliseconds(50))
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(350), "moving the mouse is no input")
+    }
+
+    /// macOS may count what Wisp posts to the screen, or not.
+    func testWhatWispPostsIsNotTheirs() {
+        let watch = counters.watch
+        for _ in 0..<5 {
+            watch.posts()
+            counters.count(.key)
+            counters.pass(4)
+        }
+        counters.pass(500)
+        XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
+        XCTAssertGreaterThan(watch.person.quiet(), .seconds(1_000))
+    }
+
+    /// The tap hears it with its tag, so it is known although Wisp types as well.
+    func testAKeyOfTheirsInTheMiddleOfWispsIsNoticed() {
+        let watch = counters.watch
+        watch.posts()
+        counters.count(.key)
+        watch.hears(.key)
+        counters.pass(10)
+        watch.posts()
+        counters.count(.key)
+        counters.pass(100)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(110))
+        XCTAssertGreaterThan(watch.person.sinceSwitch(), .seconds(1_000), "a letter changes no app")
+        watch.hears(.key, maySwitch: true)
+        counters.pass(20)
+        XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(20))
+    }
+
+    func testAKeyAfterWispsLastOneIsTheirs() {
+        let watch = counters.watch
+        watch.posts()
+        counters.pass(100)
+        counters.count(.key)
+        counters.pass(40)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(40), "also while typing is protected and no tap hears it")
+    }
+
+    func testWhileTypingIsProtectedNobodyKnowsWhoChangesApps() {
+        let watch = counters.watch
+        counters.change { $0.isProtected = true }
+        XCTAssertEqual(watch.person.sinceSwitch(), .zero)
+    }
+
+    func testAHeldButtonOrModifierIsNoRest() {
+        let watch = counters.watch
+        counters.change { $0.isHolding = true }
+        XCTAssertEqual(watch.person.quiet(), .zero)
+        XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
+    }
+}
