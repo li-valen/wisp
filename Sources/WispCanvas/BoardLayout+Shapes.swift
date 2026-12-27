@@ -95,12 +95,13 @@ extension BoardLayout {
         text.isEmpty ? nil : self.text(text, .note, width: width, measure: measure)
     }
 
-    static func sizedNodes(_ board: Board, measure: Measure) -> [SizedNode] {
+    /// Compact nodes break their text sooner, which makes a long flow shorter without making it smaller.
+    static func sizedNodes(_ board: Board, isCompact: Bool = false, measure: Measure) -> [SizedNode] {
         let groupIDs = board.groups.reduce(into: [String: String]()) { found, group in
             for member in group.members where found[member] == nil { found[member] = group.id }
         }
         return board.nodes.map { node in
-            let style = NodeStyle(node.kind)
+            let style = NodeStyle(node.kind, isCompact: isCompact)
             let label = text(node.text, node.kind, width: style.textWidth, measure: measure)
             let size = style.size(around: label.size, atLeast: smallestNode)
             return SizedNode(
@@ -113,10 +114,14 @@ extension BoardLayout {
 /// The room around the text of each kind of node.
 struct NodeStyle {
     let kind: NodeKind
+    let isCompact: Bool
 
-    init(_ kind: NodeKind) { self.kind = kind }
+    init(_ kind: NodeKind, isCompact: Bool = false) {
+        self.kind = kind
+        self.isCompact = isCompact
+    }
 
-    var textWidth: CGFloat { kind == .decision ? 112 : 150 }
+    var textWidth: CGFloat { isCompact ? (kind == .decision ? 84 : 92) : (kind == .decision ? 122 : 164) }
 
     func shape(height: CGFloat) -> NodeShape {
         switch kind {
@@ -134,7 +139,7 @@ struct NodeStyle {
             // A w by h box fits a W by H diamond when w/W + h/H <= 1. This one is wide rather than tall.
             return CGSize(width: max((text.width + 12) * 1.55, 96), height: max((text.height + 6) * 2.82, 60))
         }
-        let padding = kind == .start ? CGSize(width: 40, height: 22) : CGSize(width: 32, height: 22)
+        let padding = CGSize(width: (kind == .start ? 40 : 32) - (isCompact ? 6 : 0), height: isCompact ? 18 : 22)
         return CGSize(
             width: max(text.width + padding.width, smallest.width).rounded(.up),
             height: max(text.height + padding.height, smallest.height).rounded(.up)

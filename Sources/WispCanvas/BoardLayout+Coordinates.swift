@@ -41,14 +41,17 @@ struct CrossPositions {
             guard cost < lowest else { break }
             (best, lowest) = (places, cost)
         }
-        return (0 ..< Self.straightenings).reduce(best) { places, _ in straightened(places) }
+        return aroundNodes((0 ..< Self.straightenings).reduce(best) { places, _ in straightened(places) })
     }
 
     /// What each item lines up with before and after it. A node looks at the nodes one layer away, through their
     /// labels, and at a long line only when it has nothing else.
     private static func anchors(_ graph: LayerGraph) -> (up: Neighbors, down: Neighbors) {
         let count = graph.items.count
-        let short = graph.chains.filter { chain in !chain.contains { graph.items[$0].role == .bend } }
+        // A line that only passes the labels of other lines still joins neighbors.
+        let short = graph.chains.filter { chain in
+            chain.dropFirst().dropLast().allSatisfy { graph.isLabelLayer[graph.items[$0].layer] }
+        }
         let direct = short.map { ($0[0], $0[$0.count - 1]) }
         func anchors(_ direct: Neighbors, _ all: Neighbors) -> Neighbors {
             Neighbors(count: count, pairs: (0 ..< count).flatMap { item -> [(Int, Int)] in
@@ -172,6 +175,30 @@ private extension CrossPositions {
             }
             let route = Self.route(through: limits, from: places[chain[0]], to: places[chain[chain.count - 1]])
             for (item, place) in zip(inner, route) { places[item] = place }
+        }
+    }
+
+    /// Lines that run back go around the nodes in between, on a lane past all of them. See `LayerGraph.turnSide`.
+    func aroundNodes(_ start: [CGFloat]) -> [CGFloat] {
+        graph.chains.indices.filter { graph.isReversed[$0] && graph.chains[$0].count > 2 }.reduce(into: start) { places, link in
+            let (chain, inner) = (graph.chains[link], graph.chains[link].dropFirst().dropLast())
+            for side in [1, -1] as [CGFloat] {
+                func edge(_ item: Int) -> CGFloat { (side > 0 ? order[graph.items[item].layer].last : order[graph.items[item].layer].first) ?? item == item ? 1 : 0 }
+                guard chain.allSatisfy({ edge($0) == 1 }) else { continue }
+                let ends = [chain[0], chain[chain.count - 1]].map { node in
+                    places[node] * side + (side > 0 ? graph.items[node].after : graph.items[node].before) + LayerGraph.laneClearance
+                }
+                let lanes = inner.map { item -> CGFloat in
+                    let layer = order[graph.items[item].layer]
+                    guard layer.count > 1 else { return -.infinity }
+                    let neighbor = side > 0 ? layer[layer.count - 2] : layer[1]
+                    let gap = side > 0 ? graph.separation(neighbor, item) : graph.separation(item, neighbor)
+                    return places[neighbor] * side + gap
+                }
+                let lane = (ends + lanes).max() ?? 0
+                for item in inner { places[item] = lane * side }
+                break
+            }
         }
     }
 

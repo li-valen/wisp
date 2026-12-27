@@ -6,6 +6,10 @@ struct FlowLink {
     let to: Int
     let id: Board.Edge.ID?
     let label: SizedLabel?
+    /// True for the line that the newest node of a stream is still waiting for.
+    var isExpected = false
+
+    var isDrawn: Bool { id != nil }
 }
 
 struct FlowGroup {
@@ -23,6 +27,8 @@ struct FlowPart {
     let groups: [FlowGroup]
     /// The group of each node, as an index into `groups`.
     let groupOf: [Int?]
+    /// The place of each node from left to right, where that has a meaning, as in a search tree.
+    var sideOrder: [Int]?
 }
 
 extension BoardLayout {
@@ -30,18 +36,19 @@ extension BoardLayout {
     private static let longestWait = 5
 
     /// The connected parts of a board, in the order of their first nodes.
-    static func parts(of board: Board, isTree: Bool, measure: Measure) -> [FlowPart] {
-        let nodes = sizedNodes(board, measure: measure)
+    static func parts(of board: Board, isTree: Bool, isCompact: Bool = false, measure: Measure) -> [FlowPart] {
+        let nodes = sizedNodes(board, isCompact: isCompact, measure: measure)
         let lines = links(of: board, measure: measure)
         let links = lines.filter { $0.from != $0.to }
-        let all = links + standIns(count: nodes.count, links: links, isTree: isTree)
+        let all = links + standIns(for: board.nodes.map(\.id), links: links, isTree: isTree)
         let groups = board.groups.filter { group in nodes.contains { $0.groupID == group.id } }.map {
             FlowGroup(id: $0.id, title: smallText($0.title, width: 220, measure: measure))
         }
         let loops = lines.filter { $0.from == $0.to }
         let owners = partOfEachNode(nodes, links: all)
         return Array(Set(owners)).sorted().map { owner in
-            part(nodes.indices.filter { owners[$0] == owner }, nodes: nodes, links: all, loops: loops, groups: groups)
+            let part = part(nodes.indices.filter { owners[$0] == owner }, nodes: nodes, links: all, loops: loops, groups: groups)
+            return isTree ? part.withSides() : part
         }
     }
 
@@ -56,11 +63,13 @@ extension BoardLayout {
 
     /// A node that arrives before its line is placed where that line usually puts it, so it need not move later:
     /// after the previous node in a flow, beside it in a tree. Long runs of loose nodes break into rows.
-    private static func standIns(count: Int, links: [FlowLink], isTree: Bool) -> [FlowLink] {
+    ///
+    /// The newest node of a flow also shows the line it waits for, so that it never looks lost.
+    private static func standIns(for ids: [String], links: [FlowLink], isTree: Bool) -> [FlowLink] {
         let joined = Set(links.flatMap { [$0.from, $0.to] })
         var parents = Dictionary(links.map { ($0.to, $0.from) }, uniquingKeysWith: { first, _ in first })
         var wait = 0
-        return (0 ..< count).dropFirst().compactMap { node in
+        return ids.indices.dropFirst().compactMap { node in
             guard !joined.contains(node) else {
                 wait = 0
                 return nil
@@ -70,7 +79,9 @@ extension BoardLayout {
             if isRowFull, !isTree { return nil }
             let parent = isTree && !isRowFull ? parents[node - 1] ?? node - 1 : node - 1
             parents[node] = parent
-            return FlowLink(from: parent, to: node, id: nil, label: nil)
+            let isAwaited = !isTree && node == ids.count - 1
+            let id = isAwaited ? Board.Edge.ID(from: ids[parent], to: ids[node]) : nil
+            return FlowLink(from: parent, to: node, id: id, label: nil, isExpected: isAwaited)
         }
     }
 
@@ -98,7 +109,7 @@ extension BoardLayout {
         func localized(_ links: [FlowLink]) -> [FlowLink] {
             links.compactMap { link in
                 guard let from = local[link.from], let to = local[link.to] else { return nil }
-                return FlowLink(from: from, to: to, id: link.id, label: link.label)
+                return FlowLink(from: from, to: to, id: link.id, label: link.label, isExpected: link.isExpected)
             }
         }
         let own = members.map { nodes[$0] }

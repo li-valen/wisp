@@ -54,7 +54,7 @@ struct LayerGraph {
         let group: Int?
     }
 
-    static let labelGap: CGFloat = 5
+    static let labelGap: CGFloat = 6
     private static let lane: CGFloat = 3
 
     let part: FlowPart
@@ -93,10 +93,20 @@ struct LayerGraph {
         self.chains = chains
         isReversed = ranking.isReversed
         isLabelLayer = plan.isLabelLayer
-        layers = items.indices.reduce(into: [[Int]](repeating: [], count: plan.isLabelLayer.count)) { $0[items[$1].layer].append($1) }
+        let arrival = items.indices.reduce(into: [[Int]](repeating: [], count: plan.isLabelLayer.count)) { $0[items[$1].layer].append($1) }
+        layers = part.sideOrder.map { Self.arranged(arrival, by: $0, chains: chains) } ?? arrival
         let pairs = chains.flatMap { Array(zip($0, $0.dropFirst())) }
         up = Neighbors(count: items.count, pairs: pairs.map { ($0.1, $0.0) })
         down = Neighbors(count: items.count, pairs: pairs)
+    }
+
+    /// Layers from left to right. What belongs to a link goes with the node that the link leads to.
+    private static func arranged(_ layers: [[Int]], by sideOrder: [Int], chains: [[Int]]) -> [[Int]] {
+        let ends = chains.reduce(into: [Int: Int]()) { ends, chain in
+            for item in chain.dropFirst().dropLast() { ends[item] = chain[chain.count - 1] }
+        }
+        func place(_ item: Int) -> Int { sideOrder[ends[item] ?? item] }
+        return layers.map { $0.sorted { place($0) < place($1) } }
     }
 
     private static func nodeItem(_ index: Int, of part: FlowPart, axis: FlowAxis, layer: Int) -> Item {
