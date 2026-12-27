@@ -87,7 +87,7 @@ final class RealVoiceTests: XCTestCase {
         try await silence(of: voice)
         let answer = booth.stopRecording()
         try write(answer, "whole-answer.wav")
-        print("REAL answer:", String(format: "%.1f s, largest step between two samples %.3f", Double(answer.count) / Booth.rate, Self.largestStep(answer)))
+        print("REAL answer:", String(format: "%.1f s", Double(answer.count) / Booth.rate), "| largest step next to silence", Self.stepNextToSilence(answer))
         booth.startRecording()
         try lines("sentences.txt").forEach(voice.speak)
         try await Task.sleep(for: .milliseconds(2_500))
@@ -98,6 +98,19 @@ final class RealVoiceTests: XCTestCase {
         let sound = booth.stopRecording()
         print("REAL silent", Self.ms(cut.duration(to: try XCTUnwrap(booth.lastSound))), "after stop")
         try write(sound, "interrupted.wav")
+    }
+
+    /// One recording of each voice, to choose from.
+    func testVoices() async throws {
+        for name in VoiceName.allCases {
+            let voice = try newVoice(style: VoiceStyle(name: name))
+            try await ready(voice)
+            booth.startRecording()
+            ["Hi, I'm \(name.displayName).", "Hold Control and Option, ask about your screen, then let go.",
+             "It's 10:30 AM, and the file you exported is 3.5 GB."].forEach(voice.speak)
+            try await silence(of: voice)
+            try write(booth.stopRecording(), "voice-\(name.rawValue).wav")
+        }
     }
 
     /// How long it is silent when the macOS voice has to take over in the middle of an answer.
@@ -123,7 +136,7 @@ final class RealVoiceTests: XCTestCase {
         let ended = clock.now
         rig.output.finishAll()
         await fulfillment(of: [firstSound], timeout: 5)
-        print("REAL takeover:", Self.ms(ended.duration(to: heard)), "from the end of the natural voice to the macOS voice, plus the pause between sentences")
+        print("REAL takeover:", Self.ms(ended.duration(to: heard)), "after the pause that ends the last sentence of the natural voice")
     }
 
     /// Hundreds of sentences in a row, for crashes, failures and memory that grows. Nothing is played or recorded.
@@ -143,7 +156,8 @@ final class RealVoiceTests: XCTestCase {
                 XCTAssertGreaterThan(samples.count, 2_400)
             }
             slowest = max(slowest, took)
-            if number % 250 == 0 { print("REAL endurance:", number, "sentences, slowest", Self.ms(slowest), "| memory", Self.footprint(), "MB") }
+            guard number % 250 == 0 else { continue }
+            print("REAL endurance:", number, "sentences, slowest", Self.ms(slowest), "| memory", Self.footprint(), "MB")
         }
     }
 
@@ -173,7 +187,13 @@ final class RealVoiceTests: XCTestCase {
     }
 
     private static func ms(_ duration: Duration) -> String { "\(Int((duration / .milliseconds(1)).rounded())) ms" }
-    private static func largestStep(_ sound: [Float]) -> Float { zip(sound, sound.dropFirst()).map { abs($1 - $0) }.max() ?? 0 }
+    /// A click is a jump out of or into silence. Speech itself has steps up to 0.8 in sounds such as "s".
+    private static func stepNextToSilence(_ sound: [Float]) -> Float {
+        let quiet = 48  // a millisecond
+        return sound.indices.dropFirst(quiet).dropLast(quiet).filter { index in
+            sound[(index - quiet)..<index].allSatisfy { abs($0) < 0.0005 } || sound[(index + 1)...(index + quiet)].allSatisfy { abs($0) < 0.0005 }
+        }.map { abs(sound[$0]) }.max() ?? 0
+    }
 
     private static func footprint() -> Int {
         var info = task_vm_info_data_t()
@@ -231,7 +251,8 @@ private final class Booth: @unchecked Sendable {
     }
 
     private func pull(from engine: AVAudioEngine, into buffer: AVAudioPCMBuffer) {
-        guard engine.isRunning, (try? engine.renderOffline(Self.frames, to: buffer)) == .success, let data = buffer.floatChannelData else { return }
+        guard engine.isRunning, (try? engine.renderOffline(Self.frames, to: buffer)) == .success,
+              let data = buffer.floatChannelData else { return }
         let sound = Array(UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)))
         let isLoud = sound.contains { abs($0) > 0.002 }
         lock.withLock {

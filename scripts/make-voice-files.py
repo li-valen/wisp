@@ -3,6 +3,7 @@
 
     python3 -I scripts/make-voice-files.py Sources/Wisp/Voice/VoiceFileList.swift
 
+The list has the files for every macOS version. `KokoroRoute` picks the ones that a Mac needs.
 Run it again only when FluidAudio is pinned to another version. The revisions below are the ones that version pins in
 KokoroAneV3Assets.swift. Hashes of large files come from Hugging Face's own list, which names them by SHA-256. Small files
 are listed by their git hash there, so they are fetched, checked against it, and hashed here.
@@ -54,8 +55,7 @@ def release_files():
     wanted = [
         f for f in json.loads(data)["files"]
         if f["path"] == "fast/native-source.json"
-        or (".mlpackage/" in f["path"] and f["path"].startswith(ROUTE_FOLDERS)
-            and not f["path"].startswith(ROUTE_LEAVES_OUT))
+        or (".mlpackage/" in f["path"] and f["path"].startswith(("fast/", "decoder/", "fold/")))
     ]
     return [(len(data), MANIFEST_SHA256, RELEASE, path)] + [
         (f["bytes"], f["sha256"], RELEASE, "ANE-v3/" + f["path"]) for f in wanted
@@ -102,7 +102,4 @@ enum VoiceFileList {{
     print(f"{len(files)} files, {sum(f[0] for f in files) / 1e6:.1f} MB")
 
 
-ROUTE = sys.argv[2] if len(sys.argv) > 2 else "gpu"
-ROUTE_FOLDERS = ("fast/", "decoder/", "fold/")
-ROUTE_LEAVES_OUT = {"gpu": ("fold/",), "ane": ("fast/KokoroSourceGenerator",), "both": ("nothing",)}[ROUTE]
 main()
