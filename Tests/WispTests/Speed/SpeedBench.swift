@@ -1,3 +1,4 @@
+import HeadStartCore
 import os
 import WispCore
 import XCTest
@@ -23,6 +24,8 @@ final class SpeedBench: PlanTestCase {
         let making = number("MAKING", -1), hasHints = number("HINTS", 0) > 0
         /// Assumed: how long it takes to read the controls of the window in front, of which there are as many as a list holds.
         let list = number("LIST", 60)
+        /// Whether the switch "Head start" is on. Off is Wisp as it was before there was one.
+        let hasHeadStart = number("HEADSTART", 1) > 0
         let output = environment["WISP_BENCH_OUT"]
 
         private static func number(_ name: String, _ standard: Double) -> Double {
@@ -65,6 +68,7 @@ final class SpeedBench: PlanTestCase {
     /// Milliseconds after the keys were let go, by stage.
     private func ask(_ app: AppState, sample: Int) async throws -> [String: Double] {
         timings.withLock { $0 = Timings() }
+        let earlyOnes = app.headStart.record.right
         // Sound arrives in pieces of 100 ms, so where in a piece the keys go up matters. This tries all of it.
         let hold = plan.hold + Double((plan.firstReply + sample) * 37 % 100)
         ears.script = SpokenScript(
@@ -85,7 +89,7 @@ final class SpeedBench: PlanTestCase {
         let arrival = try lastArrival()
         let stages = timings.withLock { $0.marks }.merging(["request received": arrival.time]) { $1 }
         return stages.mapValues { ($0 - released) * 1000 }.merging([
-            "bytes": Double(arrival.bytes), "press handler": pressTime / .milliseconds(1), "sample": Double(sample),
+            "early": Double(app.headStart.record.right - earlyOnes), "bytes": Double(arrival.bytes), "press handler": pressTime / .milliseconds(1), "sample": Double(sample),
         ]) { $1 }
     }
 
@@ -118,14 +122,17 @@ final class SpeedBench: PlanTestCase {
         try connector.loadKey()
         connector.choose(kind)
         defaults.set(plan.hasHints, forKey: Switch.hintsFirst.rawValue)
+        defaults.set(plan.hasHeadStart, forKey: Switch.headStart.rawValue)
         let note = noting()
         SilentSynthesizer.onFirstSound = { _ in note("first sound") }
         let app = AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: .allGranted),
             dictation: Dictation(ears: ears),
             speaker: Speaker(natural: rig?.natural, makeSynthesizer: { SilentSynthesizer() }),
-            camera: camera(), hands: { [plan] in NotedHands(readTime: .milliseconds(plan.list), controls: 80).tools }
+            camera: camera(),
+            early: EarlyMac(mark: { ScreenMark(front: "1", displays: [], pointer: .zero, inputs: 0) }), hands: { [plan] in NotedHands(readTime: .milliseconds(plan.list), controls: 80).tools }
         ), defaults: defaults)
+        app.permissions.pictureAttempted(isAllowed: true)  // macOS has asked its question before the first picture
         // The stand-in for the macOS voice says itself when there is sound, which is later than what macOS reports.
         let hasNatural = rig != nil
         app.onMilestone = { if $0 != .firstSound || hasNatural { note($0.title) } }
