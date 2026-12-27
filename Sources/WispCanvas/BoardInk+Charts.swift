@@ -51,7 +51,10 @@ extension BoardInk {
                 [CGPoint(x: title.frame.minX - 5 * scale, y: y + 0.8), CGPoint(x: title.frame.maxX + 7 * scale, y: y - 0.8)],
                 pen: InkPen(weight: 9 * scale, wobble: 0.7, entry: 0.8, exit: 0.7, taper: 8), seed: inkSeed(title.text)
             )
-            return [.pen(swash, marker.tint, during: 0.2 ... 1), .label(title, .heading, scale: scale, color: theme.ink)]
+            return [
+                .pen(swash, theme.card.mixed(with: marker.tint, by: theme.highlightStrength), during: 0.2 ... 1),
+                .label(title, .heading, scale: scale, color: theme.ink),
+            ]
         }
         let card = InkElement(
             key: .column(index), frame: column.frame, settles: true,

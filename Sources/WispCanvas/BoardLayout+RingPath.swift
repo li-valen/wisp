@@ -6,7 +6,7 @@ struct RingPath {
     private static let chordPull: CGFloat = 0.35
     /// How much of the ring's own curve a line between neighbors keeps. A line that follows the ring all the way meets
     /// wide nodes at such a flat angle that its arrowhead lies along their border.
-    private static let bulge: CGFloat = 0.62
+    private static let bulge: CGFloat = 0.52
     private static let scanSteps = 64
     private static let refinements = 14
 

@@ -241,13 +241,13 @@ enum MarkFixture {
     """)
 
     static let dark = BoardFixture.commands("""
-    @circle 24 126 34 34 "Source control"
-    @box 300 220 430 88 "This loop never ends"
-    @arrow 900 230 740 262 "Add a limit here"
-    @underline 300 392 196 "Runs on every key press"
-    @step 1 812 76 "Save"
-    @step 2 1120 22 "Run"
-    @step 3 430 640 "Read the error"
-    @point 1160 735 "Branch"
+    @circle 24 134 34 34 "Source control"
+    @box 318 208 330 108 "This loop never ends"
+    @arrow 850 236 660 262 "Add a limit here"
+    @underline 328 400 96 "Runs on every key press"
+    @step 1 812 78 "Save"
+    @step 2 1120 30 "Run"
+    @step 3 300 630 "Read the error"
+    @point 1152 738 "Branch"
     """)
 }

@@ -3,15 +3,24 @@ import CoreGraphics
 /// A laid out part that can be folded into rows, the way text wraps, so that a long chain keeps its size.
 ///
 /// Rows run back and forth. A fold is made only where a single line leads from a node that is alone in its layer to
-/// another one that is, so the line between two rows is short, straight and clear of everything.
+/// another one that is, so the line between two rows is short, straight and clear of everything. Lines that skip ahead
+/// past the fold become bridges: they leave through the bottom of their node and run between the two rows.
 struct FoldableFlow {
-    private struct Fold {
+    struct Fold {
         /// The last layer of one row and the first of the next.
         let end: Int
         let start: Int
         let from: Int
         let to: Int
         let link: Int
+        /// Other links that cross it.
+        let bridges: [Int]
+    }
+
+    /// A line that a fold may cut, with the layers it spans and what it covers across the flow.
+    private struct LooseLine {
+        let layers: ClosedRange<Int>
+        let span: ClosedRange<CGFloat>
     }
 
     private struct Row {
@@ -22,6 +31,8 @@ struct FoldableFlow {
         let origin: CGFloat
         let target: CGFloat
         let shift: CGFloat
+        /// Where the gap before this row starts, across the flow.
+        var gapStart: CGFloat = 0
 
         func main(_ value: CGFloat) -> CGFloat { target + direction * (value - origin) }
     }
@@ -29,53 +40,44 @@ struct FoldableFlow {
     private static let rowGap: CGFloat = 46
 
     let flat: Drawing
-    private let graph: LayerGraph
+    let graph: LayerGraph
     private let lines: [(edge: LaidOutBoard.Edge, layer: Int, link: Int?)]
     private let folds: [Fold]
-    /// What the nodes and lines that start in each layer cover across the flow, apart from lines that may join rows.
+    /// What the nodes and lines that start in each layer cover across the flow, apart from lines that may be cut.
     private let extents: [ClosedRange<CGFloat>?]
-    private let jointExtents: [ClosedRange<CGFloat>?]
+    private let looseLines: [LooseLine]
 
     init(router: FlowRouter) {
         let (graph, lines) = (router.graph, router.lines)
         let flat = router.drawing(lines: lines.map(\.edge))
-        let folds = Self.folds(of: graph)
+        let folds = graph.folds(places: router.places)
         self.graph = graph
         self.lines = lines
         self.flat = flat
         self.folds = folds
-        let joints = Set(folds.map(\.link))
-        func isJoint(_ link: Int?) -> Bool { link.map(joints.contains) ?? false }
-        func boxes(_ lines: [(edge: LaidOutBoard.Edge, layer: Int, link: Int?)]) -> [(layer: Int, box: CGRect)] {
-            folds.isEmpty ? [] : lines.flatMap { line in
-                [(line.layer, line.edge.curve.bounds)] + (line.edge.label.map { [(line.layer, $0.frame)] } ?? [])
-            }
-        }
+        let cut = Set(folds.flatMap { [$0.link] + $0.bridges })
+        func isCut(_ link: Int?) -> Bool { link.map(cut.contains) ?? false }
+        func boxes(_ edge: LaidOutBoard.Edge) -> [CGRect] { [edge.curve.bounds] + (edge.label.map { [$0.frame] } ?? []) }
+        let fixed = folds.isEmpty ? [] : lines.filter { !isCut($0.link) }
         let nodes = flat.nodes.indices.map { (layer: graph.items[$0].layer, box: flat.nodes[$0].frame) }
-        extents = Self.extents(of: nodes + boxes(lines.filter { !isJoint($0.link) }), graph)
-        jointExtents = Self.extents(of: boxes(lines.filter { isJoint($0.link) }), graph)
+        extents = Self.extents(of: nodes + fixed.flatMap { line in boxes(line.edge).map { (line.layer, $0) } }, graph)
+        looseLines = lines.filter { isCut($0.link) }.flatMap { line in
+            boxes(line.edge).map { LooseLine(layers: graph.layers(ofLink: line.link ?? 0), span: Self.crossSpan($0, graph.axis)) }
+        }
+    }
+
+    private static func crossSpan(_ box: CGRect, _ axis: FlowAxis) -> ClosedRange<CGFloat> {
+        axis == .right ? box.minY ... box.maxY : box.minX ... box.maxX
     }
 
     private static func extents(of boxes: [(layer: Int, box: CGRect)], _ graph: LayerGraph) -> [ClosedRange<CGFloat>?] {
         boxes.reduce(into: [ClosedRange<CGFloat>?](repeating: nil, count: graph.layers.count)) { result, item in
-            let span = graph.axis == .right ? item.box.minY ... item.box.maxY : item.box.minX ... item.box.maxX
+            let span = crossSpan(item.box, graph.axis)
             result[item.layer] = result[item.layer].map { $0.union(span) } ?? span
         }
     }
 
     var canFold: Bool { !folds.isEmpty }
-
-    private static func folds(of graph: LayerGraph) -> [Fold] {
-        guard graph.part.groups.isEmpty else { return [] }
-        let nodeLayers = graph.layers.indices.filter { !graph.isLabelLayer[$0] }
-        return zip(nodeLayers, nodeLayers.dropFirst()).compactMap { end, start in
-            guard graph.layers[end].count == 1, graph.layers[start].count == 1 else { return nil }
-            let (from, to) = (graph.layers[end][0], graph.layers[start][0])
-            let joining = graph.chains.indices.filter { graph.chains[$0].first == from && graph.chains[$0].last == to }
-            guard joining.count == 1, !graph.isReversed[joining[0]], graph.part.loops[from] == nil else { return nil }
-            return Fold(end: end, start: start, from: from, to: to, link: joining[0])
-        }
-    }
 
     /// Rows no longer than `limit`, or nil when they would reach further than `breadth` across the flow.
     func folded(limit: CGFloat, breadth: CGFloat) -> Drawing? {
@@ -92,7 +94,10 @@ struct FoldableFlow {
         let used = Dictionary(uniqueKeysWithValues: folds.filter { rowOfLayer[$0.end] != rowOfLayer[$0.start] }.map { ($0.link, $0) })
         let edges = lines.map { line -> LaidOutBoard.Edge in
             if let link = line.link, let fold = used[link] { return connector(fold, line.edge, nodes) }
-            return moved(line.edge, rows[rowOfLayer[line.layer]])
+            guard let link = line.link, let fold = used.values.first(where: { $0.bridges.contains(link) }) else {
+                return moved(line.edge, rows[rowOfLayer[line.layer]])
+            }
+            return Bridge(graph: graph, fold: fold, nodes: nodes, gapStart: rows[rowOfLayer[fold.start]].gapStart).edge(link, id: line.edge.id)
         }
         let root = nodes[0].frame.center
         return Drawing(
@@ -112,7 +117,11 @@ struct FoldableFlow {
         while let row = rows.last {
             let farEnd = spans[last].map { row.main($0.upperBound) }
             if farEnd.allSatisfy({ (0 ... limit).contains($0) }) { break }
-            let open = folds.indices.filter { folds[$0].end >= row.layers.lowerBound }
+            // A bridge reaches from one row into the next, and no further.
+            let open = folds.indices.filter { index in
+                folds[index].end >= row.layers.lowerBound
+                    && folds[index].bridges.allSatisfy { graph.layers(ofLink: $0).lowerBound >= row.layers.lowerBound }
+            }
             let fitting = open.filter { index in
                 let (low, high) = ends[index]
                 let turn = row.main(middle(low))
@@ -134,23 +143,27 @@ struct FoldableFlow {
         return stacked(rows)
     }
 
-    /// Moves each row past the one before it, with room for the label of the line that joins them.
+    /// Moves each row past the one before it, with room for the lines between them and their labels.
     private func stacked(_ rows: [Row]) -> [Row] {
         var end: CGFloat = 0
         return rows.enumerated().map { index, row in
             let extent = extent(of: row)
-            let label = folds.first { $0.start == row.layers.lowerBound }.flatMap { graph.part.links[$0.link].label }
-            let gap = index == 0 ? 0 : Self.rowGap + (label.map { max(0, graph.axis.cross($0.size) - 10) } ?? 0)
-            let shift = end + gap - extent.lowerBound
+            let fold = folds.first { $0.start == row.layers.lowerBound }
+            let label = fold.flatMap { graph.part.links[$0.link].label }
+            let joint = Self.rowGap + (label.map { max(0, graph.axis.cross($0.size) - 10) } ?? 0)
+            let gap = index == 0 ? 0 : max(joint, fold.map { Bridge.room(for: $0, in: graph) } ?? 0)
+            let (gapStart, shift) = (end, end + gap - extent.lowerBound)
             end = shift + extent.upperBound
-            return Row(layers: row.layers, direction: row.direction, origin: row.origin, target: row.target, shift: shift)
+            return Row(
+                layers: row.layers, direction: row.direction, origin: row.origin, target: row.target, shift: shift, gapStart: gapStart
+            )
         }
     }
 
-    /// The line that leads to the next row is left out, since it is drawn anew.
+    /// Lines that are cut at the end of the row are left out, since they are drawn anew.
     private func extent(of row: Row) -> ClosedRange<CGFloat> {
-        let joint = folds.first { $0.start == row.layers.upperBound + 1 }?.end
-        let spans = row.layers.compactMap { extents[$0] } + row.layers.filter { $0 != joint }.compactMap { jointExtents[$0] }
+        let whole = looseLines.filter { row.layers.contains($0.layers.lowerBound) && row.layers.contains($0.layers.upperBound) }
+        let spans = row.layers.compactMap { extents[$0] } + whole.map(\.span)
         return spans.dropFirst().reduce(spans.first ?? 0 ... 0) { $0.union($1) }
     }
 

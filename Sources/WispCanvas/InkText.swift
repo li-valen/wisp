@@ -72,11 +72,11 @@ struct InkText: @unchecked Sendable {
         let kept = Self.cut(all, to: height, width: width)
         self.isCentered = isCentered
         lines = kept.reduce(into: []) { placed, item in
-            let (ascent, descent) = (CTFontGetAscent(item.font), CTFontGetDescent(item.font))
+            let ascent = CTFontGetAscent(item.font)
             let top = placed.last.map { $0.top + $0.height } ?? 0
             placed.append(Line(
                 line: item.line, width: CGFloat(CTLineGetTypographicBounds(item.line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(item.line)),
-                top: top, height: ((ascent + descent) * Self.leading).rounded(.up), ascent: ascent
+                top: top, height: Self.rowHeight(item.font), ascent: ascent
             ))
         }
         size = CGSize(width: (lines.map(\.width).max() ?? 0).rounded(.up), height: lines.last.map { $0.top + $0.height } ?? 0)
@@ -128,6 +128,8 @@ private extension InkText {
         ])
     }
 
+    static func rowHeight(_ font: CTFont) -> CGFloat { ((CTFontGetAscent(font) + CTFontGetDescent(font)) * leading).rounded(.up) }
+
     static func lines(of text: String, font: CTFont, width: CGFloat, isBalanced: Bool) -> [Piece] {
         let typesetter = CTTypesetterCreateWithAttributedString(attributed(text, font))
         let length = (text as NSString).length
@@ -168,9 +170,9 @@ private extension InkText {
 
     /// Keeps the lines that fit. The last one then runs on from where it starts, up to an ellipsis at the edge.
     static func cut(_ lines: [Piece], to height: CGFloat, width: CGFloat) -> [Piece] {
-        guard height.isFinite, let font = lines.first?.font else { return lines }
-        let lineHeight = (CTFontGetAscent(font) + CTFontGetDescent(font)) * leading
-        let room = max(1, Int((height + 2) / lineHeight))
+        guard height.isFinite, !lines.isEmpty else { return lines }
+        let ends = lines.reduce(into: [CGFloat]()) { $0.append(($0.last ?? 0) + rowHeight($1.font)) }
+        let room = max(1, ends.prefix { $0 <= height + 1 }.count)
         guard lines.count > room else { return lines }
         let last = lines[room - 1]
         let rest = (last.text as NSString).substring(from: last.start)

@@ -101,7 +101,7 @@ struct BoardInk {
     private func focusWash(_ node: Node) -> InkElement {
         let reach = 7 * board.scale
         let path = NodeShape.rounded(radius: 18 * board.scale).path(in: node.frame.insetBy(dx: -reach, dy: -reach))
-        let shape = node.shape == .diamond ? NodeShape.diamond.path(in: node.frame.insetBy(dx: -reach * 2, dy: -reach * 1.4)) : path
+        let shape = node.shape == .diamond ? NodeShape.diamond.path(in: node.frame.insetBy(dx: -reach * 1.7, dy: -reach * 1.1)) : path
         return InkElement(key: .focusWash(node.id), frame: node.frame, settles: true, parts: [.fill(shape, theme.accent.opacity(0.3))])
     }
 
