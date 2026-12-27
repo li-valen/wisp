@@ -1,0 +1,145 @@
+import WispCanvas
+import WispCore
+import XCTest
+@testable import Wisp
+
+/// Boards as Claude draws them, one of every sort that has a layout of its own.
+enum ShelfFixture {
+    static let flow = """
+    @board flow "From click to page"
+    @node a "You type an address" start
+    @node b "Name \\"lookup\\"" step
+    @edge a b
+    @node c "Cached?" decision
+    @edge b c "asks"
+    @node d "Ask the server" data
+    @edge c d "no"
+    @group g "Over the wire" c d
+    @node e "Page appears" result
+    @edge d e
+    @edge c e "yes"
+    @focus e
+
+    """
+    static let chart = """
+    @board chart "Coffee, cups a day"
+    @bar "Monday" 2
+    @bar "Exam week" 7.5
+    @bar "Sunday" 1
+    @focus "Exam week"
+
+    """
+    static let math = #"""
+    @board math "Rank and nullity"
+    @math "\ker T = \operatorname{span}(u_1, \dots, u_k)" "a basis of the kernel"
+    @math "V = \operatorname{span}(u_1, \dots, u_k, w_1, \dots, w_r)" "extend it to all of $V$"
+    @math "\im T = \operatorname{span}(T w_1, \dots, T w_r)" "since each $T u_i = 0$"
+    @math "\dim V = k + r" "count the basis of $V$"
+    @math "= \dim \ker T + \dim \im T" "the $T w_j$ are independent"
+    @focus 5
+
+    """#
+    /// The maps arrive between the objects, which decides on what side their labels are.
+    static let diagram = #"""
+    @board diagram "Kill the kernel $K$ first"
+    @obj g 0 0 "G"
+    @obj h 0 1 "H"
+    @map g h "\varphi"
+    @map h i "\iota" mono
+    @obj q 1 0 "G/K"
+    @map g q "\pi" epi
+    @map q h "\bar\varphi" dashed
+    @obj i 1 1 "\im \varphi"
+    @map q i "\sim" iso right bend 2
+    @commute g h q
+
+    """#
+    static let tree = """
+    @board tree "Subspaces"
+    @node v "$V$" start
+    @node u "$U$"
+    @edge v u
+
+    """
+    static let all = [("flow", flow), ("chart", chart), ("math", math), ("diagram", diagram)]
+
+    static func board(_ text: String) -> LiveBoard {
+        var splitter = AnswerSplitter()
+        return (splitter.feed(text) + splitter.finish()).reduce(LiveBoard()) { $0.applying($1) }
+    }
+
+    static func entry(_ text: String, age: TimeInterval = 0, isPinned: Bool = false) -> ShelfEntry {
+        let (laidOut, paper) = BoardSizing.sheet(of: board(text), in: BoardSizing.laptop)
+        let open = OpenBoard(id: UUID(), board: board(text), laidOut: laidOut, paper: paper, frame: .zero, isPinned: isPinned)
+        return ShelfEntry(open, date: .now.addingTimeInterval(-age))
+    }
+
+    static func sheet(_ text: String) -> BoardSheet {
+        let (laidOut, paper) = BoardSizing.sheet(of: board(text), in: BoardSizing.laptop)
+        return BoardSheet(title: entry(text).title, date: .now, laidOut: laidOut, paper: paper)
+    }
+}
+
+/// Whole questions with a shelf in the folder of the test. No window is opened, and the clipboard is one of its own.
+@MainActor
+class ShelfTestCase: PlanTestCase {
+    var boardsFolder: URL { folder.appending(path: "boards", directoryHint: .isDirectory) }
+    var picturesFolder: URL { folder.appending(path: "pictures", directoryHint: .isDirectory) }
+    private var clipboards: [NSPasteboard] = []
+
+    override func setUp() async throws { StubAPI.reset() }
+
+    override func tearDown() async throws {
+        StubAPI.reset()
+        clipboards.forEach { $0.releaseGlobally() }
+        try await super.tearDown()
+    }
+
+    func ownClipboard() -> NSPasteboard {
+        let clipboard = NSPasteboard.withUniqueName()
+        clipboards += [clipboard]
+        return clipboard
+    }
+
+    func settings() throws -> UserDefaults { try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path)) }
+
+    func app(_ script: SpokenScript = SpokenScript(), permissions: PermissionReader = .allGranted) async throws -> AppState {
+        let defaults = try settings()
+        let connector = Connector(
+            setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
+            client: ClaudeClient(session: StubAPI.session()), defaults: defaults
+        )
+        try connector.loadKey()
+        let shelf = BoardShelf(folder: boardsFolder)
+        shelf.clipboard = ownClipboard()
+        let app = AppState(connector: connector, senses: Senses(
+            permissions: Permissions(defaults: defaults, reader: permissions), dictation: Dictation(ears: ScriptedEars(script)),
+            speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
+            camera: Camera(
+                find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { CGPoint(x: 700, y: 500) }
+            ),
+            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), shelf: shelf
+        ), defaults: defaults)
+        app.boardFolder = picturesFolder
+        try await eventually("the shelf was read") { shelf.isLoaded }
+        return app
+    }
+
+    func ask(_ app: AppState, _ question: String, answer: String) async throws {
+        StubAPI.answer = [answer]
+        let before = StubAPI.questions.count
+        app.ask(question)
+        try await eventually("it was answered", within: 15) {
+            if case let .failed(reason) = app.phase { XCTFail(reason); return true }
+            return app.phase == .idle && StubAPI.questions.count > before
+        }
+        await app.shelf.settle()
+    }
+
+    /// The text of every file on the shelf.
+    func files() throws -> [String] {
+        guard FileManager.default.fileExists(atPath: boardsFolder.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(at: boardsFolder, includingPropertiesForKeys: nil)
+            .map { String(decoding: try Data(contentsOf: $0), as: UTF8.self) }
+    }
+}

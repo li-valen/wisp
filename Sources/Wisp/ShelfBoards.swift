@@ -33,7 +33,7 @@ extension ShelfEntry {
 enum BoardLines {
     static func lines(of board: LiveBoard) -> [String] {
         let ink = BoardText.lines(of: board.ink)
-        guard board.hasMath else { return ink }
+        guard board.hasMath || board.math.kind != nil else { return ink }
         let math = MathParts(board.math)
         let title = board.math.kind == nil ? ink[0] : math.title
         guard board.ink.hasContent else { return [title] + math.body + math.focus }
