@@ -101,6 +101,11 @@ the panel:
 Wisp listens in the first language in your system settings that macOS can recognize, and answers in the language of the
 question, with a voice for that language if one is installed.
 
+**Voice.** English answers are spoken by a natural voice that runs on this Mac. It needs Apple silicon and macOS 15 or later (but
+not macOS 26.4 or 26.5, which can crash with it). Wisp fetches it once, 361 MB, the first time it opens, and shows how far it is
+in the panel. Until then, for other languages and whenever it fails, you hear the macOS voice. Choose the voice and its speed in
+the panel. With "macOS voice", nothing is fetched. No voice can be copied or added.
+
 **VoiceOver** uses Control+Option for its own commands, so the shortcut is off while VoiceOver is on. Type your questions
 instead. Wisp still speaks the answers, and VoiceOver reads out anything that goes wrong.
 
@@ -120,11 +125,13 @@ hears no question, it drops them and sends nothing.
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
 
-- Wisp writes to your clipboard only when you ask for LaTeX or click a copy button. It never reads the clipboard.
-- With an API key, Wisp connects only to `api.anthropic.com`. It opens that connection as soon as you hold the keys, so your
+- The natural voice comes from its official place, the repository `FluidInference/kokoro-82m-coreml` on huggingface.co, at fixed
+  versions. Wisp checks the size and SHA-256 of every file. Hugging Face sees your IP address during that one download, and
+  nothing you say or hear. Speech is made on this Mac.
+- Apart from that download, with an API key, Wisp connects only to `api.anthropic.com`. It opens that connection as soon as you hold the keys, so your
   question does not wait for it. That alone sends neither your key nor anything you say or see. Wisp has no analytics, no
   auto-updater and no login item.
-- With the Claude plan, Wisp itself connects to nothing. It hands each question to Claude Code, which picks the Anthropic
+- With the Claude plan, Wisp itself connects to nothing else. It hands each question to Claude Code, which picks the Anthropic
   servers it talks to. Wisp starts it without tools, without your Claude Code settings and memory files, without
   saved sessions, and with telemetry, error reports and self-updates turned off. One Claude Code process starts when you first
   hold the keys or ask, stays ready between questions, and ends when you quit Wisp or switch to the API key.
@@ -136,6 +143,7 @@ hears no question, it drops them and sends nothing.
   type. While a board is open, macOS also tells Wisp when you press Esc, and no other key.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
+- Wisp writes to your clipboard only when you ask for LaTeX or click a copy button. It never reads the clipboard.
 - With an API key, Anthropic keeps data under its API terms. Deep (Claude Opus 5.6) needs 30-day data retention to
   be on for your Console organization. If yours uses zero data retention, choose Balanced or Fast. If Opus or Sonnet
   declines a question, Anthropic may answer it with another Claude model instead.
@@ -191,5 +199,6 @@ defaults delete com.valen.wisp
 ## Credit
 
 Wisp's logic is adapted from [Clicky](https://github.com/farzaa/clicky) by Farza, under the MIT license. That notice is in
-[LICENSE](LICENSE) and inside the built app. The name, design and text here are Wisp's own. Wisp is not affiliated with
+[LICENSE](LICENSE) and inside the built app. The natural voice is Kokoro-82M, run by FluidAudio, both under the Apache License 2.0;
+their notices are in [Resources/VOICE-LICENSES.txt](Resources/VOICE-LICENSES.txt) and inside the app, too. The name, design and text here are Wisp's own. Wisp is not affiliated with
 Clicky, HeyClicky or Anthropic.

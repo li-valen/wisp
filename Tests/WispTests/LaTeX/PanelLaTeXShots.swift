@@ -31,7 +31,7 @@ final class PanelLaTeXShots: PlanTestCase {
             }
         }
         .frame(width: 288, alignment: .leading).padding(16).font(Theme.bodyFont).foregroundStyle(Theme.ink.ink.color).background(Theme.ink.paper.color)
-        try save(rows, CGSize(width: 320, height: 430), folder.appending(path: "panel-button.png"))
+        try save(rows, CGSize(width: 320, height: 386), folder.appending(path: "panel-button.png"))
         app.drawings.forget()
         try save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), CGSize(width: PanelView.width, height: 780), folder.appending(path: "panel-without.png"))
         StubAPI.reset()
