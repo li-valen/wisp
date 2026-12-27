@@ -21,6 +21,7 @@ class HandsTestCase: PlanTestCase {
     /// Called while the question is open.
     var onAsked: () -> Void = {}
     var pointer = CGPoint(x: 700, y: 500)
+    var isBrowserInFront = false
     private(set) var places: [CGPoint] = []
 
     override func setUp() async throws {
@@ -54,6 +55,7 @@ class HandsTestCase: PlanTestCase {
             ),
             cues: cues ?? SoundCues(), drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), tutor: Tutor(window: { 7 }),
             clipboard: clipboard ?? Clipboard(write: { _ in true }), hands: tools ?? { hands.tools },
+            isBrowserInFront: { [weak self] in self?.isBrowserInFront ?? false },
             confirmRisk: { [weak self] question in
                 self?.questions += [question.text]
                 self?.onAsked()

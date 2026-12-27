@@ -23,6 +23,8 @@ struct Senses {
     var early: EarlyMac?
     /// The mouse, the keyboard and the controls of other apps. Refuses, so that no test ever uses the real ones.
     var hands: @MainActor () throws -> HandsTools = { .refusing(HandsFailure.system("there are no hands")) }
+    /// Whether "go back" and "reload" are about the app in front. No, so that no test depends on what the person has open.
+    var isBrowserInFront: () -> Bool = { false }
     /// The question before a risky step. Says no, so that no test ever opens the window for it.
     var confirmRisk: @MainActor (RiskQuestion) async -> Bool = { _ in false }
 
@@ -32,7 +34,8 @@ struct Senses {
     static var live: Senses {
         Senses(
             speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
-            early: .real(), hands: { try .mac(isAllowed: { AccessibilityAccess.isGranted }) }, confirmRisk: RiskPanel().ask
+            early: .real(), hands: { try .mac(isAllowed: { AccessibilityAccess.isGranted }) }, isBrowserInFront: { FrontApp.isBrowser() },
+            confirmRisk: RiskPanel().ask
         )
     }
 }

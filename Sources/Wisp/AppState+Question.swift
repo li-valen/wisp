@@ -1,4 +1,6 @@
+import CoreGraphics
 import WispCore
+import WispHandsCore
 
 /// A whole sentence, spoken or typed, that nobody has answered yet.
 struct Sentence {
@@ -7,6 +9,10 @@ struct Sentence {
     var board: OpenBoard?
     /// Something on a screen was circled, so "this" is not a board, whatever the pointer is on.
     var isAboutScreen = false
+    /// Where the pointer was when the keys were let go. Nil when it was typed.
+    var pointer: CGPoint?
+    /// Holding the keys has stopped what Wisp was doing.
+    var hasStoppedTask = false
 }
 
 /// What Wisp makes of a sentence by itself, without Claude.
@@ -41,6 +47,8 @@ extension AppState {
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
             // "Play it again", while a plane was the last thing that Wisp showed.
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
+            // "Scroll down", "next tab", "press command T", "click", "again", "stop". Last, so that "again" can belong to a plane.
+            KnownSentences(answer: instantAnswer, mayTake: InstantWords.mayBecomeWish),
         ]
     }
 

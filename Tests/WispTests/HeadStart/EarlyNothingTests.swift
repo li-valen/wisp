@@ -53,6 +53,8 @@ final class EarlyNothingTests: EarlyTestCase {
         try await assertOwn("bring back the kernel board please", after: Self.math) { $0.drawings.close($0.drawings.boards[0].id) }
         try await assertOwn("please copy that as latex", after: Self.math)
         try await assertOwn("turn on hints first please")
+        try await assertOwn("can you scroll down a little bit")
+        try await assertOwn("please press command shift t")
         try await assertOwn("could you play it once more", after: Self.plane)
         try settings().set(true, forKey: Switch.hintsFirst.rawValue)
         try await assertOwn("could you give me another hint", after: "What does T do to a sum?\n@hold\nIt splits.\n@hold\nSo it is zero.")
