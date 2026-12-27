@@ -318,7 +318,7 @@ private extension HandsFailure {
         // Listing asks a busy app again by itself, and the others stay as they are.
         case .unreadable, .covered, .offScreen, .noPicture, .noName, .unknownLine, .passwordField, .noFocus, .focusLeft, .noSuchApp,
              .noSuchMenu, .refusedAddress, .notAnswering, .windowClosed, .onlyInFront,
-             .opensMenu, .system: return false
+             .opensMenu, .interrupted, .system: return false
         }
     }
 }

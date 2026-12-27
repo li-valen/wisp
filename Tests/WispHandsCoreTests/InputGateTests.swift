@@ -100,4 +100,59 @@ final class InputGateTests: XCTestCase {
         XCTAssertEqual(group.wait(timeout: .now() + 5), .success)
         XCTAssertEqual(poster.events.count, count)
     }
+
+    // MARK: - A borrowed front
+
+    func testNothingGoesToTheScreenOnceTheFrontIsGivenBackButKeysStillComeUp() async throws {
+        let poster = RecordingPoster(), gate = InputGate(poster: poster), isLent = Flag()
+        isLent.value = true
+        gate.lend { isLent.value }
+        do {
+            try await InputRunner(gate: gate) { _ in isLent.value = false }.run([.post(.keyDown(copy)), .pause(.zero), .post(.text("late"))])
+            XCTFail("it went on")
+        } catch { XCTAssertEqual(error as? HandsFailure, .interrupted) }
+        XCTAssertEqual(poster.events, [.keyDown(copy), .keyUp(copy)])
+        XCTAssertThrowsError(try gate.post(.text("late")))
+        XCTAssertNoThrow(try gate.post(.text("there"), to: .process(ProcessTarget(pid: 7))), "that is another way")
+        gate.lend(while: nil)
+        XCTAssertNoThrow(try gate.post(.text("again")))
+    }
+
+    func testItKnowsWhatWentToTheScreenAndWhereThePointerIs() throws {
+        let gate = InputGate(poster: RecordingPoster()), end = CGPoint(x: 90, y: 20)
+        XCTAssertNil(gate.toScreen.last)
+        try gate.post(.move(to: start))
+        try gate.post(.text("Milk"))
+        XCTAssertEqual([gate.toScreen.pointer, start], [start, start])
+        try gate.post(.drag(.left, to: end))
+        try gate.post(.scroll(down: 100, right: 0, at: start), to: .process(ProcessTarget(pid: 7)))
+        XCTAssertEqual(gate.toScreen.pointer, end)
+        XCTAssertEqual(gate.toScreen.count, 3)
+        XCTAssertLessThan(try XCTUnwrap(gate.toScreen.last).duration(to: .now), .seconds(5))
+    }
+
+    /// An app may take a quarter of a second to answer a press.
+    func testAStopDuringAPressThatHangsReturnsAtOnce() throws {
+        let gate = InputGate(poster: RecordingPoster()), (pressing, done) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
+        DispatchQueue.global().async {
+            do { try gate.check() } catch { XCTFail("not stopped yet") }
+            pressing.signal()
+            sleep(1)
+            done.signal()
+        }
+        pressing.wait()
+        let begin = ContinuousClock.now
+        try gate.stop(.escape)
+        XCTAssertLessThan(begin.duration(to: .now), .milliseconds(500))
+        done.wait()
+    }
+}
+
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isOn = false
+    var value: Bool {
+        get { lock.withLock { isOn } }
+        set { lock.withLock { isOn = newValue } }
+    }
 }

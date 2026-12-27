@@ -19,6 +19,14 @@ public enum InputEvent: Equatable, Sendable {
 
     /// What one keyboard event can carry.
     public static let maxTextUnits = 20
+
+    /// Where it puts the pointer. The wheel leaves it alone.
+    var place: CGPoint? {
+        switch self {
+        case let .move(point), let .buttonDown(_, point, _), let .buttonUp(_, point, _), let .drag(_, point): return point
+        case .keyDown, .keyUp, .text, .scroll: return nil
+        }
+    }
 }
 
 /// Where an event goes.

@@ -33,13 +33,8 @@ public struct InputRunner: Sendable {
                 }
             }
         } catch {
-            try letGo(of: held)
+            try gate.letGo(of: held)
             throw error
         }
-    }
-
-    /// A gate that was stopped has done this itself.
-    private func letGo(of held: HeldInput) throws {
-        for (event, target) in held.releases where gate.stopReason == nil { try gate.post(event, to: target) }
     }
 }
