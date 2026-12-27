@@ -237,6 +237,14 @@ final class FlightPathTests: XCTestCase {
         XCTAssertEqual(durations[4], durations[5], "very long flights share the maximum duration")
     }
 
+    func testAFlightThatSomethingWaitsForIsNeverLonger() {
+        for flight in flights {
+            let path = FlightPath(from: flight.from, to: flight.to, within: 0.16)
+            XCTAssertEqual(path.duration, 0.16)
+            XCTAssertEqual(path.point(at: 1), flight.to)
+        }
+    }
+
     func testDurationDoesNotDependOnDirection() {
         for flight in flights {
             XCTAssertEqual(

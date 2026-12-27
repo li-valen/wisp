@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import WispCore
 
 /// Draws the companion on top of every screen, next to the pointer or beside an element it was sent to.
 ///
@@ -18,6 +19,8 @@ final class Overlay {
     private var homeward: Task<Void, Never>?
     /// Whether the bubble has something that Wisp said by itself. It stays for as long as it takes to read, also when the voice is done.
     private var hasNotice = false
+    /// In points. A flight this short is not worth waiting for.
+    private static let nearby = 6.0
     /// The way there, and long enough to see where it is.
     private static let visitLength: Duration = .seconds(4)
     /// What the person circled, which the companion must not hide.
@@ -55,13 +58,19 @@ final class Overlay {
 
     /// Sends the companion to a point on the desktop, in AppKit global coordinates, where it shows `label`.
     /// A point that is on no screen is moved to the edge of the closest one.
-    func fly(to target: CGPoint, label: String) {
+    /// - Parameter limit: The longest the flight may take, in seconds, when something waits for it.
+    /// - Returns: How long it takes. 0 when nothing can be seen flying: the companion is hidden, is there already, or only fades.
+    @discardableResult
+    func fly(to target: CGPoint, label: String, within limit: Double = .infinity) -> Double {
         homeward?.cancel()
-        guard isShown, target.x.isFinite, target.y.isFinite, let screen = screenFrame(near: target) else { return }
+        guard isShown, target.x.isFinite, target.y.isFinite, let screen = screenFrame(near: target) else { return 0 }
         clearBubble()
         let perch = Perch(target: screen.nearestPoint(to: target), label: label, screen: screen)
-        motion = motion.departing(for: perch)
+        let way = hypot(perch.center.x - motion.position.x, perch.center.y - motion.position.y)
+        let flight = FlightPath(from: motion.position, to: perch.center, within: limit)
+        motion = motion.departing(for: perch, within: limit)
         wake()
+        return model.isMotionReduced || way <= Self.nearby ? 0 : flight.duration
     }
 
     /// The same for a place that no answer is about: the companion comes back by itself, unless it is sent elsewhere before.

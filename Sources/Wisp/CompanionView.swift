@@ -123,8 +123,9 @@ extension CompanionMotion {
         return CGPoint(x: (pointer.x + across).rounded(), y: (pointer.y + up).rounded())
     }
 
-    func departing(for perch: Perch) -> CompanionMotion {
-        with(mode: .flying(FlightPath(from: position, to: perch.center), to: perch, elapsed: 0))
+    /// - Parameter limit: The longest the flight may take, in seconds.
+    func departing(for perch: Perch, within limit: Double = .infinity) -> CompanionMotion {
+        with(mode: .flying(FlightPath(from: position, to: perch.center, within: limit), to: perch, elapsed: 0))
     }
 
     func headingHome() -> CompanionMotion {

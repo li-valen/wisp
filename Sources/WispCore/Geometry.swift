@@ -122,7 +122,8 @@ public struct FlightPath: Equatable, Sendable {
     /// Height of the arc at its middle. Positive bows to the left of the heading, negative to the right.
     private let arcHeight: Double
 
-    public init(from start: CGPoint, to end: CGPoint) {
+    /// - Parameter limit: The longest it may take, in seconds, for a flight that something waits for.
+    public init(from start: CGPoint, to end: CGPoint, within limit: Double = .infinity) {
         let deltaX = Double(end.x - start.x)
         let deltaY = Double(end.y - start.y)
         let distance = hypot(deltaX, deltaY)
@@ -136,7 +137,8 @@ public struct FlightPath: Equatable, Sendable {
         self.arcHeight = deltaX < 0 ? -height : height
         self.duration = min(
             max(distance / Self.pointsPerSecond, Self.durationRange.lowerBound),
-            Self.durationRange.upperBound
+            Self.durationRange.upperBound,
+            limit
         )
     }
 
