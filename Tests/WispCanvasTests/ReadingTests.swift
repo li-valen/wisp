@@ -73,6 +73,18 @@ final class ReadingTests: XCTestCase {
         }
     }
 
+    func testNarrowNodesNeverBreakAWord() {
+        let lines = (1 ..< 12).map { "n\($0 - 1)>n\($0)" }.joined(separator: " ")
+        let named = Board(.flow, lines).applying(.node(id: "n3", text: "Check authentication")).applying(.node(id: "n5", text: "Internationalization", kind: .decision))
+        for size in [CGSize(width: 420, height: 700), CGSize(width: 700, height: 300)] {
+            for node in BoardLayout.layout(named, in: size).nodes where ["n3", "n5"].contains(node.id) {
+                let widest = node.text.split(separator: " ").map { CanvasTheme.measure(String($0), node.kind, 400).width }.max() ?? 0
+                let scale = BoardLayout.layout(named, in: size).scale
+                XCTAssertGreaterThanOrEqual(node.textFrame.width / scale, min(widest, node.kind == .decision ? 100 : 164) - 1, node.text)
+            }
+        }
+    }
+
     func testSmallestTypeIsThirteenPoints() {
         XCTAssertGreaterThanOrEqual(CanvasTheme.smallestType * BoardLayout.readableScale, 13)
         // Steps that can be told apart at a glance.

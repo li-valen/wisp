@@ -110,13 +110,23 @@ extension BoardLayout {
             for member in group.members where found[member] == nil { found[member] = group.id }
         }
         return board.nodes.map { node in
-            let style = NodeStyle(node.kind, density: density)
-            let label = text(node.text, node.kind, width: style.textWidth, measure: measure)
+            let style = NodeStyle(kind: node.kind, density: density)
+            let width = density == .airy ? style.textWidth : max(style.textWidth, longestWord(in: node, measure: measure))
+            let label = text(node.text, node.kind, width: width, measure: measure)
             let size = style.size(around: label.size, atLeast: smallestNode)
             return SizedNode(
                 node: node, shape: style.shape(height: size.height), size: size, textSize: label.size, groupID: groupIDs[node.id]
             )
         }
+    }
+}
+
+private extension BoardLayout {
+    /// A narrow node must not break a word in two, unless not even a wide one could hold it.
+    static func longestWord(in node: Board.Node, measure: Measure) -> CGFloat {
+        let widest = NodeStyle(kind: node.kind).textWidth
+        let words = node.text.split(separator: " ").map { text(String($0), node.kind, width: widest, measure: measure).size.width }
+        return min(words.max() ?? 0, widest)
     }
 }
 
@@ -135,14 +145,17 @@ enum Density {
 /// The room around the text of each kind of node.
 struct NodeStyle {
     let kind: NodeKind
-    let isCompact: Bool
+    var density = Density.airy
 
-    init(_ kind: NodeKind, density: Density = .airy) {
-        self.kind = kind
-        isCompact = density != .airy
+    private var isCompact: Bool { density != .airy }
+
+    var textWidth: CGFloat {
+        switch density {
+        case .airy: return kind == .decision ? 122 : 164
+        case .compact: return kind == .decision ? 84 : 92
+        case .tight: return kind == .decision ? 72 : 78
+        }
     }
-
-    var textWidth: CGFloat { isCompact ? (kind == .decision ? 84 : 92) : (kind == .decision ? 122 : 164) }
 
     func shape(height: CGFloat) -> NodeShape {
         switch kind {
