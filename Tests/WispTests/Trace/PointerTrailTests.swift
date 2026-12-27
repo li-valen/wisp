@@ -52,6 +52,7 @@ final class PointerTrailTests: XCTestCase {
 
     func testATailFollowsAMoveOfMoreThan24Points() {
         begin()
+        read(CGPoint(x: 300, y: 300))
         read(CGPoint(x: 312, y: 300))
         read(CGPoint(x: 323, y: 300))
         XCTAssertEqual(trail.scene.tail, [], "The hand on the keys pushed the mouse")
