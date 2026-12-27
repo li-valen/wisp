@@ -228,7 +228,7 @@ final class AppState: ObservableObject {
     }
 
     /// The keys were not held for a question after all. What was heard is thrown away, and a paused answer goes on.
-    private func abandonListening() {
+    func abandonListening() {
         guard press != nil else { return }
         endPress()
         dictation.cancel()
