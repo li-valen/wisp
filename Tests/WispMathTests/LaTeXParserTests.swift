@@ -68,6 +68,8 @@ final class LaTeXParserTests: XCTestCase {
         XCTAssertEqual(try native(#"\color{red}{x}"#), "{x}")
         XCTAssertEqual(try native(#"\textcolor{red}{x}"#), "{x}")
         XCTAssertEqual(try native(#"f := g"#), #"f\mathrel{≔}g"#)
+        XCTAssertEqual(try native(#"\varinjlim_n A"#), #"\underrightarrow{\mathrm{lim}}_{n}\,A"#)
+        XCTAssertEqual(try native(#"\not\exists x"#), #"\nexists x"#)
         XCTAssertEqual(try native(#"T^*"#), #"T^{\ast }"#)
         XCTAssertEqual(try native(#"f: V \to W"#), #"f\colon V\to W"#)
         XCTAssertEqual(try native(#"x = 1 \tag{3} \label{eq}"#), "x=1")

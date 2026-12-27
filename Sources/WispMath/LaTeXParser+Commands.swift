@@ -43,8 +43,7 @@ extension LaTeXParser {
             _ = try rawArgument()
             return [.symbol(#"\quad"#)]
         case "varinjlim", "varprojlim":
-            let limit = LaTeXNode.command("mathrm", option: nil, arguments: [[.symbol("l"), .symbol("i"), .symbol("m")]])
-            return [.command(name == "varinjlim" ? "underrightarrow" : "underleftarrow", option: nil, arguments: [[limit]])]
+            return [.command(name, option: nil, arguments: [])]
         case _ where MathVocabulary.growingArrows.keys.contains(name):
             return [.command(name, option: try option(), arguments: [try argument()])]
         case _ where MathVocabulary.oneArgument.contains(name): return [.command(name, option: nil, arguments: [try argument()])]
@@ -72,6 +71,7 @@ extension LaTeXParser {
         let argument = try argument()
         guard argument.count == 1, case let .symbol(symbol) = argument[0] else { throw LaTeXError("nothing to negate") }
         let name = symbol.hasPrefix("\\") ? String(symbol.dropFirst()) : symbol
+        if name == "exists" { return .symbol(#"\nexists"#) }
         if MathSymbols.negated[name] != nil || MathVocabulary.canNegate(name) { return .symbol(#"\not "# + symbol) }
         throw LaTeXError("cannot negate \(symbol)")
     }

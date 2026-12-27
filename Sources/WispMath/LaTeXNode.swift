@@ -43,12 +43,16 @@ struct LaTeXTable: Equatable, Sendable {
 
 extension LaTeXTable {
     var needsComposer: Bool {
-        !bars.isEmpty || !rules.isEmpty || !alignments.isEmpty || rows.contains { $0.contains(where: \.needsComposer) }
+        // SwiftMath spaces the rows of a small matrix like those of a large one.
+        name == "smallmatrix" || !bars.isEmpty || !rules.isEmpty || !alignments.isEmpty || rows.contains { $0.contains(where: \.needsComposer) }
     }
 }
 
 extension LaTeXFence {
-    var needsComposer: Bool { !middles.isEmpty || parts.contains(where: \.needsComposer) }
+    /// The typesetter does not stretch these.
+    static let angles: Set<String> = [#"\langle"#, #"\rangle"#, "<", ">"]
+
+    var needsComposer: Bool { !middles.isEmpty || Self.angles.contains(left) || Self.angles.contains(right) || parts.contains(where: \.needsComposer) }
 }
 
 extension LaTeXNode {

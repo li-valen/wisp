@@ -7,7 +7,18 @@ struct LaTeXWriter {
     /// Draws nothing, and is spaced like a letter.
     static let nothing = #"\rule{0em}{0em}"#
 
-    func write(_ nodes: [LaTeXNode]) -> String { nodes.map(write).joined() }
+    func write(_ nodes: [LaTeXNode]) -> String {
+        nodes.map { write($0) + (Self.isArrowLimit($0) ? #"\,"# : "") }.joined()
+    }
+
+    /// `\varinjlim`, which is an operator to people and an accent to the typesetter.
+    private static func isArrowLimit(_ node: LaTeXNode) -> Bool {
+        switch node {
+        case let .scripts(base?, _, _): return isArrowLimit(base)
+        case let .command(name, _, _): return name == "varinjlim" || name == "varprojlim"
+        default: return false
+        }
+    }
 
     private func write(_ node: LaTeXNode) -> String {
         switch node {
@@ -37,6 +48,14 @@ struct LaTeXWriter {
         switch name {
         case "operatorname" where arguments[0].count == 1: return #"\mathrm{\#(written[0])}"#
         case "phantom", "hphantom", "vphantom": return phantom(name, written[0])
+        case "varinjlim": return #"\underrightarrow{\mathrm{lim}}"#
+        case "varprojlim": return #"\underleftarrow{\mathrm{lim}}"#
+        // The font names the glyphs of wide accents in its own way. Its plain ones grow just as well.
+        case "widehat": return #"\hat{\#(written[0])}"#
+        case "widetilde": return #"\tilde{\#(written[0])}"#
+        case "vec": return #"\overset{\scriptscriptstyle \rightarrow }{\#(written[0])}"#
+        case "overrightarrow", "overleftarrow", "overleftrightarrow":
+            return #"\overset{\long\#(name.dropFirst(4)) }{\#(written[0])}"#
         default: break
         }
         if let plain = MathVocabulary.growingArrows[name], let plain {
@@ -81,8 +100,9 @@ struct LaTeXWriter {
     }
 
     private func write(_ table: LaTeXTable) -> String {
-        let rows = table.rows.map { $0.map(write).joined(separator: "&") }.joined(separator: #"\\ "#)
-        guard table.name != "substack" else { return #"\substack{\#(rows)}"# }
+        // `\substack` sets its lines flush left. A small matrix of them is centered.
+        let start = table.name == "substack" ? #"\scriptstyle "# : ""
+        let rows = table.rows.map { $0.map { start + write($0) }.joined(separator: "&") }.joined(separator: #"\\ "#)
         let name = Self.environment(for: table)
         return #"\begin{\#(name)}\#(rows)\end{\#(name)}"#
     }
@@ -91,7 +111,7 @@ struct LaTeXWriter {
     private static func environment(for table: LaTeXTable) -> String {
         let columns = table.columnCount
         switch table.name {
-        case "array": return "matrix"
+        case "array", "substack": return "matrix"
         case "equation", "gather", "gathered", "multline": return columns == 1 ? "gather" : "aligned"
         case "align", "alignat", "alignedat", "split": return "aligned"
         case "eqnarray": return columns == 3 ? "eqnarray" : "aligned"

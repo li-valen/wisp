@@ -29,6 +29,15 @@ final class MathRendererTests: XCTestCase {
         XCTAssertEqual(missing, [])
     }
 
+    /// SwiftMath asks the font for these by glyph names it does not have, and then draws a box with a question mark.
+    func testCommandsThatDrawBoxesAreWrittenInAnotherWay() throws {
+        let boxes = ["vec", "widehat", "widetilde", "overrightarrow", "overleftarrow", "overleftrightarrow"]
+        for command in boxes {
+            let written = LaTeXWriter().write(try LaTeXParser.parse("\\\(command){AB}"))
+            XCTAssertFalse(boxes.contains { written.contains("\\" + $0) }, written)
+        }
+    }
+
     // MARK: Size and baseline
 
     func testSizeIsExactAndGrowsInProportion() {

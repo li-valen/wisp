@@ -13,7 +13,13 @@ struct MathComposer {
         static let columnGap: CGFloat = 1
         /// Between a table and its edge or fence, when lines run up to it.
         static let edge: CGFloat = 0.22
-        static let rule: CGFloat = 0.075
+        static let rule: CGFloat = 0.06
+        static let bar: CGFloat = 0.07
+        /// Above and below a line between rows, to the letters.
+        static let aroundRule: CGFloat = 0.27
+        static let capHeight: CGFloat = 0.72
+        /// Angle brackets around anything taller are drawn here.
+        static let tallestAngle: CGFloat = 1.1
         static let doubleRule: CGFloat = 0.16
         static let script: CGFloat = 0.7
         static let aroundMiddle: CGFloat = 0.24
@@ -89,7 +95,7 @@ struct MathComposer {
         for (index, part) in parts.enumerated() {
             row.append(part)
             guard index < middles.count else { continue }
-            let middle = try delimiter(middles[index], ascent, descent)
+            let middle = middles[index] == "|" ? Self.bar(ascent, descent) : try delimiter(middles[index], ascent, descent)
             row.append(MathLayout([middle.moved(x: Metrics.aroundMiddle)], width: middle.width + Metrics.aroundMiddle * 2))
         }
         return .row(row + [try delimiter(right, ascent, descent, isRight: true)])
@@ -98,10 +104,28 @@ struct MathComposer {
     /// One delimiter, as tall as SwiftMath makes it around something of this size.
     private func delimiter(_ name: String, _ ascent: CGFloat, _ descent: CGFloat, isRight: Bool = false) throws -> MathLayout {
         guard name != "." else { return .empty }
+        if LaTeXFence.angles.contains(name) { return try angle(isLeft: name == #"\langle"# || name == "<", ascent, descent) }
         func em(_ value: CGFloat) -> String { "\((Double(value) * 1000).rounded() / 1000)em" }
         let content = "\\rule[\(em(-descent))]{0em}{\(em(ascent + descent))}"
         let spaced = name.last?.isLetter == true ? name + " " : name
         return try ink(isRight ? #"\left.\#(content)\right\#(spaced)"# : #"\left\#(spaced)\#(content)\right."#)
+    }
+
+    /// SwiftMath's own bar leaves too much space around itself to stand between two things.
+    private static func bar(_ ascent: CGFloat, _ descent: CGFloat) -> MathLayout {
+        let half = max(ascent - Metrics.axis, descent + Metrics.axis)
+        let rect = CGRect(x: 0, y: Metrics.axis - half, width: Metrics.bar, height: half * 2)
+        return MathLayout(width: Metrics.bar, ascent: rect.maxY, descent: -rect.minY, pieces: []).adding(rules: [rect])
+    }
+
+    private func angle(isLeft: Bool, _ ascent: CGFloat, _ descent: CGFloat) throws -> MathLayout {
+        guard ascent + descent > Metrics.tallestAngle else { return try ink(isLeft ? #"\langle "# : #"\rangle "#) }
+        let half = max(ascent - Metrics.axis, descent + Metrics.axis)
+        let width = 0.16 + half * 0.16
+        let (tip, ends) = isLeft ? (0.1, width + 0.1) : (width, 0)
+        let points = [CGPoint(x: ends, y: Metrics.axis + half), CGPoint(x: tip, y: Metrics.axis), CGPoint(x: ends, y: Metrics.axis - half)]
+        let line = MathLayout.Piece(shape: .line(points, Metrics.bar), origin: .zero, scale: 1)
+        return MathLayout(width: width + 0.1, ascent: Metrics.axis + half, descent: half - Metrics.axis, pieces: [line])
     }
 
     // MARK: Tables
@@ -148,9 +172,10 @@ private struct MathGrid {
         lefts = widths.indices.map { column in start + (0..<column).reduce(0) { $0 + widths[$1] + gaps[$1] } }
         self.widths = widths
         width = (lefts.last ?? 0) + (widths.last ?? 0) + (table.bars[count] == nil ? 0 : Metrics.edge)
-        rows = cells.map { row in
-            (max(Metrics.rowAscent, (row.map(\.ascent).max() ?? 0) + Metrics.rowGap / 2), max(Metrics.rowDescent, (row.map(\.descent).max() ?? 0) + Metrics.rowGap / 2))
-        }
+        let hasRules = !table.rules.isEmpty
+        let gap = hasRules ? Metrics.aroundRule : Metrics.rowGap / 2
+        let least = hasRules ? (Metrics.capHeight + gap, gap) : (Metrics.rowAscent, Metrics.rowDescent)
+        rows = cells.map { row in (max(least.0, (row.map(\.ascent).max() ?? 0) + gap), max(least.1, (row.map(\.descent).max() ?? 0) + gap)) }
     }
 
     func layout() -> MathLayout {

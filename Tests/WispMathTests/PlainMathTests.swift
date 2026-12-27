@@ -16,6 +16,7 @@ final class PlainMathTests: XCTestCase {
     func testBrokenLaTeXStaysReadable() {
         XCTAssertEqual(PlainMath.text(#"\frac{a}{b"#), "a/b")
         XCTAssertEqual(PlainMath.text(#"\Foo(V) = \left( 0"#), "Foo(V) = (0")
+        XCTAssertEqual(PlainMath.text(#"\foo{x} + 1"#), "foo(x) + 1")
         XCTAssertEqual(PlainMath.text(#"x^{"#), "x")
         XCTAssertEqual(PlainMath.text(""), "")
         for source in [#"\begin{pmatrix} 1 & 2"#, #"\"#, "}}}{{{", #"\left"#, "^_^", "$$"] {

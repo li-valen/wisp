@@ -92,7 +92,14 @@ private struct Reader {
         if MathVocabulary.texts[name] != nil || MathVocabulary.fonts[name] != nil || name.hasPrefix("operatorname") { return argument(depth: depth) }
         if let mark = Self.accents[name] { return Self.accented(argument(depth: depth), mark) }
         if MathVocabulary.oneArgument.contains(name) { return argument(depth: depth) }
-        return Self.symbol(name)
+        return Self.symbol(name) ?? unknown(name, depth: depth)
+    }
+
+    /// Reads like a function: `\foo{x}` becomes foo(x).
+    private mutating func unknown(_ name: String, depth: Int) -> String {
+        var text = name
+        while tokens.first == .open { text += "(\(argument(depth: depth)))" }
+        return text
     }
 
     /// "." stands for no delimiter.
@@ -121,12 +128,12 @@ private struct Reader {
 
     // MARK: Characters
 
-    private static func symbol(_ name: String) -> String {
+    private static func symbol(_ name: String) -> String? {
         if let extra = MathSymbols.table[name] { return extra.character }
         if name == "xrightarrow" || name == "xhookrightarrow" || name == "xtwoheadrightarrow" { return "→" }
         if let atom = MTMathAtomFactory.atom(forLatexSymbol: name), !atom.nucleus.isEmpty { return atom.nucleus == "∗" ? "*" : atom.nucleus }
         if name == "langle" { return "⟨" }
-        return name == "displaystyle" || name == "textstyle" ? "" : name
+        return MTMathAtomFactory.atom(forLatexSymbol: name) != nil ? "" : name.first?.isLetter == true ? nil : name
     }
 
     private static func wrapped(_ text: String) -> String {

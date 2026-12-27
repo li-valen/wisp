@@ -6,6 +6,8 @@ struct MathLayout: Sendable {
     enum Shape: Sendable {
         case ink(MathInk)
         case rule(CGRect)
+        /// A line through points, with its thickness.
+        case line([CGPoint], CGFloat)
         case words(PlainLine)
     }
 
@@ -85,7 +87,13 @@ struct MathLayout: Sendable {
             case let .ink(ink): ink.draw(in: cg, tint, weight: weight)
             case let .rule(rect):
                 cg.setFillColor(tint.cgColor)
-                cg.fill(rect)
+                cg.fill(rect.insetBy(dx: -weight / 2, dy: -weight / 2))
+            case let .line(points, thickness):
+                cg.setStrokeColor(tint.cgColor)
+                cg.setLineWidth(thickness + weight)
+                cg.setLineJoin(.miter)
+                cg.addLines(between: points)
+                cg.strokePath()
             case let .words(words): words.draw(in: cg, tint)
             }
             cg.restoreGState()

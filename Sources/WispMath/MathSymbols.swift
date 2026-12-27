@@ -57,7 +57,7 @@ enum MathSymbols {
 
     /// What `\not` can strike through, beyond the typesetter's own list.
     static let negated = [
-        "exists": "∄", "trianglelefteq": "⋬", "triangleleft": "⋪", "rightarrow": "↛", "to": "↛", "Rightarrow": "⇏", "implies": "⇏",
+        "trianglelefteq": "⋬", "triangleleft": "⋪", "rightarrow": "↛", "to": "↛", "Rightarrow": "⇏", "implies": "⇏",
         "iff": "⇎", "simeq": "≄", "perp": "⟂̸", "vdash": "⊬", "models": "⊭", "prec": "⊀", "succ": "⊁",
     ].filter { $0.value.unicodeScalars.count == 1 }
 }

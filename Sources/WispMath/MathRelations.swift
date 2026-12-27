@@ -41,7 +41,9 @@ enum MathRelations {
         switch node {
         case let .symbol(symbol): return symbol == #"\to"# || (symbol.hasSuffix("arrow") && kind(of: node) == .relation(.weak))
         case let .command(name, _, arguments):
-            return MathVocabulary.growingArrows.keys.contains(name) || (arguments.last?.count == 1 && isArrow(arguments.last![0]))
+            guard !MathVocabulary.growingArrows.keys.contains(name) else { return true }
+            guard let last = arguments.last, last.count == 1 else { return false }
+            return isArrow(last[0])
         case let .scripts(base?, _, _): return isArrow(base)
         default: return false
         }
