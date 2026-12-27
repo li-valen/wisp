@@ -17,7 +17,8 @@ enum Theme {
 
     /// Headings are in a serif and everything else in a sans, as on a board.
     static let titleFont = Font.system(size: 20, weight: .bold, design: .serif)
-    static let bodyFont = Font.system(size: 13)
+    static let bodyFont = Font.system(size: bodySize)
+    static let bodySize: CGFloat = 13
     static let captionFont = Font.system(size: 12)
     /// The companion's label bubble. The same as the labels of the marks.
     static let labelFont = Font.system(size: 14, weight: .semibold)

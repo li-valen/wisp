@@ -139,9 +139,7 @@ private struct AskSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                TextField("Type a question instead", text: $question)
-                    .inkField(seed: "question")
-                    .onSubmit(ask)
+                InkTextField(hint: "Type a question instead", text: $question, seed: "question", onSubmit: ask)
                 Button("Ask", action: ask)
                     .buttonStyle(PillStyle(isProminent: true, seed: "Ask"))
                     .disabled(isBlank)

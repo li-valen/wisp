@@ -151,9 +151,7 @@ struct KeySection: View {
 
     private var entryRow: some View {
         HStack(spacing: 8) {
-            SecureField("Anthropic API key", text: $draft)
-                .inkField(seed: "key")
-                .onSubmit(save)
+            InkTextField(hint: "Anthropic API key", text: $draft, isSecret: true, seed: "key", onSubmit: save)
             Button("Save", action: save)
                 .buttonStyle(PillStyle(isProminent: true, seed: "Save"))
                 .disabled(draft.isEmpty)

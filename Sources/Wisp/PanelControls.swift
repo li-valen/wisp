@@ -2,53 +2,6 @@ import SwiftUI
 import WispCanvas
 import WispCore
 
-// MARK: - Text fields
-
-extension View {
-    /// Puts a text field into an inked box, which turns coral while it takes typing.
-    func inkField(seed: String) -> some View { modifier(InkField(seed: seed)) }
-}
-
-private struct InkField: ViewModifier {
-    let seed: String
-    @Environment(\.isEnabled) private var isEnabled
-    @FocusState private var isFocused: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .textFieldStyle(.plain)
-            .focused($isFocused)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 6)
-            .background { FieldFace(isFocused: isFocused, isEnabled: isEnabled, seed: seed) }
-            .contentShape(Rectangle())
-            .onTapGesture { isFocused = true }
-    }
-}
-
-/// The box of a text field.
-struct FieldFace: View {
-    var isFocused = false
-    var isEnabled = true
-    let seed: String
-    @Environment(\.ink) private var ink
-
-    private static let radius: CGFloat = 8
-
-    var body: some View {
-        ZStack {
-            if isEnabled { InkPatch(radius: Self.radius).fill(ink.card.color).offset(x: 0.8, y: 1.1) }
-            if isFocused { InkFrame(radius: Self.radius, pen: Pen(weight: 4.6), seed: seed).fill(ink.accent.opacity(0.5).color) }
-            InkFrame(radius: Self.radius, pen: Pen(weight: 1.3), seed: seed).fill(line.color)
-        }
-    }
-
-    private var line: InkColor {
-        if !isEnabled { return ink.softInk.opacity(0.7) }
-        return isFocused ? ink.coral.ink : ink.ink
-    }
-}
-
 // MARK: - Choices
 
 /// Two or more choices side by side in one inked box, with marker on the one that is on.
