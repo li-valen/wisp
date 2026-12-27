@@ -80,7 +80,7 @@ final class PageWriterTests: XCTestCase {
             element("AXGroup", link("Up", to: "https://shop.example/help/start#top")), element("AXGroup", link("Open", to: "javascript:go()")),
             element("AXGroup", link("Logo", to: "data:image/png;base64,AAAA"))
         )
-        XCTAssertEqual(lines, ["[Up]", "[Open]", "[Logo]"])
+        XCTAssertEqual(lines, ["[Up](#top)", "[Open](javascript:…)", "[Logo](data:…)"])
     }
 
     /// Whoever has such an address is signed in with it.
