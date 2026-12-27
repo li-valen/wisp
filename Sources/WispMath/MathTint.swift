@@ -19,7 +19,8 @@ public struct MathTint: Hashable, Sendable {
 
     /// Any color, or black for a pattern.
     public init(_ color: CGColor) {
-        let parts = color.converted(to: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(), intent: .defaultIntent, options: nil)?.components ?? [0, 0, 0]
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let parts = color.converted(to: space, intent: .defaultIntent, options: nil)?.components ?? [0, 0, 0]
         self.init(red: Double(parts[0]), green: Double(parts[1]), blue: Double(parts[2]))
     }
 

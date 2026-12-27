@@ -30,7 +30,8 @@ struct LaTeXWriter {
     }
 
     private static let styles: [LaTeXNode: Style] = [
-        .symbol(#"\displaystyle"#): .display, .symbol(#"\textstyle"#): .text, .symbol(#"\scriptstyle"#): .script, .symbol(#"\scriptscriptstyle"#): .script,
+        .symbol(#"\displaystyle"#): .display, .symbol(#"\textstyle"#): .text,
+        .symbol(#"\scriptstyle"#): .script, .symbol(#"\scriptscriptstyle"#): .script,
     ]
 
     /// `\varinjlim`, which is an operator to people and an accent to the typesetter.
@@ -82,7 +83,8 @@ struct LaTeXWriter {
         let name = String(symbol.dropFirst())
         if name.hasPrefix("not "), let negated = MathSymbols.negated[name.dropFirst(4).filter(\.isLetter)] { return #"\mathrel{\#(negated)}"# }
         // Sized brackets are spaced like a fraction unless they say what they are.
-        if let size = MathVocabulary.sizes.first(where: { name.hasPrefix($0) && !name.dropFirst($0.count).isEmpty && name.dropFirst($0.count).first?.isLetter != true }) {
+        let size = String(name.prefix { $0.isLetter })
+        if size.count < name.count, MathVocabulary.sizes.contains(size) {
             let side = size.hasSuffix("l") ? "mathopen" : size.hasSuffix("r") ? "mathclose" : size.hasSuffix("m") ? "mathrel" : "mathord"
             return "\\\(side){\(symbol) }"
         }

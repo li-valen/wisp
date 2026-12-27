@@ -154,7 +154,10 @@ private struct Reader {
     private static let lowered: [Character: Character] = [
         "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉",
     ]
-    private static let accents = ["hat": "\u{302}", "widehat": "\u{302}", "bar": "\u{304}", "overline": "\u{304}", "tilde": "\u{303}", "widetilde": "\u{303}", "dot": "\u{307}", "vec": "\u{20D7}"]
+    private static let accents = [
+        "hat": "\u{302}", "widehat": "\u{302}", "bar": "\u{304}", "overline": "\u{304}", "tilde": "\u{303}", "widetilde": "\u{303}",
+        "dot": "\u{307}", "vec": "\u{20D7}",
+    ]
 
     private static func accented(_ text: String, _ mark: String) -> String { text.count == 1 ? text + mark : text }
 

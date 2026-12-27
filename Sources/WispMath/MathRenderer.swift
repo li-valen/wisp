@@ -82,10 +82,4 @@ public struct MathDrawing: Sendable {
         layout.draw(in: cg, color, weight: weight)
         cg.restoreGState()
     }
-
-    /// Typesets the color now, so that drawing in it later takes no time.
-    public func colored(_ color: MathTint) -> MathDrawing {
-        layout.prepare(color)
-        return MathDrawing(layout, size: em, color: color, weight: weight, relation: relation.map { $0 / em - weight / 2 }, isPlain: isPlain)
-    }
 }
