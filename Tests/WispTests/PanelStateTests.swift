@@ -78,8 +78,8 @@ final class PanelStateTests: XCTestCase {
     }
 
     func testThePanelOnlyPromisesTheDoubleTapWhileItWorks() {
-        XCTAssertTrue(SwitchesSection.wayBack(isShortcutOn: true).contains("twice"))
-        XCTAssertFalse(SwitchesSection.wayBack(isShortcutOn: false).contains("Control"))
+        XCTAssertTrue(MoreSection.wayBack(isShortcutOn: true).contains("twice"))
+        XCTAssertFalse(MoreSection.wayBack(isShortcutOn: false).contains("Control"))
     }
 
     // MARK: - Cutting a long answer

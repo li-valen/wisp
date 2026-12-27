@@ -28,6 +28,11 @@ final class ShortcutStore: ObservableObject {
     /// True for a while after the user went to Keyboard settings. The panel stays open, because it says what to do there.
     private(set) var isWaitingForUser = false
     var isFnNeededForF1: Bool { keyboard.isFnNeededForF1() }
+    /// Whether the shortcut is being changed, or does not work as it is. The panel then shows it without being asked. An app that
+    /// uses the same keys breaks nothing, so that is only a hint.
+    var needsUser: Bool {
+        stage != .resting || wasReset || hint == .globeKey || [.voiceOver, .refused].contains(gate.status)
+    }
 
     static let defaultsKey = "talkShortcut"
     private static let settingsPoll: Duration = .seconds(1)

@@ -61,7 +61,8 @@ struct PanelView: View {
         .environment(\.colorScheme, .light)
     }
 
-    /// Everything between the status and the footer.
+    /// Everything between the status and the footer. A switch goes into `Switch`, and what is rarely changed into `MoreSection`, so that
+    /// all of it stays in sight.
     private var sections: some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
             PermissionsSection(permissions: permissions, isShortcutBroken: isShortcutBroken, next: next)
@@ -69,9 +70,10 @@ struct PanelView: View {
             ConnectionSection(state: state, isNext: next == .connect)
             PanelDivider(seed: "connection")
             AskSection(state: state, isEnabled: state.canAsk)
-            ShortcutSection(shortcuts: state.shortcuts)
-            if let voice = state.speaker.natural { VoiceSection(voice: voice) }
-            SwitchesSection(defaults: state.defaults, isShortcutOn: state.shortcut == .ready, shortcut: state.shortcuts.shortcut)
+            SwitchesSection(defaults: state.defaults)
+            BoardsSection(shelf: state.shelf)
+            MoreSection(state: state)
+            if let voice = state.speaker.natural { VoiceNotice(voice: voice) }
             if state.hasMemory { ConversationSection(state: state) }
         }
     }

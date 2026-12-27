@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Who answers and how fast, and how far the natural voice is.
+/// Who answers and how fast.
 struct VoiceSection: View {
     @ObservedObject var voice: NaturalVoice
 
@@ -19,33 +19,9 @@ struct VoiceSection: View {
                     .accessibilityValue(pace)
                 Text(pace).monospacedDigit().accessibilityHidden(true)
             }
-            state
+            if case let .unsupported(reason) = voice.status { Text("\(reason) \(VoiceNotice.meanwhile)").panelCaption() }
         }
     }
-
-    @ViewBuilder private var state: some View {
-        switch voice.status {
-        case .off, .ready:
-            EmptyView()
-        case .downloading(let share):
-            ProgressView(value: share).tint(Theme.coral).accessibilityLabel("Voice download")
-            Text("Fetching the natural voice, \(share.formatted(.percent.precision(.fractionLength(0)))) of "
-                + "\(Self.size). The macOS voice answers until it is here.").panelCaption()
-        case .preparing:
-            Text("Getting the natural voice ready. The first time takes about half a minute.").panelCaption()
-        case .unsupported(let reason):
-            Text("\(reason) \(Self.meanwhile)").panelCaption()
-        case .failed(let reason):
-            HStack(spacing: 10) {
-                Text("\(reason) \(Self.meanwhile)").panelCaption()
-                Spacer(minLength: 0)
-                Button("Try again", action: voice.tryAgain).buttonStyle(PillStyle())
-            }
-        }
-    }
-
-    private static let meanwhile = "The macOS voice answers."
-    private static let size = VoiceStore.downloadSize.formatted(.byteCount(style: .file))
 
     private var name: Binding<VoiceName?> {
         Binding { voice.style.name } set: { voice.use(VoiceStyle(name: $0, speed: voice.style.speed)) }
@@ -56,4 +32,33 @@ struct VoiceSection: View {
     }
 
     private var pace: String { voice.style.speed.formatted(.number.precision(.fractionLength(2))) + "×" }
+}
+
+/// How far the natural voice is, and what stopped it. There only while the macOS voice has to answer although another one was chosen.
+struct VoiceNotice: View {
+    @ObservedObject var voice: NaturalVoice
+
+    var body: some View {
+        switch voice.status {
+        case .off, .ready, .unsupported:
+            EmptyView()
+        case .downloading(let share):
+            VStack(alignment: .leading, spacing: 10) {
+                ProgressView(value: share).tint(Theme.coral).accessibilityLabel("Voice download")
+                Text("Fetching the natural voice, \(share.formatted(.percent.precision(.fractionLength(0)))) of "
+                    + "\(Self.size). The macOS voice answers until it is here.").panelCaption()
+            }
+        case .preparing:
+            Text("Getting the natural voice ready. The first time takes about half a minute.").panelCaption()
+        case .failed(let reason):
+            HStack(spacing: 10) {
+                Text("\(reason) \(Self.meanwhile)").panelCaption()
+                Spacer(minLength: 0)
+                Button("Try again", action: voice.tryAgain).buttonStyle(PillStyle())
+            }
+        }
+    }
+
+    static let meanwhile = "The macOS voice answers."
+    private static let size = VoiceStore.downloadSize.formatted(.byteCount(style: .file))
 }

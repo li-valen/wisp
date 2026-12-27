@@ -24,6 +24,8 @@ final class AppState: ObservableObject {
     @Published private(set) var shortcut: HotkeyGate.Status = .notAllowed
     /// The keys to hold, for the middle of a sentence: "Control and Option".
     @Published private(set) var shortcutName = ""
+    /// Whether the panel shows the settings that are rarely changed.
+    @Published var isShowingMore = false
 
     let permissions: Permissions
     let dictation: Dictation
@@ -45,6 +47,7 @@ final class AppState: ObservableObject {
     var isPanelOpen = false {
         didSet {
             shortcuts.panelChanged(isOpen: isPanelOpen)
+            if isPanelOpen != oldValue { isShowingMore = isPanelOpen && shortcuts.needsUser }
             refreshSetup()
             if !isPanelOpen { shelf.endUndo() }
         }

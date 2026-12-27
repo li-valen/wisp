@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import WispCanvas
 
 /// Shows what `Drawings` holds: one click-through window for each screen with marks, and one for each board.
 ///
