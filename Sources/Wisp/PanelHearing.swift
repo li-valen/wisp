@@ -144,7 +144,7 @@ enum HearingWords {
     }
 
     static func throughApple(_ name: String) -> String {
-        "For \(name), your voice goes to Apple. Add \(name) under Dictation to keep it on this Mac."
+        "For \(name), your voice goes to Apple. Add \(name) under Dictation to keep it here."
     }
 
     static func notAtAll(_ chosen: String?) -> String {

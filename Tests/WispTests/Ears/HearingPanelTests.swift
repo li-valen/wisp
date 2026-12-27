@@ -102,11 +102,13 @@ final class HearingPanelTests: EarsTestCase {
     }
 
     @available(macOS 14.4, *)
-    private func choose(_ title: String, in items: some View) {
+    private func choose(_ title: String, in items: some View) async throws {
         let menu = NSHostingMenu(rootView: items)
         menu.update()
-        guard let index = menu.items.firstIndex(where: { $0.title == title }) else { return XCTFail("\(title) is not in the menu") }
-        menu.performActionForItem(at: index)
+        let item = try XCTUnwrap(menu.items.first { $0.title == title }, "\(title) is not in the menu")
+        // `performActionForItem` can be late on a busy Mac.
+        XCTAssertTrue(NSApplication.shared.sendAction(try XCTUnwrap(item.action), to: item.target, from: item), title)
+        try await Task.sleep(for: .milliseconds(50))
     }
 
     func testTheMenusSayWhatStartsLateAndWhatGoesToApple() async throws {
@@ -121,19 +123,20 @@ final class HearingPanelTests: EarsTestCase {
         let apples = ["Arabic", "Cantonese", "Chinese (China mainland)", "Danish", "German"]
         XCTAssertEqual(lines(LanguageItems(ears: ears)).prefix(10), ["✓Automatic (English)", "-", "English", "-", "#Goes to Apple"] + apples)
 
-        choose("Studio Mic", in: MicrophoneItems(ears: ears))
-        choose("Danish", in: LanguageItems(ears: ears))
-        XCTAssertEqual(ears.choice, EarChoice(microphone: .init(id: "studio", name: "Studio Mic"), language: "da"))
+        try await choose("Studio Mic", in: MicrophoneItems(ears: ears))
+        try await choose("Danish", in: LanguageItems(ears: ears))
+        let chosen = EarChoice(microphone: .init(id: "studio", name: "Studio Mic"), language: "da")
+        try await eventually("both were taken") { ears.choice == chosen }
         made.disconnect(Made.studio)
         ears.look()
         await ears.settle()
         XCTAssertEqual(lines(MicrophoneItems(ears: ears)), ["Automatic (MacBook Pro Microphone)"] + microphones + ["✓Studio Mic, not connected"])
         XCTAssertEqual(lines(LanguageItems(ears: ears)).filter { $0.hasPrefix("✓") }, ["✓Danish"])
-        choose("Danish", in: LanguageItems(ears: ears))
+        try await choose("Danish", in: LanguageItems(ears: ears))
         XCTAssertEqual(ears.choice.language, "da", "choosing it again keeps it")
-        choose("Automatic", in: LanguageItems(ears: ears))
-        choose("Automatic (MacBook Pro Microphone)", in: MicrophoneItems(ears: ears))
-        XCTAssertEqual(ears.choice, EarChoice())
+        try await choose("Automatic", in: LanguageItems(ears: ears))
+        try await choose("Automatic (MacBook Pro Microphone)", in: MicrophoneItems(ears: ears))
+        try await eventually("both go by the Mac again") { ears.choice == EarChoice() }
     }
 
     // MARK: - Pictures
