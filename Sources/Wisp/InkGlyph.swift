@@ -9,7 +9,9 @@ enum InkGlyph: CaseIterable {
     static let side: CGFloat = 20
 
     /// Every icon is drawn once and kept.
-    fileprivate static let drawings = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.drawn) })
+    var drawing: Path { Self.drawings[self] ?? Path() }
+
+    private static let drawings = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.drawn) })
 
     private var drawn: Path {
         strokes.enumerated().reduce(into: Path()) { drawing, item in
@@ -89,7 +91,7 @@ struct InkGlyphView: View {
 
     var body: some View {
         let scale = side / InkGlyph.side
-        (InkGlyph.drawings[glyph] ?? Path())
+        glyph.drawing
             .applying(CGAffineTransform(scaleX: scale, y: scale))
             .fill(color ?? ink.ink.color)
             .frame(width: side, height: side)
