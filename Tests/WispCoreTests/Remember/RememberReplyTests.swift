@@ -15,6 +15,7 @@ final class RememberReplyTests: XCTestCase {
         assertReply("I was born in Lisbon, and I am 20", "Okay, you were born in Lisbon, and you are 20.")
         assertReply("Anna is my sister", "Okay, Anna is your sister.")
         assertReply("The exam is on January 14", "Okay, the exam is on January 14.")
+        assertReply("code should be in Python", "Okay, code should be in Python.")
         assertReply("I code in C++", "Okay, you code in C++.")
         assertReply("I sign with Best, Sam", "Okay, in Mail you sign with Best, Sam.", in: "Mail")
     }

@@ -24,7 +24,7 @@ struct RememberedClause {
         let place = leading ?? Self.leadingApp(in: body, apps: apps) ?? Self.trailingApp(in: body, apps: apps)
         let clause = leading == nil ? place?.rest ?? body : body
         guard Self.isWhole(clause, after: start) else { return nil }
-        if let place, place.app == nil { wish = .unknownApp } else { wish = .keep(Self.written(clause.said), in: place?.app) }
+        if let place, place.app == nil { wish = .unknownApp } else { wish = .keep(clause.said, in: place?.app) }
     }
 
     // MARK: - How it begins
@@ -35,15 +35,17 @@ struct RememberedClause {
     /// "Always show the bookmarks bar" is a setting of some app. Only what is about Wisp's own answers is a wish for good.
     private static let standing = ["always", "never"].flatMap { often in ["answer", "speak", "talk", "explain"].map { [often, $0] } }
     /// With "from now on" at the end. Without that it is for this one time.
-    private static let endingOpen = [
-        ["answer", "in"], ["answer", "me", "in"], ["answer", "briefly"], ["speak"], ["talk"], ["be", "brief"], ["be", "more"], ["be", "less"], ["keep", "it", "short"],
-        ["keep", "your", "answers"], name,
+    private static let endingOpen = answering + [
+        ["speak"], ["talk"], ["be", "brief"], ["be", "more"], ["be", "less"], ["keep", "it", "short"], ["keep", "your", "answers"], ["short", "answers"], ["shorter", "answers"], name,
     ]
+    private static let answering = [["answer", "in"], ["answer", "me", "in"], ["answer", "briefly"], ["answer", "shorter"], ["answer", "more"]]
+    /// "Remember to answer Anna" is a reminder. These are not.
+    private static let remindersOfWisp = [["always"], ["never"], name] + answering
     /// These leave no doubt, also after "in Mail".
     private static let plainStarts = remembering + [nowOn]
     /// Everything that a clause can begin with.
     static let starts = plainStarts + [name] + standing + endingOpen
-    static let appStarts = [["in"], ["when", "i'm", "in"], ["when", "i", "am", "in"]]
+    static let appStarts = [["in"], ["for"], ["when", "i'm", "in"], ["whenever", "i'm", "in"], ["when", "i", "am", "in"]]
 
     private static func begun(_ said: SaidWords) -> (Start, SaidWords)? {
         if let rest = said.after(nowOn) {
@@ -53,7 +55,10 @@ struct RememberedClause {
         for start in remembering {
             guard let rest = said.after(start) else { continue }
             if let body = rest.after(["that"]) { return (.that, body) }
-            if let body = rest.after(["to"]) { return body.starts(with: ["always"]) || body.starts(with: ["never"]) ? (.standing, body) : nil }
+            if let body = rest.after(["to"]) {
+                guard remindersOfWisp.contains(where: body.starts(with:)) else { return nil }
+                return (body.starts(with: name) ? .name : .standing, body.ends(with: nowOn) ? body.dropLast(nowOn.count) : body)
+            }
             return (.bare, rest)
         }
         let isForGood = said.ends(with: nowOn)
@@ -81,7 +86,7 @@ struct RememberedClause {
             guard let next = rest.first else { return true }
             if start == name { return !noNames.contains(next) && rest.count <= mostInName + nowOn.count }
             guard remembering.contains(start) else { return true }
-            if next == "to" { return rest.count == 1 || ["always", "never"].contains(rest[rest.startIndex + 1]) }
+            if next == "to" { return rest.count == 1 || begins(rest.dropFirst(), among: remindersOfWisp) }
             return next == "that" || bareSubjects.contains(next)
         }
     }
@@ -129,7 +134,7 @@ extension RememberedClause {
     /// About something that was said before, and not about the person.
     static let talking: Set<String> = ["said", "asked", "told", "mentioned", "showed", "question", "questions", "answer", "answers", "request"]
     private static let bareSubjects = firstPerson.union(["call", "always", "never"])
-    private static let subjects = firstPerson.union(["we", "we're", "our", "you", "he", "she", "they", "it", "it's", "there", "in", "on", "when", "if", "call", "always", "never", "this"])
+    private static let subjects = firstPerson.union(["we", "we're", "our", "you", "you're", "he", "she", "they", "it", "it's", "there", "in", "on", "when", "if", "call", "always", "never", "this"])
     private static let verbs: Set<String> = [
         "is", "are", "was", "were", "has", "have", "had", "can", "can't", "should", "must", "will", "won't", "isn't", "aren't", "doesn't", "don't", "always", "never",
         "goes", "means", "likes", "hates", "loves", "works", "lives", "needs", "wants", "starts", "ends", "begins", "runs", "uses", "comes", "takes",
@@ -204,11 +209,5 @@ extension RememberedClause {
         ]
         let whole = [["talk", "to", "me"], ["speak", "to", "me"], ["don't", "talk"], ["don't", "speak"], ["stop", "talking"], ["stop", "speaking"]]
         return !sound.isDisjoint(with: words) || whole.contains(words) || ["write", "speak", "say"].contains { words.starts(with: [$0, "your"]) }
-    }
-
-    /// With a capital letter, unless the first word has one of its own, like "iPhones".
-    private static func written(_ said: String) -> String {
-        let first = said.prefix { !$0.isWhitespace }
-        return first.contains(where: \.isUppercase) ? said : said.prefix(1).uppercased() + said.dropFirst()
     }
 }

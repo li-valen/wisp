@@ -18,7 +18,7 @@ final class RememberedTests: XCTestCase {
 
     /// The later one counts for Claude, so what is said again has to be the later one.
     func testWhatIsSaidAgainMovesToTheEnd() throws {
-        XCTAssertEqual(try filled(["Answer in French", "Answer in English", "answer in french"]).facts, ["Answer in English", "answer in french"])
+        XCTAssertEqual(try filled(["Answer in French", "Answer in English", "answer in french"]).facts, ["Answer in English", "Answer in french"])
     }
 
     func testANewNameTakesThePlaceOfTheOldOne() throws {

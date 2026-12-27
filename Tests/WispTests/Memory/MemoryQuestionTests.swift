@@ -110,7 +110,7 @@ final class MemoryQuestionTests: MemoryTestCase {
         try await say("Forget that", to: app)
         XCTAssertEqual(StubAPI.questions.count, 2)
         XCTAssertEqual(app.memory.kept.facts, ["I use Arc"])
-        XCTAssertTrue(try sent(1).prompt.contains("has not changed"), "Claude must not say that it forgot something")
+        XCTAssertTrue(try sent(1).prompt.contains("nothing was kept or forgotten"), "Claude must not say that it forgot something")
         await app.shutdown()
     }
 
@@ -129,7 +129,7 @@ final class MemoryQuestionTests: MemoryTestCase {
         let app = try app()
         try await say("Forget that I use Safari", to: app)
         XCTAssertEqual(StubAPI.questions.count, 1)
-        XCTAssertTrue(try sent(0).prompt.contains("has not changed"))
+        XCTAssertTrue(try sent(0).prompt.contains("nothing was kept or forgotten"))
         await app.shutdown()
     }
 

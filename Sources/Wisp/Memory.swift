@@ -66,7 +66,8 @@ final class Memory: ObservableObject {
     func keep(_ text: String, in app: KnownApp?, after conversation: Conversation) throws {
         try change(to: try kept.keeping(text, in: app))
         let name = app.flatMap { app in kept.apps.first { $0.app.isSame(as: app) }?.app.name }
-        last = (name.map { .note(text, app: $0) } ?? .fact(text), conversation)
+        let written = Remembered.written(text)
+        last = (name.map { .note(written, app: $0) } ?? .fact(written), conversation)
     }
 
     func forget(_ places: Set<Remembered.Place>) throws { try change(to: kept.without(places), listing: listed) }

@@ -30,8 +30,15 @@ public struct Remembered: Equatable, Sendable {
 
     // MARK: - Keeping
 
+    /// How it stands on the list: with a capital letter, unless the first word has one of its own, like "iPhones".
+    public static func written(_ said: String) -> String {
+        let first = said.prefix { !$0.isWhitespace }
+        return first.contains(where: \.isUppercase) ? said : said.prefix(1).uppercased() + said.dropFirst()
+    }
+
     /// What is there already moves to the end, because the later one counts.
-    public func keeping(_ text: String, in app: KnownApp?) throws -> Remembered {
+    public func keeping(_ said: String, in app: KnownApp?) throws -> Remembered {
+        let text = Self.written(said)
         guard text.count <= Self.longest else { throw Refusal.tooLong }
         guard !Secrets.isOne(text) else { throw Refusal.secret }
         guard let app else {
@@ -112,8 +119,8 @@ public extension Remembered {
 
     /// For a question that also asks to remember or forget something, but says more than that. Nobody may promise what did not happen.
     static let unchanged = """
-    A note from Wisp: what it remembers about them for good has not changed, so don't say that you will remember or forget something. If they \
-    want that, they say it alone, such as "remember that I use Arc" or "forget that I use Arc". Tell them so in a few words, and answer the rest.
+    A note from Wisp: nothing was kept or forgotten for good just now, so don't say that it was. If that is what they wanted, tell them in a few \
+    words to say it alone, such as "remember that I use Arc" or "forget that I use Arc". Answer the rest.
     """
 
     private static func list(_ lines: [String]) -> String { lines.map { "\n- \($0)" }.joined() }

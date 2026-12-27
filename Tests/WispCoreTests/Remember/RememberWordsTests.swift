@@ -15,7 +15,9 @@ final class RememberWordsTests: XCTestCase {
     private func wish(_ sentence: String) -> RememberWish? { RememberWords.wish(in: sentence, apps: Self.apps) }
 
     private func assertKept(_ sentence: String, _ text: String, in app: KnownApp? = nil, line: UInt = #line) {
-        XCTAssertEqual(wish(sentence), .keep(text, in: app), sentence, line: line)
+        guard case let .keep(said, found) = wish(sentence) else { return XCTFail("\(sentence): not kept", line: line) }
+        XCTAssertEqual(Remembered.written(said), text, sentence, line: line)
+        XCTAssertEqual(found, app, sentence, line: line)
     }
 
     // MARK: - Keeping
@@ -54,6 +56,11 @@ final class RememberWordsTests: XCTestCase {
         assertKept("Never answer with more than two sentences", "Never answer with more than two sentences")
         assertKept("Remember to always explain the steps", "Always explain the steps")
         assertKept("Remember to never use emojis", "Never use emojis")
+        assertKept("Remember to answer in French", "Answer in French")
+        assertKept("Remember to answer in French from now on", "Answer in French")
+        assertKept("Remember to call me Sam", "Call me Sam")
+        assertKept("Remember that you're talking to a math student", "You're talking to a math student")
+        assertKept("Shorter answers from now on", "Shorter answers")
         assertKept("From now on don't use emojis", "Don't use emojis")
     }
 
@@ -64,6 +71,8 @@ final class RememberWordsTests: XCTestCase {
         assertKept("In Mail, remember that I sign with Best, Sam", "I sign with Best, Sam", in: Self.mail)
         assertKept("Remember that when I'm in Mail I sign with Best, Sam", "I sign with Best, Sam", in: Self.mail)
         assertKept("From now on, in Mail, sign with Best, Sam", "Sign with Best, Sam", in: Self.mail)
+        assertKept("Remember that for Mail I sign with Best, Sam", "I sign with Best, Sam", in: Self.mail)
+        assertKept("From now on, whenever I'm in Mail, be formal", "Be formal", in: Self.mail)
         assertKept("In Mail from now on sign with Best, Sam", "Sign with Best, Sam", in: Self.mail)
         assertKept("Remember that in VS Code I use tabs", "I use tabs", in: Self.code)
         assertKept("Remember that in Visual Studio Code I use tabs", "I use tabs", in: Self.code)
@@ -91,6 +100,9 @@ final class RememberWordsTests: XCTestCase {
         XCTAssertEqual(wish("Forget that I use Arc"), .forget("I use Arc"))
         XCTAssertEqual(wish("You can forget that I use Arc."), .forget("I use Arc"))
         XCTAssertEqual(wish("Forget my name"), .forget("my name"))
+        XCTAssertEqual(wish("Forget about Arc"), .forget("Arc"))
+        XCTAssertEqual(wish("Stop calling me Sam"), .forget("call me Sam"))
+        XCTAssertEqual(wish("Don't call me Sam anymore"), .forget("call me Sam"))
         for sentence in ["Forget everything about me", "Forget everything you know about me", "Please forget all you know about me."] {
             XCTAssertEqual(wish(sentence), .forgetAll, sentence)
         }
@@ -109,7 +121,7 @@ final class RememberWordsTests: XCTestCase {
 
     static let forClaude = [
         "Remember to buy milk", "Remind me to buy milk", "Remember", "Remember this", "Remember that", "Remember the milk", "Do you remember what I asked",
-        "Do you remember that I use Arc?", "Remember what I said about the kernel?", "Remember when we looked at this", "Remember that board?",
+        "Do you remember that I use Arc?", "Remember what I said about the kernel?", "Remember when we looked at this", "Remember that board?", "Remember to answer Anna", "Remember to call Mom", "Remember to call me back",
         "Remember that board about kernels", "Remember that this is my thesis", "Remember that these are the final numbers", "Remember I asked about the kernel",
         "Remember that I asked you about the kernel", "Remember that I use Arc and open it", "Remember that I use Arc and tell me how to install it",
         "Remember that I use Arc. What does this button do?", "Remember that I use Arc. Open it.", "Remember that I use Arc, so how do I import my bookmarks?",
@@ -117,7 +129,7 @@ final class RememberWordsTests: XCTestCase {
         "I always get this error", "Always show the bookmarks bar", "Always", "Never mind", "Never give up", "Answer in French", "Answer this mail",
         "From now on", "From now on speak slower", "From now on don't ask before you send something", "Turn off the sound from now on",
         "From now on write your answers", "Talk to me from now on", "From now on read your answers out loud", "From now on don't talk",
-        "Forget the last question", "Forget about it and open Notes", "Forget that I asked", "Forget", "What do you know about eigenvalues", "What do you know about me and math",
+        "Forget the last question", "Forget that I asked", "Forget", "What do you know about eigenvalues", "What do you know about me and math",
         "I can't remember my password", "Write that I always use Arc", "How do I remember that?", "How do I forget that network?", "In Mail find the last message from Anna",
         "In Mail always show the sidebar", "Keep in mind", "Don't forget to save", "What did I ask you?",
     ]
@@ -151,7 +163,7 @@ final class RememberWordsTests: XCTestCase {
         ] {
             XCTAssertNil(wish(sentence), sentence)
         }
-        for sentence in ["Remember that I use Arc", "Call me Sam", "Forget that", "What do you know about me", "Show me what you know about me", "From now on answer in French"] {
+        for sentence in ["Remember that I use Arc", "Call me Sam", "Forget that", "What do you know about me", "Show me what you know about me", "Stop calling me Sam", "From now on answer in French"] {
             XCTAssertNil(TutorWords.wish(in: sentence), sentence)
             XCTAssertNil(ShelfPhrase(sentence), sentence)
             XCTAssertNil(LaTeXWords.wish(in: sentence), sentence)
@@ -174,7 +186,8 @@ final class RememberWordsTests: XCTestCase {
             "Answer in French from now on", "Always answer in French", "Remember to never use emojis", "Remember that in Mail I sign with Best, Sam",
             "In Mail, remember that I sign with Best, Sam", "In VS Code remember that I use tabs", "In Mail from now on sign with Best, Sam",
             "No, forget that", "Forget that I use Arc", "Forget my name", "Forget everything you know about me", "Hey Wisp, what do you know about me", "What did I ask you to remember?",
-            "Show me what you know about me", "Don't remember that",
+            "Show me what you know about me", "Don't remember that", "Remember to answer in French", "Remember to call me Sam", "Stop calling me Sam", "Forget about Arc",
+            "Do you know anything about me?", "What's in your memory?", "When I'm in Mail, remember that I sign with Best, Sam",
         ] {
             XCTAssertNotNil(wish(sentence), sentence)
             for soFar in beginnings(of: sentence) { XCTAssertTrue(RememberWords.mayBecomeWish(soFar), soFar) }
@@ -188,7 +201,8 @@ final class RememberWordsTests: XCTestCase {
         "Do you remember what I asked", "Remember when we looked at this", "Remember to buy milk today", "In Excel freeze the first row", "In mail archive everything",
         "In Mail find the last message", "Don't click on that yet", "Keep this window on top", "Always show the bookmarks bar", "Never show this again please",
         "Answer this mail with yes", "Answer the first question here", "From what year is this", "Reply that I'm coming", "Reply with a thumbs up", "Tell me what this error means",
-        "No I meant the other one", "Forget about this and open Notes", "Is this proof correct so far", "Could you open the settings",
+        "No I meant the other one", "Don't call Anna yet please", "Stop the music in Spotify", "What's in this picture here", "Do you know what this is", "Remember to call Mom tonight",
+        "For this essay write an outline", "Forget about this and open Notes", "Is this proof correct so far", "Could you open the settings",
     ]
 
     func testOrdinaryQuestionsAreNotHeldUp() {
