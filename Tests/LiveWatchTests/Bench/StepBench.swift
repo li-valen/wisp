@@ -63,8 +63,34 @@ final class StepBench: XCTestCase {
         _ = await gate.send(try await gate.pictures(of: 1))
         let click = HandCommand.click(.pixel(PicturePixel(x: 700, y: 520)))
         let screens = screens
-        try await measure("aim at a pixel, nothing moved") { _ = try await listing.aim(click, on: screens) }
+        // The stream says that nothing has changed, or the picture would soon be too old to go by.
+        let stayStill = { [feed] (_: Int) in feed.stayStill(at: .now) }
+        try await measure("aim at a pixel, nothing moved", prepare: stayStill) { _ = try await listing.aim(click, on: screens) }
         try show(scrolledBy: 40)
-        try await measure("aim at a pixel, the page has scrolled") { _ = try await listing.aim(click, on: screens) }
+        try await measure("aim at a pixel, the page has scrolled", prepare: stayStill) {
+            _ = try await listing.aim(click, on: screens)
+        }
+    }
+
+    /// A row of a list of 80, where the pictures say all there is to know, and where a video beside it takes a second look.
+    func testAimingAtARow() async throws {
+        let rows = (0..<80).map { row in
+            ScreenElement(
+                id: ElementID(row + 1), kind: .row, name: "Entry \(row)",
+                frame: CGRect(x: 100, y: 60 + Double(row) * 11, width: 700, height: 11)
+            )
+        }
+        let list = ElementList(app: nil, elements: rows)
+        let listing = TrackedListing(listing: FakeListing(log: CallLog(), list: list), sent: gate(.kept), frames: feed)
+        let click = HandCommand.click(.element(ElementID(40)))
+        let screens = screens
+        try show(scrolledBy: 0)
+        _ = try await listing.read()
+        try await measure("aim at a row, nothing moved", prepare: { _ in feed.stayStill(at: .now) }) {
+            _ = try await listing.aim(click, on: screens)
+        }
+        try await measure("aim at a row, something changed beside it", prepare: { try show(scrolledBy: 0, letter: $0) }) {
+            _ = try await listing.aim(click, on: screens)
+        }
     }
 }
