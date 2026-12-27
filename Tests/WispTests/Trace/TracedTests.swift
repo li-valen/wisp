@@ -40,12 +40,12 @@ final class TracedTests: XCTestCase {
     private func closeUps(of areas: [CGRect]) async -> (parts: [CGRect], images: [ScreenImage]) {
         let asked = TraceTestCase.Requested()
         let shots = TwoDisplays.shots().map { whole in
-            Shot(displayFrame: whole.displayFrame, hidesWisp: true, take: whole.take) { part in
+            Shot(displayFrame: whole.displayFrame, hidesWisp: true, take: whole.take, takePart: { part in
                 asked.add(part)
                 // The first one takes longest, so an order by arrival would be noticed.
                 try await Task.sleep(for: .milliseconds(part.minX < 100 ? 60 : 1))
                 return await SyntheticScreen.blank(CloseUp.frame(of: part, scale: 2).size)
-            }
+            })
         }
         let images = await CloseUp.pictures(of: areas.enumerated().map { ($0.offset + 1, $0.element) }, from: shots)
         return (asked.parts, images)

@@ -40,11 +40,11 @@ class TraceTestCase: PlanTestCase {
     func shots() -> [Shot] {
         let requested = requested
         return TwoDisplays.shots().map { whole in
-            Shot(displayFrame: whole.displayFrame, hidesWisp: true, take: whole.take) { part in
+            Shot(displayFrame: whole.displayFrame, hidesWisp: true, take: whole.take, takePart: { part in
                 requested.add(part)
                 let size = CloseUp.frame(of: part, scale: 2).size
                 return await SyntheticScreen.blank(size)
-            }
+            })
         }
     }
 

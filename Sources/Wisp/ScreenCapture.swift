@@ -35,13 +35,13 @@ struct Shot: Sendable {
     /// Whether Wisp's own windows are left out of the picture.
     let hidesWisp: Bool
     let take: @Sendable () async throws -> CGImage
-    /// Takes only this part of it at full sharpness, in points from its top left corner. Nil when nobody needs that.
-    var takePart: Part?
     /// Takes all of it in a larger picture, to read a proof in. No side gets longer than the number it is given.
     var takeSharp: Sharp?
+    /// Takes only this part of it at full sharpness, in points from its top left corner. Nil when nobody needs that.
+    var takePart: Part?
 
-    typealias Part = @Sendable (CGRect) async throws -> CGImage
     typealias Sharp = @Sendable (Int) async throws -> CGImage
+    typealias Part = @Sendable (CGRect) async throws -> CGImage
 }
 
 /// Takes the pictures that go with a question. Tests and the speed bench put stand-ins here.
@@ -143,10 +143,10 @@ enum ScreenCapture {
             let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
             return Shot(displayFrame: screen.frame, hidesWisp: !ownApps.isEmpty) {
                 try await readingErrors { try await picture(of: filter) }
-            } takePart: { part in
-                try await readingErrors { try await CloseUp.picture(of: part, on: filter) }
             } takeSharp: { edge in
                 try await readingErrors { try await picture(of: filter, maxEdge: edge) }
+            } takePart: { part in
+                try await readingErrors { try await CloseUp.picture(of: part, on: filter) }
             }
         }
     }

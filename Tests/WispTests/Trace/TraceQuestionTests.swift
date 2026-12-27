@@ -296,7 +296,7 @@ final class TraceQuestionTests: TraceTestCase {
     func testAFailedCloseUpLeavesTheNote() async throws {
         let pointer = ScriptedPointer([.around(CGRect(x: 600, y: 400, width: 90, height: 80))])
         let broken = TwoDisplays.shots().map { shot in
-            Shot(displayFrame: shot.displayFrame, hidesWisp: true, take: shot.take) { _ in throw ScreenCaptureError.captureFailed("x") }
+            Shot(displayFrame: shot.displayFrame, hidesWisp: true, take: shot.take, takePart: { _ in throw ScreenCaptureError.captureFailed("x") })
         }
         let app = try app(pointer, shots: { broken })
         try await askAloud(app, pointer)
