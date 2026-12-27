@@ -7,14 +7,16 @@ final class HandsTask {
     private let parts: HandsParts
     private let limits: HandsLimits
     private let mark: StepMark
+    private let canAct: Bool
     private let clock: TaskClock
     private let runner: StepRunner
     private var work: Task<HandsOutcome, Error>?
 
-    init(parts: HandsParts, settings: HandsSettings, limits: HandsLimits, mark: StepMark) {
+    init(parts: HandsParts, settings: HandsSettings, limits: HandsLimits, mark: StepMark, canAct: Bool) {
         self.parts = parts
         self.limits = limits
         self.mark = mark
+        self.canAct = canAct
         stop = TaskStop(gate: InputGate(poster: parts.poster))
         clock = TaskClock(limit: limits.time, stop: stop)
         runner = StepRunner(parts: parts, settings: settings, stop: stop, clock: clock)
@@ -79,7 +81,7 @@ final class HandsTask {
             try stop.gate.check()
             let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier)
             let player = ReplyPlayer(
-                brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark
+                brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark, canAct: canAct
             )
             runner.begin(on: look)
             if let outcome = try await player.play(turn) { return outcome }
@@ -99,6 +101,7 @@ final class HandsTask {
 
     private func firstLook(_ pictures: [HandsPicture], _ early: EarlyList?) async throws -> ScreenLook {
         let screens = pictures.map(\.screen)
+        guard canAct else { return ScreenLook(pictures: pictures, screens: screens, list: .nothing) }
         if let early {
             if early.list == nil { runner.expect(early) }
             return ScreenLook(pictures: pictures, screens: screens, list: early.list ?? .nothing)

@@ -7,6 +7,29 @@ final class HandsAnswerTests: XCTestCase {
     private let kit = LoopKit()
     private let mail = FrontApp(name: "Mail", bundleID: "com.apple.mail")
 
+    // MARK: - Not acting
+
+    func testAnAnswerThatMustNotActLeavesItsStepsOut() async throws {
+        let brain = ScriptedBrain(["Look here.\n@do click e1\n@do nonsense\nThat is it.\n@do done \"Clicked.\"\nBye."])
+        let outcome = try await kit.loop(brain).run("Check my proof", pictures: LoopKit.onePicture, canAct: false)
+        XCTAssertEqual(outcome, .answered)
+        XCTAssertEqual(kit.stage.heard, "Look here.\nThat is it.\nBye.|")
+        XCTAssertEqual(kit.log.all, [], "nothing was read, watched or done")
+        let turns = await brain.turns
+        XCTAssertEqual(turns.count, 1)
+    }
+
+    func testAListThatWasReadAheadIsNotSentWithIt() async throws {
+        let brain = ScriptedBrain(["Yes."])
+        let listing = FakeListing(log: kit.log, list: ElementList(app: mail, elements: []))
+        let loop = kit.loop(brain, listing: listing)
+        loop.lookAhead()
+        await waitUntil("the list") { [log = kit.log] in log.all.contains("read") }
+        _ = try await loop.run("Check my proof", pictures: LoopKit.onePicture, canAct: false)
+        let turns = await brain.turns
+        XCTAssertNil(turns.first?.look.list.app)
+    }
+
     // MARK: - A list that is late
 
     func testTheQuestionDoesNotWaitForTheList() async throws {

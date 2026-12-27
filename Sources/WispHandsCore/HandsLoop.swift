@@ -62,10 +62,13 @@ public final class HandsLoop {
     /// `pictures` are of every screen, taken when the user finished asking. A task that is still running is stopped first.
     /// Throws what went wrong with the connection, the pictures or the permissions, and `CancellationError` if the caller
     /// was cancelled. Everything is let go of and switched off by the time it returns.
-    public func run(_ request: String, pictures: [HandsPicture]) async throws -> HandsOutcome {
+    ///
+    /// Without `canAct` it is an answer that must only talk and draw. Claude then gets no list, and a step that it writes all the same
+    /// is left out without a word.
+    public func run(_ request: String, pictures: [HandsPicture], canAct: Bool = true) async throws -> HandsOutcome {
         let earlier = current
         earlier?.stop.halt(.app)
-        let task = HandsTask(parts: parts, settings: settings, limits: limits, mark: mark)
+        let task = HandsTask(parts: parts, settings: settings, limits: limits, mark: mark, canAct: canAct)
         current = task
         defer { if current === task { current = nil } }
         let work = task.begin(request, pictures: pictures, list: takeAhead(), after: earlier)

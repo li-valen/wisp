@@ -7,6 +7,8 @@ final class ReplyPlayer {
     private let runner: StepRunner
     private let stepLimit: Int
     private let mark: StepMark
+    /// Without it, steps are left out: this answer must only talk and draw.
+    private let canAct: Bool
     /// The reply as far as it was read.
     private(set) var text = ""
     private var stepsRead = 0
@@ -16,9 +18,10 @@ final class ReplyPlayer {
     private var isOpen = true
     private var isBroken = false
 
-    init(brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark) {
+    init(brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark, canAct: Bool = true) {
         self.brain = brain
         self.mark = mark
+        self.canAct = canAct
         self.stage = stage
         self.runner = runner
         self.stepLimit = stepLimit
@@ -74,6 +77,7 @@ final class ReplyPlayer {
                 stage.hear(words)
                 continue
             }
+            guard canAct else { continue }
             stepsRead += 1
             // "done" does nothing on the Mac, and refusing it would only cost another turn.
             let isWithinLimit = stepsRead <= stepLimit || piece.isDone
