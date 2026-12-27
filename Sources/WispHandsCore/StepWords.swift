@@ -24,6 +24,11 @@ extension HandCommand {
         targets.contains { if case .pixel = $0 { return true } else { return false } }
     }
 
+    /// The screens that its pixels are on.
+    var pixelScreens: [Int] {
+        targets.compactMap { if case let .pixel(pixel) = $0 { return pixel.screen } else { return nil } }
+    }
+
     private var targets: [HandTarget] {
         switch self {
         case let .click(target, _): return [target]

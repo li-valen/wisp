@@ -56,6 +56,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case gone
     case covered
     case offScreen
+    /// The pixel is on a screen of which this turn brought no picture.
+    case noPicture
     case dimmed
     case passwordField
     /// The field did not take the focus, so nothing was typed.
@@ -75,6 +77,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .gone: return "no longer there"
         case .covered: return "something is in front of it"
         case .offScreen: return "outside the picture"
+        case .noPicture: return "no picture of that screen now, its number is in the note under the picture"
         case .dimmed: return "dimmed"
         case .passwordField: return "password field, only the user types there"
         case .noFocus: return "no text field had the focus, nothing typed"

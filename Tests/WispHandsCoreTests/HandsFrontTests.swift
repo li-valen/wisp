@@ -156,4 +156,18 @@ final class HandsFrontTests: XCTestCase {
         let key = try await statuses("@do click 20 30\n@do key escape\n", on: keys, doing: { _ in keys.bring(dialog) })
         XCTAssertEqual(key, [.ok, .ok], "a key goes to the dialog, as it should")
     }
+
+    /// The picture of the second turn is of screen 2 alone, and Claude leaves out "s2".
+    func testAPixelOnAScreenWithoutAPictureIsRefused() async throws {
+        let kit = LoopKit()
+        let maps = FrontApp(name: "Maps", bundleID: "com.apple.Maps", frame: CGRect(x: 1700, y: 100, width: 800, height: 600))
+        let listing = FakeListing(log: kit.log, list: ElementList(app: maps, elements: []), context: ActionContext(app: maps))
+        let brain = ScriptedBrain(["@do scroll down\n", "@do click 640 312\n", "@do click 640 312 s2\n@do done \"There.\"\n"])
+        let outcome = try await kit.loop(brain, pictures: TwoScreens(log: kit.log), listing: listing).run("Look", pictures: TwoScreens.all())
+        XCTAssertEqual(outcome, .done("There."))
+        let turns = await brain.turns
+        XCTAssertEqual(turns.map { $0.look.pictures.map(\.screen.number) }, [[1, 2], [2], [2]])
+        XCTAssertEqual(turns.last?.results.map(\.status), [.failed(.noPicture)])
+        XCTAssertEqual(kit.performed.count, 2)
+    }
 }

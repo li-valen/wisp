@@ -20,6 +20,8 @@ final class StepRunner {
     private let clock: TaskClock
     /// Every screen, as in the pictures Claude is looking at.
     private var screens: [ScreenFrame] = []
+    /// The numbers of those that Claude got a picture of this time.
+    private var pictured: Set<Int> = []
     /// The app and window in that picture. A pixel only means something there, whatever a step has brought up since.
     private var seen: FrontApp?
     /// Whether a step has done something since Claude looked. Titles may be different because of it.
@@ -50,6 +52,7 @@ final class StepRunner {
     /// Call it before the first step of each reply, with what Claude answers to.
     func begin(on look: ScreenLook) {
         screens = look.screens
+        pictured = Set(look.pictures.map(\.screen.number))
         (view, seen) = (look.list.app, look.list.app)
         (needsLook, mayHaveMoved, hasActed) = (false, false, false)
         memory.saw(look.list)
@@ -209,6 +212,9 @@ final class StepRunner {
     // MARK: - Aiming
 
     private func aim(_ command: HandCommand) async throws -> Aim {
+        // The same number would mean a place that Claude did not see this time.
+        let unseen = Set(screens.map(\.number)).subtracting(pictured)
+        guard pictured.isEmpty || unseen.isDisjoint(with: command.pixelScreens) else { throw HandsFailure.noPicture }
         let aim = try await find(command)
         guard isInView(command, aim.context.app) else { throw HandsFailure.gone }
         return Aim(point: aim.point, end: aim.end, label: aim.label, context: memory.adding(to: aim.context))
@@ -260,7 +266,7 @@ private extension HandsFailure {
         switch self {
         case .gone, .dimmed: return true
         // Listing asks a busy app again by itself, and the others stay as they are.
-        case .unreadable, .covered, .offScreen, .passwordField, .noFocus, .focusLeft, .noSuchApp, .noSuchMenu,
+        case .unreadable, .covered, .offScreen, .noPicture, .passwordField, .noFocus, .focusLeft, .noSuchApp, .noSuchMenu,
              .refusedAddress, .notAnswering, .system: return false
         }
     }
