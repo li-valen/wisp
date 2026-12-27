@@ -213,16 +213,19 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// Uses the screen Claude named, or the one with the pointer when it named none or one that does not exist.
+    /// Uses the screen Claude named, or the one with the pointer when it named none. A screen that does not exist gets
+    /// no pointing at all, because a guess would label the wrong thing.
     private func point(at target: PointTarget, on screens: [CapturedScreen]) {
-        let named = target.screen.flatMap { number in
-            screens.indices.contains(number - 1) ? screens[number - 1] : nil
-        }
-        guard let screen = named ?? screens.first(where: \.hasCursor) ?? screens.first else { return }
+        guard let screen = screen(for: target, in: screens) else { return }
         let destination = CoordinateMapper.globalPoint(
             x: target.x, y: target.y, image: screen.image.size, displayFrame: screen.displayFrame
         )
         overlay?.fly(to: destination, label: target.label)
+    }
+
+    private func screen(for target: PointTarget, in screens: [CapturedScreen]) -> CapturedScreen? {
+        guard let number = target.screen else { return screens.first(where: \.hasCursor) ?? screens.first }
+        return screens.indices.contains(number - 1) ? screens[number - 1] : nil
     }
 
     // MARK: - Stopping and failing
