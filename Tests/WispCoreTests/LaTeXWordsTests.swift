@@ -144,12 +144,29 @@ final class LaTeXWordsTests: XCTestCase {
     func testACopyThatIsNotUnderstoodIsNoticed() {
         for sentence in [
             "Prove that the kernel is a subspace and copy it as LaTeX", "Copy that in LaTeX and open Overleaf", "Copy the blue thing as LaTeX",
-            "Copy that as LaTeX without the diagram", "Put my name on the clipboard in LaTeX",
+            "Copy that as LaTeX without the diagram", "Put my name on the clipboard in LaTeX", "Solve this, then please copy it as LaTeX",
+            "I want you to copy the blue thing as LaTeX", "Give me a copy of the blue thing in LaTeX", "Grab the blue thing as LaTeX",
         ] { XCTAssertTrue(LaTeXWords.isUnclearCopy(sentence), sentence) }
         for sentence in [
             "Copy that as LaTeX", "Give me the LaTeX for this", "Don't copy that as LaTeX", "Why can't I copy this as LaTeX?", "What is LaTeX?",
             "Copy that", "How do I copy LaTeX from a PDF?", "Do this problem in LaTeX",
+            // Somebody else copies here, or nobody does.
+            "I get an error when I copy this LaTeX into Overleaf", "Tell me why Overleaf complains when I copy LaTeX from this PDF",
+            "Explain the copy command in LaTeX", "Add a button to copy the LaTeX", "The LaTeX on my clipboard has an error",
+            "I copy this LaTeX and get an error",
         ] { XCTAssertFalse(LaTeXWords.isUnclearCopy(sentence), sentence) }
+    }
+
+    /// Claude draws the answer to these, and the LaTeX of it takes one more sentence.
+    func testWorkThatIsWantedAsLaTeX() {
+        for sentence in [
+            "Do this problem in LaTeX", "Write the solution to this in LaTeX", "Give me the proof of this in LaTeX", "Give me the proof in LaTeX",
+            "Solve this in LaTeX, please", "Prove that the kernel is a subspace in LaTeX", "Give me the LaTeX for the solution to this",
+        ] { XCTAssertTrue(LaTeXWords.wantsNewWork(sentence), sentence) }
+        for sentence in [
+            "Solve this", "Copy that as LaTeX", "Give me the LaTeX for this", "How do I write a matrix in LaTeX?", "What is LaTeX?",
+            "Why does this not compile in LaTeX?", "Don't write it in LaTeX", "Fix this LaTeX", "Open the LaTeX file",
+        ] { XCTAssertFalse(LaTeXWords.wantsNewWork(sentence), sentence) }
     }
 
     func testHowTheRecognizerWritesLaTeX() {

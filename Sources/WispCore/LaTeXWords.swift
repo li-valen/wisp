@@ -65,11 +65,50 @@ public enum LaTeXWords {
     /// Whether someone asks for a copy as LaTeX in a way that is not understood. Wisp has to say that it made none.
     public static func isUnclearCopy(_ question: String) -> Bool {
         let all = LaTeXSentence.split(question)
-        guard all.contains(latex), all.contains("copy") || all.contains("clipboard"), refusals.isDisjoint(with: all) else { return false }
-        let isQuestion = all.first { !fillers.contains($0) }.map(questions.contains) ?? false
-        return !isQuestion && wish(in: question) == nil
+        guard all.contains(latex), isMeantForWisp(all), asksForCopy(all) else { return false }
+        return wish(in: question) == nil
     }
 
+    /// Whether someone wants an answer as LaTeX that still has to be found, as in "solve this in LaTeX". Claude draws it on a board, and
+    /// copying that is a second step.
+    public static func wantsNewWork(_ question: String) -> Bool {
+        let words = LaTeXSentence(question).words
+        guard words.contains(latex), isMeantForWisp(words) else { return false }
+        if let wish = wish(in: question) { return wish.mayBeNew }
+        let request = Request(all: words, said: withoutWanting(words.filter { !fillers.contains($0) }))
+        return request.endsInLaTeX || (request.asksForNewWork && request.asksForLaTeX)
+    }
+
+    /// Neither a question about LaTeX nor something to leave alone.
+    private static func isMeantForWisp(_ all: [String]) -> Bool {
+        refusals.isDisjoint(with: all) && !(all.first { !fillers.contains($0) }.map(questions.contains) ?? false)
+    }
+
+    /// Whether Wisp is asked to copy something, at the start of the sentence or as the next thing. "When I copy" and "a button to copy"
+    /// say what somebody else does.
+    private static func asksForCopy(_ all: [String]) -> Bool {
+        let copies: Set<String> = ["copy", "grab"]
+        return all.indices.contains { index in
+            let isCopy = copies.contains(all[index]) || (openers.contains(all[index]) && all[index...].contains("clipboard"))
+            return isCopy && isRequest(after: all[..<index])
+        }
+    }
+
+    /// Whether a verb behind these words is asked of Wisp: "please", "I want you to" or "solve it and".
+    private static func isRequest(after before: ArraySlice<String>) -> Bool {
+        let rest = before.reversed().drop { softeners.contains($0) }
+        guard let last = rest.first else { return true }
+        if last == "and" || last == "then" { return true }
+        let wanting = rest.dropFirst().drop { $0 == "you" }.first
+        if last == "to" { return wanting.map(wishes.contains) ?? false }
+        return last == "a" && (rest.dropFirst().first.map(openers.contains) ?? false)
+    }
+
+    /// Said between "and" or "I want to" and the verb.
+    private static let softeners: Set<String> = [
+        "please", "can", "could", "would", "will", "you", "just", "also", "now", "quickly", "hey", "hi", "wisp", "ok", "okay", "yes", "great", "me",
+    ]
+    private static let wishes: Set<String> = ["want", "need", "like", "love"]
     private static let refusals: Set<String> = ["not", "dont", "never", "stop", "cant", "cannot", "couldnt", "didnt"]
     private static let questions: Set<String> = [
         "why", "how", "where", "which", "what", "whats", "when", "who", "does", "do", "did", "is", "was", "are", "should",
@@ -138,7 +177,7 @@ extension LaTeXWords {
         }
 
         /// "... as LaTeX", "... into LaTeX code", "make this LaTeX".
-        private var endsInLaTeX: Bool {
+        var endsInLaTeX: Bool {
             let rest = all.reversed().drop { fillers.contains($0) }.drop { kinds.contains($0) }
             guard rest.first == latex, let before = rest.dropFirst().first else { return false }
             return ["as", "in", "into", "to"].contains(before) || (said.first == "make" && said.count == 3)
