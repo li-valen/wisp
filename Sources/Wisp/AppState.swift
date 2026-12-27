@@ -385,9 +385,7 @@ final class AppState: ObservableObject {
 
     func fail(_ message: String) { fail(Problem(message)) }
 
-    func dismissFailure() {
-        if case .failed = phase { phase = .idle }
-    }
+    func dismissFailure() { if case .failed = phase { phase = .idle } }
 
     private func fail(_ problem: Problem) {
         speaker.stop()
