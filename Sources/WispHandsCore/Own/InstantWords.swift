@@ -7,22 +7,30 @@ import Foundation
 /// It has to be the whole sentence, apart from words such as "please". Anything more is for Claude, and so is whatever stands in quotes: that is
 /// something to write or to look for. Hand it the person's own words, never text from a screen or an answer.
 public enum InstantWords {
-    public static func wish(in sentence: String) -> InstantWish? { reading(of: sentence).wish }
+    public static func wish(in sentence: String) -> InstantWish? {
+        guard let words = plainWords(in: sentence) else { return nil }
+        for rule in quick + others { if let wish = wish(in: ending(words), by: rule) { return wish } }
+        return SpokenChord.reading(of: ending(spelledWords(in: sentence))).chord.map { .key($0) }
+    }
 
-    /// Whether a sentence that is still being said is a command, or can become one with more words.
+    /// Whether a sentence that is still being said is a command, or can become one with more words. Yes when in doubt.
     public static func mayBecomeWish(_ soFar: String) -> Bool {
-        let reading = reading(of: soFar)
-        return reading.wish != nil || reading.mayGoOn
+        guard let words = plainWords(in: soFar) else { return false }
+        if words.isEmpty || InstantLists.before.goOn(after: words) || wish(in: soFar) != nil { return true }
+        // "For me" ends a command: "do it for me" does not become "do it again".
+        let mayGoOn = (quick + others).contains { rule in
+            var reader = PhraseReader(words)
+            _ = rule(&reader)
+            return reader.mayGoOn
+        }
+        return mayGoOn || SpokenChord.reading(of: spelledWords(in: soFar)).mayGoOn || isThanking(after: words)
     }
 
     /// Whether it is a command that no further word would turn into something else, so that nobody has to wait long for one. Not "go back", which may
     /// go on with "to the inbox".
     public static func isComplete(_ sentence: String) -> Bool {
         guard let words = plainWords(in: sentence) else { return false }
-        return quick.contains { rule in
-            var reader = PhraseReader(words)
-            return rule(&reader) != nil && reader.isAtEnd
-        }
+        return quick.contains { wish(in: ending(words), by: $0) != nil }
     }
 
     // MARK: - Reading
@@ -32,16 +40,20 @@ public enum InstantWords {
     private static let quick: [Rule] = [stop, again, tabOrZoom, scroll]
     private static let others: [Rule] = [shortcut, click]
 
-    private static func reading(of sentence: String) -> (wish: InstantWish?, mayGoOn: Bool) {
-        guard let words = plainWords(in: sentence) else { return (nil, false) }
-        var mayGoOn = words.isEmpty || InstantLists.before.goOn(after: words)
-        for rule in quick + others {
-            var reader = PhraseReader(words)
-            if let wish = rule(&reader), reader.isAtEnd { return (wish, reader.mayGoOn) }
-            mayGoOn = mayGoOn || reader.mayGoOn
+    private static func wish(in words: ArraySlice<String>, by rule: Rule) -> InstantWish? {
+        var reader = PhraseReader(words)
+        guard let wish = rule(&reader), reader.isAtEnd else { return nil }
+        return wish
+    }
+
+    /// "Undo that for", which can only go on with "me".
+    private static func isThanking(after words: ArraySlice<String>) -> Bool {
+        InstantLists.after.contains { phrase in
+            (1 ..< max(phrase.count, 1)).contains { length in
+                guard words.count > length, words.suffix(length).elementsEqual(phrase.prefix(length)) else { return false }
+                return (quick + others).contains { wish(in: words.dropLast(length), by: $0) != nil }
+            }
         }
-        let keys = SpokenChord.reading(of: core(of: spelledWords(in: sentence)))
-        return (keys.chord.map { .key($0) }, mayGoOn || keys.mayGoOn)
     }
 
     // MARK: - The words of a sentence
@@ -52,13 +64,13 @@ public enum InstantWords {
     /// No command is longer, and most questions are.
     private static let longestCommand = 100
 
-    /// In small letters, without accents, punctuation and what is only polite. Nil for a question, and for something in quotes.
+    /// In small letters, without accents, punctuation and what is only polite before a command. Nil for a question, and for something in quotes.
     private static func plainWords(in sentence: String) -> ArraySlice<String>? {
         guard sentence.utf16.count <= longestCommand, !isQuoted(sentence) else { return nil }
         let words = plain(sentence)
         // "Can you scroll down?" asks for it, and "Back?" asks what that is.
         if sentence.contains("?"), !words.contains(where: mayAsk.contains) { return nil }
-        return core(of: words)
+        return beginning(words)
     }
 
     static func plain(_ text: String) -> [String] {
@@ -74,18 +86,24 @@ public enum InstantWords {
     }
 
     /// As they were written, because "cmd+." and "cmd+t" say more than words. Only the end of the sentence is cut off.
-    private static func spelledWords(in sentence: String) -> [String] {
+    private static func spelledWords(in sentence: String) -> ArraySlice<String> {
         guard !isQuoted(sentence), !sentence.contains("?") || mayAsk.contains(plain(sentence).first ?? "") else { return [] }
-        return sentence.lowercased().split(whereSeparator: \.isWhitespace).map { word in
+        return beginning(sentence.lowercased().split(whereSeparator: \.isWhitespace).map { word in
             guard let last = word.last, ".,!?".contains(last), word.dropLast().last.map({ $0.isLetter || $0.isNumber }) ?? false else { return String(word) }
             return String(word.dropLast())
-        }
+        })
     }
 
-    /// Without what changes nothing at either end.
-    private static func core(of words: [String]) -> ArraySlice<String> {
+    /// Without what changes nothing before a command.
+    private static func beginning(_ words: [String]) -> ArraySlice<String> {
         var rest = words[...]
         while let (_, length) = InstantLists.before.next(in: rest) { rest = rest.dropFirst(length) }
+        return rest
+    }
+
+    /// Without what changes nothing behind one.
+    private static func ending(_ words: ArraySlice<String>) -> ArraySlice<String> {
+        var rest = words
         while let length = InstantLists.after.first(where: { rest.count > $0.count && rest.suffix($0.count).elementsEqual($0) })?.count {
             rest = rest.dropLast(length)
         }

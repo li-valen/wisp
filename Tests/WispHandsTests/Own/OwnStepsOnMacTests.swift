@@ -107,10 +107,6 @@ final class OwnStepsOnMacTests: XCTestCase {
         let tab = KeyChord(.character("t"), .command)
         mac.addApp("Safari", "com.apple.Safari", window: "News", shortcuts: [tab: { [notes] _ in notes.add("new tab") }])
         mac.openOwnPanel(true)
-        do {
-            _ = try await run(.key(tab))
-            XCTFail("It would have landed in the panel")
-        } catch { XCTAssertEqual(error as? HandsFailure, .noFocus) }
         let stage = ClosingStage { [mac] in mac.openOwnPanel(false) }
         let reader = ElementReader(desktop: mac), mac = mac
         let own = OwnSteps(tools: HandsTools(

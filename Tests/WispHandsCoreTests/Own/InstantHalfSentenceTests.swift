@@ -17,7 +17,7 @@ final class InstantHalfSentenceTests: XCTestCase {
             "go to the previous tab", "zoom in a little more", "Could you go back a page", "Open the find bar", "search on this page", "open a new tab",
             "buscar en esta página", "undo that please", "press command shift T", "Press the down arrow", "press the control T keys please",
             "press command and T", "press the page down key", "Right click here", "click on that", "keep going", "a tiny bit more", "one more page",
-            "And do that again please", "okay stop please", "never mind", "stop stop stop", "arrête toi", "hör auf",
+            "And do that again please", "okay stop please", "never mind", "undo that for me", "scroll down thank you", "stop stop stop", "arrête toi", "hör auf",
         ] {
             XCTAssertNotNil(InstantWords.wish(in: sentence), sentence)
             for soFar in beginnings(of: sentence) { XCTAssertTrue(InstantWords.mayBecomeWish(soFar), soFar) }
@@ -30,7 +30,7 @@ final class InstantHalfSentenceTests: XCTestCase {
             "Open Safari and go to the news", "Show me where the save button is", "Can you explain the second line again", "Delete the draft in Mail",
             "Bring back the tab I closed", "Click the first search result", "Scroll to the comments and read them", "Find the refund policy on this site",
             "Go back to the inbox", "Press the blue button", "Stop the music", "Zoom in on the chart", "Another hint please", "Type a reply to Anna",
-            "Undo the last three edits", "Again but with an example", "Move the window to the left",
+            "Do it for me", "Do that for me please", "Undo the last three edits", "Again but with an example", "Move the window to the left",
         ] {
             XCTAssertFalse(InstantWords.mayBecomeWish(sentence), sentence)
         }
