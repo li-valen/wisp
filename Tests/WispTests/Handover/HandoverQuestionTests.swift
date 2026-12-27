@@ -120,7 +120,8 @@ final class HandoverQuestionTests: PlanTestCase {
         try await Task.sleep(for: .milliseconds(700))
         try await answered(app) { app.finishListening() }
         let last = try XCTUnwrap(try request().texts.last)
-        XCTAssertTrue(last.contains(Self.spoken) && last.hasSuffix("\n\nDo it for me"), last)
+        // The recognizer of the script ends every sentence like this.
+        XCTAssertTrue(last.contains(Self.spoken) && last.hasSuffix("\n\nDo it for me?"), last)
         await app.shutdown()
     }
 

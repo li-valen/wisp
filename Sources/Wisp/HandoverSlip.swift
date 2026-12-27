@@ -38,7 +38,7 @@ struct HandoverSlip: View {
         let colors = isHovered ? [theme.card.color, theme.paper.color] : [theme.paper.color, theme.paperShade.color]
         return sheet
             .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(sheet.stroke(theme.paperEdge.color, lineWidth: 1))
+            .overlay(sheet.stroke(theme.hairline.color, lineWidth: 1))
             .padding(0.5)
     }
 }
