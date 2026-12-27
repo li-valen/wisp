@@ -13,6 +13,13 @@ https://github.com/walidboulanouar/freefall, commit 58036f2a533b, MIT License. R
 | `WispHandsCore/ElementWalk.swift` | `FreefallClient/LiveSupport.swift` (order of the walk) |
 | `WispHands/MacDesktop.swift` | `FreefallClient/LiveSupport.swift` (open menus), `SecureFieldMask.swift` (focus in a page) |
 | `WispHands/WebTree.swift` | `FreefallClient/SecureFieldMask.swift` (Chromium browsers, waking the tree) |
+| `WispHandsCore/InputPlanner.swift` | `FreefallCore/EventPlan.swift` (pieces of text, parts and pauses of a drag) |
+| `WispHandsCore/OpenRequest.swift` | `FreefallCore/OpenTarget.swift` (which addresses and folders open) |
+| `WispHands/EventPoster.swift` | `FreefallClient/EventPoster.swift` (events with a tag and their own source) |
+| `WispHands/KeyboardLayout.swift` | `FreefallClient/KeyboardLayout.swift` (which key types a character) |
+| `WispHands/StopWatcher.swift` | `FreefallClient/InputTap.swift` (starting and keeping the tap) |
+| `WispHands/AppFinder.swift` | `FreefallClient/ApplicationNames.swift` (which names count) |
+| `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
 
 Add a line for every file that takes more from it.
 

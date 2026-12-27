@@ -40,7 +40,9 @@ final class StopWatcherTests: XCTestCase {
 
     func testEscTwiceStopsAndOtherKeysDoNot() throws {
         let watcher = watcher()
-        for (code, time) in [(0, 0), (0, 0.1), (53, 0.2)] as [(UInt16, Double)] { watcher.handle(.keyDown, try key(code), at: time) }
+        for (code, time) in [(0, 0), (0, 0.1), (53, 0.2)] as [(UInt16, Double)] {
+            watcher.handle(.keyDown, try key(code), at: time)
+        }
         XCTAssertEqual(reasons, [])
         watcher.handle(.keyDown, try key(53), at: 0.5)
         XCTAssertEqual(reasons, [.escape])
@@ -79,7 +81,9 @@ final class StopWatcherTests: XCTestCase {
 
     func testAJumpOfThePointerByWispIsNotTheUsersMove() throws {
         let watcher = watcher()
-        for (x, time) in [(0, 0), (1, 0.02)] as [(Double, Double)] { watcher.handle(.mouseMoved, try mouse(.mouseMoved, x: x), at: time) }
+        for (x, time) in [(0, 0), (1, 0.02)] as [(Double, Double)] {
+            watcher.handle(.mouseMoved, try mouse(.mouseMoved, x: x), at: time)
+        }
         watcher.handle(.mouseMoved, tagged(try mouse(.mouseMoved, x: 900)), at: 0.03)
         for (x, time) in [(901, 0.04), (902, 0.06), (903, 0.08)] as [(Double, Double)] {
             watcher.handle(.mouseMoved, try mouse(.mouseMoved, x: x), at: time)
