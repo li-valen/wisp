@@ -30,6 +30,19 @@ final class HandsAnswerTests: XCTestCase {
         XCTAssertNil(turns.first?.look.list.app)
     }
 
+    // MARK: - Holding back
+
+    /// Help that waits until it is asked for ends the task, or Claude would go on with the next turn.
+    func testAnAnswerThatHoldsSomethingBackIsOverWithItsReply() async throws {
+        let stage = HoldingStage()
+        let brain = ScriptedBrain(["Here.\n@do key cmd+n\n", "Never asked for."])
+        let outcome = try await kit.loop(brain, stage: stage).run()
+        XCTAssertEqual(outcome, .answered)
+        XCTAssertEqual(kit.performed.count, 1)
+        let turns = await brain.turns
+        XCTAssertEqual(turns.count, 1)
+    }
+
     // MARK: - Cut off
 
     func testHalfAStepAtTheEndOfAReplyThatGotTooLongDoesNotRun() async throws {

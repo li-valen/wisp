@@ -45,7 +45,7 @@ final class ReplyPlayer {
         let outcome = try await carryOut(steps)
         if isBroken { try await reading }
         // If it is still reading, a step failed. Returning cancels it, which ends the question, and waits until it is over.
-        return outcome
+        return outcome ?? (stage.isHoldingBack ? .answered : nil)
     }
 
     // MARK: - Reading

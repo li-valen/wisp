@@ -82,6 +82,9 @@ public protocol StopWatching: AnyObject {
 public protocol HandsStage: AnyObject {
     /// The next piece of the reply without its "@do" lines, for the canvas splitter and then the voice.
     func hear(_ text: String)
+    /// Whether nothing more of this answer is for now, although steps were in it: the rest waits until the user asks for it. The task then
+    /// ends with this reply.
+    var isHoldingBack: Bool { get }
     /// The reply of one turn is complete, so nothing more belongs to its last line.
     func replyEnded()
     /// Called before the first step of a task, and before Wisp looks where it goes. Whatever of Wisp's takes the keyboard has to
@@ -96,6 +99,7 @@ public protocol HandsStage: AnyObject {
 
 extension HandsStage {
     public func willAct() {}
+    public var isHoldingBack: Bool { false }
 }
 
 /// How long things may take. Everything here is time the user waits.
