@@ -49,6 +49,9 @@ enum VoicePicker {
 final class Speaker: NSObject, ObservableObject {
     @Published private(set) var isSpeaking = false
 
+    /// Any voice can say it, whatever its language.
+    private static let rehearsal = "1"
+
     private let makeSynthesizer: () -> AVSpeechSynthesizer
     private var synthesizer: AVSpeechSynthesizer?
     private var queue: [AVSpeechUtterance] = []
@@ -67,7 +70,19 @@ final class Speaker: NSObject, ObservableObject {
         voiceChanges = NotificationCenter.default
             .publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.voices = [:] }
+            .sink { [weak self] _ in
+                self?.voices = [:]
+                self?.prepare()
+            }
+    }
+
+    /// Gets the voice ready, so that the next answer starts without a delay. A synthesizer takes a third of a second to say
+    /// its first word and hardly any time after that, so it says one into memory, where nobody hears it.
+    func prepare() {
+        guard queue.isEmpty else { return }
+        let utterance = AVSpeechUtterance(string: Self.rehearsal)
+        utterance.voice = usersVoice
+        currentSynthesizer().write(utterance) { _ in }
     }
 
     func enqueue(_ sentence: String) {
@@ -87,7 +102,8 @@ final class Speaker: NSObject, ObservableObject {
     func pause() {
         guard !isPaused else { return }
         isPaused = true
-        synthesizer?.pauseSpeaking(at: .immediate)
+        // Pausing the silent word would keep the synthesizer from ever saying the next sentence.
+        if !queue.isEmpty { synthesizer?.pauseSpeaking(at: .immediate) }
     }
 
     /// Continues after `pause()`. Does nothing when it was not paused, or was stopped since.
@@ -100,7 +116,7 @@ final class Speaker: NSObject, ObservableObject {
     }
 
     /// Stops at once and forgets everything queued. The next sentence gets a new synthesizer, because one that is still
-    /// stopping can swallow what it is given next.
+    /// stopping can swallow what it is given next. It is made ready right away.
     func stop() {
         isPaused = false
         answer = ""
@@ -111,11 +127,14 @@ final class Speaker: NSObject, ObservableObject {
         synthesizer = nil
         queue = []
         isSpeaking = false
+        prepare()
     }
 
+    private var user: Locale { SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current) }
+    private var usersVoice: AVSpeechSynthesisVoice? { installedVoice(for: user) }
+
     private func voice(for text: String) -> AVSpeechSynthesisVoice? {
-        let user = SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current)
-        return installedVoice(for: SpokenLanguage.locale(of: text, user: user)) ?? installedVoice(for: user)
+        installedVoice(for: SpokenLanguage.locale(of: text, user: user)) ?? usersVoice
     }
 
     private func installedVoice(for locale: Locale) -> AVSpeechSynthesisVoice? {
