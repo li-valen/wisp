@@ -104,7 +104,6 @@ final class TrailStage: NSView {
         super.init(frame: CGRect(origin: .zero, size: display.size))
         let root = CALayer()
         root.frame = bounds
-        root.isGeometryFlipped = true  // the pen counts from the top left corner, like the marks
         [ink, tail].forEach(root.addSublayer)
         layer = root
         wantsLayer = true
@@ -126,6 +125,12 @@ final class TrailStage: NSView {
         fill(tail, with: TraceInk.tail(along: scene.tail.map(local)))
     }
 
+    /// The pen counts from the top left corner, like the marks, and layers from the bottom left one.
+    private func upright(_ path: CGPath) -> CGPath {
+        var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: display.height)
+        return path.copy(using: &flip) ?? path
+    }
+
     private func local(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x - display.minX, y: display.maxY - point.y) }
 
     private func fill(_ group: CALayer, with shapes: [TraceInk.Shape]) {
@@ -133,7 +138,7 @@ final class TrailStage: NSView {
         known.dropFirst(shapes.count).forEach { $0.removeFromSuperlayer() }
         for (index, shape) in shapes.enumerated() {
             let layer = index < known.count ? known[index] : CAShapeLayer()
-            (layer.path, layer.fillColor, layer.contentsScale) = (shape.path, shape.color, sharpness)
+            (layer.path, layer.fillColor, layer.contentsScale) = (upright(shape.path), shape.color, sharpness)
             if layer.superlayer == nil { group.addSublayer(layer) }
         }
     }
