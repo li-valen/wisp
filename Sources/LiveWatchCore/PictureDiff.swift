@@ -4,12 +4,18 @@ import Darwin
 public struct PictureDiff: PictureComparing {
     /// Joining areas takes the longer the more there are. Above this, coarser tiles do the first part of it.
     private static let mostGroups = WatchLimits.areas * 4
+    /// Up to here the same screen just came out a little lighter or darker.
+    private static let usualNoise: UInt8 = 6
 
-    public init() {}
+    private let noise: UInt8
+
+    public init() { self.init(noise: Self.usualNoise) }
+
+    init(noise: UInt8) { self.noise = noise }
 
     public func areas(from old: GrayImage, to new: GrayImage) -> [PixelRect] {
         guard old.bounds == new.bounds else { return [new.bounds] }
-        guard var tiles = DiffTiles(from: old, to: new) else { return [] }
+        guard var tiles = DiffTiles(from: old, to: new, noise: noise) else { return [] }
         var groups = tiles.groups
         while groups.count > Self.mostGroups {
             tiles = tiles.halved
@@ -32,10 +38,10 @@ private struct DiffTiles {
     }
 
     /// Nil when nothing is new. The pictures have to be of the same size.
-    init?(from old: GrayImage, to new: GrayImage) {
+    init?(from old: GrayImage, to new: GrayImage, noise: UInt8) {
         let (side, picture) = (PicturePair.side, new.bounds)
         let rows = (picture.height + side - 1) / side
-        let boxes = PicturePair.read(old, new) { pair in
+        let boxes = PicturePair.read(old, new, noise: noise) { pair in
             (0..<rows).flatMap { row in
                 pair.boxes(fromRow: row * side, height: min(side, picture.height - row * side))
             }
@@ -86,18 +92,20 @@ private struct PicturePair {
     private typealias Row = SIMD16<UInt8>
     /// Of a tile, in pixels: as many as are compared at once, and about as many as a letter has.
     static let side = 16
-    /// Up to here the same screen just came out a little lighter or darker.
-    private static let noise = Row(repeating: 6)
 
     private let old: UnsafeRawPointer
     private let new: UnsafeRawPointer
     private let width: Int
+    /// A difference up to here is none.
+    private let noise: Row
 
-    static func read<Result>(_ old: GrayImage, _ new: GrayImage, _ body: (PicturePair) -> Result) -> Result? {
+    static func read<Result>(
+        _ old: GrayImage, _ new: GrayImage, noise: UInt8, _ body: (PicturePair) -> Result
+    ) -> Result? {
         old.bytes.withUnsafeBytes { oldBytes in
             new.bytes.withUnsafeBytes { newBytes in
                 guard let oldStart = oldBytes.baseAddress, let newStart = newBytes.baseAddress else { return nil }
-                return body(PicturePair(old: oldStart, new: newStart, width: new.width))
+                return body(PicturePair(old: oldStart, new: newStart, width: new.width, noise: Row(repeating: noise)))
             }
         }
     }
@@ -117,7 +125,7 @@ private struct PicturePair {
             let before = Self.row(at: old + start, count: tile.width)
             let after = Self.row(at: new + start, count: tile.width)
             let difference = pointwiseMax(before, after) &- pointwiseMin(before, after)
-            let louder = pointwiseMax(difference, Self.noise) &- Self.noise
+            let louder = pointwiseMax(difference, noise) &- noise
             guard Self.isAnyNew(louder) else { continue }
             isNew |= louder
             (top, bottom) = (min(top, y), y)

@@ -4,6 +4,8 @@ import WispHandsCore
 struct ScreenGlance: Sendable {
     /// A change this close to a control may have moved it as well, in pixels of the picture.
     private static let margin = 64
+    /// How far a pixel of a JPEG may be off at the edge of a letter, once both pictures are blurred a little.
+    private static let jpegNoise: UInt8 = 24
 
     let display: LiveDisplay
     let gray: GrayImage
@@ -15,6 +17,16 @@ struct ScreenGlance: Sendable {
         guard before.display == after.display else { return nil }
         (display, gray) = (after.display, after.gray)
         unsure = PictureDiff().areas(from: before.gray, to: after.gray)
+    }
+
+    /// For a list that was read together with a picture of the camera, before the live view began. What looks now as it did then has
+    /// looked like that all the time, so it shows what was read. Nil when the display is not what it was.
+    init?(given picture: SentPicture, now frame: LiveFrame) {
+        guard picture.display == frame.display.id, picture.gray.bounds == frame.gray.bounds,
+              let then = SoftPatch(picture.gray, part: picture.gray.bounds)?.image,
+              let now = SoftPatch(frame.gray, part: frame.gray.bounds)?.image else { return nil }
+        (display, gray) = (frame.display, frame.gray)
+        unsure = PictureDiff(noise: Self.jpegNoise).areas(from: then, to: now)
     }
 
     init(_ frame: LiveFrame) {

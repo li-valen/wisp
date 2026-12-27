@@ -10,6 +10,9 @@ struct SoftPatch: Sendable {
         bytes = Self.blurred(image, part)
     }
 
+    /// The blurred pixels as a picture of their own.
+    var image: GrayImage? { GrayImage(width: area.width, height: area.height, bytes: bytes) }
+
     /// Whether every pixel there has a neighbour on each side.
     func canCompare(_ place: PixelRect) -> Bool {
         place.x > area.x && place.y > area.y && place.maxX < area.maxX && place.maxY < area.maxY
