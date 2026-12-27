@@ -150,7 +150,7 @@ final class NaturalVoice: ObservableObject {
             throw error
         }
         try parts.loadGuard.loadingEnded()
-        try await parts.store.dropPackages()
+        try await parts.store.tidy()
         return voice
     }
 

@@ -86,11 +86,30 @@ final class VoiceStoreTests: XCTestCase {
         let compiled = folder.appending(path: files[0].place.replacing("A.mlpackage/weight.bin", with: "A.mlmodelc"))
         try FileManager.default.createDirectory(at: compiled, withIntermediateDirectories: true)
         try Data().write(to: compiled.appending(path: "coremldata.bin"))
-        try await store.dropPackages()
+        try await store.tidy()
         XCTAssertFalse(exists(files[0]))
         XCTAssertTrue(exists(files[1]), "It was not compiled yet")
         let isComplete = await store.isComplete
         XCTAssertTrue(isComplete)
+    }
+
+    /// An early version put some models in the wrong folder, and macOS 27 needs others than macOS 26.
+    func testWhatOtherVersionsLeftBehindGoes() async throws {
+        let store = VoiceStore(folder: folder, files: files)
+        try await store.complete(from: source) { _ in }
+        let model = VoiceFileList.modelFolder
+        let left = ["\(model)/voices/KokoroVocoder.mlpackage/a.bin", "\(model)/fold/Fold_100.mlmodelc/a.bin",
+                    "\(model)/decoder/Old.mlpackage/a.bin", "kokoro-82m-coreml/ANE-v3/an-older-release/en/a.bin"]
+        let kept = ["\(model)/voices/af_heart.bin", "\(model)/base/KokoroAlbert.mlmodelc/coremldata.bin", "kokoro/us_lexicon_cache.json"]
+        for place in left + kept {
+            let url = folder.appending(path: place)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: url)
+        }
+        try await store.tidy()
+        let isThere = { (place: String) in FileManager.default.fileExists(atPath: self.folder.appending(path: place).path) }
+        XCTAssertEqual(left.filter(isThere), [])
+        XCTAssertEqual(kept.filter(isThere), kept)
     }
 
     func testAVoiceNeedsAllItsRows() throws {

@@ -59,15 +59,29 @@ actor VoiceStore {
         try Data(fingerprint.utf8).write(to: noteURL, options: .atomic)
     }
 
-    /// Core ML compiled every package into a bundle of its own on the first load and never reads the package again.
-    func dropPackages() throws {
-        for file in files {
-            guard let range = file.place.range(of: ".mlpackage/") else { continue }
-            let name = folder.appending(path: String(file.place[..<range.lowerBound])).path
-            guard fileManager.fileExists(atPath: "\(name).mlmodelc/coremldata.bin"),
-                  fileManager.fileExists(atPath: "\(name).mlpackage") else { continue }
-            try fileManager.removeItem(atPath: "\(name).mlpackage")
+    /// Deletes what nobody reads any more, once the voice was loaded: packages, because Core ML compiled each into a bundle of
+    /// its own, and models that another version of Wisp or macOS needed.
+    func tidy() throws {
+        for directory in ["base", "fast", "decoder", "fold", "voices"].map({ "\(VoiceFileList.modelFolder)/\($0)" }) {
+            for item in try contents(of: directory) where isLeftover(item, in: directory) { try fileManager.removeItem(at: item) }
         }
+        let release = (VoiceFileList.modelFolder as NSString).deletingLastPathComponent as NSString
+        for other in try contents(of: release.deletingLastPathComponent) where other.lastPathComponent != release.lastPathComponent {
+            try fileManager.removeItem(at: other)
+        }
+    }
+
+    private func isLeftover(_ item: URL, in directory: String) -> Bool {
+        guard ["mlpackage", "mlmodelc"].contains(item.pathExtension) else { return false }
+        let name = item.deletingPathExtension()
+        guard files.contains(where: { $0.model == "\(directory)/\(name.lastPathComponent)" }) else { return true }
+        return item.pathExtension == "mlpackage" && fileManager.fileExists(atPath: "\(name.path).mlmodelc/coremldata.bin")
+    }
+
+    private func contents(of place: String) throws -> [URL] {
+        let directory = folder.appending(path: place)
+        guard fileManager.fileExists(atPath: directory.path) else { return [] }
+        return try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
     }
 
     /// For a voice that does not load: has everything checked again, and what Core ML made of it made again.
@@ -203,9 +217,14 @@ private final class DownloadProgress: @unchecked Sendable {
 }
 
 private extension VoiceFile {
+    /// The model this file belongs to, without the extension that says whether it is compiled.
+    var model: String? {
+        [".mlpackage/", ".mlmodelc/"].compactMap { place.range(of: $0) }.first.map { String(place[..<$0.lowerBound]) }
+    }
+
     /// The bundle that Core ML makes from the package this file belongs to.
     var compiledPlace: String? {
-        place.range(of: ".mlpackage/").map { place[..<$0.lowerBound] + ".mlmodelc" }
+        place.contains(".mlpackage/") ? model.map { "\($0).mlmodelc" } : nil
     }
 }
 
