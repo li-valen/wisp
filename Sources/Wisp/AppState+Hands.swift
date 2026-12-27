@@ -97,6 +97,7 @@ extension AppState {
     /// The first step is about to be done. From here on Wisp's own windows stand back: what has the keyboard goes, boards let clicks
     /// through, and Escape belongs to the app in front and to whoever wants Wisp to stop.
     func willAct() {
+        guard !isHeld else { return takeOver() }  // the keys went down a moment ago
         isActing = true
         drawings.arrive()
         trail.fade()

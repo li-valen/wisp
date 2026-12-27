@@ -138,6 +138,23 @@ final class HandsQuestionTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// Until the keys were down for a moment, an answer that talks only pauses. One that begins to act right then ends.
+    func testNothingBeginsWhileTheKeysAreDown() async throws {
+        (StubAPI.answer, StubAPI.pace) = (["Sure. ", "\(StepMark.ofThisLaunch.text) key a\n"], 0.15)
+        let hands = NotedHands()
+        let app = try app(hands)
+        app.ask("Type")
+        try await eventually("it talks") { app.phase == .speaking }
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(app.phase, .listening)
+        XCTAssertEqual(hands.performed, [])
+        XCTAssertFalse(app.isActing)
+        app.abandonListening()
+        XCTAssertEqual(app.phase, .idle)
+        await app.shutdown()
+    }
+
     func testTheMouseAndEscapeStopIt() async throws {
         for (reason, notice) in [(StopReason.mouse, "Stopped, because you used the mouse."), (.escape, "Stopped.")] {
             StubAPI.reset()

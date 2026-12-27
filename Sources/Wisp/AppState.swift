@@ -247,7 +247,10 @@ final class AppState: ObservableObject {
         }
     }
 
-    private func takeOver() {
+    /// The keys are down, so an answer that begins to use the Mac now is not wanted any more.
+    var isHeld: Bool { press != nil }
+
+    func takeOver() {
         stopReply(keepsLastingMarks: true)
         phase = .listening
     }
