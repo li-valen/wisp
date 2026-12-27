@@ -66,8 +66,10 @@ enum SelfTest {
         // macOS ends an app that uses the microphone or speech recognition without its usage text.
         let required = ["CFBundleShortVersionString", "NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"]
         let missing = required.filter { (bundle.object(forInfoDictionaryKey: $0) as? String ?? "").isEmpty }
-        let isMenuBarApp = bundle.object(forInfoDictionaryKey: "LSUIElement") as? Bool == true
-        return missing.map { "Info.plist has no \($0)" } + (isMenuBarApp ? [] : ["LSUIElement is not true"])
+        // Without the second one, macOS tells an app that is only in English that the user's language is English, too.
+        let switches = ["LSUIElement", "CFBundleAllowMixedLocalizations"]
+        let off = switches.filter { bundle.object(forInfoDictionaryKey: $0) as? Bool != true }
+        return missing.map { "Info.plist has no \($0)" } + off.map { "\($0) is not true" }
     }
 
     private static func resourceProblems(_ bundle: Bundle) -> [String] {
