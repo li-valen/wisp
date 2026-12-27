@@ -12,7 +12,7 @@ public enum BoardLayout {
     public typealias Measure = (String, NodeKind, CGFloat) -> CGSize
 
     /// The board's title is not measured: it gets one line of this height, as wide as the board, before scaling.
-    public static let titleHeight: CGFloat = 34
+    public static let titleHeight: CGFloat = 37
 
     public static func layout(_ board: Board, in size: CGSize, measure: Measure) -> LaidOutBoard {
         let page = Page(size: size, title: board.title)
@@ -57,7 +57,7 @@ public enum BoardLayout {
 /// The parts of the board's area: a line for the title, and the rest for the content.
 struct Page {
     /// Room under the title for its underline and some air, as a part of its height.
-    static let titleGap: CGFloat = 0.72
+    static let titleGap: CGFloat = 0.6
 
     let title: LaidOutBoard.Label?
     let area: CGRect

@@ -179,7 +179,9 @@ private extension InkText {
         let rest = (last.text as NSString).substring(from: last.start)
         let line = CTLineCreateWithAttributedString(attributed(rest, last.font))
         let dots = CTLineCreateWithAttributedString(attributed("\u{2026}", last.font))
-        let short = CTLineCreateTruncatedLine(line, max(Double(width) - 4, 1), .end, dots) ?? last.line
+        // CoreText can end a little past the width it is given.
+        let short = [4, 10, 20].lazy.map { CTLineCreateTruncatedLine(line, max(Double(width) - $0, 1), .end, dots) ?? last.line }
+            .first { CTLineGetTypographicBounds($0, nil, nil, nil) <= Double(width) - 1 } ?? last.line
         return lines.prefix(room - 1) + [Piece(line: short, font: last.font, text: last.text, start: last.start)]
     }
 }

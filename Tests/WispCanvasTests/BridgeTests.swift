@@ -42,7 +42,7 @@ final class BridgeTests: XCTestCase {
         let settled = whole.settled(titleWidth: 60)
         XCTAssertEqual(problems(settled), [])
         XCTAssertLessThan(settled.size.height, 200)
-        XCTAssertEqual(settled.scale, 1.3, accuracy: 0.001)
+        XCTAssertEqual(settled.scale, 1.2, accuracy: 0.001)
         XCTAssertEqual(settled.contentBounds.midX, settled.size.width / 2, accuracy: 0.6)
         XCTAssertEqual(LaidOutBoard.empty.settled(), .empty)
     }
