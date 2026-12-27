@@ -80,7 +80,8 @@ public actor SendGate: PictureTaking, SentPictures {
     }
 
     /// Claude gets exactly these now. Returns them as Claude has to know them, each part with its own number and size. Every
-    /// turn has to go through here right before it goes out; `LiveParts.brain` does it.
+    /// turn has to go through here right before it goes out, and the look for the next one is only taken after that.
+    /// `LiveParts.brain` does the first, the hands and the head start the second.
     public func send(_ pictures: [HandsPicture]) -> [HandsPicture] {
         let sent = pictures.map { picture in offers.first { $0.handedOut.isSame(as: picture) } }
         record = record.having(
