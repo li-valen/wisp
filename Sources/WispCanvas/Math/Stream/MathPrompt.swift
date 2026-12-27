@@ -21,9 +21,11 @@ public enum MathPrompt {
     - @board diagram "title", then objects by row and column from the top left: @obj id 1 2 "latex". Join them with \#
     @map from to "latex" kind. The kinds are plain, mono, epi, iso, dashed for a map that must exist, and equal. No kind \#
     means plain. After it, left or right sets the label's side, and bend 1 or bend -1 parts two maps between the same \#
-    objects. @commute a b c marks a face that commutes.
+    objects. @commute a b c marks a face that commutes. An iso gets its own wave, so write no \sim.
     - Write LaTeX with single backslashes, all on one line: "\begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix}". \Hom, \End, \#
-    \Aut, \rank, \coker and \im work. In any other text, math goes in dollar signs: "Is $\det A = 0$?"
+    \Aut, \rank, \coker and \im work. Put a comma between two indices when one is more than a letter: a_{i,\sigma(i)}. A row \#
+    operation names the row it replaces: \xrightarrow{R_2 \to R_2 - 3R_1}. In any other text, math goes in dollar signs: \#
+    "Is $\det A = 0$?"
     - The board shows the symbols and you say what they mean, as you would to a friend: "the kernel of T is zero". Never \#
     speak LaTeX or read a formula out sign by sign.
     - When they are working on a problem, hint before you answer. Put up only what they already have, then give one nudge \#

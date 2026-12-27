@@ -100,10 +100,10 @@ final class MathLinesTests: XCTestCase {
     }
 
     func testStepsOfAReductionStartAtTheSamePlace() {
-        let steps = [(#"A \xrightarrow{R_2 \to R_2 - 3R_1} B"#, ""), (#"\xrightarrow{f} C"#, ""), (#"\xrightarrow{R_1} D"#, "")]
+        let steps = [(#"A \xrightarrow{R_2 \to R_2 - 3R_1} B"#, ""), (#"\xrightarrow{f} B"#, ""), (#"\xrightarrow{R_1} B"#, "")]
         let laidOut = MathBoardLayout.layout(board(steps), in: size)
         let ends = laidOut.rows.map(\.math.maxX)
-        XCTAssertLessThan((ends.max() ?? 0) - (ends.min() ?? 0), 4, "the arrows are as long, so the letters after them line up")
+        XCTAssertLessThan((ends.max() ?? 0) - (ends.min() ?? 0), 0.1, "the arrows are as long, so what comes after them lines up")
     }
 
     /// A phone's width: left sides go on their own lines before anything gets hard to read.
