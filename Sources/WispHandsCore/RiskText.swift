@@ -34,6 +34,9 @@ struct RiskText {
     /// Whether it begins with one of these phrases.
     func begins(with phrases: [RiskText]) -> Bool { phrases.contains { words.starts(with: $0.words) } }
 
+    /// Whether it ends with one of them.
+    func ends(with phrases: [RiskText]) -> Bool { phrases.contains { words.suffix($0.count).elementsEqual($0.words) } }
+
     func hasPhrase(of phrases: [RiskText]) -> Bool { phrases.contains(where: hasPhrase) }
 
     /// Whether these words are in it in a row. Chinese is written without blanks, so there any place counts.

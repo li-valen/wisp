@@ -124,7 +124,7 @@ public enum RiskJudge {
         // In a field of one line it starts no new one, so it does what Return does. In a chat it does start one.
         case .named(.enter) where chord.modifiers == .shift && context.kind?.isOneLine == true && !isChat(context):
             return risksOfReturn(in: context, line: typed)
-        case .named(.enter) where chord.modifiers == .command:
+        case .named(.enter) where !chord.modifiers.isDisjoint(with: [.command, .control]):
             return sendsWithCommand(in: context) ? [.send] : []
         case .named(.space) where pressable.contains(context.kind):
             return press(in: context)

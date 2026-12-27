@@ -138,14 +138,17 @@ enum RiskWords {
     /// Pages have no app of their own, so there the title of the window says which service it is.
     static let browsers: Set<String> = [
         "safari", "chrome", "chromium", "firefox", "edge", "brave", "arc", "opera", "vivaldi", "orion", "duckduckgo", "zen", "comet",
+        "dia",
     ]
     static let webChats = texts([
         "slack", "whatsapp", "messenger", "discord", "teams", "telegram", "google chat", "messages", "wechat", "instagram", "messaging",
-        "mattermost", "zulip",
+        "mattermost", "zulip", "facebook",
     ])
     static let webMails = texts(["gmail", "outlook", "fastmail", "proton mail", "yahoo mail", "icloud mail", "webmail", "roundcube"])
-    /// Command+Return makes a page break, runs a cell or builds the document there.
-    static let webEditors = texts(["google docs", "google sheets", "google slides", "notion", "overleaf", "jupyter", "colab"])
+    /// Gmail of a school or a company calls itself "Acme Mail", behind the address.
+    static let mail = texts(["mail"])
+    /// Return starts a new line there, whatever the document is about, and Command+Return makes a page break, runs a cell or builds it.
+    static let webEditors = texts(["google docs", "google sheets", "google slides", "notion", "overleaf", "jupyter", "jupyterlab", "colab"])
 
     /// The whole name of the field that says whom a message goes to. Return takes over a name there.
     static let recipients = texts([

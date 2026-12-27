@@ -64,6 +64,53 @@ final class RiskPlacesTests: XCTestCase {
         XCTAssertNil(judge(key("cmd+shift+d"), ActionContext(app: page("Inbox - Gmail"), kind: .area)), "bookmarks, on a page")
     }
 
+    /// Safari calls a box a field of one line if the page does not say that it takes several, as in WhatsApp. And some pages say nothing.
+    func testTheBoxForAMessageMayBeAnyKindOfField() {
+        for (title, name) in [("WhatsApp", "Type a message"), ("Messenger | Facebook", "Message"), ("Acme support", "Write a message…")] {
+            XCTAssertEqual(judge(key("return"), ActionContext(app: page(title, in: "Safari"), kind: .field, name: name)), .send, title)
+        }
+        XCTAssertEqual(judge(key("return"), ActionContext(app: page("Telegram Web", in: "Safari"))), .send, "nobody knows what it is")
+        XCTAssertEqual(judge(key("return"), ActionContext(app: page("(3) Facebook"), kind: .area, name: "Write a comment")), .send)
+        XCTAssertNil(judge(key("return"), ActionContext(app: page("Contact us"), kind: .field, name: "Message")))
+        XCTAssertNil(judge(key("return"), ActionContext(app: page("Contact us"))))
+    }
+
+    /// The words of a title are about anything. Which service it is stands at the end, in front of the browser's own name.
+    func testATextAboutAChatIsNoChat() {
+        for title in [
+            "Fantasy teams - Google Docs", "Fantasy teams - Google Docs - Google Chrome", "Slack onboarding - Google Docs - Google Chrome – Anna",
+            "Messages for the poster - Online LaTeX Editor Overleaf",
+        ] {
+            XCTAssertNil(judge(key("return"), ActionContext(app: page(title), kind: .area, name: "Document content")), title)
+            XCTAssertNil(judge(key("cmd+return"), ActionContext(app: page(title), kind: .area)), title)
+        }
+        XCTAssertEqual(judge(key("return"), ActionContext(app: page("notion (Channel) - Acme - Slack"), kind: .area)), .send)
+        for title in ["Homework 3 on Overleaf · Pull Request #3 · acme/x - Google Chrome", "Notion or Colab? : r/math"] {
+            XCTAssertEqual(judge(key("cmd+return"), ActionContext(app: page(title), kind: .area, name: "Comment")), .send, title)
+        }
+    }
+
+    /// At a school or a company the title says "Acme Mail" and not "Gmail".
+    func testMailOfASchoolOrACompanyIsMail() {
+        let mail = page("Slack for Overleaf - anna@college.example.edu - Example College Mail - Google Chrome")
+        XCTAssertNil(judge(.type(text: "Hi Anna,\n\nThanks!\n"), ActionContext(app: mail, kind: .area, name: "Message Body")), "new lines")
+        XCTAssertEqual(judge(key("cmd+return"), ActionContext(app: mail, kind: .area, name: "Message Body")), .send)
+        XCTAssertEqual(judge(key("cmd+return"), ActionContext(app: mail, kind: .field, name: "Subject")), .send)
+        XCTAssertNil(judge(.click(target), ActionContext(app: mail, kind: .button, name: "Reply").after(fillingIn: false, typing: true)))
+        XCTAssertEqual(judge(key("return"), ActionContext(app: page("anna@home (Channel) - Mail Room - Slack"), kind: .area)), .send)
+    }
+
+    func testReturnWithControlOrInAFieldSendsAsWell() {
+        let (gmail, forge) = (page("Inbox - anna@example.com - Gmail"), page("New issue · acme/x"))
+        for chord in ["ctrl+return", "cmd+return", "cmd+shift+return"] {
+            XCTAssertEqual(judge(key(chord), ActionContext(app: gmail, kind: .area, name: "Message Body")), .send, chord)
+            XCTAssertEqual(judge(key(chord), ActionContext(app: forge, kind: .field, name: "Title")), .send, chord)
+        }
+        XCTAssertNil(judge(key("cmd+return"), ActionContext(app: forge, kind: .field, name: "Address and search bar")), "a new tab")
+        XCTAssertNil(judge(key("cmd+return"), ActionContext(app: forge, kind: .link, name: "Issues")))
+        XCTAssertNil(judge(key("option+return"), ActionContext(app: gmail, kind: .area)))
+    }
+
     func testMoreChatApps() {
         for name in ["Messenger", "WeChat", "微信", "LINE", "Google Chat", "zoom.us", "KakaoTalk", "Element", "Mattermost"] {
             XCTAssertEqual(judge(key("return"), ActionContext(app: app(name), kind: .area)), .send, name)
