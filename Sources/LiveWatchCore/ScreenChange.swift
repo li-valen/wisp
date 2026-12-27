@@ -56,4 +56,7 @@ public protocol ChangeWatching: Sendable {
     /// Whether something appeared: the first change after `moment` on any display. Returns as soon as there is one, at once
     /// if it is there already, and nil at `end`, or at once when it is not watching. Throws `CancellationError`.
     func appearance(since moment: ContinuousClock.Instant, until end: ContinuousClock.Instant) async throws -> ScreenChange?
+
+    /// When any display last changed after `moment`. Nil when none did, and when it is not watching.
+    func lastChange(since moment: ContinuousClock.Instant) async -> ContinuousClock.Instant?
 }

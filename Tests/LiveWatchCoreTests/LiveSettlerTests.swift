@@ -31,7 +31,15 @@ final class LiveSettlerTests: XCTestCase {
         try await work.value
     }
 
-    // MARK: - What it asks the pictures
+    // MARK: - What it asks the pictures. The times are those of HANDS.md, so that tuning them there breaks nothing here.
+
+    private func ms(_ duration: Duration) -> Int { Int((duration / .milliseconds(1)).rounded()) }
+
+    private func quiet(_ moment: SettleMoment, since step: Int = 0, until end: Duration? = nil) -> String {
+        let times = HandsTiming.settle(moment)
+        let end = end.map(ms) ?? step + ms(times.limit)
+        return "quiet for \(ms(max(times.quiet, WatchTiming.still))) since \(step) until \(end)"
+    }
 
     func testTheEventsComeFirstAndGetEveryCall() async throws {
         let settler = settler(changes: NotedChanges(log: log, clock: clock))
@@ -48,22 +56,20 @@ final class LiveSettlerTests: XCTestCase {
     func testAClickAndAMenuWaitForAFirstSign() async throws {
         for command in [click, .menu(["File", "Save"])] {
             let log = try await asked(.after(command)).suffix(2)
-            XCTAssertEqual(log, ["appearance since 0 until 150", "quiet for 67 since 0 until 600"])
+            XCTAssertEqual(log, ["appearance since 0 until \(ms(WatchTiming.firstSign))", quiet(.after(command))])
         }
     }
 
     func testOtherStepsOnlyWaitUntilItIsQuiet() async throws {
         let key = try XCTUnwrap(KeyChord(parsing: "cmd+n"))
-        for (command, expected) in [
-            (HandCommand.key(key), "quiet for 67 since 0 until 600"),
-            (.drag(from: .element(ElementID(1)), to: .element(ElementID(2))), "quiet for 67 since 0 until 600"),
-            (.scroll(.down), "quiet for 67 since 0 until 200"),
-            (.open("Notes"), "quiet for 120 since 0 until 600"),
-            (.focus(app: "Notes"), "quiet for 120 since 0 until 600"),
-            (.wait(), "quiet for 300 since 0 until 10000"),
-        ] {
+        let nodes = [ElementID(1), ElementID(2)].map { HandTarget.element($0) }
+        for command in [HandCommand.key(key), .drag(from: nodes[0], to: nodes[1]), .scroll(.down), .wait()] {
             let last = try await asked(.after(command)).last
-            XCTAssertEqual(last, expected, "\(command)")
+            XCTAssertEqual(last, quiet(.after(command)), "\(command)")
+        }
+        for command in [HandCommand.open("Notes"), .focus(app: "Notes")] {
+            let last = try await asked(.after(command)).last
+            XCTAssertEqual(last, quiet(.after(command), until: WatchTiming.longestMotion), "\(command)")
         }
         XCTAssertFalse(log.all.contains { $0.hasPrefix("appearance") })
     }
@@ -81,25 +87,28 @@ final class LiveSettlerTests: XCTestCase {
         await settler.begin()
         await clock.advance(by: .milliseconds(300))
         try await settler.settle(.endOfTurn)
-        XCTAssertEqual(log.all.last, "quiet for 120 since 100 until 1600", "without a step it counts from the beginning")
+        XCTAssertEqual(log.all.last, quiet(.endOfTurn, since: 100), "without a step it counts from the beginning")
         try await settler.settle(.after(.type(text: "milk")))
         await clock.advance(by: .milliseconds(300))
         try await settler.settle(.endOfTurn)
-        XCTAssertEqual(log.all.last, "quiet for 120 since 400 until 1900")
+        XCTAssertEqual(log.all.last, quiet(.endOfTurn, since: 400))
     }
 
     func testBetweenStepsPicturesGetNoMoreThanTheLongestMotionButNeverMoreThanTheLimit() async throws {
-        let slowly = try await asked(.after(.open("Notes")), events: .milliseconds(900)).last
-        XCTAssertEqual(slowly, "quiet for 120 since 0 until 1500", "600 after the events")
-        let tooSlowly = try await asked(.after(.open("Notes")), events: .milliseconds(2800)).last
-        XCTAssertEqual(tooSlowly, "quiet for 120 since 900 until 3900", "3 seconds after the step")
+        let open = SettleMoment.after(.open("Notes"))
+        let slowly = try await asked(open, events: .milliseconds(900)).last
+        XCTAssertEqual(slowly, quiet(open, until: .milliseconds(900) + WatchTiming.longestMotion))
+        // This one begins 900 ms after the clock's start.
+        let late = HandsTiming.settle(open).limit - .milliseconds(100)
+        let tooSlowly = try await asked(open, events: late).last
+        XCTAssertEqual(tooSlowly, quiet(open, since: 900), "never longer than the hands allow")
     }
 
     // MARK: - Together with ChangeWatch
 
     func testAClickThatDoesNothingCostsTheFirstSignAndNoMore() async throws {
         let screen = await watching()
-        try await expectAClick(on: screen, toTake: 150) { _ in nil }
+        try await expectAClick(on: screen, toTake: ms(WatchTiming.firstSign)) { _ in nil }
     }
 
     func testASheetThatSlidesInIsWaitedForAndNotLonger() async throws {
@@ -112,7 +121,7 @@ final class LiveSettlerTests: XCTestCase {
 
     func testAPageThatNeverStopsCostsNoMoreThanTheLimit() async throws {
         let screen = await watching()
-        try await expectAClick(on: screen, toTake: 600) { .speckled(seed: $0) }
+        try await expectAClick(on: screen, toTake: ms(HandsTiming.settle(.after(click)).limit)) { .speckled(seed: $0) }
     }
 
     func testWithoutPicturesItTakesExactlyAsLongAsTheEvents() async throws {
@@ -214,6 +223,8 @@ private struct NotedChanges: ChangeWatching {
         log.add("appearance since \(time(moment)) until \(time(end))")
         return nil
     }
+
+    func lastChange(since moment: ContinuousClock.Instant) async -> ContinuousClock.Instant? { nil }
 }
 
 private struct FailingEvents: ScreenSettling {

@@ -87,6 +87,11 @@ public actor ChangeWatch: ChangeWatching {
         try await appearance(in: Place(display: display, area: area), since: moment, until: end)
     }
 
+    public func lastChange(since moment: ContinuousClock.Instant) async -> ContinuousClock.Instant? {
+        catchUp()
+        return logs(of: .anywhere).compactMap { $0.log.last(after: moment) }.max()
+    }
+
     // MARK: - Answers
 
     private func quiet(

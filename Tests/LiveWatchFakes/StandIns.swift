@@ -66,6 +66,10 @@ public struct FakeChanges: ChangeWatching {
         try Task.checkCancellation()
         return changes.first { $0.firstAt > moment && $0.firstAt <= end }
     }
+
+    public func lastChange(since moment: ContinuousClock.Instant) async -> ContinuousClock.Instant? {
+        changes.map(\.lastAt).filter { $0 > moment }.max()
+    }
 }
 
 public struct FakeSentPictures: SentPictures {
@@ -117,6 +121,8 @@ public struct FakeListing: ElementListing {
     }
 
     public func begin() async { log.add("begin listing") }
+    public func inFront() async -> FrontApp? { list.app }
+    public func judges(_ asksBeforeRisky: Bool) async { log.add("asks \(asksBeforeRisky)") }
 
     public func read() async throws -> ElementList {
         log.add("read")

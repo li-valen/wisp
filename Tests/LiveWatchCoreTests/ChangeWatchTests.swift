@@ -242,6 +242,24 @@ final class ChangeWatchTests: ChangeWatchTestCase {
         XCTAssertNil(other, "a display that is not watched holds nobody up")
     }
 
+    func testTheLastChangeOfAllDisplays() async throws {
+        let side = LiveDisplay.madeUp(id: 2, x: 480)
+        feed.connect([.madeUp(), side])
+        show(page, on: side)
+        let step = await beginWatching()
+        let none = await watch.lastChange(since: step)
+        XCTAssertNil(none)
+        await clock.advance(by: .milliseconds(33))
+        show(page.painting(button, shade: 0), on: side)
+        await clock.advance(by: .milliseconds(33))
+        show(page.painting(button, shade: 0))
+        await clock.advance(by: .milliseconds(100))
+        let last = await watch.lastChange(since: step)
+        XCTAssertEqual(last, step + .milliseconds(66))
+        let later = await watch.lastChange(since: step + .milliseconds(66))
+        XCTAssertNil(later)
+    }
+
     // MARK: - Cancelling
 
     func testCancellingThrows() async throws {
