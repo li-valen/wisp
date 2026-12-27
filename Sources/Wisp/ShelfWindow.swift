@@ -101,7 +101,7 @@ final class ShelfPanel: KeyablePanel {
     /// Return and the arrows choose a character while one is being put together, such as in Japanese.
     private var isComposing: Bool { (firstResponder as? NSTextInputClient)?.hasMarkedText() ?? false }
 
-    private static func key(of event: NSEvent) -> ShelfModel.Key? {
+    static func key(of event: NSEvent) -> ShelfModel.Key? {
         guard event.modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty else { return nil }
         switch event.specialKey {
         case .upArrow: return .up

@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let state = AppState(connector: Connector(), senses: .live)
     private var statusItem: StatusItem?
     private var shelfWindow: ShelfWindow?
+    private var diaryWindow: DiaryWindow?
     private var isQuitting = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -34,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await SheetLayout.warmUp() }
         statusItem = StatusItem(state: state)
         shelfWindow = ShelfWindow(state: state) { [weak self] in self?.statusItem?.hidePanel() }
+        diaryWindow = DiaryWindow(state: state) { [weak self] in self?.statusItem?.hidePanel() } onAsk: { [weak self] in self?.statusItem?.showPanel() }
     }
 
     /// Opening Wisp again while it runs shows the panel, which helps when the menu bar has no room for the icon.
@@ -49,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         isQuitting = true
         statusItem?.hidePanel()  // its buttons could start something new
         shelfWindow?.hide()
+        diaryWindow?.hide()
         Task {
             await state.shutdown()
             sender.reply(toApplicationShouldTerminate: true)
