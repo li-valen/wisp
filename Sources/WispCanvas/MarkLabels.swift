@@ -89,7 +89,9 @@ struct MarkLabels {
             for zone in zones { cost += frame.overlap(with: zone) * 4 }
             for tag in tags { cost += frame.overlap(with: tag) * 32 }
             guard cost < best.cost else { continue }
-            if let texture { cost += texture.edges(in: frame.insetBy(dx: -1, dy: -1)) + hidden(by: leader(from: shape, to: frame), texture, tags) }
+            if let texture { cost += texture.edges(in: frame.insetBy(dx: -1, dy: -1)) }
+            guard cost < best.cost else { continue }
+            if let texture { cost += hidden(by: leader(from: shape, to: frame), texture, tags) }
             if cost < best.cost { best = (frame, cost) }
         }
         return best.frame
