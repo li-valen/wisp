@@ -140,10 +140,10 @@ extension AppState {
         try? await Task.sleep(for: .seconds(flight))
     }
 
+    /// What is being said goes on to its end. Whoever only listens hears that Wisp waits for them.
     func confirm(_ question: RiskQuestion) async -> Bool {
         drawings.lookAway()
-        speaker.pause()
-        defer { speaker.resume() }
+        cues.play(.ask)
         hands.log.asked(question)
         Announcer.announce(question.text)
         let isYes = await confirmRisk(question)

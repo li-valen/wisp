@@ -91,7 +91,7 @@ final class AppState: ObservableObject {
     /// The answer that is arriving now, and what has to stay the same until it is over.
     var draft: ReplyDraft?
     var answering: Answering?
-    private let cues: any CuePlaying
+    let cues: any CuePlaying
     private var press: Press?
     private var isShutDown = false
     private var shownProblem: Problem?

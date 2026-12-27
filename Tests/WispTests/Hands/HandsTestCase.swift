@@ -18,6 +18,8 @@ class HandsTestCase: PlanTestCase {
     /// What the person was asked before a risky step, and what they say.
     var questions: [String] = []
     var saysYes = false
+    /// Called while the question is open.
+    var onAsked: () -> Void = {}
     var pointer = CGPoint(x: 700, y: 500)
     private(set) var places: [CGPoint] = []
 
@@ -36,7 +38,7 @@ class HandsTestCase: PlanTestCase {
 
     func app(
         _ hands: NotedHands, tools: (@MainActor () throws -> HandsTools)? = nil, hearing script: SpokenScript = SpokenScript(),
-        clipboard: Clipboard? = nil
+        clipboard: Clipboard? = nil, cues: (any CuePlaying)? = nil
     ) throws -> AppState {
         let defaults = try settings()
         let connector = Connector(
@@ -50,10 +52,11 @@ class HandsTestCase: PlanTestCase {
             camera: Camera(
                 find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { [weak self] in self?.pointer ?? .zero }
             ),
-            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), tutor: Tutor(window: { 7 }),
+            cues: cues ?? SoundCues(), drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), tutor: Tutor(window: { 7 }),
             clipboard: clipboard ?? Clipboard(write: { _ in true }), hands: tools ?? { hands.tools },
             confirmRisk: { [weak self] question in
                 self?.questions += [question.text]
+                self?.onAsked()
                 return self?.saysYes ?? false
             }
         ), defaults: defaults)
@@ -110,4 +113,11 @@ class HandsTestCase: PlanTestCase {
             earlier: messages.dropLast().compactMap { $0["content"] as? String }, prompt: texts.last ?? "", labels: texts.dropLast()
         )
     }
+}
+
+/// Notes the sounds, and plays none.
+@MainActor
+final class NotedCues: CuePlaying {
+    private(set) var played: [Cue] = []
+    func play(_ cue: Cue) { played += [cue] }
 }

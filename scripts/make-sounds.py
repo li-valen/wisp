@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes Wisp's own cues: a soft rising pair when it starts to listen and a quieter falling pair when it stops."""
+"""Writes Wisp's own cues: a soft rising pair when it starts to listen, a quieter falling pair when it stops, and the same note twice with a
+higher one after it when it asks before a risky step."""
 import math, pathlib, struct, wave
 
 RATE = 48_000
@@ -8,6 +9,7 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "Resources" / "Sounds"
 CUES = {
     "listen": (0.30, [(0.000, 587.33, 0.30, 0.055), (0.062, 880.00, 0.34, 0.085)]),
     "heard": (0.26, [(0.000, 783.99, 0.20, 0.045), (0.055, 587.33, 0.20, 0.070)]),
+    "ask": (0.46, [(0.000, 659.26, 0.26, 0.050), (0.110, 659.26, 0.26, 0.050), (0.220, 987.77, 0.30, 0.095)]),
 }
 
 

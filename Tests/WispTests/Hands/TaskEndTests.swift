@@ -174,4 +174,25 @@ final class TaskEndTests: HandsTestCase {
         XCTAssertEqual(app.notice, app.lastReply)
         await app.shutdown()
     }
+
+    // MARK: - The question before a risky step
+
+    /// The sentence before it is heard to its end, and a sound says that Wisp waits.
+    func testTheVoiceGoesOnWhileWispAsks() async throws {
+        answer("Sure, I'll tell her you're coming.\n@do click e1\n@do done \"Sent.\"")
+        let cues = NotedCues()
+        let app = try app(NotedHands(), cues: cues)
+        saysYes = true
+        var heardMeanwhile: [String] = []
+        let heard = heard
+        onAsked = {
+            app.speaker.enqueue("And still talking.")
+            heardMeanwhile = heard.all
+        }
+        try await ask(app, "Reply that I'm coming")
+        XCTAssertEqual(heardMeanwhile, ["Sure, I'll tell her you're coming.", "And still talking."], "a voice that is paused says nothing new")
+        XCTAssertEqual(heard.all.last, "Sent.")
+        XCTAssertEqual(cues.played, [.ask])
+        await app.shutdown()
+    }
 }

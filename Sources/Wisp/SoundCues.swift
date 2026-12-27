@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// The short sounds that say "listening" and "got it" without a look at the screen.
+/// The short sounds that say "listening", "got it" and "a question for you" without a look at the screen.
 @MainActor
 protocol CuePlaying {
     func play(_ cue: Cue)
@@ -8,6 +8,8 @@ protocol CuePlaying {
 
 enum Cue: String, CaseIterable {
     case listen, heard
+    /// Wisp waits for a yes before a risky step.
+    case ask
 }
 
 /// Keeps the cues loaded, so that one is heard the moment the keys go down.
