@@ -34,6 +34,7 @@ extension AppState {
     /// Does ahead of time what would hold up the first answer.
     func getReady() {
         speaker.prepare()
+        ears.getReady()
         hands.getReady()
     }
 

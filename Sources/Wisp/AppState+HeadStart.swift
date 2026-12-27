@@ -14,6 +14,7 @@ extension AppState {
     /// Call it when everything else about a new hold is on its way.
     func beginHeadStart(found displays: Task<[Shot], Error>?) {
         early.begin(found: displays)
+        followLanguage()
         headStart.isOn = isHeadStartOn
         if !headStart.isOn { connector.endEarly() }
         // Without it nobody has to work out where the voice ends.

@@ -24,7 +24,8 @@ public final class HeadStart<Work: HeadStartWork> {
 
     private let work: Work
     private let clock: any HeadStartClock
-    public let settings: HeadStartSettings
+    /// Counts from the next hold on.
+    public var settings: HeadStartSettings
     /// The keys are down.
     private var hold: HoldRun<Work>?
     /// The keys are up, and this waits for the final words, or has got them.

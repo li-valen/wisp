@@ -7,6 +7,8 @@ import WispHandsCore
 struct Senses {
     var permissions = Permissions()
     var dictation = Dictation()
+    /// The microphones and languages to choose from. None, so that no test depends on the Mac that it runs on.
+    var earParts = EarParts.nothing
     var speaker = Speaker()
     var camera = Camera.screens
     var cues: any CuePlaying = SoundCues()
@@ -31,7 +33,7 @@ struct Senses {
     /// Only here are there hands that really click and type, and only here an app is really opened early.
     static var live: Senses {
         Senses(
-            speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
+            earParts: .mac, speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
             early: .real(), hands: { try .mac(isAllowed: { AccessibilityAccess.isGranted }) }, confirmRisk: RiskPanel().ask
         )
     }

@@ -39,6 +39,8 @@ final class AppState: ObservableObject {
     let permissions: Permissions
     let dictation: Dictation
     let speaker: Speaker
+    /// Which microphone Wisp listens with, and for which language.
+    let ears: EarSettings
     let connector: Connector
     let drawings: Drawings
     let proofs: ProofDesk
@@ -108,6 +110,7 @@ final class AppState: ObservableObject {
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera), senses.confirmRisk)
         self.connector = connector
         self.defaults = defaults
+        ears = EarSettings(defaults: defaults, parts: senses.earParts, dictation: senses.dictation)
         early = EarlyWork(mac: senses.early, camera: senses.camera, connector: connector)
         headStart = HeadStart(work: early, defaults: defaults)
         connection = connector.state
@@ -122,6 +125,7 @@ final class AppState: ObservableObject {
         early.state = self
         connectShelf()
         connectHandover()
+        connectEars()
     }
 
     // MARK: - Lifecycle

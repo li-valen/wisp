@@ -108,7 +108,9 @@ struct ModelMenu: View {
     }
 }
 
-private struct InkMenuStyle: ButtonStyle {
+struct InkMenuStyle: ButtonStyle {
+    /// Gives each box a line of its own.
+    var seed = "model"
     private static let radius: CGFloat = 8
 
     func makeBody(configuration: Configuration) -> some View {
@@ -119,7 +121,7 @@ private struct InkMenuStyle: ButtonStyle {
             .padding(.vertical, 5)
             .background {
                 InkPatch(radius: Self.radius).fill(Theme.ink.card.color).offset(x: 0.8, y: 1.1)
-                InkFrame(radius: Self.radius, pen: Pen(weight: 1.3), seed: "model").fill(Theme.ink.ink.color)
+                InkFrame(radius: Self.radius, pen: Pen(weight: 1.3), seed: seed).fill(Theme.ink.ink.color)
             }
             .contentShape([.interaction, .focusEffect], Rectangle())
     }

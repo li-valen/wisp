@@ -131,7 +131,7 @@ private struct ShortcutChoices: View {
 }
 
 /// Something the user should know about the keys, with a mark in front.
-private struct ShortcutNote<Mark: View>: View {
+struct ShortcutNote<Mark: View>: View {
     let text: String
     @ViewBuilder let mark: Mark
 
