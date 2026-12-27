@@ -66,6 +66,12 @@ public struct SpeechEnd: Equatable, Sendable {
         )
     }
 
+    /// How long only the room was heard, or nil while it may be the voice, also because the two cannot be told apart.
+    public func quiet(at time: Instant) -> Duration? {
+        guard let silence, let latest = arrivals.last, latest.sound.level <= silence else { return nil }
+        return lastVoice?.time.duration(to: time)
+    }
+
     /// Notes that the recognized text has changed.
     public func reading(at time: Instant) -> SpeechEnd {
         SpeechEnd(arrivals: arrivals, firstSoundAt: firstSoundAt, firstTextAt: firstTextAt ?? time, lastTextAt: time)
