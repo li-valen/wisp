@@ -98,6 +98,8 @@ public final class ScriptedWork: HeadStartWork {
     public var meaning = AskFailure.connection
     public var lookTime: Duration = .milliseconds(150)
     public var openTime: Duration = .milliseconds(200)
+    /// How long a question takes to be put together, as while the list of controls is still being read.
+    public var requestTime: Duration = .zero
     public var lookFailure: (any Error & Sendable)?
     public var openFailure: (any Error & Sendable)?
     public var inputTokens = 4000
@@ -139,8 +141,9 @@ public final class ScriptedWork: HeadStartWork {
     public func adopt(_ look: Look) async { note(.adopted(look.number)) }
     public func meaning(of error: any Error) -> AskFailure { meaning }
 
-    public func request(for words: String, with look: Look, asOf now: Look) -> Request {
-        Request(words: words, look: look.number, attached: now.attached)
+    public func request(for words: String, with look: Look, asOf now: Look) async throws -> Request {
+        if requestTime > .zero { try await clock.sleep(until: clock.now + requestTime) }
+        return Request(words: words, look: look.number, attached: now.attached)
     }
 
     public func ask(_ request: Request, hear: @escaping @MainActor (ReplyNews) -> Void) async throws {

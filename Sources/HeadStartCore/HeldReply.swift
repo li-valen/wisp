@@ -73,6 +73,9 @@ package struct RunningGuess<Work: HeadStartWork> {
     package let reply: HeldReply<Work.Request>
     let task: Task<Void, Never>
 
+    /// Whether its question is still being put together. That can take a moment, because it waits for the list of controls.
+    var isUnsent: Bool { reply.request == nil && reply.failure == nil }
+
     /// Hands the reply over. Nil if nothing was asked, which cannot happen to a right one.
     func answer() -> EarlyAnswer<Work>? {
         reply.request.map { EarlyAnswer(words: words, look: look, request: $0, pieces: pieces(), stop: { [task] in task.cancel() }) }

@@ -124,6 +124,12 @@ final class HoldRun<Work: HeadStartWork> {
     ) async throws -> Settled<Work> {
         do {
             let look = try await value(of: looking.task)
+            // Its question was still being put together, so nothing went out. That is no miss, and nobody paid for it.
+            guard guess.reply.request != nil || isLost(guess) else {
+                end(guess, .abandoned)
+                judge(earlier)
+                return .fresh(try await work.handingOver(look))
+            }
             let isSame = await isStillRight(guess, now: look, isSameLook: guess.lookNumber == looking.number)
             let outcome = isLost(guess) ? GuessOutcome.failed : isSame ? .right : .screenChanged
             let chosen = try await work.handingOver(outcome == .right ? guess.look : look)
@@ -189,8 +195,9 @@ final class HoldRun<Work: HeadStartWork> {
         case let .bringForward(number, app): bringForward(app, number: number)
         case let .guess(number, words, look): guess(number, words: words, look: look)
         case let .settle(number, outcome):
-            outcomes += [outcome]
-            end(guesses.removeValue(forKey: number), outcome)
+            let guess = guesses.removeValue(forKey: number)
+            if guess?.isUnsent != true || outcome.isFailure { outcomes += [outcome] }
+            end(guess, outcome)
         }
     }
 
@@ -284,8 +291,12 @@ final class HoldRun<Work: HeadStartWork> {
 
     // MARK: - Ending things
 
-    /// Counts it. Unless it was right, it is stopped, and nobody ever sees it.
+    /// Counts it, if it went out. Unless it was right, it is stopped, and nobody ever sees it.
     private func end(_ guess: RunningGuess<Work>?, _ outcome: GuessOutcome) {
+        if let guess, guess.isUnsent, !outcome.isFailure {
+            guess.reply.discard()
+            return guess.task.cancel()
+        }
         // A request that failed was not answered, so only what the API has counted is taken for spent.
         let request = guess?.reply.request
         let estimate = outcome.isFailure ? 0 : request.map(work.estimatedTokens) ?? 0
