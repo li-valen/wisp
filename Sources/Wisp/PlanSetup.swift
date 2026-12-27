@@ -15,6 +15,8 @@ struct PlanSetup: Sendable {
         var questionsPerProcess = 10
         /// The same for an answer that took many looks at the screen.
         var turnsPerProcess = 30
+        /// A web page can be as long as several pictures, so it counts as several looks.
+        var promptBytesPerTurn = 10_000
         var replyBytes = 1024 * 1024
     }
 

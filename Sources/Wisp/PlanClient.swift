@@ -32,7 +32,7 @@ actor PlanClient {
         let id: Int
         let settings: Settings
         let process: PlanProcess
-        /// Everything that it was sent, follow-ups included.
+        /// Everything that it was sent, follow-ups included. A very long one counts several times.
         var turns = 0
         var questions = 0
     }
@@ -240,7 +240,7 @@ actor PlanClient {
                 history: isNewProcess ? question.history : []
             )
             session?.process.send(line)
-            session?.turns += 1
+            session?.turns += 1 + question.prompt.utf8.count / setup.limits.promptBytesPerTurn
             if !question.isFollowUp { session?.questions += 1 }
             turn = Turn(question: question)
             watch(question.id)
