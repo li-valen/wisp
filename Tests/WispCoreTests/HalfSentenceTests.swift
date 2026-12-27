@@ -57,6 +57,16 @@ final class HalfSentenceTests: XCTestCase {
         }
     }
 
+    func testEveryBeginningOfAWishAboutMarksIsNoticed() {
+        for sentence in [
+            "Keep that there", "Okay, can you keep that there please?", "Leave it on the screen", "Keep all the marks where they are", "Pin those circles", "Don't clear that",
+            "Do not remove the marks", "Clear that", "Clear all of it now", "Take the marks away", "Remove your marks, please", "Wipe the screen",
+        ] {
+            XCTAssertNotNil(MarkWords.wish(in: sentence), sentence)
+            for soFar in beginnings(of: sentence) { XCTAssertTrue(MarkWords.mayBecomeWish(soFar), soFar) }
+        }
+    }
+
     // MARK: - Everything else
 
     private let ordinary = [
@@ -72,6 +82,7 @@ final class HalfSentenceTests: XCTestCase {
             XCTAssertFalse(TutorWords.mayBecomeWish(sentence), sentence)
             XCTAssertFalse(ShelfPhrase.mayBecome(sentence, in: entries), sentence)
             XCTAssertFalse(LaTeXWords.mayBecomeWish(sentence), sentence)
+            XCTAssertFalse(MarkWords.mayBecomeWish(sentence), sentence)
         }
     }
 
@@ -97,7 +108,7 @@ final class HalfSentenceTests: XCTestCase {
         let many = (0 ..< 500).map { ShelfEntry(title: "Board \($0)", kind: "math", date: .now, lines: Array(repeating: "@math \"x + y = z\" \"because\"", count: 12)) }
         let time = ContinuousClock().measure {
             for sentence in ordinary {
-                _ = (TutorWords.mayBecomeWish(sentence), ShelfPhrase.mayBecome(sentence, in: many), LaTeXWords.mayBecomeWish(sentence))
+                _ = (TutorWords.mayBecomeWish(sentence), ShelfPhrase.mayBecome(sentence, in: many), LaTeXWords.mayBecomeWish(sentence), MarkWords.mayBecomeWish(sentence))
             }
         }
         XCTAssertLessThan(time / ordinary.count, .milliseconds(8))
