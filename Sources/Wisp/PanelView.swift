@@ -181,6 +181,7 @@ private struct ConversationSection: View {
                     .underline()
             }
             if !state.lastReply.isEmpty { answer }
+            LaTeXRow(state: state, drawings: state.drawings)
         }
     }
 

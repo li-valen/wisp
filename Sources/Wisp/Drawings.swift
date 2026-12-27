@@ -25,6 +25,8 @@ final class Drawings: ObservableObject {
 
     var hasPointed: Bool { answer.hasPointed }
     var hasDrawn: Bool { answer.hasDrawn }
+    /// The board that this answer started, unless the user closed it.
+    var newBoard: LiveBoard? { answer.hasNewBoard ? openBoard?.board : nil }
 
     private enum Layout {
         /// How long marks stay after the voice is done.
@@ -59,7 +61,7 @@ final class Drawings: ObservableObject {
         var cleared: [OpenBoard] = []
         /// The user closed the board, so the rest of the answer must not bring it back.
         var isBoardClosed = false
-        var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false
+        var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false, hasNewBoard = false
     }
 
     private let displays: @MainActor () -> [Display]
@@ -203,6 +205,7 @@ final class Drawings: ObservableObject {
             settleBoard()
             (answer.board, answer.boardID) = (LiveBoard(), nil)  // the open one stays, and this one goes beside it
         }
+        answer.hasNewBoard = answer.hasNewBoard || Self.newTitle(in: piece) != nil
         answer.board = answer.board.applying(piece)
         if answer.board.hasContent { show(answer.board, isDone: false) }
     }

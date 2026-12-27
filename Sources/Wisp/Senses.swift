@@ -7,4 +7,5 @@ struct Senses {
     var camera = Camera.screens
     var cues: any CuePlaying = SoundCues()
     var drawings = Drawings()
+    var clipboard = Clipboard.general
 }

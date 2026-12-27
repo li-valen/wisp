@@ -17,7 +17,7 @@ final class AppState: ObservableObject {
         case failed(String)
     }
 
-    @Published private(set) var phase: Phase = .idle
+    @Published var phase: Phase = .idle
     @Published var model: ClaudeModel {
         didSet { defaults.set(model.rawValue, forKey: Self.modelDefaultsKey) }
     }
@@ -35,6 +35,7 @@ final class AppState: ObservableObject {
     let speaker: Speaker
     let connector: Connector
     let drawings: Drawings
+    let clipboard: Clipboard
 
     /// Called with a place on the desktop that is about to be pointed at or marked.
     var onPoint: ((CGPoint) -> Void)?
@@ -69,7 +70,7 @@ final class AppState: ObservableObject {
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
         let senses = senses ?? Senses()
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
-        (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
+        (camera, cues, drawings, clipboard) = (senses.camera, senses.cues, senses.drawings, senses.clipboard)
         self.connector = connector
         self.defaults = defaults
         connection = connector.state
@@ -142,6 +143,7 @@ final class AppState: ObservableObject {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
         stopEverything()
+        if let words = answerAboutLaTeX(to: question) { return run { [self] in try await tell(words) } }
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
         phase = .thinking
@@ -216,9 +218,8 @@ final class AppState: ObservableObject {
             try Task.checkCancellation()
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !question.isEmpty else {
-                return fail("Wisp did not hear any words. Keep both keys down while you talk.")
-            }
+            guard !question.isEmpty else { return fail("Wisp did not hear any words. Keep both keys down while you talk.") }
+            if let words = answerAboutLaTeX(to: question) { return try await tell(words) }
             try await respond(to: question, on: try await screens)
         }
     }
@@ -291,7 +292,7 @@ final class AppState: ObservableObject {
         drawings.onMark = { [weak self] in self?.onPoint?($0) }
         let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing)
         let pieces = try await connector.ask(ScreenQuestion(
-            prompt: [board, question].compactMap { $0 }.joined(separator: "\n\n"), images: screens.map(\.image),
+            prompt: [board, LaTeXNote.text(for: question), question].compactMap { $0 }.joined(separator: "\n\n"), images: screens.map(\.image),
             history: conversation.exchanges, model: model, system: system
         ))
         mark(.asked)
@@ -301,7 +302,7 @@ final class AppState: ObservableObject {
         let answer = reply.spoken.isEmpty ? silent : hasDrawn ? AnswerSplitter.joined(reply.spoken) : reply.spoken
         guard !answer.isEmpty else { throw ClaudeError.emptyReply }
         if reply.spoken.isEmpty { say(answer) }
-
+        if let words = copyAnswer(to: question) { say(words) }
         draft = nil
         remember(Exchange(user: question, assistant: answer))
         if let target = reply.target, !drawings.hasPointed { point(at: target, on: screens) }
@@ -333,7 +334,7 @@ final class AppState: ObservableObject {
         return whole.text
     }
 
-    private func say(_ sentence: String) {
+    func say(_ sentence: String) {
         let isFirst = phase != .speaking
         if isFirst { phase = .speaking }
         speaker.enqueue(sentence)
