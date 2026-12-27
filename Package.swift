@@ -35,6 +35,7 @@ let package = Package(
         .testTarget(name: "WispCanvasTests", dependencies: ["WispCanvas"]),
         .testTarget(name: "WispMathTests", dependencies: ["WispMath"]),
         .testTarget(name: "MathBoardTests", dependencies: ["WispCanvas", "WispMath"]),
+        .testTarget(name: "WispVisualsTests", dependencies: ["WispVisuals", "WispCanvas"]),
         .testTarget(name: "WispHandsCoreTests", dependencies: ["WispHandsCore"]),
         .testTarget(name: "WispHandsTests", dependencies: ["WispHands", "WispHandsCore"]),
         .testTarget(name: "HeadStartCoreTests", dependencies: ["HeadStartCore", "HeadStartFakes"]),
