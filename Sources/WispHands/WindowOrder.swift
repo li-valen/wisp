@@ -1,0 +1,39 @@
+import CoreGraphics
+import Foundation
+
+/// Which app's window is on top at a place, by what the window server says. That needs no permission: only the owner, the layer
+/// and the frame of a window are read, never its title or picture.
+enum WindowOrder {
+    struct Window: Equatable, Sendable {
+        let app: pid_t
+        /// 0 for ordinary windows, more for those that float above them.
+        let layer: Int
+        let frame: CGRect
+        var opacity = 1.0
+    }
+
+    /// From front to back.
+    static func windows() -> [Window] {
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[CFString: Any]] else { return [] }
+        return list.compactMap { info in
+            guard let app = info[kCGWindowOwnerPID] as? pid_t, let bounds = info[kCGWindowBounds] as? [String: Any],
+                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
+            return Window(
+                app: app, layer: info[kCGWindowLayer] as? Int ?? 0, frame: frame, opacity: info[kCGWindowAlpha] as? Double ?? 1
+            )
+        }
+    }
+
+    /// The owners of the windows there, from the top down to the first ordinary one. Without those that only look like a cover:
+    /// invisible ones, and floating ones as large as a screen, as the Dock and drawing tools have them, which let clicks through.
+    static func apps(at point: CGPoint, in windows: [Window], screens: [CGRect], without own: pid_t) -> [pid_t] {
+        let there = windows.filter { window in
+            let coversScreen = window.layer > 0 && screens.contains { window.frame.contains($0) }
+            return window.app != own && window.opacity > 0 && window.frame.contains(point) && !coversScreen
+        }
+        let floating = there.prefix { $0.layer != 0 }
+        let all = floating + there.dropFirst(floating.count).prefix(1)
+        return all.map(\.app).reduce(into: []) { if $0.last != $1 { $0.append($1) } }
+    }
+}

@@ -88,7 +88,14 @@ public struct MacDesktop: AccessDesktop {
         } catch AccessError.unsupported {
             // Freefall saw this wherever a window of its own took the clicks.
         }
-        // An app that is asked itself looks past the windows of others.
+        // An app that is asked itself looks past the windows of others, so ask the one whose window is on top there.
+        for app in WindowOrder.apps(at: point, in: WindowOrder.windows(), screens: screens(), without: getpid()) {
+            do {
+                if let node = try Self.hit(point, in: Self.root(of: app)) { return node }
+            } catch let error as AccessError where error != .notAllowed {
+                continue  // it says nothing about its window, so the next one below is asked
+            }
+        }
         return try Self.frontProcess().flatMap { try Self.hit(point, in: Self.root(of: $0)) }
     }
 
@@ -116,8 +123,12 @@ public struct MacDesktop: AccessDesktop {
 
     /// The top of the app's tree, with the time limit for calls to the app itself.
     static func root(of app: NSRunningApplication) throws -> AXHandle {
+        try root(of: app.processIdentifier)
+    }
+
+    static func root(of app: pid_t) throws -> AXHandle {
         _ = try callTime.get()
-        let root = AXHandle.application(app.processIdentifier)
+        let root = AXHandle.application(app)
         try AXHandle.check(AXUIElementSetMessagingTimeout(root.element, appCall))
         return root
     }
