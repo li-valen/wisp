@@ -54,30 +54,58 @@ final class PanelStateTests: XCTestCase {
         XCTAssertNil(next(Set(Permissions.Kind.allCases), plan: nil), "the first check is still running")
     }
 
+    // MARK: - The status line
+
+    private func status(
+        _ granted: Set<Permissions.Kind>, shortcut: HotkeyGate.Status = .ready, plan: PlanStatus? = .ready, hasPicture: Bool = true
+    ) -> String {
+        defaults.set(hasPicture, forKey: "hasTakenPicture")
+        return IdleMessage.text(
+            permissions: permissions(granted), shortcut: shortcut, connection: ConnectionState(choice: .plan, plan: plan)
+        )
+    }
+
+    func testTheStatusLineAgreesWithTheCoralButton() {
+        let all = Set(Permissions.Kind.allCases)
+        XCTAssertTrue(status(all).hasPrefix("Hold Control and Option"))
+        for shortcut in [HotkeyGate.Status.ready, .voiceOver] {
+            XCTAssertEqual(status(all, shortcut: shortcut, hasPicture: false), "One step is left: click Continue below.")
+        }
+        XCTAssertTrue(status([.screen], shortcut: .notAllowed, hasPicture: false).contains("Turn on the rest"), "an Allow button is next")
+        XCTAssertTrue(status(all, plan: .signedOut, hasPicture: false).hasPrefix("Finish the setup"))
+        XCTAssertTrue(status(all, shortcut: .voiceOver).contains("VoiceOver"))
+        XCTAssertTrue(status(all, shortcut: .notAllowed).contains("not working"))
+    }
+
+    func testThePanelOnlyPromisesTheDoubleTapWhileItWorks() {
+        XCTAssertTrue(SwitchesSection.wayBack(isShortcutOn: true).contains("twice"))
+        XCTAssertFalse(SwitchesSection.wayBack(isShortcutOn: false).contains("Control"))
+    }
+
     // MARK: - Cutting a long answer
 
     func testCutGoesThroughTheMiddleOfALine() {
-        let lines = ConversationSection.Cut.height / ConversationSection.Cut.lineHeight
+        let lines = AnswerText.Cut.height / AnswerText.Cut.lineHeight
         XCTAssertEqual(lines - lines.rounded(.down), 0.5, accuracy: 0.01)
     }
 
     func testLineHeightIsThatOfTheBodyFont() {
         let one = NSHostingView(rootView: Text("Ag").font(Theme.bodyFont)).fittingSize.height
         let two = NSHostingView(rootView: Text("Ag\nAg").font(Theme.bodyFont)).fittingSize.height
-        XCTAssertEqual(two - one, ConversationSection.Cut.lineHeight, accuracy: 0.01)
+        XCTAssertEqual(two - one, AnswerText.Cut.lineHeight, accuracy: 0.01)
     }
 
     func testShortAnswerIsNotCut() {
-        XCTAssertEqual(ConversationSection.Cut.height(for: 48), 48)
-        XCTAssertEqual(ConversationSection.Cut.height(for: 176), 176)
-        XCTAssertEqual(ConversationSection.Cut.height(for: 192), ConversationSection.Cut.height)
+        XCTAssertEqual(AnswerText.Cut.height(for: 48), 48)
+        XCTAssertEqual(AnswerText.Cut.height(for: 176), 176)
+        XCTAssertEqual(AnswerText.Cut.height(for: 192), AnswerText.Cut.height)
     }
 
     func testArrowAlwaysMovesOn() {
         for offset in stride(from: CGFloat(-20), through: 600, by: 7) {
-            let page = CGFloat(ConversationSection.Cut.nextPage(after: offset)) * ConversationSection.Cut.page
-            XCTAssertGreaterThanOrEqual(page - offset, ConversationSection.Cut.lineHeight)
-            XCTAssertLessThanOrEqual(page - offset, ConversationSection.Cut.page + 20)
+            let page = CGFloat(AnswerText.Cut.nextPage(after: offset)) * AnswerText.Cut.page
+            XCTAssertGreaterThanOrEqual(page - offset, AnswerText.Cut.lineHeight)
+            XCTAssertLessThanOrEqual(page - offset, AnswerText.Cut.page + 20)
         }
     }
 

@@ -255,6 +255,8 @@ final class CompanionModel: ObservableObject {
     /// Whether the microphone is on yet. Only matters while listening.
     @Published var isMicrophoneReady = false
     @Published var pose = Pose(rotation: 0)
+    /// Whether it sits beside a thing and points at it.
+    @Published var isPointing = false
     @Published var bubble: Bubble?
     @Published var isMotionReduced = false
 }
@@ -273,6 +275,7 @@ struct CompanionView: View {
             EmberView(pose: model.pose, isDimmed: hasFailed)
         }
         .animation(.easeOut(duration: 0.18), value: model.phase)
+        .animation(.easeOut(duration: 0.18), value: model.isPointing)
         .frame(width: CompanionMetrics.stageSize.width, height: CompanionMetrics.stageSize.height)
         .overlay { bubble }
         .allowsHitTesting(false)
@@ -295,10 +298,12 @@ struct CompanionView: View {
         case .thinking:
             ThinkingOrbit(isMotionReduced: model.isMotionReduced).transition(.opacity)
         case .speaking:
-            // The strokes leave from the flanks, so the tip keeps a clear view of what it points at.
-            SpeakingPulse(isMotionReduced: model.isMotionReduced)
-                .rotationEffect(.radians(model.pose.rotation))
-                .transition(.opacity)
+            // Beside a control the strokes would run over the letters of its name, and its label says enough.
+            if !model.isPointing {
+                SpeakingPulse(isMotionReduced: model.isMotionReduced)
+                    .rotationEffect(.radians(model.pose.rotation))
+                    .transition(.opacity)
+            }
         }
     }
 
