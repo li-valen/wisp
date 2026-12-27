@@ -347,18 +347,6 @@ final class AppState: ObservableObject {
         fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil))
     }
 
-    func captureScreens(found displays: Task<[Shot], Error>? = nil) async throws -> [CapturedScreen] {
-        do {
-            let screens = try await camera.capture(found: displays)
-            mark(.pictures)
-            permissions.pictureAttempted(isAllowed: true)
-            return screens
-        } catch ScreenCaptureError.permissionNeeded {
-            permissions.pictureAttempted(isAllowed: false)
-            throw ScreenCaptureError.permissionNeeded
-        }
-    }
-
     // MARK: - Stopping and failing
 
     private func stopEverything() {

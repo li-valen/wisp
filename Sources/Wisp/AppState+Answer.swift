@@ -3,6 +3,18 @@ import WispHandsCore
 
 /// An answer from Claude, from the question that goes out to the last word.
 extension AppState {
+    func captureScreens(found displays: Task<[Shot], Error>? = nil) async throws -> [CapturedScreen] {
+        do {
+            let screens = try await camera.capture(found: displays)
+            mark(.pictures)
+            permissions.pictureAttempted(isAllowed: true)
+            return screens
+        } catch ScreenCaptureError.permissionNeeded {
+            permissions.pictureAttempted(isAllowed: false)
+            throw ScreenCaptureError.permissionNeeded
+        }
+    }
+
     /// - Parameters:
     ///   - pointedAt: The open board that the pointer was on.
     ///   - isForMore: It asks for more of the last answer, which is something to say and never something to do.
