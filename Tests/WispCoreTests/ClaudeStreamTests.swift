@@ -188,12 +188,33 @@ final class ClaudeStreamTests: XCTestCase {
         }
     }
 
+    // MARK: Failures of the Claude plan
+
+    func testPlanFailuresBecomeTheSharedOnesWhereThereIsOne() {
+        let cases: [(PlanError, ClaudeError)] = [
+            (.overloaded, .overloaded), (.refused, .refused), (.emptyReply, .emptyReply), (.other("x"), .stream("x")),
+            (.timedOut, .stream("Claude took too long to answer.")),
+        ]
+        for (plan, shared) in cases {
+            XCTAssertEqual(ClaudeError.from(plan: plan), shared)
+        }
+    }
+
+    func testPlanFailuresOfTheirOwnKeepTheirWording() {
+        let reset = Date(timeIntervalSince1970: 4_102_444_800)
+        for plan in [PlanError.missingCLI, .signedOut, .billsAPIKey, .usageLimit(resetsAt: reset), .stopped] {
+            XCTAssertEqual(ClaudeError.from(plan: plan), .plan(plan))
+            XCTAssertEqual(ClaudeError.from(plan: plan).localizedDescription, plan.localizedDescription)
+        }
+    }
+
     // MARK: Wording
 
     func testEveryErrorHasItsOwnReadableDescription() {
         let errors: [ClaudeError] = [
             .missingKey, .badKey, .lowCredit, .rateLimited, .overloaded, .refused, .emptyReply,
             .http(500, "Server trouble"), .stream("Connection lost"),
+            .plan(.missingCLI), .plan(.signedOut), .plan(.billsAPIKey), .plan(.usageLimit(resetsAt: nil)), .plan(.stopped),
         ]
         let descriptions = errors.compactMap(\.errorDescription)
         XCTAssertEqual(Set(descriptions).count, errors.count)

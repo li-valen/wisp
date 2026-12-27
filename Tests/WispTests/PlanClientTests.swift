@@ -9,7 +9,7 @@ final class PlanClientTests: PlanTestCase {
     func testAnswerIsStreamedPieceByPieceAndOneProcessServesEveryQuestion() async throws {
         let client = PlanClient(setup: try setup())
         let first = await ask(client, "hello")
-        let second = await ask(client, "hello")
+        let second = await ask(client, "hello", history: Self.earlier)
         XCTAssertEqual(first.pieces, ["Hel", "lo ", "there."])
         XCTAssertNil(first.error)
         XCTAssertEqual(second.text, "Hello there.")
@@ -142,13 +142,23 @@ final class PlanClientTests: PlanTestCase {
         await client.shutdown()
     }
 
+    func testADeclinedQuestionIsNotKeptInTheProcess() async throws {
+        let client = PlanClient(setup: try setup())
+        let declined = await ask(client, "refused")
+        XCTAssertEqual(declined.planError, .refused)
+        _ = await ask(client, "hello")
+        XCTAssertEqual(try launches().count, 2)
+        XCTAssertEqual(try questions().last?.count, 1)
+        await client.shutdown()
+    }
+
     func testCrashInTheMiddleIsReportedAndTheNextProcessHearsTheConversation() async throws {
         let client = PlanClient(setup: try setup())
         _ = await ask(client, "hello")
         let crashed = await ask(client, "crash")
         XCTAssertEqual(crashed.text, "Half an ")
         XCTAssertEqual(crashed.planError, .stopped)
-        let next = await ask(client, "hello")
+        let next = await ask(client, "hello", history: Self.earlier)
         XCTAssertEqual(next.text, "Hello there.")
         let last = try XCTUnwrap(try questions().last as? [String])
         XCTAssertEqual(last, ["Earlier in this conversation, already answered:\n\nUser: hello\nYou: Hello there.", "hello"])

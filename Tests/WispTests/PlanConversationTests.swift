@@ -30,7 +30,7 @@ final class PlanConversationTests: PlanTestCase {
         _ = await ask(client, "hello")
         _ = try await askUntilFirstWord(client, "stubborn")
         await client.cancel()
-        let next = await ask(client, "hello")
+        let next = await ask(client, "hello", history: Self.earlier)
         XCTAssertEqual(next.text, "Hello there.")
         XCTAssertEqual(try launches().count, 2)
         XCTAssertEqual(try questions().last?.count, 2, "The new process hears what was said")
@@ -84,8 +84,8 @@ final class PlanConversationTests: PlanTestCase {
     func testANewModelOrSystemPromptGetsANewProcessWithTheConversation() async throws {
         let client = PlanClient(setup: try setup())
         _ = await ask(client, "hello")
-        _ = await ask(client, "hello", model: .haiku)
-        _ = await ask(client, "hello", model: .haiku, system: "T")
+        _ = await ask(client, "hello", history: Self.earlier, model: .haiku)
+        _ = await ask(client, "hello", history: Self.earlier, model: .haiku, system: "T")
         let arguments = try launches().compactMap { $0.entry["args"] as? [String] }
         XCTAssertEqual(arguments, [
             PlanCommand.arguments(model: .opus, system: "S"),
@@ -115,12 +115,12 @@ final class PlanConversationTests: PlanTestCase {
         await client.shutdown()
     }
 
-    func testAFullProcessIsRenewedAndOnlyRecentExchangesAreRepeated() async throws {
-        let client = PlanClient(setup: try setup { $0.questionsPerProcess = 3; $0.rememberedExchanges = 2 })
-        for _ in 1...4 { _ = await ask(client, "hello") }
+    func testAFullProcessIsRenewedAndOnlyThenHearsTheConversationAgain() async throws {
+        let client = PlanClient(setup: try setup { $0.questionsPerProcess = 3 })
+        _ = await ask(client, "hello")
+        for _ in 2...5 { _ = await ask(client, "hello", history: Self.earlier) }
         XCTAssertEqual(try launches().count, 2)
-        let recap = try XCTUnwrap(try questions().last?.first as? String)
-        XCTAssertEqual(recap.components(separatedBy: "User: hello").count - 1, 2)
+        XCTAssertEqual(try questions().map(\.count), [1, 1, 1, 2, 1])
         await client.shutdown()
     }
 
@@ -145,7 +145,6 @@ final class PlanConversationTests: PlanTestCase {
         await client.shutdown()
         let next = await ask(client, "hello")
         XCTAssertEqual(next.text, "Hello there.")
-        XCTAssertEqual(try questions().last?.count, 1, "Shutdown forgets the conversation")
         await client.shutdown()
     }
 

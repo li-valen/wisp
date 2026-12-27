@@ -14,6 +14,7 @@ final class RetryPolicyTests: XCTestCase {
     func testFailuresThatWouldRepeatAreNotRetried() {
         let lasting: [ClaudeError] = [
             .missingKey, .badKey, .lowCredit, .refused, .emptyReply, .http(400, "x"), .http(404, "x"), .http(413, "x"), .stream("x"),
+            .plan(.stopped), .plan(.usageLimit(resetsAt: nil)),
         ]
         for error in lasting {
             XCTAssertNil(RetryPolicy.wait(beforeRetry: 1, after: error, retryAfter: 1), "\(error)")

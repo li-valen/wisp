@@ -74,6 +74,8 @@ class PlanTestCase: XCTestCase {
 
     // MARK: Asking
 
+    static let earlier = [Exchange(user: "hello", assistant: "Hello there.")]
+
     struct Outcome {
         var pieces: [String] = []
         var error: Error?
@@ -91,8 +93,10 @@ class PlanTestCase: XCTestCase {
         return outcome
     }
 
-    func ask(_ client: PlanClient, _ prompt: String, model: ClaudeModel = .opus, system: String = "S") async -> Outcome {
-        await read(client.ask(images: [], prompt: prompt, model: model, system: system))
+    func ask(
+        _ client: PlanClient, _ prompt: String, history: [Exchange] = [], model: ClaudeModel = .opus, system: String = "S"
+    ) async -> Outcome {
+        await read(client.ask(images: [], prompt: prompt, history: history, model: model, system: system))
     }
 
     /// Starts a question and returns once its first words arrived.

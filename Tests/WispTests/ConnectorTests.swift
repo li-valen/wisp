@@ -1,0 +1,280 @@
+import Foundation
+import WispCore
+import XCTest
+@testable import Wisp
+
+/// Which connection answers, what each one is told, and what is left behind.
+@MainActor
+final class ConnectorTests: PlanTestCase {
+    /// A key store in memory that counts how often the key is read.
+    private final class Vault {
+        var key: String?
+        var reads = 0
+
+        init(_ key: String?) { self.key = key }
+
+        var store: KeyStore {
+            KeyStore(
+                read: { self.reads += 1; return self.key }, save: { self.key = $0 }, delete: { self.key = nil }
+            )
+        }
+    }
+
+    private static let savedKey = "sk-ant-test"
+    private static let suite = "com.valen.wisp.tests"
+
+    private func defaults() throws -> UserDefaults {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: Self.suite))
+        defaults.removePersistentDomain(forName: Self.suite)
+        return defaults
+    }
+
+    private func connector(_ vault: Vault, defaults: UserDefaults, command: String? = nil) throws -> Connector {
+        let connector = Connector(
+            setup: try setup(command: command), keyStore: vault.store, client: ClaudeClient(session: StubAPI.session()),
+            defaults: defaults
+        )
+        try connector.loadKey()
+        return connector
+    }
+
+    private func signIn(_ isSignedIn: Bool) throws {
+        let json = isSignedIn ? #"{"loggedIn": true, "authMethod": "claude.ai"}"# : #"{"loggedIn": false}"#
+        try Data(json.utf8).write(to: config.appending(path: "auth.json"))
+    }
+
+    private func check(_ connector: Connector) async {
+        connector.checkPlan()
+        await connector.finishPlanCheck()
+    }
+
+    private func ask(_ connector: Connector, _ prompt: String, history: [Exchange] = []) async -> Outcome {
+        do {
+            let question = ScreenQuestion(prompt: prompt, images: [], history: history, model: .opus)
+            return await read(try await connector.ask(question))
+        } catch {
+            return Outcome(error: error)
+        }
+    }
+
+    override func setUp() async throws {
+        StubAPI.reset()
+    }
+
+    // MARK: Choosing
+
+    func testTheUsersChoiceIsKept() throws {
+        let defaults = try defaults()
+        let first = try connector(Vault(nil), defaults: defaults)
+        XCTAssertEqual(first.state.kind, .plan)
+        first.choose(.apiKey)
+        XCTAssertEqual(try connector(Vault(nil), defaults: defaults).state.kind, .apiKey)
+    }
+
+    func testSigningInMakesThePlanTheDefaultForGood() async throws {
+        let defaults = try defaults()
+        try signIn(true)
+        let first = try connector(Vault(Self.savedKey), defaults: defaults)
+        await check(first)
+        XCTAssertEqual(first.state.choice, .plan)
+        XCTAssertTrue(first.state.isReady)
+
+        try signIn(false)
+        let later = try connector(Vault(Self.savedKey), defaults: defaults)
+        await check(later)
+        XCTAssertEqual(later.state.kind, .plan, "Signing out must not move the bill to the API account")
+        XCTAssertEqual(later.state.missing, .plan(.signedOut))
+    }
+
+    func testWithoutAPlanASavedKeyIsTheDefault() async throws {
+        try signIn(false)
+        let vault = Vault(Self.savedKey)
+        let connector = try connector(vault, defaults: try defaults())
+        connector.checkPlan()
+        // Asked before the check is through, so the question has to wait for it.
+        let outcome = await ask(connector, "hello")
+        XCTAssertEqual(outcome.text, "From the API.")
+        XCTAssertEqual(connector.state.choice, .apiKey, "The first question settles it")
+        XCTAssertEqual(try questions().count, 0)
+    }
+
+    func testAKeyIsNotUsedWhileItIsUnclearWhetherThePlanWorks() async throws {
+        try Data("oops".utf8).write(to: config.appending(path: "auth.json"))
+        let vault = Vault(Self.savedKey)
+        let connector = try connector(vault, defaults: try defaults())
+        await check(connector)
+        XCTAssertEqual(connector.state.kind, .plan)
+        XCTAssertNil(connector.state.missing, "The question itself finds out")
+        XCTAssertFalse(connector.state.isReady)
+        await connector.shutdown()
+    }
+
+    // MARK: The bill
+
+    func testNoFailureOfThePlanEverUsesTheKey() async throws {
+        try signIn(true)
+        let vault = Vault(Self.savedKey)
+        let connector = try connector(vault, defaults: try defaults())
+        await check(connector)
+        let readsBefore = vault.reads
+        for prompt in ["signed-out", "limit", "overloaded", "api-key", "refused", "empty", "other", "crash-always"] {
+            let outcome = await ask(connector, prompt)
+            XCTAssertNotNil(outcome.error, prompt)
+            XCTAssertEqual(connector.state.kind, .plan, prompt)
+        }
+        XCTAssertEqual(vault.reads, readsBefore)
+        XCTAssertEqual(StubAPI.requests.count, 0)
+        await connector.shutdown()
+    }
+
+    func testTheKeyConnectionNeverStartsClaudeCode() async throws {
+        let connector = try connector(Vault(Self.savedKey), defaults: try defaults())
+        connector.choose(.apiKey)
+        connector.refreshPlan()
+        connector.warm(model: .opus)
+        let outcome = await ask(connector, "hello", history: Self.earlier)
+        connector.resetConversation()
+        await connector.shutdown()
+        XCTAssertEqual(outcome.text, "From the API.")
+        XCTAssertEqual(StubAPI.requests.count, 1)
+        XCTAssertEqual(StubAPI.requests.first?.value(forHTTPHeaderField: "x-api-key"), Self.savedKey)
+        XCTAssertEqual(try launches().count, 0)
+    }
+
+    func testAMissingKeyIsReportedOnlyWhileTheKeyIsOn() async throws {
+        try signIn(true)
+        let connector = try connector(Vault(nil), defaults: try defaults())
+        await check(connector)
+        XCTAssertNil(connector.state.missing)
+        connector.choose(.apiKey)
+        XCTAssertEqual(connector.state.missing, .missingKey)
+        let outcome = await ask(connector, "hello")
+        XCTAssertEqual(outcome.error as? ClaudeError, .missingKey)
+        await connector.shutdown()
+    }
+
+    // MARK: Failures
+
+    func testLosingTheSignInShowsInTheStateAndInTheSharedError() async throws {
+        try signIn(true)
+        let connector = try connector(Vault(nil), defaults: try defaults())
+        for (prompt, expected) in [("signed-out", PlanError.signedOut), ("api-key", .billsAPIKey)] {
+            await check(connector)
+            XCTAssertTrue(connector.state.isReady)
+            let outcome = await ask(connector, prompt)
+            let failure = connector.failure(from: try XCTUnwrap(outcome.error))
+            XCTAssertEqual(failure as? ClaudeError, .plan(expected))
+            XCTAssertEqual(connector.state.missing, .plan(.signedOut))
+        }
+        await connector.shutdown()
+    }
+
+    func testAMissingCommandIsNoticed() async throws {
+        let connector = try connector(Vault(nil), defaults: try defaults(), command: "/nowhere/else")
+        await check(connector)
+        XCTAssertEqual(connector.state.missing, .plan(.missingCLI))
+    }
+
+    // MARK: Warming, forgetting, stopping
+
+    func testAWarmProcessAnswersTheQuestion() async throws {
+        let connector = try connector(Vault(nil), defaults: try defaults())
+        connector.choose(.plan)
+        connector.warm(model: .opus)
+        let outcome = await ask(connector, "hello")
+        XCTAssertEqual(outcome.text, "Hello there.")
+        let conversations = try launches().filter { ($0.entry["args"] as? [String])?.first == "-p" }
+        XCTAssertEqual(conversations.count, 1)
+        await connector.shutdown()
+    }
+
+    func testForgettingNeverHitsAQuestionAskedRightAfterIt() async throws {
+        let connector = try connector(Vault(nil), defaults: try defaults())
+        connector.choose(.plan)
+        for round in 1...10 {
+            _ = await ask(connector, "hello")
+            connector.resetConversation()
+            let next = await ask(connector, "hello")
+            XCTAssertEqual(next.text, "Hello there.", "round \(round)")
+            XCTAssertNil(next.error, "round \(round)")
+        }
+        XCTAssertEqual(try questions().map(\.count), Array(repeating: 1, count: 20), "Nothing of the old conversation is sent")
+        await connector.shutdown()
+    }
+
+    /// The app cancels the task of the old question and starts a new one at once, wherever the old one happens to be.
+    func testACancelledQuestionNeverReachesTheNextAnswer() async throws {
+        let connector = try connector(Vault(nil), defaults: try defaults())
+        connector.choose(.plan)
+        for round in 0..<30 {
+            let old = Task { await self.ask(connector, "slow") }
+            if round % 3 > 0 { try await Task.sleep(for: .milliseconds(round * 3)) }
+            old.cancel()
+            let next = await ask(connector, "hello")
+            XCTAssertEqual(next.text, "Hello there.", "round \(round)")
+            XCTAssertNil(next.error, "round \(round)")
+            _ = await old.value
+        }
+        await connector.shutdown()
+    }
+
+    func testSwitchingStopsThePlanAndSwitchingBackBringsTheConversation() async throws {
+        let connector = try connector(Vault(Self.savedKey), defaults: try defaults())
+        connector.choose(.plan)
+        _ = await ask(connector, "hello")
+        connector.choose(.apiKey)
+        let viaKey = await ask(connector, "hello", history: Self.earlier)
+        XCTAssertEqual(viaKey.text, "From the API.")
+        XCTAssertEqual(try launches().filter { isAlive($0.pid) }.count, 0)
+        connector.choose(.plan)
+        _ = await ask(connector, "hello", history: Self.earlier)
+        XCTAssertEqual(try questions().map(\.count), [1, 2])
+        await connector.shutdown()
+    }
+
+    func testQuittingLeavesNoProcessBehind() async throws {
+        try setMode("keep-running")
+        let connector = try connector(Vault(nil), defaults: try defaults())
+        connector.choose(.plan)
+        let hung = Task { await self.ask(connector, "hard-hang") }
+        try await eventually("the question arrived") { try questions().count == 1 }
+        hung.cancel()
+        await connector.shutdown()
+        XCTAssertEqual(try launches().filter { isAlive($0.pid) }.count, 0)
+        _ = await hung.value
+    }
+}
+
+/// Answers API requests inside the test process, so nothing touches the network.
+final class StubAPI: URLProtocol {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var seen: [URLRequest] = []
+
+    static var requests: [URLRequest] { lock.withLock { seen } }
+    static func reset() { lock.withLock { seen = [] } }
+
+    static func session() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubAPI.self]
+        return URLSession(configuration: configuration)
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.lock.withLock { Self.seen.append(request) }
+        let events = [
+            #"data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"From the API."}}"#,
+            #"data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#,
+        ]
+        guard let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
+        else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data((events.joined(separator: "\n\n") + "\n\n").utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
