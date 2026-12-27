@@ -72,14 +72,15 @@ final class InstantHands {
         var scroll: InstantScroll?
         do {
             let end = try await steps.run(on: map.screens, asksBeforeRisky: state.asksBeforeRisky, after: { await state.hands.isOver() }) { [self] app in
-                guard case let .scroll(direction, amount) = wish else { return step(for: wish, at: pointer.map(map.place).flatMap(map.target)).map { [$0] } ?? [] }
-                // The wheel turns where the pointer is by now, or it would be pulled back to where the keys were let go.
-                let now = pointer == nil ? nil : state.camera.pointer()
-                let found = await InstantScroll.find(direction, from: now.map(map.place), in: app, by: state.hands.plainTools.listing)
+                guard case let .scroll(direction, amount) = wish else { return known(wish, at: pointer.map(map.place).flatMap(map.target)) }
+                // Not where the keys were let go: that would pull back a pointer that has moved on.
+                let now = map.place(of: state.camera.pointer())
+                let found = await InstantScroll.find(direction, from: now, isTyped: pointer == nil, in: app, by: state.hands.plainTools.listing)
                 scroll = found
                 return [found.step(amount, on: map)]
             }
             stage.end()  // before the wait below
+            if let place = scroll?.wayBack(from: map.place(of: state.camera.pointer())) { try await post([.post(.move(to: place))]) }
             guard end == .done("") else { return news(of: end) }
             return try await scroll?.news()
         } catch let failure as HandsFailure {
@@ -89,21 +90,25 @@ final class InstantHands {
 
     /// Whoever points at something or names a key knows what it does. So nothing without a name has to be explained first, and what is known to be risky
     /// asks as ever.
-    private func step(for wish: InstantWish, at target: HandTarget?) -> HandStep? {
+    private func known(_ wish: InstantWish, at target: HandTarget?) -> [HandStep] {
         switch wish {
-        case let .key(chord, times): HandStep(.key(chord, times: times), isSafe: true)
-        case let .click(kind, _): target.map { HandStep(.click($0, kind), isSafe: true) }
+        case let .key(chord, times): [HandStep(.key(chord, times: times))]
+        case let .click(kind, _): target.map { [HandStep(.click($0, kind), isSafe: true)] } ?? []
         // `carryOut` and `command(in:)` have made something else of these.
-        case .scroll, .browserKey, .again, .stop: nil
+        case .scroll, .browserKey, .again, .stop: []
         }
     }
 
     /// A board of Wisp's own takes the click like any window, and nothing behind it is asked about.
     private func clickBoard(_ kind: ClickKind, at place: CGPoint) async throws -> News? {
         guard let state, state.permissions.accessibility else { throw AccessError.notAllowed }
-        let events = InputPlanner.steps(for: .click(.pixel(PicturePixel(x: 0, y: 0)), kind), aim: Aim(point: place))
-        try await InputRunner(gate: InputGate(poster: state.hands.plainTools.poster)).run(events)
+        try await post(InputPlanner.steps(for: .click(.pixel(PicturePixel(x: 0, y: 0)), kind), aim: Aim(point: place)))
         return nil
+    }
+
+    private func post(_ events: [InputStep]) async throws {
+        guard let state else { return }
+        try await InputRunner(gate: InputGate(poster: state.hands.plainTools.poster)).run(events)
     }
 
     private func news(of end: HandsOutcome) -> News? {

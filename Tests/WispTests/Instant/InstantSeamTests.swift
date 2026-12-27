@@ -119,6 +119,17 @@ final class InstantSeamTests: InstantTestCase {
         await app.shutdown()
     }
 
+    // MARK: - The app itself
+
+    /// `Senses.live` has a voice, real hands and the user's boards, so no test may make one. Without this line in it, "back" and "reload" would always go
+    /// to Claude.
+    func testTheAppLooksWhetherABrowserIsInFront() throws {
+        let tests = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let file = tests.deletingLastPathComponent().deletingLastPathComponent().appending(path: "Sources/Wisp/Senses.swift")
+        let live = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "static var live: Senses").last
+        XCTAssertTrue(try XCTUnwrap(live).contains("isBrowserInFront: { FrontApp.isBrowser() }"))
+    }
+
     // MARK: - Nobody else takes them
 
     func testNoSentenceBelongsToTwo() async throws {

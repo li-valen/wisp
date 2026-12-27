@@ -295,7 +295,7 @@ quietly, never prompt.
 | HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; what is known from the steps before; where a step is cut; what a step needs and is called |
 | TaskTrace | what was carried out and how it ended, and the note for the next question |
 | Own/InstantWish, InstantWords, InstantLists, PhraseReader, SpokenChord, BrowserNames | section 11: the sentences that need no Claude, and what they ask for |
-| Own/OwnSteps, ScrollSight | section 11: carrying them out, and how far something is scrolled |
+| Own/OwnSteps, ScrollSight | section 11: carrying them out, and how far something is scrolled, which `WispHands/Own/AXHandle+Scroll` reads from the scroll bars |
 | TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
 | Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerKeys | section 5 |
 | AccessNode | `AccessNode`, `AccessDesktop`: the accessibility tree, live or made up |
@@ -311,7 +311,6 @@ quietly, never prompt.
 | MacHands, Typist, ScreenProbe | carrying out a step, typing with an eye on the focus, looking right before acting |
 | EventPoster, KeyboardLayout, InputMethod | real events, the user's layout, turning off an input method while typing |
 | AppFinder, AppLauncher, Workspace | names of apps, bringing one to the front, what macOS does for that |
-| Own/AXHandle+Scroll | what a scroll bar says |
 | ScreenSettler, ScreenEvents, StopWatcher, MouseRest | hearing when the screen has reacted; Esc and the mouse; how long that has been still |
 
 Whole tasks are tested in `WholeTaskTests`, `WholeTaskSafetyTests` and `WholeTaskChangeTests`, on `FakeMac`: apps that react to what is posted. Only the
@@ -446,6 +445,7 @@ watcher. The tools are those without `noting` (`Hands.plainTools`), so `TaskTrac
 - A scroll is for what the pointer is on, if that scrolls (`ScrollReading.scrollSight`), also in a window behind. If it is certain that nothing there does, as on a toolbar or a tab strip, it is for the middle of the window in front. An app that says nothing about
   scrolling gets the wheel where the pointer is (`InstantScroll.find`).
 - A click lands where the pointer was when the keys were let go. The wheel turns where it is by then, or a pointer that has moved on would be pulled back.
+  A scroll in the middle of the window, also a typed one, has to take the pointer there, and puts it back afterwards unless they have moved it (`InstantScroll.wayBack`).
 - Boards let the wheel and keys through (`Drawings.isActing`), but not a click: on a board that is meant for the board, and is posted without an aim, or the app behind it would be asked about.
 
 **Nothing moved.** `ScrollSight` compares the scroll bars before and 300 ms after. Tried with a small app made for it on macOS 26.6: AppKit's scroll views report `AXValueChanged` for their scroll bar, but a WebKit page reports nothing when it scrolls, although

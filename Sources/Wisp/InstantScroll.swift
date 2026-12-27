@@ -29,8 +29,11 @@ struct InstantScroll {
     private static let sightTime: Duration = .milliseconds(15)
     /// When it has to be seen in them.
     private static let scrollTime: Duration = .milliseconds(300)
+    /// How far the pointer can be from where Wisp has put it, in points, without anybody having moved it.
+    private static let slack = 3.0
 
     private let direction: ScrollDirection
+    private let pointer: CGPoint
     private let place: CGPoint?
     /// Otherwise it is the middle of the window in front.
     private let isAtPointer: Bool
@@ -40,15 +43,18 @@ struct InstantScroll {
 
     /// What the pointer is on, if that scrolls, also in a window behind. If it is on a toolbar or beside the window in front, the middle of that window.
     /// Some apps say nothing about scrolling. Then the wheel turns at the pointer, if that is in the window in front.
+    /// - Parameter isTyped: Then nobody has pointed at anything, and it is always the window in front.
     static func find(
-        _ direction: ScrollDirection, from pointer: CGPoint?, in app: WispHandsCore.FrontApp?, by listing: any ElementListing
+        _ direction: ScrollDirection, from pointer: CGPoint, isTyped: Bool, in app: WispHandsCore.FrontApp?, by listing: any ElementListing
     ) async -> InstantScroll {
         func look(at place: CGPoint?, isAtPointer: Bool) async -> InstantScroll {
             let sight = if let place { await sight(at: place, direction, listing) } else { ScrollSight?.none }
-            return InstantScroll(direction: direction, place: place, isAtPointer: isAtPointer, window: app?.frame, before: sight, listing: listing)
+            return InstantScroll(
+                direction: direction, pointer: pointer, place: place, isAtPointer: isAtPointer, window: app?.frame, before: sight, listing: listing
+            )
         }
         let middle = app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }
-        guard let pointer else { return await look(at: middle, isAtPointer: false) }
+        guard !isTyped else { return await look(at: middle, isAtPointer: false) }
         let there = await look(at: pointer, isAtPointer: true), isInFront = app?.frame?.contains(pointer) ?? true
         if there.before?.canScroll == true || isInFront && there.before?.isStill != true { return there }
         let inside = await look(at: middle, isAtPointer: false)
@@ -59,6 +65,12 @@ struct InstantScroll {
         // Of what is scrolled, or of the window.
         let height = before?.height ?? window.map { Double($0.height) }
         return HandStep(.scroll(direction, steps: amount.steps(inHeight: height), at: isAtPointer ? place.flatMap(map.target) : nil))
+    }
+
+    /// Where the pointer was before it had to go to the middle of the window. Nil if it did not, or if they have moved it since.
+    func wayBack(from now: CGPoint) -> CGPoint? {
+        guard !isAtPointer, let place, hypot(now.x - place.x, now.y - place.y) <= Self.slack else { return nil }
+        return pointer
     }
 
     /// Looks again once it must have moved. Nil if it has, and if nobody can tell.

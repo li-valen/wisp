@@ -39,7 +39,7 @@ public struct ScrollSight: Equatable, Sendable {
     /// Nil when something has moved, and when nobody can tell. A part of a page can scroll by itself and names no area at all. Then what lies under the
     /// pointer has moved or is something else.
     public func stuck(going direction: ScrollDirection, since before: ScrollSight) -> Stuck? {
-        guard canTell, before.canTell, positions == before.positions, spot == before.spot else { return nil }
+        guard canTell, before.canTell, positions == before.positions else { return nil }
         let end = [.down, .right].contains(direction) ? 1.0 : 0
         if positions.allSatisfy({ abs($0 - end) < 0.0005 }) { return .atEnd }
         return isInPage ? nil : .notMoving

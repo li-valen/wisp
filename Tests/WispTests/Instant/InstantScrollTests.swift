@@ -52,6 +52,29 @@ final class InstantScrollTests: InstantTestCase {
         await app.shutdown()
     }
 
+    /// The wheel only reaches the middle of the window with the pointer there. After a typed command it is where it was before.
+    func testThePointerGoesBackToWhereItWas() async throws {
+        let app = try app()
+        let before = pointer, middle = QuartzSpace.flipped(CGPoint(x: 756, y: 500), mainHeight: TaskCamera.mainHeight)
+        window.onPerform = { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.pointer = middle } } }
+        window.commandTime = .milliseconds(30)
+        app.ask("scroll down")
+        try await eventually("it went back") { !window.posted.isEmpty }
+        XCTAssertEqual(window.posted, [.move(to: QuartzSpace.flipped(before, mainHeight: TaskCamera.mainHeight))])
+        // They have moved it themselves meanwhile, so it stays there.
+        window.onPerform = { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.pointer = CGPoint(x: 30, y: 30) } } }
+        app.ask("scroll up")
+        try await eventually("it scrolled") { window.performed.count == 2 && app.phase == .idle }
+        XCTAssertEqual(window.posted.count, 1)
+        // And where they point at something that scrolls, the pointer never leaves.
+        window.onPerform = { _ in }
+        window.sights = [Self.bars(0.5)]
+        try await say("scroll down", to: app)
+        try await eventually("it is over") { app.phase == .idle }
+        XCTAssertEqual(window.posted.count, 1)
+        await app.shutdown()
+    }
+
     func testAPageIsWhatCanBeSeen() async throws {
         let app = try app()
         try await say("page down", to: app)
