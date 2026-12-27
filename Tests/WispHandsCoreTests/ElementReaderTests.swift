@@ -81,7 +81,7 @@ final class ElementReaderTests: XCTestCase {
         tree.add("AXButton", "In a flat group", at: row(150), in: flat)
         let screen = CGRect(x: 20, y: 0, width: 1000, height: 1000)
         let reader = ElementReader(
-            desktop: TreeDesktop(window: window), help: DesktopHelp(screens: { [screen] })
+            desktop: TreeDesktop(window: window, screenFrames: [screen])
         )
         let list = try await reader.read()
         XCTAssertEqual(lines(list), ["e1 button In a flat group", "e2 button Half"])
@@ -131,7 +131,7 @@ final class ElementReaderTests: XCTestCase {
         let menu = slow.add("AXMenu", at: row(0))
         slow.add("AXMenuItem", "Copy", at: row(0), in: menu)
         let reader = ElementReader(
-            desktop: TreeDesktop(window: window, menus: [menu]), help: DesktopHelp(), now: { slow.now }
+            desktop: TreeDesktop(window: window, menus: [menu]), now: { slow.now }
         )
         let list = try await reader.read()
         XCTAssertEqual(list.elements.first?.name, "Copy")

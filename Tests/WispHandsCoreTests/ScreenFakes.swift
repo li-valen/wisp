@@ -114,6 +114,9 @@ struct TreeDesktop: AccessDesktop {
     var top: TreeNode?
     var topError: AccessError?
     var isTypingProtected = false
+    var screenFrames: [CGRect] = []
+    var controlsInPage: @Sendable (TreeNode) throws -> [TreeNode] = { _ in [] }
+    var labelOf: @Sendable (TreeNode) throws -> TreeNode? = { _ in nil }
 
     func frontApp() -> FrontApp? { app }
     func frontWindow() throws -> TreeNode? { if let windowError { throw windowError } else { return window } }
@@ -121,6 +124,9 @@ struct TreeDesktop: AccessDesktop {
     func menuBar() -> TreeNode? { bar }
     func focusedNode() -> TreeNode? { focus }
     func node(at point: CGPoint) throws -> TreeNode? { if let topError { throw topError } else { return top } }
+    func screens() -> [CGRect] { screenFrames }
+    func controls(in page: TreeNode) throws -> [TreeNode] { try controlsInPage(page) }
+    func label(of node: TreeNode) throws -> TreeNode? { try labelOf(node) }
 }
 
 extension FakeTree {

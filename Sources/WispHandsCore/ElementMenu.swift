@@ -28,22 +28,7 @@ extension ElementReader {
             items = try looks.outline(of: menu).children
         }
         let titles = try items.map { try looks.details(of: $0).name }
-        return Self.index(of: title, in: titles).map { (items[$0], titles[$0]) }
-    }
-
-    /// The same title in any case and with or without "…", else the only one that begins like this. Has to agree with how the
-    /// item is found when it is pressed.
-    private static func index(of title: String, in titles: [String]) -> Int? {
-        func plain(_ text: String) -> String {
-            let line = text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            let dots = ["…", "..."].first(where: line.hasSuffix)?.count ?? 0
-            return line.dropLast(dots).split(separator: " ").joined(separator: " ")
-        }
-        let wanted = plain(title)
-        guard !wanted.isEmpty else { return nil }
-        let plainTitles = titles.map(plain)
-        if let same = plainTitles.firstIndex(of: wanted) { return same }
-        let beginnings = plainTitles.indices.filter { plainTitles[$0].hasPrefix(wanted) }
-        return beginnings.count == 1 ? beginnings[0] : nil
+        // `MacHands` finds the item in the same way, so the one asked about is the one pressed.
+        return MenuPath.index(of: title, in: titles).map { (items[$0], titles[$0]) }
     }
 }

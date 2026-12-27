@@ -13,8 +13,8 @@ final class WebPageTests: XCTestCase {
         for _ in 0..<500 { tree.add("AXGroup", at: row(-900), in: page) }
         let button = tree.add("AXButton", "Send", at: row(300), in: page)
         let far = tree.add("AXButton", "Far away", at: row(3000), in: page)
-        let help = DesktopHelp<TreeNode>(controls: { $0 == page ? [button, far] : [] })
-        let list = try await ElementReader(desktop: TreeDesktop(window: window), help: help, now: { tree.now }).read()
+        let desktop = TreeDesktop(window: window, controlsInPage: { $0 == page ? [button, far] : [] })
+        let list = try await ElementReader(desktop: desktop, now: { tree.now }).read()
         XCTAssertEqual(list.elements.map(\.name), ["Send"])
         XCTAssertTrue(list.isCut)
     }
@@ -26,8 +26,8 @@ final class WebPageTests: XCTestCase {
         tree.add("AXLink", "Home", at: row(10), in: page)
         let dialog = tree.add("AXGroup", at: row(300), in: page) { $0.subrole = "AXApplicationDialog" }
         let accept = tree.add("AXButton", "Accept", at: row(300), in: dialog)
-        let help = DesktopHelp<TreeNode>(controls: { _ in [accept] })
-        let list = try await ElementReader(desktop: TreeDesktop(window: window, focus: accept), help: help).read()
+        let desktop = TreeDesktop(window: window, focus: accept, controlsInPage: { _ in [accept] })
+        let list = try await ElementReader(desktop: desktop).read()
         XCTAssertEqual(list.elements.map(\.name), ["Accept", "Home"])
     }
 
@@ -50,11 +50,11 @@ final class WebPageTests: XCTestCase {
         tree.add("AXStaticText", at: row(100), in: label) { $0.value = "Work\n email" }
         let field = tree.add("AXTextField", at: row(130), in: window) { $0.placeholder = "you@example.com" }
         let bare = tree.add("AXTextField", at: row(160), in: window) { $0.placeholder = "City" }
-        let help = DesktopHelp<TreeNode>(label: { node in
+        let desktop = TreeDesktop(window: window, labelOf: { node in
             if node == bare { throw AccessError.unsupported }
             return node == field ? label : nil
         })
-        let list = try await ElementReader(desktop: TreeDesktop(window: window), help: help).read()
+        let list = try await ElementReader(desktop: desktop).read()
         XCTAssertEqual(list.elements.map(\.name), ["Work email", "City"])
     }
 
@@ -64,12 +64,12 @@ final class WebPageTests: XCTestCase {
         let page = tree.add("AXWebArea", at: FakeTree.windowFrame, in: window)
         // The third time the page is asked for its controls, it is there.
         let log = CallLog()
-        let help = DesktopHelp<TreeNode>(controls: { _ in
+        let desktop = TreeDesktop(window: window, controlsInPage: { _ in
             log.add("asked")
             if log.all.count == 2 { tree.add("AXButton", "Ready", in: page) }
             return []
         })
-        let list = try await ElementReader(desktop: TreeDesktop(window: window), help: help).read()
+        let list = try await ElementReader(desktop: desktop).read()
         XCTAssertEqual(list.elements.map(\.name), ["Ready"])
         XCTAssertEqual(log.all.count, 3)
     }
@@ -79,7 +79,7 @@ final class WebPageTests: XCTestCase {
         let window = tree.window()
         tree.add("AXWebArea", at: FakeTree.windowFrame, in: window)
         tree.add("AXButton", "Reload", in: window)
-        let reader = ElementReader(desktop: TreeDesktop(window: window), help: DesktopHelp(), now: { tree.now })
+        let reader = ElementReader(desktop: TreeDesktop(window: window), now: { tree.now })
         let list = try await reader.read()
         XCTAssertEqual(list.elements.map(\.name), ["Reload"])
         XCTAssertLessThan(tree.calls, 12)

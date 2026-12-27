@@ -8,23 +8,14 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
 
     let desktop: Desktop
     var memory = ElementMemory<Node>()
-    private let help: DesktopHelp<Node>
     private let now: @Sendable () -> ContinuousClock.Instant
     /// Every call to an app blocks until it answers. Here that holds up neither the main thread nor Swift's few shared ones.
     private let queue = DispatchSerialQueue(label: "wisp.hands.reader", qos: .userInitiated)
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-    /// Without `DesktopHelp`. `MacDesktop` has an initializer of its own that looks the same and brings the help along.
-    public init(desktop: Desktop) {
-        self.init(desktop: desktop, help: DesktopHelp())
-    }
-
-    public init(
-        desktop: Desktop, help: DesktopHelp<Node>, now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
-    ) {
+    public init(desktop: Desktop, now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }) {
         self.desktop = desktop
-        self.help = help
         self.now = now
     }
 
@@ -65,13 +56,17 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         return ElementList(app: app, elements: elements, isCut: walk.isCut || kept.count < walk.found.count)
     }
 
+    private var label: @Sendable (Node) throws -> Node? {
+        { [desktop] node in try desktop.label(of: node) }
+    }
+
     /// For one step. Limited by the number of nodes only, so that asking twice gives the same answer.
     func looksForAim(nodes: Int = AimLimits.nodes) -> NodeLooks<Node> {
-        NodeLooks(nodes: nodes, label: help.label)
+        NodeLooks(nodes: nodes, label: label)
     }
 
     private func walk(_ window: Node?, until end: ContinuousClock.Instant) throws -> ElementWalk<Node> {
-        let looks = NodeLooks<Node>(nodes: ListLimits.nodes, until: end, label: help.label, now: now)
+        let looks = NodeLooks<Node>(nodes: ListLimits.nodes, until: end, label: label, now: now)
         var onTop: [Node] = []
         var isCut = false
         do {
@@ -81,7 +76,9 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         } catch is NodeLooks<Node>.Spent {
             isCut = true
         }
-        var walk = ElementWalk(looks: looks, screens: help.screens(), isCut: isCut, controls: help.controls)
+        var walk = ElementWalk(looks: looks, screens: desktop.screens(), isCut: isCut) { [desktop] page in
+            try desktop.controls(in: page)
+        }
         try walk.run(onTop: onTop, window: window)
         return walk
     }

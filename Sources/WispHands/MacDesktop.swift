@@ -86,16 +86,19 @@ public struct MacDesktop: AccessDesktop {
 
     public var isTypingProtected: Bool { IsSecureEventInputEnabled() }
 
-    // MARK: - Pieces
-
-    /// Every screen in Quartz points.
-    static func screenFrames() -> [CGRect] {
+    public func screens() -> [CGRect] {
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(LineLimits.screens.upperBound))
         var count: UInt32 = 0
         // An error leaves the count at 0. The reader then lists the window without cutting it to the screens.
         CGGetActiveDisplayList(UInt32(ids.count), &ids, &count)
         return ids.prefix(Int(count)).map(CGDisplayBounds)
     }
+
+    public func controls(in page: AXHandle) throws -> [AXHandle] { try WebTree.controls(in: page) }
+
+    public func label(of node: AXHandle) throws -> AXHandle? { try node.handle(kAXTitleUIElementAttribute) }
+
+    // MARK: - Pieces
 
     /// The app in front, unless it is Wisp.
     static func frontProcess() -> NSRunningApplication? {
@@ -169,18 +172,5 @@ extension AXHandle {
         var pid: pid_t = 0
         try Self.check(AXUIElementGetPid(element, &pid))
         return pid
-    }
-}
-
-extension ElementReader where Desktop == MacDesktop {
-    /// Knows the screens and the labels in forms, and asks browsers for the controls of a page.
-    public init(desktop: MacDesktop) {
-        self.init(
-            desktop: desktop,
-            help: DesktopHelp(
-                screens: { MacDesktop.screenFrames() }, controls: { try WebTree.controls(in: $0) },
-                label: { try $0.handle(kAXTitleUIElementAttribute) }
-            )
-        )
     }
 }

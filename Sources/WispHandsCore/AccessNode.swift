@@ -32,6 +32,22 @@ public protocol AccessDesktop: Sendable {
     func node(at point: CGPoint) throws -> Node?
     /// Whether macOS protects typing right now, as it does in password fields. Some apps leave this on by mistake.
     var isTypingProtected: Bool { get }
+
+    // The reader works without these three, only slower in long web pages and with fewer names in forms.
+
+    /// Where the screens are, in Quartz points. Without any, nothing is cut to them.
+    func screens() -> [CGRect]
+    /// The controls of a web page that can be seen, found in one trip. May leave some out.
+    func controls(in page: Node) throws -> [Node]
+    /// The text next to a control that says what it is for, if the app connects the two. Most forms in web pages do, and leave
+    /// the name of the control itself empty. Never asked for a password field.
+    func label(of node: Node) throws -> Node?
+}
+
+extension AccessDesktop {
+    public func screens() -> [CGRect] { [] }
+    public func controls(in page: Node) throws -> [Node] { [] }
+    public func label(of node: Node) throws -> Node? { nil }
 }
 
 public struct NodeOutline<Node: Sendable>: Sendable {
