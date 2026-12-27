@@ -5,9 +5,11 @@
 #   scripts/bench.sh launch plan|apiKey [SAMPLES]   the first question after a launch, one new process each
 #   scripts/bench.sh later  plan|apiKey [SAMPLES]   later questions in one process
 #
-# Set these to change the scene. Times are in milliseconds.
+# Set these to change the scene. Times are in milliseconds, loudness in decibels below full scale.
 #   WISP_BENCH_PAUSE   silence between the last word and letting go (500); negative: still talking
-#   WISP_BENCH_HOLD    how long the keys are down (900)
+#   WISP_BENCH_HOLD    how long the keys are down (900, and up to 99 more, different for each question)
+#   WISP_BENCH_VOICE, WISP_BENCH_ROOM   average loudness of the voice (-26) and of the room (-55)
+#   WISP_BENCH_MIC     how late the microphone hands over its sound (30, as the built-in one says; wireless: 125 and more)
 #   WISP_BENCH_FINAL   what the recognizer takes for its final text once the sound has ended (300)
 #   WISP_BENCH_RTT, WISP_BENCH_UPLINK   a network for the API key: round trip, megabits per second up (off)
 #   WISP_BENCH_SCREENS, WISP_BENCH_LOOKUP, WISP_BENCH_CAPTURE   displays (1), finding them (40), each picture (40)
@@ -19,19 +21,28 @@ readonly BUILD=(--scratch-path "$ROOT/.build/bench" -c release -Xswiftc -enable-
 
 fail() { printf 'bench.sh: %s\n' "$*" >&2; exit 1; }
 
+# Runs a command with its output in a file, and shows the lines that say what went wrong if it fails.
+logged() {
+  local log="$1" problem="$2"
+  shift 2
+  "$@" > "$log" 2>&1 || { grep -E 'error|crash' "$log" >&2 || tail -5 "$log" >&2; fail "$problem"; }
+}
+
 run_test() {
-  local log="$1.log"
-  WISP_BENCH_OUT="$1" WISP_BENCH_SAMPLES="$2" swift test "${BUILD[@]}" --skip-build \
-    --filter 'SpeedBench/testQuestions' > "$log" 2>&1 || { grep -E 'error|crash' "$log" >&2 || true; fail "a question failed"; }
+  WISP_BENCH_OUT="$1" WISP_BENCH_SAMPLES="$2" logged "$1.log" "a question failed" \
+    swift test "${BUILD[@]}" --skip-build --filter 'SpeedBench/testQuestions'
 }
 
 main() {
-  local mode="${1:-}" samples="${3:-15}" out
-  [[ "$mode" == launch || "$mode" == later ]] || { sed -n '2,16s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1; }
+  local mode="${1:-}" samples="${3:-15}" folder out
+  [[ "$mode" == launch || "$mode" == later ]] || { sed -n '2,/^$/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1; }
   export WISP_BENCH="${2:-plan}"
   cd "$ROOT"
-  swift build "${BUILD[@]}" --build-tests 2>&1 | grep -E 'error|warning:' >&2 || true
-  out="$(mktemp -d)/samples.jsonl"
+  folder="$(mktemp -d)"
+  out="$folder/samples.jsonl"
+  # Without this check the runs would measure whatever was built the last time.
+  logged "$folder/build.log" "the build failed" swift build "${BUILD[@]}" --build-tests
+  grep 'warning:' "$folder/build.log" >&2 || true
   if [[ "$mode" == launch ]]; then
     for ((n = 0; n < samples; n++)); do WISP_BENCH_FIRST_REPLY=$n run_test "$out" 1; done
   else

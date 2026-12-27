@@ -14,8 +14,9 @@ final class SpeedBench: PlanTestCase {
         let samples = number("SAMPLES", 1), firstReply = Int(number("FIRST_REPLY", 0))
         let roundTrip = number("RTT", 0), uplink = number("UPLINK", 0)
         let pause = number("PAUSE", 500), screens = number("SCREENS", 1), hold = number("HOLD", 900)
-        /// Assumed: how long the recognizer takes for its final text.
-        let final = number("FINAL", 300)
+        /// Assumed: how long the recognizer takes for its final text, how loud the voice and the room are, and how late the
+        /// microphone is.
+        let final = number("FINAL", 300), voice = number("VOICE", -26), room = number("ROOM", -55), microphone = number("MIC", 30)
         /// Assumed, for finding the displays and for each picture.
         let lookup = number("LOOKUP", 40), capture = number("CAPTURE", 40)
         let output = environment["WISP_BENCH_OUT"]
@@ -31,6 +32,7 @@ final class SpeedBench: PlanTestCase {
 
     private let plan = Plan()
     private let timings = OSAllocatedUnfairLock(initialState: Timings())
+    private let ears = ScriptedEars()
     private var api: MockAPI?
 
     func testQuestions() async throws {
@@ -56,10 +58,16 @@ final class SpeedBench: PlanTestCase {
     /// Milliseconds after the keys were let go, by stage.
     private func ask(_ app: AppState, sample: Int) async throws -> [String: Double] {
         timings.withLock { $0 = Timings() }
+        // Sound arrives in pieces of 100 ms, so where in a piece the keys go up matters. This tries all of it.
+        let hold = plan.hold + Double((plan.firstReply + sample) * 37 % 100)
+        ears.script = SpokenScript(
+            voiceEnds: .milliseconds(hold - plan.pause), finalLag: .milliseconds(plan.final),
+            voice: plan.voice, room: plan.room, microphoneDelay: .milliseconds(plan.microphone)
+        )
         let pressed = ContinuousClock.now
         app.beginListening()
         let pressTime = pressed.duration(to: .now)
-        try await Task.sleep(until: pressed + .milliseconds(plan.hold))
+        try await Task.sleep(until: pressed + .milliseconds(hold))
         XCTAssertEqual(app.phase, .listening)
         let released = Date.now.timeIntervalSince1970
         app.finishListening()
@@ -104,10 +112,9 @@ final class SpeedBench: PlanTestCase {
         connector.choose(kind)
         let note = noting()
         SilentSynthesizer.onFirstSound = { _ in note("first sound") }
-        let voiceEnds = Duration.milliseconds(plan.hold - plan.pause)
         let app = AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: .allGranted),
-            dictation: Dictation(ears: ScriptedEars(SpokenScript(voiceEnds: voiceEnds, finalLag: .milliseconds(plan.final)))),
+            dictation: Dictation(ears: ears),
             speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
             camera: camera()
         ), defaults: defaults)
