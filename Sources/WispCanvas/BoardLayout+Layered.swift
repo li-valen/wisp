@@ -1,37 +1,45 @@
 import CoreGraphics
 
 extension BoardLayout {
-    /// Below this, text is hard to read and it is worth turning the flow the other way.
-    private static let readableScale: CGFloat = 0.74
-    /// Columns that run back up read badly, so a flow that runs down folds only when it would be this small.
-    private static let columnFoldScale: CGFloat = 0.55
+    /// The smallest scale at which all text can still be read at arm's length on a small laptop, about 13 points for the
+    /// smallest type. A layout breaks lines sooner, folds or turns before it goes below this. See `CanvasTheme.smallestType`.
+    public static let readableScale: CGFloat = 0.9
     /// Turning moves every node, so it has to pay.
-    private static let turnGain: CGFloat = 1.15
+    private static let turnGain: CGFloat = 1.08
+    private static let sizeStep: CGFloat = 0.05
     private static let partGap: CGFloat = 40
 
-    /// Flows run along the longer side of the area and trees run down. A flow that is too long folds into rows, and
-    /// one that would still be too small to read is turned the other way.
+    /// Flows run along the longer side of the area and trees run down. One that is too long folds into rows, then breaks
+    /// its text into narrower nodes, and is turned the other way last.
     static func layeredDrawing(of board: Board, isTree: Bool, area: CGSize, measure: Measure) -> Drawing {
-        let parts = parts(of: board, isTree: isTree, measure: measure)
         let axis: FlowAxis = isTree || area.height > area.width ? .down : .right
+        let parts = parts(of: board, isTree: isTree, measure: measure)
         let solved = parts.map { flow(of: $0, order: nil, axis: axis) }
-        let drawing = drawing(of: solved.map(\.flow), axis: axis, area: area)
-        let scale = exactScale(of: drawing.bounds.size, area)
-        guard scale < readableScale else { return drawing.inOrder(of: board) }
-        // The order within layers is the slow part, and it is the same both ways.
-        let other: FlowAxis = axis == .right ? .down : .right
-        let flows = zip(parts, solved).map { flow(of: $0, order: $1.order, axis: other).flow }
-        let turned = self.drawing(of: flows, axis: other, area: area)
-        let isWorthIt = exactScale(of: turned.bounds.size, area) > scale * turnGain
-        return (isWorthIt ? turned : drawing).inOrder(of: board)
+        // The order within layers is the slow part, and it is the same for every shape of the nodes and both ways.
+        func attempt(_ parts: [FlowPart], _ axis: FlowAxis) -> (drawing: Drawing, scale: CGFloat) {
+            let flows = zip(parts, solved).map { flow(of: $0, order: $1.order, axis: axis).flow }
+            return scaled(drawing(of: flows, axis: axis, area: area), in: area)
+        }
+        let first = scaled(drawing(of: solved.map(\.flow), axis: axis, area: area), in: area)
+        guard first.scale < readableScale else { return first.drawing.inOrder(of: board) }
+        let compactParts = self.parts(of: board, isTree: isTree, isCompact: true, measure: measure)
+        let compact = attempt(compactParts, axis)
+        let upright = compact.scale > first.scale ? compact : first
+        guard upright.scale < readableScale else { return upright.drawing.inOrder(of: board) }
+        let turned = attempt(compactParts, axis == .right ? .down : .right)
+        return (turned.scale > upright.scale * turnGain ? turned : upright).drawing.inOrder(of: board)
+    }
+
+    private static func scaled(_ drawing: Drawing, in area: CGSize) -> (drawing: Drawing, scale: CGFloat) {
+        (drawing, exactScale(of: drawing.bounds.size, area))
     }
 
     private static func drawing(of flows: [FoldableFlow], axis: FlowAxis, area: CGSize) -> Drawing {
         let flat = packed(flows.map(\.flat), axis: axis, area: area)
         let scale = exactScale(of: flat.bounds.size, area)
-        guard scale < (axis == .right ? 1 : columnFoldScale), flows.contains(where: \.canFold) else { return flat }
+        guard scale < 1, flows.contains(where: \.canFold) else { return flat }
         // The first size at which the rows fit is the largest.
-        for size in stride(from: CGFloat(1), to: scale, by: -0.06) {
+        for size in stride(from: CGFloat(1), to: scale, by: -sizeStep) {
             let rows = flows.map { $0.folded(limit: axis.main(area) / size, breadth: axis.cross(area) / size) }
             guard !rows.contains(where: { $0 == nil }) else { continue }
             let folded = packed(rows.compactMap { $0 }, axis: axis, area: area)
@@ -101,8 +109,9 @@ private extension Drawing {
             let found = Dictionary(items.map { (id($0), $0) }, uniquingKeysWith: { first, _ in first })
             return order.compactMap { found[$0] }
         }
+        let expected = edges.filter(\.isExpected)
         return Drawing(
-            nodes: sorted(nodes, \.id, by: board.nodes.map(\.id)), edges: sorted(edges, \.id, by: board.edges.map(\.id)),
+            nodes: sorted(nodes, \.id, by: board.nodes.map(\.id)), edges: sorted(edges, \.id, by: board.edges.map(\.id)) + expected,
             groups: sorted(groups, \.id, by: board.groups.map(\.id)), pinX: pinX, pinY: pinY
         )
     }

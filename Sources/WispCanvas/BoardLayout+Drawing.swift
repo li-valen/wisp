@@ -70,7 +70,9 @@ extension Drawing {
     static func scale(toFit content: CGSize, in area: CGSize) -> CGFloat {
         let exact = min(1, area.width / max(content.width, 1), area.height / max(content.height, 1))
         guard exact < 1, exact > 0.3 else { return exact }
-        return (exact / scaleStep).rounded(.down) * scaleStep
+        let stepped = (exact / scaleStep).rounded(.down) * scaleStep
+        // A step must not take a board below the size at which it can be read.
+        return exact >= BoardLayout.readableScale ? max(stepped, BoardLayout.readableScale) : stepped
     }
 
     func placement(in area: CGRect) -> Placement {
@@ -92,7 +94,7 @@ extension Drawing {
     func placed(by place: Placement) -> Drawing {
         Drawing(
             nodes: nodes.map { $0.placed(by: place) },
-            edges: edges.map { .init(id: $0.id, curve: place.curve($0.curve), label: $0.label.map(place.label)) },
+            edges: edges.map { $0.with(curve: place.curve($0.curve), label: $0.label.map(place.label)) },
             groups: groups.map { .init(id: $0.id, title: $0.title.map(place.label), frame: place.rect($0.frame)) },
             timeline: timeline?.placed(by: place),
             columns: columns.map { $0.placed(by: place) },

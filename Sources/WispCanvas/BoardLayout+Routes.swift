@@ -70,12 +70,15 @@ struct FlowRouter {
 
 // MARK: - Layers
 
-private extension FlowRouter {
+extension FlowRouter {
+    /// The layers that a group reaches over.
     static func layers(of group: Int, in graph: LayerGraph) -> ClosedRange<Int> {
         let layers = graph.items.filter { $0.group == group }.map(\.layer)
         return (layers.min() ?? 0) ... (layers.max() ?? 0)
     }
+}
 
+private extension FlowRouter {
     /// Room before each layer for the titles of groups that start there, when the flow runs down.
     static func titleRooms(_ graph: LayerGraph) -> [CGFloat] {
         graph.part.groups.indices.reduce(into: [CGFloat](repeating: 0, count: graph.layers.count)) { rooms, group in

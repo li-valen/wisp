@@ -27,6 +27,8 @@ public struct LaidOutBoard: Equatable, Sendable {
         /// Runs from `from` to `to`, so trimming it from 0 to 1 draws it on. The arrowhead goes at its end.
         public let curve: EdgeCurve
         public let label: Label?
+        /// True for the line that the newest node of a stream still waits for. It is on no board, and `settled()` drops it.
+        public let isExpected: Bool
         public var from: String { id.from }
         public var to: String { id.to }
     }
@@ -118,32 +120,6 @@ public struct LaidOutBoard: Equatable, Sendable {
             nodes: nodes, edges: edges, groups: groups, timeline: timeline, columns: columns, bars: bars, plot: plot
         ).placed(by: move)
         return LaidOutBoard(kind: kind, size: size, scale: scale, title: title, drawing: drawing, focusedID: focusedID)
-    }
-
-    /// The board when it has stopped growing: as large as its sheet allows, on a sheet that is then cut down to it.
-    ///
-    /// `titleWidth` is how wide the title is when it is drawn, so that the sheet keeps room for it.
-    public func settled(scaledUpTo limit: CGFloat = 1.3, titleWidth: CGFloat = 0) -> LaidOutBoard {
-        let page = Page(size: size, title: title?.text ?? "")
-        guard contentBounds.width > 0, contentBounds.height > 0 else { return self }
-        let room = min(page.area.width / contentBounds.width, page.area.height / contentBounds.height)
-        let growth = max(1, min(limit / scale, room))
-        let margin = Page.margin(for: size)
-        let content = CGSize(width: contentBounds.width * growth, height: contentBounds.height * growth)
-        let sheet = CGSize(
-            width: min(size.width, (max(content.width, titleWidth) + margin * 2).rounded(.up)),
-            height: min(size.height, (page.area.minY + content.height + margin).rounded(.up))
-        )
-        let move = Placement(
-            scale: growth, x: sheet.width / 2 - contentBounds.midX * growth, y: page.area.minY - contentBounds.minY * growth
-        )
-        let drawing = Drawing(
-            nodes: nodes, edges: edges, groups: groups, timeline: timeline, columns: columns, bars: bars, plot: plot
-        ).placed(by: move)
-        let label = title.map { Label(text: $0.text, frame: CGRect(origin: $0.frame.origin, size: CGSize(
-            width: sheet.width - margin * 2, height: $0.frame.height
-        ))) }
-        return LaidOutBoard(kind: kind, size: sheet, scale: scale * growth, title: label, drawing: drawing, focusedID: focusedID)
     }
 
     init(kind: BoardKind, size: CGSize, scale: CGFloat, title: Label?, drawing: Drawing, focusedID: String?) {
