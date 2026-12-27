@@ -3,8 +3,10 @@ import WispCore
 /// A whole sentence, spoken or typed, that nobody has answered yet.
 struct Sentence {
     let text: String
-    /// The board that the pointer was on when the keys were let go or Return was pressed.
+    /// The board that was circled last, or else the one that the pointer was on when the keys were let go or Return was pressed.
     var board: OpenBoard?
+    /// Something on a screen was circled, so "this" is not a board, whatever the pointer is on.
+    var isAboutScreen = false
 }
 
 /// What Wisp makes of a sentence by itself, without Claude.
@@ -38,8 +40,12 @@ extension AppState {
 
     /// What Claude gets: the notes that go in front of the question, in this order, and then the question. What shows Claude something
     /// comes first, and what says how to answer comes last, right before the words that it is about.
-    func prompt(for question: String, board: String?) -> String {
-        let notes = [board, LaTeXNote.text(for: question)]
+    func prompt(for question: String, board: String?, marked: Traced = .nothing, on screens: [CapturedScreen] = []) -> String {
+        let notes = [
+            board, marked.reading,  // the boards it is about, as draw lines
+            marked.note(on: screens),  // what was circled, on them and on the screens
+            LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty),
+        ]
         return (notes.compactMap { $0 } + [question]).joined(separator: "\n\n")
     }
 

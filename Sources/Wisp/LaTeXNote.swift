@@ -6,13 +6,19 @@ import WispMath
 enum LaTeXNote {
     /// Goes right in front of the question. Nil for every other question, and for a proof that still has to be written. The system
     /// prompt stays as it is.
-    static func text(for question: String) -> String? { LaTeXWords.wish(in: question).flatMap { $0.mayBeNew ? nil : rules } }
+    static func text(for question: String, isMarked: Bool = false) -> String? {
+        LaTeXWords.wish(in: question).flatMap { $0.mayBeNew ? nil : isMarked ? markedRules : rules }
+    }
 
-    static let rules = """
-    This asks for the LaTeX of the formula at the mouse pointer, or of the one it names. Start a new board: @board math "LaTeX" \
+    static let rules = rules(for: "the formula at the mouse pointer")
+    /// Something was circled while asking, and the note about that says where it is.
+    static let markedRules = rules(for: "what was marked")
+
+    private static func rules(for formula: String) -> String { """
+    This asks for the LaTeX of \(formula), or of the one it names. Start a new board: @board math "LaTeX" \
     with one @math for every displayed line, even past 12, or @board diagram "LaTeX". Copy exactly what is there: correct nothing, \
     add no reasons. If a sign can't be read, say which. Say only a few words, and never that it was copied.
-    """
+    """ }
 }
 
 /// What came of a copy, in the words that Wisp says.

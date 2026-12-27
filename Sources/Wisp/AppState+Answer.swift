@@ -2,15 +2,16 @@ import WispCore
 
 /// An answer from Claude, from the question that goes out to the last word.
 extension AppState {
-    func respond(to question: String, on screens: [CapturedScreen]) async throws {
+    func respond(to question: String, on screens: [CapturedScreen], marked: Traced = .nothing) async throws {
         try Task.checkCancellation()
         hasMemory = true
         speaker.expectAnswer(to: question)
         drawings.onPoint = { [weak self] in self?.point(at: $0, on: screens) }
         drawings.onMark = { [weak self] in self?.onPoint?($0) }
-        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing)
+        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing, circled: marked.boards.map(\.id))
         let pieces = try await connector.ask(ScreenQuestion(
-            prompt: prompt(for: question, board: board), images: screens.map(\.image), history: conversation.exchanges, model: model, system: system
+            prompt: prompt(for: question, board: board, marked: marked, on: screens), images: screens.map(\.image) + marked.closeUps,
+            history: conversation.exchanges, model: model, system: system
         ))
         mark(.asked)
         let reply = PointTagParser.parse(try await speak(pieces, answering: question))
@@ -43,6 +44,7 @@ extension AppState {
             let (next, sentences) = reply.appending(drawings.words(in: delta))
             reply = next
             draft = next
+            if drawings.hasDrawn || drawings.hasPointed { trail.fade() }
             sentences.forEach(say)
         }
         // A cancelled AsyncThrowingStream ends quietly, so a cut-off reply would look complete without this check.

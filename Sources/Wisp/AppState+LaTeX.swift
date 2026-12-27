@@ -4,14 +4,15 @@ import WispCore
 /// Puts math on the clipboard as LaTeX. Only the words of the question decide that, and never what is on a screen or in an answer.
 extension AppState {
     /// Copies what Wisp drew when that was asked, at once and without Claude. Returns what to say, or nil when this is a question
-    /// for Claude. Without a board that fits, that is the case too: "that" is then something on a screen. The pictures for Claude
-    /// would only show what lies behind the board that the pointer was on.
+    /// for Claude. It is one when no board fits or something on a screen was circled, because "that" is then on the screen. For a board
+    /// the pictures would not help Claude: they show what lies behind it.
     func latexAnswer(to sentence: Sentence) -> OwnAnswer? {
         guard let wish = LaTeXWords.wish(in: sentence.text) else { return nil }
-        let meant = drawings.boards.meant(by: wish, pointingAt: sentence.board)
+        let isOnScreen = sentence.isAboutScreen && wish.isPointedAt && !wish.isAll
+        let meant = isOnScreen ? [] : drawings.boards.meant(by: wish, pointingAt: sentence.board)
         guard meant.isEmpty else { return .says(copyLaTeX(of: meant, for: wish).words) }
         if wish.mayBeNew { return nil }
-        if wish.place == .board, drawings.boards.withMath.isEmpty, let newest = drawings.boards.last {
+        if wish.place == .board, !isOnScreen, drawings.boards.withMath.isEmpty, let newest = drawings.boards.last {
             return .says(LaTeXCopy.noMath(on: newest.board).words)
         }
         return isDrawing ? nil : .says(LaTeXCopy.needsDrawing)

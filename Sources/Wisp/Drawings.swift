@@ -66,16 +66,17 @@ final class Drawings: ObservableObject {
 
     /// Starts the answer to a question about these pictures. Returns the board that the question is most likely about as text,
     /// and the names of the others, so that Claude can change it, add another one, or clear them. With drawing off nobody could
-    /// clear a board, so then only those stay that are pinned or that the question is about.
-    func begin(question: String, on pictures: [CapturedScreen], isDrawing: Bool) -> String? {
+    /// clear a board, so then only those stay that are pinned, that were `circled` while asking or that the question is about.
+    /// The last one that was circled is what it is about.
+    func begin(question: String, on pictures: [CapturedScreen], isDrawing: Bool, circled: [OpenBoard.ID] = []) -> String? {
         hiding?.cancel()
         lookAway()
         let pointer = pointer()
         let place = BoardQuestion.subject(
             of: question, among: boards.map(\.board), underPointer: boards.lastIndex { $0.frame.contains(pointer) }
         )
-        let asked = place.map { boards[$0] }
-        let staying = isDrawing ? boards : boards.filter { $0.isPinned || $0.id == asked?.id }
+        let asked = boards.last { $0.id == circled.last } ?? place.map { boards[$0] }
+        let staying = isDrawing ? boards : boards.filter { $0.isPinned || $0.id == asked?.id || circled.contains($0.id) }
         if staying != boards { boards = staying }
         let subject = asked ?? staying.last
         screens = pictures.enumerated().map { index, picture in

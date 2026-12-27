@@ -34,6 +34,8 @@ final class AppState: ObservableObject {
     let drawings: Drawings
     let shelf: BoardShelf
     let clipboard: Clipboard
+    /// What is circled while the keys are held.
+    private(set) lazy var trail = makeTrail(following: camera.pointer)
 
     /// Called with a place on the desktop that is about to be pointed at or marked.
     var onPoint: ((CGPoint) -> Void)?
@@ -103,6 +105,7 @@ final class AppState: ObservableObject {
         self.overlay = overlay
         overlay.show()
         drawingWindows = DrawingWindows(drawings)
+        trail.window = TrailWindow(trail)
         // With the plan on, a key that cannot be read is only mentioned next to the key itself.
         do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(error.localizedDescription) } }
         refreshSetup()
@@ -194,6 +197,7 @@ final class AppState: ObservableObject {
         let displays = problem == nil ? Task { try await camera.find() } : nil
         press = Press(startedAt: .now, problem: problem, takeover: takeover, displays: displays)
         guard problem == nil else { return }
+        trail.begin()
         connector.warm(model: model, system: system)
         cues.play(.listen)
         if !isAnswering { phase = .listening }
@@ -217,17 +221,20 @@ final class AppState: ObservableObject {
         guard let press else { return }  // stopped while the keys were down
         mark(.released)
         guard press.startedAt.duration(to: .now) >= Timing.shortestQuestion else { return finishTap(press) }
+        stopReply()  // the circle of the last question fades, and this one's stays until the answer begins
+        let marks = trail.finish()
         endPress()
-        stopReply()
         if let problem = press.problem { return fail(problem) }
         onHold?()  // the timer can be a moment later than the keys
         cues.play(.heard)
         phase = .thinking
-        let pointedAt = drawings.boardAtPointer  // now, like the pictures
+        let traced = Traced(marks, on: drawings.boards)
+        let pointedAt = traced.boards.last ?? drawings.boardAtPointer  // now, like the pictures
         run { [self] in
             // The pictures are taken now, not when the words are ready: by then the user may be somewhere else. They
             // are dropped if there turns out to be no question.
             async let screens = captureScreens(found: press.displays)
+            async let marked = lookCloser(at: traced, found: press.displays)
             let transcript = try await dictation.finish()
             try Task.checkCancellation()
             mark(.transcript)
@@ -235,10 +242,10 @@ final class AppState: ObservableObject {
             guard !question.isEmpty else {
                 return fail("Wisp did not hear any words. Keep \(shortcutName) down while you talk.")
             }
-            switch ownAnswer(to: Sentence(text: question, board: pointedAt)) {
+            switch ownAnswer(to: Sentence(text: question, board: pointedAt, isAboutScreen: traced.isOnScreen)) {
             case .done: return
             case let .says(words): try await tell(words, answering: question)
-            case nil: try await respond(to: question, on: try await screens)
+            case nil: try await respond(to: question, on: try await screens, marked: await marked)
             }
         }
     }
@@ -260,6 +267,7 @@ final class AppState: ObservableObject {
     private func endPress() {
         press?.takeover?.cancel()
         press = nil
+        trail.drop()  // `finish()` came first if there is a question
     }
 
     // MARK: - Work in flight
@@ -315,6 +323,7 @@ final class AppState: ObservableObject {
         keepInterruptedReply()
         speaker.stop()
         drawings.stop()
+        trail.fade()
         overlay?.returnHome()
     }
 
