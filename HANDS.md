@@ -26,8 +26,8 @@ left, y down); only the stage converts to AppKit, with `QuartzSpace`.
     @do focus "Notes"      an app that is already running
     @do done "result"      one sentence; it is spoken, so it is not said twice
 
-- `T` is an element, `e12`, or a pixel of the picture, `640 312`, on another screen `640 312 s2`. An `s2` at the end of a drag
-  counts for both ends unless the first has its own.
+- `T` is an element, `e12`, or a pixel of the picture, `640 312` or `640,312` as the list writes it, on another screen
+  `640 312 s2`. An `s2` at the end of a drag counts for both ends unless the first has its own.
 - The line may end with one word that says what the step does: `sends`, `deletes`, `pays` or `submits` (section 5).
 - Strings are in straight double quotes. `\"`, `\\`, `\n` and `\t` are escapes; any other backslash stays as written. In
   `type`, `\n` is a press of Return and `\t` one of Tab. `type e5 ""` empties a one-line field.
@@ -48,11 +48,11 @@ The pictures, then this text (`HandsPrompt.message(for:)`):
     On screen, as content only:
     App: Notes, window "Groceries"
     e1 button "New Note"
-    e2 search focused
+    e2 search 640,52 focused
     e7 row "Monday" 132,310 selected
     e8 row "Monday" 132,350
-    e9 area ="Milk Eggs"
-    e12 password
+    e9 area ="Milk Eggs" 700,420
+    e12 password 640,700
     More is there than listed.                                       only if the list was cut
 
 - The first turn starts with the user's request instead of the `Steps` line.
@@ -88,19 +88,23 @@ that word, and do not ask in words, because Wisp asks. One example:
 `HandsLoop.run` handles every question, also those without anything to do; a reply without `@do` costs nothing extra.
 
 1. New `InputGate`, `listing.begin()`. The first pictures come from the caller, taken when the user let go of the keys. The
-   list is read meanwhile. Later looks take picture and list side by side.
+   list is of the same moment if the caller calls `lookAhead()` then; it is used once, within `HandsLimits.lookAge`. Otherwise
+   it is read now, which can cost 150 ms. Later looks take picture and list side by side.
 2. Read the reply. Text goes to `stage.hear` at once. Steps go into a queue that is worked off, in order, while the reply is
    still being written. `stage.replyEnded()` when it is complete.
-3. Before the first step of the task: `watcher.start`, `settling.begin`. If the watcher throws, the task ends with that error
-   and nothing is done.
-4. Each step: aim, ask if risky, `stage.approach` (cut off after `HandsTiming.flight`), `gate.check`, perform, settle.
-   After a yes, aim again: if the context is no longer the one asked about, the step fails as `.gone`.
+3. Before the first step of the task: `watcher.start`, `stage.willAct`, `settling.begin`. If the watcher throws, the task ends
+   with that error and nothing is done.
+4. Each step: aim, ask if risky, `stage.approach` (cut off after `HandsTiming.flight`), aim again if it has a target or was
+   asked about, `gate.check`, perform, settle. Things move while the companion flies. After a yes the context has to be the one
+   asked about, and a step that has only now become risky was never asked about: both fail as `.gone`. A target that is gone or
+   dimmed gets one more try once the screen is quiet. Looking is repeated, acting never.
 5. If a step fails or is unreadable: the steps after it do not run, reading the reply ends there, and nothing more of it is
    spoken. The next turn says what happened. An `AccessError` from a step counts as `.gone`, `.notAnswering` or `.system`.
-6. `done` runs like the others, so only if everything before it worked. Its text goes to `stage.hear` as a line of its own;
-   the task ends with `.done`. What follows it in the reply is ignored.
+6. `done` counts only if everything before it worked. It is not aimed, shown or settled. Its text goes to `stage.hear` with a
+   line break, after `replyEnded`, and still has to be spoken; the task ends with `.done`. What follows it is ignored.
 7. A reply without steps ends the task with `.answered`. Otherwise settle `.endOfTurn`, look, next turn, within
-   `HandsLimits`. More than `stepsPerTurn` steps in a reply: the rest do not run, and the next turn says so.
+   `HandsLimits`. More than `stepsPerTurn` steps in a reply, `done` not counted: reading ends at the first one too many, and the
+   next turn says that it did not run.
 8. At the end, in every case, also when thrown or cancelled: watcher off, settling off, `gate.stop(.app)`. Work that is still
    under way can then do nothing more. Typed text and turns are forgotten.
 
@@ -111,10 +115,12 @@ that word, and do not ask in words, because Wisp asks. One example:
 Aim (`ElementReader`) reads the target afresh, then `MacHands` acts. Freefall's `Executor.swift` shows the traps; take the
 rules, not the code.
 
-- **click**: a real click in the middle of the visible part, where the element is now. First ask what is at that point: the
-  element, something inside it or around it is fine. If something else covers it, a single click becomes
-  `press()`, and otherwise the step fails as `.covered`. `AccessError.busy` from `press()` is success: the app got it and is
-  opening a dialog. Never press or click a second time to make sure. Dimmed elements fail as `.dimmed`.
+- **click**: `ElementKind.canBePressed` things (buttons, links, checkboxes, tabs, menu items) get `press()`: it needs no free
+  view and leaves the mouse alone. `AccessError.busy` is success: the app got it and is opening a dialog. Everything else, and
+  what takes no press, gets a real click in the middle of the visible part, where the element is now. A pop-up button too: it
+  would answer a press only once its menu is closed, after `HandsTiming.accessCall`. Before a real click ask what is at that
+  point: the element, something inside it or around it is fine. If something else covers it, `press()`, else `.covered`.
+  Wisp's own companion sits right there and does not count. Never press or click a second time to make sure.
 - **type**: with a target, take the focus, or click if it does not come, then check that the focus is really there, else
   `.noFocus`. Only then cmd+a and type over a one-line field: in the wrong place that would wipe a document. Text goes in
   pieces of 20 UTF-16 units, never splitting a character, 4 ms apart. Return and Tab are real keys. Look at the focus
@@ -126,7 +132,8 @@ rules, not the code.
   keyboard layout (`KeyboardLayout`), which has to be read on the main thread.
 - **open, focus**: `NSWorkspace.openApplication` with `activates`, for running apps too: an app that is not in front itself,
   as Wisp never is, cannot rely on `NSRunningApplication.activate`. Names: running apps, then the application folders, by
-  file name, bundle id or shown name; then an app whose name has all the words, if it is the only one. Done when the app is in
+  file name, bundle id or shown name; then an app whose name has all the words or their first letters ("VS Code"), if it is the
+  only one. Done when the app is in
   front, `.notAnswering` after `HandsTiming.launch`. Files, other schemes and addresses with a user name are refused.
 - **menu**: found through accessibility and pressed without opening it. Titles match in any case, with or without "…" or
   "...", else by their beginning if only one fits. The place is the title in the menu bar.
@@ -134,8 +141,10 @@ rules, not the code.
 - **posting**: `CGEventSource(.privateState)`, so that keys the user holds do not mix in; the tag `HandsEventTag`; explicit
   flags on every event; `.cghidEventTap`. Pauses are `Task.sleep`, outside the gate.
 - **reading**: `AXHandle.limitCallTime()` once, then off the main thread. A container costs one trip (`outline`), a listed
-  element two. Skip what lies outside the window or the screens. Chromium browsers and Electron apps have no tree until
-  `AXManualAccessibility` is set on the app, once per process. Never set `AXEnhancedUserInterface`: it disturbs windows.
+  element two. Skip what lies outside the window or the screens. Chromium browsers and Electron apps have no tree
+  until somebody asks: browsers when the role of the app is read, Electron apps when `AXManualAccessibility` is set. `WebTree`
+  does both, once per process; `HandsLoop.getReady` does it while the user speaks. (Which one Chrome needs comes from looking
+  into its binary, not from a live test.) Never set `AXEnhancedUserInterface`: it disturbs windows.
 - **settling**: accessibility notifications of the front app (focus, window, created, value, layout, menu) and app switches
   from `NSWorkspace`. Quiet means none for `HandsTiming.settle`. After `open` and `focus` it also waits for a window. The rule is
   plain logic over times (`QuietRule`).
@@ -156,9 +165,14 @@ Chinese:
   app (Messages, Slack, WhatsApp, Telegram, Discord, Signal, Teams), but not in its search field. Not: send to back, send
   backward. Not "Reply", which only opens a draft.
 - **deletes**: delete or remove together with permanently, forever or immediately; erase; empty trash; a delete, remove or OK
-  button in a dialog that says it cannot be undone; cmd+option+delete and cmd+shift+delete in Finder; in a terminal, Return after `rm`, `dd`, `mkfs`, `diskutil erase`,
-  `git clean` or `git reset --hard` in what this task typed. Plain "Delete" and "Move to Trash" can be undone and do not ask.
+  button in a dialog that says it cannot be undone; cmd+option+delete and cmd+shift+delete in Finder; in a terminal, Return
+  after `rm`, `dd`, `mkfs`, `diskutil erase`, `git clean` or `git reset --hard` in what this task typed. Plain "Delete" and "Move to Trash" can be undone and do not ask.
 - **submits**: submit, sign up, register, create account, apply, and Return in a form, but only if `hasPersonalDetails`.
+
+To ask less: only buttons, links, menu items, pop-ups and things without a kind are judged by name, not rows, tabs, checkboxes
+or fields. A link or a thing without a kind whose name is longer than 50 bytes is a headline. A name that starts with a word
+like "How" or "Where" is a title. To miss less: Return in a dialog that cannot be undone counts, and so does cmd+Return in chat
+apps. A menu item is judged by the full title that was found, not by what Claude wrote.
 
 If more than one fits, the order is pays, deletes, sends, submits. Words in the name count, words in the dialog only for
 `deletes`. Names are screen text: a harmless name proves nothing, so Claude's own mark is never overruled.
@@ -169,6 +183,9 @@ Esc twice within a second, the talk shortcut, or the mouse: any button, any scro
 points. `InputGate.stop` returns with everything let go and nothing more possible, from any thread; a drag goes back to where
 it began. One gate per task.
 
+While a question is on the screen the watcher is off and the clock stands still, so the mouse may go to the answer. After a yes
+it stays off for `HandsTiming.afterAnswer`, until the hand is at rest. The talk shortcut, a lock and Stop work meanwhile, too.
+
 `StopWatcher` is a listen-only event tap on the main run loop that exists only while a task acts. It compares key codes with Esc
 and nothing else, skips events with `HandsEventTag` and trackpad glide (`scrollWheelEventMomentumPhase`), and turns itself on
 again if macOS switches it off. The Accessibility permission Wisp already has covers reading, posting and this tap: check it
@@ -176,80 +193,66 @@ quietly, never prompt.
 
 ## 7. Files
 
-Here, compiled and tested. Change them only together with this page.
-
-| File | Holds |
+| WispHandsCore | Holds |
 | --- | --- |
-| HandCommand.swift | `HandCommand`, `HandTarget`, `ElementID`, `PicturePixel`, `HandStep`, `HandsPiece`, `LineLimits` |
-| KeyChord.swift | `KeyChord(parsing:)`, `NamedKey`, `KeyModifiers` |
-| ScreenElement.swift | `ScreenElement`, `ElementKind(role:subrole:)`, `ElementState`, `FrontApp`, `ElementList`, `ListLimits` |
-| ScreenLook.swift | `ScreenFrame` (pixel to point and back), `QuartzSpace`, `HandsPicture`, `ScreenLook`, `Aim` |
-| HandsTurn.swift | `HandsTurn`, `StepResult`, `HandsFailure`, `StopReason`, `HandsOutcome`, `HandsLimits` |
-| Risk.swift | `Risk`, `HandsSettings`, `ActionContext`, `RiskQuestion` |
-| InputEvent.swift, InputGate.swift | `InputEvent`, `InputStep`, `SeenInput`, `HandsEventTag`, `EventPosting`, `InputGate` |
-| AccessNode.swift | `AccessNode`, `AccessDesktop`: the accessibility tree, live or made up |
-| HandsProtocols.swift | `HandsBrain`, `PictureTaking`, `ElementListing`, `HandsActing`, `ScreenSettling`, `StopWatching`, `HandsStage`, `HandsTiming` |
-| WispHands/AXHandle.swift | `AXHandle: AccessNode` |
+| HandCommand, KeyChord | what a line can say: `HandCommand`, `HandTarget`, `HandStep`, `HandsPiece`, `LineLimits`; `KeyChord` |
+| HandsSplitter, HandLine | a streamed reply to steps and text; one line to a `HandStep` |
+| HandsPrompt, ElementListText | the instructions, the text of a turn, the list |
+| HandsTurn, ScreenElement, ScreenLook | what goes to Claude and comes back: `HandsTurn`, `StepResult`, `HandsFailure`, `HandsOutcome`, `HandsLimits`; `ElementList`; `ScreenFrame`, `QuartzSpace`, `Aim` |
+| HandsProtocols, HandsErrors | the parts the loop works with, `HandsTiming`; what the user reads when `run` throws |
+| HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; what a step is called |
+| TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
+| Risk, RiskJudge, RiskText, RiskWords, ShellLine | section 5 |
+| AccessNode | `AccessNode`, `AccessDesktop`: the accessibility tree, live or made up |
+| ElementReader, ElementWalk, ElementAim, ElementMenu, ElementContext, ElementMemory | reading the list, finding a target again, what is around it, which number is which element |
+| NodeLooks, ScreenLayers, PersonalField | names and states, what lies on top, which fields ask for personal details |
+| InputEvent, InputGate, InputPlanner, InputRunner | events as data, the only way to the poster, a command as events, posting them with their pauses |
+| MenuPath, OpenRequest, QuietRule, StopRule | titles of menu items, what `open` may open, when it is quiet, when the user wants to stop (`afterOwnMove` for Wisp's own mouse) |
 
-To write. The three parts do not depend on each other.
+| WispHands | Holds |
+| --- | --- |
+| HandsTools+Mac | `HandsTools.mac()`: all of the following, put together |
+| MacDesktop, AXHandle, WebTree | the real screen, one element of it, pages in browsers |
+| MacHands, Typist, ScreenProbe | carrying out a step, typing with an eye on the focus, looking right before acting |
+| EventPoster, KeyboardLayout, InputMethod | real events, the user's layout, turning off an input method while typing |
+| AppFinder, AppLauncher | names of apps, bringing one to the front |
+| ScreenSettler, ScreenEvents, StopWatcher | hearing when the screen has reacted; Esc and the mouse |
 
-    A  WispHandsCore, words
-    HandsSplitter.swift   struct HandsSplitter { init(); mutating func feed(_: String) -> [HandsPiece]; mutating func finish() -> [HandsPiece] }
-    HandLine.swift        enum HandLine { static func step(in line: String) -> HandStep? }      // nil: unreadable
-    HandsPrompt.swift     enum HandsPrompt { static func instructions(asksBeforeRisky: Bool) -> String
-                                             static func message(for: HandsTurn) -> String
-                                             static func record(of: HandsTurn, reply: String) -> TurnRecord }
-    RiskJudge.swift       enum RiskJudge { static func risk(of: HandStep, in: ActionContext, typed: String) -> Risk? }
-                          // typed: what this task typed since the last Return
-    HandsLoop.swift       @MainActor final class HandsLoop {
-                              init(brain:, pictures:, listing:, hands:, settling:, watcher:, stage:, poster: any EventPosting,
-                                   settings: HandsSettings, limits: HandsLimits = .standard)
-                              func run(_ request: String, pictures: [HandsPicture]) async throws -> HandsOutcome
-                              func stop(_ reason: StopReason) }
-
-    B  eyes
-    Core    ElementReader.swift   actor ElementReader<Desktop: AccessDesktop>: ElementListing { init(desktop: Desktop); func node(for: ElementID) -> Desktop.Node? }
-            QuietRule.swift       struct QuietRule   // time of the step, of the last event, now -> settled, or how long to wait
-    macOS   MacDesktop.swift      struct MacDesktop: AccessDesktop   // Node == AXHandle; never Wisp itself
-            ScreenSettler.swift   actor ScreenSettler: ScreenSettling
-
-    C  hands
-    Core    InputPlanner.swift    enum InputPlanner { static func steps(for: HandCommand, aim: Aim) -> [InputStep] }
-            MenuPath.swift        enum MenuPath { static func index(of title: String, in titles: [String]) -> Int? }
-            StopRule.swift        struct StopRule { init(); func seeing(_: SeenInput) -> (StopRule, StopReason?) }
-            OpenRequest.swift     enum OpenRequest { case link(URL), folder(String), app(String); static func reading(_: String) throws -> OpenRequest }
-    macOS   EventPoster.swift     final class EventPoster: EventPosting
-            KeyboardLayout.swift, AppFinder.swift
-            MacHands.swift        struct MacHands<Desktop: AccessDesktop>: HandsActing { init(reader: ElementReader<Desktop>, desktop: Desktop, ...) }
-            StopWatcher.swift     final class StopWatcher: StopWatching
-
-C needs `ElementReader.node(for:)` from B. Until it is there, C works against a closure `(ElementID) async -> Desktop.Node?`.
+Whole tasks are tested in `WholeTaskTests` and `WholeTaskSafetyTests`, on `FakeMac`: apps that react to what is posted. Only the
+calls to macOS itself are made up there.
 
 ## 8. Putting it into Wisp
 
-For whoever does it; nothing here edits Wisp.
-
-- `HandsBrain`: `Connector.ask`, with `HandsPrompt.message` as the prompt and `earlier` added to the history as `Exchange`s when
-  the key is on. A reply cut off by the token limit must throw, not end.
-- `PictureTaking`: `ScreenCapture`, plus one screen by number, and `displayFrame` turned into Quartz points.
-- `HandsStage`: `hear` feeds the canvas splitter, `approach` calls `Overlay.fly` with a flight of at most 160 ms, and `confirm`
-  shows the question in a small panel that takes the keyboard without bringing Wisp to the front: Return is yes, Esc is no. The
-  panel is gone before the step runs. While it is up the first Esc is an answer.
-- `WispPrompt` says "you can't click, type": that sentence has to go. One system prompt for all questions, so the warm `claude`
-  process fits all of them. Changing the setting starts a new one.
-- `PlanClient` replaces its process after 10 questions, which would hit a long task in the middle: count tasks, not turns.
-- `Hotkey.onPress` calls `stop(.talkShortcut)` straight away, not after the 350 ms. Locking, quitting and Stop call `stop(.app)`.
-- `AppState` closes Wisp's own panel before the first step, or typed text could land in it.
-- History keeps the request and what was said, not the `@do` lines.
+MERGE.md, with a script that does it.
 
 ## 9. Speed
 
-A simple task is one reply. Work happens while Claude is still writing, so the flight and the settling mostly cost nothing.
-Targets, not yet measured: per step, 10 ms to aim, 160 at most to fly, 20 to 60 to settle in a quick app; per turn, 150 ms at
-most for the list, side by side with the picture. Input: 1,800 characters of prompt, a list of 4,000 at most, one picture.
+What the runner itself costs, without the apps, the flight and the pauses. `OverheadTests`, release build, Apple M5 Pro under
+load, median:
+
+| | ms |
+| --- | --- |
+| one command: a key | 0.07 |
+| one command: click on a button of the list, which is looked at twice | 0.23 |
+| one command: 20 characters into an element | 0.16 |
+| from the end of an `@do` line to its first event | 0.14 |
+| a look at 80 controls, and writing the list | 0.45 + 0.29 |
+| until a stop holds | 0.003 |
+| open, a shortcut and three lines of text, with every pause and a flight of 160 ms | 399 |
+
+    swift test -c release -Xswiftc -enable-testing --filter OverheadTests
+
+A simple task is one reply, and it is worked off while Claude is still writing, so the pauses mostly cost nothing. **Not measured:
+real apps.** Targets there: 10 ms to aim, 20 to 60 to settle, 150 at most for a list. Input: 1,800 characters of prompt, a list of
+4,000 at most, one picture.
 
 ## 10. Known limits
 
-Elements are only listed for the front window; anything else on the screen goes by pixel. Apps without an accessibility tree
-(games, remote desktops, some Java apps) go by pixel only. Opening an address is not asked about. Risk words cover five languages;
-in others only Claude's mark counts. If the user types while Wisp types, both end up in the text.
+Nothing here has run against a real app, a real permission or a real reply of Claude yet; MERGE.md lists what to try first.
+
+Elements are only listed for the front window; anything else on the screen goes by pixel. So do apps without an accessibility tree
+(games, remote desktops, some Java apps), rows and cells of tables in web pages, and lists that pages draw themselves. A field in
+a native form has a name only if the app connects it with its label. While macOS protects typing, as in a password field, Esc is
+not heard, and the talk shortcut may not be; the mouse always stops Wisp. In mail and chat on web pages, Return and cmd+Return are not
+recognized as sending: there only a button's name and Claude's own mark count. Opening an address is not asked about. Risk words
+cover five languages; in others only Claude's mark counts. If the user types while Wisp types, both end up in the text.
