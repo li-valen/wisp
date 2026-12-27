@@ -30,15 +30,18 @@ public protocol ElementListing: Sendable {
     /// Finds where the command acts and what is there now. Throws `HandsFailure` when it must not or cannot run.
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim
     /// The app and window in front now. Nil when that is not known, and then nothing is compared with it. A listing that wraps
-    /// another one passes this, `judges`, `preview` and `adopt` on.
+    /// another one passes this, `judges`, `taskBegins`, `preview` and `adopt` on.
     func inFront() async -> FrontApp?
     /// Whether the user is asked before risky steps. If not, `aim` leaves out what only that question needs.
     func judges(_ asksBeforeRisky: Bool) async
+    /// The first step is about to be aimed. Some apps only show then what is in their windows.
+    func taskBegins() async
 }
 
 extension ElementListing {
     public func inFront() async -> FrontApp? { nil }
     public func judges(_ asksBeforeRisky: Bool) async {}
+    public func taskBegins() async {}
     // For stand-ins whose numbers never change.
     public func preview(isNew: Bool) async throws -> ElementList {
         if isNew { await begin() }

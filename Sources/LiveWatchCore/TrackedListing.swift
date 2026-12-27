@@ -39,6 +39,7 @@ public struct TrackedListing: ElementListing {
 
     public func inFront() async -> FrontApp? { await listing.inFront() }
     public func judges(_ asksBeforeRisky: Bool) async { await listing.judges(asksBeforeRisky) }
+    public func taskBegins() async { await listing.taskBegins() }
 
     public func read() async throws -> ElementList {
         let list = try await looking { try await listing.read() }

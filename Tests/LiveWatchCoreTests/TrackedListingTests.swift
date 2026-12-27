@@ -289,8 +289,10 @@ final class TrackedListingTests: XCTestCase {
         XCTAssertEqual(read, list)
         // Left out, the hands would no longer notice that another app has come to the front.
         await listing.judges(false)
+        // And Slack would keep the names of its buttons to itself.
+        await listing.taskBegins()
         let front = await listing.inFront()
         XCTAssertEqual(front, list.app)
-        XCTAssertEqual(log.all, ["begin listing", "read", "asks false"])
+        XCTAssertEqual(log.all, ["begin listing", "read", "asks false", "task begins"])
     }
 }

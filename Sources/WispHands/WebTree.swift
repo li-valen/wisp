@@ -7,7 +7,8 @@ import WispHandsCore
 /// Electron apps when `AXManualAccessibility` is set. That takes a moment the first time.
 ///
 /// Electron apps then believe that a screen reader is there, and some say so: VS Code asks about it and changes its editor. So they
-/// are only asked while a task is at work in them. Until then their list has the frame of the window, and Claude goes by the picture.
+/// are only asked from the first step of a task on, and never for a question. The list that came with the question only has the frame of
+/// their window, so there Claude begins by the picture, and Wisp already gets the names of what it clicks.
 final class WebTree: @unchecked Sendable {
     static let shared = WebTree()
 
@@ -53,9 +54,12 @@ final class WebTree: @unchecked Sendable {
         _ = lock.withLock { built.insert(process) }
     }
 
+    /// Built on Chromium without Electron's framework. Not tried in the real app.
+    private static let others: Set<String> = ["com.microsoft.teams2"]
+
     /// Browsers by the beginning of their bundle id, which covers beta versions and web apps, and Electron by its framework.
     static func showsPages(bundleID: String?, bundle: URL) -> Bool {
-        if isBrowser(bundleID) { return true }
+        if isBrowser(bundleID) || bundleID.map(others.contains) == true { return true }
         let electron = bundle.appending(path: "Contents/Frameworks/Electron Framework.framework")
         return FileManager.default.fileExists(atPath: electron.path)
     }

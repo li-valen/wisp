@@ -171,6 +171,7 @@ final class StepRunner {
         try checkGate()
         parts.stage.willAct()
         await parts.listing.judges(settings.askBeforeRisky)
+        await parts.listing.taskBegins()
         await parts.settling.begin()
     }
 

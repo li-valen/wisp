@@ -128,6 +128,7 @@ public struct FakeListing: ElementListing {
     public func begin() async { log.add("begin listing") }
     public func inFront() async -> FrontApp? { list.app }
     public func judges(_ asksBeforeRisky: Bool) async { log.add("asks \(asksBeforeRisky)") }
+    public func taskBegins() async { log.add("task begins") }
 
     public func read() async throws -> ElementList {
         log.add("read")

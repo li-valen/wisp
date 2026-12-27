@@ -36,6 +36,17 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         self.asksBeforeRisky = asksBeforeRisky
     }
 
+    /// Slack, VS Code and other apps that keep their page to themselves show it from here on, so that the first step already gets names.
+    /// Those that do not answer are used by their picture. The first look at the window waits a moment for the page, once for each app.
+    public func taskBegins() async {
+        do {
+            try desktop.showPage()
+            _ = try desktop.frontWindow()
+        } catch {
+            // The step that needs it finds out for itself.
+        }
+    }
+
     /// Nil when there is nothing in front, and when the app does not answer: the next step then finds out for itself.
     public func inFront() async -> FrontApp? {
         do { return try desktop.frontApp() } catch { return nil }
