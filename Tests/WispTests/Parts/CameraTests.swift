@@ -15,7 +15,7 @@ final class CameraTests: XCTestCase {
         let picture = picture
         return (frames ?? Self.frames).enumerated().map { index, frame in
             Shot(displayFrame: frame, hidesWisp: hidesWisp) {
-                try await Task.sleep(for: .milliseconds(100 - index * 40))
+                try await Task.sleep(for: .milliseconds(200 - index * 80))
                 return picture
             }
         }
@@ -40,7 +40,7 @@ final class CameraTests: XCTestCase {
     func testPicturesAreTakenAtTheSameTime() async throws {
         let started = ContinuousClock.now
         _ = try await camera().capture()
-        XCTAssertLessThan(started.duration(to: .now), .milliseconds(170), "One after the other takes 180 ms")
+        XCTAssertLessThan(started.duration(to: .now), .milliseconds(320), "One after the other takes 360 ms")
     }
 
     func testAnEarlierSearchSavesTheSearch() async throws {

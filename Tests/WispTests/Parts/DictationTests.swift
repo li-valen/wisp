@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import Wisp
 
@@ -44,6 +45,24 @@ final class DictationTests: XCTestCase {
         }
     }
 
+    /// The last word is said just after the keys go up, once the text of the earlier words is there, and its own text takes
+    /// almost a second.
+    func testAWordSaidAfterLettingGoIsWaitedFor() async throws {
+        let ears = HandFedEars()
+        let dictation = Dictation(ears: ears)
+        try dictation.start()
+        try await Task.sleep(for: .milliseconds(400))
+        ears.onLevel?(0.7)
+        let answer = Task { try await dictation.finish() }
+        try await Task.sleep(for: .milliseconds(10))
+        ears.onHeard?(Heard(text: "Where is the red"))
+        ears.onLevel?(0.7)
+        try await Task.sleep(for: .milliseconds(950))
+        ears.onHeard?(Heard(text: "Where is the red button"))
+        let text = try await answer.value
+        XCTAssertEqual(text, "Where is the red button")
+    }
+
     func testARecognizerWithoutAnyTextIsGivenUpInTime() async throws {
         let script = SpokenScript(voiceEnds: .milliseconds(300), wordLag: .seconds(9), finalLag: .seconds(9))
         let started = ContinuousClock.now
@@ -77,5 +96,40 @@ final class DictationTests: XCTestCase {
         dictation.cancel()
         let result = await waiting.result
         XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError) }
+    }
+}
+
+/// Ears that hear exactly what a test gives them, when it does.
+@MainActor
+private final class HandFedEars: Ears {
+    private(set) var onHeard: (@MainActor (Heard) -> Void)?
+    private(set) var onLevel: MicrophoneFeed.LevelHandler?
+
+    func check() {}
+
+    func recognize(_ onHeard: @escaping @MainActor (Heard) -> Void) -> any Recognition {
+        self.onHeard = onHeard
+        return Silence()
+    }
+
+    func microphone(
+        format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
+        onLevel: @escaping MicrophoneFeed.LevelHandler, onLive: @escaping MicrophoneFeed.LiveHandler
+    ) -> any Microphone {
+        self.onLevel = onLevel
+        return Silence()
+    }
+}
+
+/// Never says anything by itself.
+private final class Silence: Recognition, Microphone {
+    let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
+    func append(_ buffer: AVAudioPCMBuffer) {}
+    func endAudio() {}
+    func cancel() {}
+    func start() {}
+
+    func stop(completion: @escaping @MainActor @Sendable (MicrophoneFeed.Report) -> Void) {
+        DispatchQueue.main.async { completion(MicrophoneFeed.Report(isStopped: true, hasAudio: true)) }
     }
 }
