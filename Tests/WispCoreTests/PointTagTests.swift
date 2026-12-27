@@ -215,14 +215,8 @@ final class PointTagTests: XCTestCase {
 
     // MARK: - Prompt
 
-    func testEveryExampleTagInThePromptIsUnderstood() {
-        let examples = WispPrompt.system.split(separator: "\n").filter { $0.contains("Reply: ") }
-        XCTAssertGreaterThanOrEqual(examples.count, 3)
-        for example in examples {
-            let reply = PointTagParser.parse(String(example))
-            XCTAssertFalse(reply.spoken.contains("["), String(example))
-            XCTAssertEqual(reply.target == nil, example.hasSuffix("[POINT:none]"), String(example))
-        }
-        XCTAssertTrue(examples.contains { PointTagParser.parse(String($0)).target?.screen == 2 })
+    /// Claude points with draw lines now. A tag is still understood, and still taken out of the speech.
+    func testThePromptNoLongerAsksForTags() {
+        XCTAssertFalse(WispPrompt.system.contains("[POINT"))
     }
 }
