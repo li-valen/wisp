@@ -96,7 +96,7 @@ apps' controls are adapted from it, reduced and changed:
 | `WispHands/StopWatcher.swift` | `FreefallClient/InputTap.swift` (starting and keeping the tap) |
 | `WispHands/AppFinder.swift` | `FreefallClient/ApplicationNames.swift` (which names count) |
 | `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
-| `WispCore/DiaryEntry.swift`, `Wisp/DiaryEntryView.swift` | `FreefallApp/HistoryView.swift`, `AppState.swift` (a list of requests with their steps, a log to copy, a typed text only as its length) |
+| `WispCore/DiaryEntry.swift`, `WispCore/TypedText.swift`, `Wisp/DiaryEntryView.swift` | `FreefallApp/HistoryView.swift`, `AppState.swift` (a list of requests with their steps, a log to copy, a typed text only as its length) |
 | `WispCore/DiaryBook.swift` | `FreefallCore/Memory.swift` (the last requests are still known after a restart) |
 
 The head start follows its approach, written anew in Swift:
