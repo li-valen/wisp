@@ -64,9 +64,13 @@ public enum MathText {
 
     private static func mathEnd(_ source: [Character], from start: Int) -> Int? {
         guard start < source.count, !source[start].isWhitespace, source[start] != "$" else { return nil }
-        for index in start..<source.count where source[index] == "$" && source[index - 1] != "\\" {
-            let isFollowedByDigit = index + 1 < source.count && source[index + 1].isNumber
-            return source[index - 1].isWhitespace || isFollowedByDigit ? nil : index
+        var isEscaped = false
+        for index in start..<source.count {
+            if source[index] == "$", !isEscaped {
+                let isFollowedByDigit = index + 1 < source.count && ("0"..."9").contains(source[index + 1])
+                return source[index - 1].isWhitespace || isFollowedByDigit ? nil : index
+            }
+            isEscaped = source[index] == "\\" && !isEscaped
         }
         return source[start...].contains("\\") ? source.count : nil
     }

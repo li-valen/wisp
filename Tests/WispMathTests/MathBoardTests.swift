@@ -91,6 +91,7 @@ final class MathBoardTests: XCTestCase {
     func testThereIsALimitToTheLines() {
         let board = (0..<200).reduce(MathBoard()) { board, _ in board.adding("x") }
         XCTAssertEqual(board.lines.count, MathBoard.maxLines)
+        XCTAssertEqual(MathBoard(title: "", lines: Array(repeating: ("x", ""), count: 200)), board)
     }
 
     // MARK: Focus

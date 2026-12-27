@@ -13,7 +13,7 @@ struct MathPage {
         /// Where the column of notes starts when the formulas are short.
         static let notesStart: CGFloat = 0.58
         /// Less height than this under the last line would look like a mistake.
-        static let smallestRest: CGFloat = 0.22
+        static let smallestRest: CGFloat = 0.3
         /// Above and below a line, in em.
         static let rowPadding: CGFloat = 0.34
         static let largestExtraPadding: CGFloat = 1.6

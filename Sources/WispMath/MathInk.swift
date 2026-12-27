@@ -13,6 +13,7 @@ final class MathInk: @unchecked Sendable {
     /// SwiftUI canvas gets the width of such outlines wrong, and bars that are not type would stay thin.
     private static let offsets = [CGSize.zero] + (0..<8).map { CGSize(width: cos(Double($0) * .pi / 4), height: sin(Double($0) * .pi / 4)) }
     private static let typesetter = NSLock()
+    static func exclusively<T>(_ body: () throws -> T) rethrows -> T { try typesetter.withLock(body) }
     /// Fractions and limits as in TeX. Must be set before anything is typeset.
     private static let conventions: Void = { MTLayoutConventions.current = .tex }()
 
@@ -114,7 +115,7 @@ final class MathInk: @unchecked Sendable {
 
     private static func typeset(_ latex: String, isDisplay: Bool, tint: MathTint) throws -> (Drawer?, MathImage.LayoutInfo, CGFloat) {
         guard MathResources.isAvailable else { throw LaTeXError("the math fonts are missing") }
-        return try typesetter.withLock {
+        return try exclusively {
             _ = conventions
             let color = NSColor(srgbRed: tint.red, green: tint.green, blue: tint.blue, alpha: 1)
             var image = MathImage(latex: latex, fontSize: em, textColor: color, labelMode: isDisplay ? .display : .text, textAlignment: .left)

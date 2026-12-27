@@ -17,6 +17,12 @@ public struct MathTint: Hashable, Sendable {
         self.init(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 
+    /// Any color, or black for a pattern.
+    public init(_ color: CGColor) {
+        let parts = color.converted(to: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(), intent: .defaultIntent, options: nil)?.components ?? [0, 0, 0]
+        self.init(red: Double(parts[0]), green: Double(parts[1]), blue: Double(parts[2]))
+    }
+
     public var cgColor: CGColor { CGColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
 
     func mixed(with other: MathTint, _ part: Double) -> MathTint {

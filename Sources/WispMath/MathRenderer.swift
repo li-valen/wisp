@@ -69,6 +69,8 @@ public struct MathDrawing: Sendable {
         self.weight = weight
     }
 
+    /// The height of a minus sign, from the top. Arrows and brackets center on it.
+    public var axis: CGFloat { baseline - MathComposer.Metrics.axis * em }
     public var ascent: CGFloat { baseline }
     public var descent: CGFloat { size.height - baseline }
 

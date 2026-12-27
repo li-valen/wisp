@@ -99,6 +99,11 @@ final class MathRendererTests: XCTestCase {
         }
     }
 
+    func testTheAxisGoesThroughAMinusSign() throws {
+        let minus = MathRenderer.drawing("-", size: 200, color: ink)
+        XCTAssertEqual(try XCTUnwrap(Pixels.ink(of: minus)).midY, minus.axis, accuracy: 3)
+    }
+
     func testTheRelationIsWhereLinesCanMeet() throws {
         let drawing = MathRenderer.drawing("Tv = 0", size: 40, color: ink)
         let lead = MathRenderer.drawing("Tv", size: 40, color: ink)
@@ -133,6 +138,11 @@ final class MathRendererTests: XCTestCase {
             drawing.draw(in: context, at: .zero)
             XCTAssertEqual(context.ctm, before)
         }
+    }
+
+    func testTintsComeFromAnyColor() {
+        XCTAssertEqual(MathTint(MathTint(0xFF6B4A).cgColor), MathTint(0xFF6B4A))
+        XCTAssertEqual(MathTint(CGColor(gray: 1, alpha: 1)).red, 1, accuracy: 0.01)
     }
 
     // MARK: Broken input

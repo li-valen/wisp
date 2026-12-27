@@ -133,10 +133,13 @@ enum MathVocabulary {
         case ":": return .relation(.weak)
         case _ where character.isASCII: return .other
         default:
-            guard let name = MTMathAtomFactory.textToLatexSymbolName[String(character)] else { return .other }
+            guard let name = names[String(character)] else { return .other }
             return kind(of: "\\" + name)
         }
     }
+
+    /// SwiftMath builds this on first use without protection, so it is read once, while nothing else runs in SwiftMath.
+    private static let names = MathInk.exclusively { MTMathAtomFactory.textToLatexSymbolName }
 
     private static func sizedDelimiter(_ name: String) -> String? {
         let command = String(name.prefix { $0.isLetter })

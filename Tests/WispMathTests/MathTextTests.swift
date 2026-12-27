@@ -18,6 +18,9 @@ final class MathTextTests: XCTestCase {
         XCTAssertEqual(MathText.runs(in: #"\(x\) and $$y$$"#), [.math("x"), .words(" and "), .math("y")])
         XCTAssertEqual(MathText.runs(in: #"cut off $\lambda"#), [.words("cut off "), .math(#"\lambda"#)], "a label may have been cut")
         XCTAssertEqual(MathText.runs(in: "$$"), [.words("$$")])
+        XCTAssertEqual(MathText.runs(in: "$a$$b$"), [.math("a"), .math("b")])
+        XCTAssertEqual(MathText.runs(in: #"$a \\$"#), [.math(#"a \\"#)], "a line break is not an escape")
+        for money in ["$5-$10", "US$5 vs CA$7", "$ x $", "a $ b"] { XCTAssertEqual(MathText.runs(in: money), [.words(money)]) }
         XCTAssertFalse(MathText.hasMath("plain"))
         XCTAssertTrue(MathText.hasMath("$x$"))
     }
