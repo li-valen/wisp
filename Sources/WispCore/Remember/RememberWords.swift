@@ -32,11 +32,11 @@ public enum RememberWords {
     }()
 
     public static func wish(in sentence: String, apps: AppNames) -> RememberWish? {
-        let (said, isRequest) = opened(SaidWords(sentence))
+        let said = opened(SaidWords(sentence))
         guard let first = said.words.first?.small, beginnings.contains(first) else { return nil }
         if let wish = fixed[said.line] { return wish }
-        // "Can you remember that I use Arc?" is a wish, and every other question is one.
-        guard !sentence.dropLast(isRequest && sentence.hasSuffix("?") ? 1 : 0).contains("?") else { return nil }
+        // At the very end it says nothing: the recognizer puts it behind whatever was said with a rising voice.
+        guard !sentence.dropLast().contains("?") else { return nil }
         if let rest = said.after(["forget"]) { return forgetting(rest) }
         return RememberedClause(said, apps: apps)?.wish
     }
@@ -65,18 +65,18 @@ public enum RememberWords {
     ]
     private static let closers: Set<String> = ["please", "thanks", "wisp", "okay", "ok"]
 
-    /// The sentence itself, and whether it was put as a request: "could you ...".
-    private static func opened(_ said: SaidWords) -> (said: SaidWords, isRequest: Bool) {
-        var (said, isRequest) = (said, false)
+    /// The sentence without what is only polite.
+    private static func opened(_ said: SaidWords) -> SaidWords {
+        var said = said
         while true {
             if let first = said.words.first?.small, openers.contains(first) {
                 said = said.dropFirst(1)
             } else if let asking = askings.first(where: said.starts(with:)) {
-                (said, isRequest) = (said.dropFirst(asking.count), true)
+                said = said.dropFirst(asking.count)
             } else { break }
         }
         while let last = said.words.last?.small, closers.contains(last) { said = said.dropLast(1) }
-        return (said, isRequest)
+        return said
     }
 
     // MARK: - While somebody still talks
@@ -84,7 +84,7 @@ public enum RememberWords {
     /// Whether a sentence that is still being said is a wish, or can become one with more words. Nearly every other question has to be a no
     /// from its fourth word on, because Claude is asked that early.
     public static func mayBecomeWish(_ soFar: String) -> Bool {
-        let said = opened(SaidWords(soFar)).said
+        let said = opened(SaidWords(soFar))
         guard let first = said.words.first?.small else { return true }
         let line = said.line
         if askings.contains(where: { $0.joined(separator: " ").hasPrefix(line) }) { return true }
@@ -101,7 +101,7 @@ public enum RememberWords {
 
     /// Whether a question for Claude also asks to remember or forget something for good. Wisp then has not done it, and Claude has to know.
     public static func asksForMemory(_ sentence: String) -> Bool {
-        let said = opened(SaidWords(sentence)).said
+        let said = opened(SaidWords(sentence))
         if said.starts(with: ["from", "now", "on"]) { return true }
         if let next = said.after(["forget"])?.words.first?.small {
             return ["that", "everything", "all"].contains(next) || RememberedClause.firstPerson.contains(next)

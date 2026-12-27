@@ -24,6 +24,7 @@ final class RememberWordsTests: XCTestCase {
         assertKept("Remember that I use Arc", "I use Arc")
         assertKept("Hey Wisp, please remember that I use Arc, not Chrome.", "I use Arc, not Chrome")
         assertKept("Can you remember that I'm left-handed?", "I'm left-handed")
+        assertKept("Remember that I use Arc?", "I use Arc")
         assertKept("Remember I\u{2019}m allergic to nuts", "I\u{2019}m allergic to nuts")
         assertKept("Remember: I use metric units.", "I use metric units")
         assertKept("remember that my thesis is about elliptic curves", "My thesis is about elliptic curves")
