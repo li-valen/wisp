@@ -45,8 +45,10 @@ class WatchedTaskCase: XCTestCase {
         let hold = try await finish(Task { try await live.begin() }, on: mac)
         let begin = clock.now
         try await pass(on: mac) { self.clock.now >= begin + watched }
-        let frames = try await finish(Task { [clock] in try await live.look(seenAfter: clock.now) }, on: mac)
-        let pictures = try await live.open(with: frames, pointer: Self.pointer, memory: .kept)
+        let look = try await finish(Task { [clock] in
+            try await live.look(seenAfter: clock.now, pointer: Self.pointer)
+        }, on: mac)
+        await live.open(with: look, memory: .kept)
         let tools = live.tools
         let loop = HandsLoop(
             brain: live.brain(claude), pictures: CountedPictures(pictures: live.gate, work: work),
@@ -54,7 +56,7 @@ class WatchedTaskCase: XCTestCase {
             settling: isSettledByEventsAlone ? MadeUpEvents(mac: mac, clock: clock) : tools.settling, watcher: tools.watcher,
             stage: stage, poster: tools.poster, settings: HandsSettings(), mark: .plain
         )
-        let task = Task { try await loop.run("Do it", pictures: pictures) }
+        let task = Task { try await loop.run("Do it", pictures: look.pictures) }
         let result = await Task { try await self.finish(task, on: mac) }.result
         await live.end(hold)
         XCTAssertEqual(mac.capture.capturing.count, 0, "nothing is captured once the question is over")

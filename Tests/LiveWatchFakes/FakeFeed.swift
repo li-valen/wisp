@@ -67,6 +67,9 @@ public final class FakeFeed: LiveFeed, @unchecked Sendable {
         }
     }
 
+    /// Of the newest picture.
+    public var lastSerial: Int? { lock.withLock { frames.values.map(\.serial).max() } }
+
     public var holdCount: Int { lock.withLock { holds.count } }
 
     // MARK: - LiveFeed

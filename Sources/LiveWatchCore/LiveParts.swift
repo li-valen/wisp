@@ -9,6 +9,8 @@ public final class LiveParts {
     public let tools: HandsTools
     /// The pictures between two turns.
     public let gate: SendGate
+    /// The parts that Claude can name in the reply that is being written. See `SendGate.origins`.
+    public private(set) var origins: [Int: PartOrigin] = [:]
     private let feed: any LiveFeed
     private let changes: ChangeWatch
     private let listing: TrackedListing
@@ -34,7 +36,9 @@ public final class LiveParts {
 
     /// Claude, with every picture passing the gate on its way out. The loop has to have this one and not `brain` itself, or no
     /// picture counts as seen and a part looks like a whole screen.
-    public func brain(_ brain: any HandsBrain) -> any HandsBrain { GatedBrain(brain: brain, gate: gate) }
+    public func brain(_ brain: any HandsBrain) -> any HandsBrain {
+        GatedBrain(brain: brain, gate: gate) { [weak self] in self?.origins = $0 }
+    }
 
     // MARK: - One question
 
@@ -47,20 +51,25 @@ public final class LiveParts {
         return hold
     }
 
-    /// Every display as it is at that moment or later, the main one first. For the first turn, and for a head start as often as
-    /// it likes. One that is unplugged just then is left out.
-    public func look(seenAfter moment: ContinuousClock.Instant) async throws -> [LiveFrame] {
+    /// Every screen as it is at that moment or later. For the first turn, and for a head start as often as it likes. A display
+    /// that is unplugged just then is left out.
+    public func look(seenAfter moment: ContinuousClock.Instant, pointer: CGPoint) async throws -> FirstLook {
+        try await Self.look(at: feed, seenAfter: moment, pointer: pointer)
+    }
+
+    private nonisolated static func look(
+        at feed: any LiveFrames, seenAfter moment: ContinuousClock.Instant, pointer: CGPoint
+    ) async throws -> FirstLook {
         let displays = feed.displays
         guard !displays.isEmpty else { throw LiveFeedError.off }
-        let frames = try await withThrowingTaskGroup(of: (Int, LiveFrame?).self) { [feed] group in
+        let frames = try await withThrowingTaskGroup(of: (Int, LiveFrame?).self) { group in
             for (index, display) in displays.enumerated() {
-                group.addTask { (index, try await Self.frame(of: display.id, seenAfter: moment, from: feed)) }
+                group.addTask { (index, try await frame(of: display.id, seenAfter: moment, from: feed)) }
             }
             let found = try await group.reduce(into: [Int: LiveFrame]()) { $0[$1.0] = $1.1 }
             return displays.indices.compactMap { found[$0] }
         }
-        guard !frames.isEmpty else { throw LiveFeedError.noSuchDisplay }
-        return frames
+        return try FirstLook(frames, pointer: pointer)
     }
 
     private nonisolated static func frame(
@@ -69,18 +78,10 @@ public final class LiveParts {
         do { return try await feed.frame(of: display, seenAfter: moment) } catch LiveFeedError.noSuchDisplay { return nil }
     }
 
-    /// The question is asked about these frames: the pictures for its first turn, numbered from the pointer's screen on.
-    public func open(
-        with frames: [LiveFrame], pointer: CGPoint, memory: PictureMemory
-    ) async throws -> [HandsPicture] {
-        let pictures = try await Self.pictures(of: frames, pointer: pointer)
-        await gate.begin(with: frames, pointer: pointer, memory: memory)
-        return pictures
-    }
-
-    /// Not on the main thread, because a JPEG takes a few milliseconds.
-    private nonisolated static func pictures(of frames: [LiveFrame], pointer: CGPoint) async throws -> [HandsPicture] {
-        try SendGate.pictures(of: frames, pointer: pointer)
+    /// The question is asked about this look, over a connection with that memory.
+    public func open(with look: FirstLook, memory: PictureMemory) async {
+        origins = [:]
+        await gate.begin(with: look, memory: memory)
     }
 
     /// The question is over, however it went. After the last one nothing is captured any more, and no picture is kept.
@@ -97,9 +98,11 @@ public final class LiveParts {
 private struct GatedBrain: HandsBrain {
     let brain: any HandsBrain
     let gate: SendGate
+    let onParts: @MainActor @Sendable ([Int: PartOrigin]) -> Void
 
     func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
         let pictures = await gate.send(turn.look.pictures)
+        await onParts(gate.origins)
         return try await brain.reply(to: HandsTurn(
             number: turn.number, request: turn.request,
             look: ScreenLook(pictures: pictures, screens: turn.look.screens, list: turn.look.list),

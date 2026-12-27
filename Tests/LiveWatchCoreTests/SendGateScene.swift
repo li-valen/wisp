@@ -3,6 +3,7 @@ import Foundation
 import LiveWatchCore
 import LiveWatchFakes
 import WispHandsCore
+import XCTest
 
 /// What the tests of SendGate share, under one name so that nothing clashes with the tests of the other parts.
 enum SendGateScene {
@@ -85,6 +86,11 @@ enum SendGateScene {
 }
 
 extension SendGate {
+    /// A new task that begins with these.
+    func begin(with frames: [LiveFrame], pointer: CGPoint, memory: PictureMemory? = nil) {
+        do { begin(with: try FirstLook(frames, pointer: pointer), memory: memory) } catch { XCTFail("\(error)") }
+    }
+
     /// One turn: takes the pictures, and returns what Claude gets.
     func turn(of screen: Int?) async throws -> [HandsPicture] {
         send(try await pictures(of: screen))

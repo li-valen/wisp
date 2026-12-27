@@ -25,9 +25,9 @@ final class LivePartsTests: XCTestCase {
         let live = parts()
         let frame = feed.show(blank, on: display, at: clock.now)
         let first = try await live.begin()
-        _ = try await live.open(with: [frame], pointer: .zero, memory: .kept)
+        await live.open(with: try FirstLook([frame], pointer: .zero), memory: .kept)
         let second = try await live.begin()
-        _ = try await live.open(with: [frame], pointer: .zero, memory: .kept)
+        await live.open(with: try FirstLook([frame], pointer: .zero), memory: .kept)
         await live.end(first)
         await live.end(first)
         XCTAssertEqual(feed.holdCount, 1)
@@ -56,13 +56,11 @@ final class LivePartsTests: XCTestCase {
         feed.connect([display, second, third])
         let live = parts()
         for screen in [third, second, display] { feed.show(blank, on: screen, at: clock.now) }
-        let all = try await live.look(seenAfter: clock.now)
-        XCTAssertEqual(all.map(\.display), [display, second, third])
-        let pictures = try await live.open(with: all, pointer: CGPoint(x: 2000, y: 10), memory: .kept)
-        XCTAssertEqual(pictures.map(\.screen), [second.numbered(1), display.numbered(2), third.numbered(3)])
+        let all = try await live.look(seenAfter: clock.now, pointer: CGPoint(x: 2000, y: 10))
+        XCTAssertEqual(all.pictures.map(\.screen), [second.numbered(1), display.numbered(2), third.numbered(3)])
         feed.connect([])
         do {
-            _ = try await live.look(seenAfter: clock.now)
+            _ = try await live.look(seenAfter: clock.now, pointer: .zero)
             XCTFail("nothing is there")
         } catch {
             XCTAssertEqual(error as? LiveFeedError, .off)
@@ -72,13 +70,14 @@ final class LivePartsTests: XCTestCase {
     func testClaudeGetsAPartUnderItsOwnNumber() async throws {
         let live = parts()
         let frame = feed.show(blank, on: display, at: clock.now)
-        let pictures = try await live.open(with: [frame], pointer: .zero, memory: .kept)
+        let first = try FirstLook([frame], pointer: .zero)
+        await live.open(with: first, memory: .kept)
         feed.show(blank.painting(PixelRect(x: 300, y: 200, width: 20, height: 20), shade: 0), on: display, at: clock.now)
         let claude = NotingBrain()
         let brain = live.brain(claude)
         for number in 1...2 {
             // The next look is taken after the turn before it went out, as the hands and the head start do.
-            let pictures = number == 1 ? pictures : try await live.gate.pictures(of: 1)
+            let pictures = number == 1 ? first.pictures : try await live.gate.pictures(of: 1)
             XCTAssertEqual(pictures.map(\.screen), [display.numbered(1)], "the hands know no other screen")
             let look = ScreenLook(
                 pictures: pictures, screens: [display.numbered(1)], list: ElementList(app: nil, elements: [], isCut: true)
@@ -88,6 +87,7 @@ final class LivePartsTests: XCTestCase {
                 earlier: [TurnRecord(message: "a", reply: "b")]
             ))
         }
+        XCTAssertEqual(live.origins.keys.sorted(), [2], "what it draws in the part belongs on screen 1")
         let turns = await claude.turns
         XCTAssertEqual(turns.map { $0.look.pictures.map(\.screen.number) }, [[1], [2]])
         XCTAssertEqual(turns.map(\.number), [1, 2])

@@ -3,11 +3,11 @@ import WispHandsCore
 /// Waits until the screen has reacted: by the events, as HANDS.md does, and then by the pictures for what sends no events.
 /// Never longer than `HandsTiming` allows, and with the feed off no longer than the events.
 public actor LiveSettler: ScreenSettling {
-    private let events: any ScreenSettling
-    private let changes: any ChangeWatching
+    let events: any ScreenSettling
+    let changes: any ChangeWatching
     private let clock: any WatchClock
     /// When the last step was carried out.
-    private var step: ContinuousClock.Instant
+    private(set) var step: ContinuousClock.Instant
 
     public init(events: any ScreenSettling, changes: any ChangeWatching, clock: any WatchClock = SystemWatchClock()) {
         self.events = events

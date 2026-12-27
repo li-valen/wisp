@@ -49,6 +49,8 @@ final class SendGateTests: XCTestCase {
         XCTAssertEqual(pictures.map(\.label), ["Screen 2 (s2), only the part of screen 1 that changed"])
         XCTAssertEqual(pictures.map { Drawn($0) }, [Drawn(serial: 2, part: part, pointer: "10,20")])
 
+        let origins = await gate.origins
+        XCTAssertEqual(origins, [2: PartOrigin(screen: 1, x: 260, y: 160)])
         let known = await gate.picture(number: 2)
         XCTAssertEqual(known?.part, part)
         XCTAssertEqual(known?.display, display.id)
@@ -206,7 +208,7 @@ final class SendGateTests: XCTestCase {
     func testAllScreensWithThePointersFirst() throws {
         let displays = [display, SendGateScene.large(id: 2, x: -1920), SendGateScene.large(id: 3, y: -1200)]
         let frames = displays.map { LiveFrame.madeUp(blank, on: $0, serial: Int($0.id), at: clock.now) }
-        let pictures = try SendGate.pictures(of: frames, pointer: CGPoint(x: 6, y: -0.5))
+        let pictures = try FirstLook(frames, pointer: CGPoint(x: 6, y: -0.5)).pictures
         XCTAssertEqual(pictures.map(\.screen), [displays[2].numbered(1), displays[0].numbered(2), displays[1].numbered(3)])
         XCTAssertEqual(
             pictures.map(\.label), ["Screen 1 of 3, with the mouse pointer on it", "Screen 2 of 3", "Screen 3 of 3"]
@@ -218,9 +220,9 @@ final class SendGateTests: XCTestCase {
     func testAPointerOnNoScreenChangesNoOrder() throws {
         let displays = [display, SendGateScene.large(id: 2, x: 1920)]
         let frames = displays.map { LiveFrame.madeUp(blank, on: $0, at: clock.now) }
-        let pictures = try SendGate.pictures(of: frames, pointer: CGPoint(x: -5, y: 0))
+        let pictures = try FirstLook(frames, pointer: CGPoint(x: -5, y: 0)).pictures
         XCTAssertEqual(pictures.map(\.label), ["Screen 1 of 2", "Screen 2 of 2"])
-        XCTAssertThrowsError(try SendGate.pictures(of: [], pointer: .zero)) {
+        XCTAssertThrowsError(try FirstLook([], pointer: .zero)) {
             XCTAssertEqual($0 as? LiveFeedError, .noSuchDisplay)
         }
     }
@@ -234,7 +236,7 @@ final class SendGateTests: XCTestCase {
 
         let frames = [display, second].map { feed.show(blank, on: $0, at: clock.now) }
         let pointer = CGPoint(x: 2000, y: 10)
-        let sent = try SendGate.pictures(of: frames, pointer: pointer)
+        let sent = try FirstLook(frames, pointer: pointer).pictures
         await gate.begin(with: frames, pointer: pointer)
         for picture in sent {
             let known = await gate.picture(number: picture.screen.number)
@@ -245,6 +247,18 @@ final class SendGateTests: XCTestCase {
         feed.show(blank.painting(dot(90, 90), shade: 0), on: second, at: clock.now)
         let next = try await gate.turn(of: 1)
         XCTAssertEqual(next.map(\.screen.number), [3], "numbers start again")
+    }
+
+    func testTwoLooksAreAlikeWhenNothingButThePointerMoved() throws {
+        let second = SendGateScene.large(id: 2, x: 1920)
+        let look = { [clock, display] (gray: GrayImage, pointer: CGPoint) in
+            try FirstLook([display, second].map { .madeUp(gray, on: $0, at: clock.now) }, pointer: pointer)
+        }
+        let first = try look(blank, .zero)
+        XCTAssertTrue(first.looksLike(try look(blank, CGPoint(x: 900, y: 9))))
+        XCTAssertFalse(first.looksLike(try look(blank.painting(dot(300, 200), shade: 0), .zero)))
+        XCTAssertFalse(first.looksLike(try look(blank, CGPoint(x: 2000, y: 9))), "number 1 is another screen")
+        XCTAssertFalse(first.looksLike(try FirstLook([.madeUp(blank, on: display, at: clock.now)], pointer: .zero)))
     }
 
     // MARK: - What Claude never got

@@ -46,6 +46,12 @@ struct SentRecord: Sendable {
         return display(of: number).flatMap { numbers[$0] == number ? wholes[$0]?.picture : nil }
     }
 
+    var origins: [Int: PartOrigin] {
+        parts.compactMapValues { part in
+            numbers[part.display].map { PartOrigin(screen: $0, x: part.part.x, y: part.part.y) }
+        }
+    }
+
     // MARK: - Numbers
 
     /// Gives the ones that are new the next numbers.

@@ -122,7 +122,7 @@ final class SendGateMappingTests: XCTestCase {
             let spot = PicturePixel(x: 123, y: 87, screen: 1)
             let place = try XCTUnwrap(display.numbered(1).point(of: spot))
             let gray = GrayImage.plain(width: display.pixelWidth, height: display.pixelHeight)
-            let pictures = try SendGate.pictures(of: [.madeUp(gray, on: display, at: clock.now)], pointer: place)
+            let pictures = try FirstLook([.madeUp(gray, on: display, at: clock.now)], pointer: place).pictures
             XCTAssertEqual(pictures.compactMap { SendGateScene.DrawnPart($0) }.map(\.pointer), ["123,87"])
         }
     }

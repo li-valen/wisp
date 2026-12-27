@@ -20,6 +20,18 @@ public struct SentPicture: Sendable {
     }
 }
 
+/// Where a part of a screen begins on it: add this to the pixels of the part.
+public struct PartOrigin: Equatable, Sendable {
+    /// The number of the whole screen.
+    public let screen: Int
+    public let x: Int
+    public let y: Int
+
+    public init(screen: Int, x: Int, y: Int) {
+        (self.screen, self.x, self.y) = (screen, x, y)
+    }
+}
+
 /// What Claude has seen in this task.
 public protocol SentPictures: Sendable {
     /// The picture that a pixel with this screen number means. Nil if Claude never got one.

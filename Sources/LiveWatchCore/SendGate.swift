@@ -60,24 +60,17 @@ public actor SendGate: PictureTaking, SentPictures {
 
     // MARK: - The task
 
-    /// Whole pictures for the first turn, the screen with the pointer first and as number 1. Remembers nothing.
-    public static func pictures(of frames: [LiveFrame], pointer: CGPoint) throws -> [HandsPicture] {
-        guard !frames.isEmpty else { throw LiveFeedError.noSuchDisplay }
-        return try developed(pointerFirst(frames, pointer, \.display).enumerated().map { index, frame in
-            whole(frame, number: index + 1, of: frames.count, pointer: pointer)
-        })
-    }
-
-    /// A new task: Claude has exactly what `pictures(of:pointer:)` makes of these. `memory` is that of the connection that is
-    /// on now; without it, it stays what it was.
-    public func begin(with frames: [LiveFrame], pointer: CGPoint, memory: PictureMemory? = nil) {
+    /// A new task: Claude gets the pictures of this look first. `memory` is that of the connection that is on now; without it,
+    /// it stays what it was.
+    public func begin(with look: FirstLook, memory: PictureMemory? = nil) {
         forget()
         self.memory = memory ?? self.memory
-        let shown = Self.pointerFirst(frames, pointer, \.display).enumerated().map { index, frame in
-            Self.content(of: frame, number: index + 1)
-        }
-        record = SentRecord().numbering(shown.map(\.display)).having(shown, numbers: shown.map(\.screen.number))
+        record = SentRecord().numbering(look.shown.map(\.display))
+            .having(look.shown, numbers: look.shown.map(\.screen.number))
     }
+
+    /// The parts that Claude has, by number, and where each lies on its screen. For what draws on the screen.
+    public var origins: [Int: PartOrigin] { record.origins }
 
     /// Claude gets exactly these now. Returns them as Claude has to know them, each part with its own number and size. Every
     /// turn has to go through here right before it goes out, and the look for the next one is only taken after that.
@@ -161,6 +154,14 @@ public actor SendGate: PictureTaking, SentPictures {
             }
             return displays.compactMap { found[$0] }
         }
+    }
+
+    /// Whole pictures, the screen with the pointer first and as number 1. Remembers nothing.
+    static func first(of frames: [LiveFrame], pointer: CGPoint) throws -> (pictures: [HandsPicture], shown: [SentPicture]) {
+        let orders = pointerFirst(frames, pointer, \.display).enumerated().map { index, frame in
+            whole(frame, number: index + 1, of: frames.count, pointer: pointer)
+        }
+        return (try developed(orders), orders.compactMap(\.content))
     }
 
     // MARK: - What to send
