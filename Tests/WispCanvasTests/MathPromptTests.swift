@@ -1,13 +1,13 @@
-import WispCanvas
+@testable import WispCanvas
 import XCTest
 
-final class CanvasPromptTests: XCTestCase {
-    /// About 1,500 tokens. The prompt goes out with every request, so growth has to be a decision.
-    private static let maxLength = 6_000
+final class MathPromptTests: XCTestCase {
+    /// What math adds, about 900 tokens. The prompt goes out with every request, so growth has to be a decision.
+    private static let maxLength = 3_600
     private static let symbols = CharacterSet(charactersIn: "\\$^_={}@*#`")
 
     private var examples: [String] {
-        let all = CanvasPrompt.instructions.components(separatedBy: "# Examples\n").last ?? ""
+        let all = MathPrompt.instructions.components(separatedBy: "# Examples\n").last ?? ""
         return all.components(separatedBy: "User: ").filter { !$0.isEmpty }
     }
 
@@ -22,11 +22,21 @@ final class CanvasPromptTests: XCTestCase {
                      "dot", "col", "item", "focus", "clear", "math", "obj", "map", "commute"].map { "@\($0)" }
         let kinds = BoardKind.allCases.map(\.rawValue) + MathBoardKind.allCases.map(\.rawValue) + NodeKind.allCases.map(\.rawValue)
             + MapKind.allCases.map(\.rawValue) + LabelSide.allCases.map(\.rawValue) + ["bend"]
-        for word in names + kinds { XCTAssertTrue(CanvasPrompt.instructions.contains(word), word) }
+        for word in names + kinds { XCTAssertTrue(MathPrompt.instructions.contains(word), word) }
     }
 
     func testStaysShort() {
-        XCTAssertLessThan(CanvasPrompt.instructions.count, Self.maxLength)
+        XCTAssertLessThan(MathPrompt.instructions.count - CanvasPrompt.instructions.count, Self.maxLength)
+    }
+
+    /// The engine's part may change, and all of it has to come along, in its place.
+    func testKeepsAllOfTheEnginesPrompt() throws {
+        for line in CanvasPrompt.instructions.components(separatedBy: "\n") { XCTAssertTrue(MathPrompt.instructions.contains(line), line) }
+        let rules = try XCTUnwrap(MathPrompt.instructions.range(of: "## Math"))
+        let examples = try XCTUnwrap(MathPrompt.instructions.range(of: "# Examples\n"))
+        XCTAssertLessThan(rules.lowerBound, examples.lowerBound)
+        XCTAssertEqual(MathPrompt.instructions.components(separatedBy: "# Examples\n").count, 2)
+        XCTAssertTrue(MathPrompt.woven(into: "Just draw.").hasSuffix(MathPrompt.examples), "a prompt without examples gets some")
     }
 
     func testShowsThreeMathExamplesIncludingAHint() {

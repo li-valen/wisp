@@ -61,16 +61,11 @@ final class DrawParserTests: XCTestCase {
 
     // MARK: Strings
 
-    func testOnlyAQuoteCanBeEscaped() {
+    func testReadsEscapes() {
         XCTAssertEqual(draw(#"@item "say \"hi\"""#), .item(text: #"say "hi""#))
-        XCTAssertEqual(draw(#"@item "one\ntwo""#), .item(text: #"one\ntwo"#))
+        XCTAssertEqual(draw(#"@item "a\\""#), .item(text: #"a\"#))
+        XCTAssertEqual(draw(#"@item "one\ntwo""#), .item(text: "one two"))
         XCTAssertEqual(draw(#"@item "50\% \d""#), .item(text: #"50\% \d"#))
-    }
-
-    func testADoubleBackslashIsALineBreakAndDoesNotEscapeAQuote() {
-        XCTAssertEqual(draw(#"@item "a\\""#), .item(text: #"a\\"#))
-        XCTAssertEqual(draw(#"@item "a\\\"b""#), .item(text: #"a\\"b"#))
-        XCTAssertEqual(math(#"@math "a \\" "note""#), .math(latex: #"a \\"#, note: "note"))
     }
 
     func testKeepsUnicodeLabelsAndIDs() {
@@ -245,6 +240,22 @@ final class DrawParserTests: XCTestCase {
         }
     }
 
+    // MARK: Prompt
+
+    func testEveryPromptExampleLineDraws() throws {
+        let examples = try XCTUnwrap(CanvasPrompt.instructions.components(separatedBy: "# Examples").last)
+        let lines = examples.components(separatedBy: "\n").filter { $0.hasPrefix("@") }
+        XCTAssertGreaterThan(lines.count, 10)
+        for line in lines { XCTAssertNotNil(draw(line), line) }
+    }
+
+    func testPromptNamesEveryCommandAndKind() {
+        let names = ["point", "circle", "box", "arrow", "underline", "step", "board", "node", "edge", "group", "bar",
+                     "dot", "col", "item", "focus", "clear"].map { "@\($0)" }
+        let kinds = BoardKind.allCases.map(\.rawValue) + NodeKind.allCases.map(\.rawValue)
+        for word in names + kinds { XCTAssertTrue(CanvasPrompt.instructions.contains(word), word) }
+    }
+
     // MARK: Speed
 
     func testALongReplyParsesFarFasterThanItStreams() {
@@ -254,6 +265,8 @@ final class DrawParserTests: XCTestCase {
         XCTAssertLessThan(elapsed / chunks.count, .microseconds(50))
     }
 }
+
+// MARK: - Helpers
 
 private extension DrawParserTests {
     static let sample = """
@@ -282,4 +295,82 @@ private extension DrawParserTests {
     @clear
     @underline 5 6 70 "End"
     """
+
+    func pieces(_ text: String) -> [Piece] {
+        var splitter = StreamSplitter()
+        return splitter.feed(text) + splitter.finish()
+    }
+
+    /// The command of a single line, or nil when it is dropped.
+    func draw(_ line: String) -> DrawCommand? {
+        guard case let .draw(command)? = pieces(line).first else { return nil }
+        return command
+    }
+
+    func draws(_ lines: [String]) -> [DrawCommand] {
+        pieces(lines.joined(separator: "\n")).compactMap { piece in
+            guard case let .draw(command) = piece else { return nil }
+            return command
+        }
+    }
+
+    func scalars(_ command: DrawCommand?) -> [[Unicode.Scalar]] {
+        guard case let .item(text)? = command else { return [] }
+        return [Array(text.unicodeScalars)]
+    }
+
+    func text(_ scalars: ArraySlice<Unicode.Scalar>) -> String {
+        String(String.UnicodeScalarView(scalars))
+    }
+
+    /// Feeds the chunks and joins neighbouring speech, whose cuts depend on the chunks. Compares speech by scalar.
+    func joined(_ chunks: [String]) -> [JoinedPiece] {
+        var splitter = StreamSplitter()
+        let all = chunks.flatMap { splitter.feed($0) } + splitter.finish()
+        return all.reduce(into: []) { result, piece in
+            switch piece {
+            case let .draw(command):
+                result.append(.draw(command))
+            case let .speech(text):
+                XCTAssertFalse(text.isEmpty)
+                guard case let .speech(before)? = result.last else { return result.append(.speech(Array(text.utf8))) }
+                result[result.count - 1] = .speech(before + text.utf8)
+            }
+        }
+    }
+
+    func spoken(_ pieces: [JoinedPiece]) -> [UInt8] {
+        pieces.flatMap { piece -> [UInt8] in
+            guard case let .speech(bytes) = piece else { return [] }
+            return bytes
+        }
+    }
+
+    /// The input without its draw lines, worked out the slow way.
+    func expectedSpeech(_ text: String) -> [UInt8] {
+        let lines = Array(text.utf8).split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
+        let isDraw = lines.map { $0.first { ![9, 13, 32].contains($0) } == UInt8(ascii: "@") }
+        return lines.indices.filter { !isDraw[$0] }.flatMap { index in
+            Array(lines[index]) + (index < lines.count - 1 ? [UInt8(ascii: "\n")] : [])
+        }
+    }
+}
+
+private enum JoinedPiece: Equatable {
+    case speech([UInt8])
+    case draw(DrawCommand)
+
+    var isDraw: Bool {
+        guard case .draw = self else { return false }
+        return true
+    }
+}
+
+private struct ParserTestRandom: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return state ^ (state >> 29)
+    }
 }

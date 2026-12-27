@@ -2,8 +2,8 @@ import WispCanvas
 import XCTest
 
 extension XCTestCase {
-    func pieces(_ text: String) -> [Piece] {
-        var splitter = StreamSplitter()
+    func pieces(_ text: String) -> [ReplyPiece] {
+        var splitter = ReplySplitter()
         return splitter.feed(text) + splitter.finish()
     }
 
@@ -46,8 +46,8 @@ extension XCTestCase {
     }
 
     /// Feeds the chunks and joins neighbouring speech, whose cuts depend on the chunks. Compares speech by scalar.
-    func joined(_ chunks: [String]) -> [JoinedPiece] {
-        var splitter = StreamSplitter()
+    func joined(_ chunks: [String]) -> [JoinedReply] {
+        var splitter = ReplySplitter()
         let all = chunks.flatMap { splitter.feed($0) } + splitter.finish()
         return all.reduce(into: []) { result, piece in
             switch piece {
@@ -63,7 +63,7 @@ extension XCTestCase {
         }
     }
 
-    func spoken(_ pieces: [JoinedPiece]) -> [UInt8] {
+    func spoken(_ pieces: [JoinedReply]) -> [UInt8] {
         pieces.flatMap { piece -> [UInt8] in
             guard case let .speech(bytes) = piece else { return [] }
             return bytes
@@ -80,7 +80,7 @@ extension XCTestCase {
     }
 }
 
-enum JoinedPiece: Equatable {
+enum JoinedReply: Equatable {
     case speech([UInt8])
     case draw(DrawCommand)
     case math(MathCommand)

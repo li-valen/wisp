@@ -217,7 +217,7 @@ struct DiagramFixture: Sendable {
 
 extension MathBoard {
     init(stream: String) {
-        var splitter = StreamSplitter()
+        var splitter = ReplySplitter()
         self = (splitter.feed(stream) + splitter.finish()).reduce(LiveBoard()) { $0.applying($1) }.math
     }
 }

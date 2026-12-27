@@ -33,7 +33,7 @@ struct NotesPage: View {
     ]
 
     private static func commands(_ stream: String) -> [DrawCommand] {
-        var splitter = StreamSplitter()
+        var splitter = ReplySplitter()
         return (splitter.feed(stream) + splitter.finish()).compactMap { piece in
             if case let .draw(command) = piece { return command }
             return nil

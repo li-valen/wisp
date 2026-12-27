@@ -56,17 +56,29 @@ final class InlineMathTests: XCTestCase {
 
     // MARK: Cutting labels
 
-    func testKeepsALabelWhoseFormulasMakeItLong() {
-        let label = "Is $" + String(repeating: "x", count: CanvasLimits.labelLength) + "$ zero?"
-        XCTAssertEqual(draw("@item \"\(label)\""), .item(text: label))
+    func testKeepsANoteWhoseFormulasMakeItLong() {
+        let note = "Is $" + String(repeating: "x", count: CanvasLimits.labelLength) + "$ zero?"
+        XCTAssertEqual(math("@math \"y\" \"\(note)\""), .math(latex: "y", note: note))
     }
 
+    /// The engine cuts its labels wherever they get too long, so a long one with math is cut before it gets there.
     func testNeverCutsAFormulaInHalf() {
-        let words = String(repeating: "a", count: MathLimits.symbolLength - 10)
-        let formula = "$" + String(repeating: "x", count: 30) + "$"
-        XCTAssertEqual(draw("@item \"\(words)\(formula)\""), .item(text: words + "…"))
-        let tail = String(repeating: "b", count: MathLimits.symbolLength)
-        let kept = MathLimits.symbolLength - 1 - formula.count
-        XCTAssertEqual(draw("@item \"\(formula)\(tail)\""), .item(text: formula + tail.prefix(kept) + "…"))
+        let limits: [(Int, (String) -> String?)] = [
+            (MathLimits.symbolLength, { label in
+                guard case let .math(_, note)? = self.math("@math \"y\" \"\(label)\"") else { return nil }
+                return note
+            }),
+            (CanvasLimits.labelLength, { label in
+                guard case let .item(text)? = self.draw("@item \"\(label)\"") else { return nil }
+                return text
+            }),
+        ]
+        for (limit, read) in limits {
+            let words = String(repeating: "a", count: limit - 10)
+            let formula = #"$\alpha"# + String(repeating: "x", count: 30) + "$"
+            XCTAssertEqual(read(words + formula), words + "…")
+            let tail = String(repeating: "b", count: limit)
+            XCTAssertEqual(read(formula + tail), formula + tail.prefix(limit - 1 - formula.count) + "…")
+        }
     }
 }

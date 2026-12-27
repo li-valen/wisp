@@ -16,7 +16,7 @@ public struct LiveBoard: Equatable, Sendable {
     }
 
     /// Speech and marks on the screen leave the board as it is.
-    public func applying(_ piece: Piece) -> LiveBoard {
+    public func applying(_ piece: ReplyPiece) -> LiveBoard {
         switch piece {
         case .speech: return self
         case let .draw(command): return applying(command)

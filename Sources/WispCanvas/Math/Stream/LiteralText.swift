@@ -1,21 +1,22 @@
 import WispMath
 
-/// Makes the quoted strings of a draw line fit to show.
-enum DrawText {
+/// Reads the quoted strings of a draw line. Backslashes in them are LaTeX and stay as they are. Only `\"` is an escape.
+enum LiteralText {
     /// Pairs that some writers put around a whole formula. The longer of two that start alike comes first.
     private static let delimiters = [("$$", "$$"), ("$", "$"), ("\\(", "\\)"), ("\\[", "\\]")]
 
-    /// Text for a title, node, label or note, cut to its limit. It may hold formulas, see `InlineMath`.
+    /// Text for a title or a note, cut to its limit. It may hold formulas, see `InlineMath`.
     static func label(_ raw: String) -> String {
         let cleaned = clean(raw)
         let label = cleaned.last == " " ? String(cleaned.dropLast()) : cleaned
-        guard label.count > CanvasLimits.labelLength else { return label }
-        let formulas = InlineMath.ranges(in: label)
-        let limit = formulas.isEmpty ? CanvasLimits.labelLength : MathLimits.symbolLength
+        return cut(label, to: InlineMath.ranges(in: label).isEmpty ? CanvasLimits.labelLength : MathLimits.symbolLength)
+    }
+
+    /// Half a formula could say something else, so a cut inside of one moves to its start.
+    private static func cut(_ label: String, to limit: Int) -> String {
         guard label.count > limit else { return label }
         let end = label.index(label.startIndex, offsetBy: limit - 1)
-        // Half a formula could say something else, so the cut moves to its start.
-        let split = formulas.first { $0.lowerBound < end && end < $0.upperBound }
+        let split = InlineMath.ranges(in: label).first { $0.lowerBound < end && end < $0.upperBound }
         return label[..<(split?.lowerBound ?? end)] + "…"
     }
 
@@ -23,8 +24,41 @@ enum DrawText {
     /// math. Whether it parses is for the renderer to find out.
     static func latex(_ raw: String, limit: Int) throws -> String {
         let latex = trimmed(withoutDelimiters(trimmed(clean(raw))))
-        guard latex.count <= limit, LatexNesting.isSafe(latex) else { throw MalformedLine() }
+        guard latex.count <= limit, LatexNesting.isSafe(latex) else { throw MathLine.Malformed() }
         return latex
+    }
+
+    /// Takes the rest of a quoted string with its closing quote, or nil when that never comes.
+    ///
+    /// `\\` is a line break in LaTeX, so a quote right after it closes the string: `"a \\"` holds `a \\`.
+    static func takeQuoted(_ rest: inout Substring.UnicodeScalarView) -> String? {
+        var raw = String.UnicodeScalarView()
+        var isEscaped = false
+        while let scalar = rest.popFirst() {
+            if scalar == "\"" {
+                guard isEscaped else { return String(raw) }
+                raw.removeLast()
+            }
+            raw.append(scalar)
+            isEscaped = scalar == "\\" && !isEscaped
+        }
+        return nil
+    }
+
+    /// A line for the engine's parser, written so that it reads the text that is meant here. It takes `\n` for a space and
+    /// `\\` for one backslash, and it may cut a long label anywhere, even inside a formula.
+    static func engineLine(_ line: String) -> String {
+        guard line.unicodeScalars.contains(where: { $0 == "\\" || $0 == "$" }) else { return line }
+        var (written, rest) = ("", line.unicodeScalars[...])
+        while let quote = rest.firstIndex(of: "\"") {
+            written += String(Substring(rest[...quote]))
+            rest = rest[rest.index(after: quote)...]
+            // An open quote is malformed, and stays so for the engine to drop.
+            guard let text = takeQuoted(&rest) else { return written }
+            let label = InlineMath.ranges(in: text).isEmpty ? text : cut(clean(text), to: CanvasLimits.labelLength)
+            written += label.unicodeScalars.map { $0 == "\\" || $0 == "\"" ? "\\\($0)" : String($0) }.joined() + "\""
+        }
+        return written + String(Substring(rest))
     }
 
     private static func withoutDelimiters(_ latex: String) -> String {

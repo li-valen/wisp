@@ -11,7 +11,7 @@ struct MathFixture {
 
     /// Goes through the real parser, so the fixtures are what the app would see.
     var board: LiveBoard {
-        var splitter = StreamSplitter()
+        var splitter = ReplySplitter()
         // What a reply holds back at its end was never finished, so a half streamed one must not flush it.
         let pieces = splitter.feed(reply) + (isDone ? splitter.finish() : [])
         return pieces.reduce(LiveBoard()) { $0.applying($1) }
