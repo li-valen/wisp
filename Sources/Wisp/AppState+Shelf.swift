@@ -37,15 +37,15 @@ extension AppState {
 
     // MARK: - Finding
 
-    /// Opens the shelf or a board on it when that is all the user asks for, and returns false for a question to Claude.
-    func shelfAnswers(_ sentence: String) -> Bool {
-        guard let request = ShelfPhrase(sentence) else { return false }
+    /// Opens the shelf or a board on it when that is all the user asks for. Returns nil for a question to Claude.
+    func shelfAnswer(to sentence: Sentence) -> OwnAnswer? {
+        guard let request = ShelfPhrase(sentence.text) else { return nil }
         let (found, search) = boards(for: request)
-        guard request == .showAll || !found.isEmpty else { return false }
+        guard request == .showAll || !found.isEmpty else { return nil }
         cancel()
-        if found.count == 1, reopen(found[0]) { return true }
+        if found.count == 1, reopen(found[0]) { return .done }
         shelf.onShow?(search)
-        return true
+        return .done
     }
 
     /// The boards that fit equally well, and what finds them on the shelf.
@@ -65,7 +65,7 @@ extension AppState {
     func reopen(_ entry: ShelfEntry) -> Bool {
         let board = entry.board
         guard board.hasContent else { return false }
-        if drawings.open(board, id: entry.id, isPinned: entry.isPinned) {
+        if drawings.open(board, id: entry.id, isPinned: entry.isPinned, lostLines: entry.lostLines) {
             Announcer.announce("Opened the board \(entry.title)")
         } else if let open = drawings.boards.first(where: { $0.id == entry.id }) {
             pointOut(open)

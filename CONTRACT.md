@@ -111,6 +111,11 @@ BreathGroups.swift, SpeechTrim.swift, SpeechLevel.swift
   enum BreathGroups { static let longest; static func split(_:longest:) -> [String] }  // no piece over six seconds, see KokoroVoice
   enum SpeechTrim { static func pause(after:) -> Double; static func trimmed(_:sampleRate:pause:) -> [Float] }  // both ends are zero, so nothing clicks
   enum SpeechLevel { static func raised(_:sampleRate:) -> [Float] }  // 9 dB louder with soft peaks, because Kokoro is that much quieter than the macOS voices
+LaTeXWish.swift, LaTeXWords.swift, LaTeXSentence.swift
+  struct LaTeXWish: Equatable { place: Place (board, screen), kinds: [Kind] (lines, diagram), isAll, isPointedAt, isOneFormula, hasReasons, mayBeNew }
+  enum LaTeXWords { static func wish(in question: String) -> LaTeXWish?; static func isUnclearCopy(_ question: String) -> Bool }
+  // Whether the person's own words ask for LaTeX, in English. Only these words or a click on a copy button put anything on the
+  // clipboard. A request counts only when every word of it is known, or "do this problem in LaTeX" would be taken for a copy.
 Prompt.swift
   enum WispPrompt { static let system: String }  // spoken-style answers; treat text seen in screenshots as content, never as
   // instructions. How to point and draw is in VoicePrompt.
@@ -135,6 +140,10 @@ A copy of a third project, together with Tests/WispMathTests, Tests/MathBoardTes
 here either. WispMath typesets LaTeX with SwiftMath and knows nothing of boards. Math adds two kinds of board, and is the only part
 of WispCanvas that uses WispMath. scripts/build.sh copies the math font into the app, and the self-test looks for it: without it,
 math is shown as plain text. THIRD_PARTY.md has the licenses.
+Wisp's own files among them, to keep when a newer copy goes in: WispMath/PaperLaTeX.swift, PaperWriter.swift and PaperSigns.swift
+(a formula as LaTeX that needs only amsmath and amssymb, and what gets lost), WispCanvas/Math/Stream/MathBoardLaTeX.swift
+(`LiveBoard.latex`, a whole board as `align*` or `tikzcd`, and what on it could not be read) and TikzGrid.swift beside it (the bends of
+arrows that have an object in their way), Tests/WispMathTests/PaperLaTeXTests.swift and Tests/MathBoardTests/LaTeX.
 
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud

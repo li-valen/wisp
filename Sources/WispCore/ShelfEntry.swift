@@ -13,10 +13,14 @@ public struct ShelfEntry: Equatable, Sendable, Identifiable {
     public let date: Date
     public let isPinned: Bool
     public let lines: [String]
+    /// Lines of math that Claude sent for it and that could not be read, so that a copy can say what is missing.
+    public let lostLines: Int
     /// The title and all words on the board, ready to be searched.
     let index: ShelfIndex
 
-    public init(id: UUID = UUID(), title: String, kind: String, date: Date, isPinned: Bool = false, lines: [String]) {
+    public init(
+        id: UUID = UUID(), title: String, kind: String, date: Date, isPinned: Bool = false, lines: [String], lostLines: Int = 0
+    ) {
         self.id = id
         self.title = title
         self.kind = kind
@@ -24,6 +28,7 @@ public struct ShelfEntry: Equatable, Sendable, Identifiable {
         self.date = Date(timeIntervalSince1970: date.timeIntervalSince1970)
         self.isPinned = isPinned
         self.lines = lines
+        self.lostLines = lostLines
         index = ShelfIndex(title: title, lines: lines)
     }
 
@@ -55,6 +60,8 @@ public extension ShelfEntry {
         let date: Date
         let isPinned: Bool
         let lines: [String]
+        /// Only there when some were lost.
+        let lostLines: Int?
     }
 
     private struct Version: Decodable { let version: Int }
@@ -63,7 +70,9 @@ public extension ShelfEntry {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .secondsSince1970
-        return try encoder.encode(File(version: Self.version, title: title, kind: kind, date: date, isPinned: isPinned, lines: lines))
+        return try encoder.encode(File(
+            version: Self.version, title: title, kind: kind, date: date, isPinned: isPinned, lines: lines, lostLines: lostLines > 0 ? lostLines : nil
+        ))
     }
 
     /// Throws for a file that is damaged, or that a later Wisp wrote.
@@ -74,6 +83,8 @@ public extension ShelfEntry {
         guard version == Self.version else { throw Unreadable.version(version) }
         let file = try decoder.decode(File.self, from: json)
         guard file.lines.first?.hasPrefix("@board ") ?? false else { throw Unreadable.noBoard }
-        self.init(id: id, title: file.title, kind: file.kind, date: file.date, isPinned: file.isPinned, lines: file.lines)
+        self.init(
+            id: id, title: file.title, kind: file.kind, date: file.date, isPinned: file.isPinned, lines: file.lines, lostLines: max(file.lostLines ?? 0, 0)
+        )
     }
 }

@@ -117,7 +117,7 @@ the panel. With "macOS voice", nothing is fetched. No voice can be copied or add
 another one, such as right Option, or type your questions instead. Wisp still speaks the answers, and VoiceOver reads out anything
 that goes wrong.
 
-Claude can misread a screen or point at the wrong thing, so check before you click something you can't undo.
+Claude can misread a screen, a formula included, or point at the wrong thing, so check before you click something you can't undo.
 
 ## Privacy
 
@@ -155,6 +155,7 @@ hears no question, it drops them and sends nothing.
   its hints it looks at which apps are running, by their ids only.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
+- Wisp writes to your clipboard only when you ask for LaTeX or click a copy button. It never reads the clipboard.
 - With an API key, Anthropic keeps data under its API terms. Deep (Claude Opus 5.6) needs 30-day data retention to
   be on for your Console organization. If yours uses zero data retention, choose Balanced or Fast. If Opus or Sonnet
   declines a question, Anthropic may answer it with another Claude model instead.

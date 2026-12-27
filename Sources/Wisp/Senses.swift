@@ -9,6 +9,7 @@ struct Senses {
     var drawings = Drawings()
     /// In memory only. The app itself passes one with a folder, so that no test ever reads or writes the user's boards.
     var shelf = BoardShelf()
+    var clipboard = Clipboard.general
     var keyboard = Keyboard.mac
 
     /// What the app uses. The default speaker, which tests get, has no natural voice, so that no test can ever fetch it.

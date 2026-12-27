@@ -1,0 +1,84 @@
+import WispCore
+
+/// An answer from Claude, from the question that goes out to the last word.
+extension AppState {
+    func respond(to question: String, on screens: [CapturedScreen]) async throws {
+        try Task.checkCancellation()
+        hasMemory = true
+        speaker.expectAnswer(to: question)
+        drawings.onPoint = { [weak self] in self?.point(at: $0, on: screens) }
+        drawings.onMark = { [weak self] in self?.onPoint?($0) }
+        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing)
+        let pieces = try await connector.ask(ScreenQuestion(
+            prompt: prompt(for: question, board: board), images: screens.map(\.image), history: conversation.exchanges, model: model, system: system
+        ))
+        mark(.asked)
+        let reply = PointTagParser.parse(try await speak(pieces, answering: question))
+        let hasDrawn = drawings.hasDrawn || drawings.hasPointed
+        let silent = hasDrawn ? Drawings.wordsForSilence : reply.target?.label ?? ""
+        let answer = reply.spoken.isEmpty ? silent : hasDrawn ? AnswerSplitter.joined(reply.spoken) : reply.spoken
+        guard !answer.isEmpty else { throw ClaudeError.emptyReply }
+        if reply.spoken.isEmpty { say(answer) }
+        if let words = copyAnswer(to: question) { say(words) }  // not remembered, or Claude would learn to say it
+
+        draft = nil
+        remember(Exchange(user: question, assistant: answer))
+        if let target = reply.target, !drawings.hasPointed { point(at: target, on: screens) }
+        try await waitForSpeechToEnd()
+        phase = .idle
+        drawings.voiceEnded()
+        guard reply.target != nil || drawings.hasPointed else { return }
+        try await pause(for: Timing.pointLinger)
+        overlay?.returnHome()
+    }
+
+    /// Draws each draw line and speaks each sentence as soon as it is complete. Returns all the words, an old point tag included.
+    private func speak(_ pieces: AsyncThrowingStream<String, Error>, answering question: String) async throws -> String {
+        var reply = ReplyDraft(question: question)
+        var isFirst = true
+        for try await delta in pieces {
+            try Task.checkCancellation()
+            if isFirst { mark(.firstText) }
+            isFirst = false
+            let (next, sentences) = reply.appending(drawings.words(in: delta))
+            reply = next
+            draft = next
+            sentences.forEach(say)
+        }
+        // A cancelled AsyncThrowingStream ends quietly, so a cut-off reply would look complete without this check.
+        try Task.checkCancellation()
+        let (whole, sentences) = reply.appending(drawings.finish())
+        (sentences + whole.finish()).forEach(say)
+        return whole.text
+    }
+
+    /// Speaks this after everything that waits already.
+    func say(_ sentence: String) {
+        let isFirst = phase != .speaking
+        if isFirst { phase = .speaking }
+        speaker.enqueue(sentence)
+        if isFirst { mark(.firstSpeech) }
+    }
+
+    func mark(_ milestone: Milestone) {
+        milestone.signpost()
+        onMilestone?(milestone)
+    }
+
+    private func remember(_ exchange: Exchange) {
+        lastReply = exchange.assistant
+        conversation = conversation.adding(exchange)
+    }
+
+    /// Keeps the part of a cut-off answer that was spoken, so that "what do you mean by that?" still makes sense.
+    func keepInterruptedReply() {
+        if let heard = draft?.interrupted { remember(heard) }
+        draft = nil
+    }
+
+    private func point(at target: PointTarget, on screens: [CapturedScreen]) {
+        guard let destination = screens.place(of: target, on: camera.displayFrames()) else { return }
+        onPoint?(destination)
+        overlay?.fly(to: destination, label: target.label)
+    }
+}

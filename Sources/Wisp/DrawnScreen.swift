@@ -63,24 +63,34 @@ struct OpenBoard: Equatable, Identifiable {
     var isPinned = false
     /// The user moved it, so it is not moved out of the way any more.
     var isHandPlaced = false
+    /// Lines of math that Claude sent for it and that could not be read.
+    var lostLines = 0
 
     func showing(_ board: LiveBoard, _ laidOut: LaidOutSheet, paper: CGSize, in frame: CGRect) -> OpenBoard {
         OpenBoard(
-            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced
+            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
+            lostLines: lostLines
         )
     }
 
     func at(_ frame: CGRect, byHand: Bool) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned,
-            isHandPlaced: isHandPlaced || byHand
+            isHandPlaced: isHandPlaced || byHand, lostLines: lostLines
         )
     }
 
     func pinned(_ isPinned: Bool) -> OpenBoard {
         OpenBoard(
-            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced
+            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
+            lostLines: lostLines
         )
+    }
+
+    func missing(_ lines: Int) -> OpenBoard {
+        var board = self
+        board.lostLines = lines
+        return board
     }
 }
 

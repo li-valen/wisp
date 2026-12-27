@@ -1,5 +1,12 @@
 import WispCanvas
 
+/// What one line of an answer gave, or a part of a line.
+struct AnswerLine: Equatable {
+    let pieces: [ReplyPiece]
+    /// The line was math for a board, and nothing of it can be drawn: it is malformed, too long, or one too many.
+    let isLostMath: Bool
+}
+
 /// Splits an answer into words and draw commands while it streams in.
 ///
 /// `ReplySplitter` knows a draw line by the "@" at its start. Claude sometimes puts one right behind a sentence, a bullet or
@@ -11,22 +18,39 @@ struct AnswerSplitter {
         "col", "item", "bar", "dot", "axis", "math", "obj", "map", "commute",
     ]
 
-    private var lines = ReplySplitter()
+    private var splitter = ReplySplitter()
+    private var name = CommandName()
     private var line = Line()
     /// The end of the text so far, if it could still become a command, such as "@poi".
     private var held = ""
 
-    mutating func feed(_ chunk: String) -> [ReplyPiece] {
-        lines.feed(separated(chunk))
-    }
+    mutating func feed(_ chunk: String) -> [ReplyPiece] { lines(in: chunk).flatMap(\.pieces) }
+    mutating func finish() -> [ReplyPiece] { lastLines().flatMap(\.pieces) }
+
+    /// The same as `feed`, line by line, to tell which ones get lost. The math package drops those without a word.
+    mutating func lines(in chunk: String) -> [AnswerLine] { read(separated(chunk)) }
 
     /// Hands over what is left. The start of a command that never came is dropped, like a draw line that was cut off.
-    mutating func finish() -> [ReplyPiece] {
+    mutating func lastLines() -> [AnswerLine] {
         let isWhole = Self.commands.contains(held.dropFirst().lowercased())
-        let last = isWhole ? lines.feed("\n" + held) : []
-        let rest = lines.finish()
+        let last = isWhole ? read("\n" + held) : []
+        let rest = ended(splitter.finish())
         self = AnswerSplitter()
-        return last + rest
+        return last + [rest]
+    }
+
+    private mutating func read(_ text: String) -> [AnswerLine] {
+        text.unicodeScalars.split(keeping: "\n").map { part in
+            name.read(part)
+            let pieces = splitter.feed(String(part))
+            return part.last == "\n" ? ended(pieces) : AnswerLine(pieces: pieces, isLostMath: false)
+        }
+    }
+
+    /// The splitter keeps a draw line to itself until it is complete, so all of it is in the last pieces.
+    private mutating func ended(_ pieces: [ReplyPiece]) -> AnswerLine {
+        defer { name = CommandName() }
+        return AnswerLine(pieces: pieces, isLostMath: name.isMath && !pieces.contains(where: \.isDrawn))
     }
 
     /// The words of an answer that also drew, as one paragraph. The draw lines between them left line breaks behind.

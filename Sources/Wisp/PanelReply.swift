@@ -17,6 +17,7 @@ struct ConversationSection: View {
             }
             ForgetWarning(shelf: state.shelf)
             if !state.lastReply.isEmpty { AnswerText(answer: state.lastReply) }
+            LaTeXRow(state: state, drawings: state.drawings)
         }
     }
 }

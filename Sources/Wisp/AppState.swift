@@ -9,16 +9,17 @@ import WispCore
 /// includes sleeping, which can end normally although the cancellation came first.
 @MainActor
 final class AppState: ObservableObject {
-    @Published private(set) var phase: Phase = .idle
+    // These three are set only here and in extensions of this class.
+    @Published var phase: Phase = .idle
+    @Published var lastReply = ""
+    /// Whether Claude was asked anything since the last `clearHistory()`. A question that was stopped before its first word
+    /// leaves no answer, but Claude Code still remembers it with its pictures.
+    @Published var hasMemory = false
     @Published var model: ClaudeModel {
         didSet { defaults.set(model.rawValue, forKey: Self.modelDefaultsKey) }
     }
     /// How Wisp reaches Claude, and whether that works.
     @Published private(set) var connection: ConnectionState
-    @Published private(set) var lastReply = ""
-    /// Whether Claude was asked anything since the last `clearHistory()`. A question that was stopped before its first word
-    /// leaves no answer, but Claude Code still remembers it with its pictures.
-    @Published private(set) var hasMemory = false
     /// Whether the shortcut is being watched, and if not, why.
     @Published private(set) var shortcut: HotkeyGate.Status = .notAllowed
     /// The keys to hold, for the middle of a sentence: "Control and Option".
@@ -30,6 +31,7 @@ final class AppState: ObservableObject {
     let connector: Connector
     let drawings: Drawings
     let shelf: BoardShelf
+    let clipboard: Clipboard
 
     /// Called with a place on the desktop that is about to be pointed at or marked.
     var onPoint: ((CGPoint) -> Void)?
@@ -50,15 +52,15 @@ final class AppState: ObservableObject {
 
     private static let modelDefaultsKey = "model"
 
-    private let camera: Camera
+    let camera: Camera
     let defaults: UserDefaults
     /// The keys to hold, and listening for them.
     let shortcuts: ShortcutStore
     private(set) var overlay: Overlay?
     private var drawingWindows: DrawingWindows?
-    private var conversation = Conversation()
+    var conversation = Conversation()
     /// The answer that is arriving now.
-    private var draft: ReplyDraft?
+    var draft: ReplyDraft?
     private let cues: any CuePlaying
     private var press: Press?
     private var isShutDown = false
@@ -70,7 +72,8 @@ final class AppState: ObservableObject {
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
         let senses = senses ?? Senses()
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
-        (camera, cues, drawings, shelf) = (senses.camera, senses.cues, senses.drawings, senses.shelf)
+        (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
+        (shelf, clipboard) = (senses.shelf, senses.clipboard)
         self.connector = connector
         self.defaults = defaults
         connection = connector.state
@@ -143,8 +146,12 @@ final class AppState: ObservableObject {
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
-        if shelfAnswers(question) { return }
         stopEverything()
+        switch ownAnswer(to: Sentence(text: question, board: drawings.boardAtPointer)) {
+        case .done: return
+        case let .says(words): return run { [self] in try await tell(words, answering: question) }
+        case nil: break
+        }
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
         phase = .thinking
@@ -213,6 +220,7 @@ final class AppState: ObservableObject {
         onHold?()  // the timer can be a moment later than the keys
         cues.play(.heard)
         phase = .thinking
+        let pointedAt = drawings.boardAtPointer  // now, like the pictures
         run { [self] in
             // The pictures are taken now, not when the words are ready: by then the user may be somewhere else. They
             // are dropped if there turns out to be no question.
@@ -224,8 +232,11 @@ final class AppState: ObservableObject {
             guard !question.isEmpty else {
                 return fail("Wisp did not hear any words. Keep \(shortcutName) down while you talk.")
             }
-            if shelfAnswers(question) { return }
-            try await respond(to: question, on: try await screens)
+            switch ownAnswer(to: Sentence(text: question, board: pointedAt)) {
+            case .done: return
+            case let .says(words): try await tell(words, answering: question)
+            case nil: try await respond(to: question, on: try await screens)
+            }
         }
     }
 
@@ -248,7 +259,7 @@ final class AppState: ObservableObject {
         press = nil
     }
 
-    // MARK: - Answering
+    // MARK: - Work in flight
 
     private func run(_ work: @escaping @MainActor () async throws -> Void) {
         replyTask = Task {
@@ -285,85 +296,6 @@ final class AppState: ObservableObject {
             permissions.pictureAttempted(isAllowed: false)
             throw ScreenCaptureError.permissionNeeded
         }
-    }
-
-    private func respond(to question: String, on screens: [CapturedScreen]) async throws {
-        try Task.checkCancellation()
-        hasMemory = true
-        speaker.expectAnswer(to: question)
-        drawings.onPoint = { [weak self] in self?.point(at: $0, on: screens) }
-        drawings.onMark = { [weak self] in self?.onPoint?($0) }
-        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing)
-        let pieces = try await connector.ask(ScreenQuestion(
-            prompt: [board, question].compactMap { $0 }.joined(separator: "\n\n"), images: screens.map(\.image),
-            history: conversation.exchanges, model: model, system: system
-        ))
-        mark(.asked)
-        let reply = PointTagParser.parse(try await speak(pieces, answering: question))
-        let hasDrawn = drawings.hasDrawn || drawings.hasPointed
-        let silent = hasDrawn ? Drawings.wordsForSilence : reply.target?.label ?? ""
-        let answer = reply.spoken.isEmpty ? silent : hasDrawn ? AnswerSplitter.joined(reply.spoken) : reply.spoken
-        guard !answer.isEmpty else { throw ClaudeError.emptyReply }
-        if reply.spoken.isEmpty { say(answer) }
-
-        draft = nil
-        remember(Exchange(user: question, assistant: answer))
-        if let target = reply.target, !drawings.hasPointed { point(at: target, on: screens) }
-        try await waitForSpeechToEnd()
-        phase = .idle
-        drawings.voiceEnded()
-        guard reply.target != nil || drawings.hasPointed else { return }
-        try await pause(for: Timing.pointLinger)
-        overlay?.returnHome()
-    }
-
-    /// Draws each draw line and speaks each sentence as soon as it is complete. Returns all the words, an old point tag included.
-    private func speak(_ pieces: AsyncThrowingStream<String, Error>, answering question: String) async throws -> String {
-        var reply = ReplyDraft(question: question)
-        var isFirst = true
-        for try await delta in pieces {
-            try Task.checkCancellation()
-            if isFirst { mark(.firstText) }
-            isFirst = false
-            let (next, sentences) = reply.appending(drawings.words(in: delta))
-            reply = next
-            draft = next
-            sentences.forEach(say)
-        }
-        // A cancelled AsyncThrowingStream ends quietly, so a cut-off reply would look complete without this check.
-        try Task.checkCancellation()
-        let (whole, sentences) = reply.appending(drawings.finish())
-        (sentences + whole.finish()).forEach(say)
-        return whole.text
-    }
-
-    private func say(_ sentence: String) {
-        let isFirst = phase != .speaking
-        if isFirst { phase = .speaking }
-        speaker.enqueue(sentence)
-        if isFirst { mark(.firstSpeech) }
-    }
-
-    private func mark(_ milestone: Milestone) {
-        milestone.signpost()
-        onMilestone?(milestone)
-    }
-
-    private func remember(_ exchange: Exchange) {
-        lastReply = exchange.assistant
-        conversation = conversation.adding(exchange)
-    }
-
-    /// Keeps the part of a cut-off answer that was spoken, so that "what do you mean by that?" still makes sense.
-    private func keepInterruptedReply() {
-        if let heard = draft?.interrupted { remember(heard) }
-        draft = nil
-    }
-
-    private func point(at target: PointTarget, on screens: [CapturedScreen]) {
-        guard let destination = screens.place(of: target, on: camera.displayFrames()) else { return }
-        onPoint?(destination)
-        overlay?.fly(to: destination, label: target.label)
     }
 
     // MARK: - Stopping and failing
