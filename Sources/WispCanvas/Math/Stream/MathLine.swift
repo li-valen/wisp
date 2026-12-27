@@ -3,7 +3,7 @@ enum MathLine {
     /// Thrown by anything that reads a line. The line is then dropped.
     struct Malformed: Error {}
 
-    private static let names: Set<String> = ["@math", "@obj", "@map", "@commute"]
+    private static let names: Set<String> = ["@math", "@obj", "@map", "@commute", "@matrix", "@vector"]
 
     /// Whether a line that starts with "@" is for this reader and not for the engine's.
     static func isMath(_ line: String) -> Bool {
@@ -39,6 +39,10 @@ enum MathLine {
             return .map(from: from, to: to, latex: latex, kind: style.kind, side: style.side, bend: style.bend)
         case "@commute":
             return .commute(ids: try fields.corners())
+        case "@matrix":
+            return .matrix(Matrix2(try fields.number(), try fields.number(), try fields.number(), try fields.number()))
+        case "@vector":
+            return .vector(PlaneVector(try fields.number(), try fields.number(), label: fields.label()))
         default:
             throw Malformed()
         }
@@ -55,6 +59,12 @@ private struct MathFields {
     mutating func word() throws -> String {
         guard case let .word(word)? = rest.popFirst() else { throw MathLine.Malformed() }
         return word
+    }
+
+    /// An entry of a matrix or a vector.
+    mutating func number() throws -> PlaneNumber {
+        guard let number = PlaneNumber(try word()) else { throw MathLine.Malformed() }
+        return number
     }
 
     /// The label if one comes next, else "".

@@ -142,6 +142,7 @@ private struct MathLimiter {
     private var objects: Set<String> = []
     private var maps: Set<MathBoard.Map.ID> = []
     private var faces: Set<MathBoard.Face.ID> = []
+    private var vectors: Set<PlaneVector.ID> = []
 
     /// A new board of the engine's starts the count again.
     mutating func note(_ command: DrawCommand) {
@@ -166,6 +167,10 @@ private struct MathLimiter {
             return Self.insert(.init(from: from, to: to, latex: latex, bend: bend), into: &maps, limit: MathLimits.maps)
         case let .commute(ids):
             return Self.insert(Set(ids), into: &faces, limit: MathLimits.faces)
+        case .matrix:
+            return true
+        case let .vector(vector):
+            return Self.insert(vector.id, into: &vectors, limit: MathLimits.vectors)
         }
     }
 

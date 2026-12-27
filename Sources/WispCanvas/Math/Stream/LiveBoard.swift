@@ -3,11 +3,11 @@
 ///     board = splitter.feed(chunk).reduce(board) { $0.applying($1) }
 ///     SheetView(laidOut: SheetLayout.layout(board, in: size).growing())
 public struct LiveBoard: Equatable, Sendable {
-    enum Content: Equatable { case ink, lines, diagram }
+    enum Content: Equatable { case ink, lines, diagram, plane }
 
     /// Nodes, columns and charts, which the ink engine lays out.
     public let ink: Board
-    /// Lines of math and diagrams.
+    /// Lines of math, diagrams and planes.
     public let math: MathBoard
 
     public init(ink: Board = Board(), math: MathBoard = MathBoard()) {
@@ -40,17 +40,19 @@ public struct LiveBoard: Equatable, Sendable {
     public var title: String { math.kind == nil ? ink.title : math.title }
 
     /// True when there is nothing to show, not even a title.
-    public var isEmpty: Bool { title.isEmpty && ink.isEmpty && math.lines.isEmpty && math.objects.isEmpty }
+    public var isEmpty: Bool { title.isEmpty && ink.isEmpty && math.lines.isEmpty && math.objects.isEmpty && math.plane.isEmpty }
 
     /// What to show: the kind that the board says it is, or what it holds when that is something else.
     var content: Content {
         switch math.kind {
         case .math where !math.lines.isEmpty: return .lines
         case .diagram where !math.objects.isEmpty: return .diagram
-        case .math, .diagram, nil: break
+        case .plane where math.plane.matrix != nil: return .plane
+        case .math, .diagram, .plane, nil: break
         }
         if !(ink.nodes.isEmpty && ink.columns.isEmpty && ink.bars.isEmpty && ink.dots.isEmpty) { return .ink }
         if !math.lines.isEmpty { return .lines }
+        if math.plane.matrix != nil { return .plane }
         return math.objects.isEmpty ? .ink : .diagram
     }
 }

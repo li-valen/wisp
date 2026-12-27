@@ -1,4 +1,4 @@
-/// Lines of math or a commutative diagram, as far as it has been drawn. Immutable: `applying` returns the next one.
+/// Lines of math, a commutative diagram or a plane, as far as it has been drawn. Immutable: `applying` returns the next one.
 ///
 /// Arrays keep the order of arrival. Sending an object, map or face again updates it in place, so the layout stays stable
 /// while a board streams in.
@@ -91,10 +91,12 @@ public struct MathBoard: Equatable, Sendable {
     public let faces: [Face]
     /// The object or line last named by `@focus`. It may be unknown.
     public let focusedID: String?
+    /// The matrix of a plane, and its vectors.
+    public let plane: PlaneFigure
 
     public init(
         kind: MathBoardKind? = nil, title: String = "", lines: [Line] = [], objects: [Object] = [], maps: [Map] = [],
-        faces: [Face] = [], focusedID: String? = nil
+        faces: [Face] = [], focusedID: String? = nil, plane: PlaneFigure = PlaneFigure()
     ) {
         self.kind = kind
         self.title = title
@@ -103,6 +105,7 @@ public struct MathBoard: Equatable, Sendable {
         self.maps = maps
         self.faces = faces
         self.focusedID = focusedID
+        self.plane = plane
     }
 
     /// The maps whose two ends are both on the board.
@@ -144,22 +147,28 @@ public extension MathBoard {
             return with(maps: maps.upserting(map, limit: MathLimits.maps))
         case let .commute(ids):
             return with(faces: faces.upserting(Face(ids: ids), limit: MathLimits.faces))
+        case let .matrix(matrix):
+            return with(plane: plane.with(matrix)).focusing(nil)
+        case let .vector(vector):
+            return with(plane: plane.adding(vector))
         }
     }
 
     func focusing(_ id: String?) -> MathBoard {
-        MathBoard(kind: kind, title: title, lines: lines, objects: objects, maps: maps, faces: faces, focusedID: id)
+        MathBoard(kind: kind, title: title, lines: lines, objects: objects, maps: maps, faces: faces, focusedID: id, plane: plane)
     }
 
     /// The same board under another title.
     internal func titled(_ title: String) -> MathBoard {
-        MathBoard(kind: kind, title: title, lines: lines, objects: objects, maps: maps, faces: faces, focusedID: focusedID)
+        MathBoard(kind: kind, title: title, lines: lines, objects: objects, maps: maps, faces: faces, focusedID: focusedID, plane: plane)
     }
 
-    private func with(lines: [Line]? = nil, objects: [Object]? = nil, maps: [Map]? = nil, faces: [Face]? = nil) -> MathBoard {
+    private func with(
+        lines: [Line]? = nil, objects: [Object]? = nil, maps: [Map]? = nil, faces: [Face]? = nil, plane: PlaneFigure? = nil
+    ) -> MathBoard {
         MathBoard(
             kind: kind, title: title, lines: lines ?? self.lines, objects: objects ?? self.objects, maps: maps ?? self.maps,
-            faces: faces ?? self.faces, focusedID: focusedID
+            faces: faces ?? self.faces, focusedID: focusedID, plane: plane ?? self.plane
         )
     }
 }
