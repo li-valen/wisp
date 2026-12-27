@@ -31,7 +31,9 @@ final class HandsWholeTests: XCTestCase {
         // Assert
         XCTAssertEqual(outcome, .done("It is sent."))
         XCTAssertEqual(log.all.filter { $0.hasPrefix("at ") }, ["at 350.0 20.0", "at 60.0 100.0"])
-        XCTAssertEqual(kit.stage.questions, [RiskQuestion(risk: .send, app: "Mail", name: "Send", place: CGPoint(x: 60, y: 100))])
+        XCTAssertEqual(kit.stage.questions, [
+            RiskQuestion(risk: .send, app: "Mail", name: "Send", window: "Inbox", place: CGPoint(x: 60, y: 100)),
+        ])
         XCTAssertEqual(kit.stage.heard, "One moment.\n|Sending it.\n|It is sent.\n")
         let second = try XCTUnwrap(brain.turns.last)
         let message = HandsPrompt.message(for: second)

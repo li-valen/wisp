@@ -79,7 +79,7 @@ final class HandsQuestionTests: HandsTestCase {
         let app = try app(hands)
         try await ask(app, "Send it")
         XCTAssertEqual(app.lastReply, "Okay, I left it and stopped there.")
-        XCTAssertEqual(questions, ["“Send” in Mail sends this. Go ahead?"])
+        XCTAssertEqual(questions, ["“Send” in Mail (Inbox) sends this. Go ahead?"])
         XCTAssertEqual(hands.performed, [])
         XCTAssertFalse(app.isActing)
         await app.shutdown()

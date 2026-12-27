@@ -56,6 +56,11 @@ extension HandCommand {
         }
     }
 
+    var isTyping: Bool {
+        if case .type = self { return true }
+        return false
+    }
+
     /// Never logged.
     var typedText: String {
         if case let .type(text, _) = self { return text }
@@ -110,7 +115,7 @@ extension RiskQuestion {
         let app = aim.context.app
         self.init(
             risk: risk, app: Self.short(app?.name ?? ""), name: Self.name(of: command, aim: aim),
-            window: risk == .send && command.isKeyboard ? Self.short(app?.window ?? "") : "",
+            window: risk == .send ? Self.short(app?.window ?? "") : "",
             place: aim.point ?? app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }
         )
     }
@@ -139,16 +144,6 @@ extension RiskQuestion {
     }
 
     private static let quotes = Set("\"“”„‟«»＂〝〞".unicodeScalars)
-}
-
-private extension HandCommand {
-    /// Whether it goes to what has the focus, so that nothing in the question says where that is.
-    var isKeyboard: Bool {
-        switch self {
-        case .key, .type: return true
-        default: return false
-        }
-    }
 }
 
 extension KeyChord {

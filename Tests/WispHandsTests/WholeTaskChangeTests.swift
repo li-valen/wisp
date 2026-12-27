@@ -215,7 +215,7 @@ final class WholeTaskChangeTests: XCTestCase {
         kit.stage.onConfirm = { questions.append($0.text); return true }
         let outcome = try await kit.run("Send it")
         XCTAssertEqual(outcome, .done("Sent."))
-        XCTAssertEqual(questions, ["“Send” in Google Chrome sends this. Go ahead?"])
+        XCTAssertEqual(questions, ["“Send” in Google Chrome (Chat) sends this. Go ahead?"])
         XCTAssertEqual(sent.all, ["sent"])
     }
 

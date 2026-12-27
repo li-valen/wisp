@@ -103,7 +103,7 @@ public struct RiskQuestion: Equatable, Sendable {
     public let app: String
     /// The button or key that does it.
     public let name: String
-    /// The title of the window, if a key sends what is written there: that says nothing about whom it goes to. Otherwise "".
+    /// The title of the window, if something is sent: "Send" and "Return" say nothing about whom it goes to. Otherwise "".
     public let window: String
     /// Where it happens, in Quartz points, so that the question comes up on that screen. Nil when that is not known.
     public let place: CGPoint?

@@ -225,6 +225,16 @@ final class HandsStepTests: XCTestCase {
         XCTAssertEqual(question.name, "Send Message")
     }
 
+    /// "Send" stands in every chat and below every draft. What it is about says the window, however it is sent.
+    func testAQuestionBeforeSendingNamesTheWindow() {
+        let app = FrontApp(name: "Slack", bundleID: "x", window: "random - Slack")
+        let context = ActionContext(app: app, kind: .button, name: "Send now")
+        for command in [HandCommand.click(.element(ElementID(1))), .menu(["Message", "Send"]), .key(KeyChord(.named(.enter))), .type(text: "\n")] {
+            XCTAssertEqual(RiskQuestion(risk: .send, command: command, aim: Aim(context: context)).window, "random - Slack", "\(command)")
+            XCTAssertEqual(RiskQuestion(risk: .pay, command: command, aim: Aim(context: context)).window, "", "\(command)")
+        }
+    }
+
     func testQuestionsNameTheButtonOrKeyButNeverTypedText() {
         let long = String(repeating: "a", count: 60)
         let cases: [(HandCommand, String, String)] = [

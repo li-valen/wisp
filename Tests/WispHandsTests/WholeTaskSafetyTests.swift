@@ -44,7 +44,7 @@ final class WholeTaskSafetyTests: XCTestCase {
         }
         let outcome = try await kit.run("Tell them I am there at 8")
         XCTAssertEqual(outcome, .done("It is sent."))
-        XCTAssertEqual(questions, ["“Send” in Mail sends this. Go ahead?"])
+        XCTAssertEqual(questions, ["“Send” in Mail (New Message) sends this. Go ahead?"])
         XCTAssertEqual(mail.sent.all, ["See you at 8."])
         XCTAssertEqual(kit.model.messages.count, 1)
     }
