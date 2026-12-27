@@ -191,7 +191,7 @@ and after that it no longer notices a change that Claude does not know of. `Elem
 nothing. Where that is missing, `ToldElements` remembers what was learnt and refuses a button with a namesake that it cannot vouch
 for.
 
-A listing that wraps another one has to pass on all of its protocol, also what has a default: `inFront` and `judges`, and with
+A listing that wraps another one has to pass on all of its protocol, also what has a default: `inFront`, `judges` and `taskBegins`, and with
 HeadStart `preview` and `adopt`. Nothing fails without them, but the hands no longer notice that another app is in front.
 
 `TargetFollower` does the same continuously, so that a label or a drawing stays on its thing while the user scrolls. It
