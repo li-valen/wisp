@@ -32,11 +32,7 @@ extension BoardLayout {
     /// The connected parts of a board, in the order of their first nodes.
     static func parts(of board: Board, isTree: Bool, measure: Measure) -> [FlowPart] {
         let nodes = sizedNodes(board, measure: measure)
-        let index = Dictionary(nodes.indices.map { (nodes[$0].node.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let lines = board.edges.compactMap { edge -> FlowLink? in
-            guard let from = index[edge.from], let to = index[edge.to] else { return nil }
-            return FlowLink(from: from, to: to, id: edge.id, label: smallText(edge.label, width: lineLabelWidth, measure: measure))
-        }
+        let lines = links(of: board, measure: measure)
         let links = lines.filter { $0.from != $0.to }
         let all = links + standIns(count: nodes.count, links: links, isTree: isTree)
         let groups = board.groups.filter { group in nodes.contains { $0.groupID == group.id } }.map {
@@ -46,6 +42,15 @@ extension BoardLayout {
         let owners = partOfEachNode(nodes, links: all)
         return Array(Set(owners)).sorted().map { owner in
             part(nodes.indices.filter { owners[$0] == owner }, nodes: nodes, links: all, loops: loops, groups: groups)
+        }
+    }
+
+    /// The lines whose two ends are on the board, by the index of their nodes.
+    static func links(of board: Board, labelWidth: CGFloat = lineLabelWidth, measure: Measure) -> [FlowLink] {
+        let index = Dictionary(board.nodes.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return board.edges.compactMap { edge in
+            guard let from = index[edge.from], let to = index[edge.to] else { return nil }
+            return FlowLink(from: from, to: to, id: edge.id, label: smallText(edge.label, width: labelWidth, measure: measure))
         }
     }
 

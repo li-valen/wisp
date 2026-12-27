@@ -21,7 +21,6 @@ struct FlowRouter {
 
     /// Straight line behind an arrowhead.
     private static let headRun: CGFloat = 9
-    private static let portSpread: CGFloat = 9
 
     let graph: LayerGraph
     let places: [CGFloat]

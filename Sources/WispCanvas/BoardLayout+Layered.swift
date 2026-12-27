@@ -13,9 +13,10 @@ extension BoardLayout {
         let axis: FlowAxis = isTree || area.height > area.width ? .down : .right
         let drawing = drawing(of: parts, axis: axis, area: area)
         let scale = Drawing.scale(toFit: drawing.bounds.size, in: area)
-        guard scale < readableScale else { return drawing }
+        guard scale < readableScale else { return drawing.inOrder(of: board) }
         let turned = self.drawing(of: parts, axis: axis == .right ? .down : .right, area: area)
-        return Drawing.scale(toFit: turned.bounds.size, in: area) > scale * turnGain ? turned : drawing
+        let isWorthIt = Drawing.scale(toFit: turned.bounds.size, in: area) > scale * turnGain
+        return (isWorthIt ? turned : drawing).inOrder(of: board)
     }
 
     private static func drawing(of parts: [FlowPart], axis: FlowAxis, area: CGSize) -> Drawing {
@@ -69,5 +70,19 @@ extension BoardLayout {
         }
         let size = axis.point(longest, cross + depth)
         return (origins, CGSize(width: size.x, height: size.y))
+    }
+}
+
+private extension Drawing {
+    /// Nodes, lines and groups in the order they arrived, not part by part.
+    func inOrder(of board: Board) -> Drawing {
+        func sorted<Item, ID: Hashable>(_ items: [Item], _ id: (Item) -> ID, by order: [ID]) -> [Item] {
+            let found = Dictionary(items.map { (id($0), $0) }, uniquingKeysWith: { first, _ in first })
+            return order.compactMap { found[$0] }
+        }
+        return Drawing(
+            nodes: sorted(nodes, \.id, by: board.nodes.map(\.id)), edges: sorted(edges, \.id, by: board.edges.map(\.id)),
+            groups: sorted(groups, \.id, by: board.groups.map(\.id)), pinX: pinX, pinY: pinY
+        )
     }
 }
