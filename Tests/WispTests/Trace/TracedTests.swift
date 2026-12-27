@@ -1,0 +1,167 @@
+import WispCanvas
+import WispCore
+import XCTest
+@testable import Wisp
+
+/// What a mark stands for: a place in a picture, a close-up of it, or something on a board.
+@MainActor
+final class TracedTests: XCTestCase {
+    private let laptop = TwoDisplays.laptop.frame, monitor = TwoDisplays.monitor.frame
+
+    private func loop(_ box: CGRect) -> PointerMark { .loop(ScriptedPointer.Leg.around(box).line) }
+
+    private func names(_ board: OpenBoard, _ mark: PointerMark) -> [String] { board.parts(in: mark).map { $0.id.isEmpty ? $0.text : $0.id } }
+
+    // MARK: Places
+
+    func testTheNoteTellsPlacesInTheirOrder() throws {
+        let marks = [
+            loop(CGRect(x: 3000, y: 100, width: 160, height: 80)), PointerMark.scrub(from: 200, to: 420, y: 500), loop(CGRect(x: 5000, y: 100, width: 80, height: 80)),
+        ]
+        let note = try XCTUnwrap(Traced(marks, on: []).note(on: TwoDisplays.pictures()))
+        XCTAssertEqual(note, """
+        While asking, the person marked with the pointer, in this order:
+        1. 930 600 100 50 on screen 2
+        2. 212 490 233 25 on screen 1, a line of text
+        "This", "that" and "here" mean these places. On a screen, a place is x y w h in whole pixels of that screen's picture.
+        """, "The third one is on no display")
+        XCTAssertNil(Traced.nothing.note(on: TwoDisplays.pictures()))
+        XCTAssertNil(Traced([marks[2]], on: []).note(on: TwoDisplays.pictures()))
+    }
+
+    func testScreenNumbersFollowThePictures() throws {
+        let traced = Traced([loop(CGRect(x: 3000, y: 100, width: 160, height: 80))], on: [])
+        let note = try XCTUnwrap(traced.note(on: TwoDisplays.pictures(pointerOnMonitor: true)))
+        XCTAssertTrue(note.contains("1. 930 600 100 50 on screen 1\n"), note)
+    }
+
+    // MARK: Close-ups
+
+    private func closeUps(of areas: [CGRect]) async -> (parts: [CGRect], images: [ScreenImage]) {
+        let asked = TraceTestCase.Requested()
+        let shots = TwoDisplays.shots().map { whole in
+            Shot(displayFrame: whole.displayFrame, hidesWisp: true, take: whole.take) { part in
+                asked.add(part)
+                // The first one takes longest, so an order by arrival would be noticed.
+                try await Task.sleep(for: .milliseconds(part.minX < 100 ? 60 : 1))
+                return await SyntheticScreen.blank(CloseUp.frame(of: part, scale: 2).size)
+            }
+        }
+        let images = await CloseUp.pictures(of: areas.enumerated().map { ($0.offset + 1, $0.element) }, from: shots)
+        return (asked.parts, images)
+    }
+
+    func testCloseUpsHaveAMarginAndStayInTheirOrder() async {
+        let (parts, images) = await closeUps(of: [CGRect(x: 60, y: 600, width: 100, height: 40), CGRect(x: 1520, y: 1100, width: 200, height: 40)])
+        XCTAssertEqual(Set(parts.map(\.debugDescription)), Set([
+            CGRect(x: 36, y: 318, width: 148, height: 88), CGRect(x: 0, y: 0, width: 232, height: 64),
+        ].map(\.debugDescription)), "The second one is cut off at the corner of its display")
+        XCTAssertEqual(images.map(\.size), [PixelSize(width: 296, height: 176), PixelSize(width: 464, height: 128)])
+        XCTAssertEqual(images.map { $0.label.prefix(18) }, ["Close-up of mark 1", "Close-up of mark 2"])
+    }
+
+    func testNoCloseUpOfMostOfTheDisplay() async {
+        let most = laptop.insetBy(dx: 100, dy: 70)
+        let (parts, images) = await closeUps(of: [most, CGRect(x: 9000, y: 0, width: 100, height: 100)])
+        XCTAssertEqual(parts, [])
+        XCTAssertEqual(images.count, 0)
+    }
+
+    func testAShotThatTakesNoPartsHasNoCloseUp() async {
+        let images = await CloseUp.pictures(of: [(1, CGRect(x: 60, y: 600, width: 100, height: 40))], from: TwoDisplays.shots())
+        XCTAssertEqual(images.count, 0)
+    }
+
+    func testALargeCloseUpIsMadeSmallerAndASmallOneIsNot() {
+        let small = CloseUp.frame(of: CGRect(x: 10.2, y: 20.3, width: 100, height: 50), scale: 2)
+        XCTAssertEqual(small.source, CGRect(x: 10, y: 20, width: 100.5, height: 50.5), "Whole pixels, or it would be blurred")
+        XCTAssertEqual(small.size, PixelSize(width: 201, height: 101))
+        let large = CloseUp.frame(of: CGRect(x: 0, y: 0, width: 400, height: 1000), scale: 2)
+        XCTAssertEqual(large.size, PixelSize(width: 400, height: 1000))
+    }
+
+    // MARK: Boards
+
+    private static let flow = """
+    @board flow "Logging in"
+    @node a "You sign in to the server" start
+    @node b "Hash matches?" decision
+    @edge a b "sends"
+    @node c "You are in" result
+    @edge b c "yes"
+    """
+
+    func testNodesAreNamedByALoopAroundThemOrInsideThem() throws {
+        let board = try TraceTestCase.draw(Self.flow)
+        XCTAssertEqual(names(board, loop(try board.loop(around: "a"))), ["a"])
+        XCTAssertEqual(names(board, loop(try board.loop(around: "a", "b", "c"))), ["a", "b", "c"])
+        let node = try board.area(of: "a")
+        XCTAssertEqual(names(board, loop(CGRect(x: node.minX + 6, y: node.midY - 12, width: 50, height: 24))), ["a"], "One word of it")
+        XCTAssertEqual(names(board, .scrub(from: node.minX + 10, to: node.maxX - 10, y: node.midY - 12)), ["a"])
+    }
+
+    func testAnArrowIsNamedOnlyWhenNoNodeIs() throws {
+        let board = try TraceTestCase.draw(Self.flow)
+        let link = try XCTUnwrap(board.laidOut.parts.first { $0.kind == .link(from: "b", to: "c") })
+        let middle = try XCTUnwrap(link.middles.first)
+        let place = CGPoint(x: board.paperFrame.minX + middle.x, y: board.paperFrame.maxY - middle.y)
+        let mark = loop(CGRect(x: place.x - 14, y: place.y - 14, width: 28, height: 28))
+        XCTAssertEqual(board.parts(in: mark), [link])
+        let note = try XCTUnwrap(Traced([mark], on: [board]).note(on: TwoDisplays.pictures()))
+        XCTAssertTrue(note.contains("1. on the board \"Logging in\": the arrow from b to c \"yes\"\n"), note)
+    }
+
+    func testLinesOfMathAreNamedByAnyPieceOfThem() throws {
+        let board = try TraceTestCase.draw("""
+        @board math "Sums stay in the kernel"
+        @math "T(u + v) = T(u) + T(v)" "$T$ is linear"
+        @math "= \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\\\ 5 & 6 \\end{pmatrix} v" "by hand"
+        @math "= 0" "both in the kernel"
+        """)
+        let rows = try ["1", "2", "3"].map(board.area)
+        let last = rows[2]
+        XCTAssertEqual(names(board, loop(try board.loop(around: "3"))), ["3"])
+        XCTAssertEqual(names(board, loop(CGRect(x: last.minX, y: last.midY - 13, width: 40, height: 26))), ["3"], "One term")
+        XCTAssertEqual(names(board, loop(CGRect(x: last.maxX - 90, y: last.midY - 14, width: 100, height: 28))), ["3"], "Its reason")
+        XCTAssertEqual(names(board, loop(CGRect(x: rows[1].minX + 30, y: rows[1].maxY - 32, width: 60, height: 28))), ["2"], "One row of its matrix")
+        XCTAssertEqual(names(board, loop(rows[1].union(rows[2]).insetBy(dx: -90, dy: -30))), ["2", "3"])
+    }
+
+    func testEveryKindOfBoardHasNames() throws {
+        let compare = try TraceTestCase.draw("@board compare \"Memory or storage\"\n@col \"Memory\"\n@item \"Fast\"\n@item \"Gone at night\"\n@col \"Storage\"\n@item \"Big\"")
+        let fast = try XCTUnwrap(compare.laidOut.parts.first { $0.text == "Fast" })
+        XCTAssertEqual(fast.kind, .item(column: "Memory"))
+        let place = fast.frame.offsetBy(dx: compare.paperFrame.minX, dy: 0)
+        let mark = loop(CGRect(x: place.minX, y: compare.paperFrame.maxY - place.maxY, width: 90, height: place.height))
+        let note = try XCTUnwrap(Traced([mark], on: [compare]).note(on: []))
+        XCTAssertTrue(note.contains("1. on the board \"Memory or storage\": the item \"Fast\" under \"Memory\"\n"), note)
+
+        let bars = try TraceTestCase.draw("@board chart \"Sales\"\n@bar \"March\" 42\n@bar \"April\" 30")
+        XCTAssertEqual(bars.laidOut.parts.map(\.text), ["March", "April"])
+        let dots = try TraceTestCase.draw("@board chart \"Cars\"\n@axis \"Weight\" \"Price\"\n@dot \"Van\" 1200 5\n@dot \"Bike\" 12 1")
+        XCTAssertEqual(dots.laidOut.parts.map(\.kind), [.dot, .dot])
+        let labels = try TraceTestCase.draw("@board flow \"Maps\"\n@node a \"Take $v \\\\in V$ now\" start\n@node b \"Plain words here\"")
+        XCTAssertEqual(labels.laidOut.parts.map(\.text), labels.board.ink.nodes.map(\.text), "As Claude wrote it")
+    }
+
+    func testEmptyPaperMeansTheWholeBoardAndNextToItIsTheScreen() throws {
+        let board = try TraceTestCase.draw(Self.flow)
+        let paper = board.paperFrame
+        let whole = Traced([loop(CGRect(x: paper.maxX - 70, y: paper.minY + 8, width: 60, height: 30))], on: [board])
+        XCTAssertEqual(whole.board, board.id)
+        XCTAssertTrue(try XCTUnwrap(whole.note(on: [])).contains("1. all of the board \"Logging in\"\n"))
+        for beside in [CGRect(x: paper.maxX + 4, y: paper.minY, width: 60, height: 40), CGRect(x: paper.maxX - 20, y: paper.minY, width: 60, height: 40)] {
+            let traced = Traced([loop(beside)], on: [board])
+            XCTAssertNil(traced.board)
+            XCTAssertEqual(traced.places.map(\.number), [1])
+        }
+    }
+
+    func testABoardAndAPlaceInOneQuestionKeepTheirNumbers() throws {
+        let board = try TraceTestCase.draw(Self.flow)
+        let traced = Traced([loop(CGRect(x: 3000, y: 100, width: 160, height: 80)), loop(try board.loop(around: "b"))], on: [board])
+        XCTAssertEqual(traced.places.map(\.number), [1])
+        let note = try XCTUnwrap(traced.note(on: TwoDisplays.pictures()))
+        XCTAssertTrue(note.contains("\n1. 930 600 100 50 on screen 2\n2. on the board \"Logging in\": node b \"Hash matches?\"\n"), note)
+    }
+}
