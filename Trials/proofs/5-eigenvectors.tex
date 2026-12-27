@@ -1,0 +1,29 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.2in]{geometry}
+\newtheorem*{claim}{Claim}
+\DeclareMathOperator{\im}{im}
+\pagestyle{empty}
+\begin{document}
+\begin{claim}
+Let $T \colon V \to V$ be linear, and let $v_1, \dots, v_n$ be eigenvectors of $T$ whose eigenvalues
+$\lambda_1, \dots, \lambda_n$ are distinct. Then $v_1, \dots, v_n$ are linearly independent.
+\end{claim}
+
+\begin{proof}
+We use induction on $n$. For $n = 1$ the claim holds, because an eigenvector is not zero.
+
+Let $n > 1$, and suppose that
+\begin{equation}
+  a_1 v_1 + \dots + a_n v_n = 0 . \tag{1}
+\end{equation}
+Applying $T$ gives $a_1 \lambda_1 v_1 + \dots + a_n \lambda_n v_n = 0$. Subtracting $\lambda_n$ times (1), we get
+\[
+  a_1 (\lambda_1 - \lambda_n) v_1 + \dots + a_{n-1} (\lambda_{n-1} - \lambda_n) v_{n-1} = 0 .
+\]
+By the induction hypothesis $v_1, \dots, v_{n-1}$ are linearly independent, so $a_i (\lambda_i - \lambda_n) = 0$ for all $i < n$.
+The eigenvalues are distinct, so $a_i = 0$ for all $i < n$.
+
+Now (1) reads $a_n v_n = 0$. Since $v_n \neq 0$, also $a_n = 0$.
+\end{proof}
+\end{document}

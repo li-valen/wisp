@@ -108,7 +108,7 @@ private extension Permissions.Kind {
         case .screen: return "To see what you ask about"
         case .microphone: return "To hear you while you hold the shortcut"
         case .speech: return "To turn your question into text"
-        case .accessibility: return "To notice \(shortcut)"
+        case .accessibility: return "To notice \(shortcut), and to read a proof you select"
         }
     }
 

@@ -177,6 +177,7 @@ private struct AskSection: View {
             }
             .disabled(!isEnabled)
             ModelMenu(model: $state.model)
+            ProofTip(proofs: state.proofs, model: state.model)
         }
     }
 

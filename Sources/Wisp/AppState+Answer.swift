@@ -3,15 +3,20 @@ import WispCore
 /// An answer from Claude, from the question that goes out to the last word.
 extension AppState {
     func respond(to question: String, on screens: [CapturedScreen], marked: Traced = .nothing) async throws {
-        try Task.checkCancellation()
+        // From here on only these screens count: one of them is sharper when a proof is checked, and marks are measured in its pixels.
+        let (check, screens) = try await proofs.prepare(
+            question, on: screens, via: connection.kind, model: model, isDrawing: isDrawing, isAboutBoard: !marked.boards.isEmpty
+        )
         hasMemory = true
         speaker.expectAnswer(to: question)
         drawings.onPoint = { [weak self] in self?.point(at: $0, on: screens) }
         drawings.onMark = { [weak self] in self?.onPoint?($0) }
-        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing, circled: marked.boards.map(\.id))
+        let board = drawings.begin(
+            question: question, on: screens, isDrawing: isDrawing, circled: marked.boards.map(\.id), marksStay: check != nil
+        )
         let pieces = try await connector.ask(ScreenQuestion(
-            prompt: prompt(for: question, board: board, marked: marked, on: screens), images: screens.map(\.image) + marked.closeUps,
-            history: conversation.exchanges, model: model, system: system
+            prompt: prompt(for: question, board: board, marked: marked, check: check, on: screens),
+            images: screens.map(\.image) + marked.closeUps, history: conversation.exchanges, model: model, system: system
         ))
         mark(.asked)
         let reply = PointTagParser.parse(try await speak(pieces, answering: question))
@@ -70,6 +75,7 @@ extension AppState {
     private func remember(_ exchange: Exchange) {
         lastReply = exchange.assistant
         conversation = conversation.adding(exchange)
+        proofs.answered(exchange.assistant)
     }
 
     /// Keeps the part of a cut-off answer that was spoken, so that "what do you mean by that?" still makes sense.

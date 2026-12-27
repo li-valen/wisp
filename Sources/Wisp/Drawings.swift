@@ -13,7 +13,10 @@ final class Drawings: ObservableObject {
     /// Said for an answer that only draws. Nothing of a draw line is ever spoken, its labels included.
     static let wordsForSilence = "Here, take a look."
 
-    @Published private(set) var screens: [DrawnScreen] = []
+    /// Set only here and in Drawings+Marks.swift, like the other parts of this class that are not private.
+    @Published var screens: [DrawnScreen] = []
+    /// Whether Escape removes marks that stay. A while after the voice the app in front gets its key back, and the marks stay on.
+    @Published var marksTakeEscape = false
     @Published private(set) var boards: [OpenBoard] = [] {
         didSet {
             let gone = oldValue.map(\.id).filter { id in !boards.contains { $0.id == id } }
@@ -39,6 +42,9 @@ final class Drawings: ObservableObject {
     var closesShelf: () -> Bool = { false }
     /// The plane that "again" means now, see PlayAgain.swift. Nothing else sets it.
     var shownPlane: OpenBoard.ID?
+    /// How long marks stay is counted on this one.
+    var clock: any Clock<Duration> = ContinuousClock()
+    var frontApp: () -> pid_t? = { FrontApp.process() }
 
     /// What a board can have of the display with the pointer.
     var room: CGSize { placement(for: nil, at: pointer()).rooms.first?.size ?? BoardSizing.laptop }
@@ -49,10 +55,11 @@ final class Drawings: ObservableObject {
     var hasSeveralNewBoards: Bool { answer.newBoards > 1 }
     var boardAtPointer: OpenBoard? { boards.last { $0.frame.contains(pointer()) } }
 
-    private let displays: @MainActor () -> [Display]
+    let displays: @MainActor () -> [Display]
     private let pointer: () -> CGPoint
-    private var answer = Answer()
-    private var hiding: Task<Void, Never>?
+    var answer = Answer()
+    /// Removes the marks after a while.
+    var hiding: Task<Void, Never>?
 
     init(
         displays: @escaping @MainActor () -> [Display] = { Display.all() },
@@ -68,7 +75,10 @@ final class Drawings: ObservableObject {
     /// and the names of the others, so that Claude can change it, add another one, or clear them. With drawing off nobody could
     /// clear a board, so then only those stay that are pinned, that were `circled` while asking or that the question is about.
     /// The last one that was circled is what it is about.
-    func begin(question: String, on pictures: [CapturedScreen], isDrawing: Bool, circled: [OpenBoard.ID] = []) -> String? {
+    /// - Parameter marksStay: Whether the marks stay while the person thinks, see `hasLastingMarks`.
+    func begin(
+        question: String, on pictures: [CapturedScreen], isDrawing: Bool, circled: [OpenBoard.ID] = [], marksStay: Bool = false
+    ) -> String? {
         hiding?.cancel()
         lookAway()
         let pointer = pointer()
@@ -83,9 +93,11 @@ final class Drawings: ObservableObject {
             DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
         }
         answer = Answer(
-            isDrawing: isDrawing, pictures: pictures, pointer: pointer, board: subject?.board ?? LiveBoard(), boardID: subject?.id,
-            before: staying, underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isRunning: true
+            isDrawing: isDrawing, marksStay: marksStay, app: marksStay ? frontApp() : nil, pictures: pictures, pointer: pointer,
+            board: subject?.board ?? LiveBoard(), boardID: subject?.id, before: staying,
+            underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isRunning: true
         )
+        marksTakeEscape = marksStay
         if isDrawing { screens.forEach(readPicture) }
         return subject.map { subject in
             BoardText.note(for: subject.board, besides: staying.filter { $0.id != subject.id }.map(\.board.title))
@@ -103,17 +115,6 @@ final class Drawings: ObservableObject {
         answer.isRunning = false
         keep()
         return rest
-    }
-
-    /// Call this when the voice is done, which can be long after the answer arrived.
-    func voiceEnded() {
-        hiding?.cancel()
-        guard screens.contains(where: { !$0.marks.isEmpty }) else { return }
-        hiding = Task { [weak self] in
-            // Sleeping only fails when it was cancelled, because a new answer draws now.
-            do { try await Task.sleep(for: Layout.linger) } catch { return }
-            self?.removeMarks()
-        }
     }
 
     /// The answer was stopped. What is on a board stays, because it was said until then.
@@ -175,29 +176,6 @@ final class Drawings: ObservableObject {
         if let screen = command.screen { mark(command, onScreen: screen) } else { drawOnBoard(.draw(command)) }
     }
 
-    /// Nothing is drawn on a screen that does not exist, or that was unplugged or moved since the picture.
-    private func mark(_ command: DrawCommand, onScreen number: Int) {
-        guard let screen = screens.first(where: { $0.id == number }),
-              displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command) else { return }
-        screens = screens.map { $0.id == number ? $0.adding(command) : $0 }
-        answer.hasDrawn = true
-        lookAway()
-        makeWay()
-        onMark?(CGPoint(x: area.midX, y: area.midY))
-    }
-
-    /// Finds out where there is something to read. That takes some 20 ms, so it happens off the main thread and before Claude
-    /// answers. Marks that are there already keep the shape they have.
-    private func readPicture(of screen: DrawnScreen) {
-        guard screen.texture == nil, answer.pictures.indices.contains(screen.id - 1) else { return }
-        let (jpeg, size, owner) = (answer.pictures[screen.id - 1].image.jpeg, screen.displayFrame.size, answer.id)
-        Task { [weak self] in
-            let texture = await Task.detached(priority: .userInitiated) { ScreenTexture(data: jpeg, size: size) }.value
-            guard let self, self.answer.id == owner else { return }
-            self.screens = self.screens.map { $0.id == screen.id && $0.marks.isEmpty ? $0.with(texture: texture) : $0 }
-        }
-    }
-
     /// A line for a board, with or without math.
     private func drawOnBoard(_ piece: ReplyPiece) {
         guard answer.isDrawing else { return }
@@ -227,11 +205,6 @@ final class Drawings: ObservableObject {
     private func settleBoard() {
         guard answer.hasUnsettledBoard, answer.board.hasContent else { return }
         show(answer.board, isDone: true)
-    }
-
-    private func removeMarks() {
-        guard screens.contains(where: { !$0.marks.isEmpty }) else { return }
-        screens = screens.map { $0.cleared() }
     }
 }
 
@@ -288,7 +261,7 @@ extension Drawings {
     }
 
     /// Moves boards aside when something new on the screen turns out to be under them.
-    private func makeWay() {
+    func makeWay() {
         for board in boards where !board.isHandPlaced && !board.isPinned {
             let frame = placement(for: board.id).resized(board.frame, to: board.frame.size, isHandPlaced: false, mayLeave: true)
             if frame != board.frame { replace(board.at(frame, byHand: false)) }
@@ -369,9 +342,6 @@ extension Drawings {
     }
 
     // MARK: What the Mac does with them
-
-    /// Another desktop or full-screen app is in front, so the marks point at nothing any more.
-    func desktopChanged() { removeMarks() }
 
     func displaysChanged() {
         let all = displays()

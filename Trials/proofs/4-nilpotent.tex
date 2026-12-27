@@ -1,0 +1,26 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.2in]{geometry}
+\newtheorem*{claim}{Claim}
+\DeclareMathOperator{\im}{im}
+\pagestyle{empty}
+\begin{document}
+\begin{claim}
+Let $T \colon V \to V$ be linear, and let $v \in V$ and $k \geq 1$ be such that $T^k v = 0$ and $T^{k-1} v \neq 0$. Then
+$v, Tv, \dots, T^{k-1}v$ are linearly independent.
+\end{claim}
+
+\begin{proof}
+Note first that $T^j v \neq 0$ for all $j \leq k - 1$, since otherwise $T^{k-1} v = T^{k-1-j}(T^j v) = 0$.
+
+Let $a_0, \dots, a_{k-1}$ be scalars. We have to compare the two statements
+\[
+  \sum_{j=0}^{k-1} a_j \, T^j v = 0
+  \qquad\text{and}\qquad
+  a_0 = \dots = a_{k-1} = 0 .
+\]
+If $a_0 = \dots = a_{k-1} = 0$, then every summand is zero, and so $\sum_{j} a_j \, T^j v = 0$.
+
+This is what linear independence asks for, so $v, Tv, \dots, T^{k-1}v$ are linearly independent.
+\end{proof}
+\end{document}

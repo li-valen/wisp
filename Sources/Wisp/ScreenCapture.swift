@@ -9,6 +9,8 @@ struct CapturedScreen: Sendable {
     let image: ScreenImage
     let displayFrame: CGRect
     let hasCursor: Bool
+    /// Takes the same display again, large enough to read small print. See `Shot.takeSharp`.
+    var takeSharp: Shot.Sharp?
 }
 
 extension [CapturedScreen] {
@@ -35,8 +37,11 @@ struct Shot: Sendable {
     let take: @Sendable () async throws -> CGImage
     /// Takes only this part of it at full sharpness, in points from its top left corner. Nil when nobody needs that.
     var takePart: Part?
+    /// Takes all of it in a larger picture, to read a proof in. No side gets longer than the number it is given.
+    var takeSharp: Sharp?
 
     typealias Part = @Sendable (CGRect) async throws -> CGImage
+    typealias Sharp = @Sendable (Int) async throws -> CGImage
 }
 
 /// Takes the pictures that go with a question. Tests and the speed bench put stand-ins here.
@@ -90,7 +95,10 @@ enum ScreenCaptureError: LocalizedError, Equatable {
 
 @MainActor
 enum ScreenCapture {
-    nonisolated private static let maxEdge = 1600
+    nonisolated static let usualEdge = 1600
+    /// The longest side of a picture for reading a proof. Claude looks at up to 2576 pixels. Claude Code (2.1.296) shrinks what is over
+    /// 2000 on its way and leaves the label as it was, so marks could land on another line. Up to 2000, the picture stays as it is.
+    nonisolated static func sharpEdge(via connection: ConnectionKind) -> Int { connection == .plan ? 2000 : 2576 }
     private static let rehearsalEdge = 16
     /// Text from 9 points up reads as well as at 0.8, in a quarter to a third less data. At 0.4 colored text suffers.
     nonisolated private static let jpegQuality = 0.6
@@ -137,16 +145,18 @@ enum ScreenCapture {
                 try await readingErrors { try await picture(of: filter) }
             } takePart: { part in
                 try await readingErrors { try await CloseUp.picture(of: part, on: filter) }
+            } takeSharp: { edge in
+                try await readingErrors { try await picture(of: filter, maxEdge: edge) }
             }
         }
     }
 
-    private nonisolated static func picture(of filter: SCContentFilter) async throws -> CGImage {
+    private nonisolated static func picture(of filter: SCContentFilter, maxEdge: Int = usualEdge) async throws -> CGImage {
         let scale = CGFloat(filter.pointPixelScale)
         let size = pictureSize(for: PixelSize(
             width: Int((filter.contentRect.width * scale).rounded()),
             height: Int((filter.contentRect.height * scale).rounded())
-        ))
+        ), maxEdge: maxEdge)
         let configuration = SCStreamConfiguration()
         configuration.width = size.width
         configuration.height = size.height
@@ -156,7 +166,7 @@ enum ScreenCapture {
     }
 
     /// The size a display with this many pixels is sent at.
-    nonisolated static func pictureSize(for native: PixelSize) -> PixelSize {
+    nonisolated static func pictureSize(for native: PixelSize, maxEdge: Int = usualEdge) -> PixelSize {
         ImageSizing.claudeSize(for: native, maxEdge: maxEdge)
     }
 
@@ -180,7 +190,7 @@ enum ScreenCapture {
         let picture = try await shot.take()
         let size = PixelSize(width: picture.width, height: picture.height)
         let image = ScreenImage(jpeg: try jpeg(from: picture), label: label, size: size)
-        return CapturedScreen(image: image, displayFrame: shot.displayFrame, hasCursor: hasCursor)
+        return CapturedScreen(image: image, displayFrame: shot.displayFrame, hasCursor: hasCursor, takeSharp: shot.takeSharp)
     }
 
     /// The pixel size is not repeated here: `ClaudeRequestBuilder` adds it from `ScreenImage.size`.

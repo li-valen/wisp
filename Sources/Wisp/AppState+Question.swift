@@ -40,10 +40,14 @@ extension AppState {
 
     /// What Claude gets: the notes that go in front of the question, in this order, and then the question. What shows Claude something
     /// comes first, and what says how to answer comes last, right before the words that it is about.
-    func prompt(for question: String, board: String?, marked: Traced = .nothing, on screens: [CapturedScreen] = []) -> String {
+    /// - Parameter check: What `proofs` has to say about it, see `ProofDesk.prepare`.
+    func prompt(
+        for question: String, board: String?, marked: Traced = .nothing, check: String? = nil, on screens: [CapturedScreen] = []
+    ) -> String {
         let notes = [
             board, marked.reading,  // the boards it is about, as draw lines
             marked.note(on: screens),  // what was circled, on them and on the screens
+            check,  // the selected text of a proof, and how to check it
             LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty),
         ]
         return (notes.compactMap { $0 } + [question]).joined(separator: "\n\n")

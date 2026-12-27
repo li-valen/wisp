@@ -32,6 +32,7 @@ final class AppState: ObservableObject {
     let speaker: Speaker
     let connector: Connector
     let drawings: Drawings
+    let proofs: ProofDesk
     let shelf: BoardShelf
     let clipboard: Clipboard
     /// What is circled while the keys are held.
@@ -77,7 +78,7 @@ final class AppState: ObservableObject {
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
         let senses = senses ?? Senses()
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
-        (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
+        (camera, cues, drawings, proofs) = (senses.camera, senses.cues, senses.drawings, senses.proofs)
         (shelf, clipboard) = (senses.shelf, senses.clipboard)
         self.connector = connector
         self.defaults = defaults
@@ -176,17 +177,18 @@ final class AppState: ObservableObject {
         conversation = Conversation()
         lastReply = ""
         hasMemory = false
+        proofs.close()
         forgetBoards()
         connector.resetConversation()
     }
 
     /// Opens the microphone at once, so that no word is lost. An answer that is still running only pauses, because until
     /// the keys have been down for a moment this may be a shortcut for another app. That includes a question that was asked
-    /// just now and is still being turned into text.
+    /// just now and is still being turned into text. The marks of a proof check stay until the keys go up, too.
     func beginListening() {
         guard !isShutDown else { return }
         let isAnswering = phase == .thinking || phase == .speaking
-        if isAnswering { speaker.pause() } else { cancel() }
+        if isAnswering { speaker.pause() } else if !drawings.hasLastingMarks { cancel() }
         refreshSetup()
         let problem = setupProblem(for: .speaking) ?? openMicrophone()
         let takeover = problem == nil ? Task {

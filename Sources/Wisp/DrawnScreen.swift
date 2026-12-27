@@ -48,6 +48,13 @@ struct DrawnScreen: Equatable, Identifiable {
     }
 }
 
+extension [DrawnScreen] {
+    var hasMarks: Bool { contains { !$0.marks.isEmpty } }
+
+    /// Without the marks on the screen that has this place.
+    func cleared(at place: CGPoint) -> [DrawnScreen] { map { NSMouseInRect(place, $0.displayFrame, false) ? $0.cleared() : $0 } }
+}
+
 /// A board in its window.
 struct OpenBoard: Equatable, Identifiable {
     let id: UUID
