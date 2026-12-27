@@ -18,6 +18,8 @@ public struct SystemWatchClock: WatchClock {
 
 /// Times that more than one part goes by. How long settling may take is in HANDS.md's `HandsTiming`, and nowhere else.
 public enum WatchTiming {
+    /// How long the first frames may take after `hold`.
+    public static let start: Duration = .seconds(1)
     /// The stream sends at most one picture in this time.
     public static let frameInterval: Duration = .milliseconds(33)
     /// Two pictures in a row. Nothing new for a shorter time says nothing.

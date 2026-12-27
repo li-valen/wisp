@@ -8,23 +8,39 @@ import XCTest
 // sketches are the shortest thing that works, not the parts themselves.
 
 /// WATCH.md section 4.
-private struct SketchSettler: ScreenSettling {
-    let events: any ScreenSettling
-    let changes: any ChangeWatching
-    let clock: any WatchClock
+private actor SketchSettler: ScreenSettling {
+    private let events: any ScreenSettling
+    private let changes: any ChangeWatching
+    private let clock: any WatchClock
+    private var step: ContinuousClock.Instant
 
-    func begin() async { await events.begin() }
+    init(events: any ScreenSettling, changes: any ChangeWatching, clock: any WatchClock) {
+        self.events = events
+        self.changes = changes
+        self.clock = clock
+        step = clock.now
+    }
+
+    func begin() async {
+        step = clock.now
+        await events.begin()
+    }
+
     func end() async { await events.end() }
 
     func settle(_ moment: SettleMoment) async throws {
-        let step = clock.now
+        if case .after = moment { step = clock.now }
+        let step = step
         try await events.settle(moment)
-        if case .after(.type) = moment { return }
-        let times = HandsTiming.settle(moment)
-        if case .after(.click) = moment {
+        switch moment {
+        case .after(.type), .after(.done), .after(.wait(.some)): return
+        case .after(.click), .after(.menu):
             _ = try await changes.appearance(since: step, until: step + WatchTiming.firstSign)
+        default: break
         }
-        let end = min(step + times.limit, clock.now + WatchTiming.longestMotion)
+        let times = HandsTiming.settle(moment)
+        let isLong = moment == .endOfTurn || moment == .after(.wait())
+        let end = isLong ? step + times.limit : min(step + times.limit, clock.now + WatchTiming.longestMotion)
         _ = try await changes.quiet(for: max(times.quiet, WatchTiming.still), since: step, until: end)
     }
 }
@@ -76,19 +92,33 @@ private actor SketchGate: PictureTaking, SentPictures {
 }
 
 final class FitTests: XCTestCase {
-    func testSettlingAsksTheEventsFirstAndKeepsToTheirLimit() async throws {
+    func testTheTimesFitTogetherAndIntoThoseOfTheHands() {
+        XCTAssertGreaterThanOrEqual(WatchTiming.still, WatchTiming.frameInterval * 2, "two pictures")
+        XCTAssertGreaterThan(WatchTiming.frameWait, WatchTiming.frameInterval, "or a stream that is alive cannot answer")
+        XCTAssertGreaterThan(WatchTiming.present, WatchTiming.frameWait)
+        XCTAssertLessThan(WatchTiming.firstSign, HandsTiming.settle(.after(.click(.element(ElementID(1))))).limit)
+        XCTAssertLessThan(WatchTiming.longestMotion, HandsTiming.settle(.endOfTurn).limit)
+        XCTAssertGreaterThan(WatchTiming.memory, WatchTiming.restlessStretch * WatchTiming.restlessStretches)
+        XCTAssertGreaterThan(WatchTiming.memory, WatchTiming.checkAge)
+    }
+
+    func testSettlingAddsNoTimeToAScreenThatStandsStill() async throws {
         let (clock, log) = (VirtualClock(), CallLog())
         let events = FakeEventSettling(log: log, clock: clock, duration: .milliseconds(60))
         let settler: any ScreenSettling = SketchSettler(events: events, changes: FakeChanges(), clock: clock)
         await settler.begin()
-        let work = Task { try await settler.settle(.after(.click(.element(ElementID(1))))) }
-        try await clock.waitForSleepers(1)
-        await clock.advance(by: .milliseconds(60))
-        try await work.value
+        for moment in [SettleMoment.after(.key(try XCTUnwrap(KeyChord(parsing: "cmd+s")))), .endOfTurn] {
+            let before = clock.now
+            let work = Task { try await settler.settle(moment) }
+            try await clock.waitForSleepers(1)
+            await clock.advance(by: .milliseconds(60))
+            try await work.value
+            XCTAssertEqual(before.duration(to: clock.now), .milliseconds(60))
+        }
         await settler.end()
         XCTAssertEqual(log.all.first, "begin settling")
-        XCTAssertEqual(log.all.count, 3)
-        XCTAssertLessThanOrEqual(clock.now, clock.start + HandsTiming.settle(.endOfTurn).limit)
+        XCTAssertEqual(log.all.last, "end settling")
+        XCTAssertEqual(log.all.count, 4)
     }
 
     func testAPixelOfAPartIsClickedWhereItsThingIsNow() async throws {
