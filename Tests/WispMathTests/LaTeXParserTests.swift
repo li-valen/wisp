@@ -72,6 +72,7 @@ final class LaTeXParserTests: XCTestCase {
         XCTAssertEqual(try native(#"\not\exists x"#), #"\nexists x"#)
         XCTAssertEqual(try native(#"T^*"#), #"T^{\ast }"#)
         XCTAssertEqual(try native(#"f: V \to W"#), #"f\colon V\to W"#)
+        XCTAssertEqual(try native(#"\bigl( x \bigr)"#), #"\mathopen{\bigl( }x\mathclose{\bigr) }"#)
         XCTAssertEqual(try native(#"x = 1 \tag{3} \label{eq}"#), "x=1")
     }
 

@@ -9,6 +9,9 @@ struct LaTeXWriter {
     /// Width, ascent and descent in em. Needed for phantoms, which are left out without it.
     var measure: ((String) -> (width: Double, ascent: Double, descent: Double)?)?
 
+    /// Goes before a superscript. The composer uses it to make up for the extra weight, which closes the gap to the letter.
+    var scriptGap = ""
+
     /// Draws nothing, and is spaced like a letter.
     static let nothing = #"\rule{0em}{0em}"#
 
@@ -47,11 +50,21 @@ struct LaTeXWriter {
         case let .command(name, option, arguments): return write(name, option, arguments)
         case let .text(command, words): return Self.write(words: words, command)
         case let .scripts(base, sub, sup):
-            let scripts = (sub.map { "_{\(write($0, in: .script))}" } ?? "") + (sup.map { "^{\(write($0, in: .script))}" } ?? "")
+            let scripts = (sub.map { "_{\(write($0, in: .script))}" } ?? "") + (sup.map { "^{\(Self.isLetter(base) ? scriptGap : "")\(write($0, in: .script))}" } ?? "")
             if case let .symbol(symbol)? = base, let inline = inlineOperator(symbol, scripts: scripts) { return inline }
             return (base.map(write) ?? Self.nothing) + scripts
         case let .fence(fence): return write(fence)
         case let .table(table): return write(table)
+        }
+    }
+
+    /// Whether a superscript goes beside this, and not above it.
+    private static func isLetter(_ base: LaTeXNode?) -> Bool {
+        switch base {
+        case let .symbol(symbol): return !MathVocabulary.isLargeOperator(symbol.split(separator: "\\").first.map { "\\" + $0 } ?? "")
+        case let .command(name, _, _): return MathVocabulary.fonts[name] != nil || MathVocabulary.accents.contains(name)
+        case .group, .fence: return true
+        default: return false
         }
     }
 
@@ -68,6 +81,11 @@ struct LaTeXWriter {
         guard symbol.hasPrefix("\\") else { return symbol }
         let name = String(symbol.dropFirst())
         if name.hasPrefix("not "), let negated = MathSymbols.negated[name.dropFirst(4).filter(\.isLetter)] { return #"\mathrel{\#(negated)}"# }
+        // Sized brackets are spaced like a fraction unless they say what they are.
+        if let size = MathVocabulary.sizes.first(where: { name.hasPrefix($0) && !name.dropFirst($0.count).isEmpty && name.dropFirst($0.count).first?.isLetter != true }) {
+            let side = size.hasSuffix("l") ? "mathopen" : size.hasSuffix("r") ? "mathclose" : size.hasSuffix("m") ? "mathrel" : "mathord"
+            return "\\\(side){\(symbol) }"
+        }
         guard let extra = MathSymbols.table[name] else { return symbol + (symbol.hasSuffix("}") ? "" : " ") }
         // As words, because some of these characters are other commands to the typesetter.
         return extra.atomClass == "mathord" ? #"\text{\#(extra.character)}"# : #"\\#(extra.atomClass){\#(extra.character)}"#

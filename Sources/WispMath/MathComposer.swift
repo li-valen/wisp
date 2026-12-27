@@ -45,9 +45,12 @@ struct MathComposer {
     }
 
     private func latex(_ nodes: [LaTeXNode]) -> String {
-        LaTeXWriter(style: isDisplay ? .display : .text) { content in
+        var writer = LaTeXWriter(style: isDisplay ? .display : .text)
+        writer.scriptGap = #"\rule{0.07em}{0em}"#
+        writer.measure = { content in
             (try? MathInk(content, isDisplay: false)).map { (Double($0.width), Double($0.ascent), Double($0.descent)) }
-        }.write(nodes)
+        }
+        return writer.write(nodes)
     }
 
     private func run(_ nodes: [LaTeXNode], isAfter: Bool, isBefore: Bool) throws -> MathLayout {
