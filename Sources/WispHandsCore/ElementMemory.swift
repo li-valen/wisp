@@ -20,7 +20,8 @@ struct ElementMemory<Node: AccessNode> {
         ids[element.node] = id
         listed[id] = Listed(node: element.node, kind: facts.kind, name: facts.name)
         return ScreenElement(
-            id: id, kind: facts.kind, name: facts.name, value: facts.value, states: facts.states, frame: element.frame
+            id: id, kind: facts.kind, name: facts.name, value: facts.value, states: facts.states, frame: element.frame,
+            isOnTop: element.isOnTop
         )
     }
 

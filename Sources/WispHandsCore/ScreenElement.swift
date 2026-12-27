@@ -11,9 +11,12 @@ public struct ScreenElement: Equatable, Sendable {
     public let states: Set<ElementState>
     /// In Quartz global points, already cut to the part that can be seen.
     public let frame: CGRect
+    /// Whether an open menu, popover, sheet or dialog holds it.
+    public let isOnTop: Bool
 
     public init(
-        id: ElementID, kind: ElementKind, name: String, value: String? = nil, states: Set<ElementState> = [], frame: CGRect
+        id: ElementID, kind: ElementKind, name: String, value: String? = nil, states: Set<ElementState> = [], frame: CGRect,
+        isOnTop: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -21,6 +24,7 @@ public struct ScreenElement: Equatable, Sendable {
         self.value = kind == .password ? nil : value
         self.states = states
         self.frame = frame
+        self.isOnTop = isOnTop
     }
 }
 
@@ -52,6 +56,16 @@ public enum ElementKind: String, CaseIterable, Sendable {
         default: return false
         }
     }
+
+    /// What is left out first when a list gets too long: the highest numbers. Links and rows are often many, and the fields and
+    /// buttons of a form are what a task needs.
+    static func weight(_ kind: ElementKind, isFocused: Bool, isOnTop: Bool) -> Int {
+        if isOnTop { return 0 }
+        if kind.isText || isFocused { return 1 }
+        return kind.isOftenMany ? 3 : 2
+    }
+
+    var isOftenMany: Bool { [.link, .row, .cell].contains(self) }
 
     private static let bySubrole: [String: ElementKind] = [
         "AXSearchField": .search, "AXSwitch": .switch, "AXTabButton": .tab,

@@ -191,17 +191,14 @@ extension ElementWalk {
     static func listed(_ found: [FoundElement<Node>], limit: Int = ListLimits.elements) -> [FoundElement<Node>] {
         let ordered = found.sorted { key($0) < key($1) }
         guard ordered.count > limit else { return ordered }
-        let kept = ordered.indices.sorted { (weight(ordered[$0]), $0) < (weight(ordered[$1]), $1) }.prefix(limit)
+        let weights = ordered.map {
+            ElementKind.weight($0.facts.kind, isFocused: $0.facts.states.contains(.focused), isOnTop: $0.isOnTop)
+        }
+        let kept = ordered.indices.sorted { (weights[$0], $0) < (weights[$1], $1) }.prefix(limit)
         return kept.sorted().map { ordered[$0] }
     }
 
     private static func key(_ element: FoundElement<Node>) -> (Int, Double, Double) {
         (element.isOnTop ? 0 : 1, (element.frame.midY / 8).rounded(.down), element.frame.minX)
-    }
-
-    private static func weight(_ element: FoundElement<Node>) -> Int {
-        if element.isOnTop { return 0 }
-        if element.facts.kind.isText || element.facts.states.contains(.focused) { return 1 }
-        return [.link, .row, .cell].contains(element.facts.kind) ? 3 : 2
     }
 }

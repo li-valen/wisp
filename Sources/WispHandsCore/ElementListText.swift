@@ -16,7 +16,7 @@ enum ElementListText {
     static func text(of list: ElementList, on screens: [ScreenFrame]) -> String {
         let head = [title] + (list.app.map { [line(for: $0)] } ?? [])
         let room = ListLimits.characters - ([cutNote] + head).reduce(0) { $0 + size(of: $1) }
-        let body = fitting(lines(for: list.elements, on: screens), into: room)
+        let body = body(of: list.elements, on: screens, room: room)
         let isCut = list.isCut || body.count < list.elements.count
         guard list.app != nil || !body.isEmpty || isCut else { return "" }
         return (head + body + (isCut ? [cutNote] : [])).joined(separator: "\n")
@@ -50,9 +50,13 @@ enum ElementListText {
             .compactMap { $0 }.joined(separator: ", ")
     }
 
-    private static func lines(for elements: [ScreenElement], on screens: [ScreenFrame]) -> [String] {
-        let listed = elements.prefix(ListLimits.elements).map { element in
-            (element: element, name: quoted(element.name).map { "\(element.kind.rawValue) \($0)" })
+    /// `longestLink` cuts the names of links, rows and cells further than the others.
+    private static func lines(
+        for elements: [ScreenElement], on screens: [ScreenFrame], longestLink: Int = ListLimits.nameCharacters
+    ) -> [String] {
+        let listed = elements.map { element in
+            let limit = element.kind.isOftenMany ? longestLink : ListLimits.nameCharacters
+            return (element: element, name: quoted(element.name, limit: limit).map { "\(element.kind.rawValue) \($0)" })
         }
         let uses = Dictionary(listed.compactMap(\.name).map { ($0, 1) }, uniquingKeysWith: +)
         return listed.map { element, name in
@@ -87,13 +91,25 @@ enum ElementListText {
 
     // MARK: - Room
 
-    /// The lines from the start that fit. Whole lines only.
-    private static func fitting(_ lines: [String], into room: Int) -> [String] {
+    private static let shortLink = 24
+
+    /// Whole lines that fit, in the order of the elements. If there is not enough room, the names of links, rows and cells get
+    /// shorter first. If that is not enough, those are left out, the last ones first, and fields and buttons only after them:
+    /// a form is often at the bottom of the window.
+    private static func body(of elements: [ScreenElement], on screens: [ScreenFrame], room: Int) -> [String] {
+        let elements = Array(elements.prefix(ListLimits.elements))
+        let full = lines(for: elements, on: screens)
+        guard full.reduce(0, { $0 + size(of: $1) }) > room else { return full }
+        let short = lines(for: elements, on: screens, longestLink: shortLink)
+        let weights = elements.map {
+            ElementKind.weight($0.kind, isFocused: $0.states.contains(.focused), isOnTop: $0.isOnTop)
+        }
         var left = room
-        return Array(lines.prefix { line in
-            left -= size(of: line)
+        let kept = short.indices.sorted { (weights[$0], $0) < (weights[$1], $1) }.prefix { index in
+            left -= size(of: short[index])
             return left >= 0
-        })
+        }
+        return kept.sorted().map { short[$0] }
     }
 
     /// With its line break. Counts scalars, which are never fewer than characters.

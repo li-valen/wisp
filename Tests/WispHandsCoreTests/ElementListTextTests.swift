@@ -114,6 +114,39 @@ final class ElementListTextTests: XCTestCase {
         XCTAssertFalse(text(ElementList(app: notes, elements: Array(many.prefix(80)))).contains("More is there"))
     }
 
+    /// An inbox with long subjects above a new message, as in a mail app on a web page.
+    func testAFormBelowManyLinksIsNotLeftOut() {
+        func inbox(_ count: Int, _ size: Int) -> [ScreenElement] {
+            (1...count).map { element($0, .link, "\($0) " + String(repeating: "mail ", count: size)) }
+        }
+        let form = [
+            element(90, .field, "To"), element(91, .field, "Subject"), element(92, .area, "Message Body"), element(93, .button, "Send"),
+        ]
+        let short = text(ElementList(app: notes, elements: inbox(76, 12) + form)).split(separator: "\n")
+        XCTAssertEqual(short.count, 2 + 80, "shorter names make room for all")
+        XCTAssertEqual(short.last, "e93 button \"Send\"")
+
+        let wide = inbox(76, 12).map {
+            ScreenElement(id: $0.id, kind: $0.kind, name: "same " + $0.name.dropFirst(3), states: [.selected, .dimmed], frame: $0.frame)
+        }
+        let long = text(ElementList(app: notes, elements: wide + form))
+        let lines = long.split(separator: "\n")
+        XCTAssertLessThanOrEqual(long.unicodeScalars.count, ListLimits.characters)
+        XCTAssertEqual(lines.suffix(5).map { $0.prefix(3) }, ["e90", "e91", "e92", "e93", "Mor"])
+        XCTAssertTrue(lines[2].hasPrefix("e1 "), "the first links stay, in their order")
+        XCTAssertLessThan(lines.count, 82)
+    }
+
+    func testWhatIsOnTopAndWhatHasTheFocusStay() {
+        let filler = (1...78).map { element($0, .button, "\($0) " + String(repeating: "n", count: 60), at: CGPoint(x: 100, y: 60)) }
+        let row = ScreenElement(id: ElementID(98), kind: .row, name: "Chosen", states: [.focused], frame: .zero)
+        let item = ScreenElement(id: ElementID(99), kind: .row, name: "In a dialog", frame: .zero, isOnTop: true)
+        let lines = text(ElementList(app: notes, elements: filler + [row, item])).split(separator: "\n")
+        XCTAssertTrue(lines.contains { $0.hasPrefix("e98 ") })
+        XCTAssertTrue(lines.contains { $0.hasPrefix("e99 ") })
+        XCTAssertFalse(lines.contains { $0.hasPrefix("e78 ") }, "something had to go")
+    }
+
     // MARK: - Helpers
 
     private func element(
