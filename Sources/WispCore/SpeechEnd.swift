@@ -31,6 +31,8 @@ public struct SpeechEnd: Equatable, Sendable {
     static let pause: Duration = .milliseconds(300)
     /// The least time to give the recognizer for turning a sound into text. An assumption about Apple's, on the safe side.
     static let lag: Duration = .milliseconds(1200)
+    /// The same behind words that are complete already, such as "scroll down". If one was still missing, little is lost.
+    static let shortLag: Duration = .milliseconds(400)
     /// Text that has not changed for this long is not being revised any more.
     static let steady: Duration = .milliseconds(300)
     /// How many sounds in a row make a voice or a silence. A single loud one can be a key being pressed next to the
@@ -88,9 +90,12 @@ public struct SpeechEnd: Equatable, Sendable {
     ///
     /// New text is no proof that the last word is in it: it can belong to the words before. So the last sound gets the full
     /// time, and more than that if the first text of this question took longer.
-    public var settlesAt: Instant? {
+    public var settlesAt: Instant? { settlesAt(isWhole: false) }
+
+    /// - Parameter isWhole: Whether the text is a command that needs no more words.
+    public func settlesAt(isWhole: Bool) -> Instant? {
         guard let lastVoice, let firstSoundAt, let firstTextAt, let lastTextAt else { return nil }
-        let lag = max(Self.lag, firstSoundAt.duration(to: firstTextAt))
+        let lag = isWhole ? Self.shortLag : max(Self.lag, firstSoundAt.duration(to: firstTextAt))
         return max(lastVoice.time + lag, lastTextAt + Self.steady)
     }
 
