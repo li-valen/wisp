@@ -55,6 +55,33 @@ final class HandsAnswerTests: XCTestCase {
         XCTAssertEqual(kit.stage.heard, "A long story. It goes|")
     }
 
+    // MARK: - Not allowed
+
+    /// No other way that Claude could try would help, so the user reads what is missing.
+    func testWithoutThePermissionTheTaskEndsWithTheReason() async throws {
+        let brain = ScriptedBrain(["Sure.\n@do key a\n", "Never asked for."])
+        let tools = HandsTools.refusing(AccessError.notAllowed)
+        let loop = HandsLoop(
+            brain: brain, pictures: FakePictures(log: kit.log), stage: kit.stage, tools: tools, settings: HandsSettings(), mark: .plain
+        )
+        await assertThrows(AccessError.notAllowed) { try await loop.run() }
+        XCTAssertEqual(kit.stage.approached, [])
+        let turns = await brain.turns
+        XCTAssertEqual(turns.count, 1)
+    }
+
+    func testAQuestionIsAnsweredWithoutHands() async throws {
+        let tools = HandsTools.refusing(AccessError.notAllowed)
+        let loop = HandsLoop(
+            brain: ScriptedBrain(["The blue one."]), pictures: FakePictures(log: kit.log), stage: kit.stage, tools: tools,
+            settings: HandsSettings(), mark: .plain
+        )
+        loop.lookAhead()
+        let outcome = try await loop.run()
+        XCTAssertEqual(outcome, .answered)
+        XCTAssertEqual(kit.stage.heard, "The blue one.|")
+    }
+
     // MARK: - A list that is late
 
     func testTheQuestionDoesNotWaitForTheList() async throws {

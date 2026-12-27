@@ -113,6 +113,8 @@ final class ReplyPlayer {
             }
             do {
                 try await runner.run(step)
+            } catch let refusal as StepRunner.CannotStart {
+                throw refusal.reason
             } catch {
                 guard let failure = HandsFailure(stepError: error) else { throw error }
                 return fail(failure)

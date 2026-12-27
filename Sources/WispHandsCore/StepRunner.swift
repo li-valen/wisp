@@ -3,6 +3,9 @@ import CoreGraphics
 /// Carries out the steps of one task, one after the other: aims, asks if the step is risky, shows it, acts.
 @MainActor
 final class StepRunner {
+    /// Wisp cannot act at all, as without the permission. No other way that Claude could try would help, so the task ends.
+    struct CannotStart: Error { let reason: any Error }
+
     /// Where the last step acted. Nil when it had no place, such as a key.
     private(set) var lastPlace: CGPoint?
     /// The app and window that keys, menus and pixels are meant for: what Claude saw, or what a step of this reply has brought
@@ -96,7 +99,7 @@ final class StepRunner {
 
     private func startActing() async throws {
         guard !isActing else { return }
-        try startWatching()
+        do { try startWatching() } catch { throw CannotStart(reason: error) }
         isActing = true
         parts.stage.willAct()
         await parts.listing.judges(settings.askBeforeRisky)
