@@ -8,6 +8,7 @@ in Swift:
 | Here | From `src/freefall` |
 | --- | --- |
 | `HeadStartCore/ClearlyNamedApp.swift` | `instant.py`: plain rules for "open <app>", what may stand before and after the name |
+| `HeadStartCore/HeadStartMachine.swift` | `audio/early.py`: start in the pause at the end of a request, drop it when the speaker goes on, count both |
 
 MIT License
 
