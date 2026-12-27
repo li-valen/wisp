@@ -120,7 +120,7 @@ private extension LaTeXParser {
                 nodes = flushed() + (try inlineMath())
                 words = ""
             case let .command(name) where name.first?.isLetter == true:
-                nodes = flushed() + (try command(name))
+                nodes = flushed() + (try nested { try $0.command(name) })
                 words = ""
             case let .command(name): words += name
             case .space: words += " "

@@ -2,7 +2,7 @@
 /// commands, so the typesetter can neither fail nor trap on it. Lenient about habits that would not compile in LaTeX.
 struct LaTeXParser {
     static let maxLength = 4_000
-    private static let maxDepth = 40
+    private static let maxDepth = 60
     static let maxCells = 400
 
     private let tokens: [LaTeXToken]
@@ -125,7 +125,7 @@ extension LaTeXParser {
     }
 
     /// Every recursion passes here, so no input can overflow the stack.
-    private mutating func nested(_ body: (inout LaTeXParser) throws -> [LaTeXNode]) throws -> [LaTeXNode] {
+    mutating func nested(_ body: (inout LaTeXParser) throws -> [LaTeXNode]) throws -> [LaTeXNode] {
         depth += 1
         defer { depth -= 1 }
         guard depth <= Self.maxDepth else { throw LaTeXError("too deep") }
@@ -166,7 +166,7 @@ extension LaTeXParser {
             return [.group(nodes)]
         case .character("$"): return []
         case let .character(character): return [.symbol(MathSymbols.characters[character] ?? String(character))]
-        case let .command(name): return try command(name)
+        case let .command(name): return try nested { try $0.command(name) }
         default: throw LaTeXError("unexpected \(token)")
         }
     }

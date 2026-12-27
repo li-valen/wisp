@@ -108,6 +108,7 @@ enum MathVocabulary {
         guard symbol.hasPrefix("\\") else { return symbol.first.map { kind(of: $0) } ?? .other }
         let name = String(symbol.dropFirst())
         if let sized = sizedDelimiter(name) { return kind(of: sized) }
+        if name.hasPrefix("not ") { return .relation(.equal) }
         if implications.contains(name) { return .relation(.implication) }
         if weak.contains(name) || growingArrows[name] != nil { return .relation(.weak) }
         if let extra = MathSymbols.table[name] { return extra.isRelation ? .relation(extra.isArrow ? .weak : .equal) : .other }
