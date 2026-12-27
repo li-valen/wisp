@@ -56,20 +56,18 @@ struct HintSparks: View {
 
 extension HintSparks {
     /// How long they stay once Wisp is quiet.
-    static let stay: DispatchQueue.SchedulerTimeType.Stride = .seconds(20)
+    nonisolated static let stay: DispatchQueue.SchedulerTimeType.Stride = .seconds(20)
 
     /// What to show, from what is held back and from what Wisp is doing. While Wisp listens or thinks, its ring needs the place.
     @MainActor
     static func looks(of state: AppState, stay: DispatchQueue.SchedulerTimeType.Stride = stay) -> AnyPublisher<Look, Never> {
         let count = state.tutor.$ladder.map { $0?.left ?? 0 }.removeDuplicates()
         return count.combineLatest(state.$phase.removeDuplicates()).map { count, phase -> AnyPublisher<Look, Never> in
-            let shown = Just(Look(count: count))
+            let (shown, faded) = (Just(Look(count: count)), Just(Look(count: count, isFaded: true)))
             switch phase {
-            case .listening, .thinking: return Just(Look(count: count, isFaded: true)).eraseToAnyPublisher()
-            case .idle, .failed where count > 0:
-                let faded = Just(Look(count: count, isFaded: true)).delay(for: stay, scheduler: DispatchQueue.main)
-                return shown.append(faded).eraseToAnyPublisher()
-            case .idle, .failed, .speaking: return shown.eraseToAnyPublisher()
+            case .listening, .thinking: return faded.eraseToAnyPublisher()
+            case .speaking: return shown.eraseToAnyPublisher()
+            case .idle, .failed: return shown.append(faded.delay(for: stay, scheduler: DispatchQueue.main)).eraseToAnyPublisher()
             }
         }
         .switchToLatest().removeDuplicates().eraseToAnyPublisher()
