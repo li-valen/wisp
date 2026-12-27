@@ -174,6 +174,8 @@ extension AppState {
         Announcer.announce(question.text)
         let isYes = await confirmRisk(question)
         hands.log.answered(question, isYes: isYes)
+        // The mouse was free meanwhile, so the panel may be open again. It would get what Wisp types now.
+        if isYes, isActing { onAct?() }
         return isYes
     }
 

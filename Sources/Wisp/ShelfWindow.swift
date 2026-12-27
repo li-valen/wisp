@@ -28,6 +28,8 @@ final class ShelfWindow {
 
     func show(search: String) {
         hide()
+        // Also while Wisp asks before a risky step: the keyboard belongs to the app in front again right after that.
+        guard !state.isActing else { return }
         willShow()
         let room = state.drawings.room
         let pictures = self.pictures.flatMap { $0.room == room ? $0 : nil } ?? ShelfPictures(room: room)

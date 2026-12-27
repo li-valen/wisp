@@ -8,6 +8,19 @@ import XCTest
 final class StandingBackTests: HandsTestCase {
     // MARK: - The panel
 
+    /// The mouse is free while Wisp asks, so the panel may be open again. The approved step must not land in it.
+    func testThePanelGoesAgainAfterAYes() async throws {
+        answer(Self.answerToSend)
+        let hands = NotedHands()
+        let app = try app(hands)
+        saysYes = true
+        var performed: [Int] = []
+        app.onAct = { performed += [hands.performed.count] }
+        try await ask(app, "Send it")
+        XCTAssertEqual(performed, [0, 0], "at the first step, and once more before the step that was allowed")
+        await app.shutdown()
+    }
+
     /// The next question is being typed while Claude thinks. Without the panel the rest of the words would go into Mail.
     func testTheFirstStepWaitsForSomebodyWhoIsTyping() async throws {
         answer("@do key a\n@do done \"Typed.\"")
