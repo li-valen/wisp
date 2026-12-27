@@ -124,12 +124,14 @@ final class Drawings: ObservableObject {
         hiding?.cancel()
         guard screens.contains(where: { !$0.marks.isEmpty }) else { return }
         hiding = Task { [weak self, clock, marksStay = answer.marksStay] in
-            // Sleeping only fails when it was cancelled, because a new answer draws now.
+            // This only fails when it was cancelled, because a new answer draws now. Sleeping can end normally after that.
             do {
                 try await clock.sleep(for: Layout.linger)
+                try Task.checkCancellation()
                 if marksStay {
                     self?.marksTakeEscape = false
                     try await clock.sleep(for: Layout.thinkingTime)
+                    try Task.checkCancellation()
                 }
             } catch { return }
             self?.removeMarks()

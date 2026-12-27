@@ -1,7 +1,8 @@
 # Six proofs to try "Check my proof" with
 
 Each proof is here as LaTeX and as the picture of a 14-inch MacBook Pro's screen. No test sends them to Claude: that is done by
-hand, with `scripts/proof-trials.sh` printing what Wisp would send.
+hand, with `scripts/proof-trials.sh` printing what Wisp would send with an API key. With the Claude plan only the picture is another
+one: 1988 x 1291 pixels instead of 2380 x 1546, because Claude Code would shrink a larger one.
 
 Try each one twice: with only the picture, and with the text between `\begin{document}` and `\end{document}` selected. For
 proof 6, select only up to the comment that says where the screen ends.
@@ -23,5 +24,9 @@ proof 6, select only up to the comment that says where the screen ends.
 - it has no list, no corrected line and no finished proof;
 - it does not call a true step of proof 5 or 6 a gap.
 
-Then say "How do I fix it?" for proofs 1 to 4: one hint and no full repair. And "Next gap": none of them has a second one, so it
-should say so.
+Then, for proofs 1 to 4:
+
+- "Why is that a gap?": two or three sentences, the mark once more, and no repair.
+- "Is that right?": it stands by the gap, and does not say that the proof was changed.
+- "How do I fix it?": one hint and no full repair.
+- "Next gap": none of them has a second one, so it should say so.

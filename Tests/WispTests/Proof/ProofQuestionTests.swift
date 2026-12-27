@@ -239,7 +239,7 @@ final class ProofQuestionTests: ProofTestCase {
         await app.shutdown()
     }
 
-    /// The stand-in for Claude Code gives up when a picture is one that the real command would shrink.
+    /// Claude Code shrinks a picture that is over 2000 pixels wide or high, and then its label is wrong.
     func testTheClaudePlanGetsTheSameCheckInPicturesThatStayAsTheyAre() async throws {
         selection = { SelectedText("Let T be linear.") }
         for (number, native) in [Self.laptop, Self.monitor].enumerated() {
@@ -254,7 +254,10 @@ final class ProofQuestionTests: ProofTestCase {
             let sharp = Self.sharp(native, via: .plan)
             XCTAssertEqual(sizes.first, [sharp.width, sharp.height])
             XCTAssertEqual(sizes.count, 2)
-            for (label, size) in zip(texts, sizes) { XCTAssertTrue(label.hasSuffix(": \(size[0]) x \(size[1]) pixels"), "\(label), \(size)") }
+            for (label, size) in zip(texts, sizes) {
+                XCTAssertTrue(label.hasSuffix(": \(size[0]) x \(size[1]) pixels"), "\(label), \(size)")
+                XCTAssertLessThanOrEqual(max(size[0], size[1]), 2000)
+            }
             app.cancel()
             await app.shutdown()
         }

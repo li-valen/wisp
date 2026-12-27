@@ -93,9 +93,9 @@ final class DrawingWindows {
     /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
     /// pointer is on it. The marks of a proof check stay for minutes, and take it for a while only. Pass what is about to be stored.
     private func takeEscape(for open: [OpenBoard]? = nil, on screens: [DrawnScreen]? = nil, forMarks: Bool? = nil) {
-        let isForMarks = forMarks ?? drawings.marksTakeEscape
-        escape.set(isOn: hovered != nil || (open ?? drawings.boards).contains { !$0.isPinned }
-            || isForMarks && drawings.hasLastingMarks(on: screens ?? drawings.screens))
+        let isForBoard = hovered != nil || (open ?? drawings.boards).contains { !$0.isPinned }
+        let isForMarks = (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens ?? drawings.screens)
+        escape.set(isOn: isForBoard || isForMarks)
     }
 
     private func closeOne() {

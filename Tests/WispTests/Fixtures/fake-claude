@@ -106,7 +106,7 @@ def strange():
     emit(stream({"type": "content_block_delta", "delta": {"type": "thinking_delta", "thinking": "SECRET"}}))
     emit({**delta("HELPER"), "parent_tool_use_id": "t1"}); emit(delta("Fine.")); result("Fine.")
 
-LONGEST_SIDE = 2000  # the real command shrinks a picture that is longer or higher, and leaves its label as it was
+LONGEST_SIDE = 2000  # the real command shrinks a picture that is wider or higher, and leaves its label as it was; this one gives up
 def size(encoded):
     """Width and height out of the header of a JPEG, or None for the made-up pictures that are none."""
     data, at = base64.b64decode(encoded[:87_380]), 2
@@ -158,7 +158,7 @@ def main():
         content = message["message"]["content"]
         turn = [b["text"] if b["type"] == "text" else picture(b["source"]) for b in content]
         log(turn=turn, received=message["received"], bytes=message["bytes"])
-        if any(max(b["size"] or [0]) > LONGEST_SIDE for b in turn if isinstance(b, dict)): sys.exit("A picture is too large to stay as it is.")
+        if any(max(b["size"] or [0]) > LONGEST_SIDE for b in turn if isinstance(b, dict)): os._exit(3)
         if SCRIPT: bench()
         else: SCENARIOS[content[-1]["text"]]()
         asked += 1
