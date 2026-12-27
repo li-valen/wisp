@@ -36,18 +36,17 @@ struct PictureFolderRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("Pictures are saved in \(place)").panelCaption()
+            Text("Pictures are saved in \(AppState.shortPath(folder))").panelCaption()
             Spacer()
             Button("Change", action: chooseFolder).buttonStyle(.plain).font(Theme.captionFont).underline()
                 .accessibilityLabel("Change the folder for pictures")
         }
     }
 
-    private var place: String { (folder as NSString).abbreviatingWithTildeInPath }
-
     /// Picking a folder here also tells macOS that Wisp may use it, so saving never has to ask.
     private func chooseFolder() {
         let picker = NSOpenPanel()
+        picker.appearance = NSAppearance(named: .aqua)  // the system would make it dark on a Mac in dark mode
         (picker.canChooseDirectories, picker.canChooseFiles, picker.canCreateDirectories) = (true, false, true)
         picker.directoryURL = state.boardFolder
         picker.message = "Where should Wisp save pictures of boards?"

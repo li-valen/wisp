@@ -14,6 +14,9 @@ extension AppState {
         set { defaults.set(newValue.path, forKey: Self.boardFolderKey) }
     }
 
+    /// A folder as people know it: "~/Pictures/Wisp".
+    static func shortPath(_ folder: String) -> String { (folder as NSString).abbreviatingWithTildeInPath }
+
     func connectShelf() {
         drawings.onKeep = { [weak self] in self?.keep($0) }
         drawings.onExport = { [weak self] in await self?.export($0, $1) }

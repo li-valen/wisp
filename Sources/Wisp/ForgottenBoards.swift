@@ -10,6 +10,13 @@ struct ForgottenBoards: Equatable {
 
     var isEmpty: Bool { deleted.isEmpty && reverted.isEmpty }
 
+    /// The same in one line, because this stands in the panel nearly all the time.
+    var shortWarning: String? {
+        let (gone, older) = (deleted.count, reverted.count)
+        let parts = [gone > 0 ? "deletes \(Self.boards(gone))" : nil, older > 0 ? "puts \(Self.boards(older, "older ")) back" : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : "Also \(parts.joined(separator: " and "))."
+    }
+
     /// Said before it happens. Nil when no board would change.
     var warning: String? {
         let (gone, older) = (deleted.count, reverted.count)
@@ -38,7 +45,10 @@ struct ForgetWarning: View {
     @ObservedObject var shelf: BoardShelf
 
     var body: some View {
-        if let warning = shelf.forgettable.warning { Text(warning).panelCaption() }
+        let boards = shelf.forgettable
+        if let short = boards.shortWarning, let whole = boards.warning {
+            Text(short).panelCaption().lineLimit(1).help(whole).accessibilityLabel(whole)
+        }
     }
 }
 

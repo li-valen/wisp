@@ -13,6 +13,8 @@ struct ExportButtons: View {
     /// Whether there is math that can be copied as LaTeX, too.
     var hasLaTeX = false
     let onExport: (BoardExport.Way) async -> String?
+    /// Read here and not handed in, so that it is right as soon as another folder is picked.
+    @AppStorage(AppState.boardFolderKey) private var folder = AppState.standardBoardFolder.path
 
     private static let checkTime: Duration = .milliseconds(1500)
     /// Long enough to read a sentence.
@@ -26,7 +28,7 @@ struct ExportButtons: View {
                 }
             }
             button("Copy this board", isDone: outcome == .done(.copy)) { .copy } face: { Image(systemName: "doc.on.doc") }
-            button("Save as a picture. Hold Option for a PDF", isDone: isSaved) {
+            button(Self.saving(in: folder), isDone: isSaved) {
                 NSEvent.modifierFlags.contains(.option) ? .pdf : .png
             } face: {
                 Image(systemName: "square.and.arrow.down")
@@ -40,6 +42,9 @@ struct ExportButtons: View {
             outcome = .none
         }
     }
+
+    /// The picture is not in the folder for downloads or on the desktop, where most people look first.
+    static func saving(in folder: String) -> String { "Save as a picture in \(AppState.shortPath(folder)). Hold Option for a PDF" }
 
     private var isSaved: Bool { outcome == .done(.png) || outcome == .done(.pdf) }
     private var isProblem: Bool { if case .failed = outcome { true } else { false } }
@@ -61,7 +66,8 @@ struct ExportButtons: View {
             outcome = .none
             let problem = await onExport(way)
             outcome = problem.map(Outcome.failed) ?? .done(way)
-            Announcer.announce(problem ?? way.success)
+            let isFile = way == .png || way == .pdf
+            Announcer.announce(problem ?? (isFile ? "\(way.success) in \(AppState.shortPath(folder))" : way.success))
         }
     }
 }
