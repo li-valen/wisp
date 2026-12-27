@@ -6,7 +6,7 @@ import WispMath
 struct NotesPage: View {
     static let size = CGSize(width: 760, height: 420)
     static let marks = commands(#"""
-    @circle 62 168 136 62 "$A - \lambda I$ is singular"
+    @circle 62 166 164 66 "$A - \lambda I$ is singular"
     @underline 60 340 176 "so $\ker(A - \lambda I) \neq 0$"
     @step 1 452 196 "start with $\det$"
     """#)

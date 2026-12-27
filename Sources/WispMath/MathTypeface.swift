@@ -29,7 +29,7 @@ public struct MathTypeface: Hashable, Sendable {
     var weight: CGFloat {
         let traits = CTFontCopyTraits(font) as? [CFString: Any]
         let strength = traits?[kCTFontWeightTrait] as? CGFloat ?? 0
-        return max(0, min(0.06, strength * 0.1))
+        return max(0, min(0.07, strength * 0.13))
     }
 
     /// The baseline in a row, from its top.

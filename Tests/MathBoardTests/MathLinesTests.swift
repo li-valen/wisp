@@ -149,14 +149,24 @@ final class MathLinesTests: XCTestCase {
 
     // MARK: Speed
 
-    func testABoardIsLaidOutInTime() {
+    func testABoardIsLaidOutAndDrawnInTime() throws {
         _ = laidOut(proof)
         let time = ContinuousClock().measure { for _ in 0 ..< 20 { _ = MathBoardLayout.layout(proof, in: size).settled().elements(.light) } } / 20
-        print("math board: layout and ink \(time)")
+        let elements = MathBoardLayout.layout(proof, in: size).settled().elements(.dark)
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 1800, height: 1120, bitsPerComponent: 8, bytesPerRow: 0, space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.concatenate(CGAffineTransform(a: 2, b: 0, c: 0, d: -2, tx: 0, ty: 1120))
+        elements.forEach { $0.draw(in: context, .init()) }
+        let frame = ContinuousClock().measure { for _ in 0 ..< 20 { elements.forEach { $0.draw(in: context, .init(progress: 0.7)) } } } / 20
+        print("math board: layout and ink \(time), one frame \(frame)")
         #if DEBUG
         XCTAssertLessThan(time, .milliseconds(60))
+        XCTAssertLessThan(frame, .milliseconds(60))
         #else
         XCTAssertLessThan(time, .milliseconds(6))
+        XCTAssertLessThan(frame, .milliseconds(8), "it has to keep up with the screen")
         #endif
     }
 }
