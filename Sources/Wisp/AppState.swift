@@ -35,6 +35,10 @@ final class AppState: ObservableObject {
     @Published var notice: String?
     /// Whether the panel shows the settings that are rarely changed.
     @Published var isShowingMore = false
+    /// Whether the companion is gone for now, see AppState+Presence.swift.
+    @Published var isHidden = false {
+        didSet { if isHidden { overlay?.hide() } else { overlay?.show() } }
+    }
 
     let permissions: Permissions
     let dictation: Dictation
@@ -375,5 +379,6 @@ final class AppState: ObservableObject {
         typed.failed()
         phase = .failed(problem.message)
         Announcer.announce(problem.message)
+        sayIfHidden(problem.message)
     }
 }

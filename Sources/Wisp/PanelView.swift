@@ -126,15 +126,20 @@ private struct StatusSection: View {
             Text(message)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let action { Button(action, action: state.cancel).buttonStyle(PillStyle(seed: action)) }
+            if let action {
+                Button(action, action: isAway ? state.comeBack : state.cancel).buttonStyle(PillStyle(seed: action)).frame(height: SteadyStatus.line)
+            }
         }
         .modifier(SteadyStatus(isTalking: state.isTalking))
     }
 
+    /// Hidden, and nothing is going on.
+    private var isAway: Bool { state.isHidden && state.phase == .idle }
+
     private var message: String {
         switch state.phase {
         case .idle:
-            return state.notice ?? IdleMessage.text(
+            return state.notice ?? (state.isHidden && state.canAsk ? "Wisp is hidden." : nil) ?? IdleMessage.text(
                 permissions: permissions, shortcut: state.shortcut, connection: state.connection, shortcutName: state.shortcutName
             )
         case .listening: return state.isTalking ? "Listening. Click the microphone again to ask." : "Listening"
@@ -148,8 +153,8 @@ private struct StatusSection: View {
 
     private var action: String? {
         switch state.phase {
+        case .idle: return isAway ? "Come back" : nil
         case .listening where state.isTalking: return "Cancel"
-        case .idle: return nil
         case .listening, .thinking, .speaking: return "Stop"
         case .failed: return "Dismiss"
         }

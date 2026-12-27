@@ -52,11 +52,10 @@ final class Overlay {
         guard isShown else { return }
         isShown = false
         ticker.stop()
-        noteTimeout?.cancel()
         homeward?.cancel()
         mouseMonitors.forEach(NSEvent.removeMonitor)
         mouseMonitors = []
-        model.bubble = nil
+        clearBubble()
         clearStages()
     }
 
