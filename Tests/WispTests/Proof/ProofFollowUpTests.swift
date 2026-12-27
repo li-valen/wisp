@@ -40,6 +40,22 @@ final class ProofFollowUpTests: ProofTestCase {
         await app.shutdown()
     }
 
+    /// The person looked something up in another app, which took the mark away.
+    func testTheGapIsMarkedAgainWithoutStartingOver() async throws {
+        let app = try app()
+        for question in ["Check my proof", "Next gap"] { try await ask(app, question) }
+        app.drawings.appActivated(200)
+        XCTAssertFalse(app.drawings.hasLastingMarks)
+        try await ask(app, "Where's the gap?")
+        let prompt = try sent().prompt
+        XCTAssertTrue(prompt.contains(ProofNote.namedHeading) && prompt.contains("look for no other gap"), prompt)
+        XCTAssertFalse(prompt.contains("find the first step"), prompt)
+        XCTAssertTrue(app.drawings.hasLastingMarks)
+        try await ask(app, "Next gap")
+        XCTAssertEqual(try sent().prompt.components(separatedBy: "\n- ").count, 3, "Both gaps are still known, and nothing else was named")
+        await app.shutdown()
+    }
+
     /// The selection reaches beyond what the picture shows, so it only goes along when a proof was mentioned.
     func testTheSelectionStaysHereUntilAProofIsMentioned() async throws {
         selection = { SelectedText("password = hunter2") }

@@ -44,6 +44,22 @@ final class SpeakerVoicesTests: XCTestCase {
         XCTAssertFalse(speaker.isSpeaking)
     }
 
+    /// A sentence is made as a whole first, so this is later than when it was handed over.
+    func testTheFirstSoundOfAnAnswerIsReportedOnce() async throws {
+        var sounds = 0
+        speaker.onFirstSound = { sounds += 1 }
+        speaker.enqueue("Open the File menu.")
+        XCTAssertEqual(sounds, 0)
+        speaker.enqueue("Then choose Export.")
+        try await until("both are made") { rig.output.waiting.count == 2 }
+        XCTAssertEqual(sounds, 1)
+        speaker.stop()
+        speaker.expectAnswer(to: "And then?")
+        speaker.enqueue("Pick a folder.")
+        try await until("the next answer is made") { rig.output.waiting.count == 1 }
+        XCTAssertEqual(sounds, 2)
+    }
+
     func testTheSoundIsTurnedOnBeforeTheAnswer() {
         XCTAssertEqual(rig.output.log.last, "wake")
     }

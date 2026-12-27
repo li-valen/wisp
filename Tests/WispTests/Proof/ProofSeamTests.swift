@@ -55,6 +55,32 @@ final class ProofSeamTests: ProofTestCase {
         await app.shutdown()
     }
 
+    /// The same with the pointer on it, or when the question names the board.
+    func testAProofOnABoardThatIsPointedAtIsNoProofOfThePerson() async throws {
+        selection = { SelectedText("Dear Sam,") }
+        let app = try app()
+        _ = app.drawings.begin(question: "", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = app.drawings.words(in: "@board math \"Sums stay in the kernel\"\n@math \"T(0) = 0\"\n") + app.drawings.finish()
+        let board = try XCTUnwrap(app.drawings.boards.first)
+        for (question, isOnBoard) in [("Is this proof complete?", true), ("Is the proof on this board right?", true), ("Is the proof on the board right?", false)] {
+            pointer = isOnBoard ? CGPoint(x: board.frame.midX, y: board.frame.midY) : CGPoint(x: 700, y: 500)
+            try await ask(app, question)
+            let prompt = try sent().prompt
+            XCTAssertFalse(prompt.contains("Check the person's proof") || prompt.contains("Dear Sam"), prompt)
+            XCTAssertTrue(prompt.contains("T(0) = 0"), "Claude gets its lines")
+            XCTAssertFalse(app.drawings.hasLastingMarks)
+        }
+        XCTAssertEqual([notes.sharpPictures, selectionReads], [0, 0])
+        // The pointer may only rest there.
+        pointer = CGPoint(x: board.frame.midX, y: board.frame.midY)
+        try await ask(app, "Check my proof")
+        XCTAssertTrue(try sent().prompt.contains("Check the person's proof"))
+        pointer = CGPoint(x: 700, y: 500)
+        try await ask(app, "Is this proof complete?")
+        XCTAssertTrue(try sent().prompt.contains("Check the person's proof"), "This one is on the screen")
+        await app.shutdown()
+    }
+
     /// Showing the boards is no question, so the check is still open after it.
     func testASentenceForWispItselfDoesNotEndACheck() async throws {
         let app = try app()

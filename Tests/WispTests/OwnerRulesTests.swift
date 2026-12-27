@@ -72,6 +72,22 @@ final class OwnerRulesTests: XCTestCase {
         panel.close()
     }
 
+    /// The system's own windows come up dark on a Mac in dark mode unless they are told otherwise. Making one here would show it.
+    func testEveryWindowThatIsMadeIsToldToBeLight() throws {
+        let tests = URL(filePath: #filePath).deletingLastPathComponent()
+        let sources = tests.deletingLastPathComponent().deletingLastPathComponent().appending(path: "Sources/Wisp")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }
+        let windows = #/= ?(NSOpenPanel|NSSavePanel|NSPanel|NSWindow|NSAlert|KeyablePanel)\(/#
+        var found = 0
+        for file in files where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            let count = text.matches(of: windows).count
+            found += count
+            XCTAssertGreaterThanOrEqual(text.components(separatedBy: "appearance = NSAppearance(named: .aqua)").count - 1, count, file.lastPathComponent)
+        }
+        XCTAssertGreaterThanOrEqual(found, 3)
+    }
+
     // MARK: One shape
 
     /// The slip beside the companion, in a window that is never shown.

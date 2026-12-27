@@ -19,7 +19,7 @@ final class PanelMoreTests: ShortcutAppCase {
 
         app.isShowingMore = true
         let long = texts(in: window)
-        for shown in ["Change the shortcut", "Change the folder for pictures", MoreSection.wayBack(isShortcutOn: true)] {
+        for shown in ["Change the shortcut", "Change the folder for pictures", MoreSection.wayBack(isShortcutOn: true), MoreSection.sentences] {
             XCTAssertTrue(long.contains(shown), shown)
         }
         XCTAssertGreaterThan(window.frame.height, height + 60)
@@ -28,6 +28,29 @@ final class PanelMoreTests: ShortcutAppCase {
         app.isPanelOpen = true
         XCTAssertFalse(app.isShowingMore, "It is short again the next time")
         app.isPanelOpen = false
+        await app.shutdown()
+    }
+
+    /// It names sentences that nobody would guess, so they have to work.
+    func testTheSentencesInThePanelAreUnderstood() {
+        let named = MoreSection.sentences.matches(of: #/“([^”]+)”/#).map { String($0.1) }.filter { $0 != "this" }
+        XCTAssertEqual(named.count, 4)
+        for sentence in named {
+            let isKnown = ProofWords.request(in: sentence, isOpen: false) != nil || LaTeXWords.wish(in: sentence) != nil
+                || PlayAgain.isAsked(in: sentence) || ShelfPhrase(sentence) != nil
+            XCTAssertTrue(isKnown, sentence)
+        }
+    }
+
+    /// With the sound off, this is the only place to read what came of a copy.
+    func testThePanelShowsWhatWispSaidByItself() async throws {
+        let app = try app()
+        app.isPanelOpen = true
+        let window = panel(app)
+        app.notice = "Nothing was copied."
+        XCTAssertTrue(texts(in: window).contains("Nothing was copied."))
+        app.isPanelOpen = false
+        XCTAssertNil(app.notice, "It is old news the next time")
         await app.shutdown()
     }
 

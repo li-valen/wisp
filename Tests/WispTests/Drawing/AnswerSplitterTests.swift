@@ -139,6 +139,9 @@ final class AnswerSplitterTests: XCTestCase {
     }
 
     func testWithDrawingOffClaudeIsOnlyToldHowToPoint() {
+        XCTAssertFalse(VoicePrompt.system(isDrawing: true).contains("hint"), "That is up to the switch and its note")
+        let left = MathPrompt.rules.components(separatedBy: "\n- ").filter { !VoicePrompt.system(isDrawing: true).contains($0) }
+        XCTAssertEqual(left.count, 1, "All else of the chapter on math is there: \(left)")
         let prompt = VoicePrompt.system(isDrawing: false)
         XCTAssertTrue(prompt.contains("@point x y"))
         for command in AnswerSplitter.commands where command != "point" { XCTAssertFalse(prompt.contains("@\(command)"), command) }

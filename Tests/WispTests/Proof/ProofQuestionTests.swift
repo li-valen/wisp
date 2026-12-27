@@ -215,6 +215,41 @@ final class ProofQuestionTests: ProofTestCase {
         await app.shutdown()
     }
 
+    /// The person interrupts the explanation to ask about the gap, and still looks at it or circles it.
+    func testTheGapStaysInViewWhileTheExplanationIsInterrupted() async throws {
+        let app = try app(Self.saying("why", "is", "that", "a", "gap"))
+        let clock = ManualClock()
+        app.drawings.clock = clock
+        for isQuestion in [true, false] {
+            (StubAPI.answer, StubAPI.pace) = (["You show it.\n@underline 100 100 200 \"gap\"\nZero is left out. "] + Array(repeating: "And so on. ", count: 60), 0.05)
+            app.ask("Check my proof")
+            try await eventually("the gap is marked", within: 15) { app.drawings.hasLastingMarks && app.phase == .speaking }
+            app.beginListening()
+            try await eventually("the hold took over") { app.phase == .listening }
+            XCTAssertEqual(app.drawings.screens.map(\.marks.count), [1, 0], "The person talks about it now")
+            XCTAssertTrue(app.drawings.hasLastingMarks)
+            try await Task.sleep(for: .milliseconds(isQuestion ? 500 : 50))
+            StubAPI.pace = 0
+            guard isQuestion else {
+                app.abandonListening()  // it was another app's shortcut, held for long
+                XCTAssertEqual(app.drawings.screens.map(\.marks.count), [1, 0])
+                for wait in [20, 280] {
+                    try await Task.sleep(for: .milliseconds(50))
+                    XCTAssertTrue(app.drawings.hasLastingMarks)
+                    clock.advance(by: .seconds(wait))
+                }
+                try await eventually("they go as they always do") { !app.drawings.hasLastingMarks }
+                break
+            }
+            app.finishListening()
+            XCTAssertEqual(app.drawings.screens.map(\.marks.count), [0, 0])
+            try await eventually("it was sent", within: 15) { StubAPI.questions.count == 2 }
+            XCTAssertTrue(try sent().prompt.contains("why that step does not follow"))
+            app.cancel()
+        }
+        await app.shutdown()
+    }
+
     func testWithDrawingOffTheEmberFliesToTheGap() async throws {
         try settings().set(false, forKey: "drawings")
         StubAPI.answer = ["You show it.\n@point 100 100 \"gap\"\nZero is left out."]

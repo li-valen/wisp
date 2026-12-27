@@ -236,8 +236,10 @@ final class DrawingsTests: XCTestCase {
 
     /// It is as large as the display, and it is not needed once the marks are gone.
     func testWhatWasMadeOfThePicturesGoesWithTheMarks() async throws {
+        let shots = TwoDisplays.shots()
+        let pictures = try await ScreenCapture.develop([shots[0]], [shots[1]])
         for text in ["Here.", "@circle 1 2 30 40\nHere."] {
-            _ = drawings.begin(question: "Where?", on: TwoDisplays.pictures(), isDrawing: true)
+            _ = drawings.begin(question: "Where?", on: pictures, isDrawing: true)
             for _ in 0 ..< 200 where drawings.screens.contains(where: { $0.texture == nil }) { try await Task.sleep(for: .milliseconds(5)) }
             XCTAssertTrue(drawings.screens.allSatisfy { $0.texture != nil })
             _ = stream(text) + drawings.finish()

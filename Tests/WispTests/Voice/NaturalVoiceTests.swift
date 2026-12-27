@@ -83,15 +83,47 @@ final class NaturalVoiceTests: XCTestCase {
         guard case .failed = rig.natural.status else { return XCTFail("It is \(rig.natural.status)") }
     }
 
-    func testAVoiceThatKeepsHangingIsLeftAloneAndCanBeTriedAgain() async throws {
-        let rig = try await readyRig(makingLimit: .milliseconds(50))
+    /// The Mac is hot or busy, which passes. Nothing is broken, so nobody has to click anything.
+    func testAVoiceThatIsTooSlowRestsAndComesBackByItself() async throws {
+        let start = ContinuousClock.now
+        var later = Duration.zero
+        let rig = try await VoiceRig.ready(makingLimit: .milliseconds(50), now: { start + later })
+        rigs += [rig]
         var returned: [String] = []
         rig.natural.onHandedBack = { returned += $0 }
         rig.voice.when("One.", .hang)
-        for count in 1...3 {
-            XCTAssertEqual(rig.natural.status, .ready)
+        let english = Locale(identifier: "en_US")
+        func beSlow() async throws {
+            let count = returned.count
+            XCTAssertTrue(rig.natural.canSpeak("Hi.", in: english))
             rig.natural.speak("One.")
-            try await until("attempt \(count) was handed back") { returned.count == count }
+            try await until("it was handed back") { returned.count == count + 1 }
+        }
+        for _ in 1...3 { try await beSlow() }
+        XCTAssertFalse(rig.natural.canSpeak("Hi.", in: english), "The next answers do not wait for it")
+        XCTAssertEqual(rig.natural.status, .ready)
+        let sounds = rig.output.log.count
+        rig.natural.expectSpeech()
+        XCTAssertEqual(rig.output.log.count, sounds, "The sound stays off meanwhile")
+        later = .seconds(9 * 60)
+        XCTAssertFalse(rig.natural.canSpeak("Hi.", in: english))
+        later = .seconds(10 * 60)
+        try await beSlow()
+        XCTAssertFalse(rig.natural.canSpeak("Hi.", in: english), "Still slow, so one try was enough")
+        later = .seconds(20 * 60)
+        XCTAssertTrue(rig.natural.canSpeak("Hi.", in: english))
+        rig.natural.speak("Hi.")
+        try await until("it speaks again") { rig.output.waiting.count == 1 }
+        for _ in 1...2 { try await beSlow() }
+        XCTAssertTrue(rig.natural.canSpeak("Hi.", in: english), "It counts from zero again")
+    }
+
+    func testABrokenVoiceCanBeTriedAgain() async throws {
+        let rig = try await readyRig()
+        rig.voice.when("No.", .fail)
+        for count in 1...3 {
+            rig.natural.speak("No.")
+            try await until("attempt \(count) failed") { !rig.natural.isSpeaking }
         }
         XCTAssertFalse(rig.natural.canSpeak("Hi.", in: Locale(identifier: "en_US")))
         rig.natural.tryAgain()
