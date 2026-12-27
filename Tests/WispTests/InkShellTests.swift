@@ -43,7 +43,8 @@ final class InkShellTests: XCTestCase {
     func testDrawingsStayWithinTheAura() {
         let moments = stride(from: 0.0, through: 1, by: 0.05)
         for part in moments {
-            assertInAura(VoiceRing(loudness: part, layer: .rim).path(in: .zero), "voice at \(part)")
+            assertInAura(VoiceRing(loudness: part, swell: part * VoiceRing.swell, layer: .rim).path(in: .zero), "voice at \(part)")
+            assertInAura(VoiceRing(loudness: 0, swell: part * VoiceRing.stillSwell, layer: .rim).path(in: .zero), "still voice at \(part)")
             assertInAura(SpeakingWaves.ink(at: part).rim, "speaking at \(part)")
             assertInAura(FlightStrokes.ink(speed: part).rim, "flying at \(part)")
         }
@@ -53,6 +54,22 @@ final class InkShellTests: XCTestCase {
         let widths = [0, 0.25, 0.5, 0.75, 1].map { VoiceRing(loudness: $0, layer: .core).path(in: .zero).boundingRect.width }
         XCTAssertEqual(widths, widths.sorted())
         XCTAssertGreaterThan(widths[4], widths[0] + 12)
+    }
+
+    /// A side that curves inward, or not at all, gives a ring this small corners.
+    func testRingIsRoundAtEveryLoudness() {
+        for loudness in [0, 0.3, 0.6, 1.0] {
+            for degrees in 0..<360 {
+                func radius(_ offset: Double) -> Double {
+                    VoiceReach.restingRadius + VoiceReach.reach(at: (Double(degrees) + offset) * .pi / 180, loudness: loudness)
+                }
+                let step = Double.pi / 180
+                let slope = (radius(1) - radius(-1)) / (2 * step)
+                let bend = (radius(1) - 2 * radius(0) + radius(-1)) / (step * step)
+                let curvature = (radius(0) * radius(0) + 2 * slope * slope - radius(0) * bend) / pow(radius(0) * radius(0) + slope * slope, 1.5)
+                XCTAssertGreaterThan(curvature, 0.2 / radius(0), "at \(degrees) degrees, loudness \(loudness)")
+            }
+        }
     }
 
     func testBubbleFitsOnTheStage() {
@@ -88,6 +105,8 @@ final class InkShellTests: XCTestCase {
             let pairs: [(String, InkColor, InkColor)] = [
                 ("text on paper", ink.ink, ink.paper), ("text on the far corner", ink.ink, ink.paperShade),
                 ("text on a card", ink.ink, ink.card), ("caption", ink.softInk, ink.paper), ("caption far", ink.softInk, ink.paperShade),
+                ("hint in a field", ink.softInk, ink.card), ("hint in a field that is off", ink.softInk, ink.paperShade),
+                ("sign on a mark", ink.onTint, ink.coral.tint), ("tick on a mark", ink.onTint, ink.sage.tint),
                 ("coral button", ink.onTint, ink.accent), ("pressed button", ink.onTint, ink.ink.opacity(0.14).over(ink.accent)),
                 ("chosen segment", ink.onTint, ink.apricot.tint),
             ]
