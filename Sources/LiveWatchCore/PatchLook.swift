@@ -60,6 +60,8 @@ struct PatchLook: Sendable {
     let sample: [Cell]
     /// Without the plain ones.
     let around: [Cell]
+    /// The plain ones around a thing that is alone. That nothing is there is all there is to know it by.
+    let empty: [Cell]
     let soft: SoftPatch
 
     /// Whether there is nothing around it that could tell it from others of its kind.
@@ -89,7 +91,9 @@ struct PatchLook: Sendable {
         let own = cells.filter { place.contains($0.area) }
         self.own = own
         sample = stride(from: 0, to: own.count, by: max(own.count / Self.sampleSize, 1)).map { own[$0] }
-        around = cells.filter { !place.contains($0.area) && $0.isDetailed }
+        let others = cells.filter { !place.contains($0.area) }
+        around = others.filter(\.isDetailed)
+        empty = around.count < Self.fewCells ? others.filter { !$0.isDetailed } : []
     }
 
     /// Cells of the usual size from `start` to `end` and outward to the limits. The last one before each edge may be smaller.

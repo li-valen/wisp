@@ -12,6 +12,13 @@ public enum PatchFinder {
     }
 }
 
+/// Where a thing is in a newer picture.
+struct PatchPlace: Equatable, Sendable {
+    let move: PatchMove
+    /// Whether what was around it is there as well. If not, something that looks the same may have taken its place.
+    let isSure: Bool
+}
+
 /// The search for one thing, ready to be repeated in one picture after the other.
 struct PatchSearch: Sendable {
     /// How much of what was around the thing has to be around a place too, from 0 to 1. Measured with lists of real letters:
@@ -52,18 +59,33 @@ struct PatchSearch: Sendable {
     }
 
     func place(in new: GrayImage, twin: () -> Double) -> TrackedPlace {
+        find(in: new, twin: twin).map { .found(right: $0.move.right, down: $0.move.down) } ?? .lost
+    }
+
+    func find(in new: GrayImage) -> PatchPlace? {
+        find(in: new, twin: strongestTwin)
+    }
+
+    private func find(in new: GrayImage, twin: () -> Double) -> PatchPlace? {
         let here = SoftPatch(new, part: look.window).flatMap { nearby in
-            look.match(at: .still, in: nearby, by: look.own).map { support(at: $0, in: nearby, fixed: []) }
+            look.match(at: .still, in: nearby, by: look.own).map {
+                look.isAlone ? emptiness(at: $0, in: nearby) : support(at: $0, in: nearby, fixed: [])
+            }
         }
-        if let here, look.isAlone || here >= Self.enough { return .found(right: 0, down: 0) }
-        if let move = moved(in: new, twin: twin) { return .found(right: move.right, down: move.down) }
-        return here == nil ? .lost : .found(right: 0, down: 0)
+        if let here, here >= Self.enough { return PatchPlace(move: .still, isSure: true) }
+        // Where there is only its look to go by, the same button may well be on another page now.
+        if let move = moved(in: new, twin: twin) { return PatchPlace(move: move, isSure: !look.isAlone) }
+        // Everything around it is another. A plain spot is in every dialog that comes up, so that says nothing.
+        return here != nil && look.isDistinct ? PatchPlace(move: .still, isSure: false) : nil
     }
 
     /// Where it is now, if only one place comes into question.
     private func moved(in new: GrayImage, twin: () -> Double) -> PatchMove? {
         guard let whole = SoftPatch(new, part: new.bounds), let places = places(in: whole), !places.isEmpty else { return nil }
-        if look.isAlone { return look.isDistinct && places.count == 1 && twin() == 0 ? places[0].move : nil }
+        if look.isAlone {
+            guard look.isDistinct, places.count == 1, emptiness(at: places[0], in: whole) >= Self.enough else { return nil }
+            return twin() == 0 ? places[0].move : nil
+        }
         let fixed = look.fixedCells(in: whole)
         let ranked = places
             .map { (move: $0.move, support: support(at: $0, in: whole, fixed: $0.move == .still ? [] : fixed)) }
@@ -89,6 +111,13 @@ struct PatchSearch: Sendable {
         guard places.count * (look.own.count + look.around.count) <= Self.mostComparisons else { return nil }
         return look.own.count == look.sample.count
             ? places : places.compactMap { look.match(at: $0.move, in: picture, by: look.own) }
+    }
+
+    /// How much around a thing that was alone is as empty as it was, from 0 to 1. Zero if too little of it can be compared.
+    private func emptiness(at match: PatchMatch, in picture: SoftPatch) -> Double {
+        let alike = look.empty.compactMap { look.isAlike($0, at: match, in: picture) }
+        guard alike.count * 2 >= look.empty.count else { return 0 }
+        return alike.isEmpty ? 1 : Double(alike.filter { $0 }.count) / Double(alike.count)
     }
 
     /// `fixed` are the cells that say nothing about a thing that has moved. If nothing else is left, it went alone, like the

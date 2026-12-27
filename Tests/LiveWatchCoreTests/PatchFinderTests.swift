@@ -80,6 +80,23 @@ final class PatchFinderTests: XCTestCase {
         XCTAssertEqual(PatchFinder.find(button, of: dot, in: moved), .lost, "a dot is not enough")
     }
 
+    /// The page went on by itself, to another one with the same button and a lot of text around it.
+    func testTheSameButtonOnAnotherPageIsNotIt() {
+        let next = GrayImage.speckled(width: 36, height: 12)
+        let before = GrayImage.plain().pasting(next, x: 102, y: 86)
+        let page = GrayImage.speckled(seed: 4).painting(PixelRect(x: 146, y: 26, width: 60, height: 30), shade: 230)
+        XCTAssertEqual(PatchFinder.find(button, of: before, in: page.pasting(next, x: 162, y: 36)), .lost)
+    }
+
+    /// White in the row that was meant, and white in the dialog that lies on it.
+    func testAPlainSpotIsLostWhenEverythingAroundItIsAnother() {
+        let spot = button.padded(by: 8)
+        let page = GrayImage.speckled().painting(spot, shade: 230)
+        XCTAssertEqual(PatchFinder.find(button, of: page, in: page), .found(right: 0, down: 0))
+        XCTAssertEqual(PatchFinder.find(button, of: page, in: GrayImage.speckled(seed: 4).painting(spot, shade: 230)), .lost)
+        XCTAssertEqual(PatchFinder.find(button, of: .plain(), in: GrayImage.speckled().painting(spot, shade: 230)), .lost)
+    }
+
     func testOneOfTwoEqualPanelsIsLostWhenOnlyOneIsLeft() {
         let panel = GrayImage.speckled(width: 200, height: 40)
         let before = GrayImage.plain().pasting(panel, x: 60, y: 10).pasting(panel, x: 60, y: 150)
