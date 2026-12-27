@@ -195,7 +195,7 @@ class EarlyTestCase: PlanTestCase {
         let messages = try XCTUnwrap(body["messages"] as? [[String: Any]])
         let content = messages.last?["content"] as? [[String: Any]] ?? []
         let sent = Sent(
-            system: body["system"] as? String ?? "", model: body["model"] as? String ?? "", texts: content.compactMap { $0["text"] as? String },
+            system: (body["system"] as? [[String: Any]])?.first?["text"] as? String ?? "", model: body["model"] as? String ?? "", texts: content.compactMap { $0["text"] as? String },
             earlier: messages.dropLast().map { "\($0["role"] ?? ""): \($0["content"] ?? "")" },
             pictures: content.compactMap { (($0["source"] as? [String: Any])?["data"] as? String)?.count }
         )

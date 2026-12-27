@@ -126,7 +126,7 @@ class ProofTestCase: PlanTestCase {
         let last = try XCTUnwrap((body["messages"] as? [[String: Any]])?.last?["content"] as? [[String: Any]])
         let texts = last.compactMap { $0["text"] as? String }
         let pictures = last.compactMap { ($0["source"] as? [String: Any])?["data"] as? String }.compactMap { Data(base64Encoded: $0) }
-        return Sent(system: body["system"] as? String ?? "", labels: texts.dropLast(), prompt: try XCTUnwrap(texts.last), pictures: pictures)
+        return Sent(system: (body["system"] as? [[String: Any]])?.first?["text"] as? String ?? "", labels: texts.dropLast(), prompt: try XCTUnwrap(texts.last), pictures: pictures)
     }
 
     static func size(of jpeg: Data) throws -> PixelSize {

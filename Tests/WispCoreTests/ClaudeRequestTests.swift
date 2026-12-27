@@ -64,7 +64,7 @@ final class ClaudeRequestTests: XCTestCase {
             #"{"text":"Screen 2 of 2: 1280 x 720 pixels","type":"text"},"#,
             #"{"text":"Where do I click?","type":"text"}"#,
             #"],"role":"user"}],"#,
-            #""model":"claude-opus-5-6","output_config":{"effort":"low"},"stream":true,"system":"Be brief."}"#,
+            #""model":"claude-opus-5-6","output_config":{"effort":"low"},"stream":true,"system":[{"cache_control":{"type":"ephemeral"},"text":"Be brief.","type":"text"}]}"#,
         ].joined()
         XCTAssertEqual(try bodyText(request), expected)
     }
@@ -74,7 +74,7 @@ final class ClaudeRequestTests: XCTestCase {
 
         let expected = [
             #"{"max_tokens":16000,"messages":[{"content":[{"text":"Hi","type":"text"}],"role":"user"}],"#,
-            #""model":"claude-haiku-5-5","output_config":{"effort":"low"},"stream":true,"system":"Be brief."}"#,
+            #""model":"claude-haiku-5-5","output_config":{"effort":"low"},"stream":true,"system":[{"cache_control":{"type":"ephemeral"},"text":"Be brief.","type":"text"}]}"#,
         ].joined()
         XCTAssertEqual(try bodyText(request), expected)
     }

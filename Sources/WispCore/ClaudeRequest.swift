@@ -45,7 +45,7 @@ public enum ClaudeRequestBuilder {
             model: model.rawValue,
             maxTokens: maxTokens,
             stream: true,
-            system: system,
+            system: [SystemBlock(text: system)],
             outputConfig: OutputConfig(effort: effort),
             fallbacks: model.supportsFallbacks ? "default" : nil,
             messages: messages(history: history, images: images, prompt: prompt)
@@ -110,10 +110,22 @@ private struct RequestBody: Encodable {
     let model: String
     let maxTokens: Int
     let stream: Bool
-    let system: String
+    let system: [SystemBlock]
     let outputConfig: OutputConfig
     let fallbacks: String?
     let messages: [Message]
+}
+
+/// The instructions are the same from question to question, and an early question, a task and the one that counts all send them. The mark
+/// lets the API keep them for five minutes, so they cost a fraction and are read quicker. Without it they are never kept.
+private struct SystemBlock: Encodable {
+    struct CacheControl: Encodable {
+        var type = "ephemeral"
+    }
+
+    var type = "text"
+    let text: String
+    var cacheControl = CacheControl()
 }
 
 private struct OutputConfig: Encodable {

@@ -106,7 +106,7 @@ class HandsTestCase: PlanTestCase {
         let messages = try XCTUnwrap(body["messages"] as? [[String: Any]])
         let texts = (messages.last?["content"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
         return Sent(
-            system: body["system"] as? String ?? "", model: body["model"] as? String ?? "",
+            system: (body["system"] as? [[String: Any]])?.first?["text"] as? String ?? "", model: body["model"] as? String ?? "",
             earlier: messages.dropLast().compactMap { $0["content"] as? String }, prompt: texts.last ?? "", labels: texts.dropLast()
         )
     }
