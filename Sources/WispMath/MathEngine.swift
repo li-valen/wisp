@@ -5,6 +5,8 @@ struct MathFormula: Sendable {
     let lead: MathLayout
     let tail: [MathLayout]
     let isPlain: Bool
+    /// Plain only because the font is still loading. Ask again after `warmUp`.
+    let isProvisional: Bool
 
     let whole: MathLayout
     let relation: CGFloat?
@@ -15,14 +17,15 @@ struct MathFormula: Sendable {
         self.init(lead: try composer.layout(lead), tail: try tail.map { try composer.layout($0) })
     }
 
-    init(plain latex: String) {
-        self.init(lead: MathLayout(PlainLine(PlainMath.text(latex))), tail: [], isPlain: true)
+    init(plain latex: String, isProvisional: Bool = false) {
+        self.init(lead: MathLayout(PlainLine(PlainMath.text(latex))), tail: [], isPlain: true, isProvisional: isProvisional)
     }
 
-    private init(lead: MathLayout, tail: [MathLayout], isPlain: Bool = false) {
+    private init(lead: MathLayout, tail: [MathLayout], isPlain: Bool = false, isProvisional: Bool = false) {
         self.lead = lead
         self.tail = tail
         self.isPlain = isPlain
+        self.isProvisional = isProvisional
         let gap = MathComposer.Metrics.relationGap
         whole = .row([lead] + tail, gap: gap)
         relation = tail.isEmpty ? nil : lead.width > 0 ? lead.width + gap : 0
@@ -56,7 +59,7 @@ final class MathEngine: @unchecked Sendable {
         if let known { return known }
         guard isReady || !Thread.isMainThread else {
             startWarming()
-            return MathFormula(plain: latex)
+            return MathFormula(plain: latex, isProvisional: true)
         }
         let formula = (try? MathFormula(latex, isDisplay: isDisplay)) ?? MathFormula(plain: latex)
         lock.withLock {

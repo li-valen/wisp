@@ -22,7 +22,7 @@ struct MathComposer {
         static let tallestAngle: CGFloat = 1.1
         static let doubleRule: CGFloat = 0.16
         static let script: CGFloat = 0.7
-        static let aroundMiddle: CGFloat = 0.24
+        static let aroundMiddle: CGFloat = 0.3
         /// The space around a relation.
         static let relationGap: CGFloat = 5.0 / 18
     }
