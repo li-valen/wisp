@@ -21,6 +21,7 @@ final class SheetTests: XCTestCase {
             case .ink: "ink"
             case .lines: "lines"
             case .diagram: "diagram"
+            case .plane: "plane"
             }
         }
         XCTAssertEqual([Self.lines, Self.diagram, Self.flow].map(kind), ["lines", "diagram", "ink"])

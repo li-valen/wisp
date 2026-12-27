@@ -40,7 +40,7 @@ public struct LiveBoard: Equatable, Sendable {
     public var title: String { math.kind == nil ? ink.title : math.title }
 
     /// True when there is nothing to show, not even a title.
-    public var isEmpty: Bool { title.isEmpty && ink.isEmpty && math.lines.isEmpty && math.objects.isEmpty && math.plane.isEmpty }
+    public var isEmpty: Bool { title.isEmpty && ink.isEmpty && math.lines.isEmpty && math.objects.isEmpty && math.plane.matrix == nil }
 
     /// What to show: the kind that the board says it is, or what it holds when that is something else.
     var content: Content {

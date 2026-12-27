@@ -1,17 +1,19 @@
 import CoreGraphics
 import WispMath
 
-/// Any board with a place for everything on it: one of the engine's, lines of math, or a diagram.
+/// Any board with a place for everything on it: one of the engine's, lines of math, a diagram, or a plane.
 public enum LaidOutSheet: Equatable, Sendable {
     case ink(LaidOutBoard)
     case lines(LaidOutMathBoard)
     case diagram(LaidOutDiagram)
+    case plane(LaidOutPlane)
 
     public var size: CGSize {
         switch self {
         case let .ink(board): return board.size
         case let .lines(board): return board.size
         case let .diagram(board): return board.size
+        case let .plane(board): return board.size
         }
     }
 
@@ -21,6 +23,7 @@ public enum LaidOutSheet: Equatable, Sendable {
         case let .ink(board): return .ink(board.growing())
         case let .lines(board): return .lines(board.growing())
         case let .diagram(board): return .diagram(board.growing())
+        case .plane: return self  // has its final size from the start
         }
     }
 
@@ -30,6 +33,7 @@ public enum LaidOutSheet: Equatable, Sendable {
         case let .ink(board): return .ink(board.settled())
         case let .lines(board): return .lines(board.settled())
         case let .diagram(board): return .diagram(board.settled())
+        case .plane: return self
         }
     }
 
@@ -39,6 +43,7 @@ public enum LaidOutSheet: Equatable, Sendable {
         case let .ink(board): return MathText.spoken(LabelVoice.unmarked(board.spokenSummary))
         case let .lines(board): return board.spokenSummary
         case let .diagram(board): return board.spokenSummary
+        case let .plane(board): return board.spokenSummary
         }
     }
 }
@@ -80,6 +85,8 @@ public enum SheetLayout {
             return .lines(roomiest(size, most, isReadable: { $0.em >= MathBoardLayout.readableSize }) { MathBoardLayout.layout(math, in: $0) })
         case .diagram:
             return .diagram(roomiest(size, most, isReadable: { $0.scale >= DiagramMetrics.readableScale }) { DiagramLayout.layout(math, in: $0) })
+        case .plane:
+            return .plane(roomiest(size, most, isReadable: \.isReadable) { PlaneLayout.layout(math, in: $0) })
         }
     }
 

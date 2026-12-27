@@ -11,7 +11,7 @@ public extension MathBoard {
             + drawableMaps.map(Self.line)
             + drawableFaces.map { "@commute " + $0.ids.joined(separator: " ") }
             + plane.drawLines
-            + (focusedID.map { ["@focus " + ($0.contains(" ") ? ReplySplitter.quoted($0) : $0)] } ?? [])
+            + (focusedID.map { ["@focus " + ($0.contains { $0 == " " || $0 == "\"" } ? ReplySplitter.quoted($0) : $0)] } ?? [])
     }
 
     private static func line(of map: Map) -> String {

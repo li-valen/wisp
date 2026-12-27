@@ -48,6 +48,7 @@ struct MathShots {
         case .ink: return "the engine's type"
         case let .lines(board): return String(format: "formulas at %.0f pt", board.em)
         case let .diagram(board): return String(format: "labels on maps at %.1f pt", board.scale * LaidOutDiagram.labelSize)
+        case .plane: return "a plane"
         }
     }
 
@@ -88,6 +89,7 @@ do {
     let shots = MathShots(folder: folder)
     try shots.boards()
     try shots.motion()
+    try shots.planes()
     try shots.marks()
 } catch {
     FileHandle.standardError.write(Data("could not render: \(error)\n".utf8))
