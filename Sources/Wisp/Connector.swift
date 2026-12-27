@@ -75,10 +75,14 @@ final class Connector: ObservableObject {
         addErrand { await connection.resetConversation() }
     }
 
+    /// Returns once nothing is left running outside Wisp, the sign-in check included.
     func shutdown() async {
         let connections: [any Connection] = [plan, key]
+        let check = planCheck
+        check?.cancel()
         addErrand { for connection in connections { await connection.shutdown() } }
         await errands?.value
+        await check?.value
     }
 
     /// Turns whatever went wrong into the failures the app knows, and takes note if the plan turned out not to be ready.
@@ -131,12 +135,13 @@ final class Connector: ObservableObject {
         planCheck = Task {
             let status = await PlanClient.status(setup)
             planCheck = nil
-            state = noting(status)
-            if state.choice == nil, status == .ready { settle(on: .plan) }
+            // A check that was stopped found out nothing.
+            state = noting(Task.isCancelled ? state.plan : status)
+            if state.choice == nil, state.plan == .ready { settle(on: .plan) }
         }
     }
 
-    private func noting(_ status: PlanStatus) -> ConnectionState {
+    private func noting(_ status: PlanStatus?) -> ConnectionState {
         ConnectionState(choice: state.choice, plan: status, isCheckingPlan: false, key: state.key)
     }
 

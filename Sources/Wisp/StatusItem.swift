@@ -70,7 +70,7 @@ final class StatusItem: NSObject {
         watchOutsideClicks()
     }
 
-    private func hidePanel() {
+    func hidePanel() {
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
         outsideClicks = nil
         panel.orderOut(nil)
