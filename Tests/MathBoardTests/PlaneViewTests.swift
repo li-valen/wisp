@@ -94,14 +94,15 @@ final class PlaneViewTests: XCTestCase {
     private func hiddenWindow(_ view: some View) -> NSWindow {
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: PlaneLayoutTests.usual), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: view)
+        let size = PlaneLayoutTests.usual
+        window.contentView = NSHostingView(rootView: view.frame(width: size.width, height: size.height, alignment: .topLeading).background(CanvasTheme.light.paper.color))
         window.contentView?.layoutSubtreeIfNeeded()
         return window
     }
 
     private func difference(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep) -> Double {
         let points = stride(from: 0, to: a.pixelsWide, by: 3).flatMap { x in stride(from: 0, to: a.pixelsHigh, by: 3).map { (x, $0) } }
-        let changed = points.filter { x, y in abs((a.colorAt(x: x, y: y)?.alphaComponent ?? 0) - (b.colorAt(x: x, y: y)?.alphaComponent ?? 0)) > 0.25 }
+        let changed = points.filter { x, y in abs((a.colorAt(x: x, y: y)?.greenComponent ?? 0) - (b.colorAt(x: x, y: y)?.greenComponent ?? 0)) > 0.2 }
         return Double(changed.count) / Double(points.count)
     }
 
