@@ -236,6 +236,11 @@ final class ProofQuestionTests: ProofTestCase {
         try await ask(app, "Check my proof")
         XCTAssertTrue(app.proofs.hasCheckedWithFast)
         XCTAssertEqual(app.model, .haiku, "Wisp never switches by itself")
+        try await ask(app, "Who won?")
+        XCTAssertFalse(app.proofs.hasCheckedWithFast, "The panel is short again")
+        try await ask(app, "Check my proof")
+        app.clearHistory()
+        XCTAssertFalse(app.proofs.hasCheckedWithFast)
         await app.shutdown()
     }
 

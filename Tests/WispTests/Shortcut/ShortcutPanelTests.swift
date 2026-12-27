@@ -31,7 +31,8 @@ final class ShortcutPanelTests: ShortcutAppCase {
             XCTAssertFalse(text.localizedCaseInsensitiveContains("both keys"), text)
         }
         for expected in [
-            "Hold Right Option, ask about your screen, then let go.", "Tap Right Option twice to open this panel.", "To notice Right Option",
+            "Hold Right Option, ask about your screen, then let go.", "Tap Right Option twice to open this panel.",
+            "To notice Right Option, and to read a proof you select",
             "Wisp did not hear any words. Keep Right Option down while you talk.", "Listening", "Right Option",
             "Hold the keys you want, then let go. Esc cancels.", "Left Option is too busy. Try the right one.",
         ] { XCTAssertTrue(all.contains(expected), expected) }
@@ -129,7 +130,7 @@ final class ShortcutPanelTests: ShortcutAppCase {
         XCTAssertFalse(texts.contains { $0.contains("Accessibility") || $0.contains("To notice") })
         app.shortcuts.choose(.rightOption)
         XCTAssertFalse(app.isShortcutUsable)
-        XCTAssertTrue(self.texts(in: window).contains("To notice Right Option"), "This one does need it")
+        XCTAssertTrue(self.texts(in: window).contains { $0.hasPrefix("To notice Right Option") }, "This one does need it")
         app.isPanelOpen = false
         await app.shutdown()
         try settings().set(try JSONEncoder().encode(TalkShortcut.f5), forKey: ShortcutStore.defaultsKey)
