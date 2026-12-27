@@ -54,6 +54,21 @@ public enum CanvasLimits {
     public static let edges = 120
     /// Marks on the screen. Chart bars and chart dots have the same cap.
     public static let marks = 200
-    /// Characters in any quoted string. The parser cuts longer text; `Board` does not check it.
+    /// Characters in a label without formulas. The parser cuts longer text; `Board` checks no lengths.
     public static let labelLength = 120
+
+    public static let mathLines = 30
+    public static let objects = 30
+    public static let maps = 60
+    public static let faces = 30
+    /// The highest row or column number of an object. The lowest is 0.
+    public static let grid = 12
+    /// The strongest bend of a map, to either side.
+    public static let bend = 3
+    /// Characters of LaTeX in a math line, enough for an 8 by 8 matrix. The parser drops a line with more.
+    public static let mathLength = 1000
+    /// The same for an object or a map, and the length to which a label with formulas is cut.
+    public static let symbolLength = 240
+    /// Levels of nesting in a formula. The parser drops a deeper one, and treats it as text inside a label.
+    public static let mathDepth = 40
 }
