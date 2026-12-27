@@ -18,7 +18,7 @@ final class ShelfWindow {
         self.state = state
         self.willShow = willShow
         state.shelf.onShow = { [weak self] in self?.show(search: $0) }
-        // Escape reaches a board first, even if the shelf is in front of it.
+        // While a board is open, macOS hands Escape to the boards and not to this window, so they ask here first.
         state.drawings.closesShelf = { [weak self] in self?.panel?.model.handle(.close) ?? false }
         phaseWatch = state.$phase.sink { [weak self] phase in
             if phase == .listening { self?.hide() }

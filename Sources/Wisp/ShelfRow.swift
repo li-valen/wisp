@@ -1,4 +1,5 @@
 import SwiftUI
+import WispCanvas
 import WispCore
 
 /// Up to three sheets that stand on one inked line, with their names below it.
@@ -6,6 +7,8 @@ struct ShelfRow: View {
     @ObservedObject var model: ShelfModel
     let sheets: [ShelfEntry]
 
+    /// Coral that is dark enough for small text.
+    static let warning = CanvasTheme.light.coral.ink.color
     private static let gap: CGFloat = 24
 
     var body: some View {
@@ -69,12 +72,10 @@ private struct ShelfSheet: View {
         ZStack(alignment: .bottomLeading) {
             Color.clear
             if let picture {
-                let size = CGSize(width: CGFloat(picture.width) / 2, height: CGFloat(picture.height) / 2)
-                let edge = RoundedRectangle(cornerRadius: 8, style: .continuous)
-                Image(decorative: picture, scale: 2)
+                Image(decorative: picture, scale: ShelfPictures.scale)
                     .shadow(color: Theme.plum.opacity(0.2), radius: 3, y: 1)
-                    .overlay(edge.inset(by: -3).stroke(Theme.coral, lineWidth: isSelected ? 3 : isHovered ? 1.5 : 0))
-                    .frame(width: size.width, height: size.height)
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).inset(by: -3)
+                        .stroke(Theme.coral, lineWidth: isSelected ? 3 : isHovered ? 1.5 : 0))
             }
         }
         .frame(width: ShelfPictures.largest.width, height: ShelfPictures.largest.height)
@@ -87,9 +88,9 @@ private struct ShelfSheet: View {
                 .font(.system(size: 12.5, weight: .semibold, design: .rounded)).lineLimit(1).truncationMode(.tail).help(entry.title)
             HStack(spacing: 4) {
                 if case let .failed(reason) = outcome {
-                    Text(reason).font(Theme.captionFont).foregroundStyle(Theme.warning).lineLimit(2).help(reason)
+                    Text(reason).font(Theme.captionFont).foregroundStyle(ShelfRow.warning).lineLimit(2).help(reason)
                 } else {
-                    if entry.isPinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(Theme.warning).accessibilityLabel("Pinned") }
+                    if entry.isPinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(ShelfRow.warning).accessibilityLabel("Pinned") }
                     Text(entry.date.formatted(date: .omitted, time: .shortened)).panelCaption()
                 }
                 Spacer(minLength: 0)

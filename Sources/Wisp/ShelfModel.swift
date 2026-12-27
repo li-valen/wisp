@@ -132,8 +132,8 @@ final class ShelfModel: ObservableObject {
 @MainActor
 final class ShelfPictures {
     /// The most that a sheet can take up on the shelf.
-    static let largest = CGSize(width: 224, height: 146)
-    private static let scale: CGFloat = 2
+    nonisolated static let largest = CGSize(width: 224, height: 146)
+    nonisolated static let scale: CGFloat = 2
     private static let mostKept = 120
 
     private let room: CGSize
