@@ -4,8 +4,8 @@ import HeadStartMac
 import WispCore
 import WispHandsCore
 
-/// A look at the screens for a question: how it is taken, when two of them show the same, and which one counts. Whatever else takes
-/// pictures one day, such as a live view, joins here.
+/// A look at the screens for a question: how it is taken, when two of them show the same, and which one counts. Always single
+/// pictures of the camera: the live view is for tasks only, because macOS shows a sign for it.
 extension EarlyWork {
     /// The pictures of the screens, and what else a question is about at the same moment.
     struct Look: Sendable {

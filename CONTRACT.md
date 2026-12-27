@@ -426,7 +426,8 @@ AppState+HeadStart.swift   extension AppState { isHeadStartOn, beginHeadStart(fo
   // there, against the look of the release, and once more by `EarlyReply.take(for:)` against the question that is about to go out.
 EarlyWork.swift, EarlyLook.swift, EarlyMac.swift   final class EarlyWork: HeadStartWork; EarlyWork.Look { screens, list, marked, pointedAt }, look(), showsSame(_:_:), adopt(_:); final class EarlyReply { take(for:), leave() }; struct EarlyMac { mark, keyPresses, apps, bringForward, findApps; static func real() }
 CoveredScreen.swift   struct CoveredScreen { picture; static isMeant(in:language:) }  // "Open Notes and write down what this page says": Notes is in front by the time the pictures are taken, so the screen from before goes along, after the pictures, if the words can be about it
-  // EarlyLook.swift is the place for whatever else takes pictures one day: how an early look is taken, when two show the same, and which one the answer is about.
+  // EarlyLook.swift says how an early look is taken, when two show the same, and which one the answer is about. Its pictures are single ones of the camera, never
+  // from the live view, which is for tasks only.
   // The look of the release is AppState.lookAtRelease, which goes through captureScreens. A Look is made there, in `look()` and in `opening(for:about:)`, which takes the
   // pictures and the list from the early one and the rest from the release: a new field belongs to one of the two. EarlyMac needs no permission and knows no names or titles of windows.
 AppState+Answer.swift extension AppState { captureScreens(found:), respond(to:on:marked:pointingAt:isForMore:covered:early:), aimDrawings(at:), say(_:), mark(_:), keepInterruptedReply() }  // an answer from the request to the last word
