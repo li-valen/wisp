@@ -106,13 +106,19 @@ final class Speaker: NSObject, ObservableObject {
         (question, answer) = ("", "")
         natural?.stop()
         held = []
-        isSpeaking = false
+        if isSpeaking { isSpeaking = false }
         guard !queue.isEmpty else { return }
         synthesizer?.delegate = nil
         synthesizer?.stopSpeaking(at: .immediate)
         synthesizer = nil
         queue = []
         prepare()
+    }
+
+    /// Before Wisp quits. Nothing can be said after that.
+    func shutdown() {
+        stop()
+        natural?.turnOff()
     }
 
     // MARK: - The macOS voice
@@ -124,6 +130,7 @@ final class Speaker: NSObject, ObservableObject {
         staysWithMac = true
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = installedVoice(for: language) ?? usersVoice
+        utterance.rate = natural?.style.macRate ?? AVSpeechUtteranceDefaultSpeechRate
         queue += [utterance]
         held += [utterance]
         sayHeld()

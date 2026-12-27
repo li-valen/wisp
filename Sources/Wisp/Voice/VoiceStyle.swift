@@ -1,4 +1,4 @@
-import Foundation
+import AVFoundation
 
 /// Kokoro's own recorded voices. Wisp offers these four and has no way to add or copy a voice.
 enum VoiceName: String, CaseIterable, Sendable {
@@ -34,6 +34,11 @@ struct VoiceStyle: Equatable, Sendable {
 }
 
 extension VoiceStyle {
+    /// The same pace for the voice of macOS, whose scale is steeper above the normal pace than below it (measured).
+    var macRate: Float {
+        AVSpeechUtteranceDefaultSpeechRate + Float((speed - 1) * (speed > 1 ? 0.17 : 0.5))
+    }
+
     private static let nameKey = "voice"
     private static let speedKey = "voiceSpeed"
     private static let macVoice = "macos"

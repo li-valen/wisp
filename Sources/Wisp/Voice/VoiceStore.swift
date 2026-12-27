@@ -6,6 +6,11 @@ actor VoiceStore {
     /// ~/Library/Application Support/Wisp/voice
     static var standardFolder: URL { URL.applicationSupportDirectory.appending(path: "Wisp/voice", directoryHint: .isDirectory) }
 
+    /// What this Mac fetches in all, in bytes. Files with the same content count once.
+    static var downloadSize: Int {
+        Dictionary(grouping: VoiceFileList.files.filter(KokoroRoute.forThisMac.needs), by: \.sha256).values.reduce(0) { $0 + $1[0].size }
+    }
+
     private static let downloadsAtOnce = 4
     private static let hashChunk = 1 << 20
 

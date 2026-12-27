@@ -29,6 +29,7 @@ enum SpokenMath {
     private static let named = "sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|arcsin|arccos|arctan|log|ln|exp|det|max|min|gcd|dim|ker|deg|tr|Var|E|Pr"
 
     private static let functions = [
+        SpokenRule(#"(?<=\))\s?(?=[PE]\()"#, " times "),
         SpokenRule(#"\b([PE]r?)\(([^()|]*)\|([^()|]*)\)"#, "$1 of $2 given $3"),
         SpokenRule("(?<![A-Za-z])(\(named)|[A-Za-z]'{0,2})(⁻¹|\\^-1|\\^\\{-1\\})?\\(([^()]*)\\)", "$1$2 of $3", repeats: true),
         SpokenRule(#"\|([^|\s][^|]{0,12})\|"#, "the absolute value of $1"),
