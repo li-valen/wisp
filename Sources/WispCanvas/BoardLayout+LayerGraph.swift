@@ -16,6 +16,28 @@ enum FlowAxis {
     }
 }
 
+/// The neighbors of every item in one array, which is far faster to walk than an array for each.
+struct Neighbors {
+    let values: [Int]
+    private let starts: [Int]
+
+    init(count: Int, pairs: [(item: Int, neighbor: Int)]) {
+        var starts = [Int](repeating: 0, count: count + 1)
+        for pair in pairs { starts[pair.item + 1] += 1 }
+        for item in 0 ..< count { starts[item + 1] += starts[item] }
+        var next = starts
+        var values = [Int](repeating: 0, count: pairs.count)
+        for pair in pairs {
+            values[next[pair.item]] = pair.neighbor
+            next[pair.item] += 1
+        }
+        self.values = values
+        self.starts = starts
+    }
+
+    func range(of item: Int) -> Range<Int> { starts[item] ..< starts[item + 1] }
+}
+
 /// A part split into layers. A link that passes a layer has an item of its own there, which keeps a lane free for its
 /// line, and a label has an item in a layer between those of the nodes. The first items are the nodes, in order.
 struct LayerGraph {
@@ -44,8 +66,8 @@ struct LayerGraph {
     let layers: [[Int]]
     let isLabelLayer: [Bool]
     /// Neighbors in the layers before and after.
-    let up: [[Int]]
-    let down: [[Int]]
+    let up: Neighbors
+    let down: Neighbors
 
     init(part: FlowPart, axis: FlowAxis) {
         let ranking = Ranking(count: part.nodes.count, links: part.links)
@@ -71,19 +93,9 @@ struct LayerGraph {
         isReversed = ranking.isReversed
         isLabelLayer = plan.isLabelLayer
         layers = items.indices.reduce(into: [[Int]](repeating: [], count: plan.isLabelLayer.count)) { $0[items[$1].layer].append($1) }
-        (up, down) = Self.neighbors(count: items.count, chains: chains)
-    }
-
-    private static func neighbors(count: Int, chains: [[Int]]) -> (up: [[Int]], down: [[Int]]) {
-        var up = [[Int]](repeating: [], count: count)
-        var down = up
-        for chain in chains {
-            for (low, high) in zip(chain, chain.dropFirst()) {
-                down[low].append(high)
-                up[high].append(low)
-            }
-        }
-        return (up, down)
+        let pairs = chains.flatMap { Array(zip($0, $0.dropFirst())) }
+        up = Neighbors(count: items.count, pairs: pairs.map { ($0.1, $0.0) })
+        down = Neighbors(count: items.count, pairs: pairs)
     }
 
     private static func nodeItem(_ index: Int, of part: FlowPart, axis: FlowAxis, layer: Int) -> Item {

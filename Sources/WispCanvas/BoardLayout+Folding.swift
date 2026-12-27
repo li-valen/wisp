@@ -32,12 +32,35 @@ struct FoldableFlow {
     private let graph: LayerGraph
     private let lines: [(edge: LaidOutBoard.Edge, layer: Int, link: Int?)]
     private let folds: [Fold]
+    /// What the nodes and lines that start in each layer cover across the flow, apart from lines that may join rows.
+    private let extents: [ClosedRange<CGFloat>?]
+    private let jointExtents: [ClosedRange<CGFloat>?]
 
     init(router: FlowRouter) {
-        graph = router.graph
-        lines = router.lines
-        flat = router.drawing(lines: lines.map(\.edge))
-        folds = Self.folds(of: router.graph)
+        let (graph, lines) = (router.graph, router.lines)
+        let flat = router.drawing(lines: lines.map(\.edge))
+        let folds = Self.folds(of: graph)
+        self.graph = graph
+        self.lines = lines
+        self.flat = flat
+        self.folds = folds
+        let joints = Set(folds.map(\.link))
+        func isJoint(_ link: Int?) -> Bool { link.map(joints.contains) ?? false }
+        func boxes(_ lines: [(edge: LaidOutBoard.Edge, layer: Int, link: Int?)]) -> [(layer: Int, box: CGRect)] {
+            folds.isEmpty ? [] : lines.flatMap { line in
+                [(line.layer, line.edge.curve.bounds)] + (line.edge.label.map { [(line.layer, $0.frame)] } ?? [])
+            }
+        }
+        let nodes = flat.nodes.indices.map { (layer: graph.items[$0].layer, box: flat.nodes[$0].frame) }
+        extents = Self.extents(of: nodes + boxes(lines.filter { !isJoint($0.link) }), graph)
+        jointExtents = Self.extents(of: boxes(lines.filter { isJoint($0.link) }), graph)
+    }
+
+    private static func extents(of boxes: [(layer: Int, box: CGRect)], _ graph: LayerGraph) -> [ClosedRange<CGFloat>?] {
+        boxes.reduce(into: [ClosedRange<CGFloat>?](repeating: nil, count: graph.layers.count)) { result, item in
+            let span = graph.axis == .right ? item.box.minY ... item.box.maxY : item.box.minX ... item.box.maxX
+            result[item.layer] = result[item.layer].map { $0.union(span) } ?? span
+        }
     }
 
     var canFold: Bool { !folds.isEmpty }
@@ -54,9 +77,10 @@ struct FoldableFlow {
         }
     }
 
-    /// Rows no longer than `limit`, as far as the folds allow.
-    func folded(limit: CGFloat) -> Drawing {
+    /// Rows no longer than `limit`, or nil when they would reach further than `breadth` across the flow.
+    func folded(limit: CGFloat, breadth: CGFloat) -> Drawing? {
         let rows = rows(limit: limit)
+        guard let last = rows.last, last.shift + extent(of: last).upperBound <= breadth + 0.01 else { return nil }
         guard rows.count > 1 else { return flat }
         let rowOfLayer = rows.enumerated().reduce(into: [Int](repeating: 0, count: graph.layers.count)) { result, row in
             for layer in row.element.layers { result[layer] = row.offset }
@@ -113,32 +137,26 @@ struct FoldableFlow {
     private func stacked(_ rows: [Row]) -> [Row] {
         var end: CGFloat = 0
         return rows.enumerated().map { index, row in
-            let boxes = flat.nodes.indices.filter { row.layers.contains(graph.items[$0].layer) }.map { flat.nodes[$0].frame }
-                + lines.filter { row.layers.contains($0.layer) && !isJoint($0.link, after: row) }
-                .flatMap { [$0.edge.curve.bounds] + ($0.edge.label.map { [$0.frame] } ?? []) }
-            let spans = boxes.map(crossSpan)
-            let (low, high) = (spans.map(\.lowerBound).min() ?? 0, spans.map(\.upperBound).max() ?? 0)
+            let extent = extent(of: row)
             let label = folds.first { $0.start == row.layers.lowerBound }.flatMap { graph.part.links[$0.link].label }
             let gap = index == 0 ? 0 : Self.rowGap + (label.map { max(0, graph.axis.cross($0.size) - 10) } ?? 0)
-            let shift = end + gap - low
-            end = shift + high
+            let shift = end + gap - extent.lowerBound
+            end = shift + extent.upperBound
             return Row(layers: row.layers, direction: row.direction, origin: row.origin, target: row.target, shift: shift)
         }
     }
 
-    /// Whether a line leads from this row to the next.
-    private func isJoint(_ link: Int?, after row: Row) -> Bool {
-        folds.contains { $0.link == link && row.layers.contains($0.end) && !row.layers.contains($0.start) }
+    /// The line that leads to the next row is left out, since it is drawn anew.
+    private func extent(of row: Row) -> ClosedRange<CGFloat> {
+        let joint = folds.first { $0.start == row.layers.upperBound + 1 }?.end
+        let spans = row.layers.compactMap { extents[$0] } + row.layers.filter { $0 != joint }.compactMap { jointExtents[$0] }
+        return spans.dropFirst().reduce(spans.first ?? 0 ... 0) { $0.union($1) }
     }
 
     private func middle(_ span: ClosedRange<CGFloat>) -> CGFloat { (span.lowerBound + span.upperBound) / 2 }
 
     private func mainSpan(_ frame: CGRect) -> ClosedRange<CGFloat> {
         graph.axis == .right ? frame.minX ... frame.maxX : frame.minY ... frame.maxY
-    }
-
-    private func crossSpan(_ frame: CGRect) -> ClosedRange<CGFloat> {
-        graph.axis == .right ? frame.minY ... frame.maxY : frame.minX ... frame.maxX
     }
 
     // MARK: Moving
@@ -170,5 +188,11 @@ struct FoldableFlow {
                 : label.label(at: CGPoint(x: middle.x - label.size.width / 2, y: middle.y - LayerGraph.labelGap - label.size.height))
         }
         return .init(id: edge.id, curve: EdgeCurve(start: start, segments: [.line(from: start, to: end)]), label: label)
+    }
+}
+
+private extension ClosedRange {
+    func union(_ other: ClosedRange) -> ClosedRange {
+        Swift.min(lowerBound, other.lowerBound) ... Swift.max(upperBound, other.upperBound)
     }
 }

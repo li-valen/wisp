@@ -86,6 +86,35 @@ func make(_ kind: BoardKind, _ title: String, _ lines: String) -> Board {
         }
     }
 }
+struct Seeded: RandomNumberGenerator {
+    var seed: UInt64
+    mutating func next() -> UInt64 { seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407; return (seed ^ (seed >> 29)) &* 0x9E37_79B9_7F4A_7C15 }
+}
+func randomBoard(_ r: inout Seeded, _ kind: BoardKind, _ count: Int, _ extra: Int, groups: Bool) -> Board {
+    var b = Board(kind: kind, title: "Random")
+    for i in 0 ..< count { b = b.applying(.node(id: "n\(i)", text: String(repeating: "word ", count: .random(in: 1 ... 5, using: &r)), kind: NodeKind.allCases.randomElement(using: &r)!)) }
+    for i in 1 ..< count + extra {
+        let to = i < count ? i : Int.random(in: 0 ..< count, using: &r)
+        let from = i < count ? max(0, i - .random(in: 1 ... 4, using: &r)) : Int.random(in: 0 ..< count, using: &r)
+        b = b.applying(.edge(from: "n\(from)", to: "n\(to)", label: i % 4 == 0 ? "label \(i)" : ""))
+    }
+    return groups ? b.applying(.group(id: "g", title: "A group", members: ["n1", "n2", "n4"])).applying(.group(id: "h", title: "Other", members: ["n3", "n5"])) : b
+}
+func fake(_ t: String, _ k: NodeKind, _ w: CGFloat) -> CGSize { let f = CGFloat(t.count) * 7; return CGSize(width: min(f, w), height: 17 * max(1, (f / w).rounded(.up))) }
+if CommandLine.arguments.dropFirst().first == "bench" {
+    var r = Seeded(seed: 11)
+    for (name, count, extra, groups) in [("8 nodes", 8, 3, false), ("40 sparse", 40, 5, false), ("40", 40, 20, false), ("40 grouped", 40, 20, true), ("60/120 worst", 60, 61, true)] {
+        let boards = (0 ..< 12).map { _ in randomBoard(&r, .flow, count, extra, groups: groups) }
+        var times: [Double] = []
+        for _ in 0 ..< (CommandLine.arguments.contains("long") ? 400 : 20) { for b in boards {
+            let t = DispatchTime.now().uptimeNanoseconds
+            _ = BoardLayout.layout(b, in: CGSize(width: 900, height: 560), measure: fake)
+            times.append(Double(DispatchTime.now().uptimeNanoseconds - t) / 1e6)
+        } }
+        times.sort(); print(name, "median", String(format: "%.3f", times[times.count / 2]), "p95", String(format: "%.3f", times[times.count * 95 / 100]), "ms")
+    }
+    exit(0)
+}
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "."
 let m = CGSize(width: 860, height: 540)
 let signin = make(.flow, "Signing in", """

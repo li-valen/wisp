@@ -13,8 +13,8 @@ struct CrossPositions {
     let order: [[Int]]
     /// The separation from each item to the next one in its layer.
     private let gaps: [[CGFloat]]
-    private let upAnchors: [[Int]]
-    private let downAnchors: [[Int]]
+    private let upAnchors: Neighbors
+    private let downAnchors: Neighbors
 
     init(graph: LayerGraph, order: [[Int]]) {
         self.graph = graph
@@ -38,17 +38,19 @@ struct CrossPositions {
 
     /// What each item lines up with before and after it. A node looks at the nodes one layer away, through their
     /// labels, and at a long line only when it has nothing else.
-    private static func anchors(_ graph: LayerGraph) -> (up: [[Int]], down: [[Int]]) {
-        var up = [[Int]](repeating: [], count: graph.items.count)
-        var down = up
-        for chain in graph.chains where !chain.contains(where: { graph.items[$0].role == .bend }) {
-            down[chain[0]].append(chain[chain.count - 1])
-            up[chain[chain.count - 1]].append(chain[0])
+    private static func anchors(_ graph: LayerGraph) -> (up: Neighbors, down: Neighbors) {
+        let count = graph.items.count
+        let short = graph.chains.filter { chain in !chain.contains { graph.items[$0].role == .bend } }
+        let direct = short.map { ($0[0], $0[$0.count - 1]) }
+        func anchors(_ direct: Neighbors, _ all: Neighbors) -> Neighbors {
+            Neighbors(count: count, pairs: (0 ..< count).flatMap { item -> [(Int, Int)] in
+                let source = graph.items[item].role == .node && !direct.range(of: item).isEmpty ? direct : all
+                return source.range(of: item).map { (item, source.values[$0]) }
+            })
         }
-        let isNode = graph.items.map { $0.role == .node }
         return (
-            graph.items.indices.map { isNode[$0] && !up[$0].isEmpty ? up[$0] : graph.up[$0] },
-            graph.items.indices.map { isNode[$0] && !down[$0].isEmpty ? down[$0] : graph.down[$0] }
+            anchors(Neighbors(count: count, pairs: direct.map { ($0.1, $0.0) }), graph.up),
+            anchors(Neighbors(count: count, pairs: direct), graph.down)
         )
     }
 
@@ -70,21 +72,23 @@ struct CrossPositions {
     /// Moves each layer as near to its anchors as the distances allow.
     private func swept(_ start: [CGFloat], isDownward: Bool) -> [CGFloat] {
         let anchors = isDownward ? upAnchors : downAnchors
-        let layers = Array(order.indices)
-        return (isDownward ? layers : layers.reversed()).reduce(into: start) { places, layer in
-            let items = order[layer]
-            let goals = items.map { item -> Goal in
-                let around = anchors[item]
-                guard !around.isEmpty else { return Goal(place: places[item], weight: Self.looseWeight * weight(of: item)) }
-                return Goal(place: Self.middle(around.map { places[$0] }), weight: weight(of: item))
+        var places = start
+        for step in order.indices {
+            let layer = isDownward ? step : order.count - 1 - step
+            let goals = order[layer].map { item -> Goal in
+                let range = anchors.range(of: item)
+                guard !range.isEmpty else { return Goal(place: places[item], weight: Self.looseWeight * weight(of: item)) }
+                return Goal(place: Self.middle(of: anchors.values[range], in: places), weight: weight(of: item))
             }
-            for (item, place) in zip(items, Goal.nearest(goals, gaps: gaps[layer])) { places[item] = place }
+            for (item, place) in zip(order[layer], Goal.nearest(goals, gaps: gaps[layer])) { places[item] = place }
         }
+        return places
     }
 
     /// The median, which puts a parent of three right above the second.
-    private static func middle(_ values: [CGFloat]) -> CGFloat {
-        let sorted = values.sorted()
+    private static func middle(of items: ArraySlice<Int>, in places: [CGFloat]) -> CGFloat {
+        guard items.count > 2 else { return items.reduce(0) { $0 + places[$1] } / CGFloat(items.count) }
+        let sorted = items.map { places[$0] }.sorted()
         return (sorted[(sorted.count - 1) / 2] + sorted[sorted.count / 2]) / 2
     }
 
@@ -104,10 +108,12 @@ struct Goal {
     /// The places nearest to the goals, by weighted squares, that keep the order and the gaps. Exact, in one pass:
     /// items that would collide merge into a block, which settles at the mean of its goals.
     static func nearest(_ goals: [Goal], gaps: [CGFloat]) -> [CGFloat] {
-        var offsets: [CGFloat] = [0]
-        for gap in gaps { offsets.append(offsets[offsets.count - 1] + gap) }
+        guard goals.count > 1 else { return goals.map(\.place) }
+        var result = [CGFloat](repeating: 0, count: goals.count)
+        for index in gaps.indices { result[index + 1] = result[index] + gaps[index] }
         var blocks: [(sum: CGFloat, weight: CGFloat, count: Int)] = []
-        for (goal, offset) in zip(goals, offsets) {
+        blocks.reserveCapacity(goals.count)
+        for (goal, offset) in zip(goals, result) {
             var block = (sum: (goal.place - offset) * goal.weight, weight: goal.weight, count: 1)
             while let last = blocks.last, last.sum / last.weight > block.sum / block.weight {
                 block = (last.sum + block.sum, last.weight + block.weight, last.count + block.count)
@@ -115,8 +121,14 @@ struct Goal {
             }
             blocks.append(block)
         }
-        let starts = blocks.flatMap { [CGFloat](repeating: $0.sum / $0.weight, count: $0.count) }
-        return zip(starts, offsets).map(+)
+        var index = 0
+        for block in blocks {
+            for _ in 0 ..< block.count {
+                result[index] += block.sum / block.weight
+                index += 1
+            }
+        }
+        return result
     }
 }
 

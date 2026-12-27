@@ -16,7 +16,8 @@ struct LayerOrder {
         let free = LayerOrder(graph: graph, groupRanks: []).reduced(graph.layers)
         guard !graph.part.groups.isEmpty else { return free }
         let grouped = LayerOrder(graph: graph, groupRanks: ranks(of: graph, in: free))
-        return grouped.reduced(free.map { grouped.arranged($0, keys: [:]) })
+        let none = [CGFloat](repeating: .nan, count: graph.items.count)
+        return grouped.reduced(free.map { grouped.arranged($0, keys: none) })
     }
 
     /// Groups from first to last by the average place of their members.
@@ -52,18 +53,22 @@ struct LayerOrder {
 
 // MARK: - Sorting by neighbors
 
+/// Keys are places in the next layer over, by item, and not a number for an item without a line there.
 private extension LayerOrder {
     /// Sorts each layer by the average place of its neighbors in the layer just done.
     func swept(_ order: [[Int]], isDownward: Bool) -> [[Int]] {
         var result = order
         var place = places(order)
+        var keys = [CGFloat](repeating: .nan, count: graph.items.count)
         let neighbors = isDownward ? graph.up : graph.down
-        let layers = Array(order.indices)
-        for layer in isDownward ? layers : layers.reversed() {
-            let keys = result[layer].reduce(into: [Int: CGFloat]()) { keys, item in
-                let around = neighbors[item]
-                guard !around.isEmpty else { return }
-                keys[item] = around.reduce(0) { $0 + CGFloat(place[$1]) } / CGFloat(around.count)
+        for step in order.indices {
+            let layer = isDownward ? step : order.count - 1 - step
+            for item in result[layer] {
+                let range = neighbors.range(of: item)
+                guard !range.isEmpty else { continue }
+                var sum = 0
+                for index in range { sum += place[neighbors.values[index]] }
+                keys[item] = CGFloat(sum) / CGFloat(range.count)
             }
             result[layer] = arranged(result[layer], keys: keys)
             for (index, item) in result[layer].enumerated() { place[item] = index }
@@ -72,14 +77,18 @@ private extension LayerOrder {
     }
 
     func places(_ order: [[Int]]) -> [Int] {
-        order.reduce(into: [Int](repeating: 0, count: graph.items.count)) { places, layer in
+        var places = [Int](repeating: 0, count: graph.items.count)
+        for layer in order {
             for (index, item) in layer.enumerated() { places[item] = index }
         }
+        return places
     }
 
     /// Sorts a layer by key. Items without one stay where they are, and the items of a group stay together.
-    func arranged(_ layer: [Int], keys: [Int: CGFloat]) -> [Int] {
-        guard !groupRanks.isEmpty else { return Self.sorted(layer) { keys[$0] } }
+    func arranged(_ layer: [Int], keys: [CGFloat]) -> [Int] {
+        guard !groupRanks.isEmpty, layer.contains(where: { graph.items[$0].group != nil }) else {
+            return Self.sorted(layer) { keys[$0] }
+        }
         var clusters: [[Int]] = []
         var clusterOfGroup: [Int: Int] = [:]
         for item in layer {
@@ -93,8 +102,8 @@ private extension LayerOrder {
             }
         }
         let sorted = Self.sorted(clusters.map { Self.sorted($0) { keys[$0] } }) { cluster in
-            let known = cluster.compactMap { keys[$0] }
-            return known.isEmpty ? nil : known.reduce(0, +) / CGFloat(known.count)
+            let known = cluster.map { keys[$0] }.filter { !$0.isNaN }
+            return known.reduce(0, +) / CGFloat(known.count)
         }
         return inGroupOrder(sorted).flatMap { $0 }
     }
@@ -107,8 +116,16 @@ private extension LayerOrder {
 
     func rank(_ cluster: [Int]) -> Int { graph.items[cluster[0]].group.map { groupRanks[$0] } ?? 0 }
 
-    static func sorted<Element>(_ elements: [Element], by key: (Element) -> CGFloat?) -> [Element] {
-        let keyed = elements.indices.compactMap { index in key(elements[index]).map { (index: index, key: $0) } }
+    static func sorted<Element>(_ elements: [Element], by key: (Element) -> CGFloat) -> [Element] {
+        var highest = -CGFloat.infinity
+        let isSorted = elements.allSatisfy { element in
+            let value = key(element)
+            guard !value.isNaN else { return true }
+            defer { highest = value }
+            return value >= highest
+        }
+        guard !isSorted else { return elements }
+        let keyed = elements.indices.map { (index: $0, key: key(elements[$0])) }.filter { !$0.key.isNaN }
         let sorted = keyed.sorted { ($0.key, $0.index) < ($1.key, $1.index) }
         return zip(keyed, sorted).reduce(into: elements) { $0[$1.0.index] = elements[$1.1.index] }
     }
@@ -119,15 +136,21 @@ private extension LayerOrder {
 private extension LayerOrder {
     func crossings(_ order: [[Int]]) -> Int {
         let place = places(order)
-        return zip(order, order.dropFirst()).reduce(0) { total, layers in
-            var ended = [Int](repeating: 0, count: layers.1.count)
-            return total + layers.0.reduce(0) { sum, item in
-                let ends = graph.down[item].map { place[$0] }
-                let crossed = ends.reduce(0) { $0 + ended[($1 + 1)...].reduce(0, +) }
-                for end in ends { ended[end] += 1 }
-                return sum + crossed
+        let lines = graph.down
+        var ended = [Int](repeating: 0, count: order.map(\.count).max() ?? 0)
+        var total = 0
+        for layer in order.indices.dropLast() {
+            let width = order[layer + 1].count
+            for index in 0 ..< width { ended[index] = 0 }
+            for item in order[layer] {
+                // Counts lines of earlier items that end after this one, then adds its own.
+                for line in lines.range(of: item) {
+                    for index in place[lines.values[line]] + 1 ..< max(width, place[lines.values[line]] + 1) { total += ended[index] }
+                }
+                for line in lines.range(of: item) { ended[place[lines.values[line]]] += 1 }
             }
         }
+        return total
     }
 
     /// Swaps items that are next to each other wherever that alone removes crossings, or restores the order of arrival
@@ -139,9 +162,7 @@ private extension LayerOrder {
             for index in result[layer].indices.dropLast() {
                 let (first, second) = (result[layer][index], result[layer][index + 1])
                 guard groupRanks.isEmpty || graph.items[first].group == graph.items[second].group else { continue }
-                let gain = [graph.up, graph.down].reduce(0) { sum, neighbors in
-                    sum + Self.crossed(neighbors[first], neighbors[second], place) - Self.crossed(neighbors[second], neighbors[first], place)
-                }
+                let gain = gain(first, second, graph.up, place) + gain(first, second, graph.down, place)
                 guard gain > 0 || (gain == 0 && first > second) else { continue }
                 result[layer].swapAt(index, index + 1)
                 (place[first], place[second]) = (index + 1, index)
@@ -150,8 +171,12 @@ private extension LayerOrder {
         return result
     }
 
-    /// Crossings between the lines of two items when `first` comes before `second`.
-    static func crossed(_ first: [Int], _ second: [Int], _ place: [Int]) -> Int {
-        first.reduce(0) { sum, a in sum + second.reduce(0) { $0 + (place[a] > place[$1] ? 1 : 0) } }
+    /// How many crossings between the lines of two items go away when they swap.
+    func gain(_ first: Int, _ second: Int, _ lines: Neighbors, _ place: [Int]) -> Int {
+        var gain = 0
+        for a in lines.range(of: first) {
+            for b in lines.range(of: second) { gain += (place[lines.values[a]] - place[lines.values[b]]).signum() }
+        }
+        return gain
     }
 }
