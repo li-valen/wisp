@@ -70,6 +70,15 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
         try set(kAXFocusedAttribute, to: kCFBooleanTrue)
     }
 
+    /// Not measured in a real browser. WebKit and Chromium name what makes an element editable, for a page as well.
+    public func isEditable() throws -> Bool {
+        try handle("AXEditableAncestor") != nil
+    }
+
+    public func shortcutLetter() throws -> String? {
+        AXValues.text(try value(of: kAXMenuItemCmdCharAttribute))
+    }
+
     // MARK: - Single attributes
 
     /// The value of one attribute, or nil when the element has none.

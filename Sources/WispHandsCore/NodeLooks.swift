@@ -14,13 +14,17 @@ final class NodeLooks<Node: AccessNode> {
     private let now: Clock
     private var outlines: [Node: NodeOutline<Node>] = [:]
     private var read: [Node: NodeDetails] = [:]
+    /// Nil for a node that has none.
+    private(set) var parents: [Node: Node?]
 
+    /// `parents` are those that are known already. They hardly ever change, and in a web page there are many.
     init(
-        nodes limit: Int, until end: ContinuousClock.Instant? = nil,
+        nodes limit: Int, until end: ContinuousClock.Instant? = nil, parents: [Node: Node?] = [:],
         label: @escaping @Sendable (Node) throws -> Node? = { _ in nil }, now: @escaping Clock = { .now }
     ) {
         self.limit = limit
         self.end = end
+        self.parents = parents
         self.label = label
         self.now = now
     }
@@ -32,6 +36,14 @@ final class NodeLooks<Node: AccessNode> {
         let outline = try node.outline()
         outlines[node] = outline
         return outline
+    }
+
+    func parent(of node: Node) throws -> Node? {
+        if let known = parents[node] { return known }
+        try checkTime()
+        let parent = try node.parent()
+        parents[node] = .some(parent)
+        return parent
     }
 
     /// The only place that reads the text of a node, so that a password field is never asked for it.
@@ -79,6 +91,9 @@ struct ElementFacts: Equatable {
 
     let kind: ElementKind
     let name: String
+    /// Whether the name says what the control is for. A pop-up button may be called by what is chosen, and a field by an
+    /// example of what to type.
+    let isNameFixed: Bool
     let value: String?
     let states: Set<ElementState>
 
@@ -91,26 +106,27 @@ struct ElementFacts: Equatable {
 
 extension NodeLooks {
     func facts(of node: Node, kind: ElementKind) throws -> ElementFacts {
-        guard kind != .password else { return ElementFacts(kind: kind, name: "", value: nil, states: []) }
+        guard kind != .password else {
+            return ElementFacts(kind: kind, name: "", isNameFixed: false, value: nil, states: [])
+        }
         let details = try details(of: node)
+        let own = ElementFacts.oneLine(details.name)
+        let label = try Self.hasLabel(kind) && (own.isEmpty || kind.isText) ? labelText(of: node) : ""
         return ElementFacts(
-            kind: kind, name: try name(of: node, kind, own: ElementFacts.oneLine(details.name)),
+            // What a field calls itself may be no more than an example of what to type, so its label goes first.
+            kind: kind, name: try label.isEmpty ? name(of: node, kind, own: own) : label,
+            isNameFixed: !label.isEmpty || kind.isText && details.hasOwnName,
             value: Self.value(details, kind), states: Self.states(details, kind)
         )
     }
 
     private func name(of node: Node, _ kind: ElementKind, own: String) throws -> String {
-        // What a field calls itself may be no more than an example of what to type, so its label goes first.
-        let isLabelFirst = kind.isText
-        guard own.isEmpty || isLabelFirst else { return own }
-        let label = try Self.hasLabel(kind) ? labelText(of: node) : ""
-        guard label.isEmpty else { return label }
-        return try own.isEmpty && Self.isNamedByContent(kind) ? textInside(node) : own
+        try own.isEmpty && Self.isNamedByContent(kind) ? textInside(node) : own
     }
 
     /// The first texts inside, for a row, cell or button without a name of its own. A picture's name only if there is no text.
     /// Leaves out controls, which are listed themselves, except for the field that shows the name in many tables.
-    func textInside(_ node: Node) throws -> String {
+    func textInside(_ node: Node, withFields: Bool = true) throws -> String {
         var texts: [String] = []
         var pictures: [String] = []
         var queue = ArraySlice(try outline(of: node).children)
@@ -119,8 +135,10 @@ extension NodeLooks {
             asked += 1
             let outline = try outline(of: next)
             switch (outline.role, outline.kind) {
-            case ("AXStaticText", _), (_, .field?), (_, .area?):
+            case ("AXStaticText", _):
                 texts.append(ElementFacts.oneLine(try text(of: next)))
+            case (_, .field?), (_, .area?):
+                if withFields { texts.append(ElementFacts.oneLine(try text(of: next))) }
             case ("AXImage", _):
                 pictures.append(ElementFacts.oneLine(try details(of: next).name))
             case (_, nil), (_, .cell?):

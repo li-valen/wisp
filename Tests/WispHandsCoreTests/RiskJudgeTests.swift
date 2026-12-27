@@ -180,6 +180,25 @@ final class RiskJudgeTests: XCTestCase {
         XCTAssertNil(judge(key("return"), editor, typed: "rm a"), "a text and no terminal")
     }
 
+    func testOnlyAsksAroundWhereItMatters() {
+        func needs(_ command: HandCommand, _ kind: ElementKind?, _ name: String = "", _ appName: String = "Notes") -> [Bool] {
+            let needs = RiskJudge.needs(command, in: ActionContext(app: app(appName), kind: kind, name: name))
+            return [needs.dialog, needs.details]
+        }
+        XCTAssertEqual(needs(.click(target), .button, "Next"), [false, false])
+        XCTAssertEqual(needs(.click(target), .button, "Delete"), [true, false])
+        XCTAssertEqual(needs(.click(target), .link, "Sign up"), [false, true])
+        XCTAssertEqual(needs(.click(target), .row, "Delete"), [false, false])
+        XCTAssertEqual(needs(key("return"), .field, "Email"), [true, true])
+        XCTAssertEqual(needs(.type(text: "a\n"), nil), [true, true])
+        XCTAssertEqual(needs(key("space"), .button, "OK"), [true, false])
+        for command in [key("down"), key("cmd+n"), .type(text: "a"), .scroll(.down), .drag(from: target, to: target)] {
+            XCTAssertEqual(needs(command, .field), [false, false], "\(command)")
+        }
+        XCTAssertEqual(needs(key("return"), .area), [false, false])
+        XCTAssertEqual(needs(key("return"), .area, "", "Slack"), [false, false], "sends in any case")
+    }
+
     func testMailShortcuts() {
         for mail in [FrontApp(name: "邮件", bundleID: "com.apple.mail"), app("Microsoft Outlook"), app("Spark")] {
             let context = ActionContext(app: mail, kind: .area)

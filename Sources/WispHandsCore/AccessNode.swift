@@ -15,6 +15,15 @@ public protocol AccessNode: Hashable, Sendable {
     func press() throws
     /// Asks for the keyboard focus. Check that it came before typing.
     func takeFocus() throws
+    /// Whether text can be typed into a web page itself, as in some editors. Only asked for a page.
+    func isEditable() throws -> Bool
+    /// The letter of a menu item's keyboard shortcut, such as "V", or nil.
+    func shortcutLetter() throws -> String?
+}
+
+extension AccessNode {
+    public func isEditable() throws -> Bool { false }
+    public func shortcutLetter() throws -> String? { nil }
 }
 
 /// Where the tree is entered.
@@ -76,12 +85,16 @@ public struct NodeDetails: Equatable, Sendable {
     public let isEnabled: Bool
     public let isFocused: Bool
     public let isSelected: Bool
+    /// Whether the name is a title or a description. A placeholder goes away with the first letter.
+    public let hasOwnName: Bool
 
     public init(
         title: String = "", label: String = "", placeholder: String = "", help: String = "", value: String? = nil,
         isEnabled: Bool = true, isFocused: Bool = false, isSelected: Bool = false
     ) {
-        name = [title, label, placeholder, help].map(Self.oneLine).first { !$0.isEmpty } ?? ""
+        let names = [title, label, placeholder, help].map(Self.oneLine)
+        name = names.first { !$0.isEmpty } ?? ""
+        hasOwnName = names.prefix(2).contains { !$0.isEmpty }
         self.value = value
         self.isEnabled = isEnabled
         self.isFocused = isFocused

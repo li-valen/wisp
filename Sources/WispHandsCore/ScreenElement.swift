@@ -85,11 +85,19 @@ public struct FrontApp: Equatable, Sendable {
     public let bundleID: String
     /// The title of the front window, or "".
     public let window: String
+    /// Where that window is, in Quartz global points. Nil when the app does not say.
+    public let frame: CGRect?
 
-    public init(name: String, bundleID: String, window: String = "") {
+    public init(name: String, bundleID: String, window: String = "", frame: CGRect? = nil) {
         self.name = name
         self.bundleID = bundleID
         self.window = window
+        self.frame = frame
+    }
+
+    /// Whatever its window is called by now: many titles count unread mail or show what is running.
+    public func isSame(as other: FrontApp) -> Bool {
+        bundleID == other.bundleID && name == other.name
     }
 }
 
@@ -118,4 +126,6 @@ public enum ListLimits {
     public static let nodes = 1_500
     /// A look returns what it has by then, and says that it is cut.
     public static let readTime: Duration = .milliseconds(150)
+    /// Of that, for telling controls with the same name apart.
+    static let besideTime: Duration = .milliseconds(30)
 }

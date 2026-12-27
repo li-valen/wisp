@@ -102,10 +102,54 @@ public enum RiskJudge {
         return Set((cannotBeUndone(context.dialog) ? [.delete] : []) + (context.hasPersonalDetails ? [.submit] : []))
     }
 
+    // MARK: - What it needs to know
+
+    enum ReturnKey: Equatable {
+        /// Sets nothing off, whatever was typed, as in a text area.
+        case harmless
+        /// Runs a command. Only what was typed counts.
+        case runsTheLine
+        /// Depends on the button, chat or form that has the focus when it is pressed.
+        case unclear
+    }
+
+    static func returnKey(in context: ActionContext) -> ReturnKey {
+        if isTerminal(context) { return .runsTheLine }
+        if let kind = context.kind, pressable.contains(kind) { return .unclear }
+        if isSearch(context) { return .harmless }
+        if isChat(context), context.kind?.isText ?? true { return .unclear }
+        return formKinds.contains(context.kind) ? .unclear : .harmless
+    }
+
+    /// Whether the dialog around it or the details in the form could make this step risky. Finding out costs many calls.
+    static func needs(_ command: HandCommand, in context: ActionContext) -> (dialog: Bool, details: Bool) {
+        switch command {
+        case .click(_, .right) where context.kind != .item: return (false, false)
+        case .click: return needsOfPress(in: context)
+        case .key(KeyChord(.named(.space)), _) where context.kind == .button: return needsOfPress(in: context)
+        case .key(KeyChord(.named(.enter)), _): return needsOfReturn(in: context)
+        case let .type(text, _) where text.contains(where: \.isNewline): return needsOfReturn(in: context)
+        case .type, .key, .open, .scroll, .drag, .wait, .menu, .focus, .done: return (false, false)
+        }
+    }
+
+    private static func needsOfPress(in context: ActionContext) -> (dialog: Bool, details: Bool) {
+        guard pressable.contains(context.kind) else { return (false, false) }
+        let name = RiskText(context.name).withoutHarmless()
+        return (name.hasAny(RiskWords.confirm), name.hasAny(RiskWords.submit))
+    }
+
+    private static func needsOfReturn(in context: ActionContext) -> (dialog: Bool, details: Bool) {
+        guard returnKey(in: context) == .unclear else { return (false, false) }
+        if let kind = context.kind, pressable.contains(kind) { return needsOfPress(in: context) }
+        let isInForm = !isChat(context) && formKinds.contains(context.kind)
+        return (isInForm, isInForm)
+    }
+
     // MARK: - Where it happens
 
     private static func isChat(_ context: ActionContext) -> Bool {
-        isApp(context, RiskWords.chats, orID: "com.apple.MobileSMS") && !isSearch(context)
+        isChatApp(context) && !isSearch(context)
     }
 
     private static func isChatApp(_ context: ActionContext) -> Bool {

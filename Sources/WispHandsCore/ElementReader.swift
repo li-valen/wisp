@@ -8,7 +8,11 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
 
     let desktop: Desktop
     var memory = ElementMemory<Node>()
-    private let now: @Sendable () -> ContinuousClock.Instant
+    /// Without the question about risky steps, nothing is read that only the question needs.
+    private(set) var asksBeforeRisky = true
+    /// What the last aim went through on its way up, for the one right after it.
+    var parents: (parents: [Node: Node?], at: ContinuousClock.Instant)?
+    let now: @Sendable () -> ContinuousClock.Instant
     /// Every call to an app blocks until it answers. Here that holds up neither the main thread nor Swift's few shared ones.
     private let queue = DispatchSerialQueue(label: "wisp.hands.reader", qos: .userInitiated)
 
@@ -21,6 +25,17 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
 
     public func begin() {
         memory = ElementMemory()
+        parents = nil
+    }
+
+    // Both are async so that nobody gets the protocol's own version of them by mistake.
+    public func judges(_ asksBeforeRisky: Bool) async {
+        self.asksBeforeRisky = asksBeforeRisky
+    }
+
+    /// Nil when there is nothing in front, and when the app does not answer: the next step then finds out for itself.
+    public func inFront() async -> FrontApp? {
+        do { return try desktop.frontApp() } catch { return nil }
     }
 
     /// The element with that number, or nil if this task never listed it. It may be gone by now.
@@ -44,16 +59,37 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     private func list(_ app: FrontApp) async throws -> ElementList {
         let window = try desktop.frontWindow()
         let end = now() + ListLimits.readTime
-        var walk = try walk(window, until: end)
+        var looks = looksForList(until: end)
+        var walk = try walk(window, looks)
         // A browser that was never asked before is still building the tree of the page.
         while walk.hasEmptyPage, !walk.found.contains(where: \.isInPage), now() < end {
             try await Task.sleep(for: .milliseconds(20))
-            walk = try self.walk(window, until: end)
+            looks = looksForList(until: end)
+            walk = try self.walk(window, looks)
         }
         let kept = ElementWalk.listed(walk.found)
         memory.notePersonalFields(in: walk.found, app: app.bundleID)
-        let elements = kept.map { memory.number($0) }
+        let beside = try textsBeside(kept, looks)
+        let elements = kept.map { memory.number($0, beside: beside[$0.node]) }
         return ElementList(app: app, elements: elements, isCut: walk.isCut || kept.count < walk.found.count)
+    }
+
+    /// What stands beside the controls that have a namesake in the list. Rows and cells are what stands there themselves.
+    private func textsBeside(_ found: [FoundElement<Node>], _ looks: Looks) throws -> [Node: String] {
+        let end = now() + ListLimits.besideTime
+        let namesakes = Dictionary(grouping: found) { [$0.facts.kind.rawValue, $0.facts.name] }.values.filter { $0.count > 1 }
+        var texts: [Node: String] = [:]
+        for element in namesakes.joined() where ![.row, .cell].contains(element.facts.kind) {
+            guard now() < end else { break }
+            do {
+                texts[element.node] = try looks.textBeside(element.node)
+            } catch is AccessError {
+                continue  // the element is known by its name alone then
+            } catch is Looks.Spent {
+                break
+            }
+        }
+        return texts
     }
 
     private var label: @Sendable (Node) throws -> Node? {
@@ -61,12 +97,19 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     }
 
     /// For one step. Limited by the number of nodes only, so that asking twice gives the same answer.
-    func looksForAim(nodes: Int = AimLimits.nodes) -> NodeLooks<Node> {
-        NodeLooks(nodes: nodes, label: label)
+    func looksForAim(nodes: Int = AimLimits.nodes, parents: [Node: Node?] = [:]) -> NodeLooks<Node> {
+        NodeLooks(nodes: nodes, parents: parents, label: label)
     }
 
-    private func walk(_ window: Node?, until end: ContinuousClock.Instant) throws -> ElementWalk<Node> {
-        let looks = NodeLooks<Node>(nodes: ListLimits.nodes, until: end, label: label, now: now)
+    func knownParents() -> (parents: [Node: Node?], at: ContinuousClock.Instant)? {
+        parents.flatMap { $0.at + AimLimits.parentsAge > now() ? $0 : nil }
+    }
+
+    private func looksForList(until end: ContinuousClock.Instant) -> NodeLooks<Node> {
+        NodeLooks(nodes: ListLimits.nodes, until: end, label: label, now: now)
+    }
+
+    private func walk(_ window: Node?, _ looks: NodeLooks<Node>) throws -> ElementWalk<Node> {
         var onTop: [Node] = []
         var isCut = false
         do {

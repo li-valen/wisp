@@ -1,10 +1,12 @@
 import CoreGraphics
 
 extension ElementReader {
-    /// Reads the target afresh. An element that now has another name or kind counts as gone: apps use the same element for
-    /// the next row of a list or the next step of a form. What cannot be found out about a pixel is left empty, because apps
-    /// without an accessibility tree can only be used that way. An app that is busy, as it often is after a click, is asked
-    /// again a few times.
+    typealias Looks = NodeLooks<Node>
+
+    /// Reads the target afresh. An element that now has another name, kind or neighbour counts as gone: apps use the same
+    /// element for the next row of a list or the next step of a form. What cannot be found out about a pixel is left empty,
+    /// because apps without an accessibility tree can only be used that way. An app that is busy, as it often is after a
+    /// click, is asked again a few times.
     public func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {
         for _ in 1..<AimLimits.tries {
             do { return try aimed(command, on: screens, canAskAgain: true) } catch AccessError.busy {
@@ -17,32 +19,40 @@ extension ElementReader {
     private static func failure(_ error: any Error) -> any Error {
         switch error {
         case let error as AccessError: return failure(error)
-        case is NodeLooks<Node>.Spent: return HandsFailure.system("too much there to be sure what it is")
+        case is Looks.Spent: return HandsFailure.system("too much there to be sure what it is")
         default: return error
         }
     }
 
     private func aimed(_ command: HandCommand, on screens: [ScreenFrame], canAskAgain: Bool) throws -> Aim {
+        let known = knownParents()
+        let looks = looksForAim(parents: known?.parents ?? [:])
+        // Should one of the parents be gone, the next try asks for all of them again.
+        parents = nil
+        let aim = try aim(command, on: screens, canAskAgain: canAskAgain, looks)
+        parents = known ?? (looks.parents, now())
+        return aim
+    }
+
+    private func aim(_ command: HandCommand, on screens: [ScreenFrame], canAskAgain: Bool, _ looks: Looks) throws -> Aim {
         let spot = { (target: HandTarget, mayBeDimmed: Bool) in
-            try self.spot(target, screens, mayBeDimmed: mayBeDimmed, canAskAgain: canAskAgain)
+            try self.spot(target, screens, mayBeDimmed: mayBeDimmed, canAskAgain: canAskAgain, looks)
         }
         switch command {
         case .click(let target, _):
-            return try at(spot(target, false), setsOff: true)
-        case .type(let text, let target?):
+            return try at(spot(target, false), command, looks)
+        case .type(_, let target?):
             let spot = try spot(target, false)
             guard spot.facts?.kind != .password else { throw HandsFailure.passwordField }
-            return try at(spot, setsOff: text.contains(where: \.isNewline))
-        case .type(let text, nil):
-            return try atFocus(isTyping: true, setsOff: text.contains(where: \.isNewline))
-        case .key(let chord, _):
-            return try atFocus(isTyping: chord.isTyping, setsOff: true)
+            return try at(spot, command, looks)
+        case .type(_, nil), .key:
+            return try atFocus(command, looks)
         case .drag(let from, let to):
-            let start = try at(spot(from, true), setsOff: false)
+            let start = try at(spot(from, true), command, looks)
             let end = try spot(to, true).point
             return Aim(point: start.point, end: end, label: start.label, context: start.context)
         case .scroll(_, _, let target?):
-            return try at(spot(target, true), setsOff: false)
+            return try at(spot(target, true), command, looks)
         case .scroll(_, _, nil):
             return try atWindow(screens)
         case .menu(let path):
@@ -61,53 +71,63 @@ extension ElementReader {
         let point: CGPoint
         let node: Node?
         let facts: ElementFacts?
+        let name: String
     }
 
     private func spot(
-        _ target: HandTarget, _ screens: [ScreenFrame], mayBeDimmed: Bool, canAskAgain: Bool
+        _ target: HandTarget, _ screens: [ScreenFrame], mayBeDimmed: Bool, canAskAgain: Bool, _ looks: Looks
     ) throws -> Spot {
         switch target {
         case .pixel(let pixel):
             guard let point = screens.lazy.compactMap({ $0.point(of: pixel) }).first else { throw HandsFailure.offScreen }
-            return try spot(at: point, canAskAgain: canAskAgain)
+            return try spot(at: point, canAskAgain: canAskAgain, looks)
         case .element(let id):
             guard let listed = memory.listed[id] else { throw HandsFailure.gone }
-            let looks = looksForAim()
             let outline = try looks.outline(of: listed.node)
             guard outline.kind == listed.kind else { throw HandsFailure.gone }
             let facts = try looks.facts(of: listed.node, kind: listed.kind)
-            guard !listed.kind.keepsItsName || facts.name == listed.name else { throw HandsFailure.gone }
+            guard try isStill(listed, facts, looks) else { throw HandsFailure.gone }
             guard mayBeDimmed || !facts.states.contains(.dimmed) else { throw HandsFailure.dimmed }
             guard let frame = outline.solidFrame, let part = try visiblePart(of: frame, around: listed.node, looks),
                   let seen = ScreenPart.of(part, on: screens.map(\.frame)) else { throw HandsFailure.offScreen }
-            return Spot(point: CGPoint(x: seen.midX, y: seen.midY), node: listed.node, facts: facts)
+            let middle = CGPoint(x: seen.midX, y: seen.midY)
+            return Spot(point: middle, node: listed.node, facts: facts, name: facts.name)
         }
     }
 
+    /// Whether the element is still the one that was listed, and not used again for something else.
+    private func isStill(_ listed: ElementMemory<Node>.Listed, _ facts: ElementFacts, _ looks: Looks) throws -> Bool {
+        if listed.kind.keepsItsName || listed.isNameFixed, facts.name != listed.name { return false }
+        guard let beside = listed.beside else { return true }
+        return try looks.textBeside(listed.node) == beside
+    }
+
     /// The control at the place or the nearest one around it.
-    private func spot(at point: CGPoint, canAskAgain: Bool) throws -> Spot {
+    private func spot(at point: CGPoint, canAskAgain: Bool, _ looks: Looks) throws -> Spot {
         do {
-            let looks = looksForAim()
             let hit = try desktop.node(at: point)
+            var path: [Node] = []
             var next = hit
             for _ in 0..<AimLimits.levelsToControl {
                 guard let node = next else { break }
                 let outline = try looks.outline(of: node)
                 if outline.isPage || outline.role == "AXWindow" { break }
                 if let kind = outline.kind {
-                    return Spot(point: point, node: node, facts: try looks.facts(of: node, kind: kind))
+                    let facts = try looks.facts(of: node, kind: kind)
+                    return Spot(point: point, node: node, facts: facts, name: facts.name)
                 }
-                next = try node.parent()
+                path.append(node)
+                next = try looks.parent(of: node)
             }
-            return Spot(point: point, node: hit, facts: nil)
+            return Spot(point: point, node: hit, facts: nil, name: try looks.plainName(of: path))
         } catch let error as AccessError where error != .notAllowed && !(error == .busy && canAskAgain) {
-            return Spot(point: point, node: nil, facts: nil)
+            return Spot(point: point, node: nil, facts: nil, name: "")
         }
     }
 
-    private func visiblePart(of frame: CGRect, around node: Node, _ looks: NodeLooks<Node>) throws -> CGRect? {
+    private func visiblePart(of frame: CGRect, around node: Node, _ looks: Looks) throws -> CGRect? {
         var part: CGRect? = frame
-        var next = try node.parent()
+        var next = try looks.parent(of: node)
         for _ in 0..<AimLimits.levels {
             guard let node = next, let now = part else { break }
             let outline = try looks.outline(of: node)
@@ -116,31 +136,29 @@ extension ElementReader {
             }
             // Nothing outside a window or a native menu or popover cuts it off.
             if ["AXWindow", "AXMenu", "AXPopover", "AXSheet", "AXDialog"].contains(outline.role) { break }
-            next = try node.parent()
+            next = try looks.parent(of: node)
         }
         return part
     }
 
     // MARK: - Aims
 
-    private func at(_ spot: Spot, setsOff: Bool) throws -> Aim {
-        let name = spot.facts?.name ?? ""
-        return Aim(
-            point: spot.point, label: Self.label(name),
-            context: try context(spot.facts, around: spot.node, setsOff: setsOff)
+    private func at(_ spot: Spot, _ command: HandCommand, _ looks: Looks) throws -> Aim {
+        Aim(
+            point: spot.point, label: Self.label(spot.name),
+            context: try context(for: command, kind: spot.facts?.kind, name: spot.name, around: spot.node, looks)
         )
     }
 
-    private func atFocus(isTyping: Bool, setsOff: Bool) throws -> Aim {
-        let looks = looksForAim()
+    private func atFocus(_ command: HandCommand, _ looks: Looks) throws -> Aim {
         let node = try desktop.focusedNode()
         let kind = try node.flatMap { try looks.outline(of: $0).kind }
-        if isTyping, kind == .password || desktop.isTypingProtected && kind?.isText != true {
+        if command.putsInLetters, kind == .password || desktop.isTypingProtected && kind?.isText != true {
             throw HandsFailure.passwordField
         }
         let facts = try node.flatMap { node in try kind.map { try looks.facts(of: node, kind: $0) } }
-        let around = try setsOff && node == nil ? desktop.frontWindow() : node
-        return Aim(label: Self.label(facts?.name ?? ""), context: try context(facts, around: around, setsOff: setsOff))
+        let name = facts?.name ?? ""
+        return Aim(label: Self.label(name), context: try context(for: command, kind: kind, name: name, around: node, looks))
     }
 
     private func atWindow(_ screens: [ScreenFrame]) throws -> Aim {
@@ -176,7 +194,10 @@ enum AimLimits {
     static let levels = 64
     static let levelsToControl = 8
     static let dialogNodes = 60
-    static let dialogCharacters = 300
+    /// The warning is often at the end. None of it is shown or sent.
+    static let dialogCharacters = 4_000
+    /// How long the parents of a target are taken to be the same. Covers the second aim, after the flight.
+    static let parentsAge: Duration = .seconds(1)
 }
 
 private extension ElementKind {
@@ -185,6 +206,17 @@ private extension ElementKind {
         switch self {
         case .field, .search, .area, .combo, .password, .popup, .slider, .stepper: return false
         default: return true
+        }
+    }
+}
+
+private extension HandCommand {
+    /// Whether it puts characters into what has the focus.
+    var putsInLetters: Bool {
+        switch self {
+        case .type: return true
+        case let .key(chord, _): return chord.isTyping
+        default: return false
         }
     }
 }
