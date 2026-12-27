@@ -37,8 +37,7 @@ enum DictationError: LocalizedError, Equatable {
 @MainActor
 private final class DictationSession {
     private static let shortestHold: Duration = .milliseconds(250)
-    private static let tail: TimeInterval = 0.15  // people let go while still finishing the last word
-    private static let deadline: TimeInterval = 2.2  // leaves room below the promised 2.5 s
+    private static let deadline: Duration = .milliseconds(2200)  // leaves room below the promised 2.5 s
     private static let maximumTasks = 30
 
     private let ears: any Ears
@@ -53,7 +52,10 @@ private final class DictationSession {
     private var hasTaskEnded = false
     private var recognitionError: DictationError?
     private var transcript = Transcript()
+    private var speechEnd = SpeechEnd()
     private var isFinishing = false
+    /// Waits for the text to settle.
+    private var settling: Task<Void, Never>?
     private var outcome: Result<String, Error>?
     private var waiters: [CheckedContinuation<String, Error>] = []
 
@@ -71,9 +73,7 @@ private final class DictationSession {
         let feed = ears.microphone(
             format: try recognize().format,
             onAudio: { [recognition] buffer in recognition.withLockUnchecked { $0?.append(buffer) } },
-            onLevel: { [weak self] level in
-                if let self, self.isListening { self.onLevel(level) }
-            },
+            onLevel: { [weak self] in self?.hear($0) },
             onLive: { [weak self] isLive in
                 if let self, self.isListening { self.onLive(isLive) }
             })
@@ -95,6 +95,7 @@ private final class DictationSession {
     func end(_ result: Result<String, Error>) {
         guard outcome == nil else { return }
         outcome = result
+        settling?.cancel()
         microphone?.stop { _ in }
         let last = recognition.withLockUnchecked { current in
             defer { current = nil }
@@ -103,6 +104,11 @@ private final class DictationSession {
         last?.cancel()
         waiters.forEach { $0.resume(with: result) }
         waiters = []
+    }
+
+    private func hear(_ level: Double) {
+        speechEnd = speechEnd.hearing(level, at: .now)
+        if isListening { onLevel(level) }
     }
 
     private func recognize() throws -> any Recognition {
@@ -116,10 +122,12 @@ private final class DictationSession {
     private func receive(_ news: Heard, from number: Int) {
         guard number == taskNumber, !hasTaskEnded, outcome == nil else { return }
         if let text = news.text {
+            let before = transcript.text
             let heard = transcript.hearing(text)
             transcript = news.isFinal || news.endsStretch ? heard.settling() : heard
+            if transcript.text != before { speechEnd = speechEnd.reading(at: .now) }
         }
-        guard news.isFinal || news.error != nil else { return }
+        guard news.isFinal || news.error != nil else { return isFinishing ? endOnceSettled() : () }
         hasTaskEnded = true
         recognitionError = news.error.flatMap(DictationError.from(recognition:))
         if isFinishing { return endIfComplete() }
@@ -136,15 +144,37 @@ private final class DictationSession {
     private func wrapUp() {
         isFinishing = true
         guard startedAt.duration(to: .now) >= Self.shortestHold else { return end(.success("")) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.tail) { [weak self] in
-            self?.microphone?.stop { [weak self] in self?.microphoneClosed($0) }
+        after(speechEnd.tail(afterRelease: .now)) { session in
+            session.microphone?.stop { [weak session] in session?.microphoneClosed($0) }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.deadline) { [weak self] in
-            guard let self else { return }
-            let heard = self.transcript.text
+        after(Self.deadline) { session in
+            let heard = session.transcript.text
             // No report yet means that the microphone is still starting.
-            let reason: DictationError = self.microphoneReport == nil ? .microphoneStarting : .timedOut
-            self.end(heard.isEmpty ? .failure(reason) : .success(heard))
+            let reason: DictationError = session.microphoneReport == nil ? .microphoneStarting : .timedOut
+            session.end(heard.isEmpty ? .failure(reason) : .success(heard))
+        }
+        endOnceSettled()
+    }
+
+    private func after(_ wait: Duration, _ work: @escaping @MainActor (DictationSession) -> Void) {
+        guard wait > .zero else { return work(self) }
+        Task { [weak self] in
+            // Nobody cancels this task. A session that has ended by then ignores what the work does.
+            try? await Task.sleep(for: wait)
+            if let self { work(self) }
+        }
+    }
+
+    /// Ends without waiting for the recognizer's final text, as soon as nothing more can be on its way.
+    private func endOnceSettled() {
+        settling?.cancel()
+        settling = Task { [weak self] in
+            // Sound that comes in meanwhile can move the time back, so it is looked up again after each sleep.
+            while let time = self?.speechEnd.settlesAt, time > .now {
+                do { try await Task.sleep(until: time, clock: .continuous) } catch { return }
+            }
+            guard let self, !Task.isCancelled, self.speechEnd.settlesAt != nil else { return }
+            self.end(.success(self.transcript.text))
         }
     }
 
@@ -164,7 +194,8 @@ private final class DictationSession {
 
 /// Listens while the hotkey is held and returns what was said.
 ///
-/// `finish()` returns "" when nothing was said, including after a quick tap. It throws `.microphoneStarting` when the keys
+/// `finish()` returns as soon as the recognizer is done, or once its text has settled: see `SpeechEnd`. It returns "" when
+/// nothing was said, including after a quick tap. It throws `.microphoneStarting` when the keys
 /// were let go before any sound arrived, and `CancellationError` if
 /// `cancel()` or another `start()` replaces it while it waits.
 @MainActor
