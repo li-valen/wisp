@@ -37,12 +37,12 @@ struct ClaudeClient: Sendable {
         task.resume()
     }
 
-    func stream(_ request: URLRequest) -> AsyncThrowingStream<String, Error> {
+    func stream(_ request: URLRequest, retries: Bool = true) -> AsyncThrowingStream<String, Error> {
         let session = session
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    try await Self.send(request, on: session) { continuation.yield($0) }
+                    try await Self.send(request, on: session, retries: retries) { continuation.yield($0) }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: Self.readable(error))
@@ -76,6 +76,7 @@ struct ClaudeClient: Sendable {
     private static func send(
         _ request: URLRequest,
         on session: URLSession,
+        retries: Bool,
         emit: (String) -> Void
     ) async throws {
         var hasEmitted = false
@@ -86,7 +87,7 @@ struct ClaudeClient: Sendable {
                     emit(delta)
                 }
             } catch {
-                guard !hasEmitted, let wait = wait(beforeRetry: retry, after: error) else {
+                guard retries, !hasEmitted, let wait = wait(beforeRetry: retry, after: error) else {
                     throw (error as? Rejection)?.reason ?? error
                 }
                 try await Task.sleep(for: .seconds(wait))

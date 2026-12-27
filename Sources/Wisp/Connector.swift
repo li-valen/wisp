@@ -18,8 +18,13 @@ final class Connector: ObservableObject {
     private let setup: PlanSetup
     private let defaults: UserDefaults
     private let savedKey: SavedKey
-    private let plan: PlanClient
+    private var plan: PlanClient
     private let key: KeyConnection
+    /// The process for an early question with the plan, see below.
+    private var scout: PlanClient?
+    private var isScoutAsked = false
+    /// Processes that nobody needs any more, while they quit. No question waits for them.
+    private var leaving: Task<Void, Never>?
     private var keyChanges: AnyCancellable?
     private var planCheck: Task<Void, Never>?
     /// Warming, forgetting and stopping, one after the other. A question waits for them, so that forgetting can never hit
@@ -83,11 +88,13 @@ final class Connector: ObservableObject {
 
     /// Returns once nothing is left running outside Wisp, the sign-in check included.
     func shutdown() async {
+        retireScout()
         let connections: [any Connection] = [plan, key]
         let check = planCheck
         check?.cancel()
         addErrand { for connection in connections { await connection.shutdown() } }
         await errands?.value
+        await leaving?.value
         await check?.value
     }
 
@@ -110,6 +117,65 @@ final class Connector: ObservableObject {
         }
     }
 
+    // MARK: - Ahead of the question
+
+    // With the plan, an early question goes to a process of its own, the scout. The one that has the conversation never hears of it: it
+    // would remember a wrong one with its pictures, and has to wind it down before it takes the next. If the early question turns out to
+    // be the real one, the scout takes over with the conversation, which it got as text. Otherwise it quits. With a key every question is
+    // a request of its own anyway.
+
+    /// Whether an early question can go out. It never settles which connection is used.
+    var takesEarlyQuestions: Bool {
+        switch state.choice {
+        case .apiKey: state.key == .saved
+        case .plan: state.plan == .ready
+        case nil: false
+        }
+    }
+
+    /// Starts the scout, so that an early question finds it ready. One that was not needed stays for the next hold.
+    func warmEarly(model: ClaudeModel, system: String) {
+        guard state.kind == .plan, takesEarlyQuestions, !isScoutAsked else { return }
+        let scout = scout ?? PlanClient(setup: setup)
+        self.scout = scout
+        // A failure is not lost: the question itself finds out.
+        Task { try? await scout.warm(model: model, system: system) }
+    }
+
+    /// Asks a question that may turn out to be none. Follow it with `keepEarly` or `dropEarly`.
+    func askEarly(_ question: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error> {
+        guard state.kind == .plan else { return try await key.ask(question, retries: false) }
+        if isScoutAsked { retireScout() }
+        let scout = scout ?? PlanClient(setup: setup)
+        (self.scout, isScoutAsked) = (scout, true)
+        return try await scout.ask(question)
+    }
+
+    /// The early question is the one that was meant, so whatever follows belongs to it.
+    func keepEarly() {
+        guard let scout, isScoutAsked else { return }
+        retire(plan)
+        (plan, self.scout, isScoutAsked) = (scout, nil, false)
+    }
+
+    /// Nobody wants the early question any more. The next one is not held up by that.
+    func dropEarly() {
+        if isScoutAsked { retireScout() }
+    }
+
+    private func retireScout() {
+        if let scout { retire(scout) }
+        (scout, isScoutAsked) = (nil, false)
+    }
+
+    private func retire(_ client: PlanClient) {
+        let earlier = leaving
+        leaving = Task {
+            await earlier?.value
+            await client.shutdown()
+        }
+    }
+
     // MARK: - Choosing
 
     /// Switches connections. The one that was on is stopped, so no process stays behind.
@@ -118,6 +184,7 @@ final class Connector: ObservableObject {
         settle(on: kind)
         guard isChange else { return }
         addErrand { await old.shutdown() }
+        retireScout()
         refreshPlan()
     }
 

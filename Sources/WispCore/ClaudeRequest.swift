@@ -1,7 +1,7 @@
 import Foundation
 
 /// One captured screen, ready to send.
-public struct ScreenImage: Sendable {
+public struct ScreenImage: Equatable, Sendable {
     public let jpeg: Data
     public let label: String
     public let size: PixelSize

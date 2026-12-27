@@ -1,7 +1,7 @@
 import WispCore
 
 /// A question with everything Claude needs to answer it, whichever way it gets there.
-struct ScreenQuestion: Sendable {
+struct ScreenQuestion: Equatable, Sendable {
     let prompt: String
     let images: [ScreenImage]
     /// The conversation so far, oldest first.
@@ -47,14 +47,17 @@ struct KeyConnection: Connection {
 
     func warm(model: ClaudeModel, system: String) { client.openConnection() }
 
-    func ask(_ question: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error> {
+    func ask(_ question: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error> { try await ask(question, retries: true) }
+
+    /// - Parameter retries: Whether a failure that tends to pass is tried again. An early question is not: the real one follows in any case.
+    func ask(_ question: ScreenQuestion, retries: Bool) async throws -> AsyncThrowingStream<String, Error> {
         let request = try ClaudeRequestBuilder.urlRequest(
             apiKey: try await savedKey.read(), model: question.model, system: question.system,
             history: question.history, images: question.images, prompt: question.prompt
         )
         // The Keychain can ask the user first, and sending starts at once.
         try Task.checkCancellation()
-        return client.stream(request)
+        return client.stream(request, retries: retries)
     }
 
     func answerEnded() {}
