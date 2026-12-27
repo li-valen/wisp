@@ -45,6 +45,26 @@ public enum LaidOutSheet: Equatable, Sendable {
 
 /// Lays out any board. A pure function of its input, so it can run off the main thread.
 public enum SheetLayout {
+    /// One of everything that a first board would have to wait for: the math font and its large signs, and the serif of titles,
+    /// notes and labels.
+    private static let sample = [
+        "@board math \"Is $T$ onto?\"", #"@math "A = \begin{pmatrix} a & b \\ c & d \end{pmatrix} \xrightarrow{f} \sum_{i=1}^{n} \frac{\alpha_i}{2}" "so $x \in \mathcal{B}$""#,
+        "@math \"= 0\" \"zero\"", "@focus 1",
+    ].joined(separator: "\n")
+
+    /// Loads all fonts in the background, so that no board waits for them. Call it once, when the app starts. It takes some 30
+    /// milliseconds there, and next to nothing when it is called again.
+    public static func warmUp() async {
+        await MathRenderer.warmUp()
+        await Task.detached(priority: .userInitiated) {
+            var splitter = ReplySplitter()
+            let board = (splitter.feed(sample) + splitter.finish()).reduce(LiveBoard()) { $0.applying($1) }
+            guard case let .lines(laidOut) = layout(board, in: CGSize(width: 900, height: 560)).settled() else { return }
+            _ = laidOut.elements(.light)
+            _ = LabelText("a $b$", type: .node(.step), width: 200)
+        }.value
+    }
+
     public static func layout(_ board: LiveBoard, in size: CGSize) -> LaidOutSheet { layout(board, preferring: size, upTo: size) }
 
     /// `room` is what the screen can spare for a board that would be too small to read in the preferred size.

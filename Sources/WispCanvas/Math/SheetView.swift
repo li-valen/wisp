@@ -3,8 +3,8 @@ import SwiftUI
 /// Any board on its sheet of paper. Use it wherever a `BoardView` would go: it is one for the engine's own boards.
 ///
 /// Give it a new layout whenever the board grows. New parts are drawn on, known ones glide to their new place, and the view
-/// costs nothing once it is still. Call `MathRenderer.warmUp()` when the app starts, so that the first formula does not wait
-/// for its font.
+/// costs nothing once it is still. Call `SheetLayout.warmUp()` when the app starts, so that the first board does not wait for
+/// its fonts.
 public struct SheetView: View {
     private let laidOut: LaidOutSheet
     private let progress: Double?

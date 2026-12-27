@@ -27,13 +27,16 @@ struct MathShots {
         for fixture in MathFixture.all {
             let start = ContinuousClock.now
             let laidOut = fixture.laidOut()
-            let time = ContinuousClock.now - start
+            let first = ContinuousClock.now - start
+            let again = ContinuousClock().measure { for _ in 0 ..< 20 { _ = fixture.laidOut() } } / 20
             for (name, scheme) in Self.schemes {
                 try save(SheetView(laidOut: laidOut, progress: 1).environment(\.colorScheme, scheme), as: "\(fixture.name)-\(name)")
             }
-            print("\(fixture.name): \(Int(laidOut.size.width)) x \(Int(laidOut.size.height)), \(type(of: laidOut)), first layout \(time)")
+            print("\(fixture.name): \(Int(laidOut.size.width)) x \(Int(laidOut.size.height)), \(type(of: laidOut)), first layout \(Self.milliseconds(first)), again \(Self.milliseconds(again))")
         }
     }
+
+    private static func milliseconds(_ time: Duration) -> String { String(format: "%.2f ms", time / .milliseconds(1)) }
 
     /// The size of the math, to see that nothing gets too small to read.
     private func type(of sheet: LaidOutSheet) -> String {
@@ -74,7 +77,10 @@ guard CommandLine.arguments.count == 2 else {
 do {
     let folder = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    await MathRenderer.warmUp()
+    let clock = ContinuousClock()
+    let start = clock.now
+    await SheetLayout.warmUp()
+    print("warm-up in the background: \(clock.now - start)")
     let shots = MathShots(folder: folder)
     try shots.boards()
     try shots.motion()
