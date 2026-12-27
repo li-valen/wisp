@@ -12,7 +12,7 @@ struct BufferPicture: FramePicture, @unchecked Sendable {  // the buffer is neve
     static let format = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
     /// As in Wisp's `ScreenCapture`, where it says why.
     private static let jpegQuality = 0.6
-    private static let matrix = kCVImageBufferYCbCrMatrix_ITU_R_709_2
+    private static var matrix: CFString { kCVImageBufferYCbCrMatrix_ITU_R_709_2 }
     private static let colors = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
     /// The processor is as fast here as the graphics chip and does not have to wait for it.
     private static let context = CIContext(options: [.useSoftwareRenderer: true, .cacheIntermediates: false])
