@@ -84,6 +84,12 @@ final class TraceShots: XCTestCase {
         return (seen, place)
     }
 
+    /// The pointer of the Mac, more or less.
+    private static let arrow = Path { path in
+        path.addLines([(0, 0), (0, 16), (4, 12.5), (6.5, 18), (9, 17), (6.5, 11.5), (11.5, 11.5)].map { CGPoint(x: $0.0, y: $0.1) })
+        path.closeSubpath()
+    }
+
     private static let scale: CGFloat = 2
 
     /// The layers of the real window, drawn by Core Animation.
@@ -133,7 +139,7 @@ final class TraceShots: XCTestCase {
             CompanionView(model: model).offset(
                 x: companion.x - CompanionMetrics.stageSize.width / 2, y: frame.maxY - companion.y - CompanionMetrics.stageSize.height / 2
             )
-            Image(nsImage: NSCursor.arrow.image).offset(x: pointer.x - NSCursor.arrow.hotSpot.x, y: frame.maxY - pointer.y - NSCursor.arrow.hotSpot.y)
+            Self.arrow.fill(.black).overlay(Self.arrow.stroke(.white, lineWidth: 1)).offset(x: pointer.x, y: frame.maxY - pointer.y)
         }
         .frame(width: frame.width, height: frame.height, alignment: .topLeading)
         .clipped()

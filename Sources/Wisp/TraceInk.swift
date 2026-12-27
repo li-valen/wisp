@@ -13,7 +13,7 @@ enum TraceInk {
     /// Cream under plum under coral, like the marks that Wisp makes, but lighter, so that nobody takes one for the other.
     private enum Style {
         static let mark = Pen(weight: 2.8, wobble: 0.4, entry: 0.45, exit: 0.35, taper: 18, overshoot: 12, drift: 0.8)
-        static let rim: CGFloat = 4.2, edge: CGFloat = 1.8
+        static let rim: CGFloat = 3.4, edge: CGFloat = 1.1
         static let rimStrength = 0.92
         /// The tail is the same pen that only just touches the paper: no edge, and thin where it goes out.
         static let tail: CGFloat = 3.2, tailRim: CGFloat = 3

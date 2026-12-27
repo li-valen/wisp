@@ -11,6 +11,8 @@ struct LoopFinder: Sendable {
         static let height: CGFloat = 13
         /// How far apart the ends may be, as a part of the width.
         static let gap: CGFloat = 1 / 3
+        /// A loop that has closed is only given up for one that closes better by this much, or it would take in the way out.
+        static let betterGap: CGFloat = 0.02
         /// The length of a loop, measured against the way around its box. More means that it runs to and fro.
         static let length: ClosedRange<CGFloat> = 0.6 ... 1.12
         /// The part of its box that a loop fills. A circle fills 0.79. The way between three things never fills more than half.
@@ -81,7 +83,7 @@ struct LoopFinder: Sendable {
     private func closing(at now: Step) -> Closing? {
         guard let origin = steps.first?.place else { return nil }
         var (left, right, low, high) = (now.place.x, now.place.x, now.place.y, now.place.y)
-        var (best, found) = (closing?.gap ?? Limits.gap.nextUp, Closing?.none)
+        var (best, found) = (closing.map { $0.gap - Limits.betterGap } ?? Limits.gap.nextUp, Closing?.none)
         for index in steps.indices.dropLast().reversed() {
             let start = steps[index]
             let seconds = now.time - start.time
