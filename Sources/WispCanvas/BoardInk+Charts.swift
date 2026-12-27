@@ -87,11 +87,11 @@ extension BoardInk {
         let (zero, end) = isNegative ? (frame.maxX, frame.minX) : (frame.minX, frame.maxX)
         let middle = frame.midY + 1.2 * scale
         var fill = InkStroke.line(
-            [CGPoint(x: zero, y: middle), CGPoint(x: end, y: middle)], pen: InkPen(weight: frame.height, wobble: 0), seed: 1
+            [CGPoint(x: zero, y: middle), CGPoint(x: end + (isNegative ? 1 : -1) * scale, y: middle)], pen: InkPen(weight: frame.height - scale, wobble: 0), seed: 1
         )
         fill.isFlat = true
         let corners = [(zero, frame.minY), (end, frame.minY), (end, frame.maxY), (zero, frame.maxY)].map { CGPoint(x: $0.0, y: $0.1) }
-        let outline = InkStroke.line(corners, pen: pen(1.6, wobble: 0.9), spacing: 2.5, seed: inkSeed(bar.id))
+        let outline = InkStroke.line(corners, pen: pen(1.6, wobble: 0.9), seed: inkSeed(bar.id))
         let marks: [InkElement.Part] = frame.width > 0.5 ? [.pen(fill, tint), .pen(outline, theme.ink)] : []
         return InkElement(key: .bar(bar.id), frame: frame.union(bar.label.frame), parts: marks + [
             .label(bar.label, .node(.note), scale: scale, color: theme.ink), .label(bar.valueLabel, .node(.note), scale: scale, color: theme.ink),

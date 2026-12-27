@@ -128,7 +128,7 @@ struct BoardInk {
         }
         let frame = edge.label?.frame ?? CGRect(origin: edge.curve.start, size: .zero)
         let shaft = isOnAxis(edge) ? nil : InkElement.Part.pen(
-            .line(route(of: edge), pen: pen(1.7, wobble: 1, entry: 0.8, exit: 1.05), seed: inkSeed(edge.from + ">" + edge.to)),
+            .line(route(of: edge), pen: pen(1.7, wobble: 0.7, entry: 0.8, exit: 1.05), seed: inkSeed(edge.from + ">" + edge.to)),
             color(of: edge), during: 0 ... 0.85
         )
         let parts = [shaft, label].compactMap { $0 }

@@ -131,7 +131,8 @@ public struct LaidOutBoard: Equatable, Sendable {
         let margin = Page.margin(for: size)
         let content = CGSize(width: contentBounds.width * growth, height: contentBounds.height * growth)
         let sheet = CGSize(
-            width: min(size.width, max(content.width, titleWidth) + margin * 2), height: min(size.height, page.area.minY + content.height + margin)
+            width: min(size.width, (max(content.width, titleWidth) + margin * 2).rounded(.up)),
+            height: min(size.height, (page.area.minY + content.height + margin).rounded(.up))
         )
         let move = Placement(
             scale: growth, x: sheet.width / 2 - contentBounds.midX * growth, y: page.area.minY - contentBounds.minY * growth

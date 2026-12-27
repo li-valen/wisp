@@ -65,7 +65,9 @@ struct InkMotion: Sendable {
 
     /// The same drawing at rest.
     func settled() -> InkMotion {
-        InkMotion(elements: elements, version: version, isSettled: true, births: births, origins: [:], movedAt: movedAt, leaving: [])
+        InkMotion(
+            elements: elements, version: version, isSettled: true, births: births, origins: [:], movedAt: movedAt, leaving: []
+        )
     }
 
     func draw(in context: CGContext, at now: Date, isFade: Bool) {

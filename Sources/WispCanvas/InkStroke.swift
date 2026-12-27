@@ -35,8 +35,8 @@ struct InkStroke: Sendable {
     private static let nibContrast: CGFloat = 0.24
 
     /// An open stroke along a line.
-    static func line(_ route: [CGPoint], pen: InkPen, spacing: CGFloat = 5, seed: UInt64) -> InkStroke {
-        inked(resampled(route, spacing: spacing), pen: pen, seed: seed)
+    static func line(_ route: [CGPoint], pen: InkPen, seed: UInt64) -> InkStroke {
+        inked(resampled(route, spacing: 5), pen: pen, seed: seed)
     }
 
     /// A closed shape, drawn clockwise from the top left. The end runs a little past the start, as a hand does.
@@ -81,13 +81,10 @@ struct InkStroke: Sendable {
 // MARK: - Outline
 
 extension InkStroke {
-    /// How far the straight pieces of an outline may be from its true curve, in points.
-    private static let flatness: CGFloat = 0.03
-
     /// The filled shape of the stroke, up to a part of its length.
     ///
-    /// It is made of straight pieces, too short to see. SwiftUI's renderer now and then draws a nearly flat curve with a
-    /// jagged edge.
+    /// It is made of straight pieces, too short to see and as few as possible. SwiftUI's renderer gathers the edges of a
+    /// whole drawing in blocks of some thousands, and leaves a jagged side on a shape that falls across two of them.
     func path(upTo part: CGFloat = 1) -> CGPath {
         let path = CGMutablePath()
         guard points.count > 1, part > 0 else { return path }
@@ -105,43 +102,75 @@ extension InkStroke {
                 CGPoint(x: point.x - normal.dx * half, y: point.y - normal.dy * half)
             )
         }
-        path.move(to: sides[0].left)
-        Self.addSmooth(sides.map(\.left), to: path)
-        addCap(at: spine[spine.count - 1], from: spine[spine.count - 2], half: halfWidths[whole], to: sides[spine.count - 1].right, in: path)
-        Self.addSmooth(sides.map(\.right).reversed(), to: path)
-        addCap(at: spine[0], from: spine[1], half: halfWidths[0], to: sides[0].left, in: path)
+        let (first, last) = (spine[0], spine[spine.count - 1])
+        let outline = Self.smooth(sides.map(\.left)) + cap(at: last, from: spine[spine.count - 2], half: halfWidths[whole])
+            + Self.smooth(sides.map(\.right).reversed()) + cap(at: first, from: spine[1], half: halfWidths[0])
+        path.addLines(between: outline)
         path.closeSubpath()
-        return path.flattened(threshold: Self.flatness)
+        return path
     }
 
-    private func addCap(at end: CGPoint, from before: CGPoint, half: CGFloat, to side: CGPoint, in path: CGMutablePath) {
-        guard !isFlat else { return path.addLine(to: side) }
-        let length = max(before.distance(to: end), 0.001)
-        let (dx, dy) = ((end.x - before.x) / length * half * 1.33, (end.y - before.y) / length * half * 1.33)
-        let start = path.currentPoint
-        path.addCurve(
-            to: side, control1: CGPoint(x: start.x + dx, y: start.y + dy), control2: CGPoint(x: side.x + dx, y: side.y + dy)
-        )
-    }
-
-    /// Runs through the midpoints, which rounds off the corners between samples.
-    private static func addSmooth(_ side: [CGPoint], to path: CGMutablePath) {
-        for (point, next) in zip(side, side.dropFirst()).dropFirst() {
-            path.addQuadCurve(to: point.moved(toward: next, by: 0.5), control: point)
+    /// The round end of a stroke, without the points where it meets the sides.
+    private func cap(at end: CGPoint, from before: CGPoint, half: CGFloat) -> [CGPoint] {
+        guard !isFlat, half > 0.2 else { return [] }
+        let angle = atan2(end.y - before.y, end.x - before.x)
+        let count = half > 3 ? 8 : 4
+        return (1 ..< count).map { step in
+            let turn = angle - .pi / 2 + .pi * CGFloat(step) / CGFloat(count)
+            return CGPoint(x: end.x + cos(turn) * half, y: end.y + sin(turn) * half)
         }
-        if let last = side.last { path.addLine(to: last) }
+    }
+
+    /// Rounds off the corners between samples, and leaves out points that lie on a straight line.
+    private static func smooth(_ side: [CGPoint]) -> [CGPoint] {
+        guard side.count > 2 else { return side }
+        let turns = side.indices.dropFirst().dropLast().flatMap { index -> [CGPoint] in
+            let (before, point, after) = (side[index - 1], side[index], side[index + 1])
+            let (start, end) = (before.moved(toward: point, by: 0.5), point.moved(toward: after, by: 0.5))
+            guard point.distance(toLineFrom: start, to: end) > straightness * 2 else { return [start, end] }
+            return [0, 0.25, 0.5, 0.75, 1].map { part in
+                start.moved(toward: point, by: part).moved(toward: point.moved(toward: end, by: part), by: part)
+            }
+        }
+        return thinned([side[0]] + turns + [side[side.count - 1]])
+    }
+
+    /// How far an outline may be from its true curve, in points.
+    private static let straightness: CGFloat = 0.05
+    private static let longestSkip = 24
+
+    private static func thinned(_ line: [CGPoint]) -> [CGPoint] {
+        var (kept, start) = ([line[0]], 0)
+        while start < line.count - 1 {
+            var end = start + 1
+            while end + 1 < line.count, end - start < longestSkip,
+                  (start + 1 ... end).allSatisfy({ line[$0].distance(toLineFrom: line[start], to: line[end + 1]) < straightness }) { end += 1 }
+            kept.append(line[end])
+            start = end
+        }
+        return kept
+    }
+}
+
+private extension CGPoint {
+    func distance(toLineFrom start: CGPoint, to end: CGPoint) -> CGFloat {
+        let length = start.distance(to: end)
+        guard length > 0.000_1 else { return distance(to: start) }
+        return abs((end.x - start.x) * (start.y - y) - (start.x - x) * (end.y - start.y)) / length
     }
 }
 
 // MARK: - The hand
 
 private extension InkStroke {
+    static let mostPoints = 260
+
     static func inked(_ route: [CGPoint], pen: InkPen, seed: UInt64) -> InkStroke {
         guard route.count > 1 else { return InkStroke(points: route, halfWidths: route.map { _ in pen.weight / 2 }) }
         let steps = zip(route, route.dropFirst()).reduce(into: [CGFloat(0)]) { $0.append($0[$0.count - 1] + $1.0.distance(to: $1.1)) }
         let total = steps[steps.count - 1]
         // Long waves look sure of themselves, and short ones look nervous.
-        let wave = max(130, min(420, total * 0.42))
+        let wave = max(140, min(460, total * 0.5))
         let (sway, swell) = (InkNoise(seed: seed, wave: wave), InkNoise(seed: seed &* 31 &+ 7, wave: wave * 0.7))
         let swing = min(0.12, 0.7 / pen.weight)
         let points = route.indices.map { index -> CGPoint in
@@ -180,7 +209,7 @@ private extension InkStroke {
         let lengths = zip(line, line.dropFirst()).map { $0.distance(to: $1) }
         let total = lengths.reduce(0, +)
         guard total > 0.01, let first = line.first, let last = line.last else { return line }
-        let count = max(3, min(400, Int((total / spacing).rounded(.up))))
+        let count = max(3, min(mostPoints, Int((total / spacing).rounded(.up))))
         var (result, piece, passed) = ([first], 0, CGFloat(0))
         for step in 1 ..< count {
             let goal = total * CGFloat(step) / CGFloat(count)
@@ -208,7 +237,7 @@ private struct InkNoise {
     }
 
     func value(at place: CGFloat) -> CGFloat {
-        0.78 * sin(place / wave * 2 * .pi + first) + 0.22 * sin(place / wave * 2 * .pi * 2.1 + second)
+        0.84 * sin(place / wave * 2 * .pi + first) + 0.16 * sin(place / wave * 2 * .pi * 2.1 + second)
     }
 }
 

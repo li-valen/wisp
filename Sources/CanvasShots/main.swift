@@ -9,11 +9,16 @@ struct Shots {
 
     enum Failure: Error { case render(String) }
 
-    func save(_ view: some View, as name: String) throws {
+    func image(of view: some View, _ name: String) throws -> CGImage {
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
-        guard let image = renderer.cgImage,
-              let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { throw Failure.render(name) }
+        guard let image = renderer.cgImage else { throw Failure.render(name) }
+        return image
+    }
+
+    func save(_ view: some View, as name: String) throws {
+        let image = try image(of: view, name)
+        guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { throw Failure.render(name) }
         try data.write(to: folder.appendingPathComponent(name + ".png"))
     }
 
@@ -38,7 +43,9 @@ struct Shots {
         for (name, window, marks) in [
             ("marks-light", AnyView(FakeLightWindow()), MarkFixture.light), ("marks-dark", AnyView(FakeDarkWindow()), MarkFixture.dark),
         ] {
-            try save(ZStack { window; MarksView(marks: marks, size: MarkFixture.size, progress: 1) }, as: name)
+            // The marks get a layer of their own over a picture of the app, as they do on a real screen.
+            let screen = Image(decorative: try image(of: window, name), scale: 2)
+            try save(ZStack { screen; MarksView(marks: marks, size: MarkFixture.size, progress: 1) }, as: name)
         }
     }
 
