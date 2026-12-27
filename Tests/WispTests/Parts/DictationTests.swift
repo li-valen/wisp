@@ -55,14 +55,19 @@ final class DictationTests: XCTestCase {
         }
     }
 
-    /// Over the network the text can take any time, so only the final text counts.
+    /// Over the network the text can be quick at first and slow at the end, so only the final text counts.
     func testTextFromApplesServersIsNotCutOff() async throws {
-        let words = [SpokenScript.Word("Where", 0...200), .init("is", 200...350), .init("the", 350...500), .init("presentation", 500...900)]
-        let script = SpokenScript(
-            wordLag: .milliseconds(1500), finalLag: .milliseconds(1550), isOnDevice: false, timedWords: words
-        )
-        let (text, _) = try await listen(ScriptedEars(script), hold: .milliseconds(900))
-        XCTAssertEqual(text, "Where is the presentation?")
+        let ears = HandFedEars(isOnDevice: false)
+        let dictation = Dictation(ears: ears)
+        try dictation.start()
+        try await Task.sleep(for: .milliseconds(400))
+        ears.say()
+        ears.onHeard?(Heard(text: "Where is the"))
+        let answer = Task { try await dictation.finish() }
+        try await Task.sleep(for: .milliseconds(1600))
+        ears.onHeard?(Heard(text: "Where is the red button?", isFinal: true))
+        let text = try await answer.value
+        XCTAssertEqual(text, "Where is the red button?")
     }
 
     /// A short last word after a pause, still on its way from a wireless microphone when the keys go up.
@@ -181,6 +186,9 @@ final class DictationTests: XCTestCase {
 private final class HandFedEars: Ears {
     private(set) var onHeard: (@MainActor (Heard) -> Void)?
     private var onSound: MicrophoneFeed.SoundHandler?
+    private let isOnDevice: Bool
+
+    init(isOnDevice: Bool = true) { self.isOnDevice = isOnDevice }
 
     func say() { onSound?(.init(level: 0.7, until: .now)) }
 
@@ -188,7 +196,7 @@ private final class HandFedEars: Ears {
 
     func recognize(_ onHeard: @escaping @MainActor (Heard) -> Void) -> any Recognition {
         self.onHeard = onHeard
-        return Silence()
+        return Silence(isOnDevice: isOnDevice)
     }
 
     func microphone(
@@ -196,14 +204,17 @@ private final class HandFedEars: Ears {
         onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) -> any Microphone {
         self.onSound = onSound
-        return Silence()
+        return Silence(isOnDevice: isOnDevice)
     }
 }
 
 /// Never says anything by itself.
 private final class Silence: Recognition, Microphone {
     let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
-    let isOnDevice = true
+    let isOnDevice: Bool
+
+    init(isOnDevice: Bool) { self.isOnDevice = isOnDevice }
+
     func append(_ buffer: AVAudioPCMBuffer) {}
     func endAudio() {}
     func cancel() {}
