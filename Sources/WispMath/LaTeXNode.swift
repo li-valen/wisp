@@ -42,32 +42,38 @@ struct LaTeXTable: Hashable, Sendable {
 // MARK: - What the typesetter cannot do itself
 
 extension LaTeXTable {
-    var needsComposer: Bool {
+    func needsComposer(isTall: Bool) -> Bool {
         // SwiftMath spaces the rows of a small matrix like those of a large one.
-        name == "smallmatrix" || !bars.isEmpty || !rules.isEmpty || !alignments.isEmpty || rows.contains { $0.contains(where: \.needsComposer) }
+        name == "smallmatrix" || !bars.isEmpty || !rules.isEmpty || !alignments.isEmpty || (isTall && Self.fenced.contains(name))
+            || rows.contains { $0.contains { $0.needsComposer(isTall: isTall) } }
     }
+
+    private static let fenced: Set<String> = ["pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix", "cases", "dcases", "rcases"]
 }
 
 extension LaTeXFence {
     /// The typesetter does not stretch these.
     static let angles: Set<String> = [#"\langle"#, #"\rangle"#, "<", ">"]
 
-    var needsComposer: Bool { !middles.isEmpty || Self.angles.contains(left) || Self.angles.contains(right) || parts.contains(where: \.needsComposer) }
+    func needsComposer(isTall: Bool) -> Bool {
+        isTall || !middles.isEmpty || Self.angles.contains(left) || Self.angles.contains(right) || parts.contains { $0.needsComposer(isTall: isTall) }
+    }
 }
 
 extension LaTeXNode {
-    /// True for lines in arrays, `\middle`, and anything around them.
-    var needsComposer: Bool {
+    /// True for lines in arrays, `\middle`, and anything around them. In a formula that is tall, also for every pair of
+    /// brackets, because SwiftMath puts together the largest ones out of place.
+    func needsComposer(isTall: Bool) -> Bool {
         switch self {
-        case let .table(table): return table.needsComposer
-        case let .fence(fence): return fence.needsComposer
-        case let .scripts(base, _, _): return base?.needsComposer ?? false
-        case let .group(nodes): return nodes.needsComposer
+        case let .table(table): return table.needsComposer(isTall: isTall)
+        case let .fence(fence): return fence.needsComposer(isTall: isTall)
+        case let .scripts(base, _, _): return base?.needsComposer(isTall: isTall) ?? false
+        case let .group(nodes): return nodes.needsComposer(isTall: isTall)
         case .symbol, .command, .text, .mark: return false
         }
     }
 }
 
 extension Array where Element == LaTeXNode {
-    var needsComposer: Bool { contains(where: \.needsComposer) }
+    func needsComposer(isTall: Bool) -> Bool { contains { $0.needsComposer(isTall: isTall) } }
 }

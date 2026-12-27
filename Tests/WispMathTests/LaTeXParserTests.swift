@@ -36,7 +36,7 @@ final class LaTeXParserTests: XCTestCase {
         XCTAssertEqual(table.bars, [1: 1, 2: 2])
         XCTAssertEqual(table.rules, [1])
         XCTAssertEqual(table.rows.count, 2)
-        XCTAssertTrue(table.needsComposer)
+        XCTAssertTrue(table.needsComposer(isTall: false))
     }
 
     func testRepeatedColumnsAndStarredAlignment() throws {

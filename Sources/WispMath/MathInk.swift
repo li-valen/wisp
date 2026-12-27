@@ -6,12 +6,13 @@ import SwiftMath
 /// SwiftMath rounds sizes up to whole points and sets small type differently, so everything is set at 1000 points for
 /// one em and scaled down. Sizes here are in em. SwiftMath's own state is only touched behind one lock.
 final class MathInk: @unchecked Sendable {
-    /// Lete Sans Math: a sans that is complete, and sturdy enough to stand next to heavy type.
-    static let font: MathFont = MathFont(rawValue: ProcessInfo.processInfo.environment["MF"] ?? "LeteSansMath")!
+    /// KpMath Light: a warm book face with well spaced scripts, as strong as the pen that draws around it. It goes with the
+    /// serif of the engine's titles and notes.
+    static let font = MathFont.kpMathLightFont
     private static let em: CGFloat = 1000
     /// Extra weight is ink in the middle and all around it. Outlining the type would be the obvious way, but the context of a
     /// SwiftUI canvas gets the width of such outlines wrong, and bars that are not type would stay thin.
-    private static let offsets = [CGSize.zero] + (0..<8).map { CGSize(width: cos(Double($0) * .pi / 4), height: sin(Double($0) * .pi / 4)) }
+    static let offsets = [CGSize.zero] + (0..<8).map { CGSize(width: cos(Double($0) * .pi / 4), height: sin(Double($0) * .pi / 4)) }
     private static let typesetter = NSLock()
     static func exclusively<T>(_ body: () throws -> T) rethrows -> T { try typesetter.withLock(body) }
     /// Fractions and limits as in TeX. Must be set before anything is typeset.

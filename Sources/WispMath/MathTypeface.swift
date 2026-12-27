@@ -3,8 +3,8 @@ import CoreText
 
 /// The type of the words around inline math. The math takes its size and its strength from them.
 public struct MathTypeface: Hashable, Sendable {
-    /// The heights of a lowercase x and of a capital in Lete Sans Math, in em.
-    private static let mathHeights = (x: CGFloat(0.45), capital: CGFloat(0.662))
+    /// The heights of a lowercase x and of a capital in the math font, in em.
+    private static let mathHeights = (x: CGFloat(0.442), capital: CGFloat(0.67))
 
     /// Fonts never change after they are made, which is what makes this safe to share.
     public nonisolated(unsafe) let font: NSFont

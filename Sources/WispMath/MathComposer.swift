@@ -5,7 +5,7 @@ import CoreGraphics
 struct MathComposer {
     enum Metrics {
         /// The height of the middle of a minus sign, which fences and tables center on.
-        static let axis: CGFloat = 0.28
+        static let axis: CGFloat = 0.25
         static let rowAscent: CGFloat = 0.84
         static let rowDescent: CGFloat = 0.36
         /// Between rows that are taller than a line.
@@ -13,11 +13,15 @@ struct MathComposer {
         static let columnGap: CGFloat = 1
         /// Between a table and its edge or fence, when lines run up to it.
         static let edge: CGFloat = 0.22
-        static let rule: CGFloat = 0.06
-        static let bar: CGFloat = 0.07
+        static let rule: CGFloat = 0.05
+        static let bar: CGFloat = 0.05
+        /// Beside a bar that is drawn here.
+        static let besideBar: CGFloat = 0.13
+        /// The font has brackets up to this height. Larger ones are put together here.
+        static let tallestBracket: CGFloat = 2.65
         /// Above and below a line between rows, to the letters.
         static let aroundRule: CGFloat = 0.27
-        static let capHeight: CGFloat = 0.72
+        static let capHeight: CGFloat = 0.67
         /// Angle brackets around anything taller are drawn here.
         static let tallestAngle: CGFloat = 1.1
         static let doubleRule: CGFloat = 0.16
@@ -28,13 +32,19 @@ struct MathComposer {
     }
 
     let isDisplay: Bool
+    /// Whether the formula is so tall that its brackets may be.
+    var isTall = false
 
     func layout(_ nodes: [LaTeXNode]) throws -> MathLayout {
-        guard nodes.needsComposer else { return try ink(latex(nodes)) }
+        guard nodes.needsComposer(isTall: isTall) else {
+            let whole = try ink(latex(nodes))
+            guard whole.ascent + whole.descent > Metrics.tallestBracket, nodes.needsComposer(isTall: true) else { return whole }
+            return try MathComposer(isDisplay: isDisplay, isTall: true).layout(nodes)
+        }
         var parts: [MathLayout] = []
         var run: [LaTeXNode] = []
         for node in nodes {
-            guard node.needsComposer else { run.append(node); continue }
+            guard node.needsComposer(isTall: isTall) else { run.append(node); continue }
             // Something empty stands in for the composed part, so that signs next to it are spaced.
             parts.append(try self.run(run, isAfter: !parts.isEmpty, isBefore: true))
             parts.append(try composed(node))
@@ -107,6 +117,7 @@ struct MathComposer {
     /// One delimiter, as tall as SwiftMath makes it around something of this size.
     private func delimiter(_ name: String, _ ascent: CGFloat, _ descent: CGFloat, isRight: Bool = false) throws -> MathLayout {
         guard name != "." else { return .empty }
+        if let tall = tallDelimiter(name, ascent, descent) { return tall }
         if LaTeXFence.angles.contains(name) { return try angle(isLeft: name == #"\langle"# || name == "<", ascent, descent) }
         func em(_ value: CGFloat) -> String { "\((Double(value) * 1000).rounded() / 1000)em" }
         let content = "\\rule[\(em(-descent))]{0em}{\(em(ascent + descent))}"
@@ -119,6 +130,19 @@ struct MathComposer {
         let half = max(ascent - Metrics.axis, descent + Metrics.axis)
         let rect = CGRect(x: 0, y: Metrics.axis - half, width: Metrics.bar, height: half * 2)
         return MathLayout(width: Metrics.bar, ascent: rect.maxY, descent: -rect.minY, pieces: []).adding(rules: [rect])
+    }
+
+    /// Bars and brackets that are taller than any in the font, or nil. Like the others they center on the axis.
+    private func tallDelimiter(_ name: String, _ ascent: CGFloat, _ descent: CGFloat) -> MathLayout? {
+        let half = max(ascent - Metrics.axis, descent + Metrics.axis)
+        guard half * 2 > Metrics.tallestBracket else { return nil }
+        if name == "|" || name == #"\|"# {
+            let bar = Self.bar(ascent, descent)
+            let bars = name == "|" ? [bar] : [bar, bar.moved(x: Metrics.doubleRule)]
+            let width = Metrics.bar + (name == "|" ? 0 : Metrics.doubleRule)
+            return MathLayout(bars, width: width).moved(x: Metrics.besideBar).widened(by: Metrics.besideBar * 2)
+        }
+        return TallBracket(name)?.layout(half: half, axis: Metrics.axis)
     }
 
     private func angle(isLeft: Bool, _ ascent: CGFloat, _ descent: CGFloat) throws -> MathLayout {
@@ -135,7 +159,7 @@ struct MathComposer {
 
     private func table(_ table: LaTeXTable) throws -> MathLayout {
         let isAligned = ["aligned", "align", "alignat", "alignedat", "split", "gather", "gathered", "eqnarray", "multline"].contains(table.name)
-        let cell = MathComposer(isDisplay: isDisplay && (isAligned || table.name == "dcases"))
+        let cell = MathComposer(isDisplay: isDisplay && (isAligned || table.name == "dcases"), isTall: false)
         let grid = MathGrid(table, cells: try table.rows.map { try $0.map { try cell.layout($0) } }, isAligned: isAligned)
         let content = grid.layout()
         switch table.name {

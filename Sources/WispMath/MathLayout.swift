@@ -3,12 +3,15 @@ import CoreText
 
 /// Pieces of a formula in their places. Sizes are in em, y points up and the baseline is at 0.
 public struct MathLayout: Sendable {
-    enum Shape: Sendable {
+    /// Paths never change after they are made, so they can be shared.
+    enum Shape: @unchecked Sendable {
         case ink(MathInk)
         case rule(CGRect)
         /// A line through points, with its thickness.
         case line([CGPoint], CGFloat)
         case words(PlainLine)
+        /// A filled shape.
+        case path(CGPath)
     }
 
     struct Piece: Sendable {
@@ -51,6 +54,8 @@ public struct MathLayout: Sendable {
             Piece(shape: $0.shape, origin: CGPoint(x: $0.origin.x + x, y: $0.origin.y + y), scale: $0.scale)
         })
     }
+
+    func widened(by extra: CGFloat) -> MathLayout { MathLayout(width: width + extra, ascent: ascent, descent: descent, pieces: pieces) }
 
     func scaled(by scale: CGFloat) -> MathLayout {
         MathLayout(width: width * scale, ascent: ascent * scale, descent: descent * scale, pieces: pieces.map {
@@ -111,6 +116,15 @@ public struct MathLayout: Sendable {
                 cg.addLines(between: points)
                 cg.strokePath()
             case let .words(words): words.draw(in: cg, tint)
+            case let .path(path):
+                cg.setFillColor(tint.cgColor)
+                for offset in weight > 0 ? MathInk.offsets : [.zero] {
+                    cg.saveGState()
+                    cg.translateBy(x: offset.width * weight / 2, y: offset.height * weight / 2)
+                    cg.addPath(path)
+                    cg.fillPath()
+                    cg.restoreGState()
+                }
             }
             cg.restoreGState()
         }
