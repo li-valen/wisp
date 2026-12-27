@@ -141,12 +141,13 @@ final class StepRunner {
     // MARK: - What is in front
 
     /// What the step has brought up is where the next one belongs. Not if the person was in another app already: a button that was pressed
-    /// behind it changes nothing there, also if nobody can say now what is in front. And not what comes up during a wait, which can take
-    /// long: nobody knows who brought it, so Claude looks first.
+    /// behind it changes nothing there. And not what comes up during a wait, which can take long: nobody knows who brought it, so Claude
+    /// looks first. If nobody can say what is in front, as while an app quits, it is still about what Claude saw.
     private func lookInFront(_ now: FrontApp?, afterWait: Bool) {
-        let isSame = now.flatMap { now in view.map(now.isSame) }
-        guard isSame == true || wasInFront else { return }
-        if afterWait, isSame == false { needsLook = true }
+        guard let now else { return }
+        let isSame = view.map(now.isSame) ?? true
+        guard isSame || wasInFront else { return }
+        if afterWait, !isSame { needsLook = true }
         view = now
     }
 

@@ -77,6 +77,13 @@ final class HandsFrontTests: XCTestCase {
         let steps = "@do click e1\n@do type \"Hi Anna,\"\n"
         let result = try await statuses(steps, on: desk, before: { desk.bring(shell) }, doing: { _ in desk.fallSilent() })
         XCTAssertEqual(result, [.ok, .failed(.gone)])
+        // Their app quits, and another one comes up.
+        let last = Desk(mail)
+        let quit = try await statuses("@do key cmd+q\n@do type \"Hi\"\n", on: last, doing: { _ in last.fallSilent(); last.bring(shell) })
+        XCTAssertEqual(quit, [.ok, .failed(.gone)])
+        let stays = Desk(mail)
+        let same = try await statuses("@do key cmd+n\n@do type \"Hi\"\n", on: stays, doing: { _ in stays.fallSilent() })
+        XCTAssertEqual(same, [.ok, .ok])
     }
 
     /// Some apps come forward when one of their buttons is pressed.
