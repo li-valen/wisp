@@ -167,7 +167,8 @@ private struct DiagramLaTeX {
             let asked = TikzGrid.Bend(degrees: link.map.bend.signum() * [0, 30, 45, 60][min(abs(link.map.bend), 3)])
             guard link.path == .direct else { return asked }
             // Maps that share a path go to the same side of it.
-            let lean = links.indices.filter { links[$0].pair == link.pair && links[$0].path == .direct }.map { leans[$0] * links[$0].way }.reduce(0, +)
+            let shared = links.indices.filter { links[$0].pair == link.pair && links[$0].path == .direct }
+            let lean = shared.map { leans[$0] * links[$0].way }.reduce(0, +)
             let side = asked.degrees != 0 ? CGFloat(asked.degrees) : lean == 0 ? link.side : lean * link.way
             return grid.bend(from: link.from, to: link.to, asked: asked, isLeft: side > 0)
         }

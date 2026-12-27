@@ -48,6 +48,10 @@ public enum LaTeXWords {
     /// These need something that is there.
     private static let changes: Set<String> = ["turn", "convert", "change", "transcribe", "translate", "export", "extract"]
     private static let kinds: Set<String> = ["code", "version", "form", "format", "source", "markup"]
+    /// What a request can be about.
+    private static let things = [pointers, formulas, onBoards, answers, atPointer, onScreens, done, ["everything", "thing"]]
+        .reduce(Set()) { $0.union($1) }
+    private static let onLines = proofs.union(["equation", "equations", "formula", "formulas", "expression", "lines", "matrix", "matrices"])
     private static let known = [openers, pointers, formulas, descriptions, onBoards, atPointer, onScreens, plain].reduce(Set()) { $0.union($1) }
 
     public static func wish(in question: String) -> LaTeXWish? {
@@ -106,9 +110,9 @@ extension LaTeXWords {
 
         /// "A proof in LaTeX", "the proof of this", "do the proof". "This proof" and "the second equation of this" are there already.
         var asksForNewWork: Bool {
-            let things = formulas.union(onBoards).union(answers)
-            let made = things.subtracting(["line", "lines", "one", "term", "board", "boards"]), there = pointers.union(descriptions)
-            if zip(all, all.dropFirst()).contains(where: { ["a", "an"].contains($0) && things.contains($1) }) { return true }
+            let named = formulas.union(onBoards).union(answers), there = pointers.union(descriptions)
+            let made = named.subtracting(["line", "lines", "one", "term", "board", "boards"])
+            if zip(all, all.dropFirst()).contains(where: { ["a", "an"].contains($0) && named.contains($1) }) { return true }
             if said.first == "do", says(onBoards) { return true }
             if said.first == "write", said.contains("up") { return true }
             guard !isCopy else { return false }
@@ -121,15 +125,14 @@ extension LaTeXWords {
         }
 
         var asksForLaTeX: Bool {
-            let hasThing = says(pointers.union(formulas).union(onBoards).union(answers).union(atPointer).union(onScreens).union(done).union(["everything", "thing"]))
             // "How do I write a matrix in LaTeX?" wants to learn it. With "this" it wants the result.
             if said.contains("how") { return says(pointers) && said.contains("write") && endsInLaTeX }
             if isCopy || said == [latex] { return true }
-            if said.first == latex || endsInLaTeX { return hasThing }
+            if said.first == latex || endsInLaTeX { return says(things) }
             // "The LaTeX for this", with "for" still in place.
             guard let place = all.firstIndex(of: latex) else { return false }
             let after = all[(place + 1)...].drop { kinds.contains($0) }
-            if ["for", "of", "from"].contains(after.first) { return hasThing }
+            if ["for", "of", "from"].contains(after.first) { return says(things) }
             // "Read the LaTeX to me" and "change the LaTeX" want something else.
             return after.allSatisfy(fillers.contains) && said.contains("the") && !says(["what", "read", "change", "turn", "convert", "translate"])
         }
@@ -144,7 +147,7 @@ extension LaTeXWords {
         // MARK: What is it about
 
         func wish(hasReasons: Bool) -> LaTeXWish {
-            let names = (lines: says(proofs.union(["equation", "equations", "formula", "formulas", "expression", "lines", "matrix", "matrices"])), diagram: says(diagrams))
+            let names = (lines: says(onLines), diagram: says(diagrams))
             let isSequence = says(sequences) && !names.lines && !names.diagram
             let isElsewhere = says(onScreens) || says(descriptions)
             return LaTeXWish(

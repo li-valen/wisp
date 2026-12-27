@@ -153,7 +153,7 @@ final class LaTeXWordsTests: XCTestCase {
     }
 
     func testHowTheRecognizerWritesLaTeX() {
-        check(["Copy that as lay tech", "copy that as La Tech", "copy that as la tex", "copy that as Lay-Tek", "copy that as latech"], .board)
+        check(["Copy that as lay tech", "copy that as La Tech", "copy that as la tex", "copy that as Lay-Tek", "copy that as latech", "Copy that is LaTeX", "copy that has la tech"], .board)
         check(["Give me the lay tech for this", "turn this into law tech"], .screen)
         check(["What was the score of Louisiana Tech?", "I need this tech"], nil)
     }

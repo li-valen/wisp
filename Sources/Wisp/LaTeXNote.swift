@@ -71,7 +71,8 @@ struct LaTeXCopy: Equatable {
         let copies = parts.map { part in
             (name: name(of: part.board), copy: result(of: part.latex, done: copied, lost: lost(from: part.board)))
         }
-        let troubled = copies.filter { isDone ? !$0.copy.isWhole : !$0.copy.isDone }.map { [$0.name, $0.copy.words].compactMap { $0 }.joined(separator: ": ") }
+        let troubled = copies.filter { isDone ? !$0.copy.isWhole : !$0.copy.isDone }
+            .map { [$0.name, $0.copy.words].compactMap { $0 }.joined(separator: ": ") }
         guard isDone else { return LaTeXCopy(isDone: false, words: troubled.joined(separator: " ")) }
         let all = parts.count == 2 ? "Copied both boards." : "Copied all \(parts.count) boards."
         return LaTeXCopy(isDone: true, isWhole: troubled.isEmpty, words: ([all] + troubled).joined(separator: " "))

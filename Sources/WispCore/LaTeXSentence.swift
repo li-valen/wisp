@@ -41,10 +41,13 @@ struct LaTeXSentence {
             if let last = written.last, let short = phrases[[last, word]] { return written = written.dropLast() + short }
             written.append(word)
         }
-        // "The correct LaTeX" is any LaTeX, while "correct this LaTeX" is another request.
-        return joined.indices.filter { index in
-            !(praise.contains(joined[index]) && index > 0 && index + 1 < joined.count && joined[index + 1] == latex)
-        }.map { joined[$0] }
+        return zip(joined.indices, joined).compactMap { index, word in
+            guard index > 0, index + 1 < joined.count, joined[index + 1] == latex else { return word }
+            // "The correct LaTeX" is any LaTeX, while "correct this LaTeX" is another request.
+            if praise.contains(word) { return nil }
+            // Said quickly, "copy that as LaTeX" is heard like this.
+            return ["is", "has", "us"].contains(word) && joined.contains("copy") ? "as" : word
+        }
     }
 
     // MARK: Reasons
