@@ -34,7 +34,10 @@ public enum HandoverWords {
     )
     /// Without "for me" it is about something that comes next.
     private static let onlyForMe = sentences("do this")
-    private static let onlyAfterAnOffer = sentences("go ahead")
+    /// "Please do" is only "do" without the words that change nothing.
+    private static let onlyAfterAnOffer = sentences("go ahead", "do")
+    /// "Yes please" says yes to an offer. "Okay, thanks" is a no.
+    private static let agreeing: Set<String> = ["yes", "yeah", "yep", "sure", "ok", "okay"]
     private static let nextStep = sentences("do the next step", "do the first step", "do one step")
     /// After an explanation this is the next problem on the sheet, also with "for me".
     private static let nextOne = sentences("do the next one", "do the first one", "do the next")
@@ -53,7 +56,9 @@ public enum HandoverWords {
 
     /// Nil if the sentence is anything else.
     public static func scope(of sentence: String, after cue: HandoverCue) -> HandoverScope? {
-        let (words, isForMe) = core(of: sentence.spokenWords.filter { !empty.contains($0) })
+        let said = sentence.spokenWords.filter { !empty.contains($0) }
+        if cue >= .offered, !said.isEmpty, said.allSatisfy(agreeing.contains) { return .all }
+        let (words, isForMe) = core(of: said)
         if plain.contains(words) || (isForMe && onlyForMe.contains(words)) { return .all }
         if vague.contains(words) { return isForMe || cue >= .howTo ? .all : nil }
         if onlyAfterAnOffer.contains(words) { return cue >= .offered ? .all : nil }

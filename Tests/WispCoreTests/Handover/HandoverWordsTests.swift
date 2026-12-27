@@ -48,6 +48,14 @@ final class HandoverWordsTests: XCTestCase {
         assert(nil, after: [.marked, .howTo], words)
     }
 
+    /// The natural answer to an offer. Without one these are what somebody says to themselves.
+    func testAYesAnswersTheSlip() {
+        let words = ["Yes please", "Yes", "Yes, please.", "Sure", "Okay", "OK, sure", "Yeah", "Please do", "Yes, please do"]
+        assert(.all, after: [.offered], words)
+        assert(nil, after: [.marked, .howTo], words)
+        assert(nil, after: [.offered], ["No", "No, thanks", "Okay, thanks", "Thanks", "Great", "Please", "Yes and no", "Yes, but how?", "Sure about that?"])
+    }
+
     /// It has to be the whole sentence. Anything more is a question of its own.
     func testEverythingElseIsAQuestion() {
         assert(nil, after: [.marked, .howTo, .offered], [
