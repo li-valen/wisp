@@ -191,4 +191,15 @@ final class HandsPromptTests: XCTestCase {
         case .done: return "done"
         }
     }
+
+    /// Claude has to get all of it, or it does not know what to do instead.
+    func testTheNotesAboutAWindowBehindFit() {
+        for failure in [HandsFailure.onlyInFront, .windowClosed, .opensMenu, .forMacOSOnly] {
+            let turn = HandsTurn(
+                number: 2, request: "", look: ScreenLook(pictures: [], screens: [], list: ElementList(app: nil, elements: [])),
+                results: [StepResult(number: 1, status: .failed(failure))]
+            )
+            XCTAssertEqual(HandsPrompt.message(for: turn), "Steps: 1 failed (\(failure.note)).")
+        }
+    }
 }
