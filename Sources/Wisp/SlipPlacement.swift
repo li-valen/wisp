@@ -37,11 +37,13 @@ enum SlipPlacement {
     }
 
     /// The companion's label bubble, as `CompanionView` draws it.
-    static func label(of perch: Perch) -> CGRect {
-        let size = labelSize(perch.label), center = perch.center
-        let isRight = perch.placement.side == .right
+    static func label(of perch: Perch) -> CGRect { label(perch.label, at: perch.placement, beside: perch.center) }
+
+    static func label(_ text: String, at placement: BubblePlacement, beside center: CGPoint) -> CGRect {
+        let size = labelSize(text)
+        let isRight = placement.side == .right
         let bottom: CGFloat
-        switch perch.placement.lift {
+        switch placement.lift {
         case .level: bottom = center.y - size.height / 2
         case .raised: bottom = center.y - CompanionMetrics.bubbleOverlap
         case .lowered: bottom = center.y + CompanionMetrics.bubbleOverlap - size.height

@@ -18,6 +18,12 @@ final class HalfSentenceTests: XCTestCase {
 
     // MARK: - Sentences that Wisp answers
 
+    func testEveryBeginningOfAWishAboutTheVoiceIsNoticed() {
+        for sentence in VoiceWordsTests.writing + VoiceWordsTests.talking {
+            for soFar in beginnings(of: sentence) { XCTAssertTrue(VoiceWords.mayBecomeWish(soFar), soFar) }
+        }
+    }
+
     func testEveryBeginningOfAWishForMoreIsNoticed() {
         for sentence in [
             "Another hint, please.", "Could you give me another hint, please?", "I'm still stuck", "Just tell me the solution", "Can you show me the answer?",
@@ -69,6 +75,7 @@ final class HalfSentenceTests: XCTestCase {
 
     func testOrdinaryQuestionsAreNotHeldUp() {
         for sentence in ordinary {
+            XCTAssertFalse(VoiceWords.mayBecomeWish(sentence), sentence)
             XCTAssertFalse(TutorWords.mayBecomeWish(sentence), sentence)
             XCTAssertFalse(ShelfPhrase.mayBecome(sentence, in: entries), sentence)
             XCTAssertFalse(LaTeXWords.mayBecomeWish(sentence), sentence)
@@ -98,6 +105,7 @@ final class HalfSentenceTests: XCTestCase {
         let time = ContinuousClock().measure {
             for sentence in ordinary {
                 _ = (TutorWords.mayBecomeWish(sentence), ShelfPhrase.mayBecome(sentence, in: many), LaTeXWords.mayBecomeWish(sentence))
+                _ = VoiceWords.mayBecomeWish(sentence)
             }
         }
         XCTAssertLessThan(time / ordinary.count, .milliseconds(8))

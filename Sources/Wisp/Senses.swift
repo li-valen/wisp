@@ -19,6 +19,8 @@ struct Senses {
     /// In memory only, so that no test ever reads or writes the user's boards.
     var shelf = BoardShelf()
     var clipboard = Clipboard.general
+    /// Whether the sound is on. Always, so that no test depends on the Mac that it runs on.
+    var hearing = Hearing { false }
     var keyboard = Keyboard.mac
     /// What has to be known of the Mac to start before the person has finished talking. Nil, so nothing is done early.
     var early: EarlyMac?
@@ -35,6 +37,7 @@ struct Senses {
     static var live: Senses {
         Senses(
             speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
+            hearing: Hearing { SoundOutput.isSilent() },
             early: .real(), hands: {
                 try .mac(
                     isAllowed: { AccessibilityAccess.isGranted }, waking: WindowStream(isWanted: { Switch.watchTasks.isOn(in: .standard) })

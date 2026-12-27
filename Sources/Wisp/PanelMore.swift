@@ -44,7 +44,7 @@ struct MoreSection: View {
         }
         Text(Self.sentences).panelCaption()
         PictureFolderRow(state: state)
-        if let voice = state.speaker.natural { VoiceSection(voice: voice) }
+        if let voice = state.speaker.natural { VoiceSection(voice: voice, onChoice: state.playSample) }
     }
 
     /// What Wisp understands by itself, which nobody would guess.

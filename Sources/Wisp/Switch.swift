@@ -3,6 +3,7 @@ import Foundation
 /// The switches in the panel, from top to bottom.
 enum Switch: String, CaseIterable {
     case sounds
+    case speakAnswers
     case drawings
     case boards = "keepBoards"
     case hintsFirst
@@ -13,6 +14,7 @@ enum Switch: String, CaseIterable {
     var title: String {
         switch self {
         case .sounds: "Sounds"
+        case .speakAnswers: "Speak answers"
         case .drawings: "Draw while talking"
         case .boards: "Keep my boards"
         case .hintsFirst: "Hints first"
@@ -25,7 +27,7 @@ enum Switch: String, CaseIterable {
     /// What it is until the user chose. A new switch has to say so here.
     var isOnAtFirst: Bool {
         switch self {
-        case .sounds, .drawings, .boards, .askBeforeRisky, .watchTasks, .headStart: true
+        case .sounds, .speakAnswers, .drawings, .boards, .askBeforeRisky, .watchTasks, .headStart: true
         case .hintsFirst: false
         }
     }

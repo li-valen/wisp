@@ -149,6 +149,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   answer it. It never comes up under the pointer, and for the first second a click is no yes, because it may have been meant for something else. Drag it aside if it is in the way. A no ends the whole task, and so does no answer within
   two minutes: say what is left to do if you want the rest. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
+- **Silence it:** press Esc once while Wisp talks. It falls silent and its marks go. Boards stay, and the next Esc closes one. While Wisp talks, Esc goes to it and not to the app in front.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
 - **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that
   does not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I
@@ -162,7 +163,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   off and hear the rest. A check of a proof and a question for LaTeX are answered as usual.
 - **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
   and Claude clears them when the subject changes. When there are three or more and no screen has a free place for another, the
-  oldest one goes. Close a board yourself with its button or Esc. Pin it to keep it whatever you ask; then Esc closes it only
+  oldest one goes. Close a board yourself with its button or Esc; while Wisp talks, the first Esc only silences it. Pin it to keep it whatever you ask; then Esc closes it only
   while the pointer is on it. To change a board, just ask, for example "add a step after this". With several open, name the one you
   mean or put the pointer on it, or else it is the newest. While a board is open, Esc goes to Wisp and not to the app in front;
   if Wisp's panel is open and has your typing, Esc closes the panel first. While you press a new shortcut there, it only ends that.
@@ -182,6 +183,10 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   "play it again", to see it once more. With several planes, put the pointer on the one you mean.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
+- **In a lecture:** mute your Mac, or turn the volume all the way down. Wisp then writes: each sentence stands on a slip of paper beside the ember, long enough
+  to read. If you mute it in the middle of an answer, the rest is written. To have that always, say "write your answers" or turn off "Speak answers" in the
+  panel, and "talk to me again" turns the voice back on. With the voice on, nothing is written beside the ember but your own question.
+- **What it understood:** after you spoke, your words stand beside the ember until the answer begins, and later above the last answer in the panel.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel.
 - **Type instead:** use the question field in the panel. This needs only Screen Recording and
   a connection. To do things for you, Wisp also needs Accessibility. If you are typing the next question when Wisp begins to act, it waits until you pause, and what you wrote stays there. If the question fails, it is in the field again. The panel also shows what Wisp says by itself, such as what came of a
@@ -196,11 +201,11 @@ question, with a voice for that language if one is installed.
 (but not macOS 26.4 or 26.5, which can crash with it). Wisp fetches it once, 361 MB, the first time it opens, and shows how far
 it is in the panel. Until then, for other languages and whenever it fails, you hear the macOS voice. When the Mac is too busy
 for the natural one three times in a row, the macOS voice takes over for ten minutes. Choose the voice and its speed under More
-in the panel. With "macOS voice", nothing is fetched. No voice can be copied or added.
+in the panel, and it says one line, so that you hear the difference. With "macOS voice", nothing is fetched. No voice can be copied or added.
 
 **VoiceOver** uses Control+Option for its own commands, so a shortcut with both of these keys is off while VoiceOver is on. Choose
 another one, such as right Option, or type your questions instead. Wisp still speaks the answers, and VoiceOver reads out anything
-that goes wrong.
+that goes wrong. With "Speak answers" off, VoiceOver reads out the answers.
 
 ### Web pages: what works where
 
@@ -302,8 +307,8 @@ that window once a second, only to keep it awake, and looks at none of them. Apa
 - The keyboard shortcut watches modifier keys such as Control and Option. While you hold them, Wisp also checks whether
   the Mac's count of key presses went up, to notice other apps' shortcuts. With some shortcuts it also looks at the count of
   clicks and drags. Those are only numbers: Wisp never sees what you type or click. If you choose an ordinary key such as F5,
-  macOS tells Wisp when that one key goes down and up. While a board is open, and for a while after a proof check, macOS also tells
-  Wisp when you press Esc, and no other key. While the mark of a proof check is on the screen, macOS tells Wisp when something is
+  macOS tells Wisp when that one key goes down and up. While a board is open, while Wisp talks, and for a while after a proof check, macOS also tells
+  Wisp when you press Esc, and no other key. Wisp also looks at whether the sound of your Mac is on, to know whether to talk or to write. While the mark of a proof check is on the screen, macOS tells Wisp when something is
   scrolled and which app comes to the front, so that the mark can go. With hints first on, Wisp looks up the number of the window in
   front, to notice that you went on to something else. The number is not sent or stored. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
   its hints it looks at which apps are running, by their ids only.

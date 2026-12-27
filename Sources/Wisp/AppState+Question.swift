@@ -39,6 +39,8 @@ extension AppState {
             KnownSentences(answer: latexAnswer) { [self] in mayCopyLaTeX && LaTeXWords.mayBecomeWish($0) },
             // "Another hint", "show me", "hints first".
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
+            // "Write your answers", "talk to me again".
+            KnownSentences(answer: voiceAnswer, mayTake: VoiceWords.mayBecomeWish),
             // "Play it again", while a plane was the last thing that Wisp showed.
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
         ]

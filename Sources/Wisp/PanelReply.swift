@@ -16,7 +16,10 @@ struct ConversationSection: View {
                     .underline()
             }
             ForgetWarning(shelf: state.shelf)
-            if !state.lastReply.isEmpty { AnswerText(answer: state.lastReply) }
+            if !state.lastReply.isEmpty {
+                AskedQuestion(words: state.lastQuestion)
+                AnswerText(answer: state.lastReply)
+            }
         }
     }
 }

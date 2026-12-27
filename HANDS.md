@@ -370,7 +370,8 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 The order of a reply: `Tutor` takes out what is held back (`@hold`), then `HandsSplitter` the steps, then `AnswerSplitter` the draw lines. So
 nothing that is held back ever gets as far as the hands, and when it is told later, `Tutor.next` leaves its steps out for good.
 
-At the first task ever, "Press Esc twice to stop me." hangs beside the ember: the panel, which says so, is closed then. How a task ended is shown there as well, because the sound may be off.
+At the first task ever, "Press Esc twice to stop me." hangs beside the ember: the panel, which says so, is closed then. How a task ended is shown there as well, because the sound may be off. When the sound is off, what Claude says during a task stands on slips of paper on the other side of the ember
+(`WrittenVoice`), steps do not wait for it, and what stands there already is not shown twice.
 
 While Wisp acts (`AppState.isActing`), its own windows stand back. The panel and the shelf close, boards let clicks through, and Escape is not
 taken by a board, because a step may press it and the user stops Wisp with it. `Keyboard.keyPressesByHand` leaves out what Wisp types,
