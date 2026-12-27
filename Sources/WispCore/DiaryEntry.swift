@@ -41,9 +41,13 @@ public struct DiaryEntry: Codable, Equatable, Sendable, Identifiable {
     public let answer: String?
     public let steps: [Step]
     public let ending: Ending
+    /// The boards that it drew and that go with the conversation, see `BoardShelf`.
+    public let boards: [UUID]
 
     /// - Parameter typed: What Wisp typed. Where the answer or the name of a step repeats that, only its length stays.
-    public init(id: UUID = UUID(), date: Date, question: String, answer: String?, steps: [Step], ending: Ending, typed: TypedText = TypedText()) {
+    public init(
+        id: UUID = UUID(), date: Date, question: String, answer: String?, steps: [Step], ending: Ending, boards: [UUID] = [], typed: TypedText = TypedText()
+    ) {
         self.id = id
         // As exact as the file has it, so that what is read back is equal.
         self.date = Date(timeIntervalSince1970: date.timeIntervalSince1970)
@@ -51,10 +55,15 @@ public struct DiaryEntry: Codable, Equatable, Sendable, Identifiable {
         self.answer = answer.map(typed.hidden)
         self.steps = steps.map { Step(words: typed.hiddenInNames(of: $0.words), state: $0.state) }
         self.ending = ending
+        self.boards = boards
     }
 
     func answered(_ answer: String?) -> DiaryEntry {
-        DiaryEntry(id: id, date: date, question: question, answer: answer, steps: steps, ending: ending)
+        DiaryEntry(id: id, date: date, question: question, answer: answer, steps: steps, ending: ending, boards: boards)
+    }
+
+    func with(boards: [UUID]) -> DiaryEntry {
+        DiaryEntry(id: id, date: date, question: question, answer: answer, steps: steps, ending: ending, boards: boards)
     }
 
     /// What the conversation has of it. Nil without an answer.

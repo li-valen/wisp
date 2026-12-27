@@ -169,8 +169,48 @@ final class DiaryShots: DiaryTestCase {
         try await eventually("it was read") { app.diary.isLoaded }
         for entry in some { app.diary.begin(entry.question); app.diary.end(answer: entry.answer, steps: [], ending: .answered, note: nil) }
         try await save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), "questions-panel-on")
-        let paper = { (row: DiaryRow) in row.frame(width: PanelView.width - 36).padding(18).font(Theme.bodyFont).background { PaperSheet() } }
         try await save(paper(DiaryRow(diary: app.diary, isConfirming: true)), "questions-row-delete")
         await app.shutdown()
+    }
+
+    private func paper(_ rows: some View) -> some View { rows.frame(width: PanelView.width - 36).padding(18).font(Theme.bodyFont).background { PaperSheet() } }
+
+    /// Before Forget conversation, after it, and with half a question put aside.
+    func testRenderForgettingAndPuttingAside() async throws {
+        let app = try await app(keeps: true)
+        app.defaults.set(true, forKey: "hasTakenPicture")
+        answer("In the File menu. It has a disk on it.", "Look here.\n" + ShelfFixture.tree + "So.")
+        try await ask(app, "Where is Save?")
+        try await ask(app, "What are subspaces?")
+        func panel(_ name: String) async throws { try await save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), name) }
+        try await panel("questions-forget")
+        app.isPanelOpen = true
+        app.clearHistory()
+        try await panel("questions-forgotten")
+        app.diary.undoForgetting()
+        app.shelf.undoForgetting()
+        app.typed.text = "And how do I write a function that goes through all of the rows and"
+        app.typed.put("Where is Save?")
+        try await panel("questions-put-aside")
+        await app.shutdown()
+    }
+
+    /// The most that can stand in these rows.
+    func testRenderTheLongestRows() async throws {
+        let board = ShelfEntry(title: "A", kind: "flow", date: .now, lines: [])
+        func going(_ deleted: Int, _ reverted: Int, _ questions: Int) -> ForgottenBoards {
+            ForgottenBoards(deleted: Array(repeating: board, count: deleted), reverted: Array(repeating: board, count: reverted), questions: questions)
+        }
+        let typed = TypedQuestion()
+        typed.text = "https://example.com/" + String(repeating: "a-very-long-path/", count: 6)
+        typed.put("Where is Save?")
+        let all = [going(1, 0, 1), going(12, 0, 14), going(1, 1, 7), going(12, 11, 14)]
+        let line = NSHostingView(rootView: paper(Text("Last answer").panelCaption())).fittingSize.height
+        for boards in all { XCTAssertLessThanOrEqual(NSHostingView(rootView: paper(ForgetWarning.Line(boards: boards))).fittingSize.height, line) }
+        try await save(paper(VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(all.enumerated()), id: \.offset) { ForgetWarning.Line(boards: $1) }
+            ForEach(Array(all.enumerated()), id: \.offset) { ForgottenRow(summary: $1.summary, onUndo: {}) }
+            PutAsideRow(typed: typed)
+        }), "questions-longest-rows")
     }
 }

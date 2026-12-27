@@ -49,6 +49,17 @@ public struct DiaryBook: Equatable, Sendable {
         return DiaryBook(entries.dropLast() + [change(last)], from: talkBegan, note: note)
     }
 
+    /// The last question drew this board.
+    public func drawing(_ board: UUID) -> DiaryBook {
+        guard let last = entries.last, last.date >= talkBegan, !last.boards.contains(board) else { return self }
+        return DiaryBook(entries.dropLast() + [last.with(boards: last.boards + [board])], from: talkBegan, note: note)
+    }
+
+    /// This board stays whatever becomes of the conversation.
+    public func releasing(_ board: UUID) -> DiaryBook {
+        guard entries.contains(where: { $0.boards.contains(board) }) else { return self }
+        return DiaryBook(entries.map { $0.with(boards: $0.boards.filter { $0 != board }) }, from: talkBegan, note: note)
+    }
 
     public func removing(_ id: DiaryEntry.ID) -> DiaryBook { DiaryBook(entries.filter { $0.id != id }, from: talkBegan, note: note) }
 
@@ -78,6 +89,14 @@ public struct DiaryBook: Equatable, Sendable {
         let answered = talk.indices.filter { talk[$0].answer != nil }
         guard answered.count > Conversation.limit else { return talk }
         return Array(talk[answered[answered.count - Conversation.limit]...])
+    }
+
+    /// The boards of the conversation, each with the number of answers before the one that drew on it last.
+    public var boards: [UUID: Int] {
+        talk.reduce(into: (boards: [UUID: Int](), answers: 0)) { found, entry in
+            entry.boards.forEach { found.boards[$0] = found.answers }
+            if entry.answer != nil { found.answers += 1 }
+        }.boards
     }
 
     /// What is there now is only a list from here on.

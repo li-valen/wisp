@@ -76,6 +76,7 @@ final class AppState: ObservableObject {
             refreshSetup()
             guard !isPanelOpen else { return }
             shelf.endUndo()
+            diary.endUndoForgetting()
             if phase == .idle { notice = nil }
         }
     }

@@ -35,7 +35,7 @@ extension AppState {
     func forgetBoards() {
         drawings.forget()
         shelf.forgetConversation()
-        if let forgotten = shelf.forgotten { Announcer.announce(forgotten.summary) }
+        if let forgotten = ForgottenBoards(shelf, diary) { Announcer.announce(forgotten.summary) }
     }
 
     // MARK: - Finding

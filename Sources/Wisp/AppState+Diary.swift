@@ -5,6 +5,7 @@ import WispHandsCore
 extension AppState {
     func connectDiary() {
         diary.connect(to: defaults) { [weak self] in self?.recall($0) ?? false }
+        shelf.onBelonging = { [weak self] in self?.diary.note(board: $0, belongs: $1) }
     }
 
     /// Goes on with the conversation from before Wisp was started again. False if there is none, or if something was asked since.
@@ -14,6 +15,7 @@ extension AppState {
         conversation = talk.reduce(Conversation()) { $0.adding($1) }
         (lastReply, hasMemory) = (talk.last?.assistant ?? "", true)
         hands.log.recall(book.note?.text)
+        shelf.recall(book.boards, after: talk.count)
         return true
     }
 

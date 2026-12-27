@@ -72,7 +72,7 @@ struct PanelView: View {
             AskSection(state: state, typed: state.typed, isEnabled: state.canAsk)
             HintButtons(state: state, tutor: state.tutor)
             SwitchesSection(defaults: state.defaults)
-            BoardsSection(shelf: state.shelf)
+            BoardsSection(shelf: state.shelf, diary: state.diary)
             MoreSection(state: state)
             if let voice = state.speaker.natural { VoiceNotice(voice: voice) }
             if state.hasMemory { ConversationSection(state: state) }

@@ -24,6 +24,8 @@ final class BoardShelf: ObservableObject {
 
     /// Opens the shelf with something in its search field.
     var onShow: ((String) -> Void)?
+    /// Whether a board goes with the conversation from now on: it was drawn for it, or it was copied or saved and stays.
+    var onBelonging: ((ShelfEntry.ID, Bool) -> Void)?
 
     private let files: ShelfFiles?
     /// The boards that were made in this conversation, with the number of the last answer that drew on them.
@@ -71,10 +73,18 @@ final class BoardShelf: ObservableObject {
 
     /// Remembers which answer drew this. A pin draws nothing.
     private func note(_ new: ShelfEntry, after old: ShelfEntry?) {
-        guard let old else { return made[new.id] = answers }
+        guard let old else { return drew(new.id) }
         guard !new.isSameDrawing(as: old) else { return }
-        if made[old.id] == nil { earlier[old.id] = (earlier[old.id]?.entry ?? old, answers) } else { made[old.id] = answers }
+        if made[old.id] == nil { earlier[old.id] = (earlier[old.id]?.entry ?? old, answers) } else { drew(old.id) }
     }
+
+    private func drew(_ id: ShelfEntry.ID) {
+        made[id] = answers
+        if !held.contains(id) { onBelonging?(id, true) }
+    }
+
+    /// From before Wisp was started again: the boards of a conversation that goes on, each with the number of the answer that drew on it last.
+    func recall(_ boards: [ShelfEntry.ID: Int], after answers: Int) { (made, self.answers) = (boards, answers) }
 
     /// An answer became part of the conversation, which remembers so many and no more. A board from one that is forgotten by now belongs
     /// to no conversation any more, or Forget conversation would delete what was drawn days ago.
@@ -128,7 +138,10 @@ final class BoardShelf: ObservableObject {
     private static func sorted(_ entries: [ShelfEntry]) -> [ShelfEntry] { entries.sorted { $0.date > $1.date } }
 
     /// The user copied or saved this board, so it stays when the conversation is forgotten.
-    func hold(_ id: ShelfEntry.ID) { held.insert(id) }
+    func hold(_ id: ShelfEntry.ID) {
+        held.insert(id)
+        onBelonging?(id, false)
+    }
 
     // MARK: - Forgetting
 

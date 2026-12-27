@@ -4,6 +4,7 @@ import SwiftUI
 /// How to get to the boards that Wisp kept, and to those that were forgotten just now.
 struct BoardsSection: View {
     @ObservedObject var shelf: BoardShelf
+    let diary: Diary
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -11,7 +12,7 @@ struct BoardsSection: View {
                 Text(count).frame(maxWidth: .infinity, alignment: .leading)
                 Button("Boards") { shelf.onShow?("") }.buttonStyle(PillStyle(seed: "Boards"))
             }
-            if let forgotten = shelf.forgotten { ForgottenRow(summary: forgotten.summary, onUndo: shelf.undoForgetting) }
+            ForgottenNow(shelf: shelf, diary: diary)
         }
     }
 

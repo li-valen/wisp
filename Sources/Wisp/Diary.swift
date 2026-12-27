@@ -16,6 +16,8 @@ final class Diary: ObservableObject {
     @Published private(set) var book = DiaryBook()
     /// What was deleted one by one, the last one at the end. All of it can still be put back.
     @Published private(set) var deleted: [DiaryEntry] = []
+    /// What Forget conversation took away last, for as long as it can be put back.
+    @Published private(set) var forgotten: [DiaryEntry] = []
     /// Files that are damaged or from a later Wisp. They are left alone.
     @Published private(set) var unreadable = 0
     /// Why something could not be written or deleted, or nil when all is well.
@@ -25,16 +27,19 @@ final class Diary: ObservableObject {
     /// Opens the window with the questions.
     var onShow: (() -> Void)?
 
-    /// The question whose answer is on its way.
+    /// The question whose answer is on its way, with what was drawn for it.
     private struct Page {
         let question: String
         let date: Date
+        var boards: [UUID] = []
+
+        func with(boards: [UUID]) -> Page { Page(question: question, date: date, boards: boards) }
     }
 
     private let files: DiaryFiles?
     private var file: URL?
     private var defaults = UserDefaults.standard
-    private var page: Page?
+    @Published private var page: Page?
     /// What was typed since the conversation began. Only here, so that a later answer that repeats it can be told from others.
     private var typed = TypedText()
     /// The last of it, which is only looked at when an answer is over.
@@ -121,6 +126,18 @@ final class Diary: ObservableObject {
         return typed
     }
 
+    /// A board goes with the conversation from now on, or it stays whatever becomes of that. The last lines of an answer that was cut off are
+    /// drawn after its end was written down.
+    func note(board: UUID, belongs: Bool) {
+        guard isOn else { return }
+        if let page {
+            let others = page.boards.filter { $0 != board }
+            self.page = page.with(boards: belongs ? others + [board] : others)
+            if belongs { return }
+        }
+        change { belongs ? $0.drawing(board) : $0.releasing(board) }
+    }
+
     /// The answer is over. Does nothing if that was said already.
     /// - Parameters:
     ///   - note: What Claude has to be told about the task.
@@ -129,7 +146,7 @@ final class Diary: ObservableObject {
         guard let page else { return }
         self.page = nil
         let typed = readTyped()
-        let entry = DiaryEntry(date: page.date, question: page.question, answer: answer, steps: steps, ending: ending, typed: typed)
+        let entry = DiaryEntry(date: page.date, question: page.question, answer: answer, steps: steps, ending: ending, boards: page.boards, typed: typed)
         change { $0.adding(entry, note: note.map(typed.hiddenInNames), keepsNote: keepsNote) }
     }
 
@@ -140,10 +157,25 @@ final class Diary: ObservableObject {
 
     // MARK: - Forgetting
 
+    /// How many questions `forgetConversation` would delete now, with the one whose answer is on its way.
+    var forgettable: Int { isOn ? book.talk.count + (page == nil ? 0 : 1) : 0 }
+
     /// Deletes the questions of the conversation: those that Claude still has.
     func forgetConversation() {
         letGo()
+        forgotten = book.talk
         change { $0.forgettingTalk(at: .now) }
+    }
+
+    /// Puts them back into the list, where they belong to no conversation any more.
+    func undoForgetting() {
+        let entries = forgotten
+        forgotten = []
+        change { entries.reduce($0) { $0.restoring($1) } }
+    }
+
+    func endUndoForgetting() {
+        if !forgotten.isEmpty { forgotten = [] }
     }
 
     /// Claude does not hear of the last task any more. Its question stays in the list.
@@ -174,14 +206,14 @@ final class Diary: ObservableObject {
     }
 
     func removeAll() {
-        (book, unreadable, deleted, deletedNote) = (DiaryBook(), 0, [], nil)
+        (book, unreadable, deleted, deletedNote, forgotten) = (DiaryBook(), 0, [], nil, [])
         save("deleted") { try $0.deleteAll() }
     }
 
     /// Everything that is only in memory.
     private func letGo() {
         (page, typed, newlyTyped) = (nil, TypedText(), [])
-        (deleted, deletedNote) = ([], nil)
+        (deleted, deletedNote, forgotten) = ([], nil, [])
     }
 
     // MARK: - The file

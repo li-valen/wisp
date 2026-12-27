@@ -114,6 +114,27 @@ final class DiaryBookTests: XCTestCase {
         XCTAssertNil(stopped.withoutNote().note)
         XCTAssertEqual(stopped.withoutNote().entries, stopped.entries)
     }
+
+    // MARK: - Boards
+
+    /// As the shelf counts them: a board belongs to the answer that drew on it last, and only those of the last ten answers count.
+    func testTheBoardsOfTheConversationKnowTheirAnswer() throws {
+        let (tree, flow) = (UUID(), UUID())
+        let one = book(1).drawing(tree)
+        XCTAssertEqual(one.boards, [tree: 0])
+        XCTAssertEqual(one.drawing(tree), one)
+        let two = one.adding(entry("And?", nil, after: 1, ending: .stopped), note: nil).adding(entry("Go on", after: 2), note: nil).drawing(flow)
+        XCTAssertEqual(two.boards, [tree: 0, flow: 1], "a question without an answer does not count")
+        XCTAssertEqual(two.drawing(tree).boards, [tree: 1, flow: 1])
+        XCTAssertEqual(two.releasing(tree).boards, [flow: 1], "it was copied")
+        XCTAssertEqual(try DiaryBook(json: two.json()).boards, two.boards)
+        XCTAssertEqual((3 ..< 12).reduce(two) { $0.adding(entry("Q\($1)", after: Double($1)), note: nil) }.boards, [flow: 0], "the first answer is forgotten by now")
+        let over = two.startingAnew(at: start.addingTimeInterval(20))
+        XCTAssertEqual(over.boards, [:])
+        XCTAssertEqual(over.drawing(tree), over, "nothing was asked since")
+        XCTAssertEqual(DiaryBook().drawing(tree), DiaryBook())
+    }
+
     // MARK: - The file
 
     func testABookComesBackFromItsFile() throws {

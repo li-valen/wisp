@@ -40,6 +40,28 @@ final class DiaryRowTests: ShortcutAppCase {
         button.perform(NSSelectorFromString("accessibilityPerformPress"))
     }
 
+    /// The same line and the same row that boards have.
+    func testForgetConversationSaysHowManyQuestionsGoAndBringsThemBack() async throws {
+        let app = try app()
+        app.diary.turnOn()
+        for question in ["Where is Save?", "Where is Open?"] {
+            app.diary.begin(question)
+            app.diary.end(answer: "Up here.", steps: [], ending: .answered, note: nil)
+        }
+        app.hasMemory = true
+        app.isPanelOpen = true
+        let window = panel(app)
+        XCTAssertTrue(texts(in: window).contains("Also deletes 2 questions from this conversation."), "\(texts(in: window))")
+        press("Forget conversation", in: window)
+        XCTAssertEqual(app.diary.book.entries, [])
+        XCTAssertTrue(texts(in: window).contains("2 questions deleted."), "\(texts(in: window))")
+        press("Undo", in: window)
+        XCTAssertEqual(app.diary.book.entries.map(\.question), ["Where is Save?", "Where is Open?"])
+        XCTAssertFalse(texts(in: window).contains("2 questions deleted."))
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
     func testThePanelOffersWhatWasPutAside() async throws {
         let app = try app()
         app.isPanelOpen = true

@@ -48,6 +48,29 @@ struct DiaryRow: View {
     }
 }
 
+/// What Forget conversation took away just now, boards and questions together, and the way back until the panel closes.
+struct ForgottenNow: View {
+    @ObservedObject var shelf: BoardShelf
+    @ObservedObject var diary: Diary
+
+    var body: some View {
+        if let forgotten = ForgottenBoards(shelf, diary) {
+            ForgottenRow(summary: forgotten.summary) {
+                shelf.undoForgetting()
+                diary.undoForgetting()
+            }
+        }
+    }
+}
+
+extension ForgottenBoards {
+    @MainActor
+    init?(_ shelf: BoardShelf, _ diary: Diary) {
+        self.init(deleted: shelf.forgotten?.deleted ?? [], reverted: shelf.forgotten?.reverted ?? [], questions: diary.forgotten.count)
+        if isEmpty { return nil }
+    }
+}
+
 /// Stands under the question field while a question from the list is in it instead of what the person was writing.
 struct PutAsideRow: View {
     @ObservedObject var typed: TypedQuestion
