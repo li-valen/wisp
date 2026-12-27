@@ -26,6 +26,8 @@ final class DrawParserTests: XCTestCase {
             (#"@group g "Server" a b c"#, .group(id: "g", title: "Server", members: ["a", "b", "c"])),
             (#"@bar "2024" -3.5"#, .bar(label: "2024", value: -3.5)),
             (#"@dot "Oslo" 1.5 2e3"#, .dot(label: "Oslo", x: 1.5, y: 2000)),
+            (#"@axis "Weight, kg" "Price, $""#, .axis(x: "Weight, kg", y: "Price, $")),
+            (#"@axis "Weight, kg""#, .axis(x: "Weight, kg")),
             (#"@col "Pros""#, .col(title: "Pros")),
             (#"@item "Fast""#, .item(text: "Fast")),
             ("@focus a", .focus(id: "a")),
@@ -251,7 +253,7 @@ final class DrawParserTests: XCTestCase {
 
     func testPromptNamesEveryCommandAndKind() {
         let names = ["point", "circle", "box", "arrow", "underline", "step", "board", "node", "edge", "group", "bar",
-                     "dot", "col", "item", "focus", "clear"].map { "@\($0)" }
+                     "dot", "axis", "col", "item", "focus", "clear"].map { "@\($0)" }
         let kinds = BoardKind.allCases.map(\.rawValue) + NodeKind.allCases.map(\.rawValue)
         for word in names + kinds { XCTAssertTrue(CanvasPrompt.instructions.contains(word), word) }
     }
