@@ -19,7 +19,7 @@ final class HandoverSlipTests: XCTestCase {
         let perch = Perch(target: CGPoint(x: 700, y: 500), label: "Share", screen: TwoDisplays.laptop.frame)
         let label = SlipPlacement.label(of: perch)
         XCTAssertEqual(label.midY, perch.center.y, accuracy: 1)
-        XCTAssertEqual(slip.minX, label.minX, accuracy: 1)
+        XCTAssertEqual(slip.minX + HandoverSlip.edges.left, label.minX, accuracy: 1)
         XCTAssertLessThan(slip.maxY, label.minY)
         XCTAssertLessThan(label.minY - slip.maxY, 10)
     }
@@ -82,6 +82,24 @@ final class HandoverSlipTests: XCTestCase {
     }
 
     // MARK: The window
+
+    /// What reaches over the edge of a window is cut off.
+    func testTheWholeSlipFitsIntoItsWindow() {
+        let window = CGRect(origin: .zero, size: HandoverSlip.size)
+        XCTAssertTrue(window.contains(TornPaper.rim.boundingRect), "\(TornPaper.rim.boundingRect)")
+        for part in [TornPaper.sheet, TornPaper.line] {
+            let shadow = part.boundingRect.offsetBy(dx: HandoverSlip.shadow.width, dy: HandoverSlip.shadow.height)
+            XCTAssertTrue(window.contains(shadow), "\(shadow)")
+        }
+    }
+
+    /// The owner wants cream paper everywhere, also on a Mac in dark mode.
+    func testItLooksTheSameInDarkMode() throws {
+        let pixels = try [ColorScheme.light, .dark].map { scheme in
+            try XCTUnwrap(ImageRenderer(content: HandoverSlip().environment(\.colorScheme, scheme)).cgImage?.dataProvider?.data as Data?)
+        }
+        XCTAssertEqual(pixels[0], pixels[1])
+    }
 
     func testItsWindowTakesClicksAndNeverTheKeyboard() {
         let frame = CGRect(origin: CGPoint(x: 300, y: 300), size: HandoverSlip.size)

@@ -3,7 +3,8 @@ import AppKit
 /// Finds the place of the slip: under the companion's label, or beside the last mark if the companion went nowhere. Never on
 /// something that is shown. Everything is in AppKit global coordinates.
 enum SlipPlacement {
-    private static let gap: CGFloat = 6
+    /// Between two windows. Around the paper there is some more.
+    private static let gap: CGFloat = 3
     private static let margin: CGFloat = 8
     /// The companion, and the very spot it points at.
     private static let ember: CGFloat = 32, spot: CGFloat = 20
@@ -52,7 +53,8 @@ enum SlipPlacement {
         let perch = Perch(target: target, label: mark.label, screen: display.frame)
         let label = label(of: perch), size = HandoverSlip.size
         let isRight = perch.placement.side == .right
-        let left = isRight ? label.minX : label.maxX - size.width
+        // The paper lines up with the label, not its window.
+        let left = isRight ? label.minX - HandoverSlip.edges.left : label.maxX - size.width + HandoverSlip.edges.right
         let wishes = [
             CGPoint(x: left, y: label.minY - gap - size.height), CGPoint(x: left, y: label.maxY + gap),
             CGPoint(x: isRight ? label.maxX + gap : label.minX - gap - size.width, y: label.midY - size.height / 2),

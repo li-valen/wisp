@@ -8,17 +8,18 @@ import WispCore
 /// bottom and with a coral stroke under the words: a label is there to be read, this one to be pressed.
 struct HandoverSlip: View {
     /// Its window has exactly this size, with room for the rim and the shadow.
-    static let size = CGSize(width: 134, height: 38)
+    static let size = CGSize(width: 137, height: 40)
+    /// From the edges of the window to the paper.
+    static let edges = NSEdgeInsets(top: 3.5, left: 3.5, bottom: 5.5, right: 4.5)
 
     var isHovered = false
     var isPressed = false
 
     private static let ember = EmberDrawing(size: CGSize(width: 11, height: 14.5), weight: 1.3)
-    private static let shadow = CGSize(width: 1.5, height: 2.5)
+    static let shadow = CGSize(width: 1.5, height: 2.5)
 
     var body: some View {
         ZStack {
-            if !isPressed { TornPaper.sheet.fill(Theme.plum.opacity(0.5)).offset(Self.shadow) }
             paper
             words
         }
@@ -30,6 +31,7 @@ struct HandoverSlip: View {
     private var paper: some View {
         ZStack {
             TornPaper.rim.fill(Theme.cream)
+            if !isPressed { TornPaper.sheet.fill(Theme.plum.opacity(0.5)).offset(Self.shadow) }
             TornPaper.sheet.fill(Theme.cream)
             if isHovered { TornPaper.sheet.fill(Theme.apricot).opacity(0.55) }
             TornPaper.line.fill(Theme.plum)
@@ -50,13 +52,13 @@ struct HandoverSlip: View {
 }
 
 /// Round at the top, and torn off by hand at the bottom. There is only one, so it is drawn once and kept.
-private enum TornPaper {
-    private static let pen = Pen(weight: 1.6, wobble: 0.5, entry: 0.6, exit: 0.4, detail: 3)
+enum TornPaper {
+    private static let pen = Pen(weight: 1.6, wobble: 0.5, entry: 0.6, exit: 0.4, drift: 0.8, detail: 3)
     private static let radius: CGFloat = 9
     /// How far the tear is above the lower edge, in points, from the right to the left.
     private static let tear: [CGFloat] = [0.4, 3.0, 1.4, 3.6, 2.0, 0.2, 2.6, 1.0, 3.4, 1.6, 2.8, 0.6]
     private static let outline: CGPath = {
-        let rect = CGRect(origin: .zero, size: HandoverSlip.size).inset(by: NSEdgeInsets(top: 2.5, left: 2.5, bottom: 4.5, right: 3.5))
+        let rect = CGRect(origin: .zero, size: HandoverSlip.size).inset(by: HandoverSlip.edges)
         let corners = [rect.minX, rect.maxX].map { CGPoint(x: $0, y: rect.minY) }
         let path = CGMutablePath()
         path.move(to: CGPoint(x: rect.minX, y: rect.maxY - 1))
