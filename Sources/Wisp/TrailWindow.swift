@@ -2,10 +2,9 @@ import AppKit
 import Combine
 import WispCore
 
-/// Shows a `PointerTrail`: one click-through window for each screen that has some of it.
+/// Shows the marks of a `PointerTrail`: one click-through window for each screen that has some of them.
 ///
-/// No window exists without a trail. One that was needed stays until the keys are let go, so that it need not be made again for
-/// every move. Pictures never show it, because they leave out all of Wisp's windows.
+/// No window exists without a mark. Pictures never show it, because they leave out all of Wisp's windows.
 @MainActor
 final class TrailWindow {
     /// What a stage is shown in. Tests count stand-ins, so that no window opens.
@@ -33,18 +32,18 @@ final class TrailWindow {
         self.displays = displays
         self.open = open
         // @Published announces a value before storing it, so only the value passed in is current.
-        changes = trail.$scene.sink { [weak self] in self?.show($0) }
+        changes = trail.$marks.sink { [weak self] in self?.show($0) }
     }
 
-    private func show(_ scene: TrailScene) {
-        guard scene.isHeld || !scene.isEmpty else { return clear() }
-        for frame in displays() where !showing.contains(where: { $0.frame == frame }) && scene.touches(frame) {
+    private func show(_ marks: [PointerMark]) {
+        guard !marks.isEmpty else { return clear() }
+        for frame in displays() where !showing.contains(where: { $0.frame == frame }) && marks.touch(frame) {
             let stage = TrailStage(display: frame)
             let pane = open(stage, frame)
             showing.append((frame, stage, pane))
             pane.show()
         }
-        showing.forEach { $0.stage.show(scene) }
+        showing.forEach { $0.stage.show(marks) }
     }
 
     private func clear() {
@@ -81,21 +80,18 @@ final class TrailWindow {
     }
 }
 
-private extension TrailScene {
-    /// Room for the pen, which is wider than the line it follows.
-    static let penReach: CGFloat = 8
-
-    func touches(_ display: CGRect) -> Bool {
-        let reach = display.insetBy(dx: -Self.penReach, dy: -Self.penReach)
-        return tail.contains(where: reach.contains) || marks.contains { $0.frame.intersects(reach) }
+private extension [PointerMark] {
+    func touch(_ display: CGRect) -> Bool {
+        let penReach: CGFloat = 8  // the pen is wider than the line it follows
+        return contains { $0.frame.intersects(display.insetBy(dx: -penReach, dy: -penReach)) }
     }
 }
 
-/// Everything of the trail on one display, as layers. A new moment only hands over the shapes of the tail.
+/// The marks on one display, as layers.
 @MainActor
 final class TrailStage: NSView {
     private let display: CGRect
-    private let tail = CALayer(), ink = CALayer()
+    private let ink = CALayer()
     private var marks: [PointerMark] = []
     private var sharpness: CGFloat = 2
 
@@ -104,7 +100,7 @@ final class TrailStage: NSView {
         super.init(frame: CGRect(origin: .zero, size: display.size))
         let root = CALayer()
         root.frame = bounds
-        [ink, tail].forEach(root.addSublayer)
+        root.addSublayer(ink)
         layer = root
         wantsLayer = true
     }
@@ -114,15 +110,13 @@ final class TrailStage: NSView {
 
     func sharpen(for scale: CGFloat) { sharpness = scale }
 
-    func show(_ scene: TrailScene) {
+    func show(_ next: [PointerMark]) {
+        guard next != marks else { return }
+        marks = next
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
-        if scene.marks != marks {
-            marks = scene.marks
-            fill(ink, with: marks.flatMap { TraceInk.mark($0, at: local) })
-        }
-        fill(tail, with: TraceInk.tail(along: scene.tail.map(local)))
+        fill(ink, with: marks.flatMap { TraceInk.mark($0, at: local) })
+        CATransaction.commit()
     }
 
     /// The pen counts from the top left corner, like the marks, and layers from the bottom left one.

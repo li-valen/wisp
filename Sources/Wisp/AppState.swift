@@ -198,9 +198,9 @@ final class AppState: ObservableObject {
         guard let press else { return }  // stopped while the keys were down
         mark(.released)
         guard press.startedAt.duration(to: .now) >= Timing.shortestQuestion else { return finishTap(press) }
+        stopReply()
         let marks = trail.finish()
         endPress()
-        stopReply()
         if let problem = press.problem { return fail(problem) }
         cues.play(.heard)
         phase = .thinking
@@ -375,6 +375,7 @@ final class AppState: ObservableObject {
         keepInterruptedReply()
         speaker.stop()
         drawings.stop()
+        trail.fade()
         overlay?.returnHome()
     }
 
