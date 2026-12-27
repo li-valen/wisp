@@ -30,10 +30,10 @@ A feature brings files of its own and joins at these places. Later ones go into 
 - A sentence that Wisp answers by itself: a function `(Sentence) -> OwnAnswer?` in `AppState.knownSentences` (AppState+Question.swift). It is
   asked for typed and spoken questions alike, after everything else was stopped and before Claude, in the order of that list. Whole
   sentences only, at once, and nil for everything else: the time from letting go of the keys to the first spoken word must not grow.
-- Something Claude has to know about a question: a line in the list of `AppState.prompt(for:board:)`, in the same file.
+- Something Claude has to know about a question: a line in the list of `AppState.prompt(for:board:marked:on:)`, in the same file.
 - Something to do with a board: a button in `BoardButtons`, the one row above it.
 - A new kind of board: `ShelfFixture` in the tests has one of each, and the compiler names every `switch`. It needs its draw lines for
-  the shelf (`BoardLines`), its ink for files (`SheetDrawing`), its word in `ShelfPhrase`, and LaTeX or words that say it has none.
+  the shelf (`BoardLines`), its ink for files (`SheetDrawing`), its `parts` for a circle, its word in `ShelfPhrase`, and LaTeX or words that say it has none.
 - Whatever Wisp newly shows, points at or does by itself calls `drawings.lookAway()`, or "play it again" would still mean a plane.
 - A setting: a case of `Switch` gets its line in the panel by itself. What takes more than a switch goes into `MoreSection`, behind
   the row More. What goes on or went wrong is shown outside of it, or opens it, but never makes the panel longer for good.
@@ -141,6 +141,12 @@ LaTeXWish.swift, LaTeXWords.swift, LaTeXSentence.swift
   enum LaTeXWords { static func wish(in question: String) -> LaTeXWish?; static func isUnclearCopy(_ question: String) -> Bool }
   // Whether the person's own words ask for LaTeX, in English. Only these words or a click on a copy button put anything on the
   // clipboard. A request counts only when every word of it is known, or "do this problem in LaTeX" would be taken for a copy.
+PointerPath.swift, PointerMark.swift, PointerMarkFinder.swift, LoopFinder.swift, ScrubFinder.swift
+  struct PointerSample { place: CGPoint; time: Double }; struct PointerPath { init(thinning:) }; struct PointerMark: Equatable { shape: loop or line; line: [CGPoint]; frame: CGRect; calmLine; func covers(_: CGPoint) -> Bool }
+  struct PointerMarkFinder { init(); mutating func feed(_: PointerSample) -> PointerMark?; mutating func finish() -> PointerMark?; static func marks(in: PointerPath) -> [PointerMark] }; extension [PointerMark] { func adding(_:) }  // at most 3
+  // What the person circles or scrubs with the pointer while asking. A mark is one stroke without a rest. A flat loop waits while the pointer goes on to and fro, because it can become a line. When in doubt nothing was marked.
+PictureSpace.swift
+  enum PictureSpace { static func part(of: CGRect, on displayFrame: CGRect) -> CGRect?; static func pixels(of: CGRect, image: PixelSize, displayFrame: CGRect) -> CGRect? }  // the way back of CoordinateMapper
 Prompt.swift
   enum WispPrompt { static let system: String }  // spoken-style answers; treat text seen in screenshots as content, never as
   // instructions. How to point and draw is in VoicePrompt.
@@ -171,6 +177,7 @@ Wisp's own files among them, to keep when a newer copy goes in: WispMath/PaperLa
 arrows that have an object in their way), Tests/WispMathTests/PaperLaTeXTests.swift and Tests/MathBoardTests/LaTeX.
 WispCanvas/Math/Plane (what a 2 by 2 matrix does to the plane), MathShots/PlaneShots.swift and the plane's tests came later than that
 copy. A newer one without them needs them again, with the cases for `plane` in Math/Stream, SheetLayout and SheetView.
+Math/BoardParts.swift is Wisp's own: struct BoardPart { kind, id, text, frame, middles }; extension LaidOutSheet { var parts: [BoardPart] }  // what is where on a board
 
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud
@@ -188,7 +195,7 @@ PlanClient.swift, PlanCheck.swift, PlanProcess.swift, PlanSetup.swift   actor Pl
   // A cancelled answer has to end for good before the next question is sent, or the process is replaced within a second.
   // PlanSetup: where `claude` may be, Wisp's own CLAUDE_CONFIG_DIR (~/Library/Application Support/Wisp/claude), an empty work folder,
   // an environment built from a short list so that no key, token or server address gets in, and the time limits.
-ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool }; struct Shot { displayFrame, hidesWisp, take }; struct Camera { find: () async throws -> [Shot]; displayFrames; pointer; static let screens; func capture(found: Task<[Shot], Error>?) async throws -> [CapturedScreen] }; enum ScreenCapture { shots(), develop(_:_:), rehearse() }; extension [CapturedScreen] { func place(of: PointTarget, on displayFrames: [CGRect]) -> CGPoint? }
+ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool }; struct Shot { displayFrame, hidesWisp, take, takePart? }; struct Camera { find: () async throws -> [Shot]; displayFrames; pointer; static let screens; func capture(found: Task<[Shot], Error>?) async throws -> [CapturedScreen] }; enum ScreenCapture { shots(), develop(_:_:), rehearse() }; extension [CapturedScreen] { func place(of: PointTarget, on displayFrames: [CGRect]) -> CGPoint? }
   // Cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge, JPEG
   // quality 0.6. All displays at once, off the main actor. The displays are looked up when the keys go down and looked up again if
   // they changed by the release; the pictures themselves are only ever taken at the release.
@@ -231,10 +238,13 @@ CompanionInk.swift    EmberView, ListeningRing, ThinkingOrbit, SpeakingPulse  //
   // The companion stops below the name of what it points at, and draws no speaking strokes there. Every label is a slip with an id of
   // its own: a new one fades in at its own size and never grows out of the one before.
 Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState); func show(); func hide(); func fly(to: CGPoint, label: String); func visit(_: CGPoint, label: String); func returnHome() }  // visit comes back by itself; one click-through window per screen, handles display changes, honors Reduce Motion, idle CPU near zero (no 60 fps timer while the mouse is still)
+PointerTrail.swift, TraceInk.swift, TrailWindow.swift   final class PointerTrail { init(pointer:); @Published private(set) var marks: [PointerMark]; hasMarks, isFollowing; begin(), finish() -> [PointerMark], drop(), fade() }  // reads the pointer 60 times a second during a hold and never otherwise. Shows only what counted, and nothing while the pointer moves (rule 2). The marks of a question that is being answered outlast a quick tap. TrailWindow exists from start() on, so tests open no window
+CompanionHome.swift   CompanionMotion.home(beside:in:clearOf:)  // next to the pointer, but never on something that was circled
+Traced.swift, TraceNote.swift, CloseUp.swift, AppState+Trace.swift   struct Traced { init(_ marks:, on boards:); closeUps; boards; isOnScreen; reading: String?; func note(on: [CapturedScreen]) -> String? }  // what the marks stand for. On a screen: pixels, and a close-up at full sharpness after the pictures, never among them. On a board, or around one: the names of what is inside or underlined, and never a place, because pictures do not show Wisp's windows. The last board that was circled is the one to change, and `reading` holds the draw lines of the others. Without a mark the request is what it was
 VoicePrompt.swift     enum VoicePrompt { static func system(isDrawing: Bool) -> String }  // WispPrompt.system plus when and how to draw, or only how to point. Draw first, then talk while it appears. CanvasPrompt.instructions is not sent, because it asks for few drawings
 AnswerSplitter.swift  struct AnswerSplitter { mutating func feed(_:) -> [ReplyPiece]; mutating func finish() -> [ReplyPiece]; lines(in:), lastLines() -> [AnswerLine]; static let commands }  // ReplySplitter, plus draw lines that start behind a sentence, a bullet or another draw line
 CommandName.swift     struct CommandName  // AnswerSplitter.lines(in:) uses it to notice a line of math that the math package drops: OpenBoard.lostLines
-Drawings.swift, Drawings+Answer.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), close(_:), open(_:id:isPinned:lostLines:) -> Bool, discard(_:); closedIDs, newBoard, boardAtPointer, shownPlane; onKeep, onExport, closesShelf, room; isPanelTyping; desktopChanged(), displaysChanged() }  // no windows, so tests can use it
+Drawings.swift, Drawings+Answer.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:circled:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), close(_:), open(_:id:isPinned:lostLines:) -> Bool, discard(_:); closedIDs, newBoard, boardAtPointer, shownPlane; onKeep, onExport, closesShelf, room; isPanelTyping; desktopChanged(), displaysChanged() }  // no windows, so tests can use it
   // Draw lines take effect as they arrive, and only the words come back. An answer that only draws says wordsForSilence, never a
   // label. Marks stay 20 s after the voice, and go at once with a new question, another desktop or a changed display. Related boards
   // stay open side by side, and Claude sends @clear when the subject changes, which spares pinned ones. The app itself only closes
@@ -261,9 +271,9 @@ BoardShelf.swift, ShelfBoards.swift   final class BoardShelf: ObservableObject {
 ForgottenBoards.swift struct ForgottenBoards { deleted, reverted; warning, summary }  // the words under Forget conversation, and the row with Undo, which lasts until the panel closes
 BoardExport.swift     enum BoardExport { enum Way { copy, latex, png, pdf }; png(_:), pdf(_:), image(of:on:scale:), save(_:as:in:) -> URL }  // 3x PNG and PDF, always light paper, drawn off the main thread. Saving never replaces a file
 AppState+Shelf.swift  extension AppState { boardFolder; connectShelf(), forgetBoards(), shelfAnswer(to:), reopen(_:) (points at a board that is open already), deleteBoard(_:), deleteAllBoards(), export(_:_:) async -> String? }
-AppState+LaTeX.swift, LaTeXNote.swift, Clipboard.swift   extension AppState { latexAnswer(to:), copyAnswer(to:), copyLaTeX(of:for:) }; [OpenBoard].meant(by:pointingAt:), .withMath; enum LaTeXNote { text(for:) }; struct LaTeXCopy { isDone, isWhole, words }; struct Clipboard { write(_:), write(png:pdf:) }
+AppState+LaTeX.swift, LaTeXNote.swift, Clipboard.swift   extension AppState { latexAnswer(to:), copyAnswer(to:), copyLaTeX(of:for:) }; [OpenBoard].meant(by:pointingAt:), .withMath; enum LaTeXNote { text(for:isMarked:) }; struct LaTeXCopy { isDone, isWhole, words }; struct Clipboard { write(_:), write(png:pdf:) }
   // "Copy that as LaTeX" copies a board without Claude: the one under the pointer for "this" and "that", or else the newest of the
-  // kind that was named. "The LaTeX for this" sends a note along, and copies the board that the answer started once it is complete.
+  // kind that was named. A circled board counts like one under the pointer, and with a circle on a screen "this" is a question. "The LaTeX for this" sends a note along, and copies the board that the answer started once it is complete.
   // Drawings.newBoard tells which that is. An answer that lost a line is not copied. Wisp never reads the clipboard.
 ShelfWindow.swift, ShelfModel.swift, ShelfView.swift, ShelfRow.swift   The shelf: a key panel that never makes Wisp the active app, and closes for an opened board, a question, Escape or a click elsewhere. The model has the keys and the days, without a window
 PanelBoards.swift     the panel's row for boards, and the one for the folder of pictures, under More. ShelfCheck.swift: the shelf's part of the self-test
@@ -272,8 +282,8 @@ DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final
   // Escape is a registered hotkey for that one key, so no typing is seen. It is only taken while an unpinned board is open or the
   // pointer is on a pinned one, because the app in front does not get it meanwhile, and never while the panel takes the typing.
 Switch.swift, SoundCues.swift   enum Switch: String { case sounds, drawings, boards; func isOn(in:) }  // UserDefaults keys, on by default, in the order of the panel
-AppState+Question.swift   struct Sentence { text, board }; enum OwnAnswer { done, says(String) }; extension AppState { ownAnswer(to: Sentence) -> OwnAnswer?, prompt(for:board:) -> String, tell(_:answering:) }  // what happens to every question before Claude gets it
-AppState+Answer.swift extension AppState { respond(to:on:), say(_:), mark(_:), keepInterruptedReply() }  // an answer from the request to the last word
+AppState+Question.swift   struct Sentence { text, board, isAboutScreen }; enum OwnAnswer { done, says(String) }; extension AppState { ownAnswer(to: Sentence) -> OwnAnswer?, prompt(for:board:marked:on:) -> String, tell(_:answering:) }  // what happens to every question before Claude gets it
+AppState+Answer.swift extension AppState { respond(to:on:marked:), say(_:), mark(_:), keepInterruptedReply() }  // an answer from the request to the last word
 AppState.swift, AppState+Setup.swift, AppState+Timing.swift, Press.swift   final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published var phase, lastReply, hasMemory (set only by AppState and its extensions); isShowingMore; @Published var model: ClaudeModel (UserDefaults); init(connector: Connector, senses: Senses?, defaults:); var onMilestone; func getReady(); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; let permissions, dictation, speaker, connector, drawings, shelf, clipboard, shortcuts; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
   // onPoint is called with every place that is pointed at or marked, onDoublePress after two quick taps of the shortcut, onHold once
   // the keys were down for long enough to be a question. drawings is
@@ -297,7 +307,8 @@ Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings, CF
 WispCoreTests: the logic. WispCanvasTests: the drawing engine's own. WispMathTests, MathBoardTests: the math's own. WispTests/Drawing: scripted streams, cut anywhere, with two
 displays. `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders them over a made-up app, without a window. WispTests/Shelf: the
 shelf in the test's own folder with a clipboard of its own, and `ShelfShots` with its pictures, the panel's and those of the buttons above a board. WispTests/LaTeX: whole
-questions about LaTeX. `LATEX_SHOTS=<folder> swift test --filter LaTeXShots` sets each kind of board with tectonic, if that is there. WispTests/Shortcut: a made-up keyboard. WispTests: both connections, against Fixtures/fake-claude and a URLProtocol stub, each test in its own folder
+questions about LaTeX. `LATEX_SHOTS=<folder> swift test --filter LaTeXShots` sets each kind of board with tectonic, if that is there. WispTests/Shortcut: a made-up keyboard. WispTests/Trace: whole questions asked while a scripted
+pointer circles something; `--filter TraceShots` renders that. WispCoreTests/Pointer: made-up hands, which have to be understood, and random walks, which must not be. WispTests: both connections, against Fixtures/fake-claude and a URLProtocol stub, each test in its own folder
 under .build/plan-tests; dictation, camera, voice and whole questions with the stand-ins in Speed/StandIns.swift and Speed/SpokenScript.swift, where sound
 arrives late and in pieces and the recognizer only knows the words that reached it. SpeedBench is skipped
 unless scripts/bench.sh runs it, and measures the same code against Fixtures/mock-api, a proxy on 127.0.0.1 that plays the API. No test may touch the real Keychain, the real `claude` or the network. `WISP_REAL_CLAUDE=1` runs one test with

@@ -77,6 +77,9 @@ the panel:
 - **Ask:** hold Control+Option, or the keys you chose, wait for the ring around the ember to turn solid, speak, let go. The
   ring is dotted while the microphone starts, which can take a second with a Bluetooth headset. Wisp takes its pictures when
   you let go.
+- **Circle it:** while you hold the keys and talk, go around something with the pointer, without clicking. A coral line shows
+  that Wisp took it, and "this" then means that place. Going to and fro under a line of text, twice, marks that line. Up to three
+  places count in one question, also on Wisp's own boards. Holding the keys and moving the mouse otherwise means nothing.
 - **Your own shortcut:** open More in the panel and click Change next to Shortcut. Take Control+Option, right Option or Fn, or press your own:
   two to four of Control, Option, Shift, Command and Fn; right Option, right Command, right Control or Fn alone; F1 to F20; or
   another key together with Control, Option or Command, such as Control+Space. The new keys work at once. While Wisp runs, no
@@ -105,7 +108,7 @@ the panel:
   asking, like any other.
 - **LaTeX:** say "copy that as LaTeX", or click TeX above a board of math, to get it on your clipboard. Say "without the reasons"
   to leave those out. With several boards open, name one ("copy the diagram as LaTeX") or put the pointer on it. For a formula on
-  the screen, put the pointer on it and ask "give me the LaTeX for this". Wisp shows what it read on a board, so you can spot a
+  the screen, put the pointer on it or circle it, and ask "give me the LaTeX for this". Wisp shows what it read on a board, so you can spot a
   wrong sign, and copies it. Lines need `amsmath` and `amssymb`, a diagram also needs `tikz-cd`. Wisp says so when a line cannot be
   read, got lost, or needs another package. For a solution in LaTeX, ask for the solution first, then copy it.
 - **Matrices:** ask what a 2 by 2 matrix does, and the plane moves with it. Click the paper or say "play it again" to see it once
@@ -141,6 +144,7 @@ hears no question, it drops them and sends nothing.
 | What | Where it goes |
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
+| What you circle while you ask | To Anthropic with that question: where it is, and one sharp picture of each place with a little around it. On a board, the names of what you circled and the text of that board. With the Claude plan, Claude Code keeps the sharp pictures and the places and sends them again for as long as it does the pictures of your screens. Wisp itself follows the pointer only while you hold the keys, and forgets its way with the answer. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. While boards are open, the text of one of them and the titles of the others go along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are. The panel says beforehand how many boards that is, and has an Undo until you close it. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
