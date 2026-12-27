@@ -104,6 +104,15 @@ The head start follows its approach, written anew in Swift:
 | `HeadStartCore/ClearlyNamedApp.swift` | `instant.py` (plain rules for "open <app>", what may stand before and after the name) |
 | `HeadStartCore/HeadStartMachine.swift` | `audio/early.py` (start in the pause at the end of a request, drop it when the speaker goes on, count both) |
 
+What Wisp remembers about the person follows it, too, written anew:
+
+| Here | From |
+| --- | --- |
+| `WispCore/Remember/Remembered.swift` | `FreefallCore/Memory.swift` and `src/freefall/app_notes.py` (how many facts and notes, and how long) |
+| `WispCore/Remember/RememberWords.swift` | `FreefallCore/Memory.swift` (some of the sentences that ask for it) |
+| `WispCore/Remember/Secrets.swift` | `FreefallCore/Memory.swift` (what looks like a password or a key) |
+| `Wisp/Memory.swift` | `FreefallCore/Memory.swift` (a private file that is replaced as a whole) |
+
 Add a line for every file that takes more from it, to the table that fits.
 
 ### MIT license of Freefall

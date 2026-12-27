@@ -87,6 +87,9 @@ A feature brings files of its own and joins at these places. Later ones go into 
   names is looked up in the picture that Claude has, whoever took it.
 - A picture for the plan is at most 2000 pixels wide or high, whichever feature takes it: `ScreenCapture.sharpEdge(via:)`.
 - `ScreenCapture.pictureSize` gives even numbers, and the live view has the same ones. If one of them gets another size, no task is watched any more.
+- What the person wants to be known for good goes into `Memory` and nowhere else, by their own whole sentence or a click in the panel, and never from an answer, a page or a screen. Facts stand at the
+  end of the system prompt, so they are the same for every question. What only sometimes matters goes with the question. Whatever changes the system prompt has to
+  warm the connection when nothing is being answered (`memoryChanged`), or the next question waits for a new process.
 - A setting: a case of `Switch` gets its line in the panel by itself, and says in `isOnAtFirst` how it starts. What takes more than a switch goes into `MoreSection`, behind
   the row More. What goes on or went wrong is shown outside of it, or opens it, but never makes the panel longer for good.
 - What a test has to replace: `Senses`. Its defaults must never reach the user's files or keys, and `Senses.live` is what the app uses.
@@ -234,6 +237,16 @@ ProofWords.swift, ProofFollowUp.swift, ProofCheck.swift, WordPattern.swift
   // Whether a question asks to check a proof; English words only. After "check my proof" anything may follow. "Work", "solution" and "argument" are everyday words, so there it is no check when in doubt. isElsewhere: another app is in front than during the check, and "what's next" or "how do I fix it" then belong to that app. meansBoard: "this proof" with the pointer on a board, or "the proof on the board". "My proof" never does. mayMeanSomethingElse: a follow-up that fits many things. "Close it" alone is none: that means a window.
   struct ProofCheck: Equatable { static func following(_ open: ProofCheck?, question:, inApp:, at:) -> ProofCheck?; func answered(_: String, at:) -> ProofCheck; let request, named, isAboutProof }
   // Ends with any other question and 15 minutes after the last answer. While nothing was named, because the answer failed, every request is .start, and "try again" repeats what failed. Never tell Claude that the proof was changed unless the person said so (.changed, not .again). .show marks the last gap once more, because its mark went with a scroll or another app, and names nothing new.
+Remember/ KnownApp.swift, RememberWords.swift, RememberedClause.swift, SaidWords.swift, Remembered.swift, Remembered+File.swift, Secrets.swift, RememberReply.swift
+  struct KnownApp { name, bundleID; isSame(as:) }; struct AppNames { named, inFront }; enum RememberWish { keep(String, in: KnownApp?), unknownApp, forgetLast, forget(String), forgetAll, tell }
+  enum RememberWords { static func wish(in:apps:) -> RememberWish?; static func mayBecomeWish(_ soFar:) -> Bool; static func asksForMemory(_:) -> Bool }
+  // Whole sentences in English. What is kept has to make sense tomorrow, without the screen: not "remember that this is my thesis", nothing with a request behind it, and "remember to buy milk" is a
+  // reminder. "I prefer the left one" and "my name is Sam" alone are answers to Claude. asksForMemory: a question that also asks for it but was not taken, so that Claude does not say "I'll remember".
+  // The voice and the question before risky steps are settings, and nobody may promise them ("from now on don't ask before you send").
+  struct Remembered: Equatable { facts, apps: [AppNotes], places; keeping(_:in:) throws -> Remembered (Refusal: tooLong, secret, full, fullFor, tooManyApps), without(_: Set<Place>), places(named:) -> [Place];
+    instructions, note(for:inFront:) -> String?, note(for: KnownApp) -> String?; json(), init(json:) throws }
+  // 12 facts and 5 notes for each of 10 apps, 200 characters each. Too long is refused and never cut. What is said again moves to the end, because the later one counts, and a new name takes the place of the old one.
+  enum RememberReply { kept(_:in:), list(_:), refused(_:) }  // what was understood is said back from Wisp's side ("Okay, you use Arc."), or plainly when that could go wrong
 HoldSplitter.swift, HintLadder.swift, TutorWords.swift
   struct HoldSplitter { func appending(_: String) -> (HoldSplitter, [HoldPiece]); func finish() -> [HoldPiece] }  // takes lines with only @hold out of the stream, wherever it was cut
   struct HintLadder: Equatable { left, heard, isArriving, isCut, hasUnheard; adding(_:), endingRung(), arrived(), cut(), next() }  // the rungs that wait. Its description never names one
@@ -421,6 +434,11 @@ BoardShelf.swift, ShelfBoards.swift   final class BoardShelf: ObservableObject {
   // was pinned, copied or saved. The conversation is the ten answers that Wisp remembers: answerEnded() lets go of boards from before them.
   // What was deleted by hand can be put back one by one until the next question, also after the shelf was closed. With the switch off, a pin is only remembered in memory (notePin).
 ForgottenBoards.swift struct ForgottenBoards { deleted, reverted; shortWarning (one line, the rest is its tooltip), warning, summary }  // the words under Forget conversation, and the row with Undo, which lasts until the panel closes
+Memory.swift, AppState+Memory.swift, PanelMemory.swift   final class Memory: ObservableObject { init(file:, apps:); static var live; kept, listed, problem, isReadable, isAskedFor, instructions, last; wish(in:), appInFront(), keep(_:in:after:) throws, forget(_:) throws, bringBack(_:) throws, isCrossedOff(_:), askedFor(), closed(), startOver() }; extension AppState { memoryAnswer(to:), toggleMemory(_:), memoryNote(for:on:), withMemory(_:for:) }; struct MemorySection: View
+  // ~/Library/Application Support/Wisp/memory.json, for the person's eyes only (0600). Read once at launch and written before anything counts, on the main thread: it is small, only the person's own wish writes it, and Wisp says "okay"
+  // once it is on the disk. A file that cannot be read is never overwritten. Only Senses.live has it. "Forget that" means what was kept last, as long as Claude has said nothing since.
+  // What is crossed off on the list stays there struck through until the list is closed, so nothing moves under the pointer. "What do you know about me" opens the panel at the list and scrolls to it.
+  // CapturedScreen.app is what was in front when the pictures of a question were taken. It is looked up only while an app has notes.
 BoardExport.swift     enum BoardExport { enum Way { copy, latex, png, pdf }; png(_:), pdf(_:), image(of:on:scale:), save(_:as:in:) -> URL }  // 3x PNG and PDF, always light paper, drawn off the main thread. Saving never replaces a file
 AppState+Shelf.swift  extension AppState { boardFolder; connectShelf(), forgetBoards(), shelfAnswer(to:), reopen(_:) (points at a board that is open already), deleteBoard(_:), deleteAllBoards(), export(_:_:) async -> String? }
 AppState+LaTeX.swift, LaTeXNote.swift, Clipboard.swift   extension AppState { latexAnswer(to:), copyAnswer(to:), copyLaTeX(of:for:) }; [OpenBoard].meant(by:pointingAt:), .withMath; enum LaTeXNote { text(for:isMarked:) }; struct LaTeXCopy { isDone, isWhole, words }; struct Clipboard { write(_:), write(png:pdf:) }
