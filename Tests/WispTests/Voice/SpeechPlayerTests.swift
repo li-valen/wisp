@@ -131,7 +131,7 @@ final class SpeechPlayerTests: XCTestCase {
     }
 
     func testAFailureToStartIsReported() async throws {
-        let player = SpeechPlayer(sampleRate: 0) { AVAudioEngine() }
+        let player = SpeechPlayer(sampleRate: 24_000) { throw SpeechEngineError.noOutput }
         var isReported = false
         player.onFailure = { _ in isReported = true }
         player.wake()

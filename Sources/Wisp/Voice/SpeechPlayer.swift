@@ -38,7 +38,7 @@ final class SpeechPlayer: SpeechOutput {
     private var isPaused = false
     private var rest: Task<Void, Error>?
 
-    init(sampleRate: Double, makeEngine: @escaping @Sendable () -> AVAudioEngine = { AVAudioEngine() }) {
+    init(sampleRate: Double, makeEngine: @escaping @Sendable () throws -> AVAudioEngine = { AVAudioEngine() }) {
         let tape = SpeechTape(fade: Int(sampleRate * Timing.fade))
         // The audio thread must not wait for anything. Signalling this source is safe there.
         let signal = DispatchSource.makeUserDataAddSource(queue: .main)
@@ -106,7 +106,7 @@ final class SpeechEngine: @unchecked Sendable {
     typealias Reader = @Sendable (UnsafeMutableBufferPointer<Float>) -> Void
 
     private let sampleRate: Double
-    private let makeEngine: @Sendable () -> AVAudioEngine
+    private let makeEngine: @Sendable () throws -> AVAudioEngine
     private let read: Reader
     private let queue = DispatchQueue(label: "com.valen.wisp.voice", qos: .userInteractive)
     // Only used on the queue.
@@ -114,7 +114,7 @@ final class SpeechEngine: @unchecked Sendable {
     private var changes: (any NSObjectProtocol)?
     private var onFailure: (@MainActor @Sendable (Error) -> Void)?
 
-    init(sampleRate: Double, makeEngine: @escaping @Sendable () -> AVAudioEngine, read: @escaping Reader) {
+    init(sampleRate: Double, makeEngine: @escaping @Sendable () throws -> AVAudioEngine, read: @escaping Reader) {
         (self.sampleRate, self.makeEngine, self.read) = (sampleRate, makeEngine, read)
     }
 
@@ -131,28 +131,33 @@ final class SpeechEngine: @unchecked Sendable {
 
     private func restart() {
         dropEngine()
-        let engine = makeEngine()
-        self.engine = engine
-        // macOS stops the engine when the output device changes. A new one takes the new device.
-        changes = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
-        ) { [weak self] _ in
-            self?.queue.async { [weak self] in self?.deviceChanged() }
-        }
         do {
-            guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
-                throw SpeechEngineError.badFormat
+            let engine = try makeEngine()
+            try connect(engine)
+            // macOS stops the engine when the output device changes. A new one takes the new device.
+            changes = NotificationCenter.default.addObserver(
+                forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+            ) { [weak self] _ in
+                self?.queue.async { [weak self] in self?.deviceChanged() }
             }
-            let source = sourceNode(format: format)
-            engine.attach(source)
-            engine.connect(source, to: engine.mainMixerNode, format: format)
-            engine.prepare()
+            self.engine = engine
             try engine.start()
         } catch {
             dropEngine()
             guard let onFailure else { return }
             Task { @MainActor in onFailure(error) }
         }
+    }
+
+    private func connect(_ engine: AVAudioEngine) throws {
+        // Without an output device the engine would not throw but end the app.
+        let device = engine.outputNode.outputFormat(forBus: 0)
+        guard device.sampleRate > 0, device.channelCount > 0,
+              let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else { throw SpeechEngineError.noOutput }
+        let source = sourceNode(format: format)
+        engine.attach(source)
+        engine.connect(source, to: engine.mainMixerNode, format: format)
+        engine.prepare()
     }
 
     private func sourceNode(format: AVAudioFormat) -> AVAudioSourceNode {
@@ -179,4 +184,4 @@ final class SpeechEngine: @unchecked Sendable {
     }
 }
 
-enum SpeechEngineError: Error { case badFormat }
+enum SpeechEngineError: Error { case noOutput }
