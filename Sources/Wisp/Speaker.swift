@@ -73,7 +73,7 @@ final class Speaker: NSObject, ObservableObject {
         answer += text + " "
         isSpeaking = true
         let language = SpokenLanguage.locale(ofAnswer: answer, to: question, user: user)
-        if let natural, !staysWithMac, natural.canSpeak(language) {
+        if let natural, !staysWithMac, natural.canSpeak(text, in: language) {
             natural.speak(text)
         } else {
             sayWithMac(text, in: language)

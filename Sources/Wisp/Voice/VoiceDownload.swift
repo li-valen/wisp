@@ -33,10 +33,19 @@ struct HuggingFace: VoiceDownloading {
         for attempt in 1... {
             do {
                 return try await downloadOnce(file, to: target, onBytes: onBytes)
-            } catch let error as URLError where attempt < Self.attempts && error.code != .cancelled {
+            } catch {
+                guard attempt < Self.attempts, Self.mayPass(error) else { throw error }
                 onBytes(0)
                 try await Task.sleep(for: Self.pause * attempt)
             }
+        }
+    }
+
+    private static func mayPass(_ error: Error) -> Bool {
+        switch error {
+        case let error as URLError: return ![.cancelled, .dataNotAllowed].contains(error.code)
+        case VoiceFileError.badReply(let status): return status == 429 || status >= 500
+        default: return false
         }
     }
 

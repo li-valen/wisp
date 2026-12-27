@@ -56,7 +56,7 @@ enum VoiceProblem {
         switch error {
         case let error as VoiceFileError: return error.localizedDescription
         case let error as URLError where [.dataNotAllowed, .notConnectedToInternet].contains(error.code):
-            return "The natural voice is not here yet, because there is no connection for the download."
+            return "The natural voice could not be fetched, because there is no connection for the download."
         case is URLError: return "The download of the natural voice was cut off."
         case let error as CocoaError where error.code == .fileWriteOutOfSpace:
             return "There is not enough space on this Mac for the natural voice."

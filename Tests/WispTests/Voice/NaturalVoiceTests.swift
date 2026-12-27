@@ -93,7 +93,7 @@ final class NaturalVoiceTests: XCTestCase {
             rig.natural.speak("One.")
             try await until("attempt \(count) was handed back") { returned.count == count }
         }
-        XCTAssertFalse(rig.natural.canSpeak(Locale(identifier: "en_US")))
+        XCTAssertFalse(rig.natural.canSpeak("Hi.", in: Locale(identifier: "en_US")))
         rig.natural.tryAgain()
         try await until("it is ready again") { rig.natural.status == .ready }
     }
@@ -153,8 +153,10 @@ final class NaturalVoiceTests: XCTestCase {
 
     func testItOnlySpeaksEnglish() async throws {
         let rig = try await readyRig()
-        XCTAssertTrue(rig.natural.canSpeak(Locale(identifier: "en_GB")))
-        XCTAssertFalse(rig.natural.canSpeak(Locale(identifier: "fr_FR")))
+        let english = Locale(identifier: "en_GB")
+        for text in ["Hi.", "Voilà, José.", "α ≤ π, x² → ∞ ✓ 🙂", "It’s 20 °C."] { XCTAssertTrue(rig.natural.canSpeak(text, in: english), text) }
+        for text in ["Say 你好.", "Это да.", "こんにちは"] { XCTAssertFalse(rig.natural.canSpeak(text, in: english), text) }
+        XCTAssertFalse(rig.natural.canSpeak("Bonjour.", in: Locale(identifier: "fr_FR")))
     }
 
     func testSupportedSystems() {

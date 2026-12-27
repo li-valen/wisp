@@ -15,6 +15,9 @@ protocol SentenceVoice: Sendable {
 struct KokoroVoice: SentenceVoice {
     static let sampleRate = Double(KokoroAneConstants.sampleRate)
 
+    private static let rehearsal = "Wisp is ready at 10:30."
+    private static let audible: Float = 0.05
+
     private let manager: KokoroAneManager
 
     init(folder: URL, route: KokoroRoute = .forThisMac) {
@@ -25,6 +28,9 @@ struct KokoroVoice: SentenceVoice {
     func load() async throws {
         await manager.setEnglishCustomLexicon(SpokenNames.pronunciations)
         try await manager.initialize(preloadVoices: Set(VoiceName.allCases.map(\.rawValue)), prewarm: .stages)
+        // Every part has worked once before anybody waits for it.
+        let rehearsal = try await samples(for: Self.rehearsal, name: .heart, speed: 1)
+        guard rehearsal.contains(where: { abs($0) > Self.audible }) else { throw KokoroVoiceError.silence }
     }
 
     func samples(for text: String, name: VoiceName, speed: Double) async throws -> [Float] {
@@ -53,4 +59,4 @@ struct KokoroVoice: SentenceVoice {
     }
 }
 
-enum KokoroVoiceError: Error { case noise }
+enum KokoroVoiceError: Error { case noise, silence }

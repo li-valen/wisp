@@ -34,16 +34,17 @@ struct VoiceSection: View {
         case .preparing:
             Text("Getting the natural voice ready. The first time takes about half a minute.").panelCaption()
         case .unsupported(let reason):
-            Text("\(reason) The macOS voice answers.").panelCaption()
+            Text("\(reason) \(Self.meanwhile)").panelCaption()
         case .failed(let reason):
             HStack(spacing: 10) {
-                Text(reason).panelCaption()
+                Text("\(reason) \(Self.meanwhile)").panelCaption()
                 Spacer(minLength: 0)
                 Button("Try again", action: voice.tryAgain).buttonStyle(PillStyle())
             }
         }
     }
 
+    private static let meanwhile = "The macOS voice answers."
     private static let size = VoiceStore.downloadSize.formatted(.byteCount(style: .file))
 
     private var name: Binding<VoiceName?> {

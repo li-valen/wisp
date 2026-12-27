@@ -29,6 +29,8 @@ final class NaturalVoice: ObservableObject {
         /// Speech is made many times faster than it is spoken. The slowest seen took 2.8 seconds, when Core ML had to load a
         /// part that is hardly ever needed.
         static let making: Duration = .seconds(4)
+        /// The same while nothing is heard. After that the macOS voice is the better choice.
+        static let makingInSilence: Duration = .milliseconds(1500)
         static let failuresInARow = 3
         static let progressStep = 0.01
     }
@@ -41,7 +43,7 @@ final class NaturalVoice: ObservableObject {
     private let parts: VoiceParts
     private let defaults: UserDefaults
     private let output: any SpeechOutput
-    private let makingLimit: Duration
+    private let makingLimit: Duration?
     private var voice: (any SentenceVoice)?
     private var setup: Task<Void, Never>?
     /// The last setup, which may still be coming to its end after it was cancelled.
@@ -58,7 +60,7 @@ final class NaturalVoice: ObservableObject {
         let parts = parts ?? .standard()
         self.parts = parts
         self.defaults = defaults
-        self.makingLimit = makingLimit ?? Limit.making
+        self.makingLimit = makingLimit
         style = VoiceStyle(from: defaults)
         output = parts.makeOutput()
         output.onPlayed = { [weak self] in self?.played($0) }
@@ -100,7 +102,7 @@ final class NaturalVoice: ObservableObject {
     private func prepare(isUserWaiting: Bool) {
         if let problem = parts.problem() { return status = .unsupported(problem) }
         guard parts.loadGuard.allowsLoading else {
-            return status = .failed("Wisp quit twice while it was loading the natural voice, so it uses the macOS voice.")
+            return status = .failed("Wisp quit twice while it was loading the natural voice.")
         }
         status = .preparing
         let earlier = lastSetup
@@ -157,9 +159,15 @@ final class NaturalVoice: ObservableObject {
     /// Whether there is anything left to be heard.
     var isSpeaking: Bool { !waiting.isEmpty || !playing.isEmpty }
 
-    func canSpeak(_ language: Locale) -> Bool {
-        status == .ready && language.language.languageCode == .english
+    /// English only, and no words in letters that it would leave out without a word.
+    func canSpeak(_ text: String, in language: Locale) -> Bool {
+        status == .ready && language.language.languageCode == .english && !text.unicodeScalars.contains { scalar in
+            scalar.properties.isAlphabetic && Self.unknownLetters.contains { $0.contains(scalar.value) }
+        }
     }
+
+    /// From Cyrillic to Georgian, and from Chinese to the end.
+    private static let unknownLetters: [ClosedRange<UInt32>] = [0x0400...0x1CFF, 0x2E80...0x1FFFF, 0x20000...0x3FFFF]
 
     /// Turns the sound on, because an answer is on its way.
     func expectSpeech() {
@@ -190,16 +198,23 @@ final class NaturalVoice: ObservableObject {
         guard maker == nil, let next = waiting.first else { return }
         guard let voice, let name = style.name else { return handBack(waiting) }
         let speed = style.speed
-        watchdog = Task {
-            try await Task.sleep(for: makingLimit)
-            try Task.checkCancellation()
-            makingFailed()
-        }
+        limitMaking()
         maker = Task {
             let made = await Self.make(next.text, with: voice, name: name, speed: speed)
             guard !Task.isCancelled else { return }
             stopMaking()
             finish(next, with: made)
+        }
+    }
+
+    /// Counts from now on, also when the last sentence was heard to its end while the next one is not here.
+    private func limitMaking() {
+        watchdog?.cancel()
+        let limit = makingLimit ?? (playing.isEmpty ? Limit.makingInSilence : Limit.making)
+        watchdog = Task {
+            try await Task.sleep(for: limit)
+            try Task.checkCancellation()
+            makingFailed()
         }
     }
 
@@ -227,7 +242,7 @@ final class NaturalVoice: ObservableObject {
     private func played(_ number: Int) {
         guard playing.contains(where: { $0.number == number }) else { return }  // stopped since
         playing = playing.filter { $0.number != number }
-        if !isSpeaking { onQuiet?() }
+        if !isSpeaking { onQuiet?() } else if playing.isEmpty, maker != nil { limitMaking() }
     }
 
     // MARK: - Failing
@@ -244,7 +259,7 @@ final class NaturalVoice: ObservableObject {
         failures += 1
         if failures >= Limit.failuresInARow {
             voice = nil
-            status = .failed("The natural voice kept failing, so Wisp uses the macOS voice.")
+            status = .failed("The natural voice kept failing.")
         }
         handBack(waiting)
     }
@@ -255,7 +270,7 @@ final class NaturalVoice: ObservableObject {
         playing = []
         output.stop()
         voice = nil
-        status = .failed("The natural voice found no way to play sound, so Wisp uses the macOS voice.")
+        status = .failed("The natural voice found no way to play sound.")
         handBack(unheard)
     }
 

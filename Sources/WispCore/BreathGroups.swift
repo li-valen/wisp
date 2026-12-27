@@ -39,7 +39,8 @@ public enum BreathGroups {
         // The cheapest way to say everything up to each word, and where its last piece starts.
         var best = [(cost: 0, start: 0)]
         for end in 1...words.count {
-            let ways = (0..<end).map { start in
+            let near = (0..<end).reversed().prefix { $0 == end - 1 || ends[end] - ends[$0] - 1 <= longest }
+            let ways = near.map { start in
                 (cost: best[start].cost + cutCost(before: start, in: words)
                     + lengthCost(ends[end] - ends[start] - 1, longest: longest), start: start)
             }
