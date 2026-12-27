@@ -71,9 +71,9 @@ final class Drawings: ObservableObject {
         var underPointer: Set<OpenBoard.ID> = []
         /// More will be added later to what this answer draws, so its boards leave room for that.
         var isGrowing = false
-        /// The boards that were there before a held rung goes on, and where it repeats itself. Empty for an answer from Claude.
+        /// The boards that were there before a held rung goes on, and what it repeats of them.
         var kept: Set<OpenBoard.ID> = []
-        var repeated: RepeatedLines?
+        var repeated = RepeatedLines(isLookedFor: false)
         var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false
     }
 
@@ -167,7 +167,7 @@ final class Drawings: ObservableObject {
         let isGone = open == nil && answer.boardID != nil && answer.boardID != answer.drawnID
         answer = Answer(
             isDrawing: isDrawing, pointer: pointer(), board: open?.board ?? (isGone ? LiveBoard() : answer.board), boardID: open?.id,
-            drawnID: answer.drawnID, before: boards, isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines()
+            drawnID: answer.drawnID, before: boards, isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines(isLookedFor: true)
         )
     }
 
@@ -241,23 +241,18 @@ final class Drawings: ObservableObject {
         if piece == .draw(.clear) { return wipe() }
         let title = piece.newTitle
         if title != nil, answer.closed == .subject { answer.closed = nil }
-        guard answer.closed == nil else { return keepForLater(piece) }
-        if let title, answer.board.isEmpty || answer.board.title != title {
+        guard answer.closed != .subject else { return answer.hasDrawn = true }
+        if let title, answer.closed == nil, answer.board.isEmpty || answer.board.title != title {
             settleBoard()
             // The open one stays. This one goes beside it, or takes the place of the one that has its title.
             let same = boards.last { $0.board.title == title }
-            (answer.board, answer.boardID) = (answer.repeated == nil ? LiveBoard() : same?.board ?? LiveBoard(), same?.id)
+            (answer.board, answer.boardID) = (answer.repeated.isLookedFor ? same?.board ?? LiveBoard() : LiveBoard(), same?.id)
         }
-        if answer.repeated?.contain(piece, on: answer.board) == true { return }
-        answer.board = answer.board.applying(piece)
-        if answer.board.hasContent { show(answer.board, isDone: false) }
-    }
-
-    /// A line for a board that the user closed. One that this answer drew may be asked for again later.
-    private func keepForLater(_ piece: ReplyPiece) {
-        answer.hasDrawn = true
-        guard answer.closed == .own, answer.repeated?.contain(piece, on: answer.board) != true else { return }
-        answer.board = answer.board.applying(piece)
+        let known = answer.board
+        (answer.repeated, answer.board) = answer.repeated.adding(piece, to: known)
+        // One that was closed is still kept up to date, because the user may ask to see more of it.
+        guard answer.closed == nil else { return answer.hasDrawn = true }
+        if answer.board.hasContent, !answer.repeated.isLookedFor || answer.board != known { show(answer.board, isDone: false) }
     }
 
     private func wipe() {

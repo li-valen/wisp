@@ -3,21 +3,25 @@ import WispCanvas
 /// Finds what a later rung repeats of the board that it goes on with. Claude may name that board again and write its first lines
 /// once more. They are there already, so none of them is drawn twice, and the board does not start over.
 struct RepeatedLines {
+    /// False for an answer that comes from Claude now. There, naming a board means to draw it anew.
+    let isLookedFor: Bool
     /// What was repeated until now. Nil until the board is named again, and from the first line on that is new.
-    private var again: LiveBoard?
+    private let again: LiveBoard?
 
-    /// Whether the line is on the board already.
-    mutating func contain(_ piece: ReplyPiece, on board: LiveBoard) -> Bool {
-        if let title = piece.newTitle {
-            let isSame = !board.isEmpty && title == board.title
-            again = isSame ? LiveBoard().applying(piece) : nil
-            return isSame
+    init(isLookedFor: Bool) { self.init(isLookedFor: isLookedFor, again: nil) }
+
+    private init(isLookedFor: Bool, again: LiveBoard?) { (self.isLookedFor, self.again) = (isLookedFor, again) }
+
+    /// The board with the line on it, which is the same board if the line was there already.
+    func adding(_ piece: ReplyPiece, to board: LiveBoard) -> (RepeatedLines, LiveBoard) {
+        // A highlight is no line of the board, and may be somewhere else now.
+        if case .draw(.focus) = piece { return (self, board.applying(piece)) }
+        let isBoard = piece.newTitle.map { !board.isEmpty && $0 == board.title } ?? false
+        let longer = isBoard ? LiveBoard().applying(piece) : again?.applying(piece)
+        guard isLookedFor, let longer, board.starts(with: longer) else {
+            return (RepeatedLines(isLookedFor: isLookedFor), board.applying(piece))
         }
-        // A highlight adds nothing to the board, and may be somewhere else now.
-        if case .draw(.focus) = piece { return false }
-        guard let longer = again?.applying(piece) else { return false }
-        again = board.starts(with: longer) ? longer : nil
-        return again != nil
+        return (RepeatedLines(isLookedFor: true, again: longer), board)
     }
 }
 
