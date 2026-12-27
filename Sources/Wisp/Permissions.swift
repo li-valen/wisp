@@ -44,6 +44,9 @@ final class Permissions: ObservableObject {
     /// What Wisp asks for, in the order the panel shows it.
     var needed: [Kind] { Kind.allCases.filter { $0 != .accessibility || isAccessibilityNeeded } }
     var allGranted: Bool { needed.allSatisfy(isGranted) }
+    /// A task on the Mac came to nothing without Accessibility. With a shortcut that does without it, nobody has asked for it so far.
+    @Published var isWantedForSteps = false
+    var isMissingForSteps: Bool { isWantedForSteps && !isAccessibilityNeeded && !accessibility }
 
     private static let watchSeconds = 120
     private static let screenAskedKey = "permissionAsked.screen"

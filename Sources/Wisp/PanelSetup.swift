@@ -14,6 +14,7 @@ struct PermissionsSection: View {
         VStack(alignment: .leading, spacing: 10) {
             if permissions.allGranted, !isShortcutBroken {
                 MarkRow(text: "Permissions are on")
+                if permissions.isMissingForSteps { row(for: .accessibility) }
             } else {
                 ForEach(permissions.needed, id: \.self, content: row)
             }
@@ -27,7 +28,10 @@ struct PermissionsSection: View {
 
     private func row(for kind: Permissions.Kind) -> some View {
         let needsRepair = kind == .accessibility && permissions.accessibility && isShortcutBroken
-        return PermissionRow(kind: kind, isGranted: permissions.isGranted(kind) && !needsRepair, isNext: next == .allow(kind)) {
+        return PermissionRow(
+            kind: kind, isGranted: permissions.isGranted(kind) && !needsRepair, isNext: next == .allow(kind),
+            isForShortcut: !permissions.isMissingForSteps
+        ) {
             if needsRepair { permissions.openSettings(for: kind) } else { permissions.request(kind) }
         }
     }
@@ -47,6 +51,8 @@ private struct PermissionRow: View {
     let kind: Permissions.Kind
     let isGranted: Bool
     let isNext: Bool
+    /// Whether the shortcut needs it, too.
+    let isForShortcut: Bool
     let onRequest: () -> Void
     @Environment(\.shortcutName) private var shortcutName
 
@@ -55,7 +61,7 @@ private struct PermissionRow: View {
             KindMark(kind: kind).markColumn().accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(kind.title)
-                Text(kind.reason(for: shortcutName)).panelCaption()
+                Text(kind.reason(for: isForShortcut ? shortcutName : nil)).panelCaption()
             }
             Spacer(minLength: 0)
             if isGranted {
@@ -103,12 +109,14 @@ private extension Permissions.Kind {
         }
     }
 
-    func reason(for shortcut: String) -> String {
+    /// - Parameter shortcut: The keys that Wisp cannot notice without it, if there are any.
+    func reason(for shortcut: String?) -> String {
         switch self {
         case .screen: return "To see what you ask about"
         case .microphone: return "To hear you while you hold the shortcut"
         case .speech: return "To turn your question into text"
-        case .accessibility: return "To notice \(shortcut), and to read a proof you select"
+        case .accessibility:
+            return (shortcut.map { "To notice \($0), to click" } ?? "To click") + " and type for you, and to read a proof you select"
         }
     }
 

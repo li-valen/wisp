@@ -32,7 +32,7 @@ final class ShortcutPanelTests: ShortcutAppCase {
         }
         for expected in [
             "Hold Right Option, ask about your screen, then let go.", "Tap Right Option twice to open this panel.",
-            "To notice Right Option, and to read a proof you select",
+            "To notice Right Option, to click and type for you, and to read a proof you select",
             "Wisp did not hear any words. Keep Right Option down while you talk.", "Listening", "Right Option",
             "Hold the keys you want, then let go. Esc cancels.", "Left Option is too busy. Try the right one.",
         ] { XCTAssertTrue(all.contains(expected), expected) }
