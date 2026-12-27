@@ -123,8 +123,8 @@ final class FieldBox: NSView, NSTextFieldDelegate {
     required init?(coder: NSCoder) { fatalError("FieldBox is only made in code") }
 
     func show(_ text: String, look: Look) {
-        // Setting the same text again would move the insertion point and break up what an input method is composing.
-        if field.stringValue != text { field.stringValue = text }
+        // AppKit does not report what an input method is still composing, so until that is done the field knows better.
+        if editor?.hasMarkedText() != true, field.stringValue != text { field.stringValue = text }
         guard look != self.look else { return }
         self.look = look
         field.isEnabled = look.isEnabled
@@ -149,8 +149,10 @@ final class FieldBox: NSView, NSTextFieldDelegate {
         }
     }
 
+    private var editor: NSTextView? { field.currentEditor() as? NSTextView }
+
     private func reportFocus() {
-        let editor = field.currentEditor() as? NSTextView
+        let editor = editor
         editor?.insertionPointColor = NSColor(Theme.coral)
         guard isFocused != (editor != nil) else { return }
         isFocused = editor != nil
