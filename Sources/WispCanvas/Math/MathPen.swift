@@ -8,10 +8,10 @@ struct MathPen {
     private static let line: CGFloat = 1.9
     private static let head: CGFloat = 2.1
     private static let headAngle: CGFloat = 0.47
-    /// From a formula to the ring around it, and to the edge of the highlight behind it.
-    static let ringRoom: CGFloat = 5
-    static let washRoom: CGFloat = 8
     private static let ringWeight: CGFloat = 2.6
+    /// The highlighter was put down a touch off the ring, by a quicker hand.
+    private static let washSlip = CGPoint(x: 2, y: 2.2)
+    private static let washWobble: CGFloat = 1.6
 
     /// Lines thin out more slowly than the drawing shrinks, or a dense one would turn gray.
     private var strength: CGFloat { max(0.72, scale.squareRoot()) }
@@ -33,17 +33,31 @@ struct MathPen {
         }
     }
 
-    /// The coral that the voice carries from one thing to the next: a highlighter behind it, and a ring around it.
-    func highlight(_ id: String, around frame: CGRect, host: InkElement.Key, theme: CanvasTheme) -> (wash: InkElement, ring: InkElement) {
-        func shape(_ room: CGFloat) -> CGPath {
-            let box = frame.insetBy(dx: -room * scale, dy: -room * scale)
-            return NodeShape.rounded(radius: min(box.height / 2, 12 * scale)).path(in: box)
-        }
+    /// How far the ring and the wash reach past the room they are given.
+    static let ringReach = ringWeight / 2 + washSlip.x
+
+    /// The coral that the voice carries from one thing to the next: a highlighter behind it, and a ring around it. `ink` is
+    /// where the formula has ink, and `frame` its place in the layout, which the two move with.
+    func highlight(
+        _ id: String, around ink: CGRect, frame: CGRect, room: CGSize, host: InkElement.Key, theme: CanvasTheme
+    ) -> (wash: InkElement, ring: InkElement) {
+        let box = ink.insetBy(dx: -room.width * scale, dy: -room.height * scale)
+        let corners = NodeShape.rounded(radius: min(box.height / 2, 12 * scale)).path(in: box).corners
         let pen = InkPen(weight: Self.ringWeight * strength, wobble: 0.7 * strength, entry: 0.6, exit: 0.3, taper: 14 * scale)
-        let ring = InkStroke.loop(shape(Self.ringRoom).corners, pen: pen, overshoot: 16 * scale, seed: inkSeed(id))
+        let ring = InkStroke.loop(corners, pen: pen, overshoot: 16 * scale, seed: inkSeed(id))
         return (
-            InkElement(key: .focusWash(id), frame: frame, host: host, parts: [.fill(shape(Self.washRoom), theme.accent.opacity(0.3))]),
+            InkElement(key: .focusWash(id), frame: frame, host: host, parts: [.fill(wash(corners, id), theme.accent.opacity(0.3))]),
             InkElement(key: .focusRing(id), frame: frame, host: host, parts: [.pen(ring, theme.accent)])
         )
+    }
+
+    /// The same shape as the ring with an edge that is a little uneven.
+    private func wash(_ corners: [CGPoint], _ id: String) -> CGPath {
+        let pen = InkPen(weight: 1, wobble: Self.washWobble * strength)
+        let edge = InkStroke.loop(corners, pen: pen, overshoot: 0, drift: 0, seed: inkSeed("wash" + id)).points
+        let path = CGMutablePath()
+        path.addLines(between: edge.map { $0 + Self.washSlip * scale })
+        path.closeSubpath()
+        return path
     }
 }

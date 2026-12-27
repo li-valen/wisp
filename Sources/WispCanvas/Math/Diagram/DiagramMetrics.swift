@@ -24,8 +24,11 @@ enum DiagramMetrics {
     static let tildeHalfHeight: CGFloat = 3.3
     static let tildeGap: CGFloat = 3
 
-    /// From a label to the tip of its arrows. The ring around a focused object fits in between.
-    static let objectRoom: CGFloat = 8
+    /// From an object to the ring around it.
+    static let ringRoom = CGSize(width: 8, height: 6)
+    /// From an object to the tip of its arrows. The ring fits in between with a little air, whether there is one or not, so
+    /// that nothing moves when the voice goes on.
+    static let objectRoom: CGFloat = 13
     /// From an arrow to its own label.
     static let labelGap: CGFloat = 4
     /// From a label to anything else, and what is tried first so that labels do not crowd a crossing.

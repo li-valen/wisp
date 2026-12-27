@@ -36,7 +36,7 @@ public enum LaidOutSheet: Equatable, Sendable {
     /// What VoiceOver says for the whole board, with formulas as they are read.
     var spokenSummary: String {
         switch self {
-        case let .ink(board): return MathText.spoken(board.spokenSummary)
+        case let .ink(board): return MathText.spoken(LabelVoice.unmarked(board.spokenSummary))
         case let .lines(board): return board.spokenSummary
         case let .diagram(board): return board.spokenSummary
         }
@@ -55,7 +55,7 @@ public enum SheetLayout {
         case .ink:
             // The engine draws the title of a math board that has nothing on it yet.
             let ink = board.math.kind == nil ? board.ink : Board(title: board.title)
-            return .ink(BoardLayout.layout(ink, preferring: size, upTo: room))
+            return .ink(BoardLayout.layout(LabelVoice.united(ink), preferring: size, upTo: room))
         case .lines:
             return .lines(roomiest(size, most, isReadable: { $0.em >= MathBoardLayout.readableSize }) { MathBoardLayout.layout(math, in: $0) })
         case .diagram:

@@ -12,36 +12,54 @@ struct LabelText: Sendable {
 
     /// Tried in turn when a label has less room than it needs, before words are left out.
     private static let scales: [CGFloat] = [1, 0.9, 0.8, 0.7]
-    /// The engine's own rule for a lead such as "1843: ".
-    private static let longestLead = 14
 
     private let content: Content
     let size: CGSize
+    /// How tall one line is.
+    let rowHeight: CGFloat
+    /// Half way up the small letters of the first line, from the top. What stands next to a label is centered there.
+    let middle: CGFloat
 
     init(_ words: EngineText) {
-        content = .words(words)
-        size = words.size
+        self.init(.words(words), size: words.size, rowHeight: words.size.height, middle: words.size.height / 2)
+    }
+
+    private init(_ content: Content, size: CGSize, rowHeight: CGFloat, middle: CGFloat) {
+        (self.content, self.size, self.rowHeight, self.middle) = (content, size, rowHeight, middle)
     }
 
     /// A single formula, already typeset.
     init(_ layout: MathLayout, em: CGFloat) {
-        content = .formula(layout, em: em)
-        size = MathDrawing(layout, size: em, color: .black, weight: MathRenderer.displayWeight).size
+        let drawing = MathDrawing(layout, size: em, color: .black, weight: MathRenderer.displayWeight)
+        self.init(.formula(layout, em: em), size: drawing.size, rowHeight: drawing.size.height, middle: drawing.axis)
+    }
+
+    /// LaTeX that cannot be read, as plain text in the letters of the formulas around it, which are `em` points large.
+    init(unreadable latex: String, em: CGFloat, width: CGFloat) {
+        let block = MathText.plain(latex, em: em, width: width)
+        self.init(
+            .mixed(block, scale: 1, isCentered: false), size: block.size, rowHeight: block.rowHeights.last ?? 0,
+            middle: block.baseline - MathRenderer.axis * em
+        )
     }
 
     /// `height` is the room there is when a label is drawn. While it is measured there is no limit, and a wide formula may
     /// make it wider than `width`.
     init(_ text: String, type: InkType, width: CGFloat, height: CGFloat = .infinity, isCentered: Bool? = nil) {
-        guard MathText.hasMath(text) else {
+        let row = LabelVoice.rowHeight(of: type)
+        guard MathText.hasMath(text) || LabelVoice.isMarked(text) else {
             let words = EngineText(text, type: type, width: width, height: height, isCentered: isCentered)
-            (content, size) = (.words(words), words.size)
+            self.init(.words(words), size: words.size, rowHeight: row, middle: LabelVoice.middle(of: type))
             return
         }
         let isCentered = isCentered ?? type.isCentered
         let room = CGSize(width: height.isFinite ? width : .infinity, height: height)
-        let (block, scale) = Self.fitted(text, type, width: width, in: room, isCentered: isCentered)
-        content = .mixed(block, scale: scale, isCentered: isCentered)
-        size = CGSize(width: (block.size.width * scale).rounded(.up), height: block.size.height * scale)
+        let (block, scale) = Self.fitted(LabelVoice.unmarked(text), type, width: width, in: room, isCentered: isCentered)
+        self.init(
+            .mixed(block, scale: scale, isCentered: isCentered),
+            size: CGSize(width: (block.size.width * scale).rounded(.up), height: block.size.height * scale),
+            rowHeight: row * scale, middle: (block.baseline - LabelVoice.halfLetter(of: type)) * scale
+        )
     }
 
     /// Draws in a context whose y axis points down.
@@ -69,7 +87,7 @@ private extension LabelText {
         _ text: String, _ type: InkType, width: CGFloat, in room: CGSize, isCentered: Bool
     ) -> (block: MathTextBlock, scale: CGFloat) {
         func block(_ text: String, _ scale: CGFloat) -> MathTextBlock {
-            MathText.block(paragraphs(of: text, type), width: width / scale, isBalanced: isCentered, mayStretch: !room.height.isFinite)
+            MathText.block(LabelVoice.paragraphs(of: text, type), width: width / scale, isBalanced: isCentered, mayStretch: !room.height.isFinite)
         }
         func fits(_ block: MathTextBlock, _ scale: CGFloat) -> Bool {
             block.size.width * scale <= room.width + 1 && block.size.height * scale <= room.height + 1
@@ -93,20 +111,5 @@ private extension LabelText {
     static func cuts(in text: String) -> [String] {
         let formulas = InlineMath.ranges(in: text)
         return text.indices.filter { index in text[index] == " " && !formulas.contains { $0.contains(index) } }.map { String(text[..<$0]) }
-    }
-
-    /// As in the engine, a short lead with a digit in it stands on its own line in bold.
-    static func paragraphs(of text: String, _ type: InkType) -> [MathText.Paragraph] {
-        guard case .node = type, let colon = text.range(of: ": ") else { return [.init(text, face(type))] }
-        let (lead, rest) = (String(text[..<colon.lowerBound]), String(text[colon.upperBound...]))
-        guard lead.count <= longestLead, lead.contains(where: \.isNumber), !lead.contains("$"), !rest.isEmpty else {
-            return [.init(text, face(type))]
-        }
-        return [.init(lead, MathTypeface(font: type.leadFont)), .init(rest, face(type))]
-    }
-
-    /// The engine's font, in rows as tall as the engine makes them.
-    static func face(_ type: InkType) -> MathTypeface {
-        MathTypeface(font: type.font, rowHeight: InkTextSizes.shared.size(of: "x", in: type, width: .greatestFiniteMagnitude).height)
     }
 }

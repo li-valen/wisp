@@ -27,6 +27,12 @@ public enum MathText {
         return runs(in: text).contains { if case .math = $0 { true } else { false } }
     }
 
+    /// Whether the text is one formula and nothing else.
+    public static func isLoneFormula(_ text: String) -> Bool {
+        let runs = runs(in: text)
+        return if runs.count == 1, case .math = runs[0] { true } else { false }
+    }
+
     /// The text as it is said or shown without math: "$T^2$ is zero" gives "T² is zero".
     public static func spoken(_ text: String) -> String {
         runs(in: text).map { run in

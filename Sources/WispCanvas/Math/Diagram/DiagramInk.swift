@@ -9,7 +9,7 @@ extension LaidOutDiagram: InkSource {
     func elements(_ theme: CanvasTheme) -> [InkElement] {
         let ink = DiagramInk(diagram: self, theme: theme)
         let marks = objects.first { $0.id == focusedID }.map { object in
-            ink.pen.highlight(object.id, around: object.frame, host: .node(object.id), theme: theme)
+            ink.pen.highlight(object.id, around: object.frame, frame: object.frame, room: DiagramMetrics.ringRoom, host: .node(object.id), theme: theme)
         }
         return faces.compactMap(ink.face) + [marks?.wash].compactMap { $0 } + arrows.map(ink.arrow) + objects.map(ink.object)
             + [marks?.ring].compactMap { $0 }
