@@ -10,12 +10,23 @@ import XCTest
 private final class MadeUpApp: ElementListing, @unchecked Sendable {
     private let lock = NSLock()
     private var elements: [ScreenElement]
-    private var known: [ElementID: String] = [:]
+    /// The text beside a control. The reader knows those with the same name by it.
+    private var beside: [ElementID: String]
+    private var known: [ElementID: [String?]] = [:]
     private var count = 0
     private var isBusy = false
     private var onRead: @Sendable () -> Void = {}
 
-    init(_ elements: [ScreenElement]) { self.elements = elements }
+    init(_ elements: [ScreenElement], beside: [ElementID: String] = [:]) {
+        (self.elements, self.beside) = (elements, beside)
+    }
+
+    func say(_ beside: [ElementID: String]) { lock.withLock { self.beside = beside } }
+
+    /// The list, without taking it for what Claude knows.
+    func peek() -> ElementList {
+        lock.withLock { isBusy ? ElementList(app: nil, elements: [], isCut: true) : ElementList(app: nil, elements: elements) }
+    }
 
     var reads: Int { lock.withLock { count } }
     var whileReading: @Sendable () -> Void {
@@ -34,7 +45,7 @@ private final class MadeUpApp: ElementListing, @unchecked Sendable {
         return lock.withLock {
             count += 1
             guard !isBusy else { return ElementList(app: nil, elements: [], isCut: true) }
-            elements.forEach { known[$0.id] = $0.name }
+            elements.forEach { known[$0.id] = [$0.name, beside[$0.id]] }
             return ElementList(app: nil, elements: elements)
         }
     }
@@ -42,7 +53,7 @@ private final class MadeUpApp: ElementListing, @unchecked Sendable {
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {
         try lock.withLock {
             let places = try command.elements.map { id in
-                guard let element = elements.first(where: { $0.id == id }), element.name == known[id] else {
+                guard let element = elements.first(where: { $0.id == id }), known[id] == [element.name, beside[id]] else {
                     throw HandsFailure.gone
                 }
                 return CGPoint(x: element.frame.midX, y: element.frame.midY)
@@ -50,6 +61,16 @@ private final class MadeUpApp: ElementListing, @unchecked Sendable {
             return Aim(point: places.first, end: places.dropFirst().first)
         }
     }
+}
+
+/// The reader with what MERGE.md adds to it.
+private struct PeekingApp: ElementListing, ElementPeeking {
+    let app: MadeUpApp
+
+    func begin() async { await app.begin() }
+    func read() async throws -> ElementList { try await app.read() }
+    func peek() async throws -> ElementList { app.peek() }
+    func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim { try await app.aim(command, on: screens) }
 }
 
 private extension HandCommand {
@@ -66,20 +87,25 @@ private extension HandCommand {
 
 /// Elements go by HANDS.md's reader. These are the cases in which that would hit another row.
 final class ListedElementTests: XCTestCase {
-    private let start = ContinuousClock.now
+    private let clock = VirtualClock()
     private let feed = FakeFeed()
 
-    private func rows(_ entries: [(Int, String)], from top: Double = 0) -> [ScreenElement] {
+    private func rows(_ entries: [(Int, String)], from top: Double = 0, kind: ElementKind = .row) -> [ScreenElement] {
         entries.enumerated().map { index, entry in
             ScreenElement(
-                id: ElementID(entry.0), kind: .row, name: entry.1,
+                id: ElementID(entry.0), kind: kind, name: entry.1,
                 frame: CGRect(x: 60, y: 60 + top + Double(index) * 30, width: 240, height: 30)
             )
         }
     }
 
     private func listing(over app: MadeUpApp) -> TrackedListing {
-        TrackedListing(listing: app, sent: FakeSentPictures([]), frames: feed)
+        TrackedListing(listing: app, sent: FakeSentPictures([]), frames: feed, clock: clock)
+    }
+
+    /// What a window shows of a longer page that is scrolled by so many pixels. 20 of them are one row.
+    private func view(of page: GrayImage, from top: Int) throws -> GrayImage {
+        try XCTUnwrap(page.cropped(to: PixelRect(x: 0, y: top, width: 320, height: 200)))
     }
 
     private func click(_ number: Int) -> HandCommand { .click(.element(ElementID(number))) }
@@ -99,20 +125,40 @@ final class ListedElementTests: XCTestCase {
         }
     }
 
-    func testAnElementWithANameOfItsOwnCostsNothing() async throws {
-        let app = MadeUpApp(rows([(1, "Anna"), (2, "Monday"), (3, "Paul")]))
+    func testAButtonWithANameOfItsOwnCostsNothing() async throws {
+        let app = MadeUpApp(rows([(1, "Anna"), (2, "Send"), (3, "Paul")], kind: .button))
         let listing = listing(over: app)
         _ = try await listing.read()
-        app.show(rows([(2, "Monday"), (3, "Paul")]))
+        app.show(rows([(2, "Send"), (3, "Paul")], kind: .button))
         let aim = try await aim(click(2), listing)
         XCTAssertEqual(aim.point, CGPoint(x: 180, y: 75))
         XCTAssertEqual(app.reads, 1)
     }
 
+    /// The table moves on by one row while Claude writes, and the row of this Monday is used for the next.
+    func testARowWithANameOfItsOwnThatIsUsedAgainIsGone() async throws {
+        let days = [(1, "Monday"), (2, "Tuesday"), (3, "Wednesday"), (4, "Thursday")]
+        for kind in [ElementKind.row, .cell, .link, .item] {
+            for hasPictures in [true, false] {
+                let app = MadeUpApp(rows(days, kind: kind))
+                let listing = listing(over: app)
+                let page = GrayImage.speckled(height: 260, seed: kind == .row ? 1 : 2)
+                if hasPictures { feed.show(try view(of: page, from: 0), at: clock.now) } else { feed.fail(.failed("none")) }
+                _ = try await listing.read()
+                if hasPictures { feed.show(try view(of: page, from: 20), at: clock.now) }
+                app.show(rows(Array(days.dropFirst()) + [days[0]], kind: kind))
+                await assertGone(click(1), listing, "\(kind), pictures: \(hasPictures)")
+                let aim = try await aim(click(3), listing)
+                XCTAssertEqual(aim.point, CGPoint(x: 180, y: 105))
+                feed.fail(nil)
+            }
+        }
+    }
+
     func testARowThatHasNotMovedCostsNothing() async throws {
         let app = MadeUpApp(rows([(1, "Monday"), (2, "Monday")]))
         let listing = listing(over: app)
-        feed.show(.speckled(), at: start)
+        feed.show(.speckled(), at: clock.now)
         _ = try await listing.read()
         _ = try await aim(click(2), listing)
         XCTAssertEqual(app.reads, 1)
@@ -123,10 +169,10 @@ final class ListedElementTests: XCTestCase {
         let app = MadeUpApp(rows(names, from: 60))
         let listing = listing(over: app)
         let page = GrayImage.speckled(height: 260)
-        feed.show(try XCTUnwrap(page.cropped(to: PixelRect(x: 0, y: 0, width: 320, height: 200))), at: start)
+        feed.show(try XCTUnwrap(page.cropped(to: PixelRect(x: 0, y: 0, width: 320, height: 200))), at: clock.now)
         _ = try await listing.read()
         // 60 points are 40 pixels.
-        feed.show(try XCTUnwrap(page.cropped(to: PixelRect(x: 0, y: 40, width: 320, height: 200))), at: start)
+        feed.show(try XCTUnwrap(page.cropped(to: PixelRect(x: 0, y: 40, width: 320, height: 200))), at: clock.now)
         app.show(rows(names))
         let aim = try await aim(click(3), listing)
         XCTAssertEqual(aim.point, CGPoint(x: 180, y: 135))
@@ -164,9 +210,9 @@ final class ListedElementTests: XCTestCase {
         let app = MadeUpApp(rows((1...4).map { ($0, "") }))
         let listing = listing(over: app)
         let page = GrayImage.speckled(height: 260)
-        feed.show(try XCTUnwrap(page.cropped(to: PixelRect(x: 0, y: 0, width: 320, height: 200))), at: start)
+        feed.show(try XCTUnwrap(page.cropped(to: PixelRect(x: 0, y: 0, width: 320, height: 200))), at: clock.now)
         _ = try await listing.read()
-        feed.show(try XCTUnwrap(page.cropped(to: PixelRect(x: 0, y: 40, width: 320, height: 200))), at: start)
+        feed.show(try XCTUnwrap(page.cropped(to: PixelRect(x: 0, y: 40, width: 320, height: 200))), at: clock.now)
         await assertGone(click(4), listing)
     }
 
@@ -174,7 +220,7 @@ final class ListedElementTests: XCTestCase {
     func testAPictureThatLooksTheSameDoesNotContradictTheReader() async throws {
         let app = MadeUpApp(rows((1...3).map { ($0, "Untitled") }))
         let listing = listing(over: app)
-        feed.show(.plain(), at: start)
+        feed.show(.plain(), at: clock.now)
         _ = try await listing.read()
         app.show(rows((1...3).map { ($0, "Untitled") }, from: 60))
         let aim = try await aim(click(1), listing)
@@ -209,14 +255,84 @@ final class ListedElementTests: XCTestCase {
         let app = MadeUpApp(rows([(1, "Monday"), (2, "Monday")]))
         let page = GrayImage.speckled(height: 260)
         let views = try [0, 40].map { try XCTUnwrap(page.cropped(to: PixelRect(x: 0, y: $0, width: 320, height: 200))) }
-        feed.show(views[0], at: start)
-        app.whileReading = { [feed, start] in feed.show(views[1], at: start) }
+        feed.show(views[0], at: clock.now)
+        app.whileReading = { [feed, clock] in feed.show(views[1], at: clock.now) }
         let listing = listing(over: app)
         _ = try await listing.read()
         app.whileReading = {}
-        feed.show(views[0], at: start)
+        feed.show(views[0], at: clock.now)
         _ = try await aim(click(2), listing)
-        XCTAssertEqual(app.reads, 1, "it has not moved, and no picture that counts says otherwise")
+        XCTAssertEqual(app.reads, 2, "no picture says that it has not moved, so the list has to")
+    }
+
+    /// A cursor that blinks while the list is read says nothing about a row on the other side of the screen.
+    func testABlinkFarAwayLeavesThePictureItsWorth() async throws {
+        let app = MadeUpApp(rows([(1, "Monday"), (2, "Monday")]))
+        let page = GrayImage.speckled()
+        let (far, near) = (PixelRect(x: 300, y: 180, width: 2, height: 16), PixelRect(x: 190, y: 110, width: 2, height: 16))
+        for (cursor, reads) in [(far, 1), (near, 3)] {
+            feed.show(page, at: clock.now)
+            app.whileReading = { [feed, clock] in feed.show(page.painting(cursor, shade: 0), at: clock.now) }
+            let listing = listing(over: app)
+            _ = try await listing.read()
+            app.whileReading = {}
+            _ = try await aim(click(2), listing)
+            XCTAssertEqual(app.reads, reads, "\(cursor)")
+        }
+    }
+
+    /// The page writes the next names into the same rows, and a cursor blinked while Claude's list was read.
+    func testTheSamePlaceIsNoProofWithoutAPicture() async throws {
+        let app = MadeUpApp(rows([(1, "Anna"), (2, "Monday"), (3, "Paul"), (4, "Monday"), (5, "Rent")]))
+        let page = GrayImage.speckled()
+        feed.show(page, at: clock.now)
+        app.whileReading = { [feed, clock] in
+            feed.show(page.painting(PixelRect(x: 100, y: 70, width: 2, height: 16), shade: 0), at: clock.now)
+        }
+        let listing = listing(over: app)
+        _ = try await listing.read()
+        app.whileReading = {}
+        app.show(rows([(1, "Zoe"), (2, "Monday"), (3, "Anna"), (4, "Monday"), (5, "Paul")]))
+        await assertGone(click(2), listing)
+    }
+
+    /// The stream has broken down. Its last picture shows the list as Claude saw it, and would match itself.
+    func testAnOldPictureProvesNothing() async throws {
+        let app = MadeUpApp(rows([(1, "Anna"), (2, "Monday"), (3, "Monday"), (4, "Paul")]))
+        let listing = listing(over: app)
+        feed.show(.speckled(), at: clock.now)
+        _ = try await listing.read()
+        app.show(rows([(1, "Zoe"), (2, "Monday"), (3, "Monday"), (4, "Anna")]))
+        await clock.advance(by: .milliseconds(900))
+        await assertGone(click(3), listing)
+    }
+
+    /// The pictures show Claude's row two rows further down, and the app is too busy to list anything.
+    func testPicturesThatShowTheRowElsewhereAreBelievedWhenTheAppIsBusy() async throws {
+        let app = MadeUpApp(rows((1...4).map { ($0, "") }))
+        let page = GrayImage.speckled(height: 260)
+        let listing = listing(over: app)
+        feed.show(try view(of: page, from: 40), at: clock.now)
+        _ = try await listing.read()
+        feed.show(try view(of: page, from: 0), at: clock.now)
+        app.show(rows((1...4).map { ($0, "") }), isBusy: true)
+        await assertGone(click(1), listing)
+    }
+
+    /// Two "Open" buttons beside a video take a second look, and then a "Delete" that the page uses for another message.
+    func testASecondLookDoesNotDisarmTheReader() async throws {
+        for canPeek in [true, false] {
+            let buttons = rows([(1, "Open"), (2, "Open"), (3, "Delete"), (4, "Delete")], kind: .button)
+            let app = MadeUpApp(buttons, beside: [ElementID(3): "Monday", ElementID(4): "Tuesday"])
+            let listing = TrackedListing(
+                listing: canPeek ? PeekingApp(app: app) : app, sent: FakeSentPictures([]), frames: feed, clock: clock
+            )
+            _ = try await listing.read()
+            app.say([ElementID(3): "Tuesday", ElementID(4): "Wednesday"])
+            _ = try await aim(click(1), listing)
+            XCTAssertEqual(app.reads, canPeek ? 1 : 2)
+            await assertGone(click(4), listing, "it stands beside Wednesday now. Peeks: \(canPeek)")
+        }
     }
 
     func testANewTaskForgetsTheOldLists() async throws {

@@ -5,7 +5,7 @@ import WispHandsCore
 import XCTest
 
 final class TrackedListingTests: XCTestCase {
-    private let start = ContinuousClock.now
+    private let clock = VirtualClock()
     private let display = LiveDisplay.madeUp(x: 100, y: 50)
     private let log = CallLog()
 
@@ -16,8 +16,8 @@ final class TrackedListingTests: XCTestCase {
 
     private func listing(sent: [SentPicture], showing gray: GrayImage?) -> TrackedListing {
         let feed = FakeFeed(displays: [display])
-        if let gray { feed.show(gray, on: display, at: start) }
-        return TrackedListing(listing: FakeListing(log: log), sent: FakeSentPictures(sent), frames: feed)
+        if let gray { feed.show(gray, on: display, at: clock.now) }
+        return TrackedListing(listing: FakeListing(log: log), sent: FakeSentPictures(sent), frames: feed, clock: clock)
     }
 
     private func whole(_ gray: GrayImage) -> SentPicture {
@@ -81,11 +81,11 @@ final class TrackedListingTests: XCTestCase {
             (.button, "Restart", before, false),
         ] {
             let feed = FakeFeed(displays: [display])
-            feed.show(before, on: display, at: start)
+            feed.show(before, on: display, at: clock.now)
             let reader = FakeListing(log: log, list: list, context: ActionContext(kind: kind, name: name))
-            let listing = TrackedListing(listing: reader, sent: FakeSentPictures([whole(before)]), frames: feed)
+            let listing = TrackedListing(listing: reader, sent: FakeSentPictures([whole(before)]), frames: feed, clock: clock)
             _ = try await listing.read()
-            feed.show(now, on: display, at: start)
+            feed.show(now, on: display, at: clock.now)
             do {
                 _ = try await listing.aim(click, on: [display.numbered(1)])
                 XCTAssertFalse(isRefused, name)
@@ -94,6 +94,122 @@ final class TrackedListingTests: XCTestCase {
                 XCTAssertTrue(isRefused, name)
             }
         }
+    }
+
+    private func control(_ kind: ElementKind, _ name: String, _ frame: CGRect) -> ScreenElement {
+        ScreenElement(id: ElementID(1), kind: kind, name: name, frame: frame)
+    }
+
+    /// Claude's list, a pixel on one of its controls, and what lies there now.
+    private func assertRefused(
+        _ isRefused: Bool, _ command: HandCommand, was before: GrayImage, _ control: ScreenElement, is now: GrayImage,
+        _ context: ActionContext, _ message: String = "", line: UInt = #line
+    ) async throws {
+        let feed = FakeFeed(displays: [display])
+        feed.show(before, on: display, at: clock.now)
+        let reader = FakeListing(log: log, list: ElementList(app: nil, elements: [control]), context: context)
+        let listing = TrackedListing(listing: reader, sent: FakeSentPictures([whole(before)]), frames: feed, clock: clock)
+        _ = try await listing.read()
+        feed.show(now, on: display, at: clock.now)
+        do {
+            _ = try await listing.aim(command, on: [display.numbered(1)])
+            XCTAssertFalse(isRefused, message, line: line)
+        } catch {
+            XCTAssertEqual(error as? HandsFailure, .gone, message, line: line)
+            XCTAssertTrue(isRefused, message, line: line)
+        }
+    }
+
+    /// Claude clicks an empty spot of a high row, and an empty spot of a dialog's button comes to lie there. White is white.
+    func testAPlainSpotIsNotTakenForTheSameThing() async throws {
+        // 94 pixels high, so it is not looked for as a whole.
+        let row = control(.row, "Order from Anna", CGRect(x: 100, y: 95, width: 480, height: 141))
+        let page = GrayImage.speckled().painting(PixelRect(x: 60, y: 40, width: 200, height: 80), shade: 255)
+        let dialog = GrayImage.speckled(seed: 6).painting(PixelRect(x: 70, y: 50, width: 180, height: 70), shade: 255)
+        let click = HandCommand.click(pixel(150, 80))
+        try await assertRefused(true, click, was: page, row, is: dialog, ActionContext(kind: .button, name: "Delete all"))
+        try await assertRefused(false, click, was: page, row, is: dialog, ActionContext(kind: .row, name: "Order from Anna"))
+        try await assertRefused(
+            false, click, was: page, row, is: page, ActionContext(kind: .button, name: "Delete all"), "the picture shows the row"
+        )
+    }
+
+    /// The spot Claude points at has a picture, and the dialog that comes up has the same one there.
+    func testTheSameLookWithOtherSurroundingsIsNotEnough() async throws {
+        let row = control(.row, "Order from Anna", CGRect(x: 100, y: 95, width: 480, height: 141))
+        let page = GrayImage.speckled()
+        let icon = PixelRect(x: 120, y: 60, width: 60, height: 40)
+        let dialog = GrayImage.speckled(seed: 6).pasting(try XCTUnwrap(page.cropped(to: icon)), x: icon.x, y: icon.y)
+        let click = HandCommand.click(pixel(150, 80))
+        try await assertRefused(true, click, was: page, row, is: dialog, ActionContext(kind: .button, name: "Delete all"))
+        try await assertRefused(false, click, was: page, row, is: dialog, ActionContext(kind: .row, name: "Order from Anna"))
+    }
+
+    /// The first scroll brings another row to the place where the second one scrolls.
+    func testAScrollDoesNotMindWhatLiesThere() async throws {
+        let row = control(.row, "Anna", CGRect(x: 250, y: 170, width: 80, height: 30))
+        let scroll = HandCommand.scroll(.down, at: pixel(120, 90))
+        try await assertRefused(
+            false, scroll, was: .speckled(), row, is: .speckled(seed: 8), ActionContext(kind: .row, name: "Paul")
+        )
+    }
+
+    /// The row "Archive" went away while Claude wrote, and "Trash" moved into its place.
+    func testTheEndOfADragIsCheckedToo() async throws {
+        let archive = control(.row, "Archive", CGRect(x: 160, y: 200, width: 60, height: 30))
+        let trash = ActionContext(kind: .row, name: "Trash")
+        let page = GrayImage.speckled()
+        let other = page.painting(PixelRect(x: 40, y: 100, width: 40, height: 20), shade: 128)
+        let drag = HandCommand.drag(from: pixel(250, 40), to: pixel(60, 110))
+        try await assertRefused(true, drag, was: page, archive, is: other, trash)
+        XCTAssertEqual(log.all.last, "aim \(HandCommand.scroll(.down, at: pixel(60, 110)))", "only looked at")
+        try await assertRefused(false, drag, was: page, archive, is: other, ActionContext(kind: .row, name: "Archive"))
+        try await assertRefused(false, drag, was: page, archive, is: page, trash, "the picture shows that it is there")
+    }
+
+    /// The invoice is archived meanwhile, and the next one moves up.
+    func testTheNextInvoiceIsNotTheSame() async throws {
+        let invoice = control(.row, "Invoice 1041", CGRect(x: 160, y: 170, width: 240, height: 30))
+        let (page, other) = (GrayImage.speckled(), GrayImage.speckled(seed: 6))
+        let click = HandCommand.click(pixel(120, 90))
+        try await assertRefused(true, click, was: page, invoice, is: other, ActionContext(kind: .row, name: "Invoice 1042"))
+        try await assertRefused(false, click, was: page, invoice, is: other, ActionContext(kind: .row, name: "Invoice 1041"))
+    }
+
+    /// The stream broke down, so its last picture shows the button although a dialog lies on it now.
+    func testAnOldPictureDoesNotSayThatNothingHasMoved() async throws {
+        let save = control(.button, "Save", CGRect(x: 250, y: 170, width: 80, height: 30))
+        let feed = FakeFeed(displays: [display])
+        let page = page(scrolledBy: 0)
+        feed.show(page, on: display, at: clock.now)
+        let reader = FakeListing(
+            log: log, list: ElementList(app: nil, elements: [save]), context: ActionContext(kind: .button, name: "Restart")
+        )
+        let listing = TrackedListing(listing: reader, sent: FakeSentPictures([whole(page)]), frames: feed, clock: clock)
+        _ = try await listing.read()
+        let click = HandCommand.click(pixel(120, 90))
+        await clock.advance(by: WatchTiming.present)
+        _ = try await listing.aim(click, on: [display.numbered(1)])
+        await clock.advance(by: .milliseconds(900))
+        do {
+            _ = try await listing.aim(click, on: [display.numbered(1)])
+            XCTFail("nobody knows what is there, but the reader does")
+        } catch {
+            XCTAssertEqual(error as? HandsFailure, .gone)
+        }
+    }
+
+    /// The hands were shown another display under this number. Passed on, the pixel would be one of that.
+    func testAPixelWhoseDisplayTheHandsDoNotHaveIsNotClicked() async throws {
+        let listing = listing(sent: [whole(page(scrolledBy: 0))], showing: page(scrolledBy: 0))
+        do {
+            let other = LiveDisplay.madeUp(id: 7, x: 800)
+            _ = try await listing.aim(.click(pixel(120, 90)), on: [other.numbered(1), other.numbered(2)])
+            XCTFail("that is another display")
+        } catch {
+            XCTAssertEqual(error as? HandsFailure, .gone)
+        }
+        XCTAssertEqual(log.all, [])
     }
 
     func testAPixelOfAPartIsAlwaysRewritten() async throws {
@@ -150,7 +266,7 @@ final class TrackedListingTests: XCTestCase {
         let wider = LiveDisplay(id: display.id, pixelWidth: 400, pixelHeight: 200, frame: display.frame)
         for now in [[other], [.madeUp(x: 160, y: 50)], [other, wider]] {
             let feed = FakeFeed(displays: now)
-            let listing = TrackedListing(listing: FakeListing(log: log), sent: FakeSentPictures(sent), frames: feed)
+            let listing = TrackedListing(listing: FakeListing(log: log), sent: FakeSentPictures(sent), frames: feed, clock: clock)
             for screen in [1, 3] {
                 do {
                     _ = try await listing.aim(.click(pixel(80, 50, screen)), on: [display.numbered(1)])

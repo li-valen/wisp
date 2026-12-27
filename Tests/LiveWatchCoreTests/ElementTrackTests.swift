@@ -136,62 +136,95 @@ final class ElementTrackTests: XCTestCase {
         XCTAssertEqual(find(2, from: before, in: after), .ambiguous)
     }
 
-    // MARK: - What Claude was told
+    // MARK: - Used again
 
-    /// A look of its own that ends after Claude got a new list is the older one.
-    func testAnOldLookDoesNotOverruleANewList() async throws {
-        let told = ToldElements()
-        let list = { (name: String) in
-            ElementList(app: nil, elements: self.rows([(1, "Monday"), (2, "Monday"), (3, name)]))
+    /// The same list, scrolled up by so many rows. Those that go out at the top are used for the ones that come in.
+    private func scrolled(_ names: [String], by count: Int) -> (before: [ScreenElement], after: [ScreenElement]) {
+        let before = names.enumerated().map { ($0.offset + 1, $0.element) }
+        return (rows(before), rows(Array(before.dropFirst(count)) + before.prefix(count)))
+    }
+
+    func testSeveralRowsThatWereUsedAgainTogetherAreNotTrusted() throws {
+        for (length, count) in [(10, 1), (10, 2), (12, 3), (20, 5)] {
+            let (before, after) = scrolled(Array(repeating: "Untitled", count: length), by: count)
+            for number in 1...count {
+                XCTAssertEqual(find(number, from: before, in: after), .ambiguous, "\(number) of \(length), \(count) used again")
+            }
+            for number in (count + 1)...length {
+                XCTAssertEqual(find(number, from: before, in: after), try found(number, in: after))
+            }
         }
-        await told.note(list("Anna"))
-        let (old, new) = (list("Anna"), list("Berlin"))
-        _ = try await told.stillMeans(ElementID(1), at: .zero, frames: NoFrames()) {
-            await told.note(new)
-            return old
+        // Four of six went up and two down. Or was it the other way round? With equal names nobody can tell.
+        for count in [2, 3, 4] {
+            let (before, after) = scrolled(Array(repeating: "Untitled", count: 6), by: count)
+            for number in 1...count { XCTAssertEqual(find(number, from: before, in: after), .ambiguous, "\(number), \(count)") }
         }
-        let wasRenamed = await told.wasRenamed(ElementID(3))
-        XCTAssertFalse(wasRenamed)
-        _ = try await told.stillMeans(ElementID(1), at: .zero, frames: NoFrames()) { old }
-        let isRenamed = await told.wasRenamed(ElementID(3))
-        XCTAssertTrue(isRenamed)
     }
 
-    /// A head start reads lists that Claude may never get, also for the next question while this one still acts.
-    func testOnlyAListThatClaudeGotCounts() async throws {
-        let told = ToldElements()
-        let list = { (name: String) in ElementList(app: nil, elements: self.rows([(1, name), (2, "Monday"), (3, "Monday")])) }
-        let see = { (list: ElementList) in
-            _ = try await told.stillMeans(ElementID(2), at: .zero, frames: NoFrames()) { list }
+    /// The next Monday and Tuesday stand beside each other as the last ones did.
+    func testRowsUsedAgainTogetherDoNotVouchForEachOther() throws {
+        let (before, after) = scrolled(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], by: 2)
+        for number in [1, 2] { XCTAssertEqual(find(number, from: before, in: after), .ambiguous) }
+        let (old, new) = scrolled(["Reply", "Open", "Print", "Reply", "Open", "Print"], by: 2)
+        for number in [1, 2] { XCTAssertEqual(find(number, from: old, in: new), .ambiguous) }
+    }
+
+    func testANameOfItsOwnIsNoProofWhenItsRowWasUsedAgain() throws {
+        let (before, after) = scrolled(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], by: 1)
+        XCTAssertEqual(find(1, from: before, in: after), .ambiguous)
+        for number in 2...5 { XCTAssertEqual(find(number, from: before, in: after), try found(number, in: after)) }
+        // A new mail comes in below two that are pinned, and gets the row that is pushed out at the bottom.
+        let mail = rows([(1, "Pinned"), (2, "Bank"), (3, "Anna"), (4, "Paul"), (5, "Rent"), (6, "Amazon")])
+        let newer = rows([(1, "Pinned"), (2, "Bank"), (6, "Amazon"), (3, "Anna"), (4, "Paul"), (5, "Rent")])
+        XCTAssertEqual(find(6, from: mail, in: newer), .ambiguous)
+        for number in 1...5 { XCTAssertEqual(find(number, from: mail, in: newer), try found(number, in: newer)) }
+    }
+
+    /// The rows stay where they are, and the page writes the next names into them.
+    func testOtherNamesInTheSameRowsNeedMoreThanOneNeighbour() {
+        let one = rows([(1, "Anna"), (2, "Monday"), (3, "Paul"), (4, "Monday"), (5, "Rent")])
+        let two = rows([(1, "Zoe"), (2, "Monday"), (3, "Anna"), (4, "Monday"), (5, "Paul")])
+        XCTAssertEqual(find(2, from: one, in: two), .ambiguous)
+        // Here another Monday stands above it now as then.
+        let before = rows([(1, "Anna"), (2, "Monday"), (3, "Monday"), (4, "Paul"), (5, "Rent")])
+        let after = rows([(1, "Zoe"), (2, "Monday"), (3, "Monday"), (4, "Anna"), (5, "Monday")])
+        XCTAssertEqual(find(3, from: before, in: after), .ambiguous)
+        // What stands still around the list says nothing about the rows.
+        let tools = (20...22).map { element($0, .button, "Tool \($0)", x: Double($0 - 20) * 60, y: -200, width: 40) }
+        let folders = (30...34).map { element($0, .row, "Folder \($0)", x: -900, y: Double($0 - 30) * 20) }
+        XCTAssertEqual(find(3, from: before + tools + folders, in: after + tools + folders), .ambiguous)
+    }
+
+    // MARK: - Not held against them
+
+    func testWhatOnlyMadeRoomIsStillTrusted() throws {
+        let before = rows((1...6).map { ($0, "Untitled") })
+        for place in 1...5 {
+            let new = [(9, "Untitled")]
+            let entries = (1...6).map { ($0, "Untitled") }
+            let after = rows(Array(entries.prefix(place)) + new + entries.dropFirst(place))
+            for number in 1...6 {
+                XCTAssertEqual(find(number, from: before, in: after), try found(number, in: after), "\(number), new at \(place)")
+            }
         }
-        await told.note(list("Anna"))
-        await told.keep(list("Berlin"), looks: [], isNew: false)
-        try await see(list("Berlin"))
-        let before = await told.wasRenamed(ElementID(1))
-        XCTAssertTrue(before, "Claude still thinks it is Anna")
-        await told.note(list("Berlin"))
-        try await see(list("Berlin"))
-        let after = await told.wasRenamed(ElementID(1))
-        XCTAssertFalse(after)
-        // In a new task the numbers start again.
-        let next = ElementList(app: nil, elements: rows([(2, "Rent"), (3, "Monday"), (4, "Monday")]))
-        await told.keep(next, looks: [], isNew: true)
-        await told.note(next)
-        _ = try await told.stillMeans(ElementID(3), at: .zero, frames: NoFrames()) { self.list(of: "Zoo") }
-        let old = await told.wasRenamed(ElementID(1))
-        XCTAssertFalse(old, "number 1 belonged to the last task")
+        // A banner makes room at the top and a picture further down, so the two halves went down by different ways.
+        let links = { (first: Double, second: Double) in
+            (1...10).map { self.element($0, .link, "", y: Double($0) * 20 + ($0 < 8 ? first : second), width: 90) }
+        }
+        XCTAssertEqual(find(9, from: links(0, 0), in: links(10, 90)), try found(9, in: links(10, 90)))
     }
 
-    private func list(of name: String) -> ElementList {
-        ElementList(app: nil, elements: rows([(1, name), (2, "Rent"), (3, "Monday"), (4, "Monday")]))
+    func testAListThatIsSortedAnewKeepsNamesOfTheirOwn() throws {
+        let before = rows([(1, "Anna"), (2, "Monday"), (3, "Paul"), (4, "Rent"), (5, "Berlin"), (6, "Zoo")])
+        let after = rows([(6, "Zoo"), (4, "Rent"), (3, "Paul"), (2, "Monday"), (5, "Berlin"), (1, "Anna")])
+        XCTAssertEqual(find(2, from: before, in: after), try found(2, in: after))
     }
-}
 
-private struct NoFrames: LiveFrames {
-    var displays: [LiveDisplay] { [] }
-    func newest(of display: CGDirectDisplayID) -> LiveFrame? { nil }
-    func frame(of display: CGDirectDisplayID, seenAfter moment: ContinuousClock.Instant) async throws -> LiveFrame {
-        throw LiveFeedError.off
+    /// A row at the edge of the list is cut, so its middle is not where it was.
+    func testARowThatIsCutIsKnownByItsOtherEdge() throws {
+        let before = rows([(1, "Anna"), (2, "Monday"), (3, "Monday"), (4, "Paul"), (5, "Rent")])
+        let cut = ScreenElement(id: ElementID(1), kind: .row, name: "Anna", frame: CGRect(x: 100, y: 200, width: 300, height: 8))
+        let after = [cut] + rows([(9, "Monday"), (3, "Monday"), (4, "Paul"), (5, "Rent")], from: 8)
+        XCTAssertEqual(find(2, from: before, in: after), try found(9, in: after))
     }
-    func arrivals(of display: CGDirectDisplayID) -> AsyncStream<LiveFrame> { AsyncStream { $0.finish() } }
 }

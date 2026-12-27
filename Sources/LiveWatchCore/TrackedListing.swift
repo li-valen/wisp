@@ -6,24 +6,25 @@ import WispHandsCore
 /// A pixel belongs to the picture Claude has. It is moved along with what it shows there, or left alone if that cannot be
 /// found: a canvas or a game looks different and still has to be clicked. It is refused in two cases: the whole display is gone
 /// or lies elsewhere now, or it was on a control of the list and another one is in its place, such as a button of a dialog that
-/// has come up. An element goes by its number, which the listing looks up itself. Here it is only refused if the app has given
-/// the number to another thing with the same name since.
+/// has come up. That goes for both ends of a drag. An element goes by its number, which the listing looks up itself. Here it is
+/// only refused if the app has given the number to another thing with the same name since.
 public struct TrackedListing: ElementListing {
     /// How much around a pixel has to look the same, in pixels of the picture. About a short word or a small button.
     private static let patch = (width: 48, height: 24)
-    /// A control of the list is looked for as a whole, because its middle is often plain. Not one larger than this, such as a
-    /// wide row with a picture: something in it may well have changed.
-    private static let largestControl = (width: 800, height: 80)
 
     let listing: any ElementListing
     let told = ToldElements()
     private let sent: any SentPictures
     private let frames: any LiveFrames
+    private let present: PresentFrames
 
-    public init(listing: any ElementListing, sent: any SentPictures, frames: any LiveFrames) {
+    public init(
+        listing: any ElementListing, sent: any SentPictures, frames: any LiveFrames, clock: any WatchClock = SystemWatchClock()
+    ) {
         self.listing = listing
         self.sent = sent
         self.frames = frames
+        present = PresentFrames(frames, clock: clock)
     }
 
     public func begin() async {
@@ -45,12 +46,22 @@ public struct TrackedListing: ElementListing {
 
     /// Reads a list, and keeps how the screen looked for when Claude gets it. `isNew`: for a task that has yet to begin.
     func looking(isNew: Bool = false, _ read: () async throws -> ElementList) async throws -> ElementList {
-        let before = looks()
+        let begin = present.now
+        let before = present.glances(since: begin)
         let list = try await read()
-        // If the screen changed meanwhile, no picture is sure to show what was read.
-        let after = looks().filter { look in before.contains { $0.display == look.display && $0.serial == look.serial } }
-        await told.keep(list, looks: after, isNew: isNew)
+        let looks = present.glances(since: begin).compactMap { after in
+            before.first { $0.display.id == after.display.id }.flatMap { ScreenGlance(from: $0, to: after) }
+        }
+        await told.keep(list, looks: looks, isNew: isNew)
         return list
+    }
+
+    /// The list as it is now, which Claude does not get.
+    private func secondLook() async throws -> ToldElements.SecondLook {
+        guard let listing = listing as? any ElementPeeking else {
+            return ToldElements.SecondLook(list: try await listing.read(), isLearnt: true)
+        }
+        return ToldElements.SecondLook(list: try await listing.peek(), isLearnt: false)
     }
 
     public func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {
@@ -61,34 +72,28 @@ public struct TrackedListing: ElementListing {
             followed.append(try await follow(target, on: screens))
         }
         let aim = try await listing.aim(command.aimed(at: followed.map(\.target)), on: screens)
-        // What is under the other end of a drag, the listing does not say.
-        if let place = followed.first?.lost, await told.isReplaced(at: place, by: aim.context) { throw HandsFailure.gone }
+        // A scroll is for what lies around the place, and the one before it may well have brought another row there.
+        if case .scroll = command { return aim }
+        for (index, one) in followed.enumerated() {
+            guard let place = one.doubt, await told.control(at: place) != nil else { continue }
+            // What is under the other end of a drag, the listing does not say. Nothing is asked for a scroll besides that.
+            let there = index == 0 ? aim : try await listing.aim(.scroll(.down, at: one.target), on: screens)
+            if await told.isReplaced(at: place, by: there.context) { throw HandsFailure.gone }
+        }
         for (target, point) in zip(targets, [aim.point, aim.end]) {
             guard case let .element(id) = target, let point else { continue }
-            let isSame = try await told.stillMeans(id, at: point, frames: frames) { [listing] in try await listing.read() }
+            let isSame = try await told.stillMeans(id, at: point, now: present) { try await secondLook() }
             guard isSame else { throw HandsFailure.gone }
         }
         return aim
-    }
-
-    private func looks() -> [ScreenGlance] {
-        frames.displays.compactMap { frames.newest(of: $0.id) }.map(ScreenGlance.init)
     }
 
     // MARK: - Pixels
 
     private struct Followed {
         let target: HandTarget
-        /// Where on the desktop the thing was, if it is not there any more and was not found.
-        var lost: CGPoint?
-    }
-
-    private enum Sight {
-        /// There are no pictures to look at.
-        case unknown
-        case unmoved, lost
-        /// On the desktop.
-        case moved(CGPoint)
+        /// Where on the desktop Claude saw it, if no picture shows for sure that this is what the target means now.
+        var doubt: CGPoint?
     }
 
     private func follow(_ target: HandTarget, on screens: [ScreenFrame]) async throws -> Followed {
@@ -98,40 +103,45 @@ public struct TrackedListing: ElementListing {
         // off, nothing is known about that.
         let displays = frames.displays
         guard displays.isEmpty || displays.contains(where: picture.isStillInPlace) else { throw HandsFailure.gone }
-        let sight = sight(of: patch(around: pixel, of: await told.control(at: named), in: picture), pixel, in: picture)
-        let (now, lost): (CGPoint, CGPoint?) = switch sight {
-        case .unknown, .unmoved: (named, nil)
-        case .lost: (named, named)
-        case let .moved(place): (place, nil)
-        }
+        let patch = patch(around: pixel, of: await told.control(at: named), in: picture)
+        let place = try await place(of: patch, in: picture)
+        let now = place.flatMap { point(of: pixel, in: picture, moved: $0.move) } ?? named
+        let doubt = place?.isSure == true ? nil : named
         // Only the listing's own screens mean something to it, and a part of a screen is none of them.
-        if now == named, screens.contains(picture.screen) { return Followed(target: target, lost: lost) }
-        guard let new = screens.lazy.compactMap({ $0.pixel(of: now) }).first else { return Followed(target: target) }
-        return Followed(target: .pixel(new), lost: lost)
+        if now == named, screens.contains(picture.screen) { return Followed(target: target, doubt: doubt) }
+        // If it is on none of them, its number means another display to the listing.
+        guard let new = screens.lazy.compactMap({ $0.pixel(of: now) }).first else { throw HandsFailure.gone }
+        return Followed(target: .pixel(new), doubt: doubt)
     }
 
-    /// What to look for, in pixels of the picture. `control` is what the list says is there.
+    /// What to look for, in pixels of the picture. `control` is what the list says is there, and is looked for as a whole,
+    /// because its middle is often plain. Not a very large one, such as a wide row with a picture: something in it may well have
+    /// changed.
     private func patch(around pixel: PicturePixel, of control: ScreenElement?, in picture: SentPicture) -> PixelRect {
         let (x, y) = (Int(pixel.x.rounded(.down)), Int(pixel.y.rounded(.down)))
         let usual = PixelRect(
             x: x - Self.patch.width / 2, y: y - Self.patch.height / 2, width: Self.patch.width, height: Self.patch.height
         )
         guard let control, let display = frames.displays.first(where: { $0.id == picture.display }),
-              let place = display.pixels(of: control.frame), place.width <= Self.largestControl.width,
-              place.height <= Self.largestControl.height, place.area > usual.area else { return usual }
+              let place = display.pixels(of: control.frame), place.width <= WatchLimits.control.width,
+              place.height <= WatchLimits.control.height, place.area > usual.area else { return usual }
         return PixelRect(x: place.x - picture.part.x, y: place.y - picture.part.y, width: place.width, height: place.height)
     }
 
-    /// What has become of that patch, and so of the pixel in it.
-    private func sight(of patch: PixelRect, _ pixel: PicturePixel, in picture: SentPicture) -> Sight {
-        guard let now = frames.newest(of: picture.display) else { return .unknown }
+    /// What has become of that patch. Nil when nobody knows.
+    private func place(of patch: PixelRect, in picture: SentPicture) async throws -> PatchPlace? {
+        guard let display = frames.displays.first(where: { $0.id == picture.display }),
+              let now = try await present.frame(of: display) else { return nil }
         let corner = PatchMove(right: picture.part.x, down: picture.part.y)
-        guard let search = PatchSearch(for: patch, of: picture.gray, at: corner),
-              case let .found(right, down) = search.place(in: now.gray) else { return .lost }
-        if (right, down) == (0, 0) { return .unmoved }
-        let (x, y) = (Int(pixel.x.rounded(.down)) + corner.right + right, Int(pixel.y.rounded(.down)) + corner.down + down)
-        let area = now.display.place(of: PixelRect(x: x, y: y, width: 1, height: 1))
-        return .moved(CGPoint(x: area.midX, y: area.midY))
+        return PatchSearch(for: patch, of: picture.gray, at: corner)?.find(in: now.gray)
+    }
+
+    /// Where on the desktop the pixel is now. Nil if it has not moved.
+    private func point(of pixel: PicturePixel, in picture: SentPicture, moved move: PatchMove) -> CGPoint? {
+        guard move != .still, let display = frames.displays.first(where: { $0.id == picture.display }) else { return nil }
+        let (x, y) = (Int(pixel.x.rounded(.down)) + picture.part.x, Int(pixel.y.rounded(.down)) + picture.part.y)
+        let area = display.place(of: PixelRect(x: x + move.right, y: y + move.down, width: 1, height: 1))
+        return CGPoint(x: area.midX, y: area.midY)
     }
 }
 

@@ -27,7 +27,7 @@ public final class LiveParts {
             frames: feed, comparing: comparing, memory: .forgotten, oldest: oldest, clock: clock,
             cursors: { await changes.cursors(on: $0) }, pointer: pointer
         )
-        let listing = TrackedListing(listing: tools.listing, sent: gate, frames: feed)
+        let listing = TrackedListing(listing: tools.listing, sent: gate, frames: feed, clock: clock)
         let settler = LiveSettler(events: tools.settling, changes: changes, clock: clock)
         (self.feed, self.changes, self.gate, self.listing) = (feed, changes, gate, listing)
         self.tools = HandsTools(
