@@ -5,6 +5,9 @@ import XCTest
 final class MathRendererTests: XCTestCase {
     private let ink = MathTint(0x2A1A2E)
 
+    /// `FUZZ=50 swift test --filter MathRendererTests` tries fifty times as many random formulas.
+    private let rounds = Int(ProcessInfo.processInfo.environment["FUZZ"] ?? "") ?? 1
+
     override func setUp() async throws { await MathRenderer.warmUp() }
 
     // MARK: Coverage
@@ -166,9 +169,9 @@ final class MathRendererTests: XCTestCase {
         ]
         var random = SplitMix(state: 55)
         var set = 0
-        for _ in 0..<4_000 {
+        for index in 0..<4_000 * rounds {
             let line = (0..<Int.random(in: 1...14, using: &random)).map { _ in words.randomElement(using: &random)! }.joined()
-            if !MathRenderer.drawing(line, size: 20, color: ink).isPlain { set += 1 }
+            if !MathRenderer.drawing(line, size: 20, color: ink, isDisplay: index % 2 == 0).isPlain { set += 1 }
         }
         XCTAssertGreaterThan(set, 400, "too few lines got as far as the typesetter to mean anything")
     }
@@ -196,11 +199,35 @@ final class MathRendererTests: XCTestCase {
             default: return part() + part()
             }
         }
-        for _ in 0..<1_500 {
+        for index in 0..<1_500 * rounds {
             let line = make(5)
-            let drawing = MathRenderer.drawing(line, size: 20, color: ink)
+            let drawing = MathRenderer.drawing(line, size: 20, color: ink, isDisplay: index % 2 == 0)
             XCTAssertTrue(drawing.size.width.isFinite && drawing.size.height.isFinite && drawing.size.height < 20_000, line)
+            _ = Pixels(60, 60) { drawing.draw(in: $0, at: .zero) }
         }
+    }
+
+    // MARK: Before the font is there
+
+    /// The main thread must not wait for the font. Other threads may.
+    @MainActor
+    func testAColdStartNeverWaitsOnTheMainThread() async {
+        let engine = MathEngine()
+        let early = engine.formula(#"\ker T = 0"#, isDisplay: true)
+        XCTAssertTrue(early.isPlain && early.isProvisional)
+        XCTAssertFalse(engine.isWarm)
+        await engine.warmUp()
+        let real = engine.formula(#"\ker T = 0"#, isDisplay: true)
+        XCTAssertFalse(real.isPlain || real.isProvisional, "the plain text was not kept")
+        let elsewhere = MathEngine()
+        let set = await Task.detached { elsewhere.formula("x", isDisplay: true).isPlain }.value
+        XCTAssertFalse(set)
+    }
+
+    /// SwiftMath would stop the app.
+    func testMissingFontsAreNoticed() {
+        XCTAssertTrue(MathResources.isAvailable)
+        XCTAssertFalse(MathResources.isAvailable(in: [nil, URL(fileURLWithPath: "/nowhere"), FileManager.default.temporaryDirectory]))
     }
 
     // MARK: Speed and threads
@@ -217,6 +244,24 @@ final class MathRendererTests: XCTestCase {
         #endif
         let cached = clock.measure { for _ in 0..<1_000 { _ = MathRenderer.drawing("T v = 0", size: 30, color: ink) } }
         XCTAssertLessThan(cached, .milliseconds(100))
+    }
+
+    /// Lines at the limits of the parser. Nothing may take long, since others wait for the typesetter meanwhile.
+    func testTheWorstLineIsBounded() {
+        func nested(_ open: String, _ close: String, _ depth: Int) -> String {
+            String(repeating: open, count: depth) + "x" + String(repeating: close, count: depth)
+        }
+        let matrix = #"\begin{pmatrix}"# + Array(repeating: Array(repeating: "a", count: 20).joined(separator: "&"), count: 20).joined(separator: #"\\"#) + #"\end{pmatrix}"#
+        let pairs = [
+            (#"\hat{"#, "}"), (#"\left("#, #"\right)"#), (#"\left\langle"#, #"\right\rangle"#), (#"\frac{1}{"#, "}"), (#"\sqrt["#, "]{y}"), (#"\underbrace{"#, "}"), ("x^{", "}"),
+            (#"\begin{array}{c|c}a&"#, #"\end{array}"#), (#"\phantom{"#, "}"), (#"\overset{a}{"#, "}"), (#"\begin{cases}a\\"#, #"\end{cases}"#),
+        ]
+        let lines = [matrix, String(repeating: #"\sum_{i}^{n} "#, count: 300), String(repeating: "x^{y_z}", count: 500)]
+            + pairs.flatMap { pair in [8, 14, 19, 29, 58].map { nested(pair.0, pair.1, $0) } }
+        for line in lines {
+            let time = ContinuousClock().measure { _ = MathRenderer.drawing(line, size: 20, color: ink) }
+            XCTAssertLessThan(time, .milliseconds(400), "\(line.prefix(60)) of \(line.count)")
+        }
     }
 
     func testAnyThreadMayAskAndDraw() async {
