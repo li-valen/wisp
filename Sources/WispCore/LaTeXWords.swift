@@ -6,8 +6,8 @@ public enum LaTeXWish: Equatable, Sendable {
     case screen
 }
 
-/// Tells a request for LaTeX from every other question. Nothing but these words lets Wisp write to the clipboard, so a sentence
-/// that is only about LaTeX does not count. The words are English, like those of `BoardQuestion`.
+/// Tells a request for LaTeX from every other question. Nothing in an answer or on a screen can make Wisp write to the clipboard,
+/// only these words can, so a sentence that is merely about LaTeX does not count. They are English, like those of `BoardQuestion`.
 public enum LaTeXWords {
     /// More words than this ask for more than a copy.
     private static let longest = 20
