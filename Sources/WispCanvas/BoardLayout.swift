@@ -57,7 +57,9 @@ public enum BoardLayout {
 private extension BoardLayout {
     /// A ring, or a flow with a line back to its start when a ring of so many nodes would be too small to read.
     static func cycleDrawing(of board: Board, area: CGSize, measure: Measure) -> Drawing {
-        let ring = readable(in: area) { ringDrawing(of: board, area: area, isCompact: $0, measure: measure) }
+        var ring = ringDrawing(of: board, area: area, isCompact: false, measure: measure)
+        let isClose = fit(ring, in: area) > readableScale * 0.7
+        if isClose { ring = readable(in: area) { $0 ? ringDrawing(of: board, area: area, isCompact: true, measure: measure) : ring } }
         guard fit(ring, in: area) < readableScale else { return ring }
         let flow = layeredDrawing(of: board, isTree: false, area: area, measure: measure)
         return fit(flow, in: area) > fit(ring, in: area) ? flow : ring

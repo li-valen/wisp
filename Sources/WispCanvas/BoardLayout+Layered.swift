@@ -23,7 +23,7 @@ extension BoardLayout {
                 flow(of: $0, order: $1.order, axis: axis).flow
             }
             let next = scaled(drawing(of: flows, axis: axis, area: area), in: area)
-            if next.scale > best.scale * (axis == turned ? turnGain : 1) { best = next }
+            if next.scale >= readableScale || next.scale > best.scale * (axis == turned ? turnGain : 1) { best = next }
         }
         return best.drawing.inOrder(of: board)
     }

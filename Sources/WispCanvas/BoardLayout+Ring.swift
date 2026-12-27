@@ -51,8 +51,7 @@ private struct Ring {
     private let placed: [LaidOutBoard.Node]
     /// The place of each node on the ring, counted from the first.
     private let slots: [Int]
-    /// The line from the node in each slot to the one in the next.
-    private let sweeps: [EdgeCurve]
+    private let order: [Int]
 
     init(nodes: [SizedNode], order: [Int], links: [FlowLink], radii: CGSize) {
         let slots = order.enumerated().reduce(into: [Int](repeating: 0, count: nodes.count)) { $0[$1.element] = $1.offset }
@@ -61,9 +60,8 @@ private struct Ring {
         self.links = links
         self.radii = radii
         self.slots = slots
-        let placed = nodes.indices.map { nodes[$0].placed(at: RingPath.point(at: Self.angle(slots[$0], of: nodes.count), on: ring)) }
-        self.placed = placed
-        sweeps = RingSweep.around(order.map { placed[$0] })
+        self.order = order
+        placed = nodes.indices.map { nodes[$0].placed(at: RingPath.point(at: Self.angle(slots[$0], of: nodes.count), on: ring)) }
     }
 
     /// Two nodes sit side by side, and more start at the top.
@@ -74,10 +72,12 @@ private struct Ring {
     /// Nil when strict and something touches.
     func drawing(isStrict: Bool) -> Drawing? {
         if isStrict, hasCrowdedNodes { return nil }
+        // From the node in each slot to the one in the next.
+        let sweeps = RingSweep.around(order.map { placed[$0] })
         let pairs = Set(links.map { [$0.from, $0.to] })
         var curves: [EdgeCurve] = []
         for link in links {
-            guard let curve = curve(of: link, hasTwin: pairs.contains([link.to, link.from])) else {
+            guard let curve = curve(of: link, sweeps: sweeps, hasTwin: pairs.contains([link.to, link.from])) else {
                 if isStrict { return nil }
                 curves.append(EdgeCurve(start: placed[link.from].frame.center, segments: []))
                 continue
@@ -120,7 +120,7 @@ private struct Ring {
 private extension Ring {
     /// Neighbors are joined along the ring and others by a chord that bends toward the middle.
     /// When two neighbors point at each other, the line that runs backward takes the chord.
-    func curve(of link: FlowLink, hasTwin: Bool) -> EdgeCurve? {
+    func curve(of link: FlowLink, sweeps: [EdgeCurve], hasTwin: Bool) -> EdgeCurve? {
         guard link.from != link.to else { return loop(on: link.from).curve }
         let count = nodes.count
         let step = (slots[link.to] - slots[link.from] + count) % count
