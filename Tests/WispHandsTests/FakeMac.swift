@@ -5,6 +5,7 @@ import WispHandsCore
 
 /// A made-up Mac for whole tasks: apps with windows that react to what is posted, as real ones do. The real reader, hands,
 /// settler, gate and loop work on it. Everything runs under one lock that `act` and `onChange` may take again.
+/// Here are the windows and what is in them, in FakeMac+Apps the apps and the person, in FakeMac+Desktop what the package sees.
 final class FakeMac: @unchecked Sendable {
     typealias Action = @Sendable (FakeMac) -> Void
 
@@ -28,15 +29,6 @@ final class FakeMac: @unchecked Sendable {
         fileprivate(set) var children: [Int] = []
     }
 
-    struct App {
-        let name: String
-        let bundleID: String
-        var window: Int?
-        /// What gets the focus when the app comes to the front.
-        var focus: Int?
-        var shortcuts: [KeyChord: Action] = [:]
-    }
-
     /// Somebody read the text of a password field.
     struct ReadPassword: Error {}
 
@@ -44,25 +36,30 @@ final class FakeMac: @unchecked Sendable {
         number: 1, pixelWidth: 1600, pixelHeight: 1000, frame: CGRect(x: 0, y: 0, width: 1600, height: 1000)
     )
 
-    private let lock = NSRecursiveLock()
-    private var items: [Int: Item] = [:]
-    private var apps: [String: App] = [:]
-    private var front: String?
-    private var focus: Int?
-    private var isAllSelected = false
-    private var menu: Int?
+    let lock = NSRecursiveLock()
+    fileprivate(set) var items: [Int: Item] = [:]
+    var apps: [String: App] = [:]
+    /// The app in front.
+    var front: String?
+    /// The windows on the screen, from front to back.
+    var order: [Int] = []
+    /// The field in which all of the text is selected.
+    var selected: Int?
+    var menu: Int?
     /// A window of another app that stays on top of everything.
-    private var floating: Int?
-    private var bar: Int?
-    private var pressed: (item: Int?, at: CGPoint)?
-    private var events: [(event: InputEvent, time: ContinuousClock.Instant)] = []
-    private var changed: ContinuousClock.Instant?
-    private var links: [URL] = []
-    private var drops: [String] = []
+    var floating: Int?
+    var bar: Int?
+    /// The app whose shortcut is being carried out.
+    var acting: String?
+    var pressed: (item: Int?, at: CGPoint)?
+    var events: [(event: InputEvent, time: ContinuousClock.Instant)] = []
+    var changed: ContinuousClock.Instant?
+    var links: [URL] = []
+    var drops: [String] = []
     /// Whether a window of Wisp's own has the keyboard, as its panel does.
-    private var isOwnPanelOpen = false
+    var isOwnPanelOpen = false
     /// Runs after every change of a text or a control.
-    private var onChange: Action?
+    var onChange: Action?
 
     /// How long an app takes to open.
     let launchTime: Duration
@@ -73,24 +70,13 @@ final class FakeMac: @unchecked Sendable {
 
     // MARK: - Setting it up
 
-    /// Adds an app with a window. The first one is in front.
-    @discardableResult
-    func addApp(_ name: String, _ bundleID: String, window title: String, shortcuts: [KeyChord: Action] = [:]) -> MacNode {
-        let window = add("AXWindow", title, at: CGRect(x: 0, y: 0, width: 1200, height: 900))
-        lock.withLock {
-            apps[name] = App(name: name, bundleID: bundleID, window: window.id, shortcuts: shortcuts)
-            front = front ?? name
-        }
-        return window
-    }
-
     @discardableResult
     func add(
         _ role: String, _ title: String = "", at frame: CGRect?, in parent: MacNode? = nil,
         _ change: (inout Item) -> Void = { _ in }
     ) -> MacNode {
         lock.withLock {
-            let id = items.count + 1
+            let id = (items.keys.max() ?? 0) + 1
             var item = Item(role: role, title: title, frame: frame)
             change(&item)
             item.parent = parent?.id
@@ -106,6 +92,15 @@ final class FakeMac: @unchecked Sendable {
             change(&item)
             items[node.id] = item
             changed = .now
+        }
+    }
+
+    /// With everything in it.
+    func remove(_ id: Int) {
+        lock.withLock {
+            items[id]?.children.forEach(remove)
+            if let parent = items[id]?.parent { items[parent]?.children.removeAll { $0 == id } }
+            items[id] = nil
         }
     }
 
@@ -125,21 +120,9 @@ final class FakeMac: @unchecked Sendable {
         }
     }
 
-    func putFocus(on node: MacNode) {
+    func closeMenu() {
         lock.withLock {
-            (focus, isAllSelected) = (node.id, false)
-            changed = .now
-        }
-    }
-
-    /// The panel takes the keyboard, and the app that is in front stays in front.
-    func openOwnPanel(_ isOpen: Bool) { lock.withLock { isOwnPanelOpen = isOpen } }
-
-    /// The user goes to another app, or it comes up by itself.
-    func switchTo(_ name: String) {
-        lock.withLock {
-            if let front { apps[front]?.focus = focus }
-            (front, focus, isAllSelected, menu) = (name, apps[name]?.focus, false, nil)
+            menu = nil
             changed = .now
         }
     }
@@ -164,21 +147,8 @@ final class FakeMac: @unchecked Sendable {
         lock.withLock { self.bar = bar.id }
     }
 
-    /// What Return and Space do on a button.
-    func pressFocus() {
-        lock.withLock { if let focus { activate(focus) } }
-    }
-
-    func closeMenu() {
-        lock.withLock {
-            menu = nil
-            changed = .now
-        }
-    }
-
     // MARK: - Looking at it
 
-    var frontName: String? { lock.withLock { front } }
     var posted: [InputEvent] { lock.withLock { events.map(\.event) } }
     var firstPost: ContinuousClock.Instant? { lock.withLock { events.first?.time } }
     var openedLinks: [URL] { lock.withLock { links } }
@@ -190,9 +160,19 @@ final class FakeMac: @unchecked Sendable {
     func item(_ node: MacNode) -> Item? { lock.withLock { items[node.id] } }
     func forgetEvents() { lock.withLock { events = [] } }
 
-    // MARK: - Reacting
+    /// The window, menu or menu bar that holds it.
+    func root(of id: Int) -> Int {
+        lock.withLock {
+            var root = id
+            while let parent = items[root]?.parent { root = parent }
+            return root
+        }
+    }
 
-    private func react(to event: InputEvent) {
+    // MARK: - Reacting to the mouse and the keyboard
+
+    /// To what the real ones do: a click goes to what is on top there, a key to the app in front.
+    func react(to event: InputEvent) {
         switch event {
         case let .buttonDown(.left, place, _): pressed = (hit(place), place)
         case let .buttonUp(.left, place, _):
@@ -200,22 +180,21 @@ final class FakeMac: @unchecked Sendable {
             guard let pressed, let item = pressed.item else { return }
             if pressed.at == place, hit(place) == item { return click(item) }
             if pressed.at != place { drops.append(items[item]?.title ?? "") }
-        case let .text(text): insert(text)
-        case let .keyDown(chord): press(chord)
+        case let .text(text): if let front { insert(text, in: front) }
+        case let .keyDown(chord): if let front { press(chord, in: front) }
         case .buttonDown, .buttonUp, .move, .drag, .keyUp, .scroll: break
         }
     }
 
-    /// The control or text at that place. What was added last lies on top.
-    private func hit(_ place: CGPoint) -> Int? {
-        let window = front.flatMap { apps[$0]?.window }
-        for root in [menu, floating, window].compactMap({ $0 }) {
+    /// The control or text at that place, in the window that is on top there. What was added last lies on top.
+    func hit(_ place: CGPoint) -> Int? {
+        for root in [menu, floating].compactMap({ $0 }) + order {
             if let found = hit(place, in: root) { return found }
         }
         return nil
     }
 
-    private func hit(_ place: CGPoint, in id: Int) -> Int? {
+    func hit(_ place: CGPoint, in id: Int) -> Int? {
         guard let item = items[id], item.frame?.contains(place) ?? true else { return nil }
         for child in item.children.reversed() {
             if let found = hit(place, in: child) { return found }
@@ -223,11 +202,13 @@ final class FakeMac: @unchecked Sendable {
         return item.frame == nil ? nil : id
     }
 
+    /// The first click on a window behind brings it to the front, as macOS does.
     private func click(_ id: Int) {
+        bringUp(root(of: id))
         var next: Int? = id
         while let id = next, let item = items[id] {
             if ["AXTextField", "AXTextArea"].contains(item.role) {
-                (focus, isAllSelected) = (id, false)
+                setFocus(to: id)
                 return noteChange()
             }
             if item.act != nil || ["AXRow", "AXCheckBox"].contains(item.role) { return activate(id) }
@@ -236,7 +217,7 @@ final class FakeMac: @unchecked Sendable {
     }
 
     /// What a control does when it is clicked or pressed.
-    private func activate(_ id: Int) {
+    func activate(_ id: Int) {
         guard let item = items[id], item.isEnabled else { return }
         if item.role == "AXCheckBox" { items[id]?.value = item.value == "1" ? "0" : "1" }
         if item.role == "AXRow" { items[id]?.isSelected = true }
@@ -244,156 +225,41 @@ final class FakeMac: @unchecked Sendable {
         noteChange()
     }
 
-    private func insert(_ text: String) {
-        guard let focus else { return }
-        let before = isAllSelected ? "" : items[focus]?.value ?? ""
+    /// Letters go to what has the focus in the window that the app names as its focused one.
+    func insert(_ text: String, in app: String) {
+        guard let focus = focus(of: app) else { return }
+        let before = selected == focus ? "" : items[focus]?.value ?? ""
         items[focus]?.value = before + text
-        isAllSelected = false
+        selected = nil
         noteChange()
     }
 
-    private func press(_ chord: KeyChord) {
+    func press(_ chord: KeyChord, in app: String) {
+        let focus = focus(of: app)
         let isArea = focus.flatMap { items[$0]?.role } == "AXTextArea"
         switch chord {
-        case KeyChord(.character("a"), .command): isAllSelected = focus != nil
-        case KeyChord(.named(.enter)) where isArea: insert("\n")
-        case KeyChord(.named(.tab)) where !isArea: focusNext()
-        case KeyChord(.named(.delete)) where isAllSelected: insert("")
-        default: front.flatMap { apps[$0]?.shortcuts[chord] }?(self)
+        case KeyChord(.character("a"), .command): selected = focus
+        case KeyChord(.named(.enter)) where isArea: insert("\n", in: app)
+        case KeyChord(.named(.tab)) where !isArea: focusNext(in: app)
+        case KeyChord(.named(.delete)) where focus != nil && selected == focus: insert("", in: app)
+        default:
+            acting = app
+            defer { acting = nil }
+            apps[app]?.shortcuts[chord]?(self)
         }
     }
 
-    private func focusNext() {
-        let fields = items.keys.sorted().filter { items[$0]?.role == "AXTextField" }
-        guard let focus, let index = fields.firstIndex(of: focus), index + 1 < fields.count else { return }
-        self.focus = fields[index + 1]
+    private func focusNext(in app: String) {
+        guard let focus = focus(of: app) else { return }
+        let window = root(of: focus)
+        let fields = items.keys.sorted().filter { items[$0]?.role == "AXTextField" && root(of: $0) == window }
+        guard let index = fields.firstIndex(of: focus), index + 1 < fields.count else { return }
+        setFocus(to: fields[index + 1])
         noteChange()
     }
 
-    private func noteChange() {
+    func noteChange() {
         changed = .now
         onChange?(self)
     }
-}
-
-// MARK: - What the package sees of it
-
-extension FakeMac: EventPosting {
-    func post(_ event: InputEvent) {
-        lock.withLock {
-            events.append((event, .now))
-            react(to: event)
-        }
-    }
-}
-
-extension FakeMac: AppOpening {
-    func open(_ request: OpenRequest, through gate: InputGate) async throws -> HandsEffect {
-        switch request {
-        case let .app(name): return try await focus(name, through: gate)
-        case let .link(url):
-            try gate.check()
-            lock.withLock { links.append(url) }
-            return .notInSight
-        case .folder: throw HandsFailure.system("no such folder")
-        }
-    }
-
-    func focus(_ name: String, through gate: InputGate) async throws -> HandsEffect {
-        guard lock.withLock({ apps[name] != nil }) else { throw HandsFailure.noSuchApp }
-        try await Task.sleep(for: launchTime)
-        try gate.check()
-        lock.withLock {
-            (front, focus, menu) = (name, nil, nil)
-            changed = .now
-        }
-        return .done
-    }
-}
-
-extension FakeMac: AccessDesktop {
-    func frontApp() -> FrontApp? {
-        lock.withLock {
-            guard let app = front.flatMap({ apps[$0] }) else { return nil }
-            let window = app.window.flatMap { items[$0] }
-            return FrontApp(name: app.name, bundleID: app.bundleID, window: window?.title ?? "", frame: window?.frame)
-        }
-    }
-
-    func frontWindow() -> MacNode? { node(lock.withLock { front.flatMap { apps[$0]?.window } }) }
-    func openMenus() -> [MacNode] { [node(lock.withLock { menu })].compactMap { $0 } }
-    func menuBar() -> MacNode? { node(lock.withLock { bar }) }
-    func focusedNode() -> MacNode? { node(lock.withLock { isOwnPanelOpen ? nil : focus }) }
-    func isKeyboardTaken() -> Bool { lock.withLock { isOwnPanelOpen } }
-    func node(at point: CGPoint) -> MacNode? { node(lock.withLock { hit(point) }) }
-    func screens() -> [CGRect] { [Self.screen.frame] }
-    func label(of node: MacNode) -> MacNode? { self.node(lock.withLock { items[node.id]?.label }) }
-
-    var isTypingProtected: Bool {
-        lock.withLock { focus.flatMap { items[$0]?.subrole } == "AXSecureTextField" }
-    }
-
-    private func node(_ id: Int?) -> MacNode? { id.map { MacNode(mac: self, id: $0) } }
-
-    fileprivate func pressThroughAccessibility(_ id: Int) throws {
-        try lock.withLock {
-            guard let item = items[id] else { throw AccessError.gone }
-            guard item.act != nil || item.role == "AXCheckBox" else { throw AccessError.unsupported }
-            activate(id)
-        }
-    }
-
-    fileprivate func giveFocus(to id: Int) throws {
-        try lock.withLock {
-            guard ["AXTextField", "AXTextArea"].contains(items[id]?.role ?? "") else { throw AccessError.unsupported }
-            (focus, isAllSelected) = (id, false)
-        }
-    }
-
-    fileprivate func hasFocus(_ id: Int) -> Bool { lock.withLock { focus == id } }
-}
-
-struct MacNode: AccessNode {
-    let mac: FakeMac
-    let id: Int
-
-    static func == (one: MacNode, other: MacNode) -> Bool { one.id == other.id }
-    func hash(into hasher: inout Hasher) { hasher.combine(id) }
-
-    private func item() throws -> FakeMac.Item {
-        guard let item = mac.item(self) else { throw AccessError.gone }
-        return item
-    }
-
-    func outline() throws -> NodeOutline<MacNode> {
-        let item = try item()
-        return NodeOutline(
-            role: item.role, subrole: item.subrole, frame: item.frame, children: item.children.map { MacNode(mac: mac, id: $0) }
-        )
-    }
-
-    func details() throws -> NodeDetails {
-        let item = try item()
-        if item.subrole == "AXSecureTextField" { throw FakeMac.ReadPassword() }
-        return NodeDetails(
-            title: item.title, value: item.value, isEnabled: item.isEnabled, isFocused: mac.hasFocus(id),
-            isSelected: item.isSelected
-        )
-    }
-
-    func parent() throws -> MacNode? { try item().parent.map { MacNode(mac: mac, id: $0) } }
-    func press() throws { try mac.pressThroughAccessibility(id) }
-    func takeFocus() throws { try mac.giveFocus(to: id) }
-    func shortcutLetter() throws -> String? { try item().letter }
-    func isEditable() throws -> Bool { try item().isEditable }
-}
-
-/// What the settler hears of that Mac.
-struct MacEvents: ScreenEvents {
-    let mac: FakeMac
-    var last: ContinuousClock.Instant? { mac.lastChange }
-    func start() {}
-    func stop() {}
-    func canHear() -> Bool { true }
-    func hasWindow() -> Bool { mac.frontWindow() != nil }
 }
