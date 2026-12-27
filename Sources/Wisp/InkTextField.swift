@@ -15,6 +15,8 @@ struct InkTextField: View {
     var isSecret = false
     /// Gives each box its own line.
     let seed: String
+    /// Goes up when the cursor is wanted here.
+    var calls = 0
     let onSubmit: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
@@ -22,7 +24,7 @@ struct InkTextField: View {
 
     var body: some View {
         FieldBridge(
-            look: FieldBox.Look(hint: hint, isEnabled: isEnabled), isSecret: isSecret, text: $text, isFocused: $isFocused, onSubmit: onSubmit
+            look: FieldBox.Look(hint: hint, isEnabled: isEnabled, calls: calls), isSecret: isSecret, text: $text, isFocused: $isFocused, onSubmit: onSubmit
         )
         .background { FieldFace(isFocused: isFocused, isEnabled: isEnabled, seed: seed) }
     }
@@ -81,6 +83,7 @@ final class FieldBox: NSView, NSTextFieldDelegate {
     struct Look: Equatable {
         let hint: String
         let isEnabled: Bool
+        var calls = 0
     }
 
     private static let padding = CGSize(width: 9, height: 6)
@@ -92,6 +95,8 @@ final class FieldBox: NSView, NSTextFieldDelegate {
     private let field: NSTextField
     private var look: Look?
     private var isFocused = false
+    /// The cursor was called, and is not here yet.
+    private var isCalled = false
     private var focusWatch: NSKeyValueObservation?
     private var undoWatch: AnyCancellable?
 
@@ -128,6 +133,8 @@ final class FieldBox: NSView, NSTextFieldDelegate {
         // AppKit does not report what an input method is still composing, so until that is done the field knows better.
         if editor?.hasMarkedText() != true, field.stringValue != text { field.stringValue = text }
         guard look != self.look else { return }
+        let isCalledNow = look.calls != self.look?.calls ?? 0
+        isCalled = isCalled || isCalledNow
         self.look = look
         field.isEnabled = look.isEnabled
         field.textColor = NSColor(Theme.ink.ink.color)
@@ -135,6 +142,7 @@ final class FieldBox: NSView, NSTextFieldDelegate {
             .foregroundColor: NSColor(Theme.ink.softInk.color), .font: NSFont.systemFont(ofSize: Theme.bodySize),
         ])
         field.setAccessibilityLabel(look.hint)
+        if isCalledNow || isCursorFree { takeCursor() }
     }
 
     // MARK: Focus
@@ -149,11 +157,25 @@ final class FieldBox: NSView, NSTextFieldDelegate {
             // The field gets its editor a moment after it becomes the first responder.
             DispatchQueue.main.async { self?.reportFocus() }
         }
+        takeCursor()
+    }
+
+    /// Nobody types in another field or records a shortcut. A call that had to wait does not interrupt that.
+    private var isCursorFree: Bool { window?.firstResponder === window }
+
+    /// Comes when it was called and something can be typed here. Typing goes on at the end of what is there, and a cursor that is here
+    /// already stays where it is.
+    private func takeCursor() {
+        guard isCalled, field.isEnabled, let window else { return }
+        isCalled = false
+        guard editor == nil, window.makeFirstResponder(field) else { return }
+        editor?.moveToEndOfDocument(nil)
     }
 
     private var editor: NSTextView? { field.currentEditor() as? NSTextView }
 
     private func reportFocus() {
+        if isCursorFree { takeCursor() }
         let editor = editor
         editor?.insertionPointColor = NSColor(Theme.coral)
         guard isFocused != (editor != nil) else { return }

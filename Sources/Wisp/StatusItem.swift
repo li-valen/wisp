@@ -21,6 +21,8 @@ final class StatusItem: NSObject {
     private var mostHeight = CGFloat.infinity
     /// Where the panel went to make way while it was being typed in. Nil under the icon.
     private var leftEdge: CGFloat?
+    /// Where the pointer was when the panel opened. Without an icon, that is the display it opens on.
+    private var openedAt = CGPoint.zero
     private var outsideClicks: Any?
 
     init(state: AppState) {
@@ -67,10 +69,11 @@ final class StatusItem: NSObject {
 
     func showPanel() {
         state.isPanelOpen = true
-        leftEdge = nil
+        (leftEdge, openedAt) = (nil, NSEvent.mouseLocation)
         fitToScreen()
         if let content = panel.contentView { place(contentSize: content.fittingSize) }
         panel.makeKeyAndOrderFront(nil)
+        state.typed.callCursor()  // after AppKit, which may pick the first field it finds
         watchOutsideClicks()
     }
 
@@ -143,7 +146,9 @@ final class StatusItem: NSObject {
     }
 
     private var place: PanelPlace? {
-        (item.button?.window?.screen ?? NSScreen.main).map { PanelPlace(area: $0.visibleFrame, icon: iconFrame) }
+        let icon = iconFrame
+        let screen = icon == nil ? NSScreen.with(openedAt) : item.button?.window?.screen
+        return (screen ?? .main).map { PanelPlace(area: $0.visibleFrame, icon: icon) }
     }
 
     /// Tells the panel how high it may be on the screen that it opens on.
