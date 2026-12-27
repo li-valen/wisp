@@ -4,76 +4,80 @@ import SwiftUI
 import WispCanvas
 import WispCore
 
-/// A small slip of paper that offers to do what was just shown.
+/// A small slip of paper that offers to do what was just shown. The same paper, ink and lamp as the labels, but torn off at the
+/// bottom and with a coral stroke under the words: a label is there to be read, this one to be pressed.
 struct HandoverSlip: View {
-    /// Its window has exactly this size, so that nothing around it takes a click.
-    static let size = CGSize(width: 126, height: 34)
+    /// Its window has exactly this size, with room for the rim and the shadow.
+    static let size = CGSize(width: 134, height: 38)
 
     var isHovered = false
     var isPressed = false
-    @Environment(\.colorScheme) private var colorScheme
+
+    private static let ember = EmberDrawing(size: CGSize(width: 11, height: 14.5), weight: 1.3)
+    private static let shadow = CGSize(width: 1.5, height: 2.5)
 
     var body: some View {
-        let theme = CanvasTheme.resolved(for: colorScheme)
+        ZStack {
+            if !isPressed { TornPaper.sheet.fill(Theme.plum.opacity(0.5)).offset(Self.shadow) }
+            paper
+            words
+        }
+        // A press puts it flat on the screen, over its shadow.
+        .offset(isPressed ? Self.shadow : .zero)
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+
+    private var paper: some View {
+        ZStack {
+            TornPaper.rim.fill(Theme.cream)
+            TornPaper.sheet.fill(Theme.cream)
+            if isHovered { TornPaper.sheet.fill(Theme.apricot).opacity(0.55) }
+            TornPaper.line.fill(Theme.plum)
+        }
+    }
+
+    private var words: some View {
         HStack(spacing: 7) {
-            EmberShape().fill(theme.accent.color)
-                .overlay(EmberShape().stroke(theme.ink.color, lineWidth: 1))
-                .frame(width: 10, height: 13.5)
+            EmberArt(drawing: Self.ember)
             Text(verbatim: HandoverWords.onTheSlip)
                 .font(Theme.labelFont)
-                .foregroundStyle(theme.ink.color)
+                .foregroundStyle(Theme.plum)
                 .fixedSize()
-                .overlay(alignment: .bottom) {
-                    PenLine().fill(theme.accent.color).frame(height: 3.5).offset(y: 3).opacity(isHovered ? 1 : 0.55)
-                }
+                .overlay(alignment: .bottom) { InkSwash().fill(Theme.coral).frame(height: 4).offset(y: 3) }
         }
-        .offset(y: -1.5)
-        .frame(width: Self.size.width, height: Self.size.height)
-        .background { paper(theme) }
-        .opacity(isPressed ? 0.8 : 1)
-    }
-
-    private func paper(_ theme: CanvasTheme) -> some View {
-        let sheet = TornPaper()
-        let colors = isHovered ? [theme.card.color, theme.paper.color] : [theme.paper.color, theme.paperShade.color]
-        return sheet
-            .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(sheet.stroke(theme.hairline.color, lineWidth: 1))
-            .padding(0.5)
+        .offset(y: -2.5)
     }
 }
 
-/// Round at the top, and torn off by hand at the bottom. The same tear every time.
-private struct TornPaper: Shape {
+/// Round at the top, and torn off by hand at the bottom. There is only one, so it is drawn once and kept.
+private enum TornPaper {
+    private static let pen = Pen(weight: 1.6, wobble: 0.5, entry: 0.6, exit: 0.4, detail: 3)
+    private static let radius: CGFloat = 9
     /// How far the tear is above the lower edge, in points, from the right to the left.
-    private static let tear: [CGFloat] = [0.6, 2.4, 1.1, 2.9, 1.6, 0.2, 1.9, 0.9, 2.7, 1.3, 2.2, 0.4, 1.7, 0.8]
-    private static let radius: CGFloat = 8
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
+    private static let tear: [CGFloat] = [0.4, 3.0, 1.4, 3.6, 2.0, 0.2, 2.6, 1.0, 3.4, 1.6, 2.8, 0.6]
+    private static let outline: CGPath = {
+        let rect = CGRect(origin: .zero, size: HandoverSlip.size).inset(by: NSEdgeInsets(top: 2.5, left: 2.5, bottom: 4.5, right: 3.5))
+        let corners = [rect.minX, rect.maxX].map { CGPoint(x: $0, y: rect.minY) }
+        let path = CGMutablePath()
         path.move(to: CGPoint(x: rect.minX, y: rect.maxY - 1))
-        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.minY), radius: Self.radius)
-        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: Self.radius)
-        let step = rect.width / CGFloat(Self.tear.count - 1)
-        for (index, height) in Self.tear.enumerated() {
-            path.addLine(to: CGPoint(x: rect.maxX - CGFloat(index) * step, y: rect.maxY - height))
-        }
+        path.addArc(tangent1End: corners[0], tangent2End: corners[1], radius: radius)
+        path.addArc(tangent1End: corners[1], tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: radius)
+        let step = rect.width / CGFloat(tear.count - 1)
+        for (index, height) in tear.enumerated() { path.addLine(to: CGPoint(x: rect.maxX - CGFloat(index) * step, y: rect.maxY - height)) }
         path.closeSubpath()
         return path
-    }
+    }()
+    private static let stroke = PenStroke(around: outline, pen: pen, seed: "handover")
+
+    static let sheet = Path(outline)
+    static let line = Path(stroke.path)
+    /// The edge on a dark app.
+    static let rim = Path(stroke.widened(by: 3).path)
 }
 
-/// One stroke of a pen: it lands thick, sags a little and lifts off thin.
-private struct PenLine: Shape {
-    func path(in rect: CGRect) -> Path {
-        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height) }
-        var path = Path()
-        path.move(to: at(0, 0.55))
-        path.addCurve(to: at(1, 0.1), control1: at(0.3, 0.05), control2: at(0.7, 0.55))
-        path.addCurve(to: at(0.01, 1), control1: at(0.72, 0.95), control2: at(0.3, 0.6))
-        path.addQuadCurve(to: at(0, 0.55), control: at(-0.015, 0.8))
-        path.closeSubpath()
-        return path
+private extension CGRect {
+    func inset(by edges: NSEdgeInsets) -> CGRect {
+        CGRect(x: minX + edges.left, y: minY + edges.top, width: width - edges.left - edges.right, height: height - edges.top - edges.bottom)
     }
 }
 
@@ -122,7 +126,6 @@ final class SlipWindow {
     static func panel(at frame: CGRect, onClick: @escaping () -> Void) -> NSPanel {
         let panel = NSPanel.clear(frame: frame, level: .slip, isClickThrough: false)
         panel.title = HandoverWords.onTheSlip
-        panel.hasShadow = true
         panel.contentView = SlipStage(onClick: onClick)
         panel.setFrame(frame, display: false)
         return panel

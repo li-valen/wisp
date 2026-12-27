@@ -31,7 +31,9 @@ final class HandoverShots: XCTestCase {
         for scheme in [ColorScheme.light, .dark] {
             let mode = scheme == .dark ? "dark" : "light"
             for scene in Self.scenes { try render(scene, scheme, to: URL(filePath: "\(folder)/slip-\(scene.name)-\(mode).png")) }
-            let states = HStack(spacing: 14) {
+            let states = HStack(spacing: 10) {
+                Text("Share").font(Theme.labelFont).foregroundStyle(Theme.plum)
+                    .padding(.horizontal, PaperSlip.padding.width).padding(.vertical, PaperSlip.padding.height).background { PaperSlip() }
                 HandoverSlip()
                 HandoverSlip(isHovered: true)
                 HandoverSlip(isHovered: true, isPressed: true)
@@ -81,8 +83,7 @@ final class HandoverShots: XCTestCase {
                 )
             }
             if let slip {
-                HandoverSlip().compositingGroup().shadow(color: .black.opacity(0.3), radius: 6, y: 3)
-                    .offset(x: slip.minX - frame.minX, y: frame.maxY - slip.maxY)
+                HandoverSlip().offset(x: slip.minX - frame.minX, y: frame.maxY - slip.maxY)
             }
         }
         .frame(width: frame.width, height: frame.height, alignment: .topLeading)

@@ -1,7 +1,9 @@
 import CoreGraphics
 import SwiftUI
 
-/// Warm ink: one confident pen on cream or plum paper, and a few markers for color.
+/// Warm ink: one confident pen on cream paper, and a few markers for color.
+///
+/// Every view uses `light`, also on a Mac in dark mode. No view uses `dark`.
 ///
 /// Every text color here has at least 4.5:1 contrast on every surface it is drawn on. The tests check that.
 public struct CanvasTheme: Equatable, Sendable {
@@ -54,8 +56,6 @@ public struct CanvasTheme: Equatable, Sendable {
     /// The marker behind a group, as it lies on the paper.
     public func groupWash(_ index: Int) -> InkColor { marker(index).deepWash ?? marker(index).tint.opacity(washStrength) }
     public func columnMarker(_ index: Int) -> Marker { [coral, sage, lilac, apricot][index % 4] }
-
-    public static func resolved(for scheme: ColorScheme) -> CanvasTheme { scheme == .dark ? dark : light }
 }
 
 // MARK: - The two papers

@@ -73,14 +73,12 @@ enum SlipPlacement {
 
     // MARK: - Measures
 
-    private static let labelFont: NSFont = {
-        let base = NSFont.systemFont(ofSize: 13, weight: .medium)
-        return base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 13) } ?? base
-    }()
+    /// The same type as `Theme.labelFont`.
+    private static let labelFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
 
     private static func labelSize(_ text: String) -> CGSize {
         guard !text.isEmpty else { return .zero }
-        let padding = CGSize(width: 20, height: 12)
+        let padding = CGSize(width: PaperSlip.padding.width * 2, height: PaperSlip.padding.height * 2)
         let line = ceil(labelFont.ascender - labelFont.descender + labelFont.leading)
         let room = CGSize(width: CompanionMetrics.bubbleMaxWidth - padding.width, height: line * CGFloat(CompanionMetrics.bubbleMaxLines))
         let size = (text as NSString).boundingRect(
