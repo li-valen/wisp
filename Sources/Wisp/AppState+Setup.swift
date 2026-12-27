@@ -27,7 +27,7 @@ extension AppState {
             try dictation.start()
             return nil
         } catch {
-            return Problem(error.localizedDescription)
+            return Problem(error.localizedDescription, cause: error)
         }
     }
 
@@ -61,16 +61,6 @@ extension AppState {
         cancel()
         tutor.cut()  // nothing more comes over a connection that is off
         connector.choose(kind)
-    }
-
-    /// Stores the key in the Keychain. `connection` tells whether it worked, and `phase` carries the reason if not.
-    func saveKey(_ key: String) {
-        do {
-            try connector.saveKey(key)
-            dismissFailure()
-        } catch {
-            fail(error.localizedDescription)
-        }
     }
 
     func removeKey() {

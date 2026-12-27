@@ -50,11 +50,15 @@ final class SavedKey: ObservableObject {
     }
 
     func save(_ key: String) throws {
-        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Catches a mistaken paste before some other secret is stored and sent to Anthropic.
-        guard trimmed.hasPrefix(Self.prefix) else { throw KeychainError.otherSecret(expectedPrefix: Self.prefix) }
-        try store.save(trimmed)
+        try store.save(try Self.trimmed(key))
         update(to: .saved)
+    }
+
+    /// Catches a mistaken paste before some other secret is stored and sent to Anthropic.
+    static func trimmed(_ key: String) throws -> String {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix(prefix) else { throw KeychainError.otherSecret(expectedPrefix: prefix) }
+        return trimmed
     }
 
     func remove() throws {

@@ -26,7 +26,7 @@ public struct Exchange: Equatable, Sendable {
 
 public enum ClaudeRequestBuilder {
     private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
-    private static let apiVersion = "2026-10-21"
+    static let apiVersion = "2026-10-21"
     private static let fallbackBeta = "server-side-fallback-2026-07-01"
     private static let maxTokens = 16_000
     private static let effort = "low"
@@ -64,7 +64,7 @@ public enum ClaudeRequestBuilder {
     }
 
     /// Trims a pasted key and refuses characters that could break out of the header.
-    private static func headerSafeKey(_ apiKey: String) throws -> String {
+    static func headerSafeKey(_ apiKey: String) throws -> String {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { throw ClaudeError.missingKey }
         let printableASCII: ClosedRange<Unicode.Scalar> = "!"..."~"

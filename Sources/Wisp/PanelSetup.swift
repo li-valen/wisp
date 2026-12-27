@@ -136,7 +136,8 @@ struct KeySection: View {
     @ObservedObject var state: AppState
     /// Whether this is what the user should do next.
     let isNext: Bool
-    @State private var draft = ""
+    @State var draft = ""
+    @State var isChecking = false
     @State private var isConfirmingRemoval = false
 
     var body: some View {
@@ -152,7 +153,7 @@ struct KeySection: View {
             case .missing:
                 Text("Use a key that belongs to one workspace. It is billed apart from any claude.ai plan.").panelCaption()
                 entryRow
-                Text(Self.storage).panelCaption()
+                Text(isChecking ? Self.checking : Self.storage).panelCaption()
                 LinkPill(
                     title: "Open the Claude Console", address: "https://platform.claude.com/keys/api-keys",
                     isProminent: isNext && draft.isEmpty, onFailure: state.fail
@@ -162,13 +163,14 @@ struct KeySection: View {
     }
 
     private static let storage = "Kept in your Keychain and sent only to Anthropic."
+    private static let checking = "Asking Anthropic whether it knows the key\u{2026}"
 
     private var entryRow: some View {
         HStack(spacing: 8) {
             InkTextField(hint: "Anthropic API key", text: $draft, isSecret: true, seed: "key", onSubmit: save)
             Button("Save", action: save)
                 .buttonStyle(PillStyle(isProminent: true, seed: "Save"))
-                .disabled(draft.isEmpty)
+                .disabled(draft.isEmpty || isChecking)
         }
     }
 
@@ -188,9 +190,13 @@ struct KeySection: View {
     }
 
     private func save() {
-        guard !draft.isEmpty else { return }
-        state.saveKey(draft)
-        if state.connection.key == .saved { draft = "" }
+        guard !draft.isEmpty, !isChecking else { return }
+        isChecking = true
+        Task { [key = draft] in
+            // One that is refused stays in the field, to be corrected, and so does what was typed meanwhile.
+            if await state.checkAndSaveKey(key), draft == key { draft = "" }
+            isChecking = false
+        }
     }
 
     private func remove() {
