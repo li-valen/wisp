@@ -3,23 +3,34 @@ import CoreGraphics
 extension ElementReader {
     /// Reads the target afresh. An element that now has another name or kind counts as gone: apps use the same element for
     /// the next row of a list or the next step of a form. What cannot be found out about a pixel is left empty, because apps
-    /// without an accessibility tree can only be used that way.
+    /// without an accessibility tree can only be used that way. An app that is busy, as it often is after a click, is asked
+    /// again a few times.
     public func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {
-        do {
-            return try aimed(command, on: screens)
-        } catch let error as AccessError {
-            throw Self.failure(error)
-        } catch is NodeLooks<Node>.Spent {
-            throw HandsFailure.system("too much there to be sure what it is")
+        for _ in 1..<AimLimits.tries {
+            do { return try aimed(command, on: screens, canAskAgain: true) } catch AccessError.busy {
+                try await Task.sleep(for: AimLimits.betweenTries)
+            } catch { throw Self.failure(error) }
+        }
+        do { return try aimed(command, on: screens, canAskAgain: false) } catch { throw Self.failure(error) }
+    }
+
+    private static func failure(_ error: any Error) -> any Error {
+        switch error {
+        case let error as AccessError: return failure(error)
+        case is NodeLooks<Node>.Spent: return HandsFailure.system("too much there to be sure what it is")
+        default: return error
         }
     }
 
-    private func aimed(_ command: HandCommand, on screens: [ScreenFrame]) throws -> Aim {
+    private func aimed(_ command: HandCommand, on screens: [ScreenFrame], canAskAgain: Bool) throws -> Aim {
+        let spot = { (target: HandTarget, mayBeDimmed: Bool) in
+            try self.spot(target, screens, mayBeDimmed: mayBeDimmed, canAskAgain: canAskAgain)
+        }
         switch command {
         case .click(let target, _):
-            return try at(spot(target, screens), setsOff: true)
+            return try at(spot(target, false), setsOff: true)
         case .type(let text, let target?):
-            let spot = try spot(target, screens)
+            let spot = try spot(target, false)
             guard spot.facts?.kind != .password else { throw HandsFailure.passwordField }
             return try at(spot, setsOff: text.contains(where: \.isNewline))
         case .type(let text, nil):
@@ -27,11 +38,11 @@ extension ElementReader {
         case .key(let chord, _):
             return try atFocus(isTyping: chord.isTyping, setsOff: true)
         case .drag(let from, let to):
-            let start = try at(spot(from, screens, mayBeDimmed: true), setsOff: false)
-            let end = try spot(to, screens, mayBeDimmed: true).point
+            let start = try at(spot(from, true), setsOff: false)
+            let end = try spot(to, true).point
             return Aim(point: start.point, end: end, label: start.label, context: start.context)
         case .scroll(_, _, let target?):
-            return try at(spot(target, screens, mayBeDimmed: true), setsOff: false)
+            return try at(spot(target, true), setsOff: false)
         case .scroll(_, _, nil):
             return try atWindow(screens)
         case .menu(let path):
@@ -52,11 +63,13 @@ extension ElementReader {
         let facts: ElementFacts?
     }
 
-    private func spot(_ target: HandTarget, _ screens: [ScreenFrame], mayBeDimmed: Bool = false) throws -> Spot {
+    private func spot(
+        _ target: HandTarget, _ screens: [ScreenFrame], mayBeDimmed: Bool, canAskAgain: Bool
+    ) throws -> Spot {
         switch target {
         case .pixel(let pixel):
             guard let point = screens.lazy.compactMap({ $0.point(of: pixel) }).first else { throw HandsFailure.offScreen }
-            return try spot(at: point)
+            return try spot(at: point, canAskAgain: canAskAgain)
         case .element(let id):
             guard let listed = memory.listed[id] else { throw HandsFailure.gone }
             let looks = looksForAim()
@@ -72,7 +85,7 @@ extension ElementReader {
     }
 
     /// The control at the place or the nearest one around it.
-    private func spot(at point: CGPoint) throws -> Spot {
+    private func spot(at point: CGPoint, canAskAgain: Bool) throws -> Spot {
         do {
             let looks = looksForAim()
             let hit = try desktop.node(at: point)
@@ -87,7 +100,7 @@ extension ElementReader {
                 next = try node.parent()
             }
             return Spot(point: point, node: hit, facts: nil)
-        } catch let error as AccessError where error != .notAllowed {
+        } catch let error as AccessError where error != .notAllowed && !(error == .busy && canAskAgain) {
             return Spot(point: point, node: nil, facts: nil)
         }
     }
@@ -154,6 +167,8 @@ extension ElementReader {
 }
 
 enum AimLimits {
+    static let tries = 4
+    static let betweenTries: Duration = .milliseconds(40)
     static let nodes = 400
     /// Some menus hold hundreds of items, such as a browser's history.
     static let menuNodes = 1_500

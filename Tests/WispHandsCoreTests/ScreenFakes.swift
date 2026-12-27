@@ -15,6 +15,8 @@ final class FakeTree: @unchecked Sendable {
         var isFocused = false
         var isSelected = false
         var error: AccessError?
+        /// How many calls it is too busy to answer.
+        var busyCalls = 0
         var parent: Int?
         var children: [Int] = []
     }
@@ -63,6 +65,10 @@ final class FakeTree: @unchecked Sendable {
             time += callTime
             guard let item = items[node.id] else { throw AccessError.gone }
             if let error = item.error { throw error }
+            if item.busyCalls > 0 {
+                items[node.id]?.busyCalls -= 1
+                throw AccessError.busy
+            }
             if isText, ElementKind.isPassword(role: item.role, subrole: item.subrole) { throw ReadPassword() }
             return item
         }

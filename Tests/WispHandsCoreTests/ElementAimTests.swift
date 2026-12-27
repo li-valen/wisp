@@ -73,6 +73,17 @@ final class ElementAimTests: XCTestCase {
         await expect(.gone, .click(.element(ElementID(3))), reader)
     }
 
+    func testAsksAnAppAgainThatIsBusyForAMoment() async throws {
+        let window = tree.window()
+        let save = tree.add("AXButton", "Save", at: row(100), in: window)
+        let reader = try await reader(TreeDesktop(window: window, top: save))
+        for target in [first, .pixel(PicturePixel(x: 20, y: 110))] {
+            tree.change(save) { $0.busyCalls = 2 }
+            let aim = try await reader.aim(.click(target), on: screens)
+            XCTAssertEqual(aim.context.name, "Save")
+        }
+    }
+
     // MARK: - Pixels
 
     func testAPixelIsNamedByTheControlAroundIt() async throws {
