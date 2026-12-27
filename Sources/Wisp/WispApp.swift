@@ -1,0 +1,111 @@
+import AppKit
+import WispCore
+
+@main
+@MainActor
+enum WispApp {
+    // NSApplication keeps only a weak reference to its delegate.
+    private static let delegate = AppDelegate()
+
+    static func main() {
+        if CommandLine.arguments.contains("--self-test") {
+            exit(SelfTest.run() ? EXIT_SUCCESS : EXIT_FAILURE)
+        }
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        app.delegate = delegate
+        app.run()
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let state = AppState()
+    private var statusItem: StatusItem?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        state.start()
+        statusItem = StatusItem(state: state)
+    }
+
+    /// Opening Wisp again while it runs shows the panel, which helps when the menu bar has no room for the icon.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        statusItem?.showPanel()
+        return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        state.cancel()
+    }
+}
+
+/// `Wisp --self-test`: checks a built app without network, permission prompts, the Keychain or windows.
+enum SelfTest {
+    /// Shaped like a key so that the request can be built. It belongs to no account and is never sent.
+    private static let placeholderKey = "sk-ant-self-test"
+    private static let bundleID = "com.valen.wisp"
+    private static let apiAddress = "https://api.anthropic.com/v1/messages"
+
+    /// Prints OK, or every problem found, and returns whether the app passed.
+    static func run() -> Bool {
+        let problems = bundleProblems(.main) + resourceProblems(.main)
+            + ClaudeModel.allCases.flatMap(requestProblems) + replyProblems()
+        guard problems.isEmpty else {
+            let report = problems.map { "self-test: \($0)\n" }.joined()
+            FileHandle.standardError.write(Data(report.utf8))
+            return false
+        }
+        print("OK")
+        return true
+    }
+
+    private static func bundleProblems(_ bundle: Bundle) -> [String] {
+        guard bundle.bundleIdentifier == bundleID else {
+            return ["the bundle id is \(bundle.bundleIdentifier ?? "missing"), not \(bundleID); run the one inside Wisp.app"]
+        }
+        // macOS ends an app that uses the microphone or speech recognition without its usage text.
+        let required = ["CFBundleShortVersionString", "NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"]
+        let missing = required.filter { (bundle.object(forInfoDictionaryKey: $0) as? String ?? "").isEmpty }
+        let isMenuBarApp = bundle.object(forInfoDictionaryKey: "LSUIElement") as? Bool == true
+        return missing.map { "Info.plist has no \($0)" } + (isMenuBarApp ? [] : ["LSUIElement is not true"])
+    }
+
+    private static func resourceProblems(_ bundle: Bundle) -> [String] {
+        let icon = bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String ?? "AppIcon"
+        let files = [(icon, "icns"), ("LICENSE", nil)] as [(String, String?)]
+        return files
+            .filter { bundle.url(forResource: $0.0, withExtension: $0.1) == nil }
+            .map { "the resource \($0.0) is missing" }
+    }
+
+    private static func requestProblems(_ model: ClaudeModel) -> [String] {
+        let screen = ScreenImage(jpeg: Data([0xFF, 0xD8]), label: "Self-test", size: PixelSize(width: 1600, height: 1000))
+        do {
+            let request = try ClaudeRequestBuilder.urlRequest(
+                apiKey: placeholderKey, model: model, system: WispPrompt.system,
+                history: [Exchange(user: "Hello", assistant: "Hi")], images: [screen], prompt: "Where is Save?"
+            )
+            let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any]
+            let isValid = request.url?.absoluteString == apiAddress
+                && request.httpMethod == "POST"
+                && request.value(forHTTPHeaderField: "x-api-key") == placeholderKey
+                && body?["model"] as? String == model.rawValue
+                && body?["stream"] as? Bool == true
+                && (body?["messages"] as? [Any])?.count == 3
+            return isValid ? [] : ["the request for \(model.rawValue) is not what the API expects"]
+        } catch {
+            return ["the request for \(model.rawValue) could not be built: \(error.localizedDescription)"]
+        }
+    }
+
+    private static func replyProblems() -> [String] {
+        let reply = PointTagParser.parse("It is up here. [POINT:800,500:Save]")
+        let center = CoordinateMapper.globalPoint(
+            x: reply.target?.x ?? 0, y: reply.target?.y ?? 0,
+            image: PixelSize(width: 1600, height: 1000), displayFrame: CGRect(x: 0, y: 0, width: 800, height: 500)
+        )
+        let isRight = reply.spoken == "It is up here." && reply.target?.label == "Save"
+            && abs(center.x - 400) < 1 && abs(center.y - 250) < 1
+        return isRight ? [] : ["a sample reply was not split into speech and a place on the screen"]
+    }
+}

@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS("14.2")],
     targets: [
         .target(name: "WispCore"),
+        .executableTarget(name: "Wisp", dependencies: ["WispCore"]),
         .testTarget(name: "WispCoreTests", dependencies: ["WispCore"]),
     ]
 )
