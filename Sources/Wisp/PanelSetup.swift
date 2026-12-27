@@ -19,7 +19,7 @@ struct PermissionsSection: View {
                 ForEach(permissions.needed, id: \.self, content: row)
             }
             if !permissions.screen {
-                Text("For Screen Recording, macOS may reopen Wisp.").panelCaption()
+                Text(permissions.screenHint).panelCaption()
             }
             if permissions.needsFirstPicture { firstPicture }
             if let problem = permissions.problem { Text(problem).panelCaption() }
@@ -99,7 +99,7 @@ private struct KindMark: View {
     }
 }
 
-private extension Permissions.Kind {
+extension Permissions.Kind {
     var title: String {
         switch self {
         case .screen: return "Screen Recording"

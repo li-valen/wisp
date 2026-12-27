@@ -60,9 +60,13 @@ final class Permissions: ObservableObject {
     private var isPictureDeclined = false
     private var hasPromptedForAccessibility = false
 
+    /// macOS was asked for it when Wisp was open before, so an entry from then can be in the list.
+    private let wasScreenAskedBefore: Bool
+
     init(defaults: UserDefaults = .standard, reader: PermissionReader = .system) {
         self.defaults = defaults
         self.reader = reader
+        wasScreenAskedBefore = defaults.bool(forKey: Self.screenAskedKey)
         refresh()
     }
 
@@ -115,6 +119,14 @@ final class Permissions: ObservableObject {
         case .accessibility: requestAccessibility()
         }
         watch(kind)
+    }
+
+    /// What to know about Screen Recording while it is off. After a new build, macOS can keep an entry of the old one that is on and does
+    /// not count.
+    var screenHint: String {
+        wasScreenAskedBefore || isPictureDeclined
+            ? "Already on for Screen Recording? Then remove Wisp there with \u{2212} and add it again with +."
+            : "For Screen Recording, macOS may reopen Wisp."
     }
 
     // MARK: - One request per permission
