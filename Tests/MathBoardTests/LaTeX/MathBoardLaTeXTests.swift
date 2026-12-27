@@ -112,6 +112,29 @@ final class MathBoardLaTeXTests: XCTestCase {
         """#)
     }
 
+    func testAConnectingMapRunsBetweenTheRows() throws {
+        try check(#"""
+        @board diagram "Snake"
+        @obj a 1 1 "\ker f"
+        @obj b 1 2 "\ker g"
+        @obj c 1 3 "\ker h"
+        @obj d 2 1 "\coker f"
+        @obj e 2 2 "\coker g"
+        @obj f 2 3 "\coker h"
+        @map a b
+        @map b c
+        @map d e
+        @map e f
+        @map c d "\delta" left
+        """#, #"""
+        % Needs \usepackage{tikz-cd}
+        \begin{tikzcd}
+          \ker f \arrow[r] & \ker g \arrow[r] & \ker h \arrow[dll, out=0, in=180, looseness=2, "\delta"] \\
+          \operatorname{coker} f \arrow[r] & \operatorname{coker} g \arrow[r] & \operatorname{coker} h
+        \end{tikzcd}
+        """#)
+    }
+
     func testAMatrixInADiagramNeedsAnotherSeparator() throws {
         try check(#"""
         @board diagram "Matrix"

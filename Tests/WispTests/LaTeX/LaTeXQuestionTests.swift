@@ -164,7 +164,7 @@ final class LaTeXQuestionTests: PlanTestCase {
         open("@board math \"F\"\n@math \"T(0) = 0\"\n@math \"\\frac{1}{\"\n@math \"x = 1\"", on: app)
         app.ask("Copy that as LaTeX")
         XCTAssertEqual(pasted, "\\begin{align*}\n  T(0) &= 0 \\\\\n  x &= 1\n\\end{align*}")
-        try await eventually("it spoke") { heard.all.count == 3 }
+        try await eventually("it spoke") { app.phase == .idle && heard.all.count == 2 }
         XCTAssertEqual(heard.all.dropFirst().joined(separator: " "), "Line 2 looks wrong, so I left it out. The rest is copied.")
         await app.shutdown()
     }

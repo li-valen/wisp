@@ -17,7 +17,7 @@ final class AppState: ObservableObject {
         case failed(String)
     }
 
-    @Published var phase: Phase = .idle
+    @Published var phase: Phase = .idle  // set only here and in extensions of this class
     @Published var model: ClaudeModel {
         didSet { defaults.set(model.rawValue, forKey: Self.modelDefaultsKey) }
     }
