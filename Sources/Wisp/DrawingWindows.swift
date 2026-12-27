@@ -25,6 +25,7 @@ final class DrawingWindows {
         drawings.$screens.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
         drawings.$boards.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
         drawings.$isPanelTyping.sink { [weak self] in self?.takeEscape(isPanelTyping: $0) }.store(in: &subscriptions)
+        drawings.$isActing.removeDuplicates().sink { [weak self] in self?.standBack($0) }.store(in: &subscriptions)
         drawings.$marksTakeEscape.sink { [weak self] in self?.takeEscape(forMarks: $0) }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.drawings.displaysChanged() }.store(in: &subscriptions)
@@ -78,9 +79,11 @@ final class DrawingWindows {
             if let window = boards[board.id] {
                 window.update(board)
             } else {
-                boards[board.id] = BoardWindow(board, drawings: drawings) { [weak self] isOver in
+                let window = BoardWindow(board, drawings: drawings) { [weak self] isOver in
                     self?.pointerMoved(over: isOver ? board.id : nil, from: board.id)
                 }
+                window.letsThrough = drawings.isActing
+                boards[board.id] = window
             }
         }
         takeEscape(for: open)
@@ -92,22 +95,34 @@ final class DrawingWindows {
         takeEscape()
     }
 
+    /// While Wisp clicks and types, a board over the place must not take the click, and Escape goes to the app in front: a step may press
+    /// it, and pressed twice it stops Wisp. Afterwards the boards are where the pointer may be by now.
+    private func standBack(_ isActing: Bool) {
+        boards.values.forEach { $0.letsThrough = isActing }
+        let pointer = NSEvent.mouseLocation
+        hovered = isActing ? nil : drawings.boards.last { $0.frame.contains(pointer) }?.id
+        takeEscape(isActing: isActing)
+    }
+
     /// Pass what is about to be stored. The rest is taken from `drawings`.
     private func takeEscape(
-        for open: [OpenBoard]? = nil, on screens: [DrawnScreen]? = nil, forMarks: Bool? = nil, isPanelTyping: Bool? = nil
+        for open: [OpenBoard]? = nil, on screens: [DrawnScreen]? = nil, forMarks: Bool? = nil, isPanelTyping: Bool? = nil,
+        isActing: Bool? = nil
     ) {
         let isForMarks = (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens ?? drawings.screens)
         escape.set(isOn: Self.takesEscape(
             for: open ?? drawings.boards, isPointerOnBoard: hovered != nil, isForMarks: isForMarks,
-            isPanelTyping: isPanelTyping ?? drawings.isPanelTyping
+            isPanelTyping: isPanelTyping ?? drawings.isPanelTyping, isActing: isActing ?? drawings.isActing
         ))
     }
 
     /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
     /// pointer is on it, and the marks of a proof check, which stay for minutes, only for a while. Wisp's own panel comes before all
-    /// of them, or Escape would close a board and leave the panel open.
-    static func takesEscape(for open: [OpenBoard], isPointerOnBoard: Bool, isForMarks: Bool = false, isPanelTyping: Bool) -> Bool {
-        !isPanelTyping && (isPointerOnBoard || isForMarks || open.contains { !$0.isPinned })
+    /// of them, or Escape would close a board and leave the panel open. While Wisp acts, none of them gets it.
+    static func takesEscape(
+        for open: [OpenBoard], isPointerOnBoard: Bool, isForMarks: Bool = false, isPanelTyping: Bool, isActing: Bool = false
+    ) -> Bool {
+        !isPanelTyping && !isActing && (isPointerOnBoard || isForMarks || open.contains { !$0.isPinned })
     }
 
     private func closeOne() {
@@ -128,6 +143,17 @@ private final class BoardWindow {
     private let stage: BoardStage
     private let drawings: Drawings
     private var shadow: Task<Void, Never>?
+
+    /// Whether clicks go to what lies behind it.
+    var letsThrough: Bool {
+        get { panel.ignoresMouseEvents }
+        set {
+            guard newValue != letsThrough else { return }
+            panel.ignoresMouseEvents = newValue
+            // The pointer came and went meanwhile without a word.
+            if !newValue { stage.watchPointer(isInside: panel.frame.contains(NSEvent.mouseLocation)) }
+        }
+    }
 
     init(_ board: OpenBoard, drawings: Drawings, onHover: @escaping (Bool) -> Void) {
         self.drawings = drawings
@@ -200,9 +226,15 @@ final class BoardStage: NSView {
         super.init(frame: .zero)
         host.autoresizingMask = [.width, .height]
         addSubview(host)
-        addTrackingArea(NSTrackingArea(
-            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
-        ))
+        watchPointer(isInside: false)
+    }
+
+    /// Reports when the pointer comes and goes.
+    /// - Parameter isInside: Whether it is there already, so that it is noticed when it leaves.
+    func watchPointer(isInside: Bool) {
+        trackingAreas.forEach(removeTrackingArea)
+        let options: NSTrackingArea.Options = [.mouseEnteredAndExited, .activeAlways, .inVisibleRect]
+        addTrackingArea(NSTrackingArea(rect: .zero, options: isInside ? options.union(.assumeInside) : options, owner: self))
     }
 
     @available(*, unavailable)

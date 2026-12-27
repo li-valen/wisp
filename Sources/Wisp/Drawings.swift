@@ -34,6 +34,8 @@ final class Drawings: ObservableObject {
     var panelFrame: () -> CGRect? = { nil }
     /// Whether that panel takes the typing. Then Escape is meant for it and closes no board.
     @Published var isPanelTyping = false
+    /// Whether Wisp uses the mouse and the keys itself. Boards then let clicks through, and Escape is left alone.
+    @Published var isActing = false
     /// Called with the boards that an answer drew or changed, once it is over, and with one that was pinned or unpinned.
     var onKeep: (([OpenBoard]) -> Void)?
     /// Copies or saves a board, and returns what went wrong.
@@ -114,15 +116,14 @@ final class Drawings: ObservableObject {
 
     /// Draws what this piece of the answer completes, and returns the part of it that is to be spoken.
     func words(in piece: String) -> String {
-        if !piece.isEmpty, earlier != nil {
-            earlier = nil
-            closeUnrelated()
-        }
+        if !piece.isEmpty { arrive() }
         return spoken(answer.splitter.lines(in: piece))
     }
 
-    /// With drawing off, once there is an answer. A question that comes to nothing closes no board.
-    private func closeUnrelated() {
+    /// Something of the new answer is here, so the one before is over. With drawing off, boards that it is not about go now. A question
+    /// that comes to nothing closes no board.
+    func arrive() {
+        earlier = nil
         guard !answer.unrelated.isEmpty else { return }
         boards = boards.filter { $0.isPinned || !answer.unrelated.contains($0.id) }
         answer.unrelated = []
@@ -196,7 +197,7 @@ final class Drawings: ObservableObject {
         (screens, boards, answer) = ([], boards.filter(\.isPinned), Answer())
     }
 
-    private func spoken(_ lines: [AnswerLine]) -> String {
+    func spoken(_ lines: [AnswerLine]) -> String {
         var words = ""
         for line in lines {
             for piece in line.pieces {
