@@ -193,6 +193,8 @@ rules, not the code.
 - **key**: one key down and up with the modifiers as flags, never as keys of their own. Characters go through the user's
   keyboard layout (`KeyboardLayout`), which has to be read on the main thread. A letter alone that the layout lacks, such as "c" with a
   Russian one, goes along as text with the key of the Latin layout, and an input method is off for that press.
+  - Never sent (`KeyChord.isForMacOSOnly`): what locks the Mac, logs out or opens Force Quit, because Freefall saw a Mac lock although the keys went to one process, and
+    what no app ever gets, such as cmd+space, cmd+tab and cmd+shift+4. Such a step fails before anything is asked.
 - **open, focus**: `NSWorkspace.openApplication` with `activates`, for running apps too: an app that is not in front itself,
   as Wisp never is, cannot rely on `NSRunningApplication.activate`. Names: running apps, then the application folders, by
   file name, bundle id or shown name; then an app whose name has all the words or their first letters ("VS Code"), if it is the
@@ -224,11 +226,12 @@ rules, not the code.
 Wisp acts without asking. There is no list of allowed apps and nothing to allow. One switch, `Switch.askBeforeRisky`, on at first,
 covers four things: sending, deleting for good, paying, handing in personal details. Off means it never asks. A step is risky if
 Claude marked it or `RiskJudge` finds it; each such step is one question, asked right before what is risky about it, so the text is
-there to be read. The question names the window when something is sent, because "Send" stands in every chat, and comes up on the screen of the step. No ends the task as `.stopped(.declined)`, and no answer in 30 seconds as `.stopped(.unanswered)`,
+there to be read. The question names the window when something is sent, because "Send" stands in every chat, and comes up on the screen of the step. No ends the task as `.stopped(.declined)`, and no answer in two minutes as `.stopped(.unanswered)`,
 because nobody said no. Wisp says that it stopped there, and the next question tells Claude (`TaskTrace`).
 
-A Return is a yes only once the question was there for 0.7 seconds and no key was pressed for 0.5 (`AnswerKeys`): the user may have been
-typing somewhere else. A click on "Go ahead" counts after 0.7 seconds, too. Names in the question have no quotes and no signs that turn the text around, so a page cannot change what it says.
+The question never has the keyboard: the user may be typing somewhere else, and a Return for that must not say yes. So yes and no are clicks and nothing
+else. A click on "Go ahead" counts once the question was there for a second (`AnswerClick`), and it comes up beside the pointer and never under it
+(`RiskWindow.origin`). Esc twice stops the task there as everywhere. Names in the question have no quotes and no signs that turn the text around, so a page cannot change what it says.
 
 `RiskJudge` only looks at steps that set something off: clicks, menu items, key chords, and `\n` in typed text, which counts
 as Return. A question too many is a mistake as well. Matching is by whole words, in English, German, French, Spanish and
@@ -274,8 +277,8 @@ points. A move is what the mouse itself reports, not where the pointer is, so Wi
 hide them. `InputGate.stop` returns with everything let go and nothing more possible, from any thread; a drag goes back to where
 it began. One gate per task.
 
-While a question is on the screen the watcher is off and the clock stands still, so the mouse may go to the answer. After a yes
-it stays off for `HandsTiming.afterAnswer`, and then until the hand has been at rest for 250 ms, 1.5 s at most (`RestingHand`). The talk shortcut, a lock and Stop work meanwhile, too.
+While a question is on the screen the mouse stops nothing and the clock stands still, so the mouse may go to the answer. After a yes
+that goes on for `HandsTiming.afterAnswer`, and then until the hand has been at rest for 250 ms, 1.5 s at most (`RestingHand`). Esc, the talk shortcut, a lock and Stop work meanwhile, too.
 
 `StopWatcher` is a listen-only event tap on the main run loop that exists only while a task acts. It compares key codes with Esc
 and nothing else, skips events with `HandsEventTag` and trackpad glide (`scrollWheelEventMomentumPhase`), and turns itself on
@@ -295,7 +298,7 @@ quietly, never prompt.
 | HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; what is known from the steps before; where a step is cut; what a step needs and is called |
 | TaskTrace | what was carried out and how it ended, and the note for the next question |
 | TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
-| Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerKeys | section 5 |
+| Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerClick | section 5 |
 | AccessNode | `AccessNode`, `AccessDesktop`: the accessibility tree, live or made up |
 | ElementReader, ElementWalk, ElementAim, ElementMenu, ElementContext, ElementMemory | reading the list, finding a target again, what is around it, which number is which element |
 | NodeLooks, NearbyText, ScreenLayers, PersonalField | names and states, texts beside a control and in a box, what lies on top, which fields ask for personal details |
@@ -358,7 +361,7 @@ Tests cannot tell these. In this order, because each needs the one before:
    browser names the page and not the field: look at `Typist.takesText` and `AXHandle.isEditable`.
 7. A web address with the browser already in front, and a folder with Finder in front. The step after it should wait for the new page
    and not for the whole three seconds of `HandsTiming.page`.
-8. "Send this" in Mail: the question has to take Return and Esc, and the next step has to land in Mail again. Then with the switch off.
+8. "Send this" in Mail: a Return typed somewhere else must not answer the question, one click on "Go ahead" has to, and the next step has to land in Mail again. Then with the switch off.
 9. Typing, and `key c` in Gmail, with a Pinyin or Japanese input method and with a Russian layout.
 10. Both connections. `HandsPrompt` has never been read by a real Claude: does it say one sentence first, use ids, write the mark with
    its ending, and end with `done`? Does "how do I ..." still only point and explain?
