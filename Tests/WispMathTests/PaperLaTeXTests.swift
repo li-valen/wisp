@@ -77,6 +77,17 @@ final class PaperLaTeXTests: XCTestCase {
         XCTAssertNil(PaperLaTeX.words(#"since $\frac{a$ holds"#), "Half a formula is no reason")
     }
 
+    func testWhatNeedsAnotherPackageIsNamed() {
+        let cases: [(String, [PaperLoss])] = [
+            (#"\cancel{x}y"#, [.strokes]), (#"\frac{\bcancel{a}}{\xcancel a}"#, [.strokes]), (#"a = b \tag{1}"#, [.numbers]), (#"a \tag*{I}"#, [.numbers]),
+            (#"\color{red}{x}"#, [.colors]), (#"\mathscr{F}"#, [.letters]), (#"\mathbb{1}_V"#, [.letters]), (#"\mathds 1"#, [.letters]), ("𝟙", [.letters]),
+            (#"\mathbb{R}^n"#, []), (#"\mathbb k"#, []), (#"\mathcal{L}(V)"#, []), (#"\text{cancel the tag}"#, []), ("", []),
+        ]
+        for (latex, losses) in cases { XCTAssertEqual(PaperLaTeX.losses(in: latex), losses, latex) }
+        XCTAssertEqual(PaperLaTeX.losses(inLabel: #"cancel $\cancel{x}$"#), [.strokes])
+        XCTAssertEqual(PaperLaTeX.losses(inLabel: #"write \cancel{x}"#), [], "Words are no formula")
+    }
+
     // MARK: Lines
 
     func testALineIsCutAtTheRelationThatTheBoardAlignsAt() throws {

@@ -77,6 +77,65 @@ enum LaTeXBoards {
     @map w w "\phi"
     """#
 
+    // Maps with an object in their way, which the board leads around it.
+
+    static let composite = #"""
+    @board diagram "A composite"
+    @obj a 1 1 "A"
+    @obj b 1 2 "B"
+    @obj c 1 3 "C"
+    @map a b "f"
+    @map b c "g"
+    @map a c "g \circ f"
+    """#
+
+    static let column = #"""
+    @board diagram "Downwards"
+    @obj a 1 1 "A"
+    @obj b 2 1 "B"
+    @obj c 3 1 "C"
+    @map a b "f"
+    @map b c "g"
+    @map a c "h"
+    """#
+
+    static let wideColumn = #"""
+    @board diagram "Around a quotient"
+    @obj a 1 1 "V"
+    @obj b 2 1 "V \oplus W/\ker(S + T)"
+    @obj c 3 1 "U"
+    @map a b "\iota"
+    @map b c "\bar{S}"
+    @map a c "S"
+    """#
+
+    static let crossed = #"""
+    @board diagram "Across"
+    @obj a 1 1 "A"
+    @obj b 1 2 "B"
+    @obj d 2 2 "D"
+    @obj e 2 3 "E"
+    @obj f 3 3 "F"
+    @map a b
+    @map b d
+    @map a d "p"
+    @map d e
+    @map d f "q"
+    @map e f
+    @map a f "q \circ p" dashed
+    """#
+
+    static let bentAround = #"""
+    @board diagram "Two ways around"
+    @obj a 1 1 "A"
+    @obj b 1 2 "\begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix}"
+    @obj c 1 3 "C"
+    @map a c "f" bend 1
+    @map a c "g" bend -1
+    """#
+
+    static let detours = [("composite", composite), ("column", column), ("wide-column", wideColumn), ("crossed", crossed), ("bent-around", bentAround)]
+
     /// As someone pastes it: a formula goes between dollar signs, and a block stands on its own.
     static func pasted(_ source: String) -> String { source.hasPrefix(#"\begin{align*}"#) ? source : "$\(source)$" }
 

@@ -135,6 +135,91 @@ final class MathBoardLaTeXTests: XCTestCase {
         """#)
     }
 
+    /// tikz-cd draws a straight arrow through everything in its way. The board does not, and neither may the copy.
+    func testAnArrowGoesAroundTheObjectInItsWay() throws {
+        try check(LaTeXBoards.composite, #"""
+        % Needs \usepackage{tikz-cd}
+        \begin{tikzcd}
+          A \arrow[r, "f"] \arrow[rr, bend left=45, "g \circ f"] & B \arrow[r, "g"] & C
+        \end{tikzcd}
+        """#)
+        try check(LaTeXBoards.column, #"""
+        % Needs \usepackage{tikz-cd}
+        \begin{tikzcd}
+          A \arrow[d, "f"'] \arrow[dd, bend right=45, "h"'] \\
+          B \arrow[d, "g"'] \\
+          C
+        \end{tikzcd}
+        """#)
+        try check(LaTeXBoards.crossed, #"""
+        % Needs \usepackage{tikz-cd}
+        \begin{tikzcd}
+          A \arrow[r] \arrow[dr, "p"'] \arrow[ddrr, dashed, bend right=45, "q \circ p"'] & B \arrow[d] & \\
+          & D \arrow[r] \arrow[dr, "q"'] & E \arrow[d] \\
+          & & F
+        \end{tikzcd}
+        """#)
+    }
+
+    /// The rows of tikz-cd are close together, so a wide object needs more than a usual bend.
+    func testTheBendFitsTheSizeOfTheObject() throws {
+        try check(LaTeXBoards.wideColumn, #"""
+        % Needs \usepackage{tikz-cd}
+        \begin{tikzcd}
+          V \arrow[d, "\iota"'] \arrow[dd, bend right=75, looseness=2.5, "S"'] \\
+          V \oplus W/\ker(S + T) \arrow[d, "\bar{S}"'] \\
+          U
+        \end{tikzcd}
+        """#)
+        // Bends that were asked for keep their sides.
+        try check(LaTeXBoards.bentAround, #"""
+        % Needs \usepackage{tikz-cd}
+        \begin{tikzcd}[ampersand replacement=\&]
+          A \arrow[rr, bend left=45, "f"] \arrow[rr, bend right=45, "g"'] \& \begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix} \& C
+        \end{tikzcd}
+        """#)
+    }
+
+    func testTheBendIsOnTheSideOfTheBoard() throws {
+        let objects = (1 ... 2).flatMap { row in (1 ... 3).map { "@obj o\(row)\($0) \(row) \($0) \"X_{\(row)\($0)}\"" } }.joined(separator: "\n")
+        /// Which of the maps, all of them level, the board leads above its row.
+        func above(_ maps: String) -> [Bool] {
+            DiagramLayout.layout(live("@board diagram \"R\"\n\(objects)\n\(maps)").math, in: CGSize(width: 900, height: 560)).arrows.map {
+                $0.route.point(at: $0.route.length / 2).y < ($0.route.points.first?.y ?? 0)
+            }
+        }
+        let single = "@map o11 o13 \"s\"\n@map o21 o23 \"t\""
+        XCTAssertEqual(above(single), [true, false])
+        let one = try XCTUnwrap(try latex("@board diagram \"R\"\n\(objects)\n\(single)").source)
+        XCTAssertTrue(one.contains(#"\arrow[rr, bend left=45, "s"]"#) && one.contains(#"\arrow[rr, bend right=45, "t"']"#), one)
+
+        // Two that share a path go around together, with a flatter bend that fits under the upper row.
+        let double = "@map o21 o23 \"t\"\n@map o23 o21 \"u\""
+        XCTAssertEqual(above(double), [true, true])
+        let two = try XCTUnwrap(try latex("@board diagram \"R\"\n\(objects)\n\(double)").source)
+        XCTAssertTrue(two.contains(#"\arrow[rr, bend left, shift left, "t"]"#) && two.contains(#"\arrow[ll, bend right, shift left, "u"]"#), two)
+    }
+
+    func testASignOnAnArrowStaysTheOneThatWasRead() throws {
+        try check(#"""
+        @board diagram "Signs"
+        @obj a 1 1 "A"
+        @obj b 1 2 "B"
+        @obj c 1 3 "C"
+        @obj d 1 4 "D"
+        @obj e 1 5 "E"
+        @map a b "\cong"
+        @map b c "\simeq" iso
+        @map c d "~"
+        @map d e "f" iso
+        """#, #"""
+        % Needs \usepackage{tikz-cd}
+        \begin{tikzcd}
+          A \arrow[r, "\cong"] & B \arrow[r, "\simeq"] & C \arrow[r, "\sim"] & D \arrow[r, "f", "\sim"'] & E
+        \end{tikzcd}
+        """#)
+    }
+
     func testAMatrixInADiagramNeedsAnotherSeparator() throws {
         try check(#"""
         @board diagram "Matrix"
@@ -155,7 +240,47 @@ final class MathBoardLaTeXTests: XCTestCase {
         XCTAssertEqual(try latex(board), MathBoardLaTeX(source: nil, flaws: expected))
     }
 
+    // MARK: What is left out
+
+    func testReasonsCanStayBehind() throws {
+        let board = live(LaTeXBoards.derivation)
+        XCTAssertEqual(board.latex(hasReasons: false)?.source, #"""
+        \begin{align*}
+          T(u + v) &= T(u) + T(v) \\
+          &= 0 + 0 \\
+          &= 0
+        \end{align*}
+        """#)
+        // A reason that cannot be read does no harm when nobody wants the reasons.
+        XCTAssertEqual(live("@board math \"D\"\n@math \"a = b\" \"as $\\frac{1$\"\n@math \"= c\"").latex(hasReasons: false)?.flaws, [])
+    }
+
+    func testWhatPlainLaTeXCannotShowIsReported() throws {
+        let copied = try latex(#"""
+        @board math "Losses"
+        @math "a = \cancel{b} \tag{1}" "since $\mathscr{L}$ is flat"
+        @math "\cancel{x} = 0"
+        """#)
+        XCTAssertEqual(copied.losses, [.strokes, .numbers, .letters])
+        XCTAssertEqual(live("@board math \"L\"\n@math \"a = b\" \"in $\\mathscr{L}$\"").latex(hasReasons: false)?.losses, [])
+        XCTAssertEqual(try latex("@board diagram \"D\"\n@obj a 1 1 \"\\mathscr{F}\"\n@map a a \"\\color{red} f\"").losses, [.colors, .letters])
+        for (name, stream) in LaTeXBoards.lines { XCTAssertEqual(try latex(stream).losses, [], name) }
+    }
+
+    func testAFormulaNextToOthersIsADisplay() throws {
+        XCTAssertEqual(try latex(LaTeXBoards.oneLine).display, #"\[ \det(A - \lambda I) = 0 \]"#)
+        for stream in [LaTeXBoards.derivation, LaTeXBoards.square] { XCTAssertEqual(try latex(stream).display, try latex(stream).source) }
+        XCTAssertNil(MathBoardLaTeX(source: nil, flaws: [.line(1)]).display)
+    }
+
     // MARK: Other boards
+
+    func testTheKindIsKnownForEveryBoardWithLaTeX() {
+        XCTAssertEqual(live(LaTeXBoards.derivation).latexKind, .math)
+        XCTAssertEqual(live(LaTeXBoards.square).latexKind, .diagram)
+        XCTAssertNil(live("@board flow \"F\"\n@node a \"A\" start").latexKind)
+        XCTAssertNil(live("@board math \"Only a title\"").latexKind)
+    }
 
     func testABoardOfShapesHasNoLaTeX() {
         XCTAssertNil(live("@board flow \"F\"\n@node a \"$\\ker T$\" start\n@node b \"done\" result").latex)
