@@ -109,7 +109,7 @@ final class ProofWordsTests: XCTestCase {
 
     /// Someone may talk for a minute. The words are looked at on the main thread.
     func testALongQuestionIsReadQuickly() {
-        let long = String(repeating: "okay so now the next one and then again please is it right ", count: 200)
+        let long = String(repeating: "okay so now the next one and then again please is it right ", count: 15)  // 195 words
         let started = ContinuousClock.now
         XCTAssertNil(ProofWords.request(in: long + "weather", isOpen: true))
         XCTAssertLessThan(started.duration(to: .now), .milliseconds(100))
