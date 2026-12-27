@@ -19,6 +19,8 @@ final class SpeedBench: PlanTestCase {
         let final = number("FINAL", 300), voice = number("VOICE", -26), room = number("ROOM", -55), microphone = number("MIC", 30)
         /// Assumed, for finding the displays and for each picture.
         let lookup = number("LOOKUP", 40), capture = number("CAPTURE", 40)
+        /// Assumed: how long the natural voice takes to make 100 letters of speech. Below zero, the macOS voice speaks.
+        let making = number("MAKING", -1), hasHints = number("HINTS", 0) > 0
         let output = environment["WISP_BENCH_OUT"]
 
         private static func number(_ name: String, _ standard: Double) -> Double {
@@ -34,6 +36,7 @@ final class SpeedBench: PlanTestCase {
     private let timings = OSAllocatedUnfairLock(initialState: Timings())
     private let ears = ScriptedEars()
     private var api: MockAPI?
+    private var rig: VoiceRig?
 
     func testQuestions() async throws {
         guard let connection = plan.connection, let output = plan.output else {
@@ -41,6 +44,8 @@ final class SpeedBench: PlanTestCase {
         }
         let session = try startMocks(for: connection)
         defer { api?.stop() }
+        if plan.making >= 0 { rig = try await naturalVoice() }
+        defer { rig?.remove() }
         let app = try makeApp(connection, session: session)
         app.getReady()
         try await Task.sleep(for: .seconds(1.5))
@@ -110,16 +115,27 @@ final class SpeedBench: PlanTestCase {
         )
         try connector.loadKey()
         connector.choose(kind)
+        defaults.set(plan.hasHints, forKey: Switch.hintsFirst.rawValue)
         let note = noting()
         SilentSynthesizer.onFirstSound = { _ in note("first sound") }
         let app = AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: .allGranted),
             dictation: Dictation(ears: ears),
-            speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
+            speaker: Speaker(natural: rig?.natural, makeSynthesizer: { SilentSynthesizer() }),
             camera: camera()
         ), defaults: defaults)
-        app.onMilestone = { note($0.title) }
+        // The stand-in for the macOS voice says itself when there is sound, which is later than what macOS reports.
+        let hasNatural = rig != nil
+        app.onMilestone = { if $0 != .firstSound || hasNatural { note($0.title) } }
         return app
+    }
+
+    /// It makes a piece as a whole before it is heard, like the real one, so a longer first piece is heard later.
+    private func naturalVoice() async throws -> VoiceRig {
+        let rig = try await VoiceRig.ready()
+        rig.voice.take(.milliseconds(plan.making / 100))
+        rig.output.endsAtOnce = true
+        return rig
     }
 
     /// Notes when something happened for the first time in this question.

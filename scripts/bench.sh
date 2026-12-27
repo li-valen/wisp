@@ -12,6 +12,8 @@
 #   WISP_BENCH_MIC     how late the microphone hands over its sound (30, as the built-in one says; wireless: 125 and more)
 #   WISP_BENCH_FINAL   what the recognizer takes for its final text once the sound has ended (300)
 #   WISP_BENCH_RTT, WISP_BENCH_UPLINK   a network for the API key: round trip, megabits per second up (off)
+#   WISP_BENCH_MAKING  the natural voice speaks, and takes so long to make 100 letters of speech (off: the macOS voice)
+#   WISP_BENCH_HINTS   1 for hints first (0)
 #   WISP_BENCH_SCREENS, WISP_BENCH_LOOKUP, WISP_BENCH_CAPTURE   displays (1), finding them (40), each picture (40)
 
 set -euo pipefail

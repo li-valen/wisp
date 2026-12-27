@@ -14,7 +14,10 @@ final class FakeVoice: SentenceVoice, @unchecked Sendable {
     private var behaviors: [String: Behavior] = [:]
     private var log: [String] = []
     private var isBroken = false
+    private var letterTime: Duration = .zero
 
+    /// How long it takes for each letter. Without this it is done at once.
+    func take(_ letterTime: Duration) { lock.withLock { self.letterTime = letterTime } }
     var said: [String] { lock.withLock { log } }
     func when(_ text: String, _ behavior: Behavior) { lock.withLock { behaviors[text] = behavior } }
     func breakLoading(_ isBroken: Bool = true) { lock.withLock { self.isBroken = isBroken } }
@@ -29,7 +32,9 @@ final class FakeVoice: SentenceVoice, @unchecked Sendable {
             return behaviors[text] ?? .speak
         }
         switch behavior {
-        case .speak: return Self.tone
+        case .speak:
+            try await Task.sleep(for: lock.withLock { letterTime } * text.count)
+            return Self.tone
         case .silence: return [Float](repeating: 0, count: 2_400)
         case .fail: throw Failure()
         case .hang:
@@ -46,11 +51,14 @@ final class FakeOutput: SpeechOutput {
     var onFailure: ((Error) -> Void)?
     private(set) var log: [String] = []
     private(set) var waiting: [Int] = []
+    /// Nobody has to say when a sentence was heard.
+    var endsAtOnce = false
 
     func wake() { log += ["wake"] }
     func play(_ samples: [Float], id: Int) {
         log += ["play"]
         waiting += [id]
+        if endsAtOnce { Task { finishNext() } }
     }
     func pause() { log += ["pause"] }
     func resume() { log += ["resume"] }
@@ -112,7 +120,10 @@ struct VoiceRig {
     let defaults: UserDefaults
     let natural: NaturalVoice
 
-    init(problem: String? = nil, makingLimit: Duration? = nil, style: VoiceStyle = VoiceStyle()) throws {
+    init(
+        problem: String? = nil, makingLimit: Duration? = nil, style: VoiceStyle = VoiceStyle(),
+        now: @escaping () -> ContinuousClock.Instant = { .now }
+    ) throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "wisp-voice-\(UUID().uuidString)", directoryHint: .isDirectory)
         self.folder = folder
         let defaults = try XCTUnwrapped(UserDefaults(suiteName: folder.appending(path: "settings").path))
@@ -122,11 +133,11 @@ struct VoiceRig {
         natural = NaturalVoice(parts: VoiceParts(
             store: VoiceStore(folder: folder, files: [.sample(Self.path, Self.data)]), loadGuard: LoadGuard(folder: folder),
             problem: { problem }, makeSource: { _ in source }, makeVoice: { _ in voice }, makeOutput: { output }
-        ), defaults: defaults, makingLimit: makingLimit)
+        ), defaults: defaults, makingLimit: makingLimit, now: now)
     }
 
-    static func ready(makingLimit: Duration? = nil) async throws -> VoiceRig {
-        let rig = try VoiceRig(makingLimit: makingLimit)
+    static func ready(makingLimit: Duration? = nil, now: @escaping () -> ContinuousClock.Instant = { .now }) async throws -> VoiceRig {
+        let rig = try VoiceRig(makingLimit: makingLimit, now: now)
         rig.natural.getReady()
         try await until("the voice is ready") { rig.natural.status == .ready }
         return rig
