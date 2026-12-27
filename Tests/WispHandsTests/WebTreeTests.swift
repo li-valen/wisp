@@ -34,7 +34,9 @@ final class WebTreeTests: XCTestCase {
         XCTAssertFalse(WebTree.showsPages(bundleID: nil, bundle: plain))
         for browser in ["com.google.Chrome", "com.google.Chrome.beta", "company.thebrowser.Browser"] {
             XCTAssertTrue(WebTree.showsPages(bundleID: browser, bundle: plain), browser)
+            XCTAssertTrue(WebTree.isBrowser(browser))
         }
+        XCTAssertFalse(WebTree.isBrowser("com.example.chat"), "It would take Wisp for a screen reader, so a question leaves it alone")
     }
 
     func testAPageCountsOnceItHasContent() throws {

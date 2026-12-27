@@ -10,6 +10,8 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     var memory = ElementMemory<Node>()
     /// Without the question about risky steps, nothing is read that only the question needs.
     private(set) var asksBeforeRisky = true
+    /// The first look belongs to the question, which mostly needs no step.
+    private var hasLooked = false
     /// What the last aim went through on its way up, for the one right after it.
     var parents: (parents: [Node: Node?], at: ContinuousClock.Instant)?
     let now: @Sendable () -> ContinuousClock.Instant
@@ -26,6 +28,7 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     public func begin() {
         memory = ElementMemory()
         parents = nil
+        hasLooked = false
     }
 
     // Both are async so that nobody gets the protocol's own version of them by mistake.
@@ -47,6 +50,7 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     /// the reason at its first step, because the watcher needs the same permission.
     public func read() async throws -> ElementList {
         var app: FrontApp?
+        defer { hasLooked = true }
         do {
             app = try desktop.frontApp()
             guard let app else { return ElementList(app: nil, elements: []) }
@@ -57,6 +61,7 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     }
 
     private func list(_ app: FrontApp) async throws -> ElementList {
+        if hasLooked { try desktop.showPage() }
         let window = try desktop.frontWindow()
         let end = now() + ListLimits.readTime
         var looks = looksForList(until: end)

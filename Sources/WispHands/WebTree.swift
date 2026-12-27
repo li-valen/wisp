@@ -5,6 +5,9 @@ import WispHandsCore
 
 /// The accessibility tree of web pages. Chromium only builds it once somebody asks: browsers when the role of the app is read,
 /// Electron apps when `AXManualAccessibility` is set. That takes a moment the first time.
+///
+/// Electron apps then believe that a screen reader is there, and some say so: VS Code asks about it and changes its editor. So they
+/// are only asked while a task is at work in them. Until then their list has the frame of the window, and Claude goes by the picture.
 final class WebTree: @unchecked Sendable {
     static let shared = WebTree()
 
@@ -23,8 +26,9 @@ final class WebTree: @unchecked Sendable {
     private var built: Set<Process> = []
 
     /// Asks the app to build the tree. Returns at once, and does nothing for apps without web pages.
-    func wake(_ app: NSRunningApplication) throws {
+    func wake(_ app: NSRunningApplication, isForTask: Bool = false) throws {
         guard let bundle = app.bundleURL, Self.showsPages(bundleID: app.bundleIdentifier, bundle: bundle) else { return }
+        guard isForTask || Self.isBrowser(app.bundleIdentifier) else { return }
         let process = Process(pid: app.processIdentifier, launched: app.launchDate)
         let root = try MacDesktop.root(of: app)
         _ = try root.value(of: kAXRoleAttribute)
@@ -51,13 +55,17 @@ final class WebTree: @unchecked Sendable {
 
     /// Browsers by the beginning of their bundle id, which covers beta versions and web apps, and Electron by its framework.
     static func showsPages(bundleID: String?, bundle: URL) -> Bool {
+        if isBrowser(bundleID) { return true }
+        let electron = bundle.appending(path: "Contents/Frameworks/Electron Framework.framework")
+        return FileManager.default.fileExists(atPath: electron.path)
+    }
+
+    static func isBrowser(_ bundleID: String?) -> Bool {
         let browsers = [
             "com.google.Chrome", "org.chromium.Chromium", "com.microsoft.edgemac", "com.brave.Browser",
             "company.thebrowser.", "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "ai.perplexity.comet",
         ]
-        if let bundleID, browsers.contains(where: bundleID.hasPrefix) { return true }
-        let electron = bundle.appending(path: "Contents/Frameworks/Electron Framework.framework")
-        return FileManager.default.fileExists(atPath: electron.path)
+        return bundleID.map { id in browsers.contains { id.hasPrefix($0) } } ?? false
     }
 
     /// Whether there is a page with content within the first nodes.

@@ -14,8 +14,8 @@ public struct MacDesktop: AccessDesktop {
 
     public init() {}
 
-    /// Lets Chrome and Electron apps begin with the accessibility tree of their page, which they only have once asked. Call it
-    /// when the user begins to speak, so that the first look does not have to wait. Does not block.
+    /// Lets Chrome begin with the accessibility tree of its page, which it only has once asked. Call it when the user begins to
+    /// speak, so that the first look does not have to wait. Does not block.
     public static func prepare() {
         DispatchQueue.global(qos: .userInitiated).async {
             guard let app = frontProcess() else { return }
@@ -35,6 +35,10 @@ public struct MacDesktop: AccessDesktop {
             window = ("", nil)  // the app is still worth naming
         }
         return FrontApp(name: name, bundleID: app.bundleIdentifier ?? "", window: window.title, frame: window.frame)
+    }
+
+    public func showPage() throws {
+        if let app = Self.frontProcess() { try WebTree.shared.wake(app, isForTask: true) }
     }
 
     public func frontWindow() throws -> AXHandle? {

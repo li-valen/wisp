@@ -180,6 +180,20 @@ final class ElementReaderTests: XCTestCase {
         XCTAssertTrue(list.isCut)
     }
 
+    /// Some apps change once they are asked to show their page. A question must not do that to them.
+    func testOnlyALaterLookOfATaskAsksForThePage() async throws {
+        let log = CallLog()
+        let reader = ElementReader(desktop: ShyDesktop(log: log))
+        await reader.begin()
+        _ = try await reader.read()
+        XCTAssertEqual(log.all, [], "the question")
+        _ = try await reader.read()
+        XCTAssertEqual(log.all, ["show the page"], "the next turn of its task")
+        await reader.begin()
+        _ = try await reader.read()
+        XCTAssertEqual(log.all, ["show the page"], "another question")
+    }
+
     func testACancelledReadStops() async {
         let window = tree.window()
         let reader = ElementReader(desktop: TreeDesktop(window: window))
@@ -192,4 +206,18 @@ final class ElementReaderTests: XCTestCase {
             XCTFail("a cancelled read has to throw")
         } catch { XCTAssertTrue(error is CancellationError) }
     }
+}
+
+/// Notes when it is asked for its page.
+private struct ShyDesktop: AccessDesktop {
+    let log: CallLog
+
+    func showPage() { log.add("show the page") }
+    func frontApp() -> FrontApp? { FrontApp(name: "Chat", bundleID: "com.example.chat") }
+    func frontWindow() -> FakeNode? { FakeNode(id: 1, role: "AXWindow") }
+    func openMenus() -> [FakeNode] { [] }
+    func menuBar() -> FakeNode? { nil }
+    func focusedNode() -> FakeNode? { nil }
+    func node(at point: CGPoint) -> FakeNode? { nil }
+    var isTypingProtected: Bool { false }
 }
