@@ -1,0 +1,143 @@
+// Reduced from Freefall's AX.swift (MIT, see THIRD_PARTY.md). Errors are thrown here, not turned into nil.
+import ApplicationServices
+import WispHandsCore
+
+/// A live element of another app's accessibility tree. Calls block until the app answers or the time limit is over, so stay
+/// off the main thread.
+public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an immutable reference that any thread may use
+    public let element: AXUIElement
+
+    public init(_ element: AXUIElement) {
+        self.element = element
+    }
+
+    /// The root of an app's tree.
+    public static func application(_ pid: pid_t) -> AXHandle {
+        AXHandle(AXUIElementCreateApplication(pid))
+    }
+
+    /// Limits every accessibility call this process makes to `HandsTiming.accessCall`. Call it once, before the first read.
+    /// Without it a hung app holds each call for seconds. A limit set on one element does not count for its children.
+    public static func limitCallTime() throws {
+        let seconds = Float(HandsTiming.accessCall / .seconds(1))
+        try check(AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), seconds))
+    }
+
+    public static func == (one: AXHandle, other: AXHandle) -> Bool {
+        CFEqual(one.element, other.element)
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(CFHash(element))
+    }
+
+    // MARK: - AccessNode
+
+    public func outline() throws -> NodeOutline<AXHandle> {
+        let values = try values(of: [
+            kAXRoleAttribute, kAXSubroleAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXVisibleRowsAttribute,
+            kAXChildrenAttribute,
+        ])
+        return NodeOutline(
+            role: AXValues.text(values[0]) ?? "", subrole: AXValues.text(values[1]) ?? "",
+            frame: AXValues.frame(position: values[2], size: values[3]),
+            children: (values[4] as? [AXUIElement] ?? values[5] as? [AXUIElement] ?? []).map(AXHandle.init)
+        )
+    }
+
+    public func details() throws -> NodeDetails {
+        let values = try values(of: [
+            kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute, kAXHelpAttribute, kAXValueAttribute,
+            kAXEnabledAttribute, kAXFocusedAttribute, kAXSelectedAttribute,
+        ])
+        return NodeDetails(
+            title: AXValues.text(values[0]) ?? "", label: AXValues.text(values[1]) ?? "",
+            placeholder: AXValues.text(values[2]) ?? "", help: AXValues.text(values[3]) ?? "",
+            value: AXValues.text(values[4]), isEnabled: values[5] as? Bool ?? true,
+            isFocused: values[6] as? Bool ?? false, isSelected: values[7] as? Bool ?? false
+        )
+    }
+
+    public func parent() throws -> AXHandle? {
+        try handle(kAXParentAttribute)
+    }
+
+    public func press() throws {
+        try Self.check(AXUIElementPerformAction(element, kAXPressAction as CFString))
+    }
+
+    public func takeFocus() throws {
+        try set(kAXFocusedAttribute, to: kCFBooleanTrue)
+    }
+
+    // MARK: - Single attributes
+
+    /// The value of one attribute, or nil when the element has none.
+    public func value(of attribute: String) throws -> CFTypeRef? {
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+        if error == .noValue || error == .attributeUnsupported { return nil }
+        try Self.check(error)
+        return value
+    }
+
+    /// An attribute that holds another element, such as `kAXFocusedUIElementAttribute` of an app.
+    public func handle(_ attribute: String) throws -> AXHandle? {
+        guard let value = try value(of: attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return AXHandle(value as! AXUIElement)  // the type was just checked; `as?` always succeeds for CF types
+    }
+
+    public func set(_ attribute: String, to value: CFTypeRef) throws {
+        try Self.check(AXUIElementSetAttributeValue(element, attribute as CFString, value))
+    }
+
+    /// Several attributes in one trip, in the order asked. Nil for one the element does not have.
+    func values(of attributes: [String]) throws -> [CFTypeRef?] {
+        var result: CFArray?
+        try Self.check(AXUIElementCopyMultipleAttributeValues(element, attributes as CFArray, [], &result))
+        return try AXValues.present(in: result as [AnyObject]?, count: attributes.count)
+    }
+
+    static func check(_ error: AXError) throws {
+        switch error {
+        case .success: return
+        case .invalidUIElement: throw AccessError.gone
+        case .cannotComplete: throw AccessError.busy
+        case .apiDisabled: throw AccessError.notAllowed
+        case .actionUnsupported, .attributeUnsupported, .noValue, .notImplemented: throw AccessError.unsupported
+        default: throw AccessError.other(code: error.rawValue)
+        }
+    }
+}
+
+/// Reads what the accessibility API hands back.
+enum AXValues {
+    /// In a batch, an attribute the element does not have comes back as an error wrapped in a value.
+    static func present(in values: [AnyObject]?, count: Int) throws -> [CFTypeRef?] {
+        guard let values, values.count == count else { throw AccessError.other(code: AXError.failure.rawValue) }
+        return values.map { value in
+            let isError = CFGetTypeID(value) == AXValueGetTypeID() && AXValueGetType(value as! AXValue) == .axError
+            return isError || value is NSNull ? nil : value
+        }
+    }
+
+    static func text(_ value: CFTypeRef?) -> String? {
+        switch value {
+        case let text as String: return text
+        case let text as NSAttributedString: return text.string
+        case let number as NSNumber: return number.stringValue
+        case let url as URL: return url.absoluteString
+        default: return nil
+        }
+    }
+
+    static func frame(position: CFTypeRef?, size: CFTypeRef?) -> CGRect? {
+        guard let position, CFGetTypeID(position) == AXValueGetTypeID(),
+              let size, CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+        var origin = CGPoint.zero
+        var extent = CGSize.zero
+        guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+              AXValueGetValue(size as! AXValue, .cgSize, &extent) else { return nil }
+        return CGRect(origin: origin, size: extent)
+    }
+}
