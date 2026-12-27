@@ -73,6 +73,28 @@ final class OverheadTests: XCTestCase {
         print("MEASURED a task without a step, with one look at 80 controls: median \(String(format: "%.3f", empty)) ms")
     }
 
+    /// Every trip to an app takes as long as the app likes, so what a step asks for is counted.
+    func testHowOftenAStepAsksTheAppInFront() async throws {
+        func trips(_ step: @escaping @Sendable (String) -> String, copies: Int) async throws -> Int {
+            let mac = fullMac()
+            let kit = WholeTaskKit(mac, settling: NoSettling(), sleep: { _ in }, model: ScriptedModel(pieceLength: 200) { _, message, write in
+                mac.trips = 0
+                write(String(repeating: step(message) + "\n", count: copies) + "@do done \"Ready.\"\n")
+            })
+            let outcome = try await kit.run("Do it")
+            XCTAssertEqual(outcome, .done("Ready."))
+            return mac.trips
+        }
+        let steps: [(String, @Sendable (String) -> String)] = [
+            ("click on a button", { "@do click \($0.id(of: "button \"Button 40\""))" }), ("key", { _ in "@do key down" }),
+            ("type into an area", { "@do type \($0.id(of: "area")) \"Milk\"" }), ("click on a pixel", { _ in "@do click 80 52" }),
+        ]
+        for (name, step) in steps {
+            let (one, two) = (try await trips(step, copies: 1), try await trips(step, copies: 2))
+            print("COUNTED \(name): \(two - one) trips, and \(2 * one - two) for the first step of a task")
+        }
+    }
+
     func testTimeFromTheEndOfALineToTheEvent() async throws {
         var costs: [Double] = []
         for _ in 0..<Self.runs {

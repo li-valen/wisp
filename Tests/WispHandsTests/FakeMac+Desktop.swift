@@ -14,20 +14,24 @@ extension FakeMac: EventPosting {
 }
 
 extension FakeMac: AccessDesktop {
+    /// Everything that a real app would be asked. Each one is a trip to it.
+    fileprivate func asks() { lock.withLock { trips += 1 } }
+
     func frontApp() -> FrontApp? {
-        lock.withLock {
+        asks()
+        return lock.withLock {
             guard let app = front.flatMap({ apps[$0] }) else { return nil }
             let window = app.window.flatMap { items[$0] }
             return FrontApp(name: app.name, bundleID: app.bundleID, window: window?.title ?? "", frame: window?.frame)
         }
     }
 
-    func frontWindow() -> MacNode? { node(lock.withLock { front.flatMap { apps[$0]?.window } }) }
-    func openMenus() -> [MacNode] { [node(lock.withLock { menu })].compactMap { $0 } }
-    func menuBar() -> MacNode? { node(lock.withLock { bar }) }
-    func focusedNode() -> MacNode? { node(lock.withLock { isOwnPanelOpen ? nil : front.flatMap(focus) }) }
-    func isKeyboardTaken() -> Bool { lock.withLock { isOwnPanelOpen } }
-    func node(at point: CGPoint) -> MacNode? { node(lock.withLock { hit(point) }) }
+    func frontWindow() -> MacNode? { asks(); return node(lock.withLock { front.flatMap { apps[$0]?.window } }) }
+    func openMenus() -> [MacNode] { asks(); return [node(lock.withLock { menu })].compactMap { $0 } }
+    func menuBar() -> MacNode? { asks(); return node(lock.withLock { bar }) }
+    func focusedNode() -> MacNode? { asks(); return node(lock.withLock { isOwnPanelOpen ? nil : front.flatMap(focus) }) }
+    func isKeyboardTaken() -> Bool { asks(); return lock.withLock { isOwnPanelOpen } }
+    func node(at point: CGPoint) -> MacNode? { asks(); return node(lock.withLock { hit(point) }) }
     func screens() -> [CGRect] { [Self.screen.frame] }
     func label(of node: MacNode) -> MacNode? { self.node(lock.withLock { items[node.id]?.label }) }
 
@@ -38,6 +42,7 @@ extension FakeMac: AccessDesktop {
     private func node(_ id: Int?) -> MacNode? { id.map { MacNode(mac: self, id: $0) } }
 
     fileprivate func pressThroughAccessibility(_ id: Int) throws {
+        asks()
         try lock.withLock {
             guard let item = items[id] else { throw AccessError.gone }
             guard item.act != nil || item.role == "AXCheckBox" else { throw AccessError.unsupported }
@@ -46,6 +51,7 @@ extension FakeMac: AccessDesktop {
     }
 
     fileprivate func giveFocus(to id: Int) throws {
+        asks()
         try lock.withLock {
             guard ["AXTextField", "AXTextArea"].contains(items[id]?.role ?? "") else { throw AccessError.unsupported }
             setFocus(to: id)
@@ -65,6 +71,7 @@ struct MacNode: AccessNode {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
     private func item() throws -> FakeMac.Item {
+        mac.asks()
         guard let item = mac.item(self) else { throw AccessError.gone }
         return item
     }

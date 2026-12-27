@@ -60,6 +60,8 @@ final class FakeMac: @unchecked Sendable {
     var isOwnPanelOpen = false
     /// Runs after every change of a text or a control.
     var onChange: Action?
+    /// How often an app was asked for something through accessibility.
+    var trips = 0
 
     /// How long an app takes to open.
     let launchTime: Duration
