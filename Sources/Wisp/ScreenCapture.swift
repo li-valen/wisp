@@ -45,6 +45,8 @@ struct Shot: Sendable {
     var takeSharp: Sharp?
     /// Takes only this part of it at full sharpness, in points from its top left corner. Nil when nobody needs that.
     var takePart: Part?
+    /// The same display without the mouse pointer in its pictures. Nil when there is none in them anyway, as in a stand-in.
+    var withoutPointer: (@Sendable () -> Shot)?
 
     typealias Sharp = @Sendable (Int) async throws -> CGImage
     typealias Part = @Sendable (CGRect) async throws -> CGImage
@@ -65,12 +67,14 @@ struct Camera {
 
     /// Captures every display now, the one under the pointer first. `earlier` is a search that was started ahead of time. It
     /// saves the wait, but only counts if the displays are still where they were.
-    func capture(found earlier: Task<[Shot], Error>? = nil) async throws -> [CapturedScreen] {
+    /// - Parameter isPointing: False while the pointer is on Wisp's panel. No picture shows that, so the arrow would stand on whatever is behind it.
+    func capture(found earlier: Task<[Shot], Error>? = nil, isPointing: Bool = true) async throws -> [CapturedScreen] {
         let pointer = pointer()  // before anything that takes time, while it is still where the user meant
-        let shots = try await usableShots(from: earlier)
+        let shots = try await usableShots(from: earlier).map { isPointing ? $0 : $0.withoutPointer?() ?? $0 }
         // At the very top of a screen the pointer's y equals maxY, which CGRect.contains would call outside.
         let hasCursor = { (shot: Shot) in NSMouseInRect(pointer, shot.displayFrame, false) }
-        return try await ScreenCapture.develop(shots.filter(hasCursor), shots.filter { !hasCursor($0) })
+        let (near, others) = (shots.filter(hasCursor), shots.filter { !hasCursor($0) })
+        return try await isPointing ? ScreenCapture.develop(near, others) : ScreenCapture.develop([], near + others)
     }
 
     func usableShots(from earlier: Task<[Shot], Error>?) async throws -> [Shot] {
@@ -150,28 +154,38 @@ enum ScreenCapture {
         return NSScreen.screens.compactMap { screen in
             guard let display = content.displays.first(where: { $0.displayID == screen.wispDisplayID }) else { return nil }
             let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
-            return Shot(displayFrame: screen.frame, hidesWisp: !ownApps.isEmpty) {
-                try await readingErrors { try await picture(of: filter) }
-            } takeSharp: { edge in
-                try await readingErrors { try await picture(of: filter, maxEdge: edge) }
-            } takePart: { part in
-                try await readingErrors { try await CloseUp.picture(of: part, on: filter) }
-            }
+            return shot(of: filter, at: screen.frame, hidesWisp: !ownApps.isEmpty)
         }
     }
 
-    private nonisolated static func picture(of filter: SCContentFilter, maxEdge: Int = usualEdge) async throws -> CGImage {
+    private nonisolated static func shot(of filter: SCContentFilter, at frame: CGRect, hidesWisp: Bool, showsPointer: Bool = true) -> Shot {
+        var shot = Shot(displayFrame: frame, hidesWisp: hidesWisp) {
+            try await readingErrors { try await picture(of: filter, showsPointer: showsPointer) }
+        } takeSharp: { edge in
+            try await readingErrors { try await picture(of: filter, maxEdge: edge, showsPointer: showsPointer) }
+        } takePart: { part in
+            try await readingErrors { try await CloseUp.picture(of: part, on: filter) }
+        }
+        if showsPointer { shot.withoutPointer = { Self.shot(of: filter, at: frame, hidesWisp: hidesWisp, showsPointer: false) } }
+        return shot
+    }
+
+    private nonisolated static func picture(of filter: SCContentFilter, maxEdge: Int = usualEdge, showsPointer: Bool) async throws -> CGImage {
         let scale = CGFloat(filter.pointPixelScale)
         let size = pictureSize(for: PixelSize(
             width: Int((filter.contentRect.width * scale).rounded()),
             height: Int((filter.contentRect.height * scale).rounded())
         ), maxEdge: maxEdge)
+        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration(for: size, showsPointer: showsPointer))
+    }
+
+    nonisolated static func configuration(for size: PixelSize, showsPointer: Bool) -> SCStreamConfiguration {
         let configuration = SCStreamConfiguration()
         configuration.width = size.width
         configuration.height = size.height
-        configuration.showsCursor = true
+        configuration.showsCursor = showsPointer
         configuration.colorSpaceName = CGColorSpace.sRGB
-        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+        return configuration
     }
 
     /// The size a display with this many pixels is sent at. Even, unless it is a sharper one: a live picture always is, because two pixels

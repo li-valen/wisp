@@ -37,6 +37,33 @@ final class CameraTests: XCTestCase {
         )
     }
 
+    /// The pointer is on Wisp's panel, which no picture shows. The screen it is on still comes first.
+    func testAPointerThatMeansNothingIsInNoPicture() async throws {
+        let shots = Self.shots().map { shot in
+            var shot = shot
+            shot.withoutPointer = { [frame = shot.displayFrame] in
+                Shot(displayFrame: frame, hidesWisp: true) { await SyntheticScreen.blank(PixelSize(width: 20, height: 16)) }
+            }
+            return shot
+        }
+        let camera = Camera(find: { shots }, displayFrames: { Self.frames }, pointer: { CGPoint(x: 150, y: 80) })
+        let screens = try await camera.capture(isPointing: false)
+        XCTAssertEqual(screens.map(\.displayFrame), [1, 0, 2].map { Self.frames[$0] })
+        XCTAssertEqual(screens.map(\.hasCursor), [false, false, false])
+        XCTAssertEqual(screens.map(\.image.label), ["Screen 1 of 3", "Screen 2 of 3", "Screen 3 of 3"])
+        XCTAssertEqual(screens.map(\.image.size.width), [20, 20, 20])
+        let usual = try await camera.capture()
+        XCTAssertEqual(usual.map(\.image.size.width), [10, 10, 10])
+    }
+
+    func testMacOSIsToldToLeaveItOut() {
+        for showsPointer in [true, false] {
+            let configuration = ScreenCapture.configuration(for: PixelSize(width: 1600, height: 1038), showsPointer: showsPointer)
+            XCTAssertEqual(configuration.showsCursor, showsPointer)
+            XCTAssertEqual([configuration.width, configuration.height], [1600, 1038])
+        }
+    }
+
     func testPicturesAreTakenAtTheSameTime() async throws {
         let started = ContinuousClock.now
         _ = try await camera().capture()

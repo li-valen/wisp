@@ -94,7 +94,7 @@ final class EarlyWork: HeadStartWork {
         guard let mac else { return }
         let front = mac.mark().front
         // Without a picture the app still comes. What went wrong comes up again with the pictures of the question, which reports it.
-        let before = isOpen ? try? await camera.capture(found: displays) : nil
+        let before = isOpen ? try? await camera.capture(found: displays, isPointing: state?.drawings.isPointerOnPanel == false) : nil
         try Task.checkCancellation()
         try await mac.bringForward(app)
         guard isOpen, mac.mark().front != front, let screen = before?.first else { return }

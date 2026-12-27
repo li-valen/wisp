@@ -18,7 +18,7 @@ extension Drawings {
     func subject(of question: String, isDrawing: Bool, circled: [OpenBoard.ID] = []) -> Subject {
         let pointer = pointer()
         let place = BoardQuestion.subject(
-            of: question, among: boards.map(\.board), underPointer: boards.lastIndex { $0.frame.contains(pointer) }
+            of: question, among: boards.map(\.board), underPointer: isPointerOnPanel ? nil : boards.lastIndex { $0.frame.contains(pointer) }
         )
         let asked = boards.last { $0.id == circled.last } ?? place.map { boards[$0] }
         let staying = isDrawing ? boards : boards.filter { $0.isPinned || $0.id == asked?.id || circled.contains($0.id) }

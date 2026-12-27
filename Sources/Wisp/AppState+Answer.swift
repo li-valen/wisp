@@ -6,7 +6,7 @@ import WispHandsCore
 extension AppState {
     func captureScreens(found displays: Task<[Shot], Error>? = nil) async throws -> [CapturedScreen] {
         do {
-            let screens = try await camera.capture(found: displays)
+            let screens = try await camera.capture(found: displays, isPointing: !drawings.isPointerOnPanel)
             mark(.pictures)
             hands.pictured(screens)
             permissions.pictureAttempted(isAllowed: true)
