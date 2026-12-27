@@ -15,19 +15,23 @@ public enum ClaudeStreamParser {
     /// Reads one line of the server-sent event stream. Every event repeats its type inside the JSON, so only
     /// "data:" lines matter. Event, delta and field names Wisp does not know are ignored; data that is not JSON is
     /// an error, and its message never repeats the content.
-    public static func parse(line: String) -> StreamEvent {
-        guard line.hasPrefix(dataPrefix) else { return .ignored }
+    public static func parse(line: String) -> StreamEvent { read(line: line).event }
+
+    /// The same, with what the line says about tokens.
+    public static func read(line: String) -> (event: StreamEvent, tokens: TokenNews?) {
+        guard line.hasPrefix(dataPrefix) else { return (.ignored, nil) }
         let payload = line.dropFirst(dataPrefix.count).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !payload.isEmpty else { return .ignored }
+        guard !payload.isEmpty else { return (.ignored, nil) }
         guard let event = JSONObject(Data(payload.utf8)) else {
-            return .error(type: "invalid_stream", message: "Part of the reply could not be read.")
+            return (.error(type: "invalid_stream", message: "Part of the reply could not be read."), nil)
         }
 
         switch event.string("type") {
-        case "content_block_delta": return textEvent(event.object("delta"))
-        case "message_delta": return stopEvent(event.object("delta"))
-        case "error": return errorEvent(event.object("error"))
-        default: return .ignored
+        case "content_block_delta": return (textEvent(event.object("delta")), nil)
+        case "message_start": return (.ignored, TokenNews(event.fields))
+        case "message_delta": return (stopEvent(event.object("delta")), TokenNews(event.fields))
+        case "error": return (errorEvent(event.object("error")), nil)
+        default: return (.ignored, nil)
         }
     }
 
@@ -157,7 +161,7 @@ public enum ClaudeError: Error, LocalizedError, Equatable, Sendable {
 
 /// A JSON object read field by field, so a new or changed field elsewhere never breaks the ones Wisp uses.
 private struct JSONObject {
-    private let fields: [String: Any]
+    let fields: [String: Any]
 
     /// Nil if the data is not a JSON object.
     init?(_ data: Data) {
