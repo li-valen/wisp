@@ -17,7 +17,7 @@ final class AppState: ObservableObject {
         case failed(String)
     }
 
-    @Published private(set) var phase: Phase = .idle
+    @Published var phase: Phase = .idle
     @Published var model: ClaudeModel {
         didSet { defaults.set(model.rawValue, forKey: Self.modelDefaultsKey) }
     }
@@ -34,7 +34,7 @@ final class AppState: ObservableObject {
     let dictation: Dictation
     let speaker: Speaker
     let connector: Connector
-    let drawings: Drawings
+    let drawings: Drawings, tutor = Tutor()
 
     /// Called with a place on the desktop that is about to be pointed at or marked.
     var onPoint: ((CGPoint) -> Void)?
@@ -56,7 +56,7 @@ final class AppState: ObservableObject {
     private var drawingWindows: DrawingWindows?
     private var conversation = Conversation()
     /// The answer that is arriving now.
-    private var draft: ReplyDraft?
+    var draft: ReplyDraft?
     private let cues: any CuePlaying
     private var press: Press?
     private var taps = DoublePress()
@@ -108,6 +108,7 @@ final class AppState: ObservableObject {
         isShutDown = true
         gate.close()
         cancel()
+        tutor.close()
         await connector.shutdown()
     }
 
@@ -140,7 +141,7 @@ final class AppState: ObservableObject {
     /// Asks a typed question about what is on screen.
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !isShutDown else { return }
+        guard !question.isEmpty, !isShutDown, !tutorTakes(question) else { return }
         stopEverything()
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
@@ -158,8 +159,8 @@ final class AppState: ObservableObject {
     func clearHistory() {
         if phase == .thinking || phase == .speaking { cancel() }
         conversation = Conversation()
-        lastReply = ""
-        hasMemory = false
+        (lastReply, hasMemory) = ("", false)
+        tutor.close()
         drawings.forget()
         connector.resetConversation()
     }
@@ -219,6 +220,7 @@ final class AppState: ObservableObject {
             guard !question.isEmpty else {
                 return fail("Wisp did not hear any words. Keep both keys down while you talk.")
             }
+            if tutorTakes(question) { return }
             try await respond(to: question, on: try await screens)
         }
     }
@@ -246,7 +248,7 @@ final class AppState: ObservableObject {
 
     // MARK: - Answering
 
-    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+    func run(_ work: @escaping @MainActor () async throws -> Void) {
         replyTask = Task {
             do {
                 // It may have been cancelled before it began, and what it would work on may belong to newer work by now.
@@ -265,6 +267,7 @@ final class AppState: ObservableObject {
         if error as? ClaudeError == .refused {  // what was said and drawn until then is withdrawn
             draft = nil
             drawings.withdraw()
+            tutor.close()
         }
         keepInterruptedReply()
         let isSetupGap = error as? ScreenCaptureError == .permissionNeeded || connection.missing != nil
@@ -291,7 +294,7 @@ final class AppState: ObservableObject {
         drawings.onMark = { [weak self] in self?.onPoint?($0) }
         let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing)
         let pieces = try await connector.ask(ScreenQuestion(
-            prompt: [board, question].compactMap { $0 }.joined(separator: "\n\n"), images: screens.map(\.image),
+            prompt: [board, tutor.begin(isOn: isTutoring), question].compactMap { $0 }.joined(separator: "\n\n"), images: screens.map(\.image),
             history: conversation.exchanges, model: model, system: system
         ))
         mark(.asked)
@@ -321,19 +324,19 @@ final class AppState: ObservableObject {
             try Task.checkCancellation()
             if isFirst { mark(.firstText) }
             isFirst = false
-            let (next, sentences) = reply.appending(drawings.words(in: delta))
+            let (next, sentences) = reply.appending(drawings.words(in: tutor.words(in: delta)))
             reply = next
             draft = next
             sentences.forEach(say)
         }
         // A cancelled AsyncThrowingStream ends quietly, so a cut-off reply would look complete without this check.
         try Task.checkCancellation()
-        let (whole, sentences) = reply.appending(drawings.finish())
+        let (whole, sentences) = reply.appending(drawings.words(in: tutor.finish()) + drawings.finish())
         (sentences + whole.finish()).forEach(say)
         return whole.text
     }
 
-    private func say(_ sentence: String) {
+    func say(_ sentence: String) {
         let isFirst = phase != .speaking
         if isFirst { phase = .speaking }
         speaker.enqueue(sentence)
@@ -345,7 +348,7 @@ final class AppState: ObservableObject {
         onMilestone?(milestone)
     }
 
-    private func remember(_ exchange: Exchange) {
+    func remember(_ exchange: Exchange) {
         lastReply = exchange.assistant
         conversation = conversation.adding(exchange)
     }
@@ -354,6 +357,7 @@ final class AppState: ObservableObject {
     private func keepInterruptedReply() {
         if let heard = draft?.interrupted { remember(heard) }
         draft = nil
+        tutor.cut()
     }
 
     private func point(at target: PointTarget, on screens: [CapturedScreen]) {
@@ -379,9 +383,7 @@ final class AppState: ObservableObject {
         overlay?.returnHome()
     }
 
-    func fail(_ message: String) {
-        fail(Problem(message))
-    }
+    func fail(_ message: String) { fail(Problem(message)) }
 
     func dismissFailure() {
         if case .failed = phase { phase = .idle }
