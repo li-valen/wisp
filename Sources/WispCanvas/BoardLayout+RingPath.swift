@@ -4,23 +4,10 @@ import CoreGraphics
 struct RingPath {
     /// How far a chord bends toward the middle of the ring. At 0 it would go all the way.
     private static let chordPull: CGFloat = 0.35
-    /// How much of the ring's own curve a line between neighbors keeps. A line that follows the ring all the way meets
-    /// wide nodes at such a flat angle that its arrowhead lies along their border.
-    private static let bulge: CGFloat = 0.52
     private static let scanSteps = 64
     private static let refinements = 14
 
     private let cubic: (CGPoint, CGPoint, CGPoint, CGPoint)
-
-    /// Between two neighbors, bent the way the ring runs.
-    static func bow(from start: CGFloat, to end: CGFloat, radii: CGSize) -> RingPath {
-        let (a, b, reach) = (point(at: start, on: radii), point(at: end, on: radii), 4 / 3 * tan((end - start) / 4))
-        let first = CGPoint(x: a.x - reach * radii.width * sin(start), y: a.y + reach * radii.height * cos(start))
-        let second = CGPoint(x: b.x + reach * radii.width * sin(end), y: b.y - reach * radii.height * cos(end))
-        return RingPath(cubic: (
-            a, a.moved(toward: b, by: 1 / 3).moved(toward: first, by: bulge), a.moved(toward: b, by: 2 / 3).moved(toward: second, by: bulge), b
-        ))
-    }
 
     /// `twist` bends it to the side as well, which parts two lines that run between the same nodes.
     static func chord(from start: CGPoint, to end: CGPoint, twist: CGFloat) -> RingPath {

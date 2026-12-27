@@ -51,6 +51,8 @@ private struct Ring {
     private let placed: [LaidOutBoard.Node]
     /// The place of each node on the ring, counted from the first.
     private let slots: [Int]
+    /// The line from the node in each slot to the one in the next.
+    private let sweeps: [EdgeCurve]
 
     init(nodes: [SizedNode], order: [Int], links: [FlowLink], radii: CGSize) {
         let slots = order.enumerated().reduce(into: [Int](repeating: 0, count: nodes.count)) { $0[$1.element] = $1.offset }
@@ -59,7 +61,9 @@ private struct Ring {
         self.links = links
         self.radii = radii
         self.slots = slots
-        placed = nodes.indices.map { nodes[$0].placed(at: RingPath.point(at: Self.angle(slots[$0], of: nodes.count), on: ring)) }
+        let placed = nodes.indices.map { nodes[$0].placed(at: RingPath.point(at: Self.angle(slots[$0], of: nodes.count), on: ring)) }
+        self.placed = placed
+        sweeps = RingSweep.around(order.map { placed[$0] })
     }
 
     /// Two nodes sit side by side, and more start at the top.
@@ -122,11 +126,7 @@ private extension Ring {
         let step = (slots[link.to] - slots[link.from] + count) % count
         let (from, to) = (placed[link.from], placed[link.to])
         if step == 1 || (step == count - 1 && !hasTwin) {
-            let isForward = step == 1
-            let first = Self.angle(slots[isForward ? link.from : link.to], of: count)
-            let arc = RingPath.bow(from: first, to: first + 2 * .pi / CGFloat(count), radii: radii)
-            let curve = isForward ? arc.trimmed(between: from, and: to) : arc.trimmed(between: to, and: from)
-            return isForward ? curve : curve?.reversed
+            return step == 1 ? sweeps[slots[link.from]] : sweeps[slots[link.to]].reversed
         }
         return RingPath.chord(from: from.frame.center, to: to.frame.center, twist: hasTwin ? 0.14 : 0).trimmed(between: from, and: to)
     }
@@ -153,7 +153,7 @@ private extension Ring {
             let length = max(before.distance(to: after), 0.001)
             let normal = CGVector(dx: (after.y - before.y) / length, dy: (before.x - after.x) / length)
             let outward: CGFloat = normal.dx * point.x + normal.dy * point.y >= 0 ? 1 : -1
-            let distance = abs(normal.dx) * label.size.width / 2 + abs(normal.dy) * label.size.height / 2 + 6
+            let distance = abs(normal.dx) * label.size.width / 2 + abs(normal.dy) * label.size.height / 2 + 7
             return [outward, -outward].map { side in
                 label.label(centeredAt: CGPoint(x: point.x + normal.dx * distance * side, y: point.y + normal.dy * distance * side))
             }

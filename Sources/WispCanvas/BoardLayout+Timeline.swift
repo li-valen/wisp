@@ -7,14 +7,15 @@ extension BoardLayout {
         let nodes = sizedNodes(board, isCompact: isCompact, measure: measure)
         let links = links(of: board, labelWidth: TimelineLayout.labelWidth, measure: measure).filter { $0.from != $0.to }
         let axis: FlowAxis = area.height > area.width ? .down : .right
-        return TimelineLayout(nodes: nodes, links: links, axis: axis).drawing()
+        return TimelineLayout(nodes: nodes, links: links, axis: axis, isCompact: isCompact).drawing()
     }
 }
 
 /// The axis lies at zero across the flow.
 private struct TimelineLayout {
     static let labelWidth: CGFloat = 80
-    private static let widestNode: CGFloat = 192
+    private static let widestNode: CGFloat = 204
+    private static let widestCompactNode: CGFloat = 126
     private static let nodeGap: CGFloat = 18
     private static let tickRadius: CGFloat = 6
     private static let portOffset: CGFloat = 3.5
@@ -30,7 +31,7 @@ private struct TimelineLayout {
     private let ticks: [CGFloat]
     private let stem: CGFloat
 
-    init(nodes: [SizedNode], links: [FlowLink], axis: FlowAxis) {
+    init(nodes: [SizedNode], links: [FlowLink], axis: FlowAxis, isCompact: Bool) {
         let isStep = links.indices.map { index in
             let link = links[index]
             return abs(link.from - link.to) == 1 && !links[..<index].contains { $0.from == link.to && $0.to == link.from }
@@ -43,13 +44,15 @@ private struct TimelineLayout {
         self.leaps = leaps
         let tallestLabel = steps.compactMap(\.label).map { axis.cross($0.size) }.max() ?? 0
         stem = leaps.isEmpty && axis == .right ? max(36, tallestLabel + Self.labelGap + 10) : 32
-        ticks = Self.ticks(nodes, axis: axis, isOneSided: !leaps.isEmpty, labels: links.compactMap(\.label))
+        ticks = Self.ticks(nodes, axis: axis, isOneSided: !leaps.isEmpty, isCompact: isCompact, labels: links.compactMap(\.label))
     }
 
-    private static func ticks(_ nodes: [SizedNode], axis: FlowAxis, isOneSided: Bool, labels: [SizedLabel]) -> [CGFloat] {
+    private static func ticks(
+        _ nodes: [SizedNode], axis: FlowAxis, isOneSided: Bool, isCompact: Bool, labels: [SizedLabel]
+    ) -> [CGFloat] {
         let labelRoom = (labels.map { axis.main($0.size) }.max() ?? 0) + (tickRadius + labelGap) * 2
         guard axis == .down else {
-            let widest = (nodes.map(\.size.width).max() ?? widestNode) + nodeGap
+            let widest = max(isCompact ? widestCompactNode : widestNode, nodes.map(\.size.width).max() ?? 0) + nodeGap
             let pitch = max(isOneSided ? widest : widest / 2, labelRoom)
             return nodes.indices.map { CGFloat($0) * pitch }
         }
