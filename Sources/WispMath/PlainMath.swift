@@ -12,8 +12,12 @@ enum PlainMath {
     private static func read(_ source: String, isStyled: Bool) -> String {
         var reader = PlainReader(tokens: flattened(LaTeXLexer.tokens(in: source)).prefix(1_500), isStyled: isStyled)
         let text = reader.sequence(depth: 0)
-        let trimmed = text.drop { $0 == " " }.replacing(#/ +([)\]},;])/#) { $0.output.1 }
-        return String(trimmed.reversed().drop { $0 == " " }.reversed().prefix(maxLength))
+        // No blank at the ends, nor before something that closes.
+        let tidy = text.reduce(into: "") { line, character in
+            if ")]},;".contains(character) { while line.last == " " { line.removeLast() } }
+            if character != " " || !line.isEmpty { line.append(character) }
+        }
+        return String(tidy.prefix(maxLength).trimmingSuffix { $0 == " " })
     }
 
     /// Braces around braces say nothing, and broken input can have thousands.
@@ -185,9 +189,9 @@ private struct PlainLineOfMath {
     }
 }
 
-private extension String {
+private extension StringProtocol where SubSequence == Substring {
     func trimmingSuffix(_ isExtra: (Character) -> Bool) -> Substring {
-        var rest = Substring(self)
+        var rest = self[...]
         while let last = rest.last, isExtra(last) { rest = rest.dropLast() }
         return rest
     }

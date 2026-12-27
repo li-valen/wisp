@@ -32,13 +32,16 @@ struct DiagramLabeler {
     private let lines: [DiagramObstacle]
     /// Heads and tails, which are wider than the line.
     private let ends: [[DiagramObstacle]]
+    /// The line of every arrow with its ends.
+    private let arrows: [[DiagramObstacle]]
 
     init(routed: [DiagramRouter.Routed], boxes: [CGRect], mayStray: Bool = false) {
         self.routed = routed
         self.mayStray = mayStray
         self.boxes = boxes
-        lines = routed.map { DiagramObstacle($0.route.points, radius: DiagramMetrics.halfWidth($0.link.map.kind)) }
-        ends = routed.map(Self.ends)
+        let lines = routed.map { DiagramObstacle($0.route.points, radius: DiagramMetrics.halfWidth($0.link.map.kind)) }
+        let ends = routed.map(Self.ends)
+        (self.lines, self.ends, arrows) = (lines, ends, zip(ends, lines).map { $0 + [$1] })
     }
 
     /// Every arrow as something to keep away from.
@@ -64,7 +67,8 @@ struct DiagramLabeler {
         let (link, own) = (routed[index].link, ends[index] + [lines[index]])
         let isConnecting = link.path == .connecting
         let crossed = isConnecting ? crossed(by: index) : []
-        let places = Self.spots(isAsked: link.map.side != nil, isDense: isConnecting, mayStray: mayStray).map { spot in
+        // Lazy, since the first place or the second is free nearly always.
+        let places = Self.spots(isAsked: link.map.side != nil, isDense: isConnecting, mayStray: mayStray).lazy.map { spot in
             (spot: spot, frame: frame(of: size, for: index, at: spot.at, side: side * spot.side, gap: gap + spot.away))
         }
         func isFree(_ box: CGRect, _ room: CGFloat) -> Bool { clash(of: box, for: index, own: own, room: room, avoiding: taken) == 0 }
@@ -126,7 +130,7 @@ struct DiagramLabeler {
         let start = own.reduce(0) { $0 + max(0, 3 - $1.separation(from: box, limit: 3)) }
         let others = routed.indices.reduce(start) { sum, other in
             guard other != index else { return sum }
-            return (ends[other] + [lines[other]]).reduce(sum) { $0 + max(0, room - $1.separation(from: box, limit: room)) }
+            return arrows[other].reduce(sum) { $0 + max(0, room - $1.separation(from: box, limit: room)) }
         }
         return (boxes + taken).reduce(others) { sum, other in
             // Boxes that overlap count for more, the more they do.
