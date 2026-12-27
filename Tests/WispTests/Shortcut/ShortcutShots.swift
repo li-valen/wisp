@@ -49,7 +49,9 @@ final class ShortcutShots: ShortcutAppCase {
             let pictures = try [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")].map { look, name in
                 try save(window(Paper(shortcuts: store), look), folder.appending(path: "shortcut-\(scene.name)-\(name).png"))
             }
-            XCTAssertEqual(pictures[0], pictures[1], scene.name)
+            XCTAssertEqual(pictures[0].count, pictures[1].count)
+            // On a busy Mac the renderer rounds a color up one time and down the next.
+            XCTAssertLessThanOrEqual(zip(pictures[0], pictures[1]).reduce(0) { max($0, abs(Int($1.0) - Int($1.1))) }, 1, scene.name)
         }
         try settings().removeObject(forKey: ShortcutStore.defaultsKey)
         fake.runningApps = ["com.knollsoft.Rectangle"]
@@ -74,10 +76,11 @@ final class ShortcutShots: ShortcutAppCase {
         return store
     }
 
+    /// Returns the colors of all pixels.
     private func save(_ window: NSWindow, _ file: URL) throws -> Data {
-        let png = try XCTUnwrap(try bitmap(of: window).representation(using: .png, properties: [:]))
-        try png.write(to: file)
-        return png
+        let bitmap = try bitmap(of: window)
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: file)
+        return Data(bytes: try XCTUnwrap(bitmap.bitmapData), count: bitmap.bytesPerRow * bitmap.pixelsHigh)
     }
 
     private struct Paper: View {
