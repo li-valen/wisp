@@ -3,6 +3,9 @@ import WispCore
 
 /// Puts math on the clipboard as LaTeX. Only the words of the question decide that, and never what is on a screen or in an answer.
 extension AppState {
+    /// Without a board there is nothing to copy, and Claude gets every request for LaTeX, unless it could not draw the board for it.
+    var mayCopyLaTeX: Bool { !drawings.boards.isEmpty || !isDrawing }
+
     /// Copies what Wisp drew when that was asked, at once and without Claude. Returns what to say, or nil when this is a question
     /// for Claude. It is one when no board fits or something on a screen was circled, because "that" is then on the screen. For a board
     /// the pictures would not help Claude: they show what lies behind it.

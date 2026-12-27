@@ -44,6 +44,9 @@ extension Drawings {
     /// Wisp shows or does something else now, so "again" does not mean a plane any more. Whatever Wisp learns to do has to call this.
     func lookAway() { shownPlane = nil }
 
+    /// Whether a plane is open that could move again.
+    var hasPlane: Bool { boards.contains { $0.laidOut.replayed != nil } }
+
     /// Wisp shows this board now. When it is a plane, "again" means that one.
     func look(at id: OpenBoard.ID) {
         shownPlane = boards.first { $0.id == id }?.laidOut.replayed == nil ? nil : id

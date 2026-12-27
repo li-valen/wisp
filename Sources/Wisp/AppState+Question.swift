@@ -17,27 +17,43 @@ enum OwnAnswer: Equatable {
     case says(String)
 }
 
+/// A feature that answers sentences of its own.
+struct KnownSentences {
+    /// Takes a sentence and does what it asks for, or returns nil and does nothing.
+    let answer: (Sentence) -> OwnAnswer?
+    /// Whether it would take what was said so far, or could with more words. Must do nothing, and yes when in doubt: such a sentence
+    /// never goes to Claude early.
+    let mayTake: (String) -> Bool
+}
+
 /// What happens to every question before Claude gets it, spoken or typed. New features go into the two lists here.
 extension AppState {
     /// The features that know sentences of their own, in this order. The first one that takes a sentence has it, and Claude never
     /// hears of it. Each takes whole sentences only and leaves everything else alone, at once and without waiting for anything:
     /// this runs between the last word and the question. Whatever was going on before has been stopped by then.
-    private var knownSentences: [(Sentence) -> OwnAnswer?] {
+    private var knownSentences: [KnownSentences] {
         [
-            shelfAnswer,  // "show my boards", "bring back the rank nullity board"
-            latexAnswer,  // "copy that as LaTeX"
-            tutorAnswer,  // "another hint", "show me", "hints first"
-            replayAnswer,  // "play it again", while a plane was the last thing that Wisp showed
+            // "Show my boards", "bring back the rank nullity board".
+            KnownSentences(answer: shelfAnswer) { [shelf] in ShelfPhrase.mayBecome($0, in: shelf.entries) },
+            // "Copy that as LaTeX".
+            KnownSentences(answer: latexAnswer) { [self] in mayCopyLaTeX && LaTeXWords.mayBecomeWish($0) },
+            // "Another hint", "show me", "hints first".
+            KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
+            // "Play it again", while a plane was the last thing that Wisp showed.
+            KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
         ]
     }
 
     /// Nil for a question to Claude. Every feature is asked once at most, because taking a sentence already does something.
     func ownAnswer(to sentence: Sentence) -> OwnAnswer? {
-        for answer in knownSentences {
-            if let own = answer(sentence) { return own }
+        for feature in knownSentences {
+            if let own = feature.answer(sentence) { return own }
         }
         return nil
     }
+
+    /// Whether Wisp would answer this by itself, or may still do so when more words come. Only asks, so it can be called for every word.
+    func mayAnswerItself(_ soFar: String) -> Bool { knownSentences.contains { $0.mayTake(soFar) } }
 
     /// What Claude gets: the notes that go in front of the question, in this order, and then the question. What shows Claude something
     /// comes first, and what says how to answer comes last, right before the words that it is about.
