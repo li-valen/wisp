@@ -1,41 +1,26 @@
 import AppKit
-import Combine
 import SwiftUI
 
 /// The window with the questions. Like the shelf it takes the keyboard without making Wisp the active app, and makes way for whatever
-/// comes next: a question, a task, or a click into another app.
+/// comes next: a question, a task, or a click into another app. `DiaryDoor` says when.
 @MainActor
 final class DiaryWindow {
     private static let screenMargin: CGFloat = 24
 
-    private let state: AppState
     private let willShow: () -> Void
-    private let onAsk: () -> Void
+    private var door: DiaryDoor?
     private var panel: DiaryPanel?
     private var outsideClicks: Any?
-    private var watches: Set<AnyCancellable> = []
 
-    /// Make it after the window of the shelf, because both want to hear of Escape.
-    /// - Parameter onAsk: Called once a question is back in the question field, to show that.
     init(state: AppState, willShow: @escaping () -> Void, onAsk: @escaping () -> Void) {
-        (self.state, self.willShow, self.onAsk) = (state, willShow, onAsk)
-        state.diary.onShow = { [weak self] in self?.show() }
-        // While a board is open, macOS hands Escape to the boards and not to this window, so they ask here first.
-        let closesShelf = state.drawings.closesShelf
-        state.drawings.closesShelf = { [weak self] in self?.panel?.model.handle(.close) ?? closesShelf() }
-        state.$phase.sink { [weak self] in if $0 == .listening { self?.hide() } }.store(in: &watches)
-        // It has the keyboard, so what Wisp types would land in its search field.
-        state.$isActing.sink { [weak self] in if $0 { self?.hide() } }.store(in: &watches)
-        state.diary.$isOn.sink { [weak self] in if !$0 { self?.hide() } }.store(in: &watches)
+        self.willShow = willShow
+        door = DiaryDoor(state: state, onOpen: { [weak self] in self?.show($0) }, onClose: { [weak self] in self?.remove() }, onAsk: onAsk)
     }
 
-    func show() {
-        hide()
-        guard !state.isActing else { return }
+    func hide() { door?.close() }
+
+    private func show(_ model: DiaryModel) {
         willShow()
-        let model = DiaryModel(state: state)
-        model.onClose = { [weak self] in self?.hide() }
-        model.onAsk = { [weak self] in self?.ask($0) }
         let panel = DiaryPanel(model)
         self.panel = panel
         panel.setFrame(Self.frame(), display: true)
@@ -44,20 +29,13 @@ final class DiaryWindow {
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.hide() }
     }
 
-    func hide() {
+    private func remove() {
         guard let panel else { return }
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
         (self.panel, outsideClicks) = (nil, nil)
-        state.diary.endUndo()
         panel.orderOut(nil)
         // One of its own buttons may be what closes it, so it stays alive until that click is over.
         DispatchQueue.main.async { panel.close() }
-    }
-
-    private func ask(_ question: String) {
-        hide()
-        state.typed.text = question
-        onAsk()
     }
 
     /// In the middle of the screen with the pointer.
