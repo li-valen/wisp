@@ -3,7 +3,7 @@ import WispMath
 /// One math line of the stream, next to the engine's `DrawCommand`. Each case is named after its line, so `@obj` is `.obj`.
 /// All `latex` is as the stream sent it, and may not parse. A label or note the line leaves out is "".
 public enum MathCommand: Equatable, Sendable {
-    /// `@board math` or `@board diagram`.
+    /// `@board math`, `@board diagram` or `@board plane`.
     case board(kind: MathBoardKind, title: String = "")
     /// `latex` is one displayed line and `note` a short reason for it.
     case math(latex: String, note: String = "")
@@ -14,6 +14,9 @@ public enum MathCommand: Equatable, Sendable {
     case map(from: String, to: String, latex: String = "", kind: MapKind = .plain, side: LabelSide? = nil, bend: Int = 0)
     /// At least three objects, each listed once, whose maps enclose a face that commutes.
     case commute(ids: [String])
+    /// What a plane shows. A second one takes the place of the first.
+    case matrix(Matrix2)
+    case vector(PlaneVector)
 }
 
 /// The boards that hold math and nothing else. Raw values are the words used in the stream, next to those of `BoardKind`.
@@ -22,6 +25,8 @@ public enum MathBoardKind: String, CaseIterable, Sendable {
     case math
     /// Objects on a grid with maps between them.
     case diagram
+    /// What a 2 by 2 matrix does to the plane.
+    case plane
 }
 
 /// How the arrow of a map is drawn. Raw values are the words used in the stream.

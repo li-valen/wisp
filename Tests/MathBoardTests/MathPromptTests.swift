@@ -2,8 +2,8 @@
 import XCTest
 
 final class MathPromptTests: XCTestCase {
-    /// What math adds, about 900 tokens. The prompt goes out with every request, so growth has to be a decision.
-    private static let maxLength = 3_600
+    /// What math adds, about 1,050 tokens. The prompt goes out with every request, so growth has to be a decision.
+    private static let maxLength = 4_194
     private static let symbols = CharacterSet(charactersIn: "\\$^_={}@*#`")
 
     private var examples: [String] {
@@ -19,10 +19,21 @@ final class MathPromptTests: XCTestCase {
 
     func testNamesEveryCommandAndKind() {
         let names = ["point", "circle", "box", "arrow", "underline", "step", "board", "node", "edge", "group", "bar",
-                     "dot", "col", "item", "focus", "clear", "math", "obj", "map", "commute"].map { "@\($0)" }
+                     "dot", "col", "item", "focus", "clear", "math", "obj", "map", "commute", "matrix", "vector"].map { "@\($0)" }
         let kinds = BoardKind.allCases.map(\.rawValue) + MathBoardKind.allCases.map(\.rawValue) + NodeKind.allCases.map(\.rawValue)
-            + MapKind.allCases.map(\.rawValue) + LabelSide.allCases.map(\.rawValue) + ["bend"]
+            + MapKind.allCases.map(\.rawValue) + LabelSide.allCases.map(\.rawValue) + ["bend", "eigen", "area", "basis", "kernel"]
         for word in names + kinds { XCTAssertTrue(MathPrompt.instructions.contains(word), word) }
+    }
+
+    /// The one in the chapter, which the examples at the end do not repeat.
+    func testTheExampleOfAPlaneMovesOne() throws {
+        let example = try XCTUnwrap(MathPrompt.rules.components(separatedBy: "Asked what a shear does:\n").last)
+        let board = live(example)
+        XCTAssertEqual(board.title, "A shear")
+        XCTAssertEqual(board.math.plane.matrix?.entries.map(\.value), [1, 1, 0, 1])
+        XCTAssertEqual(board.math.focusedID, "eigen")
+        let added = try XCTUnwrap(MathPrompt.rules.range(of: "- @board plane"))
+        XCTAssertLessThanOrEqual(MathPrompt.rules[added.lowerBound...].split(whereSeparator: \.isWhitespace).count, 110)
     }
 
     func testStaysShort() {

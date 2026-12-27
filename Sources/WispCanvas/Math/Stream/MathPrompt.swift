@@ -31,6 +31,15 @@ public enum MathPrompt {
     speak LaTeX or read a formula out sign by sign.
     - When they are working on a problem, hint before you answer. Put up only what they already have, then give one nudge \#
     or question. Show the solution when they ask for it.
+    - @board plane "title" moves the plane by a 2 by 2 matrix, for linear maps, eigenvectors, rank, shears, rotations, \#
+    reflections, determinants. First up to four @vector 1 2 "v", then @matrix a b c d, row by row, in numbers or fractions \#
+    like 1/2, -20 to 20. Sent again, it plays again. Wisp draws the basis and works out determinant, trace and eigenvalues, \#
+    so say what they mean. @focus takes eigen, area, basis, kernel or a vector's label. Asked what a shear does:
+    @board plane "A shear"
+    @matrix 1 1 0 1
+    The grid leans, and every area stays the same.
+    @focus eigen
+    Only horizontal lines stay put.
     """#
 
     public static let examples = #"""

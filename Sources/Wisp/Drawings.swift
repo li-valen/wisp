@@ -33,6 +33,8 @@ final class Drawings: ObservableObject {
     @Published var isPanelTyping = false
     /// Called with the boards that an answer drew or changed, once it is over, and with one that was pinned or unpinned.
     var onKeep: (([OpenBoard]) -> Void)?
+    /// The plane that Wisp showed last, which is what "again" then means. Set only here and in PlayAgain.swift.
+    var shownPlane: OpenBoard.ID?
     /// Copies or saves a board, and returns what went wrong.
     var onExport: ((OpenBoard, BoardExport.Way) async -> String?)?
     /// Closes the shelf if it is open, because Escape is for whatever is in front.
@@ -67,6 +69,7 @@ final class Drawings: ObservableObject {
     /// clear a board, so then only those stay that are pinned or that the question is about.
     func begin(question: String, on pictures: [CapturedScreen], isDrawing: Bool) -> String? {
         hiding?.cancel()
+        lookAway()
         let pointer = pointer()
         let place = BoardQuestion.subject(
             of: question, among: boards.map(\.board), underPointer: boards.lastIndex { $0.frame.contains(pointer) }
@@ -135,6 +138,7 @@ final class Drawings: ObservableObject {
     func forget() {
         (answer.hasUnsettledBoard, answer.changed) = (false, [])
         stop()
+        lookAway()
         boards = []
     }
 
@@ -158,6 +162,7 @@ final class Drawings: ObservableObject {
     private func draw(_ command: DrawCommand) {
         if case let .point(at, label, screen) = command {
             answer.hasPointed = true
+            lookAway()
             if let area = screens.first(where: { $0.id == screen })?.area(of: command) {
                 answer.pointedAt += [CGRect(center: area, size: Layout.pointArea)]
                 makeWay()
@@ -175,6 +180,7 @@ final class Drawings: ObservableObject {
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command) else { return }
         screens = screens.map { $0.id == number ? $0.adding(command) : $0 }
         answer.hasDrawn = true
+        lookAway()
         makeWay()
         onMark?(CGPoint(x: area.midX, y: area.midY))
     }
@@ -195,7 +201,7 @@ final class Drawings: ObservableObject {
     private func drawOnBoard(_ piece: ReplyPiece) {
         guard answer.isDrawing else { return }
         if piece == .draw(.clear) { return wipe() }
-        let title = Self.newTitle(in: piece)
+        let title = piece.newTitle
         if title != nil, answer.closed == .subject { answer.closed = nil }
         guard answer.closed == nil else { return answer.hasDrawn = true }
         if let title, openBoard?.board.title != title {
@@ -205,15 +211,10 @@ final class Drawings: ObservableObject {
         }
         if title != nil { (answer.newBoards, answer.lostLines) = (answer.newBoards + 1, 0) }
         answer.board = answer.board.applying(piece)
-        if answer.board.hasContent { show(answer.board, isDone: false) }
-    }
-
-    /// The title of the board that this line starts, or nil for any other line.
-    private static func newTitle(in piece: ReplyPiece) -> String? {
-        switch piece {
-        case let .draw(.board(_, title)), let .math(.board(_, title)): return title
-        case .speech, .draw, .math: return nil
-        }
+        guard answer.board.hasContent else { return }
+        let wasOpen = openBoard != nil
+        show(answer.board, isDone: false)
+        if let id = answer.boardID { drew(piece, on: id, wasOpen: wasOpen) }
     }
 
     private func wipe() {
@@ -251,7 +252,7 @@ extension Drawings {
         let size = BoardCard.size(for: paper)
         if let open {
             let frame = placement.resized(open.frame, to: size, isHandPlaced: open.isHandPlaced || open.isPinned)
-            let changed = open.showing(board, sheet, paper: paper, in: frame).missing(lost)
+            let changed = open.showing(board, sheet.replaying(like: open.laidOut), paper: paper, in: frame).missing(lost)
             replace(changed)
             keep(changed)
         } else if let frame = opening(for: size, upTo: BoardCard.size(for: room.usual)) {
@@ -309,7 +310,7 @@ extension Drawings {
         )
     }
 
-    private func replace(_ board: OpenBoard) {
+    func replace(_ board: OpenBoard) {
         boards = boards.map { $0.id == board.id ? board : $0 }
     }
 

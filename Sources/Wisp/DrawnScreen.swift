@@ -100,7 +100,7 @@ extension Board {
 }
 
 extension LiveBoard {
-    var hasMath: Bool { !(math.lines.isEmpty && math.objects.isEmpty) }
+    var hasMath: Bool { !(math.lines.isEmpty && math.objects.isEmpty && math.plane.matrix == nil) }
     var hasContent: Bool { ink.hasContent || hasMath }
 }
 

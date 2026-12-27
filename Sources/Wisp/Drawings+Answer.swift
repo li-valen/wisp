@@ -50,3 +50,13 @@ extension Drawings {
         var newBoards = 0, lostLines = 0
     }
 }
+
+extension ReplyPiece {
+    /// The title of the board that this line starts, or nil for any other line.
+    var newTitle: String? {
+        switch self {
+        case let .draw(.board(_, title)), let .math(.board(_, title)): return title
+        case .speech, .draw, .math: return nil
+        }
+    }
+}
