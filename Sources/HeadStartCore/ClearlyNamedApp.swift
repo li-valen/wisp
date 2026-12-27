@@ -2,10 +2,13 @@
 public struct AppName: Hashable, Sendable {
     public let name: String
     public let isRunning: Bool
+    /// As it is said. Worked out once, because there are hundreds of apps and every word that is heard is compared with them.
+    let words: [String]
 
     public init(name: String, isRunning: Bool) {
         self.name = name
         self.isRunning = isRunning
+        words = SpokenWords(name).words
     }
 }
 
@@ -50,8 +53,7 @@ public enum ClearlyNamedApp {
     static func find(in spoken: SpokenWords, among apps: [AppName]) -> Match? {
         guard !apps.isEmpty, let request = afterVerb(spoken.words[...]), !spoken.words.contains(where: isRefusal) else { return nil }
         let rest = request.first.map(articles.contains) ?? false ? request.dropFirst() : request
-        return match(rest, among: apps) { SpokenWords($0.name).words }
-            ?? match(rest, among: apps) { withoutMaker(SpokenWords($0.name).words) }
+        return match(rest, among: apps, by: \.words) ?? match(rest, among: apps) { withoutMaker($0.words) }
     }
 
     private static func isRefusal(_ word: String) -> Bool { refusals.contains(word) || word.hasSuffix("n't") || word == "dont" }

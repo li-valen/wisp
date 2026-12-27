@@ -49,6 +49,24 @@ final class MacAdaptersTests: XCTestCase {
         XCTAssertEqual(apps.names, [AppName(name: "Notes", isRunning: true), AppName(name: "Terminal", isRunning: false)])
     }
 
+    /// macOS hides the link to Safari in the folder of the apps, and the app that then runs is somewhere else.
+    func testAnAppBehindAHiddenLinkIsFoundAndRecognized() async throws {
+        let real = folder.appending(path: "Elsewhere/Safari.app")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        let link = folder.appending(path: "Safari.app")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        XCTAssertEqual(chflags(link.path, 0), 0)
+        XCTAssertEqual(lchflags(link.path, UInt32(UF_HIDDEN)), 0)
+        let apps = apps { test, _ in
+            test.start(real, as: 9)
+            test.windows = [9]
+        }
+        await apps.refresh()
+        XCTAssertTrue(apps.names.contains(AppName(name: "Safari", isRunning: false)))
+        try await apps.bringForward(AppName(name: "Safari", isRunning: false))
+        XCTAssertEqual(log, ["open Safari.app at 0"])
+    }
+
     func testStartsAnAppOnlyWhenTheKeysAreUpAndWaitsForItsWindow() async throws {
         let apps = apps { $0.start($1, as: 9) }
         await apps.refresh()

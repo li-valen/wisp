@@ -70,6 +70,7 @@ public final class MacApps {
     private let desk: AppDesk
     private let clock: any HeadStartClock
     private var installed: [String: URL] = [:]
+    private var installedNames: [AppName] = []
 
     public convenience init(folders: [URL] = usualFolders) {
         self.init(folders: folders, desk: .mac, clock: SystemClock())
@@ -84,8 +85,7 @@ public final class MacApps {
     /// Everything that can be named. Quick enough for every press.
     public var names: [AppName] {
         let running = desk.running().map(\.name)
-        return running.map { AppName(name: $0, isRunning: true) }
-            + installed.keys.filter { !running.contains($0) }.sorted().map { AppName(name: $0, isRunning: false) }
+        return running.map { AppName(name: $0, isRunning: true) } + installedNames.filter { !running.contains($0.name) }
     }
 
     /// Reads the application folders. Call it at the start, and now and then after that. Returns the folders that could not be
@@ -93,8 +93,11 @@ public final class MacApps {
     @discardableResult
     public func refresh() async -> [URL: any Error] {
         let folders = folders
-        let found = await Task.detached(priority: .utility) { Self.apps(in: folders) }.value
-        installed = found.apps
+        let (found, names) = await Task.detached(priority: .utility) {
+            let found = Self.apps(in: folders)
+            return (found, found.apps.keys.sorted().map { AppName(name: $0, isRunning: false) })
+        }.value
+        (installed, installedNames) = (found.apps, names)
         return found.failures
     }
 
