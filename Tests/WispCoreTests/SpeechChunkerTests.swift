@@ -79,7 +79,7 @@ final class SpeechChunkerTests: XCTestCase {
             "Pick a color (e.g. red) first.", "Fonts, icons, etc. live here.",
         ]
         for text in texts {
-            XCTAssertEqual(all(text + " Next one."), [text, "Next one."], text)
+            XCTAssertEqual(all("Yes. " + text + " Next one."), ["Yes.", text, "Next one."], text)
         }
     }
 
@@ -95,6 +95,52 @@ final class SpeechChunkerTests: XCTestCase {
     func testNothingSpeakableEmitsNothing() {
         XCTAssertEqual(all(""), [])
         XCTAssertEqual(all(" \n\n . \n --- \n"), [])
+    }
+
+    // MARK: - The first piece
+
+    func testTheFirstPieceEndsAtACommaWithEnoughWordsBeforeIt() {
+        let result = run(["Select the cells you", " want,", " then choose Chart, near the middle", ". It is blue, too. "])
+        XCTAssertEqual(
+            result.streamed, ["Select the cells you want,", "then choose Chart, near the middle.", "It is blue, too."]
+        )
+    }
+
+    func testTheFirstPieceIsReadyAsSoonAsTheGapAfterTheCommaIsHere() {
+        let (waiting, nothing) = SpeechChunker().appending("Select the cells you want,")
+        XCTAssertEqual(nothing, [], "It could still become a number such as 1,964")
+        XCTAssertEqual(waiting.appending(" ").1, ["Select the cells you want,"])
+    }
+
+    func testAShortStartWaitsForTheNextCommaOrTheWholeSentence() {
+        XCTAssertEqual(all("First, open the menu. Then wait, please."), ["First, open the menu.", "Then wait, please."])
+        XCTAssertEqual(all("Yes, you can: press Save. Done."), ["Yes, you can: press Save.", "Done."])
+        XCTAssertEqual(all("Yes, you can do that: press Save."), ["Yes, you can do that:", "press Save."])
+    }
+
+    func testOnlyTheFirstPieceMayBeShorterThanASentence() {
+        XCTAssertEqual(all("Sure. Select the cells you want, then press Save."), ["Sure.", "Select the cells you want, then press Save."])
+    }
+
+    func testNumbersAndTimesDoNotEndTheFirstPiece() {
+        for text in ["The total of that is 1,964 dollars.", "The meeting tomorrow starts at 9:45 sharp."] {
+            XCTAssertEqual(all(text), [text])
+        }
+    }
+
+    func testTheFirstPieceKeepsAClosingQuote() {
+        XCTAssertEqual(all("Look for the item \"Save As,\" then click it."), ["Look for the item \"Save As,\"", "then click it."])
+    }
+
+    func testTheFirstPieceInScriptsWithoutSpaces() {
+        XCTAssertEqual(all("表のセルを選んでから、グラフを押して。はい、次。"), ["表のセルを選んでから、", "グラフを押して。", "はい、次。"])
+        XCTAssertEqual(all("はい、押して。"), ["はい、押して。"])
+    }
+
+    func testAFirstPieceBeforeATagNeverSpeaksTheTag() {
+        XCTAssertEqual(run(["Click on the red button, ", "[POINT:1,2:a, b]"]).streamed, ["Click on the red button,"])
+        XCTAssertEqual(all("Click on the red button,[POINT:1,2:a, b]"), ["Click on the red button,"])
+        XCTAssertEqual(all("[POINT:1,2:one two three four five, six] Done"), ["Done"])
     }
 
     // MARK: - Tags
@@ -141,6 +187,9 @@ final class SpeechChunkerTests: XCTestCase {
         "開いて。「保存。」次へ\u{FF01}Cafe\u{301}. Done.) Bye 👩‍👩‍👧. [Enter] works. So does this. [POINT:none]",
         "One.[POINT:3,4:x[1]] Two. [POINT:5,",
         "Hidden [PO[POINT:none]INT:1,2:x[a]] tag. End.",
+        "Select the cells you want, 1. Open 2,5 of them; then \"go,\" please: done. Yes, that is all, friend. [POINT:1,2:a, b]",
+        "It is up there on the left,[POINT:1,2:x] next to it, as before.",
+        "表のセルを選んでください、」グラフを、押して。[POINT:none]",
     ]
 
     func testPieceSizeNeverChangesTheResult() {

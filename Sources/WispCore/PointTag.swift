@@ -183,4 +183,8 @@ extension Character {
     /// Full-width marks (。！？) end a sentence without a space after them.
     var isFullWidthStop: Bool { "\u{3002}\u{FF01}\u{FF1F}".contains(self) }
     var endsSentence: Bool { ".!?\u{2026}".contains(self) || isFullWidthStop }
+
+    /// Full-width marks (、，；：) make a pause without a space after them.
+    var isFullWidthPause: Bool { "\u{3001}\u{FF0C}\u{FF1B}\u{FF1A}".contains(self) }
+    var endsClause: Bool { ",;:".contains(self) || isFullWidthPause }
 }

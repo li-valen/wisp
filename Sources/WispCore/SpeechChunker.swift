@@ -1,16 +1,22 @@
 /// Cuts a streamed reply into whole sentences, so speech can start before the reply is complete.
 ///
+/// The very first piece may be shorter: it ends at the first comma, semicolon or colon that has enough words before it, so
+/// the voice does not wait for the whole first sentence.
+///
 /// Text from the first "[" on waits until `finish()`, where the point tag is removed. The way the text was split into
 /// pieces never changes the result.
 public struct SpeechChunker: Sendable {
     private let pending: String
+    /// Whether nothing was handed out yet.
+    private let isAtStart: Bool
 
     public init() {
-        self.init(pending: "")
+        self.init(pending: "", isAtStart: true)
     }
 
-    private init(pending: String) {
+    private init(pending: String, isAtStart: Bool) {
         self.pending = pending
+        self.isAtStart = isAtStart
     }
 
     /// Returns the chunker to use for the next piece, and the sentences that are now complete.
@@ -18,14 +24,15 @@ public struct SpeechChunker: Sendable {
         let all = pending + text
         let bracket = all.unicodeScalars.firstIndex(of: "[")
         let open = all[..<(bracket ?? all.endIndex)]
-        let split = SentenceSplitter.split(open, isEndKnown: bracket != nil)
-        return (SpeechChunker(pending: String(all[split.rest...])), split.sentences)
+        let split = SentenceSplitter.split(open, isEndKnown: bracket != nil, startsWithClause: isAtStart)
+        let next = SpeechChunker(pending: String(all[split.rest...]), isAtStart: isAtStart && split.sentences.isEmpty)
+        return (next, split.sentences)
     }
 
     /// Returns everything not yet emitted, without tags.
     public func finish() -> [String] {
         let spoken = PointTagParser.parse(pending).spoken
-        let split = SentenceSplitter.split(spoken[...], isEndKnown: true)
+        let split = SentenceSplitter.split(spoken[...], isEndKnown: true, startsWithClause: isAtStart)
         return split.sentences + SentenceSplitter.speakable(spoken[split.rest...])
     }
 }
@@ -39,19 +46,31 @@ private enum SentenceSplitter {
         "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "approx", "dept", "inc", "ltd", "corp",
     ]
     private static let longestListMarker = 2
+    /// Fewer words would sound chopped off, and would be over before the rest of the sentence is here.
+    private static let shortestClause = 4
+    /// The same for scripts that put no spaces between words.
+    private static let shortestClauseInLetters = 8
 
-    /// `isEndKnown` is true when nothing more can be added to `text`, so punctuation at its end counts.
-    static func split(_ text: Substring, isEndKnown: Bool) -> (sentences: [String], rest: String.Index) {
+    /// `isEndKnown` is true when nothing more can be added to `text`, so punctuation at its end counts. With
+    /// `startsWithClause` the first piece may end at a comma.
+    static func split(
+        _ text: Substring, isEndKnown: Bool, startsWithClause: Bool
+    ) -> (sentences: [String], rest: String.Index) {
         var sentences: [String] = []
         var start = text.startIndex
         var index = text.startIndex
         while index < text.endIndex {
-            guard text[index].isNewline || text[index].endsSentence else {
+            let mark = text[index]
+            let mayBeClause = startsWithClause && sentences.isEmpty && mark.endsClause
+            guard mark.isNewline || mark.endsSentence || mayBeClause else {
                 index = text.index(after: index)
                 continue
             }
             let end = endOfMarks(in: text, from: index)
-            if isBoundary(in: text[start...], from: index, to: end, isEndKnown: isEndKnown) {
+            let isEnd = mayBeClause
+                ? isClause(text[start..<index], followedBy: text[end...], mark: mark)
+                : isBoundary(in: text[start...], from: index, to: end, isEndKnown: isEndKnown)
+            if isEnd {
                 sentences += speakable(text[start..<end])
                 start = end
             }
@@ -71,6 +90,14 @@ private enum SentenceSplitter {
         let next = text.index(after: index)
         if text[index].isNewline { return next }
         return text[next...].firstIndex { !$0.endsSentence && !closers.contains($0) } ?? text.endIndex
+    }
+
+    /// The mark has to be followed by a gap, so "1,964" and "9:45" stay whole. At the end of the text that is not known yet.
+    private static func isClause(_ words: Substring, followedBy next: Substring, mark: Character) -> Bool {
+        guard let following = next.first else { return false }
+        if mark.isFullWidthPause { return words.count { $0.isLetter || $0.isNumber } >= shortestClauseInLetters }
+        guard following.isWhitespace else { return false }
+        return words.split(whereSeparator: \.isWhitespace).count { $0.hasLettersOrDigits } >= shortestClause
     }
 
     private static func isBoundary(
