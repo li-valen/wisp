@@ -8,7 +8,9 @@ final class TextLayoutTests: XCTestCase {
 
     private func text(_ stream: String, _ usual: CGSize? = nil, upTo most: CGSize? = nil) throws -> LaidOutText {
         guard case let .text(text) = SheetLayout.layout(live(stream), preferring: usual ?? self.usual, upTo: most ?? self.most) else {
-            throw XCTSkip("no text")
+            // Never a skip: the run would stay green, and nothing here would have been looked at.
+            XCTFail("not laid out as text")
+            throw CancellationError()
         }
         return text.growing()
     }

@@ -4,8 +4,10 @@ import AppKit
 extension Drawings {
     /// The place for a new board. Related boards stay open, so old ones only go when there are many and nothing else is free.
     func opening(for size: CGSize, upTo reserve: CGSize) -> CGRect? {
+        if let place = placeBesideSheetBefore(for: size) { return place }
+        let text = Set(boards.first { $0.id == answer.continues }.map { ContinuedText.sheets(of: $0, among: boards).map(\.id) } ?? [])
         while placement().clearOpening(for: size, upTo: reserve) == nil {
-            let loose = boards.filter { !$0.isPinned }
+            let loose = boards.filter { !$0.isPinned && !text.contains($0.id) }
             guard loose.count >= Layout.boardsThatStay else { break }
             boards = boards.filter { $0.id != loose[0].id }
         }

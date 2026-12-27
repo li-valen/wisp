@@ -155,9 +155,11 @@ public extension MathBoard {
         case let .vector(vector):
             return with(plane: plane.adding(vector))
         case let .text(lines, number):
-            return with(page: page.applying(lines, number: number)).focusing(nil)
+            return writing(page.applying(lines, number: number))
         }
     }
+
+    internal func writing(_ page: TextPage) -> MathBoard { with(page: page).focusing(nil) }
 
     func focusing(_ id: String?) -> MathBoard {
         MathBoard(kind: kind, title: title, lines: lines, objects: objects, maps: maps, faces: faces, focusedID: id, plane: plane, page: page)

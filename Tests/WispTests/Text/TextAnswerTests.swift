@@ -56,9 +56,9 @@ final class TextAnswerTests: XCTestCase {
         let prompt = VoicePrompt.system(isDrawing: true)
         let example = try XCTUnwrap(prompt.components(separatedBy: "Asked to answer Anna:\n").last?.components(separatedBy: "\n\n").first)
         let (words, lines) = split(example, every: 1000)
-        XCTAssertEqual(lines, [.board(kind: .text, title: "To Anna"), .text([TextLine(.paragraph, "Friday at ten works.")])])
+        XCTAssertEqual(lines, [.board(kind: .text, title: "To Anna"), .text([TextLine(.paragraph, "Friday works.\nSee you!")])])
         XCTAssertEqual(words.split(separator: ".").count, 1)
-        XCTAssertFalse(words.contains("ten"), "not what is on the board")
+        XCTAssertFalse(words.contains("See you"), "not what is on the board")
     }
 
     /// It got 45 words, and gave 43 back: an example was longer than it had to be, and a sentence was there twice.

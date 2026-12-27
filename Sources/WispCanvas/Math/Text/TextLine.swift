@@ -43,6 +43,8 @@ public enum TextLimits {
     public static let lines = 60
     /// In one answer without another `@board`: a long text goes on on the next board.
     public static let linesOfAnswer = 180
+    /// Lines are counted through all boards of a text, and more can be added later.
+    static let highestNumber = 999
     /// Characters in a line. A longer one is cut where everybody can see it, because nobody would miss a line that is not there.
     public static let lineLength = 1000
 }

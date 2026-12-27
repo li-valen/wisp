@@ -15,6 +15,6 @@ enum BoardSizing {
         let start = old ?? room.paper(for: board)
         let whole = isDone ? laidOut.finished() : laidOut.growing()
         let sheet = room.isGrowing ? whole.leavingRoom(on: start.width) : whole
-        return (sheet, CGSize(width: max(start.width, sheet.size.width), height: max(start.height, sheet.size.height)))
+        return (sheet, CGSize(width: max(start.width, sheet.size.width), height: max(start.height, room.height(sheet.size.height, for: board))))
     }
 }

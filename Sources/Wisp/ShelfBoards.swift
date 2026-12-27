@@ -8,7 +8,7 @@ extension ShelfEntry {
     init(_ open: OpenBoard, date: Date = .now) {
         self.init(
             id: open.id, title: MathText.spoken(open.board.title), kind: BoardLines.kind(of: open.board), date: date, isPinned: open.isPinned,
-            lines: BoardLines.lines(of: open.board), lostLines: open.lostLines
+            lines: BoardLines.lines(of: open.board), lostLines: open.lostLines, continues: open.continues
         )
     }
 
@@ -22,11 +22,11 @@ extension ShelfEntry {
     func isSameDrawing(as other: ShelfEntry) -> Bool { lines == other.lines && title == other.title }
 
     func dated(_ date: Date) -> ShelfEntry {
-        ShelfEntry(id: id, title: title, kind: kind, date: date, isPinned: isPinned, lines: lines, lostLines: lostLines)
+        ShelfEntry(id: id, title: title, kind: kind, date: date, isPinned: isPinned, lines: lines, lostLines: lostLines, continues: continues)
     }
 
     func pinned(_ isPinned: Bool) -> ShelfEntry {
-        ShelfEntry(id: id, title: title, kind: kind, date: date, isPinned: isPinned, lines: lines, lostLines: lostLines)
+        ShelfEntry(id: id, title: title, kind: kind, date: date, isPinned: isPinned, lines: lines, lostLines: lostLines, continues: continues)
     }
 }
 

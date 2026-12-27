@@ -15,11 +15,14 @@ public struct ShelfEntry: Equatable, Sendable, Identifiable {
     public let lines: [String]
     /// Lines of math that Claude sent for it and that could not be read, so that a copy can say what is missing.
     public let lostLines: Int
+    /// The board whose text goes on on this one.
+    public let continues: UUID?
     /// The title and all words on the board, ready to be searched.
     let index: ShelfIndex
 
     public init(
-        id: UUID = UUID(), title: String, kind: String, date: Date, isPinned: Bool = false, lines: [String], lostLines: Int = 0
+        id: UUID = UUID(), title: String, kind: String, date: Date, isPinned: Bool = false, lines: [String], lostLines: Int = 0,
+        continues: UUID? = nil
     ) {
         self.id = id
         self.title = title
@@ -29,6 +32,7 @@ public struct ShelfEntry: Equatable, Sendable, Identifiable {
         self.isPinned = isPinned
         self.lines = lines
         self.lostLines = lostLines
+        self.continues = continues
         index = ShelfIndex(title: title, lines: lines)
     }
 
@@ -62,6 +66,8 @@ public extension ShelfEntry {
         let lines: [String]
         /// Only there when some were lost.
         let lostLines: Int?
+        /// Only there for a text that has more than one board.
+        let continues: UUID?
     }
 
     private struct Version: Decodable { let version: Int }
@@ -71,7 +77,8 @@ public extension ShelfEntry {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .secondsSince1970
         return try encoder.encode(File(
-            version: Self.version, title: title, kind: kind, date: date, isPinned: isPinned, lines: lines, lostLines: lostLines > 0 ? lostLines : nil
+            version: Self.version, title: title, kind: kind, date: date, isPinned: isPinned, lines: lines, lostLines: lostLines > 0 ? lostLines : nil,
+            continues: continues
         ))
     }
 
@@ -84,7 +91,8 @@ public extension ShelfEntry {
         let file = try decoder.decode(File.self, from: json)
         guard file.lines.first?.hasPrefix("@board ") ?? false else { throw Unreadable.noBoard }
         self.init(
-            id: id, title: file.title, kind: file.kind, date: file.date, isPinned: file.isPinned, lines: file.lines, lostLines: max(file.lostLines ?? 0, 0)
+            id: id, title: file.title, kind: file.kind, date: file.date, isPinned: file.isPinned, lines: file.lines, lostLines: max(file.lostLines ?? 0, 0),
+            continues: file.continues
         )
     }
 }

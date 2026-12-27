@@ -15,15 +15,16 @@ enum TextReader {
         let scalars = line.unicodeScalars
         guard let open = scalars.firstIndex(of: "\""), let close = scalars.lastIndex(of: "\""), open < close else { return nil }
         let words = line[..<open].split(whereSeparator: \.isWhitespace)
-        let number = words.count == 2 ? Int(words[1]).flatMap { (1 ... TextLimits.linesOfAnswer).contains($0) ? $0 : nil } : nil
+        let number = words.count == 2 ? Int(words[1]).flatMap { (1 ... TextLimits.highestNumber).contains($0) ? $0 : nil } : nil
         guard words.count == 1 || number != nil, scalars[scalars.index(after: close)...].allSatisfy(\.properties.isWhitespace) else { return nil }
         let raw = scalars[scalars.index(after: open) ..< close]
         if words[0] == "@code" { return .text([TextLine(.code, code(raw))], number: number) }
         // The last quotation mark had a backslash, so it is one of the text, and the end of the line never came.
         guard raw.reversed().prefix(while: { $0 == "\\" }).count.isMultiple(of: 2) else { return nil }
-        let text = cut(plainLines(raw).joined(separator: "\n"))
+        let text = plainLines(raw).joined(separator: "\n")
         guard !text.isEmpty else { return .text([], number: number) }
-        return .text(number == nil ? lines(of: text) : [TextLine(reading: text)], number: number)
+        let lines = number == nil ? lines(of: text) : [TextLine(reading: text)]
+        return .text(lines.map { TextLine($0.kind, cut($0.text)) }, number: number)
     }
 
     // MARK: - Code
@@ -79,7 +80,7 @@ extension TextLine {
     /// The draw line that `TextReader` reads as this one.
     func drawLine(number: Int) -> String {
         guard kind != .code else { return "@code \(number) \"\(Self.escaped(text))\"" }
-        let text = StyledText.mapWords(of: written) { $0.replacing("\n", with: "\\n") }
+        let text = written.contains("\n") ? StyledText.mapWords(of: written) { $0.replacing("\n", with: "\\n") } : written
         return "@text \(number) \"\(Self.escaped(text))\""
     }
 

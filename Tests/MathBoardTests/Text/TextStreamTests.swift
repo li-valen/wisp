@@ -145,10 +145,22 @@ final class TextStreamTests: XCTestCase {
         Best,
         Robin
         """#)
-        XCTAssertEqual(live(Self.stream).page?.code, "cd ~/work && \\\n    swift test\n\necho \"$HOME\"")
-        XCTAssertNil(live("@text \"a\"").page?.code)
+        XCTAssertEqual(live(Self.stream).page?.cards, ["cd ~/work && \\\n    swift test\n\necho \"$HOME\""])
+        XCTAssertEqual(live(Self.stream).page?.lastLineOfCode, "echo \"$HOME\"")
+        let two = live(#"@code "a""# + "\n@text \"b\"\n" + #"@code "c \""# + "\n" + #"@code "d \""# + "\n@code \"e\"").page
+        XCTAssertEqual(two?.cards, ["a", "c \\\nd \\\ne"])
+        XCTAssertEqual(two?.lastLineOfCode, "c \\\nd \\\ne")
+        XCTAssertEqual(live("@text \"a\"").page?.cards, [])
+        XCTAssertNil(live("@text \"a\"").page?.lastLineOfCode)
         XCTAssertEqual(live("@text \"a\"\n@text \"## B\"\n@text \"c\"\n@text \"d\"").page?.plainText, "a\n\nB\nc\n\nd")
         XCTAssertEqual(live("@text \"It is $5 or `$6`, not **7**, 2 ** 3 ** 4\"").page?.plainText, "It is $5 or $6, not 7, 2 ** 3 ** 4")
+        for (written, pasted) in [
+            ("Add $HOME/bin:$PATH to it", "Add $HOME/bin:$PATH to it"), ("$AAPL/$TSLA fell", "$AAPL/$TSLA fell"), ("Set $A_$_B", "Set $A_$_B"),
+            ("2**10 is 1024 and 2**8 is 256", "2**10 is 1024 and 2**8 is 256"), ("2**10 is **big**, really", "2**10 is big, really"),
+            ("**Now** or (**later**).", "Now or (later)."), ("请**星期五**来", "请星期五来"), ("The $n$th one, $T$-stable", "The nth one, T-stable"),
+        ] {
+            XCTAssertEqual(live("@text \"\(written)\"").page?.plainText, pasted, written)
+        }
     }
 
     func testOnlyABoardOfTextHasAPage() {

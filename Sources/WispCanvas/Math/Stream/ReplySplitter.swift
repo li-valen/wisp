@@ -17,8 +17,8 @@ public struct ReplySplitter: Sendable {
         case undecided, speech, draw, overlong
     }
 
-    /// Bytes in a draw line, well above any real one. A longer line is dropped, so an endless one cannot fill memory.
-    private static let maxDrawLine = 4096
+    /// Bytes in a draw line, well above any real one, and a whole letter can be one. A longer line is dropped, so an endless one cannot fill memory.
+    private static let maxDrawLine = 16_384
 
     private var state = LineState.undecided
     /// The leading blanks of an undecided line, or a draw line so far.

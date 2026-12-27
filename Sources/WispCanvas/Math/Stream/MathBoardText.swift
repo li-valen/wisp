@@ -23,7 +23,7 @@ public extension MathBoard {
     /// Everything on the board that has a name, as it is read aloud.
     var spokenNames: [String] {
         ([title] + lines.map(\.note)).map(MathText.spoken) + (lines.map(\.latex) + objects.map(\.latex) + maps.map(\.latex)).map(MathRenderer.readable)
-            + plane.spokenNames + page.spokenNames
+            + plane.spokenNames + page.spokenHeadings
     }
 }
 

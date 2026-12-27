@@ -134,9 +134,9 @@ final class TextBoardTests: XCTestCase {
         for thing in 1 ... 60 { XCTAssertTrue(note.contains("\"- Thing \(thing)\""), "\(thing)") }
     }
 
-    func testAQuestionFindsTheTextByWhatIsOnIt() {
+    func testAQuestionFindsTheTextByItsTitle() {
         let boards = [ShelfFixture.text, ShelfFixture.flow].map(ShelfFixture.board)
-        XCTAssertEqual(BoardQuestion.subject(of: "Why coffee and not tea?", among: boards), 0)
+        XCTAssertEqual(BoardQuestion.subject(of: "Is the reply to Anna rude?", among: boards), 0)
         XCTAssertEqual(BoardQuestion.subject(of: "What is a server?", among: boards), 1)
     }
 
@@ -151,9 +151,9 @@ final class TextBoardTests: XCTestCase {
     }
 
     func testTheNamesOfItsBoards() {
-        XCTAssertEqual(ContinuedTitle.next(after: "Reply"), "Reply (2)")
-        XCTAssertEqual(ContinuedTitle.next(after: "Reply (9)"), "Reply (10)")
-        XCTAssertEqual(ContinuedTitle.next(after: "Problem (1)"), "Problem (1) (2)")
-        XCTAssertEqual(ContinuedTitle.next(after: ""), " (2)")
+        for (before, after) in [("Reply", "Reply (2)"), ("Reply (9)", "Reply (10)"), ("Problem (1)", "Problem (1) (2)"), ("", "(2)"), ("(2)", "(3)")] {
+            XCTAssertEqual(ContinuedText.title(after: before), after)
+        }
+        XCTAssertEqual(ContinuedText.title(after: "Reply", besides: ["Reply (2)", "Reply (3)"]), "Reply (4)")
     }
 }
