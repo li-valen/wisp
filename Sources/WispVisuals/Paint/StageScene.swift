@@ -5,7 +5,7 @@ import WispCanvas
 ///
 ///     let scene = StageScene(reel, theme: theme, painters: [PlotPainter(), LinearPainter(), SketchPainter()])
 ///     scene.still                    // everything, for the still picture, by thing
-///     scene.under, scene.over        // two layers that stay as they are during the play
+///     scene.under, scene.over        // two layers that stay as they are during the play. Keep them, they are made anew each time
 ///     scene.moving(at: time)         // what goes between them, 60 times a second
 public struct StageScene: Sendable {
     /// How strongly the finished picture shows through while something is still on its way to it.
@@ -20,43 +20,42 @@ public struct StageScene: Sendable {
     private let painters: [any StagePainter]
     private let ground: [InkMark]
     private let words: [String: InkWords]
-    private let plan: LabelPlan
-    private let readout: Readout
-    /// Where the first and the last mover are among the figures.
+    private let numbers: [String: NumberRow]
+    private let plan: NamePlan
+    /// Where the first and the last mover are among the things.
     private let span: Range<Int>
 
     /// `paper` is `StageRoom.paper(for:)` unless a film wants another size.
     public init(_ reel: Reel, paper: CGSize? = nil, theme: CanvasTheme, painters: [any StagePainter]) {
-        let still = reel.still
-        let room = StageRoom(reel.stage, view: reel.stage.view ?? reel.fittingView(), paper: paper ?? StageRoom.paper(for: reel.stage.kind))
-        let brush = Brush(room: room, theme: theme, xName: reel.stage.xName, yName: reel.stage.yName)
+        let (still, stage) = (reel.still, reel.stage)
+        let room = StageRoom(stage, view: stage.view ?? reel.fittingView(), paper: paper ?? StageRoom.paper(for: stage.kind))
+        let brush = Brush(room: room, theme: theme, xName: stage.xName, yName: stage.yName)
         let painters = painters + [PlainPainter()]
-        self.reel = reel
-        self.brush = brush
-        self.painters = painters
+        let words = Self.known(still.figures, Self.words)
+        let numbers = Self.known(still.figures, NumberRow.init)
+        (self.reel, self.brush, self.painters, self.words, self.numbers) = (reel, brush, painters, words, numbers)
         ground = painters.lazy.compactMap { $0.ground(still, brush) }.first ?? []
-        // Names stay clear of where things are at the end, and as well as they can of where they come from.
-        let moments = [still] + (reel.length > 0 ? [0, reel.length / 2].map(reel.frame) : [])
-        let ink = moments.flatMap { frame in frame.figures.filter { frame == still || reel.movers.contains($0.id) } }
-            .flatMap { Self.marks($0, painters, brush) }.flatMap(\.course)
-        readout = Readout(still.figures, ink: ink, brush)
-        let words = Dictionary(still.figures.compactMap { figure in Self.words(figure).map { (figure.id, $0) } }) { first, _ in first }
-        self.words = words
-        let names = still.figures.compactMap { figure in
-            words[figure.id].map { (id: figure.id, size: $0.size, spots: Self.spots(figure, painters, brush), seat: figure.nameSeat) }
-        }
-        plan = LabelPlan(names.filter { $0.seat == .fixed } + names.filter { $0.seat != .fixed }, ink: ink, taken: [readout.frame], in: room.area)
-        let places = reel.stage.things.indices.filter { reel.movers.contains(reel.stage.things[$0].id) }
+        plan = NamePlan(still.figures.map { figure in
+            NamePlan.Name(
+                id: figure.id, kind: figure.nameKind, size: words[figure.id]?.size ?? numbers[figure.id]?.size,
+                spots: Self.spots(figure, painters, brush), ink: Self.marks(figure, painters, brush).flatMap(\.course)
+            )
+        }, in: room.page)
+        let places = stage.things.indices.filter { reel.movers.contains(stage.things[$0].id) }
         span = places.first.map { $0 ..< (places.last ?? $0) + 1 } ?? 0 ..< 0
+    }
+
+    private static func known<Value>(_ figures: [Figure], _ make: (Figure) -> Value?) -> [String: Value] {
+        Dictionary(figures.compactMap { figure in make(figure).map { (figure.id, $0) } }) { first, _ in first }
     }
 
     // MARK: - What to draw
 
-    /// The finished picture, thing by thing, so that each can be inked in as it arrives.
+    /// The finished picture, thing by thing, so that each can be inked in as it arrives. Names come last, on top of all lines.
     public var still: [InkGroup] {
-        let frame = reel.still
-        return [InkGroup(id: "@ground", marks: ground)] + frame.figures.map { InkGroup(id: $0.id, marks: marks($0) + label($0)) }
-            + [InkGroup(id: "@numbers", marks: readout.marks(frame, brush))]
+        let figures = reel.still.figures
+        return [InkGroup(id: "@ground", marks: ground)] + figures.map { InkGroup(id: $0.id, marks: marks($0)) }
+            + [InkGroup(id: "@slips", marks: figures.flatMap(slip))] + figures.map { InkGroup(id: "@name " + $0.id, marks: name($0)) }
     }
 
     /// Everything at one moment, in order. For films and single pictures.
@@ -73,26 +72,24 @@ public struct StageScene: Sendable {
     }
 
     /// On top of everything that moves.
-    public var over: [InkMark] { span.isEmpty ? layer(reel.still, reel.stage.things[...]) + readout.marks(reel.still, brush) : layer(reel.still, reel.stage.things[span.upperBound...]) }
+    public var over: [InkMark] { layer(reel.still, reel.stage.things[span.upperBound...]) }
 
-    /// Everything from the first thing that moves to the last one, and the numbers, at one moment.
-    public func moving(at time: Double) -> [InkMark] {
-        guard !span.isEmpty else { return [] }
-        let frame = reel.frame(at: time)
-        return layer(frame, reel.stage.things[span]) + readout.marks(frame, brush)
-    }
+    /// Everything from the first thing that moves to the last one, at one moment.
+    public func moving(at time: Double) -> [InkMark] { span.isEmpty ? [] : layer(reel.frame(at: time), reel.stage.things[span]) }
 
-    private func layer(_ frame: StageFrame, _ things: ArraySlice<Thing>) -> [InkMark] {
-        let figures = Dictionary(frame.figures.map { ($0.id, $0) }) { first, _ in first }
-        let shown = things.compactMap { figures[$0.id] }.filter { $0.presence > 0 }
-        // Names last, or a line that comes later would run through them.
-        return shown.flatMap { figure in marks(figure).map { $0.faded(figure.presence) } } + shown.flatMap(label)
-    }
+    /// Where a caption may stand, in the strip under the picture. The last `NamePlan.controls` points of that strip are for buttons.
+    public var captionFrame: CGRect { plan.captionFrame }
 
     /// The highlighter behind what the voice points at. It goes on `under`, and is nothing for a thing without ink.
     public func highlight(_ id: String, at time: Double = .infinity) -> [InkMark] {
         guard let figure = reel.frame(at: time).figure(id) else { return [] }
         return Self.marks(figure, painters, brush).map { $0.highlighted(brush.theme.accent) }
+    }
+
+    private func layer(_ frame: StageFrame, _ things: ArraySlice<Thing>) -> [InkMark] {
+        let figures = Self.known(frame.figures) { $0 }
+        let shown = things.compactMap { figures[$0.id] }.filter { $0.presence > 0 }
+        return shown.flatMap { figure in marks(figure).map { $0.faded(figure.presence) } } + shown.flatMap(slip) + shown.flatMap(name)
     }
 
     // MARK: - One figure
@@ -110,29 +107,46 @@ public struct StageScene: Sendable {
         brush.room.points(painters.lazy.compactMap { $0.labelSpots(figure, brush) }.first ?? figure.form.labelSpots(in: brush.room))
     }
 
+    // MARK: - Its name
+
     private static func words(_ figure: Figure) -> InkWords? {
         if case .number = figure.form { return nil }
         guard !figure.label.isEmpty else { return nil }
-        return InkWords(StageLabel.text(figure.label), .label, width: figure.isText ? 260 : 200, isCentered: figure.isText)
+        let isText = figure.nameKind == .fixed
+        return InkWords(StageLabel.text(figure.label), .label, width: isText ? 260 : 200, isCentered: isText)
     }
 
-    private func label(_ figure: Figure) -> [InkMark] {
-        guard let words = words[figure.id], let seat = plan.seats[figure.id] else { return [] }
+    /// Where its name is at this moment. Nil without one, or when its thing has left the paper.
+    private func frame(of figure: Figure) -> CGRect? {
+        guard let size = words[figure.id]?.size, case let .beside(spot, way)? = plan.seats[figure.id] else { return nil }
         let spots = Self.spots(figure, painters, brush)
-        guard spots.indices.contains(seat.spot), brush.room.reach.contains(spots[seat.spot]) else { return [] }
-        let frame = LabelPlan.frame(spots[seat.spot], seat.way, words.size)
-        // A name comes with the end of its line, not before there is anything to name.
-        let presence = figure.presence * max(0, min(1, figure.reach * 4 - 3))
-        return [.words(words, at: frame.origin, brush.ink(figure)).faded(presence)]
+        guard spots.indices.contains(spot), room.reach.contains(spots[spot]) else { return nil }
+        return NamePlan.frame(spots[spot], way, size)
     }
+
+    private func name(_ figure: Figure) -> [InkMark] {
+        if let row = numbers[figure.id], case let .row(frame)? = plan.seats[figure.id] {
+            return row.marks(figure, at: frame.origin, brush).map { $0.faded(figure.presence) }
+        }
+        guard let words = words[figure.id], let frame = frame(of: figure) else { return [] }
+        return [.words(words, at: frame.origin, brush.ink(figure)).faded(Self.presence(ofName: figure))]
+    }
+
+    private func slip(_ figure: Figure) -> [InkMark] {
+        if case let .row(frame)? = plan.seats[figure.id] { return frame.minY < room.page.foot.minY - 4 ? [.slip(frame, brush)] : [] }
+        guard plan.crossed.contains(figure.id), let frame = frame(of: figure) else { return [] }
+        return [.slip(frame.insetBy(dx: -3, dy: 1), brush).faded(Self.presence(ofName: figure))]
+    }
+
+    /// A name comes with the end of its line, not before there is anything to name.
+    private static func presence(ofName figure: Figure) -> Double { figure.presence * max(0, min(1, figure.reach * 4 - 3)) }
 }
 
 extension Figure {
-    var isText: Bool { if case .text = form { return true } else { return false } }
-
-    var nameSeat: LabelPlan.Kind {
+    var nameKind: NamePlan.Name.Kind {
         switch form {
         case .text: return .fixed
+        case .number: return .number
         case .polygon, .blob, .area, .outline(_, true): return .inside
         default: return .beside
         }
@@ -158,60 +172,5 @@ enum StageLabel {
     /// Whether there are ordinary words in it, apart from commands such as `\sin`.
     private static func hasWords(_ label: String) -> Bool {
         label.replacing(#/\\[A-Za-z]+/#, with: " ").split { !$0.isLetter }.contains { $0.count > 2 }
-    }
-}
-
-/// The numbers of a stage that have a name, one under the other in the emptiest corner: "h = 0.10". The corner and the room for each are
-/// chosen for the finished picture, so nothing moves while the digits run.
-struct Readout: Sendable {
-    private static let pad: CGFloat = 7
-    private static let blank: CGFloat = 5
-
-    private struct Row: Sendable {
-        let id: String
-        let name: InkWords
-        let origin: CGPoint
-    }
-
-    let frame: CGRect
-    private let rows: [Row]
-
-    init(_ figures: [Figure], ink: [CGPoint], _ brush: Brush) {
-        let numbers = figures.compactMap { figure -> (id: String, name: InkWords, width: CGFloat)? in
-            guard case let .number(value) = figure.form, !figure.label.isEmpty else { return nil }
-            let name = InkWords(StageLabel.text(figure.label) + " =", .label)
-            // Room for a minus sign and one more digit than now.
-            return (figure.id, name, name.size.width + Self.blank + InkWords("\u{2212}0" + StageNumber.text(value, decimals: max(figure.decimals, StageNumber.usualDecimals)), .figure).size.width)
-        }
-        guard let widest = numbers.map(\.width).max() else {
-            (frame, rows) = (.null, [])
-            return
-        }
-        let area = brush.room.area
-        let height = numbers.reduce(0) { $0 + $1.name.size.height }
-        let size = CGSize(width: widest + Self.pad * 2, height: height + Self.pad * 2)
-        let corners = [CGPoint(x: area.maxX - size.width, y: area.minY), area.origin, CGPoint(x: area.maxX - size.width, y: area.maxY - size.height), CGPoint(x: area.minX, y: area.maxY - size.height)]
-        let frames = corners.map { CGRect(origin: $0, size: size) }
-        let frame = frames.min { first, second in ink.filter(first.contains).count < ink.filter(second.contains).count } ?? frames[0]
-        var top = frame.minY + Self.pad
-        rows = numbers.map { number in
-            defer { top += number.name.size.height }
-            return Row(id: number.id, name: number.name, origin: CGPoint(x: frame.minX + Self.pad, y: top))
-        }
-        self.frame = frame
-    }
-
-    func marks(_ stage: StageFrame, _ brush: Brush) -> [InkMark] {
-        guard !rows.isEmpty else { return [] }
-        let slip = InkMark.fill(CGPath(roundedRect: frame, cornerWidth: 9, cornerHeight: 9, transform: nil), brush.theme.card).faded(0.86)
-        return [slip] + rows.flatMap { row -> [InkMark] in
-            guard let figure = stage.figure(row.id), case let .number(value) = figure.form else { return [] }
-            let words = InkWords(StageNumber.text(value, decimals: figure.decimals), .figure)
-            let drop = (row.name.size.height - words.size.height) / 2
-            return [
-                .words(row.name, at: row.origin, brush.ink(figure)),
-                .words(words, at: CGPoint(x: row.origin.x + row.name.size.width + Self.blank, y: row.origin.y + drop), brush.theme.ink),
-            ]
-        }
     }
 }

@@ -26,6 +26,29 @@ final class StageSceneTests: XCTestCase {
         XCTAssertTrue(end.allSatisfy { mark in still.contains { abs($0.minX - mark.minX) < 1e-6 && abs($0.maxY - mark.maxY) < 1e-6 } })
     }
 
+    /// The rule of the owner: a drawing must not change shape by accident. Whatever line comes next, all that is there stays.
+    func testNothingThatIsThereMovesWhenMoreArrives() throws {
+        let answers = [
+            "@board plot \"Grow\" -3..3 -2..6\n@put f x^2 \"x^2\"\n@put h 0.5 \"h\"\n@put P 1,f(1) \"P\"\n@put g 4-x \"4-x\"\n@put m f(2)-h \"a longer name\"\n@put k exp(x) \"e^x\"\n"
+                + "@put l line P 2,5 \"l\"\n@put j x/2 \"j\"\n@put a area f 0..1 \"A\"\n@do run h 2\n@do slide P -2,4",
+            moving + "\n@put o circle 0,0 1.4 \"circle\"\n@put z arrow -1,1 \"z\"\n@do turn u 40",
+        ]
+        for answer in answers {
+            let lines = answer.components(separatedBy: "\n")
+            var known: [String: [CGRect]] = [:]
+            for count in 2 ... lines.count {
+                let scene = try scene(lines.prefix(count).joined(separator: "\n"))
+                let groups = Dictionary(uniqueKeysWithValues: scene.still.map { ($0.id, $0.marks.map(\.bounds)) })
+                for (id, bounds) in known where !lines[count - 1].contains("matrix") {
+                    let now = try XCTUnwrap(groups[id], id)
+                    // Names and numbers that come later may bring a slip of paper or rows of their own.
+                    XCTAssertTrue(bounds.allSatisfy(now.contains), "\(id) moved at \(lines[count - 1])")
+                }
+                known = groups.mapValues { $0.filter { !$0.isNull && $0.height < 400 } }.filter { $0.key != "@slips" }
+            }
+        }
+    }
+
     func testNamesKeepTheirSideWhileTheirThingMoves() throws {
         let scene = try scene("@board sketch \"A\" -3..3 -2..2\n@put P 1,1 \"$P$\"\n@do slide P -2,-1")
         let ways = [0.0, 0.5, 1].map { part -> CGVector in
