@@ -58,6 +58,13 @@ final class ScrollSightTests: XCTestCase {
         XCTAssertNil(found)
     }
 
+    func testTheMiddleIsThatOfWhatCanBeSeen() {
+        func middle(_ frame: CGRect?) -> CGPoint? { FrontApp(name: "Notes", bundleID: "", window: "", frame: frame).middle(on: [FakeTree.screen]) }
+        XCTAssertEqual(middle(CGRect(x: 100, y: 100, width: 400, height: 200)), CGPoint(x: 300, y: 200))
+        XCTAssertEqual(middle(CGRect(x: 1400, y: 100, width: 400, height: 200)), CGPoint(x: 1500, y: 200), "Half of it hangs over the edge")
+        XCTAssertNil(middle(nil))
+    }
+
     // MARK: - Nothing moved
 
     /// With the same thing under the pointer both times.

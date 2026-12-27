@@ -35,8 +35,8 @@ struct InstantScroll {
     private let direction: ScrollDirection
     private let pointer: CGPoint
     private let place: CGPoint?
-    /// Otherwise it is the middle of the window in front.
-    private let isAtPointer: Bool
+    /// The pointer. Nil when it is the middle of the window in front.
+    private let target: HandTarget?
     private let window: CGRect?
     private let before: ScrollSight?
     private let listing: any ElementListing
@@ -45,15 +45,17 @@ struct InstantScroll {
     /// Some apps say nothing about scrolling. Then the wheel turns at the pointer, if that is in the window in front.
     /// - Parameter isTyped: Then nobody has pointed at anything, and it is always the window in front.
     static func find(
-        _ direction: ScrollDirection, from pointer: CGPoint, isTyped: Bool, in app: WispHandsCore.FrontApp?, by listing: any ElementListing
+        _ direction: ScrollDirection, from pointer: CGPoint, isTyped: Bool, in app: WispHandsCore.FrontApp?, on map: PointerMap,
+        by listing: any ElementListing
     ) async -> InstantScroll {
         func look(at place: CGPoint?, isAtPointer: Bool) async -> InstantScroll {
             let sight = if let place { await sight(at: place, direction, listing) } else { ScrollSight?.none }
             return InstantScroll(
-                direction: direction, pointer: pointer, place: place, isAtPointer: isAtPointer, window: app?.frame, before: sight, listing: listing
+                direction: direction, pointer: pointer, place: place, target: isAtPointer ? place.flatMap(map.target) : nil, window: app?.frame,
+                before: sight, listing: listing
             )
         }
-        let middle = app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }
+        let middle = app?.middle(on: map.screens)
         guard !isTyped else { return await look(at: middle, isAtPointer: false) }
         let there = await look(at: pointer, isAtPointer: true), isInFront = app?.frame?.contains(pointer) ?? true
         if there.before?.canScroll == true || isInFront && there.before?.isStill != true { return there }
@@ -61,15 +63,15 @@ struct InstantScroll {
         return isInFront && inside.before?.canScroll != true ? there : inside
     }
 
-    func step(_ amount: ScrollAmount, on map: PointerMap) -> HandStep {
+    func step(_ amount: ScrollAmount) -> HandStep {
         // Of what is scrolled, or of the window.
         let height = before?.height ?? window.map { Double($0.height) }
-        return HandStep(.scroll(direction, steps: amount.steps(inHeight: height), at: isAtPointer ? place.flatMap(map.target) : nil))
+        return HandStep(.scroll(direction, steps: amount.steps(inHeight: height), at: target))
     }
 
     /// Where the pointer was before it had to go to the middle of the window. Nil if it did not, or if they have moved it since.
     func wayBack(from now: CGPoint) -> CGPoint? {
-        guard !isAtPointer, let place, hypot(now.x - place.x, now.y - place.y) <= Self.slack else { return nil }
+        guard target == nil, let place, hypot(now.x - place.x, now.y - place.y) <= Self.slack else { return nil }
         return pointer
     }
 

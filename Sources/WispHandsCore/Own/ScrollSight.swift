@@ -39,10 +39,17 @@ public struct ScrollSight: Equatable, Sendable {
     /// Nil when something has moved, and when nobody can tell. A part of a page can scroll by itself and names no area at all. Then what lies under the
     /// pointer has moved or is something else.
     public func stuck(going direction: ScrollDirection, since before: ScrollSight) -> Stuck? {
-        guard canTell, before.canTell, positions == before.positions else { return nil }
+        guard canTell, before.canTell, positions == before.positions, spot == before.spot else { return nil }
         let end = [.down, .right].contains(direction) ? 1.0 : 0
         if positions.allSatisfy({ abs($0 - end) < 0.0005 }) { return .atEnd }
         return isInPage ? nil : .notMoving
+    }
+}
+
+extension FrontApp {
+    /// Where the wheel turns when a step names no place: in the middle of what can be seen of the window.
+    public func middle(on screens: [ScreenFrame]) -> CGPoint? {
+        frame.flatMap { ScreenPart.of($0, on: screens.map(\.frame)) }.map { CGPoint(x: $0.midX, y: $0.midY) }
     }
 }
 
@@ -85,7 +92,7 @@ extension ElementReader: ScrollReading {
                 }
                 next = try node.parent()
             }
-            // Only the end of a page and the like need it, and it costs another call.
+            // It costs another call, and only says something together with all scroll bars.
             let spot = isWhole && areas > 0 && positions.count == areas && now() < end ? try place.map(spot) : nil
             return ScrollSight(positions: positions, height: height, isInPage: isInPage, isWhole: isWhole, areas: areas, spot: spot)
         } catch { return nil }

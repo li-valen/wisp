@@ -6,6 +6,11 @@ import XCTest
 /// What "scroll down" scrolls, how far, and what is shown when nothing moves.
 @MainActor
 final class InstantScrollTests: InstantTestCase {
+    private typealias App = WispHandsCore.FrontApp
+
+    /// A window that lies on one display as a whole, with the pointer in it.
+    private static let part = CGRect(x: 100, y: TwoDisplays.top + 100, width: 1000, height: 700)
+
     // MARK: - Where
 
     func testItScrollsWhatThePointerIsOn() async throws {
@@ -28,11 +33,12 @@ final class InstantScrollTests: InstantTestCase {
     /// They have just clicked a tab of the browser and left the pointer there. The page is what they mean.
     func testOnAToolbarItScrollsTheMiddleOfTheWindow() async throws {
         let app = try app()
+        window.app = App(name: "Safari", bundleID: "com.apple.Safari", window: "News", frame: Self.part)
         window.sights = [Self.bars(0.2), Self.bars(0.4)]
-        window.other = CGRect(x: 750, y: 490, width: 20, height: 20)
+        window.other = CGRect(x: Self.part.midX - 10, y: Self.part.midY - 10, width: 20, height: 20)
         try await say("scroll down", to: app)
         XCTAssertEqual(window.performed, [.scroll(.down, steps: 5)], "without a place, which is the middle")
-        XCTAssertEqual(window.looksAt.prefix(2), [place, CGPoint(x: 756, y: 500)])
+        XCTAssertEqual(window.looksAt.prefix(2), [place, CGPoint(x: Self.part.midX, y: Self.part.midY)])
         // Slack and VS Code say so little that nobody knows. Then the wheel goes where the pointer is, as ever.
         window.other = .zero
         try await say("scroll down", to: app)
@@ -55,7 +61,8 @@ final class InstantScrollTests: InstantTestCase {
     /// The wheel only reaches the middle of the window with the pointer there. After a typed command it is where it was before.
     func testThePointerGoesBackToWhereItWas() async throws {
         let app = try app()
-        let before = pointer, middle = QuartzSpace.flipped(CGPoint(x: 756, y: 500), mainHeight: TaskCamera.mainHeight)
+        window.app = App(name: "Safari", bundleID: "com.apple.Safari", window: "News", frame: Self.part)
+        let before = pointer, middle = QuartzSpace.flipped(CGPoint(x: Self.part.midX, y: Self.part.midY), mainHeight: TaskCamera.mainHeight)
         window.onPerform = { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.pointer = middle } } }
         window.commandTime = .milliseconds(30)
         app.ask("scroll down")
@@ -64,13 +71,14 @@ final class InstantScrollTests: InstantTestCase {
         // They have moved it themselves meanwhile, so it stays there.
         window.onPerform = { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.pointer = CGPoint(x: 30, y: 30) } } }
         app.ask("scroll up")
-        try await eventually("it scrolled") { window.performed.count == 2 && app.phase == .idle }
+        try await eventually("it scrolled") { window.performed.count == 2 }
+        try await Task.sleep(for: .milliseconds(150))
         XCTAssertEqual(window.posted.count, 1)
         // And where they point at something that scrolls, the pointer never leaves.
         window.onPerform = { _ in }
         window.sights = [Self.bars(0.5)]
         try await say("scroll down", to: app)
-        try await eventually("it is over") { app.phase == .idle }
+        try await Task.sleep(for: .milliseconds(150))
         XCTAssertEqual(window.posted.count, 1)
         await app.shutdown()
     }

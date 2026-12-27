@@ -75,9 +75,9 @@ final class InstantHands {
                 guard case let .scroll(direction, amount) = wish else { return known(wish, at: pointer.map(map.place).flatMap(map.target)) }
                 // Not where the keys were let go: that would pull back a pointer that has moved on.
                 let now = map.place(of: state.camera.pointer())
-                let found = await InstantScroll.find(direction, from: now, isTyped: pointer == nil, in: app, by: state.hands.plainTools.listing)
+                let found = await InstantScroll.find(direction, from: now, isTyped: pointer == nil, in: app, on: map, by: state.hands.plainTools.listing)
                 scroll = found
-                return [found.step(amount, on: map)]
+                return [found.step(amount)]
             }
             stage.end()  // before the wait below
             if let place = scroll?.wayBack(from: map.place(of: state.camera.pointer())) { try await post([.post(.move(to: place))]) }
@@ -92,7 +92,7 @@ final class InstantHands {
     /// asks as ever.
     private func known(_ wish: InstantWish, at target: HandTarget?) -> [HandStep] {
         switch wish {
-        case let .key(chord, times): [HandStep(.key(chord, times: times))]
+        case let .key(chord, times): [HandStep(.key(chord, times: times), isSafe: true)]
         case let .click(kind, _): target.map { [HandStep(.click($0, kind), isSafe: true)] } ?? []
         // `carryOut` and `command(in:)` have made something else of these.
         case .scroll, .browserKey, .again, .stop: []
