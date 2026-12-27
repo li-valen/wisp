@@ -86,7 +86,7 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
 - **Head start:** Wisp does not wait for you to let go. As soon as you pause, it looks at the screens and asks Claude, and when you
   let go, the answer may already be there. You see and hear nothing of it before, and nothing is clicked or typed. If you go on talking, circle something, or anything on
   the screen changes, that answer is thrown away and Wisp asks again. If you begin with "open Notes and ...", Notes comes to the front while
-  you are still talking. Turn off "Head start" in the panel if you don't want this. Then nothing happens before you let go.
+  you are still talking, and what was on the screen before goes along if you may be talking about it. Turn off "Head start" in the panel if you don't want this. Then nothing happens before you let go.
 - **Circle it:** while you hold the keys and talk, go around something with the pointer, without clicking. A coral line shows
   that Wisp took it, and "this" then means that place. Going to and fro under a line of text, twice, marks that line. Up to three
   places count in one question, also on Wisp's own boards. Holding the keys and moving the mouse otherwise means nothing.
