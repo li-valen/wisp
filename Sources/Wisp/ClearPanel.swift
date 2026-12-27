@@ -6,6 +6,8 @@ extension NSPanel {
         let panel = NSPanel(
             contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
         )
+        // Cream paper on every Mac: the owner likes the light look and not the dark one.
+        panel.appearance = NSAppearance(named: .aqua)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false

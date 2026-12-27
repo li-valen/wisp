@@ -291,6 +291,7 @@ final class DrawingsTests: XCTestCase {
         let panel = NSPanel.clear(frame: board.frame, level: .board, isClickThrough: false)
         panel.contentView = stage
         XCTAssertFalse(panel.canBecomeKey, "Typing must stay with the app in front")
+        XCTAssertEqual(stage.effectiveAppearance.name, .aqua, "Boards are light, also on a Mac in dark mode")
         let (width, height) = (board.frame.width, board.frame.height)
         XCTAssertIdentical(stage.hitTest(CGPoint(x: width / 2, y: height / 2)), stage)
         XCTAssertNil(stage.hitTest(CGPoint(x: 10, y: height - 10)), "Next to the buttons there is nothing to click")
