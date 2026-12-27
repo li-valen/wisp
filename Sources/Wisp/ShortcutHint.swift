@@ -29,6 +29,18 @@ enum ShortcutHint: Equatable {
         }
     }
 
-    /// What to use instead, for the button next to the message.
-    var remedy: TalkShortcut? { self == .globeKey ? nil : .rightOption }
+    /// What the button next to the message does.
+    enum Remedy: Equatable {
+        case use(TalkShortcut)
+        case openSettings
+
+        var title: String {
+            switch self {
+            case .use(let shortcut): return "Use \(shortcut.name)"
+            case .openSettings: return "Open Keyboard settings"
+            }
+        }
+    }
+
+    var remedy: Remedy { self == .globeKey ? .openSettings : .use(.rightOption) }
 }

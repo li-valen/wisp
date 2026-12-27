@@ -19,10 +19,19 @@ final class ShortcutStore: ObservableObject {
     @Published private(set) var hint: ShortcutHint?
     /// True until the panel has shown that the saved shortcut could not be read.
     @Published private(set) var wasReset: Bool
+    /// Why System Settings did not open, in words for the panel.
+    @Published private(set) var problem: String?
 
     let gate: HotkeyGate
+    /// Called after the shortcut has changed.
+    var onChange: (() -> Void)?
+    /// True for a while after the user went to Keyboard settings. The panel stays open, because it says what to do there.
+    private(set) var isWaitingForUser = false
+    var isFnNeededForF1: Bool { keyboard.isFnNeededForF1() }
 
     static let defaultsKey = "talkShortcut"
+    private static let settingsPoll: Duration = .seconds(1)
+    private static let mostPolls = 120
     private static let log = Logger(subsystem: "com.valen.wisp", category: "shortcut")
 
     private let defaults: UserDefaults
@@ -30,6 +39,7 @@ final class ShortcutStore: ObservableObject {
     private var taps = DoublePress()
     private var isPanelOpen = false
     private var statusWatch: AnyCancellable?
+    private var settingsWatch: Task<Void, Never>?
 
     init(defaults: UserDefaults, keyboard: Keyboard) {
         let saved = Self.load(from: defaults)
@@ -81,7 +91,8 @@ final class ShortcutStore: ObservableObject {
         shortcut = next
         save(next)
         (stage, refusal, wasReset) = (.resting, nil, false)
-        findHint(status: gate.status)
+        refreshHint()
+        onChange?()
         Announcer.announce("The shortcut is \(next.name).")
     }
 
@@ -103,11 +114,43 @@ final class ShortcutStore: ObservableObject {
     func panelChanged(isOpen: Bool) {
         guard isOpen != isPanelOpen else { return }
         isPanelOpen = isOpen
-        if isOpen { return findHint(status: gate.status) }
+        if isOpen { return refreshHint() }
         cancel()
+        stopWaiting()
         guard wasReset else { return }
         wasReset = false
         defaults.removeObject(forKey: Self.defaultsKey)
+    }
+
+    // MARK: - What else uses the keys
+
+    /// Looks again. Call this when something may have changed outside of Wisp.
+    func refreshHint() { findHint(status: gate.status) }
+
+    /// Shows where the Globe key gets its job, and watches for a while whether the user changed it there.
+    func openSettings() {
+        stopWaiting()
+        guard keyboard.openSettings() else {
+            Self.log.error("Keyboard settings did not open")
+            problem = "System Settings did not open. Open it yourself, under Keyboard."
+            return
+        }
+        isWaitingForUser = true
+        settingsWatch = Task { [weak self] in
+            for _ in 0..<Self.mostPolls {
+                do { try await Task.sleep(for: Self.settingsPoll) } catch { return }  // the panel was closed
+                guard !Task.isCancelled, let self else { return }
+                self.refreshHint()
+                if self.hint != .globeKey { break }
+            }
+            self?.isWaitingForUser = false
+        }
+    }
+
+    private func stopWaiting() {
+        settingsWatch?.cancel()
+        (settingsWatch, isWaitingForUser) = (nil, false)
+        if problem != nil { problem = nil }
     }
 
     private func findHint(status: HotkeyGate.Status) {

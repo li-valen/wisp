@@ -15,7 +15,7 @@ struct PermissionsSection: View {
             if permissions.allGranted, !isShortcutBroken {
                 MarkRow(text: "Permissions are on")
             } else {
-                ForEach(Permissions.Kind.allCases, id: \.self, content: row)
+                ForEach(permissions.needed, id: \.self, content: row)
             }
             if !permissions.screen {
                 Text("For Screen Recording, macOS may reopen Wisp.").panelCaption()

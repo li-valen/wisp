@@ -3,22 +3,19 @@ import WispCanvas
 import WispCore
 
 /// Keys drawn in ink on paper, like on a keyboard. Pressed ones sit lower and are filled with coral marker.
+///
+/// They keep their size whatever room there is, so what holds them has to choose with `ViewThatFits`.
 struct KeyCaps: View {
     let caps: [KeyCap]
+    /// Without names, a modifier shows only its sign. An ordinary key has no sign and always shows its name.
+    var hasNames = true
     var isPressed = false
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row(hasNames: true)
-            row(hasNames: false)
-        }
-        .accessibilityHidden(true)  // the row says the name
-    }
-
-    private func row(hasNames: Bool) -> some View {
         HStack(spacing: 4) {
             ForEach(caps, id: \.self) { KeyCapView(cap: $0, hasName: hasNames || $0.symbol == nil, isPressed: isPressed) }
         }
+        .accessibilityHidden(true)  // the row says the name
     }
 }
 

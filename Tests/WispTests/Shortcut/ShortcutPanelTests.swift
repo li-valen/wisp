@@ -77,8 +77,85 @@ final class ShortcutPanelTests: ShortcutAppCase {
         fake.kept = [96]
         try settings().set(try JSONEncoder().encode(TalkShortcut.f5), forKey: ShortcutStore.defaultsKey)
         let other = try self.app()
-        XCTAssertTrue(self.texts(in: panel(other)).contains("macOS did not hand F5 to Wisp. Change the shortcut, or type your question."))
+        XCTAssertTrue(self.texts(in: panel(other)).contains("F5 is not available right now. Change the shortcut, or type your question."))
         await other.shutdown()
+    }
+
+    func testFnIsNamedWhereItHasToBeHeld() async throws {
+        fake.isFnNeededForF1 = true
+        let app = try app()
+        let window = panel(app)
+        app.isPanelOpen = true
+        app.shortcuts.record()
+        XCTAssertTrue(texts(in: window).contains("Hold the keys you want, then let go. Esc cancels. For F1 to F12, hold Fn too."))
+        for keys in [.modifiers(.fn), .keyDown(OrdinaryKey(code: 96, typed: ""), .fn), .keyUp(96), .modifiers([])] as [ShortcutRecorder.Event] {
+            app.shortcuts.hear(keys)
+        }
+        let texts = texts(in: window)
+        for expected in [
+            "Hold Fn and F5, ask about your screen, then let go.", "Tap Fn and F5 together twice to open this panel.",
+            "Other apps do not get Fn and F5 while Wisp is running.",
+        ] { XCTAssertTrue(texts.contains(expected), expected) }
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
+    func testAnOrdinaryKeyNeedsNoAccessibility() async throws {
+        fake.isListeningAllowed = false
+        let app = try app(permissions: PermissionReader(screen: { true }, microphone: { true }, speech: { true }, accessibility: { false }))
+        app.permissions.pictureAttempted(isAllowed: true)
+        let window = panel(app)
+        app.isPanelOpen = true
+        XCTAssertTrue(texts(in: window).contains("Allow Accessibility"))
+        XCTAssertFalse(app.isShortcutUsable)
+        app.shortcuts.choose(.controlSpace)
+        XCTAssertTrue(app.isShortcutUsable)
+        XCTAssertTrue(app.isSetUp)
+        XCTAssertNil(SetupStep.next(permissions: app.permissions, isShortcutBroken: false, connection: app.connection))
+        XCTAssertEqual(StatusMark(app), .ready)
+        let texts = texts(in: window)
+        XCTAssertTrue(texts.contains("Hold Control and Space, ask about your screen, then let go."))
+        XCTAssertFalse(texts.contains { $0.contains("Accessibility") || $0.contains("To notice") })
+        app.shortcuts.choose(.rightOption)
+        XCTAssertFalse(app.isShortcutUsable)
+        XCTAssertTrue(self.texts(in: window).contains("To notice Right Option"), "This one does need it")
+        app.isPanelOpen = false
+        await app.shutdown()
+        try settings().set(try JSONEncoder().encode(TalkShortcut.f5), forKey: ShortcutStore.defaultsKey)
+        XCTAssertFalse(try self.app().permissions.isAccessibilityNeeded, "Also right after launch")
+    }
+
+    func testThePanelLooksAgainWhenTheUserComesBackFromSystemSettings() async throws {
+        fake.isGlobeKeyBusy = true
+        try settings().set(try JSONEncoder().encode(TalkShortcut.globe), forKey: ShortcutStore.defaultsKey)
+        let app = try app()
+        let window = panel(app)
+        app.isPanelOpen = true
+        XCTAssertTrue(texts(in: window).contains("Open Keyboard settings"))
+        XCTAssertFalse(app.isWaitingForUser)
+        app.shortcuts.openSettings()
+        XCTAssertTrue(app.isWaitingForUser)
+        fake.isGlobeKeyBusy = false
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        XCTAssertNil(app.shortcuts.hint)
+        XCTAssertFalse(texts(in: window).contains("Open Keyboard settings"))
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
+    func testEscBelongsToThePanelWhileKeysAreRecorded() throws {
+        let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
+        _ = drawings.begin(question: "How?", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = drawings.words(in: "@board flow \"Steps\"\n@node a \"One\" start\n") + drawings.finish()
+        let boards = drawings.boards
+        XCTAssertEqual(boards.count, 1)
+        func isTaken(isHovering: Bool = false, isRecording: Bool) -> Bool {
+            DrawingWindows.needsEscape(for: boards, isHovering: isHovering, isRecording: isRecording)
+        }
+        XCTAssertTrue(isTaken(isRecording: false))
+        XCTAssertFalse(isTaken(isRecording: true))
+        XCTAssertFalse(isTaken(isHovering: true, isRecording: true))
+        XCTAssertFalse(DrawingWindows.needsEscape(for: [], isHovering: false, isRecording: false))
     }
 
     func testAResetIsSaidOnce() async throws {
@@ -102,7 +179,7 @@ final class ShortcutPanelTests: ShortcutAppCase {
         XCTAssertEqual(KeyCatcher.keys(in: try key(.flagsChanged, 61, .rightOption)), .modifiers(.rightOption))
         XCTAssertEqual(KeyCatcher.keys(in: try key(.flagsChanged, 57, .maskAlphaShift)), .capsLock)
         XCTAssertEqual(KeyCatcher.keys(in: try key(.keyUp, 49)), .keyUp(49))
-        XCTAssertNil(KeyCatcher.keys(in: try key(.keyDown, 49, isRepeat: true)))
+        XCTAssertEqual(KeyCatcher.keys(in: try key(.keyDown, 49, isRepeat: true)), .keyRepeat)
         guard case let .keyDown(space, flags) = KeyCatcher.keys(in: try key(.keyDown, 49, .control)) else { return XCTFail("no key") }
         XCTAssertEqual(space.name, "Space")
         XCTAssertEqual(flags, .control)
@@ -117,7 +194,8 @@ final class ShortcutPanelTests: ShortcutAppCase {
         window.contentView?.addSubview(field)
         XCTAssertTrue(field.isTaken(try key(.keyDown, 38)))
         XCTAssertTrue(field.isTaken(try key(.keyDown, 38, isRepeat: true)), "A repeat is not typed into the question either")
-        XCTAssertEqual(heard.count, 1)
+        XCTAssertEqual(heard.count, 2)
+        XCTAssertEqual(heard.last, .keyRepeat)
         XCTAssertFalse(field.isTaken(try click(at: CGPoint(x: 280, y: 110), window)))
         XCTAssertEqual(left, 0, "That is the Cancel button")
         XCTAssertFalse(field.isTaken(try click(at: CGPoint(x: 150, y: 20), window)))

@@ -2,8 +2,9 @@ import AppKit
 import WispCore
 
 /// Watches for the shortcut anywhere in the system. For modifiers it hears their changes, and to tell a question from another
-/// app's shortcut, it compares the system's count of key presses, which is only a number. For an ordinary key it hears that
-/// one key. Wisp never sees what is typed.
+/// app's shortcut, it compares the system's count of key presses, which is only a number. With keys that change what a click
+/// does, such as right Option, clicks and drags count, too. For an ordinary key it hears that one key. Wisp never sees what is
+/// typed or clicked.
 ///
 /// Every `onPress` is followed by exactly one `onRelease` or one `onInterrupt`, even if the system disables the tap,
 /// another app turns on secure input, or `stop()` is called while the keys are down.
@@ -11,7 +12,7 @@ import WispCore
 final class Hotkey {
     var onPress: (() -> Void)?
     var onRelease: (() -> Void)?
-    /// The hold was not a question: another key joined in, or the shortcut was turned off.
+    /// The hold was not a question: another key or a click joined in, or the shortcut was turned off.
     var onInterrupt: (() -> Void)?
     /// A single modifier was down too briefly to count as a hold. Two such taps still open the panel.
     var onTap: ((ClosedRange<ContinuousClock.Instant>) -> Void)?
@@ -73,7 +74,8 @@ final class Hotkey {
     // MARK: - Holding
 
     private func apply(_ flags: CGEventFlags) {
-        let (next, change) = chord.updated(with: flags, keyPresses: keyboard.keyPresses(), at: keyboard.now())
+        let clicks = shortcut.changesClicks ? keyboard.mouseUse() : 0
+        let (next, change) = chord.updated(with: flags, keyPresses: keyboard.keyPresses() &+ clicks, at: keyboard.now())
         chord = next
         planCheck()
         switch change {

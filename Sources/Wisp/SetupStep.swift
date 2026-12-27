@@ -8,7 +8,7 @@ enum SetupStep: Equatable {
     /// Nil when nothing is left.
     @MainActor
     static func next(permissions: Permissions, isShortcutBroken: Bool, connection: ConnectionState) -> SetupStep? {
-        let open = Permissions.Kind.allCases.first {
+        let open = permissions.needed.first {
             !permissions.isGranted($0) || ($0 == .accessibility && isShortcutBroken)
         }
         if let open { return .allow(open) }

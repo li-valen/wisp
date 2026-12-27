@@ -78,7 +78,46 @@ final class HotkeyTests: XCTestCase {
         XCTAssertEqual(reports, [.tap])
     }
 
+    // MARK: The mouse
+
+    func testClicksAndDragsWithTheKeysDownAreNoQuestion() {
+        let rightCommand = ModifierKey.command.flags(on: .right)
+        let click: [Move] = [.hold(rightCommand), .wait(60), .click, .wait(40), .hold([]), .wait(100)]
+        let table: [(TalkShortcut, [Move], [Report])] = [
+            (.rightOption, [.hold(.rightOption), .wait(90), .click, .wait(90), .click, .wait(900), .hold([])], []),
+            (.rightOption, [.hold(.rightOption), .wait(180), .wait(400), .click, .wait(200), .hold([])], [.press, .interrupt]),
+            (.commandShift, [.hold([.command, .shift]), .wait(50), .click, .hold([])], [.press, .interrupt]),
+            (.rightCommand, click + click, []),
+            (.rightCommand, [.click, .hold(rightCommand), .wait(180), .wait(400), .hold([])], [.press, .release]),
+        ]
+        for (shortcut, moves, expected) in table {
+            let fake = FakeKeyboard()
+            fake.play(moves, on: hotkey(shortcut, fake))
+            XCTAssertEqual(reports, expected, "\(shortcut.name): \(moves)")
+        }
+    }
+
+    func testAClickInTheMiddleOfAQuestionDoesNotEndItWhereItMeansNothing() {
+        let table: [(TalkShortcut, [Move])] = [
+            (.standard, [.hold([.control, .option]), .wait(400), .click, .wait(400), .hold([])]),
+            (.globe, [.hold(.fn), .wait(180), .click, .wait(400), .hold([])]), (.f5, [.keyDown, .wait(400), .click, .wait(400), .keyUp]),
+        ]
+        for (shortcut, moves) in table {
+            let fake = FakeKeyboard()
+            fake.play(moves, on: hotkey(shortcut, fake))
+            XCTAssertEqual(reports, [.press, .release], shortcut.name)
+        }
+    }
+
     // MARK: An ordinary key
+
+    func testFnBeforeF5IsOnlyPartOfTheName() {
+        let fake = FakeKeyboard()
+        fake.play([.keyDown, .wait(900), .keyUp], on: hotkey(.fnF5, fake))
+        XCTAssertEqual(reports, [.press, .release])
+        XCTAssertEqual(fake.registered, [KeyStroke(code: 96, modifiers: [])])
+        XCTAssertFalse(fake.isTapRunning)
+    }
 
     func testRepeatsOfTheKeyDoNotInterruptItsOwnHold() {
         let fake = FakeKeyboard()

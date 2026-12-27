@@ -9,10 +9,20 @@ extension AppState {
             self?.shortcuts.cancel()
             self?.cancel()
         }
+        shortcuts.onChange = { [weak self] in self?.shortcutChanged() }
+        permissions.isAccessibilityNeeded = shortcuts.shortcut.key == nil
         gate.open()
     }
 
+    /// An ordinary key comes from macOS itself, so then nothing needs Accessibility.
+    private func shortcutChanged() {
+        permissions.isAccessibilityNeeded = shortcuts.shortcut.key == nil
+        refreshSetup()
+    }
+
     var gate: HotkeyGate { shortcuts.gate }
+    /// While the user is probably in System Settings, a click there does not close the panel.
+    var isWaitingForUser: Bool { permissions.isWaitingForUser || shortcuts.isWaitingForUser }
 
     /// Two quick taps open the panel, because the icon in the menu bar can be hidden.
     func noteTap(from start: ContinuousClock.Instant, to end: ContinuousClock.Instant) {

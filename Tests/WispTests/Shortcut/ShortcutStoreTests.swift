@@ -73,7 +73,7 @@ final class ShortcutStoreTests: XCTestCase {
         let command = CGEventFlags.command
         let cases: [(CGEventFlags, OrdinaryKey?, ShortcutRefusal)] = [
             (.option, nil, .leftAlone(.option)), (.shift, nil, .shiftAlone), ([], j, .typing("J")),
-            (.shift, j, .capitals("Shift and J")), (command, OrdinaryKey(code: 49, typed: " "), .usedByMac("Command and Space")),
+            (.shift, j, .capitals("J")), (command, OrdinaryKey(code: 49, typed: " "), .usedByMac("Command and Space")),
             (.control, j, .notGiven("Control and J")),
         ]
         store.record()
@@ -94,6 +94,23 @@ final class ShortcutStoreTests: XCTestCase {
         XCTAssertTrue(fake.isTapRunning)
         XCTAssertNil(defaults.object(forKey: ShortcutStore.defaultsKey))
         XCTAssertEqual(fake.registered, [])
+    }
+
+    /// macOS takes a picture with Command+Shift+3, and the 3 never arrives in the panel.
+    func testACombinationThatIsTakenElsewhereIsNotSaved() {
+        let store = store()
+        store.record()
+        store.hear(.modifiers(.command))
+        store.hear(.modifiers([.command, .shift]))
+        fake.keyPresses += 1
+        store.hear(.modifiers(.shift))
+        store.hear(.modifiers([]))
+        XCTAssertEqual(store.refusal, .usedElsewhere)
+        XCTAssertEqual(store.stage, .recording)
+        XCTAssertEqual(store.shortcut, .standard)
+        XCTAssertNil(defaults.object(forKey: ShortcutStore.defaultsKey))
+        press([.command, .shift], in: store)
+        XCTAssertEqual(store.shortcut, .commandShift, "By themselves the same keys can be chosen")
     }
 
     func testEscAndClosingThePanelCancel() {
@@ -159,7 +176,7 @@ final class ShortcutStoreTests: XCTestCase {
         XCTAssertEqual(store.gate.status, .voiceOver)
         XCTAssertFalse(fake.isTapRunning)
         XCTAssertEqual(store.hint, .voiceOver)
-        XCTAssertEqual(store.hint?.remedy, .rightOption)
+        XCTAssertEqual(store.hint?.remedy, .use(.rightOption))
         store.choose(.rightOption)
         XCTAssertEqual(store.gate.status, .ready)
         XCTAssertNil(store.hint)
@@ -230,5 +247,36 @@ final class ShortcutStoreTests: XCTestCase {
         store.panelChanged(isOpen: false)
         store.panelChanged(isOpen: true)
         XCTAssertNil(store.hint)
+    }
+
+    func testTheHintAboutTheGlobeKeyGoesOnceThatIsSet() async throws {
+        fake.isGlobeKeyBusy = true
+        let store = store()
+        store.panelChanged(isOpen: true)
+        store.choose(.globe)
+        XCTAssertEqual(store.hint?.remedy, .openSettings)
+        XCTAssertFalse(store.isWaitingForUser)
+        store.openSettings()
+        XCTAssertEqual(fake.settingsOpened, 1)
+        XCTAssertTrue(store.isWaitingForUser, "The panel stays open meanwhile")
+        XCTAssertEqual(store.hint, .globeKey)
+        fake.isGlobeKeyBusy = false
+        try await Task.sleep(for: .milliseconds(1500))
+        XCTAssertNil(store.hint)
+        XCTAssertFalse(store.isWaitingForUser)
+    }
+
+    func testClosingThePanelEndsTheWait() {
+        fake.isGlobeKeyBusy = true
+        let store = store()
+        store.panelChanged(isOpen: true)
+        store.choose(.globe)
+        store.openSettings()
+        store.panelChanged(isOpen: false)
+        XCTAssertFalse(store.isWaitingForUser)
+        fake.doSettingsOpen = false
+        store.openSettings()
+        XCTAssertFalse(store.isWaitingForUser)
+        XCTAssertEqual(store.problem, "System Settings did not open. Open it yourself, under Keyboard.")
     }
 }

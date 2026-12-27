@@ -17,17 +17,14 @@ struct ShortcutSection: View {
         }
     }
 
+    /// The keys go between the title and the button. A long row of them gets a line of its own.
     private var row: some View {
-        HStack(spacing: 8) {
-            Text("Shortcut").accessibilityHidden(true)
-            keys.frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .ignore).accessibilityLabel("Shortcut").accessibilityValue(spokenKeys)
-            if shortcuts.stage == .resting {
-                Button("Change", action: shortcuts.change)
-                    .buttonStyle(PillStyle(seed: "Change"))
-                    .accessibilityLabel("Change the shortcut")
-            } else {
-                Button("Cancel", action: shortcuts.cancel).buttonStyle(PillStyle(seed: "Cancel"))
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { title; keys(hasNames: true); Spacer(minLength: 0); button }
+            HStack(spacing: 8) { title; keys(hasNames: false); Spacer(minLength: 0); button }
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) { title; Spacer(minLength: 0); button }
+                keys(hasNames: false)
             }
         }
         // Behind the row, so that a click on Cancel is not one beside it.
@@ -36,14 +33,29 @@ struct ShortcutSection: View {
         }
     }
 
-    @ViewBuilder private var keys: some View {
-        if shortcuts.stage != .recording {
-            KeyCaps(caps: shortcuts.shortcut.caps)
-        } else if shortcuts.recorder.held.caps.isEmpty {
-            EmptyKeyCap()
+    private var title: some View { Text("Shortcut").accessibilityHidden(true) }
+
+    @ViewBuilder private var button: some View {
+        if shortcuts.stage == .resting {
+            Button("Change", action: shortcuts.change)
+                .buttonStyle(PillStyle(seed: "Change"))
+                .accessibilityLabel("Change the shortcut")
         } else {
-            KeyCaps(caps: shortcuts.recorder.held.caps, isPressed: true)
+            Button("Cancel", action: shortcuts.cancel).buttonStyle(PillStyle(seed: "Cancel"))
         }
+    }
+
+    private func keys(hasNames: Bool) -> some View {
+        Group {
+            if shortcuts.stage != .recording {
+                KeyCaps(caps: shortcuts.shortcut.caps, hasNames: hasNames)
+            } else if shortcuts.recorder.held.caps.isEmpty {
+                EmptyKeyCap()
+            } else {
+                KeyCaps(caps: shortcuts.recorder.held.caps, hasNames: hasNames, isPressed: true)
+            }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("Shortcut").accessibilityValue(spokenKeys)
     }
 
     private var spokenKeys: String { shortcuts.stage == .recording ? "Press the new keys" : shortcuts.shortcut.name }
@@ -55,21 +67,36 @@ struct ShortcutSection: View {
             ShortcutNote(text: "The saved shortcut could not be read. It is \(shortcuts.shortcut.name) again.") { FailedMark() }
         }
         if let hint = shortcuts.hint {
-            ShortcutNote(text: hint.message) { InkDot(color: Theme.apricot) }
-            if let remedy = hint.remedy {
-                Button("Use \(remedy.name)") { shortcuts.choose(remedy) }
-                    .buttonStyle(PillStyle(seed: "remedy"))
-                    .padding(.leading, MarkColumn.width + MarkColumn.gap)
+            VStack(alignment: .leading, spacing: 8) {
+                ShortcutNote(text: hint.message) { InkDot(color: Theme.apricot) }
+                Group {
+                    Button(hint.remedy.title) { follow(hint.remedy) }.buttonStyle(PillStyle(seed: "remedy"))
+                    if hint.remedy == .openSettings, let problem = shortcuts.problem { Text(problem).panelCaption() }
+                }
+                .padding(.leading, MarkColumn.width + MarkColumn.gap)
             }
+            // The user may have been in System Settings.
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in shortcuts.refreshHint() }
+        }
+        if shortcuts.shortcut.key != nil {
+            Text("Other apps do not get \(shortcuts.shortcut.name) while Wisp is running.").panelCaption()
         }
         Text("Tap \(shortcuts.shortcut.tapName) twice to open this panel.").panelCaption()
+    }
+
+    private func follow(_ remedy: ShortcutHint.Remedy) {
+        switch remedy {
+        case .use(let shortcut): shortcuts.choose(shortcut)
+        case .openSettings: shortcuts.openSettings()
+        }
     }
 
     @ViewBuilder private var recording: some View {
         if let refusal = shortcuts.refusal {
             ShortcutNote(text: refusal.reason) { FailedMark() }
         } else {
-            Text("Hold the keys you want, then let go. Esc cancels.").panelCaption()
+            Text("Hold the keys you want, then let go. Esc cancels." + (shortcuts.isFnNeededForF1 ? " For F1 to F12, hold Fn too." : ""))
+                .panelCaption()
         }
     }
 }

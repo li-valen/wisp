@@ -123,7 +123,7 @@ private struct StatusSection: View {
                 + "Type your question, or change the shortcut."
         }
         if state.shortcut == .refused {
-            return "macOS did not hand \(state.shortcutName) to Wisp. Change the shortcut, or type your question."
+            return "\(state.shortcutName) is not available right now. Change the shortcut, or type your question."
         }
         guard permissions.allGranted else { return "You can type a question. Turn on the rest to ask out loud." }
         guard state.shortcut == .ready else {

@@ -65,14 +65,13 @@ final class KeyCatcher: NSView {
         }
     }
 
-    /// Nil for the repeats of a key that stays down.
     static func keys(in event: NSEvent) -> ShortcutRecorder.Event? {
         // Both kinds of flags have the same bits, the sides included.
         let flags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
         switch event.type {
         case .flagsChanged: return event.keyCode == capsLock ? .capsLock : .modifiers(flags)
         case .keyDown:
-            guard !event.isARepeat else { return nil }
+            if event.isARepeat { return .keyRepeat }
             return .keyDown(OrdinaryKey(code: event.keyCode, typed: event.characters(byApplyingModifiers: []) ?? ""), flags)
         case .keyUp: return .keyUp(event.keyCode)
         default: return nil

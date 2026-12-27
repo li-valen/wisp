@@ -8,10 +8,13 @@ final class FakeKeyboard {
     var time = ContinuousClock.now
     var flags: CGEventFlags = []
     var keyPresses: UInt32 = 0
+    var mouseUse: UInt32 = 0
     var isKeyDown = false
     var isListeningAllowed = true
     var isVoiceOverOn = false
     var isGlobeKeyBusy = false
+    var isFnNeededForF1 = false
+    var doSettingsOpen = true
     var runningApps: Set<String> = []
     var takenByMac: Set<KeyStroke> = [KeyStroke(code: 49, modifiers: [.command])]
     /// Keys that macOS keeps although it does not say so.
@@ -20,6 +23,7 @@ final class FakeKeyboard {
     private(set) var registered: [KeyStroke] = []
     private(set) var givenBack = 0
     private(set) var tapsStarted = 0
+    private(set) var settingsOpened = 0
     private(set) var tap: Tap?
     private var key: Key?
 
@@ -41,6 +45,7 @@ final class FakeKeyboard {
                 return made
             },
             keyPresses: { [unowned self] in keyPresses },
+            mouseUse: { [unowned self] in mouseUse },
             // The system leaves out the sides here.
             sessionFlags: { [unowned self] in Self.withoutSides(flags) },
             hardwareFlags: { [unowned self] in Self.withoutSides(flags) },
@@ -49,6 +54,8 @@ final class FakeKeyboard {
             isVoiceOverOn: { [unowned self] in isVoiceOverOn },
             runningApps: { [unowned self] in runningApps },
             isGlobeKeyBusy: { [unowned self] in isGlobeKeyBusy },
+            isFnNeededForF1: { [unowned self] in isFnNeededForF1 },
+            openSettings: { [unowned self] in settingsOpened += 1; return doSettingsOpen },
             takenByMac: { [unowned self] in takenByMac }
         )
     }
@@ -60,6 +67,8 @@ final class FakeKeyboard {
         case hold(CGEventFlags)
         /// Another key, which the tap does not report.
         case type
+        /// A mouse button goes down, or the mouse moves while one is.
+        case click
         /// The registered key.
         case keyDown, keyUp
         case wait(Int)
@@ -71,6 +80,7 @@ final class FakeKeyboard {
             switch move {
             case .hold(let next): flags = next; tap?.report(next)
             case .type: keyPresses += 1
+            case .click: mouseUse += 1
             case .keyDown: keyPresses += 1; isKeyDown = true; key?.report(true)
             case .keyUp: isKeyDown = false; key?.report(false)
             case .wait(let milliseconds): time += .milliseconds(milliseconds); hotkey.checkHold()
@@ -133,6 +143,8 @@ extension TalkShortcut {
     }
 
     static let f5 = made([], OrdinaryKey(code: 96, typed: ""))
+    static let fnF5 = made(.fn, OrdinaryKey(code: 96, typed: ""))
+    static let rightCommand = made(ModifierKey.command.flags(on: .right))
     static let commandShift = made([.command, .shift])
     static let controlSpace = made(.control, OrdinaryKey(code: 49, typed: " "))
     static let controlOptionSpace = made([.control, .option], OrdinaryKey(code: 49, typed: " "))

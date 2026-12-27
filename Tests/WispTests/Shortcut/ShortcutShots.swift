@@ -12,6 +12,7 @@ final class ShortcutShots: ShortcutAppCase {
         var saved: TalkShortcut?
         var apps: Set<String> = []
         var isGlobeKeyBusy = false
+        var isFnNeededForF1 = false
         var prepare: (ShortcutStore) -> Void = { _ in }
     }
 
@@ -21,8 +22,12 @@ final class ShortcutShots: ShortcutAppCase {
         Scene(name: "globe", saved: .globe, isGlobeKeyBusy: true),
         Scene(name: "many", saved: .made([.control, .option, .shift, .command])),
         Scene(name: "key", saved: .controlOptionSpace),
+        Scene(name: "key-many", saved: .made([.control, .option, .shift, .command], OrdinaryKey(code: 49, typed: " "))),
+        Scene(name: "key-long", saved: .made([.control, .option, .shift], OrdinaryKey(code: 121, typed: ""))),
+        Scene(name: "key-most", saved: .made([.fn, .control, .option, .shift, .command], OrdinaryKey(code: 117, typed: ""))),
+        Scene(name: "key-fn", saved: .fnF5),
         Scene(name: "choosing", saved: .rightOption) { $0.change() },
-        Scene(name: "recording") { $0.record() },
+        Scene(name: "recording", isFnNeededForF1: true) { $0.record() },
         Scene(name: "recording-keys") { $0.record(); $0.hear(.modifiers([.command, .shift])) },
         Scene(name: "refusal") { $0.record(); $0.hear(.modifiers(.option)); $0.hear(.modifiers([])) },
         Scene(name: "refusal-key") {
@@ -53,7 +58,7 @@ final class ShortcutShots: ShortcutAppCase {
     }
 
     private func store(for scene: Scene) throws -> ShortcutStore {
-        (fake.runningApps, fake.isGlobeKeyBusy) = (scene.apps, scene.isGlobeKeyBusy)
+        (fake.runningApps, fake.isGlobeKeyBusy, fake.isFnNeededForF1) = (scene.apps, scene.isGlobeKeyBusy, scene.isFnNeededForF1)
         let defaults = try settings()
         defaults.removeObject(forKey: ShortcutStore.defaultsKey)
         if let saved = scene.saved { defaults.set(try JSONEncoder().encode(saved), forKey: ShortcutStore.defaultsKey) }
