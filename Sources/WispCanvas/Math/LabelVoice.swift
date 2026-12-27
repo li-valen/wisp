@@ -1,5 +1,6 @@
 import AppKit
 import WispMath
+import os
 
 /// Which type a label with math is set in.
 ///
@@ -48,8 +49,15 @@ enum LabelVoice {
 
     private static func font(_ type: InkType) -> CTFont { serifs[type] ?? type.font }
 
+    private static let rowHeights = OSAllocatedUnfairLock(initialState: [InkType: CGFloat]())
+
     /// In rows as tall as the engine makes them.
-    static func rowHeight(of type: InkType) -> CGFloat { InkTextSizes.shared.size(of: "x", in: type, width: .greatestFiniteMagnitude).height }
+    static func rowHeight(of type: InkType) -> CGFloat {
+        if let known = rowHeights.withLock({ $0[type] }) { return known }
+        let height = EngineText("x", type: type, width: .greatestFiniteMagnitude).size.height
+        rowHeights.withLock { $0[type] = height }
+        return height
+    }
 
     /// Half the height of a small letter.
     static func halfLetter(of type: InkType) -> CGFloat { CTFontGetXHeight(type.font) / 2 }
