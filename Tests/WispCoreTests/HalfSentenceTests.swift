@@ -72,6 +72,7 @@ final class HalfSentenceTests: XCTestCase {
             XCTAssertFalse(TutorWords.mayBecomeWish(sentence), sentence)
             XCTAssertFalse(ShelfPhrase.mayBecome(sentence, in: entries), sentence)
             XCTAssertFalse(LaTeXWords.mayBecomeWish(sentence), sentence)
+            for isHidden in [true, false] { XCTAssertFalse(PresenceWords.mayBecomeWish(sentence, isHidden: isHidden), sentence) }
         }
     }
 
@@ -98,6 +99,7 @@ final class HalfSentenceTests: XCTestCase {
         let time = ContinuousClock().measure {
             for sentence in ordinary {
                 _ = (TutorWords.mayBecomeWish(sentence), ShelfPhrase.mayBecome(sentence, in: many), LaTeXWords.mayBecomeWish(sentence))
+                _ = PresenceWords.mayBecomeWish(sentence, isHidden: true)
             }
         }
         XCTAssertLessThan(time / ordinary.count, .milliseconds(8))
