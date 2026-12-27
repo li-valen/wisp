@@ -36,6 +36,8 @@ struct MarkLabels {
     private static let step = CGSize(width: 8, height: 3)
     /// What each edge below a label costs. A letter has about ten.
     private static let edgeCost: CGFloat = 9
+    /// A place with fewer edges than this has no words. One letter has about ten.
+    private static let quietEdges: CGFloat = 6
     /// The rim and the shadow of a label hide what is right next to it.
     private static let rim: CGFloat = 2.5
     /// What it costs to be a point further away.
@@ -90,6 +92,23 @@ struct MarkLabels {
         let longest = words.map { InkTextSizes.shared.size(of: String($0), in: .mark, width: .greatestFiniteMagnitude).width }.max() ?? 0
         let broken = slip(max(longest, whole.text.size.width * 0.6) + 1, cost: Self.breakCost)
         return broken.size.width < whole.size.width ? [whole, broken] : [whole]
+    }
+
+    // MARK: Before there is a mark
+
+    /// How large the slip of a label can be. Empty when there is none.
+    func sizes(of label: String) -> [CGSize] { label.isEmpty ? [] : slips(for: label).map(\.size) }
+
+    /// Whether one of these slips has room level with a pin, on either side of it, where it covers nothing that can be read.
+    func hasRoom(for slips: [CGSize], beside pin: CGRect, avoiding zones: [CGRect]) -> Bool {
+        let room = bounds.insetBy(dx: Self.edge, dy: Self.edge)
+        return slips.isEmpty || slips.contains { size in
+            [pin.maxX + Self.gap, pin.minX - Self.gap - size.width].contains { x in
+                let slip = CGRect(origin: CGPoint(x: x, y: pin.midY - size.height / 2), size: size)
+                guard room.contains(slip), !zones.contains(where: { $0.intersects(slip) }) else { return false }
+                return texture.map { $0.edges(in: slip) < Self.quietEdges } ?? true
+            }
+        }
     }
 
     /// Places right beside the mark, best first.
