@@ -113,10 +113,10 @@ final class HandLineTests: XCTestCase {
             "click e12\"x\"", "click -5 3", "click +5 3", "click nan 3", "click inf 3", "click 0x10 3", "click 1e3 3",
             "click ٣ 4", "click . 4", "click 640 312 s0", "click 640 312 s17", "click 640 312 s", "click 640 312 s+2",
             "type", "type text", "type \"\"", "type e12", "type \"a\" e12", "type \"a\"\"b\"", "type \"a\"b", "type e12\"a\"", "type \"a\"sends",
-            "key", "key cmd", "key foo", "key \"cmd+s\"", "key cmd+s 0", "key cmd+s 51", "key cmd+s 1.5", "key cmd+s x",
+            "key", "key cmd", "key foo", "key \"cmd+s\"", "key cmd+s 0", "key cmd+s 1.5", "key cmd+s x",
             "open", "open Notes", "open \"\"", "open \"  \"", "open \"a\\nb\"", "open \"a\" \"b\"",
-            "scroll", "scroll 5", "scroll down 0", "scroll down 51", "scroll down e12", "scroll sideways 3", "scroll e12",
-            "drag e12", "drag 1 2 3", "drag e1 e2 e3", "wait -1", "wait 10.1", "wait 2 3", "wait soon",
+            "scroll", "scroll 5", "scroll down 0", "scroll down e12", "scroll sideways 3", "scroll e12",
+            "drag e12", "drag 1 2 3", "drag e1 e2 e3", "wait -1", "wait 2 3", "wait soon",
             "menu", "menu \"\"", "menu \">\"", "menu \"File >\"", "menu \"File > > Save\"", "menu \"a>b>c>d>e>f>g\"",
             "focus \"\"", "focus Notes", "done", "done \"\"", "done All set", "fly e12", "do click e1", "move 1 2",
         ]
@@ -126,6 +126,16 @@ final class HandLineTests: XCTestCase {
         for line in ["", "click e12", "@doclick e12", "@dot e12", "do click e12", "\"@do\" click e12"] {
             XCTAssertNil(HandLine.step(in: line), line)
         }
+    }
+
+    /// Refusing "wait 30" would lose the rest of the reply, and what was meant is clear.
+    func testTooManyIsTheMost() {
+        let lines: [(String, HandCommand)] = [
+            ("wait 30", .wait(seconds: 10)), ("wait 10.1", .wait(seconds: 10)), ("scroll down 400", .scroll(.down, steps: 50)),
+            ("key down 51", .key(KeyChord(.named(.down)), times: 50)),
+        ]
+        for (line, command) in lines { XCTAssertEqual(HandLine.step(in: "@do \(line)"), HandStep(command), line) }
+        XCTAssertNil(HandLine.step(in: "@do key down 99999999999999999999"), "no number at all")
     }
 
     func testLimitsOnLength() {

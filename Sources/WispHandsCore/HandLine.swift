@@ -84,7 +84,7 @@ public enum HandLine {
     }
 
     private static func seconds(_ word: String) -> Double? {
-        HandFields.number(word).flatMap { LineLimits.waitSeconds.contains($0) ? $0 : nil }
+        HandFields.number(word).map { min($0, LineLimits.waitSeconds.upperBound) }
     }
 
     private static func oneLine(_ text: String) -> String {
@@ -153,7 +153,7 @@ private struct HandFields {
 
     /// The usual count at the end of the line, else the one that is written there.
     mutating func count(in range: ClosedRange<Int>, usual: Int) -> Int? {
-        isEmpty ? usual : take { Self.whole($0, in: range) }
+        isEmpty ? usual : take { word in Self.whole(word, in: range.lowerBound...Int.max).map { min($0, range.upperBound) } }
     }
 
     mutating func target() -> HandTarget? {

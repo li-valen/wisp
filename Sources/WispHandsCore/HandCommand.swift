@@ -86,7 +86,8 @@ public enum HandsPiece: Equatable, Sendable {
     case unreadable
 }
 
-/// Limits on what one "@do" line may hold. A line outside them is `HandsPiece.unreadable`.
+/// Limits on what one "@do" line may hold. A line outside them is `HandsPiece.unreadable`. Only a count or a wait that is too large is
+/// taken for the largest one: it is clear what was meant, and refusing it would lose the rest of the reply as well.
 public enum LineLimits {
     public static let bytes = 16_384
     public static let typedCharacters = 4_000
