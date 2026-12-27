@@ -83,10 +83,12 @@ Wisp's own, in `Sources/WispCanvas/Math/Text`: words in the serif of titles, cod
   dollar sign and a backslash at the end stays, because a command goes on after it.
 - The string goes from the first quotation mark to the last one, so a mark that lacks its backslash does no harm. Before a quotation
   mark, two or three backslashes stand for one.
+- A `$` before a capital letter or `_` ends no formula, so `$HOME/bin:$PATH` is a path, and `**` inside a word is no bold, so `2**10` is a power.
 - 60 lines on a board, 180 in an answer, 1,000 characters in a line. A longer line is cut with an ellipsis and not dropped.
-- The paper is 680 points wide at most and only gets longer. Type is 16 points, then 13.5, then 11, which moves all lines. After that
-  `isReadable` is false, and `Drawings+Text` of the app starts another board, "Title (2)", before that line. A heading never stays behind alone.
-- `LiveBoard.page` is what is written on it: `plainText` for the clipboard, and `code` for its code alone.
+- The paper is 680 points wide at most and only gets longer, in steps of the app (`BoardRoom.height`). Type is 16 points, then 13.5, then 11, which
+  moves all lines. After that `isReadable` is false, and `Drawings+Text` of the app starts another board, "Title (2)", for what has no room. Its numbers
+  go on where those of the first one ended. A heading never stays behind alone.
+- `LiveBoard.page` is what is written on it: `plainText` for the clipboard, and `cards` for its code alone.
 
 ## Onto another engine
 `./add-math.sh <engine package> <new folder>` copies an engine, adds the math and leaves every file of the engine as it is.

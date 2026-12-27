@@ -144,8 +144,10 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   if Wisp's panel is open and has your typing, Esc closes the panel first. While you press a new shortcut there, it only ends that.
 - **In writing:** ask for steps, a list, a reply, a translation or a command, for example "write me a reply to this", and it stands on a sheet
   of paper while Wisp says one sentence. Say "make it shorter" or "change Friday to Monday" to change it. "Copy that" puts the text on your
-  clipboard, and so does the copy button above it. "Copy the command" leaves out the words around it. "Type it here" lets Wisp
-  write it where your cursor is. A long text goes on on a second sheet, and "copy that" takes both.
+  clipboard, and so does the copy button above it. "Copy the command" leaves out the words around it, and takes the last
+  one if there are several. "Type it here" lets Wisp write it where your cursor is. A long text goes on on a second sheet to the right, and "copy that"
+  and the button take both. If you asked something else since, point at the sheet or say "copy that board". "Bring back the reply" opens the
+  last text that you closed.
 - **Boards in your notes:** say "copy that board", or use the buttons above it, which copy it, as a picture and a PDF, or save it as a picture in `~/Pictures/Wisp`.
   Hold Option while you click Save to get a PDF. You can pick another folder under More in the panel.
 - **Boards from before:** Wisp keeps every board it drew. Click Boards in the panel, or say "show my boards", to see them all
