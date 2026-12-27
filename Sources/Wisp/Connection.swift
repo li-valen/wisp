@@ -59,7 +59,7 @@ struct KeyConnection: Connection {
         )
         // The Keychain can ask the user first, and sending starts at once.
         try Task.checkCancellation()
-        return client.stream(request, retries: retries, meter: question.meter)
+        return client.stream(request, retries: retries, hasStandIn: question.hasStandIn, meter: question.meter)
     }
 
     func answerEnded() {}

@@ -73,6 +73,7 @@ extension AppState {
         } catch {
             let failure = connector.failure(from: error) as? ClaudeError
             if failure != .refused, !(error is CancellationError), try await reply.beginsAnew() { return try await nextPiece(of: reply) }
+            if failure == .overloaded, try await standsIn(for: reply) { return try await nextPiece(of: reply) }
             switch failure {
             case .cutOff: throw ReplyCutOff()
             case .emptyReply where isActing: return nil  // the steps are done, and Claude has nothing to add
