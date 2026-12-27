@@ -10,7 +10,6 @@ class TutorTestCase: PlanTestCase {
         private let lock = NSLock()
         private var sentences: [(text: String, at: ContinuousClock.Instant)] = []
         var all: [String] { lock.withLock { sentences.map(\.text) } }
-        var last: ContinuousClock.Instant? { lock.withLock { sentences.last?.at } }
         func first(after count: Int) -> ContinuousClock.Instant? { lock.withLock { sentences.dropFirst(count).first?.at } }
         func add(_ sentence: String) { lock.withLock { sentences += [(sentence, .now)] } }
     }

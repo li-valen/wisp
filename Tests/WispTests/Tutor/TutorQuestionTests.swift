@@ -22,7 +22,7 @@ final class TutorQuestionTests: TutorTestCase {
             let board = try XCTUnwrap(app.drawings.boards.first)
             XCTAssertEqual(board.board.math.lines.count, 1)
             for shown in [app.lastReply, BoardText.note(for: board.board), board.laidOut.spokenSummary] {
-                for secret in Self.secrets where !(secret == "zero" && shown == board.laidOut.spokenSummary) {
+                for secret in Self.secrets {
                     XCTAssertFalse(shown.contains(secret), "\(secret) in \(shown)")
                 }
             }
@@ -44,12 +44,14 @@ final class TutorQuestionTests: TutorTestCase {
     /// The nudge must not wait for the rest of the answer, which takes many times longer.
     func testTheFirstRungIsSpokenWhileTheOthersStillArrive() async throws {
         let app = try app()
-        StubAPI.answer = ["What does T do to a sum?\n@hold\n"] + Array(repeating: "And so on. ", count: 20)
+        StubAPI.answer = ["What does T do to a sum?\n@hold\n"] + Array(repeating: "And so on. ", count: 60)
         StubAPI.pace = 0.05
-        let start = ContinuousClock.now
-        try await ask(app, "How do I do exercise 7?")
-        let spoken = try XCTUnwrap(heard.first(after: 0))
-        XCTAssertLessThan(start.duration(to: spoken), .milliseconds(600))
+        app.ask("How do I do exercise 7?")
+        try await eventually("the nudge was spoken") { heard.all == Self.words[0] }
+        XCTAssertNil(app.tutor.ladder, "The rest is not here yet")
+        XCTAssertEqual(app.phase, .speaking)
+        try await quiet(app)
+        XCTAssertEqual(app.tutor.rungsLeft, 1)
         XCTAssertEqual(heard.all.count, 1)
         await app.shutdown()
     }
@@ -296,6 +298,5 @@ final class TutorQuestionTests: TutorTestCase {
             XCTAssertTrue(note.contains("replaces the rule to hint before you answer"))
         }
         XCTAssertNil(TutorNote.text(isOn: false, before: nil))
-        print("WORDS", notes.map { $0.split(whereSeparator: \.isWhitespace).count })
     }
 }
