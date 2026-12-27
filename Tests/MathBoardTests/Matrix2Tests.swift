@@ -43,7 +43,7 @@ final class Matrix2Tests: XCTestCase {
         Case(entries: "1 -1 1 0", determinant: "= 1", trace: "= 1", eigenvalues: #"= \frac{1 \pm i\sqrt{3}}{2}"#),
         Case(entries: "1 -5 1 -1", determinant: "= 4", trace: "= 0", eigenvalues: #"= \pm 2i"#),
         Case(
-            entries: "0 1/2 1 0", determinant: #"= -\frac{1}{2}"#, trace: "= 0", eigenvalues: #"= \pm\frac{\sqrt{2}}{2}"#,
+            entries: "0 1/2 1 0", determinant: #"= -\frac{1}{2}"#, trace: "= 0", eigenvalues: #"= \pm \frac{\sqrt{2}}{2}"#,
             lines: [([1, -sqrt(2)], #"-\frac{\sqrt{2}}{2}"#), ([1, sqrt(2)], #"\frac{\sqrt{2}}{2}"#)]
         ),
         Case(entries: "4 1 2 3", determinant: "= 10", trace: "= 7", eigenvalues: #"= 2, 5"#, lines: [([1, -2], "2"), ([1, 1], "5")]),

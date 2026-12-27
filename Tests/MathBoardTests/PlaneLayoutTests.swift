@@ -1,0 +1,176 @@
+import simd
+import SwiftUI
+import XCTest
+@testable import WispCanvas
+
+/// Where everything on a plane is, at the start, on the way and at the end.
+final class PlaneLayoutTests: XCTestCase {
+    static let usual = CGSize(width: 660, height: 560)
+    private static let sizes = [usual, CGSize(width: 560, height: 560), CGSize(width: 900, height: 560), CGSize(width: 380, height: 700)]
+    private static let moments = [0, 0.5, 1]
+
+    /// The eight that are also rendered, with their vectors and highlights.
+    static let eight = [
+        "@vector 1 2 \"v\"\n@matrix 2 1 1 3\n@focus eigen", "@matrix 1 1 0 1", "@vector 2 1 \"v\"\n@matrix 0 -1 1 0", "@matrix 0 1 1 0\n@focus area",
+        "@vector 2 1 \"v\"\n@matrix 1/2 1/2 1/2 1/2\n@focus kernel", "@matrix 0 1 0 0", "@matrix 1 -1 1 1\n@focus basis", "@vector 3 -2 \"v\"\n@matrix 20 20 20 -20",
+    ]
+
+    private func plane(_ lines: String, in size: CGSize = usual) -> LaidOutPlane { PlaneLayout.layout(live("@board plane \"What it does\"\n" + lines).math, in: size) }
+
+    private func seen(_ plane: LaidOutPlane, at moment: Double) -> [LaidOutPlane.Label] { plane.labels.filter { PlaneInk.opacity(of: $0.shown, at: moment) > 0 } }
+
+    private func text(_ plane: LaidOutPlane, _ id: String) -> CGRect? { plane.labels.first { $0.id == id }?.frame }
+
+    // MARK: Labels
+
+    private func check(_ plane: LaidOutPlane, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let sheet = CGRect(origin: .zero, size: plane.size)
+        for moment in Self.moments {
+            let labels = seen(plane, at: moment)
+            for (index, label) in labels.enumerated() {
+                XCTAssertTrue(plane.plane.frame.contains(label.frame), "\(name): \(label.id) is outside at \(moment)", file: file, line: line)
+                for other in labels.dropFirst(index + 1) {
+                    XCTAssertFalse(label.frame.intersects(other.frame), "\(name): \(label.id) is on \(other.id) at \(moment)", file: file, line: line)
+                }
+            }
+        }
+        for (index, fact) in plane.lines.enumerated() {
+            XCTAssertTrue(sheet.insetBy(dx: -0.5, dy: -0.5).contains(fact.frame), "\(name): \(fact.id) is outside: \(fact.frame)", file: file, line: line)
+            XCTAssertFalse(fact.frame.intersects(plane.plane.frame), "\(name): \(fact.id) is on the plane", file: file, line: line)
+            for other in plane.lines.dropFirst(index + 1) { XCTAssertFalse(fact.frame.intersects(other.frame), "\(name): \(fact.id) is on \(other.id)", file: file, line: line) }
+        }
+        XCTAssertTrue(sheet.contains(plane.plane.frame), name, file: file, line: line)
+    }
+
+    func testNoLabelOverlapsAnotherOrLeavesThePlane() {
+        for lines in Self.eight { for size in Self.sizes { check(plane(lines, in: size), "\(lines) in \(size)") } }
+        var random = ParserTestRandom(state: 21)
+        func entry() -> String { ["\(Int.random(in: -20 ... 20, using: &random))", "\(Int.random(in: -9 ... 9, using: &random))/7", "0", "1", "-0.35"].randomElement(using: &random) ?? "1" }
+        for _ in 0 ..< 150 {
+            let vectors = (0 ..< Int.random(in: 0 ... 4, using: &random)).map { "@vector \(entry()) \(entry()) \"\(["v", "w", "$x_1$", "a long name"][$0])\"" }
+            let lines = (vectors + ["@matrix \(entry()) \(entry()) \(entry()) \(entry())"]).joined(separator: "\n")
+            check(plane(lines), lines)
+        }
+    }
+
+    func testTheUsualPlanesHaveAllOfTheirLabels() {
+        let always = ["basis0", "basis1", "basis0-start", "basis1-start", "area", "area-start"]
+        let more = [["line0", "line1", "vector v", "image v"], ["line0"], ["vector v", "image v"], ["line0", "line1"], ["image", "kernel", "vector v", "image v"], ["kernel"], [], ["line0", "line1", "vector v", "image v"]]
+        for (lines, own) in zip(Self.eight, more) {
+            let ids = Set(plane(lines).labels.map(\.id))
+            XCTAssertTrue(ids.isSuperset(of: always + own), "\(lines) lacks \(Set(always + own).subtracting(ids))")
+        }
+    }
+
+    // MARK: The sheet
+
+    func testTheSheetIsTheSameForEveryMatrixAndNeverChanges() {
+        for size in Self.sizes {
+            let sheets = Set((Self.eight + ["@matrix 0 0 0 0", "@matrix 1 0 0 1", "@matrix 0.333333 1/97 19.5 -1/3"]).map { "\(plane($0, in: size).size)" })
+            XCTAssertEqual(sheets.count, 1, "\(size)")
+        }
+        let sheet = SheetLayout.layout(live("@board plane \"t\"\n" + Self.eight[0]), in: Self.usual)
+        XCTAssertEqual(sheet.growing(), sheet)
+        XCTAssertEqual(sheet.settled(), sheet)
+    }
+
+    func testASmallBoardAsksForMoreRoomAndAnOddOneDoesNotCrash() {
+        let small = SheetLayout.layout(live(Self.eight[0]), preferring: CGSize(width: 260, height: 200), upTo: CGSize(width: 1_000, height: 800))
+        XCTAssertGreaterThan(small.size.width, 900)
+        for size in [CGSize.zero, CGSize(width: 1, height: 1), CGSize(width: 90, height: 3_000), CGSize(width: 3_000, height: 60), CGSize(width: -5, height: 10)] {
+            let laidOut = plane(Self.eight[0], in: size)
+            _ = PlaneInk(laidOut, .light).moments(at: 0.3)
+        }
+    }
+
+    // MARK: What is shown
+
+    func testTheImagesAreInSightAndFarVectorsAreCut() {
+        for lines in Self.eight {
+            let plane = plane(lines)
+            let map = plane.matrix.map
+            for tip in [map.columns.0, map.columns.1, map.columns.0 + map.columns.1, [1, 1]] { XCTAssertTrue(plane.plane.frame.contains(plane.plane.place(tip)), lines) }
+        }
+        let far = plane("@vector 20 20 \"far\"\n@matrix 1 1 0 1")
+        XCTAssertLessThan(far.plane.reach, 4, "one vector does not make everything else tiny")
+        XCTAssertNotNil(text(far, "vector far"), "and still has its name at the edge")
+        check(far, "far")
+    }
+
+    func testAShearShowsOneLineAndARotationSaysThatThereIsNone() {
+        let shear = plane("@matrix 1 1 0 1"), rotation = plane("@matrix 0 -1 1 0")
+        XCTAssertEqual(shear.facts.eigenlines.map(\.factor.latex), ["1"])
+        XCTAssertEqual(shear.labels.filter { $0.tint == .line }.count, 1)
+        XCTAssertNil(shear.facts.note)
+        XCTAssertTrue(rotation.labels.allSatisfy { $0.tint != .line })
+        XCTAssertEqual(rotation.facts.note, "No direction stays put.")
+        XCTAssertTrue(rotation.lines.contains { $0.id == PlaneLayout.FactID.note })
+        XCTAssertTrue(rotation.spokenSummary.contains("No direction stays put"), rotation.spokenSummary)
+    }
+
+    func testTheAreaSaysWhatBecameOfTheSquare() {
+        for (entries, words) in [("2 1 1 3", "area $5$"), ("0 1 1 0", "area $1$, flipped"), ("1 2 2 4", "flat, area $0$"), ("1/2 0 0 -1/3", "area $1/6$, flipped"), ("0.7071 -0.7071 0.7071 0.7071", "area $\\approx 1$")] {
+            XCTAssertEqual(Matrix2(entries)?.facts.area, words)
+        }
+    }
+
+    func testVoiceOverHearsNumbersAndNoLaTeX() {
+        let summary = plane(Self.eight[0]).spokenSummary
+        for part in ["What it does", "One across goes to 2, 1", "One up goes to 1, 3", "Determinant 5", "trace 5", "v goes to 4, 7"] { XCTAssertTrue(summary.contains(part), summary) }
+        for lines in Self.eight { XCTAssertFalse(plane(lines).spokenSummary.contains { "$\\{}".contains($0) }, plane(lines).spokenSummary) }
+    }
+
+    // MARK: Ink
+
+    func testInkStaysOnTheSheetAndStartsWithNothingDone() throws {
+        for lines in Self.eight {
+            let plane = plane(lines)
+            let ink = PlaneInk(plane, .light)
+            for moment in [0, 0.2, 0.5, 0.8, 1] {
+                for (element, _) in ink.moments(at: moment) where element.frame == plane.plane.frame {
+                    for part in element.parts {
+                        guard case let .fill(path, _) = part, !path.isEmpty else { continue }
+                        XCTAssertTrue(plane.plane.frame.insetBy(dx: -6, dy: -6).contains(path.boundingBoxOfPath), "\(lines) at \(moment): \(path.boundingBoxOfPath)")
+                    }
+                }
+            }
+        }
+    }
+
+    func testALineIsCutAtTheEdgeAndAFlatOneBecomesADot() {
+        let frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+        let stroke = PlaneStroke(line: 400, weight: 2, seed: "a")
+        func bounds(_ start: CGPoint, _ end: CGPoint) -> CGRect {
+            let path = CGMutablePath()
+            stroke.add(to: path, from: start, to: end, within: frame)
+            return path.isEmpty ? .null : path.boundingBoxOfPath
+        }
+        XCTAssertTrue(frame.insetBy(dx: -3, dy: -3).contains(bounds(CGPoint(x: -300, y: 40), CGPoint(x: 500, y: 60))))
+        XCTAssertGreaterThan(bounds(CGPoint(x: -300, y: 40), CGPoint(x: 500, y: 60)).width, 98)
+        XCTAssertTrue(bounds(CGPoint(x: -10, y: 0), CGPoint(x: -10, y: 100)).isNull)
+        XCTAssertLessThan(bounds(CGPoint(x: 50, y: 50), CGPoint(x: 50, y: 50)).width, 4)
+        XCTAssertTrue(bounds(CGPoint(x: 150, y: 50), CGPoint(x: 150, y: 50)).isNull)
+        XCTAssertEqual(PlaneStroke.part(from: CGPoint(x: -100, y: 50), to: CGPoint(x: 100, y: 50), within: frame), 0.5 ... 1)
+    }
+
+    /// The number is of a release build: `swift test -c release -Xswiftc -enable-testing --filter PlaneLayoutTests`.
+    func testAFrameTakesUnderFourMilliseconds() throws {
+        let scale = 2
+        for lines in Self.eight + ["@vector 1 2 \"v\"\n@vector -2 1 \"w\"\n@vector 2 -1 \"x\"\n@vector -1 -2 \"y\"\n@matrix 1/4 0 0 1/4"] {
+            let plane = plane(lines)
+            let ink = PlaneInk(plane, .light)
+            let context = try XCTUnwrap(CGContext(
+                data: nil, width: Int(plane.size.width) * scale, height: Int(plane.size.height) * scale, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+            ))
+            context.concatenate(CGAffineTransform(a: CGFloat(scale), b: 0, c: 0, d: -CGFloat(scale), tx: 0, ty: plane.size.height * CGFloat(scale)))
+            ink.draw(in: context, at: 0.1)
+            let frames = 48
+            let time = ContinuousClock().measure { for frame in 0 ..< frames { ink.draw(in: context, at: Double(frame) / Double(frames)) } } / frames
+            print("a frame of \(lines.replacingOccurrences(of: "\n", with: " ")): \(time)")
+            #if !DEBUG
+            XCTAssertLessThan(time, .milliseconds(4), lines)
+            #endif
+        }
+    }
+}

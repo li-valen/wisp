@@ -1,0 +1,148 @@
+import SwiftUI
+import XCTest
+@testable import WispCanvas
+
+/// When a plane moves, and that nothing runs once it is still.
+@MainActor
+final class PlaneViewTests: XCTestCase {
+    private func plane(_ lines: String) -> LaidOutPlane { PlaneLayout.layout(live("@board plane \"t\"\n" + lines).math, in: PlaneLayoutTests.usual) }
+
+    // MARK: Over time
+
+    private let start = Date(timeIntervalSinceReferenceDate: 0)
+
+    private func show(_ plane: LaidOutPlane, after last: PlaneShow? = nil, at time: TimeInterval = 0, isStill: Bool = false) -> PlaneShow {
+        PlaneShow(plane, .light, after: last, resting: nil, displayScale: 1, isStill: isStill, at: start.addingTimeInterval(time))
+    }
+
+    private func moment(_ show: PlaneShow, _ time: TimeInterval) -> Double { show.moment(at: start.addingTimeInterval(time)) }
+
+    func testMovesOnceWhenTheMatrixArrives() {
+        let show = show(plane("@matrix 2 1 1 3"))
+        let lead = PlaneShow.fade + PlaneShow.pause
+        XCTAssertEqual([moment(show, 0), moment(show, lead)], [0, 0])
+        XCTAssertEqual(moment(show, lead + 0.8), 0.5, accuracy: 1e-9)
+        XCTAssertEqual([moment(show, lead + 1.6), moment(show, 60)], [1, 1])
+        XCTAssertEqual(show.end.timeIntervalSince(start), lead + 1.6, accuracy: 1e-9)
+    }
+
+    func testWhatComesLaterJoinsInAndANewMatrixStartsAnew() {
+        let first = show(plane("@matrix 2 1 1 3"))
+        let focused = show(plane("@matrix 2 1 1 3\n@focus eigen"), after: first, at: 1)
+        XCTAssertEqual(moment(focused, 1), moment(first, 1), "a highlight does not start it again")
+        XCTAssertEqual(focused.arrival(at: start.addingTimeInterval(1)).new, 1, "and is there at once")
+        let late = show(plane("@matrix 2 1 1 3\n@focus area"), after: focused, at: 9)
+        XCTAssertEqual(moment(late, 9), 1)
+        XCTAssertEqual(late.arrival(at: start.addingTimeInterval(9)).new, 0, "on a plane at rest it fades in")
+        XCTAssertNotNil(late.old)
+        let next = show(plane("@matrix 0 1 1 0"), after: late, at: 20)
+        XCTAssertEqual(moment(next, 20), 0)
+        XCTAssertEqual(moment(next, 23), 1)
+    }
+
+    func testIsPlayedAgainWhenAskedAndOnlyThen() {
+        let first = show(plane("@matrix 2 1 1 3"))
+        let again = show(first.plane.replayed(), after: first, at: 10)
+        XCTAssertEqual([moment(again, 10), moment(again, 13)], [0, 1])
+        let relaid = show(plane("@matrix 2 1 1 3\n@focus eigen"), after: again, at: 20)
+        XCTAssertEqual(moment(relaid, 20), 1, "a new layout knows nothing of the replay, and must not start one")
+    }
+
+    func testWithReduceMotionNothingEverMoves() {
+        let show = show(plane("@matrix 2 1 1 3"), isStill: true)
+        for time in [0, 0.1, 0.5, 3] { XCTAssertEqual(moment(show, time), 1) }
+        XCTAssertEqual(show.end.timeIntervalSince(start), PlaneShow.fade, accuracy: 1e-9)
+        XCTAssertEqual(moment(self.show(show.plane.replayed(), after: show, at: 5, isStill: true), 5), 1)
+    }
+
+    func testTheOldDrawingStaysUntilTheNewOneIsThere() {
+        let show = show(plane("@matrix 2 1 1 3"))
+        for step in 0 ... 40 {
+            let (new, old) = show.arrival(at: start.addingTimeInterval(Double(step) / 40 * PlaneShow.fade))
+            XCTAssertTrue(new == 1 || old == 1, "\(step)")
+        }
+        XCTAssertEqual(show.arrival(at: start.addingTimeInterval(1)).old, 0)
+    }
+
+    // MARK: Live
+
+    private final class Feed: ObservableObject {
+        @Published var plane: LaidOutPlane
+        var frames = 0
+        init(_ plane: LaidOutPlane) { self.plane = plane }
+    }
+
+    private struct Live: View {
+        @ObservedObject var feed: Feed
+        let isStill: Bool
+        var body: some View {
+            PlaneStage(plane: feed.plane, theme: .light, progress: nil, isMotionReduced: isStill) { feed.frames += 1 }
+                .frame(width: feed.plane.size.width, height: feed.plane.size.height)
+        }
+    }
+
+    private func spin(_ seconds: TimeInterval) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
+
+    private func picture(of view: NSView?) throws -> NSBitmapImageRep {
+        let view = try XCTUnwrap(view)
+        let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        return image
+    }
+
+    /// A window that is never put on the screen.
+    private func hiddenWindow(_ view: some View) -> NSWindow {
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: PlaneLayoutTests.usual), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: view)
+        window.contentView?.layoutSubtreeIfNeeded()
+        return window
+    }
+
+    private func difference(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep) -> Double {
+        let points = stride(from: 0, to: a.pixelsWide, by: 3).flatMap { x in stride(from: 0, to: a.pixelsHigh, by: 3).map { (x, $0) } }
+        let changed = points.filter { x, y in abs((a.colorAt(x: x, y: y)?.alphaComponent ?? 0) - (b.colorAt(x: x, y: y)?.alphaComponent ?? 0)) > 0.25 }
+        return Double(changed.count) / Double(points.count)
+    }
+
+    func testTheClockStopsAndLeavesThePictureOfTheEnd() throws {
+        let feed = Feed(plane("@vector 1 2 \"v\"\n@matrix 2 1 1 3"))
+        let window = hiddenWindow(Live(feed: feed, isStill: false))
+        spin(0.7)
+        XCTAssertGreaterThan(feed.frames, 5, "it moves")
+        let moving = try picture(of: window.contentView)
+        spin(2.2)
+        let frames = feed.frames
+        let rest = try picture(of: window.contentView)
+        spin(1)
+        XCTAssertEqual(feed.frames, frames, "nothing is drawn once it is still")
+        let still = hiddenWindow(PlaneStage(plane: feed.plane, theme: .light, progress: 1, isMotionReduced: false).frame(width: feed.plane.size.width, height: feed.plane.size.height))
+        if let folder = ProcessInfo.processInfo.environment["PLANE_SHOTS"] {
+            for (name, image) in [("moving", moving), ("rest", rest), ("still", try picture(of: still.contentView))] {
+                try image.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "live-\(name).png"))
+            }
+        }
+        XCTAssertLessThan(difference(rest, try picture(of: still.contentView)), 0.002)
+        XCTAssertGreaterThan(difference(moving, rest), 0.004)
+
+        feed.plane = feed.plane.replayed()
+        spin(0.8)
+        XCTAssertGreaterThan(feed.frames, frames + 5, "it is played again")
+        spin(2)
+        let after = feed.frames
+        spin(0.5)
+        XCTAssertEqual(feed.frames, after)
+    }
+
+    func testWithReduceMotionTheEndIsThereAtOnce() throws {
+        let feed = Feed(plane("@matrix 2 1 1 3"))
+        let window = hiddenWindow(Live(feed: feed, isStill: true))
+        spin(0.8)
+        let frames = feed.frames
+        let rest = try picture(of: window.contentView)
+        let still = hiddenWindow(PlaneStage(plane: feed.plane, theme: .light, progress: 1, isMotionReduced: true).frame(width: feed.plane.size.width, height: feed.plane.size.height))
+        XCTAssertLessThan(difference(rest, try picture(of: still.contentView)), 0.002)
+        spin(0.5)
+        XCTAssertEqual(feed.frames, frames)
+    }
+}
