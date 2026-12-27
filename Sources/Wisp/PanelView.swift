@@ -151,6 +151,7 @@ private struct AskSection: View {
                 ForEach(ClaudeModel.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
             .pickerStyle(.menu)
+            ProofTip(proofs: state.proofs, model: state.model)
         }
     }
 

@@ -22,6 +22,7 @@ final class Drawings: ObservableObject {
     var onMark: ((CGPoint) -> Void)?
     /// Wisp's own panel while it is open, which a board should not cover.
     var panelFrame: () -> CGRect? = { nil }
+    var clock: any Clock<Duration> = ContinuousClock()
 
     var hasPointed: Bool { answer.hasPointed }
     var hasDrawn: Bool { answer.hasDrawn }
@@ -46,6 +47,8 @@ final class Drawings: ObservableObject {
         var splitter = AnswerSplitter()
         /// False when the user turned drawing off, and once the answer was stopped.
         var isDrawing = false
+        /// Whether its marks stay until the next question.
+        var marksStay = false
         /// What the marks are measured in. Dropped as soon as the answer is complete.
         var pictures: [CapturedScreen] = []
         var pointer = CGPoint.zero
@@ -80,7 +83,7 @@ final class Drawings: ObservableObject {
     /// Starts the answer to a question about these pictures. Returns the board that the question is most likely about as text,
     /// so that Claude can change it, add another one, or clear it. With drawing off nobody could clear a board, so then only
     /// those stay that are pinned or that the question names.
-    func begin(question: String, on pictures: [CapturedScreen], isDrawing: Bool) -> String? {
+    func begin(question: String, on pictures: [CapturedScreen], isDrawing: Bool, marksStay: Bool = false) -> String? {
         hiding?.cancel()
         let named = boards.last { BoardQuestion.isAbout($0.board, question) }
         let staying = isDrawing ? boards : boards.filter { $0.isPinned || $0.id == named?.id }
@@ -90,7 +93,7 @@ final class Drawings: ObservableObject {
             DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
         }
         answer = Answer(
-            isDrawing: isDrawing, pictures: pictures, pointer: pointer(), board: subject?.board ?? LiveBoard(),
+            isDrawing: isDrawing, marksStay: marksStay, pictures: pictures, pointer: pointer(), board: subject?.board ?? LiveBoard(),
             boardID: subject?.id, original: subject
         )
         if isDrawing { screens.forEach(readPicture) }
@@ -111,10 +114,10 @@ final class Drawings: ObservableObject {
     /// Call this when the voice is done, which can be long after the answer arrived.
     func voiceEnded() {
         hiding?.cancel()
-        guard screens.contains(where: { !$0.marks.isEmpty }) else { return }
-        hiding = Task { [weak self] in
+        guard !answer.marksStay, screens.contains(where: { !$0.marks.isEmpty }) else { return }
+        hiding = Task { [weak self, clock] in
             // Sleeping only fails when it was cancelled, because a new answer draws now.
-            do { try await Task.sleep(for: Layout.linger) } catch { return }
+            do { try await clock.sleep(for: Layout.linger) } catch { return }
             self?.removeMarks()
         }
     }
@@ -322,6 +325,12 @@ extension Drawings {
         if id == answer.boardID { (answer.isBoardClosed, answer.hasUnsettledBoard) = (true, false) }
         boards = boards.filter { $0.id != id }
     }
+
+    /// Marks that stay until the next question can be sent away before that.
+    func dismissMarks() { removeMarks() }
+
+    var hasLastingMarks: Bool { hasLastingMarks(on: screens) }
+    func hasLastingMarks(on screens: [DrawnScreen]) -> Bool { answer.marksStay && screens.contains { !$0.marks.isEmpty } }
 
     // MARK: What the Mac does with them
 

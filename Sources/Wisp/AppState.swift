@@ -35,6 +35,7 @@ final class AppState: ObservableObject {
     let speaker: Speaker
     let connector: Connector
     let drawings: Drawings
+    let proofs: ProofDesk
 
     /// Called with a place on the desktop that is about to be pointed at or marked.
     var onPoint: ((CGPoint) -> Void)?
@@ -54,7 +55,7 @@ final class AppState: ObservableObject {
     private let gate = HotkeyGate()
     private var overlay: Overlay?
     private var drawingWindows: DrawingWindows?
-    private var conversation = Conversation()
+    private var conversation = Conversation() { didSet { proofs.follow(conversation) } }
     /// The answer that is arriving now.
     private var draft: ReplyDraft?
     private let cues: any CuePlaying
@@ -69,7 +70,7 @@ final class AppState: ObservableObject {
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
         let senses = senses ?? Senses()
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
-        (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
+        (camera, cues, drawings, proofs) = (senses.camera, senses.cues, senses.drawings, senses.proofs)
         self.connector = connector
         self.defaults = defaults
         connection = connector.state
@@ -170,7 +171,7 @@ final class AppState: ObservableObject {
     func beginListening() {
         guard !isShutDown else { return }
         let isAnswering = phase == .thinking || phase == .speaking
-        if isAnswering { speaker.pause() } else { cancel() }
+        if isAnswering { speaker.pause() } else if !drawings.hasLastingMarks { cancel() }
         refreshSetup()
         let problem = setupProblem(for: .speaking) ?? openMicrophone()
         let takeover = isAnswering && problem == nil ? Task {
@@ -284,14 +285,14 @@ final class AppState: ObservableObject {
     }
 
     private func respond(to question: String, on screens: [CapturedScreen]) async throws {
-        try Task.checkCancellation()
+        let (check, screens) = try await proofs.prepare(question, on: screens, model: model, isDrawing: isDrawing)
         hasMemory = true
         speaker.expectAnswer(to: question)
         drawings.onPoint = { [weak self] in self?.point(at: $0, on: screens) }
         drawings.onMark = { [weak self] in self?.onPoint?($0) }
-        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing)
+        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing, marksStay: check != nil)
         let pieces = try await connector.ask(ScreenQuestion(
-            prompt: [board, question].compactMap { $0 }.joined(separator: "\n\n"), images: screens.map(\.image),
+            prompt: [board, check, question].compactMap { $0 }.joined(separator: "\n\n"), images: screens.map(\.image),
             history: conversation.exchanges, model: model, system: system
         ))
         mark(.asked)

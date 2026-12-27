@@ -42,6 +42,7 @@ final class DrawingWindows {
                 marks[screen.id] = (screen.displayFrame, Self.window(for: screen))
             }
         }
+        takeEscape(for: drawings.boards, on: screens)
     }
 
     private static func window(for screen: DrawnScreen) -> NSPanel {
@@ -73,23 +74,23 @@ final class DrawingWindows {
                 }
             }
         }
-        takeEscape(for: open)
+        takeEscape(for: open, on: drawings.screens)
     }
 
     private func pointerMoved(over id: OpenBoard.ID?, from old: OpenBoard.ID) {
         guard id != nil || hovered == old else { return }
         hovered = id
-        takeEscape(for: drawings.boards)
+        takeEscape(for: drawings.boards, on: drawings.screens)
     }
 
     /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
     /// pointer is on it.
-    private func takeEscape(for open: [OpenBoard]) {
-        escape.set(isOn: hovered != nil || open.contains { !$0.isPinned })
+    private func takeEscape(for open: [OpenBoard], on screens: [DrawnScreen]) {
+        escape.set(isOn: hovered != nil || open.contains { !$0.isPinned } || drawings.hasLastingMarks(on: screens))
     }
 
     private func closeOne() {
-        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return }
+        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return drawings.dismissMarks() }
         drawings.close(id)
     }
 }

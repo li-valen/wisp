@@ -9,6 +9,8 @@ struct CapturedScreen: Sendable {
     let image: ScreenImage
     let displayFrame: CGRect
     let hasCursor: Bool
+    /// Takes the same display again, large enough to read small print.
+    var takeSharp: (@Sendable () async throws -> CGImage)?
 }
 
 extension [CapturedScreen] {
@@ -33,6 +35,8 @@ struct Shot: Sendable {
     /// Whether Wisp's own windows are left out of the picture.
     let hidesWisp: Bool
     let take: @Sendable () async throws -> CGImage
+    /// A larger picture, for reading a proof.
+    var takeSharp: (@Sendable () async throws -> CGImage)?
 }
 
 /// Takes the pictures that go with a question. Tests and the speed bench put stand-ins here.
@@ -86,7 +90,9 @@ enum ScreenCaptureError: LocalizedError, Equatable {
 
 @MainActor
 enum ScreenCapture {
-    nonisolated private static let maxEdge = 1600
+    nonisolated static let usualEdge = 1600
+    /// The most that Claude looks at.
+    nonisolated static let sharpEdge = 2576
     private static let rehearsalEdge = 16
     /// Text from 9 points up reads as well as at 0.8, in a quarter to a third less data. At 0.4 colored text suffers.
     nonisolated private static let jpegQuality = 0.6
@@ -129,18 +135,20 @@ enum ScreenCapture {
         return NSScreen.screens.compactMap { screen in
             guard let display = content.displays.first(where: { $0.displayID == screen.wispDisplayID }) else { return nil }
             let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
-            return Shot(displayFrame: screen.frame, hidesWisp: !ownApps.isEmpty) {
+            return Shot(displayFrame: screen.frame, hidesWisp: !ownApps.isEmpty, take: {
                 try await readingErrors { try await picture(of: filter) }
-            }
+            }, takeSharp: {
+                try await readingErrors { try await picture(of: filter, maxEdge: sharpEdge) }
+            })
         }
     }
 
-    private nonisolated static func picture(of filter: SCContentFilter) async throws -> CGImage {
+    private nonisolated static func picture(of filter: SCContentFilter, maxEdge: Int = usualEdge) async throws -> CGImage {
         let scale = CGFloat(filter.pointPixelScale)
         let size = pictureSize(for: PixelSize(
             width: Int((filter.contentRect.width * scale).rounded()),
             height: Int((filter.contentRect.height * scale).rounded())
-        ))
+        ), maxEdge: maxEdge)
         let configuration = SCStreamConfiguration()
         configuration.width = size.width
         configuration.height = size.height
@@ -150,7 +158,7 @@ enum ScreenCapture {
     }
 
     /// The size a display with this many pixels is sent at.
-    nonisolated static func pictureSize(for native: PixelSize) -> PixelSize {
+    nonisolated static func pictureSize(for native: PixelSize, maxEdge: Int = usualEdge) -> PixelSize {
         ImageSizing.claudeSize(for: native, maxEdge: maxEdge)
     }
 
@@ -174,7 +182,7 @@ enum ScreenCapture {
         let picture = try await shot.take()
         let size = PixelSize(width: picture.width, height: picture.height)
         let image = ScreenImage(jpeg: try jpeg(from: picture), label: label, size: size)
-        return CapturedScreen(image: image, displayFrame: shot.displayFrame, hasCursor: hasCursor)
+        return CapturedScreen(image: image, displayFrame: shot.displayFrame, hasCursor: hasCursor, takeSharp: shot.takeSharp)
     }
 
     /// The pixel size is not repeated here: `ClaudeRequestBuilder` adds it from `ScreenImage.size`.
