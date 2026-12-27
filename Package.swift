@@ -5,5 +5,7 @@ let package = Package(
     name: "Wisp",
     platforms: [.macOS("14.2")],
     targets: [
+        .target(name: "WispCore"),
+        .testTarget(name: "WispCoreTests", dependencies: ["WispCore"]),
     ]
 )
