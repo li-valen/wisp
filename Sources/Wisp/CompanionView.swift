@@ -54,8 +54,9 @@ struct Perch: Equatable {
     let placement: BubblePlacement
     let label: String
 
-    /// Leaves a few points between the tip and the target.
-    private static let offset = 12.0
+    /// From the target to the companion's center, across and down. The target is the middle of a control, so the tip stops
+    /// right below a line of text there and hides no letter of its name.
+    static let offset = 20.0
 
     /// Lower right of the target, unless the screen ends there.
     init(target: CGPoint, label: String, screen: CGRect) {
@@ -234,8 +235,13 @@ extension CompanionMotion {
 @MainActor
 final class CompanionModel: ObservableObject {
     struct Bubble: Equatable {
+        /// Each slip of paper is a thing of its own. A new one takes the place of the old one and never grows out of it.
+        var id = UUID()
         let text: String
         let placement: BubblePlacement
+
+        /// The same slip on another side of the companion.
+        func moved(to placement: BubblePlacement) -> Bubble { Bubble(id: id, text: text, placement: placement) }
     }
 
     struct Pose: Equatable {
@@ -249,6 +255,8 @@ final class CompanionModel: ObservableObject {
     /// Whether the microphone is on yet. Only matters while listening.
     @Published var isMicrophoneReady = false
     @Published var pose = Pose(rotation: 0)
+    /// Whether it sits beside a thing and points at it.
+    @Published var isPointing = false
     @Published var bubble: Bubble?
     @Published var isMotionReduced = false
 }
@@ -267,6 +275,7 @@ struct CompanionView: View {
             EmberView(pose: model.pose, isDimmed: hasFailed)
         }
         .animation(.easeOut(duration: 0.18), value: model.phase)
+        .animation(.easeOut(duration: 0.18), value: model.isPointing)
         .frame(width: CompanionMetrics.stageSize.width, height: CompanionMetrics.stageSize.height)
         .overlay { bubble }
         .allowsHitTesting(false)
@@ -289,21 +298,24 @@ struct CompanionView: View {
         case .thinking:
             ThinkingOrbit(isMotionReduced: model.isMotionReduced).transition(.opacity)
         case .speaking:
-            // The strokes leave from the flanks, so the tip keeps a clear view of what it points at.
-            SpeakingPulse(isMotionReduced: model.isMotionReduced)
-                .rotationEffect(.radians(model.pose.rotation))
-                .transition(.opacity)
+            // Beside a control the strokes would run over the letters of its name, and its label says enough.
+            if !model.isPointing {
+                SpeakingPulse(isMotionReduced: model.isMotionReduced)
+                    .rotationEffect(.radians(model.pose.rotation))
+                    .transition(.opacity)
+            }
         }
     }
 
     private var bubble: some View {
         ZStack {
             if let bubble = model.bubble {
-                // It fades in at its own size. Like the labels of the marks, it never grows into place.
-                LabelBubble(bubble: bubble).transition(.opacity)
+                // It fades in at its own size. Like the labels of the marks, it never grows into place. Without its identity,
+                // SwiftUI would stretch a label into the message that follows it.
+                LabelBubble(bubble: bubble).id(bubble.id).transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.15), value: model.bubble?.text)
+        .animation(.easeOut(duration: 0.15), value: model.bubble?.id)
     }
 }
 

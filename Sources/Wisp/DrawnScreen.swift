@@ -48,6 +48,13 @@ struct DrawnScreen: Equatable, Identifiable {
     }
 }
 
+extension [DrawnScreen] {
+    var hasMarks: Bool { contains { !$0.marks.isEmpty } }
+
+    /// Without the marks on the screen that has this place.
+    func cleared(at place: CGPoint) -> [DrawnScreen] { map { NSMouseInRect(place, $0.displayFrame, false) ? $0.cleared() : $0 } }
+}
+
 /// A board in its window.
 struct OpenBoard: Equatable, Identifiable {
     let id: UUID
@@ -55,6 +62,8 @@ struct OpenBoard: Equatable, Identifiable {
     let laidOut: LaidOutSheet
     /// The size of its sheet. It only ever grows, and only when something new has no room.
     let paper: CGSize
+    /// What it is laid out for, for as long as it is open.
+    let room: BoardRoom
     /// Its window, in AppKit global coordinates.
     let frame: CGRect
     /// A pinned board stays until it is closed.
@@ -63,17 +72,22 @@ struct OpenBoard: Equatable, Identifiable {
     var isHandPlaced = false
 
     func showing(_ board: LiveBoard, _ laidOut: LaidOutSheet, paper: CGSize, in frame: CGRect) -> OpenBoard {
-        OpenBoard(id: id, board: board, laidOut: laidOut, paper: paper, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced)
+        OpenBoard(
+            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced
+        )
     }
 
     func at(_ frame: CGRect, byHand: Bool) -> OpenBoard {
         OpenBoard(
-            id: id, board: board, laidOut: laidOut, paper: paper, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced || byHand
+            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned,
+            isHandPlaced: isHandPlaced || byHand
         )
     }
 
     func pinned(_ isPinned: Bool) -> OpenBoard {
-        OpenBoard(id: id, board: board, laidOut: laidOut, paper: paper, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced)
+        OpenBoard(
+            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced
+        )
     }
 }
 

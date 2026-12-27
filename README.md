@@ -65,7 +65,7 @@ After your first question, only you change the connection. When the plan is sign
 and stops there. It does not turn to a saved API key, because that would bill a different account.
 
 Each question sends one picture per display, so a second monitor makes every question cost more. A check of a proof sends a
-sharper picture of the screen with the pointer, which counts a bit more than twice as much. You can switch models in the panel:
+sharper picture of the screen with the pointer, which counts up to a bit more than twice as much. You can switch models in the panel:
 
 - **Fast** is Claude Haiku 5.5, the quickest and cheapest.
 - **Balanced** is Claude Sonnet 5.6, the default.

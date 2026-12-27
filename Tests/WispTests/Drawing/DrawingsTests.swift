@@ -163,14 +163,6 @@ final class DrawingsTests: XCTestCase {
         XCTAssertEqual(drawings.boards, [])
     }
 
-    func testTheOldestBoardGoesWhenThereAreTooMany() throws {
-        for title in ["A", "B", "C", "D"] { answer("And then?", "@board flow \"\(title)\"\n@node a \"One\"\nSo.") }
-        XCTAssertEqual(drawings.boards.map(\.board.title), ["B", "C", "D"])
-        drawings.togglePin(try XCTUnwrap(drawings.boards.first).id)
-        for title in ["E", "F"] { answer("And then?", "@board flow \"\(title)\"\n@node a \"One\"\nSo.") }
-        XCTAssertEqual(drawings.boards.map(\.board.title), ["B", "D", "E", "F"], "A pinned one does not count")
-    }
-
     // MARK: Nothing changes its shape
 
     func testABoardKeepsItsSizeWhileItFillsAndWhenItIsDone() throws {

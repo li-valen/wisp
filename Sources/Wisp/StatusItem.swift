@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import SwiftUI
 
 /// The menu bar icon and the panel that drops down from it.
@@ -8,12 +7,8 @@ import SwiftUI
 @MainActor
 final class StatusItem: NSObject {
     private enum Layout {
-        static let gapBelowMenuBar: CGFloat = 6
-        static let screenMargin: CGFloat = 8
         /// The menu bar needs a moment after launch before the icon has its final position.
         static let launchDelay: TimeInterval = 0.4
-        /// The companion and its label stay within this distance of what they point at, except sideways.
-        static let pointingRoom: CGFloat = 60
         static let tallestMenuBar: CGFloat = 60
     }
 
@@ -22,8 +17,11 @@ final class StatusItem: NSObject {
     private let state: AppState
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private lazy var panel = makePanel()
+    private lazy var content = NSHostingView(rootView: panelView(mostHeight: .infinity))
+    private var mostHeight = CGFloat.infinity
+    /// Where the panel went to make way while it was being typed in. Nil under the icon.
+    private var leftEdge: CGFloat?
     private var outsideClicks: Any?
-    private var phaseWatch: AnyCancellable?
 
     init(state: AppState) {
         self.state = state
@@ -34,10 +32,8 @@ final class StatusItem: NSObject {
         item.button?.target = self
         item.button?.action = #selector(togglePanel)
 
-        // The panel would cover part of the screen the user is about to ask about.
-        phaseWatch = state.$phase.sink { [weak self] phase in
-            if phase == .listening { self?.hidePanel() }
-        }
+        // The panel would cover part of the screen the user is about to ask about. A quick tap of the keys asks nothing.
+        state.onHold = { [weak self] in self?.hidePanel() }
         state.onPoint = { [weak self] place in self?.uncover(place) }
         // The icon can be hidden, for example behind the notch when the menu bar is full.
         state.onDoublePress = { [weak self] in self?.showPanel() }
@@ -69,6 +65,8 @@ final class StatusItem: NSObject {
 
     func showPanel() {
         state.isPanelOpen = true
+        leftEdge = nil
+        fitToScreen()
         if let content = panel.contentView { place(contentSize: content.fittingSize) }
         panel.makeKeyAndOrderFront(nil)
         watchOutsideClicks()
@@ -78,6 +76,7 @@ final class StatusItem: NSObject {
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
         outsideClicks = nil
         panel.orderOut(nil)
+        state.drawings.isPanelTyping = false
         state.isPanelOpen = false
     }
 
@@ -88,10 +87,14 @@ final class StatusItem: NSObject {
     }
 
     /// Pictures leave the panel out, so Claude can point at something behind it. Then the panel makes way; the answer is
-    /// spoken, and is still there when the panel is opened again.
+    /// spoken, and is still there when the panel is opened again. While something is being typed in it, it only moves aside:
+    /// without it, the rest of the words would go to the app in front.
     private func uncover(_ place: CGPoint) {
-        let covered = panel.frame.insetBy(dx: -Layout.pointingRoom, dy: -Layout.pointingRoom)
-        if panel.isVisible, covered.contains(place) { hidePanel() }
+        guard panel.isVisible, PanelPlace.isCovering(place, by: panel.frame) else { return }
+        guard panel.isBeingTypedIn else { return hidePanel() }
+        guard let left = self.place?.leftEdge(for: panel.frame, beside: place) else { return }
+        leftEdge = left
+        self.place(contentSize: panel.frame.size)
     }
 
     /// Closes the panel on a click elsewhere, but not during setup, which sends the user to System Settings and back.
@@ -108,17 +111,7 @@ final class StatusItem: NSObject {
     // MARK: - Panel
 
     private func makePanel() -> KeyablePanel {
-        let view = PanelView(
-            state: state,
-            onClose: { [weak self] in self?.dismissPanel() },
-            onSizeChange: { [weak self] size in
-                // Resizing the window inside the layout pass that reported the size would start another one.
-                DispatchQueue.main.async { self?.place(contentSize: size) }
-            }
-        )
-        let content = NSHostingView(rootView: view)
         content.sizingOptions = [.intrinsicContentSize]
-
         let panel = KeyablePanel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true
         )
@@ -132,20 +125,35 @@ final class StatusItem: NSObject {
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.onCancel = { [weak self] in self?.dismissPanel() }
+        panel.onKeyChange = { [weak self] isKey in self?.state.drawings.isPanelTyping = isKey }
         return panel
     }
 
-    /// Hangs the panel under the icon, inside the screen. macOS can hide the icon when the menu bar is full, and then
-    /// the panel goes to the top right corner.
+    private func panelView(mostHeight: CGFloat) -> PanelView {
+        PanelView(
+            state: state, mostHeight: mostHeight,
+            onClose: { [weak self] in self?.dismissPanel() },
+            onSizeChange: { [weak self] size in
+                // Resizing the window inside the layout pass that reported the size would start another one.
+                DispatchQueue.main.async { self?.place(contentSize: size) }
+            }
+        )
+    }
+
+    private var place: PanelPlace? {
+        (item.button?.window?.screen ?? NSScreen.main).map { PanelPlace(area: $0.visibleFrame, icon: iconFrame) }
+    }
+
+    /// Tells the panel how high it may be on the screen that it opens on.
+    private func fitToScreen() {
+        guard let most = place?.mostHeight, most != mostHeight else { return }
+        mostHeight = most
+        content.rootView = panelView(mostHeight: most)
+    }
+
     private func place(contentSize: CGSize) {
-        let icon = iconFrame
-        guard let screen = item.button?.window?.screen ?? NSScreen.main else { return }
-        let area = screen.visibleFrame.insetBy(dx: Layout.screenMargin, dy: 0)
-        let wantedX = icon.map { $0.midX - contentSize.width / 2 } ?? area.maxX
-        let x = max(area.minX, min(wantedX, area.maxX - contentSize.width))
-        let top = min(icon?.minY ?? area.maxY, area.maxY) - Layout.gapBelowMenuBar
-        let frame = CGRect(x: x, y: top - contentSize.height, width: contentSize.width, height: contentSize.height)
-        guard panel.frame != frame else { return }
+        fitToScreen()
+        guard let frame = place?.frame(for: contentSize, left: leftEdge), panel.frame != frame else { return }
         panel.setFrame(frame, display: true)
         panel.invalidateShadow()
     }
@@ -179,8 +187,26 @@ final class StatusItem: NSObject {
 /// A borderless panel that accepts typing. Wisp has no menus, so the usual editing shortcuts are handled here.
 private final class KeyablePanel: NSPanel {
     var onCancel: (() -> Void)?
+    /// Called when the panel starts and stops to take the typing.
+    var onKeyChange: ((Bool) -> Void)?
 
     override var canBecomeKey: Bool { true }
+
+    /// Whether there is something in a text field that the user is in.
+    var isBeingTypedIn: Bool {
+        guard isKeyWindow, let editor = firstResponder as? NSTextView else { return false }
+        return editor.isEditable && !editor.string.isEmpty
+    }
+
+    override func becomeKey() {
+        super.becomeKey()
+        onKeyChange?(true)
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        onKeyChange?(false)
+    }
 
     override func cancelOperation(_ sender: Any?) {
         onCancel?()

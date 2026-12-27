@@ -23,6 +23,7 @@ final class DrawingWindows {
         // @Published announces a value before storing it, so only the value passed in is current.
         drawings.$screens.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
         drawings.$boards.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
+        drawings.$isPanelTyping.sink { [weak self] in self?.takeEscape(isPanelTyping: $0) }.store(in: &subscriptions)
         drawings.$marksTakeEscape.sink { [weak self] in self?.takeEscape(forMarks: $0) }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.drawings.displaysChanged() }.store(in: &subscriptions)
@@ -90,16 +91,28 @@ final class DrawingWindows {
         takeEscape()
     }
 
-    /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
-    /// pointer is on it. The marks of a proof check stay for minutes, and take it for a while only. Pass what is about to be stored.
-    private func takeEscape(for open: [OpenBoard]? = nil, on screens: [DrawnScreen]? = nil, forMarks: Bool? = nil) {
-        let isForBoard = hovered != nil || (open ?? drawings.boards).contains { !$0.isPinned }
+    /// Pass what is about to be stored. The rest is taken from `drawings`.
+    private func takeEscape(
+        for open: [OpenBoard]? = nil, on screens: [DrawnScreen]? = nil, forMarks: Bool? = nil, isPanelTyping: Bool? = nil
+    ) {
         let isForMarks = (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens ?? drawings.screens)
-        escape.set(isOn: isForBoard || isForMarks)
+        escape.set(isOn: Self.takesEscape(
+            for: open ?? drawings.boards, isPointerOnBoard: hovered != nil, isForMarks: isForMarks,
+            isPanelTyping: isPanelTyping ?? drawings.isPanelTyping
+        ))
+    }
+
+    /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
+    /// pointer is on it, and the marks of a proof check, which stay for minutes, only for a while. Wisp's own panel comes before all
+    /// of them, or Escape would close a board and leave the panel open.
+    static func takesEscape(
+        for open: [OpenBoard], isPointerOnBoard: Bool, isForMarks: Bool = false, isPanelTyping: Bool
+    ) -> Bool {
+        !isPanelTyping && (isPointerOnBoard || isForMarks || open.contains { !$0.isPinned })
     }
 
     private func closeOne() {
-        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return drawings.dismissMarks() }
+        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return drawings.removeMarks() }
         drawings.close(id)
     }
 }

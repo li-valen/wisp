@@ -73,6 +73,13 @@ final class ProofMarksTests: XCTestCase {
         drawings.stop()
     }
 
+    func testEscapeBelongsToThePanelWhileItTakesTheTyping() {
+        for isTyping in [true, false] {
+            let isTaken = DrawingWindows.takesEscape(for: [], isPointerOnBoard: false, isForMarks: true, isPanelTyping: isTyping)
+            XCTAssertEqual(isTaken, !isTyping)
+        }
+    }
+
     /// Typing moves text, too, and Wisp does not see it.
     func testTheyDoNotStayForMoreThanFiveMinutes() async {
         answer(marksStay: true)
@@ -165,7 +172,7 @@ final class ProofMarksTests: XCTestCase {
         drawings.desktopChanged()
         XCTAssertEqual(marks, 0)
         answer(marksStay: true)
-        drawings.dismissMarks()
+        drawings.removeMarks()
         XCTAssertEqual(marks, 0)
         XCTAssertFalse(drawings.hasLastingMarks, "Escape goes back to the app in front")
     }

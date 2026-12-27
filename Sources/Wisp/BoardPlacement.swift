@@ -30,14 +30,19 @@ struct BoardPlacement {
 
     static func room(of display: Display) -> CGRect { display.visibleFrame.insetBy(dx: margin, dy: margin) }
 
-    /// Where a new board opens. It grows to the right and down, so there has to be a place for what it may become. Another
-    /// display is only used when the one with the pointer has no place at all.
+    /// Where a new board opens: in a clear spot, or else where it covers least.
     func opening(for size: CGSize, upTo reserve: CGSize) -> CGRect? {
-        guard let home = rooms.first else { return nil }
+        clearOpening(for: size, upTo: reserve) ?? rooms.first.map { leastCovering(size, in: $0) }
+    }
+
+    /// Where a new board covers nothing. It grows to the right and down, so there should be a place for what it may become.
+    /// Another display is only used when the one with the pointer has no place at all.
+    func clearOpening(for size: CGSize, upTo reserve: CGSize) -> CGRect? {
         let most = CGSize(width: max(size.width, reserve.width), height: max(size.height, reserve.height))
-        let spot = clearSpot(for: most, in: [home]) ?? clearSpot(for: size, in: [home])
-            ?? clearSpot(for: most, in: rooms.dropFirst()) ?? leastCovering(size, in: home)
-        return CGRect(x: spot.minX, y: spot.maxY - size.height, width: size.width, height: size.height)
+        let (home, others) = (rooms.prefix(1), rooms.dropFirst())
+        let spot = clearSpot(for: most, in: home) ?? clearSpot(for: size, in: home)
+            ?? clearSpot(for: most, in: others) ?? clearSpot(for: size, in: others)
+        return spot.map { CGRect(x: $0.minX, y: $0.maxY - size.height, width: size.width, height: size.height) }
     }
 
     /// The place of a board whose size changed, or that something new may be under. Its top left corner stays, unless the board
