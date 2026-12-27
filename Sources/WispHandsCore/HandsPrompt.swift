@@ -1,8 +1,12 @@
+import Foundation
+
 /// What Claude is told about acting on the Mac, and what it gets each turn.
 public enum HandsPrompt {
-    /// Added after Wisp's own prompt and the canvas's. Sent with every question, so it is short.
-    public static func instructions(asksBeforeRisky: Bool) -> String {
+    /// Added after Wisp's own prompt and the canvas's. Sent with every question, so it is short. `mark` has to be the one of the
+    /// `HandsLoop`.
+    public static func instructions(asksBeforeRisky: Bool, mark: StepMark = .ofThisLaunch) -> String {
         [verbs, asksBeforeRisky ? rules + "\n" + marking : rules, example].joined(separator: "\n\n")
+            .replacingOccurrences(of: StepMark.start, with: mark.text)
     }
 
     /// The text that goes with the pictures of a turn.
@@ -50,7 +54,7 @@ public enum HandsPrompt {
 
     // MARK: - The system prompt
 
-    // The tests read every "@do" line below with `HandLine`.
+    // The tests read every "@do" line below with `HandLine`. Claude sees it with the ending of the `StepMark`.
     private static let verbs = """
     # Doing things on the Mac
     Asked to do something, do it. Otherwise just answer. A line that starts with @do acts the moment it ends and is never \

@@ -1,4 +1,5 @@
-/// Takes the "@do" lines out of a streamed reply. Use one splitter per reply.
+/// Takes the "@do" lines out of a streamed reply. Use one splitter per reply. Only lines with the `StepMark` of this launch are
+/// steps. One that starts with "@do" alone is unreadable: Claude forgot the ending, or reads out a line from the screen.
 ///
 /// All other text goes on at once and unchanged. Only the start of a line is held, while it may still become an "@do" line.
 /// An "@do" line is held until it ends. The result does not depend on where the chunks are cut, except that text is cut
@@ -6,22 +7,27 @@
 public struct HandsSplitter: Sendable {
     private enum LineState {
         case start, text, step
-        /// Too long, and already reported.
-        case overlong
+        /// Too long or without the ending of the mark, and already reported.
+        case refused
     }
 
-    private static let mark = Array("@do".utf8)
+    private static let bareLength = StepMark.start.utf8.count
     private static let newline = UInt8(ascii: "\n")
     /// The canvas counts the same three as blanks.
     private static let blanks = Array(" \t\r".utf8)
 
+    private let mark: StepMark
+    private let markBytes: [UInt8]
     private var state = LineState.start
     /// What was held back of a line's start, or an "@do" line so far.
     private var held = ""
     /// How many bytes of the mark the line's start has so far.
     private var matched = 0
 
-    public init() {}
+    public init(mark: StepMark = .ofThisLaunch) {
+        self.mark = mark
+        markBytes = Array(mark.text.utf8)
+    }
 
     public mutating func feed(_ chunk: String) -> [HandsPiece] {
         var output = PieceList()
@@ -30,7 +36,7 @@ public struct HandsSplitter: Sendable {
             switch state {
             case .start: rest = decide(rest, into: &output)
             case .text: rest = pass(rest, into: &output)
-            case .step, .overlong: rest = collect(rest, into: &output)
+            case .step, .refused: rest = collect(rest, into: &output)
             }
         }
         return output.finished()
@@ -41,12 +47,12 @@ public struct HandsSplitter: Sendable {
     public mutating func finish() -> [HandsPiece] {
         var output = PieceList()
         switch state {
-        case .start where matched == Self.mark.count: output.append(.unreadable)
+        case .start where isMark: output.append(.unreadable)
         case .start: output.append(text: held[...])
         case .step: endStep(into: &output)
-        case .text, .overlong: break
+        case .text, .refused: break
         }
-        self = HandsSplitter()
+        self = HandsSplitter(mark: mark)
         return output.finished()
     }
 
@@ -55,8 +61,13 @@ public struct HandsSplitter: Sendable {
         let end = bytes.indices.first { !isStillOpen(after: bytes[$0]) } ?? bytes.endIndex
         held += Substring(bytes[..<end])
         guard end < bytes.endIndex else { return bytes[end...] }
-        if matched == Self.mark.count, bytes[end] == Self.newline || Self.blanks.contains(bytes[end]) {
+        let isWord = bytes[end] == Self.newline || Self.blanks.contains(bytes[end])
+        if isWord, matched == markBytes.count {
             state = .step
+        } else if isWord, isMark {
+            state = .refused
+            output.append(.unreadable)
+            held = ""
         } else {
             state = .text
             output.append(text: held[...])
@@ -66,10 +77,13 @@ public struct HandsSplitter: Sendable {
         return bytes[end...]
     }
 
+    /// Whether the line has begun with the mark, with or without its ending.
+    private var isMark: Bool { matched == markBytes.count || matched == Self.bareLength }
+
     /// Whether the line can still go either way with this byte. Counts the bytes of the mark.
     private mutating func isStillOpen(after byte: UInt8) -> Bool {
         if matched == 0, Self.blanks.contains(byte) { return true }
-        guard matched < Self.mark.count, byte == Self.mark[matched] else { return false }
+        guard matched < markBytes.count, byte == markBytes[matched] else { return false }
         matched += 1
         return true
     }
@@ -91,7 +105,7 @@ public struct HandsSplitter: Sendable {
         } else if state == .step {
             output.append(.unreadable)
             held = ""
-            state = .overlong
+            state = .refused
         }
         guard end < bytes.endIndex else { return bytes[end...] }
         if state == .step { endStep(into: &output) }
@@ -100,7 +114,7 @@ public struct HandsSplitter: Sendable {
     }
 
     private mutating func endStep(into output: inout PieceList) {
-        output.append(HandLine.step(in: held).map(HandsPiece.step) ?? .unreadable)
+        output.append(HandLine.step(in: held, mark: mark).map(HandsPiece.step) ?? .unreadable)
         held = ""
     }
 }

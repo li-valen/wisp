@@ -6,6 +6,7 @@ public final class HandsLoop {
     /// Counts from the next task on.
     public var settings: HandsSettings
     private let limits: HandsLimits
+    private let mark: StepMark
     private let prepare: @Sendable () -> Void
     private var current: HandsTask?
     private var ahead: (start: ContinuousClock.Instant, list: Task<ElementList, Error>)?
@@ -13,7 +14,8 @@ public final class HandsLoop {
     public init(
         brain: any HandsBrain, pictures: any PictureTaking, listing: any ElementListing, hands: any HandsActing,
         settling: any ScreenSettling, watcher: any StopWatching, stage: any HandsStage, poster: any EventPosting,
-        settings: HandsSettings, limits: HandsLimits = .standard, prepare: @escaping @Sendable () -> Void = {}
+        settings: HandsSettings, limits: HandsLimits = .standard, mark: StepMark = .ofThisLaunch,
+        prepare: @escaping @Sendable () -> Void = {}
     ) {
         parts = HandsParts(
             brain: brain, pictures: pictures, listing: listing, hands: hands, settling: settling, watcher: watcher,
@@ -21,18 +23,19 @@ public final class HandsLoop {
         )
         self.settings = settings
         self.limits = limits
+        self.mark = mark
         self.prepare = prepare
     }
 
-    /// Without the brain, the pictures and the stage, which are Wisp's own.
+    /// Without the brain, the pictures and the stage, which are Wisp's own. `mark` has to be the one in the instructions.
     public convenience init(
         brain: any HandsBrain, pictures: any PictureTaking, stage: any HandsStage, tools: HandsTools,
-        settings: HandsSettings, limits: HandsLimits = .standard
+        settings: HandsSettings, limits: HandsLimits = .standard, mark: StepMark = .ofThisLaunch
     ) {
         self.init(
             brain: brain, pictures: pictures, listing: tools.listing, hands: tools.hands, settling: tools.settling,
             watcher: tools.watcher, stage: stage, poster: tools.poster, settings: settings, limits: limits,
-            prepare: tools.prepare
+            mark: mark, prepare: tools.prepare
         )
     }
 
@@ -62,7 +65,7 @@ public final class HandsLoop {
     public func run(_ request: String, pictures: [HandsPicture]) async throws -> HandsOutcome {
         let earlier = current
         earlier?.stop.halt(.app)
-        let task = HandsTask(parts: parts, settings: settings, limits: limits)
+        let task = HandsTask(parts: parts, settings: settings, limits: limits, mark: mark)
         current = task
         defer { if current === task { current = nil } }
         let work = task.begin(request, pictures: pictures, list: takeAhead(), after: earlier)

@@ -6,13 +6,15 @@ final class HandsTask {
     let stop: TaskStop
     private let parts: HandsParts
     private let limits: HandsLimits
+    private let mark: StepMark
     private let clock: TaskClock
     private let runner: StepRunner
     private var work: Task<HandsOutcome, Error>?
 
-    init(parts: HandsParts, settings: HandsSettings, limits: HandsLimits) {
+    init(parts: HandsParts, settings: HandsSettings, limits: HandsLimits, mark: StepMark) {
         self.parts = parts
         self.limits = limits
+        self.mark = mark
         stop = TaskStop(gate: InputGate(poster: parts.poster))
         clock = TaskClock(limit: limits.time, stop: stop)
         runner = StepRunner(parts: parts, settings: settings, stop: stop, clock: clock)
@@ -79,7 +81,7 @@ final class HandsTask {
             try stop.gate.check()
             let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier)
             let player = ReplyPlayer(
-                brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn
+                brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark
             )
             runner.screens = look.screens
             if let outcome = try await player.play(turn) { return outcome }

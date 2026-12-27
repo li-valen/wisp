@@ -1,9 +1,9 @@
 /// Reads one whole "@do" line. HANDS.md, section 1, has the grammar.
 public enum HandLine {
     /// Nil when any part of the line is wrong, missing or left over: a step that was half understood must not run.
-    public static func step(in line: String) -> HandStep? {
+    public static func step(in line: String, mark: StepMark = .plain) -> HandStep? {
         guard line.utf8.count <= LineLimits.bytes, let tokens = HandToken.tokens(in: line),
-              tokens.first == .word("@do") else { return nil }
+              tokens.first == .word(mark.text) else { return nil }
         let risk = tokens.last.flatMap(\.risk)
         var fields = HandFields(rest: tokens.dropFirst().dropLast(risk == nil ? 0 : 1))
         guard let verb = fields.word(), let command = command(verb, &fields), fields.isEmpty else { return nil }

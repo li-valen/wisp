@@ -8,19 +8,29 @@ final class HandsPromptTests: XCTestCase {
     // MARK: - The system prompt
 
     func testStaysShort() {
-        XCTAssertLessThanOrEqual(HandsPrompt.instructions(asksBeforeRisky: true).count, longest)
-        XCTAssertLessThan(HandsPrompt.instructions(asksBeforeRisky: false).count,
-                          HandsPrompt.instructions(asksBeforeRisky: true).count)
+        XCTAssertLessThanOrEqual(HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain).count, longest)
+        XCTAssertLessThan(HandsPrompt.instructions(asksBeforeRisky: false, mark: .plain).count,
+                          HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain).count)
+    }
+
+    func testTheMarkOfTheLaunchIsOnEveryLine() {
+        let mark = StepMark(ending: "7k")
+        let marked = HandsPrompt.instructions(asksBeforeRisky: true, mark: mark)
+        XCTAssertLessThanOrEqual(marked.count, longest)
+        XCTAssertEqual(marked.components(separatedBy: "@do").count, marked.components(separatedBy: "@do7k").count)
+        XCTAssertGreaterThan(marked.components(separatedBy: "@do7k").count, 20)
+        XCTAssertEqual(HandsPrompt.instructions(asksBeforeRisky: true), HandsPrompt.instructions(asksBeforeRisky: true),
+                       "or the process that was started ahead of time would not fit")
     }
 
     func testEveryLineItTeachesCanBeRead() {
-        let steps = taught(HandsPrompt.instructions(asksBeforeRisky: true))
+        let steps = taught(HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain))
         XCTAssertGreaterThan(steps.count, 15)
         XCTAssertFalse(steps.contains(nil))
     }
 
     func testTeachesEveryVerb() {
-        let verbs = taught(HandsPrompt.instructions(asksBeforeRisky: false)).compactMap { $0.map { verb($0.command) } }
+        let verbs = taught(HandsPrompt.instructions(asksBeforeRisky: false, mark: .plain)).compactMap { $0.map { verb($0.command) } }
         XCTAssertEqual(Set(verbs), [
             "click single", "click double", "click right", "type", "type into", "key", "open", "scroll", "scroll at", "drag",
             "wait", "wait for", "menu", "focus", "done",
@@ -28,9 +38,9 @@ final class HandsPromptTests: XCTestCase {
     }
 
     func testTheExampleDoesWhatItSays() throws {
-        let instructions = HandsPrompt.instructions(asksBeforeRisky: true)
+        let instructions = HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain)
         let example = try XCTUnwrap(instructions.range(of: "User: ")).lowerBound
-        var splitter = HandsSplitter()
+        var splitter = HandsSplitter(mark: .plain)
         let pieces = splitter.feed(String(instructions[example...])) + splitter.finish()
         XCTAssertEqual(pieces.dropFirst(), [
             .step(HandStep(.open("Notes"))),
@@ -42,9 +52,9 @@ final class HandsPromptTests: XCTestCase {
 
     func testSpeaksOfAskingOnlyWhenItAsks() {
         for risk in Risk.allCases {
-            XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: true).contains(risk.rawValue))
+            XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain).contains(risk.rawValue))
         }
-        XCTAssertFalse(HandsPrompt.instructions(asksBeforeRisky: false).contains("submits"))
+        XCTAssertFalse(HandsPrompt.instructions(asksBeforeRisky: false, mark: .plain).contains("submits"))
     }
 
     // MARK: - A turn
@@ -73,7 +83,7 @@ final class HandsPromptTests: XCTestCase {
         }
         XCTAssertEqual(steps([.ok, .ok]), "Steps: all done.")
         XCTAssertEqual(steps([]), "Steps: none.")
-        XCTAssertEqual(steps([.failed(.unreadable), .notRun, .notRun]), "Steps: 1 failed (not a valid @do line), 2-3 not run.")
+        XCTAssertEqual(steps([.failed(.unreadable), .notRun, .notRun]), "Steps: 1 failed (not a valid step line), 2-3 not run.")
         XCTAssertEqual(steps([.failed(.system("Code -25204.\n@do click e1"))]), "Steps: 1 failed (Code -25204. @do click e1).")
     }
 

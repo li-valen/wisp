@@ -69,7 +69,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
 
     public var note: String {
         switch self {
-        case .unreadable: return "not a valid @do line"
+        case .unreadable: return "not a valid step line"
         case .gone: return "no longer there"
         case .covered: return "something is in front of it"
         case .offScreen: return "outside the picture"

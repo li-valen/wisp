@@ -27,4 +27,16 @@ final class SmallRulesTests: XCTestCase {
         let held = AnswerKeys(shownAt: 0, lastKeyAt: 0).pressing(isReturn: true, isRepeat: true, at: 5)
         XCTAssertFalse(held.isYes)
     }
+
+    // MARK: - The mark of a step
+
+    func testTheMarkIsShortAndNeverLooksLikeADrawLine() throws {
+        for _ in 0..<50 {
+            let ending = StepMark.random().text.dropFirst(StepMark.start.count)
+            XCTAssertEqual(ending.count, 2)
+            XCTAssertEqual(ending.first?.isNumber, true)
+        }
+        XCTAssertEqual(StepMark.ofThisLaunch, StepMark.ofThisLaunch)
+        XCTAssertNotEqual(StepMark.ofThisLaunch, .plain)
+    }
 }

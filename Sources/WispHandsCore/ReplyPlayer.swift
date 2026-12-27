@@ -6,6 +6,7 @@ final class ReplyPlayer {
     private let stage: any HandsStage
     private let runner: StepRunner
     private let stepLimit: Int
+    private let mark: StepMark
     /// The reply as far as it was read.
     private(set) var text = ""
     private var stepsRead = 0
@@ -15,8 +16,9 @@ final class ReplyPlayer {
     private var isOpen = true
     private var isBroken = false
 
-    init(brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int) {
+    init(brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark) {
         self.brain = brain
+        self.mark = mark
         self.stage = stage
         self.runner = runner
         self.stepLimit = stepLimit
@@ -48,7 +50,7 @@ final class ReplyPlayer {
     /// Nothing else holds on to the stream, so returning early drops it, and Claude stops writing.
     private func readReply(to turn: HandsTurn, into queue: AsyncStream<HandsPiece>.Continuation) async throws {
         defer { queue.finish() }
-        var splitter = HandsSplitter()
+        var splitter = HandsSplitter(mark: mark)
         do {
             for try await chunk in try await brain.reply(to: turn) {
                 // What had already arrived is still handed out after a stop.

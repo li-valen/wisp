@@ -111,7 +111,7 @@ final class WholeTaskKit {
                 listing: reader, hands: hands, settling: settling ?? ScreenSettler(events: MacEvents(mac: mac)),
                 watcher: watcher, poster: mac
             ),
-            settings: HandsSettings()
+            settings: HandsSettings(), mark: .plain
         )
     }
 

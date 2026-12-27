@@ -160,7 +160,7 @@ struct LoopKit {
         HandsLoop(
             brain: brain, pictures: pictures ?? FakePictures(log: log), listing: listing ?? FakeListing(log: log),
             hands: hands ?? FakeHands(log: log), settling: InstantSettling(log: log), watcher: watcher ?? self.watcher,
-            stage: stage ?? self.stage, poster: poster, settings: settings, limits: limits
+            stage: stage ?? self.stage, poster: poster, settings: settings, limits: limits, mark: .plain
         )
     }
 
