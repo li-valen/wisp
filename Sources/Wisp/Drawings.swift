@@ -31,9 +31,9 @@ final class Drawings: ObservableObject {
         static let largestBoard = CGSize(width: 900, height: 560)
         static let narrowestBoard: CGFloat = 560
         /// The part of a screen's width that a board starts out with. The rest shows what the user was looking at.
-        static let share: CGFloat = 0.5
+        static let share: CGFloat = 0.45
         /// What the user asks about is around the pointer.
-        static let pointerArea = CGSize(width: 220, height: 160)
+        static let pointerArea = CGSize(width: 140, height: 100)
         static let pointArea = CGSize(width: 90, height: 90)
     }
 
@@ -244,7 +244,7 @@ extension Drawings {
     /// Moves the board aside when something new on the screen turns out to be under it.
     private func makeWay() {
         guard let open = openBoard, !open.isHandPlaced, !open.isPinned else { return }
-        let frame = placement().resized(open.frame, to: open.frame.size, isHandPlaced: false)
+        let frame = placement().resized(open.frame, to: open.frame.size, isHandPlaced: false, mayLeave: true)
         if frame != open.frame { replace(open.at(frame, byHand: false)) }
     }
 

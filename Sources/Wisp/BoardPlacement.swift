@@ -30,23 +30,27 @@ struct BoardPlacement {
 
     static func room(of display: Display) -> CGRect { display.visibleFrame.insetBy(dx: margin, dy: margin) }
 
-    /// Where a new board opens. It grows to the right and down, so there has to be a place for what it may become.
+    /// Where a new board opens. It grows to the right and down, so there has to be a place for what it may become. Another
+    /// display is only used when the one with the pointer has no place at all.
     func opening(for size: CGSize, upTo reserve: CGSize) -> CGRect? {
+        guard let home = rooms.first else { return nil }
         let most = CGSize(width: max(size.width, reserve.width), height: max(size.height, reserve.height))
-        let spot = clearSpot(for: most) ?? clearSpot(for: size) ?? leastCovering(size)
-        return spot.map { CGRect(x: $0.minX, y: $0.maxY - size.height, width: size.width, height: size.height) }
+        let spot = clearSpot(for: most, in: [home]) ?? clearSpot(for: size, in: [home])
+            ?? clearSpot(for: most, in: rooms.dropFirst()) ?? leastCovering(size, in: home)
+        return CGRect(x: spot.minX, y: spot.maxY - size.height, width: size.width, height: size.height)
     }
 
-    /// The place of a board whose size changed. Its top left corner stays, unless the board would leave the screen or cover
-    /// what it should not. One that the user moved is only kept on the screen.
-    func resized(_ frame: CGRect, to size: CGSize, isHandPlaced: Bool) -> CGRect {
+    /// The place of a board whose size changed, or that something new may be under. Its top left corner stays, unless the board
+    /// would leave the screen or cover what it should not. One that the user moved is only kept on the screen.
+    /// - Parameter mayLeave: Whether it may go to another display. Not while it grows, or it would jump about.
+    func resized(_ frame: CGRect, to size: CGSize, isHandPlaced: Bool, mayLeave: Bool = false) -> CGRect {
         guard let room = room(around: frame) else { return frame }
         let same = CGRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height)
         let kept = same.moved(inside: room)
         guard !isHandPlaced, covered(by: kept) > 0 else { return kept }
-        if let clear = clearSpot(for: size) { return clear }
-        guard let other = leastCovering(size), covered(by: other) < covered(by: kept) / 2 else { return kept }
-        return other
+        if let clear = clearSpot(for: size, in: mayLeave ? [room] + rooms.filter { $0 != room } : [room]) { return clear }
+        let other = leastCovering(size, in: room)
+        return covered(by: other) < covered(by: kept) / 2 ? other : kept
     }
 
     /// The room that holds most of a frame.
@@ -56,16 +60,13 @@ struct BoardPlacement {
 
     // MARK: - Spots
 
-    private func clearSpot(for size: CGSize) -> CGRect? {
+    private func clearSpot(for size: CGSize, in rooms: some Sequence<CGRect>) -> CGRect? {
         rooms.lazy.flatMap { Self.spots(for: size, in: $0) }.first { covered(by: $0) == 0 }
     }
 
-    /// The place of last resort is on the display with the pointer, where the user looks.
-    private func leastCovering(_ size: CGSize) -> CGRect? {
-        rooms.first.flatMap { room in
-            (Self.spots(for: size, in: room) + [CGRect(center: room, size: size).moved(inside: room)])
-                .min { covered(by: $0) < covered(by: $1) }
-        }
+    private func leastCovering(_ size: CGSize, in room: CGRect) -> CGRect {
+        let middle = CGRect(center: room, size: size).moved(inside: room)
+        return Self.spots(for: size, in: room).min { covered(by: $0) < covered(by: $1) } ?? middle
     }
 
     /// Along the edges, best first: the sides, then the corners, then the top and the bottom.
