@@ -57,7 +57,9 @@ extension AppState {
         switch request {
         case .showAll: return ([], "")
         case let .bringBack(name): return (ShelfSearch.best(for: name, in: shelf.entries), name)
-        case let .bringBackAnything(name): return (ShelfSearch.worded(name, in: shelf.entries), name)
+        case let .bringBackAnything(name):
+            let found = ShelfSearch.worded(name, in: shelf.entries)
+            return (found.isEmpty ? closedText(called: name) : found, name)
         case let .open(name): return (ShelfSearch.titled(name, in: shelf.entries), name)
         case let .bringBackLast(kind): return (lastBoard(kind: kind, in: shelf.entries), "")
         // "It" may be a window that was closed. Only a board that was closed, too, can be meant.
@@ -76,7 +78,8 @@ extension AppState {
         let board = entry.board
         guard board.hasContent else { return false }
         defer { drawings.look(at: entry.id) }
-        if drawings.open(board, id: entry.id, isPinned: entry.isPinned, lostLines: entry.lostLines) {
+        if drawings.open(board, id: entry.id, isPinned: entry.isPinned, lostLines: entry.lostLines, continues: entry.continues) {
+            openRest(of: entry)
             Announcer.announce("Opened the board \(entry.title)")
         } else if let open = drawings.boards.first(where: { $0.id == entry.id }) {
             pointOut(open)
@@ -110,6 +113,7 @@ extension AppState {
 
     /// Copies or saves a board from the shelf, laid out as it would open now.
     func export(_ entry: ShelfEntry, _ way: BoardExport.Way) async -> String? {
+        if way == .copy, entry.page != nil { return copyText(of: ContinuedText.sheets(of: entry, among: shelf.entries)) }
         if let open = drawings.boards.first(where: { $0.id == entry.id }) { return await export(open, way) }
         let room = BoardRoom(on: drawings.room)
         let board = await Task.detached(priority: .userInitiated) {
@@ -126,7 +130,7 @@ extension AppState {
             let copy = copyLaTeX(of: [open])
             return copy.isWhole ? nil : copy.words
         }
-        if way == .copy, open.board.page != nil { return copyText(of: [open]) }
+        if way == .copy, open.board.page != nil { return copyText(of: ContinuedText.sheets(of: open, among: drawings.boards)) }
         let entry = shelf.entries.first { $0.id == open.id } ?? ShelfEntry(open)
         let sheet = BoardSheet(title: entry.title, date: entry.date, laidOut: open.laidOut, paper: open.paper)
         let folder = boardFolder

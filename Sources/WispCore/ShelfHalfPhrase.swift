@@ -17,6 +17,7 @@ extension ShelfPhrase {
         let rest = words.dropFirst(words.starts(with: ["re", "open"]) ? 2 : 1)
         // "Show me where Save is" could only be a name with "again" at its end, and no board is called that.
         let name = rest.filter { !around.contains($0) }
+        if bringing.contains(first), TextKind(name.joined(separator: " ")) != nil, entries.contains(where: { $0.kind == "text" }) { return true }
         return entries.contains { $0.index.mayBeNamed(name, isTitleOnly: opening.contains(first)) }
     }
 

@@ -91,8 +91,8 @@ final class ShelfRequestTests: ShelfTestCase {
 
     /// The words for kinds are in WispCore, which does not know the boards.
     func testEveryKindThatCanBeAskedForExists() {
-        // "Diagram" is said about any board.
-        let kinds = BoardKind.allCases.map(\.rawValue) + MathBoardKind.allCases.filter { $0 != .diagram }.map(\.rawValue)
+        // "Diagram" is said about any board, and "text" in every editor (`ShelfPhrase.TextKind`).
+        let kinds = BoardKind.allCases.map(\.rawValue) + MathBoardKind.allCases.filter { $0 != .diagram && $0 != .text }.map(\.rawValue)
         for kind in kinds {
             let word = kind == BoardKind.compare.rawValue ? "comparison" : kind
             XCTAssertEqual(ShelfPhrase("Bring back the \(word)"), .bringBackLast(kind: kind), kind)
