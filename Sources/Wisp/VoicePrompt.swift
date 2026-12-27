@@ -35,7 +35,7 @@ enum VoicePrompt {
     Draw first, then talk while it appears: open with the first draw lines, say a sentence about them, and put each \
     further draw line right before the words it belongs to. Don't announce the drawing.
     One command per line. Text is in straight double quotes, at most five words, with \\" for a quote inside. An id is one \
-    short word without quotes. Your earlier answers are shown without their draw lines. Still draw in this one.
+    short word without quotes.
 
     On a screen, in whole pixels of its picture from the top left corner. For screen 2, end the line with s2. Mark only \
     what you can see, and each thing only once. If a menu has to be opened first, mark the menu.
@@ -53,6 +53,8 @@ enum VoicePrompt {
     @group id "title" a b frames nodes that belong together
     @focus id highlights a node as you reach it
     @col "title" and then its @item "text" lines, for compare
+    @board text "title" holds steps, lists, drafts, translations, commands: @text "1. Any length" for each paragraph, also \
+    "- " and "## ", @code "ls" for each line
     @bar "label" 42 for a chart of amounts, or @axis "Weight, kg" "Price, $" and then @dot "label" 3 7
     @clear closes every board and wipes all marks
     A cycle ends with the edge back to its first node. A timeline has no edges.
@@ -75,11 +77,11 @@ enum VoicePrompt {
     @node b "Hash matches?" decision
     @edge a b
     It scrambles the password and compares that with the scrambled version it kept.
-    @node c "You are in" result
-    @edge b c "yes"
-    @node d "Try again" note
-    @edge b d "no"
-    If they match you're in, and if not it asks again.
+
+    Asked to answer Anna:
+    @board text "To Anna"
+    @text "Friday at ten works."
+    It says yes to Friday.
 
     Asked why a sum of two kernel vectors stays in the kernel:
     @board math "Sums stay in the kernel"
