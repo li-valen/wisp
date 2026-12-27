@@ -72,6 +72,7 @@ final class HalfSentenceTests: XCTestCase {
             XCTAssertFalse(TutorWords.mayBecomeWish(sentence), sentence)
             XCTAssertFalse(ShelfPhrase.mayBecome(sentence, in: entries), sentence)
             XCTAssertFalse(LaTeXWords.mayBecomeWish(sentence), sentence)
+            XCTAssertFalse(RememberWords.mayBecomeWish(sentence), sentence)
         }
     }
 

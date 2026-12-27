@@ -194,10 +194,16 @@ extension RememberedClause {
 
     /// The voice and the question before risky steps are settings of Wisp. Claude can change neither, so nobody may promise it.
     private static func isSetting(_ words: [String], after start: Start) -> Bool {
-        let voice: Set<String> = ["slower", "faster", "louder", "quieter", "slowly", "quickly", "loudly", "quietly", "voice", "volume", "sound", "sounds"]
         let asking: Set<String> = ["ask", "asking", "confirm", "confirming"], leave: Set<String> = ["before", "first", "permission", "again", "sending", "deleting"]
-        if start == .standing, !voice.isDisjoint(with: words) { return true }
-        return !asking.isDisjoint(with: words) && !leave.isDisjoint(with: words)
+        return !asking.isDisjoint(with: words) && !leave.isDisjoint(with: words) || (start == .standing && isAboutVoice(words))
+    }
+
+    private static func isAboutVoice(_ words: [String]) -> Bool {
+        let sound: Set<String> = [
+            "slower", "faster", "louder", "quieter", "slowly", "quickly", "loudly", "quietly", "quiet", "silent", "voice", "volume", "sound", "sounds", "loud", "aloud", "writing",
+        ]
+        let whole = [["talk", "to", "me"], ["speak", "to", "me"], ["don't", "talk"], ["don't", "speak"], ["stop", "talking"], ["stop", "speaking"]]
+        return !sound.isDisjoint(with: words) || whole.contains(words) || ["write", "speak", "say"].contains { words.starts(with: [$0, "your"]) }
     }
 
     /// With a capital letter, unless the first word has one of its own, like "iPhones".

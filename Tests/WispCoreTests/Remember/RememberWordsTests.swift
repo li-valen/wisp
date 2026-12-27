@@ -116,6 +116,7 @@ final class RememberWordsTests: XCTestCase {
         "Call me a cab", "Call me back", "Call me later", "Call me when you are done", "Call mom", "Call me", "I use Arc", "My name is Sam", "I prefer the left one",
         "I always get this error", "Always show the bookmarks bar", "Always", "Never mind", "Never give up", "Answer in French", "Answer this mail",
         "From now on", "From now on speak slower", "From now on don't ask before you send something", "Turn off the sound from now on",
+        "From now on write your answers", "Talk to me from now on", "From now on read your answers out loud", "From now on don't talk",
         "Forget the last question", "Forget about it and open Notes", "Forget that I asked", "Forget", "What do you know about eigenvalues", "What do you know about me and math",
         "I can't remember my password", "Write that I always use Arc", "How do I remember that?", "How do I forget that network?", "In Mail find the last message from Anna",
         "In Mail always show the sidebar", "Keep in mind", "Don't forget to save", "What did I ask you?",
@@ -139,6 +140,23 @@ final class RememberWordsTests: XCTestCase {
             "How do I forget that network?", "I can't remember my password", "Remember when we looked at this", "Don't forget to save", "What was that again",
         ] {
             XCTAssertFalse(RememberWords.asksForMemory(sentence), sentence)
+        }
+    }
+
+    /// No sentence is for two features.
+    func testWhatOtherFeaturesKnowIsNotTaken() {
+        for sentence in [
+            "Show my boards", "Bring back the last board", "Copy that as LaTeX", "Another hint", "Show me the answer", "Turn hints first off", "Just give me the answers",
+            "Play it again", "Again", "Do it for me", "Do step two", "Check my proof", "Next gap", "Stop", "Undo that", "Yes please",
+        ] {
+            XCTAssertNil(wish(sentence), sentence)
+        }
+        for sentence in ["Remember that I use Arc", "Call me Sam", "Forget that", "What do you know about me", "Show me what you know about me", "From now on answer in French"] {
+            XCTAssertNil(TutorWords.wish(in: sentence), sentence)
+            XCTAssertNil(ShelfPhrase(sentence), sentence)
+            XCTAssertNil(LaTeXWords.wish(in: sentence), sentence)
+            XCTAssertNil(ProofWords.request(in: sentence, isOpen: true), sentence)
+            XCTAssertNil(HandoverWords.scope(of: sentence, after: .offered), sentence)
         }
     }
 
