@@ -91,9 +91,14 @@ struct Simulation {
         let quiet = 120
         let clock = VirtualClock()
         let turn = ScriptedTurn(clock: clock)
-        turn.settlesAt = .milliseconds((changes ?? 0) + quiet)
+        let start = Duration.milliseconds(60)
+        turn.settlesAt = max(.milliseconds(quiet), start + .milliseconds(changes.map { $0 + quiet } ?? 0))
         let overlap = turn.overlap(isOn: isOn)
-        overlap.stepLanded()
+        // The app reports the step itself, and it lands a little later.
+        overlap.stepBegins()
+        turn.lastChange = .zero
+        await clock.run(until: start)
+        overlap.stepLanded(isLast: true)
         if let changes, changes <= replyEnds {
             await clock.run(until: .milliseconds(changes))
             turn.lastChange = .milliseconds(changes)

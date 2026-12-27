@@ -13,6 +13,8 @@ public final class ScriptedTurn {
     public var failure: Lost?
     /// When each look began.
     public private(set) var looks: [Moment] = []
+    /// The looks that were handed over, by number.
+    public private(set) var adopted: [Int] = []
     public private(set) var connections = 0
     private let clock: VirtualClock
 
@@ -30,6 +32,7 @@ public final class ScriptedTurn {
                 if let failure { throw failure }
                 return number
             },
+            adopt: { [self] in adopted += [$0] },
             openConnection: { [self] in connections += 1 }
         )
     }
