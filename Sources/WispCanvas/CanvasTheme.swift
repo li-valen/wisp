@@ -17,6 +17,8 @@ public struct CanvasTheme: Equatable, Sendable {
     public struct Marker: Equatable, Sendable {
         public let tint: InkColor
         public let ink: InkColor
+        /// For a hue that turns gray when its tint is laid thinly over the paper: a deeper one, laid on thicker.
+        var deepWash: InkColor?
     }
 
     public let paper: InkColor
@@ -49,6 +51,8 @@ public struct CanvasTheme: Equatable, Sendable {
 
     /// Colors for columns and groups, in the order they arrive.
     public func marker(_ index: Int) -> Marker { [sage, apricot, lilac, coral][index % 4] }
+    /// The marker behind a group, as it lies on the paper.
+    public func groupWash(_ index: Int) -> InkColor { marker(index).deepWash ?? marker(index).tint.opacity(washStrength) }
     public func columnMarker(_ index: Int) -> Marker { [coral, sage, lilac, apricot][index % 4] }
 
     public static func resolved(for scheme: ColorScheme) -> CanvasTheme { scheme == .dark ? dark : light }
@@ -83,13 +87,14 @@ public extension CanvasTheme {
         paper: brandPlum, paperShade: InkColor(0x221425), paperEdge: InkColor(0xFFF4E8, alpha: 0.16), card: InkColor(0x37243C),
         ink: brandCream, softInk: InkColor(0xCDB6C4), hairline: InkColor(0xFFF4E8, alpha: 0.34).over(brandPlum),
         accent: brandCoral, onTint: brandPlum,
-        coral: Marker(tint: brandCoral, ink: InkColor(0xFFA68F)), sage: Marker(tint: brandSage, ink: InkColor(0xA6D3B5)),
+        coral: Marker(tint: brandCoral, ink: InkColor(0xFFA68F)),
+        sage: Marker(tint: brandSage, ink: InkColor(0xA6D3B5), deepWash: InkColor(0x2F5644, alpha: 0.6)),
         lilac: Marker(tint: InkColor(0xBDA3E2), ink: InkColor(0xD5C2F2)), apricot: Marker(tint: InkColor(0xFFBE7D), ink: InkColor(0xFFCB95)),
-        washStrength: 0.17, isHighlightBroad: true, quietBarStrength: 0.27,
+        washStrength: 0.17, isHighlightBroad: true, quietBarStrength: 0.5,
         nodes: [
             .start: NodeInk(fill: brandCoral, outline: brandCream, text: brandPlum, weight: 1.9),
             .step: NodeInk(fill: InkColor(0x3E2A44), outline: brandCream, text: brandCream, weight: 1.7),
-            .decision: NodeInk(fill: InkColor(0x5E3D2C), outline: InkColor(0xFFC58A), text: brandCream, weight: 1.8),
+            .decision: NodeInk(fill: InkColor(0xFFBE7D), outline: brandCream, text: brandPlum, weight: 1.8),
             .data: NodeInk(fill: InkColor(0x4B3870), outline: InkColor(0xCDB7EA), text: brandCream, weight: 1.7),
             .result: NodeInk(fill: InkColor(0x2F5644), outline: InkColor(0xA6D3B5), text: brandCream, weight: 1.9),
             .note: NodeInk(fill: InkColor(0x45303A), outline: InkColor(0xCDB6C4), text: brandCream, weight: 1.1),

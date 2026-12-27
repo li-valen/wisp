@@ -55,7 +55,7 @@ struct BoardInk {
         let outline = InkStroke.loop(path.corners, pen: pen(1.2, wobble: 1.1, entry: 0.4, exit: 0.3), overshoot: 12, seed: inkSeed("g" + group.id))
         let title = group.title.map { InkElement.Part.label($0, .node(.note), scale: board.scale, color: marker.ink) }
         return InkElement(key: .group(group.id), frame: group.frame, parts: [
-            .fill(path, marker.tint.opacity(theme.washStrength)), .pen(outline, theme.paper.mixed(with: marker.ink, by: 0.7)),
+            .fill(path, theme.groupWash(index)), .pen(outline, theme.paper.mixed(with: marker.ink, by: 0.7)),
         ] + (title.map { [$0] } ?? []))
     }
 
