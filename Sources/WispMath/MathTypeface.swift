@@ -10,23 +10,30 @@ public struct MathTypeface: Hashable, Sendable {
     public nonisolated(unsafe) let font: NSFont
     /// From one baseline to the next where no math is tall.
     public let rowHeight: CGFloat
+    /// How much thicker than its font the math is drawn, in em, or nil for what suits the font.
+    private let boldness: CGFloat?
+    /// The size of the math, where 1 is that of the words.
+    private let mathScale: CGFloat
 
-    public init(font: CTFont, rowHeight: CGFloat? = nil) {
-        self.init(font as NSFont, rowHeight: rowHeight)
+    public init(font: CTFont, rowHeight: CGFloat? = nil, boldness: CGFloat? = nil, mathScale: CGFloat = 1) {
+        self.init(font as NSFont, rowHeight: rowHeight, boldness: boldness, mathScale: mathScale)
     }
 
-    private init(_ font: NSFont, rowHeight: CGFloat?) {
+    private init(_ font: NSFont, rowHeight: CGFloat?, boldness: CGFloat?, mathScale: CGFloat) {
         self.font = font
+        self.boldness = boldness
+        self.mathScale = mathScale
         self.rowHeight = rowHeight ?? ((font.ascender - font.descender) * 1.17).rounded(.up)
     }
 
     /// The size of the math. Small letters and capitals cannot both be as tall as those of the words, so it is halfway.
     var em: CGFloat {
-        (font.xHeight / (Self.mathHeights.x + weight) + font.capHeight / (Self.mathHeights.capital + weight)) / 2
+        mathScale * (font.xHeight / (Self.mathHeights.x + weight) + font.capHeight / (Self.mathHeights.capital + weight)) / 2
     }
 
     /// How much thicker than its font math is drawn next to these words, in em. Never thinner than they are.
     var weight: CGFloat {
+        if let boldness { return boldness }
         let traits = CTFontCopyTraits(font) as? [CFString: Any]
         let strength = traits?[kCTFontWeightTrait] as? CGFloat ?? 0
         return max(0, min(0.07, strength * 0.13))
