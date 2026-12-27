@@ -75,6 +75,9 @@ the panel:
 
 - **Ask:** hold Control+Option, wait for the ring around the ember to turn solid, speak, let go. The ring is dotted while
   the microphone starts, which can take a second with a Bluetooth headset. Wisp takes its pictures when you let go.
+- **Circle it:** while you hold the keys and talk, go around something with the pointer, without clicking. A coral line shows
+  that Wisp took it, and "this" then means that place. Going to and fro under a line of text, twice, marks that line. Up to three
+  places count in one question, also on Wisp's own boards. Holding the keys and moving the mouse otherwise means nothing.
 - **Other shortcuts:** many apps use Control+Option together with another key. Wisp drops the recording as soon as another
   key joins in, and asks nothing. A quick tap asks nothing either.
 - **Interrupt:** hold Control+Option again. Wisp stops talking and listens.
@@ -108,6 +111,7 @@ hears no question, it drops them and sends nothing.
 | What | Where it goes |
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
+| What you circle while you ask | To Anthropic with that question: where it is, and one sharp picture of each place with a little around it. On a board, the names of what you circled. Wisp follows the pointer only while you hold the keys, and forgets its way with the answer. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. If you ask about a board that is open, its text goes along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |

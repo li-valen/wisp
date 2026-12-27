@@ -91,7 +91,7 @@ private extension TrailScene {
     }
 }
 
-/// Everything of the trail on one display, as layers. A new frame only hands the tail's three shapes over.
+/// Everything of the trail on one display, as layers. A new moment only hands over the shapes of the tail.
 @MainActor
 final class TrailStage: NSView {
     private let display: CGRect
