@@ -140,7 +140,7 @@ struct PlaneLabels {
             let text = text(label)
             return Wish(id: id, text: text, tint: .line, shown: .always, places: places(along: direction, size: text.size))
         }
-        func factor(_ line: MatrixFacts.Eigenline) -> String { "\u{D7}$\(line.factor.row)$" }
+        func factor(_ line: MatrixFacts.Eigenline) -> String { "\u{D7}$\(line.factor.factor)$" }
         guard facts.rank == 1, let image = facts.image, let kernel = facts.kernel else {
             return facts.eigenlines.enumerated().map { wish("line\($0)", factor($1), $1.direction) }
         }
@@ -152,9 +152,10 @@ struct PlaneLabels {
 
     private func basisWishes(_ shown: LaidOutPlane.Shown) -> [Wish] {
         let map = shown == .after ? matrix.map : matrix_identity_double2x2
-        let ends = shown == .after ? [(matrix.a.row, matrix.c.row), (matrix.b.row, matrix.d.row)] : [("1", "0"), ("0", "1")]
+        let columns = [(matrix.a, matrix.c), (matrix.b, matrix.d)].map { PlaneValue.point(PlaneValue($0), PlaneValue($1)) }
+        let ends = shown == .after ? columns : ["(1, 0)", "(0, 1)"]
         return [(map.columns.0, SIMD2(1.0, -1), LaidOutPlane.Tint.first), (map.columns.1, [-1, 1], .second)].enumerated().map { index, arrow in
-            let text = text("$(\(ends[index].0), \(ends[index].1))$")
+            let text = text("$\(ends[index])$")
             let id = "basis\(index)" + (shown == .after ? "" : "-start")
             return Wish(id: id, text: text, tint: arrow.2, shown: shown, places: places(around: arrow.0, size: text.size, fallback: arrow.1))
         }
@@ -168,9 +169,9 @@ struct PlaneLabels {
     }
 
     private var imageWishes: [Wish] {
-        vectors.map { vector in
+        vectors.filter { $0.basisIndex == nil }.map { vector in
             let ends = matrix.image(of: vector)
-            let text = text("$(\(ends[0].row), \(ends[1].row))$")
+            let text = text("$\(PlaneValue.point(ends[0], ends[1]))$")
             let places = places(around: matrix.map * vector.point, size: text.size, fallback: [1, 1])
             return Wish(id: "image " + vector.id, text: text, tint: .ink, shown: .after, places: places)
         }
@@ -214,7 +215,6 @@ extension MatrixFacts {
     /// What became of the unit square.
     var area: String {
         guard rank == 2 else { return "flat, area $0$" }
-        let size = determinant.size
-        return "area $\(size.isRounded ? "\\approx " : "")\(size.row)$" + (determinant.value < 0 ? ", flipped" : "")
+        return "area $\(determinant.size.mark)$" + (determinant.value < 0 ? ", flipped" : "")
     }
 }

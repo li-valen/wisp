@@ -8,15 +8,30 @@ struct PlaneValue: Hashable, Sendable {
     let row: String
     /// True when digits were left out.
     let isRounded: Bool
+    /// True for a `row` such as "3 + 2\\sqrt{2}", which needs brackets behind a times sign.
+    let isSum: Bool
 
     /// What stands to the right of its name: "= 5", or "\approx 0.71" for one that is rounded.
     var claim: String { (isRounded ? #"\approx "# : "= ") + latex }
 
-    private init(value: Double, latex: String, row: String? = nil, isRounded: Bool = false) {
+    /// On the plane, where nothing stands to its left: "5", or "\approx 0.71".
+    var mark: String { (isRounded ? #"\approx "# : "") + row }
+
+    /// Behind a times sign.
+    var factor: String { isSum ? "(\(row))" : mark }
+
+    /// Two of them as a point of the plane, such as "(4, 7)".
+    static func point(_ x: PlaneValue, _ y: PlaneValue) -> String { (x.isRounded || y.isRounded ? #"\approx "# : "") + "(\(x.row), \(y.row))" }
+
+    /// An entry as it is written on the paper, where it may have fewer digits.
+    init(_ entry: PlaneNumber) { self.init(value: entry.value, latex: entry.latex, row: entry.row, isRounded: entry.isShortened) }
+
+    private init(value: Double, latex: String, row: String? = nil, isRounded: Bool = false, isSum: Bool = false) {
         self.value = value
         self.latex = latex
         self.row = row ?? latex
         self.isRounded = isRounded
+        self.isSum = isSum
     }
 
     /// `top / bottom`, where `bottom` is positive. With `isDecimal` it is not written as a fraction.
@@ -70,7 +85,7 @@ struct PlaneValue: Hashable, Sendable {
             return
         }
         let sum = "\(whole) \(sign.rawValue) \(root)"
-        self.init(value: value, latex: under == 1 ? sum : #"\frac{\#(sum)}{\#(under)}"#, row: under == 1 ? sum : "(\(sum))/\(under)")
+        self.init(value: value, latex: under == 1 ? sum : #"\frac{\#(sum)}{\#(under)}"#, row: under == 1 ? sum : "(\(sum))/\(under)", isSum: under == 1)
     }
 
     /// Two complex numbers as decimals, such as "0.6 \pm 0.8i".

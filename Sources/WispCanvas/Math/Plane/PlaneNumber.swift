@@ -73,6 +73,9 @@ public struct PlaneNumber: Hashable, Sendable {
         return Self.decimalText(Int((value * Double(power)).rounded()), power, places: Self.shownPlaces) ?? text
     }
 
+    /// Whether `row` leaves out digits.
+    var isShortened: Bool { row != text }
+
     private static let shownPlaces = 3
 
     /// All digits of a decimal that ends within so many places, or nil for any other.

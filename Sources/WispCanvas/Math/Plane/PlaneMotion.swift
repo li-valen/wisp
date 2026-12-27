@@ -3,9 +3,10 @@ import simd
 
 /// The way from "nothing done" to the whole map. A pure function of the matrix and of how much of the way is done.
 ///
-/// With real eigenvalues each point goes straight to its image. Points on an eigenline then stay on it all the way, which is
-/// what the picture is there to show. Without any, the plane turns and stretches at the same time, so that a rotation looks like
-/// one and nothing goes flat on the way.
+/// With an eigenline each point goes straight to its image. Points on the line then stay on it all the way, which is what the
+/// picture is there to show. Without any, the plane turns and stretches at the same time, so that a rotation looks like one and
+/// nothing goes flat on the way. Half a turn is one as well: every line stays, no single one is drawn, and going straight would
+/// squeeze the whole plane through the origin.
 public struct PlaneMotion: Sendable {
     private enum Way: Sendable {
         case straight(simd_double2x2)
@@ -19,10 +20,18 @@ public struct PlaneMotion: Sendable {
 
     public init(_ matrix: Matrix2) {
         let map = matrix.map
-        guard case .none = matrix.facts.eigen else { way = .straight(map); return }
+        guard Self.isTurn(matrix.facts.eigen) else { way = .straight(map); return }
         // The turn that is closest to the map. What it leaves over only stretches, along two directions at a right angle.
         let angle = atan2(map[0, 1] - map[1, 0], map[0, 0] + map[1, 1])
         way = .turning(by: angle, stretch: Self.turn(-angle) * map)
+    }
+
+    private static func isTurn(_ eigen: MatrixFacts.Eigen) -> Bool {
+        switch eigen {
+        case .none: true
+        case .lines: false
+        case let .every(factor): factor.value < 0
+        }
     }
 
     /// The map after a part of the way, from 0 to 1.

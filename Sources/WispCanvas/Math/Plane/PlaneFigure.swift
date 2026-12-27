@@ -11,6 +11,9 @@ public struct PlaneVector: Equatable, Sendable, Identifiable {
 
     /// What `@focus` calls it. Sending one again replaces it.
     public var id: String { label.isEmpty ? "\(x.text) \(y.text)" : label }
+
+    /// 0 or 1 when it is one of the two basis vectors, which every plane has. Its name then goes to the arrow that is there.
+    var basisIndex: Int? { (x.value, y.value) == (1, 0) ? 0 : (x.value, y.value) == (0, 1) ? 1 : nil }
 }
 
 /// What a board says about a plane: a matrix, and some vectors to follow. Immutable, like the board it is on.

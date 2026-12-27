@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// A stroke that the pen made once and that then only moves.
 ///
