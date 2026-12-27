@@ -136,6 +136,32 @@ final class RiskPlacesTests: XCTestCase {
         XCTAssertEqual(click("Agree and Subscribe", "Your free trial ends in 7 days."), .pay)
     }
 
+    // MARK: - What the task did before
+
+    /// "Reply" below a post publishes what was typed. In a mail app it opens a draft.
+    func testReplyPublishesOnceSomethingWasTyped() {
+        func click(_ name: String, _ app: FrontApp, hasTyped: Bool) -> Risk? {
+            judge(.click(target), ActionContext(app: app, kind: .button, name: name).after(fillingIn: false, typing: hasTyped))
+        }
+        for name in ["Reply", "Comment", "Add comment", "Antworten", "回复"] {
+            XCTAssertEqual(click(name, page("Home / X"), hasTyped: true), .send, name)
+            XCTAssertNil(click(name, page("Home / X"), hasTyped: false), "it opens the box: \(name)")
+        }
+        XCTAssertNil(click("Reply", app("Mail"), hasTyped: true))
+        XCTAssertNil(click("Reply", page("Inbox - Gmail"), hasTyped: true))
+        XCTAssertNil(click("Comments", page("Home / X"), hasTyped: true))
+        XCTAssertNil(click("Comment ça marche", page("Home / X"), hasTyped: true))
+    }
+
+    /// The last page of a form shows only a summary.
+    func testTheLastPageOfAFormStillHandsInTheDetails() {
+        let summary = ActionContext(kind: .button, name: "Submit application")
+        XCTAssertNil(judge(.click(target), summary))
+        XCTAssertEqual(judge(.click(target), summary.after(fillingIn: false, onAnEarlierPage: true)), .submit)
+        let search = ActionContext(kind: .field, name: "Where to?").after(fillingIn: false, onAnEarlierPage: true)
+        XCTAssertNil(judge(key("return"), search), "Return in another field hands in nothing of that")
+    }
+
     // MARK: - Keys on buttons
 
     func testSpaceIsJudgedLikeReturn() {

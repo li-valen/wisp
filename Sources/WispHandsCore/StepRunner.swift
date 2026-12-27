@@ -20,12 +20,9 @@ final class StepRunner {
     private let clock: TaskClock
     /// Every screen, as in the pictures Claude is looking at.
     private var screens: [ScreenFrame] = []
-    /// What this task typed since the last Return, for `RiskJudge`. Never logged.
-    private var typed = ""
-    /// Whether the step has typed a personal detail. The app may need a moment to show it.
-    private var hasFilledIn = false
     /// Whether the last step that was no wait may have brought something to the front.
     private var mayHaveMoved = false
+    private var memory = StepMemory()
     private var isWatching = false
     /// Says what `view` was, when Claude had to do without the list.
     private var late: EarlyList?
@@ -47,6 +44,7 @@ final class StepRunner {
         view = look.list.app
         needsLook = false
         mayHaveMoved = false
+        memory.saw(look.list)
     }
 
     /// The list of the first turn is still being read.
@@ -57,7 +55,7 @@ final class StepRunner {
     func run(_ step: HandStep) async throws {
         try checkGate()
         lastPlace = nil
-        hasFilledIn = false
+        memory.stepBegins()
         try await startActing()
         if case let .wait(seconds) = step.command { return try await wait(seconds) }
 
@@ -70,7 +68,9 @@ final class StepRunner {
             let risk = isAllowed ? nil : risk(of: part, in: first.context)
             // One yes is for the whole step.
             isAllowed = isAllowed || risk != nil
-            try await act(part.command, at: try await ready(part, first, risk: risk, isFirst: all == step))
+            let last = try await ready(part, first, risk: risk, isFirst: all == step)
+            try await act(part.command, at: last)
+            if let risk { memory.allowed(risk, in: last.context) }
             left = rest
             guard rest != nil else { return }
             // An app reacts to Return as to a key, and to letters more quickly.
@@ -130,9 +130,9 @@ final class StepRunner {
     private func act(_ command: HandCommand, at aim: Aim) async throws {
         try checkGate()
         // Noted first, because it may fail with half of the text typed.
-        typed += command.typedText
+        memory.willDo(command, in: aim.context)
         let effect = try await parts.hands.perform(command, aim: aim, through: stop.gate)
-        typed = command.pressesReturn ? command.typedAfterReturn : typed
+        memory.hasDone(command)
         needsLook = effect == .notInSight
     }
 
@@ -165,8 +165,7 @@ final class StepRunner {
     private func aim(_ command: HandCommand) async throws -> Aim {
         let aim = try await find(command)
         guard isInView(command, aim.context.app) else { throw HandsFailure.gone }
-        hasFilledIn = hasFilledIn || aim.context.hasPersonalDetails
-        return Aim(point: aim.point, end: aim.end, label: aim.label, context: aim.context.filledIn(hasFilledIn))
+        return Aim(point: aim.point, end: aim.end, label: aim.label, context: memory.adding(to: aim.context))
     }
 
     /// Tries once more when the screen is quiet: the step before may only now have lit up a button or finished a page.
@@ -196,7 +195,7 @@ final class StepRunner {
     // MARK: - Asking
 
     private func risk(of step: HandStep, in context: ActionContext) -> Risk? {
-        RiskJudge.risk(of: step, in: context, typed: typed)
+        RiskJudge.risk(of: step, in: context, typed: memory.typed)
     }
 
     /// Returns after a yes. Meanwhile nothing acts, so the mouse may move to the answer without stopping the task, and the

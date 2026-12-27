@@ -111,6 +111,8 @@ public struct ElementList: Equatable, Sendable {
     public let elements: [ScreenElement]
     /// Whether some were left out, for want of room or time.
     public let isCut: Bool
+    /// Whether a field for a personal detail was filled in, such as an email or home address.
+    public var hasPersonalDetails = false
     /// What the numbers in it stand for.
     private(set) var memory = ListMemory()
 

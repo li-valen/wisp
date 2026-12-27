@@ -36,14 +36,16 @@ struct ElementMemory<Node: AccessNode> {
         )
     }
 
-    mutating func notePersonalFields(in found: [FoundElement<Node>], app: String) {
+    /// Says whether one of them is filled in.
+    mutating func notePersonalFields(in found: [FoundElement<Node>], app: String) -> Bool {
         // The address bar of a browser is a filled-in field called "address", so with a page only the page counts.
         hasPage = found.contains(where: \.isInPage)
         let seen = found.filter {
             $0.facts.kind.isText && $0.facts.kind != .search && (!hasPage || $0.isInPage)
                 && PersonalField.isAsked(by: $0.facts.name, isInPage: $0.isInPage)
-        }.map(\.node)
-        note(personal: seen, app: app)
+        }
+        note(personal: seen.map(\.node), app: app)
+        return seen.contains { $0.facts.value != nil }
     }
 
     mutating func note(personal seen: [Node], app: String) {

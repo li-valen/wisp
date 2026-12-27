@@ -69,9 +69,11 @@ public struct ActionContext: Equatable, Sendable {
         kind == other.kind && name.filter { !$0.isNumber } == other.name.filter { !$0.isNumber }
     }
 
-    /// With the personal details that the same step has already typed. The app may not show them yet.
-    func filledIn(_ isFilledIn: Bool) -> ActionContext {
-        ActionContext(app: app, kind: kind, name: name, dialog: dialog, hasPersonalDetails: hasPersonalDetails || isFilledIn)
+    /// With what the task has done in the app before. The app may not show it yet, or not any more, as on the last page of a form.
+    func after(fillingIn hasFilledIn: Bool, onAnEarlierPage: Bool = false, typing hasTyped: Bool = false) -> ActionContext {
+        var next = self
+        (next.hasPersonalDetails, next.hadPersonalDetails, next.hasTyped) = (hasPersonalDetails || hasFilledIn, onAnEarlierPage, hasTyped)
+        return next
     }
 }
 

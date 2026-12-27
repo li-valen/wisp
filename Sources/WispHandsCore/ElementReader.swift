@@ -94,10 +94,12 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         }
         let kept = ElementWalk.listed(walk.found)
         var next = before
-        next.notePersonalFields(in: walk.found, app: app.bundleID)
+        let isFilledIn = next.notePersonalFields(in: walk.found, app: app.bundleID)
         let beside = try textsBeside(kept, looks)
         let elements = kept.map { next.number($0, beside: beside[$0.node], in: app) }
-        return ElementList(app: app, elements: elements, isCut: walk.isCut || kept.count < walk.found.count).remembering(next)
+        var list = ElementList(app: app, elements: elements, isCut: walk.isCut || kept.count < walk.found.count)
+        list.hasPersonalDetails = isFilledIn
+        return list.remembering(next)
     }
 
     /// What stands beside the controls that have a namesake in the list. Rows and cells are what stands there themselves.

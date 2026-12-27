@@ -76,6 +76,23 @@ extension HandCommand {
         }
     }
 
+    /// Whether it can put something on the line of a terminal that Wisp does not know: an earlier command, a paste, or what Tab adds.
+    var fillsInUnknown: Bool {
+        switch self {
+        case let .type(text, _): return text.contains("\t")
+        case let .menu(titles): return PasteItem.isPaste(title: titles.last ?? "", letter: nil)
+        case let .key(chord, _):
+            switch chord.key {
+            case .named(.up), .named(.down), .named(.tab): return true
+            // Control+C and Control+U leave nothing there.
+            case let .character(letter):
+                return chord.modifiers == .command && letter == "v" || chord.modifiers == .control && !"cu".contains(letter)
+            default: return false
+            }
+        default: return false
+        }
+    }
+
     /// What is left standing behind the last Return of this step.
     var typedAfterReturn: String {
         typedText.lastIndex(where: \.isNewline).map { String(typedText[typedText.index(after: $0)...]) } ?? ""
