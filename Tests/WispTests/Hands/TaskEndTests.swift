@@ -35,6 +35,26 @@ final class TaskEndTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// "Also add" and the keys are up too early, so it is said again at once. The first try never got an answer, and must not use up the note.
+    func testTheNoteIsToldAgainIfNothingCameOfTheQuestion() async throws {
+        answer("Sure.\n@do open \"Notes\"\n@do key a\n", "Which one?", "The blue one.")
+        let hands = NotedHands()
+        hands.slows = { if case .key = $0 { .seconds(30) } else { .zero } }
+        let app = try app(hands)
+        app.ask("Open Notes and write a list with milk and eggs")
+        try await eventually("it types") { hands.performed.count == 2 }
+        app.cancel()
+        let note = try XCTUnwrap(app.hands.log.note)
+        app.hands.log.begin()
+        XCTAssertEqual(app.hands.log.note, note, "nobody has answered yet")
+        try await ask(app, "Also add bread")
+        XCTAssertTrue(try sent(1).prompt.contains("It was not finished: they stopped it."))
+        XCTAssertNil(app.hands.log.note, "that was answered")
+        try await ask(app, "Which one is new?")
+        XCTAssertFalse(try sent(2).prompt.contains("not finished"))
+        await app.shutdown()
+    }
+
     func testANoIsTold() async throws {
         answer(Self.answerToSend, "No, it did not.")
         let app = try app(NotedHands())

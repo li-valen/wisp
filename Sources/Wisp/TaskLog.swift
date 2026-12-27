@@ -8,12 +8,16 @@ final class TaskLog {
     /// What the person was asked last.
     private(set) var lastQuestion: RiskQuestion?
 
-    /// What Claude has to know about the task before. Looking it up changes nothing: the question may never go out.
-    var note: String? { trace.note }
+    /// What went out with the last question, until that was answered.
+    private var told: String?
 
-    /// A question goes to Claude. What came before was told with it.
-    func begin() { trace = TaskTrace() }
-    func forget() { trace = TaskTrace() }
+    /// What Claude has to know about the task before. Looking it up changes nothing: the question may never go out.
+    var note: String? { trace.note ?? told }
+
+    /// A question goes to Claude. What came before is told with it. If nothing comes of that, as when they say it again at once, the next
+    /// question tells it again.
+    func begin() { (told, trace) = (note, TaskTrace()) }
+    func forget() { (told, trace) = (nil, TaskTrace()) }
 
     func note(_ news: HandsNews) {
         switch news {
@@ -25,7 +29,10 @@ final class TaskLog {
     func answered(_ question: RiskQuestion, isYes: Bool) { trace = trace.answering(question, isYes: isYes) }
     func asked(_ question: RiskQuestion) { lastQuestion = question }
     func failed(_ failure: HandsFailure) { trace = trace.failing(failure) }
-    func end(_ end: TaskTrace.End) { trace = trace.ended(end) }
+    func end(_ end: TaskTrace.End) {
+        trace = trace.ended(end)
+        if end == .finished { told = nil }
+    }
 
     // MARK: - What Wisp says
 
