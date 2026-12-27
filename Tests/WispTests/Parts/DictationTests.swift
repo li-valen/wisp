@@ -19,9 +19,9 @@ final class DictationTests: XCTestCase {
 
     func testAfterAPauseTheSettledTextIsEnough() async throws {
         let ears = ScriptedEars(SpokenScript(voiceEnds: .milliseconds(300), finalLag: .seconds(5)))
-        let (text, wait) = try await listen(ears, hold: .milliseconds(1100))
+        let (text, wait) = try await listen(ears, hold: .milliseconds(1700))
         XCTAssertEqual(text, Self.words)
-        XCTAssertLessThan(wait, .milliseconds(100))
+        XCTAssertLessThan(wait, .milliseconds(250))
         XCTAssertNotNil(ears.microphones.first?.stoppedAt)
     }
 
@@ -41,8 +41,51 @@ final class DictationTests: XCTestCase {
             let (text, _) = try await listen(ears, hold: hold)
             XCTAssertTrue(text.hasPrefix(Self.words), text)
             let closed = try XCTUnwrap(ears.microphones.first?.stoppedAt)
-            XCTAssertGreaterThanOrEqual(started.duration(to: closed), hold + .milliseconds(150), "The microphone closed too soon")
+            XCTAssertGreaterThanOrEqual(started.duration(to: closed), hold + .milliseconds(100), "The microphone closed too soon")
         }
+    }
+
+    /// Text of the earlier words comes in after the last word was said, which must not pass for the text of that word.
+    func testASlowRecognizerDoesNotCostTheLastWord() async throws {
+        let words = [SpokenScript.Word("Where", 0...200), .init("is", 200...350), .init("the", 350...500), .init("presentation", 500...1100)]
+        for hold in [1100, 1400] {
+            let script = SpokenScript(wordLag: .milliseconds(950), finalLag: .milliseconds(1300), timedWords: words)
+            let (text, _) = try await listen(ScriptedEars(script), hold: .milliseconds(hold))
+            XCTAssertTrue(text.hasPrefix("Where is the presentation"), "\(text), held \(hold) ms")
+        }
+    }
+
+    /// Over the network the text can take any time, so only the final text counts.
+    func testTextFromApplesServersIsNotCutOff() async throws {
+        let words = [SpokenScript.Word("Where", 0...200), .init("is", 200...350), .init("the", 350...500), .init("presentation", 500...900)]
+        let script = SpokenScript(
+            wordLag: .milliseconds(1500), finalLag: .milliseconds(1550), isOnDevice: false, timedWords: words
+        )
+        let (text, _) = try await listen(ScriptedEars(script), hold: .milliseconds(900))
+        XCTAssertEqual(text, "Where is the presentation?")
+    }
+
+    /// A short last word after a pause, still on its way from a wireless microphone when the keys go up.
+    func testAWordFromALateMicrophoneIsNotLost() async throws {
+        let words = [SpokenScript.Word("Where", 0...200), .init("is", 200...350), .init("the", 350...500), .init("Dock", 950...1170)]
+        for delay in [20, 150, 350] {
+            let ears = ScriptedEars(SpokenScript(timedWords: words, microphoneDelay: .milliseconds(delay)))
+            let (text, wait) = try await listen(ears, hold: .milliseconds(1170))
+            XCTAssertEqual(text, "Where is the Dock?", "\(delay) ms late")
+            XCTAssertLessThan(wait, .milliseconds(1200), "\(delay) ms late")
+        }
+    }
+
+    func testAMicrophoneThatFallsSilentForGoodIsNotWaitedForLong() async throws {
+        let ears = ScriptedEars(SpokenScript(microphoneDelay: .milliseconds(1500)))
+        let started = ContinuousClock.now
+        do {
+            _ = try await listen(ears, hold: .milliseconds(400))
+            XCTFail("No sound had arrived")
+        } catch {
+            XCTAssertEqual(error as? DictationError, .microphoneStarting)
+        }
+        XCTAssertLessThan(started.duration(to: .now), .milliseconds(400 + 900))
     }
 
     /// The last word is said just after the keys go up, once the text of the earlier words is there, and its own text takes
@@ -52,11 +95,11 @@ final class DictationTests: XCTestCase {
         let dictation = Dictation(ears: ears)
         try dictation.start()
         try await Task.sleep(for: .milliseconds(400))
-        ears.onLevel?(0.7)
+        ears.say()
         let answer = Task { try await dictation.finish() }
         try await Task.sleep(for: .milliseconds(10))
         ears.onHeard?(Heard(text: "Where is the red"))
-        ears.onLevel?(0.7)
+        ears.say()
         try await Task.sleep(for: .milliseconds(950))
         ears.onHeard?(Heard(text: "Where is the red button"))
         let text = try await answer.value
@@ -86,16 +129,50 @@ final class DictationTests: XCTestCase {
         XCTAssertEqual(text, "")
     }
 
-    func testCancellingEndsTheWait() async throws {
+    func testCancellingTheTaskEndsTheWait() async throws {
         let ears = ScriptedEars(SpokenScript(voiceEnds: .milliseconds(300), wordLag: .seconds(9), finalLag: .seconds(9)))
         let dictation = Dictation(ears: ears)
         try dictation.start()
         try await Task.sleep(for: .milliseconds(300))
         let waiting = Task { try await dictation.finish() }
         try await Task.sleep(for: .milliseconds(20))
-        dictation.cancel()
+        waiting.cancel()
         let result = await waiting.result
         XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError) }
+        XCTAssertNotNil(ears.microphones.first?.stoppedAt)
+    }
+
+    func testListeningAgainDoesNotTouchTheQuestionBefore() async throws {
+        let ears = ScriptedEars()
+        let dictation = Dictation(ears: ears)
+        try dictation.start()
+        try await Task.sleep(for: .milliseconds(500))
+        let first = Task { try await dictation.finish() }
+        try await Task.sleep(for: .milliseconds(100))
+        try dictation.start()
+        try await Task.sleep(for: .milliseconds(60))
+        dictation.cancel()
+        let text = try await first.value
+        XCTAssertEqual(text, Self.words + "?")
+        XCTAssertEqual(ears.microphones.count, 2)
+        XCTAssertTrue(ears.microphones.allSatisfy { $0.stoppedAt != nil })
+    }
+
+    // MARK: When sound was made
+
+    func testSoundIsDatedByWhenItWasMadeAndNotByWhenItArrived() throws {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4800))
+        buffer.frameLength = 4800
+        func age(startedAgo: TimeInterval, latency: TimeInterval) -> Double {
+            let time = AVAudioTime(hostTime: mach_absolute_time() - AVAudioTime.hostTime(forSeconds: startedAgo))
+            return MicrophoneFeed.end(of: buffer, at: time, latency: latency).duration(to: .now) / .seconds(1)
+        }
+        XCTAssertEqual(age(startedAgo: 0.25, latency: 0), 0.15, accuracy: 0.02)
+        XCTAssertEqual(age(startedAgo: 0.25, latency: 0.125), 0.275, accuracy: 0.02)
+        XCTAssertEqual(age(startedAgo: 0, latency: 0), 0, accuracy: 0.02, "Never in the future")
+        let undated = MicrophoneFeed.end(of: buffer, at: AVAudioTime(sampleTime: 0, atRate: 48_000), latency: 0.125)
+        XCTAssertEqual(undated.duration(to: .now) / .seconds(1), 0.125, accuracy: 0.02)
     }
 }
 
@@ -103,7 +180,9 @@ final class DictationTests: XCTestCase {
 @MainActor
 private final class HandFedEars: Ears {
     private(set) var onHeard: (@MainActor (Heard) -> Void)?
-    private(set) var onLevel: MicrophoneFeed.LevelHandler?
+    private var onSound: MicrophoneFeed.SoundHandler?
+
+    func say() { onSound?(.init(level: 0.7, until: .now)) }
 
     func check() {}
 
@@ -114,9 +193,9 @@ private final class HandFedEars: Ears {
 
     func microphone(
         format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
-        onLevel: @escaping MicrophoneFeed.LevelHandler, onLive: @escaping MicrophoneFeed.LiveHandler
+        onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) -> any Microphone {
-        self.onLevel = onLevel
+        self.onSound = onSound
         return Silence()
     }
 }
@@ -124,6 +203,7 @@ private final class HandFedEars: Ears {
 /// Never says anything by itself.
 private final class Silence: Recognition, Microphone {
     let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
+    let isOnDevice = true
     func append(_ buffer: AVAudioPCMBuffer) {}
     func endAudio() {}
     func cancel() {}

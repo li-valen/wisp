@@ -41,7 +41,7 @@ private final class DictationSession {
     private static let maximumTasks = 30
 
     private let ears: any Ears
-    private let onLevel: MicrophoneFeed.LevelHandler
+    private let onLevel: @MainActor (Double) -> Void
     private let onLive: MicrophoneFeed.LiveHandler
     private let startedAt = ContinuousClock.now
     /// Read by the audio thread for every buffer.
@@ -53,27 +53,31 @@ private final class DictationSession {
     private var recognitionError: DictationError?
     private var transcript = Transcript()
     private var speechEnd = SpeechEnd()
-    private var isFinishing = false
+    /// Set once the keys are up.
+    private var releasedAt: ContinuousClock.Instant?
+    private var isMicrophoneClosing = false
+    private var isOnDevice = false
     /// Waits for the text to settle.
     private var settling: Task<Void, Never>?
     private var outcome: Result<String, Error>?
     private var waiters: [CheckedContinuation<String, Error>] = []
 
     init(
-        ears: any Ears, onLevel: @escaping MicrophoneFeed.LevelHandler, onLive: @escaping MicrophoneFeed.LiveHandler
+        ears: any Ears, onLevel: @escaping @MainActor (Double) -> Void, onLive: @escaping MicrophoneFeed.LiveHandler
     ) {
         self.ears = ears
         self.onLevel = onLevel
         self.onLive = onLive
     }
 
+    private var isFinishing: Bool { releasedAt != nil }
     private var isListening: Bool { !isFinishing && outcome == nil }
 
     func begin() throws {
         let feed = ears.microphone(
             format: try recognize().format,
             onAudio: { [recognition] buffer in recognition.withLockUnchecked { $0?.append(buffer) } },
-            onLevel: { [weak self] in self?.hear($0) },
+            onSound: { [weak self] in self?.hear($0) },
             onLive: { [weak self] isLive in
                 if let self, self.isListening { self.onLive(isLive) }
             })
@@ -106,15 +110,17 @@ private final class DictationSession {
         waiters = []
     }
 
-    private func hear(_ level: Double) {
-        speechEnd = speechEnd.hearing(level, at: .now)
-        if isListening { onLevel(level) }
+    private func hear(_ sound: SpeechEnd.Sound) {
+        guard outcome == nil else { return }
+        speechEnd = speechEnd.hearing(sound, at: .now)
+        if isFinishing { closeMicrophoneOnceHeard() } else { onLevel(sound.level) }
     }
 
     private func recognize() throws -> any Recognition {
         taskNumber += 1
         hasTaskEnded = false
         let next = try ears.recognize { [weak self, taskNumber] in self?.receive($0, from: taskNumber) }
+        isOnDevice = next.isOnDevice
         recognition.withLockUnchecked { $0 = next }
         return next
     }
@@ -142,22 +148,29 @@ private final class DictationSession {
     }
 
     private func wrapUp() {
-        isFinishing = true
+        releasedAt = .now
         guard startedAt.duration(to: .now) >= Self.shortestHold else { return end(.success("")) }
-        after(speechEnd.tail(afterRelease: .now)) { session in
-            session.microphone?.stop { [weak session] in session?.microphoneClosed($0) }
-        }
+        closeMicrophoneOnceHeard()
+        after(SpeechEnd.longestWait) { $0.closeMicrophone() }
         after(Self.deadline) { session in
             let heard = session.transcript.text
             // No report yet means that the microphone is still starting.
             let reason: DictationError = session.microphoneReport == nil ? .microphoneStarting : .timedOut
             session.end(heard.isEmpty ? .failure(reason) : .success(heard))
         }
-        endOnceSettled()
+    }
+
+    private func closeMicrophoneOnceHeard() {
+        if let releasedAt, speechEnd.hasHeard(release: releasedAt) { closeMicrophone() }
+    }
+
+    private func closeMicrophone() {
+        guard !isMicrophoneClosing else { return }
+        isMicrophoneClosing = true
+        microphone?.stop { [weak self] in self?.microphoneClosed($0) }
     }
 
     private func after(_ wait: Duration, _ work: @escaping @MainActor (DictationSession) -> Void) {
-        guard wait > .zero else { return work(self) }
         Task { [weak self] in
             // Nobody cancels this task. A session that has ended by then ignores what the work does.
             try? await Task.sleep(for: wait)
@@ -165,8 +178,10 @@ private final class DictationSession {
         }
     }
 
-    /// Ends without waiting for the recognizer's final text, as soon as nothing more can be on its way.
+    /// Ends without waiting for the recognizer's final text, as soon as nothing more should be on its way. When the text
+    /// takes a detour over the network, only the final text or the deadline can tell.
     private func endOnceSettled() {
+        guard isOnDevice, microphoneReport != nil else { return }
         settling?.cancel()
         settling = Task { [weak self] in
             // Sound that comes in meanwhile can move the time back, so it is looked up again after each sleep.
@@ -182,6 +197,7 @@ private final class DictationSession {
         microphoneReport = report
         if !report.hasAudio { return end(.failure(report.error ?? .microphoneStarting)) }
         recognition.withLockUnchecked { $0?.endAudio() }
+        endOnceSettled()
         endIfComplete()
     }
 
@@ -195,9 +211,8 @@ private final class DictationSession {
 /// Listens while the hotkey is held and returns what was said.
 ///
 /// `finish()` returns as soon as the recognizer is done, or once its text has settled: see `SpeechEnd`. It returns "" when
-/// nothing was said, including after a quick tap. It throws `.microphoneStarting` when the keys
-/// were let go before any sound arrived, and `CancellationError` if
-/// `cancel()` or another `start()` replaces it while it waits.
+/// nothing was said, including after a quick tap. It throws `.microphoneStarting` when the keys were let go before any sound
+/// arrived. From then on only cancelling the task that waits for it ends it, so listening can start again meanwhile.
 @MainActor
 final class Dictation: ObservableObject {
     private static let decay = 0.6
@@ -207,6 +222,7 @@ final class Dictation: ObservableObject {
     @Published private(set) var isReady = false
 
     private let ears: any Ears
+    /// The one that is listening. One that only waits for its text belongs to the call of `finish()`.
     private var session: DictationSession?
 
     init(ears: any Ears = SystemEars()) {
@@ -222,21 +238,25 @@ final class Dictation: ObservableObject {
             ears: ears,
             onLevel: { [weak self] loudness in
                 guard let self else { return }
-                // Rises at once and falls gently, but a microphone that is gone or muted reads as silence.
+                // Rises at once and falls gently, but a microphone that is muted reads as silence.
                 self.level = loudness > 0 ? max(loudness, self.level * Self.decay) : 0
             },
-            onLive: { [weak self] isLive in self?.isReady = isLive })
+            onLive: { [weak self] isLive in
+                self?.isReady = isLive
+                if !isLive { self?.level = 0 }
+            })
         try started.begin()
         session = started
     }
 
     func finish() async throws -> String {
         guard let finishing = session else { return "" }
+        session = nil
         resetMeter()
-        defer { if session === finishing { session = nil } }
         return try await finishing.finish()
     }
 
+    /// Stops listening and throws away what was heard since `start()`.
     func cancel() {
         session?.end(.failure(CancellationError()))
         session = nil

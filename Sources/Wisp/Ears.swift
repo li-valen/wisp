@@ -11,7 +11,7 @@ protocol Ears {
     func recognize(_ onHeard: @escaping @MainActor (Heard) -> Void) throws -> any Recognition
     func microphone(
         format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
-        onLevel: @escaping MicrophoneFeed.LevelHandler, onLive: @escaping MicrophoneFeed.LiveHandler
+        onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) -> any Microphone
 }
 
@@ -26,6 +26,8 @@ struct Heard {
 
 protocol Recognition: Sendable {
     var format: AVAudioFormat { get }
+    /// If not, the sound goes to Apple first, and how long its text takes depends on the network.
+    var isOnDevice: Bool { get }
     func append(_ buffer: AVAudioPCMBuffer)
     /// No more sound will come. The recognizer answers with its final text.
     func endAudio()
@@ -52,7 +54,7 @@ final class SystemEars: Ears {
             throw DictationError.microphoneNotAllowed
         }
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else { throw DictationError.speechNotAllowed }
-        guard MicrophoneFeed.defaultDevice != nil else { throw DictationError.noMicrophone }
+        guard InputDevice.current != nil else { throw DictationError.noMicrophone }
         recognizer = recognizer ?? Self.makeRecognizer()
         guard let recognizer, recognizer.supportsOnDeviceRecognition || recognizer.isAvailable else {
             throw DictationError.recognizerUnavailable
@@ -66,9 +68,9 @@ final class SystemEars: Ears {
 
     func microphone(
         format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
-        onLevel: @escaping MicrophoneFeed.LevelHandler, onLive: @escaping MicrophoneFeed.LiveHandler
+        onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) -> any Microphone {
-        MicrophoneFeed(format: format, onAudio: onAudio, onLevel: onLevel, onLive: onLive)
+        MicrophoneFeed(format: format, onAudio: onAudio, onSound: onSound, onLive: onLive)
     }
 
     /// Takes the first of the user's languages that macOS can recognize, on this Mac if possible. A recognizer for
@@ -106,6 +108,8 @@ private final class AppleRecognition: Recognition, @unchecked Sendable {
     }
 
     var format: AVAudioFormat { request.nativeAudioFormat }
+
+    var isOnDevice: Bool { request.requiresOnDeviceRecognition }
 
     func append(_ buffer: AVAudioPCMBuffer) { request.append(buffer) }
 

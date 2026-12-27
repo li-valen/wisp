@@ -9,7 +9,7 @@ import os
 /// Rebuilds the engine when the input device changes, and finds the input that carries the voice.
 final class MicrophoneFeed: @unchecked Sendable {
     typealias AudioHandler = @Sendable (AVAudioPCMBuffer) -> Void
-    typealias LevelHandler = @MainActor (Double) -> Void
+    typealias SoundHandler = @MainActor (SpeechEnd.Sound) -> Void
     typealias LiveHandler = @MainActor (Bool) -> Void
 
     struct Report: Equatable {
@@ -26,7 +26,7 @@ final class MicrophoneFeed: @unchecked Sendable {
 
     private let format: AVAudioFormat
     private let onAudio: AudioHandler
-    private let onLevel: LevelHandler
+    private let onSound: SoundHandler
     private let onLive: LiveHandler
     private let report = OSAllocatedUnfairLock(initialState: Report())
     private let queue = DispatchQueue(label: "com.valen.wisp.microphone", qos: .userInitiated)
@@ -38,26 +38,16 @@ final class MicrophoneFeed: @unchecked Sendable {
     private var failures = 0
     private var isStopped: Bool { report.withLock { $0.isStopped } }
 
-    /// `onLive` tells when sound starts to arrive and when it stops, because an engine can take a second to start.
+    /// `onSound` describes each piece of sound after `onAudio` got it. `onLive` tells when sound starts to arrive and when it
+    /// stops, because an engine can take a second to start.
     init(
-        format: AVAudioFormat, onAudio: @escaping AudioHandler, onLevel: @escaping LevelHandler,
+        format: AVAudioFormat, onAudio: @escaping AudioHandler, onSound: @escaping SoundHandler,
         onLive: @escaping LiveHandler
     ) {
         self.format = format
         self.onAudio = onAudio
-        self.onLevel = onLevel
+        self.onSound = onSound
         self.onLive = onLive
-    }
-
-    /// The system's current input device. Reading it needs no permission.
-    static var defaultDevice: AudioDeviceID? {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain)
-        var device = AudioDeviceID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        let status = AudioObjectGetPropertyData(.init(kAudioObjectSystemObject), &address, 0, nil, &size, &device)
-        return status == noErr && device != kAudioObjectUnknown ? device : nil
     }
 
     /// The root mean square of every channel, or nothing for a buffer without sound.
@@ -72,6 +62,15 @@ final class MicrophoneFeed: @unchecked Sendable {
     static func meterLevel(of loudness: Float) -> Double {
         let decibels = 20 * log10(Double(loudness))  // minus infinity for silence, which ends up as 0
         return min(max((decibels - quiet) / (loud - quiet), 0), 1)
+    }
+
+    /// When the last sound in a buffer was made. `time` is when the device had its first frame, and `latency` is how much
+    /// older the sound was by then. Without a time it arrived just now.
+    static func end(of buffer: AVAudioPCMBuffer, at time: AVAudioTime, latency: TimeInterval) -> ContinuousClock.Instant {
+        guard time.isHostTimeValid else { return .now - .seconds(latency) }
+        let now = AVAudioTime.seconds(forHostTime: mach_absolute_time())
+        let end = AVAudioTime.seconds(forHostTime: time.hostTime) + Double(buffer.frameLength) / buffer.format.sampleRate
+        return .now - .seconds(max(now - end, 0) + latency)
     }
 
     func start() {
@@ -105,21 +104,22 @@ final class MicrophoneFeed: @unchecked Sendable {
     }
 
     private func startEngine() throws {
-        device = Self.defaultDevice
+        device = InputDevice.current
         let engine = AVAudioEngine()
         let input = engine.inputNode
         // Without a usable input, installing a tap raises an exception that Swift cannot catch.
         let formats = [input.inputFormat(forBus: 0), input.outputFormat(forBus: 0)]
-        guard device != nil, formats.allSatisfy({ $0.sampleRate > 0 && $0.channelCount > 0 }) else {
+        guard let device, formats.allSatisfy({ $0.sampleRate > 0 && $0.channelCount > 0 }) else {
             throw DictationError.noMicrophone
         }
+        let latency = Double(InputDevice.latency(of: device)) / formats[0].sampleRate
         self.engine = engine
         changes = NotificationCenter.default.publisher(for: .AVAudioEngineConfigurationChange, object: engine)
             .sink { [weak self] _ in self?.rebuildSoon() }
 
         var converter: AVAudioConverter?
-        input.installTap(onBus: 0, bufferSize: Self.tapFrames, format: nil) { [weak self] buffer, _ in
-            self?.receive(buffer, converter: &converter)
+        input.installTap(onBus: 0, bufferSize: Self.tapFrames, format: nil) { [weak self] buffer, time in
+            self?.receive(buffer, until: Self.end(of: buffer, at: time, latency: latency), converter: &converter)
         }
         engine.prepare()
         guard !isStopped else { return }  // released already, so do not light the microphone indicator
@@ -133,10 +133,7 @@ final class MicrophoneFeed: @unchecked Sendable {
         engine.inputNode.removeTap(onBus: 0)
         self.engine = nil
         report.withLock { $0.isLive = false }
-        DispatchQueue.main.async {
-            self.onLevel(0)
-            self.onLive(false)
-        }
+        DispatchQueue.main.async { self.onLive(false) }
     }
 
     /// The notification arrives on the engine's own queue, where tearing the engine down would deadlock. Waiting a
@@ -144,11 +141,11 @@ final class MicrophoneFeed: @unchecked Sendable {
     private func rebuildSoon() {
         queue.asyncAfter(deadline: .now() + Self.settleDelay) { [weak self] in
             guard let self, let engine = self.engine else { return }
-            if !engine.isRunning || self.device != Self.defaultDevice { self.open() }
+            if !engine.isRunning || self.device != InputDevice.current { self.open() }
         }
     }
 
-    private func receive(_ buffer: AVAudioPCMBuffer, converter: inout AVAudioConverter?) {
+    private func receive(_ buffer: AVAudioPCMBuffer, until end: ContinuousClock.Instant, converter: inout AVAudioConverter?) {
         guard !isStopped else { return }
         do {
             let levels = Self.channelLevels(of: buffer)
@@ -157,10 +154,10 @@ final class MicrophoneFeed: @unchecked Sendable {
                 defer { (report.isLive, report.hasAudio) = (true, true) }
                 return !report.isLive
             }
-            let level = Self.meterLevel(of: levels.max() ?? 0)
+            let sound = SpeechEnd.Sound(level: Self.meterLevel(of: levels.max() ?? 0), until: end)
             DispatchQueue.main.async {
                 if isFirst { self.onLive(true) }
-                self.onLevel(level)
+                self.onSound(sound)
             }
         } catch {
             note(error)
