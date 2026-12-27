@@ -209,8 +209,9 @@ final class DrawnQuestionTests: PlanTestCase {
 
     func testTwoQuickTapsOpenThePanelAndAskNothing() async throws {
         let app = try app()
-        var opened = 0
+        var (opened, holds) = (0, 0)
         app.onDoublePress = { opened += 1 }
+        app.onHold = { holds += 1 }
         for (gap, expected) in [(60, 1), (700, 1), (60, 2)] {
             app.beginListening()
             try await Task.sleep(for: .milliseconds(50))
@@ -227,6 +228,11 @@ final class DrawnQuestionTests: PlanTestCase {
         }
         XCTAssertEqual(app.phase, .idle)
         XCTAssertEqual(StubAPI.questions.count, 0)
+        XCTAssertEqual(holds, 0, "so the panel stays open, and what is being typed in it stays there")
+        app.beginListening()
+        try await eventually("the keys were held") { holds > 0 }
+        XCTAssertEqual(app.phase, .listening)
+        app.cancel()
         await app.shutdown()
     }
 }

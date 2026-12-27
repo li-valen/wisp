@@ -17,6 +17,28 @@ enum SetupStep: Equatable {
     }
 }
 
+/// The status line while nothing is going on. It never says that all is set while a coral button waits for a click.
+enum IdleMessage {
+    @MainActor
+    static func text(permissions: Permissions, shortcut: HotkeyGate.Status, connection: ConnectionState) -> String {
+        guard connection.missing == nil, permissions.screen else { return "Finish the setup below to start." }
+        if connection.kind == .apiKey, case .unreadable = connection.key {
+            return "Wisp could not read your API key. It tries again when you ask something."
+        }
+        if SetupStep.next(permissions: permissions, isShortcutBroken: shortcut == .notAllowed, connection: connection) == .firstPicture {
+            return "One step is left: click Continue below."
+        }
+        if shortcut == .voiceOver {
+            return "The shortcut is off while VoiceOver is on, because both use Control and Option. Type your question."
+        }
+        guard permissions.allGranted else { return "You can type a question. Turn on the rest to ask out loud." }
+        guard shortcut == .ready else {
+            return "The shortcut is not working. Turn Wisp off and on again under Accessibility, or type your question."
+        }
+        return "Hold Control and Option, ask about your screen, then let go."
+    }
+}
+
 /// The mark in front of the status line. Coral means Wisp is at work, and only a failure gets a sign.
 enum StatusMark: Equatable {
     case ready, active, needsYou, failed

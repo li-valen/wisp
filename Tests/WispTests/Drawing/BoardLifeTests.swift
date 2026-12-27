@@ -69,6 +69,20 @@ final class BoardLifeTests: XCTestCase {
         XCTAssertEqual(titles, [], "closed while it was being drawn, so nothing of this answer comes back")
     }
 
+    /// The key goes to one place: the panel while it takes the typing, and only then a board.
+    func testEscapeIsThePanelsWhileItTakesTheTyping() throws {
+        open("A")
+        func takes(isPointerOnBoard: Bool = false, isPanelTyping: Bool = false) -> Bool {
+            DrawingWindows.takesEscape(for: drawings.boards, isPointerOnBoard: isPointerOnBoard, isPanelTyping: isPanelTyping)
+        }
+        XCTAssertTrue(takes())
+        XCTAssertFalse(takes(isPanelTyping: true))
+        XCTAssertFalse(takes(isPointerOnBoard: true, isPanelTyping: true))
+        drawings.togglePin(try board("A").id)
+        XCTAssertFalse(takes(), "the app in front needs it")
+        XCTAssertTrue(takes(isPointerOnBoard: true))
+    }
+
     // MARK: Which board
 
     func testAQuestionChangesTheBoardThatItNames() throws {
