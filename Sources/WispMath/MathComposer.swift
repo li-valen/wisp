@@ -139,7 +139,7 @@ struct MathComposer {
     static func leadingArrow(of nodes: [LaTeXNode]) throws -> CGFloat? {
         guard case let .command(name, option, arguments)? = nodes.first, MathSigns.isArrow(name) else { return nil }
         let labels = try labels(option, arguments)
-        return MathSigns.arrowWidth([labels.above, labels.below].compactMap { $0 })
+        return MathSigns.arrowWidth(name, [labels.above, labels.below].compactMap { $0 })
     }
 
     // MARK: Scripts

@@ -10,7 +10,13 @@ public struct LaidOutMathBoard: Equatable, Sendable {
         let origin: CGPoint
         let em: CGFloat
 
-        /// Around its ink.
+        /// Around its ink, however far slanted letters reach.
+        var ink: CGRect {
+            guard let bounds = layout.inkBounds() else { return frame }
+            return CGRect(x: origin.x + bounds.minX * em, y: origin.y - bounds.maxY * em, width: bounds.width * em, height: bounds.height * em)
+        }
+
+        /// The room it has in a line.
         var frame: CGRect {
             let edge = MathRenderer.displayWeight / 2
             return CGRect(
@@ -41,6 +47,9 @@ public struct LaidOutMathBoard: Equatable, Sendable {
         /// The line as words, when its LaTeX could not be read.
         let words: Words?
         let note: Words?
+
+        /// Around the ink of the line. Only for the one that is ringed, because it takes a small picture.
+        var ink: CGRect { (formulas.map(\.ink) + (words.map { [$0.frame] } ?? [])).reduce(.null) { $0.union($1) } }
 
         /// Around the line without its note.
         var math: CGRect { (formulas.map(\.frame) + (words.map { [$0.frame] } ?? [])).reduce(.null) { $0.union($1) } }

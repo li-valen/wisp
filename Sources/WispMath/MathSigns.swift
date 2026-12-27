@@ -8,6 +8,7 @@ enum MathSigns {
     private enum Arrow {
         /// On either side of the label, where the head is.
         static let besideLabel: CGFloat = 0.32
+        static let besideTwoHeads: CGFloat = 0.5
         static let shortest: CGFloat = 1.3
         static let labelGap: CGFloat = 0.13
         static let above: CGFloat = 0.08
@@ -21,12 +22,15 @@ enum MathSigns {
     static func isArrow(_ name: String) -> Bool { arrows[name] != nil }
 
     /// How long an arrow is with these labels.
-    static func arrowWidth(_ labels: [MathLayout]) -> CGFloat { max(Arrow.shortest, (labels.map(\.width).max() ?? 0) + Arrow.besideLabel * 2) }
+    static func arrowWidth(_ name: String, _ labels: [MathLayout]) -> CGFloat {
+        let room = name.hasPrefix("xtwohead") ? Arrow.besideTwoHeads : Arrow.besideLabel
+        return max(Arrow.shortest, (labels.map(\.width).max() ?? 0) + room * 2)
+    }
 
     /// The arrow glyph of the font, made longer in its middle, with its labels centered over and under it.
     static func arrow(_ name: String, above: MathLayout, below: MathLayout?, width least: CGFloat, axis: CGFloat) -> MathLayout? {
         guard let glyph = arrows[name].flatMap({ MathGlyphs.glyph($0) }) else { return nil }
-        let width = max(least, arrowWidth([above, below].compactMap { $0 }))
+        let width = max(least, arrowWidth(name, [above, below].compactMap { $0 }))
         let (box, side) = (glyph.box, (glyph.advance - glyph.box.width) / 2)
         let path = glyph.outline.lengthened(by: max(0, width - glyph.advance), at: glyph.outline.middleOfLongestLine)
         let line = MathLayout(path, width: max(width, glyph.advance), ascent: box.maxY, descent: -box.minY).moved(x: side - box.minX)

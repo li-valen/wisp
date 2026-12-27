@@ -5,10 +5,15 @@ import WispMath
 extension LaidOutMathBoard: InkSource {
     private static let marginWeight: CGFloat = 1.3
     private static let noteInset: CGFloat = 4
+    /// The margin line keeps away from a line that is too long for the column.
+    private static let besideMargin: CGFloat = 8
+
+    /// From the ink of a line to the ring around it.
+    private static func ringRoom(em: CGFloat) -> CGSize { CGSize(width: max(10, em * 0.38), height: max(6, em * 0.26)) }
 
     func elements(_ theme: CanvasTheme) -> [InkElement] {
         let marks = focused.map { row in
-            MathPen(scale: 1).highlight(row.id, around: row.math, host: .node(row.id), theme: theme)
+            MathPen(scale: 1).highlight(row.id, around: row.ink, frame: row.math, room: Self.ringRoom(em: em), host: .node(row.id), theme: theme)
         }
         let lines = rows.flatMap { row in [line(row, theme), note(row, theme)].compactMap { $0 } }
         return [marginLine(theme), marks?.wash].compactMap { $0 } + lines + [marks?.ring].compactMap { $0 }
@@ -26,13 +31,21 @@ extension LaidOutMathBoard: InkSource {
         row.note.map { InkElement(key: .tick(row.id), frame: $0.frame, parts: [.text($0.text, at: $0.corner, scale: $0.scale, theme.sage.ink)]) }
     }
 
+    /// The line beside the reasons, with a gap where a long line of math runs across.
     private func marginLine(_ theme: CanvasTheme) -> InkElement? {
         guard let margin, let first = rows.first, let last = rows.last else { return nil }
-        let (top, bottom) = (CGPoint(x: margin, y: first.frame.minY + Self.noteInset), CGPoint(x: margin, y: last.frame.maxY - Self.noteInset))
-        let stroke = MathPen(scale: 1).stroke([top, bottom], weight: Self.marginWeight, wobble: 1.2, entry: 0.5, exit: 0.4, seed: "margin")
+        let runs = rows.reduce(into: [[Row]]()) { runs, row in
+            if row.math.maxX > margin - Self.besideMargin { return runs.append([]) }
+            if runs.isEmpty { runs.append([]) }
+            runs[runs.count - 1].append(row)
+        }.filter { !$0.isEmpty }
+        let strokes = runs.enumerated().map { index, run in
+            let ends = [run[0].frame.minY + Self.noteInset, run[run.count - 1].frame.maxY - Self.noteInset].map { CGPoint(x: margin, y: $0) }
+            return MathPen(scale: 1).stroke(ends, weight: Self.marginWeight, wobble: 1.2, entry: 0.5, exit: 0.4, seed: "margin\(index)")
+        }
         return InkElement(
-            key: .axis, frame: CGRect(origin: top, size: CGSize(width: 0, height: bottom.y - top.y)), isLine: true,
-            parts: [.pen(stroke, theme.paper.mixed(with: theme.sage.ink, by: 0.55))]
+            key: .axis, frame: CGRect(x: margin, y: first.frame.minY, width: 0, height: last.frame.maxY - first.frame.minY), isLine: true,
+            parts: strokes.map { .pen($0, theme.paper.mixed(with: theme.sage.ink, by: 0.55)) }
         )
     }
 

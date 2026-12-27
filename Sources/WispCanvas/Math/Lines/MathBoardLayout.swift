@@ -12,6 +12,8 @@ public enum MathBoardLayout {
         static let largest: CGFloat = 32
         /// From here on, long lines are broken at their relations before anything gets smaller.
         static let comfortable: CGFloat = 20
+        /// Below this, the left side of a line goes on a line of its own before anything gets smaller.
+        static let steady: CGFloat = 18
         static let readable: CGFloat = 16
         static let smallest: CGFloat = 9
     }
@@ -24,40 +26,29 @@ public enum MathBoardLayout {
     static func layout(_ board: MathBoard, in size: CGSize, isSettled: Bool) -> LaidOutMathBoard {
         let page = MathPage(area: Page(size: size, title: board.title).area, isSettled: isSettled)
         guard !page.area.isEmpty else { return LaidOutMathBoard(board: board, size: size, room: size, rows: [], margin: nil, em: 0) }
-        let lines = board.lines.map { MathBoardLine($0) }
+        let lines = lines(of: board)
         let fit = attempts(from: isSettled ? Size.largest : Size.natural).lazy.compactMap { page.arranged(lines, $0) }.first
             ?? page.squeezed(lines, from: Size.smallest)
         return LaidOutMathBoard(board: board, size: size, room: size, rows: page.placed(fit), margin: page.margin(of: fit), em: fit.attempt.em)
     }
 
-    /// From the most to the least comfortable: large type, then lines broken at their relations, then small type.
+    /// Lines that start with an arrow, such as the steps of a reduction, get arrows of one length. What comes after them then
+    /// starts at the same place, and the eye can run down a column.
+    private static func lines(of board: MathBoard) -> [MathBoardLine] {
+        let lines = board.lines.map { MathBoardLine($0) }
+        let arrows = lines.compactMap(\.formula.arrow)
+        guard arrows.count > 1, let longest = arrows.max() else { return lines }
+        return board.lines.map { MathBoardLine($0, arrowWidth: longest) }
+    }
+
+    /// From the most to the least comfortable: large type, then lines broken at their relations, then left sides on lines of
+    /// their own, then small type.
     private static func attempts(from largest: CGFloat) -> [MathAttempt] {
         func sizes(_ start: CGFloat, _ end: CGFloat) -> [CGFloat] { Array(stride(from: start, through: end, by: -1)) }
         return sizes(largest, Size.comfortable).map { MathAttempt(em: $0) }
-            + sizes(largest, Size.readable).map { MathAttempt(em: $0, breaksLines: true) }
+            + sizes(largest, Size.steady).map { MathAttempt(em: $0, breaksLines: true) }
+            + sizes(largest, Size.readable).map { MathAttempt(em: $0, breaksLines: true, hangsLines: true) }
+            + sizes(Size.steady, Size.readable).map { MathAttempt(em: $0, breaksLines: true) }
             + sizes(Size.comfortable, Size.smallest).map { MathAttempt(em: $0, breaksLines: true, shrinksLines: true) }
     }
-}
-
-/// One way to set a board.
-struct MathAttempt {
-    let em: CGFloat
-    var breaksLines = false
-    /// Lines that are too wide are set smaller than the others.
-    var shrinksLines = false
-
-    /// The size of the reasons, where 1 is that of any note. In few steps, so that text is measured once.
-    var noteScale: CGFloat { em >= 28 ? 1.2 : em >= 22 ? 1.1 : em >= 16 ? 1 : 0.8 }
-}
-
-struct MathBoardLine {
-    let line: MathBoard.Line
-    let formula: MathFormula
-
-    init(_ line: MathBoard.Line) {
-        self.line = line
-        formula = MathRenderer.formula(line.latex)
-    }
-
-    var leadWidth: CGFloat { formula.tail.isEmpty || formula.lead.width == 0 ? 0 : formula.lead.width + MathRenderer.relationGap }
 }
