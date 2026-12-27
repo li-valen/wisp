@@ -39,6 +39,8 @@ extension AppState {
             KnownSentences(answer: latexAnswer) { [self] in mayCopyLaTeX && LaTeXWords.mayBecomeWish($0) },
             // "Another hint", "show me", "hints first".
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
+            // "Remember that I use Arc", "forget that", "what do you know about me".
+            KnownSentences(answer: memoryAnswer, mayTake: RememberWords.mayBecomeWish),
             // "Play it again", while a plane was the last thing that Wisp showed.
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
         ]
@@ -65,6 +67,7 @@ extension AppState {
             board, marked.reading,  // the boards it is about, as draw lines
             marked.note(on: screens),  // what was circled, on them and on the screens
             hands.log.note,  // what became of the last task, if it did not end by itself
+            memoryNote(for: question, on: screens),  // what they asked to be remembered for the app in front
             tutor.note(isOn: wantsHints(for: question, check: check, marked: marked), for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it
             LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty),

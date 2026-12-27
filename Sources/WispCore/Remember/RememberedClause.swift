@@ -129,7 +129,7 @@ extension RememberedClause {
     /// About something that was said before, and not about the person.
     static let talking: Set<String> = ["said", "asked", "told", "mentioned", "showed", "question", "questions", "answer", "answers", "request"]
     private static let bareSubjects = firstPerson.union(["call", "always", "never"])
-    private static let subjects = firstPerson.union(["we", "we're", "our", "you", "he", "she", "they", "it", "it's", "there", "in", "on", "when", "if", "call", "always", "never"])
+    private static let subjects = firstPerson.union(["we", "we're", "our", "you", "he", "she", "they", "it", "it's", "there", "in", "on", "when", "if", "call", "always", "never", "this"])
     private static let verbs: Set<String> = [
         "is", "are", "was", "were", "has", "have", "had", "can", "can't", "should", "must", "will", "won't", "isn't", "aren't", "doesn't", "don't", "always", "never",
         "goes", "means", "likes", "hates", "loves", "works", "lives", "needs", "wants", "starts", "ends", "begins", "runs", "uses", "comes", "takes",

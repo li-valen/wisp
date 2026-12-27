@@ -44,6 +44,7 @@ final class AppState: ObservableObject {
     let proofs: ProofDesk
     let tutor: Tutor
     let shelf: BoardShelf
+    let memory: Memory
     let clipboard: Clipboard
     /// Looks and asks while the person is still talking, see AppState+HeadStart.swift.
     let headStart: HeadStart<EarlyWork>
@@ -105,6 +106,7 @@ final class AppState: ObservableObject {
         (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
         (proofs, tutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard) = (senses.shelf, senses.clipboard)
+        memory = senses.memory
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera), senses.confirmRisk)
         self.connector = connector
         self.defaults = defaults

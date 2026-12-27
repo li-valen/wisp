@@ -17,6 +17,8 @@ struct Senses {
     var tutor = Tutor()
     /// In memory only, so that no test ever reads or writes the user's boards.
     var shelf = BoardShelf()
+    /// What the person told Wisp to remember. In memory only and without apps, so that no test reads or writes theirs.
+    var memory = Memory()
     var clipboard = Clipboard.general
     var keyboard = Keyboard.mac
     /// What has to be known of the Mac to start before the person has finished talking. Nil, so nothing is done early.
@@ -31,7 +33,7 @@ struct Senses {
     /// Only here are there hands that really click and type, and only here an app is really opened early.
     static var live: Senses {
         Senses(
-            speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
+            speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder), memory: .live,
             early: .real(), hands: { try .mac(isAllowed: { AccessibilityAccess.isGranted }) }, confirmRisk: RiskPanel().ask
         )
     }

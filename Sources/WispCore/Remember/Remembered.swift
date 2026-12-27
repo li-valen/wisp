@@ -110,6 +110,12 @@ public extension Remembered {
     you know them, and if two disagree, go by the later one.
     """
 
+    /// For a question that also asks to remember or forget something, but says more than that. Nobody may promise what did not happen.
+    static let unchanged = """
+    A note from Wisp: what it remembers about them for good has not changed, so don't say that you will remember or forget something. If they \
+    want that, they say it alone, such as "remember that I use Arc" or "forget that I use Arc". Tell them so in a few words, and answer the rest.
+    """
+
     private static func list(_ lines: [String]) -> String { lines.map { "\n- \($0)" }.joined() }
 
     /// What goes in front of a question about an app with notes: the one in front, or one that the question names. Nil for all others.
