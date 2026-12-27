@@ -73,8 +73,10 @@ public struct OrdinaryKey: Codable, Equatable, Sendable {
     /// macOS marks these with Fn whether that key is down or not.
     var carriesFn: Bool { isFunctionKey || Self.movingKeys[code] != nil }
     var isEscape: Bool { code == 53 }
-    /// Every app needs these keys as they are.
-    var isBasic: Bool { Self.basicKeys[code] != nil }
+    /// Every app needs these keys as they are. They type no letter.
+    var isBasic: Bool { Self.basicKeys[code] != nil || Self.movingKeys[code] != nil }
+    /// Arrows, Return, Delete and the like. Together with Option or Command, they move and delete in every text field.
+    var isForEditing: Bool { Self.editingKeys.contains(code) }
 
     private static func isPrinted(_ scalar: Unicode.Scalar) -> Bool {
         // The private area is where macOS puts keys without a letter.
@@ -89,6 +91,7 @@ public struct OrdinaryKey: Codable, Equatable, Sendable {
         114: "Help", 115: "Home", 116: "Page Up", 117: "Forward Delete", 119: "End", 121: "Page Down",
         123: "Left Arrow", 124: "Right Arrow", 125: "Down Arrow", 126: "Up Arrow",
     ]
+    private static let editingKeys = Set(movingKeys.keys).subtracting([114]).union([36, 51, 76])
     private static let names = basicKeys
         .merging(movingKeys) { $1 }
         .merging(functionKeys.enumerated().map { ($1, "F\($0 + 1)") }) { $1 }
@@ -128,10 +131,9 @@ public struct HeldKeys: Equatable, Sendable {
 
     public static let none = HeldKeys(flags: [], key: nil)
 
-    /// Fn is left out where macOS only seems to report it.
-    var modifiers: [ModifierKey] {
-        ModifierKey.held(in: flags).filter { $0 != .function || key?.carriesFn != true }
-    }
+    /// Fn counts here, also with F5: on most Mac keyboards that key only comes out while Fn is down. `ShortcutRecorder` takes
+    /// it out of the flags where macOS only seems to report it.
+    var modifiers: [ModifierKey] { ModifierKey.held(in: flags) }
     var isEmpty: Bool { modifiers.isEmpty && key == nil }
 
     /// A single key is shown with its side, because that decides whether it can be chosen.

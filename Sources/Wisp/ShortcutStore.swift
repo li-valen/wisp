@@ -66,7 +66,7 @@ final class ShortcutStore: ObservableObject {
     /// Takes a key event from the panel while recording.
     func hear(_ event: ShortcutRecorder.Event) {
         guard stage == .recording else { return }
-        let (next, outcome) = recorder.updated(with: event)
+        let (next, outcome) = recorder.updated(with: event, keyPresses: keyboard.keyPresses())
         recorder = next
         switch outcome {
         case .chosen(let shortcut): choose(shortcut)

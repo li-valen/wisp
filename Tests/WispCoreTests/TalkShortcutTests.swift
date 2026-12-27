@@ -52,6 +52,8 @@ final class TalkShortcutTests: XCTestCase {
             XCTAssertNoThrow(try check(held(.function, .control, .shift, .command, side: side)).get())
         }
         XCTAssertEqual(check(held(.function, .control, .option, .shift, .command)), .failure(.tooMany))
+        XCTAssertEqual(ShortcutRefusal.tooMany.reason, "That is too many. Leave out Fn.")
+        XCTAssertNoThrow(try check(held(.control, .option, .shift, .command, key: space)).get(), "The key is not counted")
     }
 
     func testOneKeyAloneCanBeChosenWhenItIsSeldomUsed() throws {
@@ -61,17 +63,32 @@ final class TalkShortcutTests: XCTestCase {
         XCTAssertEqual(try check(held(.function)).get(), .globe)
     }
 
-    func testFunctionKeysNeedNoModifierAndIgnoreFn() throws {
+    func testFunctionKeysNeedNoModifierAndKeepFnInTheirName() throws {
         let plain = try check(HeldKeys(flags: [], key: f5)).get()
-        // macOS marks these keys with Fn whether it is down or not.
-        XCTAssertEqual(try check(held(.function, key: f5)).get(), plain)
+        let withFn = try check(held(.function, key: f5)).get()
+        XCTAssertEqual(plain.name, "F5")
+        XCTAssertEqual(withFn.name, "Fn and F5")
+        XCTAssertEqual(withFn.caps, [KeyCap(symbol: "globe", text: "Fn"), KeyCap(symbol: nil, text: "F5")])
+        XCTAssertEqual(withFn.stroke, plain.stroke, "macOS marks these keys with Fn whether it is down or not")
+        let pageDown = OrdinaryKey(code: 121, typed: "\u{F72D}")
+        XCTAssertEqual(try check(held(.function, .control, key: pageDown)).get().name, "Fn, Control and Page Down")
+        XCTAssertEqual(check(held(.function, key: pageDown)), .failure(.basic("Page Down")))
         XCTAssertEqual(try check(held(.shift, key: f5)).get().name, "Shift and F5")
         XCTAssertEqual(try check(HeldKeys(flags: [], key: OrdinaryKey(code: 90, typed: ""))).get().name, "F20")
     }
 
     // MARK: What is refused
 
+    func testArrowsAndDeleteCanBeChosenWithControl() {
+        for key in [OrdinaryKey(code: 123, typed: ""), OrdinaryKey(code: 51, typed: ""), OrdinaryKey(code: 36, typed: "")] {
+            XCTAssertNoThrow(try check(held(.control, key: key)).get(), key.name)
+            XCTAssertNoThrow(try check(held(.option, .command, key: key)).get(), key.name)
+        }
+        XCTAssertEqual(try check(held(.option, key: OrdinaryKey(code: 14, typed: "e"))).get().name, "Option and E")
+    }
+
     func testEachRefusalHasItsReason() {
+        let arrow = OrdinaryKey(code: 123, typed: "\u{F702}")
         let taken: Set = [KeyStroke(code: 49, modifiers: [.command])]
         let cases: [(HeldKeys, String)] = [
             (held(.option), "Left Option is too busy. Try the right one."),
@@ -79,12 +96,18 @@ final class TalkShortcutTests: XCTestCase {
             (held(.control), "Left Control is too busy. Try the right one."),
             (held(.shift), "Shift is for typing. Add another key."),
             (held(.shift, side: .right), "Shift is for typing. Add another key."),
-            (HeldKeys(flags: [], key: j), "J is for typing. Add Option or Command."),
+            (HeldKeys(flags: [], key: j), "J is for typing. Add Control."),
+            (HeldKeys(flags: [], key: arrow), "Left Arrow is needed by itself. Add another key."),
             (HeldKeys(flags: [], key: OrdinaryKey(code: 53, typed: "\u{1B}")), "Esc is needed by itself. Add another key."),
             (HeldKeys(flags: [], key: OrdinaryKey(code: 36, typed: "\r")), "Return is needed by itself. Add another key."),
             (HeldKeys(flags: [], key: space), "Space is needed by itself. Add another key."),
             (HeldKeys(flags: [], key: OrdinaryKey(code: 48, typed: "\t")), "Tab is needed by itself. Add another key."),
-            (held(.shift, key: j), "Shift and J is for typing. Add Command."),
+            (held(.shift, key: j), "Shift with J is for typing. Add Control."),
+            (held(.option, key: arrow), "Apps need Option and Left Arrow. Try other keys."),
+            (held(.shift, .command, key: arrow), "Apps need Shift, Command and Left Arrow. Try other keys."),
+            (held(.shift, key: arrow), "Apps need Shift and Left Arrow. Try other keys."),
+            (held(.option, key: OrdinaryKey(code: 51, typed: "\u{7F}")), "Apps need Option and Delete. Try other keys."),
+            (held(.command, key: OrdinaryKey(code: 36, typed: "\r")), "Apps need Command and Return. Try other keys."),
             (held(.function, .control, key: j), "Leave out Fn. macOS does not pass it on."),
             (held(.command, key: space), "macOS uses Command and Space itself."),
             (held(.command, key: OrdinaryKey(code: 48, typed: "\t")), "macOS uses Command and Tab itself."),
@@ -113,7 +136,7 @@ final class TalkShortcutTests: XCTestCase {
 
     func testEveryKindSurvivesSaving() throws {
         let shortcuts = TalkShortcut.ready + [
-            try check(held(.command, .shift)).get(), try check(HeldKeys(flags: [], key: f5)).get(),
+            try check(held(.command, .shift)).get(), try check(HeldKeys(flags: [], key: f5)).get(), try check(held(.function, key: f5)).get(),
             try check(held(.control, .option, key: space)).get(), try check(held(.control, key: j)).get(),
         ]
         for shortcut in shortcuts {
@@ -134,6 +157,17 @@ final class TalkShortcutTests: XCTestCase {
     func testALongLabelIsNotShown() throws {
         let text = #"{"modifiers":["control"],"key":{"code":38,"label":"Click here to win"}}"#
         XCTAssertEqual(try JSONDecoder().decode(TalkShortcut.self, from: Data(text.utf8)).name, "Control and Key 38")
+    }
+
+    // MARK: Clicks
+
+    func testClicksMatterWithKeysThatChangeWhatAClickDoes() throws {
+        let command = try check(held(.command, side: .right)).get()
+        for shortcut in [TalkShortcut.rightOption, command, try check(held(.command, .shift)).get()] {
+            XCTAssertTrue(shortcut.changesClicks, shortcut.name)
+        }
+        XCTAssertFalse(TalkShortcut.standard.changesClicks)
+        XCTAssertFalse(TalkShortcut.globe.changesClicks)
     }
 
     // MARK: VoiceOver

@@ -3,7 +3,8 @@ import CoreGraphics
 /// Decides when holding the shortcut starts and ends a question, from the modifier keys and a count of key presses.
 ///
 /// Other apps use the same keys for shortcuts such as Control+Option+Left. As soon as another key joins in, the hold
-/// was one of those and not a question, so it is interrupted. The count says that a key was pressed, never which one.
+/// was one of those and not a question, so it is interrupted. The count says that a key was pressed, never which one. For
+/// keys that change what a click does, clicks and drags are in the same count.
 ///
 /// A single modifier is also how accented letters are typed. It counts only after it has been down by itself for a moment.
 public struct ChordState: Equatable, Sendable {

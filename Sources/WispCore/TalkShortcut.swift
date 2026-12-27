@@ -25,6 +25,9 @@ public struct TalkShortcut: Equatable, Sendable {
     public var isLone: Bool { key == nil && modifiers.count == 1 }
     /// Every VoiceOver command starts with these two.
     public var clashesWithVoiceOver: Bool { modifiers.contains(.control) && modifiers.contains(.option) }
+    /// Whether a click or a drag with these keys down does something of its own, as Option copies what is dragged and Command
+    /// opens a new tab. With Control and Option together, or with Fn, a click in the middle of a question is just a click.
+    public var changesClicks: Bool { !clashesWithVoiceOver && modifiers != [.function] }
     /// The modifiers without their sides.
     public var flags: CGEventFlags { modifiers.reduce([]) { $0.union($1.flag) } }
     /// What to register with macOS, for an ordinary key.
@@ -37,7 +40,7 @@ public struct TalkShortcut: Equatable, Sendable {
         return HeldKeys(flags: only.flags(on: .right), key: nil).caps
     }
 
-    /// For the middle of a sentence: "Control and Option", "Right Option", "F5".
+    /// For the middle of a sentence: "Control and Option", "Right Option", "Fn and F5".
     public var name: String { Self.name(of: caps) }
 
     static func name(of caps: [KeyCap]) -> String {
@@ -66,12 +69,18 @@ public struct TalkShortcut: Equatable, Sendable {
     }
 
     private func refusal(of key: OrdinaryKey, _ takenByMac: Set<KeyStroke>) -> ShortcutRefusal? {
-        if modifiers.contains(.function) { return .fnWithKey }
-        if modifiers.isEmpty, !key.isFunctionKey { return key.isBasic ? .basic(key.name) : .typing(key.name) }
-        if modifiers == [.shift], !key.isFunctionKey { return .capitals(name) }
+        // With F5 and the like, Fn is part of how the key is pressed, and macOS does not tell the two apart.
+        let others = key.carriesFn ? modifiers.filter { $0 != .function } : modifiers
+        if others.contains(.function) { return .fnWithKey }
+        if others.isEmpty, !key.isFunctionKey { return key.isBasic ? .basic(key.name) : .typing(key.name) }
+        if key.isForEditing, Self.editing.contains(others.filter { $0 != .shift }) { return .usedByApps(name) }
+        if others == [.shift], !key.isFunctionKey { return .capitals(key.name) }
         if stroke.map({ takenByMac.union(Self.alwaysTaken).contains($0) }) ?? false { return .usedByMac(name) }
-        return modifiers == [.command] && Self.usedByApps.contains(key.name) ? .usedByApps(name) : nil
+        return others == [.command] && Self.usedByApps.contains(key.name) ? .usedByApps(name) : nil
     }
+
+    /// With arrows, Delete and Return: moving, selecting and deleting by letter, word and line. Shift may be down as well.
+    private static let editing: [[ModifierKey]] = [[], [.option], [.command]]
 
     /// Switching apps and forcing one to quit, which macOS does not have on its list.
     private static let alwaysTaken: Set = [
@@ -116,6 +125,8 @@ public enum ShortcutRefusal: Error, Equatable, Sendable {
     case shiftAlone, tooMany, capsLock, fnWithKey
     case typing(String), basic(String), capitals(String)
     case usedByMac(String), usedByApps(String)
+    /// A key was pressed that never arrived, because macOS or another app takes it first.
+    case usedElsewhere
     /// macOS turned the key down when Wisp asked for it.
     case notGiven(String)
 
@@ -124,15 +135,16 @@ public enum ShortcutRefusal: Error, Equatable, Sendable {
         switch self {
         case .leftAlone(let key): return "Left \(key.name) is too busy. Try the right one."
         case .shiftAlone: return "Shift is for typing. Add another key."
-        case .tooMany: return "That is too many. Four keys are the most."
+        case .tooMany: return "That is too many. Leave out Fn."  // five modifiers are all there are
         case .capsLock: return "Caps Lock cannot be held. Try another key."
         case .fnWithKey: return "Leave out Fn. macOS does not pass it on."
-        case .typing(let name): return "\(name) is for typing. Add Option or Command."
+        case .typing(let name): return "\(name) is for typing. Add Control."
         case .basic(let name): return "\(name) is needed by itself. Add another key."
-        case .capitals(let name): return "\(name) is for typing. Add Command."
+        case .capitals(let name): return "Shift with \(name) is for typing. Add Control."
         case .usedByMac(let name): return "macOS uses \(name) itself."
         case .usedByApps(let name): return "Apps need \(name). Try other keys."
-        case .notGiven(let name): return "macOS did not hand over \(name)."
+        case .usedElsewhere: return "macOS or another app already uses that. Try other keys."
+        case .notGiven(let name): return "\(name) is not available. Try other keys."
         }
     }
 }
