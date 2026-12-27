@@ -41,6 +41,35 @@ final class SpokenLanguageTests: XCTestCase {
         XCTAssertEqual(SpokenLanguage.locale(of: "請按左上角的儲存按鈕。", user: cantonese), cantonese)
     }
 
+    // MARK: - Answers
+
+    /// Their first words do not say clearly which language they are, and the whole sentences do.
+    func testTheQuestionTellsTheLanguageOfAnUnclearStart() {
+        let french = Locale(identifier: "fr_FR")
+        let cases: [(start: String, question: String, user: Locale, expected: String)] = [
+            ("Apri il menu File,", "Come esporto questo file in PDF?", english, "it"),
+            ("Ve a System Settings,", "\u{BF}D\u{F3}nde cambio el fondo de pantalla?", english, "es"),
+            ("Click File, Export, Audio,", "How do I export only the audio?", french, "en"),
+        ]
+        for (start, question, user, expected) in cases {
+            let locale = SpokenLanguage.locale(ofAnswer: start, to: question, user: user)
+            XCTAssertEqual(locale.language.languageCode?.identifier, expected, start)
+        }
+    }
+
+    func testAClearAnswerWinsOverTheQuestionAndTheUsersRegionIsKept() {
+        let british = Locale(identifier: "en_GB")
+        XCTAssertEqual(
+            SpokenLanguage.locale(ofAnswer: "Klicke oben rechts auf Speichern.", to: "Say it in German.", user: british)
+                .language.languageCode?.identifier, "de"
+        )
+        XCTAssertEqual(
+            SpokenLanguage.locale(ofAnswer: "Choose Chart in the toolbar.", to: "Come esporto questo file in PDF?", user: british),
+            british
+        )
+        XCTAssertEqual(SpokenLanguage.locale(ofAnswer: "OK,", to: "", user: british), british)
+    }
+
     // MARK: - Listening
 
     /// An app with only an English localization can see "en_FR" as the current locale of a French Mac.

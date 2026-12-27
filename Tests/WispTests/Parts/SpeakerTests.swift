@@ -8,12 +8,16 @@ final class SpeakerTests: XCTestCase {
     /// Notes what it is asked to do, and never finishes a sentence.
     private final class Recorder: AVSpeechSynthesizer, @unchecked Sendable {
         var log: [String] = []
+        var voices: [String?] = []
 
         override func write(_ utterance: AVSpeechUtterance, toBufferCallback callback: @escaping BufferCallback) {
             log += ["silent"]
         }
 
-        override func speak(_ utterance: AVSpeechUtterance) { log += [utterance.speechString] }
+        override func speak(_ utterance: AVSpeechUtterance) {
+            log += [utterance.speechString]
+            voices += [utterance.voice?.identifier]
+        }
 
         override func pauseSpeaking(at boundary: AVSpeechBoundary) -> Bool { log += ["pause"]; return true }
         override func continueSpeaking() -> Bool { log += ["continue"]; return true }
@@ -45,6 +49,17 @@ final class SpeakerTests: XCTestCase {
         XCTAssertFalse(speaker.isSpeaking)
         speaker.enqueue("Then wait.")
         XCTAssertEqual(made.map(\.log), [["Click Save.", "stop"], ["silent", "Then wait."]])
+    }
+
+    /// "Apri il menu File," alone could be several languages.
+    func testTheVoiceDoesNotChangeInTheMiddleOfASentence() {
+        let speaker = speaker()
+        speaker.expectAnswer(to: "Come esporto questo file in PDF?")
+        speaker.enqueue("Apri il menu File,")
+        speaker.enqueue("poi scegli Esporta.")
+        let voices = made.flatMap(\.voices)
+        XCTAssertEqual(voices.count, 2)
+        XCTAssertEqual(voices.first, voices.last)
     }
 
     func testNothingIsPreparedDuringAnAnswer() {
