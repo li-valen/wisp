@@ -12,7 +12,17 @@ music, video, onboarding copy or phrases from Clicky. Write all UI text and prom
 ## Rules
 Swift 5.10 language mode, macOS 14.2+, no third-party packages, no telemetry, no auto-updater, no login item unless the
 user turns it on. Files under 400 lines, functions under 50. Value types and new copies over mutation. Never swallow
-errors. Never print or log the API key, transcripts, responses or screenshots. Only network host: api.anthropic.com.
+errors. Never print or log the API key, transcripts, responses or screenshots. Wisp's own only network host is
+api.anthropic.com. With the Claude plan it makes no connection itself: the official `claude` command does, and that picks its
+own Anthropic hosts.
+
+## Connections
+Two ways to reach Claude, one on at a time: the owner's Claude plan, through the official `claude` command, or an API key.
+- Plan sign-in is for the owner's personal use. A copy of Wisp with it must not be handed out to other people.
+- Never fall back from the plan to the key, whatever fails: that bills a different account. After the first question, or once
+  the plan was found signed in, only the user changes the connection. The plan is the default. Only someone with a saved key
+  and certainly without a plan sign-in (signed out or no command, not a failed check) starts out with the key.
+- Wisp never signs in or out and never reads the sign-in. It shows `PlanSetup.signInCommand` and asks `claude auth status`.
 
 ## WispCore (pure, no AppKit; all types public and Sendable)
 PointTag.swift
@@ -41,7 +51,15 @@ ClaudeRequest.swift
 ClaudeStream.swift
   enum StreamEvent: Equatable { case text(String), stop(reason: String), error(type: String, message: String), ignored }
   enum ClaudeStreamParser { static func parse(line: String) -> StreamEvent }   // SSE "data:" lines; unknown fields tolerated
-  enum ClaudeError: Error, LocalizedError, Equatable { case missingKey, badKey, lowCredit, rateLimited, overloaded, refused, emptyReply, http(Int, String), stream(String) ; static func from(status: Int, body: Data) -> ClaudeError }
+  enum ClaudeError: Error, LocalizedError, Equatable { case missingKey, badKey, lowCredit, rateLimited, overloaded, refused, emptyReply, http(Int, String), stream(String), plan(PlanError) ; static func from(status: Int, body: Data) -> ClaudeError; static func from(plan: PlanError) -> ClaudeError }
+  // The one kind of failure the app shows. from(plan:) uses the shared cases where there is one, and .plan(_) for the rest.
+PlanProtocol.swift
+  enum PlanCommand { static func arguments(model: ClaudeModel, system: String) -> [String]; static let statusArguments }  // never --bare, which turns off the plan sign-in
+  enum PlanInput { static func turn(images:, prompt:, history:) throws -> Data; static func interrupt(id:) throws -> Data }  // one JSON line each
+  struct PlanLineBuffer { func appending(_: Data) throws -> (PlanLineBuffer, [Data]) }
+  enum PlanEvent, PlanTurnEnd; enum PlanOutput { static func parse(_ line: Data) -> PlanEvent }  // unknown events and fields tolerated
+  enum PlanStatus: Equatable { case missingCLI, signedOut, ready, unknown(String); static func from(output: Data) -> PlanStatus }
+  enum PlanError: Error, LocalizedError, Equatable { case missingCLI, signedOut, billsAPIKey, usageLimit(resetsAt: Date?), overloaded, refused, emptyReply, timedOut, stopped, other(String) }
 SpeechChunker.swift
   struct SpeechChunker { init(); func appending(_ text: String) -> (SpeechChunker, [String]); func finish() -> [String] }
   // Emits whole sentences from streamed text, so speech starts early. Holds back anything from "[" on, so a tag is never spoken.
@@ -59,9 +77,20 @@ Prompt.swift
 
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud
-SavedKey.swift        enum KeyStatus { case missing, saved, unreadable(String) }; final class SavedKey: ObservableObject { status; read(), save(_:), remove() }  // read again for every question, so one refusal does not last
+SavedKey.swift        struct KeyStore { read, save, delete; static let keychain }; enum KeyStatus { case missing, saved, unreadable(String) }; final class SavedKey: ObservableObject { init(store: KeyStore); status; read(), save(_:), remove() }  // read again for every question, so one refusal does not last; tests use a KeyStore in memory
 ClaudeClient.swift    struct ClaudeClient: Sendable { func stream(_ request: URLRequest) -> AsyncThrowingStream<String, Error> }  // text deltas; throws ClaudeError; refusal -> .refused; cancellable; retries passing failures only before any text was emitted
-ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool }; enum ScreenCapture { static func all() async throws -> [CapturedScreen]; static func rehearse() async throws }  // cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge
+Connection.swift      struct ScreenQuestion { prompt, images, history, model, system }; protocol Connection: Sendable { func warm(model:) async throws; func ask(_: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error>; func resetConversation() async; func shutdown() async }; extension PlanClient: Connection; struct KeyConnection: Connection
+                      enum ConnectionKind { case plan, apiKey }; struct ConnectionState: Equatable { choice: ConnectionKind?, plan: PlanStatus?, isCheckingPlan, key: KeyStatus; var kind; var missing: ClaudeError?; var isReady }  // missing never looks at the connection that is off
+Connector.swift       final class Connector: ObservableObject { init(setup:, keyStore:, client:, defaults:); @Published private(set) var state: ConnectionState; signInCommand; warm(model:), ask(_:), resetConversation(), shutdown(), failure(from: Error) -> Error, choose(_: ConnectionKind), refreshPlan(), checkPlan(), finishPlanCheck(), loadKey(), saveKey(_:), removeKey() }
+  // The only place that knows which connection is on. Choice in UserDefaults "connection". Warm, forget and stop run one after the
+  // other, and a question waits for them. failure(from:) makes every failure a ClaudeError and notes a lost sign-in. Switching stops the old one.
+PlanClient.swift, PlanProcess.swift, PlanSetup.swift   actor PlanClient { init(setup:); warm(model:system:), ask(images:prompt:history:model:system:), cancel(), resetConversation(), shutdown(); static func status(_:) async -> PlanStatus }
+  // One long-lived `claude -p` process, replaced after 10 questions, a crash, a lost sign-in, a declined question or a new model.
+  // It remembers the conversation, pictures and interrupted questions included; history only goes to a process that is new.
+  // A cancelled answer has to end for good before the next question is sent, or the process is replaced within a second.
+  // PlanSetup: where `claude` may be, Wisp's own CLAUDE_CONFIG_DIR (~/Library/Application Support/Wisp/claude), an empty work folder,
+  // an environment built from a short list so that no key, token or server address gets in, and the time limits.
+ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool }; enum ScreenCapture { static func all() async throws -> [CapturedScreen]; static func rehearse() async throws }; extension [CapturedScreen] { func place(of: PointTarget) -> CGPoint? }  // cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge
 Permissions.swift     final class Permissions: ObservableObject { @Published private(set) var screen, microphone, speech, accessibility: Bool; var allGranted: Bool; func refresh(); func request(_ kind: Kind); enum Kind: CaseIterable { case screen, microphone, speech, accessibility }; needsFirstPicture, takeFirstPicture(), pictureAttempted(isAllowed:) }  // refresh must never prompt; macOS 15+ asks a second question at the first picture, and a "no" there makes screen false
 Accessibility.swift   enum AccessibilityAccess { isGranted, prompt() }  // for all apps, also on macOS 27.3+ where single apps can be allowed; enum Announcer { announce(_:) }  // VoiceOver
 Hotkey.swift          final class Hotkey { var onPress: (() -> Void)?; var onRelease: (() -> Void)?; var onInterrupt: (() -> Void)?; func start() -> Bool; func stop() }  // listen-only CGEvent tap, flagsChanged ONLY (never key contents), plus the system's count of key presses; every press ends in exactly one release or interrupt; start() is idempotent
@@ -70,14 +99,19 @@ Dictation.swift, MicrophoneFeed.swift   final class Dictation: ObservableObject 
 Speaker.swift         final class Speaker: NSObject, ObservableObject { @Published private(set) var isSpeaking: Bool; func enqueue(_ sentence: String); func pause(); func resume(); func stop() }  // AVSpeechSynthesizer, best installed voice for the language of the answer
 Theme.swift           enum Theme { colors, fonts }; struct EmberShape: Shape
 Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState); func show(); func hide(); func fly(to: CGPoint, label: String); func returnHome() }  // one click-through window per screen, handles display changes, honors Reduce Motion, idle CPU near zero (no 60 fps timer while the mouse is still)
-AppState.swift        final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published private(set) var phase; @Published var model: ClaudeModel (UserDefaults); @Published private(set) var keyStatus: KeyStatus; var hasKey, canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; @Published private(set) var lastReply: String; let permissions, dictation, speaker; func start(); func ask(_ text: String); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
-  // Press: listen at once; a running answer only pauses until the hold is 350 ms long, then it is cancelled. Release: capture
+AppState.swift        final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published private(set) var phase; @Published var model: ClaudeModel (UserDefaults); init(connector: Connector); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; @Published private(set) var lastReply: String; let permissions, dictation, speaker, connector; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
+  // Does not care which connection is on. Press: warm the connection and listen at once; a running answer only pauses until the hold is 350 ms long, then it is cancelled. Release: capture
   // and transcript together, stream, speak sentences as they arrive, fly to the target. No question, no request: the pictures
   // are dropped. Interrupt or quick tap: drop the recording, go on with the answer, report nothing. Setup problems are
   // reported at release. Keeps the last 10 exchanges, including the spoken part of a cut-off answer; clearHistory() also
-  // cancels an answer in progress. Escape hatch for typed questions: ask(_:). hasKey false -> friendly failure, no capture.
-StatusItem.swift      final class StatusItem { init(state: AppState) }  // menu bar icon + keyable panel; opens itself until typing works or the user closes it; makes way when the companion points behind it
-PanelView.swift, PanelSetup.swift, PanelPieces.swift, Problem.swift   SwiftUI: phase, permissions rows with buttons, SecureField for the key with Save/Remove and a line that it is kept in the Keychain, model picker, typed question field, last reply, Quit
-WispApp.swift         @main, NSApplicationDelegate, LSUIElement. `Wisp --self-test` checks the bundle, resources and request building without network, permission prompts or windows, prints OK, exits 0.
+  // cancels an answer in progress. Escape hatch for typed questions: ask(_:). A connection that is not set up -> friendly failure, no capture.
+StatusItem.swift      final class StatusItem { init(state: AppState) }  // menu bar icon + keyable panel; opens itself until typing works or the user closes it, once the first plan check is through; makes way when the companion points behind it
+PanelView.swift, PanelSetup.swift, PanelConnection.swift, PanelPieces.swift, Problem.swift   SwiftUI: phase, permissions rows with buttons, connection picker with its state, sign-in command with Copy and Check again, a line that plan questions count toward the plan's limits and that paid extra usage can still be charged, SecureField for the key with Save/Remove and a line that it is kept in the Keychain, model picker, typed question field, last reply, Quit
+WispApp.swift         @main, NSApplicationDelegate, LSUIElement. Quitting waits for shutdown(); call terminate only from an event, never from a task. `Wisp --self-test` checks the bundle, resources and request building without network, permission prompts or windows, prints OK, exits 0.
 Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings, CFBundleAllowMixedLocalizations so that Locale.current keeps the user's language), Resources/Wisp.entitlements (audio-input), scripts/make-icon.swift, scripts/build.sh
   // build.sh: release build, assemble build/Wisp.app, icon, codesign with the first "Apple Development" identity found or $WISP_SIGN_ID, hardened runtime, never prints the identity; --install copies to /Applications.
+
+## Tests
+WispCoreTests: the logic. WispTests: both connections, against Fixtures/fake-claude and a URLProtocol stub, each test in its own folder
+under .build/plan-tests. No test may touch the real Keychain, the real `claude` or the network. `WISP_REAL_CLAUDE=1` runs one test with
+the real command, signed out.

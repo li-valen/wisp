@@ -4,9 +4,16 @@ Wisp is a macOS menu bar companion that can see your screen. Hold Control+Option
 Wisp takes a picture of your screens, sends it to Claude with your question, and reads the answer aloud. When the answer
 is about something on screen, a small ember flies over to it and labels it.
 
+This is a personal project for its owner's own Mac and own Claude account. **Do not hand it out to other people with the
+Claude plan sign-in in it.** Anyone else should use an API key of their own.
+
 ## Set up
 
-You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 14.5), and an Anthropic API key.
+You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 14.5), and one of these:
+
+- a Claude plan, and [Claude Code](https://code.claude.com/docs/en/overview) on this Mac. Wisp looks for it at
+  `/opt/homebrew/bin/claude`, `/usr/local/bin/claude` and `~/.local/bin/claude`.
+- an Anthropic API key.
 
 1. Build and install from the project folder:
 
@@ -33,15 +40,28 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
    before the first picture. Click Continue in the panel to answer that during setup. macOS may repeat the question from
    time to time. On macOS 27.3 or later, allow Accessibility for all apps, or the shortcut cannot work.
 
-4. Create an API key in the [Claude Console](https://platform.claude.com/keys/api-keys), paste it into the panel and
-   click Save. The key has to belong to a single workspace. One that covers the whole organization does not work in Wisp.
+4. Choose the connection in the panel:
+
+   - **Claude plan:** click Copy, run the command in Terminal, finish signing in in your browser, then click Check again.
+     Wisp uses a sign-in of its own, so signing in or out here does not change your usual Claude Code.
+   - **API key:** create one in the [Claude Console](https://platform.claude.com/keys/api-keys), paste it into the panel
+     and click Save. The key has to belong to a single workspace. One that covers the whole organization does not work in
+     Wisp.
+
+   The plan is the default once you are signed in to it. If you have a key saved and no plan, Wisp starts out with the key.
 
 ### What it costs
 
-Wisp is free, but Claude's answers are not. **API use is billed to your Claude Console organization, separately from any
-claude.ai plan**, so having a subscription does not by itself pay for Wisp. You buy credits in the Console, under Billing.
-Max, Ultra and Team plans include some monthly API credits that have to be claimed first. The
-[current rules](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) say how.
+Wisp is free, but Claude's answers are not. The connection decides who pays:
+
+- **Claude plan:** every question counts toward your Claude plan's limits, the same ones your other Claude use draws on. If
+  you turned on paid extra usage for your account, it can still be charged.
+- **API key:** billed to your Claude Console organization, separately from any claude.ai plan. You buy credits in the
+  Console, under Billing. Max, Ultra and Team plans include some monthly API credits that have to be claimed first. The
+  [current rules](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) say how.
+
+After your first question, only you change the connection. When the plan is signed out, at its limit or failing, Wisp says so
+and stops there. It does not turn to a saved API key, because that would bill a different account.
 
 Each question sends one picture per display, so a second monitor makes every question cost more. You can switch models in
 the panel. Opus is the default, and Haiku is the cheapest.
@@ -53,7 +73,8 @@ the panel. Opus is the default, and Haiku is the cheapest.
 - **Other shortcuts:** many apps use Control+Option together with another key. Wisp drops the recording as soon as another
   key joins in, and asks nothing. A quick tap asks nothing either.
 - **Interrupt:** hold Control+Option again. Wisp stops talking and listens.
-- **Type instead:** use the question field in the panel. This needs only Screen Recording and a key.
+- **Type instead:** use the question field in the panel. This needs only Screen Recording and
+  a connection.
 - **Follow up:** Wisp remembers your last 10 questions and answers until you quit it or click Forget conversation. When you
   interrupt an answer, it remembers the part it had started to say.
 
@@ -73,28 +94,35 @@ hears no question, it drops them and sends nothing.
 
 | What | Where it goes |
 | --- | --- |
-| Pictures of your screens, without Wisp's own windows | To Anthropic with each question. Wisp doesn't save them, and doesn't send them again with later questions. |
-| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. Wisp keeps them in memory and forgets them when it quits. |
+| Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
+| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
-| Your API key | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
+| Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
+| Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
 
-- Wisp itself connects only to `api.anthropic.com`. It has no analytics, no auto-updater and no login item.
+- With an API key, Wisp connects only to `api.anthropic.com`. It has no analytics, no auto-updater and no login item.
+- With the Claude plan, Wisp itself connects to nothing. It hands each question to Claude Code, which picks the Anthropic
+  servers it talks to. Wisp starts it without tools, without your Claude Code settings and memory files, without
+  saved sessions, and with telemetry, error reports and self-updates turned off. One Claude Code process starts when you first
+  hold the keys or ask, stays ready between questions, and ends when you quit Wisp or switch to the API key.
 - The keyboard shortcut watches modifier keys such as Control and Option. While you hold them, Wisp also checks whether the
   Mac's count of key presses went up, to notice other apps' shortcuts. That is only a number: it never sees what you type.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
-- Anthropic keeps API data under its own terms. Claude Opus 5.6, the default, needs 30-day data retention to
-  be on for your Console organization. If yours uses zero data retention, choose Sonnet or Haiku.
-- If Opus or Sonnet declines a question, Anthropic may answer it with another Claude model instead.
+- With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
+- With an API key, Anthropic keeps data under its API terms. Claude Opus 5.6, the default, needs 30-day data retention to
+  be on for your Console organization. If yours uses zero data retention, choose Sonnet or Haiku. If Opus or Sonnet
+  declines a question, Anthropic may answer it with another Claude model instead.
 
 ## Build and test
 
 ```sh
-swift test                 # the logic in WispCore
+swift test                 # the logic in WispCore, and both connections in the app
 scripts/build.sh           # build/Wisp.app, signed and self-tested
 build/Wisp.app/Contents/MacOS/Wisp --self-test
 ```
 
-The self-test checks the bundle and how requests are built. It opens no windows, asks for no permissions and stays offline.
+The tests stay offline, too: a small script stands in for Claude Code, and the API answers from inside the test. The
+self-test checks the bundle and how requests are built. It opens no windows and asks for no permissions.
 
 To sign with another certificate, set `WISP_SIGN_ID` to its name or SHA-1 hash. `WISP_SIGN_ID=-` signs without one, but
 macOS then treats each build as a new app and asks for every permission again.
@@ -104,10 +132,12 @@ mapping coordinates, and telling a question from another app's shortcut. `Source
 
 ## Uninstall
 
-Click Remove next to the key in the panel, quit Wisp, and delete it from Applications. To clear its permissions and
-settings as well:
+If you saved an API key, click Remove next to it in the panel. Quit Wisp, and delete it from Applications. To sign out of the
+Claude plan and clear Wisp's permissions and settings as well:
 
 ```sh
+CLAUDE_CONFIG_DIR="$HOME/Library/Application Support/Wisp/claude" claude auth logout
+rm -r "$HOME/Library/Application Support/Wisp"
 tccutil reset All com.valen.wisp
 defaults delete com.valen.wisp
 ```
