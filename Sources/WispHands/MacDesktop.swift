@@ -6,8 +6,9 @@ import Carbon.HIToolbox
 import WispHandsCore
 
 /// The real screen. Stay off the main thread: every call waits for another app. Needs the Accessibility permission and never
-/// asks for it.
+/// asks for it. While a task runs, it is about the app and window of the task: see MacDesktop+Place.
 public struct MacDesktop: AccessDesktop {
+    let task = TaskWindow()
     /// One call to the app in front. Shorter than for a single element: an app that hangs is found out with the first call.
     private static let appCall: Float = 0.1
     private static let callTime = Result { try AXHandle.limitCallTime() }
@@ -28,29 +29,30 @@ public struct MacDesktop: AccessDesktop {
     // MARK: - AccessDesktop
 
     public func frontApp() throws -> FrontApp? {
+        if let place = task.place { return try app(of: place) }
         guard let app = Self.frontProcess() else { return nil }
-        let name = app.localizedName ?? ""
-        let window: (title: String, frame: CGRect?)
-        do { window = try Self.windowFacts(Self.root(of: app)) } catch is AccessError {
-            window = ("", nil)  // the app is still worth naming
+        do {
+            guard let window = try Self.window(Self.root(of: app)) else { return Self.named(app) }
+            return try Self.facts(Self.named(app), window)
+        } catch is AccessError {
+            return Self.named(app)  // it is still worth naming
         }
-        return FrontApp(name: name, bundleID: app.bundleIdentifier ?? "", window: window.title, frame: window.frame)
     }
 
     public func showPage() throws {
-        if let app = Self.frontProcess() { try WebTree.shared.wake(app, isForTask: true) }
+        if let app = process() { try WebTree.shared.wake(app, isForTask: true) }
     }
 
     public func frontWindow() throws -> AXHandle? {
-        guard let app = Self.frontProcess() else { return nil }
+        guard let app = process() else { return nil }
         try WebTree.shared.wake(app)
-        let window = try Self.window(Self.root(of: app))
+        let window = try window(of: app)
         if let window { try WebTree.shared.waitForPage(of: app, in: window) }
         return window
     }
 
     public func openMenus() throws -> [AXHandle] {
-        guard let app = Self.frontProcess() else { return [] }
+        guard let app = process(), try !isTheirWindowOpen() else { return [] }
         let root = try Self.root(of: app)
         // Context menus hang from the app itself, next to its windows.
         let own = try (root.value(of: kAXChildrenAttribute) as? [AXUIElement] ?? []).prefix(32).map(AXHandle.init)
@@ -64,13 +66,13 @@ public struct MacDesktop: AccessDesktop {
     }
 
     public func menuBar() throws -> AXHandle? {
-        guard let app = Self.frontProcess() else { return nil }
+        guard let app = process() else { return nil }
         return try Self.root(of: app).handle(kAXMenuBarAttribute)
     }
 
     public func defaultButton() throws -> AXHandle? {
-        guard let app = Self.frontProcess() else { return nil }
-        return try Self.window(Self.root(of: app))?.handle(kAXDefaultButtonAttribute)
+        guard let app = process() else { return nil }
+        return try window(of: app)?.handle(kAXDefaultButtonAttribute)
     }
 
     public func isKeyboardTaken() throws -> Bool {
@@ -84,12 +86,11 @@ public struct MacDesktop: AccessDesktop {
         return WindowOwners { WindowOrder.apps(at: $0, in: windows, screens: screens, without: own).first }
     }
 
-    /// Asks the app that really has the keyboard: a password panel can take it from the app in front.
+    /// Asks the app that really has the keyboard: a password panel can take it from the app in front. For a task that is behind, or while Wisp's
+    /// own panel has the keyboard, it is what has the focus in the app of the task.
     public func focusedNode() throws -> AXHandle? {
         _ = try Self.callTime.get()
-        let app = try Self.appWithKeyboard()
-        guard let app, try app.pid() != getpid() else { return nil }
-        guard var focus = try app.handle(kAXFocusedUIElementAttribute) else { return nil }
+        guard let app = try appWithFocus(), var focus = try app.handle(kAXFocusedUIElementAttribute) else { return nil }
         // Browsers may name the page. It knows more, and a page can hold another one.
         for _ in 0..<4 {
             guard try Self.role(focus) == "AXWebArea", let inner = try focus.handle(kAXFocusedUIElementAttribute),
@@ -102,6 +103,7 @@ public struct MacDesktop: AccessDesktop {
     /// Never something of Wisp's: the companion sits right on the target and lets clicks through, so what is behind it counts.
     public func node(at point: CGPoint) throws -> AXHandle? {
         _ = try Self.callTime.get()
+        if let place = task.place, try sight() != .inFront { return try node(at: point, in: place) }
         do {
             let top = try Self.hit(point, in: AXHandle(AXUIElementCreateSystemWide()))
             guard let top, try top.pid() == getpid() else { return top }
@@ -119,7 +121,10 @@ public struct MacDesktop: AccessDesktop {
         return try Self.frontProcess().flatMap { try Self.hit(point, in: Self.root(of: $0)) }
     }
 
-    public var isTypingProtected: Bool { IsSecureEventInputEnabled() }
+    public var isTypingProtected: Bool {
+        guard IsSecureEventInputEnabled() else { return false }
+        return task.place.map { $0.pid == Self.frontProcess()?.processIdentifier } ?? true
+    }
 
     public func screens() -> [CGRect] {
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(LineLimits.screens.upperBound))
@@ -134,6 +139,12 @@ public struct MacDesktop: AccessDesktop {
     public func label(of node: AXHandle) throws -> AXHandle? { try node.handle(kAXTitleUIElementAttribute) }
 
     // MARK: - Pieces
+
+    /// The app of the task, or else the one in front. Nil once it has quit.
+    func process() -> NSRunningApplication? {
+        guard let place = task.place else { return Self.frontProcess() }
+        return place.hasQuit ? nil : place.process
+    }
 
     /// The app in front, unless it is Wisp.
     static func frontProcess() -> NSRunningApplication? {
@@ -153,19 +164,13 @@ public struct MacDesktop: AccessDesktop {
         return root
     }
 
-    private static func window(_ root: AXHandle) throws -> AXHandle? {
+    static func window(_ root: AXHandle) throws -> AXHandle? {
         if let window = try root.handle(kAXFocusedWindowAttribute) ?? root.handle(kAXMainWindowAttribute) { return window }
-        return (try root.value(of: kAXWindowsAttribute) as? [AXUIElement])?.first.map(AXHandle.init)
+        return try windows(root).first
     }
 
-    private static func windowFacts(_ root: AXHandle) throws -> (title: String, frame: CGRect?) {
-        guard let window = try window(root) else { return ("", nil) }
-        let values = try window.values(of: [kAXTitleAttribute, kAXPositionAttribute, kAXSizeAttribute])
-        let frame = AXValues.frame(position: values[1], size: values[2])
-        let title = AXValues.text(values[0]) ?? ""
-        // A sheet has no title of its own.
-        guard title.isEmpty, let main = try root.handle(kAXMainWindowAttribute) else { return (title, frame) }
-        return (AXValues.text(try main.value(of: kAXTitleAttribute)) ?? "", frame)
+    static func windows(_ root: AXHandle) throws -> [AXHandle] {
+        (try root.value(of: kAXWindowsAttribute) as? [AXUIElement] ?? []).map(AXHandle.init)
     }
 
     /// What an app shows in front, whether it is the app in front or not.
@@ -185,7 +190,7 @@ public struct MacDesktop: AccessDesktop {
         }
     }
 
-    private static func appWithKeyboard() throws -> AXHandle? {
+    static func appWithKeyboard() throws -> AXHandle? {
         do {
             let system = AXHandle(AXUIElementCreateSystemWide())
             if let app = try system.handle(kAXFocusedApplicationAttribute) { return app }
@@ -195,11 +200,11 @@ public struct MacDesktop: AccessDesktop {
         return try frontProcess().map(root)
     }
 
-    private static func role(_ handle: AXHandle) throws -> String {
+    static func role(_ handle: AXHandle) throws -> String {
         do { return AXValues.text(try handle.value(of: kAXRoleAttribute)) ?? "" } catch AccessError.gone { return "" }
     }
 
-    private static func hit(_ point: CGPoint, in root: AXHandle) throws -> AXHandle? {
+    static func hit(_ point: CGPoint, in root: AXHandle) throws -> AXHandle? {
         var found: AXUIElement?
         let error = AXUIElementCopyElementAtPosition(root.element, Float(point.x), Float(point.y), &found)
         if error == .noValue { return nil }

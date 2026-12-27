@@ -29,9 +29,18 @@ public protocol ElementListing: Sendable {
     func adopt(_ list: ElementList) async
     /// Finds where the command acts and what is there now. Throws `HandsFailure` when it must not or cannot run.
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim
-    /// The app and window in front now. Nil when that is not known, and then steps still go to the app that Claude saw. A listing that
-    /// wraps another one passes this, `judges`, `taskBegins`, `preview` and `adopt` on.
+    /// The app that the person has in front: its name, bundle id and process. Asks that app for nothing. Nil when it is not known, as while
+    /// an app quits. A listing that wraps another one passes this and everything below on, also what has a default.
     func inFront() async -> FrontApp?
+    /// The app and window that the task works in, with title and frame. Without a task it is what is in front.
+    func workplace() async -> FrontApp?
+    /// From now on the list, aims, keys and text are about this app, whatever comes to the front. Without a window number about the window
+    /// that it names as focused now. Nil ends it.
+    func work(in app: FrontApp?) async
+    /// How the window that the task works in can be reached. Cheap enough for every step.
+    func sight() async -> Sight
+    /// Whether the person was in the app that the task works in since then.
+    func hasVisited(since moment: ContinuousClock.Instant) async -> Bool
     /// Whether the user is asked before risky steps. If not, `aim` leaves out what only that question needs.
     func judges(_ asksBeforeRisky: Bool) async
     /// The first step is about to be aimed. Some apps only show then what is in their windows.
@@ -40,6 +49,10 @@ public protocol ElementListing: Sendable {
 
 extension ElementListing {
     public func inFront() async -> FrontApp? { nil }
+    public func workplace() async -> FrontApp? { await inFront() }
+    public func work(in app: FrontApp?) async {}
+    public func sight() async -> Sight { .inFront }
+    public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { false }
     public func judges(_ asksBeforeRisky: Bool) async {}
     public func taskBegins() async {}
     // For stand-ins whose numbers never change.

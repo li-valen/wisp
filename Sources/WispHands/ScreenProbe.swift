@@ -30,9 +30,9 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
         throw HandsFailure.notAnswering
     }
 
-    /// Whether this is still the app in front. Never true while Wisp is.
+    /// Whether this is still the app of the task, and its window the one in front. Never true while Wisp is.
     func isInFront(_ app: FrontApp?) async throws -> Bool {
-        guard let front = try await answer(desktop.frontApp) else { return false }
+        guard let front = try await answer(desktop.frontApp), front.sight == .inFront else { return false }
         return app?.isSame(as: front) ?? true
     }
 

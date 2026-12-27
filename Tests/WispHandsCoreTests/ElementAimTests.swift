@@ -204,7 +204,7 @@ final class ElementAimTests: XCTestCase {
         let aim = try await reader(TreeDesktop(window: window)).aim(.scroll(.down), on: screens)
         XCTAssertEqual(aim.point, CGPoint(x: 1500, y: 300))
         let without = try await reader(TreeDesktop())
-        await expect(.system("the app in front shows no window to scroll"), .scroll(.down), without)
+        await expect(.system("the app shows no window to scroll"), .scroll(.down), without)
     }
 
     func testAMenuItemIsPointedToInTheMenuBarAndGetsItsFullTitle() async throws {

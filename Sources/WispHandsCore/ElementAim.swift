@@ -104,7 +104,8 @@ extension ElementReader {
 
     /// A call or a notification can come up over what Claude saw, and would get the click.
     private func checkOwner(at point: CGPoint) throws {
-        guard let then = memory.windows, let now = desktop.windowOwners() else { return }
+        // Behind, there is always something over it, and only the window of the task is asked.
+        guard let then = memory.windows, try desktop.sight() == .inFront, let now = desktop.windowOwners() else { return }
         if then.owner(point) != now.owner(point) { throw HandsFailure.gone }
     }
 
@@ -169,9 +170,6 @@ extension ElementReader {
 
     private func atFocus(_ command: HandCommand, _ looks: Looks) throws -> Aim {
         let node = try desktop.focusedNode()
-        // While a window of Wisp's own has the keyboard, nobody says what has the focus, so it is not known what Return would do. Ask again.
-        let mayPress = command.beginsWithPress || command.pressesReturn
-        if node == nil, asksBeforeRisky, mayPress, try desktop.isKeyboardTaken() { throw AccessError.busy }
         let kind = try node.flatMap { try looks.outline(of: $0).kind }
         if command.putsInLetters, kind == .password || desktop.isTypingProtected && kind?.isText != true {
             throw HandsFailure.passwordField
@@ -203,7 +201,7 @@ extension ElementReader {
 
     private func atWindow(_ screens: [ScreenFrame]) throws -> Aim {
         guard let frame = try desktop.frontWindow()?.outline().solidFrame else {
-            throw HandsFailure.system("the app in front shows no window to scroll")
+            throw HandsFailure.system("the app shows no window to scroll")
         }
         guard let part = ScreenPart.of(frame, on: screens.map(\.frame)) else { throw HandsFailure.offScreen }
         return Aim(point: CGPoint(x: part.midX, y: part.midY), context: ActionContext(app: try desktop.frontApp()))

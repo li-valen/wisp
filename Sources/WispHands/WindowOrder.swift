@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// Which app's window is on top at a place, by what the window server says. That needs no permission: only the owner, the layer
-/// and the frame of a window are read, never its title or picture.
+/// Which app's window is on top at a place, by what the window server says. That needs no permission: only the owner, the number, the
+/// layer and the frame of a window are read, never its title or picture.
 enum WindowOrder {
     struct Window: Equatable, Sendable {
         let app: pid_t
@@ -10,6 +10,8 @@ enum WindowOrder {
         let layer: Int
         let frame: CGRect
         var opacity = 1.0
+        /// The window server's own.
+        var number = 0
     }
 
     /// From front to back.
@@ -20,7 +22,8 @@ enum WindowOrder {
             guard let app = info[kCGWindowOwnerPID] as? pid_t, let bounds = info[kCGWindowBounds] as? [String: Any],
                   let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
             return Window(
-                app: app, layer: info[kCGWindowLayer] as? Int ?? 0, frame: frame, opacity: info[kCGWindowAlpha] as? Double ?? 1
+                app: app, layer: info[kCGWindowLayer] as? Int ?? 0, frame: frame, opacity: info[kCGWindowAlpha] as? Double ?? 1,
+                number: info[kCGWindowNumber] as? Int ?? 0
             )
         }
     }

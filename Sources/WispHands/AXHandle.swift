@@ -92,7 +92,12 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
 
     /// An attribute that holds another element, such as `kAXFocusedUIElementAttribute` of an app.
     public func handle(_ attribute: String) throws -> AXHandle? {
-        guard let value = try value(of: attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        Self.element(try value(of: attribute))
+    }
+
+    /// Nil if the value is no element.
+    static func element(_ value: CFTypeRef?) -> AXHandle? {
+        guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return AXHandle(value as! AXUIElement)  // the type was just checked; `as?` always succeeds for CF types
     }
 

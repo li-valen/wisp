@@ -20,8 +20,10 @@ struct ElementMemory<Node: AccessNode> {
     private(set) var personalApp = ""
     /// Whether the last list had a web page in it.
     private(set) var hasPage = false
-    /// The windows as they were when Claude's last picture was taken.
+    /// The windows as they were when Claude's last picture was taken. Nil if the listed one was not in front: then they are not about it.
     var windows: WindowOwners?
+    /// The window that was listed, with its number. Once it is on another desktop, nobody else can say where it is.
+    var window: (node: Node, number: Int)?
     private var ids: [Node: ElementID] = [:]
 
     /// Gives the element its number, the old one if it has been listed before.

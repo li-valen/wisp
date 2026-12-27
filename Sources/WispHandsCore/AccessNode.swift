@@ -26,12 +26,12 @@ extension AccessNode {
     public func shortcutLetter() throws -> String? { nil }
 }
 
-/// Where the tree is entered.
+/// Where the tree is entered. Whatever says "front" here means the app and window of `work(in:window:)`, from that call on.
 public protocol AccessDesktop: Sendable {
     associatedtype Node: AccessNode
-    /// Nil when there is none, or when it is Wisp itself.
+    /// Nil when there is none, or when it is Wisp itself. For a task its app and window, wherever they are, also once they are gone.
     func frontApp() throws -> FrontApp?
-    /// The front window or sheet of the front app.
+    /// The front window of the front app, or the sheet on it.
     func frontWindow() throws -> Node?
     /// Open menus and popovers that are not inside that window.
     func openMenus() throws -> [Node]
@@ -39,8 +39,22 @@ public protocol AccessDesktop: Sendable {
     func focusedNode() throws -> Node?
     /// The topmost element at a place in Quartz global points, whichever app it belongs to.
     func node(at point: CGPoint) throws -> Node?
-    /// Whether macOS protects typing right now, as it does in password fields. Some apps leave this on by mistake.
+    /// Whether macOS protects typing right now, as it does in password fields. Some apps leave this on by mistake. False while the task works in
+    /// an app that is not in front: then it is about something else.
     var isTypingProtected: Bool { get }
+
+    // The workplace of a task. Without these it is whatever is in front.
+
+    /// From now on it is this app, and of its windows the one of `window`, else the one with the number, else the one that it names as focused
+    /// now. Nil ends it.
+    func work(in app: FrontApp?, window: Node?)
+    func sight() throws -> Sight
+    /// Whether it belongs to the window of the task, or to a sheet on it.
+    func isInWorkplace(_ node: Node) throws -> Bool
+    /// The app that the person has in front, by name, bundle id and process. Asks that app for nothing.
+    func personsApp() throws -> FrontApp?
+    /// When the person was in the app of the task last. Now, if they are.
+    func lastVisit() -> ContinuousClock.Instant?
 
     /// What Return presses in the front window or sheet. Nil when it says nothing about that, as pages do.
     func defaultButton() throws -> Node?
@@ -65,6 +79,11 @@ public protocol AccessDesktop: Sendable {
 }
 
 extension AccessDesktop {
+    public func work(in app: FrontApp?, window: Node?) {}
+    public func sight() throws -> Sight { .inFront }
+    public func isInWorkplace(_ node: Node) throws -> Bool { true }
+    public func personsApp() throws -> FrontApp? { try frontApp() }
+    public func lastVisit() -> ContinuousClock.Instant? { nil }
     public func defaultButton() throws -> Node? { nil }
     public func isKeyboardTaken() throws -> Bool { false }
     public func windowOwners() -> WindowOwners? { nil }
