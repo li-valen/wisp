@@ -60,9 +60,15 @@ struct RingPath {
 }
 
 extension CGRect {
-    /// How far a short piece of a line is from the rectangle, near enough for placing words.
-    func distance(toLineFrom a: CGPoint, to b: CGPoint) -> CGFloat {
-        [0, 0.5, 1].map { distance(to: a.moved(toward: b, by: $0)) }.min() ?? 0
+    /// How far a line of points is from the rectangle, near enough for placing words when the points are close together.
+    func distance(toLine line: [CGPoint]) -> CGFloat {
+        var (least, last) = (CGFloat.infinity, line.first)
+        for point in line {
+            let middle = last.map { $0.moved(toward: point, by: 0.5) } ?? point
+            least = Swift.min(least, distance(to: point), distance(to: middle))
+            last = point
+        }
+        return least
     }
 
     /// Whether a straight line between two points meets the rectangle.

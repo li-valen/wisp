@@ -25,6 +25,36 @@ final class FocusTests: XCTestCase {
         }
     }
 
+    // MARK: One outline at a time
+
+    func testANodeThatArrivesInFocusHasOnlyTheRing() {
+        let board = Board(.flow, lines, title: "Focus")
+        for (focus, hasOutline) in [(nil, true), ("b", false)] as [(String?, Bool)] {
+            let shown = focus.map { board.applying(.focus(id: $0)) } ?? board
+            let keys = Set(BoardLayout.layout(shown, in: wide).elements(.light).map(\.key))
+            XCTAssertEqual(keys.contains(.outline("b")), hasOutline)
+            XCTAssertEqual(keys.contains(.focusRing("b")), !hasOutline)
+            XCTAssertTrue(keys.contains(.outline("a")))
+        }
+    }
+
+    func testAnOutlineComesWithItsNodeAndGivesWayToTheRing() throws {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let board = Board(.flow, lines, title: "Focus")
+        let plain = BoardLayout.layout(board, in: wide).elements(.light)
+        let motion = InkMotion().receiving(plain, at: start)
+        for step in 1 ... 20 {
+            let now = start.addingTimeInterval(Double(step) * 0.014)
+            for id in ["a", "b", "ok?", "c", "d"] { XCTAssertEqual(motion.progress(of: .outline(id), at: now), motion.progress(of: .node(id), at: now)) }
+        }
+        let focused = BoardLayout.layout(board.applying(.focus(id: "b")), in: wide).elements(.light)
+        let next = motion.settled().receiving(focused, at: start.addingTimeInterval(1))
+        let soon = start.addingTimeInterval(1.05)
+        XCTAssertEqual(next.progress(of: .node("b"), at: soon), 1, "the node stays")
+        XCTAssertTrue((0.1 ..< 1).contains(next.progress(of: .focusRing("b"), at: soon)), "while the ring is drawn")
+        XCTAssertFalse(next.elements.contains { $0.key == .outline("b") }, "and the plain outline fades")
+    }
+
     // MARK: Words come with their shape
 
     func testWordsAreNeverLaterThanTheirShape() {
