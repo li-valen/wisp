@@ -14,7 +14,7 @@ extension Drawings {
             DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
         }
         answer.pictures = pictures
-        if answer.isDrawing { screens.filter { !pictures[$0.id - 1].image.jpeg.isEmpty }.forEach(readPicture) }
+        if answer.isDrawing || marksPlaces { screens.filter { !pictures[$0.id - 1].image.jpeg.isEmpty }.forEach(readPicture) }
     }
 
     /// A step is about to change what is on the screens. What was marked before would sit on the wrong thing, so it goes, and nothing is

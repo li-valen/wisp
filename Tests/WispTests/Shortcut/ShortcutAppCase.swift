@@ -32,12 +32,12 @@ class ShortcutAppCase: PlanTestCase {
         let frame = CGRect(x: 0, y: 0, width: 100, height: 80)
         ears = ScriptedEars(script)
         let app = AppState(connector: connector, senses: Senses(
-            permissions: Permissions(defaults: defaults, reader: permissions),
+            permissions: Permissions(defaults: defaults, reader: permissions), loginItem: login ?? LoginItem(),
             dictation: Dictation(ears: ears), speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
             camera: Camera(
                 find: { [Shot(displayFrame: frame, hidesWisp: true) { picture }] }, displayFrames: { [frame] }, pointer: { .zero }
             ),
-            loginItem: login ?? LoginItem(), keyboard: fake.keyboard
+            keyboard: fake.keyboard
         ), defaults: defaults)
         app.connectShortcut()
         return app

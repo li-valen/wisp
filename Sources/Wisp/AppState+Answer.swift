@@ -152,7 +152,7 @@ extension AppState {
         guard let destination = screens.place(of: target, on: camera.displayFrames()) else { return }
         drawings.lookAway()
         onPoint?(destination)
-        overlay?.fly(to: destination, label: target.label, within: .infinity)
+        if isHidden { drawings.markPlace(target.label, at: destination) } else { overlay?.fly(to: destination, label: target.label, within: .infinity) }
     }
 }
 

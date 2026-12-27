@@ -37,7 +37,7 @@ final class AppState: ObservableObject {
     @Published var isShowingMore = false
     /// Whether the companion is gone for now, see AppState+Presence.swift.
     @Published var isHidden = false {
-        didSet { if isHidden { overlay?.hide() } else { overlay?.show() } }
+        didSet { companionWentOrCame() }
     }
 
     let permissions: Permissions

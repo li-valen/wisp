@@ -56,11 +56,19 @@ final class HidingTests: HandsTestCase {
         await app.shutdown()
     }
 
-    /// Without its windows nothing can be seen flying, so nobody waits for that. This one is never shown.
-    func testNoFlightIsWaitedFor() async throws {
-        let app = try app(NotedHands())
-        let overlay = Overlay(state: app)
-        XCTAssertEqual(overlay.fly(to: CGPoint(x: 900, y: 500), label: "Save"), 0)
+    /// By its words and by a click, and each time only once.
+    func testTheCompanionItselfIsTold() async throws {
+        let app = try app(NotedHands()), companion = NotedCompanion()
+        app.overlay = companion
+        app.ask("Hide yourself")
+        try await finish(app)
+        XCTAssertEqual(companion.calls, ["hide"])
+        app.ask("Come back")
+        try await finish(app)
+        XCTAssertEqual(companion.calls, ["hide", "show"])
+        app.showCompanion(false)
+        app.showCompanion()
+        XCTAssertEqual(companion.calls, ["hide", "show", "hide", "show"])
         await app.shutdown()
     }
 
@@ -92,6 +100,35 @@ final class HidingPanelTests: ShortcutAppCase {
         XCTAssertFalse(texts(in: window).contains("Come back"))
         app.isShowingMore = true
         XCTAssertTrue(texts(in: window).contains("Show Wisp beside the pointer"))
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
+    /// "Say come back when you want me" is not true any more once it is back, and "Here I am" not once it is gone.
+    func testAClickTakesBackWhatWispSaidAboutIt() async throws {
+        let app = try app()
+        app.isPanelOpen = true
+        let window = panel(app)
+        func shown(after words: String) async throws -> [String] {
+            app.ask(words)
+            try await eventually("it was said") { app.notice != nil && app.phase == .idle }
+            try await rest(window)
+            return texts(in: window)
+        }
+        let hidden = try await shown(after: "Hide yourself")
+        XCTAssertTrue(hidden.contains("Okay. Say come back when you want me."), "\(hidden.prefix(8))")
+        XCTAssertTrue(hidden.contains("Come back"), "\(hidden.prefix(8))")
+        app.showCompanion()
+        XCTAssertFalse(texts(in: window).contains { $0.contains("come back") })
+        _ = try await shown(after: "Hide yourself")
+        let back = try await shown(after: "Come back")
+        XCTAssertTrue(back.contains("Here I am."))
+        app.showCompanion(false)
+        XCTAssertFalse(texts(in: window).contains("Here I am."))
+        app.showCompanion()
+        app.notice = "Copied."
+        app.showCompanion(false)
+        XCTAssertTrue(texts(in: window).contains("Copied."), "That is as true as before")
         app.isPanelOpen = false
         await app.shutdown()
     }

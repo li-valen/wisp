@@ -17,6 +17,17 @@ final class PanelReadyShots: ShortcutAppCase {
 
     private static let asking = LoginService(state: { .needsApproval }, register: {}, unregister: {}, openSettings: {})
     private static let refusing = LoginService(state: { .off }, register: { throw CancellationError() }, unregister: {}, openSettings: {})
+    /// macOS says no, and has Wisp in its list all the same.
+    private static var refusingButAsking: LoginService {
+        final class Memory { var state = LoginService.State.off }
+        let memory = Memory()
+        return LoginService(
+            state: { memory.state }, register: {
+                memory.state = .needsApproval
+                throw CancellationError()
+            }, unregister: {}, openSettings: {}
+        )
+    }
     private static let long = "Claude did not answer, because the connection was lost in the middle of it. Look at your network, and then ask the same question again."
 
     private static let scenes = [
@@ -35,11 +46,20 @@ final class PanelReadyShots: ShortcutAppCase {
         Scene(name: "thinking") { $0.phase = .thinking },
         Scene(name: "off", key: nil) { _ in },
         Scene(name: "hidden") { $0.isHidden = true },
+        Scene(name: "hidden-said") {
+            $0.isHidden = true
+            $0.notice = "Okay. Say come back when you want me."
+        },
+        Scene(name: "hidden-stopped") {
+            $0.isHidden = true
+            $0.notice = "Stopped. Part of it is done."
+        },
         Scene(name: "more") { $0.isShowingMore = true },
         Scene(name: "more-asking", login: asking) {
             $0.isShowingMore = true
             $0.isHidden = true
         },
+        Scene(name: "more-only-a-yes", login: refusingButAsking) { $0.isShowingMore = true },
         Scene(name: "more-refused", login: refusing) { $0.isShowingMore = true },
     ]
 
@@ -54,7 +74,7 @@ final class PanelReadyShots: ShortcutAppCase {
             scene.prepare(app)
             let window = panel(app)
             if scene.name == "talking-failed" { app.clickMicrophone() }
-            if scene.name == "more-refused" { app.loginItem.turn(on: true) }
+            if ["more-refused", "more-only-a-yes"].contains(scene.name) { app.loginItem.turn(on: true) }
             try await rest(window)
             let picture = try XCTUnwrap(try bitmap(of: window).representation(using: .png, properties: [:]))
             try picture.write(to: folder.appending(path: "ready-\(scene.name).png"))

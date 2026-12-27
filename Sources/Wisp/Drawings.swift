@@ -33,6 +33,8 @@ final class Drawings: ObservableObject {
     var onMark: ((CGPoint) -> Void)?
     /// Wisp's own panel while it is open, which a board should not cover.
     var panelFrame: () -> CGRect? = { nil }
+    /// Whether the companion is hidden, so that places are marked, see Drawings+Hidden.swift.
+    var marksPlaces = false
     /// When marks last left a screen, whatever took them away.
     var marksWentAt: ContinuousClock.Instant?
     /// The parts of screens that Claude can name in the reply that is arriving, by number. None as long as it only gets whole screens.
@@ -109,7 +111,7 @@ final class Drawings: ObservableObject {
             underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isGrowing: isGrowing, isReading: isReading, isRunning: true
         )
         marksTakeEscape = marksStay
-        if isDrawing { screens.forEach(readPicture) }
+        if isDrawing || marksPlaces { screens.forEach(readPicture) }
         return about.note
     }
 
@@ -218,6 +220,7 @@ final class Drawings: ObservableObject {
         if case let .point(at, label, screen) = command {
             answer.hasPointed = true
             lookAway()
+            if marksPlaces { return markPlace(of: command) }
             if let area = screens.first(where: { $0.id == screen })?.area(of: command) {
                 answer.pointedAt += [CGRect(center: area, size: Layout.pointArea)]
                 handover.show(command, at: area)

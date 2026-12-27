@@ -21,7 +21,7 @@ struct DrawnScreen: Equatable, Identifiable {
     }
 
     /// Where the marks are on the desktop, each with some room for its label.
-    var markedAreas: [CGRect] { marks.compactMap(area) }
+    var markedAreas: [CGRect] { id == Self.ownNumber ? [] : marks.compactMap(area) }
 
     static let labelRoom: CGFloat = 36
 

@@ -6,6 +6,8 @@ import WispHandsCore
 @MainActor
 struct Senses {
     var permissions = Permissions()
+    /// "Open at login", made up here, so that no test ever adds anything to the Mac that it runs on.
+    var loginItem = LoginItem()
     var dictation = Dictation()
     var speaker = Speaker()
     var camera = Camera.screens
@@ -18,8 +20,6 @@ struct Senses {
     /// In memory only, so that no test ever reads or writes the user's boards.
     var shelf = BoardShelf()
     var clipboard = Clipboard.general
-    /// "Open at login", made up here, so that no test ever adds anything to the Mac that it runs on.
-    var loginItem = LoginItem()
     var keyboard = Keyboard.mac
     /// What has to be known of the Mac to start before the person has finished talking. Nil, so nothing is done early.
     var early: EarlyMac?
@@ -33,8 +33,8 @@ struct Senses {
     /// Only here are there hands that really click and type, and only here an app is really opened early.
     static var live: Senses {
         Senses(
-            speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
             loginItem: LoginItem(.mac),
+            speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
             early: .real(), hands: { try .mac(isAllowed: { AccessibilityAccess.isGranted }) }, confirmRisk: RiskPanel().ask
         )
     }

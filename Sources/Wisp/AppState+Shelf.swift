@@ -85,14 +85,6 @@ extension AppState {
         return true
     }
 
-    /// Sends the companion to the lower edge of a board, where its label hides nothing. The board may be on another display, and it
-    /// stays where the user is used to seeing it.
-    private func pointOut(_ open: OpenBoard) {
-        let edge = CGPoint(x: open.frame.midX, y: open.frame.minY)
-        onPoint?(edge)
-        overlay?.visit(edge, label: "Here it is")
-    }
-
     // MARK: - Deleting
 
     /// Deletes a board from the shelf, and takes it off the screen, or its next change would bring it back.

@@ -1,3 +1,4 @@
+import CoreGraphics
 import WispCore
 import WispHandsCore
 
@@ -30,6 +31,13 @@ extension AppState {
         if notice == Reply.hidden || notice == Reply.back { notice = nil }
     }
 
+    func companionWentOrCame() {
+        drawings.marksPlaces = isHidden
+        if isHidden { overlay?.hide() } else { overlay?.show() }
+    }
+
+    // MARK: - What the companion would have done
+
     /// What went wrong stands on a slip beside the companion, and nowhere else while the panel is closed.
     func sayIfHidden(_ message: String) {
         if isHidden { speaker.enqueue(message) }
@@ -42,4 +50,11 @@ extension AppState {
         sayIfHidden(words)
     }
 
+    /// Sends the companion to the lower edge of a board, where its label hides nothing. The board may be on another display, and it
+    /// stays where the user is used to seeing it.
+    func pointOut(_ open: OpenBoard) {
+        let edge = CGPoint(x: open.frame.midX, y: open.frame.minY), label = "Here it is"
+        onPoint?(edge)
+        if isHidden { drawings.pointOut(open, label) } else { overlay?.visit(edge, label: label) }
+    }
 }
