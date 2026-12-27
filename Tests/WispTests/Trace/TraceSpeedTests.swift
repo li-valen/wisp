@@ -59,11 +59,12 @@ final class TraceSpeedTests: TraceTestCase {
     /// With everything that the real window does at each step, but no window.
     func testOneReadOfThePointerIsNothingToAFrame() {
         var place = CGPoint.zero
-        let trail = PointerTrail(pointer: { place }, isMotionReduced: { false })
+        let trail = PointerTrail(pointer: { place })
         let window = TrailWindow(trail, displays: { [TwoDisplays.laptop.frame] }) { _, _ in .init(show: {}, fade: { $0() }, close: {}) }
         trail.begin()
         let start = ProcessInfo.processInfo.systemUptime + 1
-        let circle = ScriptedPointer([.around(CGRect(x: 300, y: 300, width: 500, height: 400), seconds: 4.5)])
+        let (small, large) = (CGRect(x: 100, y: 100, width: 80, height: 70), CGRect(x: 300, y: 300, width: 500, height: 400))
+        let circle = ScriptedPointer([.around(small, seconds: 0.5), .around(large, seconds: 4)])
         let took = ContinuousClock().measure {
             for step in 0 ..< 270 {
                 place = circle.place(after: Double(step) / 60)

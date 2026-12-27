@@ -23,7 +23,7 @@ final class TracedTests: XCTestCase {
         While asking, the person marked with the pointer, in this order:
         1. 930 600 100 50 on screen 2
         2. 212 490 233 25 on screen 1, a line of text
-        "This", "that" and "here" mean these places. On a screen, a place is x y w h in whole pixels of that screen's picture.
+        "This", "that" and "here" probably mean these places, if that fits the question. On a screen, a place is x y w h in whole pixels of that screen's picture.
         """, "The third one is on no display")
         XCTAssertNil(Traced.nothing.note(on: TwoDisplays.pictures()))
         XCTAssertNil(Traced([marks[2]], on: []).note(on: TwoDisplays.pictures()))
@@ -148,11 +148,11 @@ final class TracedTests: XCTestCase {
         let board = try TraceTestCase.draw(Self.flow)
         let paper = board.paperFrame
         let whole = Traced([loop(CGRect(x: paper.maxX - 70, y: paper.minY + 8, width: 60, height: 30))], on: [board])
-        XCTAssertEqual(whole.board, board.id)
+        XCTAssertEqual(whole.boards.map(\.id), [board.id])
         XCTAssertTrue(try XCTUnwrap(whole.note(on: [])).contains("1. all of the board \"Logging in\"\n"))
         for beside in [CGRect(x: paper.maxX + 4, y: paper.minY, width: 60, height: 40), CGRect(x: paper.maxX - 20, y: paper.minY, width: 60, height: 40)] {
             let traced = Traced([loop(beside)], on: [board])
-            XCTAssertNil(traced.board)
+            XCTAssertEqual(traced.boards, [])
             XCTAssertEqual(traced.places.map(\.number), [1])
         }
     }

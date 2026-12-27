@@ -77,7 +77,7 @@ final class TraceQuestionTests: TraceTestCase {
             // The pointer is read 60 times a second, so the outermost point of a loop can be a little off.
             for (number, right) in zip(numbers, expected) { XCTAssertEqual(number, right, accuracy: 1.5, line) }
         }
-        XCTAssertTrue(lines[3].contains("\"This\", \"that\" and \"here\" mean these places."), lines[3])
+        XCTAssertTrue(lines[3].contains("\"This\", \"that\" and \"here\" probably mean these places, if that fits the question."), lines[3])
 
         // Half across and half down the picture of the monitor.
         let mark = try XCTUnwrap(places.first)
@@ -179,9 +179,9 @@ final class TraceQuestionTests: TraceTestCase {
             pointer.start()
             app.beginListening()
             try await Task.sleep(for: .seconds(seconds))
-            XCTAssertFalse(app.trail.scene.isEmpty, name)
+            if seconds > 0.35 { XCTAssertTrue(app.trail.hasMarks, name) }
             giveUp(app)
-            XCTAssertEqual(app.trail.scene, TrailScene(), name)
+            XCTAssertEqual(app.trail.marks, [], name)
             XCTAssertFalse(app.trail.isFollowing, name)
             let reads = pointer.reads
             app.finishListening()  // the keys come up later
@@ -206,11 +206,11 @@ final class TraceQuestionTests: TraceTestCase {
         try await Task.sleep(for: .seconds(1))
         app.finishListening()
         while app.phase == .thinking, !app.drawings.hasPointed {
-            seen.insert(app.trail.scene.marks.count)
+            seen.insert(app.trail.marks.count)
             try await Task.sleep(for: .milliseconds(5))
         }
         XCTAssertEqual(seen, [1])
-        XCTAssertEqual(app.trail.scene, TrailScene(), "The answer draws, and has not said a word yet")
+        XCTAssertEqual(app.trail.marks, [], "The answer draws, and has not said a word yet")
         XCTAssertEqual(app.phase, .thinking)
         app.cancel()
         await app.shutdown()

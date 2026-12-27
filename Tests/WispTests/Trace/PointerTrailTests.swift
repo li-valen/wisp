@@ -2,7 +2,7 @@ import WispCore
 import XCTest
 @testable import Wisp
 
-/// What is seen of the pointer's way, and when anybody looks at the pointer. The clock is moved by hand.
+/// What is shown of the pointer's way, and when anybody looks at the pointer. The clock is moved by hand.
 @MainActor
 final class PointerTrailTests: XCTestCase {
     /// Stands in for the windows of `TrailWindow`.
@@ -29,7 +29,7 @@ final class PointerTrailTests: XCTestCase {
 
     private var place = CGPoint(x: 300, y: 300)
     private var time = 0.0
-    private lazy var trail = PointerTrail(pointer: { [unowned self] in place }, isMotionReduced: { false })
+    private lazy var trail = PointerTrail(pointer: { [unowned self] in place })
 
     private func read(_ point: CGPoint) {
         place = point
@@ -48,79 +48,96 @@ final class PointerTrailTests: XCTestCase {
         time = ProcessInfo.processInfo.systemUptime + 1
     }
 
-    // MARK: The tail
-
-    func testATailFollowsAMoveOfMoreThan24Points() {
-        begin()
-        read(CGPoint(x: 300, y: 300))
-        read(CGPoint(x: 312, y: 300))
-        read(CGPoint(x: 323, y: 300))
-        XCTAssertEqual(trail.scene.tail, [], "The hand on the keys pushed the mouse")
-        read(CGPoint(x: 330, y: 300))
-        XCTAssertEqual(trail.scene.tail, [300, 312, 323, 330].map { CGPoint(x: $0, y: 300) }, "All of the way so far")
-        trail.drop()
-    }
-
-    func testTheTailIsGoneAfterFourTenthsOfASecond() {
-        begin()
-        follow(.to(CGPoint(x: 700, y: 500), from: CGPoint(x: 300, y: 300)))
-        XCTAssertFalse(trail.scene.tail.isEmpty)
-        for _ in 0 ..< 23 { read(place) }
-        XCTAssertFalse(trail.scene.tail.isEmpty)
-        for _ in 0 ..< 3 { read(place) }
-        XCTAssertEqual(trail.scene.tail, [])
-        // The next small push leaves none either.
-        read(CGPoint(x: place.x + 9, y: place.y))
-        XCTAssertEqual(trail.scene.tail, [])
-        trail.drop()
-    }
-
-    func testReduceMotionHasNoTailAndStillMarks() {
-        trail = PointerTrail(pointer: { [unowned self] in place }, isMotionReduced: { true })
-        begin()
-        var scenes: [TrailScene] = []
-        let changes = trail.$scene.sink { scenes.append($0) }
-        follow(.around(Self.icon))
+    /// Goes around something and rests, so that it counts.
+    private func circle(_ box: CGRect) {
+        follow(.around(box))
         for _ in 0 ..< 10 { read(place) }
-        XCTAssertTrue(scenes.allSatisfy(\.tail.isEmpty))
-        XCTAssertEqual(trail.scene.marks.count, 1)
-        XCTAssertEqual(scenes.count, 2, "Without the loop and with it: nothing is drawn in between")
+    }
+
+    // MARK: What is shown
+
+    /// The owner's second rule: nothing trails.
+    func testNothingHangsOnThePointerWhileItMoves() {
+        begin()
+        var shown: [[PointerMark]] = []
+        let changes = trail.$marks.sink { shown.append($0) }
+        follow(.to(CGPoint(x: 1300, y: 800), from: CGPoint(x: 300, y: 300)))
+        follow(.to(CGPoint(x: 640, y: 470), from: place))
+        XCTAssertEqual(shown, [[]], "Not even for a quick move across the screen")
+        circle(Self.icon)
+        XCTAssertEqual(shown.map(\.count), [0, 1], "The loop appears when it is complete, and nothing is drawn before")
         changes.cancel()
         trail.drop()
     }
-
-    // MARK: Marks
 
     func testMarksStayAfterTheReleaseUntilTheyFade() {
         begin()
         follow(.around(Self.icon))
         let marks = trail.finish()
         XCTAssertEqual(marks.count, 1)
-        XCTAssertEqual(trail.scene, TrailScene(marks: marks), "Without the tail")
+        XCTAssertEqual(trail.marks, marks)
         trail.drop()
-        XCTAssertEqual(trail.scene.marks, marks, "There is no hold to give up any more")
+        XCTAssertEqual(trail.marks, marks, "There is no hold to give up any more")
         trail.fade()
-        XCTAssertEqual(trail.scene, TrailScene())
+        XCTAssertEqual(trail.marks, [])
         XCTAssertEqual(trail.finish(), [])
     }
 
     func testTheEndOfAnOldAnswerDoesNotTouchANewHold() {
         begin()
-        follow(.around(Self.icon))
-        for _ in 0 ..< 10 { read(place) }
+        circle(Self.icon)
         XCTAssertTrue(trail.hasMarks)
         trail.fade()
-        XCTAssertEqual(trail.scene.marks.count, 1)
+        XCTAssertEqual(trail.marks.count, 1)
         trail.begin()
-        XCTAssertEqual(trail.scene.marks, [], "A new question has marks of its own")
+        XCTAssertEqual(trail.marks, [], "A new question has marks of its own")
         trail.drop()
+    }
+
+    // MARK: A hold during an answer
+
+    /// Circles something for a question, and holds the keys again before the answer began.
+    private func holdAgain() -> [PointerMark] {
+        begin()
+        circle(Self.icon)
+        let marks = trail.finish()
+        begin()
+        return marks
+    }
+
+    func testAQuickTapLeavesTheMarksOfTheQuestionThatGoesOn() {
+        var shown: [[PointerMark]] = []
+        let marks = holdAgain()
+        let changes = trail.$marks.sink { shown.append($0) }
+        read(place)
+        XCTAssertFalse(trail.hasMarks, "They are not marks of the new hold")
+        trail.drop()
+        XCTAssertEqual(shown, [marks], "They do not even flicker")
+        changes.cancel()
+    }
+
+    func testTheOldMarksGoOnceTheHoldTakesOver() {
+        let marks = holdAgain()
+        circle(CGRect(x: 900, y: 300, width: 120, height: 90))
+        XCTAssertEqual(trail.marks.count, 2)
+        trail.fade()  // the old answer is stopped
+        XCTAssertEqual(trail.marks.count, 1)
+        XCTAssertNotEqual(trail.marks, marks)
+        XCTAssertEqual(trail.finish(), trail.marks, "Only the new one is asked about")
+    }
+
+    func testAnAnswerThatBeganMeanwhileDoesNotGetItsMarksBack() {
+        _ = holdAgain()
+        trail.fade()
+        trail.drop()
+        XCTAssertEqual(trail.marks, [])
     }
 
     // MARK: Nothing runs otherwise
 
     func testThePointerIsReadSixtyTimesASecondAndOnlyDuringAHold() async throws {
         var reads = 0
-        let trail = PointerTrail(pointer: { reads += 1; return .zero }, isMotionReduced: { false })
+        let trail = PointerTrail(pointer: { reads += 1; return .zero })
         XCTAssertFalse(trail.isFollowing)
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(reads, 0)
@@ -139,33 +156,33 @@ final class PointerTrailTests: XCTestCase {
         }
     }
 
-    func testAWindowExistsOnlyWhereThereIsATrail() {
+    func testAWindowExistsOnlyWhereThereIsAMark() {
         let (panes, displays) = (Panes(), TwoDisplays.all.map(\.frame))
         let window = TrailWindow(trail, displays: { displays }, open: panes.open)
         begin()
-        for _ in 0 ..< 60 { read(CGPoint(x: 300, y: 300)) }
-        XCTAssertEqual(window.count, 0, "The pointer rests")
         follow(.to(CGPoint(x: 700, y: 500), from: CGPoint(x: 300, y: 300)))
-        XCTAssertEqual(panes.opened.map(\.frame), [displays[0]], "None for the other display")
+        XCTAssertEqual(window.count, 0, "Moving alone shows nothing")
         for _ in 0 ..< 60 { read(place) }
-        follow(.around(CGRect(x: 1700, y: 200, width: 200, height: 160)))
+        circle(Self.icon)
+        XCTAssertEqual(panes.opened.map(\.frame), [displays[0]], "None for the other display")
+        circle(CGRect(x: 1700, y: 200, width: 200, height: 160))
         XCTAssertEqual(panes.opened.map(\.frame), displays, "Made once")
         XCTAssertEqual(window.count, 2)
         _ = trail.finish()
-        XCTAssertEqual(window.count, 2, "The mark waits for the answer")
-        XCTAssertEqual(panes.opened.count, 2, "And does not flicker")
+        XCTAssertEqual(window.count, 2, "The marks wait for the answer")
+        XCTAssertEqual(panes.opened.count, 2, "And do not flicker")
         trail.fade()
         panes.finishFading()
         XCTAssertEqual(window.count, 0)
         XCTAssertEqual(panes.closed, 2)
     }
 
-    func testAHoldWithoutATrailOpensNothing() {
+    func testAHoldWithoutAMarkOpensNothing() {
         let panes = Panes()
         let window = TrailWindow(trail, displays: { TwoDisplays.all.map(\.frame) }, open: panes.open)
         for end in [{ _ = self.trail.finish() }, { self.trail.drop() }] {
             begin()
-            for _ in 0 ..< 30 { read(CGPoint(x: 300, y: 300)) }
+            follow(.to(CGPoint(x: 1200, y: 700), from: CGPoint(x: 300, y: 300)))
             end()
         }
         XCTAssertEqual(window.count, 0)

@@ -3,8 +3,8 @@ import WispCore
 import XCTest
 @testable import Wisp
 
-/// Renders the trail over a made-up app, without a window. Set WISP_SHOTS to a folder to get the pictures.
-/// The pointer is a script, and everything from there on is what Wisp shows: the trail, its layers, a board and the companion.
+/// Renders what was circled over a made-up app, without a window. Set WISP_SHOTS to a folder to get the pictures.
+/// The pointer is a script, and everything from there on is what Wisp shows: the marks, their layers, a board and the companion.
 @MainActor
 final class TraceShots: XCTestCase {
     private struct Scene {
@@ -13,7 +13,6 @@ final class TraceShots: XCTestCase {
         /// When the picture is taken. Nil is after the release.
         var after: Double?
         var hasBoard = false
-        var isMotionReduced = false
     }
 
     private static let display = TwoDisplays.laptop.frame
@@ -30,18 +29,19 @@ final class TraceShots: XCTestCase {
 
     private static func scenes() throws -> [Scene] {
         let (share, words) = (share.insetBy(dx: -18, dy: -12), total.insetBy(dx: -26, dy: -9))
-        let line = try TraceTestCase.draw(board).loop(around: "3")
-        let circle = ScriptedPointer.Leg.around(CGRect(x: 420, y: 420, width: 210, height: 170), seconds: 0.9)
+        let sheet = try TraceTestCase.draw(board)
+        let (line, step) = (try sheet.loop(around: "3"), try sheet.area(of: "2"))
+        let moving = ScriptedPointer.Leg.to(CGPoint(x: 1010, y: 800), from: CGPoint(x: share.midX, y: share.maxY), seconds: 0.4)
         return [
-            Scene(name: "tail", legs: [circle], after: 0.62),
-            Scene(name: "tail-fast", legs: [.to(CGPoint(x: 1130, y: 300), from: CGPoint(x: 380, y: 640), seconds: 0.5)], after: 0.36),
+            Scene(name: "before-it-closes", legs: [.around(CGRect(x: 420, y: 420, width: 210, height: 170), seconds: 0.9)], after: 0.62),
             Scene(name: "one-loop", legs: [.around(share)]),
-            Scene(name: "loop-while-held", legs: [.around(share), .to(CGPoint(x: 1010, y: 800), from: CGPoint(x: share.midX, y: share.maxY), seconds: 0.4)], after: 1.02),
+            Scene(name: "loop-while-held", legs: [.around(share), moving], after: 1.02),
             Scene(name: "two-loops", legs: [.around(share), .rest(at: CGPoint(x: share.midX, y: share.maxY), seconds: 0.4), .around(words, seconds: 1)]),
+            Scene(name: "large-loop", legs: [.around(CGRect(x: 420, y: 420, width: 410, height: 270), seconds: 0.9)]),
             Scene(name: "scrub", legs: [.under(total.minX ... total.maxX, y: total.minY + 1)]),
             Scene(name: "board", legs: [.around(line)], hasBoard: true),
-            Scene(name: "reduce-motion-before", legs: [circle], after: 0.62, isMotionReduced: true),
-            Scene(name: "reduce-motion", legs: [circle], isMotionReduced: true),
+            Scene(name: "board-line", legs: [.under(step.minX ... step.maxX, y: step.minY - 8)], hasBoard: true),
+            Scene(name: "board-whole", legs: [.around(sheet.ring(1.45), seconds: 1.4)], hasBoard: true),
         ]
     }
 
@@ -58,9 +58,13 @@ final class TraceShots: XCTestCase {
 
     /// Something of every scene is drawn, and only where the pointer was.
     func testTheStageShowsWhatThePointerDid() throws {
-        for scene in try Self.scenes() where scene.name != "reduce-motion-before" {
-            let image = try XCTUnwrap(Self.layers(of: follow(scene).seen))
-            let painted = try Self.painted(image)
+        for scene in try Self.scenes() {
+            let seen = follow(scene).seen
+            guard scene.name != "before-it-closes" else {
+                XCTAssertEqual(seen, [], "Nothing is shown until something counts")
+                continue
+            }
+            let painted = try Self.painted(XCTUnwrap(Self.layers(of: seen)))
             let all = scene.legs.flatMap(\.line).reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
             let expected = CGRect(x: all.minX, y: Self.display.maxY - all.maxY, width: all.width, height: all.height)
             XCTAssertTrue(expected.insetBy(dx: -8, dy: -8).contains(painted), "\(scene.name): \(painted) in \(expected)")
@@ -68,10 +72,10 @@ final class TraceShots: XCTestCase {
         }
     }
 
-    private func follow(_ scene: Scene) -> (seen: TrailScene, pointer: CGPoint) {
+    private func follow(_ scene: Scene) -> (seen: [PointerMark], pointer: CGPoint) {
         let script = ScriptedPointer(scene.legs)
         var place = script.place(after: 0)
-        let trail = PointerTrail(pointer: { place }, isMotionReduced: { scene.isMotionReduced })
+        let trail = PointerTrail(pointer: { place })
         trail.begin()
         let (start, end) = (ProcessInfo.processInfo.systemUptime + 1, scene.after ?? script.seconds + 0.2)
         for step in 0 ... Int(end * 60) {
@@ -79,7 +83,7 @@ final class TraceShots: XCTestCase {
             trail.read(at: start + Double(step) / 60)
         }
         if scene.after == nil { XCTAssertGreaterThan(trail.finish().count, 0, scene.name) }
-        let seen = trail.scene
+        let seen = trail.marks
         trail.drop()
         return (seen, place)
     }
@@ -93,9 +97,9 @@ final class TraceShots: XCTestCase {
     private static let scale: CGFloat = 2
 
     /// The layers of the real window, drawn by Core Animation.
-    private static func layers(of scene: TrailScene) -> CGImage? {
+    private static func layers(of marks: [PointerMark]) -> CGImage? {
         let stage = TrailStage(display: display)
-        stage.show(scene)
+        stage.show(marks)
         guard let context = CGContext(
             data: nil, width: Int(display.width * scale), height: Int(display.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
@@ -125,7 +129,7 @@ final class TraceShots: XCTestCase {
         let layers = try XCTUnwrap(Self.layers(of: seen))
         let model = CompanionModel()
         (model.phase, model.isMicrophoneReady, model.level, model.isMotionReduced) = (scene.after == nil ? .thinking : .listening, true, 0.4, true)
-        let (frame, companion) = (Self.display, CompanionMotion.home(beside: pointer, in: Self.display))
+        let (frame, companion) = (Self.display, CompanionMotion.home(beside: pointer, in: Self.display, clearOf: seen.map(\.frame)))
         let board = scene.hasBoard ? try TraceTestCase.draw(Self.board) : nil
         return ZStack(alignment: .topLeading) {
             FakeApp(size: frame.size, isDark: scheme == .dark)

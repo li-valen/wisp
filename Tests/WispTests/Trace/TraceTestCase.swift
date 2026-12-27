@@ -122,6 +122,11 @@ extension OpenBoard {
         return CGRect(x: paperFrame.minX + frame.minX, y: paperFrame.maxY - frame.maxY, width: frame.width, height: frame.height)
     }
 
+    /// The box of an oval around the sheet. From 1.42 times its size on, the oval clears the corners.
+    func ring(_ times: CGFloat) -> CGRect {
+        paperFrame.insetBy(dx: -paperFrame.width * (times - 1) / 2, dy: -paperFrame.height * (times - 1) / 2)
+    }
+
     /// The box of an oval that goes around these parts and hardly farther.
     func loop(around ids: String...) throws -> CGRect {
         let box = try ids.map(area).reduce(CGRect.null) { $0.union($1) }
