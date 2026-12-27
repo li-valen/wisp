@@ -87,8 +87,7 @@ final class AppState: ObservableObject {
         self.connector = connector
         self.defaults = defaults
         connection = connector.state
-        let saved = defaults.string(forKey: Self.modelDefaultsKey)
-        model = saved.flatMap(ClaudeModel.init(rawValue:)) ?? .opus
+        model = ClaudeModel(saved: defaults.string(forKey: Self.modelDefaultsKey))
         connector.$state.assign(to: &$connection)
     }
 
