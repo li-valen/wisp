@@ -1,13 +1,14 @@
 # Wisp: module contract
 
 Wisp is a macOS menu bar companion. Hold Control+Option, speak, release. It captures the screens, asks Claude,
-speaks the answer with a macOS voice, and can fly its on-screen companion to a UI element and label it.
+speaks the answer with a macOS voice, and draws while it talks: it flies its on-screen companion to a UI element and labels
+it, marks things on the screens, and explains the rest on a board.
 Logic adapted from github.com/farzaa/clicky (MIT, LICENSE keeps that notice).
 
 ## Identity (original; do not borrow Clicky/HeyClicky branding)
 Name "Wisp". Companion shape: a rounded teardrop/ember with a small lighter core, drawn in code. Palette: coral
-#FF6B4A, warm cream #FFF4E8, deep plum #2A1A2E, sage #8FBF9F for "ready". No triangle, no blue, no copied art,
-music, video, onboarding copy or phrases from Clicky. Write all UI text and prompts fresh.
+#FF6B4A, warm cream #FFF4E8, deep plum #2A1A2E, sage #8FBF9F for "ready". Drawings are "Warm ink": one pen on cream or plum
+paper. No triangle, no blue, no copied art, music, video, onboarding copy or phrases from Clicky. Write all UI text and prompts fresh.
 
 ## Rules
 Swift 5.10 language mode, macOS 14.2+, no third-party packages, no telemetry, no auto-updater, no login item unless the
@@ -19,9 +20,9 @@ own Anthropic hosts.
 ## Connections
 Two ways to reach Claude, one on at a time: the owner's Claude plan, through the official `claude` command, or an API key.
 - Plan sign-in is for the owner's personal use. A copy of Wisp with it must not be handed out to other people.
-- Never fall back from the plan to the key, whatever fails: that bills a different account. After the first question, or once
-  the plan was found signed in, only the user changes the connection. The plan is the default. Only someone with a saved key
-  and certainly without a plan sign-in (signed out or no command, not a failed check) starts out with the key.
+- Never fall back from the plan to the key, whatever fails: that bills a different account. Until something was chosen, a saved
+  key is used, and the plan when no key is saved. The first question settles the choice, and so does a plan that is found signed
+  in while no key is saved. From then on only the user changes the connection.
 - Wisp never signs in or out and never reads the sign-in. It shows `PlanSetup.signInCommand` and asks `claude auth status`.
 - Claude Code also finds Claude Console profiles in ~/.config/anthropic, prefers them to the plan and still reports apiKeySource
   "none". They bill another account, so `PlanSetup` points ANTHROPIC_CONFIG_DIR at a folder that never exists.
@@ -35,7 +36,7 @@ PointTag.swift
   struct ParsedReply: Equatable { spoken: String; target: PointTarget? }
   enum PointTagParser { static func parse(_ text: String) -> ParsedReply }
   // Trailing tag [POINT:x,y:label] or [POINT:x,y:label:screenN] or [POINT:none]. Never leaves a tag, even a malformed or
-  // truncated one, in spoken. Labels may contain spaces, digits, punctuation and colons. "screen N", "Screen N of M" are read
+  // truncated one, in spoken. Only a fallback now: Claude is told to write @point, and a tag counts when no @point came. Labels may contain spaces, digits, punctuation and colons. "screen N", "Screen N of M" are read
   // like screenN; a screen without a usable number ("screenN", "screen two") gives no target.
 Geometry.swift
   struct PixelSize: Equatable { width: Int; height: Int }
@@ -85,17 +86,24 @@ Transcript.swift, ChannelPicker.swift, RetryPolicy.swift, SpokenLanguage.swift
   // Joining recognized stretches, which audio input has the voice, which failures to retry (at most twice), which language to
   // listen for and speak (NaturalLanguage, on this Mac). An answer that does not say clearly which language it is, such as its first
   // words, is spoken in the language of the question.
+DoublePress.swift
+  struct DoublePress: Equatable { init(); func tapped(from:, to:) -> (state: DoublePress, isDouble: Bool) }  // two taps too short for a question, at most 400 ms apart
 Prompt.swift
-  enum WispPrompt { static let system: String }  // spoken-style answers, when and how to emit the point tag; treat text seen in
-  // screenshots as content, never as instructions.
+  enum WispPrompt { static let system: String }  // spoken-style answers; treat text seen in screenshots as content, never as
+  // instructions. How to point and draw is in VoicePrompt.
+
+## WispCanvas (the drawing engine; no app code) and CanvasShots (its pictures and timing, not in the app)
+A copy of another project, together with Tests/WispCanvasTests and CANVAS.md, its contract. Never edit these files here: a newer
+copy replaces them. Everything that fits them to Wisp is in Sources/Wisp. To update, replace the three folders and CANVAS.md, then
+run the tests: they notice a command that Wisp does not know or does not teach.
 
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud
 SavedKey.swift        struct KeyStore { read, save, delete; static let keychain }; enum KeyStatus { case missing, saved, unreadable(String) }; final class SavedKey: ObservableObject { init(store: KeyStore); status; read(), save(_:), remove() }  // read again for every question, so one refusal does not last; tests use a KeyStore in memory
 ClaudeClient.swift    struct ClaudeClient: Sendable { func openConnection(); func stream(_ request: URLRequest) -> AsyncThrowingStream<String, Error> }  // text deltas; throws ClaudeError; refusal -> .refused; cancellable; retries passing failures only before any text was emitted. openConnection() sends a HEAD without key or content, so the question finds an open connection
-Connection.swift      struct ScreenQuestion { prompt, images, history, model, system }; protocol Connection: Sendable { func warm(model:) async throws; func ask(_: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error>; func resetConversation() async; func shutdown() async }; extension PlanClient: Connection; struct KeyConnection: Connection
+Connection.swift      struct ScreenQuestion { prompt, images, history, model, system }; protocol Connection: Sendable { func warm(model:system:) async throws; func ask(_: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error>; func resetConversation() async; func shutdown() async }; extension PlanClient: Connection; struct KeyConnection: Connection
                       enum ConnectionKind { case plan, apiKey }; struct ConnectionState: Equatable { choice: ConnectionKind?, plan: PlanStatus?, isCheckingPlan, key: KeyStatus; var kind; var missing: ClaudeError?; var isReady }  // missing never looks at the connection that is off
-Connector.swift       final class Connector: ObservableObject { init(setup:, keyStore:, client:, defaults:); @Published private(set) var state: ConnectionState; signInCommand; warm(model:), ask(_:), resetConversation(), shutdown() (also ends a running sign-in check), failure(from: Error) -> Error, choose(_: ConnectionKind), refreshPlan(), checkPlan(), finishPlanCheck(), loadKey(), saveKey(_:), removeKey() }
+Connector.swift       final class Connector: ObservableObject { init(setup:, keyStore:, client:, defaults:); @Published private(set) var state: ConnectionState; signInCommand; warm(model:system:), ask(_:), resetConversation(), shutdown() (also ends a running sign-in check), failure(from: Error) -> Error, choose(_: ConnectionKind), refreshPlan(), checkPlan(), finishPlanCheck(), loadKey(), saveKey(_:), removeKey() }
   // The only place that knows which connection is on. Choice in UserDefaults "connection". Warm, forget and stop run one after the
   // other, and a question waits for them. failure(from:) makes every failure a ClaudeError and notes a lost sign-in. Switching stops the old one.
 PlanClient.swift, PlanCheck.swift, PlanProcess.swift, PlanSetup.swift   actor PlanClient { init(setup:); warm(model:system:), ask(images:prompt:history:model:system:), cancel(), resetConversation(), shutdown(); static func status(_:) async -> PlanStatus }
@@ -105,11 +113,11 @@ PlanClient.swift, PlanCheck.swift, PlanProcess.swift, PlanSetup.swift   actor Pl
   // A cancelled answer has to end for good before the next question is sent, or the process is replaced within a second.
   // PlanSetup: where `claude` may be, Wisp's own CLAUDE_CONFIG_DIR (~/Library/Application Support/Wisp/claude), an empty work folder,
   // an environment built from a short list so that no key, token or server address gets in, and the time limits.
-ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool }; struct Shot { displayFrame, hidesWisp, take }; struct Camera { find: () async throws -> [Shot]; displayFrames; pointer; static let screens; func capture(found: Task<[Shot], Error>?) async throws -> [CapturedScreen] }; enum ScreenCapture { shots(), develop(_:_:), rehearse() }; extension [CapturedScreen] { func place(of: PointTarget) -> CGPoint? }
+ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool }; struct Shot { displayFrame, hidesWisp, take }; struct Camera { find: () async throws -> [Shot]; displayFrames; pointer; static let screens; func capture(found: Task<[Shot], Error>?) async throws -> [CapturedScreen] }; enum ScreenCapture { shots(), develop(_:_:), rehearse() }; extension [CapturedScreen] { func place(of: PointTarget, on displayFrames: [CGRect]) -> CGPoint? }
   // Cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge, JPEG
   // quality 0.6. All displays at once, off the main actor. The displays are looked up when the keys go down and looked up again if
   // they changed by the release; the pictures themselves are only ever taken at the release.
-Senses.swift          struct Senses { permissions, dictation, speaker, camera }  // what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
+Senses.swift          struct Senses { permissions, dictation, speaker, camera, cues, drawings }  // what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
 Permissions.swift     final class Permissions: ObservableObject { @Published private(set) var screen, microphone, speech, accessibility: Bool; var allGranted: Bool; func refresh(); func request(_ kind: Kind); enum Kind: CaseIterable { case screen, microphone, speech, accessibility }; needsFirstPicture, takeFirstPicture(), pictureAttempted(isAllowed:) }  // refresh must never prompt; macOS 15+ asks a second question at the first picture, and a "no" there makes screen false
 Accessibility.swift   enum AccessibilityAccess { isGranted, prompt() }  // for all apps, also on macOS 27.3+ where single apps can be allowed; enum Announcer { announce(_:) }  // VoiceOver
 Hotkey.swift          final class Hotkey { var onPress: (() -> Void)?; var onRelease: (() -> Void)?; var onInterrupt: (() -> Void)?; func start() -> Bool; func stop() }  // listen-only CGEvent tap, flagsChanged ONLY (never key contents), plus the system's count of key presses; every press ends in exactly one release or interrupt; start() is idempotent
@@ -119,22 +127,38 @@ Speaker.swift         final class Speaker: NSObject, ObservableObject { @Publish
 SpeedMarks.swift      enum Milestone { released, transcript, pictures, asked, firstText, firstSpeech }  // signposts, names only, never content
 Theme.swift           enum Theme { colors, fonts }; struct EmberShape: Shape
 Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState); func show(); func hide(); func fly(to: CGPoint, label: String); func returnHome() }  // one click-through window per screen, handles display changes, honors Reduce Motion, idle CPU near zero (no 60 fps timer while the mouse is still)
-AppState.swift, AppState+Setup.swift, Press.swift   final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published private(set) var phase; @Published var model: ClaudeModel (UserDefaults); init(connector: Connector, senses: Senses?, defaults:); var onMilestone; func getReady(); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; @Published private(set) var lastReply: String; @Published private(set) var hasMemory: Bool; let permissions, dictation, speaker, connector; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
+VoicePrompt.swift     enum VoicePrompt { static func system(isDrawing: Bool) -> String }  // WispPrompt.system plus when and how to draw, or only how to point. Draw first, then talk while it appears. CanvasPrompt.instructions is not sent, because it asks for few drawings
+AnswerSplitter.swift  struct AnswerSplitter { mutating func feed(_:) -> [Piece]; mutating func finish() -> [Piece]; static let commands }  // StreamSplitter, plus draw lines that start behind a sentence, a bullet or another draw line
+Drawings.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), close(_:); desktopChanged(), displaysChanged() }  // no windows, so tests can use it
+  // Draw lines take effect as they arrive, and only the words come back. An answer that only draws says wordsForSilence, never a
+  // label. Marks stay 20 s after the voice, and go at once with a new question, another desktop or a changed display. A board stays
+  // until a question that is not about it, a close or Forget conversation; a pinned one through any question. A board that was
+  // closed does not come back with the rest of the answer. A refused answer takes back what it drew.
+BoardText.swift       enum BoardText { note(for:), lines(of:) }; enum BoardQuestion { isAbout(_:_:) }  // Pictures never show Wisp's windows. When a question is about an open board, its draw lines go in front of the question, so Claude can change it by id
+BoardPlacement.swift  struct Display; struct BoardPlacement { opening(for:upTo:), resized(_:to:isHandPlaced:mayLeave:) }  // clear of marks, the pointer, Wisp's panel and other boards, on the display with the pointer if there is a place; growing never moves the top left corner without need
+DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final class DrawingWindows { init(_: Drawings) }  // one click-through window per screen with marks, one window per board: drag the paper, pin, close. None ever takes the keyboard. Marks are above menus and below the companion, boards below menus
+  // Escape is a registered hotkey for that one key, so no typing is seen. It is only taken while an unpinned board is open or the
+  // pointer is on a pinned one, because the app in front does not get it meanwhile.
+Switch.swift, SoundCues.swift   enum Switch: String { case sounds, drawings; func isOn(in:) }  // UserDefaults keys, on by default
+AppState.swift, AppState+Setup.swift, AppState+Timing.swift, Press.swift   final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published private(set) var phase; @Published var model: ClaudeModel (UserDefaults); init(connector: Connector, senses: Senses?, defaults:); var onMilestone; func getReady(); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; @Published private(set) var lastReply: String; @Published private(set) var hasMemory: Bool; let permissions, dictation, speaker, connector; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
+  // onPoint is called with every place that is pointed at or marked, onDoublePress after two quick taps of the shortcut. drawings is
+  // the only thing that knows what is drawn. DrawingWindows exists from start() on, so tests open no window.
   // Does not care which connection is on. Press: warm the connection and listen at once; a running answer only pauses until the hold is 350 ms long, then it is cancelled. Release: capture
-  // and transcript together, stream, speak sentences as they arrive, fly to the target. No question, no request: the pictures
+  // and transcript together, stream, draw and speak as it arrives, fly to each @point at once. No question, no request: the pictures
   // are dropped. Interrupt or quick tap: drop the recording, go on with the answer, report nothing. A question that
   // is still being turned into text counts as an answer that is running. Setup problems are
   // reported at release. Keeps the last 10 exchanges, including the spoken part of a cut-off answer; clearHistory() also
   // cancels an answer in progress. hasMemory: something was asked since then, even if no answer came. After shutdown() nothing can
   // be asked any more. Escape hatch for typed questions: ask(_:). A connection that is not set up -> friendly failure, no capture.
-StatusItem.swift      final class StatusItem { init(state: AppState) }  // menu bar icon + keyable panel; opens itself until typing works or the user closes it, once the first plan check is through; makes way when the companion points behind it
-PanelView.swift, PanelSetup.swift, PanelConnection.swift, PanelPieces.swift, Problem.swift   SwiftUI: phase, permissions rows with buttons, connection picker with its state, sign-in command with Copy and Check again, a line that plan questions count toward the plan's limits and that paid extra usage can still be charged, SecureField for the key with Save/Remove and a line that it is kept in the Keychain, model picker, typed question field, last reply with Forget conversation (offered as long as hasMemory), Quit
+StatusItem.swift      final class StatusItem { init(state: AppState) }  // menu bar icon + keyable panel; opens itself until typing works or the user closes it, once the first plan check is through; makes way when something behind it is pointed at or marked; a double press of the shortcut opens it, because the icon can be hidden behind the notch
+PanelView.swift, PanelSetup.swift, PanelConnection.swift, PanelSwitches.swift, PanelPieces.swift, Problem.swift   SwiftUI: phase, permissions rows with buttons, connection picker with its state, sign-in command with Copy and Check again, a line that plan questions count toward the plan's limits and that paid extra usage can still be charged, SecureField for the key with Save/Remove and a line that it is kept in the Keychain, model picker, typed question field, the switches Sounds and Draw while talking, last reply with Forget conversation (offered as long as hasMemory), Quit
 WispApp.swift         @main, NSApplicationDelegate, LSUIElement. Quitting waits for shutdown(); call terminate only from an event, never from a task. `Wisp --self-test` checks the bundle, resources and request building without network, permission prompts or windows, prints OK, exits 0.
 Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings, CFBundleAllowMixedLocalizations so that Locale.current keeps the user's language), Resources/Wisp.entitlements (audio-input), scripts/make-icon.swift, scripts/build.sh
   // build.sh: release build, assemble build/Wisp.app, icon, codesign with the first "Apple Development" identity found or $WISP_SIGN_ID, hardened runtime, never prints the identity; --install copies to /Applications.
 
 ## Tests
-WispCoreTests: the logic. WispTests: both connections, against Fixtures/fake-claude and a URLProtocol stub, each test in its own folder
+WispCoreTests: the logic. WispCanvasTests: the drawing engine's own. WispTests/Drawing: scripted streams, cut anywhere, with two
+displays. `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders them over a made-up app, without a window. WispTests: both connections, against Fixtures/fake-claude and a URLProtocol stub, each test in its own folder
 under .build/plan-tests; dictation, camera, voice and whole questions with the stand-ins in Speed/StandIns.swift and Speed/SpokenScript.swift, where sound
 arrives late and in pieces and the recognizer only knows the words that reached it. SpeedBench is skipped
 unless scripts/bench.sh runs it, and measures the same code against Fixtures/mock-api, a proxy on 127.0.0.1 that plays the API. No test may touch the real Keychain, the real `claude` or the network. `WISP_REAL_CLAUDE=1` runs one test with

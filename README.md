@@ -1,8 +1,9 @@
 # Wisp
 
 Wisp is a macOS menu bar companion that can see your screen. Hold Control+Option, ask a question out loud, and let go.
-Wisp takes a picture of your screens, sends it to Claude with your question, and reads the answer aloud. When the answer
-is about something on screen, a small ember flies over to it and labels it.
+Wisp takes a picture of your screens, sends it to Claude with your question, and reads the answer aloud. While it talks
+it draws: a small ember flies to things on your screen, rings and numbers mark them, and a board explains how something
+works.
 
 This is a personal project for its owner's own Mac and own Claude account. **Do not hand it out to other people with the
 Claude plan sign-in in it.** Anyone else should use an API key of their own.
@@ -48,7 +49,7 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
      and click Save. The key has to belong to a single workspace. One that covers the whole organization does not work in
      Wisp.
 
-   The plan is the default once you are signed in to it. If you have a key saved and no plan, Wisp starts out with the key.
+   Until you choose, Wisp uses the API key if you saved one, and otherwise the plan. Your first question settles it.
 
 ### What it costs
 
@@ -77,6 +78,14 @@ the panel:
 - **Other shortcuts:** many apps use Control+Option together with another key. Wisp drops the recording as soon as another
   key joins in, and asks nothing. A quick tap asks nothing either.
 - **Interrupt:** hold Control+Option again. Wisp stops talking and listens.
+- **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
+- **Boards:** a board opens beside what you asked about. Drag it by its paper. It stays until you ask about something else, close
+  it with its button, or press Esc. Pin it to keep it through other questions; then Esc closes it only while the pointer is on
+  it. To change a board, just ask, for example "add a step after this". While a board is open, Esc goes to Wisp and not to the
+  app in front.
+- **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
+  flies to what the answer is about.
+- **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap Control+Option twice, quickly, to open the panel.
 - **Type instead:** use the question field in the panel. This needs only Screen Recording and
   a connection.
 - **Follow up:** Wisp remembers your last 10 questions and answers until you quit it or click Forget conversation. When you
@@ -99,7 +108,7 @@ hears no question, it drops them and sends nothing.
 | What | Where it goes |
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
-| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
+| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. If you ask about a board that is open, its text goes along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
@@ -114,8 +123,9 @@ hears no question, it drops them and sends nothing.
 - Claude Code uses your plan sign-in as soon as it starts, before you have asked anything: it looks up your account at Anthropic.
   So even a quick tap of Control+Option can cause such a request, and so does Wisp's check whether you are signed in. Neither
   sends anything you say or see. With each question, Claude Code also sends your account's email address.
-- The keyboard shortcut watches modifier keys such as Control and Option. While you hold them, Wisp also checks whether the
-  Mac's count of key presses went up, to notice other apps' shortcuts. That is only a number: it never sees what you type.
+- The keyboard shortcut watches modifier keys such as Control and Option. While you hold them, Wisp also checks whether
+  the Mac's count of key presses went up, to notice other apps' shortcuts. That is only a number: it never sees what you
+  type. While a board is open, macOS also tells Wisp when you press Esc, and no other key.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
 - With an API key, Anthropic keeps data under its API terms. Deep (Claude Opus 5.6) needs 30-day data retention to
@@ -130,14 +140,18 @@ scripts/build.sh           # build/Wisp.app, signed and self-tested
 build/Wisp.app/Contents/MacOS/Wisp --self-test
 ```
 
-The tests stay offline, too: a small script stands in for Claude Code, and the API answers from inside the test. The
-self-test checks the bundle and how requests are built. It opens no windows and asks for no permissions.
+`WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
+without opening Wisp. The tests stay offline, too: a small script stands in for Claude Code, and the API answers from
+inside the test. The self-test checks the bundle and how requests are built. It opens no windows and asks for no
+permissions.
 
 To sign with another certificate, set `WISP_SIGN_ID` to its name or SHA-1 hash. `WISP_SIGN_ID=-` signs without one, but
 macOS then treats each build as a new app and asks for every permission again.
 
-`Sources/WispCore` holds the parts that need no Mac interface: building requests, reading replies, finding the point tag,
-mapping coordinates, and telling a question from another app's shortcut. `Sources/Wisp` is the app. The icon is drawn by `scripts/make-icon.swift`.
+`Sources/WispCanvas` is the drawing engine, a copy that is not edited here; [CANVAS.md](CANVAS.md) describes it.
+`Sources/WispCore` holds the parts that need no Mac interface: building requests, reading replies, finding the point
+tag, mapping coordinates, and telling a question from another app's shortcut. `Sources/Wisp` is the app. The icon is
+drawn by `scripts/make-icon.swift`.
 
 ### How fast it is
 
