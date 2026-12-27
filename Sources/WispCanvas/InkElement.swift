@@ -1,0 +1,153 @@
+import CoreGraphics
+
+/// One thing on a drawing that arrives, moves and leaves as a whole.
+struct InkElement: Sendable {
+    /// What it stands for, so that it can be found again in the next layout.
+    enum Key: Hashable, Sendable {
+        case title, axis, plot
+        case group(String), column(Int), item(Int, Int)
+        case focusWash(String), focusRing(String)
+        case edge(Board.Edge.ID), head(Board.Edge.ID), node(String), tick(String)
+        case bar(String), dot(Int)
+        case mark(Int), tag(Int)
+    }
+
+    /// What it is made of, in the order it is drawn.
+    enum Part: @unchecked Sendable {
+        case fill(CGPath, InkColor)
+        /// `path` is the whole stroke, kept for when it is done. It is drawn on during a part of the arrival.
+        case stroke(InkStroke, path: CGPath, InkColor, during: ClosedRange<CGFloat>)
+        case text(InkText, at: CGPoint, scale: CGFloat, InkColor)
+
+        static func pen(_ stroke: InkStroke, _ color: InkColor, during window: ClosedRange<CGFloat> = 0 ... 1) -> Part {
+            .stroke(stroke, path: stroke.path(), color, during: window)
+        }
+
+        static func label(_ label: LaidOutBoard.Label, _ type: InkType, scale: CGFloat, color: InkColor, isCentered: Bool = false) -> Part {
+            let size = CGSize(width: label.frame.width / scale, height: label.frame.height / scale)
+            let text = InkText(label.text, type: type, width: size.width, height: size.height, isCentered: isCentered)
+            let origin = CGPoint(
+                x: isCentered ? label.frame.midX - text.size.width * scale / 2 : label.frame.minX,
+                y: label.frame.midY - text.size.height * scale / 2
+            )
+            return .text(text, at: origin, scale: scale, color)
+        }
+    }
+
+    let key: Key
+    /// Where it is. When this changes, the element glides there.
+    let frame: CGRect
+    /// Lines bend into their new course, while everything else moves as it is.
+    var isLine = false
+    /// False for what should not swell as it arrives, such as a title.
+    var settles = false
+    /// An element of the same frame that this one is part of, such as the node under a highlight. It moves along with it.
+    var host: Key?
+    let parts: [Part]
+}
+
+/// Where an element is at one moment between two layouts.
+struct InkPose: Sendable {
+    let frame: CGRect
+    let strokes: [InkStroke]
+
+    func mixed(from old: InkPose, by part: CGFloat) -> InkPose {
+        func mix(_ first: CGFloat, _ second: CGFloat) -> CGFloat { first + (second - first) * part }
+        let frame = CGRect(
+            x: mix(old.frame.minX, frame.minX), y: mix(old.frame.minY, frame.minY),
+            width: mix(old.frame.width, frame.width), height: mix(old.frame.height, frame.height)
+        )
+        let isSame = strokes.count == old.strokes.count
+        return InkPose(frame: frame, strokes: isSame ? zip(strokes, old.strokes).map { $0.mixed(from: $1, by: part) } : strokes)
+    }
+}
+
+extension InkElement {
+    var pose: InkPose {
+        InkPose(frame: frame, strokes: isLine ? parts.compactMap { part in
+            guard case let .stroke(stroke, _, _, _) = part else { return nil }
+            return stroke
+        } : [])
+    }
+
+    /// How far along the arrival is, and how to show it.
+    struct Stage {
+        var progress: CGFloat = 1
+        var opacity: CGFloat = 1
+        /// Nil when the element is where the layout puts it.
+        var pose: InkPose?
+        /// For Reduce Motion: everything is in place at once and only fades.
+        var isFade = false
+    }
+
+    func draw(in context: CGContext, _ stage: Stage) {
+        let progress = max(0, min(1, stage.progress))
+        guard progress > 0, stage.opacity > 0.004 else { return }
+        context.saveGState()
+        defer { context.restoreGState() }
+        if stage.isFade, progress * stage.opacity < 1 {
+            context.setAlpha(progress * stage.opacity)
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            drawParts(in: context, progress: 1, opacity: 1, pose: nil)
+            context.endTransparencyLayer()
+            return
+        }
+        place(in: context, progress: progress, pose: stage.pose)
+        drawParts(in: context, progress: progress, opacity: stage.opacity, pose: stage.pose)
+    }
+
+    /// Moves the element to its pose, and lets a new one swell into place.
+    private func place(in context: CGContext, progress: CGFloat, pose: InkPose?) {
+        let target = pose?.frame ?? frame
+        let swell = settles ? 0.955 + 0.045 * Self.eased(progress) : 1
+        guard target != frame || swell < 1 else { return }
+        context.translateBy(x: target.midX, y: target.midY)
+        if isLine { return context.translateBy(x: -frame.midX, y: -frame.midY) }
+        context.scaleBy(
+            x: swell * (frame.width > 0.5 ? target.width / frame.width : 1), y: swell * (frame.height > 0.5 ? target.height / frame.height : 1)
+        )
+        context.translateBy(x: -frame.midX, y: -frame.midY)
+    }
+
+    private func drawParts(in context: CGContext, progress: CGFloat, opacity: CGFloat, pose: InkPose?) {
+        // The strokes of a moving line are already where they belong, so they must not take part in the move of its label.
+        let back = isLine ? pose.map { CGPoint(x: frame.midX - $0.frame.midX, y: frame.midY - $0.frame.midY) } : nil
+        var moved = pose?.strokes.makeIterator()
+        for part in parts {
+            switch part {
+            case let .fill(path, color):
+                context.setAlpha(opacity * Self.ramp(progress, 0 ... 0.55))
+                Self.fill(path, color, in: context)
+            case let .stroke(stroke, path, color, window):
+                context.setAlpha(opacity)
+                let reach = Self.eased(Self.part(progress, of: window))
+                let current = isLine ? moved?.next() : nil
+                context.translateBy(x: back?.x ?? 0, y: back?.y ?? 0)
+                Self.fill(current?.path(upTo: reach) ?? (reach >= 1 ? path : stroke.path(upTo: reach)), color, in: context)
+                context.translateBy(x: -(back?.x ?? 0), y: -(back?.y ?? 0))
+            case let .text(text, origin, scale, color):
+                context.setAlpha(opacity * Self.ramp(progress, 0.25 ... 0.8))
+                text.draw(in: context, at: origin, scale: scale, color: color.cgColor)
+            }
+        }
+    }
+
+    private static func fill(_ path: CGPath, _ color: InkColor, in context: CGContext) {
+        guard !path.isEmpty else { return }
+        context.setFillColor(color.cgColor)
+        context.addPath(path)
+        context.fillPath()
+    }
+
+    static func part(_ value: CGFloat, of window: ClosedRange<CGFloat>) -> CGFloat {
+        max(0, min(1, (value - window.lowerBound) / max(window.upperBound - window.lowerBound, 0.001)))
+    }
+
+    static func ramp(_ value: CGFloat, _ window: ClosedRange<CGFloat>) -> CGFloat {
+        let part = part(value, of: window)
+        return part * part * (3 - 2 * part)
+    }
+
+    /// Fast at first and gentle at the end.
+    static func eased(_ value: CGFloat) -> CGFloat { 1 - pow(1 - max(0, min(1, value)), 3) }
+}

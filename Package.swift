@@ -6,8 +6,11 @@ let package = Package(
     platforms: [.macOS("14.2")],
     targets: [
         .target(name: "WispCore"),
-        .executableTarget(name: "Wisp", dependencies: ["WispCore"]),
+        .target(name: "WispCanvas"),
+        .executableTarget(name: "Wisp", dependencies: ["WispCore", "WispCanvas"]),
+        .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .testTarget(name: "WispCoreTests", dependencies: ["WispCore"]),
-        .testTarget(name: "WispTests", dependencies: ["Wisp", "WispCore"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "WispCanvasTests", dependencies: ["WispCanvas"]),
+        .testTarget(name: "WispTests", dependencies: ["Wisp", "WispCore", "WispCanvas"], resources: [.copy("Fixtures")]),
     ]
 )
