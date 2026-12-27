@@ -1,61 +1,28 @@
 import AppKit
 import ApplicationServices
-
-/// Decides when holding Control+Option starts and ends, from modifier flags alone.
-struct ChordState: Equatable {
-    enum Change: Equatable { case pressed, released }
-
-    private static let chord: CGEventFlags = [.maskControl, .maskAlternate]
-    private static let relevant: CGEventFlags = [.maskControl, .maskAlternate, .maskCommand, .maskShift]
-
-    let isPressed: Bool
-    private let held: UInt64
-
-    init() {
-        self.init(isPressed: false, held: 0)
-    }
-
-    private init(isPressed: Bool, held: UInt64) {
-        self.isPressed = isPressed
-        self.held = held
-    }
-
-    static func isChordHeld(in flags: CGEventFlags) -> Bool {
-        flags.isSuperset(of: chord)
-    }
-
-    /// A press needs exactly Control+Option, reached by adding a key: letting go of Command in Control+Option+Command
-    /// must not start listening. Once pressed, extra modifiers are ignored until Control or Option is lifted.
-    func updated(with flags: CGEventFlags) -> (state: ChordState, change: Change?) {
-        let now = flags.intersection(Self.relevant)
-        if isPressed {
-            let isHeld = Self.isChordHeld(in: now)
-            return (ChordState(isPressed: isHeld, held: now.rawValue), isHeld ? nil : .released)
-        }
-        let hasAddedKey = CGEventFlags(rawValue: held).isStrictSubset(of: now)
-        let begins = now == Self.chord && hasAddedKey
-        return (ChordState(isPressed: begins, held: now.rawValue), begins ? .pressed : nil)
-    }
-}
+import WispCore
 
 /// Watches for Control+Option anywhere in the system. The tap is listen-only and receives modifier changes only, so
-/// Wisp never sees which keys are typed.
+/// Wisp never sees which keys are typed. To tell a question from another app's shortcut, it compares the system's count of
+/// key presses, which is only a number.
 ///
-/// Every `onPress` is followed by exactly one `onRelease`, even if the system disables the tap, another app turns on
-/// secure input, or `stop()` is called while the keys are down.
+/// Every `onPress` is followed by exactly one `onRelease` or one `onInterrupt`, even if the system disables the tap,
+/// another app turns on secure input, or `stop()` is called while the keys are down.
 @MainActor
 final class Hotkey {
     var onPress: (() -> Void)?
     var onRelease: (() -> Void)?
+    /// The hold was not a question: another key joined in, or the shortcut was turned off.
+    var onInterrupt: (() -> Void)?
 
-    private static let releaseCheckInterval: TimeInterval = 0.5
+    private static let holdCheckInterval: TimeInterval = 0.2
 
     private var tap: CFMachPort?
     private var chord = ChordState()
-    private var releaseCheck: Timer?
+    private var holdCheck: Timer?
 
     deinit {
-        releaseCheck?.invalidate()
+        holdCheck?.invalidate()
         if let tap { CFMachPortInvalidate(tap) }
     }
 
@@ -67,7 +34,7 @@ final class Hotkey {
             stop()
         }
         // Creating a tap without permission would make macOS prompt, so ask quietly first.
-        guard AXIsProcessTrusted() || CGPreflightListenEventAccess() else { return false }
+        guard AccessibilityAccess.isGranted || CGPreflightListenEventAccess() else { return false }
         guard let created = makeTap() else { return false }
         tap = created
         return true
@@ -78,8 +45,8 @@ final class Hotkey {
         tap = nil
         let wasPressed = chord.isPressed
         chord = ChordState()
-        watchForMissedRelease(false)
-        if wasPressed { onRelease?() }
+        watchHold(false)
+        if wasPressed { onInterrupt?() }
     }
 
     private func isAlive(_ tap: CFMachPort) -> Bool {
@@ -130,37 +97,45 @@ final class Hotkey {
     }
 
     private func apply(_ flags: CGEventFlags) {
-        let (next, change) = chord.updated(with: flags)
+        let (next, change) = chord.updated(with: flags, keyPresses: Self.keyPresses)
         chord = next
         switch change {
         case .pressed:
-            watchForMissedRelease(true)
+            watchHold(true)
             onPress?()
         case .released:
-            watchForMissedRelease(false)
+            watchHold(false)
             onRelease?()
+        case .interrupted:
+            watchHold(false)
+            onInterrupt?()
         case nil:
             break
         }
     }
 
-    /// Secure input can hide the release from the tap, which would leave the microphone on. While the keys are down,
-    /// check the keyboard state now and then.
-    private func watchForMissedRelease(_ isNeeded: Bool) {
-        releaseCheck?.invalidate()
-        releaseCheck = nil
-        guard isNeeded else { return }
-        let timer = Timer(timeInterval: Self.releaseCheckInterval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.releaseIfKeysAreUp() }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        releaseCheck = timer
+    /// How many keys have been pressed since the Mac started, modifiers not included. Reading it needs no permission.
+    private static var keyPresses: UInt32 {
+        CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
     }
 
-    private func releaseIfKeysAreUp() {
+    /// The tap sees neither other keys nor, during secure input, the release, and both would leave the microphone on. So
+    /// look now and then while the keys are down.
+    private func watchHold(_ isNeeded: Bool) {
+        holdCheck?.invalidate()
+        holdCheck = nil
+        guard isNeeded else { return }
+        let timer = Timer(timeInterval: Self.holdCheckInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkHold() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        holdCheck = timer
+    }
+
+    private func checkHold() {
         let session = CGEventSource.flagsState(.combinedSessionState)
         let hardware = CGEventSource.flagsState(.hidSystemState)
-        guard !ChordState.isChordHeld(in: session), !ChordState.isChordHeld(in: hardware) else { return }
-        apply(session)
+        let areKeysUp = !ChordState.isChordHeld(in: session) && !ChordState.isChordHeld(in: hardware)
+        apply(areKeysUp ? session : chord.heldFlags)
     }
 }
