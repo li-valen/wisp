@@ -20,6 +20,10 @@ public enum InstantRepeat: Equatable, Sendable {
     case more, aLittle
     /// The way it went last, or down.
     case page
+    /// This way, as far as the last time: "scroll back up".
+    case towards(ScrollDirection)
+    /// To the next page of a browser, right after going back. At any other time "forward" can be about a mail.
+    case forward
 }
 
 public enum ScrollAmount: Equatable, Sendable {
@@ -68,10 +72,30 @@ extension InstantWish {
         case let (.aLittle, .scroll(direction, amount)): .scroll(direction, amount.half)
         case (.more, .scroll): self
         case let (.more, .key(chord, _)) where Self.zooms.contains(chord), let (.aLittle, .key(chord, _)) where Self.zooms.contains(chord): .key(chord)
-        case (.page, _), (.more, _), (.aLittle, _): nil
+        // Whoever went to the end does not mean the top with "back up".
+        case let (.towards(direction), .scroll(last, amount)) where amount != .allTheWay && direction.isVertical == last.isVertical:
+            .scroll(direction, amount)
+        case (.forward, .browserKey(Self.goBack)), (.forward, .browserKey(Self.goForward)): .browserKey(Self.goForward)
+        case (.page, _), (.more, _), (.aLittle, _), (.towards, _), (.forward, _): nil
         }
     }
 
+    static let goBack = KeyChord(.character("["), .command), goForward = KeyChord(.character("]"), .command)
     static let zoomIn = KeyChord(.character("="), .command), zoomOut = KeyChord(.character("-"), .command)
     private static let zooms = [zoomIn, zoomOut]
+}
+
+extension InstantRepeat {
+    /// What it means when there was nothing that it could be about. Nil if it means nothing then.
+    public var alone: InstantWish? {
+        switch self {
+        case .page: .scroll(.down, .pages(1))
+        case let .towards(direction): .scroll(direction, .usual)
+        case .same, .more, .aLittle, .forward: nil
+        }
+    }
+}
+
+extension ScrollDirection {
+    var isVertical: Bool { self == .up || self == .down }
 }

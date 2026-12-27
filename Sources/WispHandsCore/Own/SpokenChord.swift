@@ -45,11 +45,11 @@ enum SpokenChord {
         return word.split(separator: sign).map(String.init) + (isKey ? [String(sign)] : [])
     }
 
-    /// Two words become one name, and "command and T" and "command plus T" go without the word between.
+    /// Two words become one name, and "command and T", "command plus T" and "cmd + t" go without what stands between.
     private static func joined(_ parts: [String]) -> [String] {
         var names: [String] = []
         for (index, part) in parts.enumerated() {
-            if ["and", "plus"].contains(part), index < parts.count - 1, names.last.map(isModifier) ?? false { continue }
+            if ["and", "plus", "+"].contains(part), index < parts.count - 1, names.last.map(isModifier) ?? false { continue }
             if let last = names.last, let name = halves[last]?[part] {
                 names[names.count - 1] = name
             } else {

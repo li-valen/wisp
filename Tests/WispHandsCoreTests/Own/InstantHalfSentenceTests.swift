@@ -18,9 +18,33 @@ final class InstantHalfSentenceTests: XCTestCase {
             "buscar en esta página", "undo that please", "press command shift T", "Press the down arrow", "press the control T keys please",
             "press command and T", "press the page down key", "Right click here", "click on that", "keep going", "a tiny bit more", "one more page",
             "And do that again please", "okay stop please", "never mind", "undo that for me", "scroll down thank you", "stop stop stop", "arrête toi", "hör auf",
+            "press command T for me", "press command shift T thank you", "stop it now for me", "No, please stop talking", "okay wait stop", "that's enough thank you",
+            "scroll back up again", "scroll the page down just a bit", "scroll down all the way", "scroll down another page", "scroll to the end of the document",
+            "go to the end of this page", "Scroll all the way to the right", "page down three times", "next tab twice please", "go back one page", "once again",
+            "scroll a little bit more", "scroll one more page", "scroll half a page", "go back to top", "forward again",
         ] {
             XCTAssertNotNil(InstantWords.wish(in: sentence), sentence)
             for soFar in beginnings(of: sentence) { XCTAssertTrue(InstantWords.mayBecomeWish(soFar), soFar) }
+        }
+    }
+
+    /// Whatever stands around a command, no beginning of it may be taken for a question.
+    func testNoBeginningOfAnyCommandIsMissed() {
+        let commands = [
+            "scroll down", "scroll back up", "go up a tiny bit further", "scroll down two full pages", "scroll the page up just a bit", "scroll all the way down",
+            "back to the very top of this page", "jump to the end", "page up twice", "switch to the previous tab three times", "zoom out a little bit more",
+            "open the find bar", "go forward a page", "undo that again", "press command shift T", "press the control T keys", "press command and shift and T",
+            "hit the page down key", "press command plus", "press the forward delete key", "double click on this", "one more full page", "a wee bit more",
+            "one more time", "stop it now", "no stop talking", "never mind",
+        ]
+        for start in ["", "please", "can you please", "Hey Wisp,", "okay so"] {
+            for command in commands {
+                for end in ["", "please", "for me", "thank you", "for me please", "now thanks", "for now", "por favor"] {
+                    let sentence = [start, command, end].filter { !$0.isEmpty }.joined(separator: " ")
+                    XCTAssertNotNil(InstantWords.wish(in: sentence), sentence)
+                    for soFar in beginnings(of: sentence) where !InstantWords.mayBecomeWish(soFar) { XCTFail("“\(soFar)” of “\(sentence)”") }
+                }
+            }
         }
     }
 
@@ -31,6 +55,7 @@ final class InstantHalfSentenceTests: XCTestCase {
             "Bring back the tab I closed", "Click the first search result", "Scroll to the comments and read them", "Find the refund policy on this site",
             "Go back to the inbox", "Press the blue button", "Stop the music", "Zoom in on the chart", "Another hint please", "Type a reply to Anna",
             "Do it for me", "Do that for me please", "Undo the last three edits", "Again but with an example", "Move the window to the left",
+            "The right one", "No, the other one", "Wait, what does that mean", "Forward this to Anna", "Stop talking about the kernel", "Press the button for me",
         ] {
             XCTAssertFalse(InstantWords.mayBecomeWish(sentence), sentence)
         }
