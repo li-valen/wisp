@@ -21,8 +21,9 @@ public protocol LiveFrames: Sendable {
 
 /// Turns the pictures on and off. Only the app does that, never one of the parts.
 public protocol LiveFeed: LiveFrames {
-    /// Returns once every display has a frame. The feed is on as long as there is at least one hold, so an old question that
-    /// ends late cannot switch off a new one. Throws `LiveFeedError`; there is no hold then.
+    /// Returns once every display has a frame, or after `WatchTiming.start` with those that have one. The feed is on as long
+    /// as there is at least one hold, so an old question that ends late cannot switch off a new one. Throws `LiveFeedError`;
+    /// there is no hold then.
     func hold() async throws -> FeedHold
     /// More than once does no harm. After the last one nothing is captured, and no frame is kept.
     func release(_ hold: FeedHold) async
