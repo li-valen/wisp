@@ -1,4 +1,12 @@
 extension AppState {
+    enum Phase: Equatable {
+        case idle
+        case listening
+        case thinking
+        case speaking
+        case failed(String)
+    }
+
     enum Timing {
         /// The keys can also start other apps' shortcuts, so a quick tap is not treated as a question.
         static let shortestQuestion: Duration = .milliseconds(350)

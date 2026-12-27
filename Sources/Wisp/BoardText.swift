@@ -4,9 +4,12 @@ import WispCanvas
 /// An open board as text for Claude, who gets no picture of it. These are the draw lines that would make the same board, so
 /// a change such as "add a step after this" can name its nodes.
 enum BoardText {
-    /// What goes in front of a question about the board.
-    static func note(for board: LiveBoard) -> String {
-        "The board that is open now, as draw lines:\n" + lines(of: board).joined(separator: "\n")
+    /// What goes in front of a question while a board is open. `others` are the titles of the boards beside it.
+    static func note(for board: LiveBoard, besides others: [String] = []) -> String {
+        let note = "The board that is open now, as draw lines:\n" + lines(of: board).joined(separator: "\n")
+        let titles = others.filter { !$0.isEmpty }.map(quoted)
+        guard !titles.isEmpty else { return note }
+        return note + "\nAlso open: \(titles.joined(separator: ", ")). To change one of these, draw all of it again, with that title in @board."
     }
 
     static func lines(of board: LiveBoard) -> [String] { board.hasMath ? board.math.drawLines : lines(of: board.ink) }
@@ -36,11 +39,12 @@ enum BoardText {
     }
 }
 
-/// Decides whether a question is about the board that is open. When in doubt it is: the cost is a few more words for Claude
-/// and a board that stays up, while the other mistake would leave "add a step after this" without an answer.
+/// Finds the open board that a question is about. When in doubt it is about one: the cost is a few more words for Claude and a
+/// board that stays up, while the other mistake would leave "add a step after this" without an answer.
 ///
 /// The words are English. In another language, a question has to name something that is on the board.
 enum BoardQuestion {
+    /// These are about a board, but do not say which one.
     private static let boardWords: Set<String> = [
         "board", "diagram", "drawing", "chart", "graph", "timeline", "tree", "cycle", "flow", "flowchart", "comparison",
         "step", "steps", "node", "nodes", "box", "boxes", "arrow", "arrows", "bar", "bars", "column", "columns", "branch",
@@ -50,21 +54,45 @@ enum BoardQuestion {
     private static let followUps: Set<String> = [
         "this", "that", "it", "these", "those", "first", "second", "third", "last", "next", "after", "before",
     ]
+    /// Found in many questions and on many boards, so they name nothing.
+    private static let commonWords: Set<String> = [
+        "about", "again", "because", "could", "does", "explain", "from", "have", "here", "into", "just", "like", "make", "mean", "means",
+        "more", "most", "need", "only", "please", "should", "show", "some", "tell", "than", "them", "then", "there", "they", "want", "what",
+        "when", "where", "which", "will", "with", "work", "works", "would", "your",
+    ]
     /// A follow-up such as "What does that mean?" is short. In a longer question the same words mean little.
     private static let longestFollowUp = 7
     private static let shortestName = 4
+    /// A word of the title says more than all the words on the board.
+    private static let titleWeight = 1000
 
-    static func isAbout(_ board: LiveBoard, _ question: String) -> Bool {
+    /// The place of that board in the list. The one that the question names comes first, by its title or else by what is on it.
+    /// Otherwise it is the one under the pointer, or the newest. Nil when the question seems to be about none.
+    static func subject(of question: String, among boards: [LiveBoard], underPointer: Int? = nil) -> Int? {
         let asked = words(in: question)
-        if asked.contains(where: boardWords.contains) { return true }
-        if asked.count <= longestFollowUp, asked.contains(where: followUps.contains) { return true }
-        let names = Set((names(on: board.ink) + board.math.spokenNames).flatMap(words).filter { $0.count >= shortestName })
-        return asked.contains(where: names.contains)
+        let scores = boards.map { score(of: $0, in: Set(asked)) }
+        if let best = scores.max(), best > 0 { return scores.lastIndex(of: best) }
+        return isAboutSomeBoard(asked) ? underPointer ?? boards.indices.last : nil
+    }
+
+    private static func isAboutSomeBoard(_ asked: [String]) -> Bool {
+        asked.contains(where: boardWords.contains) || (asked.count <= longestFollowUp && asked.contains(where: followUps.contains))
+    }
+
+    /// How well the words of a question name a board.
+    private static func score(of board: LiveBoard, in asked: Set<String>) -> Int {
+        let contents = names(on: board.ink) + board.math.spokenNames
+        return telling([board.title]).intersection(asked).count * titleWeight + telling(contents).intersection(asked).count
+    }
+
+    private static func telling(_ texts: [String]) -> Set<String> {
+        Set(texts.flatMap(words).filter { $0.count >= shortestName })
+            .subtracting(boardWords).subtracting(followUps).subtracting(commonWords)
     }
 
     private static func names(on board: Board) -> [String] {
-        [board.title] + board.nodes.map(\.text) + board.groups.map(\.title) + board.bars.map(\.label)
-            + board.dots.map(\.label) + board.columns.flatMap { [$0.title] + $0.items }
+        board.nodes.map(\.text) + board.groups.map(\.title) + board.bars.map(\.label) + board.dots.map(\.label)
+            + board.columns.flatMap { [$0.title] + $0.items }
     }
 
     private static func words(in text: String) -> [String] {

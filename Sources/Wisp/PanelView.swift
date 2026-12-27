@@ -9,36 +9,45 @@ import WispCore
 struct PanelView: View {
     static let width: CGFloat = 320
     private static let margin: CGFloat = 18
+    private static let spacing: CGFloat = 14
+    /// The ink of a box reaches a little past it, and the part that scrolls must not cut that off.
+    private static let bleed: CGFloat = 6
 
     @ObservedObject private var state: AppState
     @ObservedObject private var permissions: Permissions
+    /// What the screen has room for.
+    private let mostHeight: CGFloat
     private let onClose: () -> Void
     private let onSizeChange: (CGSize) -> Void
 
-    init(state: AppState, onClose: @escaping () -> Void, onSizeChange: @escaping (CGSize) -> Void) {
+    init(
+        state: AppState, mostHeight: CGFloat = .infinity, onClose: @escaping () -> Void, onSizeChange: @escaping (CGSize) -> Void
+    ) {
         self.state = state
         self.permissions = state.permissions
+        self.mostHeight = mostHeight
         self.onClose = onClose
         self.onSizeChange = onSizeChange
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            PanelHeader(onClose: onClose)
-            StatusSection(state: state, permissions: permissions)
-            PanelDivider(seed: "status")
-            PermissionsSection(permissions: permissions, isShortcutBroken: isShortcutBroken, next: next)
-            PanelDivider(seed: "permissions")
-            ConnectionSection(state: state, isNext: next == .connect)
-            PanelDivider(seed: "connection")
-            AskSection(state: state, isEnabled: state.canAsk)
-            ShortcutSection(shortcuts: state.shortcuts)
-            SwitchesSection(defaults: state.defaults)
-            if state.hasMemory { ConversationSection(state: state) }
-            PanelDivider(seed: "ask")
-            PanelFooter(state: state)
+        PanelStack(mostHeight: mostHeight - Self.margin * 2, spacing: Self.spacing - Self.bleed) {
+            VStack(alignment: .leading, spacing: Self.spacing) {
+                PanelHeader(onClose: onClose)
+                StatusSection(state: state, permissions: permissions)
+                PanelDivider(seed: "status")
+            }
+            .padding(.horizontal, Self.margin)
+            ScrollView { sections.padding(.horizontal, Self.margin).padding(.vertical, Self.bleed) }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicatorsFlash(onAppear: true)
+            VStack(alignment: .leading, spacing: Self.spacing) {
+                PanelDivider(seed: "ask")
+                PanelFooter(state: state)
+            }
+            .padding(.horizontal, Self.margin)
         }
-        .padding(Self.margin)
+        .padding(.vertical, Self.margin)
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
         .font(Theme.bodyFont)
@@ -50,6 +59,20 @@ struct PanelView: View {
         // Holds the top edge still while the window catches up with a new height.
         .frame(maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .light)
+    }
+
+    /// Everything between the status and the footer.
+    private var sections: some View {
+        VStack(alignment: .leading, spacing: Self.spacing) {
+            PermissionsSection(permissions: permissions, isShortcutBroken: isShortcutBroken, next: next)
+            PanelDivider(seed: "permissions")
+            ConnectionSection(state: state, isNext: next == .connect)
+            PanelDivider(seed: "connection")
+            AskSection(state: state, isEnabled: state.canAsk)
+            ShortcutSection(shortcuts: state.shortcuts)
+            SwitchesSection(defaults: state.defaults, isShortcutOn: state.shortcut == .ready, shortcut: state.shortcuts.shortcut)
+            if state.hasMemory { ConversationSection(state: state) }
+        }
     }
 
     private var isShortcutBroken: Bool { state.shortcut == .notAllowed }
@@ -105,31 +128,15 @@ private struct StatusSection: View {
 
     private var message: String {
         switch state.phase {
-        case .idle: return idleMessage
+        case .idle:
+            return IdleMessage.text(
+                permissions: permissions, shortcut: state.shortcut, connection: state.connection, shortcutName: state.shortcutName
+            )
         case .listening: return "Listening"
         case .thinking: return "Looking at your screen"
         case .speaking: return "Answering"
         case .failed(let reason): return reason
         }
-    }
-
-    private var idleMessage: String {
-        guard state.canAsk else { return "Finish the setup below to start." }
-        if state.connection.kind == .apiKey, case .unreadable = state.connection.key {
-            return "Wisp could not read your API key. It tries again when you ask something."
-        }
-        if state.shortcut == .voiceOver {
-            return "The shortcut is off while VoiceOver is on, because both use Control and Option. "
-                + "Type your question, or change the shortcut."
-        }
-        if state.shortcut == .refused {
-            return "\(state.shortcutName) is not available right now. Change the shortcut, or type your question."
-        }
-        guard permissions.allGranted else { return "You can type a question. Turn on the rest to ask out loud." }
-        guard state.shortcut == .ready else {
-            return "The shortcut is not working. Turn Wisp off and on again under Accessibility, or type your question."
-        }
-        return "Hold \(state.shortcutName), ask about your screen, then let go."
     }
 
     private var action: String? {

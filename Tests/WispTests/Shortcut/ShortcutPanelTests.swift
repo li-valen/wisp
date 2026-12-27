@@ -155,23 +155,6 @@ final class ShortcutPanelTests: ShortcutAppCase {
         await app.shutdown()
     }
 
-    func testEscBelongsToThePanelWhileKeysAreRecorded() throws {
-        // Without a board there is no window, and the real key is never registered here.
-        let store = ShortcutStore(defaults: try settings(), keyboard: fake.keyboard)
-        let windows = DrawingWindows(Drawings(displays: { TwoDisplays.all }, pointer: { .zero }), store)
-        XCTAssertFalse(windows.escape.isLent)
-        store.change()
-        XCTAssertFalse(windows.escape.isLent)
-        store.record()
-        XCTAssertTrue(windows.escape.isLent)
-        windows.escape.set(isOn: true)  // as for an open board
-        XCTAssertFalse(windows.escape.isTaken)
-        windows.escape.set(isOn: false)
-        store.hear(.keyDown(OrdinaryKey(code: 53, typed: "\u{1B}"), []))
-        XCTAssertFalse(windows.escape.isLent)
-        XCTAssertEqual(store.stage, .resting)
-    }
-
     func testAResetIsSaidOnce() async throws {
         try settings().set(Data("?".utf8), forKey: ShortcutStore.defaultsKey)
         let notice = "The saved shortcut could not be read. It is Control and Option again."

@@ -81,7 +81,6 @@ struct ShortcutSection: View {
         if shortcuts.shortcut.key != nil {
             Text("Other apps do not get it while Wisp runs.").panelCaption()
         }
-        Text("Tap \(shortcuts.shortcut.tapName) twice to open this panel.").panelCaption()
     }
 
     private func follow(_ remedy: ShortcutHint.Remedy) {
@@ -99,10 +98,6 @@ struct ShortcutSection: View {
                 .panelCaption()
         }
     }
-}
-
-private extension TalkShortcut {
-    var tapName: String { caps.count > 1 ? "\(name) together" : name }
 }
 
 /// The ready choices, and a way to press any other keys.

@@ -180,8 +180,9 @@ final class Overlay {
         for stage in stages { stage.place(at: motion.position, opacity: motion.opacity) }
         let pose = CompanionModel.Pose(rotation: motion.rotation)
         if model.pose != pose { model.pose = pose }
+        if model.isPointing != motion.isPerched { model.isPointing = motion.isPerched }
         if let bubble = model.bubble, let placement = bubblePlacement(), placement != bubble.placement {
-            model.bubble = CompanionModel.Bubble(text: bubble.text, placement: placement)
+            model.bubble = bubble.moved(to: placement)
         }
     }
 
