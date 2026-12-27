@@ -78,8 +78,33 @@ public struct PenStroke: Sendable {
     /// The filled shape of the whole stroke.
     public var path: CGPath {
         guard detail != 1 else { return stroke.path() }
-        var scale = CGAffineTransform(scaleX: 1 / detail, y: 1 / detail)
-        let whole = stroke.path()
-        return whole.copy(using: &scale) ?? whole
+        let outline = stroke.path().corners.map { CGPoint(x: $0.x / detail, y: $0.y / detail) }
+        let path = CGMutablePath()
+        path.addLines(between: Self.thinned(outline))
+        path.closeSubpath()
+        return path
+    }
+
+    /// How far the outline of a reduced stroke may be from its true curve, in points.
+    private static let straightness: CGFloat = 0.04
+    private static let longestSkip = 40
+
+    /// Leaves out the points that no longer show. `InkStroke.path` tells why there should be few.
+    private static func thinned(_ outline: [CGPoint]) -> [CGPoint] {
+        var (kept, start) = (Array(outline.prefix(1)), 0)
+        while start < outline.count - 1 {
+            var end = start + 1
+            while end + 1 < outline.count, end - start < longestSkip,
+                  isStraight(outline[start...(end + 1)]) { end += 1 }
+            kept.append(outline[end])
+            start = end
+        }
+        return kept
+    }
+
+    private static func isStraight(_ run: ArraySlice<CGPoint>) -> Bool {
+        guard let from = run.first, let to = run.last else { return true }
+        let length = max(from.distance(to: to), 0.0001)
+        return run.allSatisfy { abs((to.x - from.x) * (from.y - $0.y) - (from.x - $0.x) * (to.y - from.y)) / length < straightness }
     }
 }

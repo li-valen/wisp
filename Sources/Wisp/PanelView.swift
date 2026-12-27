@@ -135,12 +135,11 @@ private struct AskSection: View {
     @ObservedObject var state: AppState
     let isEnabled: Bool
     @State private var question = ""
-    @Environment(\.ink) private var ink
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                TextField("Type a question instead", text: $question, prompt: ink.hint("Type a question instead"))
+                TextField("Type a question instead", text: $question)
                     .inkField(seed: "question")
                     .onSubmit(ask)
                 Button("Ask", action: ask)

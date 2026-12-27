@@ -49,11 +49,6 @@ struct FieldFace: View {
     }
 }
 
-extension CanvasTheme {
-    /// The hint in an empty text field. The system's own is too faint on paper.
-    func hint(_ text: String) -> Text { Text(text).foregroundColor(softInk.color) }
-}
-
 // MARK: - Choices
 
 /// Two or more choices side by side in one inked box, with marker on the one that is on.

@@ -125,7 +125,6 @@ struct KeySection: View {
     @ObservedObject var state: AppState
     @State private var draft = ""
     @State private var isConfirmingRemoval = false
-    @Environment(\.ink) private var ink
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -152,7 +151,7 @@ struct KeySection: View {
 
     private var entryRow: some View {
         HStack(spacing: 8) {
-            SecureField("Anthropic API key", text: $draft, prompt: ink.hint("Anthropic API key"))
+            SecureField("Anthropic API key", text: $draft)
                 .inkField(seed: "key")
                 .onSubmit(save)
             Button("Save", action: save)

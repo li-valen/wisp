@@ -5,7 +5,7 @@ import WispCanvas
 
 /// Strokes with a plum edge and a cream rim, like the marks Wisp draws on the screen. One of the three stands out on any
 /// background, light, dark or busy.
-private struct CasedInk: Sendable {
+struct CasedInk: Sendable {
     /// How much wider the layers under a stroke are.
     struct Casing: Sendable {
         let edge: CGFloat
@@ -111,7 +111,7 @@ struct EmberView: View {
 }
 
 /// Three quick strokes behind a flying ember, longer the faster it goes.
-private struct FlightStrokes: View {
+struct FlightStrokes: View {
     static let leastStretch = 0.03
 
     let stretch: Double
@@ -127,18 +127,19 @@ private struct FlightStrokes: View {
 
     var body: some View {
         let speed = min((stretch - Self.leastStretch) / (Self.fullStretch - Self.leastStretch), 1)
-        CasedInkView(ink: CasedInk(Self.drawn(to: 0.45 + 0.55 * speed), casing: .thin))
+        CasedInkView(ink: Self.ink(speed: speed))
             .auraFrame()
             .compositingGroup()
             .opacity(min(speed * 3, 1))
     }
 
-    /// Shorter strokes keep their thin ends, because the line is pushed together and not cut.
-    private static func drawn(to reach: Double) -> [PenStroke] {
-        zip(strokes, places).map { stroke, place in
+    /// The strokes at a speed from 0 to 1. Short ones keep their thin ends, because the line is pushed together, not cut.
+    static func ink(speed: Double) -> CasedInk {
+        let reach = 0.45 + 0.55 * speed
+        return CasedInk(zip(strokes, places).map { stroke, place in
             let start = Aura.side / 2 + place.start
             return stroke.moved { CGPoint(x: $0.x, y: start + ($0.y - start) * reach) }
-        }
+        }, casing: .thin)
     }
 }
 
@@ -173,17 +174,17 @@ struct ListeningRing: View {
 private enum VoiceReach {
     static let restingRadius = 19.0
     private static let growth = 7.0
-    private static let ripple = 1.3
+    private static let ripple = 1.2
 
     static func reach(at angle: Double, loudness: Double) -> Double {
         // The waves turn as they grow, so a voice that rises and falls keeps the ring alive.
         let turn = loudness * 2.6
-        return loudness * (growth + ripple * (0.6 * sin(4 * angle + turn) + 0.4 * sin(7 * angle - turn * 1.7)))
+        return loudness * (growth + ripple * (0.55 * sin(6 * angle + turn) + 0.45 * sin(9 * angle - turn * 1.7)))
     }
 }
 
 /// One layer of the ring. The pen went around once; the voice only pushes that line outward.
-private struct VoiceRing: Shape {
+struct VoiceRing: Shape {
     enum Layer: CaseIterable { case rim, edge, core }
 
     var loudness: Double
@@ -342,11 +343,16 @@ struct SpeakingWaves: View {
     }
 
     private func wave(_ progress: Double) -> some View {
-        let spread = 1 - (1 - progress) * (1 - progress)
-        let away = (Self.radii.upperBound - Self.radii.lowerBound) * spread
         let fade = min(progress / 0.12, 1) * min((1 - progress) / 0.55, 1)
-        return CasedInkView(ink: CasedInk(Self.arcs.map { $0.moved { Aura.spread($0) { _ in away } } }))
+        return CasedInkView(ink: Self.ink(at: progress))
             .compositingGroup()
             .opacity(isStill ? 1 : fade)
+    }
+
+    /// One wave on its way outward, fast at first.
+    static func ink(at progress: Double) -> CasedInk {
+        let spread = 1 - (1 - progress) * (1 - progress)
+        let away = (radii.upperBound - radii.lowerBound) * spread
+        return CasedInk(arcs.map { $0.moved { Aura.spread($0) { _ in away } } })
     }
 }
