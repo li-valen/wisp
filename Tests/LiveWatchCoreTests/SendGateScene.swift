@@ -85,11 +85,9 @@ enum SendGateScene {
 }
 
 extension SendGate {
-    /// One turn: takes the pictures, and Claude gets them.
+    /// One turn: takes the pictures, and returns what Claude gets.
     func turn(of screen: Int?) async throws -> [HandsPicture] {
-        let pictures = try await pictures(of: screen)
-        sent(pictures)
-        return pictures
+        send(try await pictures(of: screen))
     }
 }
 

@@ -6,12 +6,15 @@ import WispHandsCore
 /// Takes the pictures of a task, and of each screen only what Claude does not have yet: all of it, the part that changed, or
 /// nothing. Remembers what Claude has, in memory and for this task only.
 ///
-/// A picture that was taken is not one that Claude has. The hands leave out a screen that turned out not to matter, and a head
-/// start takes looks that it then throws away. So only what `sent` names counts.
+/// A picture that was taken is not one that Claude has: the hands leave out a screen that turned out not to matter, and a head
+/// start takes looks that it then throws away. So only what goes through `send` counts. The hands also go by the number of the
+/// screen, while a part has one of its own. They get it under its screen's number, and `send` puts that right.
 public actor SendGate: PictureTaking, SentPictures {
     /// A picture that was decided on but is not made yet.
     private struct Order: Sendable {
         let screen: ScreenFrame
+        /// The whole screen it belongs to.
+        let owner: ScreenFrame
         /// What Claude has once it gets it. Nil for an overview, whose pixels lead nowhere exactly.
         let content: SentPicture?
         let label: String
@@ -20,6 +23,8 @@ public actor SendGate: PictureTaking, SentPictures {
 
     /// A picture that was handed out, and may or may not go to Claude.
     private struct Offer {
+        /// As the hands have it. Its label names its own number, so no two offers are alike.
+        let handedOut: HandsPicture
         let picture: HandsPicture
         let content: SentPicture?
     }
@@ -74,13 +79,15 @@ public actor SendGate: PictureTaking, SentPictures {
         record = SentRecord().numbering(shown.map(\.display)).having(shown, numbers: shown.map(\.screen.number))
     }
 
-    /// Claude gets exactly these now. Call it with the pictures of each turn right before they go out.
-    public func sent(_ pictures: [HandsPicture]) {
-        let gone = offers.filter { offer in
-            pictures.contains { $0.screen == offer.picture.screen && $0.jpeg == offer.picture.jpeg }
-        }
-        record = record.having(gone.compactMap(\.content), numbers: gone.map(\.picture.screen.number))
+    /// Claude gets exactly these now. Returns them as Claude has to know them, each part with its own number and size. Every
+    /// turn has to go through here right before it goes out; `LiveParts.brain` does it.
+    public func send(_ pictures: [HandsPicture]) -> [HandsPicture] {
+        let sent = pictures.map { picture in offers.first { $0.handedOut.isSame(as: picture) } }
+        record = record.having(
+            sent.compactMap { $0?.content }, numbers: sent.compactMap { $0?.picture.screen.number }
+        )
         offers = []
+        return zip(pictures, sent).map { $1?.picture ?? $0 }
     }
 
     /// The task is over. No picture is kept, and a look that is still under way fails.
@@ -91,7 +98,7 @@ public actor SendGate: PictureTaking, SentPictures {
 
     // MARK: - The turns after the first
 
-    /// Also takes the number of a part and then means its screen.
+    /// Also takes the number of a part and then means its screen. A display that is gone is an error: the task cannot go on there.
     public func pictures(of screen: Int?) async throws -> [HandsPicture] {
         let (task, pointer) = (task, pointer())
         let fresh = try await freshFrames(for: screen, seenAfter: clock.now - oldest, pointer: pointer)
@@ -100,10 +107,15 @@ public actor SendGate: PictureTaking, SentPictures {
             let (next, orders) = look(at: frame, having: sofar.0, pointer: pointer)
             return (next, sofar.1 + orders)
         }
-        let pictures = try Self.developed(orders)
+        let new = zip(try Self.developed(orders), orders).map { picture, order in
+            Offer(
+                handedOut: HandsPicture(jpeg: picture.jpeg, label: picture.label, screen: order.owner), picture: picture,
+                content: order.content
+            )
+        }
         record = taken
-        offers += zip(pictures, orders).map { Offer(picture: $0, content: $1.content) }
-        return pictures
+        offers += new
+        return new.map(\.handedOut)
     }
 
     public func picture(number: Int) -> SentPicture? { record.picture(number: number) }
@@ -178,14 +190,17 @@ public actor SendGate: PictureTaking, SentPictures {
               gray.width == area.width, gray.height == area.height else { return nil }
         let (next, own) = record.takingNumber(for: display.id)
         let (screen, tip) = (display.numbered(own, showing: area), Self.tip(of: pointer, on: display))
-        let content = SentPicture(screen: screen, display: display.id, part: area, gray: gray)
-        let order = Order(screen: screen, content: content, label: PicturePrompt.label(part: own, of: number)) {
+        let order = Order(
+            screen: screen, owner: display.numbered(number),
+            content: SentPicture(screen: screen, display: display.id, part: area, gray: gray),
+            label: PicturePrompt.label(part: own, of: number)
+        ) {
             try frame.picture.jpeg(of: area, pointer: tip)
         }
         guard hasOverview else { return (next, [order]) }
         let (last, small) = next.takingNumber(for: display.id)
         let overview = Order(
-            screen: SmallOverview.screen(number: small, of: display), content: nil,
+            screen: SmallOverview.screen(number: small, of: display), owner: display.numbered(number), content: nil,
             label: PicturePrompt.label(overview: small, of: number)
         ) { [gray = frame.gray] in
             try SmallOverview.jpeg(of: gray)
@@ -195,8 +210,9 @@ public actor SendGate: PictureTaking, SentPictures {
 
     private static func whole(_ frame: LiveFrame, number: Int, of count: Int, pointer: CGPoint) -> Order {
         let tip = tip(of: pointer, on: frame.display)
+        let (screen, content) = (frame.display.numbered(number), content(of: frame, number: number))
         let label = PicturePrompt.label(number: number, of: count, hasPointer: tip != nil)
-        return Order(screen: frame.display.numbered(number), content: content(of: frame, number: number), label: label) {
+        return Order(screen: screen, owner: screen, content: content, label: label) {
             try frame.picture.jpeg(of: frame.display.bounds, pointer: tip)
         }
     }
@@ -235,6 +251,12 @@ public actor SendGate: PictureTaking, SentPictures {
             x: (pointer.x - frame.minX) * Double(display.pixelWidth) / frame.width,
             y: (pointer.y - frame.minY) * Double(display.pixelHeight) / frame.height
         )
+    }
+}
+
+private extension HandsPicture {
+    func isSame(as other: HandsPicture) -> Bool {
+        screen == other.screen && label == other.label && jpeg == other.jpeg
     }
 }
 

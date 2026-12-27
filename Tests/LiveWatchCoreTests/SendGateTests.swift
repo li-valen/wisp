@@ -248,14 +248,16 @@ final class SendGateTests: XCTestCase {
         let changed = blank.painting(dot(300, 200), shade: 0)
         feed.show(changed, on: display, at: clock.now)
         let dropped = try await gate.pictures(of: 1)
-        await gate.sent([])
+        XCTAssertEqual(dropped.map(\.screen), [display.numbered(1)], "the hands go by the screen's own number")
+        _ = await gate.send([])
         let before = await gate.picture(number: 2)
         XCTAssertNil(before, "Claude knows of no screen 2")
         let first = await gate.picture(number: 1)
         XCTAssertEqual(first?.gray, blank)
 
         let again = try await gate.turn(of: 1)
-        XCTAssertEqual(again.map(\.screen), dropped.map(\.screen), "and its number was free again")
+        XCTAssertEqual(again.map(\.screen.number), [2], "and its number was free again")
+        XCTAssertEqual(again.map(\.jpeg), dropped.map(\.jpeg))
         let known = await gate.picture(number: 1)
         XCTAssertEqual(known?.gray, changed)
         let last = try await gate.turn(of: 1)
@@ -271,8 +273,9 @@ final class SendGateTests: XCTestCase {
             feed.show(page, on: display, at: clock.now)
             looks.append(try await gate.pictures(of: 1))
         }
-        XCTAssertEqual(looks.map { $0.map(\.screen.number) }, [[2], [3], [4]], "no two at the same time with one number")
-        await gate.sent(looks[1])
+        XCTAssertEqual(looks.map { $0.map(\.screen.number) }, [[1], [1], [1]])
+        let sent = await gate.send(looks[1])
+        XCTAssertEqual(sent.map(\.screen.number), [3], "no two at the same time with one number")
         let known = await gate.picture(number: 1)
         XCTAssertEqual(known?.gray, pages[1])
         for number in [2, 4] {
@@ -281,7 +284,8 @@ final class SendGateTests: XCTestCase {
         }
         let next = try await gate.turn(of: 1)
         XCTAssertEqual(next.map(\.screen.number), [4], "three is Claude's, and four was never used")
-        await gate.sent(looks[0])
+        let late = await gate.send(looks[0])
+        XCTAssertEqual(late.map(\.screen.number), [1])
         let after = await gate.picture(number: 1)
         XCTAssertEqual(after?.gray, pages[2], "a look of an earlier turn comes too late")
     }
@@ -294,8 +298,9 @@ final class SendGateTests: XCTestCase {
         for screen in [display, second] { feed.show(blank.painting(dot(300, 200), shade: 0), on: screen, at: clock.now) }
         let one = try await gate.pictures(of: 1)
         let two = try await gate.pictures(of: 2)
-        XCTAssertEqual((one + two).map(\.screen.number), [3, 4])
-        await gate.sent(two)
+        XCTAssertEqual((one + two).map(\.screen.number), [1, 2])
+        let sent = await gate.send(two)
+        XCTAssertEqual(sent.map(\.screen.number), [4])
         let left = try await gate.pictures(of: 1)
         XCTAssertEqual(left.count, 1, "still news")
         let none = try await gate.pictures(of: 2)
