@@ -30,11 +30,12 @@ enum AccessibilityAccess {
 /// Speaks a message through VoiceOver, for text that otherwise only appears on screen.
 @MainActor
 enum Announcer {
-    static func announce(_ message: String) {
+    /// - Parameter isUrgent: It may cut off what VoiceOver is saying. Otherwise it waits for its turn.
+    static func announce(_ message: String, isUrgent: Bool = true) {
         guard NSWorkspace.shared.isVoiceOverEnabled else { return }
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,
-            userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue]
+            userInfo: [.announcement: message, .priority: (isUrgent ? NSAccessibilityPriorityLevel.high : .medium).rawValue]
         )
     }
 }
