@@ -107,9 +107,10 @@ extension Drawings {
         let room = (open?.room ?? BoardRoom(on: display)).fitted(to: display)
         func holds(_ page: TextPage) -> Bool { page.lines.count <= TextLimits.lines && room.holds(answer.board.writing(page)) }
         let all = page.lines.count
-        // A heading does not stand alone at the end of a sheet, so there has to be room for more.
+        // A heading does not stand alone at the end of a sheet: there has to be room for more, and the rest is not on the next one.
         let isHeadingLast = page.lines.last?.content.kind == .heading
-        if holds(isHeadingLast ? page.withRoomForMore : page) { return all }
+        let goesOn = open.map { sheet in boards.contains { $0.continues == sheet.id && $0.isText } } ?? false
+        if !(isHeadingLast && goesOn), holds(isHeadingLast ? page.withRoomForMore : page) { return all }
         let count = (1 ..< max(all, 2)).reversed().first { holds(page.split(at: $0).kept) } ?? 1
         return (1 ... count).reversed().first { page.lines[$0 - 1].content.kind != .heading } ?? count
     }
