@@ -8,26 +8,26 @@ extension LayerGraph {
 
     /// Where a flow can be folded. `places` are the items' places across the flow.
     func folds(places: [CGFloat]) -> [FoldableFlow.Fold] {
-        guard part.groups.isEmpty else { return [] }
         let nodeLayers = layers.indices.filter { !isLabelLayer[$0] }
+        let groupLayers = part.groups.indices.map { FlowRouter.layers(of: $0, in: self) }
+        let turned = chains.indices.filter { turnSide(ofLink: $0, places: places) == 1 }
+        let taken = Set(turned.flatMap { [chains[$0][0], chains[$0][chains[$0].count - 1]] })
         return zip(nodeLayers, nodeLayers.dropFirst()).compactMap { end, start in
-            let (last, first) = (layers[end].filter { items[$0].role == .node }, layers[start].filter { items[$0].role == .node })
-            guard last.count == 1, first.count == 1 else { return nil }
+            guard !groupLayers.contains(where: { $0.lowerBound <= end && $0.upperBound >= start }) else { return nil }
             let crossing = chains.indices.filter { layers(ofLink: $0).lowerBound <= end && layers(ofLink: $0).upperBound >= start }
-            let joints = crossing.filter { chains[$0].first == last[0] && chains[$0].last == first[0] }
-            guard joints.count == 1, !isReversed[joints[0]], part.loops[last[0]] == nil else { return nil }
-            let bridges = crossing.filter { $0 != joints[0] }
-            guard bridges.allSatisfy({ isOpenBetweenRows($0, places: places) }) else { return nil }
-            return FoldableFlow.Fold(end: end, start: start, from: last[0], to: first[0], link: joints[0], bridges: bridges)
+            let joints = crossing.filter { layers(ofLink: $0) == end ... start && !isReversed[$0] }
+            let open = crossing.allSatisfy { isOpenBetweenRows($0, places: places, taken: taken) }
+            guard open, let joint = joints.first, joints.count == 1 else { return nil }
+            let (from, to) = (chains[joint][0], chains[joint][chains[joint].count - 1])
+            return FoldableFlow.Fold(end: end, start: start, from: from, to: to, link: joint, bridges: crossing.filter { $0 != joint })
         }
     }
 
     /// True when nothing is in the way from the first end of a link down to the gap, and from the gap down to its last end.
-    private func isOpenBetweenRows(_ link: Int, places: [CGFloat]) -> Bool {
+    private func isOpenBetweenRows(_ link: Int, places: [CGFloat], taken: Set<Int>) -> Bool {
         let (first, last) = (chains[link][0], chains[link][chains[link].count - 1])
         func others(_ node: Int) -> [Int] { layers[items[node].layer].filter { items[$0].role == .node && $0 != node } }
-        let isTaken = chains.indices.contains { chains[$0][0] == first && returnsFromBelow($0, places: places) }
-        return part.loops[first] == nil && !isTaken && others(first).allSatisfy { places[$0] < places[first] }
+        return part.loops[first] == nil && !taken.contains(first) && others(first).allSatisfy { places[$0] < places[first] }
             && others(last).allSatisfy { places[$0] > places[last] }
     }
 }
@@ -35,10 +35,12 @@ extension LayerGraph {
 /// A line from a node in one row to a node in the next, by way of the gap between the two.
 struct Bridge {
     private static let lane: CGFloat = 14
-    private static let air: CGFloat = 17
-    private static let corner: CGFloat = 12
-    /// How far beside the joining line it runs when both use the same side of a node.
-    private static let step: CGFloat = 16
+    private static let air: CGFloat = 13
+    /// Room for an arrowhead and the bend before it.
+    private static let approach: CGFloat = 25
+    private static let corner: CGFloat = 14
+    /// How far beside each other two lines are when they use the same side of a node.
+    private static let step: CGFloat = 14
 
     let graph: LayerGraph
     let fold: FoldableFlow.Fold
@@ -48,35 +50,59 @@ struct Bridge {
 
     private var axis: FlowAxis { graph.axis }
 
-    /// How far apart the rows have to be for all the bridges of a fold.
+    /// The lines of a fold from the first lane to the last. The one back to the start of the row comes before lines that
+    /// leave the same node and after all others, which is how they cross least.
+    private static func lanes(of fold: FoldableFlow.Fold, in graph: LayerGraph) -> [Int] {
+        let drawn = fold.bridges.filter { graph.part.links[$0].isDrawn }
+        let after = drawn.filter { graph.chains[$0][0] == fold.from }
+        return drawn.filter { !after.contains($0) } + [fold.link] + after
+    }
+
+    /// How far apart the rows have to be for all the lines of a fold.
     static func room(for fold: FoldableFlow.Fold, in graph: LayerGraph) -> CGFloat {
-        let bridges = fold.bridges.filter { graph.part.links[$0].id != nil }
-        return bridges.isEmpty ? 0 : air * 2 + bridges.map { lane + labelRoom($0, graph) }.reduce(0, +)
+        air + approach + lanes(of: fold, in: graph).map { lane + labelRoom($0, graph) }.reduce(0, +)
     }
 
     private static func labelRoom(_ link: Int, _ graph: LayerGraph) -> CGFloat {
         graph.part.links[link].label.map { graph.axis.cross($0.size) + LayerGraph.labelGap } ?? 0
     }
 
-    func edge(_ link: Int, id: Board.Edge.ID) -> LaidOutBoard.Edge {
+    func edge(_ link: Int, _ edge: LaidOutBoard.Edge) -> LaidOutBoard.Edge {
         let chain = graph.chains[link]
         let (first, last) = (chain[0], chain[chain.count - 1])
-        let way: CGFloat = main(last) >= main(first) ? 1 : -1
-        let start = port(first, offset: first == fold.from ? way * Self.step : 0, side: 1)
-        let end = port(last, offset: last == fold.to ? -way * Self.step : 0, side: -1)
-        let cross = lane(of: link)
-        let curve = Self.curve(from: start, to: end, along: cross, axis: axis)
+        let lanes = Self.lanes(of: fold, in: graph)
+        // Lines that share a side of a node stand next to each other on it.
+        let starts = lanes.filter { graph.chains[$0][0] == first }
+        let ends = lanes.filter { graph.chains[$0][graph.chains[$0].count - 1] == last }
+        let shift = (link == fold.link && starts.count == 1 && ends.count == 1) ? straightShift(first, last) : 0
+        let start = port(first, offset: offset(of: link, among: starts) + shift, side: 1)
+        let end = port(last, offset: offset(of: link, among: ends), side: -1)
+        let cross = lane(of: link, in: lanes)
+        let curve = EdgeCurve.rounded(through: [
+            axis.point(start.main, start.cross), axis.point(start.main, cross), axis.point(end.main, cross), axis.point(end.main, end.cross),
+        ], corner: Self.corner)
         let label = graph.part.links[link].label.map { label -> LaidOutBoard.Label in
-            let near = start.main + way * (Self.corner + 6)
-            let main = way > 0 ? near : near - axis.main(label.size)
+            let way: CGFloat = end.main >= start.main ? 1 : -1
+            let near = start.main + way * 10
             return label.label(at: axis.point(
-                main, axis == .right ? cross - LayerGraph.labelGap - label.size.height : cross + LayerGraph.labelGap
+                way > 0 ? near : near - axis.main(label.size),
+                axis == .right ? cross - LayerGraph.labelGap - label.size.height : cross + LayerGraph.labelGap
             ))
         }
-        return LaidOutBoard.Edge(id: id, curve: graph.isReversed[link] ? curve.reversed : curve, label: label)
+        return edge.with(curve: graph.isReversed[link] ? curve.reversed : curve, label: label)
     }
 
-    /// Places along the lane of a bridge, from the end where its label is now to the other one.
+    /// A row that starts nearly under the end of the last one is joined by a straight line.
+    private func straightShift(_ first: Int, _ last: Int) -> CGFloat {
+        let step = main(last) - main(first)
+        return abs(step) <= axis.main(nodes[first].frame.size) * 0.3 ? step : 0
+    }
+
+    private func offset(of link: Int, among links: [Int]) -> CGFloat {
+        (CGFloat(links.firstIndex(of: link) ?? 0) - CGFloat(links.count - 1) / 2) * Self.step
+    }
+
+    /// Places along the lane of a line, from the end where its label is now to the other one.
     static func places(for label: LaidOutBoard.Label, along curve: EdgeCurve, axis: FlowAxis) -> [LaidOutBoard.Label] {
         let ends = [curve.start, curve.end].map { axis == .right ? $0.x : $0.y }
         let (first, length) = (axis == .right ? label.frame.minX : label.frame.minY, axis.main(label.frame.size))
@@ -99,31 +125,10 @@ struct Bridge {
         return (main(node) + offset, (axis == .right ? placed.frame.midY : placed.frame.midX) + side * reach)
     }
 
-    /// Each bridge has a lane of its own.
-    private func lane(of link: Int) -> CGFloat {
-        let before = fold.bridges.filter { graph.part.links[$0].id != nil }.prefix { $0 != link }
+    /// Each line has a lane of its own.
+    private func lane(of link: Int, in lanes: [Int]) -> CGFloat {
+        let before = lanes.prefix { $0 != link }
         let start = gapStart + Self.air + before.map { Self.lane + Self.labelRoom($0, graph) }.reduce(0, +)
         return start + Self.lane / 2 + (axis == .right ? Self.labelRoom(link, graph) : 0)
-    }
-
-    private static func curve(
-        from start: (main: CGFloat, cross: CGFloat), to end: (main: CGFloat, cross: CGFloat), along lane: CGFloat, axis: FlowAxis
-    ) -> EdgeCurve {
-        let first = axis.point(start.main, start.cross)
-        let last = axis.point(end.main, end.cross)
-        let distance = end.main - start.main
-        guard abs(distance) > 2 else { return EdgeCurve(start: first, segments: [.line(from: first, to: last)]) }
-        let way: CGFloat = distance > 0 ? 1 : -1
-        let round = min(corner, abs(distance) / 2, max(lane - start.cross, 0), max(end.cross - lane, 0))
-        let bend = round * 0.4477
-        let (a, b) = (axis.point(start.main, lane - round), axis.point(start.main + way * round, lane))
-        let (c, d) = (axis.point(end.main - way * round, lane), axis.point(end.main, lane + round))
-        return EdgeCurve(start: first, segments: [
-            .line(from: first, to: a),
-            .init(control1: axis.point(start.main, lane - bend), control2: axis.point(start.main + way * bend, lane), end: b),
-            .line(from: b, to: c),
-            .init(control1: axis.point(end.main - way * bend, lane), control2: axis.point(end.main, lane + bend), end: d),
-            .line(from: d, to: last),
-        ])
     }
 }

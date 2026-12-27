@@ -181,25 +181,28 @@ private extension CrossPositions {
     /// Lines that run back go around the nodes in between, on a lane past all of them. See `LayerGraph.turnSide`.
     func aroundNodes(_ start: [CGFloat]) -> [CGFloat] {
         graph.chains.indices.filter { graph.isReversed[$0] && graph.chains[$0].count > 2 }.reduce(into: start) { places, link in
-            let (chain, inner) = (graph.chains[link], graph.chains[link].dropFirst().dropLast())
-            for side in [1, -1] as [CGFloat] {
-                func edge(_ item: Int) -> CGFloat { (side > 0 ? order[graph.items[item].layer].last : order[graph.items[item].layer].first) ?? item == item ? 1 : 0 }
-                guard chain.allSatisfy({ edge($0) == 1 }) else { continue }
-                let ends = [chain[0], chain[chain.count - 1]].map { node in
-                    places[node] * side + (side > 0 ? graph.items[node].after : graph.items[node].before) + LayerGraph.laneClearance
-                }
-                let lanes = inner.map { item -> CGFloat in
-                    let layer = order[graph.items[item].layer]
-                    guard layer.count > 1 else { return -.infinity }
-                    let neighbor = side > 0 ? layer[layer.count - 2] : layer[1]
-                    let gap = side > 0 ? graph.separation(neighbor, item) : graph.separation(item, neighbor)
-                    return places[neighbor] * side + gap
-                }
-                let lane = (ends + lanes).max() ?? 0
-                for item in inner { places[item] = lane * side }
-                break
+            let chain = graph.chains[link]
+            guard let side = [CGFloat(1), -1].first(where: { side in chain.allSatisfy { isOutermost($0, side: side) } }) else { return }
+            let ends = [chain[0], chain[chain.count - 1]].map { node in
+                places[node] * side + (side > 0 ? graph.items[node].after : graph.items[node].before) + LayerGraph.laneClearance
             }
+            let inner = chain.dropFirst().dropLast()
+            let lane = inner.compactMap { nearestLane(for: $0, side: side, in: places) }.reduce(max(ends[0], ends[1])) { max($0, $1) }
+            for item in inner { places[item] = lane * side }
         }
+    }
+
+    private func isOutermost(_ item: Int, side: CGFloat) -> Bool {
+        let layer = order[graph.items[item].layer]
+        return (side > 0 ? layer.last : layer.first) == item
+    }
+
+    /// How near an outermost item can be to the next one in, measured toward `side`.
+    private func nearestLane(for item: Int, side: CGFloat, in places: [CGFloat]) -> CGFloat? {
+        let layer = order[graph.items[item].layer]
+        guard layer.count > 1 else { return nil }
+        let neighbor = side > 0 ? layer[layer.count - 2] : layer[1]
+        return places[neighbor] * side + (side > 0 ? graph.separation(neighbor, item) : graph.separation(item, neighbor))
     }
 
     /// One place for each gap, changing as seldom as possible.
