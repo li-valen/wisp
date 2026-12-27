@@ -19,6 +19,7 @@ class ShortcutAppCase: PlanTestCase {
 
     func app(_ script: SpokenScript = SpokenScript(), permissions: PermissionReader = .allGranted, key: String? = "sk-ant-test") throws -> AppState {
         let defaults = try settings()
+        defaults.set(true, forKey: "hasTakenPicture")  // or the panel would first ask for that
         let connector = Connector(
             setup: try setup(), keyStore: KeyStore(read: { key }, save: { _ in }, delete: {}),
             client: ClaudeClient(session: StubAPI.session()), defaults: defaults
