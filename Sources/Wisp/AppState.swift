@@ -310,7 +310,7 @@ final class AppState: ObservableObject {
         phase = .idle
         drawings.voiceEnded()
         guard reply.target != nil || drawings.hasPointed else { return }
-        try await pause(for: Timing.pointLinger)
+        try await stayAtThePoint()
         overlay?.returnHome()
     }
 

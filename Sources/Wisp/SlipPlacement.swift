@@ -8,21 +8,25 @@ enum SlipPlacement {
     private static let margin: CGFloat = 8
     /// The companion, and the very spot it points at.
     private static let ember: CGFloat = 32, spot: CGFloat = 20
+    /// Around the pointer, with the companion that rests beside it. A click that was meant for the app must not hit the slip.
+    private static let handRoom: CGFloat = 90
     /// How far from a mark, nearest first. The label of the mark can be on any side of it.
     private static let distances: [CGFloat] = [14, 48, 82]
     /// A numbered pin marks a spot. What it stands on is mostly this large, such as a button.
     private static let smallestMark: CGFloat = 32
 
-    /// Always inside the part of the display that has no menu bar and no Dock. Nil when the display is gone.
+    /// Always inside the part of the display that has no menu bar and no Dock, and never under the pointer. Nil when that leaves no
+    /// place, or when the display is gone.
     /// - Parameter ink: How much of an area is covered by what is drawn.
     static func frame(
-        for marks: [ShownMark], on displays: [Display], clearOf others: [CGRect], ink: (CGRect) -> CGFloat = { _ in 0 }
+        for marks: [ShownMark], on displays: [Display], clearOf others: [CGRect], pointer: CGPoint, ink: (CGRect) -> CGFloat = { _ in 0 }
     ) -> CGRect? {
         guard let mark = marks.last(where: { $0.kind == .point }) ?? marks.last(where: { $0.kind == .mark }) ?? marks.last,
               let display = displays.first(where: { $0.holds(CGPoint(x: mark.area.midX, y: mark.area.midY)) }) else { return nil }
         let (wishes, companion) = mark.kind == .point ? underLabel(of: mark, on: display) : (beside(mark.place), [])
         let room = display.visibleFrame.insetBy(dx: margin, dy: margin)
-        let places = wishes.map { CGRect(origin: $0, size: HandoverSlip.size).moved(inside: room) }
+        let hand = square(handRoom, around: pointer)
+        let places = wishes.map { CGRect(origin: $0, size: HandoverSlip.size).moved(inside: room) }.filter { !$0.intersects(hand) }
         let shown = companion + marks.map(\.place)
         // What is shown comes first: the slip must not hide that, even if there is only a place on a board.
         let costs = places.map { (covered(by: $0, shown) + ink($0), covered(by: $0, others)) }

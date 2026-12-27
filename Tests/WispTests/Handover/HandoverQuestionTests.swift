@@ -151,6 +151,50 @@ final class HandoverQuestionTests: PlanTestCase {
         await app.shutdown()
     }
 
+    /// "Do it for me" alone in an empty place does not say what, so the companion keeps its label there until the slip goes.
+    func testTheCompanionStaysAtThePointAsLongAsTheSlip() async throws {
+        let app = try app()
+        try await ask(app, "Where is Share?", answering: ["@point 640 312 \"Share\"\nUp here."])
+        XCTAssertNotNil(app.drawings.handover.slip)
+        var hasLeft = false
+        let staying = Task { try await app.stayAtThePoint(); hasLeft = true }
+        try await Task.sleep(for: AppState.Timing.pointLinger + .milliseconds(500))
+        XCTAssertFalse(hasLeft)
+        app.drawings.handover.clickedElsewhere()
+        try await staying.value
+
+        let asked = Task { try await app.stayAtThePoint() }
+        asked.cancel()
+        do {
+            try await asked.value
+            XCTFail("A new question sends the companion home by itself")
+        } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
+        await app.shutdown()
+    }
+
+    func testWithoutASlipTheCompanionLeavesAsBefore() async throws {
+        let app = try app(canAct: false)
+        try await ask(app, "Where is Share?", answering: ["@point 640 312 \"Share\"\nUp here."])
+        let time = try await ContinuousClock().measure { try await app.stayAtThePoint() }
+        XCTAssertLessThan(time, AppState.Timing.pointLinger + .milliseconds(500))
+        await app.shutdown()
+    }
+
+    /// They click Share while the voice is still busy with it.
+    func testAClickDuringTheVoiceMeansNoSlip() async throws {
+        let app = try app()
+        (StubAPI.answer, StubAPI.pace) = (Self.twoSteps + [" ", "And then", " wait", " for", " a", " while."], 0.1)
+        app.ask(Self.howTo)
+        try await eventually("it showed both") { app.drawings.screens.first?.marks.count == 2 && app.phase == .speaking }
+        app.drawings.handover.clickedElsewhere()
+        try await eventually("the voice ended", within: 15) { app.phase == .idle }
+        XCTAssertNil(app.drawings.handover.slip)
+        XCTAssertEqual(app.drawings.screens.first?.marks.count, 2, "What was shown stays")
+        try await ask(app, "Do it for me")
+        XCTAssertTrue(try XCTUnwrap(try request().texts.last).contains(Self.howTo), "The words still work")
+        await app.shutdown()
+    }
+
     // MARK: Not handing over
 
     func testWithoutSomethingShownItIsAPlainQuestion() async throws {

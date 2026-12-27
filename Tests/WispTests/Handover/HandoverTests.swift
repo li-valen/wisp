@@ -17,7 +17,8 @@ final class HandoverTests: XCTestCase {
 
     private var displays = TwoDisplays.all
     private var now = ContinuousClock.now
-    private lazy var drawings = Drawings(displays: { [unowned self] in displays }, pointer: { CGPoint(x: 700, y: 500) })
+    private var pointer = CGPoint(x: 700, y: 500)
+    private lazy var drawings = Drawings(displays: { [unowned self] in displays }, pointer: { [unowned self] in pointer })
     private var handover: Handover { drawings.handover }
 
     override func setUp() async throws {
@@ -55,11 +56,52 @@ final class HandoverTests: XCTestCase {
         XCTAssertNotNil(handover.takes("Do it for me"), "The words still work")
     }
 
+    /// All of these are asked beside a proof.
+    func testMathematicsGetsNoSlipHoweverItIsMarked() {
+        let marks = ["@circle 640 312 80 40 \"This\"", "@point 640 312 \"This\"", "@step 1 640 312 \"This\""]
+        for question in ["How do I show T is injective?", "Where is linearity used here?", "How do we get the second equality?", "Help me see why this is surjective"] {
+            for mark in marks {
+                answer(question, mark + "\nSo.\n")
+                XCTAssertNil(handover.slip, "\(question) \(mark)")
+            }
+        }
+    }
+
     func testMarksThatOnlyExplainGetNone() {
         answer("How do I use this line?", "@underline 640 312 200 \"This one\"\nBy linearity.\n")
         XCTAssertNil(handover.slip)
         answer("How do I export this?", "@underline 640 312 200 \"This one\"\n@circle 10 20 30 40 \"Share\"\nHere.\n")
         XCTAssertNotNil(handover.slip, "A control was marked as well")
+    }
+
+    /// "Can you do that?" asks then whether it is allowed.
+    func testAfterAnExplanationOnlyPlainWordsHandOver() {
+        answer("Why does this line follow?", "@underline 640 312 200 \"This one\"\nBoth sums are finite, so you can swap them.\n")
+        for words in ["Can you do that?", "Okay, do the next one", "Do it for me"] { XCTAssertNil(handover.takes(words), words) }
+        answer("Why does this line follow?", "@circle 640 312 200 40 \"This one\"\nBoth sums are finite.\n")
+        for words in ["Can you do that?", "Okay, do the next one", "Yes, go ahead"] { XCTAssertNil(handover.takes(words), words) }
+        XCTAssertEqual(handover.takes("Do it for me"), .all)
+        answer("How do I export this?", Self.twoSteps)
+        XCTAssertEqual(handover.takes("Can you do that?"), .all)
+        XCTAssertEqual(handover.takes("Okay, do the next one"), .nextStep)
+    }
+
+    func testGoAheadAnswersTheSlipForAFewSeconds() {
+        answer("How do I export this?", Self.twoSteps)
+        XCTAssertEqual(handover.takes("Yes, go ahead"), .all)
+        drawings.stop()
+        now += .seconds(9)
+        XCTAssertEqual(handover.takes("Yes, go ahead"), .all, "The slip went when the keys went down")
+        now += .seconds(1)
+        XCTAssertNil(handover.takes("Yes, go ahead"))
+        XCTAssertNotNil(handover.takes("Do it for me"))
+
+        answer("How do I export this?", Self.twoSteps)
+        handover.clickedElsewhere()
+        XCTAssertNil(handover.takes("Yes, go ahead"), "They took care of it themselves")
+        handover.canAct = { false }
+        answer("How do I export this?", Self.twoSteps)
+        XCTAssertNil(handover.takes("Yes, go ahead"), "Nothing was offered")
     }
 
     func testNothingShownMeansNothingToHandOver() {
@@ -92,7 +134,7 @@ final class HandoverTests: XCTestCase {
         let ends: [(String, () -> Void)] = [
             ("another desktop", { self.drawings.desktopChanged() }), ("another display", { self.drawings.displaysChanged() }),
             ("a stop, a new question or a failure", { self.drawings.stop() }), ("Forget conversation", { self.drawings.forget() }),
-            ("the first step", { self.handover.willAct() }), ("a click on Share", { self.handover.clicked(at: self.place(x: 640, y: 312)) }),
+            ("the first step", { self.handover.willAct() }), ("a click", { self.handover.clickedElsewhere() }),
         ]
         for text in [Self.twoSteps, "@point 640 312 \"Share\"\nClick it.\n"] {
             for (name, end) in ends {
@@ -102,9 +144,69 @@ final class HandoverTests: XCTestCase {
                 XCTAssertNil(handover.slip, name)
             }
         }
+    }
+
+    /// They click Share while Wisp still says that they should, and its menu must not open under a slip.
+    func testAClickWhileWispStillTalksMeansNoSlip() {
+        for text in [Self.twoSteps, "@point 640 312 \"Share\"\nClick it.\n"] {
+            _ = drawings.begin(question: "How do I export this?", on: TwoDisplays.pictures(), isDrawing: true)
+            XCTAssertEqual(handover.offer, .none, "Nothing was shown yet, so nobody watches for clicks")
+            _ = drawings.words(in: text)
+            XCTAssertEqual(handover.offer, .coming)
+            handover.clickedElsewhere()
+            _ = drawings.words(in: "@circle 655 488 80 30 \"Export\"\nThen this.\n") + drawings.finish()
+            handover.answered(Self.spoken)
+            drawings.voiceEnded()
+            XCTAssertEqual(handover.offer, .none, "Also when more is shown after the click")
+            XCTAssertNotNil(handover.takes("Do it for me"), "The words still work")
+        }
         answer("How do I export this?", Self.twoSteps)
-        handover.clicked(at: place(x: 100, y: 900))
-        XCTAssertNotNil(handover.slip, "That click was about something else")
+        XCTAssertNotNil(handover.slip, "The next answer starts anew")
+    }
+
+    func testNobodyWatchesForClicksWhenNoSlipCanCome() {
+        for (question, text) in [("Why does this line follow?", Self.twoSteps), ("How do I export this?", "@underline 1 2 30 \"This\"\nSo.\n")] {
+            _ = drawings.begin(question: question, on: TwoDisplays.pictures(), isDrawing: true)
+            _ = drawings.words(in: text)
+            XCTAssertEqual(handover.offer, .none, question)
+        }
+        handover.canAct = { false }
+        _ = drawings.begin(question: "How do I export this?", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = drawings.words(in: Self.twoSteps)
+        XCTAssertEqual(handover.offer, .none)
+    }
+
+    /// It is about where the pointer is then, and not where it was when the question was asked.
+    func testTheSlipIsNotHungUnderThePointer() throws {
+        answer("How do I export this?", "@point 640 312 \"Share\"\nUp here.\n")
+        let usual = try XCTUnwrap(handover.slip)
+        _ = drawings.begin(question: "How do I export this?", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = drawings.words(in: "@point 640 312 \"Share\"\nUp here.\n") + drawings.finish()
+        handover.answered("Up here.")
+        pointer = CGPoint(x: usual.midX, y: usual.midY)
+        drawings.voiceEnded()
+        let slip = try XCTUnwrap(handover.slip)
+        XCTAssertFalse(slip.insetBy(dx: -40, dy: -40).contains(pointer), "\(slip)")
+    }
+
+    func testWhoeverWaitsForTheSlipToGoGoesOnThen() async throws {
+        await handover.slipWent()
+        for end in [{ self.drawings.stop() }, { self.handover.clickedElsewhere() }, { self.handover.accept() }] {
+            answer("Where is Share?", "@point 640 312 \"Share\"\nUp here.\n")
+            var hasGone = false
+            let waiting = Task { await handover.slipWent(); hasGone = true }
+            try await Task.sleep(for: .milliseconds(60))
+            XCTAssertFalse(hasGone)
+            end()
+            await waiting.value
+            XCTAssertTrue(hasGone)
+        }
+        answer("Where is Share?", "@point 640 312 \"Share\"\nUp here.\n")
+        let waiting = Task { await handover.slipWent() }
+        try await Task.sleep(for: .milliseconds(20))
+        waiting.cancel()
+        await waiting.value
+        XCTAssertNotNil(handover.slip)
     }
 
     func testTheSlipGoesByItselfAlsoWhenNothingButTheCompanionShowedThePlace() async throws {
@@ -211,13 +313,23 @@ final class HandoverTests: XCTestCase {
         XCTAssertFalse(note.contains("Do it for me"), note)
     }
 
-    func testOnlyAHandoverWithoutAStepIsLeftUndone() {
+    /// The engine calls `willAct` before it looks for the button, so that proves nothing.
+    func testOnlyAHandoverInWhichNothingWasCarriedOutIsCorrected() {
         answer("How do I export this?", Self.twoSteps)
-        XCTAssertFalse(handover.isLeftUndone)
+        handover.replyEnded()
+        XCTAssertFalse(handover.isOnlyClaim, "Any other answer is Claude's own")
+        XCTAssertNil(handover.ending(after: "It is there."))
+
         _ = drawings.begin(question: "Do it for me", on: TwoDisplays.pictures(), isDrawing: true)
-        XCTAssertTrue(handover.isLeftUndone)
         handover.willAct()
-        XCTAssertFalse(handover.isLeftUndone)
+        _ = handover.reading(Self.stream(""), before: "@do")
+        XCTAssertFalse(handover.isOnlyClaim)
+        handover.replyEnded()
+        XCTAssertTrue(handover.isOnlyClaim)
+        XCTAssertEqual(handover.ending(after: "It is there."), "I didn't change anything.")
+        handover.tried(hasWorked: true)
+        XCTAssertFalse(handover.isOnlyClaim)
+        XCTAssertNil(handover.ending(after: "It is there."))
     }
 
     // MARK: The hand on the mouse
@@ -229,7 +341,7 @@ final class HandoverTests: XCTestCase {
         handover.onAccept = { [drawings] in _ = drawings.begin(question: $0, on: TwoDisplays.pictures(), isDrawing: true) }
         answer("How do I export this?", Self.twoSteps)
         handover.accept()
-        let clicked = try await read(handover.resting(Self.stream("Sure.\n@do click e1\n"), before: "@do"))
+        let clicked = try await read(handover.reading(Self.stream("Sure.\n@do click e1\n"), before: "@do"))
         XCTAssertEqual(clicked, "Sure.\n@do click e1\n")
         XCTAssertGreaterThanOrEqual(began.duration(to: .now), .milliseconds(250))
 
@@ -239,7 +351,7 @@ final class HandoverTests: XCTestCase {
         }
         answer("How do I export this?", Self.twoSteps)
         _ = drawings.begin(question: "Do it for me", on: TwoDisplays.pictures(), isDrawing: true)
-        let spoken = try await read(handover.resting(Self.stream("@do click e1\n"), before: "@do"))
+        let spoken = try await read(handover.reading(Self.stream("@do click e1\n"), before: "@do"))
         XCTAssertEqual(spoken, "@do click e1\n")
     }
 
@@ -254,10 +366,5 @@ final class HandoverTests: XCTestCase {
         var text = ""
         for try await piece in stream { text += piece }
         return text
-    }
-
-    /// A pixel of the laptop's picture on the desktop.
-    private func place(x: Double, y: Double) -> CGPoint {
-        CoordinateMapper.globalPoint(x: x, y: y, image: TwoDisplays.laptopPicture, displayFrame: TwoDisplays.laptop.frame)
     }
 }

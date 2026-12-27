@@ -86,32 +86,36 @@ private extension CGRect {
 // MARK: - Its window
 
 extension NSWindow.Level {
-    /// Just above the marks.
-    static let slip = NSWindow.Level(rawValue: NSWindow.Level.marks.rawValue + 1)
+    /// Just below open menus, so that it never covers one. That is also below the marks and the companion, which let clicks through.
+    static let slip = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
 }
 
 /// Shows the slip in a window of its own for as long as `Handover` has one. The keyboard stays with the app in front.
 @MainActor
 final class SlipWindow {
+    /// With any button: a menu can open anywhere near, and with the right one it always does.
+    static let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
     private static let arrival: TimeInterval = 0.18
+    /// Nobody clicks something on purpose that has only just come. Until then a click goes to what is under the slip.
+    private static let calm: TimeInterval = 0.4
 
     private let handover: Handover
     private var panel: NSPanel?
-    private var clicks: Any?
+    private var monitor: Any?
     private var changes: AnyCancellable?
 
     init(_ handover: Handover) {
         self.handover = handover
         // @Published announces a value before storing it, so only the value passed in is current.
-        changes = handover.$slip.sink { [weak self] in self?.show($0) }
+        changes = handover.$offer.sink { [weak self] in self?.show($0) }
     }
 
-    private func show(_ frame: CGRect?) {
-        if let clicks { NSEvent.removeMonitor(clicks) }
+    private func show(_ offer: Handover.Offer) {
+        watchClicks(isOn: offer != .none)
         panel?.close()
-        (panel, clicks) = (nil, nil)
-        guard let frame else { return }
-        let panel = Self.panel(at: frame) { [weak handover] in handover?.accept() }
+        panel = nil
+        guard case let .there(frame) = offer else { return }
+        let panel = Self.panel(at: frame, calm: Self.calm) { [weak handover] in handover?.accept() }
         self.panel = panel
         panel.alphaValue = 0
         panel.orderFrontRegardless()
@@ -119,17 +123,24 @@ final class SlipWindow {
             context.duration = Self.arrival
             panel.animator().alphaValue = 1
         }
-        // Mouse events need no permission, and only where the click was matters.
-        clicks = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak handover] _ in
-            handover?.clicked(at: NSEvent.mouseLocation)
+    }
+
+    /// Mouse events need no permission. Only clicks in other apps arrive here, and nothing of them is looked at.
+    private func watchClicks(isOn: Bool) {
+        if isOn, monitor == nil {
+            monitor = NSEvent.addGlobalMonitorForEvents(matching: Self.clicks) { [weak handover] _ in handover?.clickedElsewhere() }
+        } else if !isOn, let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
         }
     }
 
-    static func panel(at frame: CGRect, onClick: @escaping () -> Void) -> NSPanel {
-        let panel = NSPanel.clear(frame: frame, level: .slip, isClickThrough: false)
+    static func panel(at frame: CGRect, calm: TimeInterval, onClick: @escaping () -> Void) -> NSPanel {
+        let panel = NSPanel.clear(frame: frame, level: .slip, isClickThrough: true)
         panel.title = HandoverWords.onTheSlip
         panel.contentView = SlipStage(onClick: onClick)
         panel.setFrame(frame, display: false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + calm) { [weak panel] in panel?.ignoresMouseEvents = false }
         return panel
     }
 }

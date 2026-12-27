@@ -11,8 +11,11 @@ final class HandoverSlipTests: XCTestCase {
         ShownMark(label: label, area: CGRect(x: x - 36, y: y - 36, width: 72, height: 72), kind: .point)
     }
 
-    private func place(_ marks: [ShownMark], clearOf others: [CGRect] = []) throws -> CGRect {
-        try XCTUnwrap(SlipPlacement.frame(for: marks, on: TwoDisplays.all, clearOf: others))
+    /// The pointer is out of the way unless a test is about it.
+    nonisolated private static let farAway = CGPoint(x: -9000, y: -9000)
+
+    private func place(_ marks: [ShownMark], clearOf others: [CGRect] = [], pointer: CGPoint = farAway) throws -> CGRect {
+        try XCTUnwrap(SlipPlacement.frame(for: marks, on: TwoDisplays.all, clearOf: others, pointer: pointer))
     }
 
     func testItHangsRightUnderTheLabelOfTheCompanion() throws {
@@ -42,6 +45,36 @@ final class HandoverSlipTests: XCTestCase {
                 }
             }
         }
+    }
+
+    /// The next click is meant for the app, wherever the pointer rests. That includes the companion beside it.
+    func testItIsNeverUnderThePointerNorUnderTheCompanionBesideIt() throws {
+        let display = TwoDisplays.laptop
+        var (asked, missing) = (0, 0)
+        for x in stride(from: display.frame.minX + 1, to: display.frame.maxX, by: 97) {
+            for y in stride(from: display.frame.minY + 1, to: display.frame.maxY, by: 83) {
+                let circle = ShownMark(label: "", area: CGRect(x: x - 60, y: y - 50, width: 120, height: 100), kind: .mark)
+                for mark in [point(x, y), circle] {
+                    let usual = try place([mark])
+                    let spots = [CGPoint(x: usual.midX, y: usual.midY), CGPoint(x: usual.minX + 2, y: usual.maxY - 2), CGPoint(x: x, y: y)]
+                    for pointer in spots {
+                        asked += 1
+                        guard let slip = SlipPlacement.frame(for: [mark], on: TwoDisplays.all, clearOf: [], pointer: pointer) else {
+                            missing += 1
+                            continue
+                        }
+                        XCTAssertFalse(slip.insetBy(dx: -40, dy: -40).contains(pointer), "\(pointer) is under \(slip)")
+                        let ember = CGRect(
+                            center: CGRect(origin: CompanionMotion.home(beside: pointer, in: display.frame), size: .zero),
+                            size: CompanionMetrics.emberSize
+                        )
+                        XCTAssertFalse(slip.intersects(ember), "\(pointer)")
+                        XCTAssertTrue(display.visibleFrame.contains(slip))
+                    }
+                }
+            }
+        }
+        XCTAssertLessThan(Double(missing), Double(asked) * 0.02, "\(missing) of \(asked) have no slip at all")
     }
 
     func testTheOutermostPixelsBelongToTheirDisplay() throws {
@@ -86,8 +119,8 @@ final class HandoverSlipTests: XCTestCase {
         let marks = [300.0, 900].map { ShownMark(label: "", area: CGRect(x: $0, y: 400, width: 100, height: 100), kind: .mark) }
         XCTAssertEqual(try place(marks), try place([marks[1]]))
         XCTAssertEqual(try place([point(500, 700)] + marks), try place([point(500, 700)]))
-        XCTAssertNil(SlipPlacement.frame(for: [], on: TwoDisplays.all, clearOf: []))
-        XCTAssertNil(SlipPlacement.frame(for: marks, on: [TwoDisplays.monitor], clearOf: []), "Its display is gone")
+        XCTAssertNil(SlipPlacement.frame(for: [], on: TwoDisplays.all, clearOf: [], pointer: Self.farAway))
+        XCTAssertNil(SlipPlacement.frame(for: marks, on: [TwoDisplays.monitor], clearOf: [], pointer: Self.farAway), "Its display is gone")
     }
 
     // MARK: The window
@@ -110,17 +143,38 @@ final class HandoverSlipTests: XCTestCase {
         XCTAssertEqual(pixels[0], pixels[1])
     }
 
-    func testItsWindowTakesClicksAndNeverTheKeyboard() {
+    func testItsWindowNeverTakesTheKeyboard() {
         let frame = CGRect(origin: CGPoint(x: 300, y: 300), size: HandoverSlip.size)
-        let panel = SlipWindow.panel(at: frame, onClick: {})
+        let panel = SlipWindow.panel(at: frame, calm: 0, onClick: {})
         XCTAssertEqual(panel.frame, frame)
         XCTAssertFalse(panel.canBecomeKey)
         XCTAssertFalse(panel.canBecomeMain)
         XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
-        XCTAssertFalse(panel.ignoresMouseEvents)
-        XCTAssertGreaterThan(panel.level, .marks)
         XCTAssertFalse(panel.isVisible)
         panel.close()
+    }
+
+    /// An open menu covers the slip, so a click on a menu item never hits it. The companion and the marks are above it as well, and let
+    /// its clicks through.
+    func testItIsBelowMenusMarksAndTheCompanion() {
+        for level in [NSWindow.Level.popUpMenu, .marks, .companion] { XCTAssertLessThan(NSWindow.Level.slip, level) }
+        for level in [NSWindow.Level.board, .mainMenu, .statusBar] { XCTAssertGreaterThan(NSWindow.Level.slip, level) }
+    }
+
+    /// Somebody who is about to click in their app gets that click, although the slip has just come there.
+    func testAtFirstClicksGoThroughIt() async throws {
+        let panel = SlipWindow.panel(at: CGRect(origin: .zero, size: HandoverSlip.size), calm: 0.15, onClick: {})
+        XCTAssertTrue(panel.ignoresMouseEvents)
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertTrue(panel.ignoresMouseEvents)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertFalse(panel.ignoresMouseEvents)
+        panel.close()
+    }
+
+    /// The right button always opens a menu, and that can reach the slip from anywhere near.
+    func testEveryMouseButtonCountsAsAClickElsewhere() {
+        XCTAssertEqual(SlipWindow.clicks, [.leftMouseDown, .rightMouseDown, .otherMouseDown])
     }
 
     func testAClickCountsWhenItEndsOnTheSlip() async throws {

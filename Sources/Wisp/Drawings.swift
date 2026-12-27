@@ -114,7 +114,8 @@ final class Drawings: ObservableObject {
     /// Call this when the voice is done, which can be long after the answer arrived.
     func voiceEnded() {
         hiding?.cancel()
-        handover.voiceEnded(on: displays(), with: screens, clearOf: boards.map(\.frame) + [panelFrame()].compactMap { $0 })
+        let others = boards.map(\.frame) + [panelFrame()].compactMap { $0 }
+        handover.voiceEnded(on: displays(), with: screens, clearOf: others, pointer: pointer())
         guard screens.contains(where: { !$0.marks.isEmpty }) else { return }
         hiding = Task { [weak self] in
             // Sleeping only fails when it was cancelled, because a new answer draws now.

@@ -24,8 +24,16 @@ struct ShownMark: Equatable {
 /// anything here. What stands on a screen or in an answer never does.
 @MainActor
 final class Handover: ObservableObject {
-    /// Where the slip hangs, in AppKit global coordinates. Nil while there is none.
-    @Published private(set) var slip: CGRect?
+    enum Offer: Equatable {
+        case none
+        /// Something was shown, and Wisp still talks about it.
+        case coming
+        /// Where the slip hangs, in AppKit global coordinates.
+        case there(CGRect)
+    }
+
+    @Published private(set) var offer: Offer = .none
+    var slip: CGRect? { if case let .there(frame) = offer { frame } else { nil } }
 
     /// Whether Wisp may act on this Mac. Without that there is no slip.
     var canAct: () -> Bool = { false }
@@ -39,6 +47,8 @@ final class Handover: ObservableObject {
     }
     /// As long as the marks.
     var linger: Duration = .seconds(20)
+    /// The slip goes when the keys go down, and "yes, go ahead" is only known some seconds later.
+    private static let answerTime: Duration = .seconds(10)
 
     /// The question that is being answered, or the last one.
     private struct Question {
@@ -50,14 +60,19 @@ final class Handover: ObservableObject {
         var marks: [ShownMark] = []
         var hasActed = false
         var hasClickedSlip = false
+        /// They clicked something else since it was shown, so they are doing it themselves.
+        var isDoneByHand = false
+        /// Only for a handover.
+        var task: HandoverTask?
 
-        /// Whether the answer only explained, on a screen.
-        var hasShown: Bool { !marks.isEmpty && !hasActed }
+        /// Whether the answer only explained, and on something that could be used. Text that was underlined is there to be read.
+        var hasShown: Bool { !hasActed && marks.contains { $0.kind != .text } }
     }
 
     private var question = Question()
     private var shown: ShownHow?
     private var hasClickedSlip = false
+    private var slipWentAt: ContinuousClock.Instant?
     private var hiding: Task<Void, Never>?
     private var replies: AnyCancellable?
 
@@ -66,7 +81,8 @@ final class Handover: ObservableObject {
     /// How much of what was shown these words hand over. Nil if they are a question like any other.
     func takes(_ words: String) -> HandoverScope? {
         guard let shown, shown.isFresh(at: now()) else { return nil }
-        return HandoverWords.scope(of: words)
+        let isOffered = slip != nil || slipWentAt.map { $0.duration(to: now()) < Self.answerTime } ?? false
+        return HandoverWords.scope(of: words, after: !shown.isHowTo ? .marked : isOffered ? .offered : .howTo)
     }
 
     /// Call it when a question goes to Claude. Returns the note that has to go with it, if it is a handover.
@@ -74,8 +90,11 @@ final class Handover: ObservableObject {
         takeAway()
         let scope = takes(words)
         if scope == nil { shown = nil }
-        question = Question(words: shown?.question ?? words, scope: scope, app: frontApp(), hasClickedSlip: hasClickedSlip)
-        hasClickedSlip = false
+        question = Question(
+            words: shown?.question ?? words, scope: scope, app: frontApp(), hasClickedSlip: hasClickedSlip,
+            task: scope == nil ? nil : HandoverTask()
+        )
+        (hasClickedSlip, slipWentAt) = (false, nil)
         guard let scope, let shown else { return nil }
         return HandoverNote.text(for: shown, scope: scope)
     }
@@ -84,6 +103,9 @@ final class Handover: ObservableObject {
     func show(_ command: DrawCommand, at area: CGRect) {
         guard let (label, kind) = command.shown else { return }
         question.marks += [ShownMark(label: label, area: area, kind: kind)]
+        guard offer == .none, question.hasShown, question.scope == nil, !question.isDoneByHand, canAct(),
+              HowTo.isAsked(in: question.words) else { return }
+        offer = .coming
     }
 
     /// Call it before the first step of a task. An answer that acts is no explanation, and nothing of Wisp's may be in the way.
@@ -102,25 +124,23 @@ final class Handover: ObservableObject {
         shown = ShownHow(question: question.words, answer: answer, labels: question.marks.map(\.label), app: question.app, at: now())
     }
 
-    /// Call it when the voice is done. Offers the slip, clear of everything drawn on these screens and of these frames.
-    func voiceEnded(on displays: [Display], with screens: [DrawnScreen], clearOf others: [CGRect]) {
+    /// Call it when the voice is done. Offers the slip, clear of everything drawn on these screens, of these frames and of the pointer.
+    func voiceEnded(on displays: [Display], with screens: [DrawnScreen], clearOf others: [CGRect], pointer: CGPoint) {
         // After one step the next one can follow. All of it is only handed over once.
         if question.scope == .all, !question.hasShown { shown = nil }
-        guard canAct(), question.scope == nil, question.hasShown, question.marks.contains(where: { $0.kind != .text }),
-              HowTo.isAsked(in: question.words) else { return }
+        guard offer == .coming, canAct() else { return takeAway() }
         let inks = screens.compactMap(MarkInk.init)
-        slip = SlipPlacement.frame(for: question.marks, on: displays, clearOf: others) { place in
+        let place = SlipPlacement.frame(for: question.marks, on: displays, clearOf: others, pointer: pointer) { place in
             inks.reduce(0) { $0 + $1.covered(in: place) }
         }
+        guard let place else { return takeAway() }
+        offer = .there(place)
         hiding = Task { [weak self, linger] in
             // Sleeping only fails when the slip was taken away before.
             do { try await Task.sleep(for: linger) } catch { return }
             self?.takeAway()
         }
     }
-
-    /// True for a handover in which no step was carried out. Wisp then says so, whatever Claude says.
-    var isLeftUndone: Bool { question.scope != nil && !question.hasActed }
 
     func forget() {
         takeAway()
@@ -131,7 +151,13 @@ final class Handover: ObservableObject {
 
     func takeAway() {
         hiding?.cancel()
-        if slip != nil { slip = nil }
+        if slip != nil { slipWentAt = now() }
+        if offer != .none { offer = .none }
+    }
+
+    /// Returns when there is no slip, at once if there is none. Cancelling the task ends it too.
+    func slipWent() async {
+        for await offer in $offer.values where offer == .none { return }
     }
 
     /// The slip was clicked.
@@ -142,18 +168,36 @@ final class Handover: ObservableObject {
         onAccept?(HandoverWords.onTheSlip)
     }
 
-    /// Somebody who clicks what was shown does it themselves, and the menu that opens there must not be under the slip.
-    func clicked(at place: CGPoint) {
-        if question.marks.contains(where: { $0.area.contains(place) }) { takeAway() }
+    /// The user clicked something that is not Wisp's, since the first thing was shown. They are doing it themselves, and whatever
+    /// opens there must not be under a slip. The words still work.
+    func clickedElsewhere() {
+        guard offer != .none else { return }
+        question.isDoneByHand = true
+        takeAway()
+        slipWentAt = nil
     }
 
-    /// After a click on the slip, the first step of the reply waits for the hand to rest, because the engine stops when the mouse
-    /// moves. Any other reply goes through as it is.
-    func resting(_ reply: AsyncThrowingStream<String, Error>, before mark: String) -> AsyncThrowingStream<String, Error> {
+    // MARK: - While Claude works on it
+
+    /// Every reply of a task goes through here. After a click on the slip, the first step waits for the hand to rest, because the
+    /// engine stops when the mouse moves.
+    func reading(_ reply: AsyncThrowingStream<String, Error>, before mark: String) -> AsyncThrowingStream<String, Error> {
+        question.task = question.task?.replyBegan()
         guard question.hasClickedSlip else { return reply }
         question.hasClickedSlip = false
         return RestingHand.hold(reply, before: mark) { [still] in try await RestingHand.wait(on: ContinuousClock(), still: still) }
     }
+
+    func replyEnded() { question.task = question.task?.replyEnded() }
+
+    /// A command was carried out, or failed on the way.
+    func tried(hasWorked: Bool) { question.task = question.task?.tried(hasWorked: hasWorked) }
+
+    /// True while Claude would report the success of a handover in which nothing was carried out. That is not spoken.
+    var isOnlyClaim: Bool { question.task?.isOnlyClaim ?? false }
+
+    /// What Wisp has to add to the answer to a handover in which nothing was carried out.
+    func ending(after answer: String) -> String? { question.task?.ending(after: answer) }
 }
 
 private extension DrawCommand {
