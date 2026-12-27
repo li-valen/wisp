@@ -1,0 +1,252 @@
+import CoreGraphics
+
+/// Turns the layers and lanes of a part into frames and lines.
+///
+/// A line bends only in the gaps between layers, and passes each layer straight along a lane that is its own. That is
+/// why it cannot touch another node or a label.
+struct FlowRouter {
+    private struct Band {
+        let start: CGFloat
+        let length: CGFloat
+        var end: CGFloat { start + length }
+        var middle: CGFloat { start + length / 2 }
+    }
+
+    /// The stretch of a line that keeps its lane.
+    private struct Run {
+        let start: CGFloat
+        let end: CGFloat
+        let cross: CGFloat
+    }
+
+    /// Straight line behind an arrowhead.
+    private static let headRun: CGFloat = 9
+    private static let portSpread: CGFloat = 9
+
+    let graph: LayerGraph
+    let places: [CGFloat]
+    let spans: [GroupRoom.Span]
+    private let bands: [Band]
+    /// Straight line before each layer, longer where the title of a group is in the way.
+    private let straightEnds: [CGFloat]
+    private let ports: PortOffsets
+
+    init(graph: LayerGraph, places: [CGFloat], spans: [GroupRoom.Span]) {
+        self.graph = graph
+        self.places = places
+        self.spans = spans
+        let titles = Self.titleRooms(graph)
+        straightEnds = titles.map { max(Self.headRun, $0) }
+        bands = Self.bands(graph, places: places, titleRooms: titles)
+        ports = PortOffsets(graph: graph, places: places)
+    }
+
+    func drawing() -> Drawing {
+        let nodes = graph.part.nodes.indices.map { graph.part.nodes[$0].placed(at: center(of: $0)) }
+        let lines = graph.part.links.indices.compactMap(edge) + graph.part.loops.sorted { $0.key < $1.key }.compactMap(loop)
+        let traces = graph.part.groups.isEmpty ? [] : lines.map { $0.curve.points(perSegment: 8) }
+        let groups = graph.part.groups.indices.map { group($0, lines: traces) }
+        let root = graph.part.nodes.isEmpty ? 0 : places[0]
+        return Drawing(
+            nodes: nodes, edges: lines, groups: groups,
+            pinX: graph.axis == .right ? .start : .at(root), pinY: graph.axis == .right ? .at(root) : .start
+        )
+    }
+
+    private func center(of node: Int) -> CGPoint {
+        graph.axis.point(bands[graph.items[node].layer].middle, places[node])
+    }
+}
+
+// MARK: - Layers
+
+private extension FlowRouter {
+    static func layers(of group: Int, in graph: LayerGraph) -> ClosedRange<Int> {
+        let layers = graph.items.filter { $0.group == group }.map(\.layer)
+        return (layers.min() ?? 0) ... (layers.max() ?? 0)
+    }
+
+    /// Room before each layer for the titles of groups that start there, when the flow runs down.
+    static func titleRooms(_ graph: LayerGraph) -> [CGFloat] {
+        graph.part.groups.indices.reduce(into: [CGFloat](repeating: 0, count: graph.layers.count)) { rooms, group in
+            guard graph.axis == .down, let title = graph.part.groups[group].title else { return }
+            let first = layers(of: group, in: graph).lowerBound
+            rooms[first] = max(rooms[first], title.size.height + GroupRoom.titleGap + GroupRoom.padding)
+        }
+    }
+
+    private static func bands(_ graph: LayerGraph, places: [CGFloat], titleRooms: [CGFloat]) -> [Band] {
+        let spans = graph.part.groups.indices.map { layers(of: $0, in: graph) }
+        var reach = [CGFloat](repeating: 0, count: graph.layers.count)
+        for chain in graph.chains {
+            for (low, high) in zip(chain, chain.dropFirst()) {
+                let layer = graph.items[high].layer
+                reach[layer] = max(reach[layer], abs(places[low] - places[high]))
+            }
+        }
+        return graph.layers.indices.reduce(into: []) { bands, layer in
+            let length = graph.layers[layer].map { graph.items[$0].main }.max() ?? 0
+            guard let last = bands.last else {
+                bands.append(Band(start: 0, length: length))
+                return
+            }
+            let hasLabel = graph.isLabelLayer[layer] || graph.isLabelLayer[layer - 1]
+            let base: CGFloat = graph.axis == .right ? (hasLabel ? 28 : 56) : (hasLabel ? 22 : 44)
+            let stretch = min(36, reach[layer] * 0.14)
+            let isEdgeOfGroup = spans.contains { $0.lowerBound == layer || $0.upperBound == layer - 1 }
+            let frameRoom = isEdgeOfGroup ? GroupRoom.padding + titleRooms[layer] : 0
+            bands.append(Band(start: last.end + base + stretch + frameRoom, length: length))
+        }
+    }
+
+    func group(_ index: Int, lines: [[CGPoint]]) -> LaidOutBoard.Group {
+        let (axis, group) = (graph.axis, graph.part.groups[index])
+        let layers = Self.layers(of: index, in: graph)
+        let titleHeight = group.title.map { $0.size.height + GroupRoom.titleGap } ?? 0
+        let start = bands[layers.lowerBound].start - GroupRoom.padding - (axis == .down ? titleHeight : 0)
+        let end = bands[layers.upperBound].end + GroupRoom.padding
+        let span = spans[index]
+        let frame = axis.rect(main: start, cross: span.low, length: end - start, breadth: span.high - span.low)
+        let strip = CGRect(
+            x: frame.minX + GroupRoom.padding, y: frame.minY + GroupRoom.padding * 0.75,
+            width: frame.width - GroupRoom.padding * 2, height: group.title?.size.height ?? 0
+        )
+        return LaidOutBoard.Group(
+            id: group.id, title: group.title.map { BoardLayout.groupTitle($0, in: strip, lines: lines) }, frame: frame
+        )
+    }
+}
+
+// MARK: - Lines
+
+private extension FlowRouter {
+    func edge(_ link: Int) -> LaidOutBoard.Edge? {
+        guard let id = graph.part.links[link].id else { return nil }
+        let chain = graph.chains[link]
+        let isReversed = graph.isReversed[link]
+        let runs = chain.indices.map { run(at: $0, of: chain, isReversed: isReversed) }
+        let curve = curve(through: runs, layers: chain.map { graph.items[$0].layer }, isReversed: isReversed)
+        let label = chain.first { graph.items[$0].role == .label }.flatMap { label(of: link, at: $0) }
+        return LaidOutBoard.Edge(id: id, curve: isReversed ? curve.reversed : curve, label: label)
+    }
+
+    private func run(at index: Int, of chain: [Int], isReversed: Bool) -> Run {
+        let item = chain[index]
+        let band = bands[graph.items[item].layer]
+        guard index == 0 || index == chain.count - 1 else { return Run(start: band.start, end: band.end, cross: places[item]) }
+        let isLower = index == 0
+        let offset = ports.offset(of: item, isAfter: isLower, isArriving: isLower == isReversed)
+        let node = graph.part.nodes[item]
+        let reach = node.shape.reach(half: graph.axis.main(node.size) / 2, across: graph.axis.cross(node.size) / 2, offset: offset)
+        let cross = places[item] + offset
+        return isLower ? Run(start: band.middle + reach, end: band.end, cross: cross)
+            : Run(start: band.start, end: band.middle - reach, cross: cross)
+    }
+
+    private func curve(through runs: [Run], layers: [Int], isReversed: Bool) -> EdgeCurve {
+        let axis = graph.axis
+        let start = axis.point(runs[0].start, runs[0].cross)
+        var segments: [EdgeCurve.Segment] = []
+        func addLine(to main: CGFloat, _ cross: CGFloat) {
+            let (last, end) = (segments.last?.end ?? start, axis.point(main, cross))
+            if last.distance(to: end) > 0.01 { segments.append(.line(from: last, to: end)) }
+        }
+        for index in runs.indices.dropFirst() {
+            let (previous, next) = (runs[index - 1], runs[index])
+            guard abs(previous.cross - next.cross) > 0.01 else { continue }
+            let from = previous.end + (index == 1 && isReversed ? Self.headRun : 0)
+            let to = next.start - straightEnds[layers[index]]
+            addLine(to: from, previous.cross)
+            let middle = (from + to) / 2
+            segments.append(.init(
+                control1: axis.point(middle, previous.cross), control2: axis.point(middle, next.cross), end: axis.point(to, next.cross)
+            ))
+        }
+        addLine(to: runs[runs.count - 1].end, runs[runs.count - 1].cross)
+        return EdgeCurve(start: start, segments: segments)
+    }
+
+    func label(of link: Int, at item: Int) -> LaidOutBoard.Label? {
+        guard let label = graph.part.links[link].label else { return nil }
+        let axis = graph.axis
+        let main = bands[graph.items[item].layer].middle - axis.main(label.size) / 2
+        let cross = axis == .right ? places[item] - LayerGraph.labelGap - label.size.height : places[item] + LayerGraph.labelGap
+        return label.label(at: axis.point(main, cross))
+    }
+
+    func loop(_ node: Int, _ link: FlowLink) -> LaidOutBoard.Edge? {
+        guard let id = link.id else { return nil }
+        let shaped = graph.part.nodes[node]
+        let loop = LoopCurve(axis: graph.axis, sign: 1, center: center(of: node), size: shaped.size, shape: shaped.shape)
+        return LaidOutBoard.Edge(id: id, curve: loop.curve, label: link.label.map(loop.label))
+    }
+}
+
+/// Lines share one point where they leave a side of a node, and another where they arrive.
+/// A side with both kinds keeps them apart, so that each point has a single arrowhead or none.
+struct PortOffsets {
+    private static let spread: CGFloat = 9
+    private let offsets: [CGFloat]
+
+    init(graph: LayerGraph, places: [CGFloat]) {
+        let nodes = graph.part.nodes
+        var sums = [(place: CGFloat, count: CGFloat)](repeating: (0, 0), count: nodes.count * 4)
+        for (link, chain) in graph.chains.enumerated() where graph.part.links[link].id != nil {
+            let (first, last) = (chain[0], chain[chain.count - 1])
+            let ends = [
+                (Self.slot(first, isAfter: true, isArriving: graph.isReversed[link]), chain[1]),
+                (Self.slot(last, isAfter: false, isArriving: !graph.isReversed[link]), chain[chain.count - 2]),
+            ]
+            for (slot, neighbor) in ends { sums[slot] = (sums[slot].place + places[neighbor], sums[slot].count + 1) }
+        }
+        offsets = sums.indices.map { slot in
+            let (own, other) = (sums[slot], sums[slot ^ 1])
+            guard own.count > 0, other.count > 0 else { return 0 }
+            let spread = min(Self.spread, graph.axis.cross(nodes[slot / 4].size) * 0.2)
+            let (mean, otherMean) = (own.place / own.count, other.place / other.count)
+            return (mean, slot) < (otherMean, slot ^ 1) ? -spread : spread
+        }
+    }
+
+    func offset(of node: Int, isAfter: Bool, isArriving: Bool) -> CGFloat {
+        offsets[Self.slot(node, isAfter: isAfter, isArriving: isArriving)]
+    }
+
+    private static func slot(_ node: Int, isAfter: Bool, isArriving: Bool) -> Int {
+        node * 4 + (isAfter ? 2 : 0) + (isArriving ? 1 : 0)
+    }
+}
+
+/// A line from a node back to itself, on one of its sides.
+struct LoopCurve {
+    /// How far it can reach beyond the node.
+    static let room: CGFloat = 24
+    private static let halfWidth: CGFloat = 10
+
+    let axis: FlowAxis
+    /// 1 for the side after the node across the flow, -1 for the side before it.
+    let sign: CGFloat
+    let center: CGPoint
+    let size: CGSize
+    let shape: NodeShape
+
+    private var main: CGFloat { axis == .right ? center.x : center.y }
+    private var cross: CGFloat { axis == .right ? center.y : center.x }
+
+    var curve: EdgeCurve {
+        let half = min(Self.halfWidth, axis.main(size) * 0.2)
+        let border = shape.reach(half: axis.cross(size) / 2, across: axis.main(size) / 2, offset: half)
+        // A cubic reaches three quarters of the way to its control points.
+        let peak = (axis.cross(size) / 2 + Self.room - border) / 0.75 + border
+        let segment = EdgeCurve.Segment(
+            control1: axis.point(main + half * 1.9, cross + sign * peak), control2: axis.point(main - half * 1.9, cross + sign * peak),
+            end: axis.point(main - half, cross + sign * border)
+        )
+        return EdgeCurve(start: axis.point(main + half, cross + sign * border), segments: [segment])
+    }
+
+    func label(_ label: SizedLabel) -> LaidOutBoard.Label {
+        let distance = axis.cross(size) / 2 + Self.room + LayerGraph.labelGap + axis.cross(label.size) / 2
+        return label.label(centeredAt: axis.point(main, cross + sign * distance))
+    }
+}
