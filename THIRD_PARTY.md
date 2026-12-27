@@ -1,5 +1,8 @@
 # Third-party software
 
+Math uses SwiftMath, the natural voice FluidAudio, and the hands are adapted from Freefall. Each has its part below. This file goes into
+the app.
+
 `Sources/WispMath` uses one package. Its version is pinned in `Package.swift` and `Package.resolved`.
 
 | Package | Version | Commit | License | Source |
@@ -74,7 +77,8 @@ GPL. Wisp does not use it, so it must never be copied into the app.
 
 ## Freefall
 
-https://github.com/walidboulanouar/freefall, commit 58036f2a533b, MIT License. Reduced and changed here:
+https://github.com/walidboulanouar/freefall, commit 58036f2a533b, MIT License. Clicking, typing and reading other
+apps' controls are adapted from it, reduced and changed:
 
 | Here | From `app/Sources` |
 | --- | --- |
@@ -94,6 +98,8 @@ https://github.com/walidboulanouar/freefall, commit 58036f2a533b, MIT License. R
 | `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
 
 Add a line for every file that takes more from it.
+
+### MIT license of Freefall
 
 MIT License
 
