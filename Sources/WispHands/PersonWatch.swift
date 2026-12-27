@@ -65,9 +65,14 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
         }
     }
 
+    /// While typing is protected no tap hears a key, so any that was counted may have been the one. If Wisp has typed since, nobody can tell.
     private func sinceSwitch() -> Duration {
-        guard !isProtected() else { return .zero }
-        let now = now(), key = lock.withLock { switched?.duration(to: now) } ?? Self.never
+        let now = now(), counted = counted(.key)
+        let key = lock.withLock {
+            guard isProtected() else { return switched?.duration(to: now) ?? Self.never }
+            let own = posted?.duration(to: now) ?? Self.never
+            return counted + Self.margin < own ? counted : .zero
+        }
         return min(key, since(.click))
     }
 }

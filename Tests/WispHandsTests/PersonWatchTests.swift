@@ -85,10 +85,18 @@ final class PersonWatchTests: XCTestCase {
         XCTAssertEqual(watch.person.sinceInput(), .milliseconds(40), "also while typing is protected and no tap hears it")
     }
 
-    func testWhileTypingIsProtectedNobodyKnowsWhoChangesApps() {
+    /// A terminal can keep typing protected all day. No tap hears a key then, and the counters say when there was one, but not which.
+    func testWhileTypingIsProtectedAnyKeyMayHaveChangedApps() {
         let watch = counters.watch
         counters.change { $0.isProtected = true }
-        XCTAssertEqual(watch.person.sinceSwitch(), .zero)
+        XCTAssertGreaterThan(watch.person.sinceSwitch(), .seconds(1_000), "nobody has touched anything")
+        counters.count(.key)
+        counters.pass(100)
+        XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(100))
+        watch.posts()
+        counters.count(.key)
+        counters.pass(100)
+        XCTAssertEqual(watch.person.sinceSwitch(), .zero, "Wisp's own hides theirs, so nobody can tell")
     }
 
     func testAHeldButtonOrModifierIsNoRest() {
