@@ -1,4 +1,5 @@
 import CoreGraphics
+import WispMath
 
 /// One draw line of the stream. Each case is named after its line, so `@col` is `.col`.
 ///
@@ -105,5 +106,5 @@ public enum CanvasLimits {
     /// The same for an object or a map, and the length to which a label with formulas is cut.
     public static let symbolLength = 240
     /// Levels of nesting in a formula. The parser drops a deeper one, and treats it as text inside a label.
-    public static let mathDepth = 40
+    public static let mathDepth = LatexNesting.maxDepth
 }

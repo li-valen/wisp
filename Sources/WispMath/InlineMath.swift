@@ -25,7 +25,7 @@ public enum InlineMath {
     }
 
     /// Where the formulas are, dollar signs included.
-    static func ranges(in label: String) -> [Range<String.Index>] {
+    public static func ranges(in label: String) -> [Range<String.Index>] {
         let scalars = label.unicodeScalars
         var ranges: [Range<String.Index>] = []
         var start = scalars.startIndex
@@ -46,7 +46,7 @@ public enum InlineMath {
     }
 
     /// The first dollar sign that is not escaped. `scalars` must not start inside an escape.
-    private static func dollarSign(in scalars: Substring.UnicodeScalarView) -> String.Index? {
+    static func dollarSign(in scalars: Substring.UnicodeScalarView) -> String.Index? {
         var isEscaped = false
         return scalars.indices.first { index in
             defer { isEscaped = scalars[index] == "\\" && !isEscaped }

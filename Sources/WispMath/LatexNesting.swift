@@ -3,7 +3,10 @@
 /// Counts what is still open at each point: groups, optional arguments, and commands that wait for an argument, since
 /// each `\sqrt` of `\sqrt\sqrt\sqrt x` takes the next as its own. It does not know which commands take none, so a symbol
 /// such as `\alpha` counts until the character after it.
-struct LatexNesting {
+public struct LatexNesting {
+    /// The most levels that are safe. SwiftMath recurses too, so its stack sets this and not ours.
+    public static let maxDepth = 40
+
     private enum Frame: Equatable {
         case group, bracket
         /// The rest of a group after `\over`, which is one argument.
@@ -23,7 +26,7 @@ struct LatexNesting {
     /// True where a "[" opens an optional argument.
     private var mayTakeOption = false
 
-    static func isSafe(_ latex: String) -> Bool {
+    public static func isSafe(_ latex: String) -> Bool {
         var nesting = LatexNesting()
         var rest = latex.unicodeScalars[...]
         while let scalar = rest.popFirst() {
@@ -32,7 +35,7 @@ struct LatexNesting {
             } else if scalar != " " {
                 nesting.read(scalar)
             }
-            if nesting.frames.count > CanvasLimits.mathDepth { return false }
+            if nesting.frames.count > maxDepth { return false }
         }
         return true
     }

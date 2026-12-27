@@ -2,7 +2,7 @@ import AppKit
 import CoreText
 
 /// Pieces of a formula in their places. Sizes are in em, y points up and the baseline is at 0.
-struct MathLayout: Sendable {
+public struct MathLayout: Sendable {
     enum Shape: Sendable {
         case ink(MathInk)
         case rule(CGRect)
@@ -17,9 +17,9 @@ struct MathLayout: Sendable {
         let scale: CGFloat
     }
 
-    let width: CGFloat
-    let ascent: CGFloat
-    let descent: CGFloat
+    public let width: CGFloat
+    public let ascent: CGFloat
+    public let descent: CGFloat
     let pieces: [Piece]
 
     static let empty = MathLayout(width: 0, ascent: 0, descent: 0, pieces: [])
@@ -77,6 +77,22 @@ struct MathLayout: Sendable {
         for case let .ink(ink) in pieces.map(\.shape) { ink.prepare(tint) }
     }
 
+    /// The same as `draw`, for a context that may be half transparent. Extra weight is ink on top of ink, which would show
+    /// while something fades in, so it is all put down in a layer of its own.
+    func drawAsOne(in cg: CGContext, _ tint: MathTint, weight: CGFloat) {
+        guard !pieces.isEmpty else { return }
+        let edge = weight / 2 + Self.softEdge
+        cg.saveGState()
+        cg.clip(to: CGRect(x: -edge, y: -descent - edge, width: width + edge * 2, height: ascent + descent + edge * 2))
+        cg.beginTransparencyLayer(auxiliaryInfo: nil)
+        draw(in: cg, tint, weight: weight)
+        cg.endTransparencyLayer()
+        cg.restoreGState()
+    }
+
+    /// Slanted letters reach a little out of their box.
+    private static let softEdge: CGFloat = 0.12
+
     /// Into a context whose y axis points up and where one em is one unit.
     func draw(in cg: CGContext, _ tint: MathTint, weight: CGFloat) {
         for piece in pieces {
@@ -109,8 +125,8 @@ final class PlainLine: @unchecked Sendable {
     let descent: CGFloat
     private let line: CTLine
 
-    init(_ text: String, weight: MathTypeface.Weight = .bold) {
-        let font = MathTypeface(size: Self.em, weight: weight).font
+    init(_ text: String) {
+        let font = NSFont.systemFont(ofSize: Self.em, weight: .medium)
         line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: MathTypeface.attributes(font)))
         width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) / Self.em
         ascent = font.ascender / Self.em
@@ -123,49 +139,5 @@ final class PlainLine: @unchecked Sendable {
         cg.setFillColor(tint.cgColor)
         cg.textPosition = .zero
         CTLineDraw(line, cg)
-    }
-}
-
-/// The type of the words around math: the same condensed grotesque as the rest of the board.
-public struct MathTypeface: Hashable, Sendable {
-    public enum Weight: Sendable {
-        case semibold, bold, heavy, black
-
-        var font: NSFont.Weight {
-            switch self {
-            case .semibold: return .semibold
-            case .bold: return .bold
-            case .heavy: return .heavy
-            case .black: return .black
-            }
-        }
-
-        /// How much thicker than its font math is drawn next to these words, in em.
-        var ink: CGFloat {
-            switch self {
-            case .semibold: return 0.03
-            case .bold: return 0.042
-            case .heavy, .black: return 0.052
-            }
-        }
-    }
-
-    public let size: CGFloat
-    public let weight: Weight
-    public let isCondensed: Bool
-
-    public init(size: CGFloat, weight: Weight = .heavy, isCondensed: Bool = true) {
-        self.size = size
-        self.weight = weight
-        self.isCondensed = isCondensed
-    }
-
-    var font: NSFont { NSFont.systemFont(ofSize: size, weight: weight.font, width: isCondensed ? .condensed : .standard) }
-
-    func resized(to size: CGFloat) -> MathTypeface { MathTypeface(size: size, weight: weight, isCondensed: isCondensed) }
-
-    /// The color comes from the context, so one line serves every color.
-    static func attributes(_ font: NSFont) -> [NSAttributedString.Key: Any] {
-        [.font: font, NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true]
     }
 }

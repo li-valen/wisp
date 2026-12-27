@@ -3,76 +3,70 @@ import CoreText
 
 /// Words with math between dollar signs, for node text, labels, notes and titles.
 ///
-///     let label = MathText.block("If $T$ is onto", MathTypeface(size: 25), width: 200, isBalanced: true)
+///     let label = MathText.block("If $T$ is onto", MathTypeface(font: font), width: 200, isBalanced: true)
 ///     label.draw(in: cg, at: corner, ink)          // y pointing down, as on screen
 ///
 /// Core Text breaks the lines and treats each formula as one character, so words wrap as they do without math.
 public enum MathText {
-    enum Run: Equatable {
-        case words(String)
-        case math(String)
+    /// Starts on a line of its own.
+    public struct Paragraph: Hashable, Sendable {
+        let text: String
+        let face: MathTypeface
+
+        public init(_ text: String, _ face: MathTypeface) {
+            self.text = text
+            self.face = face
+        }
     }
 
-    public static func hasMath(_ text: String) -> Bool { runs(in: text).contains { if case .math = $0 { true } else { false } } }
+    /// How much wider than asked a block may get for a formula that does not fit, before the formula is made smaller.
+    private static let widestStretch: CGFloat = 1.8
+
+    public static func hasMath(_ text: String) -> Bool {
+        guard text.contains("$") || text.contains(#"\("#) else { return false }
+        return runs(in: text).contains { if case .math = $0 { true } else { false } }
+    }
 
     /// The text as it is said or shown without math: "$T^2$ is zero" gives "T² is zero".
     public static func spoken(_ text: String) -> String {
         runs(in: text).map { run in
             switch run {
-            case let .words(words): return words
+            case let .text(words): return words
             case let .math(latex): return PlainMath.text(latex)
             }
         }.joined()
     }
 
-    /// Broken into lines no wider than `width`. A word or formula that is too wide makes the type smaller.
+    /// Broken into lines. They are no wider than `width`, unless a formula needs more.
+    ///
     /// `isBalanced` finds the narrowest block with as many lines, which avoids a lone last word. A block that was measured
     /// that way breaks at the same places when it is made again at its own width.
     public static func block(_ text: String, _ face: MathTypeface, width: CGFloat, isBalanced: Bool = false) -> MathTextBlock {
-        let key = MathTextCache.Key(text: text, face: face, width: (max(width, 1) * 2).rounded(.up) / 2, isBalanced: isBalanced)
+        block([Paragraph(text, face)], width: width, isBalanced: isBalanced)
+    }
+
+    public static func block(_ paragraphs: [Paragraph], width: CGFloat, isBalanced: Bool = false) -> MathTextBlock {
+        let width = min(max(width, 1), 100_000)
+        let key = MathTextCache.Key(paragraphs: paragraphs, width: (width * 2).rounded(.up) / 2, isBalanced: isBalanced)
         if let known = MathTextCache.shared[key] { return known }
-        let setter = MathTextSetter(runs(in: text), face, width: key.width)
-        let block = MathTextBlock(setter.lines(isBalanced: isBalanced))
-        if !setter.isProvisional { MathTextCache.shared[key] = block }
+        let parts = paragraphs.map { MathTextParts(runs(in: $0.text), $0.face) }
+        let widest = parts.map(\.widestFormula).max() ?? 0
+        let room = max(key.width, min(widest, key.width * widestStretch))
+        let block = MathTextBlock(parts.flatMap { MathTextSetter($0, width: room).lines(isBalanced: isBalanced) })
+        MathTextCache.shared[key] = block
         return block
     }
 
-    /// As in Markdown, a dollar sign opens math before a character and closes it after one, unless a digit follows.
-    /// So "$5 and $10" stays money. Math that is not closed counts when it has a command, since labels may be cut.
-    static func runs(in text: String) -> [Run] {
-        guard text.contains("$") || text.contains(#"\("#) else { return text.isEmpty ? [] : [.words(text)] }
-        let source = Array(text.replacing(#"\("#, with: "$").replacing(#"\)"#, with: "$").replacing(#/\$\$(\S(?:[^$]*\S)?)\$\$/#) { "$\($0.output.1)$" })
-        var (runs, words, index): ([Run], String, Int) = ([], "", 0)
-        while index < source.count {
-            if source[index] == "\\", index + 1 < source.count, source[index + 1] == "$" {
-                words.append("$")
-                index += 2
-                continue
-            }
-            guard source[index] == "$", let end = mathEnd(source, from: index + 1) else {
-                words.append(source[index])
-                index += 1
-                continue
-            }
-            if !words.isEmpty { runs.append(.words(words)) }
-            words = ""
-            runs.append(.math(String(source[(index + 1)..<end])))
-            index = end + 1
-        }
-        return words.isEmpty ? runs : runs + [.words(words)]
-    }
-
-    private static func mathEnd(_ source: [Character], from start: Int) -> Int? {
-        guard start < source.count, !source[start].isWhitespace, source[start] != "$" else { return nil }
-        var isEscaped = false
-        for index in start..<source.count {
-            if source[index] == "$", !isEscaped {
-                let isFollowedByDigit = index + 1 < source.count && ("0"..."9").contains(source[index + 1])
-                return source[index - 1].isWhitespace || isFollowedByDigit ? nil : index
-            }
-            isEscaped = source[index] == "\\" && !isEscaped
-        }
-        return source[start...].contains("\\") ? source.count : nil
+    /// The parts of a label by the rule of `InlineMath`. Also reads `\(x\)` and `$$x$$`, and a formula that is never closed
+    /// when it has a command in it, because nobody wants to see its backslashes.
+    static func runs(in text: String) -> [LabelRun] {
+        let text = text.replacing(#"\("#, with: "$").replacing(#"\)"#, with: "$")
+            .replacing(#/\$\$(\S(?:[^$]*\S)?)\$\$/#) { "$\($0.output.1)$" }
+        let start = InlineMath.ranges(in: text).last?.upperBound ?? text.startIndex
+        guard let open = InlineMath.dollarSign(in: text.unicodeScalars[start...]) else { return InlineMath.runs(in: text) }
+        let rest = String(text[text.index(after: open)...])
+        guard rest.contains(#/^[^\s$][^$]*$/#), rest.contains(#/\\[A-Za-z]/#), LatexNesting.isSafe(rest) else { return InlineMath.runs(in: text) }
+        return InlineMath.runs(in: String(text[..<open])) + [.math(rest)]
     }
 }
 
@@ -97,23 +91,20 @@ public final class MathTextBlock: @unchecked Sendable {
     /// The baseline of the first line, from the top.
     public let baseline: CGFloat
     public var lineCount: Int { lines.count }
+    /// The height of each line, from the top down.
+    public var rowHeights: [CGFloat] { lines.map { $0.above + $0.below } }
     private let lines: [Line]
 
     init(_ lines: [Line]) {
         self.lines = lines
-        size = CGSize(width: lines.map(\.width).max() ?? 0, height: lines.reduce(0) { $0 + $1.above + $1.below })
+        size = CGSize(width: (lines.map(\.width).max() ?? 0).rounded(.up), height: lines.reduce(0) { $0 + $1.above + $1.below })
         baseline = lines.first?.above ?? 0
     }
 
-    /// Typesets the math in a color now, so that drawing in it later takes no time.
-    public func prepare(_ color: MathTint) {
-        for line in lines { for math in line.math { math.layout.prepare(color) } }
-    }
-
-    /// Draws from its top left corner in a context whose y axis points down, as on screen.
-    public func draw(in cg: CGContext, at corner: CGPoint, _ color: MathTint, isCentered: Bool = false) {
+    /// Draws from its top left corner in a context whose y axis points down, as on screen. `count` is how many lines.
+    public func draw(in cg: CGContext, at corner: CGPoint, _ color: MathTint, isCentered: Bool = false, lines count: Int = .max) {
         var top = corner.y
-        for line in lines {
+        for line in lines.prefix(count) {
             let left = corner.x + (isCentered ? (size.width - line.width) / 2 : 0)
             cg.saveGState()
             cg.translateBy(x: left, y: top + line.above)
@@ -126,7 +117,7 @@ public final class MathTextBlock: @unchecked Sendable {
                 cg.saveGState()
                 cg.translateBy(x: math.x, y: 0)
                 cg.scaleBy(x: math.em, y: math.em)
-                math.layout.draw(in: cg, color, weight: math.weight)
+                math.layout.drawAsOne(in: cg, color, weight: math.weight)
                 cg.restoreGState()
             }
             cg.restoreGState()
@@ -138,8 +129,7 @@ public final class MathTextBlock: @unchecked Sendable {
 /// Blocks by what they say and how wide they may be, for any thread.
 private final class MathTextCache: @unchecked Sendable {
     struct Key: Hashable {
-        let text: String
-        let face: MathTypeface
+        let paragraphs: [MathText.Paragraph]
         let width: CGFloat
         let isBalanced: Bool
     }

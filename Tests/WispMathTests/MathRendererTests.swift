@@ -41,6 +41,25 @@ final class MathRendererTests: XCTestCase {
         }
     }
 
+    /// What the course writes all the time and SwiftMath does not know. Each has to be a glyph of our font or built from some.
+    func testTheCommandsOfTheCourseThatSwiftMathLacks() throws {
+        let commands = [
+            #"N \trianglelefteq G"#, #"N \triangleleft G"#, #"H \ntrianglelefteq G"#, #"H \not\trianglelefteq G"#, #"f \coloneqq g"#,
+            #"\Hom(V, W)"#, #"\End(V)"#, #"\Aut(G)"#, #"\rank A"#, #"\coker f"#, #"\im f"#, #"G \twoheadrightarrow G/N"#,
+            #"N \hookrightarrow G"#, #"\left[\begin{array}{cc|c} 1 & 2 & 3 \\ 0 & 1 & 4 \end{array}\right]"#,
+        ]
+        for command in commands {
+            for isDisplay in [true, false] {
+                let drawing = MathRenderer.drawing(command, size: 40, color: ink, isDisplay: isDisplay)
+                XCTAssertFalse(drawing.isPlain, "\(command)\n\(MathRenderer.reason(for: command) ?? "")")
+                XCTAssertNotNil(Pixels.ink(of: drawing), command)
+            }
+        }
+        for symbol in ["⊴", "⊲", "⋬", "≔", "↠", "↪"] {
+            XCTAssertTrue(MathSymbols.table.values.contains { $0.character == symbol } || ["↠", "↪"].contains(symbol), symbol)
+        }
+    }
+
     // MARK: Size and baseline
 
     func testSizeIsExactAndGrowsInProportion() {
@@ -207,21 +226,12 @@ final class MathRendererTests: XCTestCase {
         }
     }
 
-    // MARK: Before the font is there
+    // MARK: Fonts
 
-    /// The main thread must not wait for the font. Other threads may.
+    /// The main thread may ask first. It then waits for the font once, which must stay short enough to go unnoticed.
     @MainActor
-    func testAColdStartNeverWaitsOnTheMainThread() async {
-        let engine = MathEngine()
-        let early = engine.formula(#"\ker T = 0"#, isDisplay: true)
-        XCTAssertTrue(early.isPlain && early.isProvisional)
-        XCTAssertFalse(engine.isWarm)
-        await engine.warmUp()
-        let real = engine.formula(#"\ker T = 0"#, isDisplay: true)
-        XCTAssertFalse(real.isPlain || real.isProvisional, "the plain text was not kept")
-        let elsewhere = MathEngine()
-        let set = await Task.detached { elsewhere.formula("x", isDisplay: true).isPlain }.value
-        XCTAssertFalse(set)
+    func testTheFirstFormulaOnTheMainThreadIsMathToo() {
+        XCTAssertFalse(MathEngine().formula(#"\ker T = 0"#, isDisplay: true).isPlain)
     }
 
     /// SwiftMath would stop the app.

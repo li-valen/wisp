@@ -9,7 +9,8 @@ enum MathSymbols {
 
     static let table: [String: Symbol] = [
         "mathrel": [
-            "trianglelefteq": "⊴", "trianglerighteq": "⊵", "triangleleft": "⊲", "triangleright": "⊳", "vartriangleleft": "⊲",
+            "trianglelefteq": "⊴", "trianglerighteq": "⊵", "ntrianglelefteq": "⋬", "ntrianglerighteq": "⋭", "ntriangleleft": "⋪",
+            "ntriangleright": "⋫", "triangleleft": "⊲", "triangleright": "⊳", "vartriangleleft": "⊲",
             "vartriangleright": "⊳", "lhd": "⊲", "rhd": "⊳", "unlhd": "⊴", "unrhd": "⊵", "coloneqq": "≔", "coloneq": "≔", "eqqcolon": "≕",
             "triangleq": "≜", "lesssim": "≲", "gtrsim": "≳", "lessapprox": "⪅", "Subset": "⋐", "Supset": "⋑", "pitchfork": "⋔",
             "smile": "⌣", "frown": "⌢", "rightrightarrows": "⇉", "leftleftarrows": "⇇", "rightleftarrows": "⇄", "leftrightarrows": "⇆",
@@ -52,12 +53,12 @@ enum MathSymbols {
     static let characters: [Character: String] = [
         "*": #"\ast"#, "#": "\\#", "%": "\\%", "·": #"\cdot"#, "…": #"\ldots"#, "⋯": #"\cdots"#, "−": "-", "–": "-", "’": #"\prime"#, "′": #"\prime"#,
         "⟨": #"\langle"#, "⟩": #"\rangle"#, "‖": #"\|"#, "∣": #"\mid"#, "∗": #"\ast"#, "⊲": #"\triangleleft"#, "⊴": #"\trianglelefteq"#,
-        "⊵": #"\trianglerighteq"#, "⊳": #"\triangleright"#, "≔": #"\coloneqq"#, "□": #"\square"#, "∎": #"\qed"#, "⇝": #"\leadsto"#,
+        "⊵": #"\trianglerighteq"#, "⊳": #"\triangleright"#, "≔": #"\coloneqq"#, "⋬": #"\ntrianglelefteq"#, "⋪": #"\ntriangleleft"#, "□": #"\square"#, "∎": #"\qed"#, "⇝": #"\leadsto"#,
     ]
 
     /// What `\not` can strike through, beyond the typesetter's own list.
     static let negated = [
-        "trianglelefteq": "⋬", "triangleleft": "⋪", "rightarrow": "↛", "to": "↛", "Rightarrow": "⇏", "implies": "⇏",
+        "trianglelefteq": "⋬", "triangleleft": "⋪", "trianglerighteq": "⋭", "triangleright": "⋫", "rightarrow": "↛", "to": "↛", "Rightarrow": "⇏", "implies": "⇏",
         "iff": "⇎", "simeq": "≄", "perp": "⟂̸", "vdash": "⊬", "models": "⊭", "prec": "⊀", "succ": "⊁",
     ].filter { $0.value.unicodeScalars.count == 1 }
 }

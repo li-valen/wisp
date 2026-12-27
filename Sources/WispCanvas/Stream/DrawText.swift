@@ -1,3 +1,5 @@
+import WispMath
+
 /// Makes the quoted strings of a draw line fit to show.
 enum DrawText {
     /// Pairs that some writers put around a whole formula. The longer of two that start alike comes first.
