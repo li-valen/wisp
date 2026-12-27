@@ -5,34 +5,47 @@ extension BoardLayout {
     private static let readableScale: CGFloat = 0.74
     /// Turning moves every node, so it has to pay.
     private static let turnGain: CGFloat = 1.15
+    private static let foldGain: CGFloat = 1.05
     private static let partGap: CGFloat = 40
 
-    /// Flows run along the longer side of the area and trees run down, unless that would make the text too small.
+    /// Flows run along the longer side of the area and trees run down. A flow that is too long folds into rows, and
+    /// one that would still be too small to read is turned the other way.
     static func layeredDrawing(of board: Board, isTree: Bool, area: CGSize, measure: Measure) -> Drawing {
         let parts = parts(of: board, isTree: isTree, measure: measure)
         let axis: FlowAxis = isTree || area.height > area.width ? .down : .right
         let drawing = drawing(of: parts, axis: axis, area: area)
-        let scale = Drawing.scale(toFit: drawing.bounds.size, in: area)
+        let scale = exactScale(of: drawing.bounds.size, area)
         guard scale < readableScale else { return drawing.inOrder(of: board) }
         let turned = self.drawing(of: parts, axis: axis == .right ? .down : .right, area: area)
-        let isWorthIt = Drawing.scale(toFit: turned.bounds.size, in: area) > scale * turnGain
+        let isWorthIt = exactScale(of: turned.bounds.size, area) > scale * turnGain
         return (isWorthIt ? turned : drawing).inOrder(of: board)
     }
 
     private static func drawing(of parts: [FlowPart], axis: FlowAxis, area: CGSize) -> Drawing {
-        let blocks = parts.map { part -> Drawing in
-            let graph = LayerGraph(part: part, axis: axis)
-            let order = LayerOrder.best(for: graph)
-            let places = CrossPositions(graph: graph, order: order).solved()
-            guard !part.groups.isEmpty else { return FlowRouter(graph: graph, places: places, spans: []).drawing() }
-            let room = GroupRoom(graph: graph, order: order, places: places).solved()
-            return FlowRouter(graph: graph, places: room.places, spans: room.spans).drawing()
+        let flows = parts.map { flow(of: $0, axis: axis) }
+        let flat = packed(flows.map(\.flat), axis: axis, area: area)
+        let scale = exactScale(of: flat.bounds.size, area)
+        guard scale < 1, flows.contains(where: \.canFold) else { return flat }
+        // The first size at which the rows fit is the largest.
+        for size in stride(from: CGFloat(1), to: scale * foldGain, by: -0.06) {
+            let folded = packed(flows.map { $0.folded(limit: axis.main(area) / size) }, axis: axis, area: area)
+            if exactScale(of: folded.bounds.size, area) >= size - 0.001 { return folded }
         }
-        return blocks.count == 1 ? blocks[0] : packed(blocks, axis: axis, area: area)
+        return flat
+    }
+
+    private static func flow(of part: FlowPart, axis: FlowAxis) -> FoldableFlow {
+        let graph = LayerGraph(part: part, axis: axis)
+        let order = LayerOrder.best(for: graph)
+        let places = CrossPositions(graph: graph, order: order).solved()
+        guard !part.groups.isEmpty else { return FoldableFlow(router: FlowRouter(graph: graph, places: places, spans: [])) }
+        let room = GroupRoom(graph: graph, order: order, places: places).solved()
+        return FoldableFlow(router: FlowRouter(graph: graph, places: room.places, spans: room.spans))
     }
 
     /// Puts parts side by side across the flow. Rows with several parts are used only when that makes everything bigger.
     private static func packed(_ blocks: [Drawing], axis: FlowAxis, area: CGSize) -> Drawing {
+        guard blocks.count > 1 else { return blocks.first ?? Drawing() }
         let limits = [0] + [1, 0.85, 0.7, 0.55, 0.4, 0.3, 0.2].map { axis.main(area) / $0 }
         var best = shelves(blocks, axis: axis, limit: 0)
         var scale = exactScale(of: best.size, area)

@@ -40,9 +40,18 @@ struct FlowRouter {
         ports = PortOffsets(graph: graph, places: places)
     }
 
-    func drawing() -> Drawing {
+    /// Every line with the layer it starts in, and its link unless it is a loop.
+    var lines: [(edge: LaidOutBoard.Edge, layer: Int, link: Int?)] {
+        let links = graph.part.links.indices.compactMap { link in
+            edge(link).map { (edge: $0, layer: graph.items[graph.chains[link][0]].layer, link: Optional(link)) }
+        }
+        return links + graph.part.loops.sorted { $0.key < $1.key }.compactMap { node, link in
+            loop(node, link).map { (edge: $0, layer: graph.items[node].layer, link: nil) }
+        }
+    }
+
+    func drawing(lines: [LaidOutBoard.Edge]) -> Drawing {
         let nodes = graph.part.nodes.indices.map { graph.part.nodes[$0].placed(at: center(of: $0)) }
-        let lines = graph.part.links.indices.compactMap(edge) + graph.part.loops.sorted { $0.key < $1.key }.compactMap(loop)
         let traces = graph.part.groups.isEmpty ? [] : lines.map { $0.curve.points(perSegment: 8) }
         let groups = graph.part.groups.indices.map { group($0, lines: traces) }
         let root = graph.part.nodes.isEmpty ? 0 : places[0]
@@ -182,9 +191,9 @@ private extension FlowRouter {
 }
 
 /// Lines share one point where they leave a side of a node, and another where they arrive.
-/// A side with both kinds keeps them apart, so that each point has a single arrowhead or none.
+/// The flow keeps the middle of the side, so that it runs straight, and lines against it go beside.
 struct PortOffsets {
-    private static let spread: CGFloat = 9
+    private static let spread: CGFloat = 12
     private let offsets: [CGFloat]
 
     init(graph: LayerGraph, places: [CGFloat]) {
@@ -200,10 +209,10 @@ struct PortOffsets {
         }
         offsets = sums.indices.map { slot in
             let (own, other) = (sums[slot], sums[slot ^ 1])
-            guard own.count > 0, other.count > 0 else { return 0 }
-            let spread = min(Self.spread, graph.axis.cross(nodes[slot / 4].size) * 0.2)
-            let (mean, otherMean) = (own.place / own.count, other.place / other.count)
-            return (mean, slot) < (otherMean, slot ^ 1) ? -spread : spread
+            let isAgainstFlow = slot & 3 == 0 || slot & 3 == 3
+            guard isAgainstFlow, own.count > 0, other.count > 0 else { return 0 }
+            let spread = min(Self.spread, graph.axis.cross(nodes[slot / 4].size) * 0.3)
+            return own.place / own.count < other.place / other.count ? -spread : spread
         }
     }
 

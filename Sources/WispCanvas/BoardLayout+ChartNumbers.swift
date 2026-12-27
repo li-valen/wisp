@@ -64,7 +64,10 @@ struct ChartScale {
         let rough = (end - start + margin * 2) / 5
         let power = ChartNumber.magnitude(rough)
         step = ([1, 2, 5].first { $0 * power >= rough * 0.8 } ?? 10) * power
-        let (first, last) = (((start - margin) / step).rounded(.down), ((end + margin) / step).rounded(.up))
+        // A dot never sits right on the edge, unless that is zero.
+        let air = (end - start) * 0.03
+        let (bottom, top) = (start == 0 ? 0 : start - margin - air, end == 0 ? 0 : end + margin + air)
+        let (first, last) = ((bottom / step).rounded(.down), (top / step).rounded(.up))
         ticks = (0 ... max(1, min(12, Int(last - first)))).map { [step] in (first + Double($0)) * step }
     }
 

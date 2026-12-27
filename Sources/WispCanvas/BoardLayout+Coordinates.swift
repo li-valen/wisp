@@ -76,10 +76,16 @@ struct CrossPositions {
             let goals = items.map { item -> Goal in
                 let around = anchors[item]
                 guard !around.isEmpty else { return Goal(place: places[item], weight: Self.looseWeight * weight(of: item)) }
-                return Goal(place: around.reduce(0) { $0 + places[$1] } / CGFloat(around.count), weight: weight(of: item))
+                return Goal(place: Self.middle(around.map { places[$0] }), weight: weight(of: item))
             }
             for (item, place) in zip(items, Goal.nearest(goals, gaps: gaps[layer])) { places[item] = place }
         }
+    }
+
+    /// The median, which puts a parent of three right above the second.
+    private static func middle(_ values: [CGFloat]) -> CGFloat {
+        let sorted = values.sorted()
+        return (sorted[(sorted.count - 1) / 2] + sorted[sorted.count / 2]) / 2
     }
 
     private func weight(of item: Int) -> CGFloat {

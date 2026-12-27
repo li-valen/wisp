@@ -1,7 +1,7 @@
 import CoreGraphics
 
 extension BoardLayout {
-    private static let columnWidths: ClosedRange<CGFloat> = 150 ... 280
+    private static let columnWidths: ClosedRange<CGFloat> = 150 ... 380
     private static let columnGap: CGFloat = 16
     private static let columnPadding: CGFloat = 12
     private static let rowGap: CGFloat = 8
