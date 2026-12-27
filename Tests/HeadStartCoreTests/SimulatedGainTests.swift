@@ -1,0 +1,53 @@
+import HeadStartCore
+import HeadStartFakes
+import XCTest
+
+/// Compares the same hold with and without a head start. The times are simulated.
+@MainActor
+final class SimulatedGainTests: XCTestCase {
+    private func assertClose(_ one: Duration?, _ other: Duration, _ message: String = "", line: UInt = #line) throws {
+        XCTAssertEqual(try XCTUnwrap(one, line: line) / .milliseconds(1), other / .milliseconds(1), accuracy: 5, message, line: line)
+    }
+
+    func testWithoutAHeadStartTheFirstTextComesAfterTranscriptAndRequest() async throws {
+        let result = try await Scene.question(linger: .milliseconds(800)).play(isOn: false)
+        try assertClose(result.firstText, .milliseconds(1060))
+        XCTAssertEqual(result.requests.count, 1)
+    }
+
+    func testTheGainOfARightGuessGrowsWithTheTimeBetweenTheLastWordAndTheRelease() async throws {
+        for (linger, expected) in [(200, 1060), (400, 610), (600, 410), (800, 300), (1500, 300)] {
+            let result = try await Scene.question(linger: .milliseconds(linger)).play(isOn: true)
+            try assertClose(result.firstText, .milliseconds(expected), "\(linger)")
+            XCTAssertEqual(result.usedGuess, linger > 250)
+            XCTAssertEqual(result.record.wasted, .none)
+        }
+    }
+
+    func testAWrongGuessCostsTokensButNoTime() async throws {
+        for scene in [Scene.importantWord, .correction, .lostConnection] {
+            let (with, without) = (try await scene.play(isOn: true), try await scene.play(isOn: false))
+            XCTAssertFalse(with.usedGuess, scene.name)
+            XCTAssertEqual(with.requests.count, 2, scene.name)
+            try assertClose(with.firstText, try XCTUnwrap(without.firstText), scene.name)
+            XCTAssertEqual(with.spoken, without.spoken, scene.name)
+        }
+    }
+
+    func testASecondGuessCanStillBeRight() async throws {
+        let result = try await Scene.pauseThenMore.play(isOn: true)
+        XCTAssertTrue(result.usedGuess)
+        XCTAssertEqual([result.record.right, result.record.wordsChanged], [1, 1])
+        XCTAssertLessThan(try XCTUnwrap(result.firstText), .milliseconds(400))
+    }
+
+    func testAnAppThatWasNamedIsOnItsWayBeforeTheRelease() async throws {
+        let linger = Duration.milliseconds(800)
+        let running = try await Scene.task(linger: linger, notes: true).play(isOn: true)
+        XCTAssertLessThan(try XCTUnwrap(running.firstAction), .zero)
+        let notRunning = try await Scene.task(linger: linger, notes: false).play(isOn: true)
+        try assertClose(notRunning.firstAction, .zero)
+        let without = try await Scene.task(linger: linger, notes: true).play(isOn: false)
+        XCTAssertGreaterThan(try XCTUnwrap(without.firstAction), .milliseconds(1060))
+    }
+}

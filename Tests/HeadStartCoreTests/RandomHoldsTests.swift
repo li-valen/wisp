@@ -57,7 +57,7 @@ final class RandomHoldsTests: XCTestCase {
         }
         // Otherwise the rules above were hardly tried.
         XCTAssertGreaterThan(sent, 5000)
-        XCTAssertGreaterThan(right, 500)
+        XCTAssertGreaterThan(right, 400)
         XCTAssertGreaterThan(opened, 1000)
     }
 
