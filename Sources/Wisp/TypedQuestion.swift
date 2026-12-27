@@ -3,11 +3,23 @@ import Combine
 /// What is in the question field of the panel. A question that nobody answered comes back into it, so that Return tries again.
 @MainActor
 final class TypedQuestion: ObservableObject {
-    @Published var text = ""
+    /// Between two words. After that somebody has stopped for a moment.
+    static let pause: Duration = .seconds(1)
+    /// So long a task waits for somebody who goes on typing.
+    static let longestWait: Duration = .seconds(10)
+    static let pollTime: Duration = .milliseconds(100)
+
+    @Published var text = "" {
+        didSet { changedAt = .now }
+    }
+    private var changedAt = ContinuousClock.now
     /// Asked, and nothing of an answer is here yet.
     private var asked: String?
 
     var isBlank: Bool { text.allSatisfy(\.isWhitespace) }
+
+    /// Whether something is in it that was changed a moment ago.
+    var isBeingTyped: Bool { !isBlank && changedAt.duration(to: .now) < Self.pause }
 
     /// Empties the field for the next question. Nil when there is nothing in it.
     func take() -> String? {

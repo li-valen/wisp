@@ -115,8 +115,9 @@ public protocol HandsStage: AnyObject {
     /// The reply of one turn is complete, so nothing more belongs to its last line.
     func replyEnded()
     /// Called before the first step of a task, and before Wisp looks where it goes. Whatever of Wisp's takes the keyboard has to
-    /// be gone when this returns, or typed text could land there. Never called for an answer without steps.
-    func willAct()
+    /// be gone when this returns, or typed text could land there. May wait for somebody who is typing there. Never called for an answer
+    /// without steps.
+    func willAct() async
     /// A step did not happen, and Claude is told why.
     func stepFailed(_ failure: HandsFailure)
     /// Called before each command. Flies the companion to `aim.point`, if there is one, and returns when it is there.
@@ -127,7 +128,7 @@ public protocol HandsStage: AnyObject {
 }
 
 extension HandsStage {
-    public func willAct() {}
+    public func willAct() async {}
     public func stepFailed(_ failure: HandsFailure) {}
     public var isHoldingBack: Bool { false }
 }

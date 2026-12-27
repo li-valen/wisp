@@ -6,6 +6,44 @@ import XCTest
 /// Wisp's own windows and words while it acts: the panel, the question before a risky step, and how to stop it. No window opens here.
 @MainActor
 final class StandingBackTests: HandsTestCase {
+    // MARK: - The panel
+
+    /// The next question is being typed while Claude thinks. Without the panel the rest of the words would go into Mail.
+    func testTheFirstStepWaitsForSomebodyWhoIsTyping() async throws {
+        answer("@do key a\n@do done \"Typed.\"")
+        let hands = NotedHands()
+        let app = try app(hands)
+        var wentAt: ContinuousClock.Instant?
+        app.onAct = { wentAt = .now }
+        app.drawings.isPanelTyping = true
+        app.ask("Type")
+        var typedAt = ContinuousClock.now
+        for word in ["and", "and then", "and then send"] {
+            app.typed.text = word
+            typedAt = .now
+            try await Task.sleep(for: .milliseconds(400))
+            XCTAssertEqual(hands.performed, [], word)
+        }
+        try await finish(app)
+        XCTAssertEqual(hands.performed.count, 1)
+        XCTAssertGreaterThanOrEqual(typedAt.duration(to: try XCTUnwrap(wentAt)), TypedQuestion.pause)
+        XCTAssertEqual(app.typed.text, "and then send", "nothing of it is lost")
+        await app.shutdown()
+    }
+
+    func testAnEmptyFieldHoldsNothingUp() async throws {
+        answer("@do key a\n@do done \"Typed.\"")
+        let app = try app(NotedHands())
+        app.drawings.isPanelTyping = true
+        app.typed.text = "Type"
+        let start = ContinuousClock.now
+        try await ask(app, try XCTUnwrap(app.typed.take()))
+        XCTAssertEqual(app.lastReply, "Typed.")
+        // The voice and the companion take some seconds, and that is all.
+        XCTAssertLessThan(start.duration(to: .now), .seconds(8))
+        await app.shutdown()
+    }
+
     // MARK: - The question before a risky step
 
     /// It opens where the pointer may be, right before a click that was meant for something else.

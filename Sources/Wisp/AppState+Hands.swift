@@ -110,7 +110,9 @@ extension AppState {
 
     /// The first step is about to be done. From here on Wisp's own windows stand back: what has the keyboard goes, boards let clicks
     /// through, and Escape belongs to the app in front and to whoever wants Wisp to stop.
-    func willAct() {
+    func willAct() async {
+        await waitForTyping()
+        guard !Task.isCancelled else { return }
         guard !isHeld else { return takeOver() }  // the keys went down a moment ago
         isActing = true
         drawings.handover.willAct()
@@ -118,6 +120,20 @@ extension AppState {
         trail.fade()
         onAct?()
         hands.expectPicture(watching: { [weak self] in self?.watchesTasks ?? false })
+    }
+
+    /// Somebody may be typing the next question already. Without the panel the rest of the words would go to the app in front, mixed with
+    /// what Wisp types there. So the first step waits until they pause. What they wrote stays in the field.
+    private func waitForTyping() async {
+        let end = ContinuousClock.now + TypedQuestion.longestWait
+        while drawings.isPanelTyping, typed.isBeingTyped {
+            guard ContinuousClock.now < end else {
+                cancel()
+                return notice = "Stopped, because you were still typing."
+            }
+            // Being cancelled is no error here: whoever did it has ended the task.
+            do { try await Task.sleep(for: TypedQuestion.pollTime) } catch { return }
+        }
     }
 
     /// Whatever has ended a task, the screens are not watched for a moment longer.

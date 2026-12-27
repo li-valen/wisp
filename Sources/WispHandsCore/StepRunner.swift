@@ -180,7 +180,8 @@ final class StepRunner {
         isActing = true
         await finishOpening()
         try checkGate()
-        parts.stage.willAct()
+        await parts.stage.willAct()
+        try checkGate()
         await parts.listing.judges(settings.askBeforeRisky)
         await parts.listing.taskBegins()
         await parts.settling.begin()
