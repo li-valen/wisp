@@ -119,6 +119,27 @@ final class WholeTaskPlaceTests: XCTestCase {
         }
     }
 
+    /// "Send it", typed in the panel, which closes with the first step. Until the keyboard is back nobody can tell what has the focus, and a
+    /// Return that seems to do nothing would go out into the chat a moment later.
+    func testAReturnIsJudgedOnceTheAppHasTheKeyboardAgain() async throws {
+        let mac = FakeMac()
+        let page = mac.add("AXWebArea", at: CGRect(x: 0, y: 80, width: 1200, height: 800),
+                           in: mac.addApp("Google Chrome", "com.google.Chrome", window: "Contact us - Google Chrome"))
+        let box = mac.add("AXTextArea", "Type a message", at: area, in: page)
+        mac.putFocus(on: box)
+        let kit = WholeTaskKit(mac, model: ScriptedModel { _, _, write in
+            mac.openOwnPanel(true)
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.06) { mac.openOwnPanel(false) }
+            write("@do key return\n@do done \"Sent.\"\n")
+        })
+        var asked: [Risk] = []
+        kit.stage.onConfirm = { asked.append($0.risk); return true }
+        let outcome = try await kit.run("Send it")
+        XCTAssertEqual(outcome, .done("Sent."))
+        XCTAssertEqual(asked, [.send])
+        XCTAssertEqual(mac.value(box), "\n")
+    }
+
     /// The question before a risky step gives the keyboard back a moment after the answer.
     func testAKeyWaitsUntilTheAppHasTheKeyboardAgain() async throws {
         let mac = FakeMac()

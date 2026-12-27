@@ -169,6 +169,9 @@ extension ElementReader {
 
     private func atFocus(_ command: HandCommand, _ looks: Looks) throws -> Aim {
         let node = try desktop.focusedNode()
+        // While a window of Wisp's own has the keyboard, nobody says what has the focus, so it is not known what Return would do. Ask again.
+        let mayPress = command.beginsWithPress || command.pressesReturn
+        if node == nil, asksBeforeRisky, mayPress, try desktop.isKeyboardTaken() { throw AccessError.busy }
         let kind = try node.flatMap { try looks.outline(of: $0).kind }
         if command.putsInLetters, kind == .password || desktop.isTypingProtected && kind?.isText != true {
             throw HandsFailure.passwordField
