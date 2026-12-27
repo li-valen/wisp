@@ -23,6 +23,8 @@ final class InkTests: XCTestCase {
             pairs += papers.map { (theme.coral.ink, $0) } + [(CanvasTheme.brandPlum, CanvasTheme.brandCream), (CanvasTheme.brandPlum, CanvasTheme.brandCoral)]
             for (text, surface) in pairs { XCTAssertGreaterThanOrEqual(text.contrast(with: surface), 4.5, "\(text) on \(surface)") }
             for kind in NodeKind.allCases { XCTAssertGreaterThanOrEqual(theme.node(kind).outline.contrast(with: theme.paper), 3) }
+            // Grid lines and the rules between rows stay quiet, but they have to be there.
+            for surface in papers + [theme.card] { XCTAssertGreaterThanOrEqual(theme.hairline.contrast(with: surface), 1.9) }
         }
     }
 
