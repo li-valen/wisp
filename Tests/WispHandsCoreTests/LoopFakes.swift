@@ -70,12 +70,15 @@ final class ScriptedListing: ElementListing, @unchecked Sendable {
 /// Carries out each command with a script.
 struct ScriptedHands: HandsActing {
     let log: CallLog
+    /// What is known afterwards.
+    var effect: @Sendable (HandCommand) -> HandsEffect = { _ in .done }
     let script: @Sendable (HandCommand, Aim, InputGate) async throws -> Void
 
-    func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws {
+    func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
         try gate.check()
         log.add("perform \(command)")
         try await script(command, aim, gate)
+        return effect(command)
     }
 }
 

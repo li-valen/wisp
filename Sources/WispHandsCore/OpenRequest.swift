@@ -18,6 +18,26 @@ public enum OpenRequest: Equatable, Sendable {
         return folder(named: name.lowercased()).map(OpenRequest.folder) ?? .app(name)
     }
 
+    /// The web address that a name like "github.com" stands for. Nil for other names. Some apps are called like this too, such
+    /// as zoom.us, so look for one first.
+    public static func site(named name: String) throws -> URL? {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.contains(where: \.isWhitespace), let host = name.split(whereSeparator: { "/?#".contains($0) }).first else {
+            return nil
+        }
+        let labels = host.lowercased().split(separator: ".", omittingEmptySubsequences: false)
+        guard labels.count > 1, let ending = labels.last, siteEndings.contains(String(ending)),
+              labels.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" } }) else { return nil }
+        return try link("https://" + name)
+    }
+
+    /// Not every ending there is: "com.apple.Notes" and "Node.js" are no sites.
+    private static let siteEndings: Set<String> = [
+        "com", "org", "net", "edu", "gov", "io", "ai", "dev", "co", "me", "info", "tv", "us", "ca", "uk", "ie", "au", "nz", "de",
+        "at", "ch", "fr", "be", "nl", "es", "pt", "it", "eu", "se", "no", "dk", "fi", "pl", "cn", "hk", "tw", "jp", "kr", "in",
+        "br", "mx",
+    ]
+
     /// Music and Home are apps as well, and more likely meant, so those folders need the word "folder".
     private static func folder(named name: String) -> String? {
         let ending = " folder"

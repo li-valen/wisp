@@ -60,6 +60,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case passwordField
     /// The field did not take the focus, so nothing was typed.
     case noFocus
+    /// Something else took the focus in the middle of a text.
+    case focusLeft
     case noSuchApp
     case noSuchMenu
     case refusedAddress
@@ -75,7 +77,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .offScreen: return "outside the picture"
         case .dimmed: return "dimmed"
         case .passwordField: return "password field, only the user types there"
-        case .noFocus: return "did not take the focus, nothing typed"
+        case .noFocus: return "no text field had the focus, nothing typed"
+        case .focusLeft: return "the focus went elsewhere, typed only in part"
         case .noSuchApp: return "no such app"
         case .noSuchMenu: return "no such menu item"
         case .refusedAddress: return "only http, https and mailto addresses open"

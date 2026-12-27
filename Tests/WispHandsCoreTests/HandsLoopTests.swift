@@ -198,26 +198,63 @@ final class HandsLoopTests: XCTestCase {
 
     // MARK: - Screens
 
-    func testLooksAtTheScreenOfTheLastStep() async throws {
-        let brain = ScriptedBrain(["@do click 100 100 s2\n", "Yes."])
-        _ = try await kit.loop(brain, pictures: TwoScreens(log: kit.log)).run("Look", pictures: TwoScreens.all())
-        let turns = await brain.turns
-        XCTAssertEqual(turns.last?.look.pictures.map(\.screen.number), [2])
-        XCTAssertEqual(turns.last?.look.screens, TwoScreens.screens)
+    private func field(on screen: Int) -> ScreenElement {
+        let frame = CGRect(x: Double(screen) * 1600 - 1500, y: 50, width: 100, height: 20)
+        return ScreenElement(id: ElementID(1), kind: .field, name: "To", frame: frame)
     }
 
-    func testAStepWithoutAPlaceLooksWhereTheListIs() async throws {
-        let field = ScreenElement(
-            id: ElementID(1), kind: .field, name: "To", frame: CGRect(x: 1700, y: 50, width: 100, height: 20)
-        )
-        let lists = [([field], "pictures 2"), ([], "pictures all")]
-        for (elements, look) in lists {
-            let list = ElementList(app: nil, elements: elements)
-            let kit = LoopKit()
-            let brain = ScriptedBrain(["@do click 100 100\n@do key cmd+n\n", "Yes."])
-            let loop = kit.loop(brain, pictures: TwoScreens(log: kit.log), listing: FakeListing(log: kit.log, list: list))
-            _ = try await loop.run("Look", pictures: TwoScreens.all())
-            XCTAssertTrue(kit.log.all.contains(look), "\(kit.log.all)")
+    /// The screens in the look of the second turn, after these steps on two screens.
+    private func screens(after steps: String, seeing list: ElementList) async throws -> [Int]? {
+        let brain = ScriptedBrain([steps, "Yes."])
+        let kit = LoopKit()
+        let listing = FakeListing(log: kit.log, list: list, context: ActionContext(app: list.app))
+        let loop = kit.loop(brain, pictures: TwoScreens(log: kit.log), listing: listing)
+        _ = try await loop.run("Look", pictures: TwoScreens.all())
+        let turns = await brain.turns
+        XCTAssertEqual(turns.last?.look.screens, TwoScreens.screens)
+        return turns.last?.look.pictures.map(\.screen.number).sorted()
+    }
+
+    func testLooksAtTheScreenOfTheLastStepAndTheOneOfTheFrontWindow() async throws {
+        let click = "@do click 100 100 s2\n"
+        let same = try await screens(after: click, seeing: ElementList(app: nil, elements: [field(on: 2)]))
+        XCTAssertEqual(same, [2])
+        let other = try await screens(after: click, seeing: ElementList(app: nil, elements: [field(on: 1)]))
+        XCTAssertEqual(other, [1, 2], "the click has opened a window on the other screen")
+        let silent = try await screens(after: click, seeing: ElementList(app: nil, elements: []))
+        XCTAssertEqual(silent, [1, 2], "an app that says nothing could be on either")
+    }
+
+    func testAStepWithoutAPlaceLooksWhereTheFrontWindowIs() async throws {
+        let place = CGRect(x: 1700, y: 100, width: 800, height: 600)
+        let maps = FrontApp(name: "Maps", bundleID: "com.apple.Maps", frame: place)
+        for steps in ["@do click 100 100\n@do key cmd+n\n", "@do menu \"View > Zoom In\"\n"] {
+            let listed = try await screens(after: steps, seeing: ElementList(app: nil, elements: [field(on: 2)]))
+            XCTAssertEqual(listed, [2], steps)
+            let framed = try await screens(after: steps, seeing: ElementList(app: maps, elements: []))
+            XCTAssertEqual(framed, [2], steps)
         }
+    }
+
+    /// The menu bar may be on another screen than the app.
+    func testTheTitleInTheMenuBarSaysNothingAboutTheScreen() async throws {
+        let place = CGRect(x: 1700, y: 100, width: 800, height: 600)
+        let maps = FrontApp(name: "Maps", bundleID: "com.apple.Maps", frame: place)
+        let listing = ScriptedListing(list: ElementList(app: maps, elements: [])) { _, _ in
+            Aim(point: CGPoint(x: 60, y: 12), context: ActionContext(app: maps))
+        }
+        let brain = ScriptedBrain(["@do menu \"View > Zoom In\"\n", "Yes."])
+        _ = try await kit.loop(brain, pictures: TwoScreens(log: kit.log), listing: listing).run("Look", pictures: TwoScreens.all())
+        let turns = await brain.turns
+        XCTAssertEqual(turns.last?.look.pictures.map(\.screen.number), [2])
+    }
+
+    func testThePictureOfTheFrontWindowIsTakenTogetherWithTheList() async throws {
+        let place = CGRect(x: 1700, y: 100, width: 800, height: 600)
+        let maps = FrontApp(name: "Maps", bundleID: "com.apple.Maps", frame: place)
+        let listing = FakeListing(log: kit.log, list: ElementList(app: maps, elements: []), context: ActionContext(app: maps))
+        let brain = ScriptedBrain(["@do scroll down\n", "Yes."])
+        _ = try await kit.loop(brain, pictures: TwoScreens(log: kit.log), listing: listing).run("Look", pictures: TwoScreens.all())
+        XCTAssertEqual(kit.log.all.filter { $0.hasPrefix("pictures") }, ["pictures 2"], "the first guess was right")
     }
 }

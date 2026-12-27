@@ -106,9 +106,10 @@ struct FakeListing: ElementListing {
 struct FakeHands: HandsActing {
     let log: CallLog
 
-    func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) throws {
+    func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) throws -> HandsEffect {
         try gate.check()
         log.add("perform \(command)")
+        return .done
     }
 }
 

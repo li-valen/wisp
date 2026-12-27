@@ -11,6 +11,45 @@ extension HandCommand {
         }
     }
 
+    /// Whether it goes to whatever is in front, so that this has to be what Claude saw.
+    var needsWhatClaudeSaw: Bool {
+        switch self {
+        case .key, .menu, .type(_, nil), .scroll(_, _, nil): return true
+        default: return hasPixel
+        }
+    }
+
+    /// A pixel is only right as long as the window is where it was in the picture.
+    var hasPixel: Bool {
+        targets.contains { if case .pixel = $0 { return true } else { return false } }
+    }
+
+    private var targets: [HandTarget] {
+        switch self {
+        case let .click(target, _): return [target]
+        case let .type(_, target), let .scroll(_, _, target): return [target].compactMap { $0 }
+        case let .drag(from, to): return [from, to]
+        case .key, .open, .wait, .menu, .focus, .done: return []
+        }
+    }
+
+    /// Whether it can bring another app or window to the front.
+    var mayBringSomethingUp: Bool {
+        switch self {
+        case .click, .key, .open, .drag, .menu, .focus: return true
+        case .type: return pressesReturn
+        case .scroll, .wait, .done: return false
+        }
+    }
+
+    /// Whether it makes no difference to the step what is on the screen.
+    var standsAlone: Bool {
+        switch self {
+        case .open, .focus, .done: return true
+        case .click, .type, .key, .scroll, .drag, .wait, .menu: return false
+        }
+    }
+
     /// Never logged.
     var typedText: String {
         if case let .type(text, _) = self { return text }
@@ -33,7 +72,7 @@ extension HandCommand {
 
 extension RiskQuestion {
     init(risk: Risk, command: HandCommand, aim: Aim) {
-        self.init(risk: risk, app: aim.context.app?.name ?? "", name: Self.name(of: command, aim: aim))
+        self.init(risk: risk, app: Self.short(aim.context.app?.name ?? ""), name: Self.name(of: command, aim: aim))
     }
 
     /// The button or key that does it. Typed text is not shown.
@@ -52,11 +91,14 @@ extension RiskQuestion {
         }
     }
 
+    /// The name often comes from the page. Without marks that end the quote or turn the direction of the text, it cannot
+    /// change what the question says.
     private static func short(_ name: String) -> String {
-        let line = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard line.count > ListLimits.nameCharacters else { return line }
-        return line.prefix(ListLimits.nameCharacters - 1) + "…"
+        let line = ElementListText.oneLine(name, limit: ListLimits.nameCharacters)
+        return String(String.UnicodeScalarView(line.unicodeScalars.map { quotes.contains($0) ? "'" : $0 }))
     }
+
+    private static let quotes = Set("\"“”„‟«»＂〝〞".unicodeScalars)
 }
 
 private extension KeyChord {

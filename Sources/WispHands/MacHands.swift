@@ -33,18 +33,20 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         self.pauseInputMethod = pauseInputMethod
     }
 
-    public func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws {
+    public func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
         do {
             try gate.check()
-            try await carryOut(command, aim: aim, gate: gate)
+            return try await carryOut(command, aim: aim, gate: gate)
         } catch {
             try gate.check()  // after a stop that is the reason, whatever went wrong because of it
             throw Self.failure(from: error)
         }
     }
 
-    private func carryOut(_ command: HandCommand, aim: Aim, gate: InputGate) async throws {
+    private func carryOut(_ command: HandCommand, aim: Aim, gate: InputGate) async throws -> HandsEffect {
         switch command {
+        case let .open(text): return try await apps.open(try OpenRequest.reading(text), through: gate)
+        case let .focus(name): return try await apps.focus(name, through: gate)
         case let .click(target, kind): try await click(target, kind, aim: aim, gate: gate)
         case let .type(text, target): try await type(text, into: target, aim: aim, gate: gate)
         case let .key(chord, _):
@@ -55,10 +57,9 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             if case let .element(id) = from { try await checkInSight(try await node(id), aim: aim) }
             try await run(command, aim: aim, gate: gate)
         case let .menu(titles): try await choose(titles, aim: aim, gate: gate)
-        case let .open(text): try await apps.open(try OpenRequest.reading(text), through: gate)
-        case let .focus(name): try await apps.focus(name, through: gate)
-        case .wait, .done: return
+        case .wait, .done: break
         }
+        return .done
     }
 
     /// Posts what `InputPlanner` makes of it. It makes nothing of a command that lacks its place.

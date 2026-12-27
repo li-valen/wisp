@@ -100,6 +100,11 @@ final class ReplyPlayer {
             if isBroken { return nil }
             guard case let .step(step) = piece else { return fail(.unreadable) }
             if case let .done(sentence) = step.command { return try finish(saying: sentence) }
+            // What was opened is not there yet, so this step would hit what was there before.
+            if runner.needsLook, !step.command.standsAlone {
+                close()
+                return nil
+            }
             do {
                 try await runner.run(step)
             } catch {

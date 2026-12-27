@@ -20,11 +20,15 @@ struct AppFinder: Sendable {
         FileManager.default.homeDirectoryForCurrentUser.appending(path: "Applications"),
     ]
 
+    /// The app with exactly this name, without opening any Info.plist.
+    func app(called name: String) async -> URL? {
+        if let app = Self.same(name, in: await running()) { return app.url }
+        return Self.same(name, in: installed().map { App(url: $0) })?.url
+    }
+
     func app(named name: String) async -> URL? {
-        let running = await running()
-        if let app = Self.same(name, in: running) { return app.url }
-        let files = installed()
-        if let app = Self.same(name, in: files.map { App(url: $0) }) { return app.url }
+        if let app = await app(called: name) { return app }
+        let (running, files) = (await running(), installed())
         // Only now, because it opens every app's Info.plist.
         let apps = files.map { file in
             let shownName = FileManager.default.displayName(atPath: file.path)

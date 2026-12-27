@@ -14,6 +14,10 @@ final class HandsTestNode: AccessNode, @unchecked Sendable {
     var isEnabled = true
     var onPress: () throws -> Void = { throw AccessError.unsupported }
     var onTakeFocus: () throws -> Void = { throw AccessError.unsupported }
+    /// Of the shortcut of a menu item.
+    var letter: String?
+    /// For a page.
+    var canBeEdited = false
     private(set) var presses = 0
     private(set) var wasAskedForDetails = false
     private weak var container: HandsTestNode?
@@ -47,6 +51,8 @@ final class HandsTestNode: AccessNode, @unchecked Sendable {
     }
 
     func takeFocus() throws { try onTakeFocus() }
+    func shortcutLetter() -> String? { letter }
+    func isEditable() -> Bool { canBeEdited }
 }
 
 final class HandsTestDesktop: AccessDesktop, @unchecked Sendable {
@@ -55,6 +61,8 @@ final class HandsTestDesktop: AccessDesktop, @unchecked Sendable {
     var app: FrontApp? = HandsTestDesktop.notes
     var focus: HandsTestNode?
     var top: HandsTestNode?
+    /// Goes before `top` where it knows something.
+    var topAt: (CGPoint) -> HandsTestNode? = { _ in nil }
     var bar: HandsTestNode?
     var window: HandsTestNode?
     var isTypingProtected = false
@@ -65,7 +73,7 @@ final class HandsTestDesktop: AccessDesktop, @unchecked Sendable {
     func frontWindow() -> HandsTestNode? { window }
     func openMenus() -> [HandsTestNode] { [] }
     func menuBar() -> HandsTestNode? { bar }
-    func node(at point: CGPoint) -> HandsTestNode? { top }
+    func node(at point: CGPoint) -> HandsTestNode? { topAt(point) ?? top }
 
     func focusedNode() throws -> HandsTestNode? {
         guard busyAnswers == 0 else {
@@ -93,8 +101,15 @@ final class HandsTestApps: AppOpening, @unchecked Sendable {
     private(set) var opened: [OpenRequest] = []
     private(set) var focused: [String] = []
 
-    func open(_ request: OpenRequest, through gate: InputGate) { opened.append(request) }
-    func focus(_ name: String, through gate: InputGate) { focused.append(name) }
+    func open(_ request: OpenRequest, through gate: InputGate) -> HandsEffect {
+        opened.append(request)
+        return .done
+    }
+
+    func focus(_ name: String, through gate: InputGate) -> HandsEffect {
+        focused.append(name)
+        return .done
+    }
 }
 
 /// One step on that Mac.
@@ -111,7 +126,9 @@ final class HandsTestBench: @unchecked Sendable {
     /// Notes when an input method goes off and on. Nil when none is on.
     var inputMethod: CallNotes?
 
-    func perform(_ command: HandCommand, kind: ElementKind? = nil, point: CGPoint? = HandsTestBench.point) async throws {
+    func perform(
+        _ command: HandCommand, kind: ElementKind? = nil, name: String = "", point: CGPoint? = HandsTestBench.point
+    ) async throws {
         let hands = MacHands(
             desktop: desktop, node: { self.nodes[$0.number] }, apps: apps,
             pauseInputMethod: {
@@ -120,18 +137,19 @@ final class HandsTestBench: @unchecked Sendable {
                 return { notes.all.append("on") }
             }, sleep: { _ in try self.onSleep() }
         )
-        let context = ActionContext(app: HandsTestDesktop.notes, kind: kind)
-        try await hands.perform(command, aim: Aim(point: point, end: CGPoint(x: 90, y: 60), context: context), through: gate)
+        let context = ActionContext(app: HandsTestDesktop.notes, kind: kind, name: name)
+        _ = try await hands.perform(command, aim: Aim(point: point, end: CGPoint(x: 90, y: 60), context: context), through: gate)
     }
 
     /// Expects the step to fail like this and gives back what was posted.
     @discardableResult
     func assertFails<Failure: Error & Equatable>(
-        _ command: HandCommand, kind: ElementKind? = nil, point: CGPoint? = HandsTestBench.point, _ expected: Failure,
+        _ command: HandCommand, kind: ElementKind? = nil, name: String = "", point: CGPoint? = HandsTestBench.point,
+        _ expected: Failure,
         file: StaticString = #filePath, line: UInt = #line
     ) async -> [InputEvent] {
         do {
-            try await perform(command, kind: kind, point: point)
+            try await perform(command, kind: kind, name: name, point: point)
             XCTFail("the step did not fail", file: file, line: line)
         } catch { XCTAssertEqual(error as? Failure, expected, "\(error)", file: file, line: line) }
         return poster.events

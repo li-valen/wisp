@@ -30,11 +30,11 @@ public struct MacDesktop: AccessDesktop {
     public func frontApp() throws -> FrontApp? {
         guard let app = Self.frontProcess() else { return nil }
         let name = app.localizedName ?? ""
-        let title: String
-        do { title = try Self.windowTitle(Self.root(of: app)) } catch is AccessError {
-            title = ""  // the app is still worth naming
+        let window: (title: String, frame: CGRect?)
+        do { window = try Self.windowFacts(Self.root(of: app)) } catch is AccessError {
+            window = ("", nil)  // the app is still worth naming
         }
-        return FrontApp(name: name, bundleID: app.bundleIdentifier ?? "", window: title)
+        return FrontApp(name: name, bundleID: app.bundleIdentifier ?? "", window: window.title, frame: window.frame)
     }
 
     public func frontWindow() throws -> AXHandle? {
@@ -138,12 +138,31 @@ public struct MacDesktop: AccessDesktop {
         return (try root.value(of: kAXWindowsAttribute) as? [AXUIElement])?.first.map(AXHandle.init)
     }
 
-    private static func windowTitle(_ root: AXHandle) throws -> String {
-        guard let window = try window(root) else { return "" }
-        let title = AXValues.text(try window.value(of: kAXTitleAttribute)) ?? ""
+    private static func windowFacts(_ root: AXHandle) throws -> (title: String, frame: CGRect?) {
+        guard let window = try window(root) else { return ("", nil) }
+        let values = try window.values(of: [kAXTitleAttribute, kAXPositionAttribute, kAXSizeAttribute])
+        let frame = AXValues.frame(position: values[1], size: values[2])
+        let title = AXValues.text(values[0]) ?? ""
         // A sheet has no title of its own.
-        guard title.isEmpty, let main = try root.handle(kAXMainWindowAttribute) else { return title }
-        return AXValues.text(try main.value(of: kAXTitleAttribute)) ?? ""
+        guard title.isEmpty, let main = try root.handle(kAXMainWindowAttribute) else { return (title, frame) }
+        return (AXValues.text(try main.value(of: kAXTitleAttribute)) ?? "", frame)
+    }
+
+    /// What an app shows in front, whether it is the app in front or not.
+    static func view(of app: pid_t) throws -> Workspace.View {
+        let root = try root(of: app)
+        guard let window = try window(root) else { return Workspace.View(window: nil, title: "") }
+        return Workspace.View(window: window, title: AXValues.text(try window.value(of: kAXTitleAttribute)) ?? "")
+    }
+
+    /// The app that gets the keys. Nil when it cannot be named.
+    static func keyboardProcess() -> pid_t? {
+        do {
+            _ = try callTime.get()
+            return try AXHandle(AXUIElementCreateSystemWide()).handle(kAXFocusedApplicationAttribute)?.pid()
+        } catch {
+            return nil  // asked again until the time is over
+        }
     }
 
     private static func appWithKeyboard() throws -> AXHandle? {

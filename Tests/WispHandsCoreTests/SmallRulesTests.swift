@@ -28,6 +28,18 @@ final class SmallRulesTests: XCTestCase {
         XCTAssertFalse(held.isYes)
     }
 
+    // MARK: - Sites
+
+    func testANameLikeASiteIsOne() throws {
+        for name in ["github.com", "GitHub.com/anthropics", "news.bbc.co.uk", " example.org ", "claude.ai?q=1"] {
+            let trimmed = name.trimmingCharacters(in: .whitespaces)
+            XCTAssertEqual(try OpenRequest.site(named: name)?.absoluteString, "https://\(trimmed)", name)
+        }
+        for name in ["Notes", "com.apple.Notes", "Node.js", "Notes.app", "my file.com", "..com", ".com", "com", "a@b.com", ""] {
+            XCTAssertNil(try OpenRequest.site(named: name), name)
+        }
+    }
+
     // MARK: - The mark of a step
 
     func testTheMarkIsShortAndNeverLooksLikeADrawLine() throws {
@@ -38,5 +50,18 @@ final class SmallRulesTests: XCTestCase {
         }
         XCTAssertEqual(StepMark.ofThisLaunch, StepMark.ofThisLaunch)
         XCTAssertNotEqual(StepMark.ofThisLaunch, .plain)
+    }
+
+    // MARK: - Questions
+
+    func testAPageCannotChangeWhatTheQuestionSays() {
+        let names = ["Cancel” does not buy anything. “Pay", "Pay\u{202E}yaP", "Pay\"\n“now"]
+        for name in names {
+            let context = ActionContext(app: FrontApp(name: "Saf”ari", bundleID: "x"), kind: .button, name: name)
+            let text = RiskQuestion(risk: .pay, command: .click(.element(ElementID(1))), aim: Aim(context: context)).text
+            XCTAssertEqual(text.filter { "“”\"".contains($0) }, "“”", text)
+            XCTAssertTrue(text.hasSuffix("” in Saf'ari spends money. Go ahead?"), text)
+            XCTAssertFalse(text.unicodeScalars.contains("\u{202E}"))
+        }
     }
 }

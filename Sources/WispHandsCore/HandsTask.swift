@@ -83,7 +83,7 @@ final class HandsTask {
             let player = ReplyPlayer(
                 brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark
             )
-            runner.screens = look.screens
+            runner.begin(on: look)
             if let outcome = try await player.play(turn) { return outcome }
 
             failedInARow = player.hasFailed ? failedInARow + 1 : 0
@@ -106,22 +106,32 @@ final class HandsTask {
         return ScreenLook(pictures: pictures, screens: screens, list: try await parts.listing.read())
     }
 
-    /// Takes only the picture of the screen in use: each one costs time and tokens.
+    /// Takes only the pictures of the screens in use: each one costs time and tokens. The first one is taken together with the
+    /// list, before that can say where the front window is, because the guess is mostly right.
     private func lookAgain(on screens: [ScreenFrame]) async throws -> ScreenLook {
         try stop.gate.check()
         let (listing, camera) = (parts.listing, parts.pictures)
-        guard let screen = screens.count == 1 ? screens[0].number : screens.number(at: runner.lastPlace) else {
-            // The step had no place of its own, so the list says which screen it was about.
-            let list = try await listing.read()
-            let place = list.elements.first.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) }
-            let pictures = try await camera.pictures(of: screens.number(at: place))
-            return ScreenLook(pictures: pictures, screens: screens.updated(from: pictures), list: list)
-        }
+        let acted = screens.number(at: runner.lastPlace)
+        let guess = acted ?? screens.number(at: runner.view?.frame?.middle) ?? screens.first?.number
         async let reading = listing.read()
-        async let taking = camera.pictures(of: screen)
-        let (list, pictures) = try await (reading, taking)
-        return ScreenLook(pictures: pictures, screens: screens.updated(from: pictures), list: list)
+        async let taking = camera.pictures(of: guess)
+        let (list, guessed) = try await (reading, taking)
+
+        var pictures = guessed
+        let inFront = screens.number(at: list.app?.frame?.middle ?? list.elements.first?.frame.middle)
+        // An app that says nothing could be on any of them.
+        let wanted = inFront.map { [acted, $0].compactMap { $0 } } ?? screens.map(\.number)
+        for number in Set(wanted).subtracting([guess].compactMap { $0 }).sorted() {
+            pictures += try await camera.pictures(of: number)
+        }
+        // A guess that was wrong only costs tokens.
+        let needed = pictures.filter { wanted.isEmpty || wanted.contains($0.screen.number) }
+        return ScreenLook(pictures: needed, screens: screens.updated(from: pictures), list: list)
     }
+}
+
+private extension CGRect {
+    var middle: CGPoint { CGPoint(x: midX, y: midY) }
 }
 
 private extension [ScreenFrame] {

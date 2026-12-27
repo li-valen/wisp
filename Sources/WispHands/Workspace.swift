@@ -1,0 +1,76 @@
+import AppKit
+import WispHandsCore
+
+/// What `AppLauncher` needs from macOS, so that tests open nothing.
+struct Workspace: Sendable {
+    enum Item: Equatable, Sendable {
+        case app(URL), folder(URL), link(URL)
+    }
+
+    /// What an app shows in front: another page or folder is another title, tab or window.
+    struct View: Equatable, Sendable {
+        let window: AXHandle?
+        let title: String
+    }
+
+    /// The process that has opened it.
+    typealias Answer = @Sendable (Result<pid_t, any Error>) -> Void
+
+    let open: @MainActor @Sendable (Item, @escaping Answer) -> Void
+    let frontApp: @MainActor @Sendable () -> pid_t?
+    /// False for an app that lives in the menu bar only. Some change that after their launch.
+    let comesToFront: @MainActor @Sendable (pid_t) -> Bool
+    /// The app the keyboard goes to. That may be one from the menu bar.
+    let keyboardApp: @Sendable () -> pid_t?
+    /// The app that will open a page or folder, if it is running.
+    let opener: @MainActor @Sendable (Item) -> pid_t?
+    /// Nil while the app does not answer. Blocks until it does, so stay off the main thread.
+    let view: @Sendable (pid_t) -> View?
+}
+
+extension Workspace {
+    private static let finder = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
+
+    static let live = Workspace(
+        open: { open($0, $1) }, frontApp: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
+        comesToFront: { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular },
+        keyboardApp: { MacDesktop.keyboardProcess() }, opener: { opener(of: $0) }, view: { view(of: $0) }
+    )
+
+    @MainActor
+    private static func open(_ item: Item, _ answer: @escaping Answer) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        // The only way for an app that is not in front itself, as Wisp never is. Also right for one that is running.
+        configuration.activates = true
+        let done: @Sendable (NSRunningApplication?, (any Error)?) -> Void = { app, error in
+            answer(app.map { .success($0.processIdentifier) } ?? .failure(error ?? CocoaError(.fileNoSuchFile)))
+        }
+        switch item {
+        case let .app(url):
+            NSWorkspace.shared.openApplication(at: url, configuration: configuration, completionHandler: done)
+        case let .link(url):
+            NSWorkspace.shared.open(url, configuration: configuration, completionHandler: done)
+        case let .folder(url):
+            NSWorkspace.shared.open([url], withApplicationAt: finder, configuration: configuration, completionHandler: done)
+        }
+    }
+
+    @MainActor
+    private static func opener(of item: Item) -> pid_t? {
+        let app: URL?
+        switch item {
+        case .app: return nil
+        case .folder: app = finder
+        case let .link(url): app = NSWorkspace.shared.urlForApplication(toOpen: url)
+        }
+        guard let path = app?.resolvingSymlinksInPath().path else { return nil }
+        return NSWorkspace.shared.runningApplications.first { $0.bundleURL?.resolvingSymlinksInPath().path == path }?
+            .processIdentifier
+    }
+
+    private static func view(of pid: pid_t) -> View? {
+        do { return try MacDesktop.view(of: pid) } catch {
+            return nil  // busy, as it often is while it opens something; it is asked again until the time is over
+        }
+    }
+}

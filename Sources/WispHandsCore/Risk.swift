@@ -43,6 +43,22 @@ public struct ActionContext: Equatable, Sendable {
         self.dialog = dialog
         self.hasPersonalDetails = hasPersonalDetails
     }
+
+    /// Whether a yes for the one is a yes for the other. The title of the window may change meanwhile, and does when mail comes.
+    func isSamePlace(as other: ActionContext) -> Bool {
+        let isSameApp = app.map { app in other.app.map(app.isSame) ?? false } ?? (other.app == nil)
+        return isSameApp && kind == other.kind && name == other.name && dialog == other.dialog
+    }
+
+    /// Whether it is the same thing under a pixel. Numbers may change: many names count or show a time.
+    func isSameThing(as other: ActionContext) -> Bool {
+        kind == other.kind && name.filter { !$0.isNumber } == other.name.filter { !$0.isNumber }
+    }
+
+    /// With the personal details that the same step has already typed. The app may not show them yet.
+    func filledIn(_ isFilledIn: Bool) -> ActionContext {
+        ActionContext(app: app, kind: kind, name: name, dialog: dialog, hasPersonalDetails: hasPersonalDetails || isFilledIn)
+    }
 }
 
 /// What the user is asked before a risky step.

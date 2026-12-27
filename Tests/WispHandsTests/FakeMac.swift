@@ -16,6 +16,8 @@ final class FakeMac: @unchecked Sendable {
         var frame: CGRect?
         var isEnabled = true
         var isSelected = false
+        /// Of the shortcut of a menu item.
+        var letter: String?
         /// The text next to it that says what it is for.
         var label: Int?
         /// What a click or a press sets off, on top of what every control of its kind does.
@@ -28,6 +30,8 @@ final class FakeMac: @unchecked Sendable {
         let name: String
         let bundleID: String
         var window: Int?
+        /// What gets the focus when the app comes to the front.
+        var focus: Int?
         var shortcuts: [KeyChord: Action] = [:]
     }
 
@@ -45,6 +49,9 @@ final class FakeMac: @unchecked Sendable {
     private var focus: Int?
     private var isAllSelected = false
     private var menu: Int?
+    /// A window of another app that stays on top of everything.
+    private var floating: Int?
+    private var bar: Int?
     private var pressed: (item: Int?, at: CGPoint)?
     private var events: [(event: InputEvent, time: ContinuousClock.Instant)] = []
     private var changed: ContinuousClock.Instant?
@@ -121,6 +128,40 @@ final class FakeMac: @unchecked Sendable {
         }
     }
 
+    /// The user goes to another app, or it comes up by itself.
+    func switchTo(_ name: String) {
+        lock.withLock {
+            if let front { apps[front]?.focus = focus }
+            (front, focus, isAllSelected, menu) = (name, apps[name]?.focus, false, nil)
+            changed = .now
+        }
+    }
+
+    /// Puts a small window of an app that is not in front over a place, such as a call.
+    func float(_ title: String, at frame: CGRect) -> MacNode {
+        let window = add("AXWindow", title, at: frame)
+        lock.withLock { floating = window.id }
+        return window
+    }
+
+    /// Gives every app a menu bar with one menu.
+    func addMenu(_ title: String, _ choices: [(String, String?)], chosen: @escaping @Sendable (String) -> Void) {
+        let bar = add("AXMenuBar", at: CGRect(x: 0, y: 0, width: 1200, height: 24))
+        let menu = add("AXMenu", at: nil, in: add("AXMenuBarItem", title, at: CGRect(x: 60, y: 0, width: 40, height: 24), in: bar))
+        for (choice, letter) in choices {
+            add("AXMenuItem", choice, at: nil, in: menu) {
+                $0.letter = letter
+                $0.act = { _ in chosen(choice) }
+            }
+        }
+        lock.withLock { self.bar = bar.id }
+    }
+
+    /// What Return and Space do on a button.
+    func pressFocus() {
+        lock.withLock { if let focus { activate(focus) } }
+    }
+
     func closeMenu() {
         lock.withLock {
             menu = nil
@@ -161,7 +202,7 @@ final class FakeMac: @unchecked Sendable {
     /// The control or text at that place. What was added last lies on top.
     private func hit(_ place: CGPoint) -> Int? {
         let window = front.flatMap { apps[$0]?.window }
-        for root in [menu, window].compactMap({ $0 }) {
+        for root in [menu, floating, window].compactMap({ $0 }) {
             if let found = hit(place, in: root) { return found }
         }
         return nil
@@ -240,17 +281,18 @@ extension FakeMac: EventPosting {
 }
 
 extension FakeMac: AppOpening {
-    func open(_ request: OpenRequest, through gate: InputGate) async throws {
+    func open(_ request: OpenRequest, through gate: InputGate) async throws -> HandsEffect {
         switch request {
-        case let .app(name): try await focus(name, through: gate)
+        case let .app(name): return try await focus(name, through: gate)
         case let .link(url):
             try gate.check()
             lock.withLock { links.append(url) }
+            return .notInSight
         case .folder: throw HandsFailure.system("no such folder")
         }
     }
 
-    func focus(_ name: String, through gate: InputGate) async throws {
+    func focus(_ name: String, through gate: InputGate) async throws -> HandsEffect {
         guard lock.withLock({ apps[name] != nil }) else { throw HandsFailure.noSuchApp }
         try await Task.sleep(for: launchTime)
         try gate.check()
@@ -258,6 +300,7 @@ extension FakeMac: AppOpening {
             (front, focus, menu) = (name, nil, nil)
             changed = .now
         }
+        return .done
     }
 }
 
@@ -265,14 +308,14 @@ extension FakeMac: AccessDesktop {
     func frontApp() -> FrontApp? {
         lock.withLock {
             guard let app = front.flatMap({ apps[$0] }) else { return nil }
-            let title = app.window.flatMap { items[$0]?.title } ?? ""
-            return FrontApp(name: app.name, bundleID: app.bundleID, window: title)
+            let window = app.window.flatMap { items[$0] }
+            return FrontApp(name: app.name, bundleID: app.bundleID, window: window?.title ?? "", frame: window?.frame)
         }
     }
 
     func frontWindow() -> MacNode? { node(lock.withLock { front.flatMap { apps[$0]?.window } }) }
     func openMenus() -> [MacNode] { [node(lock.withLock { menu })].compactMap { $0 } }
-    func menuBar() -> MacNode? { nil }
+    func menuBar() -> MacNode? { node(lock.withLock { bar }) }
     func focusedNode() -> MacNode? { node(lock.withLock { focus }) }
     func node(at point: CGPoint) -> MacNode? { node(lock.withLock { hit(point) }) }
     func screens() -> [CGRect] { [Self.screen.frame] }
@@ -333,6 +376,7 @@ struct MacNode: AccessNode {
     func parent() throws -> MacNode? { try item().parent.map { MacNode(mac: mac, id: $0) } }
     func press() throws { try mac.pressThroughAccessibility(id) }
     func takeFocus() throws { try mac.giveFocus(to: id) }
+    func shortcutLetter() throws -> String? { try item().letter }
 }
 
 /// What the settler hears of that Mac.
