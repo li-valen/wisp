@@ -84,10 +84,11 @@ the panel:
   it. To change a board, just ask, for example "add a step after this". While a board is open, Esc goes to Wisp and not to the
   app in front.
 - **Boards in your notes:** the buttons above a board copy it, as a picture and a PDF, or save it as a picture in `~/Pictures/Wisp`.
-  Hold Option while you click Save to get a PDF. The panel has another folder, if you want one.
+  Hold Option while you click Save to get a PDF. You can pick another folder in the panel.
 - **Boards from before:** Wisp keeps every board it drew. Click Boards in the panel, or say "show my boards", to see them all and
-  search the words on them. "Bring back the rank nullity board" opens one at once, without asking Claude. A board that is open
-  again can be changed by asking, like any other.
+  search the words on them. "Bring back the rank nullity board" opens one at once, without asking Claude, and "bring back the
+  board" the one that was closed last. If it is open already, the ember flies to it. A board that is open again can be changed by
+  asking, like any other.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap Control+Option twice, quickly, to open the panel.
@@ -114,7 +115,7 @@ hears no question, it drops them and sends nothing.
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. If you ask about a board that is open, its text goes along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
-| The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, except those you pinned, copied or saved. Turn off "Keep my boards" in the panel, and no new ones are kept. |
+| The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are. The panel says beforehand how many boards that is, and has an Undo until you close it. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |

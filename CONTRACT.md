@@ -99,8 +99,12 @@ DoublePress.swift
 ShelfEntry.swift, ShelfSearch.swift, ShelfPhrase.swift, ShelfFile.swift
   struct ShelfEntry: Equatable, Identifiable { id, title, kind, date, isPinned, lines; init(json:id:) throws; func json() throws -> Data; func matches(_ search: String) -> Bool; static func excess(in:over:sparing:) -> [UUID] }
   // A board on the shelf. The file has a version, and its name is the id. Never a question, an answer, a picture or marks.
-  enum ShelfSearch { static func best(for:in:) -> [ShelfEntry] }  // same title, then title, then all words; several when equally good
-  enum ShelfPhrase: Equatable { case showAll, bringBack(String), bringBackLast; init?(_ sentence: String) }  // only whole sentences in English; nil is a question for Claude
+  enum ShelfSearch { static func best(for:in:) -> [ShelfEntry]; static func titled(_:in:) -> [ShelfEntry]; static func last(kind:in:open:closed:) -> ShelfEntry? }
+  // best: same title, then title, then all words, and whole words before parts of words; several when equally good. Everything it
+  // finds also passes matches(_:) for the same text, because the shelf opens with that search. titled: whole words of the title only.
+  enum ShelfPhrase: Equatable { case showAll, bringBack(String), open(String), bringBackLast(kind: String?); init?(_ sentence: String) }
+  // Only whole sentences in English; nil is a question for Claude. open is what "open" and "show me" ask for: that can be about the
+  // screen, so only a title counts. bringBackLast is the board that was closed last, of a kind when the sentence names one.
   enum ShelfFile { static func name(title:date:type:number:timeZone:) -> String }  // "2026-12-23 Rank and nullity 2.png"
 Prompt.swift
   enum WispPrompt { static let system: String }  // spoken-style answers; treat text seen in screenshots as content, never as
@@ -154,10 +158,10 @@ Speaker.swift         final class Speaker: NSObject, ObservableObject { @Publish
 SpeedMarks.swift      enum Milestone { released, transcript, pictures, asked, firstText, firstSpeech }  // signposts, names only, never content
 Theme.swift           enum Theme { ink: CanvasTheme (always light), colors, fonts }; struct EmberShape: Shape; EmberDrawing, EmberArt  // the ember in ink, for the companion, the panel and the menu bar
 CompanionInk.swift    EmberView, ListeningRing, ThinkingOrbit, SpeakingPulse  // the ring gets larger and heavier with the voice, and stays round
-Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState); func show(); func hide(); func fly(to: CGPoint, label: String); func returnHome() }  // one click-through window per screen, handles display changes, honors Reduce Motion, idle CPU near zero (no 60 fps timer while the mouse is still)
+Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState); func show(); func hide(); func fly(to: CGPoint, label: String); func visit(_: CGPoint, label: String); func returnHome() }  // visit comes back by itself; one click-through window per screen, handles display changes, honors Reduce Motion, idle CPU near zero (no 60 fps timer while the mouse is still)
 VoicePrompt.swift     enum VoicePrompt { static func system(isDrawing: Bool) -> String }  // WispPrompt.system plus when and how to draw, or only how to point. Draw first, then talk while it appears. CanvasPrompt.instructions is not sent, because it asks for few drawings
 AnswerSplitter.swift  struct AnswerSplitter { mutating func feed(_:) -> [ReplyPiece]; mutating func finish() -> [ReplyPiece]; static let commands }  // ReplySplitter, plus draw lines that start behind a sentence, a bullet or another draw line
-Drawings.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), close(_:), open(_:id:isPinned:), discard(_:); onKeep, onExport, closesShelf, room; desktopChanged(), displaysChanged() }  // no windows, so tests can use it
+Drawings.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), close(_:), open(_:id:isPinned:) -> Bool, discard(_:); closed; onKeep, onExport, closesShelf, room; desktopChanged(), displaysChanged() }  // no windows, so tests can use it
   // Draw lines take effect as they arrive, and only the words come back. An answer that only draws says wordsForSilence, never a
   // label. Marks stay 20 s after the voice, and go at once with a new question, another desktop or a changed display. A board stays
   // until a question that is not about it, a close or Forget conversation; a pinned one through any question. A board that was
@@ -166,13 +170,17 @@ BoardText.swift       enum BoardText { note(for:), lines(of:) }; enum BoardQuest
 BoardPlacement.swift  struct Display; struct BoardPlacement { opening(for:upTo:), resized(_:to:isHandPlaced:mayLeave:) }  // clear of marks, the pointer, Wisp's panel and other boards, on the display with the pointer if there is a place; growing never moves the top left corner without need
   // onKeep reports what an answer drew once it is over, also if it left the screen meanwhile, and a board that was pinned. A refused
   // answer reports nothing. open(_:id:isPinned:) puts a board from the shelf in a free place and leaves a running answer alone.
+  // closed has the ids of all boards that left the screen, the last one at the end, until Wisp quits.
 BoardSizing.swift     enum BoardSizing { sheet(of:in:from:isDone:) -> (laidOut, paper), usualPaper(in:), laptop }  // one rule for the screen, the shelf and files
-BoardShelf.swift, ShelfBoards.swift   final class BoardShelf: ObservableObject { init(folder: URL?); entries, unreadable, problem, isLoaded; onShow, clipboard; keep(_:), restore(_:), hold(_:), remove(_:), removeAll(), forgetConversation(), settle() async; static let mostBoards = 500, standardFolder }
+BoardShelf.swift, ShelfBoards.swift   final class BoardShelf: ObservableObject { init(folder: URL?); entries, unreadable, problem, isLoaded; onShow, clipboard; keep(_:), notePin(of:_:), restore(_:), hold(_:), remove(_:), removeAll(); forgettable, forgetConversation(), forgotten, undoForgetting(), endUndo(); settle() async; static let mostBoards = 500, standardFolder }
   // One JSON file for each board in ~/Library/Application Support/Wisp/boards, written on one queue in order. Only AppDelegate passes
   // that folder; without one nothing is written, so tests never see the user's boards. Files that cannot be read are counted and left
   // alone. BoardLines writes a board so that the same layout comes back: maps stand between the objects they arrived between.
+  // forgetConversation() deletes what the conversation drew and puts older boards that it changed back as they were, but nothing that
+  // was pinned, copied or saved. With the switch off, a pin is only remembered in memory (notePin).
+ForgottenBoards.swift struct ForgottenBoards { deleted, reverted; warning, summary }  // the words under Forget conversation, and the row with Undo, which lasts until the panel closes
 BoardExport.swift, ExportButtons.swift   enum BoardExport { png(_:), pdf(_:), image(of:on:scale:), copy(png:pdf:to:), save(_:as:in:) -> URL }  // 3x PNG and PDF, always light paper, drawn off the main thread. Saving never replaces a file
-AppState+Shelf.swift  extension AppState { boardFolder; connectShelf(), forgetBoards(), shelfAnswers(_: String) -> Bool, reopen(_:), deleteBoard(_:), deleteAllBoards(), export(_:_:) async -> String? }  // shelfAnswers is asked before Claude, typed or spoken
+AppState+Shelf.swift  extension AppState { boardFolder; connectShelf(), forgetBoards(), shelfAnswers(_: String) -> Bool, reopen(_:) (points at a board that is open already), deleteBoard(_:), deleteAllBoards(), export(_:_:) async -> String? }  // shelfAnswers is asked before Claude, typed or spoken
 ShelfWindow.swift, ShelfModel.swift, ShelfView.swift, ShelfRow.swift   The shelf: a key panel that never makes Wisp the active app, and closes for an opened board, a question, Escape or a click elsewhere. The model has the keys and the days, without a window
 PanelBoards.swift     the panel's row for boards, the switch and the folder. ShelfCheck.swift: the shelf's part of the self-test
 DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final class DrawingWindows { init(_: Drawings) }  // one click-through window per screen with marks, one window per board: drag the paper, copy, save, pin, close. None ever takes the keyboard. Marks are above menus and below the companion, boards below menus
