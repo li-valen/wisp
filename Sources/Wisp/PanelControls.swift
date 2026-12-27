@@ -58,7 +58,7 @@ struct InkSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             HStack(spacing: 8) {
-                configuration.label
+                configuration.label.foregroundStyle(Theme.ink.ink.color)
                 face(isOn: configuration.isOn)
             }
             .contentShape(Rectangle())
