@@ -72,7 +72,8 @@ tokens it cost. When more than half of the early ones were wrong lately, Wisp st
 
 Each question sends one picture per display, so a second monitor makes every question cost more. While Wisp does something for you, it
 takes a new picture after each round of steps, and each of those costs about as much as a question. A check of a proof sends a
-sharper picture of the screen with the pointer, which counts up to a bit more than twice as much. You can switch models in the panel:
+sharper picture of the screen with the pointer, which counts up to a bit more than twice as much. With an API key, Wisp's own instructions, which
+are the same every time, are kept by Anthropic for five minutes, so questions that come soon after each other cost a little less. You can switch models in the panel:
 
 - **Fast** is Claude Haiku 5.5, the quickest and cheapest.
 - **Balanced** is Claude Sonnet 5.6, the default.
@@ -103,11 +104,12 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
   count. More has an orange dot when Rectangle, Magnet or a similar app uses the same keys. It opens by itself when the shortcut
   does not work, or when the Globe key does something of its own.
 - **Let it do things:** say what you want done, such as "open Notes and write a list with milk and eggs" or "reply that I'm coming".
-  Wisp says one sentence, does it, looks again when it has to, and says when it is done. Ask *how* to do something, and it shows
-  and explains instead of doing it. There are no apps to allow.
+  Wisp says one sentence, does it, looks again when it has to, and says when it is done. How it went is also shown beside the ember, because
+  the panel closes with the first step and the sound may be off. If it gives up, it says why, and whether part of it was done. Ask *how* to do something, and it shows
+  and explains instead of doing it. There are no apps to allow. If you go to another app, tab or chat meanwhile, what was meant for the first one is not typed there: Wisp looks again.
 - **Do it for me:** when Wisp has just shown you where to click, say "do it for me", or only "do the next step" or "do step two". This works for
   three minutes. After a question like "how do I export this", a small slip of paper also hangs beside what it showed: click it, and it is the same as
-  saying it. Wisp looks at the screen anew, starts from what is there then and does it at once. It still asks before risky steps. If nothing could be done,
+  saying it. "Yes please" does as well while it hangs there. Wisp looks at the screen anew, starts from what is there then and does it at once. It still asks before risky steps. If nothing could be done,
   it says so. The slip goes after 20 seconds, when you click anything else, go to another app or hold the keys, and the words still work. A check of a proof, hints, LaTeX
   and answers with a board have no slip.
 - **The sharing sign:** from its first step until it is done, Wisp follows what happens on the screen. It then waits for a page that is still
@@ -115,10 +117,12 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
   shared. Nobody else sees it. Turn off "Watch the screen during tasks" in the panel if you don't want this: Wisp then does the same with single pictures. If you
   end the sharing in the menu bar instead, Wisp stops what it is doing.
 - **Stop it:** press Esc twice, move or click the mouse, scroll, or press your shortcut. Wisp lets go of every key and button at once.
-  It works with your mouse and keyboard, so keep your hands off them until it is done.
+  It works with your mouse and keyboard, so keep your hands off them until it is done. Between two steps the mouse stops only what is still to come, so you may reach for it
+  once you see that it worked. Wisp then shows if something was already sent, deleted, paid or handed in. Your next question tells Claude how far it got, so "go on" works.
 - **Risky steps:** Wisp asks before it sends, pays, deletes for good or hands in your personal details, and does everything else without
-  asking. Return means yes and Esc means no. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into
-  a password field.
+  asking. You hear a short sound, and the question comes up on the screen where it happens. Return means yes and Esc means no. For the first 0.7 seconds neither Return nor
+  a click counts as a yes, because it may have been meant for something else. A no ends the whole task, and so does no answer within 30 seconds: say what is left to do if you want the
+  rest. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
 - **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that
@@ -155,7 +159,7 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel.
 - **Type instead:** use the question field in the panel. This needs only Screen Recording and
-  a connection. If the question fails, it is in the field again. The panel also shows what Wisp says by itself, such as what came of a
+  a connection. To do things for you, Wisp also needs Accessibility. If you are typing the next question when Wisp begins to act, it waits until you pause, and what you wrote stays there. If the question fails, it is in the field again. The panel also shows what Wisp says by itself, such as what came of a
   copy, for when the sound is off.
 - **Follow up:** Wisp remembers your last 10 questions and answers until you quit it or click Forget conversation. When you
   interrupt an answer, it remembers the part it had started to say.
@@ -174,12 +178,13 @@ another one, such as right Option, or type your questions instead. Wisp still sp
 that goes wrong.
 
 Claude can misread a screen, a formula included, or point at or click the wrong thing, so check before you click something you can't undo,
-and watch while it works on something that matters. Wisp cannot always tell that a step is risky, above all on web pages in other languages than
-English, German, French, Spanish and Chinese.
+and watch while it works on something that matters. Wisp cannot always tell that a step is risky. It knows the words for sending, paying and deleting in
+English, German, French, Spanish, Chinese, Italian, Portuguese, Dutch, Japanese, Korean, Russian, Polish and Turkish, and the usual chat and mail services in a browser. Anything else
+depends on Claude saying so.
 
 ## Privacy
 
-Wisp captures your screens only when you ask something, but it captures **every display in full**, whatever is on it.
+Wisp captures your screens when you hold the keys or ask something, and while it does something for you. It captures **every display in full**, whatever is on it.
 Close or hide anything you would not want to send.
 
 **With "Head start" on, which it is at first, your words and pictures of your screens can go to Anthropic before you let go of the keys.** Wisp takes
@@ -198,10 +203,10 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
 
 | What | Where it goes |
 | --- | --- |
-| Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With "Head start" on, also with a question that went out before you let go and was then dropped. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
+| Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With "Head start" on, also with a question that went out before you let go and was then dropped. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation, after 10 questions, or after a question that went out before you let go. |
 | What you circle while you ask | To Anthropic with that question: where it is, and one sharp picture of each place with a little around it. On a board, the names of what you circled and the text of that board. With the Claude plan, Claude Code keeps the sharp pictures and the places and sends them again for as long as it does the pictures of your screens. Wisp itself follows the pointer only while you hold the keys, and forgets its way with the answer. |
 | The names of the buttons, links, rows and fields in the front window, its title, and the first 40 characters in each field | To Anthropic with each question and each new picture, as text, so that Wisp can use them. Up to 80 of them. Nothing for a check of a proof, LaTeX and hints, and never what is in a password field. Wisp itself forgets them with the next question. With the Claude plan, Claude Code keeps them as long as the pictures. |
-| What Wisp typed and clicked for you | Claude writes it, so Anthropic has it like every answer. Wisp keeps it only while it works on it, and remembers just what it said. |
+| What Wisp typed and clicked for you | Claude writes it, so Anthropic has it like every answer. Wisp keeps it only while it works on it, and remembers just what it said. If a task did not end by itself, the names of its steps go along with your next question, with how long a typed text was and not what it said. Forgotten after that, with Forget conversation, and when the Mac is locked. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. With "Head start" on, also what you had said when you paused, even if you never finished the question. While boards are open, the text of one of them and the titles of the others go along. With "do it for me", the question before it, Wisp's answer, the names it wrote beside things and the name of the app go along once more, but no old places. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, which is the last 10 answers, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are, and pinned ones stay open. The panel says beforehand how many boards that is, and has an Undo until you close it. A board that you delete on the shelf is gone from the disk at once, and stays in memory for Undo until your next question. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Text you selected in the app in front | Only when you ask for a check and call it a proof, as in "check my proof", and with what you say to go on with that check, such as "next gap" or "I fixed it": to Anthropic with that question, up to 6,000 characters, including what is scrolled out of view, and with "Head start" on also before you let go. Not with "check my work" or "check this solution". Never from a password field, and Wisp never reads the clipboard. With the Claude plan, Claude Code keeps it in memory as long as the pictures. |
@@ -221,7 +226,8 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
   saved sessions, and with telemetry, error reports and self-updates turned off. One Claude Code process starts when you first
   hold the keys or ask, stays ready between questions, and ends when you quit Wisp or switch to the API key. With "Head start" on there is a second one
   for a question that is sent before you let go. If that question was dropped, its process ends at once, and the other one never
-  hears of it. If it was the right one, it goes on with the conversation, and the other one ends.
+  hears of it. If it was the right one, it goes on with the conversation, and the other one ends, with the pictures of your earlier questions: the new one knows those only as
+  text. Once an early question was sent, the next such process is started when the answer is over, so that it is ready.
 - Claude Code uses your plan sign-in as soon as it starts, before you have asked anything: it looks up your account at Anthropic.
   So even a quick tap of the shortcut can cause such a request, and so does Wisp's check whether you are signed in. Neither
   sends anything you say or see. With each question, Claude Code also sends your account's email address.
@@ -237,7 +243,8 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
   front, to notice that you went on to something else. The number is not sent or stored. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
   its hints it looks at which apps are running, by their ids only.
 - While Wisp does something for you, and only then, it also notices Esc, clicks, scrolling and mouse movement, so that you can stop it. It
-  looks at no other key. What it reads of an app through Accessibility is the front window when you ask, and what it is about to use.
+  looks at no other key. What it reads of an app through Accessibility is the front window when you ask, and what it is about to use. In a terminal that is the last command, when
+  Wisp did not type all of it: it stays on this Mac. With each question Wisp also notes where windows are and whose, without their titles, to notice one that has come up over a place it is about to click.
 - While "Do it for me" hangs on the screen, and while Wisp still talks about something that it may offer to do, it notices that you click in another
   app, to take the slip away. It looks at nothing else of that click. It also compares the number of the window in front with the one from before.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it. What it had shown can no longer be handed over then.
@@ -257,7 +264,7 @@ build/Wisp.app/Contents/MacOS/Wisp --self-test
 
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
 without opening Wisp. `ShortcutShots` does the same for the shortcut's row, and `ShelfShots` and `BoardExportTests` for the shelf, the
-buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints, `HandsShots` the question before a risky step, and `HandoverShots` the slip
+buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints, `HandsShots` the question before a risky step and the panel after a task, and `HandoverShots` the slip
 "Do it for me".
 `scripts/proof-trials.sh` prints what Wisp would send to have each proof in [Trials/proofs](Trials/proofs/EXPECTED.md) checked, without
 sending it. The tests stay offline, too: a small script stands in for Claude Code, and the API
