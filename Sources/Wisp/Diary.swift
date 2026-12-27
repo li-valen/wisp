@@ -1,0 +1,181 @@
+import Foundation
+import WispCore
+import WispHandsCore
+
+/// Keeps the last questions, if the person wants that: in memory to be found at once, and in one file.
+///
+/// The file is read and written off the main thread, and only after an answer. With the switch off there is no file. Without a folder
+/// nothing is ever written, which is what tests get unless they name one.
+@MainActor
+final class Diary: ObservableObject {
+    /// In the user's defaults. No case of `Switch`: those stand in the panel, and this one belongs behind More.
+    static let switchKey = "keepQuestions"
+    static let standardFolder = URL.applicationSupportDirectory.appending(path: "Wisp/questions", directoryHint: .isDirectory)
+
+    @Published private(set) var isOn = false
+    @Published private(set) var book = DiaryBook()
+    /// What was deleted one by one, the last one at the end. All of it can still be put back.
+    @Published private(set) var deleted: [DiaryEntry] = []
+    /// Files that are damaged or from a later Wisp. They are left alone.
+    @Published private(set) var unreadable = 0
+    /// Why something could not be written or deleted, or nil when all is well.
+    @Published private(set) var problem: String?
+    private(set) var isLoaded = false
+
+    /// Opens the window with the questions.
+    var onShow: (() -> Void)?
+
+    /// The question whose answer is on its way, and what was typed for it.
+    private struct Page {
+        let question: String
+        let date: Date
+        var typed: [String] = []
+
+        func typing(_ text: String) -> Page { Page(question: question, date: date, typed: typed + [text]) }
+    }
+
+    private let files: DiaryFiles?
+    private var file: URL?
+    private var defaults = UserDefaults.standard
+    private var page: Page?
+    private var readingSince = Date.now
+    /// Goes on with the conversation of the book. False if there is a newer one.
+    private var recall: (DiaryBook) -> Bool = { _ in false }
+
+    init(folder: URL? = nil) { files = folder.map(DiaryFiles.init) }
+
+    /// - Parameter recall: Gets what was kept before Wisp was started, unless something was asked since.
+    func connect(to defaults: UserDefaults, recall: @escaping (DiaryBook) -> Bool) {
+        (self.defaults, self.recall) = (defaults, recall)
+        if defaults.bool(forKey: Self.switchKey) { turnOn() }
+    }
+
+    // MARK: - The switch
+
+    /// Whether turning it off would delete nothing. Until the file was read, nobody knows.
+    var hasNothing: Bool { isLoaded && book.entries.isEmpty && unreadable == 0 }
+
+    func turnOn() {
+        guard !isOn else { return }
+        (isOn, problem, readingSince) = (true, nil, .now)
+        defaults.set(true, forKey: Self.switchKey)
+        read()
+    }
+
+    /// Deletes what is there. If that fails the switch goes back on, because the questions are still kept.
+    func turnOff() {
+        (isOn, isLoaded, page, book, deleted, unreadable) = (false, false, nil, DiaryBook(), [], 0)
+        defaults.set(false, forKey: Self.switchKey)
+        files?.run({ try $0.deleteAll() }) { [weak self] result in
+            guard case let .failure(error) = result, let self else { return }
+            turnOn()
+            problem = "Your questions could not be deleted. \(error.localizedDescription)"
+        }
+    }
+
+    private func read() {
+        guard let files else { return isLoaded = true }
+        files.run({ try $0.load() }) { [weak self] in self?.finishReading($0) }
+    }
+
+    private func finishReading(_ result: Result<DiaryFiles.Contents, Error>) {
+        guard isOn, !isLoaded else { return }
+        switch result {
+        case let .success(found):
+            (isLoaded, file, unreadable) = (true, found.file, found.unreadable)
+            let (older, asked) = (found.book.resumed(at: .now), book)
+            // Whatever was asked or forgotten while the file was read began a conversation of its own.
+            let isUntouched = asked == DiaryBook() && page == nil
+            book = isUntouched && recall(older) ? older : older.startingAnew(at: readingSince).merged(with: asked)
+            if !isUntouched { write() }
+        case let .failure(error):
+            problem = "Wisp could not read your questions. \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Keeping
+
+    /// A question goes out to Claude.
+    func begin(_ question: String) {
+        if isOn { page = Page(question: question, date: .now) }
+    }
+
+    /// What was typed is remembered until the answer is over, to take it out of that.
+    func note(_ news: HandsNews) {
+        if case let .began(.type(text, _), _) = news { page = page?.typing(text) }
+    }
+
+    /// The answer is over. Does nothing if that was said already.
+    func end(answer: String?, steps: [DiaryEntry.Step], ending: DiaryEntry.Ending, note: String?) {
+        guard let page else { return }
+        self.page = nil
+        let entry = DiaryEntry(date: page.date, question: page.question, answer: answer, steps: steps, ending: ending, typed: page.typed)
+        change { $0.adding(entry, note: note.map { TypedText.hidden(in: $0, page.typed) }) }
+    }
+
+    /// More of the answer to the last question was told.
+    func goOn(_ question: String, with words: String) { change { $0.continuing(question, with: words) } }
+    /// The last answer was taken back.
+    func withdraw(_ question: String) { change { $0.withdrawing(question) } }
+
+    // MARK: - Forgetting
+
+    /// Deletes the questions of the conversation: those that Claude still has.
+    func forgetConversation() {
+        (page, deleted) = (nil, [])
+        change { $0.forgettingTalk(at: .now) }
+    }
+
+    /// Deletes one question. It can be put back until the window closes.
+    func delete(_ id: DiaryEntry.ID) {
+        guard let entry = book.entries.first(where: { $0.id == id }) else { return }
+        deleted += [entry]
+        change { $0.removing(id) }
+    }
+
+    /// Puts back what was deleted last. What was deleted before that is next.
+    func undoDeleting() {
+        guard let last = deleted.last else { return }
+        deleted = deleted.dropLast()
+        change { $0.restoring(last) }
+    }
+
+    /// Lets go of what was deleted. After this it is gone from memory, too.
+    func endUndo() {
+        if !deleted.isEmpty { deleted = [] }
+    }
+
+    func removeAll() {
+        (book, deleted, unreadable) = (DiaryBook(), [], 0)
+        save("deleted") { try $0.deleteAll() }
+    }
+
+    // MARK: - The file
+
+    private func change(_ change: (DiaryBook) -> DiaryBook) {
+        guard isOn else { return }
+        let next = change(book)
+        guard next != book else { return }
+        book = next
+        write()
+    }
+
+    private func write() {
+        // Until it was read, nobody knows what is in it.
+        guard isLoaded, let file else { return }
+        save("kept") { [book] in try book.entries.isEmpty ? $0.delete(file) : $0.write(book, to: file) }
+    }
+
+    private func save(_ what: String, _ work: @escaping @Sendable (DiaryFiles) throws -> Void) {
+        files?.run(work) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success: if problem != nil { problem = nil }
+            case let .failure(error): problem = "Your questions could not be \(what). \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// Returns when everything is written. Call it before quitting.
+    func settle() async { await files?.settle() }
+}

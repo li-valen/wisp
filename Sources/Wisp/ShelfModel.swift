@@ -55,7 +55,7 @@ final class ShelfModel: ObservableObject {
         }
     }
 
-    private static func title(of day: Date, now: Date, calendar: Calendar) -> String {
+    static func title(of day: Date, now: Date, calendar: Calendar) -> String {
         if calendar.isDate(day, inSameDayAs: now) { return "Today" }
         if let before = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: before) { return "Yesterday" }
         // In English, like everything around it.

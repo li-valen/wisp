@@ -17,6 +17,8 @@ struct Senses {
     var tutor = Tutor()
     /// In memory only, so that no test ever reads or writes the user's boards.
     var shelf = BoardShelf()
+    /// Off, and in memory only.
+    var diary = Diary()
     var clipboard = Clipboard.general
     var keyboard = Keyboard.mac
     /// What has to be known of the Mac to start before the person has finished talking. Nil, so nothing is done early.
@@ -32,6 +34,7 @@ struct Senses {
     static var live: Senses {
         Senses(
             speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
+            diary: Diary(folder: Diary.standardFolder),
             early: .real(), hands: { try .mac(isAllowed: { AccessibilityAccess.isGranted }) }, confirmRisk: RiskPanel().ask
         )
     }

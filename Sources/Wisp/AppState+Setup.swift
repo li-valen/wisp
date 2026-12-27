@@ -52,6 +52,7 @@ extension AppState {
         proofs.close()
         tutor.close()
         forgetBoards()
+        diary.forgetConversation()
         hands.log.forget()
         connector.resetConversation()
     }

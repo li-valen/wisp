@@ -17,6 +17,8 @@ final class TaskLog {
     /// A question goes to Claude. What came before is told with it. If nothing comes of that, as when they say it again at once, the next
     /// question tells it again.
     func begin() { (told, trace) = (note, TaskTrace()) }
+    /// From before Wisp was started again.
+    func recall(_ note: String?) { told = note }
     func forget() { (told, trace) = (nil, TaskTrace()) }
 
     func note(_ news: HandsNews) {
