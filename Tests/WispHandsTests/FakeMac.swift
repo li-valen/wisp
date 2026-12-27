@@ -338,10 +338,9 @@ struct MacNode: AccessNode {
 /// What the settler hears of that Mac.
 struct MacEvents: ScreenEvents {
     let mac: FakeMac
-    let canHear = true
-
     var last: ContinuousClock.Instant? { mac.lastChange }
     func start() {}
     func stop() {}
+    func canHear() -> Bool { true }
     func hasWindow() -> Bool { mac.frontWindow() != nil }
 }

@@ -19,10 +19,10 @@ private final class FakeEvents: ScreenEvents {
     var last: ContinuousClock.Instant? { state.withLock { $0.last } }
     var isOn: Bool { state.withLock { $0.isOn } }
     var asked: Int { state.withLock { $0.asked } }
-    let canHear = true
 
     func start() { state.withLock { $0.isOn = true } }
     func stop() { state.withLock { $0.isOn = false } }
+    func canHear() -> Bool { true }
     func note() { state.withLock { $0.last = .now } }
 
     func hasWindow() -> Bool {

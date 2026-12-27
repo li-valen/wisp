@@ -9,8 +9,9 @@ protocol ScreenEvents: Sendable {
     func stop()
     /// When something last changed on the screen.
     var last: ContinuousClock.Instant? { get }
-    /// Whether the app in front reports its changes.
-    var canHear: Bool { get }
+    /// Whether the app in front reports its changes. An app that was not ready to be asked is asked again, so stay off the main
+    /// thread.
+    func canHear() -> Bool
     /// Whether the app in front has a window. Waits for the app, so stay off the main thread.
     func hasWindow() -> Bool
 }
@@ -30,10 +31,19 @@ final class FrontAppEvents: ScreenEvents, @unchecked Sendable {  // everything m
     private let queue = DispatchQueue(label: "wisp.hands.events", qos: .userInitiated)
     private var switches: (any NSObjectProtocol)?
     private var observer: AXObserver?
-    private var isHeard = false
+    /// The app the observer belongs to.
+    private var root: AXHandle?
+    private var wishes = NameWishes()
 
     var last: ContinuousClock.Instant? { Self.latest.withLock { $0 } }
-    var canHear: Bool { queue.sync { isHeard } }
+
+    func canHear() -> Bool {
+        queue.sync {
+            // Right after its launch an app does not answer yet. Without this, every wait would stay three times as long.
+            if switches != nil, !wishes.isOver { observer == nil ? follow() : askOn() }
+            return wishes.isHeard
+        }
+    }
 
     /// Listens once it returns.
     func start() {
@@ -70,7 +80,7 @@ final class FrontAppEvents: ScreenEvents, @unchecked Sendable {  // everything m
         queue.async { self.follow() }
     }
 
-    /// Moves on to the app that is in front now. If that fails, `canHear` stays false, and the settler waits longer instead.
+    /// Moves on to the app that is in front now. If that fails, `canHear` tries again, and the settler waits longer meanwhile.
     private func follow() {
         letGo()
         guard switches != nil, let app = MacDesktop.frontProcess() else { return }
@@ -79,20 +89,55 @@ final class FrontAppEvents: ScreenEvents, @unchecked Sendable {  // everything m
         var made: AXObserver?
         let error = AXObserverCreate(app.processIdentifier, { _, _, _, _ in FrontAppEvents.note() }, &made)
         guard error == .success, let made else { return }
-        for name in Self.names {
-            let error = AXObserverAddNotification(made, root.element, name as CFString, nil)
-            if error == .success { isHeard = true }
-            // An app that does not answer would hold up each of these. Others just do not know all the names.
-            if error == .cannotComplete { break }
-        }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(made), .commonModes)
-        observer = made
-        Self.note()  // whatever happened in between was missed
+        (observer, self.root) = (made, root)
+        wishes = NameWishes(Self.names)
+        askOn()
+    }
+
+    /// Asks for the notifications that the app has not been asked for yet.
+    private func askOn() {
+        guard let observer, let root else { return }
+        wishes = wishes.asking { AXObserverAddNotification(observer, root.element, $0 as CFString, nil) }
+        if wishes.isOver { Self.note() }  // whatever happened in between was missed
     }
 
     private func letGo() {
         if let observer { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes) }
-        observer = nil
-        isHeard = false
+        (observer, root) = (nil, nil)
+        wishes = NameWishes()
+    }
+}
+
+/// Which notifications an app still has to be asked for.
+struct NameWishes: Equatable {
+    /// Nil before there is an app to ask.
+    private let left: [String]?
+    private let hasOne: Bool
+
+    init() { self.init(nil, hasOne: false) }
+    init(_ names: [String]) { self.init(names, hasOne: false) }
+
+    private init(_ left: [String]?, hasOne: Bool) {
+        self.left = left
+        self.hasOne = hasOne
+    }
+
+    /// Whether every name was asked for, so that asking again is no use.
+    var isOver: Bool { left?.isEmpty ?? false }
+    /// Only once all of them were: an app that is known for half of them would seem quiet while it opens a window.
+    var isHeard: Bool { isOver && hasOne }
+
+    /// An app that does not answer would hold up each of these, so the rest waits for the next time. Other errors only say that
+    /// it does not know the name.
+    func asking(_ ask: (String) -> AXError) -> NameWishes {
+        var (rest, hasOne) = (ArraySlice(left ?? []), hasOne)
+        while let name = rest.first {
+            let error = ask(name)
+            if error == .cannotComplete { break }
+            hasOne = hasOne || error == .success
+            rest = rest.dropFirst()
+        }
+        return NameWishes(left == nil ? nil : Array(rest), hasOne: hasOne)
     }
 }

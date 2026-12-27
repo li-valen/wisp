@@ -30,7 +30,7 @@ public actor ScreenSettler: ScreenSettling {
         let since = step
         while true {
             try Task.checkCancellation()
-            let rule = QuietRule(moment, canHear: events.canHear)
+            let rule = QuietRule(moment, canHear: events.canHear())
             let answer = rule.answer(step: since, lastEvent: events.last, now: .now, hasWindow: events.hasWindow)
             guard case .wait(let time) = answer else { return }
             try await Task.sleep(for: time, tolerance: .milliseconds(1))

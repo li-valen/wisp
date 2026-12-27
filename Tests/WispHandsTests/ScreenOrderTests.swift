@@ -29,4 +29,31 @@ final class ScreenOrderTests: XCTestCase {
         let fullScreen = WindowOrder.Window(app: 7, layer: 0, frame: screen)
         XCTAssertEqual(apps([overlay, fullScreen]), [7], "an ordinary window may fill the screen")
     }
+
+    // MARK: - Listening to an app that starts
+
+    func testAnAppThatWasNotReadyIsAskedForTheRestLater() {
+        var asked: [String] = []
+        let first = NameWishes(["focus", "window", "value"]).asking { name in
+            asked.append(name)
+            return name == "window" ? .cannotComplete : .success
+        }
+        XCTAssertEqual(asked, ["focus", "window"])
+        XCTAssertFalse(first.isOver)
+        XCTAssertFalse(first.isHeard, "it would seem quiet while it opens a window")
+        asked = []
+        let second = first.asking { name in
+            asked.append(name)
+            return name == "value" ? .notificationUnsupported : .success
+        }
+        XCTAssertEqual(asked, ["window", "value"])
+        XCTAssertTrue(second.isOver && second.isHeard)
+    }
+
+    func testAnAppThatKnowsNoneOfTheNamesIsNotAskedAgain() {
+        let wishes = NameWishes(["focus"]).asking { _ in .notificationUnsupported }
+        XCTAssertTrue(wishes.isOver)
+        XCTAssertFalse(wishes.isHeard)
+        XCTAssertFalse(NameWishes().isOver, "there was no app to ask yet")
+    }
 }
