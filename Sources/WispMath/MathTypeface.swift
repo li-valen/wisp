@@ -35,10 +35,6 @@ public struct MathTypeface: Hashable, Sendable {
     /// The baseline in a row, from its top.
     var baseline: CGFloat { (rowHeight - (font.ascender - font.descender)) / 2 + font.ascender }
 
-    func scaled(by scale: CGFloat) -> MathTypeface {
-        MathTypeface(NSFont(descriptor: font.fontDescriptor, size: font.pointSize * scale) ?? font, rowHeight: rowHeight * scale)
-    }
-
     /// The color comes from the context, so one line serves every color.
     static func attributes(_ font: NSFont) -> [NSAttributedString.Key: Any] {
         [.font: font, NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true]

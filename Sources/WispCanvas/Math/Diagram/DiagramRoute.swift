@@ -77,18 +77,6 @@ public struct DiagramRoute: Equatable, Sendable {
 
     func mapped(_ change: (CGPoint) -> CGPoint) -> DiagramRoute { DiagramRoute(points.map(change)) }
 
-    /// Moves from this route to `other`, which may have more or fewer points.
-    func blended(to other: DiagramRoute, _ part: CGFloat) -> DiagramRoute {
-        guard points.count != other.points.count else {
-            return DiagramRoute(zip(points, other.points).map { $0.blended(to: $1, part) })
-        }
-        let count = max(points.count, other.points.count, 2) - 1
-        return DiagramRoute((0 ... count).map { step in
-            let along = CGFloat(step) / CGFloat(count)
-            return point(at: along * length).blended(to: other.point(at: along * other.length), part)
-        })
-    }
-
     /// The first point that is after `distance`, at least the second one.
     private func index(after distance: CGFloat) -> Int {
         var (low, high) = (1, marks.count - 1)

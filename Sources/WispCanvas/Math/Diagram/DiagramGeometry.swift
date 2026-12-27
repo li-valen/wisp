@@ -53,13 +53,6 @@ extension CGRect {
         let sides = corners.map { (b - a).cross($0 - a) }
         return sides.contains { $0 >= 0 } && sides.contains { $0 <= 0 }
     }
-
-    func blended(to other: CGRect, _ part: CGFloat) -> CGRect {
-        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * part }
-        return CGRect(
-            x: mix(minX, other.minX), y: mix(minY, other.minY), width: mix(width, other.width), height: mix(height, other.height)
-        )
-    }
 }
 
 extension Array where Element == CGPoint {

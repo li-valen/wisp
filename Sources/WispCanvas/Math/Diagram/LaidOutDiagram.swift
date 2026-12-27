@@ -21,8 +21,6 @@ public struct LaidOutDiagram: Equatable, Sendable {
         /// Half the length of the gap, in points.
         public let reach: CGFloat
         public let over: MathBoard.Map.ID
-        /// The same place as a part of the length of the arrow above.
-        public let overAt: CGFloat
     }
 
     /// The sign for an isomorphism, which lies along its arrow.
@@ -78,9 +76,6 @@ public struct LaidOutDiagram: Equatable, Sendable {
     public let faces: [Face]
     public let focusedID: String?
 
-    /// The object the voice is on, if it is on the board.
-    public var focusTarget: String? { objects.contains { $0.id == focusedID } ? focusedID : nil }
-
     /// The box around everything that is drawn, without the title. Null when that is nothing.
     public var contentBounds: CGRect {
         let reach = DiagramMetrics.headHalfWidth * scale
@@ -108,7 +103,7 @@ extension LaidOutDiagram {
                     id: arrow.id, kind: arrow.kind, route: arrow.route.mapped(place),
                     label: arrow.label.map { Label(latex: $0.latex, frame: place($0.frame)) },
                     tilde: arrow.tilde.map { Tilde(center: place($0.center), direction: $0.direction) },
-                    cuts: arrow.cuts.map { Cut(at: $0.at, reach: $0.reach * zoom, over: $0.over, overAt: $0.overAt) }
+                    cuts: arrow.cuts.map { Cut(at: $0.at, reach: $0.reach * zoom, over: $0.over) }
                 )
             },
             faces: faces.map { face in

@@ -21,11 +21,11 @@ struct DiagramCrossings {
         return crossings.reduce(into: Array(repeating: [], count: routed.count)) { cuts, crossing in
             let isFirstBelow = isFirstBelow(crossing, depths)
             let (under, over) = isFirstBelow ? (crossing.first, crossing.second) : (crossing.second, crossing.first)
-            let (at, overAt) = isFirstBelow ? (crossing.firstAt, crossing.secondAt) : (crossing.secondAt, crossing.firstAt)
+            let at = isFirstBelow ? crossing.firstAt : crossing.secondAt
             let half = DiagramMetrics.halfWidth(routed[over].link.map.kind)
             cuts[under].append(LaidOutDiagram.Cut(
                 at: at / routed[under].route.length, reach: (half + DiagramMetrics.crossingGap) / max(crossing.sine, 0.4),
-                over: routed[over].link.map.id, overAt: overAt / routed[over].route.length
+                over: routed[over].link.map.id
             ))
         }
     }

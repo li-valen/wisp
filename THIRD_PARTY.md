@@ -1,6 +1,6 @@
-# Third-party software in WispMath
+# Third-party software
 
-WispMath uses one package. Its version is pinned in `Package.swift`.
+`Sources/WispMath` uses one package. Its version is pinned in `Package.swift` and `Package.resolved`.
 
 | Package | Version | Commit | License | Source |
 | --- | --- | --- | --- | --- |
@@ -10,18 +10,19 @@ SwiftMath is a Swift translation of iosMath by Kostub Deshmukh (MIT). WispMath d
 
 ## Fonts
 
-SwiftMath puts these fonts in `SwiftMath_SwiftMath.bundle/mathFonts.bundle`. **WispMath draws with Lete Sans Math only.** It
-needs `LeteSansMath.otf` and `LeteSansMath.plist` and runs without the other font files, so an app may leave them out. An
-app that ships the whole bundle ships all of them, under these licenses. The credits are from the fonts themselves.
+SwiftMath puts these fonts in `SwiftMath_SwiftMath.bundle/Contents/Resources/mathFonts.bundle`. **Wisp draws with KpMath
+Light only.** It needs `KpMath-Light.otf` and `KpMath-Light.plist` and runs without the other font files, so an app may leave
+them out: the bundle is then 608 KB instead of 7 MB, and every test picture comes out the same to the byte. An app that
+ships the whole bundle ships all of them, under these licenses. The credits are from the fonts themselves.
 
 | Font | Version | License | Copyright |
 | --- | --- | --- | --- |
-| **Lete Sans Math** | 0.41 | SIL OFL 1.1 | (c) 2024 Chenjing Bu, Daniel Flipo |
+| Lete Sans Math | 0.41 | SIL OFL 1.1 | (c) 2024 Chenjing Bu, Daniel Flipo |
 | Asana Math | 000.958 | SIL OFL 1.1 | (c) 2007-2019 Apostolos Syropoulos, Reserved Font Name Asana Math; (c) 2000 Young Ryu, Reserved Font Name pxfonts; (c) 1997, 1999 Claudio Beccari, Reserved Font Name gsmn1000 |
 | Euler Math | 0.61 | SIL OFL 1.1 | (c) 1997, 2009 American Mathematical Society; (c) 2009, 2021 Khaled Hosny; (c) 2022-2024 Daniel Flipo |
 | Fira Math Regular | 0.3.4 | SIL OFL 1.1 | (c) 2018-2020 Xiangdong Zeng |
 | Garamond Math | 2022-01-03 | SIL OFL 1.1 | 2018-2022 Yuansheng Zhao and Xiangdong Zeng |
-| KpMath Light | 0.63 | SIL OFL 1.1 | (c) 2007-2018 Christophe Caignaert, Reserved Font Name Kp; (c) 2019-2024 Daniel Flipo, Reserved Font Name KpMath-Light |
+| **KpMath Light** | 0.63 | SIL OFL 1.1 | (c) 2007-2018 Christophe Caignaert, Reserved Font Name Kp; (c) 2019-2024 Daniel Flipo, Reserved Font Name KpMath-Light |
 | KpMath Sans | 0.63 | SIL OFL 1.1 | (c) 2007-2018 Christophe Caignaert, Reserved Font Name Kp; (c) 2019-2024 Daniel Flipo, Reserved Font Name KpMath-Sans |
 | Latin Modern Math | 1.959 | GUST Font License (LPPL 1.3c) | 2012-2014 B. Jackowski, P. Strzelczyk and P. Pianowski, on behalf of TeX users groups |
 | Libertinus Math | 7.051 | SIL OFL 1.1 | (c) 2012-2024 The Libertinus Project Authors |
@@ -31,7 +32,8 @@ app that ships the whole bundle ships all of them, under these licenses. The cre
 
 The bundle also has the license texts: `OFL.txt` (SIL OFL 1.1), `GUST-FONT-LICENSE.txt` and `LICENSE` (MIT, for the math
 tables from iosMath, (c) 2013 MathChat). The OFL asks that its text and the copyright notice go along with the font, so
-keep `OFL.txt` when you leave other files out. The text is also inside `LeteSansMath.otf`.
+keep `OFL.txt` when you leave other files out. A changed copy of this font may not be called Kp or
+KpMath-Light, which are reserved names. Wisp does not change it.
 
 The words around the math are set in the system font, which is not shipped.
 
