@@ -45,7 +45,8 @@ final class ShortcutStore: ObservableObject {
 
     /// Shows the choices.
     func change() {
-        (stage, refusal) = (.choosing, nil)
+        cancel()
+        stage = .choosing
     }
 
     /// Listens for new keys in the panel. The shortcut is off meanwhile, so that trying keys out asks nothing.

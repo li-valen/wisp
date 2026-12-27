@@ -108,6 +108,14 @@ final class ShortcutStoreTests: XCTestCase {
         }
     }
 
+    func testGoingBackToTheChoicesTurnsTheOldShortcutOnAgain() {
+        let store = store()
+        store.record()
+        store.change()
+        XCTAssertEqual(store.stage, .choosing)
+        XCTAssertTrue(fake.isTapRunning)
+    }
+
     func testNothingStartsWhileKeysAreRecorded() {
         let store = store()
         store.record()
