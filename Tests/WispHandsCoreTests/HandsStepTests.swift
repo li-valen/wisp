@@ -1,0 +1,214 @@
+import CoreGraphics
+import XCTest
+@testable import WispHandsCore
+
+/// One step: aiming, asking, showing, and the order of it all.
+@MainActor
+final class HandsStepTests: XCTestCase {
+    private let kit = LoopKit()
+    private let mail = FrontApp(name: "Mail", bundleID: "com.apple.mail")
+    private let point = CGPoint(x: 10, y: 10)
+
+    private func context(_ name: String) -> ActionContext {
+        ActionContext(app: mail, kind: .button, name: name)
+    }
+
+    /// The results of the first turn.
+    private func results(_ brain: ScriptedBrain) async -> [StepResult.Status] {
+        let turns = await brain.turns
+        return turns.dropFirst().first?.results.map(\.status) ?? []
+    }
+
+    // MARK: - Moving and vanishing
+
+    func testActsWhereTheElementIsAfterTheFlight() async throws {
+        let moved = CGPoint(x: 10, y: 400)
+        let log = kit.log
+        let listing = ScriptedListing { [point] _, earlier in Aim(point: earlier == 0 ? point : moved) }
+        let hands = ScriptedHands(log: log) { _, aim, _ in log.add("at \(aim.point?.y ?? -1)") }
+        _ = try await kit.loop(ScriptedBrain(["@do click e1\n@do done \"Yes.\""]), listing: listing, hands: hands).run()
+        XCTAssertEqual(kit.stage.approached.map(\.point), [point])
+        XCTAssertTrue(log.all.contains("at 400.0"), "\(log.all)")
+    }
+
+    func testAimsAgainOnceTheScreenIsQuiet() async throws {
+        for failure in [HandsFailure.gone, .dimmed] {
+            let kit = LoopKit()
+            let listing = ScriptedListing { [point] _, earlier in
+                if earlier == 0 { throw failure }
+                return Aim(point: point)
+            }
+            let outcome = try await kit.loop(ScriptedBrain(["@do click e1\n@do done \"Yes.\""]), listing: listing).run()
+            XCTAssertEqual(outcome, .done("Yes."))
+            XCTAssertTrue(kit.log.all.contains("settle \(SettleMoment.endOfTurn)"))
+        }
+    }
+
+    func testAnElementThatVanishesInFlightIsNotClicked() async throws {
+        let listing = ScriptedListing { [point] _, earlier in
+            if earlier > 0 { throw AccessError.gone }
+            return Aim(point: point)
+        }
+        let brain = ScriptedBrain(["@do click e1\n", "It is gone."])
+        _ = try await kit.loop(brain, listing: listing).run()
+        let statuses = await results(brain)
+        XCTAssertEqual(statuses, [.failed(.gone)])
+        XCTAssertEqual(kit.performed, [])
+        XCTAssertEqual(listing.aims, 3)
+    }
+
+    func testDoesNotAimAgainWhenThatCannotHelp() async throws {
+        let listing = ScriptedListing { _, _ in throw HandsFailure.passwordField }
+        let brain = ScriptedBrain(["@do type \"x\"\n", "Please type it yourself."])
+        _ = try await kit.loop(brain, listing: listing).run()
+        let statuses = await results(brain)
+        XCTAssertEqual(statuses, [.failed(.passwordField)])
+        XCTAssertEqual(listing.aims, 1)
+    }
+
+    func testAimsOnlyOnceWhenNothingCanMove() async throws {
+        let listing = ScriptedListing { [point] _, _ in Aim(point: point) }
+        let brain = ScriptedBrain(["@do key cmd+s\n@do type \"x\"\n@do done \"Yes.\""])
+        _ = try await kit.loop(brain, listing: listing).run()
+        XCTAssertEqual(listing.aims, 2)
+    }
+
+    func testASlowFlightDoesNotHoldUpTheStep() async throws {
+        let stage = ScriptedStage()
+        stage.onApproach = { _ in
+            do { try await Task.sleep(for: .seconds(30)) } catch { XCTAssertTrue(error is CancellationError) }
+        }
+        let start = ContinuousClock.now
+        let outcome = try await kit.loop(ScriptedBrain(["@do click 5 5\n@do done \"Yes.\""]), stage: stage).run()
+        XCTAssertEqual(outcome, .done("Yes."))
+        XCTAssertLessThan(start.duration(to: .now), .seconds(2))
+    }
+
+    func testWaitsForTheTimeGiven() async throws {
+        let start = ContinuousClock.now
+        _ = try await kit.loop(ScriptedBrain(["@do wait 0.1\n@do done \"Yes.\""])).run()
+        XCTAssertGreaterThanOrEqual(start.duration(to: .now), .milliseconds(100))
+        XCTAssertEqual(kit.performed, [])
+    }
+
+    // MARK: - Asking
+
+    func testARiskyStepRunsAfterAYes() async throws {
+        let listing = FakeListing(log: kit.log, context: context("Send"))
+        let outcome = try await kit.loop(ScriptedBrain(["@do click 5 5\n@do done \"Sent.\""]), listing: listing).run()
+        XCTAssertEqual(outcome, .done("Sent."))
+        XCTAssertEqual(kit.stage.questions, [RiskQuestion(risk: .send, app: "Mail", name: "Send")])
+        XCTAssertEqual(kit.performed.count, 1)
+    }
+
+    func testANoEndsTheTask() async throws {
+        kit.stage.answer = false
+        let outcome = try await kit.loop(ScriptedBrain(["@do click 5 5 sends\n@do done \"Sent.\""])).run()
+        XCTAssertEqual(outcome, .stopped(.declined))
+        XCTAssertEqual(kit.performed, [])
+        XCTAssertFalse(kit.stage.heard.contains("Sent."))
+        XCTAssertNil(kit.watcher.onStop)
+    }
+
+    func testNeverAsksWhenThatIsOff() async throws {
+        let listing = FakeListing(log: kit.log, context: context("Send"))
+        let brain = ScriptedBrain(["@do click 5 5 sends\n@do done \"Sent.\""])
+        let outcome = try await kit.loop(brain, listing: listing, settings: HandsSettings(askBeforeRisky: false)).run()
+        XCTAssertEqual(outcome, .done("Sent."))
+        XCTAssertEqual(kit.stage.questions, [])
+    }
+
+    func testAYesIsOnlyForWhatWasAskedAbout() async throws {
+        let (first, second) = (context("Send"), context("Delete All"))
+        let listing = ScriptedListing { [point] _, earlier in Aim(point: point, context: earlier == 0 ? first : second) }
+        let brain = ScriptedBrain(["@do click e1\n", "Something changed."])
+        _ = try await kit.loop(brain, listing: listing).run()
+        let statuses = await results(brain)
+        XCTAssertEqual(statuses, [.failed(.gone)])
+        XCTAssertEqual(kit.performed, [])
+        XCTAssertEqual(kit.stage.questions.count, 1)
+    }
+
+    func testAStepThatTurnsRiskyInFlightDoesNotRun() async throws {
+        let (first, second) = (context("Next"), context("Send"))
+        let listing = ScriptedListing { [point] _, earlier in Aim(point: point, context: earlier == 0 ? first : second) }
+        let brain = ScriptedBrain(["@do click e1\n", "It says Send now."])
+        _ = try await kit.loop(brain, listing: listing).run()
+        let statuses = await results(brain)
+        XCTAssertEqual(statuses, [.failed(.gone)])
+        XCTAssertEqual(kit.performed, [])
+        XCTAssertEqual(kit.stage.questions, [])
+    }
+
+    func testTheMouseAndTheClockAreFreeWhileAsking() async throws {
+        let (kit, stage) = (kit, ScriptedStage())
+        let watcher = CountingWatcher(log: kit.log)
+        stage.onConfirm = { _ in
+            XCTAssertNil(watcher.onStop)
+            // Longer than the whole task may take.
+            do { try await Task.sleep(for: .milliseconds(700)) } catch { XCTFail("\(error)") }
+            return true
+        }
+        let loop = kit.loop(
+            ScriptedBrain(["@do click 5 5 sends\n@do done \"Sent.\""]), watcher: watcher, stage: stage,
+            limits: HandsLimits(time: .milliseconds(500))
+        )
+        let start = ContinuousClock.now
+        let outcome = try await loop.run()
+        XCTAssertEqual(outcome, .done("Sent."))
+        XCTAssertGreaterThanOrEqual(start.duration(to: .now), .milliseconds(700) + StepRunner.afterAnswer)
+        XCTAssertEqual(watcher.starts, 2)
+        XCTAssertNil(watcher.onStop)
+        // Watching goes on before the step runs.
+        XCTAssertEqual(kit.log.all.filter { $0.hasPrefix("perform") || $0 == "watch" }.last?.hasPrefix("perform"), true)
+    }
+
+    func testAStopWhileAskingIsNotANo() async throws {
+        let (kit, stage) = (kit, ScriptedStage())
+        stage.onConfirm = { _ in
+            kit.log.add("asked")
+            do { try await Task.sleep(for: .seconds(30)) } catch { XCTAssertTrue(error is CancellationError) }
+            return false
+        }
+        let loop = kit.loop(ScriptedBrain(["@do click 5 5 sends\n"]), stage: stage)
+        let running = Task { try await loop.run() }
+        await waitUntil("the question") { kit.log.all.contains("asked") }
+        loop.stop(.talkShortcut)
+        let outcome = try await running.value
+        XCTAssertEqual(outcome, .stopped(.talkShortcut))
+        XCTAssertEqual(kit.performed, [])
+    }
+
+    func testReturnIsJudgedByWhatWasTypedBefore() async throws {
+        let terminal = ActionContext(app: FrontApp(name: "Terminal", bundleID: "com.apple.Terminal"), kind: .area)
+        let listing = FakeListing(log: kit.log, context: terminal)
+        let brain = ScriptedBrain([
+            "@do type \"rm -rf \"\n@do type \"old\"\n@do key return\n@do type \"ls\"\n@do key return\n@do done \"Yes.\"",
+        ])
+        _ = try await kit.loop(brain, listing: listing).run()
+        XCTAssertEqual(kit.stage.questions, [RiskQuestion(risk: .delete, app: "Terminal", name: "Return")])
+        XCTAssertEqual(kit.performed.count, 5)
+    }
+
+    func testAQuestionHasTheFullTitleOfAMenuItem() {
+        let found = ActionContext(app: mail, kind: .item, name: "Send Message")
+        let question = RiskQuestion(risk: .send, command: .menu(["Message", "Send"]), aim: Aim(context: found))
+        XCTAssertEqual(question.name, "Send Message")
+    }
+
+    func testQuestionsNameTheButtonOrKeyButNeverTypedText() {
+        let long = String(repeating: "a", count: 60)
+        let cases: [(HandCommand, String, String)] = [
+            (.click(.element(ElementID(1))), "Send\n now", "Send now"), (.click(.element(ElementID(1))), "", "This click"),
+            (.click(.element(ElementID(1))), long, String(repeating: "a", count: 39) + "…"),
+            (.key(KeyChord(.named(.enter), .command)), "Message", "Command+Return"),
+            (.key(KeyChord(.character("d"), [.shift, .command])), "", "Shift+Command+D"),
+            (.type(text: "secret\n"), "", "Return"), (.type(text: "secret"), "", "Typing"),
+            (.menu(["File", "Send"]), "", "Send"),
+        ]
+        for (command, name, expected) in cases {
+            let question = RiskQuestion(risk: .send, command: command, aim: Aim(context: context(name)))
+            XCTAssertEqual(question, RiskQuestion(risk: .send, app: "Mail", name: expected))
+        }
+    }
+}
