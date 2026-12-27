@@ -10,8 +10,7 @@ enum PaperSigns {
         "nequiv": #"\not\equiv"#, "nsubset": #"\not\subset"#, "nsupset": #"\not\supset"#, "nni": #"\not\ni"#, "notni": #"\not\ni"#,
         "nsqsubseteq": #"\not\sqsubseteq"#, "nsqsupseteq": #"\not\sqsupseteq"#,
         "longhookrightarrow": #"\hookrightarrow"#, "longtwoheadrightarrow": #"\twoheadrightarrow"#, "longrightarrowtail": #"\rightarrowtail"#,
-        "qed": #"\blacksquare"#, "QED": #"\blacksquare"#, "omicron": "o", "angstrom": #"\text{\AA}"#, "AA": #"\text{\AA}"#,
-        "cc": #"\text{ç}"#, "CC": #"\text{Ç}"#, "iddots": risingDots, "adots": risingDots, "biconditional": #"\longleftrightarrow"#,
+        "qed": #"\blacksquare"#, "QED": #"\blacksquare"#, "omicron": "o", "angstrom": #"\text{\AA}"#, "cc": #"\text{ç}"#, "CC": #"\text{Ç}"#, "iddots": risingDots, "adots": risingDots, "biconditional": #"\longleftrightarrow"#,
         "larr": #"\leftarrow"#, "rarr": #"\rightarrow"#, "lrarr": #"\leftrightarrow"#, "harr": #"\leftrightarrow"#,
         "Larr": #"\Leftarrow"#, "lArr": #"\Leftarrow"#, "Rarr": #"\Rightarrow"#, "rArr": #"\Rightarrow"#,
         "Lrarr": #"\Leftrightarrow"#, "lrArr": #"\Leftrightarrow"#, "Harr": #"\Leftrightarrow"#, "hArr": #"\Leftrightarrow"#,
@@ -21,6 +20,9 @@ enum PaperSigns {
 
     /// The only way to these dots without another package.
     private static let risingDots = #"\mathinner{\raise1pt\hbox{.}\,\raise4pt\hbox{.}\,\raise7pt\hbox{.}}"#
+
+    /// Letters that LaTeX only has among words.
+    private static let letters: Set<String> = ["AA", "AE", "O", "OE", "aa", "ae", "o", "oe", "ss"]
 
     private static let operators: Set<String> = [
         "arccot", "arcsec", "arccsc", "sech", "csch", "arcsinh", "arccosh", "arctanh", "arccoth", "arcsech", "arccsch",
@@ -39,6 +41,7 @@ enum PaperSigns {
 
     static func command(_ name: String) throws -> String {
         guard !missing.contains(name) else { throw LaTeXError("no plain LaTeX for \(name)") }
+        if letters.contains(name) { return #"\text{\\#(name)}"# }
         return commands[name] ?? (operators.contains(name) ? #"\operatorname{\#(name)}"# : "\\" + name)
     }
 

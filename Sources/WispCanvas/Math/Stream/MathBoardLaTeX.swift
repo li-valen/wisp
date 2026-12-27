@@ -52,16 +52,16 @@ private struct LinesLaTeX {
     }
 
     private let lines: [MathBoard.Line]
-    private let written_: [Line?]
+    private let papers: [Line?]
 
     init(_ lines: [MathBoard.Line]) {
         self.lines = lines
-        written_ = lines.map(Line.init)
+        papers = lines.map(Line.init)
     }
 
     func written() -> MathBoardLaTeX {
-        let wrong = lines.indices.filter { written_[$0] == nil }
-        let good = written_.compactMap { $0 }
+        let wrong = lines.indices.filter { papers[$0] == nil }
+        let good = papers.compactMap { $0 }
         let flaws = wrong.map { MathBoardLaTeX.Flaw.line(lines[$0].number) }
         guard !good.isEmpty, !wrong.contains(where: isInDerivation) else { return MathBoardLaTeX(source: nil, flaws: flaws) }
         let block = [#"\begin{align*}"#, good.map(\.row).joined(separator: " \\\\\n"), #"\end{align*}"#].joined(separator: "\n")
@@ -71,7 +71,7 @@ private struct LinesLaTeX {
     /// Whether a line carries on the one above it, or the one below carries on this one.
     private func isInDerivation(_ index: Int) -> Bool { (index > 0 && continues(index)) || (index + 1 < lines.count && continues(index + 1)) }
 
-    private func continues(_ index: Int) -> Bool { written_[index]?.paper.continues ?? PaperLaTeX.seemsToContinue(lines[index].latex) }
+    private func continues(_ index: Int) -> Bool { papers[index]?.paper.continues ?? PaperLaTeX.seemsToContinue(lines[index].latex) }
 }
 
 /// A diagram as a `tikzcd` block. It says what the board shows, with the places of labels and loops that its layout chose.
