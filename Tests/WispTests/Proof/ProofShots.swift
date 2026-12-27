@@ -5,8 +5,8 @@ import XCTest
 
 /// Renders a checked proof and the line in the panel, without a window. Set WISP_SHOTS to a folder to get the pictures.
 @MainActor
-final class ProofShots: XCTestCase {
-    private func folder() throws -> URL {
+final class ProofShots: ProofTestCase {
+    private func output() throws -> URL {
         guard let path = ProcessInfo.processInfo.environment["WISP_SHOTS"] else { throw XCTSkip("Set WISP_SHOTS to a folder") }
         try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
         return URL(filePath: path)
@@ -18,7 +18,7 @@ final class ProofShots: XCTestCase {
             "1-projection": "@underline 647 856 364 \"gap\"\n", "3-commuting": "@underline 1183 734 440 \"gap\"\n",
             "4-nilpotent": "@box 636 722 1150 44 \"gap\"\n", "5-eigenvectors": "@underline 602 790 1176 \"check this\"\n",
         ]
-        let folder = try folder(), trials = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let folder = try output(), trials = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appending(path: "Trials/proofs")
         let display = TwoDisplays.laptop
         for (name, answer) in answers {
@@ -41,20 +41,20 @@ final class ProofShots: XCTestCase {
         }
     }
 
+    /// The panel as it is after a check with Fast. No window is opened.
     func testRenderTheLineInThePanel() async throws {
-        let folder = try folder()
-        let proofs = ProofDesk(readSelection: { nil })
-        _ = try await proofs.prepare("Check my proof", on: [], model: .haiku, isDrawing: true)
-        proofs.follow(Conversation().adding(Exchange(user: "Check my proof", assistant: "Zero is left out.")))
-        let panel = VStack(alignment: .leading, spacing: 8) {
-            Text("Model: \(ClaudeModel.haiku.displayName)")
-            ProofTip(proofs: proofs, model: .haiku)
-            Text("Model: \(ClaudeModel.opus.displayName)")
-            ProofTip(proofs: proofs, model: .opus)
-        }
-        .padding(16).frame(width: PanelView.width, alignment: .leading)
-        .font(Theme.bodyFont).foregroundStyle(Theme.plum).background(Theme.cream)
-        try save(panel, folder.appending(path: "proof-panel.png"))
+        let file = try output().appending(path: "proof-panel.png")
+        let app = try app()
+        app.model = .haiku
+        try await ask(app, "Check my proof")
+        let host = NSHostingView(rootView: PanelView(state: app, onClose: {}, onSizeChange: { _ in }))
+        host.frame = CGRect(x: 0, y: 0, width: PanelView.width, height: 900)
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: file)
+        await app.shutdown()
     }
 
     private func save(_ view: some View, _ file: URL) throws {
