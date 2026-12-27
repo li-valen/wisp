@@ -1,97 +1,11 @@
-import AppKit
 import WispCanvas
 import WispCore
 import XCTest
 @testable import Wisp
 
-/// Whole questions about LaTeX with a scripted Claude. The pasteboard is one of the test's own, never the user's.
 @MainActor
-final class LaTeXQuestionTests: PlanTestCase {
-    private final class Heard: @unchecked Sendable {
-        private let lock = NSLock()
-        private var sentences: [String] = []
-        var all: [String] { lock.withLock { sentences } }
-        func add(_ sentence: String) { lock.withLock { sentences += [sentence] } }
-    }
-
-    private static let before = "what was there before"
-    private static let derivation = """
-    @board math "Sums stay in the kernel"
-    @math "T(u + v) = T(u) + T(v)" "$T$ is linear"
-    Send the sum through.
-    @math "= 0 + 0" "both in $\\ker T$"
-    Both are zero.
-    """
-    private static let copied = #"""
-    \begin{align*}
-      T(u + v) &= T(u) + T(v) && \text{$T$ is linear} \\
-      &= 0 + 0 && \text{both in $\ker T$}
-    \end{align*}
-    """#
+final class LaTeXQuestionTests: LaTeXTestCase {
     private static let fromScreen = ["Here it is.\n@board math \"LaTeX\"\n@math \"\\Hom(V", ",W) \\cong V^* \\otimes W\"", "\nThat is ", "all."]
-
-    private let heard = Heard()
-    private let pasteboard = NSPasteboard.withUniqueName()
-
-    override func setUp() async throws {
-        StubAPI.reset()
-        SilentSynthesizer.onSpeak = { [heard] in heard.add($0) }
-        pasteboard.clearContents()
-        XCTAssertTrue(pasteboard.setString(Self.before, forType: .string))
-    }
-
-    override func tearDown() async throws {
-        SilentSynthesizer.onSpeak = nil
-        StubAPI.reset()
-        pasteboard.releaseGlobally()
-        try await super.tearDown()
-    }
-
-    private var pasted: String? { pasteboard.string(forType: .string) }
-
-    private func settings() throws -> UserDefaults { try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path)) }
-
-    /// `script` is what the microphone hears. Without a screen permission no question can reach Claude.
-    private func app(hearing script: SpokenScript = SpokenScript(), canSee: Bool = true, clipboard: Clipboard? = nil) throws -> AppState {
-        let defaults = try settings()
-        let connector = Connector(
-            setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
-            client: ClaudeClient(session: StubAPI.session()), defaults: defaults
-        )
-        try connector.loadKey()
-        let reader = PermissionReader(screen: { canSee }, microphone: { true }, speech: { true }, accessibility: { true })
-        return AppState(connector: connector, senses: Senses(
-            permissions: Permissions(defaults: defaults, reader: reader), dictation: Dictation(ears: ScriptedEars(script)),
-            speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
-            camera: Camera(find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { CGPoint(x: 700, y: 500) }),
-            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), clipboard: clipboard ?? Clipboard(pasteboard)
-        ), defaults: defaults)
-    }
-
-    /// Puts a board up without asking anything.
-    private func open(_ stream: String, on app: AppState) {
-        _ = app.drawings.begin(question: "", on: TwoDisplays.pictures(), isDrawing: true)
-        _ = app.drawings.words(in: stream) + app.drawings.finish()
-    }
-
-    private func ask(_ app: AppState, _ question: String) async throws {
-        let before = heard.all.count
-        app.ask(question)
-        try await eventually("it was answered", within: 15) {
-            if case let .failed(reason) = app.phase { XCTFail(reason); return true }
-            return app.phase == .idle && heard.all.count > before
-        }
-    }
-
-    /// The text of the newest question.
-    private func asked() throws -> String {
-        let stream = try XCTUnwrap(StubAPI.questions.last?.httpBodyStream)
-        stream.open()
-        defer { stream.close() }
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: stream) as? [String: Any])
-        let last = try XCTUnwrap((body["messages"] as? [[String: Any]])?.last?["content"] as? [[String: Any]])
-        return try XCTUnwrap(last.last?["text"] as? String)
-    }
 
     // MARK: The board
 
@@ -135,8 +49,9 @@ final class LaTeXQuestionTests: PlanTestCase {
     func testThePanelButtonCopiesTheSame() async throws {
         let app = try app()
         open(Self.derivation, on: app)
-        let board = try XCTUnwrap(app.drawings.boards.last?.board)
-        let time = ContinuousClock().measure { XCTAssertEqual(app.copyLaTeX(of: board), LaTeXCopy(isDone: true, words: "Copied.")) }
+        let time = ContinuousClock().measure {
+            XCTAssertEqual(app.copyLaTeX(of: app.drawings.boards.suffix(1)), LaTeXCopy(isDone: true, isWhole: true, words: "Copied."))
+        }
         XCTAssertLessThan(time, .milliseconds(50))
         XCTAssertEqual(pasted, Self.copied)
         XCTAssertEqual(StubAPI.questions.count, 0)
@@ -145,7 +60,7 @@ final class LaTeXQuestionTests: PlanTestCase {
 
     func testABoardWithoutMathSaysSoAndCopiesNothing() async throws {
         let app = try app()
-        open("@board flow \"Login\"\n@node a \"Sign in\" start", on: app)
+        open(Self.flow, on: app)
         try await ask(app, "Copy that as LaTeX")
         open("@board flow \"Maps\"\n@node a \"$\\ker T$\" start", on: app)
         try await ask(app, "Copy this board as LaTeX")

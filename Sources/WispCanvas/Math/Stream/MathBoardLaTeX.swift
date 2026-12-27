@@ -18,6 +18,9 @@ public struct MathBoardLaTeX: Equatable, Sendable {
     /// What `source` cannot show of the lines and labels in it.
     public let losses: [PaperLoss]
 
+    /// `source` as a display of its own, so that it can stand next to others. A lone formula has no signs around it otherwise.
+    public var display: String? { source.map { $0.contains(#"\begin{align*}"#) || $0.contains(#"\begin{tikzcd}"#) ? $0 : #"\[ \#($0) \]"# } }
+
     public init(source: String?, flaws: [Flaw], losses: [PaperLoss] = []) {
         (self.source, self.flaws, self.losses) = (source, flaws, losses)
     }
@@ -91,7 +94,7 @@ private struct LinesLaTeX {
 }
 
 private extension [PaperLoss] {
-    static func each(of all: [PaperLoss]) -> [PaperLoss] { PaperLoss.allCases.filter(all.contains) }
+    static func each(of all: [PaperLoss]) -> [PaperLoss] { PaperLoss.allCases.filter { all.contains($0) } }
 }
 
 /// A diagram as a `tikzcd` block. It says what the board shows, with the places of labels and loops that its layout chose.
@@ -138,7 +141,7 @@ private struct DiagramLaTeX {
             #"% Needs \usepackage{tikz-cd}"#, #"\begin{tikzcd}"# + (hasMatrix ? #"[ampersand replacement=\&]"# : ""),
             grid.joined(separator: " \\\\\n"), #"\end{tikzcd}"#,
         ]
-        let losses = (board.objects.map(\.latex) + links.map(\.map.latex)).flatMap(PaperLaTeX.losses)
+        let losses = (board.objects.map(\.latex) + links.map(\.map.latex)).flatMap { PaperLaTeX.losses(in: $0) }
         return MathBoardLaTeX(source: lines.joined(separator: "\n"), flaws: [], losses: .each(of: losses))
     }
 
