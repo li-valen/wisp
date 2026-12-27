@@ -59,10 +59,11 @@ struct DiagramRouter {
     /// `bend` and `shift` are to the left of the arrow that runs from the earlier object to the later one.
     private func route(_ link: DiagramLink, bend: CGFloat, shift: CGFloat) -> DiagramRoute {
         let (start, end) = (middles[link.from], middles[link.to])
+        let left = (end - start).unit.turnedLeft
         let (bend, shift) = (bend * link.way, shift * link.way)
-        let length = (end - start).norm
-        let rise = bend * max(DiagramMetrics.bendRise, length * DiagramMetrics.bendRisePart)
-        let aside = (end - start).unit.turnedLeft * (shift + DiagramMetrics.bendShift * max(-2, min(2, bend)))
+        let foot = foot(of: link, shift: shift, left: left)
+        let rise = bend * max(DiagramMetrics.bendRise, (end - start).norm * DiagramMetrics.bendRisePart) + shift - foot
+        let aside = left * (foot + DiagramMetrics.bendShift * max(-2, min(2, bend)))
         let whole = DiagramRoute(from: start + aside, to: end + aside, rise: rise)
         let (first, last) = (Self.exit(of: whole, from: boxes[link.from]), Self.exit(of: whole.reversed, from: boxes[link.to]))
         guard whole.length - last - first > 1 else { return whole.trimmed(from: whole.length * 0.3, to: whole.length * 0.7) }
@@ -110,6 +111,15 @@ struct DiagramRouter {
             max(DiagramMetrics.laneGap, room(for: left, onTheLeft: false) + room(for: right, onTheLeft: true))
         }
         return gaps.reduce(0, +) / 2 - gaps.prefix(link.lane).reduce(0, +)
+    }
+
+    /// How far beside the middle of its objects a lane starts and ends. A lane that would pass far outside of them bows out
+    /// instead, and comes back to the object.
+    private func foot(of link: DiagramLink, shift: CGFloat, left: CGPoint) -> CGFloat {
+        let reach = [link.from, link.to].map { abs(left.x) * boxes[$0].width / 2 + abs(left.y) * boxes[$0].height / 2 }.min() ?? 0
+        guard abs(shift) > reach + 1.4 * DiagramMetrics.objectRoom else { return shift }
+        let place = abs(CGFloat(link.lane) - CGFloat(link.lanes - 1) / 2) * DiagramMetrics.laneGap
+        return max(-max(reach, place), min(max(reach, place), shift))
     }
 
     // MARK: Loops and connecting maps

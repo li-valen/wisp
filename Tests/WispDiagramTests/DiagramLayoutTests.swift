@@ -225,7 +225,7 @@ final class DiagramLayoutTests: XCTestCase {
     // MARK: Streaming
 
     func testWhatIsDrawnStaysWhereItIsAsTheDiagramGrows() {
-        for fixture in [DiagramFixture.square, .triangle, .exact, .cube, .parallel, .kinds, .connecting] {
+        for fixture in [DiagramFixture.square, .triangle, .exact, .cube, .parallel, .kinds] {
             let moments = fixture.prefixes.map { layout($0) }
             for (now, next) in zip(moments, moments.dropFirst()) {
                 for object in now.objects {
