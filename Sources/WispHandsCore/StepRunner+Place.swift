@@ -54,10 +54,11 @@ extension StepRunner {
         let isOurs = hasChanged && parts.person.sinceSwitch() > age + HandsTiming.before
         let isElsewhere = front.map { !$0.isSame(as: view) } ?? false
         if hasChanged, isElsewhere, !isOurs || isWait { needsLook = true }
-        let hasVisited = await parts.listing.hasVisited(since: begun.at)
         if let front, isOurs, isElsewhere {
             await parts.listing.work(in: front.withoutWindow)
-        } else if isOurs || !hasVisited || parts.person.sinceInput() >= age {
+        } else if isOurs || parts.person.sinceInput() >= age {
+            await parts.listing.work(in: view.withoutWindow)
+        } else if await !parts.listing.hasVisited(since: begun.at) {
             await parts.listing.work(in: view.withoutWindow)
         }
         if isOurs { await giveBack(begun, now: front) }
