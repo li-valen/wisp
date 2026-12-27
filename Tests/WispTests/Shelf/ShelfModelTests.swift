@@ -139,7 +139,7 @@ final class ShelfModelTests: ShelfTestCase {
 
     // MARK: Pictures
 
-    func testPicturesOutliveTheWindowAndOnlyAFewAreDrawnAtOnce() async throws {
+    func testPicturesOutliveTheWindowAndEverySheetGetsItsTurn() async throws {
         let (app, model) = try await model()
         let first = await model.pictures.picture(of: app.shelf.entries[0])
         XCTAssertNotNil(first)
