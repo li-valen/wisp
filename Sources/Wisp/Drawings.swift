@@ -33,6 +33,8 @@ final class Drawings: ObservableObject {
     var onMark: ((CGPoint) -> Void)?
     /// Wisp's own panel while it is open, which a board should not cover.
     var panelFrame: () -> CGRect? = { nil }
+    /// When marks last left a screen, whatever took them away.
+    var marksWentAt: ContinuousClock.Instant?
     /// The parts of screens that Claude can name in the reply that is arriving, by number. None as long as it only gets whole screens.
     var parts: () -> [Int: PartOrigin] = { [:] }
     /// Whether that panel takes the typing. Then Escape is meant for it and closes no board.

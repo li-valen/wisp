@@ -51,6 +51,7 @@ extension Drawings {
     func removeMarks() {
         handover.takeAway()
         guard screens.hasMarks else { return }
+        marksWentAt = .now
         screens = screens.map { $0.cleared() }
         dropTextures()
     }
@@ -64,6 +65,9 @@ extension Drawings {
     /// Whether there are marks that stay until the person did something with them.
     var hasLastingMarks: Bool { hasLastingMarks(on: screens) }
     func hasLastingMarks(on screens: [DrawnScreen]) -> Bool { answer.marksStay && screens.hasMarks }
+
+    /// Whether there is a mark, or was one until a moment ago. Asking takes them away, and what was asked is only known some seconds later.
+    var hadMarks: Bool { screens.hasMarks || marksWentAt.map { $0.duration(to: .now) < Layout.askingTime } ?? false }
 
     // MARK: - What moves away from under them
 
