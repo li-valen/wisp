@@ -9,14 +9,16 @@ import XCTest
 @MainActor
 final class PanelStateTests: XCTestCase {
     private var defaults = UserDefaults.standard
-    private let suite = "PanelStateTests"
+    /// A path as the name keeps the settings out of the user's preferences.
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "PanelStateTests-\(UUID().uuidString)")
 
     override func setUp() async throws {
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defaults = try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path))
         defaults.set(true, forKey: "hasTakenPicture")
     }
 
-    override func tearDown() async throws { defaults.removePersistentDomain(forName: suite) }
+    override func tearDown() async throws { try FileManager.default.removeItem(at: folder) }
 
     private func permissions(_ granted: Set<Permissions.Kind>) -> Permissions {
         Permissions(defaults: defaults, reader: PermissionReader(
