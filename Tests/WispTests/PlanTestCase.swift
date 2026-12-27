@@ -67,6 +67,9 @@ class PlanTestCase: XCTestCase {
     /// The content of every question that reached a process: text, or a description of an image.
     func questions() throws -> [[Any]] { try log().compactMap { $0.entry["turn"] as? [Any] } }
 
+    /// Every question, with the process that got it.
+    func turns() throws -> [Launch] { try log().filter { $0.entry["turn"] != nil } }
+
     /// When each question had arrived in full, in seconds since 1970, and how long its line was.
     func arrivals() throws -> [Arrival] {
         try log().compactMap { launch in

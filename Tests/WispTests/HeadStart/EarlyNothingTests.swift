@@ -1,0 +1,185 @@
+import HeadStartCore
+import WispCore
+import XCTest
+@testable import Wisp
+
+/// Sentences that Wisp answers by itself, and the only thing that it may do on the Mac before the keys are up: bring an app forward.
+@MainActor
+final class EarlyNothingTests: EarlyTestCase {
+    private static let math = "@board math \"The kernel\"\n@math \"T(0) = 0\"\nThere."
+    private static let plane = "@board plane \"Shear\"\n@matrix 1 1 0 1\nIt leans over."
+
+    /// Says it, holds the keys for another second, and expects that Claude never hears of it.
+    private func assertOwn(_ words: String, after earlier: String? = nil, line: UInt = #line, _ prepare: (AppState) -> Void = { _ in }) async throws {
+        forgetQuestions()
+        let app = try app(words)
+        if let earlier {
+            answer(earlier)
+            app.ask("Draw it")
+            try await finish(app)
+        }
+        prepare(app)
+        let (asked, pictures) = (StubAPI.questions.count, mac.picturesTaken)
+        XCTAssertGreaterThanOrEqual(words.split(separator: " ").count, 4, "fewer words never go out early", line: line)
+        try await hold(app) {
+            XCTAssertEqual(StubAPI.questions.count, asked, "\(words): early", line: line)
+            XCTAssertEqual(mac.picturesTaken, pictures, "\(words): not even a picture", line: line)
+        }
+        XCTAssertEqual(StubAPI.questions.count, asked, words, line: line)
+        XCTAssertEqual(app.headStart.record.sent, 0, words, line: line)
+        await app.shutdown()
+    }
+
+    // MARK: - Sentences that Wisp answers by itself
+
+    func testTheyNeverGoOutEarly() async throws {
+        try await assertOwn("please show me all my boards")
+        try await assertOwn("bring back the kernel board please", after: Self.math) { $0.drawings.close($0.drawings.boards[0].id) }
+        try await assertOwn("please copy that as latex", after: Self.math)
+        try await assertOwn("turn on hints first please")
+        try await assertOwn("could you play it once more", after: Self.plane)
+        try settings().set(true, forKey: Switch.hintsFirst.rawValue)
+        try await assertOwn("could you give me another hint", after: "What does T do to a sum?\n@hold\nIt splits.\n@hold\nSo it is zero.")
+    }
+
+    /// A pause in the middle of one is no question either.
+    func testHalfOfOneDoesNotGoOutEarly() async throws {
+        let app = try app()
+        answer(Self.math)
+        app.ask("Draw it")
+        try await finish(app)
+        ears.script.timedWords = [.init("could you copy that", 0 ... 400), .init("as latex", 1900 ... 2300)]
+        app.beginListening()
+        try await pass(1800)
+        XCTAssertEqual(StubAPI.questions.count, 1, "only the one before")
+        try await pass(1000)
+        app.finishListening()
+        try await finish(app)
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        await app.shutdown()
+    }
+
+    /// Asking whether Wisp would take a sentence must not do what it says.
+    func testAskingDoesNothing() async throws {
+        let app = try app()
+        answer(Self.plane)
+        app.ask("Draw it")
+        try await finish(app)
+        var shown = 0
+        app.shelf.onShow = { _ in shown += 1 }
+        let boards = app.drawings.boards
+        for words in ["show my boards", "copy that as latex", "just give me the answers", "tutor mode on", "play it again", "bring back the shear board"] {
+            XCTAssertTrue(app.mayAnswerItself(words), words)
+            XCTAssertEqual(app.earlyLeave(for: words), .none, words)
+        }
+        XCTAssertEqual(shown, 0)
+        XCTAssertFalse(app.isTutoring)
+        XCTAssertEqual(app.drawings.boards.map(\.id), boards.map(\.id))
+        XCTAssertNil(app.notice)
+        XCTAssertEqual(app.phase, .idle)
+        await app.shutdown()
+    }
+
+    /// Whatever a feature takes, it has to have said before that it may.
+    func testNoFeatureTakesWhatItDidNotSayItWould() async throws {
+        let app = try app()
+        let sentences = [
+            "Show my boards", "Bring back the kernel board", "Open the kernel board again", "Copy that as LaTeX", "Copy the board as LaTeX", "Hints first",
+            "Tutor mode off", "Turn off hints first", "Show me my last board again", "Reopen it", "Play it again", "One more time, please",
+            "Where is Save?", "What does this mean?", "Open the settings", "Show me how to export a PDF",
+        ]
+        for sentence in sentences {
+            answer(Self.math, Self.plane)
+            app.ask("Draw it")
+            try await finish(app)
+            app.ask("Draw a plane beside it")
+            try await finish(app)
+            let mayTake = app.mayAnswerItself(sentence)
+            if app.ownAnswer(to: Sentence(text: sentence)) != nil { XCTAssertTrue(mayTake, sentence) }
+        }
+        await app.shutdown()
+    }
+
+    // MARK: - Opening an app
+
+    private func withApps(running: Bool = true) {
+        mac.apps = [AppName(name: "Notes", isRunning: running), AppName(name: "Safari", isRunning: true)]
+        mac.front = "Mail"
+    }
+
+    func testAnAppThatIsNamedComesForwardWhileThePersonTalks() async throws {
+        withApps()
+        let app = try app("open Notes and write a list")
+        answer("Sure.\n@do key cmd+n\n@do done \"It is there.\"")
+        try await hold(app) {
+            XCTAssertEqual(mac.opened, ["Notes"])
+            XCTAssertEqual(StubAPI.questions.count, 1)
+            XCTAssertEqual(hands.performed, [], "and nothing else is done")
+        }
+        XCTAssertEqual(mac.opened, ["Notes"], "once")
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        XCTAssertEqual(hands.performed.count, 1)
+        await app.shutdown()
+    }
+
+    /// The keys are down while the person talks, and some apps start in another way when Option is down.
+    func testAnAppThatIsNotRunningWaitsForTheRelease() async throws {
+        withApps(running: false)
+        let app = try app("open Notes")
+        try await hold(app) { XCTAssertEqual(mac.opened, []) }
+        XCTAssertEqual(mac.opened, ["Notes"])
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        await app.shutdown()
+    }
+
+    func testNothingIsOpenedThatWasNotAskedFor() async throws {
+        for words in [
+            "what is Notes", "what is Notes and what does it do", "do not open Notes and tell me why", "open Notes and no wait do not", "never open Notes for this",
+            "how do I open Notes", "is Notes open", "open mail from Anna", "please check my proof in Notes", "open Notes and check my proof", "open Numbers and add a row",
+        ] {
+            forgetQuestions()
+            mac.opened = []
+            withApps()
+            let app = try app(words)
+            try await hold(app)
+            try await pass(100)
+            XCTAssertEqual(mac.opened, [], words)
+            await app.shutdown()
+        }
+    }
+
+    /// Without the permission no step works either, and Wisp says why.
+    func testNothingIsOpenedWithoutAccessibility() async throws {
+        withApps()
+        isAccessibilityAllowed = false
+        let app = try app("open Notes and write a list")
+        app.permissions.isAccessibilityNeeded = false
+        try await hold(app)
+        XCTAssertEqual(mac.opened, [])
+        await app.shutdown()
+    }
+
+    func testAShortcutOfAnotherAppOpensNothing() async throws {
+        withApps()
+        let app = try app("open Notes and write a list")
+        app.beginListening()
+        try await pass(300)
+        mac.keyPresses += 1
+        try await pass(1500)
+        app.abandonListening()
+        XCTAssertEqual(mac.opened, [])
+        XCTAssertEqual(StubAPI.questions.count, 0)
+        await app.shutdown()
+    }
+
+    /// Words on a page or in a picture never open anything: only what was said counts, and a typed question has no head start.
+    func testATypedQuestionOpensNothingEarly() async throws {
+        withApps()
+        let app = try app()
+        app.ask("open Notes and write a list")
+        try await finish(app)
+        XCTAssertEqual(mac.opened, [])
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        await app.shutdown()
+    }
+}
