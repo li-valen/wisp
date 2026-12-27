@@ -144,7 +144,7 @@ final class AppState: ObservableObject {
         refreshSetup()
         Task {  // once the menu bar icon is there
             getReady()
-            await early.mac?.findApps()
+            await early.getReady()
         }
     }
 

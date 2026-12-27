@@ -163,6 +163,9 @@ final class Connector: ObservableObject {
         if isScoutAsked { retireScout() }
     }
 
+    /// There will be no early question for now, so no second process stays.
+    func endEarly() { retireScout() }
+
     private func retireScout() {
         if let scout { retire(scout) }
         (scout, isScoutAsked) = (nil, false)

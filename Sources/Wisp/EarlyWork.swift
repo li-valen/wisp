@@ -38,6 +38,12 @@ final class EarlyWork: HeadStartWork {
         return connector.takesEarlyQuestions
     }
 
+    /// Does at launch what would take a moment the first time.
+    func getReady() async {
+        _ = mac?.mark()
+        await mac?.findApps()
+    }
+
     /// None if Wisp may not use other apps. What was installed since is there the next time.
     var apps: [AppName] {
         guard let mac, state?.permissions.accessibility == true else { return [] }
