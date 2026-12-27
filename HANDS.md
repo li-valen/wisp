@@ -269,7 +269,7 @@ If more than one fits, the order is pays, deletes, sends, submits. Words in the 
 
 ## 6. Stopping
 
-Esc twice within a second, the talk shortcut (at the press, and not only once it is a question), Stop in the panel, or the mouse: any button, any scroll, or three moves within 0.25 s that cover 20
+Esc twice within a second, the talk shortcut (at the press, and not only once it is a question), Stop in the panel, or the mouse: any button, any scroll, or, while Wisp holds a button itself, three moves within 0.25 s that cover 20
 points. A move is what the mouse itself reports, not where the pointer is, so Wisp's own drags and scrolls neither look like the user nor
 hide them. `InputGate.stop` returns with everything let go and nothing more possible, from any thread; a drag goes back to where
 it began. One gate per task.

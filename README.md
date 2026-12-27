@@ -117,7 +117,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   loading, and clicks a thing where it is now, also if it has moved. For that time, and never for a mere question, macOS shows that your screen is being
   shared. Nobody else sees it. Turn off "Watch the screen during tasks" in the panel if you don't want this: Wisp then does the same with single pictures. If you
   end the sharing in the menu bar instead, Wisp stops what it is doing.
-- **Stop it:** press Esc twice, move or click the mouse, scroll, or press your shortcut. Wisp lets go of every key and button at once.
+- **Stop it:** press Esc twice, click, scroll, or press your shortcut. Moving the mouse stops it only while it drags something. Wisp lets go of every key and button at once.
   It works with your mouse and keyboard, so keep your hands off them until it is done. Between two steps the mouse stops only what is still to come, so you may reach for it
   once you see that it worked. Wisp then shows if something was already sent, deleted, paid or handed in. Your next question tells Claude how far it got, so "go on" works.
 - **Risky steps:** Wisp asks before it sends, pays, deletes for good or hands in your personal details, and does everything else without
