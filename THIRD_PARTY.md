@@ -90,14 +90,14 @@ apps' controls are adapted from it, reduced and changed:
 | `WispHands/MacDesktop.swift` | `FreefallClient/LiveSupport.swift` (open menus), `SecureFieldMask.swift` (focus in a page), `Executor.swift` (what is behind its own overlay) |
 | `WispHands/WebTree.swift` | `FreefallClient/SecureFieldMask.swift` (Chromium browsers, waking the tree) |
 | `WispHandsCore/InputPlanner.swift` | `FreefallCore/EventPlan.swift` (pieces of text, parts and pauses of a drag) |
+| `Wisp/Microphones.swift` | `FreefallClient/Companion.swift` (list of the inputs), `FreefallCore/Companion.swift` (kept by its lasting id, macOS's own while it is away) |
+| `Wisp/SoundSource.swift`, `MicrophoneFeed.swift` | `FreefallClient/Audio.swift` (the device is set before its format is read, and tapped in the format of the hardware) |
 | `WispHandsCore/OpenRequest.swift` | `FreefallCore/OpenTarget.swift` (which addresses and folders open) |
 | `WispHands/EventPoster.swift` | `FreefallClient/EventPoster.swift` (events with a tag and their own source) |
 | `WispHands/KeyboardLayout.swift` | `FreefallClient/KeyboardLayout.swift` (which key types a character) |
 | `WispHands/StopWatcher.swift` | `FreefallClient/InputTap.swift` (starting and keeping the tap) |
 | `WispHands/AppFinder.swift` | `FreefallClient/ApplicationNames.swift` (which names count) |
 | `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
-| `Wisp/Microphones.swift` | `FreefallClient/Companion.swift` (list of the inputs), `FreefallCore/Companion.swift` (kept by its lasting id, macOS's own while it is away) |
-| `Wisp/SoundSource.swift`, `MicrophoneFeed.swift` | `FreefallClient/Audio.swift` (the device is set before its format is read, and tapped in the format of the hardware) |
 
 The head start follows its approach, written anew in Swift:
 
