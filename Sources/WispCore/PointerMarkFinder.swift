@@ -17,9 +17,11 @@ public struct PointerMarkFinder: Sendable {
     public init() {}
 
     /// All marks in a whole path, as they count for one question.
-    public static func marks(in path: PointerPath) -> [PointerMark] {
+    public static func marks(in path: PointerPath) -> [PointerMark] { marks(in: path.samples) }
+
+    static func marks(in samples: [PointerSample]) -> [PointerMark] {
         var finder = PointerMarkFinder()
-        let found = path.samples.compactMap { finder.feed($0) }
+        let found = samples.compactMap { finder.feed($0) }
         return (found + [finder.finish()].compactMap { $0 }).reduce([]) { $0.adding($1) }
     }
 
