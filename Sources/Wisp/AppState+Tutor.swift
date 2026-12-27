@@ -58,9 +58,9 @@ extension AppState {
 
     // MARK: - Holding back
 
-    /// The last words that are for now, once all that is for now is here. What is held back goes on arriving.
-    func lastWords(readingOn pieces: AsyncThrowingStream<String, Error>) -> String {
-        drawings.words(in: tutor.finish(readingOn: pieces) { [weak self] in self?.heldBackFailed($0) }) + drawings.finish()
+    /// The end of what is for now, once all of that is here. What is held back goes on arriving.
+    func restForNow(readingOn pieces: AsyncThrowingStream<String, Error>) -> String {
+        tutor.finish(readingOn: pieces) { [weak self] in self?.heldBackFailed($0) }
     }
 
     /// What was held back did not arrive whole. The ladder then ends with the last whole rung, and Claude is asked again when the
@@ -127,7 +127,7 @@ extension AppState {
     private func askForMore(_ wish: String) async throws {
         if !speaker.isSpeaking { phase = .thinking }
         do {
-            try await respond(to: wish, on: try await captureScreens())
+            try await respond(to: wish, on: try await captureScreens(), isForMore: true)
         } catch {
             try await waitForSpeechToEnd()
             throw error

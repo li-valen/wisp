@@ -1,6 +1,7 @@
 import Combine
 import CoreGraphics
 import WispCore
+import WispHandsCore
 
 /// Holds back the later rungs of an answer until the person asks for them.
 ///
@@ -65,7 +66,7 @@ final class Tutor: ObservableObject {
     /// A question is on its way, and nothing of its answer is here.
     private var isUnanswered = false
     /// The answer was refused, and somebody may be waiting for more of it.
-    private var isTakenBack = false
+    private(set) var isTakenBack = false
     private var asked = Subject()
     private var subject = Subject()
     private var pressedAt: ContinuousClock.Instant?
@@ -218,12 +219,12 @@ final class Tutor: ObservableObject {
     }
 
     /// Goes on to the next rung as soon as all of it is here. From then on it counts as heard, so tell it at once.
-    /// Returns nil when there is no other.
+    /// Returns nil when there is no other. A hint is something to say: what it would do on the Mac is left out for good.
     func next() async throws -> String? {
         while let ladder {
             if let (rest, rung) = ladder.next() {
                 self.ladder = rest.hasUnheard ? rest : nil
-                untold = rung.split(whereSeparator: \.isNewline).map(String.init)
+                untold = HandsSplitter.words(in: rung).split(whereSeparator: \.isNewline).map(String.init)
                 (subject.toldAt, subject.window) = (now(), window())
                 return rung
             }

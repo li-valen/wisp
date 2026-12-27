@@ -1,10 +1,14 @@
 import WispCore
+import WispHandsCore
 
 /// An answer from Claude, from the question that goes out to the last word.
 extension AppState {
-    /// - Parameter pointedAt: The open board that the pointer was on.
+    /// - Parameters:
+    ///   - pointedAt: The open board that the pointer was on.
+    ///   - isForMore: It asks for more of the last answer, which is something to say and never something to do.
     func respond(
-        to question: String, on screens: [CapturedScreen], marked: Traced = .nothing, pointingAt pointedAt: OpenBoard? = nil
+        to question: String, on screens: [CapturedScreen], marked: Traced = .nothing, pointingAt pointedAt: OpenBoard? = nil,
+        isForMore: Bool = false
     ) async throws {
         // From here on only these screens count: one of them is sharper when a proof is checked, and marks are measured in its pixels.
         let (check, screens) = try await proofs.prepare(
@@ -14,35 +18,55 @@ extension AppState {
         hasMemory = true
         shelf.endUndoDeleting()
         speaker.expectAnswer(to: question)
-        let places = screens.map(\.withoutPicture)  // this stays until the next question, and the pictures must not
-        drawings.onPoint = { [weak self] in self?.point(at: $0, on: places) }
-        drawings.onMark = { [weak self] in self?.onPoint?($0) }
+        aimDrawings(at: screens)
         let isHinting = wantsHints(for: question, check: check)
         let board = drawings.begin(
             question: question, on: screens, isDrawing: isDrawing, circled: marked.boards.map(\.id), marksStay: check != nil,
             isGrowing: isHinting, isReading: LaTeXNote.text(for: question) != nil
         )
         tutor.begin(isOn: isHinting, for: question)
-        let pieces = try await connector.ask(ScreenQuestion(
-            prompt: prompt(for: question, board: board, marked: marked, check: check, on: screens),
-            images: screens.map(\.image) + marked.closeUps, history: conversation.exchanges, model: model, system: system
-        ))
-        mark(.asked)
-        let reply = PointTagParser.parse(try await speak(pieces, answering: question))
+        (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: marked.closeUps, model: model, system: system))
+        // Talks, draws and acts while the answer arrives, see AppState+Hands.swift.
+        let end = try await hands.run(
+            prompt(for: question, board: board, marked: marked, check: check, on: screens), on: screens,
+            asksBeforeRisky: asksBeforeRisky, canAct: !isForMore && mayAct(on: question, check: check)
+        )
+        try Task.checkCancellation()
+        if case let .stopped(reason) = end, reason != .declined { return stopped(by: reason) }
+        if let words = lastWords(for: end) { play(words + "\n") }
+        try await complete(question, on: screens)
+    }
+
+    /// Where the answer points and marks from now on.
+    func aimDrawings(at screens: [CapturedScreen]) {
+        let places = screens.map(\.withoutPicture)  // this stays until the next question, and the pictures must not
+        drawings.onPoint = { [weak self] in self?.point(at: $0, on: places) }
+        drawings.onMark = { [weak self] in self?.onPoint?($0) }
+    }
+
+    /// All of the answer is here, and every step is done. Remembers it and waits until the voice is done, too.
+    private func complete(_ question: String, on screens: [CapturedScreen]) async throws {
+        let hasActed = isActing
+        isActing = false
+        take(drawings.finish())
+        replyEnded()  // "done" and what Wisp says itself come after the last reply
+        connector.answerEnded()
+        let reply = answering
+        let (words, target) = (reply?.words ?? "", reply?.target)
         let hasDrawn = drawings.hasDrawn || drawings.hasPointed
-        let silent = hasDrawn ? Drawings.wordsForSilence : reply.target?.label ?? ""
-        let answer = reply.spoken.isEmpty ? silent : hasDrawn ? AnswerSplitter.joined(reply.spoken) : reply.spoken
+        let silent = hasActed ? Self.wordsForSteps : hasDrawn ? Drawings.wordsForSilence : target?.label ?? ""
+        let answer = words.isEmpty ? silent : hasDrawn || hasActed ? AnswerSplitter.joined(words) : words
         guard !answer.isEmpty else { throw ClaudeError.emptyReply }
-        if reply.spoken.isEmpty { say(answer) }
+        if words.isEmpty { say(answer) }
         if let words = copyAnswer(to: question) { note(words) }  // not remembered, or Claude would learn to say it
 
-        draft = nil
+        (draft, answering) = (nil, nil)
         remember(Exchange(user: question, assistant: answer))
-        if let target = reply.target, !drawings.hasPointed { point(at: target, on: screens) }
+        if let target, !drawings.hasPointed, !hasActed { point(at: target, on: screens) }
         try await waitForSpeechToEnd()
         phase = .idle
         drawings.voiceEnded()
-        guard reply.target != nil || drawings.hasPointed else { return }
+        guard target != nil || drawings.hasPointed || hasActed else { return }
         try await pause(for: Timing.pointLinger)
         overlay?.returnHome()
     }
@@ -52,29 +76,6 @@ extension AppState {
         guard marked.boards.isEmpty else { return true }
         guard !marked.isOnScreen, !drawings.boards.isEmpty else { return false }
         return ProofWords.meansBoard(question, isPointingAtOne: pointedAt != nil)
-    }
-
-    /// Draws each draw line and speaks each sentence as soon as it is complete. Returns all the words, an old point tag included.
-    private func speak(_ pieces: AsyncThrowingStream<String, Error>, answering question: String) async throws -> String {
-        var reply = ReplyDraft(question: question)
-        var isFirst = true
-        for try await delta in pieces {
-            try Task.checkCancellation()
-            if isFirst { mark(.firstText) }
-            isFirst = false
-            typed.answered()
-            let (next, sentences) = reply.appending(drawings.words(in: tutor.words(in: delta)))
-            reply = next
-            draft = next
-            if drawings.hasDrawn || drawings.hasPointed { trail.fade() }
-            sentences.forEach(say)
-            if tutor.isHolding { break }  // the tutor reads on
-        }
-        // A cancelled AsyncThrowingStream ends quietly, so a cut-off reply would look complete without this check.
-        try Task.checkCancellation()
-        let (whole, sentences) = reply.appending(lastWords(readingOn: pieces))
-        (sentences + whole.finish()).forEach(say)
-        return whole.text
     }
 
     /// Speaks this after everything that waits already.
@@ -92,7 +93,8 @@ extension AppState {
 
     private func remember(_ exchange: Exchange) {
         lastReply = exchange.assistant
-        conversation = conversation.adding(exchange)
+        // What is held back of it may have been refused just now, and then none of it is sent again.
+        if !tutor.isTakenBack { conversation = conversation.adding(exchange) }
         shelf.answerEnded()
         proofs.answered(exchange.assistant)
     }
@@ -101,7 +103,7 @@ extension AppState {
     /// told gets the rest of its lines on the board at once, so that there is no hole in it.
     func keepInterruptedReply() {
         if let heard = draft?.interrupted { remember(heard) }
-        draft = nil
+        (draft, answering) = (nil, nil)
         _ = drawings.words(in: tutor.stopped())
     }
 

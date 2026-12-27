@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import WispCore
+import WispHandsCore
 
 /// Owns the conversation: hears the question, asks Claude about the screen, speaks the answer and points.
 ///
@@ -15,6 +16,10 @@ final class AppState: ObservableObject {
     /// Whether Claude was asked anything since the last `clearHistory()`. A question that was stopped before its first word
     /// leaves no answer, but Claude Code still remembers it with its pictures.
     @Published var hasMemory = false
+    /// Whether the answer under way has begun to use the Mac. Then Wisp's own windows stand back.
+    @Published var isActing = false {
+        didSet { if isActing != oldValue { drawings.isActing = isActing } }
+    }
     @Published var model: ClaudeModel {
         didSet { defaults.set(model.rawValue, forKey: Self.modelDefaultsKey) }
     }
@@ -39,6 +44,10 @@ final class AppState: ObservableObject {
     let tutor: Tutor
     let shelf: BoardShelf
     let clipboard: Clipboard
+    /// What clicks, types and opens things.
+    let hands: Hands
+    /// Asks the person before a risky step.
+    let confirmRisk: @MainActor (RiskQuestion) async -> Bool
     /// The question field of the panel.
     let typed = TypedQuestion()
     /// What is circled while the keys are held.
@@ -50,6 +59,8 @@ final class AppState: ObservableObject {
     var onDoublePress: (() -> Void)?
     /// Called when the shortcut has been down for long enough to be a question.
     var onHold: (() -> Void)?
+    /// Called before Wisp first clicks or types for an answer. Whatever of Wisp's has the keyboard has to be gone then.
+    var onAct: (() -> Void)?
     /// Called at each step of a question, for the speed bench.
     var onMilestone: ((Milestone) -> Void)?
     /// Setup is only watched while the panel shows it.
@@ -73,8 +84,9 @@ final class AppState: ObservableObject {
     private(set) var overlay: Overlay?
     private var drawingWindows: DrawingWindows?
     var conversation = Conversation()
-    /// The answer that is arriving now.
+    /// The answer that is arriving now, and what has to stay the same until it is over.
     var draft: ReplyDraft?
+    var answering: Answering?
     private let cues: any CuePlaying
     private var press: Press?
     private var isShutDown = false
@@ -89,6 +101,7 @@ final class AppState: ObservableObject {
         (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
         (proofs, tutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard) = (senses.shelf, senses.clipboard)
+        (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera), senses.confirmRisk)
         self.connector = connector
         self.defaults = defaults
         connection = connector.state
@@ -99,6 +112,7 @@ final class AppState: ObservableObject {
         shortcuts.$shortcut.map(\.name).assign(to: &$shortcutName)
         dictation.onText = { [weak self] in self?.hear($0) }
         speaker.onFirstSound = { [weak self] in self?.mark(.firstSound) }
+        hands.connect(to: self)
         connectShelf()
     }
 
@@ -175,6 +189,7 @@ final class AppState: ObservableObject {
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
         phase = .thinking
+        hands.lookAhead()
         run { [self] in try await respond(to: question, on: try await captureScreens(), pointingAt: pointedAt) }
     }
 
@@ -200,8 +215,10 @@ final class AppState: ObservableObject {
     /// Opens the microphone at once, so that no word is lost. What Wisp says or shows only pauses or stays, because until the keys have
     /// been down for a moment this may be a shortcut for another app, or the first of two taps. That includes a question that was asked
     /// just now and is still being turned into text, and the reason why one failed. The marks of a proof check stay until the keys go up.
+    /// Only what Wisp does on the Mac ends at once, whatever the keys turn out to be for.
     func beginListening() {
         guard !isShutDown else { return }
+        if isActing { cancel() }
         let isAnswering = phase == .thinking || phase == .speaking
         if isAnswering { speaker.pause() }
         refreshSetup()
@@ -216,6 +233,7 @@ final class AppState: ObservableObject {
         guard problem == nil else { return }
         trail.begin()
         connector.warm(model: model, system: system)
+        hands.getReady()
         cues.play(.listen)
         if !isAnswering { phase = .listening }
     }
@@ -254,6 +272,7 @@ final class AppState: ObservableObject {
         phase = .thinking
         let traced = Traced(marks, on: drawings.boards)
         let pointedAt = traced.boards.last ?? drawings.boardAtPointer  // now, like the pictures
+        hands.lookAhead()
         run { [self] in
             // The pictures are taken now, not when the words are ready: by then the user may be somewhere else. They
             // are dropped if there turns out to be no question.
@@ -320,6 +339,7 @@ final class AppState: ObservableObject {
             tutor.withdraw()
         }
         keepInterruptedReply()
+        if error as? AccessError == .notAllowed { permissions.isWantedForSteps = true }
         let isSetupGap = error as? ScreenCaptureError == .permissionNeeded || connection.missing != nil
         fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil))
     }
@@ -345,8 +365,9 @@ final class AppState: ObservableObject {
     }
 
     private func stopReply(keepsLastingMarks: Bool = false) {
-        replyTask?.cancel()
+        replyTask?.cancel()  // which lets go of every key and button before it returns
         replyTask = nil
+        isActing = false
         if notice != nil { notice = nil }
         keepInterruptedReply()
         speaker.stop()
@@ -365,6 +386,7 @@ final class AppState: ObservableObject {
 
     private func fail(_ problem: Problem) {
         speaker.stop()
+        isActing = false
         drawings.stop()
         overlay?.returnHome()
         shownProblem = problem

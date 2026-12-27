@@ -13,6 +13,9 @@ final class StubAPI: URLProtocol {
     /// The answer to every question, in the pieces it is streamed in, and the seconds before each piece.
     nonisolated(unsafe) static var answer = standard
     nonisolated(unsafe) static var pace: TimeInterval = 0
+    /// Different answers, one for each question, before `answer` is given to all that follow.
+    nonisolated(unsafe) private static var script: [[String]] = []
+    static func script(_ answers: [[String]]) { lock.withLock { script = answers } }
     /// Why the answer ends. Nil for a connection that is lost.
     nonisolated(unsafe) static var stop: String? = "end_turn"
     private static let standard = ["From the API."]
@@ -22,7 +25,7 @@ final class StubAPI: URLProtocol {
     static var questions: [URLRequest] { requests.filter { $0.httpMethod == "POST" } }
 
     static func reset() {
-        lock.withLock { seen = [] }
+        lock.withLock { (seen, script) = ([], []) }
         redirect = nil
         (answer, pace, stop) = (standard, 0, "end_turn")
     }
@@ -44,7 +47,10 @@ final class StubAPI: URLProtocol {
         else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         let end = Self.stop.map { [#"{"type":"message_delta","delta":{"stop_reason":"\#($0)"}}"#] } ?? []
-        let (events, pace) = (Self.answer.map(Self.event) + end, Self.pace)
+        let answer = Self.lock.withLock {
+            request.httpMethod == "POST" && !Self.script.isEmpty ? Self.script.removeFirst() : Self.answer
+        }
+        let (events, pace) = (answer.map(Self.event) + end, Self.pace)
         guard pace > 0 else { return send(events, pace: 0) }
         Thread.detachNewThread { self.send(events, pace: pace) }
     }

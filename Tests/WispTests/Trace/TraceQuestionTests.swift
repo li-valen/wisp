@@ -16,7 +16,7 @@ final class TraceQuestionTests: TraceTestCase {
             find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { point }
         ).capture()
         return try XCTUnwrap(ClaudeRequestBuilder.urlRequest(
-            apiKey: "sk-ant-test", model: .standard, system: VoicePrompt.system(isDrawing: true), history: history,
+            apiKey: "sk-ant-test", model: .standard, system: app.system, history: history,
             images: screens.map(\.image), prompt: [board, question].compactMap { $0 }.joined(separator: "\n\n")
         ).httpBody)
     }

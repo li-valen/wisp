@@ -137,6 +137,8 @@ private struct StatusSection: View {
                 permissions: permissions, shortcut: state.shortcut, connection: state.connection, shortcutName: state.shortcutName
             )
         case .listening: return "Listening"
+        case .thinking where state.isActing, .speaking where state.isActing:
+            return "Working. Press Esc twice or move the mouse to stop."
         case .thinking: return "Looking at your screen"
         case .speaking: return state.notice ?? "Answering"
         case .failed(let reason): return reason

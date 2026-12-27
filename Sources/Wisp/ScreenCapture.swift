@@ -191,7 +191,7 @@ enum ScreenCapture {
         }
     }
 
-    private nonisolated static func develop(_ shot: Shot, label: String, hasCursor: Bool) async throws -> CapturedScreen {
+    nonisolated static func develop(_ shot: Shot, label: String, hasCursor: Bool) async throws -> CapturedScreen {
         let picture = try await shot.take()
         let size = PixelSize(width: picture.width, height: picture.height)
         let image = ScreenImage(jpeg: try jpeg(from: picture), label: label, size: size)

@@ -1,0 +1,63 @@
+import CoreGraphics
+import Foundation
+import WispHandsCore
+
+/// A Mac with one Send button. Notes what it was asked to do, and does nothing.
+final class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @unchecked Sendable {
+    static let mail = WispHandsCore.FrontApp(name: "Mail", bundleID: "com.apple.mail", window: "Inbox")
+
+    private let lock = NSLock()
+    private var notes: [String] = []
+    private var looks = 0
+    /// How long each command, and reading the list, takes.
+    private let commandTime: Duration, readTime: Duration
+    /// Called on any thread right before a command is done.
+    private let onPerform: @Sendable (HandCommand) -> Void
+    @MainActor let watcher = NotedWatcher()
+
+    init(commandTime: Duration = .zero, readTime: Duration = .zero, onPerform: @escaping @Sendable (HandCommand) -> Void = { _ in }) {
+        (self.commandTime, self.readTime, self.onPerform) = (commandTime, readTime, onPerform)
+    }
+
+    var performed: [String] { lock.withLock { notes } }
+    /// How often the front window was read.
+    var reads: Int { lock.withLock { looks } }
+
+    @MainActor
+    var tools: HandsTools { HandsTools(listing: self, hands: self, settling: self, watcher: watcher, poster: self) }
+
+    /// For the list of controls and for the settler alike.
+    func begin() {}
+
+    func read() async throws -> ElementList {
+        lock.withLock { looks += 1 }
+        try await Task.sleep(for: readTime)
+        let send = ScreenElement(id: ElementID(1), kind: .button, name: "Send", frame: CGRect(x: 10, y: 10, width: 60, height: 20))
+        return ElementList(app: Self.mail, elements: [send])
+    }
+
+    func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
+        Aim(point: CGPoint(x: 40, y: 20), label: "Send", context: ActionContext(app: Self.mail, kind: .button, name: "Send"))
+    }
+
+    func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
+        try gate.check()
+        onPerform(command)
+        lock.withLock { notes.append("\(command)") }
+        try await Task.sleep(for: commandTime)
+        return .done
+    }
+
+    func settle(_ moment: SettleMoment) {}
+    func end() {}
+    func post(_ event: InputEvent) {}
+}
+
+/// The person at the mouse and the Escape key.
+@MainActor
+final class NotedWatcher: StopWatching {
+    private(set) var onStop: ((StopReason) -> Void)?
+
+    func start(_ onStop: @escaping @MainActor (StopReason) -> Void) { self.onStop = onStop }
+    func stop() { onStop = nil }
+}

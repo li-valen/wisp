@@ -1,4 +1,7 @@
-/// What Wisp hears, sees, speaks, draws and copies with, where boards are kept, which keys it listens to, and what it is allowed to do.
+import WispHands
+import WispHandsCore
+
+/// What Wisp hears, sees, speaks, draws, copies and acts with, where boards are kept, which keys it listens to, and what it is allowed to do.
 /// Tests and the speed bench put stand-ins here.
 @MainActor
 struct Senses {
@@ -16,12 +19,18 @@ struct Senses {
     var shelf = BoardShelf()
     var clipboard = Clipboard.general
     var keyboard = Keyboard.mac
+    /// The mouse, the keyboard and the controls of other apps. Refuses, so that no test ever uses the real ones.
+    var hands: @MainActor () throws -> HandsTools = { .refusing(HandsFailure.system("there are no hands")) }
+    /// The question before a risky step. Says no, so that no test ever opens the window for it.
+    var confirmRisk: @MainActor (RiskQuestion) async -> Bool = { _ in false }
 
     /// What the app uses. The default speaker, which tests get, has no natural voice, so that no test can ever fetch it. The default
     /// shelf has no folder, so that nothing else would keep boards, and the default desk for proofs never sees what the user selected.
+    /// Only here are there hands that really click and type.
     static var live: Senses {
         Senses(
-            speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder)
+            speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
+            hands: HandsTools.mac, confirmRisk: RiskPanel().ask
         )
     }
 }

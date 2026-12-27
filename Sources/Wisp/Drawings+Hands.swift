@@ -1,0 +1,27 @@
+import WispCanvas
+
+/// What drawing has to know about an answer that also does things on the Mac. It can have several replies, because Claude looks at the
+/// screen again in between. All of them draw on the same boards.
+extension Drawings {
+    /// One reply is complete, and another may follow. Returns the words that were held back at its end.
+    func endReply() -> String { spoken(answer.splitter.lastLines()) }
+
+    /// The next reply is about these pictures, so its marks count in their pixels. One that was not taken anew is empty.
+    func lookAnew(at pictures: [CapturedScreen]) {
+        lookAway()
+        removeMarks()
+        screens = pictures.enumerated().map { index, picture in
+            DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
+        }
+        answer.pictures = pictures
+        if answer.isDrawing { screens.filter { !pictures[$0.id - 1].image.jpeg.isEmpty }.forEach(readPicture) }
+    }
+
+    /// A step is about to change what is on the screens. What was marked before would sit on the wrong thing, so it goes, and nothing is
+    /// marked or pointed at until there are new pictures. Boards stay.
+    func screenChanges() {
+        lookAway()
+        removeMarks()
+        (screens, answer.pictures, onPoint, onMark) = ([], [], nil, nil)
+    }
+}

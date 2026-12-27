@@ -1,3 +1,5 @@
+import WispHandsCore
+
 extension AppState {
     /// Typing a question needs less than speaking one.
     var canAsk: Bool { connection.missing == nil && permissions.screen }
@@ -6,7 +8,11 @@ extension AppState {
 
     /// Drawing can be switched off between two questions, and Claude is only asked for what will be shown.
     var isDrawing: Bool { Switch.drawings.isOn(in: defaults) }
-    var system: String { VoicePrompt.system(isDrawing: isDrawing) }
+    var asksBeforeRisky: Bool { Switch.askBeforeRisky.isOn(in: defaults) }
+    /// The same for every question, and only different after a switch in the panel: the `claude` process that is started ahead of time has it.
+    var system: String {
+        VoicePrompt.system(isDrawing: isDrawing) + "\n\n" + HandsPrompt.instructions(asksBeforeRisky: asksBeforeRisky)
+    }
 
     func setupProblem(for purpose: Problem.Purpose) -> Problem? {
         Problem.missingSetup(for: purpose, connection: connection, permissions: permissions)
@@ -15,6 +21,7 @@ extension AppState {
     /// Does ahead of time what would hold up the first answer.
     func getReady() {
         speaker.prepare()
+        hands.getReady()
     }
 
     /// Switches between the Claude plan and the API key.

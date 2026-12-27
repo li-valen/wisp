@@ -8,8 +8,8 @@ enum TutorNote {
     Tutor mode is on. For a problem to solve (exercise, proof, calculation, \
     failing code), write all help now in 2 to 4 parts, with a line of only @hold between them: one question or nudge about where \
     to look, without naming the deciding idea; that idea; the next step, carried out; the rest. They hear each part on request, so \
-    don't mention parts. Later parts add to that board and mark no screen. Answer everything else, and requests for the \
-    answer, as usual.
+    don't mention parts. Later parts add to that board, mark no screen and do nothing on the Mac. Answer everything else, and \
+    requests for the answer, as usual.
     """
     /// The question can just as well be about something else.
     private static let attempt = "If this attempts that problem, judge it first and nudge at its first mistake."

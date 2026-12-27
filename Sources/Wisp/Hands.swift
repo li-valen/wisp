@@ -1,0 +1,138 @@
+import AppKit
+import WispCore
+import WispHands
+import WispHandsCore
+
+/// Wisp's hands: `HandsLoop` with the real Mac or a stand-in, connected to the app. Every question goes through it, also one with
+/// nothing to do. HANDS.md says how it works.
+@MainActor
+final class Hands {
+    private let makeTools: @MainActor () throws -> HandsTools
+    private let link: HandsLink
+    /// Made at launch, because the keyboard layout is read then. If macOS refuses that, questions are answered all the same, and the
+    /// first step says why it cannot be done.
+    private lazy var loop = HandsLoop(brain: link, pictures: link.camera, stage: link, tools: tools(), settings: HandsSettings())
+
+    init(_ makeTools: @escaping @MainActor () throws -> HandsTools, camera: Camera) {
+        self.makeTools = makeTools
+        link = HandsLink(camera: TaskCamera(camera: camera))
+    }
+
+    private func tools() -> HandsTools {
+        do { return try makeTools() } catch { return .refusing(error) }
+    }
+
+    func connect(to state: AppState) { link.state = state }
+
+    /// Call it when the person begins to ask: Chrome and some other apps need a moment before their window can be read.
+    func getReady() { loop.getReady() }
+
+    /// Call it when the pictures are taken. The list of what can be used is then of the same moment, and no question waits for it.
+    func lookAhead() { loop.lookAhead() }
+
+    /// Asks Claude, and does what the answer does.
+    /// - Parameter canAct: Whether steps count. Without it the answer only talks and draws.
+    func run(_ request: String, on screens: [CapturedScreen], asksBeforeRisky: Bool, canAct: Bool) async throws -> HandsOutcome {
+        loop.settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
+        return try await loop.run(request, pictures: link.camera.begin(with: screens), canAct: canAct)
+    }
+
+    /// Call it when something begins to change on the screens: there may be a next picture, and Claude is still writing.
+    func expectPicture() { link.camera.getReady() }
+
+    /// The screens that a turn is about, with the pictures that came with it.
+    func screens(of look: ScreenLook) -> [CapturedScreen] { link.camera.screens(with: look.pictures) }
+}
+
+/// Claude on one side, the voice, the companion and the question to the user on the other. The loop holds on to it, so it must not hold
+/// on to the app.
+@MainActor
+final class HandsLink: HandsBrain, HandsStage {
+    let camera: TaskCamera
+    weak var state: AppState?
+
+    init(camera: TaskCamera) { self.camera = camera }
+
+    func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
+        guard let state else { throw CancellationError() }
+        return try await state.reply(to: turn)
+    }
+
+    var isHoldingBack: Bool { state?.answering?.isHoldingBack ?? false }
+    func hear(_ text: String) { state?.play(text) }
+    func replyEnded() { state?.replyEnded() }
+    func willAct() { state?.willAct() }
+    func approach(_ aim: Aim, for command: HandCommand) async { await state?.approach(aim, for: command) }
+    func confirm(_ question: RiskQuestion) async -> Bool { await state?.confirm(question) ?? false }
+}
+
+// MARK: - Pictures
+
+/// Takes the pictures between two turns. A screen keeps the number that it had in the first one, wherever the pointer goes: Claude's
+/// pixels and the list of controls count on it. Single pictures, as for every question, so macOS shows no sign of sharing.
+@MainActor
+final class TaskCamera: PictureTaking {
+    /// Where each screen is, and how large its newest picture was, by number. Never a picture itself: this outlives the answer.
+    private(set) var screens: [CapturedScreen] = []
+    /// The search for the displays. It takes longer than a picture, so one serves the whole answer.
+    private var displays: Task<[Shot], Error>?
+    private let camera: Camera
+
+    init(camera: Camera) { self.camera = camera }
+
+    func begin(with screens: [CapturedScreen]) -> [HandsPicture] {
+        self.screens = screens.map(\.withoutPicture)
+        displays = nil
+        return screens.enumerated().map { Self.picture(of: $1, number: $0 + 1) }
+    }
+
+    func getReady() {
+        guard displays == nil else { return }
+        displays = Task { [camera] in try await camera.find() }
+    }
+
+    func pictures(of screen: Int?) async throws -> [HandsPicture] {
+        let numbers = (screen.map { [$0] } ?? Array(screens.indices.map { $0 + 1 })).filter { screens.indices.contains($0 - 1) }
+        getReady()
+        let shots = try await camera.usableShots(from: displays)
+        displays = Task { shots }
+        var pictures: [HandsPicture] = []
+        for number in numbers {
+            let frame = screens[number - 1].displayFrame
+            // Unplugged or moved: the numbers that Claude knows are not right any more.
+            guard let shot = shots.first(where: { $0.displayFrame == frame }) else { throw ScreenCaptureError.noDisplay }
+            let hasCursor = NSMouseInRect(camera.pointer(), frame, false)
+            let label = ScreenCapture.label(number: number, of: screens.count, hasCursor: hasCursor)
+            let taken = try await ScreenCapture.develop(shot, label: label, hasCursor: hasCursor)
+            screens = screens.enumerated().map { $0 == number - 1 ? taken.withoutPicture : $1 }
+            pictures += [Self.picture(of: taken, number: number)]
+        }
+        return pictures
+    }
+
+    func screens(with pictures: [HandsPicture]) -> [CapturedScreen] {
+        screens.enumerated().map { index, screen in
+            guard let picture = pictures.first(where: { $0.screen.number == index + 1 }) else { return screen }
+            return CapturedScreen(image: ScreenImage(picture), displayFrame: screen.displayFrame, hasCursor: screen.hasCursor)
+        }
+    }
+
+    private static func picture(of screen: CapturedScreen, number: Int) -> HandsPicture {
+        let size = screen.image.size
+        let frame = QuartzSpace.flipped(screen.displayFrame, mainHeight: mainHeight)
+        return HandsPicture(
+            jpeg: screen.image.jpeg, label: screen.image.label,
+            screen: ScreenFrame(number: number, pixelWidth: size.width, pixelHeight: size.height, frame: frame)
+        )
+    }
+
+    /// Of the screen whose AppKit frame starts at zero, which is always the first one.
+    static var mainHeight: CGFloat { NSScreen.screens.first?.frame.height ?? 0 }
+}
+
+extension ScreenImage {
+    init(_ picture: HandsPicture) {
+        let size = PixelSize(width: picture.screen.pixelWidth, height: picture.screen.pixelHeight)
+        self.init(jpeg: picture.jpeg, label: picture.label, size: size)
+    }
+}

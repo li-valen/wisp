@@ -29,7 +29,7 @@ final class ProofQuestionTests: ProofTestCase {
         for question in Self.others {
             let body = try await send(app, question)
             let expected = try ClaudeRequestBuilder.urlRequest(
-                apiKey: "sk-ant-test", model: .sonnet, system: VoicePrompt.system(isDrawing: true), history: [], images: pictures, prompt: question
+                apiKey: "sk-ant-test", model: .sonnet, system: app.system, history: [], images: pictures, prompt: question
             )
             XCTAssertEqual(body, expected.httpBody, question)
             app.clearHistory()
@@ -54,7 +54,7 @@ final class ProofQuestionTests: ProofTestCase {
                 "Screen 1 of 2, with the mouse pointer on it: \(sharp.width) x \(sharp.height) pixels",
                 "Screen 2 of 2: \(usual.width) x \(usual.height) pixels",
             ])
-            XCTAssertEqual(sent.system, VoicePrompt.system(isDrawing: true), "The system prompt stays, and so does the warm process")
+            XCTAssertEqual(sent.system, app.system, "The system prompt stays, and so does the warm process")
             await app.shutdown()
         }
         XCTAssertEqual(notes.sharpPictures, 2)

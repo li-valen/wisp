@@ -1,0 +1,113 @@
+import WispCore
+import WispHandsCore
+import XCTest
+@testable import Wisp
+
+/// Whole questions with a made-up Mac: nothing is really clicked, typed or opened, no window opens, and nobody is asked for real.
+@MainActor
+class HandsTestCase: PlanTestCase {
+    final class Heard: @unchecked Sendable {
+        private let lock = NSLock()
+        private var sentences: [String] = []
+        var all: [String] { lock.withLock { sentences } }
+        func add(_ sentence: String) { lock.withLock { sentences += [sentence] } }
+    }
+
+    static let answerToSend = "@do click e1\n@do done \"Sent.\""
+    let heard = Heard()
+    /// What the person was asked before a risky step, and what they say.
+    var questions: [String] = []
+    var saysYes = false
+    var pointer = CGPoint(x: 700, y: 500)
+    private(set) var places: [CGPoint] = []
+
+    override func setUp() async throws {
+        StubAPI.reset()
+        SilentSynthesizer.onSpeak = { [heard] in heard.add($0) }
+    }
+
+    override func tearDown() async throws {
+        SilentSynthesizer.onSpeak = nil
+        StubAPI.reset()
+        try await super.tearDown()
+    }
+
+    func settings() throws -> UserDefaults { try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path)) }
+
+    func app(
+        _ hands: NotedHands, tools: (@MainActor () throws -> HandsTools)? = nil, hearing script: SpokenScript = SpokenScript(),
+        clipboard: Clipboard? = nil
+    ) throws -> AppState {
+        let defaults = try settings()
+        let connector = Connector(
+            setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
+            client: ClaudeClient(session: StubAPI.session()), defaults: defaults
+        )
+        try connector.loadKey()
+        let app = AppState(connector: connector, senses: Senses(
+            permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ScriptedEars(script)),
+            speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
+            camera: Camera(
+                find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { [weak self] in self?.pointer ?? .zero }
+            ),
+            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), tutor: Tutor(window: { 7 }),
+            clipboard: clipboard ?? Clipboard(write: { _ in true }), hands: tools ?? { hands.tools },
+            confirmRisk: { [weak self] question in
+                self?.questions += [question.text]
+                return self?.saysYes ?? false
+            }
+        ), defaults: defaults)
+        app.onPoint = { [weak self] in self?.places += [$0] }
+        return app
+    }
+
+    /// What Claude writes, one reply for each question, in small pieces. "@do" gets the ending of this launch, as in Claude's instructions.
+    func answer(_ replies: String..., piece length: Int = 7) {
+        for reply in replies { XCTAssertFalse(reply.contains(StepMark.ofThisLaunch.text)) }
+        scripts += replies.map { reply in
+            let text = Array(reply.replacingOccurrences(of: "@do ", with: StepMark.ofThisLaunch.text + " "))
+            return stride(from: 0, to: text.count, by: length).map { String(text[$0..<min($0 + length, text.count)]) }
+        }
+        StubAPI.script(scripts)
+    }
+
+    private var scripts: [[String]] = []
+
+    func finish(_ app: AppState, _ what: String = "it was answered") async throws {
+        try await eventually(what, within: 15) {
+            if case let .failed(reason) = app.phase { XCTFail(reason); return true }
+            return app.phase == .idle
+        }
+    }
+
+    func ask(_ app: AppState, _ question: String) async throws {
+        app.ask(question)
+        try await finish(app)
+    }
+
+    // MARK: What Claude got
+
+    struct Sent {
+        let system: String
+        let model: String
+        /// The messages before the newest one, as text.
+        let earlier: [String]
+        /// The text after the pictures, and how many pictures there were.
+        let prompt: String
+        let labels: [String]
+    }
+
+    func sent(_ index: Int) throws -> Sent {
+        let request = try XCTUnwrap(StubAPI.questions.indices.contains(index) ? StubAPI.questions[index] : nil, "question \(index)")
+        let stream = try XCTUnwrap(request.httpBodyStream)
+        stream.open()
+        defer { stream.close() }
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: stream) as? [String: Any])
+        let messages = try XCTUnwrap(body["messages"] as? [[String: Any]])
+        let texts = (messages.last?["content"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
+        return Sent(
+            system: body["system"] as? String ?? "", model: body["model"] as? String ?? "",
+            earlier: messages.dropLast().compactMap { $0["content"] as? String }, prompt: texts.last ?? "", labels: texts.dropLast()
+        )
+    }
+}

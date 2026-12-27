@@ -1,0 +1,156 @@
+import WispCore
+import WispHandsCore
+
+/// What the hands ask of the app while an answer talks, draws and acts. `HandsLink` calls all of this.
+extension AppState {
+    /// Said for an answer that only did something.
+    static let wordsForSteps = "Done."
+
+    /// A check of a proof, LaTeX and hints are answers to look at. Nothing is clicked or typed for them, whatever Claude writes.
+    func mayAct(on question: String, check: String?) -> Bool {
+        check == nil && LaTeXWords.wish(in: question) == nil && TutorWords.wish(in: question) == nil
+    }
+
+    // MARK: - Claude
+
+    func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
+        guard let answering else { throw CancellationError() }
+        let isFirst = turn.number == 1
+        if !isFirst { lookAgain(at: turn.look) }
+        let pieces = try await connector.ask(ScreenQuestion(
+            prompt: HandsPrompt.message(for: turn),
+            images: turn.look.pictures.map(ScreenImage.init) + (isFirst ? answering.closeUps : []),
+            history: conversation.exchanges + turn.earlier.map { Exchange(user: $0.message, assistant: $0.reply) },
+            model: answering.model, isFollowUp: !isFirst, system: answering.system
+        ))
+        if isFirst { mark(.asked) }
+        let reply = ArrivingReply(pieces)
+        return AsyncThrowingStream(unfolding: { [weak self] in try await self?.nextPiece(of: reply) })
+    }
+
+    /// What is marked and pointed at from here on is measured in the new pictures.
+    private func lookAgain(at look: ScreenLook) {
+        if !speaker.isSpeaking { phase = .thinking }
+        let screens = hands.screens(of: look)
+        drawings.lookAnew(at: screens)
+        aimDrawings(at: screens)
+    }
+
+    /// The part of the next piece that is for now, steps included. What is held back never gets as far as the hands: it goes to the
+    /// tutor, who reads on, and with that the reply is over.
+    private func nextPiece(of reply: ArrivingReply) async throws -> String? {
+        guard !reply.isOver else { return nil }
+        do {
+            let piece = try await reply.next()
+            // A cancelled stream ends quietly, and a newer answer may be on its way.
+            try Task.checkCancellation()
+            guard let piece else {
+                reply.isOver = true
+                return restForNow(readingOn: reply.pieces)
+            }
+            if reply.isNew { firstPiece(of: reply) }
+            let words = tutor.words(in: piece)
+            guard tutor.isHolding else { return words }
+            reply.isOver = true
+            answering?.isHoldingBack = true
+            return words + restForNow(readingOn: reply.pieces)
+        } catch {
+            switch connector.failure(from: error) as? ClaudeError {
+            case .cutOff: throw ReplyCutOff()
+            case .emptyReply where isActing: return nil  // the steps are done, and Claude has nothing to add
+            default: throw error
+            }
+        }
+    }
+
+    private func firstPiece(of reply: ArrivingReply) {
+        reply.isNew = false
+        mark(.firstText)
+        typed.answered()
+    }
+
+    // MARK: - Words and drawings
+
+    /// Draws each draw line and speaks each sentence as soon as it is complete.
+    func play(_ text: String) { take(drawings.words(in: text)) }
+
+    /// - Parameter words: What is left to say once the draw lines are out.
+    func take(_ words: String) {
+        guard let reply = draft else { return }
+        let (next, sentences) = reply.appending(words)
+        draft = next
+        if drawings.hasDrawn || drawings.hasPointed { trail.fade() }
+        sentences.forEach(say)
+    }
+
+    func replyEnded() {
+        take(drawings.endReply())
+        guard let reply = draft else { return }
+        let (next, sentences) = reply.ending()
+        draft = next
+        sentences.forEach(say)
+        answering = answering?.ending(reply.text)
+    }
+
+    // MARK: - Acting
+
+    /// The first step is about to be done. From here on Wisp's own windows stand back: what has the keyboard goes, boards let clicks
+    /// through, and Escape belongs to the app in front and to whoever wants Wisp to stop.
+    func willAct() {
+        isActing = true
+        drawings.arrive()
+        trail.fade()
+        onAct?()
+        hands.expectPicture()
+    }
+
+    /// Flies the companion to the place of a step. A step waits for it only if it really has to fly.
+    func approach(_ aim: Aim, for command: HandCommand) async {
+        guard isActing else { return }  // it was stopped a moment ago
+        if command.changesScreen { drawings.screenChanges() }
+        guard let place = aim.point, let overlay else { return }
+        let target = QuartzSpace.flipped(place, mainHeight: TaskCamera.mainHeight)
+        let flight = overlay.fly(to: target, label: aim.label, within: HandsTiming.flight / .seconds(1))
+        guard flight > 0 else { return }
+        // Being cancelled is no error here: the loop notices it by itself.
+        try? await Task.sleep(for: .seconds(flight))
+    }
+
+    func confirm(_ question: RiskQuestion) async -> Bool {
+        drawings.lookAway()
+        speaker.pause()
+        defer { speaker.resume() }
+        Announcer.announce(question.text)
+        return await confirmRisk(question)
+    }
+
+    // MARK: - The end
+
+    /// What Wisp says when an answer did not end by itself.
+    func lastWords(for end: HandsOutcome) -> String? {
+        switch end {
+        case .answered, .done, .stopped: end == .stopped(.declined) ? "Okay, I left it." : nil
+        case .gaveUp(.failures): "That did not work, so I stopped here."
+        case .gaveUp: "This is taking too long, so I stopped here."
+        }
+    }
+
+    /// The person stopped it. Wisp falls silent, and only shows why: whoever brushed the mouse would wonder otherwise.
+    func stopped(by reason: StopReason) {
+        cancel()
+        switch reason {
+        case .mouse: notice = "Stopped, because you used the mouse."
+        case .escape, .talkShortcut, .declined, .app: notice = "Stopped."
+        }
+    }
+}
+
+private extension HandCommand {
+    /// Whether marks may sit on the wrong thing once it is done.
+    var changesScreen: Bool {
+        switch self {
+        case .wait, .done: false
+        case .click, .type, .key, .open, .scroll, .drag, .menu, .focus: true
+        }
+    }
+}
