@@ -15,8 +15,9 @@ cleanly typeset; the arrows, margins, rings and washes around them come from the
     @commute a b c ...            the face between these objects commutes
     @board plane "title"          what a 2 by 2 matrix does to the plane
     @vector x y ["label"]         a vector to follow, up to 4; best before the matrix, which starts the motion
-    @matrix a b c d               row by row; a second one replaces the first; entries here and in @vector are whole numbers,
-                                  decimals or fractions such as 1/2, from -20 to 20
+    @matrix a b c d               row by row; a second one replaces the first, and the same one again plays the motion again;
+                                  entries here and in @vector are whole numbers, decimals or fractions such as 1/2, from
+                                  -20 to 20
     @focus id                     also an object, a math line by its number from 1, or on a plane eigen, area, basis, kernel or
                                   the label of a vector
 In every other string of the protocol `$...$` is inline math: titles, nodes, lines between them, groups, columns, chart labels,
@@ -59,9 +60,15 @@ else. A note or a title of a math board with formulas in it may have 240 charact
 
 ## Planes
 - Everything on a plane is worked out from the four entries as whole numbers over one denominator, so it is exact. Only what
-  comes from a decimal, or from fractions too fine for that, may be rounded, and then has a \approx in front.
-- With real eigenvalues each point goes straight to its image, so eigenlines stay in place all the way. Otherwise the plane
-  turns and stretches at once. The motion takes 1.6 seconds and starts when the matrix arrives, or with `LaidOutSheet.replayed`.
+  comes from a decimal, or from fractions too fine for that, may be rounded, and then has a \approx in front, on the plane as well.
+- With an eigenline each point goes straight to its image, so the line stays in place all the way. Otherwise the plane turns and
+  stretches at once, also for half a turn, where every line stays. The motion takes 1.6 seconds and starts when the matrix or a
+  new vector arrives, or with `LaidOutSheet.replayed`. A highlight never starts it. With Reduce Motion nothing moves, and a replay
+  shows the start and then the end as two still pictures.
+- A map that is not flat fills the square, however steep it is (`PlaneGrid`). Where its lines would end up too close together,
+  only every second, fifth or tenth one stays, and where they would leave the square, more come in.
+- The basis is always drawn. A vector that equals one of its two gets no arrow of its own, only its name. Arrows that end on the
+  same point all show, because the lower one is wider there.
 - The sheet depends on its room alone. A frame draws what moves over a picture of what does not, in 1 to 3 ms. When nothing
   moves, no clock runs.
 
