@@ -78,7 +78,7 @@ public enum TutorWords {
     }
 
     /// The words of a sentence in small letters, without what is only polite.
-    private static func core(of sentence: String) -> ArraySlice<String> {
+    static func core(of sentence: String) -> ArraySlice<String> {
         let words = sentence.lowercased().replacing("\u{2019}", with: "'")
             .split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
         let start = words.drop(while: politeness.contains)
