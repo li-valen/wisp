@@ -15,8 +15,8 @@ struct SpokenScript {
     }
 
     static let words = ["Where", "do", "I", "find", "the", "chart", "button"]
-    /// How far each stretch of a voice is from its average, in decibels, over and over.
-    private static let swing = [2.0, -3, 1, -6, 3, -1]
+    /// How far each 100 ms of a voice are from its average, in decibels. Measured on a question spoken by a macOS voice.
+    private static let swing = [1.0, 2, -3, 4, 1, -1, -3, 2, 2, -1, -8, 1, -1, -3, -1, -1, 1]
 
     /// When the last word ends, counted from the key press.
     var voiceEnds: Duration = .milliseconds(400)

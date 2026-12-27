@@ -13,7 +13,7 @@ final class SpeedBench: PlanTestCase {
         let connection = environment["WISP_BENCH"].flatMap(ConnectionKind.init(rawValue:))
         let samples = number("SAMPLES", 1), firstReply = Int(number("FIRST_REPLY", 0))
         let roundTrip = number("RTT", 0), uplink = number("UPLINK", 0)
-        let pause = number("PAUSE", 500), screens = number("SCREENS", 1), hold = number("HOLD", 900)
+        let pause = number("PAUSE", 500), screens = number("SCREENS", 1), hold = number("HOLD", 1500)
         /// Assumed: how long the recognizer takes for its final text, how loud the voice and the room are, and how late the
         /// microphone is.
         let final = number("FINAL", 300), voice = number("VOICE", -26), room = number("ROOM", -55), microphone = number("MIC", 30)

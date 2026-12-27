@@ -7,7 +7,7 @@
 #
 # Set these to change the scene. Times are in milliseconds, loudness in decibels below full scale.
 #   WISP_BENCH_PAUSE   silence between the last word and letting go (500); negative: still talking
-#   WISP_BENCH_HOLD    how long the keys are down (900, and up to 99 more, different for each question)
+#   WISP_BENCH_HOLD    how long the keys are down (1500, and up to 99 more, different for each question)
 #   WISP_BENCH_VOICE, WISP_BENCH_ROOM   average loudness of the voice (-26) and of the room (-55)
 #   WISP_BENCH_MIC     how late the microphone hands over its sound (30, as the built-in one says; wireless: 125 and more)
 #   WISP_BENCH_FINAL   what the recognizer takes for its final text once the sound has ended (300)
