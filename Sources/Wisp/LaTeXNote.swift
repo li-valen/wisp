@@ -9,10 +9,9 @@ enum LaTeXNote {
     static func text(for question: String) -> String? { LaTeXWords.wish(in: question).flatMap { $0.mayBeNew ? nil : rules } }
 
     static let rules = """
-    This asks for the LaTeX of the formula at the mouse pointer, or of the one it names. Start a new board with \
-    @board math "LaTeX" and one @math per displayed line, all of them, even past 12, or @board diagram "LaTeX" for a diagram. \
-    Copy exactly what is there: correct nothing, add no reasons. If a sign can't be read, say which. Say only a few words, and \
-    never that it was copied.
+    This asks for the LaTeX of the formula at the mouse pointer, or of the one it names. Start a new board: @board math "LaTeX" \
+    with one @math for every displayed line, even past 12, or @board diagram "LaTeX". Copy exactly what is there: correct nothing, \
+    add no reasons. If a sign can't be read, say which. Say only a few words, and never that it was copied.
     """
 }
 
