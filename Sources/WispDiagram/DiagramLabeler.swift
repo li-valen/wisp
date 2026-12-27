@@ -32,7 +32,7 @@ struct DiagramLabeler {
     init(routed: [DiagramRouter.Routed], boxes: [CGRect]) {
         self.routed = routed
         self.boxes = boxes
-        lines = routed.map { DiagramObstacle($0.route.points, radius: Self.halfWidth($0.link.map.kind)) }
+        lines = routed.map { DiagramObstacle($0.route.points, radius: DiagramMetrics.halfWidth($0.link.map.kind)) }
         ends = routed.map(Self.ends)
     }
 
@@ -66,14 +66,15 @@ struct DiagramLabeler {
         for index: Int, side: CGFloat, avoiding taken: [CGRect]
     ) -> (sign: LaidOutDiagram.Tilde, frame: CGRect, clash: CGFloat) {
         let route = routed[index].route
-        let reach = Self.halfWidth(.iso) + DiagramMetrics.labelGap * 0.8 + DiagramMetrics.tildeHalfHeight
+        let reach = DiagramMetrics.halfWidth(.iso) + DiagramMetrics.tildeGap + DiagramMetrics.tildeHalfHeight
         func sign(_ spot: Spot) -> LaidOutDiagram.Tilde {
             let direction = route.direction(at: spot.at * route.length)
             let center = route.point(at: spot.at * route.length) + direction.turnedLeft * (reach * side * spot.side)
             return LaidOutDiagram.Tilde(center: center, direction: direction)
         }
         let (long, short) = (DiagramMetrics.tildeLength, 2 * DiagramMetrics.tildeHalfHeight)
-        let found = best(Self.spots(isAsked: false), for: index, avoiding: taken) { spot in
+        // The box around a slanted sign meets its own arrow although the sign does not.
+        let found = best(Self.spots(isAsked: false), for: index, isBesideLine: false, avoiding: taken) { spot in
             let tilde = sign(spot)
             let (x, y) = (abs(tilde.direction.x), abs(tilde.direction.y))
             return CGRect(middle: tilde.center, size: CGSize(width: x * long + y * short, height: y * long + x * short))
@@ -81,17 +82,23 @@ struct DiagramLabeler {
         return (sign(found.spot), found.frame, found.clash)
     }
 
-    private func best(_ spots: [Spot], for index: Int, avoiding taken: [CGRect], _ frame: (Spot) -> CGRect) -> Found {
+    private func best(
+        _ spots: [Spot], for index: Int, isBesideLine: Bool = true, avoiding taken: [CGRect], _ frame: (Spot) -> CGRect
+    ) -> Found {
         let places = spots.map { (spot: $0, frame: frame($0)) }
+        let own = ends[index] + (isBesideLine ? [lines[index]] : [])
         // With ample room on the side it belongs to, or else with just enough on either.
         for room in [DiagramMetrics.comfort, DiagramMetrics.clearance] {
             let open = places.first { place in
                 (place.spot.side > 0 || room == DiagramMetrics.clearance)
-                    && clash(of: place.frame, for: index, room: room, avoiding: taken) == 0
+                    && clash(of: place.frame, for: index, own: own, room: room, avoiding: taken) == 0
             }
             if let open { return Found(frame: open.frame, spot: open.spot, clash: 0) }
         }
-        let clashes = places.map { Found(frame: $0.frame, spot: $0.spot, clash: clash(of: $0.frame, for: index, room: DiagramMetrics.clearance, avoiding: taken)) }
+        let clashes = places.map { place in
+            let clash = clash(of: place.frame, for: index, own: own, room: DiagramMetrics.clearance, avoiding: taken)
+            return Found(frame: place.frame, spot: place.spot, clash: clash)
+        }
         return clashes.min { $0.clash < $1.clash } ?? Found(frame: .zero, spot: Spot(at: 0.5, side: 1, cost: 0), clash: 1)
     }
 
@@ -118,9 +125,9 @@ struct DiagramLabeler {
     }
 
     /// How deep a box is in the room of other things. Zero when it is clear of all of them.
-    private func clash(of box: CGRect, for index: Int, room: CGFloat, avoiding taken: [CGRect]) -> CGFloat {
-        let own = (ends[index] + [lines[index]]).reduce(0) { $0 + max(0, 3 - $1.distance(to: box, limit: 3)) }
-        let others = routed.indices.reduce(own) { sum, other in
+    private func clash(of box: CGRect, for index: Int, own: [DiagramObstacle], room: CGFloat, avoiding taken: [CGRect]) -> CGFloat {
+        let start = own.reduce(0) { $0 + max(0, 3 - $1.distance(to: box, limit: 3)) }
+        let others = routed.indices.reduce(start) { sum, other in
             guard other != index else { return sum }
             return (ends[other] + [lines[other]]).reduce(sum) { $0 + max(0, room - $1.distance(to: box, limit: room)) }
         }
@@ -133,10 +140,6 @@ struct DiagramLabeler {
     }
 
     // MARK: Shapes
-
-    private static func halfWidth(_ kind: MapKind) -> CGFloat {
-        kind == .equal ? DiagramMetrics.equalOffset + DiagramMetrics.equalLine / 2 : DiagramMetrics.line / 2
-    }
 
     private static func ends(of routed: DiagramRouter.Routed) -> [DiagramObstacle] {
         let (route, kind) = (routed.route, routed.link.map.kind)

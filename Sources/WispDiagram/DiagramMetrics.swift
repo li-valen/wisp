@@ -22,6 +22,7 @@ enum DiagramMetrics {
     static let equalOffset: CGFloat = 4.4
     static let tildeLength: CGFloat = 25
     static let tildeHalfHeight: CGFloat = 5.5
+    static let tildeGap: CGFloat = 5
 
     /// From a label to the tip of its arrows. The block of a focused object fills exactly this ring.
     static let objectRoom: CGFloat = 10
@@ -68,6 +69,9 @@ enum DiagramMetrics {
     static let tileGap: CGFloat = 10
     /// A finished diagram grows to fill its area, up to this size of type.
     static let largestScale: CGFloat = 1.8
+
+    /// From the middle of an arrow to the edge of its line, or of the outer one of two.
+    static func halfWidth(_ kind: MapKind) -> CGFloat { kind == .equal ? equalOffset + equalLine / 2 : line / 2 }
 
     static func headsLength(_ kind: MapKind) -> CGFloat {
         switch kind {

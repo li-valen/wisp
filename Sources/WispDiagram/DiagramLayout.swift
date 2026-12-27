@@ -7,6 +7,8 @@ import CoreGraphics
 /// more room than its column has moves the others.
 public enum DiagramLayout {
     private static let attempts = 14
+    /// After these, the whole grid gets wider. Room in one place can keep two arrows at the same narrow angle.
+    private static let localAttempts = 7
     private static let firstExtra: CGFloat = 14
     private static let extraGrowth: CGFloat = 1.3
 
@@ -31,8 +33,8 @@ public enum DiagramLayout {
         var (extra, amount) = (none, firstExtra)
         var best = DiagramDraft(input, extra: extra)
         var last = best
-        for _ in 1 ..< attempts where !best.crowded.isEmpty {
-            extra = widened(extra, for: last.crowded, in: input.grid, by: amount)
+        for attempt in 1 ..< attempts where !best.crowded.isEmpty {
+            extra = widened(extra, for: attempt > localAttempts ? nil : last.crowded, in: input.grid, by: amount)
             amount *= extraGrowth
             last = DiagramDraft(input, extra: extra)
             if last.crowded.count < best.crowded.count { best = last }
@@ -40,9 +42,11 @@ public enum DiagramLayout {
         return best
     }
 
+    /// More room where the crowded links are, or everywhere.
     private static func widened(
-        _ extra: DiagramSpacing.Extra, for crowded: [DiagramLink], in grid: DiagramCells, by amount: CGFloat
+        _ extra: DiagramSpacing.Extra, for crowded: [DiagramLink]?, in grid: DiagramCells, by amount: CGFloat
     ) -> DiagramSpacing.Extra {
+        guard let crowded else { return DiagramSpacing.Extra(rows: extra.rows.map { $0 + amount }, cols: extra.cols.map { $0 + amount }) }
         /// The gaps between two tracks, or those around a single one.
         func gaps(_ a: Int, _ b: Int) -> Set<Int> { a == b ? [a - 1, a] : Set(min(a, b) ..< max(a, b)) }
         let ends = crowded.map { (grid.cells[$0.from], grid.cells[$0.to]) }

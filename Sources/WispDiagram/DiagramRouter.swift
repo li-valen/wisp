@@ -102,13 +102,18 @@ struct DiagramRouter {
     private func laneShift(of link: DiagramLink, in group: [DiagramLink]) -> CGFloat {
         guard group.count > 1 else { return 0 }
         let normal = (middles[link.pair.second] - middles[link.pair.first]).unit.turnedLeft
+        /// How much the label and the sign of a map need on one of its sides.
         func room(for link: DiagramLink, onTheLeft: Bool) -> CGFloat {
-            guard let label = link.label, (link.side * link.way > 0) == onTheLeft else { return 0 }
-            let depth = abs(normal.x) * label.width + abs(normal.y) * label.height
-            return depth + DiagramMetrics.labelGap + DiagramMetrics.clearance + 2 * DiagramMetrics.line
+            let isLabelSide = (link.side * link.way > 0) == onTheLeft
+            let label = isLabelSide ? link.label.map { abs(normal.x) * $0.width + abs(normal.y) * $0.height + DiagramMetrics.labelGap } : nil
+            // The sign goes on the side that the label leaves free.
+            let hasSign = link.map.kind == .iso && (link.label == nil) == isLabelSide
+            return (label ?? 0) + (hasSign ? DiagramMetrics.tildeGap + 2 * DiagramMetrics.tildeHalfHeight : 0)
         }
         let gaps = zip(group, group.dropFirst()).map { left, right in
-            max(DiagramMetrics.laneGap, room(for: left, onTheLeft: false) + room(for: right, onTheLeft: true))
+            let inner = room(for: left, onTheLeft: false) + room(for: right, onTheLeft: true)
+            let lines = DiagramMetrics.halfWidth(left.map.kind) + DiagramMetrics.halfWidth(right.map.kind)
+            return max(DiagramMetrics.laneGap, inner > 0 ? inner + lines + DiagramMetrics.clearance + 1 : 0)
         }
         return gaps.reduce(0, +) / 2 - gaps.prefix(link.lane).reduce(0, +)
     }

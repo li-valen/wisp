@@ -80,7 +80,7 @@ extension Array where Element == CGPoint {
     /// The part of the polygon that is at least `distance` inside the line through each of its sides. Always convex.
     func inset(by distance: CGFloat) -> [CGPoint] {
         let turn: CGFloat = signedArea > 0 ? -1 : 1
-        return zip(self, dropFirst() + prefix(1)).filter { ($0.1 - $0.0).norm > 0.01 }.reduce(self) { polygon, side in
+        let inner = zip(self, dropFirst() + prefix(1)).filter { ($0.1 - $0.0).norm > 0.01 }.reduce(self) { polygon, side in
             let inward = (side.1 - side.0).unit.turnedLeft * turn
             func depth(_ point: CGPoint) -> CGFloat { (point - side.0).dot(inward) - distance }
             return zip(polygon, polygon.dropFirst() + polygon.prefix(1)).flatMap { a, b -> [CGPoint] in
@@ -89,6 +89,7 @@ extension Array where Element == CGPoint {
                 return (from >= 0) == (to >= 0) ? kept : kept + [a.blended(to: b, from / (from - to))]
             }
         }
+        return inner.indices.filter { (inner[$0] - inner[($0 + 1) % inner.count]).norm > 0.1 }.map { inner[$0] }
     }
 
     /// Whether a point is inside the polygon with these corners.

@@ -22,8 +22,7 @@ struct DiagramCrossings {
             let isFirstBelow = isFirstBelow(crossing, depths)
             let (under, over) = isFirstBelow ? (crossing.first, crossing.second) : (crossing.second, crossing.first)
             let (at, overAt) = isFirstBelow ? (crossing.firstAt, crossing.secondAt) : (crossing.secondAt, crossing.firstAt)
-            let isDouble = routed[over].link.map.kind == .equal
-            let half = isDouble ? DiagramMetrics.equalOffset + DiagramMetrics.equalLine / 2 : DiagramMetrics.line / 2
+            let half = DiagramMetrics.halfWidth(routed[over].link.map.kind)
             cuts[under].append(LaidOutDiagram.Cut(
                 at: at / routed[under].route.length, reach: (half + DiagramMetrics.crossingGap) / max(crossing.sine, 0.4),
                 over: routed[over].link.map.id, overAt: overAt / routed[over].route.length
