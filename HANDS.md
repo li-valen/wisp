@@ -135,7 +135,7 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
      `StepRunner.view` holds the app Claude saw in the list. If another one is in front, the step fails as `.gone`, and before the first step also if the letters of the window title
      are others: that is another chat or tab. That goes for text into a listed field, too, if its app is in front: some have one field for all chats. A title counts once in a task before a first step and once after a yes (`doubts`), because some pages change theirs all the time. After a step that can bring something up (click, key, menu, drag, open, focus, Return)
      the view is taken anew from `ElementListing.inFront`, but not if another app was in front right before it: an element can be pressed behind it, and that brings nothing up there. If nobody can say what is in front, the view stays. If another
-     app comes up during a `wait`, Claude looks first. Typing and scrolling bring nothing up.
+     app comes up during a `wait`, or while the screen settles after `open` and `focus`, Claude looks first. Typing and scrolling bring nothing up.
    - **Pixels** belong to the picture. They are compared with the app and window of the look (`seen`) and never with `view`, and a dialog that a step has opened is another window. The window
      on top at that place has to belong to the same process as then (`WindowOwners`). A pixel on a screen without a picture in this turn is `.noPicture`.
    - **Parts.** What a Return sets off depends on what has the focus when it is pressed. `StepParts` cuts a text before such a

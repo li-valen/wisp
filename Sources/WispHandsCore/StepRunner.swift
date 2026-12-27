@@ -128,7 +128,7 @@ final class StepRunner {
         guard case let .after(command) = moment else { return }
         var isWait = false
         if case .wait = command { isWait = true } else { mayHaveMoved = command.mayBringSomethingUp }
-        if mayHaveMoved { lookInFront(await parts.listing.inFront(), afterWait: isWait) }
+        if mayHaveMoved { lookInFront(await parts.listing.inFront(), isExpected: !isWait && !command.standsAlone) }
     }
 
     func end() async {
@@ -141,13 +141,13 @@ final class StepRunner {
     // MARK: - What is in front
 
     /// What the step has brought up is where the next one belongs. Not if the person was in another app already: a button that was pressed
-    /// behind it changes nothing there. And not what comes up during a wait, which can take long: nobody knows who brought it, so Claude
-    /// looks first. If nobody can say what is in front, as while an app quits, it is still about what Claude saw.
-    private func lookInFront(_ now: FrontApp?, afterWait: Bool) {
+    /// behind it changes nothing there. And not what comes up during a wait, which can take long, or after an app was opened: nobody knows who
+    /// brought it, so Claude looks first. If nobody can say what is in front, as while an app quits, it is still about what Claude saw.
+    private func lookInFront(_ now: FrontApp?, isExpected: Bool) {
         guard let now else { return }
         let isSame = view.map(now.isSame) ?? true
         guard isSame || wasInFront else { return }
-        if afterWait, !isSame { needsLook = true }
+        if !isExpected, !isSame { needsLook = true }
         view = now
     }
 
@@ -221,6 +221,8 @@ final class StepRunner {
         let effect = try await parts.hands.perform(command, aim: aim, through: stop.gate)
         memory.hasDone(command)
         needsLook = effect == .notInSight
+        // What was opened is in front now. The screen can take seconds to settle, and by then somebody may have gone elsewhere.
+        if command.standsAlone, !needsLook { view = await parts.listing.inFront() ?? view }
     }
 
     /// Asks and shows. While the user thinks and the companion flies, things move, vanish or turn into something else, so it

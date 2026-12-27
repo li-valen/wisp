@@ -108,6 +108,31 @@ final class HandsFrontTests: XCTestCase {
         XCTAssertEqual(result, [.ok, .ok, .notRun])
     }
 
+    /// An app that starts can take three seconds until its window is there. Whoever goes somewhere else by then does not want the list there.
+    func testWhoLeavesWhileAnAppOpensGetsNoText() async throws {
+        /// Somebody goes to another app while the screen settles.
+        struct Leaving: ScreenSettling {
+            let desk: Desk
+            let app: FrontApp?
+            func begin() {}
+            func settle(_ moment: SettleMoment) { if case .after(.open) = moment, let app { desk.bring(app) } }
+            func end() {}
+        }
+        let notes = FrontApp(name: "Notes", bundleID: "com.apple.Notes")
+        for (app, expected) in [(shell, [StepResult.Status.ok, .notRun]), (nil, [.ok, .ok])] {
+            let (kit, desk) = (LoopKit(), Desk(mail))
+            let brain = ScriptedBrain(["@do open \"Notes\"\n@do type \"Milk\"\n", "I see."])
+            let hands = ScriptedHands(log: kit.log) { command, _, _ in if case .open = command { desk.bring(notes) } }
+            let loop = HandsLoop(
+                brain: brain, pictures: FakePictures(log: kit.log), listing: desk, hands: hands, settling: Leaving(desk: desk, app: app),
+                watcher: kit.watcher, stage: kit.stage, poster: kit.poster, settings: HandsSettings(), mark: .plain
+            )
+            _ = try await loop.run()
+            let turns = await brain.turns
+            XCTAssertEqual(turns.last?.results.map(\.status), expected)
+        }
+    }
+
     // MARK: - Another chat of the same app
 
     func testTextDoesNotGoToAnotherChat() async throws {
