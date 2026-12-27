@@ -19,7 +19,7 @@ enum CompanionMetrics {
     /// How far sideways the companion needs room for its bubble.
     static let bubbleReach = bubbleGap + bubbleMaxWidth
     /// The companion sits in the middle, with room for a bubble on every side. Even numbers keep the text sharp.
-    static let stageSize = CGSize(width: 560, height: 200)
+    static let stageSize = CGSize(width: 560, height: 340)
 }
 
 /// Where the bubble goes so that it stays on the companion's screen.
@@ -259,6 +259,8 @@ final class CompanionModel: ObservableObject {
     /// Whether it sits beside a thing and points at it.
     @Published var isPointing = false
     @Published var bubble: Bubble?
+    /// What is written beside it, see WrittenVoice.swift.
+    @Published var written: WrittenSlip.Look?
     @Published var isMotionReduced = false
     /// How much help is still held back, see HintSparks.swift.
     @Published var sparks = HintSparks.Look()
@@ -282,6 +284,7 @@ struct CompanionView: View {
         .animation(.easeOut(duration: 0.18), value: model.isPointing)
         .frame(width: CompanionMetrics.stageSize.width, height: CompanionMetrics.stageSize.height)
         .overlay { bubble }
+        .overlay { WrittenSlip(look: model.written) }
         .allowsHitTesting(false)
         // VoiceOver gets the same from the spoken answer, the panel and, for failures, an announcement.
         .accessibilityHidden(true)
