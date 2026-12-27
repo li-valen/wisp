@@ -66,7 +66,10 @@ final class ContinuedBoardTests: XCTestCase {
         guard case let .lines(lines) = board.laidOut else { return }
         for row in lines.rows {
             XCTAssertTrue(paper.contains(row.math), "\(what): \(row.math) on \(paper)")
-            if let note = row.note { XCTAssertTrue(paper.contains(note.frame), "\(what): \(note.frame) on \(paper)") }
+            guard let note = row.note else { continue }
+            XCTAssertTrue(paper.contains(note.frame), "\(what): \(note.frame) on \(paper)")
+            // A reason under its line may only cross the margin where that has a gap.
+            if let margin = lines.margin, note.frame.minX < margin { XCTAssertGreaterThan(row.math.maxX, margin - 8, what) }
         }
         let things = lines.rows.flatMap { [$0.math] + ($0.note.map { [$0.frame] } ?? []) }
         for (index, thing) in things.enumerated() {
@@ -118,15 +121,15 @@ final class ContinuedBoardTests: XCTestCase {
 
     func testShapesAndDiagramsStayToo() throws {
         let boards = [
-            ("@board flow \"Steps\"\n@node a \"One\" start\n@node b \"Two\"\n@edge a b\n", "@node c \"Three\"\n@edge b c\n@node d \"Four\" result\n@edge c d\n"),
-            ("@board tree \"Cases\"\n@node a \"Dimension\"\n@node b \"Finite\"\n@edge a b\n", "@node c \"Infinite\"\n@edge a c\n"),
-            ("@board chart \"Size\"\n@bar \"One\" 3\n@bar \"Two\" 5\n", "@bar \"Three\" 50\n"),
-            ("@board compare \"Both\"\n@col \"Kernel\"\n@item \"Goes to zero\"\n", "@col \"Image\"\n@item \"What is hit\"\n"),
-            ("@board timeline \"Proof\"\n@node a \"Assume\"\n@node b \"Split\"\n", "@node c \"Conclude\"\n"),
+            ("@board flow \"Steps\"\n@node a \"One\" start\n@node b \"Two\"\n@edge a b\n", "@node c \"Three\"\n@edge b c\n@node d \"Four\" result\n@edge c d\n", true),
+            ("@board tree \"Cases\"\n@node a \"Dimension\"\n@node b \"Finite\"\n@edge a b\n", "@node c \"Infinite\"\n@edge a c\n", false),
+            ("@board chart \"Size\"\n@bar \"One\" 3\n@bar \"Two\" 5\n", "@bar \"Three\" 50\n", false),
+            ("@board compare \"Both\"\n@col \"Kernel\"\n@item \"Goes to zero\"\n", "@col \"Image\"\n@item \"What is hit\"\n", false),
+            ("@board timeline \"Proof\"\n@node a \"Assume\"\n@node b \"Split\"\n", "@node c \"Conclude\"\n", true),
             ("@board diagram \"First theorem\"\n@obj g 1 1 \"G\"\n@obj h 1 2 \"H\"\n@map g h \"\\varphi\"\n",
-             "@obj q 2 1 \"G/\\ker\\varphi\"\n@map g q \"\\pi\" epi\n@map q h \"\\bar{\\varphi}\" mono\n@commute g h q\n"),
+             "@obj q 2 1 \"G/\\ker\\varphi\"\n@map g q \"\\pi\" epi\n@map q h \"\\bar{\\varphi}\" mono\n@commute g h q\n", true),
         ]
-        for (start, more) in boards {
+        for (start, more, isAlone) in boards {
             drawings.forget()
             let first = try open(start)
             goOn(more + "So.")
@@ -135,9 +138,9 @@ final class ContinuedBoardTests: XCTestCase {
             XCTAssertTrue(old.laidOut.keepsPlaces(of: first.laidOut), start)
             XCTAssertEqual(old.frame.minX, first.frame.minX)
             XCTAssertEqual(old.frame.maxY, first.frame.maxY)
-            XCTAssertLessThanOrEqual(drawings.boards.count, 2, "At most one new board for a rung")
-            print("BOARDS", drawings.boards.count, start.prefix(20))
-            XCTAssertFalse(BoardText.lines(of: drawings.boards.last!.board).isEmpty)
+            XCTAssertEqual(drawings.boards.count, isAlone ? 1 : 2, start)
+            let paper = CGRect(origin: .zero, size: old.paper)
+            for element in old.laidOut.content { XCTAssertTrue(paper.contains(element.frame), start) }
         }
     }
 

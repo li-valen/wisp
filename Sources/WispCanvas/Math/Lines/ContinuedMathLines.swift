@@ -34,6 +34,8 @@ private extension MathBoardLine {
 /// Finds places for the lines that are new. All x are counted from the left edge of the lines.
 private struct MathContinuation {
     private typealias Metrics = MathPage.Metrics
+    /// How close a line may come to the margin that is there. Any closer, and the margin makes way for it.
+    private static let besideMargin: CGFloat = 8
     /// A column of reasons has at least this much room, or they go under their lines.
     private static let narrowestNotes: CGFloat = 120
 
@@ -86,7 +88,7 @@ private struct MathContinuation {
 
     /// Beside the column of reasons if it fits there. A longer line runs across, with its reason underneath.
     private func box(_ line: MathBoardLine, width: CGFloat, _ attempts: [MathAttempt]) -> MathRowBox? {
-        let beside = notesLeft.map { $0 - Metrics.besideMargin * 2 }
+        let beside = notesLeft.map { $0 - Metrics.besideMargin - Self.besideMargin }
         for (room, isBeside) in [(beside, true), (width, false)] {
             guard let room, room > 0 else { continue }
             for attempt in attempts where !(isBeside && attempt.shrinksLines) {

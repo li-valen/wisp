@@ -9,8 +9,15 @@ public extension LaidOutSheet {
     /// - Returns: Nil when the rest has no room, or none that leaves the old part alone.
     func continued(with board: LiveBoard, as fresh: LaidOutSheet, upTo size: CGSize) -> LaidOutSheet? {
         if case let .lines(old) = self, case let .lines(new) = fresh { return old.continued(with: new.board, upTo: size).map { .lines($0) } }
-        guard fresh.size.width <= size.width, fresh.size.height <= size.height, fresh.keepsPlaces(of: self) else { return nil }
-        return fresh
+        let sheet = lined(up: fresh)
+        guard sheet.size.width <= size.width, sheet.size.height <= size.height, sheet.keepsPlaces(of: self) else { return nil }
+        return sheet
+    }
+
+    /// A wide object under a narrow one pushes a whole diagram aside. Seen from the old objects, only the paper has moved.
+    private func lined(up fresh: LaidOutSheet) -> LaidOutSheet {
+        guard case let .diagram(old) = self, case let .diagram(new) = fresh else { return fresh }
+        return .diagram(new.linedUp(with: old))
     }
 
     /// Whether everything on the old sheet is on this one, at the same place and in the same size. A highlight may move on.
@@ -19,7 +26,7 @@ public extension LaidOutSheet {
         return old.content.allSatisfy { element in frames[element.key].map { $0.isClose(to: element.frame) } ?? false }
     }
 
-    private var content: [InkElement] {
+    internal var content: [InkElement] {
         let elements = switch self {
         case let .ink(board): board.elements(.light)
         case let .lines(board): board.elements(.light)
@@ -39,5 +46,20 @@ private extension CGRect {
     /// To half a point, which nobody can see.
     func isClose(to other: CGRect) -> Bool {
         [minX - other.minX, minY - other.minY, maxX - other.maxX, maxY - other.maxY].allSatisfy { abs($0) <= 0.5 }
+    }
+}
+
+private extension LaidOutDiagram {
+    /// What is left of the margin when a new object reaches into it.
+    static let narrowestMargin: CGFloat = 10
+
+    /// This diagram with its first object where the old one had it, or unchanged when something would then hang over the paper.
+    func linedUp(with old: LaidOutDiagram) -> LaidOutDiagram {
+        guard let first = old.objects.first, let same = objects.first(where: { $0.id == first.id }) else { return self }
+        let offset = CGPoint(x: first.frame.midX - same.frame.midX, y: first.frame.midY - same.frame.midY)
+        let content = contentBounds.offsetBy(dx: offset.x, dy: offset.y)
+        guard content.minX >= Self.narrowestMargin, content.minY >= min(contentBounds.minY, old.contentBounds.minY) - 0.5 else { return self }
+        let sheet = CGSize(width: size.width + max(offset.x, 0), height: size.height + max(offset.y, 0))
+        return moved(zoom: 1, by: offset, onto: sheet)
     }
 }
