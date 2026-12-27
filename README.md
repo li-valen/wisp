@@ -125,7 +125,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   a click counts as a yes, because it may have been meant for something else. A no ends the whole task, and so does no answer within 30 seconds: say what is left to do if you want the
   rest. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
-- **Silence it:** press Esc once while Wisp talks. It falls silent and its marks go. Boards stay. While it talks, Esc goes to Wisp and not to the app in front.
+- **Silence it:** press Esc once while Wisp talks. It falls silent and its marks go. Boards stay, and the next Esc closes one. While Wisp talks, Esc goes to it and not to the app in front.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
 - **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that
   does not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I
@@ -139,7 +139,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   off and hear the rest. A check of a proof and a question for LaTeX are answered as usual.
 - **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
   and Claude clears them when the subject changes. When there are three or more and no screen has a free place for another, the
-  oldest one goes. Close a board yourself with its button or Esc. Pin it to keep it whatever you ask; then Esc closes it only
+  oldest one goes. Close a board yourself with its button or Esc; while Wisp talks, the first Esc only silences it. Pin it to keep it whatever you ask; then Esc closes it only
   while the pointer is on it. To change a board, just ask, for example "add a step after this". With several open, name the one you
   mean or put the pointer on it, or else it is the newest. While a board is open, Esc goes to Wisp and not to the app in front;
   if Wisp's panel is open and has your typing, Esc closes the panel first. While you press a new shortcut there, it only ends that.
