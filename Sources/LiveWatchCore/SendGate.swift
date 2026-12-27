@@ -4,7 +4,10 @@ import Foundation
 import WispHandsCore
 
 /// Takes the pictures of a task, and of each screen only what Claude does not have yet: all of it, the part that changed, or
-/// nothing. Remembers what Claude has, in memory and for this task only.
+/// nothing. Remembers what Claude has, in memory and for this answer only.
+///
+/// The camera takes the first pictures of every answer, and all of them until the live view has begun. They go through here as well, so
+/// that a place Claude names is always looked up in the picture that Claude has, whoever took it.
 ///
 /// A picture that was taken is not one that Claude has: the hands leave out a screen that turned out not to matter, and a head
 /// start takes looks that it then throws away. So only what goes through `send` counts. The hands also go by the number of the
@@ -19,6 +22,12 @@ public actor SendGate: PictureTaking, SentPictures {
         let content: SentPicture?
         let label: String
         let jpeg: @Sendable () throws -> Data
+    }
+
+    /// An answer, and whether its connection keeps the pictures of the turns before.
+    struct NewAnswer: Sendable {
+        let number: Int
+        let memory: PictureMemory
     }
 
     /// A picture that was handed out, and may or may not go to Claude.
@@ -39,9 +48,13 @@ public actor SendGate: PictureTaking, SentPictures {
     private var memory: PictureMemory
     private var record = SentRecord()
     private var offers: [Offer] = []
-    /// The pictures the task began with, until they have gone out.
-    private var first: [HandsPicture] = []
-    /// Counts the tasks, so that a look which outlives its task is noticed.
+    /// What Claude has from the camera, by number. A JPEG is only read once somebody needs to know what it shows.
+    private var unread: [Int: HandsPicture] = [:]
+    /// Whether the hands go by what is known here. Not before the live view has begun, and not after its end.
+    public private(set) var isOpen = false
+    /// The app's number for the answer that all of this belongs to.
+    private var answer = 0
+    /// Counts how often everything was forgotten, so that a look which outlives its task is noticed.
     private var task = 0
 
     /// `pointer` is in Quartz points. `oldest` is how long ago a frame may last have been true: longer than nothing only when
@@ -64,16 +77,28 @@ public actor SendGate: PictureTaking, SentPictures {
         self.pointer = pointer
     }
 
-    // MARK: - The task
+    // MARK: - The answer
 
-    /// A new task: Claude gets the pictures of this look first. `memory` is that of the connection that is on now; without it,
-    /// it stays what it was.
-    public func begin(with look: FirstLook, memory: PictureMemory? = nil) {
+    /// A new answer. What was known before means nothing for it. `memory` is that of the connection that is on now.
+    public func begin(_ answer: Int = 0, memory: PictureMemory) {
         forget()
-        self.memory = memory ?? self.memory
-        record = SentRecord().numbering(look.shown.map(\.display))
-            .having(look.shown, numbers: look.shown.map(\.screen.number))
-        first = look.pictures
+        (self.answer, self.memory) = (answer, memory)
+    }
+
+    /// The live view has begun, in the middle of that answer. `displays` are the hands' screens, number 1 first. From here on the hands
+    /// go by what Claude has, and that is still what the camera took. Throws `CancellationError` if the answer has ended meanwhile.
+    public func open(on displays: [CGDirectDisplayID], for answer: Int = 0) async throws {
+        guard answer == self.answer else { throw CancellationError() }
+        let task = task
+        let read = await Self.read(unread.values.map(\.jpeg))
+        guard task == self.task else { throw CancellationError() }
+        record = SentRecord().numbering(displays)
+        offers = []
+        isOpen = true
+        // A turn may have gone out in the meantime. What came with it is read when it is needed.
+        for picture in Array(unread.values) {
+            if let gray = read[picture.jpeg] { note(picture, showing: gray) }
+        }
     }
 
     /// The parts that Claude has, by number, and where each lies on its screen. For what draws on the screen.
@@ -84,15 +109,28 @@ public actor SendGate: PictureTaking, SentPictures {
     /// `LiveParts.brain` does the first, the hands and the head start the second.
     public func send(_ pictures: [HandsPicture]) -> [HandsPicture] {
         let sent = pictures.map { picture in offers.first { $0.handedOut.isSame(as: picture) } }
-        // A picture from elsewhere, such as the camera's: what is known under its number is not what Claude sees there now.
-        let strange = zip(pictures, sent).filter { picture, offer in
-            offer == nil && !first.contains { $0.shows(the: picture) }
-        }.map(\.0.screen.number)
-        record = record.forgetting(strange).having(
+        let out = zip(pictures, sent).map { $1?.picture ?? $0 }
+        // Of the camera's, what is known under its number is not what Claude sees there now.
+        let strange = zip(pictures, sent).filter { $1 == nil }.map(\.0)
+        // Without a memory Claude has nothing but these. A place on another screen can only be one from the list.
+        let numbers = Set(out.map(\.screen.number))
+        let gone = memory == .forgotten ? record.known.subtracting(numbers) : []
+        record = record.forgetting(strange.map(\.screen.number) + gone).having(
             sent.compactMap { $0?.content }, numbers: sent.compactMap { $0?.picture.screen.number }
         )
-        (offers, first) = ([], [])
-        return zip(pictures, sent).map { $1?.picture ?? $0 }
+        unread = (memory == .forgotten ? [:] : unread.filter { !numbers.contains($0.key) })
+            .merging(strange.map { ($0.screen.number, $0) }) { $1 }
+        offers = []
+        return out
+    }
+
+    /// The look of a turn that goes out now, as Claude has to know it, and the parts that Claude can name from now on. Nil as long as
+    /// the camera takes the pictures: then the look stays as it is. `answer` is the one that begins with this turn.
+    func sending(_ look: ScreenLook, beginning answer: NewAnswer?) -> (look: ScreenLook, origins: [Int: PartOrigin])? {
+        if let answer { begin(answer.number, memory: answer.memory) }
+        let pictures = send(look.pictures)
+        guard isOpen else { return nil }
+        return (ScreenLook(pictures: pictures, screens: known(look.screens), list: look.list), origins)
     }
 
     /// The hands' screens as Claude knows them. If one has been unplugged, the hands have another in its place, under its number.
@@ -108,11 +146,39 @@ public actor SendGate: PictureTaking, SentPictures {
         }
     }
 
-    /// The task is over. No picture is kept, and a look that is still under way fails.
+    /// The hands go by nothing of this any more. No picture is kept, and a look that is still under way fails.
     public func forget() {
         task += 1
-        (record, offers, first) = (SentRecord(), [], [])
+        (record, offers, unread, isOpen) = (SentRecord(), [], [:], false)
     }
+
+    /// The same, unless another answer has begun since.
+    public func forget(_ answer: Int) {
+        if answer == self.answer { forget() }
+    }
+
+    // MARK: - The camera's pictures
+
+    /// Off this actor and all at once, because reading one takes about 10 ms and a step may be asking something meanwhile.
+    private static func read(_ jpegs: [Data]) async -> [Data: GrayImage] {
+        await withTaskGroup(of: (Data, GrayImage?).self) { group in
+            for jpeg in Set(jpegs) { group.addTask { (jpeg, GrayImage(jpeg: jpeg)) } }
+            return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
+        }
+    }
+
+    /// Now it is known what that picture of the camera shows. One that does not have the size that Claude was told is of no use.
+    private func note(_ picture: HandsPicture, showing gray: GrayImage?) {
+        let screen = picture.screen
+        unread[screen.number] = nil
+        guard let gray, gray.width == screen.pixelWidth, gray.height == screen.pixelHeight,
+              let display = record.display(of: screen.number), record.number(of: display) == screen.number else { return }
+        let content = SentPicture(screen: screen, display: display, part: gray.bounds, gray: gray)
+        record = record.having([content], numbers: [screen.number])
+    }
+
+    /// What Claude has of whole screens.
+    func wholes() -> [SentPicture] { record.displays.compactMap(record.number).compactMap(record.picture) }
 
     // MARK: - The turns after the first
 
@@ -140,7 +206,10 @@ public actor SendGate: PictureTaking, SentPictures {
         return new.map(\.handedOut)
     }
 
-    public func picture(number: Int) -> SentPicture? { record.picture(number: number) }
+    public func picture(number: Int) -> SentPicture? {
+        if isOpen, let picture = unread[number] { note(picture, showing: GrayImage(jpeg: picture.jpeg)) }
+        return record.picture(number: number)
+    }
 
     private func freshFrames(
         for screen: Int?, seenAfter moment: ContinuousClock.Instant, pointer: CGPoint
@@ -182,14 +251,6 @@ public actor SendGate: PictureTaking, SentPictures {
         }
     }
 
-    /// Whole pictures, the screen with the pointer first and as number 1. Remembers nothing.
-    static func first(of frames: [LiveFrame], pointer: CGPoint) throws -> (pictures: [HandsPicture], shown: [SentPicture]) {
-        let orders = pointerFirst(frames, pointer, \.display).enumerated().map { index, frame in
-            whole(frame, number: index + 1, of: frames.count, pointer: pointer)
-        }
-        return (try developed(orders), orders.compactMap(\.content))
-    }
-
     // MARK: - What to send
 
     /// Takes the numbers that the pictures need. What they show only counts once they are sent. `asked` is the screen that the
@@ -206,7 +267,7 @@ public actor SendGate: PictureTaking, SentPictures {
             if let part = part(area, of: frame, number: number, owner: owner, having: record, pointer: pointer) { return part }
         case .whole: break
         }
-        return (record, [Self.whole(frame, number: number, of: record.displays.count, owner: owner, pointer: pointer)])
+        return (record, [whole(frame, number: number, of: record.displays.count, owner: owner, pointer: pointer)])
     }
 
     private func need(for frame: LiveFrame, having record: SentRecord, cursors: [PixelRect]) -> PictureNeed {
@@ -255,20 +316,14 @@ public actor SendGate: PictureTaking, SentPictures {
         return (last, [order, overview])
     }
 
-    private static func whole(
-        _ frame: LiveFrame, number: Int, of count: Int, owner: ScreenFrame? = nil, pointer: CGPoint
-    ) -> Order {
-        let tip = tip(of: pointer, on: frame.display)
-        let (screen, content) = (frame.display.numbered(number), content(of: frame, number: number))
+    private func whole(_ frame: LiveFrame, number: Int, of count: Int, owner: ScreenFrame, pointer: CGPoint) -> Order {
+        let (display, tip) = (frame.display, Self.tip(of: pointer, on: frame.display))
+        let screen = display.numbered(number)
+        let content = SentPicture(screen: screen, display: display.id, part: display.bounds, gray: frame.gray)
         let label = PicturePrompt.label(number: number, of: count, hasPointer: tip != nil)
-        return Order(screen: screen, owner: owner ?? screen, content: content, label: label) {
-            try frame.picture.jpeg(of: frame.display.bounds, pointer: tip)
+        return Order(screen: screen, owner: owner, content: content, label: label) {
+            try frame.picture.jpeg(of: display.bounds, pointer: tip)
         }
-    }
-
-    private static func content(of frame: LiveFrame, number: Int) -> SentPicture {
-        let display = frame.display
-        return SentPicture(screen: display.numbered(number), display: display.id, part: display.bounds, gray: frame.gray)
     }
 
     // MARK: - Making the pictures
@@ -306,11 +361,6 @@ public actor SendGate: PictureTaking, SentPictures {
 private extension HandsPicture {
     func isSame(as other: HandsPicture) -> Bool {
         screen == other.screen && label == other.label && jpeg == other.jpeg
-    }
-
-    /// The app counts from another corner, so the place may have come back a hair different.
-    func shows(the other: HandsPicture) -> Bool {
-        screen.number == other.screen.number && jpeg == other.jpeg
     }
 }
 

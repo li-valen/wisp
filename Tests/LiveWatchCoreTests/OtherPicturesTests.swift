@@ -5,14 +5,15 @@ import LiveWatchFakes
 import WispHandsCore
 import XCTest
 
-/// The hands or the camera have shown Claude something else under a number than the gate would have. A pixel then has to mean
-/// what Claude sees, and nothing older.
+/// The camera takes the first pictures of every answer, and more of them whenever there is no live view. The hands or the camera may also
+/// show Claude something else under a number than the gate would have. A pixel then has to mean what Claude sees, and nothing older.
 @MainActor
 final class OtherPicturesTests: XCTestCase {
     private let clock = VirtualClock()
     private let log = CallLog()
     private let (first, second) = (LiveDisplay.madeUp(id: 1), LiveDisplay.madeUp(id: 2, x: 480))
     private lazy var feed = FakeFeed(displays: [first, second])
+    private lazy var screens = [first.numbered(1), second.numbered(2)]
     private let claude = NotingBrain()
     private let named = PicturePixel(x: 120, y: 90)
 
@@ -20,26 +21,20 @@ final class OtherPicturesTests: XCTestCase {
         MadeUpParts.around(feed, listing: FakeListing(log: log, list: list), log: log, clock: clock)
     }
 
-    private func page(scrolledBy rows: Int) -> GrayImage {
-        let page = GrayImage.speckled(height: 500)
+    /// What the page shows after a scroll by so many rows.
+    private func page(_ rows: Int) -> GrayImage {
+        let page = GrayImage.speckled(height: 800)
         return page.cropped(to: PixelRect(x: 0, y: rows, width: 320, height: 200)) ?? page
     }
 
     private func show(_ gray: GrayImage, on display: LiveDisplay) { feed.show(gray, on: display, at: clock.now) }
 
-    /// One turn goes out with these pictures and screens, as from the hands.
+    /// One more turn goes out with these pictures and screens, as from the hands.
     private func send(
-        _ pictures: [HandsPicture], _ screens: [ScreenFrame], from live: LiveParts,
-        list: ElementList = ElementList(app: nil, elements: [])
+        _ pictures: [HandsPicture], _ screens: [ScreenFrame], from live: LiveParts, list: ElementList = ElementList(app: nil, elements: [])
     ) async throws {
-        let number = await claude.turns.count + 1
         let look = ScreenLook(pictures: pictures, screens: screens, list: list)
-        _ = try await live.brain(claude).reply(to: HandsTurn(number: number, request: "Do it", look: look))
-    }
-
-    /// The camera's pictures of these screens. Nobody here knows what they show.
-    private func camera(_ screens: [ScreenFrame]) -> [HandsPicture] {
-        screens.map { HandsPicture(jpeg: Data("camera \($0.number)".utf8), label: "Screen \($0.number)", screen: $0) }
+        _ = try await live.brain(claude).reply(to: HandsTurn(number: 2, request: "Do it", look: look))
     }
 
     /// The screens as the hands know them after a look.
@@ -47,88 +42,204 @@ final class OtherPicturesTests: XCTestCase {
         screens.map { screen in pictures.first { $0.screen.number == screen.number }?.screen ?? screen }
     }
 
-    /// A question whose first turn has gone out, and its screens.
-    private func asked(
-        _ live: LiveParts, memory: PictureMemory, pointer: CGPoint = .zero
-    ) async throws -> (LiveQuestion, [ScreenFrame]) {
-        show(page(scrolledBy: 0), on: first)
-        show(page(scrolledBy: 100), on: second)
-        let question = live.question()
-        let look = try await question.look(seenAfter: clock.now, pointer: pointer)
-        await question.open(with: look, memory: memory)
-        let screens = look.pictures.map(\.screen)
-        try await send(look.pictures, screens, from: live)
-        return (question, screens)
+    /// A task that has begun to act. Nothing has changed since the camera's pictures.
+    private func acting(_ live: LiveParts, memory: PictureMemory = .forgotten, list: ElementList = ElementList(app: nil, elements: [])) async throws -> LiveTask {
+        show(page(0), on: first)
+        show(page(500), on: second)
+        return try await live.acting(claude, on: [(first, page(0)), (second, page(500))], memory: memory, list: list)
     }
 
     private func clicked(_ pixel: PicturePixel, on screens: [ScreenFrame], _ live: LiveParts) async throws -> CGPoint? {
         try await live.tools.listing.aim(.click(.pixel(pixel)), on: screens).point
     }
 
-    // MARK: - The camera
+    /// Where the thing at `named` is, once the page has gone up by so many rows.
+    private func place(up rows: Double, on screen: ScreenFrame? = nil) -> CGPoint? {
+        let screen = screen ?? screens[0]
+        return screen.point(of: PicturePixel(x: named.x, y: named.y - rows, screen: screen.number))
+    }
 
-    /// The page has scrolled, one live look fails, and the camera takes the picture instead. The feed itself goes on.
-    func testAPixelOfTheCamerasPictureIsNotCountedInAnOlderOne() async throws {
-        for (memory, standsDown) in [(PictureMemory.forgotten, true), (.kept, true), (.forgotten, false), (.kept, false)] {
+    // MARK: - The camera's picture is what Claude has
+
+    /// The page scrolls after the pictures of the question, before or after the live view begins.
+    func testAPixelOfTheFirstPictureGoesAlongWithWhatItShows() async throws {
+        for (before, after) in [(40, 40), (0, 40), (24, 60)] {
             let live = parts()
-            let (question, screens) = try await asked(live, memory: memory)
-            show(page(scrolledBy: 40), on: first)
-            feed.fail(.failed("one picture failed"))
-            do {
-                _ = try await live.gate.pictures(of: 1)
-                XCTFail("it should fail")
-            } catch {
-                XCTAssertEqual(error as? LiveFeedError, .failed("one picture failed"))
-            }
-            feed.fail(nil)
-            if standsDown { await live.standDown() }
-            try await send(camera([screens[0]]), screens, from: live)
+            show(page(before), on: first)
+            show(page(500), on: second)
+            let task = try await live.acting(claude, on: [(first, page(0)), (second, page(500))])
+            show(page(after), on: first)
             let place = try await clicked(named, on: screens, live)
-            XCTAssertEqual(place, screens[0].point(of: named), "nothing has moved since the camera's picture")
-            await question.end()
+            XCTAssertEqual(place, self.place(up: Double(after)), "\(before), then \(after)")
+            await task.end()
             feed.connect([first, second])
         }
     }
 
-    func testTheFirstPicturesCountAlthoughTheAppHasWrittenOtherLabels() async throws {
+    /// Until then the hands do what they did without any of this.
+    func testBeforeTheLiveViewBeginsAPixelStaysWhereClaudeWroteIt() async throws {
         let live = parts()
-        show(page(scrolledBy: 0), on: first)
-        show(page(scrolledBy: 100), on: second)
-        let question = live.question()
-        let look = try await question.look(seenAfter: clock.now, pointer: .zero)
-        await question.open(with: look, memory: .forgotten)
-        let screens = look.pictures.map(\.screen)
-        let renamed = look.pictures.map { HandsPicture(jpeg: $0.jpeg, label: "Another label", screen: $0.screen) }
-        try await send(renamed, screens, from: live)
-        let sent = await claude.turns[0].look.pictures.map(\.label)
-        XCTAssertEqual(sent, ["Another label", "Another label"])
-        show(page(scrolledBy: 40), on: first)
+        try await live.asked(claude, about: [(first, page(0)), (second, page(500))])
+        show(page(40), on: first)
         let place = try await clicked(named, on: screens, live)
-        XCTAssertEqual(place, screens[0].point(of: PicturePixel(x: 120, y: 50)), "moved along")
-        await question.end()
+        XCTAssertEqual(place, self.place(up: 0))
+        let known = await live.gate.picture(number: 1)
+        XCTAssertNil(known)
+        XCTAssertEqual(feed.holdCount, 0)
     }
 
-    /// The user asks again with the pointer on the other display, while the first answer still ends. The second look fails, so
-    /// the camera takes the pictures and calls that display number 1.
-    func testANewQuestionInheritsNoNumbers() async throws {
+    /// A look of the camera that was taken before the live view began, and goes out after that.
+    func testALaterPictureOfTheCameraReplacesTheFirstOne() async throws {
+        for memory in [PictureMemory.forgotten, .kept] {
+            let live = parts()
+            let task = try await acting(live, memory: memory)
+            try await send([.fromCamera(page(40), of: screens[0])], screens, from: live)
+            show(page(40), on: first)
+            var place = try await clicked(named, on: screens, live)
+            XCTAssertEqual(place, self.place(up: 0), "nothing has moved since the picture that Claude has")
+            show(page(64), on: first)
+            place = try await clicked(named, on: screens, live)
+            XCTAssertEqual(place, self.place(up: 24))
+            await task.end()
+            feed.connect([first, second])
+        }
+    }
+
+    /// The first step is slow, so the next turn goes out while the live view is still reading what the camera took before.
+    func testATurnThatGoesOutWhileTheLiveViewBeginsCounts() async throws {
         let live = parts()
-        let (old, before) = try await asked(live, memory: .kept)
-        show(page(scrolledBy: 0).painting(PixelRect(x: 20, y: 20, width: 20, height: 20), shade: 0), on: first)
-        try await send(try await live.gate.pictures(of: 1), before, from: live)
-        XCTAssertEqual(live.origins, [3: PartOrigin(screen: 1, x: 0, y: 0)], "marks on a part belong on the whole screen")
-        let new = live.question()
-        await old.end()
-        await live.standDown()
-        XCTAssertEqual(live.origins, [:])
-        for number in 1...3 {
-            let known = await live.gate.picture(number: number)
+        show(page(64), on: first)
+        show(page(500), on: second)
+        try await live.asked(claude, about: [(first, page(0)), (second, page(500))])
+        let task = live.watch()
+        async let opened: Void = task.open(on: screens)
+        try await send([.fromCamera(page(40), of: screens[0])], screens, from: live)
+        try await opened
+        let place = try await clicked(named, on: screens, live)
+        XCTAssertEqual(place, self.place(up: 24), "24 rows since the newer picture")
+        await task.end()
+    }
+
+    /// The live view shows something, and the camera's picture goes out instead, because that look failed. Then the page moves on.
+    func testAPixelOfTheCamerasPictureIsNotCountedInAnOlderOne() async throws {
+        for memory in [PictureMemory.forgotten, .kept] {
+            let live = parts()
+            let task = try await acting(live, memory: memory)
+            try await send(try await live.gate.pictures(of: 1), screens, from: live)
+            show(page(40), on: first)
+            feed.fail(.failed("one picture failed"), frames: 1)
+            do {
+                _ = try await live.gate.pictures(of: 1)
+                XCTFail("it should fail")
+            } catch { XCTAssertEqual(error as? LiveFeedError, .failed("one picture failed")) }
+            try await send([.fromCamera(page(40), of: screens[0])], screens, from: live)
+            var place = try await clicked(named, on: screens, live)
+            XCTAssertEqual(place, self.place(up: 0), "nothing has moved since the camera's picture")
+            show(page(80), on: first)
+            place = try await clicked(named, on: screens, live)
+            XCTAssertEqual(place, self.place(up: 40))
+            await task.end()
+            feed.connect([first, second])
+        }
+    }
+
+    /// Then nothing is known about what Claude sees, and the older picture does not count either.
+    func testAPictureThatCannotBeReadIsNotReplacedByAnOlderOne() async throws {
+        let live = parts()
+        let task = try await acting(live)
+        for jpeg in [Data("no picture".utf8), GrayImage.speckled(width: 100, height: 80).encoded()] {
+            try await send(try await live.gate.pictures(of: 1), screens, from: live)
+            show(page(40), on: first)
+            try await send([HandsPicture(jpeg: jpeg, label: "Screen 1", screen: screens[0])], screens, from: live)
+            let place = try await clicked(named, on: screens, live)
+            XCTAssertEqual(place, self.place(up: 0))
+            let known = await live.gate.picture(number: 1)
             XCTAssertNil(known)
         }
-        let screens = [second.numbered(1), first.numbered(2)]
-        try await send(camera(screens), screens, from: live)
-        let place = try await clicked(named, on: screens, live)
-        XCTAssertEqual(place, screens[0].point(of: named))
+        await task.end()
+    }
+
+    /// With the API key Claude gets nothing but the pictures of this turn. A place on the other screen is from the list, which is new.
+    func testWithoutAMemoryAScreenThatWasNotSentIsNotKnown() async throws {
+        for (memory, rows) in [(PictureMemory.forgotten, 0.0), (.kept, 40)] {
+            let live = parts()
+            let task = try await acting(live, memory: memory)
+            show(page(64), on: first)
+            show(page(540), on: second)
+            try await send(try await live.gate.pictures(of: 1), screens, from: live)
+            let place = try await clicked(PicturePixel(x: named.x, y: named.y, screen: 2), on: screens, live)
+            XCTAssertEqual(place, self.place(up: rows, on: screens[1]), "\(memory)")
+            await task.end()
+            feed.connect([first, second])
+        }
+    }
+
+    // MARK: - One answer after the other
+
+    /// The user asks again with the pointer on the other display, while the first answer still ends. There that display is number 1.
+    func testANewAnswerInheritsNoNumbers() async throws {
+        let live = parts()
+        let old = try await acting(live, memory: .kept)
+        try await send(try await live.gate.pictures(of: 1), screens, from: live)
+        show(page(0).painting(PixelRect(x: 20, y: 20, width: 20, height: 20), shade: 0), on: first)
+        try await send(try await live.gate.pictures(of: 1), screens, from: live)
+        XCTAssertEqual(live.origins, [3: PartOrigin(screen: 1, x: 0, y: 0)], "marks on a part belong on the whole screen")
+        for number in [1, 3] {
+            let known = await live.gate.picture(number: number)
+            XCTAssertNotNil(known)
+        }
+
+        let swapped = [second.numbered(1), first.numbered(2)]
+        try await live.asked(claude, about: [(second, page(500)), (first, page(0))])
+        for number in 1...3 {
+            let known = await live.gate.picture(number: number)
+            XCTAssertNil(known, "the old one has not even ended yet")
+        }
+        await old.end()
+        feed.connect([first, second])
+        show(page(0), on: first)
+        show(page(540), on: second)
+        let new = live.watch()
+        try await new.open(on: swapped)
+        let place = try await clicked(named, on: swapped, live)
+        XCTAssertEqual(place, self.place(up: 40, on: swapped[0]))
         await new.end()
+    }
+
+    /// Whatever comes late from the old answer must not make the new one forget what Claude has.
+    func testTheLateEndOfAnOldAnswerLeavesTheNewOneAlone() async throws {
+        let live = parts()
+        show(page(0), on: first)
+        show(page(500), on: second)
+        let number = try await live.asked(claude, about: [(first, page(0)), (second, page(500))])
+        let old = live.watch()
+        try await old.open(on: screens)
+        let new = try await live.acting(claude, on: [(first, page(0)), (second, page(500))])
+        await old.end()
+        await live.end(number)
+        XCTAssertEqual(feed.holdCount, 1)
+        show(page(40), on: first)
+        let place = try await clicked(named, on: screens, live)
+        XCTAssertEqual(place, self.place(up: 40))
+        await new.end()
+    }
+
+    /// The old one is stopped while its live view is still beginning.
+    func testAnOldAnswerDoesNotOpenTheViewOfTheNewOne() async throws {
+        let live = parts()
+        show(page(0), on: first)
+        show(page(500), on: second)
+        try await live.asked(claude, about: [(first, page(0)), (second, page(500))])
+        let old = live.watch()
+        try await live.asked(claude, about: [(first, page(40)), (second, page(500))])
+        do {
+            try await old.open(on: screens)
+            XCTFail("the pictures belong to another answer by now")
+        } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
+        let isOpen = await live.gate.isOpen
+        XCTAssertFalse(isOpen)
+        await old.end()
+        XCTAssertEqual(feed.holdCount, 0)
     }
 
     // MARK: - Unplugged
@@ -139,11 +250,11 @@ final class OtherPicturesTests: XCTestCase {
         let list = ElementList(app: nil, elements: [button])
         for memory in [PictureMemory.forgotten, .kept] {
             let live = parts(list)
-            var (question, screens) = try await asked(live, memory: memory)
+            let task = try await acting(live, memory: memory)
             feed.unplug(1)
-            show(page(scrolledBy: 300), on: second)
+            show(page(300), on: second)
             let pictures = try await live.gate.pictures(of: 1)
-            screens = updated(screens, from: pictures)
+            let screens = updated(screens, from: pictures)
             XCTAssertEqual(screens, [second.numbered(1), second.numbered(2)], "the hands go by the number they asked for")
             try await send(pictures, screens, from: live, list: list)
             let turns = await claude.turns
@@ -153,7 +264,7 @@ final class OtherPicturesTests: XCTestCase {
             XCTAssertTrue(HandsPrompt.message(for: turn).contains("e1 button 86,70 s2"), HandsPrompt.message(for: turn))
             let place = try await clicked(PicturePixel(x: 86, y: 70, screen: 2), on: screens, live)
             XCTAssertEqual(place.map(button.frame.contains), true)
-            await question.end()
+            await task.end()
             feed.connect([first, second])
         }
     }
@@ -161,15 +272,15 @@ final class OtherPicturesTests: XCTestCase {
     /// The cable drops for one turn, and the display comes back as Claude has seen it.
     func testADisplayThatIsBackGetsItsNumberBack() async throws {
         let live = parts()
-        var (question, screens) = try await asked(live, memory: .kept)
+        let task = try await acting(live, memory: .kept)
         feed.unplug(1)
-        show(page(scrolledBy: 200), on: second)
+        show(page(200), on: second)
         var pictures = try await live.gate.pictures(of: 1)
-        screens = updated(screens, from: pictures)
+        var screens = updated(screens, from: pictures)
         try await send(pictures, screens, from: live)
 
         feed.connect([first, second])
-        show(page(scrolledBy: 0), on: first)
+        show(page(0), on: first)
         do {
             _ = try await clicked(named, on: screens, live)
             XCTFail("to the hands that number is still the other display")
@@ -187,6 +298,6 @@ final class OtherPicturesTests: XCTestCase {
         XCTAssertEqual(place, first.numbered(1).point(of: named))
         let again = try await live.gate.pictures(of: 1)
         XCTAssertTrue(again.isEmpty, "from then on it is as before")
-        await question.end()
+        await task.end()
     }
 }

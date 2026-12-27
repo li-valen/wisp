@@ -33,7 +33,8 @@ final class UnpluggedTests: WatchedTaskCase {
         XCTAssertEqual(outcome, .done("Done."))
         XCTAssertEqual(mac.clicks.map(\.id), [2, 2, 2])
         XCTAssertEqual(claude.turns[0].pictures.map(\.screen.number), [1, 2])
-        XCTAssertTrue(claude.turns[1].pictures.allSatisfy { $0.label.contains("screen 1") }, "only what changed there")
+        XCTAssertEqual(claude.turns.dropFirst().map { $0.pictures.map(\.screen) }, [[Self.main.numbered(1)], [Self.main.numbered(1)]])
+        XCTAssertEqual(troubles, [], "the live view goes on")
     }
 
     /// Its places are off the desktop now, and macOS would click the nearest edge. The window is on the other display.
@@ -73,7 +74,7 @@ final class UnpluggedTests: WatchedTaskCase {
             _ = try await run(claude, on: mac)
             XCTFail("there is nothing left to look at")
         } catch {
-            XCTAssertEqual(error as? LiveFeedError, .noSuchDisplay)
+            XCTAssertTrue(error is MadeUpCamera.NoDisplay, "the camera has the last word: \(error)")
         }
     }
 

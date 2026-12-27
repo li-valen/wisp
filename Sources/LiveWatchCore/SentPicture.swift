@@ -34,8 +34,15 @@ public struct PartOrigin: Equatable, Sendable {
 
 /// What Claude has seen in this task.
 public protocol SentPictures: Sendable {
-    /// The picture that a pixel with this screen number means. Nil if Claude never got one.
+    /// Whether the live view is on for a task and knows what Claude has. If not, the hands do what they would without any of this.
+    var isOpen: Bool { get async }
+    /// The picture that a pixel with this screen number means. Nil if Claude has none.
     func picture(number: Int) async -> SentPicture?
+}
+
+extension SentPictures {
+    /// For stand-ins, which have what the test gives them.
+    public var isOpen: Bool { true }
 }
 
 /// How much of a display Claude has to see again.

@@ -8,6 +8,8 @@ import WispHandsCore
 /// or lies elsewhere now, or it was on a control of the list and another one is in its place, such as a button of a dialog that
 /// has come up. That goes for both ends of a drag. An element goes by its number, which the listing looks up itself. Here it is
 /// only refused if the app has given the number to another thing with the same name since.
+///
+/// While there is no live view, all of this is left to the listing underneath: nothing is refused, and nothing is read twice.
 public struct TrackedListing: ElementListing {
     /// How much around a pixel has to look the same, in pixels of the picture. About a short word or a small button.
     private static let patch = (width: 48, height: 24)
@@ -64,7 +66,11 @@ public struct TrackedListing: ElementListing {
         return ToldElements.SecondLook(list: try await listing.peek(), isLearnt: false)
     }
 
+    /// The live view has begun, and the screens look like this now. See `ToldElements.saw`.
+    func saw(_ looks: [ScreenGlance]) async { await told.saw(looks) }
+
     public func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {
+        guard await sent.isOpen else { return try await listing.aim(command, on: screens) }
         let targets = command.targets
         var followed: [Followed] = []
         for target in targets {

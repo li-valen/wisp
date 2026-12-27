@@ -97,6 +97,6 @@ final class SlowPageTests: WatchedTaskCase {
         XCTAssertEqual(claude.turns.count, 3)
         try Self.assertClaudeSees(mac, claude)
         let limit = HandsTiming.settle(.endOfTurn).limit
-        XCTAssertLessThan(claude.turns[0].at.duration(to: claude.turns[1].at), limit + .milliseconds(300))
+        XCTAssertLessThan(mac.clicks[0].at.duration(to: claude.turns[1].at), limit + .milliseconds(300))
     }
 }

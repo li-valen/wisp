@@ -46,6 +46,8 @@ final class MadeUpClaude: HandsBrain, @unchecked Sendable {
     private var known: [HandsPicture] = []
     private let onTurn: @Sendable (Turn) throws -> Void
     private let script: Script
+    /// How long the live view is on before the script begins. Nil if the script brings the first step itself.
+    @MainActor var warmUp: Duration?
 
     /// `onTurn` is called before the script, to compare what Claude believes with what is there.
     init(clock: VirtualClock, onTurn: @escaping @Sendable (Turn) throws -> Void = { _ in }, script: @escaping Script) {
@@ -66,9 +68,10 @@ final class MadeUpClaude: HandsBrain, @unchecked Sendable {
                 asked.append(turn)
                 known += turn.pictures
             }
-            let writing = Task { [script, onTurn] in
+            let writing = Task { [self, script, onTurn] in
                 do {
                     try onTurn(turn)
+                    try await begin(turn)
                     try await script(turn)
                     continuation.finish()
                 } catch {
@@ -77,6 +80,13 @@ final class MadeUpClaude: HandsBrain, @unchecked Sendable {
             }
             continuation.onTermination = { _ in writing.cancel() }
         }
+    }
+
+    /// The live view only begins with a step. This one does nothing.
+    private func begin(_ turn: Turn) async throws {
+        guard turn.number == 1, let warmUp = await warmUp else { return }
+        turn.write("@do key cmd+c\n")
+        try await turn.pause(warmUp)
     }
 
     private func pixel(at point: CGPoint) throws -> String {

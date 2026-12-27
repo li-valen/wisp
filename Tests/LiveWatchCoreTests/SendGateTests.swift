@@ -223,10 +223,11 @@ final class SendGateTests: XCTestCase {
 
     // MARK: - The first turn
 
-    func testAllScreensWithThePointersFirst() throws {
+    func testAllScreensWithThePointersFirst() async throws {
         let displays = [display, SendGateScene.large(id: 2, x: -1920), SendGateScene.large(id: 3, y: -1200)]
-        let frames = displays.map { LiveFrame.madeUp(blank, on: $0, serial: Int($0.id), at: clock.now) }
-        let pictures = try FirstLook(frames, pointer: CGPoint(x: 6, y: -0.5)).pictures
+        let feed = FakeFeed(displays: displays)
+        for screen in displays { feed.show(blank, on: screen, at: clock.now) }
+        let pictures = try await gate(feed, pointer: CGPoint(x: 6, y: -0.5)).turn(of: nil)
         XCTAssertEqual(pictures.map(\.screen), [displays[2].numbered(1), displays[0].numbered(2), displays[1].numbered(3)])
         XCTAssertEqual(
             pictures.map(\.label), ["Screen 1 of 3, with the mouse pointer on it", "Screen 2 of 3", "Screen 3 of 3"]
@@ -235,17 +236,16 @@ final class SendGateTests: XCTestCase {
         XCTAssertEqual(pictures.compactMap { Drawn($0) }.map(\.serial), [3, 1, 2])
     }
 
-    func testAPointerOnNoScreenChangesNoOrder() throws {
+    func testAPointerOnNoScreenChangesNoOrder() async throws {
         let displays = [display, SendGateScene.large(id: 2, x: 1920)]
-        let frames = displays.map { LiveFrame.madeUp(blank, on: $0, at: clock.now) }
-        let pictures = try FirstLook(frames, pointer: CGPoint(x: -5, y: 0)).pictures
+        let feed = FakeFeed(displays: displays)
+        for screen in displays { feed.show(blank, on: screen, at: clock.now) }
+        let pictures = try await gate(feed, pointer: CGPoint(x: -5, y: 0)).turn(of: nil)
         XCTAssertEqual(pictures.map(\.label), ["Screen 1 of 2", "Screen 2 of 2"])
-        XCTAssertThrowsError(try FirstLook([], pointer: .zero)) {
-            XCTAssertEqual($0 as? LiveFeedError, .noSuchDisplay)
-        }
     }
 
-    func testANewTaskBeginsWithExactlyThePicturesThatWereSent() async throws {
+    /// The camera has taken them, and has put another screen first than this would now.
+    func testATaskBeginsWithExactlyThePicturesOfTheCamera() async throws {
         let second = SendGateScene.large(id: 2, x: 1920)
         let feed = FakeFeed(displays: [display, second])
         let gate = gate(feed)
@@ -253,12 +253,11 @@ final class SendGateTests: XCTestCase {
         _ = try await gate.turn(of: nil)
 
         let frames = [display, second].map { feed.show(blank, on: $0, at: clock.now) }
-        let pointer = CGPoint(x: 2000, y: 10)
-        let sent = try FirstLook(frames, pointer: pointer).pictures
-        await gate.begin(with: frames, pointer: pointer)
-        for picture in sent {
-            let known = await gate.picture(number: picture.screen.number)
-            XCTAssertEqual(known?.screen, picture.screen, "the same numbers as in the pictures")
+        await gate.begin(with: frames, pointer: CGPoint(x: 2000, y: 10))
+        for screen in [second.numbered(1), display.numbered(2)] {
+            let known = await gate.picture(number: screen.number)
+            XCTAssertEqual(known?.screen, screen, "the same numbers as in the pictures")
+            XCTAssertEqual(known?.gray, blank)
         }
         let unchanged = try await gate.turn(of: nil)
         XCTAssertTrue(unchanged.isEmpty)

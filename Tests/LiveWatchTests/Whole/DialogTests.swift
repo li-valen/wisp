@@ -27,9 +27,13 @@ private enum Dialog {
 
 /// Dialogs that are expected, and one that is not.
 final class DialogTests: WatchedTaskCase {
-    /// The app is slow to show it, it slides, and accessibility reports nothing. Claude gets only that part of the screen, and
-    /// answers with a pixel of it.
-    func testADialogIsSeenOnceItStandsStillAndClickedInItsOwnPicture() async throws {
+    /// The app is slow to show it, it slides, and accessibility reports nothing. A connection that remembers gets only that part of the
+    /// screen, once there was a live picture of all of it, and Claude answers with a pixel of it.
+    func testADialogIsSeenOnceItStandsStillAndClickedInItsPicture() async throws {
+        for memory in [PictureMemory.forgotten, .kept] { try await answerTheDialog(memory) }
+    }
+
+    private func answerTheDialog(_ memory: PictureMemory) async throws {
         let mac = mac()
         let reset = CGRect(x: 120, y: 100, width: 200, height: 40)
         mac.add(MadeUpMac.Thing(id: 2, name: "Reset", frame: reset, parent: 1) { mac in
@@ -41,18 +45,24 @@ final class DialogTests: WatchedTaskCase {
         })
         let claude = MadeUpClaude(clock: clock) { turn in
             switch turn.number {
-            case 1: turn.write("@do click \(turn.id(of: "button \"Reset\""))\n")
+            case 1: break  // only the step that does nothing
+            case 2: turn.write("@do click \(turn.id(of: "button \"Reset\""))\n")
             default: turn.write("@do click \(try turn.pixel(of: Dialog.cancel))\n@do done \"I left it.\"\n")
             }
         }
-        let outcome = try await run(claude, on: mac)
+        let outcome = try await run(claude, on: mac, memory: memory)
         XCTAssertEqual(outcome, .done("I left it."))
         XCTAssertEqual(mac.clicked, ["Reset", "Cancel"])
-        let part = try XCTUnwrap(claude.turns[1].pictures.first)
-        XCTAssertEqual(claude.turns[1].pictures.count, 1)
-        XCTAssertEqual(part.screen.number, 2, "a part, under a number of its own")
-        XCTAssertLessThan(part.screen.pixelWidth * part.screen.pixelHeight, Self.main.bounds.area / 2)
-        XCTAssertTrue(claude.turns[1].message.contains("button \"Cancel\""))
+        XCTAssertEqual(claude.turns.map(\.pictures.count), [1, 1, 1])
+        XCTAssertEqual(claude.turns[1].pictures[0].screen, Self.main.numbered(1), "the first live picture is a whole one")
+        let picture = claude.turns[2].pictures[0].screen
+        if memory == .kept {
+            XCTAssertEqual(picture.number, 2, "a part, under a number of its own")
+            XCTAssertLessThan(picture.pixelWidth * picture.pixelHeight, Self.main.bounds.area / 2)
+        } else {
+            XCTAssertEqual(picture, Self.main.numbered(1))
+        }
+        XCTAssertTrue(claude.turns[2].message.contains("button \"Cancel\""))
     }
 
     /// It comes up while Claude writes, and its button lies where Claude points.

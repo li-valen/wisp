@@ -17,6 +17,11 @@ public final class CallLog: @unchecked Sendable {
     public func add(_ entry: String) {
         lock.withLock { entries.append(entry) }
     }
+
+    /// What came before does not matter.
+    public func forget() {
+        lock.withLock { entries = [] }
+    }
 }
 
 /// One box around every pixel that differs by more than a little. Slow, and only for small pictures.

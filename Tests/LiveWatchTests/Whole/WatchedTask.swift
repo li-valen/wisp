@@ -7,7 +7,8 @@ import WispHandsCore
 import XCTest
 
 /// Whole tasks: the real `LiveScreen` with all of its parts, and the hands' real reader and loop, on a `MadeUpMac`. Made up are
-/// only the Mac, Claude and the time.
+/// only the Mac, Claude, the camera and the time. As in Wisp, the camera takes the pictures of the question, and nothing is watched
+/// before the first step.
 @MainActor
 class WatchedTaskCase: XCTestCase {
     nonisolated static let main = LiveDisplay(
@@ -25,6 +26,10 @@ class WatchedTaskCase: XCTestCase {
     let stage = MadeUpStage()
     private let work = WorkCount()
     private var changes: (any ChangeWatching)?
+    /// Of the task that runs now, or ran last.
+    private(set) var eyes: LiveEyes?
+    /// Why the live view ended by itself, if it did.
+    private(set) var troubles: [LiveFeedError] = []
 
     /// A Mac with one window, thing 1, on the main display.
     func mac(
@@ -35,38 +40,48 @@ class WatchedTaskCase: XCTestCase {
         return mac
     }
 
-    /// Asks about a screen that has been watched for that long, and returns how it ended. `isSettledByEventsAlone`: as it would
-    /// be if the pictures had no say in when the screen is quiet.
+    /// Carries out one task, and returns how it ended.
+    /// - Parameters:
+    ///   - watched: Claude begins with a key that does nothing, and goes on writing after this time. The live view is on by then. Nil: the
+    ///     first step is one of the script's own, and nothing is watched yet when it is done.
+    ///   - memory: What the connection remembers. Wisp sends whole pictures only, as if it were nothing.
+    ///   - isSettledByEventsAlone: As it would be if the pictures had no say in when the screen is quiet.
     @discardableResult
     func run(
-        _ claude: MadeUpClaude, on mac: MadeUpMac, watched: Duration = .seconds(1), isSettledByEventsAlone: Bool = false
+        _ claude: MadeUpClaude, on mac: MadeUpMac, watched: Duration? = .seconds(1), memory: PictureMemory = .forgotten,
+        isSettledByEventsAlone: Bool = false
     ) async throws -> HandsOutcome {
         let feed = LiveScreen(screens: mac.capture, clock: clock)
         let live = parts(mac, feed)
         changes = await (live.tools.settling as? LiveSettler)?.changes
-        let question = live.question()
-        _ = try await finish(Task { [clock] in
-            try await question.look(seenAfter: clock.now, pointer: Self.pointer)
-        }, on: mac)
-        let begin = clock.now
-        try await pass(on: mac) { self.clock.now >= begin + watched }
-        let look = try await finish(Task { [clock] in
-            try await question.look(seenAfter: clock.now, pointer: Self.pointer)
-        }, on: mac)
-        await question.open(with: look, memory: .kept)
+        claude.warmUp = watched
+        let camera = MadeUpCamera(mac: mac, pointer: Self.pointer)
+        let eyes = LiveEyes(parts: live, camera: camera) { camera.screens }
+        self.eyes = eyes
+        eyes.onTrouble = { [weak self] in self?.troubles.append($0) }
+        stage.onFirstStep = { eyes.watch() }
         let tools = live.tools
         let loop = HandsLoop(
-            brain: live.brain(claude), pictures: CountedPictures(pictures: live.gate, work: work),
+            brain: live.brain(claude), pictures: CountedPictures(pictures: eyes, work: work),
             listing: CountedListing(listing: tools.listing, work: work), hands: tools.hands,
             settling: isSettledByEventsAlone ? MadeUpEvents(mac: mac, clock: clock) : tools.settling, watcher: tools.watcher,
             stage: stage, poster: tools.poster, settings: HandsSettings(), mark: .plain
         )
-        let task = Task { try await loop.run("Do it", pictures: look.pictures) }
+        let answer = eyes.begin(memory: memory)
+        let pictures = try await camera.pictures(of: nil)
+        let task = Task { try await loop.run("Do it", pictures: pictures) }
         let result = await Task { try await self.finish(task, on: mac) }.result
-        await question.end()
-        XCTAssertEqual(mac.capture.capturing.count, 0, "nothing is captured once the question is over")
-        for display in mac.displays { XCTAssertNil(feed.newest(of: display.id)) }
+        eyes.end(answer)
+        try await stopped(mac, feed)
         return try result.get()
+    }
+
+    /// Nothing may be captured once the task is over, and no picture may be left.
+    private func stopped(_ mac: MadeUpMac, _ feed: LiveScreen) async throws {
+        let giveUp = ContinuousClock.now + .seconds(5)
+        while !mac.capture.capturing.isEmpty, ContinuousClock.now < giveUp { try await Task.sleep(for: .milliseconds(1)) }
+        XCTAssertEqual(mac.capture.capturing.count, 0, "it is still being captured")
+        for display in mac.displays { XCTAssertNil(feed.newest(of: display.id)) }
     }
 
     private func parts(_ mac: MadeUpMac, _ feed: LiveScreen) -> LiveParts {
@@ -176,12 +191,45 @@ private struct CountedListing: ElementListing {
     }
 }
 
+/// Takes single pictures of a `MadeUpMac`, as Wisp's own camera does: with the mouse pointer in them, and as JPEGs.
+@MainActor
+final class MadeUpCamera: PictureTaking {
+    struct NoDisplay: Error {}
+
+    private let mac: MadeUpMac
+    private let pointer: CGPoint
+    /// The displays when the question was asked, number 1 first. The numbers stay.
+    private var displays: [LiveDisplay] = []
+    /// How many it has taken.
+    private(set) var count = 0
+
+    init(mac: MadeUpMac, pointer: CGPoint) { (self.mac, self.pointer) = (mac, pointer) }
+
+    var screens: [ScreenFrame] { displays.enumerated().map { $1.numbered($0 + 1) } }
+
+    func pictures(of screen: Int?) async throws -> [HandsPicture] {
+        if displays.isEmpty { displays = mac.displays }
+        return try screens.filter { screen == nil || $0.number == screen }.map { screen in
+            let display = displays[screen.number - 1]
+            guard mac.displays.contains(display) else { throw NoDisplay() }
+            count += 1
+            let tip = display.pixels(of: CGRect(origin: pointer, size: CGSize(width: 1, height: 1)))
+            let buffer = try MadeUpMacPicture.buffer(of: mac.all, on: display, at: count)
+            let jpeg = try BufferPicture.converting(buffer).jpeg(of: display.bounds, pointer: tip.map { CGPoint(x: $0.x, y: $0.y) })
+            return HandsPicture(jpeg: jpeg, label: "Screen \(screen.number)", screen: screen)
+        }
+    }
+}
+
 @MainActor
 final class MadeUpStage: HandsStage {
     private(set) var heard = ""
+    /// Called right before the first step.
+    var onFirstStep: () -> Void = {}
     /// Called when the companion takes off, on its way to the target.
     var onFlight: (Aim) async -> Void = { _ in }
 
+    func willAct() { onFirstStep() }
     func hear(_ text: String) { heard += text }
     func replyEnded() {}
     func approach(_ aim: Aim, for command: HandCommand) async { await onFlight(aim) }

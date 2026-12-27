@@ -1,6 +1,8 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 import LiveWatchCore
+import WispHandsCore
 
 // Pictures drawn in memory. Nothing here looks at a real screen.
 
@@ -82,5 +84,35 @@ public extension LiveFrame {
             display: display, serial: serial, capturedAt: capturedAt, seenAt: seenAt, gray: gray,
             picture: MadeUpPicture(serial: serial)
         )
+    }
+}
+
+// MARK: - The camera
+
+public extension HandsPicture {
+    /// What the camera has taken of that screen, for a feed whose pictures are not real ones. Without `quality` it loses nothing.
+    static func fromCamera(_ gray: GrayImage, of screen: ScreenFrame, quality: Double? = nil) -> HandsPicture {
+        HandsPicture(jpeg: gray.encoded(quality: quality), label: "Screen \(screen.number)", screen: screen)
+    }
+}
+
+public extension GrayImage {
+    /// As a JPEG, or as a PNG without `quality`: whoever reads pictures reads both.
+    func encoded(quality: Double? = nil) -> Data {
+        let colors: [UInt8] = bytes.flatMap { shade -> [UInt8] in [shade, shade, shade, 255] }
+        let data = NSMutableData()
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let provider = CGDataProvider(data: Data(colors) as CFData),
+              let image = CGImage(
+                  width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: space,
+                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil,
+                  shouldInterpolate: false, intent: .defaultIntent
+              ),
+              let target = CGImageDestinationCreateWithData(
+                  data, (quality == nil ? "public.png" : "public.jpeg") as CFString, 1, nil
+              ) else { preconditionFailure("a made-up picture could not be encoded") }
+        let options = quality.map { [kCGImageDestinationLossyCompressionQuality: $0] as CFDictionary }
+        CGImageDestinationAddImage(target, image, options)
+        precondition(CGImageDestinationFinalize(target), "a made-up picture could not be encoded")
+        return data as Data
     }
 }

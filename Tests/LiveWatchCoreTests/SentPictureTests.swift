@@ -17,18 +17,6 @@ final class SentPictureTests: XCTestCase {
 
     private func dot(_ x: Int, _ y: Int) -> PixelRect { PixelRect(x: x, y: y, width: 10, height: 10) }
 
-    func testTwoLooksAreAlikeWhenNothingButThePointerMoved() throws {
-        let second = SendGateScene.large(id: 2, x: 1920)
-        let look = { [clock, display] (gray: GrayImage, pointer: CGPoint) in
-            try FirstLook([display, second].map { .madeUp(gray, on: $0, at: clock.now) }, pointer: pointer)
-        }
-        let first = try look(blank, .zero)
-        XCTAssertTrue(first.looksLike(try look(blank, CGPoint(x: 900, y: 9))))
-        XCTAssertFalse(first.looksLike(try look(blank.painting(dot(300, 200), shade: 0), .zero)))
-        XCTAssertFalse(first.looksLike(try look(blank, CGPoint(x: 2000, y: 9))), "number 1 is another screen")
-        XCTAssertFalse(first.looksLike(try FirstLook([.madeUp(blank, on: display, at: clock.now)], pointer: .zero)))
-    }
-
     /// The hands leave out a screen that turned out not to matter, and a head start takes looks that it throws away.
     func testAPictureThatWasNotSentIsStillNews() async throws {
         let gate = gate()

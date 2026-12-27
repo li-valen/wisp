@@ -86,9 +86,13 @@ enum SendGateScene {
 }
 
 extension SendGate {
-    /// A new task that begins with these.
-    func begin(with frames: [LiveFrame], pointer: CGPoint, memory: PictureMemory? = nil) {
-        do { begin(with: try FirstLook(frames, pointer: pointer), memory: memory) } catch { XCTFail("\(error)") }
+    /// A new task: Claude has got these from the camera, the one with the pointer first, and now the live view begins.
+    func begin(with frames: [LiveFrame], pointer: CGPoint, memory: PictureMemory = .kept) async {
+        begin(memory: memory)
+        let isUnderPointer = { (frame: LiveFrame) in frame.display.frame.contains(pointer) }
+        let order = frames.filter(isUnderPointer) + frames.filter { !isUnderPointer($0) }
+        _ = send(order.enumerated().map { .fromCamera($1.gray, of: $1.display.numbered($0 + 1)) })
+        do { try await open(on: order.map(\.display.id)) } catch { XCTFail("\(error)") }
     }
 
     /// One turn: takes the pictures, and returns what Claude gets.

@@ -74,6 +74,14 @@ actor ToldElements {
         news += 1
     }
 
+    /// The live view has begun. What Claude got last was read before that, together with pictures of the camera, and where the screens
+    /// still look like those, these show it.
+    func saw(_ looks: [ScreenGlance]) {
+        guard let last else { return }
+        let unseen = last.elements.map(\.id).filter { told[$0]?.looks.isEmpty ?? false }
+        told = told.merging(unseen.map { ($0, Told(list: last, looks: looks)) }) { $1 }
+    }
+
     /// Whether the number stands for something else than Claude was told, and the reader no longer notices.
     func wasRenamed(_ id: ElementID) -> Bool {
         guard let before = told[id]?.list.element(id), let now = learnt[id] else { return false }

@@ -117,12 +117,15 @@ final class SendGateMappingTests: XCTestCase {
         }
     }
 
-    func testThePointerIsDrawnWhereItIsOnEachDisplay() throws {
+    func testThePointerIsDrawnWhereItIsOnEachDisplay() async throws {
         for display in desk {
             let spot = PicturePixel(x: 123, y: 87, screen: 1)
             let place = try XCTUnwrap(display.numbered(1).point(of: spot))
             let gray = GrayImage.plain(width: display.pixelWidth, height: display.pixelHeight)
-            let pictures = try FirstLook([.madeUp(gray, on: display, at: clock.now)], pointer: place).pictures
+            let feed = FakeFeed(displays: [display])
+            feed.show(gray, on: display, at: clock.now)
+            let gate = SendGate(frames: feed, comparing: SimpleComparing(), memory: .kept, clock: clock) { place }
+            let pictures = try await gate.turn(of: nil)
             XCTAssertEqual(pictures.compactMap { SendGateScene.DrawnPart($0) }.map(\.pointer), ["123,87"])
         }
     }

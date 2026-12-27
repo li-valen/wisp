@@ -46,6 +46,9 @@ struct SentRecord: Sendable {
         return known
     }
 
+    /// The numbers of what is known, whole screens and parts.
+    var known: Set<Int> { Set(parts.keys).union(wholes.keys.compactMap { numbers[$0] }) }
+
     func picture(number: Int) -> SentPicture? {
         if let part = parts[number] { return part }
         return display(of: number).flatMap { numbers[$0] == number ? wholes[$0]?.picture : nil }

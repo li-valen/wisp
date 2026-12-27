@@ -41,9 +41,8 @@ final class HeadStartLookTests: XCTestCase {
     private func turn(changingAgainAt late: Int?, reports: Bool) async throws -> [HandsPicture] {
         let live = parts(reports: reports)
         feed.show(blank, on: display, at: clock.now)
-        let question = live.question()
-        await question.open(with: try await question.look(seenAfter: clock.now, pointer: .zero), memory: .kept)
-        _ = await live.gate.send([])
+        let task = try await live.acting(on: [(display, blank)], memory: .kept)
+        log.forget()
         await live.tools.settling.begin()
         let overlap = overlap(live)
         overlap.stepBegins()
@@ -73,7 +72,7 @@ final class HeadStartLookTests: XCTestCase {
         let look = try await next.value
         let sent = await live.gate.send(look.pictures)
         XCTAssertEqual(sent.map(frame), [feed.lastSerial], "Claude gets the last picture")
-        await question.end()
+        await task.end()
         return sent
     }
 
@@ -107,8 +106,7 @@ final class HeadStartLookTests: XCTestCase {
     func testThePicturesSpeakForAnAppThatReportsNothing() async throws {
         let live = parts(reports: false)
         feed.show(blank, on: display, at: clock.now)
-        let question = live.question()
-        _ = try await question.look(seenAfter: clock.now, pointer: .zero)
+        let task = try await live.acting(on: [(display, blank)])
         await live.tools.settling.begin()
         let none = await live.tools.settling.lastChange()
         XCTAssertNil(none)
@@ -118,15 +116,14 @@ final class HeadStartLookTests: XCTestCase {
         await clock.advance(by: .milliseconds(200))
         let last = await live.tools.settling.lastChange()
         XCTAssertEqual(last, changed)
-        await question.end()
+        await task.end()
     }
 
     /// The report of an app that can be heard counts, also when it is newer than every picture.
     func testAReportThatIsNewerThanThePicturesCounts() async throws {
         let live = parts(reports: true)
         feed.show(blank, on: display, at: clock.now)
-        let question = live.question()
-        _ = try await question.look(seenAfter: clock.now, pointer: .zero)
+        let task = try await live.acting(on: [(display, blank)])
         await live.tools.settling.begin()
         await clock.advance(by: .milliseconds(40))
         feed.show(.plain(width: 640, height: 400, shade: 3), on: display, at: clock.now)
@@ -136,7 +133,7 @@ final class HeadStartLookTests: XCTestCase {
         await clock.advance(by: .milliseconds(1))
         let last = await live.tools.settling.lastChange()
         XCTAssertEqual(last, reported)
-        await question.end()
+        await task.end()
     }
 }
 
