@@ -59,7 +59,7 @@ else. A note or a title of a math board with formulas in it may have 240 charact
 
 ## Planes
 - Everything on a plane is worked out from the four entries as whole numbers over one denominator, so it is exact. Only what
-  comes from a decimal may be rounded, and then has a \approx in front.
+  comes from a decimal, or from fractions too fine for that, may be rounded, and then has a \approx in front.
 - With real eigenvalues each point goes straight to its image, so eigenlines stay in place all the way. Otherwise the plane
   turns and stretches at once. The motion takes 1.6 seconds and starts when the matrix arrives, or with `LaidOutSheet.replayed`.
 - The sheet depends on its room alone. A frame draws what moves over a picture of what does not, in 1 to 3 ms. When nothing

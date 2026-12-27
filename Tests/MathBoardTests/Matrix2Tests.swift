@@ -125,7 +125,7 @@ final class Matrix2Tests: XCTestCase {
         XCTAssertTrue(matrix.facts.determinant.claim.hasPrefix(#"\approx"#), matrix.facts.determinant.claim)
         XCTAssertEqual(matrix.facts.eigenlines.count, 2)
         for entries in ["0.333333 1/9999 1/9998 19.999999", "1/97 1/89 1/83 1/79"] { XCTAssertEqual(Matrix2(entries)?.facts.eigenlines.count, 2, entries) }
-        XCTAssertEqual(Matrix2("1/97 1/89 1/83 1/79")?.facts.determinant.claim.hasPrefix("= "), true, "two digits below the line are always exact")
+        XCTAssertEqual(Matrix2("1/97 1/89 1/83 1/79")?.facts.determinant.claim.hasPrefix("= "), true, "two digits below the line are exact")
     }
 
     // MARK: Entries

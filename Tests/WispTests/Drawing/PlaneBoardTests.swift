@@ -76,7 +76,7 @@ final class PlaneBoardTests: PlanTestCase {
         XCTAssertEqual(drawings.boards.map(\.frame), [old.frame])
         XCTAssertEqual(drawings.boards.first.map { BoardText.lines(of: $0.board) }, ["@board plane \"What $A$ does\"", "@vector 1 2 \"v\"", "@matrix 2 1 1 0"])
         for question in ["Why is the determinant five?", "What happens to the area there when I double every entry of A?"] {
-            XCTAssertTrue(BoardQuestion.isAbout(old.board, question), question)
+            XCTAssertEqual(BoardQuestion.subject(of: question, among: [old.board]), 0, question)
         }
     }
 

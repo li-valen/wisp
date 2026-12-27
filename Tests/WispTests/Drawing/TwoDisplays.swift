@@ -10,6 +10,9 @@ enum TwoDisplays {
         frame: CGRect(x: 1512, y: -300, width: 2560, height: 1440), visibleFrame: CGRect(x: 1512, y: -300, width: 2560, height: 1415)
     )
     static let all = [laptop, monitor]
+    /// Displays on their own, for what depends on how much room there is.
+    static let small = Display(frame: CGRect(x: 0, y: 0, width: 1440, height: 900), visibleFrame: CGRect(x: 0, y: 70, width: 1440, height: 805))
+    static let large = Display(frame: CGRect(x: 0, y: 0, width: 2560, height: 1440), visibleFrame: CGRect(x: 0, y: 0, width: 2560, height: 1415))
     static let laptopPicture = PixelSize(width: 1600, height: 1039), monitorPicture = PixelSize(width: 1600, height: 900)
 
     /// What a question is asked with, the screen with the pointer first.
