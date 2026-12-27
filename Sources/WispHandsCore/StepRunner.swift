@@ -1,4 +1,5 @@
 import CoreGraphics
+import WispCore
 
 /// Carries out the steps of one task, one after the other: aims, asks if the step is risky, shows it, acts.
 @MainActor
@@ -35,6 +36,10 @@ final class StepRunner {
     private var mayHaveMoved = false
     private var memory = StepMemory()
     private var isWatching = false
+    /// Whether a step is on its way right now. The mouse only gets in the way of one.
+    private var isStepping = false
+    /// The mouse was used while nothing was being done. Counts once there is another step.
+    private var heldStop: StopReason?
     /// What the list of the first turn still has to do, if the question went out without waiting for it.
     private var opening: Opening?
 
@@ -82,6 +87,9 @@ final class StepRunner {
     /// Returns once the step is carried out. The caller settles afterwards, so that trouble there does not count as a
     /// failed step: Claude would do it a second time.
     func run(_ step: HandStep) async throws {
+        isStepping = true
+        defer { isStepping = false }
+        if let heldStop { stop.halt(heldStop) }
         try checkGate()
         lastPlace = nil
         memory.stepBegins()
@@ -176,8 +184,13 @@ final class StepRunner {
         await parts.settling.begin()
     }
 
+    /// Between two steps the mouse is in nobody's way: somebody who sees that it has worked reaches for it. Then the task only stops if
+    /// there is anything left to do.
     private func startWatching() throws {
-        try parts.watcher.start { [stop] reason in stop.halt(reason) }
+        try parts.watcher.start { [weak self, stop] reason in
+            guard let self, reason == .mouse, !self.isStepping else { return stop.halt(reason) }
+            self.heldStop = reason
+        }
         isWatching = true
     }
 
@@ -269,8 +282,8 @@ final class StepRunner {
         if part.command.pressesReturn, context.line == nil, RiskJudge.isTerminal(context) { throw HandsFailure.unknownLine }
     }
 
-    /// Returns after a yes. Meanwhile nothing acts, so the mouse may move to the answer without stopping the task, and the
-    /// task's time stands still.
+    /// Returns after a yes, once the hand is off the mouse. Meanwhile nothing acts, so the mouse may move to the answer without stopping the
+    /// task, and the task's time stands still.
     private func ask(_ question: RiskQuestion) async throws {
         stopWatching()
         clock.pause()
@@ -283,6 +296,7 @@ final class StepRunner {
         }
         clock.start()
         try await Task.sleep(for: HandsTiming.afterAnswer)
+        try await RestingHand.wait(on: ContinuousClock(), still: parts.watcher.stillness)
         try startWatching()
     }
 }

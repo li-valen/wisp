@@ -107,6 +107,7 @@ struct TwoScreens: PictureTaking {
 final class CountingWatcher: StopWatching {
     private(set) var starts = 0
     private(set) var onStop: ((StopReason) -> Void)?
+    var stillness: @Sendable () -> Duration = { .seconds(60) }
     private let log: CallLog
 
     init(log: CallLog) { self.log = log }
