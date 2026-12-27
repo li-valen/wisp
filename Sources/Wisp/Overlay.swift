@@ -15,6 +15,8 @@ final class Overlay {
     private var mouseMonitors: [Any] = []
     private var subscriptions: Set<AnyCancellable> = []
     private var noteTimeout: Task<Void, Never>?
+    /// What the person circled, which the companion must not hide.
+    private var circled: [CGRect] = []
     private lazy var ticker = FrameTicker { [weak self] elapsed in self?.advance(by: elapsed) ?? false }
 
     init(state: AppState) {
@@ -74,6 +76,12 @@ final class Overlay {
             .store(in: &subscriptions)
         state.dictation.$isReady
             .sink { [weak self] isReady in self?.model.isMicrophoneReady = isReady }
+            .store(in: &subscriptions)
+        state.trail.$marks
+            .sink { [weak self] marks in
+                self?.circled = marks.map(\.frame)
+                self?.wake()
+            }
             .store(in: &subscriptions)
     }
 
@@ -187,7 +195,7 @@ final class Overlay {
 
     private func home() -> CGPoint? {
         let pointer = NSEvent.mouseLocation
-        return screenFrame(near: pointer).map { CompanionMotion.home(beside: pointer, in: $0) }
+        return screenFrame(near: pointer).map { CompanionMotion.home(beside: pointer, in: $0, clearOf: circled) }
     }
 
     // MARK: - Screens

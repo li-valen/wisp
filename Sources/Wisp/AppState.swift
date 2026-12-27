@@ -287,9 +287,9 @@ final class AppState: ObservableObject {
         speaker.expectAnswer(to: question)
         drawings.onPoint = { [weak self] in self?.point(at: $0, on: screens) }
         drawings.onMark = { [weak self] in self?.onPoint?($0) }
-        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing, circled: marked.board)
+        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing, circled: marked.boards.map(\.id))
         let pieces = try await connector.ask(ScreenQuestion(
-            prompt: [board, marked.note(on: screens), question].compactMap { $0 }.joined(separator: "\n\n"),
+            prompt: [board, marked.reading, marked.note(on: screens), question].compactMap { $0 }.joined(separator: "\n\n"),
             images: screens.map(\.image) + marked.closeUps, history: conversation.exchanges, model: model, system: system
         ))
         mark(.asked)

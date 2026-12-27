@@ -10,6 +10,8 @@ struct TraceNote {
         case screen(Int, x: Int, y: Int, width: Int, height: Int, isLine: Bool)
         /// Without parts it is the whole board.
         case board(title: String, parts: [BoardPart])
+        /// One loop around several of them.
+        case boards(titles: [String])
     }
 
     /// In the order they were made, each with its number.
@@ -22,7 +24,7 @@ struct TraceNote {
         let lines = places.map { "\($0.number). \(Self.words(for: $0.place))" }
         let isOnScreen = places.contains { if case .screen = $0.place { true } else { false } }
         let closing = [
-            "\"This\", \"that\" and \"here\" mean these places.",
+            "\"This\", \"that\" and \"here\" probably mean these places, if that fits the question.",
             isOnScreen ? "On a screen, a place is x y w h in whole pixels of that screen's picture." : nil,
             hasCloseUps ? "Close-ups follow the pictures." : nil,
         ]
@@ -35,15 +37,24 @@ struct TraceNote {
         "Close-up of mark \(number). Draw lines still use the pixels of the whole picture, never those of this close-up"
     }
 
+    /// A circled board that the question is not about in the first place. The one it is about goes in front of this.
+    static func reading(_ board: LiveBoard) -> String {
+        "This board was circled as well. Its draw lines are only for reading, and new ones go on the board above:\n"
+            + BoardText.lines(of: board).joined(separator: "\n")
+    }
+
     private static func words(for place: Place) -> String {
         switch place {
         case let .screen(screen, x, y, width, height, isLine):
             return "\(x) \(y) \(width) \(height) on screen \(screen)" + (isLine ? ", a line of text" : "")
         case let .board(title, parts):
-            let board = "the board \(ReplySplitter.quoted(title))"
-            return parts.isEmpty ? "all of \(board)" : "on \(board): " + list(parts.map(words))
+            guard !parts.isEmpty else { return all(of: title) }
+            return "on the board \(ReplySplitter.quoted(title)): " + list(parts.map(words))
+        case let .boards(titles): return list(titles.map(all))
         }
     }
+
+    private static func all(of title: String) -> String { "all of the board \(ReplySplitter.quoted(title))" }
 
     private static func words(for part: BoardPart) -> String {
         let text = ReplySplitter.quoted(part.text)
