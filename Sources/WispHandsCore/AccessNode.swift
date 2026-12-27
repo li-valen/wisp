@@ -53,6 +53,8 @@ public protocol AccessDesktop: Sendable {
     func showPage() throws
     /// Where the screens are, in Quartz points. Without any, nothing is cut to them.
     func screens() -> [CGRect]
+    /// Whose window is on top at each place right now. Nil when that is not known.
+    func windowOwners() -> WindowOwners?
     /// The controls of a web page that can be seen, found in one trip. May leave some out.
     func controls(in page: Node) throws -> [Node]
     /// The text next to a control that says what it is for, if the app connects the two. Most forms in web pages do, and leave
@@ -62,10 +64,18 @@ public protocol AccessDesktop: Sendable {
 
 extension AccessDesktop {
     public func defaultButton() throws -> Node? { nil }
+    public func windowOwners() -> WindowOwners? { nil }
     public func showPage() throws {}
     public func screens() -> [CGRect] { [] }
     public func controls(in page: Node) throws -> [Node] { [] }
     public func label(of node: Node) throws -> Node? { nil }
+}
+
+/// The windows at one moment, as far as a click has to know them: which process gets it.
+public struct WindowOwners: Sendable {
+    let owner: @Sendable (CGPoint) -> Int32?
+
+    public init(_ owner: @escaping @Sendable (CGPoint) -> Int32?) { self.owner = owner }
 }
 
 public struct NodeOutline<Node: Sendable>: Sendable {

@@ -95,6 +95,7 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         let kept = ElementWalk.listed(walk.found)
         var next = before
         let isFilledIn = next.notePersonalFields(in: walk.found, app: app.bundleID)
+        next.windows = desktop.windowOwners()
         let beside = try textsBeside(kept, looks)
         let elements = kept.map { next.number($0, beside: beside[$0.node], in: app) }
         var list = ElementList(app: app, elements: elements, isCut: walk.isCut || kept.count < walk.found.count)

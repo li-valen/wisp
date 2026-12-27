@@ -20,6 +20,8 @@ struct ElementMemory<Node: AccessNode> {
     private(set) var personalApp = ""
     /// Whether the last list had a web page in it.
     private(set) var hasPage = false
+    /// The windows as they were when Claude's last picture was taken.
+    var windows: WindowOwners?
     private var ids: [Node: ElementID] = [:]
 
     /// Gives the element its number, the old one if it has been listed before.

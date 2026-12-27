@@ -73,6 +73,12 @@ public struct MacDesktop: AccessDesktop {
         return try Self.window(Self.root(of: app))?.handle(kAXDefaultButtonAttribute)
     }
 
+    public func windowOwners() -> WindowOwners? {
+        let windows = WindowOrder.windows(), screens = screens(), own = getpid()
+        guard !windows.isEmpty else { return nil }
+        return WindowOwners { WindowOrder.apps(at: $0, in: windows, screens: screens, without: own).first }
+    }
+
     /// Asks the app that really has the keyboard: a password panel can take it from the app in front.
     public func focusedNode() throws -> AXHandle? {
         _ = try Self.callTime.get()

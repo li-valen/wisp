@@ -84,6 +84,7 @@ extension ElementReader {
         switch target {
         case .pixel(let pixel):
             guard let point = screens.lazy.compactMap({ $0.point(of: pixel) }).first else { throw HandsFailure.offScreen }
+            try checkOwner(at: point)
             return try spot(at: point, canAskAgain: canAskAgain, looks)
         case .element(let id):
             guard let listed = memory.listed[id] else { throw HandsFailure.gone }
@@ -99,6 +100,12 @@ extension ElementReader {
                 point: middle, node: listed.node, facts: facts, name: facts.name, owner: listed.app, isUnnamed: !facts.name.hasLetters
             )
         }
+    }
+
+    /// A call or a notification can come up over what Claude saw, and would get the click.
+    private func checkOwner(at point: CGPoint) throws {
+        guard let then = memory.windows, let now = desktop.windowOwners() else { return }
+        if then.owner(point) != now.owner(point) { throw HandsFailure.gone }
     }
 
     /// Whether the element is still the one that was listed, and not used again for something else.
