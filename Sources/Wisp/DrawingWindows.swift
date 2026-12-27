@@ -11,6 +11,7 @@ final class DrawingWindows {
     private let drawings: Drawings
     private let escape = EscapeKey()
     private let scrolling = ScrollWatch()
+    private let slip: SlipWindow
     private var marks: [DrawnScreen.ID: (frame: CGRect, panel: NSPanel)] = [:]
     private var boards: [OpenBoard.ID: BoardWindow] = [:]
     /// The board under the pointer, which is the one that Escape closes.
@@ -19,6 +20,7 @@ final class DrawingWindows {
 
     init(_ drawings: Drawings) {
         self.drawings = drawings
+        slip = SlipWindow(drawings.handover)
         escape.onPress = { [weak self] in self?.closeOne() }
         scrolling.onScroll = { [weak self] in self?.drawings.scrolled(at: $0) }
         // @Published announces a value before storing it, so only the value passed in is current.

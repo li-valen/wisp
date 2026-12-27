@@ -62,6 +62,8 @@ final class Drawings: ObservableObject {
     /// The board that the last answer drew is not open any more.
     var hasLostBoard: Bool { (earlier ?? answer).drawnID.map { id in !boards.contains { $0.id == id } } ?? false }
 
+    /// What was shown can be handed over. Its slip comes and goes with the marks.
+    let handover = Handover()
     let displays: @MainActor () -> [Display]
     let pointer: () -> CGPoint
     var answer = Answer()
@@ -190,6 +192,7 @@ final class Drawings: ObservableObject {
         (answer.hasUnsettledBoard, answer.changed) = (false, [])
         stop()
         lookAway()
+        handover.forget()
         (screens, boards, answer) = ([], boards.filter(\.isPinned), Answer())
     }
 
@@ -216,6 +219,7 @@ final class Drawings: ObservableObject {
             lookAway()
             if let area = screens.first(where: { $0.id == screen })?.area(of: command) {
                 answer.pointedAt += [CGRect(center: area, size: Layout.pointArea)]
+                handover.show(command, at: area)
                 makeWay()
             }
             onPoint?(PointTarget(x: at.x, y: at.y, label: label, screen: screen))

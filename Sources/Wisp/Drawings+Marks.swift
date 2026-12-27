@@ -10,6 +10,7 @@ extension Drawings {
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command) else { return }
         screens = screens.map { $0.id == number ? $0.adding(command) : $0 }
         answer.hasDrawn = true
+        handover.show(command, at: area)
         lookAway()
         makeWay()
         onMark?(CGPoint(x: area.midX, y: area.midY))
@@ -32,6 +33,7 @@ extension Drawings {
     /// Call this when the voice is done, which can be long after the answer arrived.
     func voiceEnded() {
         hiding?.cancel()
+        offerToDoIt()
         guard screens.hasMarks else { return }
         hiding = Task { [weak self, clock, marksStay = answer.marksStay] in
             // This only fails when it was cancelled, because a new answer draws now. Sleeping can end normally after that.
@@ -47,6 +49,7 @@ extension Drawings {
     }
 
     func removeMarks() {
+        handover.takeAway()
         guard screens.hasMarks else { return }
         screens = screens.map { $0.cleared() }
         dropTextures()
@@ -75,6 +78,7 @@ extension Drawings {
 
     /// Another app probably covers what is marked. What the answer still marks from here on stays no longer than usual.
     func appActivated(_ app: pid_t) {
+        handover.appActivated(app)
         guard answer.marksStay, let marked = answer.app, app != marked else { return answer.app = app }
         removeMarks()
         answer.marksStay = false

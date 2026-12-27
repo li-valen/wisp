@@ -32,12 +32,13 @@ extension Drawings {
         let others = boards.filter { $0.id != id }.map(\.frame)
         return BoardPlacement(
             displays: home + all.filter { !home.contains($0) },
-            keepClear: screens.flatMap(\.markedAreas) + answer.pointedAt + others + aroundPointer + [panelFrame()].compactMap { $0 }
+            keepClear: screens.flatMap(\.markedAreas) + answer.pointedAt + others + aroundPointer + [panelFrame(), handover.slip].compactMap { $0 }
         )
     }
 
     /// Marks on a display that is gone or was moved go with it, and boards come back into view.
     func displaysChanged() {
+        handover.takeAway()
         let all = displays()
         guard !all.isEmpty else { return }
         let frames = all.map(\.frame)
