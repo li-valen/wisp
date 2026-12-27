@@ -84,12 +84,12 @@ private struct MathContinuation {
         [MathAttempt(em: em), MathAttempt(em: em, breaksLines: true), MathAttempt(em: em, breaksLines: true, hangsLines: true)]
     }
 
-    /// Beside the column of reasons if it fits there. A longer line runs across, with its reason underneath.
+    /// Beside the column of reasons if it fits there. A longer line runs across, with its reason underneath, before it gives up
+    /// its alignment.
     private func box(_ line: MathBoardLine, width: CGFloat) -> MathRowBox? {
-        let beside = notesLeft.map { $0 - Metrics.besideMargin - Self.besideMargin }
-        for (room, isBeside) in [(beside, true), (width, false)] {
-            guard let room, room > 0 else { continue }
-            for attempt in attempts {
+        let beside = notesLeft.map { ($0 - Metrics.besideMargin - Self.besideMargin, true) }
+        for attempt in attempts {
+            for (room, isBeside) in [beside, (width, false)].compactMap({ $0 }) where room > 0 {
                 guard let set = MathLineSetter(width: room, anchor: anchor, attempt: attempt).set(line) else { continue }
                 return MathRowBox(set, note: note(of: line.line, isBeside: isBeside), isBeside: isBeside, em: em)
             }
