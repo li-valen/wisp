@@ -64,6 +64,18 @@ extension HandCommand {
         }
     }
 
+    /// Whether it types more than Return and Tab.
+    var typesWords: Bool { typedText.contains { !$0.isNewline && $0 != "\t" } }
+
+    /// Whether Return or Space is the first thing it does, which presses a button that has the focus.
+    var beginsWithPress: Bool {
+        switch self {
+        case let .key(chord, _): return chord.mayPress
+        case let .type(text, _): return text.first?.isNewline == true
+        default: return false
+        }
+    }
+
     /// What is left standing behind the last Return of this step.
     var typedAfterReturn: String {
         typedText.lastIndex(where: \.isNewline).map { String(typedText[typedText.index(after: $0)...]) } ?? ""
@@ -101,7 +113,10 @@ extension RiskQuestion {
     private static let quotes = Set("\"“”„‟«»＂〝〞".unicodeScalars)
 }
 
-private extension KeyChord {
+extension KeyChord {
+    /// Return and Space press the button that has the focus.
+    var mayPress: Bool { [.named(.enter), .named(.space)].contains(key) }
+
     /// Such as "Command+Return".
     var spelledOut: String {
         let names: [(KeyModifiers, String)] = [

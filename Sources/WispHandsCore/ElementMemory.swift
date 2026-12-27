@@ -10,6 +10,8 @@ struct ElementMemory<Node: AccessNode> {
         /// The nearest text beside it, if another one in the list has the same kind and name. Apps use the "Delete" of one row
         /// for the next row once the first is gone.
         let beside: String?
+        /// Whose it is. It can be pressed while another app is in front.
+        let app: FrontApp
     }
 
     private(set) var listed: [ElementID: Listed] = [:]
@@ -21,12 +23,12 @@ struct ElementMemory<Node: AccessNode> {
     private var ids: [Node: ElementID] = [:]
 
     /// Gives the element its number, the old one if it has been listed before.
-    mutating func number(_ element: FoundElement<Node>, beside: String?) -> ScreenElement {
+    mutating func number(_ element: FoundElement<Node>, beside: String?, in app: FrontApp) -> ScreenElement {
         let id = ids[element.node] ?? ElementID(ids.count + 1)
         let facts = element.facts
         ids[element.node] = id
         listed[id] = Listed(
-            node: element.node, kind: facts.kind, name: facts.name, isNameFixed: facts.isNameFixed, beside: beside
+            node: element.node, kind: facts.kind, name: facts.name, isNameFixed: facts.isNameFixed, beside: beside, app: app
         )
         return ScreenElement(
             id: id, kind: facts.kind, name: facts.name, value: facts.value, states: facts.states, frame: element.frame,

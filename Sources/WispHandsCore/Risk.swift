@@ -1,3 +1,5 @@
+import CoreGraphics
+
 /// The four things Wisp asks about before it does them, while the switch "Ask before risky steps" is on. Nothing else asks.
 /// Raw values are the words Claude may put at the end of an "@do" line.
 public enum Risk: String, CaseIterable, Sendable {
@@ -30,7 +32,20 @@ public struct ActionContext: Equatable, Sendable {
     /// The title and text of the sheet or dialog around it, or "".
     public let dialog: String
     /// Whether the same window has a filled-in field for a personal detail, such as an email or home address.
-    public let hasPersonalDetails: Bool
+    public private(set) var hasPersonalDetails: Bool
+    /// Whether this task has seen or typed one in the same app before, and nothing was handed in since. Counts for a button that says so,
+    /// and not for Return, which does something in every field.
+    private(set) var hadPersonalDetails = false
+    /// What Return presses in the window or sheet in front, by name, or "".
+    var defaultButton = ""
+    /// What stands on the line of a terminal, whoever put it there. Nil when that cannot be read.
+    var line: String?
+    /// Whether it is something to press that says nothing about itself, such as an icon without a name.
+    var isUnnamed = false
+    /// Whether this task has typed a text in the same app since it last sent something there.
+    private(set) var hasTyped = false
+    /// What has the focus, for typing and keys.
+    var focus: FocusMark?
 
     public init(
         app: FrontApp? = nil, kind: ElementKind? = nil, name: String = "", dialog: String = "",
@@ -58,6 +73,13 @@ public struct ActionContext: Equatable, Sendable {
     func filledIn(_ isFilledIn: Bool) -> ActionContext {
         ActionContext(app: app, kind: kind, name: name, dialog: dialog, hasPersonalDetails: hasPersonalDetails || isFilledIn)
     }
+}
+
+/// Tells whether something is the very same element. Only the reader that made it knows which one.
+struct FocusMark: Equatable, @unchecked Sendable {  // holds a `Node`, which is Sendable, and never changes
+    private let element: AnyHashable
+
+    init(_ element: some Hashable & Sendable) { self.element = AnyHashable(element) }
 }
 
 /// What the user is asked before a risky step.

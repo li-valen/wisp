@@ -67,13 +67,13 @@ extension NodeLooks {
         return ""
     }
 
-    private func isButtonSized(_ node: Node) throws -> Bool {
+    func isButtonSized(_ node: Node) throws -> Bool {
         guard let size = try outline(of: node).frame?.size else { return false }
         return size.width <= Self.largestButton.width && size.height <= Self.largestButton.height
     }
 }
 
-private extension String {
+extension String {
     /// Icon fonts use signs that are neither letters nor numbers.
     var hasLetters: Bool { contains { $0.isLetter || $0.isNumber } }
 }

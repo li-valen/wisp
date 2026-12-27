@@ -41,14 +41,22 @@ struct StepParts {
         guard let enter = text.firstIndex(where: \.isNewline) else { return nil }
         switch RiskJudge.returnKey(in: context) {
         case .runsTheLine:
-            return nil
+            // Only the terminal knows what Tab has added.
+            return firstReturnAfterTab(in: text)
         case .harmless:
             if hasStayed, hadTab { return nil }
-            return text.firstIndex(of: "\t").flatMap { text[$0...].firstIndex(where: \.isNewline) }
+            return firstReturnAfterTab(in: text)
+        case .movesOn:
+            // It leads on to the message, where the next one sends. That can take a moment, so staying here proves nothing.
+            return enter == text.startIndex ? text.index(after: enter) : enter
         case .unclear:
             if hasStayed, hadReturn { return nil }
             return enter == text.startIndex ? text.index(after: enter) : enter
         }
+    }
+
+    private func firstReturnAfterTab(in text: String) -> String.Index? {
+        text.firstIndex(of: "\t").flatMap { text[$0...].firstIndex(where: \.isNewline) }
     }
 }
 
@@ -57,9 +65,4 @@ private extension HandCommand {
         if case let .key(chord, _) = self { return chord.mayPress }
         return false
     }
-}
-
-private extension KeyChord {
-    /// Return and Space press the button that has the focus.
-    var mayPress: Bool { [.named(.enter), .named(.space)].contains(key) }
 }

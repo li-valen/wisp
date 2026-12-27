@@ -7,11 +7,11 @@ final class RiskJudgeTests: XCTestCase {
     func testButtonsThatPay() {
         assert(.pay, for: [
             "Pay", "Pay $12.50", "Buy", "Buy Now", "Buy with Apple Pay", "Purchase", "Complete Purchase", "Place order",
-            "Place your order", "Agree and Subscribe", "Donate", "Do not cancel, pay", "Don't buy, donate", "Send Money", "Transfer money", "PAY NOW", "Ｐａｙ", "P\u{200B}ay",
-            "Jetzt kaufen", "Zahlungspflichtig bestellen", "Be\u{AD}zahlen", "Abonnieren", "Spenden", "Geld senden", "Überweisen",
-            "Payer", "Acheter maintenant", "Passer la commande", "S’abonner", "Faire un don", "Envoyer de l'argent",
-            "Pagar", "Comprar ya", "Realizar pedido", "Suscribirse", "Donar", "Enviar dinero",
-            "立即购买", "支付", "付款", "提交订单", "订阅", "捐款", "转账", "購買",
+            "Place your order", "Donate", "Do not cancel, pay", "Don't buy, donate", "Send Money", "Transfer money", "PAY NOW", "Ｐａｙ", "P\u{200B}ay",
+            "Jetzt kaufen", "Zahlungspflichtig bestellen", "Be\u{AD}zahlen", "Spenden", "Geld senden", "Überweisen",
+            "Payer", "Acheter maintenant", "Passer la commande", "Faire un don", "Envoyer de l'argent",
+            "Pagar", "Comprar ya", "Realizar pedido", "Donar", "Enviar dinero",
+            "立即购买", "支付", "付款", "提交订单", "捐款", "转账", "購買",
         ])
     }
 

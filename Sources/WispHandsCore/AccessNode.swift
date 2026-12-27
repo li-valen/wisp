@@ -42,7 +42,11 @@ public protocol AccessDesktop: Sendable {
     /// Whether macOS protects typing right now, as it does in password fields. Some apps leave this on by mistake.
     var isTypingProtected: Bool { get }
 
-    // The reader works without these four, only slower in long web pages and with fewer names in forms.
+    /// What Return presses in the front window or sheet. Nil when it says nothing about that, as pages do.
+    func defaultButton() throws -> Node?
+
+    // The reader works without these, only slower in long web pages, with fewer names in forms and without noticing a window that has
+    // come up over another one.
 
     /// Asks an app that keeps its page from other programs to show it. Such an app may act differently from then on, because it takes
     /// Wisp for a screen reader. So this is only for a task, once it looks again, and never for a question.
@@ -57,6 +61,7 @@ public protocol AccessDesktop: Sendable {
 }
 
 extension AccessDesktop {
+    public func defaultButton() throws -> Node? { nil }
     public func showPage() throws {}
     public func screens() -> [CGRect] { [] }
     public func controls(in page: Node) throws -> [Node] { [] }

@@ -96,7 +96,7 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         var next = before
         next.notePersonalFields(in: walk.found, app: app.bundleID)
         let beside = try textsBeside(kept, looks)
-        let elements = kept.map { next.number($0, beside: beside[$0.node]) }
+        let elements = kept.map { next.number($0, beside: beside[$0.node], in: app) }
         return ElementList(app: app, elements: elements, isCut: walk.isCut || kept.count < walk.found.count).remembering(next)
     }
 

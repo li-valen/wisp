@@ -1,25 +1,46 @@
 // The text of a dialog is put together as in Freefall's ElementContext.swift (MIT, see THIRD_PARTY.md).
 
 extension ElementReader {
-    /// What `RiskJudge` gets to know. The dialog and the personal details are only looked up for a step that they can make
-    /// risky: they cost many calls to the app.
+    /// What `RiskJudge` gets to know. The dialog, the personal details and the default button are only looked up for a step that they can
+    /// make risky: they cost many calls to the app.
+    /// - Parameter owner: Whose element it is, if it is one of the list. Another app may be in front.
     func context(
-        for command: HandCommand, kind: ElementKind?, name: String, around node: Node?, _ looks: Looks
+        for command: HandCommand, kind: ElementKind?, name: String, around node: Node?, of owner: FrontApp? = nil, _ looks: Looks
     ) throws -> ActionContext {
-        let app = try desktop.frontApp()
-        let plain = ActionContext(app: app, kind: kind, name: name)
+        let front = try desktop.frontApp()
+        // The one in front knows best what its window is called by now.
+        let isOwnerInFront = owner.flatMap { owner in front.map(owner.isSame) } ?? true
+        let app = isOwnerInFront ? front ?? owner : owner
+        var plain = ActionContext(app: app, kind: kind, name: name)
         guard asksBeforeRisky else { return plain }
+        if command.pressesReturn, RiskJudge.isTerminal(plain) {
+            let text = try node.flatMap { node in try answer { try looks.details(of: node).value ?? "" } }
+            plain.line = text.flatMap { ShellLine.last(in: $0) }
+            return plain
+        }
         let needs = RiskJudge.needs(command, in: plain)
         let isPersonal = try node.map { try notesPersonalField($0, kind: kind, name: name, command, app, looks) } ?? false
         // What the step types into such a field will be there before its own Return.
         let fillsIn = isPersonal && command.typesWords
-        guard needs.dialog || needs.details || fillsIn else { return plain }
+        let button = try needs.defaultButton ? defaultButton(looks) : ""
+        guard needs.dialog || needs.details || fillsIn || !button.isEmpty else { return plain }
         let start = try node ?? desktop.frontWindow()
-        return ActionContext(
+        let asksAround = needs.dialog || !button.isEmpty
+        var context = ActionContext(
             app: app, kind: kind, name: name,
-            dialog: try needs.dialog ? start.flatMap { node in try answer { try dialogText(around: node, looks) } } ?? "" : "",
+            dialog: try asksAround ? start.flatMap { node in try answer { try dialogText(around: node, looks) } } ?? "" : "",
             hasPersonalDetails: try fillsIn || needs.details && hasPersonalDetails(app, looks)
         )
+        context.defaultButton = button
+        return context
+    }
+
+    /// What Return presses in the window or sheet in front, by name.
+    private func defaultButton(_ looks: Looks) throws -> String {
+        try answer {
+            guard let button = try desktop.defaultButton(), let kind = try looks.outline(of: button).kind else { return "" }
+            return try looks.facts(of: button, kind: kind).name
+        } ?? ""
     }
 
     /// Nil when an element on the way is gone or odd. An app that does not answer at all is an error: something that sets
@@ -77,7 +98,8 @@ extension ElementReader {
         _ node: Node, kind: ElementKind?, name: String, _ command: HandCommand, _ app: FrontApp?, _ looks: Looks
     ) throws -> Bool {
         switch command {
-        case .type, .key(KeyChord(.named(.enter)), _): break
+        case .type: break
+        case let .key(chord, _) where chord.isReturn: break
         default: return false
         }
         guard let app, let kind, kind.isText, kind != .search, PersonalField.isAsked(by: name, isInPage: true) else {
@@ -113,13 +135,5 @@ extension ElementReader {
                 return !ElementFacts.oneLine(value).isEmpty
             } ?? false
         }
-    }
-}
-
-private extension HandCommand {
-    /// Whether it types more than Return and Tab.
-    var typesWords: Bool {
-        guard case let .type(text, _) = self else { return false }
-        return text.contains { !$0.isNewline && $0 != "\t" }
     }
 }

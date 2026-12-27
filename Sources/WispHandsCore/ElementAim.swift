@@ -72,6 +72,10 @@ extension ElementReader {
         let node: Node?
         let facts: ElementFacts?
         let name: String
+        /// Whose element it is, if it is one of the list.
+        var owner: FrontApp?
+        /// Whether it is something to press that says nothing about itself.
+        var isUnnamed = false
     }
 
     private func spot(
@@ -91,7 +95,9 @@ extension ElementReader {
             guard let frame = outline.solidFrame, let part = try visiblePart(of: frame, around: listed.node, looks),
                   let seen = ScreenPart.of(part, on: screens.map(\.frame)) else { throw HandsFailure.offScreen }
             let middle = CGPoint(x: seen.midX, y: seen.midY)
-            return Spot(point: middle, node: listed.node, facts: facts, name: facts.name)
+            return Spot(
+                point: middle, node: listed.node, facts: facts, name: facts.name, owner: listed.app, isUnnamed: !facts.name.hasLetters
+            )
         }
     }
 
@@ -114,12 +120,15 @@ extension ElementReader {
                 if outline.isPage || outline.role == "AXWindow" { break }
                 if let kind = outline.kind {
                     let facts = try looks.facts(of: node, kind: kind)
-                    return Spot(point: point, node: node, facts: facts, name: facts.name)
+                    return Spot(point: point, node: node, facts: facts, name: facts.name, isUnnamed: !facts.name.hasLetters)
                 }
                 path.append(node)
                 next = try looks.parent(of: node)
             }
-            return Spot(point: point, node: hit, facts: nil, name: try looks.plainName(of: path))
+            let name = try looks.plainName(of: path)
+            // A whole page or a drawing is no button.
+            let isUnnamed = try name.isEmpty && path.first.map(looks.isButtonSized) ?? false
+            return Spot(point: point, node: hit, facts: nil, name: name, isUnnamed: isUnnamed)
         } catch let error as AccessError where error != .notAllowed && !(error == .busy && canAskAgain) {
             return Spot(point: point, node: nil, facts: nil, name: "")
         }
@@ -144,10 +153,11 @@ extension ElementReader {
     // MARK: - Aims
 
     private func at(_ spot: Spot, _ command: HandCommand, _ looks: Looks) throws -> Aim {
-        Aim(
-            point: spot.point, label: Self.label(spot.name),
-            context: try context(for: command, kind: spot.facts?.kind, name: spot.name, around: spot.node, looks)
-        )
+        // The other end of a drag is a pixel, and that belongs to whatever is in front.
+        let owner = command.hasPixel ? nil : spot.owner
+        var context = try context(for: command, kind: spot.facts?.kind, name: spot.name, around: spot.node, of: owner, looks)
+        context.isUnnamed = spot.isUnnamed
+        return Aim(point: spot.point, label: Self.label(spot.name), context: context)
     }
 
     private func atFocus(_ command: HandCommand, _ looks: Looks) throws -> Aim {
@@ -157,8 +167,27 @@ extension ElementReader {
             throw HandsFailure.passwordField
         }
         let facts = try node.flatMap { node in try kind.map { try looks.facts(of: node, kind: $0) } }
-        let name = facts?.name ?? ""
-        return Aim(label: Self.label(name), context: try context(for: command, kind: kind, name: name, around: node, looks))
+        let name = try facts?.name ?? (command.beginsWithPress ? node.map { try plainName(of: $0, looks) } : nil) ?? ""
+        var context = try context(for: command, kind: kind, name: name, around: node, looks)
+        context.isUnnamed = facts != nil && !name.hasLetters
+        context.focus = node.map { FocusMark($0) }
+        return Aim(label: Self.label(name), context: context)
+    }
+
+    /// Of something with the focus that is no control: many pages draw a button as a plain box, and Return presses it.
+    private func plainName(of node: Node, _ looks: Looks) throws -> String {
+        guard asksBeforeRisky, try looks.isButtonSized(node) else { return "" }
+        do {
+            var path = [node]
+            while path.count < AimLimits.levelsToControl, let last = path.last, let next = try looks.parent(of: last) {
+                let outline = try looks.outline(of: next)
+                if outline.kind != nil || outline.isPage || outline.role == "AXWindow" { break }
+                path.append(next)
+            }
+            return try looks.plainName(of: path)
+        } catch let error as AccessError where ![.busy, .notAllowed].contains(error) {
+            return ""  // it can be used without
+        }
     }
 
     private func atWindow(_ screens: [ScreenFrame]) throws -> Aim {
