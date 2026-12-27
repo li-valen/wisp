@@ -140,9 +140,10 @@ final class HandsLoopTests: XCTestCase {
         let loop = kit.loop(ScriptedBrain(["@do key a\n", "Yes."]), hands: hands)
         let old = Task { try await loop.run() }
         await waitUntil("the step") { kit.performed.count == 1 }
-        loop.lookAhead()
+        let list = loop.lookAhead()
         let first = try await old.value
         XCTAssertEqual(first, .stopped(.app))
+        await list.isRead(within: .seconds(5))  // or the question would go without it, and the reader begin anew
         let new = try await loop.run("New", pictures: LoopKit.onePicture)
         XCTAssertEqual(new, .answered)
         XCTAssertEqual(Array(kit.log.all.suffix(3)), ["end settling", "begin listing", "read"])
