@@ -158,12 +158,12 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   "play it again", to see it once more. With several planes, put the pointer on the one you mean.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
-- **Hide it:** for a talk, say "hide yourself". The ember beside the pointer goes, and answers, marks and boards still come. What goes wrong is then said
-  aloud. "Come back", or Come back in the panel, brings it back, and so does starting Wisp again. There is a switch for it under More, too.
+- **Hide it:** for a talk, say "hide yourself". The ember beside the pointer goes. Answers, marks and boards still come, and what the ember would fly to is marked with the pen, also
+  with drawing off. What goes wrong and why a task stopped is said aloud. "Come back", or Come back in the panel, brings it back, and so does starting Wisp again. There is a switch for it under More, too.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel. It comes up on the display with the pointer.
 - **Open at login:** turn it on under More. It is off at first. macOS may want you to allow it once, and the panel then leads you there.
 - **Talk without the keys:** click the microphone in the panel, talk as long as you like, and click it again or press Return. The panel stays open meanwhile, also when you
-  click into another app. Esc in the panel or Cancel drops what you said, and so do closing the panel and locking the Mac. Tapping your shortcut asks as well. This also works while VoiceOver is on.
+  click into another app. On the panel the pointer means nothing: to ask "what is this?", leave it on the thing and press Return, or circle it. Esc in the panel or Cancel drops what you said, and so do closing the panel and locking the Mac. Tapping your shortcut asks as well. This also works while VoiceOver is on.
 - **Type instead:** open the panel and type, because the cursor is in the question field already. This needs only Screen Recording and
   a connection. To do things for you, Wisp also needs Accessibility. If you are typing the next question when Wisp begins to act, it waits until you pause, and what you wrote stays there. If the question fails, it is in the field again. The panel also shows what Wisp says by itself, such as what came of a
   copy, for when the sound is off.
@@ -271,7 +271,7 @@ build/Wisp.app/Contents/MacOS/Wisp --self-test
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
 without opening Wisp. `ShortcutShots` does the same for the shortcut's row, and `ShelfShots` and `BoardExportTests` for the shelf, the
 buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints, `HandsShots` the question before a risky step and the panel after a task, and `HandoverShots` the slip
-"Do it for me". `PanelReadyShots` renders the panel with the cursor in its field, while somebody talks, hidden, and with everything under More.
+"Do it for me". `PanelReadyShots` renders the panel with the cursor in its field, while somebody talks, hidden, and with everything under More, and `HiddenShots` what is marked while the ember is hidden.
 `scripts/proof-trials.sh` prints what Wisp would send to have each proof in [Trials/proofs](Trials/proofs/EXPECTED.md) checked, without
 sending it. The tests stay offline, too: a small script stands in for Claude Code, and the API
 answers from inside the test. The self-test checks the bundle and how requests are built. It opens no windows and asks for no
