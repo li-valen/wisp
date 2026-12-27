@@ -80,13 +80,13 @@ enum MathVocabulary {
         case let .command(name):
             if name == "|" { return #"\|"# }
             if name == "{" || name == "}" { return "\\" + name }
-            return name.count > 1 && MTMathAtomFactory.delimiters[name] != nil ? "\\" + name + " " : nil
+            return name.count > 1 && MTMathAtomFactory.delimiters[name] != nil ? "\\" + name : nil
         default: return nil
         }
     }
 
     private static let unicodeDelimiters: [Character: String] = [
-        "⟨": #"\langle "#, "⟩": #"\rangle "#, "‖": #"\|"#, "∣": "|", "⌊": #"\lfloor "#, "⌋": #"\rfloor "#, "⌈": #"\lceil "#, "⌉": #"\rceil "#,
+        "⟨": #"\langle"#, "⟩": #"\rangle"#, "‖": #"\|"#, "∣": "|", "⌊": #"\lfloor"#, "⌋": #"\rfloor"#, "⌈": #"\lceil"#, "⌉": #"\rceil"#,
     ]
 
     static let sizes: Set<String> = Set(MTMathListBuilder.delimiterSizeCommands.keys)
@@ -97,12 +97,17 @@ enum MathVocabulary {
         MTMathAtomFactory.atom(forLatexSymbol: command) != nil || ["lt", "gt", "lbrack", "rbrack"].contains(command)
     }
 
+    static func isLargeOperator(_ symbol: String) -> Bool {
+        symbol.hasPrefix("\\") && MTMathAtomFactory.atom(forLatexSymbol: String(symbol.dropFirst()))?.type == .largeOperator
+    }
+
+    static func canNegate(_ name: String) -> Bool { MTMathListBuilder.notCombinations[name] != nil }
+
     /// What a symbol does in a line: `node` is written as in the tree, with its backslash.
     static func kind(of symbol: String) -> Kind {
         guard symbol.hasPrefix("\\") else { return symbol.first.map { kind(of: $0) } ?? .other }
         let name = String(symbol.dropFirst())
         if let sized = sizedDelimiter(name) { return kind(of: sized) }
-        if name.hasPrefix("not ") { return .relation(.equal) }
         if implications.contains(name) { return .relation(.implication) }
         if weak.contains(name) || growingArrows[name] != nil { return .relation(.weak) }
         if let extra = MathSymbols.table[name] { return extra.isRelation ? .relation(extra.isArrow ? .weak : .equal) : .other }

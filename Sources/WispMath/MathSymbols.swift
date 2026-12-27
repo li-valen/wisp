@@ -16,7 +16,7 @@ enum MathSymbols {
             "rightsquigarrow": "⇝", "leadsto": "⇝", "dashrightarrow": "⇢", "dashleftarrow": "⇠", "curvearrowright": "↷",
             "curvearrowleft": "↶", "circlearrowleft": "↺", "circlearrowright": "↻", "nrightarrow": "↛", "nleftarrow": "↚",
             "nRightarrow": "⇏", "nLeftrightarrow": "⇎", "longhookrightarrow": "↪", "longtwoheadrightarrow": "↠", "longrightarrowtail": "↣",
-            "rightharpoonup": "⇀", "rightharpoondown": "⇁", "leftharpoonup": "↼", "leftharpoondown": "↽", "nexists": "∄",
+            "rightharpoonup": "⇀", "rightharpoondown": "⇁", "leftharpoonup": "↼", "leftharpoondown": "↽", "nequiv": "≢",
         ],
         "mathbin": ["smallsetminus": "∖", "bigtriangleup": "△", "bigtriangledown": "▽", "dag": "†", "ddag": "‡", "leftthreetimes": "⋋", "rightthreetimes": "⋌"],
         "mathord": [
@@ -34,7 +34,7 @@ enum MathSymbols {
         "dotsc": "ldots", "dotso": "ldots", "hdots": "ldots", "mathellipsis": "ldots", "dotsb": "cdots", "dotsm": "cdots", "dotsi": "cdots",
         "thinspace": ",", "medspace": ":", "thickspace": ";", "negthinspace": "!", "negmedspace": "!", "negthickspace": "!", "space": " ",
         "nobreakspace": " ", "varDelta": "Delta", "varGamma": "Gamma", "varOmega": "Omega", "varLambda": "Lambda", "varSigma": "Sigma",
-        "varPhi": "Phi", "varPsi": "Psi", "varPi": "Pi", "varTheta": "Theta", "isom": "cong", "nequiv": "not equiv", "bigtimes": "times",
+        "varPhi": "Phi", "varPsi": "Psi", "varPi": "Pi", "varTheta": "Theta", "isom": "cong", "bigtimes": "times",
     ]
 
     /// Names set upright like `\ker`. The true ones take their limits underneath.

@@ -25,7 +25,6 @@ enum LaTeXLexer {
             case "_": tokens.append(.sub)
             case "&": tokens.append(.column)
             case "~": tokens.append(.command(" "))
-            case "$": continue
             case _ where first.isWhitespace: if tokens.last != .space { tokens.append(.space) }
             case _ where first.unicodeScalars.allSatisfy(isInvisible): continue
             default: tokens.append(.character(first))
