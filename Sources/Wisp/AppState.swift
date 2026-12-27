@@ -236,7 +236,8 @@ final class AppState: ObservableObject {
                 if error is CancellationError { return cancel() }
                 if error as? ClaudeError == .refused { draft = nil }  // what was said until then is withdrawn
                 keepInterruptedReply()
-                fail(error.localizedDescription)
+                let isUnseen = error as? ScreenCaptureError == .permissionNeeded
+                fail(Problem(error.localizedDescription, blocks: isUnseen ? .typing : nil))
             }
         }
     }

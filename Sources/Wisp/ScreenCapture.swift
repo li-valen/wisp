@@ -76,8 +76,9 @@ enum ScreenCapture {
     }
 
     private static func captureAll() async throws -> [CapturedScreen] {
+        let pointer = NSEvent.mouseLocation  // before anything that takes time, while it is still where the user meant
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        let targets = targets(in: content)
+        let targets = targets(in: content, pointer: pointer)
         guard !targets.isEmpty else { throw ScreenCaptureError.noDisplay }
 
         let ownProcess = ProcessInfo.processInfo.processIdentifier
@@ -93,8 +94,7 @@ enum ScreenCapture {
     }
 
     /// Displays without an NSScreen, such as the copies in a mirrored set, are left out: nothing could be drawn on them.
-    private static func targets(in content: SCShareableContent) -> [Target] {
-        let pointer = NSEvent.mouseLocation
+    private static func targets(in content: SCShareableContent, pointer: CGPoint) -> [Target] {
         let all = NSScreen.screens.compactMap { screen -> Target? in
             guard let display = content.displays.first(where: { $0.displayID == screen.wispDisplayID }) else { return nil }
             // At the very top of a screen the pointer's y equals maxY, which CGRect.contains would call outside.
