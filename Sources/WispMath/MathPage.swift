@@ -10,6 +10,10 @@ struct MathPage {
         /// Below this width, notes go under their lines.
         static let narrow: CGFloat = 560
         static let notesShare: CGFloat = 0.32
+        /// Where the column of notes starts when the formulas are short.
+        static let notesStart: CGFloat = 0.58
+        /// Less height than this under the last line would look like a mistake.
+        static let smallestRest: CGFloat = 0.14
         /// Above and below a line, in em.
         static let rowPadding: CGFloat = 0.34
         static let largestExtraPadding: CGFloat = 0.6
@@ -91,7 +95,15 @@ struct MathPage {
             guard let content = content(line, attempt, width: width, anchor: anchor) else { return nil }
             rows.append(row(content, line, attempt, notesWidth: notesWidth, width: width))
         }
-        return Arrangement(attempt: attempt, rows: rows, notesWidth: notesWidth)
+        return Arrangement(attempt: attempt, rows: rows, notesWidth: roomy(rows, notesWidth: notesWidth))
+    }
+
+    /// The column moves towards short formulas, so that a reason is never far from its line.
+    private func roomy(_ rows: [RowBox], notesWidth: CGFloat) -> CGFloat {
+        guard notesWidth > 0 else { return 0 }
+        let right = rows.flatMap(\.formulas).map(\.frame.maxX).max() ?? 0
+        let words = rows.compactMap(\.words).map { margin + $0.size.width }.max() ?? 0
+        return max(notesWidth, min(size.width * (1 - Metrics.notesStart), size.width - max(right, words) - margin * 1.5))
     }
 
     private func notesWidth(_ lines: [MathBoardLine], _ attempt: MathAttempt) -> CGFloat {
@@ -176,8 +188,11 @@ extension MathPage {
     /// Rows from the top down. A settled board shares out some of the height that is left.
     func placed(_ arrangement: Arrangement, isSettled: Bool) -> [LaidOutMathBoard.Row] {
         guard !arrangement.rows.isEmpty else { return [] }
-        let spare = max(0, room - arrangement.height) / CGFloat(arrangement.rows.count)
-        let extra = isSettled ? min(spare, Metrics.largestExtraPadding * arrangement.attempt.em) : 0
+        let count = CGFloat(arrangement.rows.count)
+        let spare = max(0, room - arrangement.height) / count
+        let share = min(spare, Metrics.largestExtraPadding * arrangement.attempt.em)
+        let isNearlyFull = (spare - share) * count < size.height * Metrics.smallestRest
+        let extra = isSettled ? (isNearlyFull ? spare : share) : 0
         var y = top
         return zip(arrangement.rows, 1...).map { box, number in
             let frame = CGRect(x: 0, y: y, width: size.width, height: box.height + extra)

@@ -56,7 +56,7 @@ struct MathAttempt {
     var shrinksLines = false
 
     /// Few sizes, so that text is measured once.
-    var noteSize: CGFloat { em >= 44 ? 24 : em >= 32 ? 21 : em >= 24 ? 17 : 13 }
+    var noteSize: CGFloat { em >= 44 ? 27 : em >= 32 ? 23 : em >= 24 ? 17 : 13 }
 }
 
 struct MathBoardLine {

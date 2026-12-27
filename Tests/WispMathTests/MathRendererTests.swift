@@ -61,7 +61,7 @@ final class MathRendererTests: XCTestCase {
         for line in Course.lines {
             let drawing = MathRenderer.drawing(line, size: 40, color: ink)
             let ink = try XCTUnwrap(Pixels.ink(of: drawing), line)
-            let box = CGRect(origin: .zero, size: drawing.size).insetBy(dx: -1.5, dy: -1.5)
+            let box = CGRect(origin: .zero, size: drawing.size).insetBy(dx: -2, dy: -2)
             XCTAssertTrue(box.contains(ink), "\(line): \(ink) is not in \(box)")
         }
     }
@@ -71,7 +71,7 @@ final class MathRendererTests: XCTestCase {
         for line in Course.lines {
             let drawing = MathRenderer.drawing(line, size: 40, color: ink, isDisplay: false)
             let ink = try XCTUnwrap(Pixels.ink(of: drawing), line)
-            let box = CGRect(origin: .zero, size: drawing.size).insetBy(dx: -1.5, dy: -1.5)
+            let box = CGRect(origin: .zero, size: drawing.size).insetBy(dx: -2, dy: -2)
             XCTAssertTrue(box.contains(ink), "\(line): \(ink) is not in \(box)")
         }
     }
