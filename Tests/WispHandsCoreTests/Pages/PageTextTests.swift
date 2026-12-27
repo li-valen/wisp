@@ -60,7 +60,7 @@ final class PageTextTests: XCTestCase {
         let found = PageText.passages(about: "refund policy", in: try shop(500))
         XCTAssertTrue(found.text.contains("## Returns\nYou have 30 days.\nThe refund policy covers lamps.\nWrite to us."), found.text)
         XCTAssertLessThan(found.text.count, 400)
-        XCTAssertNil(found.note)
+        XCTAssertTrue(try XCTUnwrap(found.note).contains("only the parts"))
     }
 
     func testCapitalsAndAccentsDoNotMatter() throws {
@@ -71,6 +71,14 @@ final class PageTextTests: XCTestCase {
     func testAHeadingBringsItsWholePart() throws {
         let found = PageText.passages(about: "returns", in: try shop(5))
         XCTAssertEqual(found.text, "## Returns\nYou have 30 days.\nThe refund policy covers lamps.\nWrite to us.")
+    }
+
+    /// It used to be cut after a few lines without a word, and Claude would have taken half of a table for all of it.
+    func testThePartIsThereToItsEndWithWhatIsBelowIt() throws {
+        let rows = (0..<100).map { [words("Lamp \($0)")] }
+        let tree = try page(heading("Prices", level: 2), table(rows), heading("Old ones", level: 3), paragraph("None."), heading("Contact", level: 2)).walked()
+        let found = PageText.passages(about: "prices", in: tree)
+        XCTAssertTrue(found.text.contains("Lamp 99") && found.text.hasSuffix("### Old ones\nNone."), found.text)
     }
 
     func testTheWordsMayStandApart() throws {

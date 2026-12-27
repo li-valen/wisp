@@ -74,7 +74,7 @@ struct PageText: Equatable {
             parts.append(String(lines[index].prefix(limit)))
             last = index
         }
-        return PageText(text: parts.joined(separator: "\n"), note: nil)
+        return PageText(text: parts.joined(separator: "\n"), note: "These are only the parts about that.")
     }
 }
 
@@ -82,8 +82,6 @@ struct PageText: Equatable {
 private struct PageSearch {
     /// Lines shown before and after one that fits.
     private static let around = (before: 1, after: 2)
-    /// Lines of a part whose heading fits.
-    private static let longestPart = 15
     /// Shorter words are mostly such as "the" and "for".
     private static let shortestWord = 4
 
@@ -113,8 +111,9 @@ private struct PageSearch {
 
     private func context(of index: Int) -> [Int] {
         if isHeading(index) {
-            let end = lines[(index + 1)...].firstIndex { $0.hasPrefix("#") } ?? lines.endIndex
-            return Array(index..<min(end, index + Self.longestPart))
+            // With the headings below it. Where the levels are not known, up to the next one.
+            let end = lines[(index + 1)...].firstIndex { $0.hasPrefix("#") && Self.level($0) <= Self.level(lines[index]) } ?? lines.endIndex
+            return Array(index..<end)
         }
         let heading = lines[...index].lastIndex { $0.hasPrefix("#") }.map { [$0] } ?? []
         guard !isRow(index) else { return heading + tableHead(above: index) + [index] }
@@ -129,6 +128,7 @@ private struct PageSearch {
         return Array(start..<min(start + 2, index))
     }
 
+    private static func level(_ heading: String) -> Int { heading.prefix { $0 == "#" }.count }
     private func isHeading(_ index: Int) -> Bool { lines[index].hasPrefix("#") }
     private func isRow(_ index: Int) -> Bool { lines[index].hasPrefix("|") }
 
