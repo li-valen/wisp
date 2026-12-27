@@ -1,6 +1,6 @@
 # Math on Wisp's boards
 
-Two boards made of math, and math in every label of the others. This adds to CANVAS.md and changes nothing in it. Symbols are
+Three boards made of math, and math in every label of the others. This adds to CANVAS.md and changes nothing in it. Symbols are
 cleanly typeset; the arrows, margins, rings and washes around them come from the engine's pen.
 
 ## Stream protocol (next to the lines in CANVAS.md)
@@ -13,7 +13,12 @@ cleanly typeset; the arrows, margins, rings and washes around them come from the
                                   loop; sides are those of a walker along the arrow, and a positive bend curves to the left;
                                   \sim, \cong or \simeq as the whole label draws the same wave as the kind iso
     @commute a b c ...            the face between these objects commutes
-    @focus id                     also an object, or a math line by its number from 1
+    @board plane "title"          what a 2 by 2 matrix does to the plane
+    @vector x y ["label"]         a vector to follow, up to 4; best before the matrix, which starts the motion
+    @matrix a b c d               row by row; a second one replaces the first; entries here and in @vector are whole numbers,
+                                  decimals or fractions such as 1/2, from -20 to 20
+    @focus id                     also an object, a math line by its number from 1, or on a plane eigen, area, basis, kernel or
+                                  the label of a vector
 In every other string of the protocol `$...$` is inline math: titles, nodes, lines between them, groups, columns, chart labels,
 notes and marks on the screen. Backslashes in quotes are LaTeX as written, and only \" is an escape. LaTeX that does not parse
 is shown as readable plain text, in gray. Limits: 30 lines, 30 objects, 60 maps, 30 faces, 1000 characters in a line, 240 on an
@@ -39,6 +44,7 @@ else. A note or a title of a math board with formulas in it may have 240 charact
 | `Sources/WispCanvas/Math/Stream` | the math lines of the protocol, `MathBoard`, `LiveBoard`, the prompt |
 | `Sources/WispCanvas/Math/Lines` | layout and ink of math lines |
 | `Sources/WispCanvas/Math/Diagram` | layout and ink of diagrams |
+| `Sources/WispCanvas/Math/Plane` | what follows from a matrix (`Matrix2`), its motion (`PlaneMotion`), and the layout, ink and view of the plane |
 | `Sources/WispCanvas/Math/MathSeam.swift` | the seam: five lines that give the engine's labels `$...$` |
 
 ## What it does by itself
@@ -50,6 +56,14 @@ else. A note or a title of a math board with formulas in it may have 240 charact
   smaller. Formulas stay at 16 points or more and labels on maps at 12, unless the room itself is too small for that.
 - On a board of shapes where any of them holds math, all are set in the serif of titles and notes. `LabelVoice` marks their words
   with an invisible character for that, so no file of the engine has to know.
+
+## Planes
+- Everything on a plane is worked out from the four entries as whole numbers over one denominator, so it is exact. Only what
+  comes from a decimal may be rounded, and then has a \approx in front.
+- With real eigenvalues each point goes straight to its image, so eigenlines stay in place all the way. Otherwise the plane
+  turns and stretches at once. The motion takes 1.6 seconds and starts when the matrix arrives, or with `LaidOutSheet.replayed`.
+- The sheet depends on its room alone. A frame draws what moves over a picture of what does not, in 1 to 3 ms. When nothing
+  moves, no clock runs.
 
 ## Onto another engine
 `./add-math.sh <engine package> <new folder>` copies an engine, adds the math and leaves every file of the engine as it is.

@@ -99,7 +99,7 @@ keep WispCanvas/Math, then run the tests: they notice a command that Wisp does n
 
 ## WispMath, WispCanvas/Math (math on boards and in every label) and MathShots (its pictures, not in the app)
 A copy of a third project, together with Tests/WispMathTests, Tests/MathBoardTests and MATH.md, its contract. Never edit these files
-here either. WispMath typesets LaTeX with SwiftMath and knows nothing of boards. Math adds two kinds of board, and is the only part
+here either. WispMath typesets LaTeX with SwiftMath and knows nothing of boards. Math adds three kinds of board, and is the only part
 of WispCanvas that uses WispMath. scripts/build.sh copies the math font into the app, and the self-test looks for it: without it,
 math is shown as plain text. THIRD_PARTY.md has the licenses.
 
@@ -135,14 +135,15 @@ Theme.swift           enum Theme { colors, fonts }; struct EmberShape: Shape
 Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState); func show(); func hide(); func fly(to: CGPoint, label: String); func returnHome() }  // one click-through window per screen, handles display changes, honors Reduce Motion, idle CPU near zero (no 60 fps timer while the mouse is still)
 VoicePrompt.swift     enum VoicePrompt { static func system(isDrawing: Bool) -> String }  // WispPrompt.system plus when and how to draw, or only how to point. Draw first, then talk while it appears. CanvasPrompt.instructions is not sent, because it asks for few drawings
 AnswerSplitter.swift  struct AnswerSplitter { mutating func feed(_:) -> [ReplyPiece]; mutating func finish() -> [ReplyPiece]; static let commands }  // ReplySplitter, plus draw lines that start behind a sentence, a bullet or another draw line
-Drawings.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), close(_:); desktopChanged(), displaysChanged() }  // no windows, so tests can use it
+Drawings.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), playAgain(_:), close(_:); desktopChanged(), displaysChanged() }  // no windows, so tests can use it
   // Draw lines take effect as they arrive, and only the words come back. An answer that only draws says wordsForSilence, never a
   // label. Marks stay 20 s after the voice, and go at once with a new question, another desktop or a changed display. A board stays
   // until a question that is not about it, a close or Forget conversation; a pinned one through any question. A board that was
   // closed does not come back with the rest of the answer. A refused answer takes back what it drew.
 BoardText.swift       enum BoardText { note(for:), lines(of:) }; enum BoardQuestion { isAbout(_:_:) }  // Pictures never show Wisp's windows. When a question is about an open board, its draw lines go in front of the question, so Claude can change it by id
+PlayAgain.swift       enum PlayAgain { isAsked(in:) }; extension AppState { func playAgain(_ words: String) -> Bool }  // "Play it again" moves the plane that is open once more, as a click on its paper does. Claude is not asked
 BoardPlacement.swift  struct Display; struct BoardPlacement { opening(for:upTo:), resized(_:to:isHandPlaced:mayLeave:) }  // clear of marks, the pointer, Wisp's panel and other boards, on the display with the pointer if there is a place; growing never moves the top left corner without need
-DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final class DrawingWindows { init(_: Drawings) }  // one click-through window per screen with marks, one window per board: drag the paper, pin, close. None ever takes the keyboard. Marks are above menus and below the companion, boards below menus
+DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final class DrawingWindows { init(_: Drawings) }  // one click-through window per screen with marks, one window per board: drag the paper, click it to play a plane again, pin, close. None ever takes the keyboard. Marks are above menus and below the companion, boards below menus
   // Escape is a registered hotkey for that one key, so no typing is seen. It is only taken while an unpinned board is open or the
   // pointer is on a pinned one, because the app in front does not get it meanwhile.
 Switch.swift, SoundCues.swift   enum Switch: String { case sounds, drawings; func isOn(in:) }  // UserDefaults keys, on by default

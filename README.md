@@ -83,6 +83,8 @@ the panel:
   it with its button, or press Esc. Pin it to keep it through other questions; then Esc closes it only while the pointer is on
   it. To change a board, just ask, for example "add a step after this". While a board is open, Esc goes to Wisp and not to the
   app in front.
+- **Matrices:** ask what a 2 by 2 matrix does, and the plane moves with it. Click the paper or say "play it again" to see it once
+  more.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap Control+Option twice, quickly, to open the panel.
