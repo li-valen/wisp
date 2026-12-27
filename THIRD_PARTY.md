@@ -96,6 +96,9 @@ apps' controls are adapted from it, reduced and changed:
 | `WispHands/StopWatcher.swift` | `FreefallClient/InputTap.swift` (starting and keeping the tap) |
 | `WispHands/AppFinder.swift` | `FreefallClient/ApplicationNames.swift` (which names count) |
 | `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
+| `Wisp/InkTextField.swift`, `TypedQuestion.swift` | `FreefallApp/CommandBoxFocus.swift` (the cursor goes into the question field, and not into the first one) |
+| `Wisp/PanelTalk.swift`, `AppState+Talk.swift` | `FreefallApp/PopoverView.swift` (a microphone beside the field that starts and ends a talk) |
+| `Wisp/LoginItem.swift` | `FreefallClient/Companion.swift` (the login item, its states, and macOS as the only one who remembers it) |
 
 The head start follows its approach, written anew in Swift:
 
