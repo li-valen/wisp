@@ -33,7 +33,7 @@ final class DiaryModelTests: DiaryTestCase {
         await app.shutdown()
     }
 
-    func testAClickPutsAQuestionBackIntoTheField() async throws {
+    func testAClickHandsTheQuestionOn() async throws {
         let (model, app) = try await model(some)
         var asked: [String] = []
         model.onAsk = { asked += [$0] }

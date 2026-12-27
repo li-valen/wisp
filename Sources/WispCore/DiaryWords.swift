@@ -4,13 +4,16 @@ import Foundation
 public extension DiaryEntry {
     /// Nil for an answer that only talked and was heard to its end: there is nothing to say about that.
     var outcome: String? {
-        let done = steps.count { $0.state == .done }
+        let (ending, done) = (visibleEnding, steps.count { $0.state == .done })
         guard ending != .answered else { return steps.isEmpty ? nil : done == 0 ? "Nothing was done" : Self.steps(done) }
         return [endingWords, done == 0 ? nil : "\(Self.steps(done)) done"].compactMap { $0 }.joined(separator: ", ")
     }
 
+    /// Claude can be done without having said or done anything, and an answer can be taken back.
+    var visibleEnding: Ending { ending == .answered && answer == nil && steps.isEmpty ? .brokeOff : ending }
+
     private var endingWords: String {
-        switch ending {
+        switch visibleEnding {
         case .answered: ""
         case .interrupted: answer == nil ? "Stopped" : "Interrupted"
         case .stopped: "Stopped"

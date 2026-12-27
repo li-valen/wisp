@@ -92,7 +92,7 @@ final class DiaryModel: ObservableObject {
 /// What Wisp calls its list of questions.
 @MainActor
 enum DiaryWording {
-    static func count(_ count: Int) -> String {
+    nonisolated static func count(_ count: Int) -> String {
         switch count {
         case 0: "No questions"
         case 1: "1 question"

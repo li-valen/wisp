@@ -26,6 +26,35 @@ final class DiaryRowTests: ShortcutAppCase {
         await app.shutdown()
     }
 
+    /// As VoiceOver presses it.
+    private func press(_ label: String, in window: NSWindow) {
+        func find(_ element: Any, _ depth: Int = 0) -> NSObject? {
+            guard depth < 40, let element = element as? NSObject else { return nil }
+            func ask(_ name: String) -> Any? { element.responds(to: NSSelectorFromString(name)) ? element.value(forKey: name) : nil }
+            let isButton = (ask("accessibilityRole") as? String) == "AXButton"
+            if isButton, ask("accessibilityLabel") as? String == label || ask("accessibilityTitle") as? String == label { return element }
+            return (ask("accessibilityChildren") as? [Any] ?? []).lazy.compactMap { find($0, depth + 1) }.first
+        }
+        _ = texts(in: window)  // the elements are only made when somebody asks for them
+        guard let button = window.contentView.flatMap({ find($0) }) else { return XCTFail("there is no button \(label)") }
+        button.perform(NSSelectorFromString("accessibilityPerformPress"))
+    }
+
+    func testThePanelOffersWhatWasPutAside() async throws {
+        let app = try app()
+        app.isPanelOpen = true
+        let window = panel(app)
+        app.typed.text = "And how do I"
+        XCTAssertFalse(texts(in: window).contains { $0.hasPrefix("Put aside") })
+        app.typed.put("Where is Save?")
+        XCTAssertTrue(texts(in: window).contains("Put aside: And how do I"), "\(texts(in: window))")
+        press("Put your text back into the field", in: window)
+        XCTAssertEqual(app.typed.text, "And how do I")
+        XCTAssertFalse(texts(in: window).contains { $0.hasPrefix("Put aside") })
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
     private func key(_ code: UInt16, _ characters: String, _ modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
         try XCTUnwrap(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil, characters: characters,

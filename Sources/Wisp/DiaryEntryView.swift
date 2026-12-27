@@ -74,7 +74,7 @@ struct DiaryEntryView: View {
 
     private func end(_ outcome: String) -> some View {
         HStack(spacing: 6) {
-            InkDot(color: entry.ending.color).accessibilityHidden(true)
+            InkDot(color: entry.visibleEnding.color).accessibilityHidden(true)
             Text(outcome).panelCaption()
         }
         .padding(.top, 1)
