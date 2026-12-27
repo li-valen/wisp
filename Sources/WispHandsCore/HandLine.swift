@@ -2,10 +2,26 @@
 public enum HandLine {
     /// Nil when any part of the line is wrong, missing or left over: a step that was half understood must not run.
     public static func step(in line: String, mark: StepMark = .plain) -> HandStep? {
+        let steps = steps(in: line, mark: mark)
+        return steps.count == 1 ? steps[0] : nil
+    }
+
+    /// The steps of one line. Claude sometimes puts the next one right behind the first, each with its mark. Ends with nil at the first
+    /// one that makes no sense.
+    public static func steps(in line: String, mark: StepMark) -> [HandStep?] {
         guard line.utf8.count <= LineLimits.bytes, let tokens = HandToken.tokens(in: line),
-              tokens.first == .word(mark.text) else { return nil }
+              tokens.first == .word(mark.text) else { return [nil] }
+        var steps: [HandStep?] = []
+        for part in tokens.dropFirst().split(separator: .word(mark.text), omittingEmptySubsequences: false) {
+            steps.append(step(of: part))
+            if steps.last == .some(nil) { break }
+        }
+        return steps
+    }
+
+    private static func step(of tokens: ArraySlice<HandToken>) -> HandStep? {
         let risk = tokens.last.flatMap(\.risk)
-        var fields = HandFields(rest: tokens.dropFirst().dropLast(risk == nil ? 0 : 1))
+        var fields = HandFields(rest: tokens.dropLast(risk == nil ? 0 : 1))
         guard let verb = fields.word(), let command = command(verb, &fields), fields.isEmpty else { return nil }
         return HandStep(command, risk: risk)
     }

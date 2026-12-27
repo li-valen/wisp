@@ -4,9 +4,14 @@
 /// All other text goes on at once and unchanged. Only the start of a line is held, while it may still become an "@do" line.
 /// An "@do" line is held until it ends. The result does not depend on where the chunks are cut, except that text is cut
 /// there too.
+///
+/// Claude sometimes puts a step right behind a sentence, a bullet or a draw line. Reading that out would be worse than anything
+/// else, so the whole mark also begins a line there. Without its ending it is a word like any other.
 public struct HandsSplitter: Sendable {
     private enum LineState {
         case start, text, step
+        /// Behind other text in the line, where the mark may have begun.
+        case inside
         /// Too long or without the ending of the mark, and already reported.
         case refused
     }
@@ -15,6 +20,7 @@ public struct HandsSplitter: Sendable {
     private static let newline = UInt8(ascii: "\n")
     /// The canvas counts the same three as blanks.
     private static let blanks = Array(" \t\r".utf8)
+    private static let quotes = Array("\"'`".utf8)
 
     private let mark: StepMark
     private let markBytes: [UInt8]
@@ -23,6 +29,8 @@ public struct HandsSplitter: Sendable {
     private var held = ""
     /// How many bytes of the mark the line's start has so far.
     private var matched = 0
+    /// The byte before, in a line of text.
+    private var last = Self.newline
 
     public init(mark: StepMark = .ofThisLaunch) {
         self.mark = mark
@@ -36,6 +44,7 @@ public struct HandsSplitter: Sendable {
             switch state {
             case .start: rest = decide(rest, into: &output)
             case .text: rest = pass(rest, into: &output)
+            case .inside: rest = decideInside(rest, into: &output)
             case .step, .refused: rest = collect(rest, into: &output)
             }
         }
@@ -47,13 +56,29 @@ public struct HandsSplitter: Sendable {
     public mutating func finish() -> [HandsPiece] {
         var output = PieceList()
         switch state {
-        case .start where isMark: output.append(.unreadable)
-        case .start: output.append(text: held[...])
+        case .start where isMark, .inside where matched == markBytes.count: output.append(.unreadable)
+        case .start, .inside: output.append(text: held[...])
         case .step: endStep(into: &output)
         case .text, .refused: break
         }
         self = HandsSplitter(mark: mark)
         return output.finished()
+    }
+
+    /// The reply was cut off, so its last line may be half of one: "@do click 640 3" may have been going to be 312. A step that
+    /// was begun does not run then, and Claude is told.
+    public mutating func cut() -> [HandsPiece] {
+        guard state == .step else { return finish() }
+        self = HandsSplitter(mark: mark)
+        return [.unreadable]
+    }
+
+    /// What is to be heard of a text whose steps must not run.
+    public static func words(in text: String, mark: StepMark = .ofThisLaunch) -> String {
+        var splitter = HandsSplitter(mark: mark)
+        return (splitter.feed(text) + splitter.finish()).reduce(into: "") { words, piece in
+            if case let .text(more) = piece { words += more }
+        }
     }
 
     /// Reads on until it is clear whether the line is an "@do" line.
@@ -69,9 +94,34 @@ public struct HandsSplitter: Sendable {
             output.append(.unreadable)
             held = ""
         } else {
-            state = .text
-            output.append(text: held[...])
-            held = ""
+            pass(on: &output)
+        }
+        matched = 0
+        return bytes[end...]
+    }
+
+    /// What was held is no mark after all.
+    private mutating func pass(on output: inout PieceList) {
+        state = .text
+        last = held.utf8.last ?? last
+        output.append(text: held[...])
+        held = ""
+    }
+
+    /// Reads on until it is clear whether a step begins here, behind other text.
+    private mutating func decideInside(_ bytes: Substring.UTF8View, into output: inout PieceList) -> Substring.UTF8View {
+        var end = bytes.startIndex
+        while end < bytes.endIndex, matched < markBytes.count, bytes[end] == markBytes[matched] {
+            matched += 1
+            bytes.formIndex(after: &end)
+        }
+        held += Substring(bytes[..<end])
+        guard end < bytes.endIndex else { return bytes[end...] }
+        if matched == markBytes.count, bytes[end] == Self.newline || Self.blanks.contains(bytes[end]) {
+            output.append(text: "\n")  // so that the sentence before it ends here
+            state = .step
+        } else {
+            pass(on: &output)
         }
         matched = 0
         return bytes[end...]
@@ -89,11 +139,29 @@ public struct HandsSplitter: Sendable {
     }
 
     private mutating func pass(_ bytes: Substring.UTF8View, into output: inout PieceList) -> Substring.UTF8View {
-        let newline = bytes.firstIndex(of: Self.newline)
-        let next = newline.map(bytes.index(after:)) ?? bytes.endIndex
-        output.append(text: Substring(bytes[..<next]))
-        if newline != nil { state = .start }
-        return bytes[next...]
+        for index in bytes.indices {
+            let byte = bytes[index]
+            if byte == Self.newline {
+                let next = bytes.index(after: index)
+                output.append(text: Substring(bytes[..<next]))
+                (state, last) = (.start, Self.newline)
+                return bytes[next...]
+            }
+            if byte == markBytes[0], canBeginInside {
+                output.append(text: Substring(bytes[..<index]))
+                state = .inside
+                return bytes[index...]
+            }
+            last = byte
+        }
+        output.append(text: Substring(bytes))
+        return bytes[bytes.endIndex...]
+    }
+
+    /// Not in the middle of a word and not in quotes. The mark without an ending is also a word.
+    private var canBeginInside: Bool {
+        let isInWord = (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(last) || (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(last | 0x20)
+        return markBytes.count > Self.bareLength && !isInWord && !Self.quotes.contains(last)
     }
 
     /// A line that gets too long is reported right away and not kept, so an endless one cannot fill memory.
@@ -114,7 +182,7 @@ public struct HandsSplitter: Sendable {
     }
 
     private mutating func endStep(into output: inout PieceList) {
-        output.append(HandLine.step(in: held, mark: mark).map(HandsPiece.step) ?? .unreadable)
+        HandLine.steps(in: held, mark: mark).forEach { output.append($0.map(HandsPiece.step) ?? .unreadable) }
         held = ""
     }
 }

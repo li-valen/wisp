@@ -160,6 +160,63 @@ final class HandsSplitterTests: XCTestCase {
         }
     }
 
+    /// Claude does that with draw lines as well. A step that is read out does nothing and sounds strange.
+    func testAStepBehindASentenceCounts() {
+        let mark = StepMark(ending: "7k")
+        let click = HandsPiece.step(HandStep(.click(.element(ElementID(1)))))
+        let replies = [
+            "Sure, here goes. @do7k click e1\nDone.": "Sure, here goes. \n", "- @do7k click e1\nDone.": "- \n",
+            "@circle 1 2 3 4 \"One\" @do7k click e1\nDone.": "@circle 1 2 3 4 \"One\" \n", "好的。@do7k click e1\nDone.": "好的。\n",
+            "I wait. @@do7k click e1\nDone.": "I wait. @\n",
+        ]
+        for (reply, words) in replies {
+            for size in 1...reply.count {
+                let characters = Array(reply)
+                let chunks = stride(from: 0, to: characters.count, by: size).map { String(characters[$0..<min($0 + size, characters.count)]) }
+                XCTAssertEqual(pieces(of: chunks, mark: mark), [.text(words), click, .text("Done.")], "\(reply), pieces of \(size)")
+            }
+        }
+    }
+
+    func testTheMarkInAWordInQuotesOrWithoutItsEndingIsText() {
+        let mark = StepMark(ending: "7k")
+        for line in [
+            "Mail a@do7k click e1", "It says \"@do7k click e1\"", "In Ruby, use @do click e1", "Say @do7", "Or @do7kk now", "To @dot 1 2",
+            "See @ do7k and @", "He is 7@do7k click e1",
+        ] {
+            XCTAssertEqual(pieces(of: [line], mark: mark), [.text(line)], line)
+            XCTAssertEqual(pieces(of: line.map(String.init), mark: mark), [.text(line)], line)
+        }
+        XCTAssertEqual(pieces(of: ["So @do7k"], mark: mark), [.text("So "), .unreadable])
+    }
+
+    func testSeveralStepsInOneLineRunOneAfterTheOther() {
+        let mark = StepMark(ending: "7k")
+        let (open, new) = (HandStep(.open("Notes")), HandStep(.key(KeyChord(.character("n"), .command))))
+        XCTAssertEqual(pieces(of: ["@do7k open \"Notes\" @do7k key cmd+n\n"], mark: mark), [.step(open), .step(new)])
+        XCTAssertEqual(pieces(of: ["@do7k open \"Notes\" @do7k nonsense @do7k key cmd+n\nBye."], mark: mark), [
+            .step(open), .unreadable, .text("Bye."),
+        ])
+        let typed = HandStep(.type(text: "a @do7k key cmd+n"))
+        XCTAssertEqual(pieces(of: ["@do7k type \"a @do7k key cmd+n\""], mark: mark), [.step(typed)], "in quotes it is only text")
+    }
+
+    func testAStepOfAReplyThatWasCutOffDoesNotRun() {
+        var splitter = HandsSplitter(mark: .plain)
+        XCTAssertEqual(splitter.feed("Yes.\n@do click 640 3"), [.text("Yes.\n")])
+        XCTAssertEqual(splitter.cut(), [.unreadable])
+        XCTAssertEqual(splitter.feed("That is all. @"), [.text("That is all. @")])
+        XCTAssertEqual(splitter.cut(), [])
+        XCTAssertEqual(splitter.feed("  @d"), [])
+        XCTAssertEqual(splitter.cut(), [.text("  @d")], "words count to the end")
+    }
+
+    func testWhatIsHeardOfATextWithoutItsSteps() {
+        let mark = StepMark(ending: "7k")
+        XCTAssertEqual(HandsSplitter.words(in: "One.\n@do7k click e1\nTwo. @do7k key a\n@dot \"a\" 1 2", mark: mark), "One.\nTwo. \n@dot \"a\" 1 2")
+        XCTAssertEqual(HandsSplitter.words(in: "@do7k click e1", mark: mark), "")
+    }
+
     // MARK: - Helpers
 
     /// What comes out, with neighbouring text joined, since text is also cut where the chunks are.
