@@ -127,13 +127,14 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
    permission, the task ends with that error and nothing is done. `willAct` is also what turns the live view on, and no step waits for that.
 4. Each step: aim, ask if risky, `stage.approach` (cut off after `HandsTiming.flight`), aim again if it has a target or was
    asked about, `gate.check`, perform, settle. Things move while the companion flies. After a yes the app, kind, name, dialog and
-   risk have to be those asked about, and for a key the very field that had the focus; in the title of the window only the letters count, because numbers change when mail comes. A step that has only now become
+   risk have to be those asked about, and for a key the very field that had the focus; in the title of the window only the letters count, because numbers change when mail comes, or all of it if it has no letters, like the phone number of a chat.
+   Before something is sent, the field still has to begin with the text it had (`hasSameDraft`): WhatsApp has one field and one title for all chats. A step that has only now become
    risky was never asked about, and under a pixel there has to be the same thing as before. All of that fails as `.gone`. A target
    that is gone or dimmed gets one more try once the screen is quiet. Looking is repeated, acting never.
    - **What is in front.** Keys, menus, text and scrolling without a target go to whatever is in front. So
      `StepRunner.view` holds the app Claude saw in the list. If another one is in front, the step fails as `.gone`, and before the first step also if the letters of the window title
-     are others: that is another chat or tab. A title counts once in a task (`hasDoubtedTitle`), because some pages change theirs all the time. After a step that can bring something up (click, key, menu, drag, open, focus, Return)
-     the view is taken anew from `ElementListing.inFront`, but not if another app was in front right before it: an element can be pressed behind it, and that brings nothing up there. If another
+     are others: that is another chat or tab. That goes for text into a listed field, too, if its app is in front: some have one field for all chats. A title counts once in a task before a first step and once after a yes (`doubts`), because some pages change theirs all the time. After a step that can bring something up (click, key, menu, drag, open, focus, Return)
+     the view is taken anew from `ElementListing.inFront`, but not if another app was in front right before it: an element can be pressed behind it, and that brings nothing up there. If nobody can say what is in front, the view stays. If another
      app comes up during a `wait`, Claude looks first. Typing and scrolling bring nothing up.
    - **Pixels** belong to the picture. They are compared with the app and window of the look (`seen`) and never with `view`, and a dialog that a step has opened is another window. The window
      on top at that place has to belong to the same process as then (`WindowOwners`). A pixel on a screen without a picture in this turn is `.noPicture`.
@@ -223,7 +224,7 @@ rules, not the code.
 Wisp acts without asking. There is no list of allowed apps and nothing to allow. One switch, `Switch.askBeforeRisky`, on at first,
 covers four things: sending, deleting for good, paying, handing in personal details. Off means it never asks. A step is risky if
 Claude marked it or `RiskJudge` finds it; each such step is one question, asked right before what is risky about it, so the text is
-there to be read. The question names the window when a key sends, and comes up on the screen of the step. No ends the task as `.stopped(.declined)`, and no answer in 30 seconds as `.stopped(.unanswered)`,
+there to be read. The question names the window when something is sent, because "Send" stands in every chat, and comes up on the screen of the step. No ends the task as `.stopped(.declined)`, and no answer in 30 seconds as `.stopped(.unanswered)`,
 because nobody said no. Wisp says that it stopped there, and the next question tells Claude (`TaskTrace`).
 
 A Return is a yes only once the question was there for 0.7 seconds and no key was pressed for 0.5 (`AnswerKeys`): the user may have been
@@ -238,12 +239,15 @@ Chinese, and for the first three in Italian, Portuguese, Dutch, Japanese, Korean
   app (`RiskWords.chats`), but not in its search field. A name like "Message to
   search-team" is no search field, and no terminal either: others choose the names of channels. In the field for the recipient Return takes over a name and does not ask. Not: send to back, send
   backward. "Reply" and "Comment" only after the task has typed something in the same app, and never in mail, where they open a draft.
-  - **In a browser** the title of the window says which service it is (`webChats`, `webMails`). Return counts in a text area of a chat and in one called like "Type a message" or "Message #general".
-    cmd+Return counts in any text area of a page, except in Google Docs, Notion, Overleaf, Jupyter and Colab.
+  - **In a browser** the title of the window says which service it is (`RiskJudge.service`). The name at its end counts first, without the browser's own: "Slack onboarding - Google Docs" is a text, where
+    Return starts a new line. "Acme Mail" behind an address is Gmail of a company. Return counts in a text area of a chat, in anything there that says nothing about itself, and in whatever text field is
+    called like "Type a message" or "Message #general": Safari calls the box of WhatsApp a field of one line.
+    cmd+Return and ctrl+Return count in any text field of a page but the address bar, except in Google Docs, Notion, Overleaf, Jupyter and Colab.
+  - While Wisp's own panel still has the keyboard, nobody says what has the focus. A Return is not judged then, but aimed again until the app has it back.
 - **deletes**: delete or remove together with permanently, forever or immediately; erase; empty trash; a delete, remove or OK
   button in a dialog that says it cannot be undone; "Replace", "Don't Save" and "Discard" in one that speaks of a file that exists or of lost changes; cmd+option+delete and cmd+shift+delete in Finder; in a terminal, Return
   after what `ShellLine` knows: `rm`, `dd`, `mkfs`, `shred`, `find -delete`, `rsync --delete`, `> file`, `diskutil erase`, and what `git clean`, `reset --hard`, `restore`, `checkout --` and `stash drop` throw away. If an arrow key, Tab, a paste or a Control shortcut
-  may have put something on the line, its last line is read before Return. If that cannot be read, the step fails as `.unknownLine`. Plain "Delete" and "Move to Trash" can be undone and do not ask.
+  may have put something on the line, its last line is read before Return. If that cannot be read, the step fails as `.unknownLine`. What Wisp typed before into another app or field counts as a line of its own. Plain "Delete" and "Move to Trash" can be undone and do not ask.
 - **submits**: submit, sign up, register, create account, apply, and Return in a form, but only if `hasPersonalDetails`. A field that
   the step itself fills in counts, and one that has appeared since the last list. For a button that says so, details from an earlier page of the form count as well, until they were handed in (`StepMemory`). An element is judged by the app
   that it belongs to, whichever is in front.
@@ -406,6 +410,7 @@ a native form has a name only if the app connects it with its label. While macOS
 not heard, and the talk shortcut may not be; the mouse always stops Wisp. Chat and mail on web pages are known by the title of the window and the name of the field, so
 a service that is on no list is only recognized by the name of a button and Claude's own mark. Opening an address is not asked about. Risk words
 for sending, paying and deleting cover thirteen languages, those for handing in a form five; in others only Claude's mark counts. If the user types while Wisp types, both end up in the text.
-A user who goes to another app within the moment in which a click or key of Wisp settles is taken for its effect. A window title that changes its words by itself before the first step costs a look. A page counts as
+A user who goes to another app within the moment in which a click or key of Wisp settles is taken for its effect. In an app with one title for all chats, such as WhatsApp, going to another chat while Claude writes
+is not noticed: the text lands there, and the question before it is sent can only name the app. A window title that changes its words by itself before the first step costs a look. A page counts as
 there when the tab or its title changes, which can be before all of it is loaded. Elements with the same name and no text beside them
 are only told apart by their place in the app's tree.

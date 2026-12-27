@@ -107,6 +107,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   Wisp says one sentence, does it, looks again when it has to, and says when it is done. How it went is also shown beside the ember, because
   the panel closes with the first step and the sound may be off. If it gives up, it says why, and whether part of it was done. Ask *how* to do something, and it shows
   and explains instead of doing it. There are no apps to allow. If you go to another app, tab or chat meanwhile, what was meant for the first one is not typed there: Wisp looks again.
+  An app with the same window title for every chat, such as WhatsApp, does not tell Wisp that you switched, so stay in the chat there until it is written.
 - **Do it for me:** when Wisp has just shown you where to click, say "do it for me", or only "do the next step" or "do step two". This works for
   three minutes. After a question like "how do I export this", a small slip of paper also hangs beside what it showed: click it, and it is the same as
   saying it. "Yes please" does as well while it hangs there. Wisp looks at the screen anew, starts from what is there then and does it at once. It still asks before risky steps. If nothing could be done,
@@ -120,7 +121,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   It works with your mouse and keyboard, so keep your hands off them until it is done. Between two steps the mouse stops only what is still to come, so you may reach for it
   once you see that it worked. Wisp then shows if something was already sent, deleted, paid or handed in. Your next question tells Claude how far it got, so "go on" works.
 - **Risky steps:** Wisp asks before it sends, pays, deletes for good or hands in your personal details, and does everything else without
-  asking. You hear a short sound, and the question comes up on the screen where it happens. Return means yes and Esc means no. For the first 0.7 seconds neither Return nor
+  asking. You hear a short sound, and the question comes up on the screen where it happens. Before something is sent it names the window, which mostly says to whom. Return means yes and Esc means no. For the first 0.7 seconds neither Return nor
   a click counts as a yes, because it may have been meant for something else. A no ends the whole task, and so does no answer within 30 seconds: say what is left to do if you want the
   rest. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.

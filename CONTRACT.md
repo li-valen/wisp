@@ -73,7 +73,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   moment (`AnswerKeys`, `SlipWindow`), because nobody clicks something on purpose that has only just come.
 - **How a task ended.** `Hands.log` (TaskLog) keeps which steps were really carried out, from the hands and not from Claude's words. `AppState.noteEnd` says how it ended, and whatever else ends one counts
   as stopped by the person, because `isActing` goes back. With the next question `TaskTrace.note` tells Claude, unless the task ended by itself: Claude remembers what it wrote, and with a key only what it said, and both
-  sound as if all of it was done. `log.begin()` uses it up, a lock and Forget conversation too. A new way to end a task goes through `noteEnd`.
+  sound as if all of it was done. It is told with each question until one was answered to its end, because people say things again at once. A lock and Forget conversation take it away. A new way to end a task goes through `noteEnd`.
 - What an answer that acted says last is shown as well (`notice`): the panel had to go, and the sound may be off.
 - Nothing may wait for the reader of the controls before a question goes out, not even to tell it something: it does one thing after the other, and an app can keep it busy for half a
   second. `StepRunner.finishOpening` is where the first step catches up.
