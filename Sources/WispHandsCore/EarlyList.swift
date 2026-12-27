@@ -37,10 +37,10 @@ public final class EarlyList {
         return look
     }
 
-    /// The app that was in front, for a step that has to know. By the time Claude wrote one, the list is mostly here.
-    func app() async -> FrontApp? {
+    /// All of it, for a step that has to know what was in front. By the time Claude wrote one, the list is mostly here.
+    func finished() async -> ElementList {
         await reading?.value
-        return list?.app
+        return list ?? .nothing
     }
 
     /// What Claude gets of it, if it is ready for pictures of these screens.

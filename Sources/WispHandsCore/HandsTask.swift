@@ -14,6 +14,8 @@ final class HandsTask {
     private let clock: TaskClock
     private let runner: StepRunner
     private var work: Task<HandsOutcome, Error>?
+    /// Tells the reader what numbers mean in this task. Nobody waits for it but the first step.
+    private var opening: Task<Void, Never>?
 
     init(
         parts: HandsParts, settings: HandsSettings, limits: HandsLimits, mark: StepMark, canAct: Bool,
@@ -38,7 +40,7 @@ final class HandsTask {
         let work = Task {
             // Both use the same watcher and listeners, so the earlier task has to be done with them.
             await earlier?.isOver()
-            return try await run(request, pictures: pictures, list: list)
+            return try await run(request, pictures: pictures, list: list, after: earlier?.opening)
         }
         self.work = work
         stop.cancels(work)
@@ -50,11 +52,13 @@ final class HandsTask {
         _ = await work?.result
     }
 
-    private func run(_ request: String, pictures: [HandsPicture], list: EarlyList?) async throws -> HandsOutcome {
+    private func run(
+        _ request: String, pictures: [HandsPicture], list: EarlyList?, after earlier: Task<Void, Never>?
+    ) async throws -> HandsOutcome {
         clock.start()
         let result: Result<HandsOutcome, Error>
         do {
-            result = .success(try await takeTurns(request, on: try await firstLook(pictures, list)))
+            result = .success(try await takeTurns(request, on: try await firstLook(pictures, list, after: earlier)))
         } catch {
             result = .failure(error)
         }
@@ -108,15 +112,26 @@ final class HandsTask {
 
     // MARK: - Looking
 
-    private func firstLook(_ pictures: [HandsPicture], _ early: EarlyList?) async throws -> ScreenLook {
+    /// Never waits for a list that is still being read: the reader does one thing after the other, so telling it anything would wait as well.
+    /// Most questions need no step, and the first step waits.
+    private func firstLook(
+        _ pictures: [HandsPicture], _ early: EarlyList?, after earlier: Task<Void, Never>?
+    ) async throws -> ScreenLook {
+        opening = earlier
         guard canAct else { return .withoutList(pictures) }
         if let early {
-            let look = early.look(with: pictures)
-            // What is not here yet has no numbers that Claude could use, and those of the last task are over.
-            if early.list == nil { runner.expect(early) }
-            if early.list == nil { await parts.listing.begin() } else { await parts.listing.adopt(look.list) }
+            let look = early.look(with: pictures), isHere = early.list != nil
+            let ready = Task { [listing = parts.listing] in
+                // The one before may not have come through yet, and must not be the last to say what numbers mean.
+                await earlier?.value
+                // What is not here yet has no numbers that Claude could use, and those of the last task are over.
+                if isHere { await listing.adopt(look.list) } else { await listing.begin() }
+            }
+            opening = ready
+            runner.expect(StepRunner.Opening(isReady: ready, late: isHere ? nil : early))
             return look
         }
+        await earlier?.value
         await parts.listing.begin()
         return ScreenLook(pictures: pictures, screens: pictures.map(\.screen), list: try await parts.listing.read())
     }
@@ -137,6 +152,7 @@ final class HandsTask {
     /// list, before that can say where the front window is, because the guess is mostly right.
     private func lookAgain(on screens: [ScreenFrame]) async throws -> ScreenLook {
         try stop.gate.check()
+        await runner.finishOpening()
         let (listing, camera) = (parts.listing, parts.pictures)
         let acted = screens.number(at: runner.lastPlace)
         let guess = acted ?? screens.number(at: runner.view?.frame?.middle) ?? screens.first?.number

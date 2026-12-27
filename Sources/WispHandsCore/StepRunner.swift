@@ -35,8 +35,15 @@ final class StepRunner {
     private var mayHaveMoved = false
     private var memory = StepMemory()
     private var isWatching = false
-    /// Says what `view` was, when Claude had to do without the list.
-    private var late: EarlyList?
+    /// What the list of the first turn still has to do, if the question went out without waiting for it.
+    private var opening: Opening?
+
+    struct Opening {
+        /// Done once the numbers of the last task are forgotten.
+        let isReady: Task<Void, Never>
+        /// Says what was in front, when Claude had to do without the list.
+        let late: EarlyList?
+    }
 
     init(parts: HandsParts, settings: HandsSettings, stop: TaskStop, clock: TaskClock) {
         self.parts = parts
@@ -58,8 +65,19 @@ final class StepRunner {
         memory.saw(look.list)
     }
 
-    /// The list of the first turn is still being read.
-    func expect(_ list: EarlyList) { late = list }
+    /// The question has gone out before the reader was ready for it.
+    func expect(_ opening: Opening) { self.opening = opening }
+
+    /// Returns once numbers mean what they do in this task. Call it before anything is aimed at or listed again.
+    func finishOpening() async {
+        guard let opening else { return }
+        self.opening = nil
+        await opening.isReady.value
+        guard view == nil, let late = opening.late else { return }
+        let list = await late.finished()
+        (view, seen) = (list.app, list.app)
+        memory.saw(list)
+    }
 
     /// Returns once the step is carried out. The caller settles afterwards, so that trouble there does not count as a
     /// failed step: Claude would do it a second time.
@@ -149,11 +167,11 @@ final class StepRunner {
         guard !isActing else { return }
         do { try startWatching() } catch { throw CannotStart(reason: error) }
         isActing = true
+        await finishOpening()
+        try checkGate()
         parts.stage.willAct()
         await parts.listing.judges(settings.askBeforeRisky)
         await parts.settling.begin()
-        if view == nil, let late { view = await late.app() }
-        late = nil
     }
 
     private func startWatching() throws {
