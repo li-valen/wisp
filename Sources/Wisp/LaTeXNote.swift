@@ -16,8 +16,8 @@ enum LaTeXNote {
 
     private static func rules(for formula: String) -> String { """
     This asks for the LaTeX of \(formula), or of the one it names. Start a new board: @board math "title" \
-    with one @math for every displayed line, even past 12, or @board diagram "title". The title names it. Copy exactly what is there: \
-    correct nothing, add no reasons. If a sign can't be read, say which. Say only a few words, and never that it was copied.
+    with one @math per displayed line, even past 12, or @board diagram "title". The title names it. Copy exactly what is there: \
+    correct nothing, add no reasons. If a sign can't be read, say which. Say few words, and never that it was copied.
     """ }
 }
 

@@ -200,6 +200,7 @@ final class PlaneBoardTests: PlanTestCase {
             ("said", "Again", "Because the area grows by five."),
         ] {
             app.clearHistory()
+            app.drawings.boards.map(\.id).forEach(app.drawings.close)  // the pinned one stays by itself
             try await ask(app, "What does it do?", Self.answer)
             let plane = try XCTUnwrap(app.drawings.boards.first)
             app.drawings.togglePin(plane.id)

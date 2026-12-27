@@ -125,7 +125,8 @@ final class LostMathTests: LaTeXTestCase {
         open("@math \"= e\"", on: app)
         XCTAssertEqual(app.drawings.boards.map(\.lostLines), [1])
         XCTAssertEqual(app.drawings.boards.first?.board.math.lines.count, 3)
-        // Drawn again, it is whole.
+        // Drawn again, it is whole. A pinned one would stay as it is, with the new one beside it.
+        app.drawings.togglePin(board.id)
         open("@board math \"D\"\n@math \"a = b\"", on: app)
         XCTAssertEqual(app.drawings.boards.map(\.lostLines), [0])
         await app.shutdown()
