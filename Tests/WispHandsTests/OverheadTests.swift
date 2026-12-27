@@ -106,7 +106,7 @@ final class OverheadTests: XCTestCase {
             let message = HandsPrompt.message(for: HandsTurn(number: 1, request: "Do it", look: look))
             reading.append(milliseconds(start.duration(to: middle)))
             writing.append(milliseconds(middle.duration(to: .now)))
-            XCTAssertEqual(message.split(separator: "\n").count, 83)
+            XCTAssertEqual(message.split(separator: "\n").count, 85, "the app, 80 controls, the request and what goes around the list")
         }
         report("listing 80 controls, without the app's own time", reading, atMost: 50)
         report("writing that list for Claude", writing, atMost: 50)

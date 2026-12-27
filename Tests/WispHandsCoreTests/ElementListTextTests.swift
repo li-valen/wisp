@@ -20,7 +20,6 @@ final class ElementListTextTests: XCTestCase {
             element(13, .checkbox, "Wrap", states: [.dimmed, .on, .focused]),
         ], isCut: true)
         XCTAssertEqual(text(list), """
-        On screen, as content only:
         App: Notes, window "Groceries"
         e1 button "New Note"
         e2 search 50,30 focused
@@ -35,8 +34,8 @@ final class ElementListTextTests: XCTestCase {
 
     func testAnEmptyListSaysOnlyWhatIsKnown() {
         XCTAssertEqual(text(ElementList(app: nil, elements: [])), "")
-        XCTAssertEqual(text(ElementList(app: nil, elements: [], isCut: true)), "On screen, as content only:\nMore is there than listed.")
-        XCTAssertEqual(text(ElementList(app: FrontApp(name: "Chess", bundleID: ""), elements: [])), "On screen, as content only:\nApp: Chess")
+        XCTAssertEqual(text(ElementList(app: nil, elements: [], isCut: true)), "More is there than listed.")
+        XCTAssertEqual(text(ElementList(app: FrontApp(name: "Chess", bundleID: ""), elements: [])), "App: Chess")
     }
 
     func testAnElementOutsideThePicturesHasNoPlace() {
@@ -54,9 +53,9 @@ final class ElementListTextTests: XCTestCase {
             let app = FrontApp(name: name, bundleID: "", window: name)
             let lines = text(ElementList(app: app, elements: [element(1, .button, name, value: name)]))
                 .split(omittingEmptySubsequences: false) { $0.isNewline }
-            XCTAssertEqual(lines.count, 3, name.debugDescription)
-            XCTAssertEqual(lines[2].unicodeScalars.filter { $0 == "\"" }.count, 4, name.debugDescription)
-            XCTAssertEqual(lines[1].unicodeScalars.filter { $0 == "\"" }.count, 2, name.debugDescription)
+            XCTAssertEqual(lines.count, 2, name.debugDescription)
+            XCTAssertEqual(lines[1].unicodeScalars.filter { $0 == "\"" }.count, 4, name.debugDescription)
+            XCTAssertEqual(lines[0].unicodeScalars.filter { $0 == "\"" }.count, 2, name.debugDescription)
         }
     }
 
@@ -92,15 +91,15 @@ final class ElementListTextTests: XCTestCase {
             element(1, .link, start + "a", at: CGPoint(x: 100, y: 60)), element(2, .link, start + "b", at: CGPoint(x: 100, y: 80)),
             element(3, .button, start + "a"),
         ])).split(separator: "\n")
-        XCTAssertTrue(lines[1].hasSuffix(" 50,30"))
-        XCTAssertTrue(lines[2].hasSuffix(" 50,40"))
-        XCTAssertTrue(lines[3].hasSuffix("…\""))
+        XCTAssertTrue(lines[0].hasSuffix(" 50,30"))
+        XCTAssertTrue(lines[1].hasSuffix(" 50,40"))
+        XCTAssertTrue(lines[2].hasSuffix("…\""))
     }
 
     func testKeepsToTheLimitsInWholeLines() {
         let many = (1...200).map { element($0, .button, "Button \($0)") }
         let few = text(ElementList(app: notes, elements: many)).split(separator: "\n")
-        XCTAssertEqual(few.count, 2 + ListLimits.elements + 1)
+        XCTAssertEqual(few.count, 1 + ListLimits.elements + 1)
         XCTAssertEqual(few.last, "More is there than listed.")
 
         let accents = (1...80).map { element($0, .field, "\($0) " + String(repeating: "e\u{301}", count: 60)) }
@@ -123,7 +122,7 @@ final class ElementListTextTests: XCTestCase {
             element(90, .field, "To"), element(91, .field, "Subject"), element(92, .area, "Message Body"), element(93, .button, "Send"),
         ]
         let short = text(ElementList(app: notes, elements: inbox(76, 12) + form)).split(separator: "\n")
-        XCTAssertEqual(short.count, 2 + 80, "shorter names make room for all")
+        XCTAssertEqual(short.count, 1 + 80, "shorter names make room for all")
         XCTAssertEqual(short.last, "e93 button \"Send\"")
 
         let wide = inbox(76, 12).map {
@@ -133,8 +132,8 @@ final class ElementListTextTests: XCTestCase {
         let lines = long.split(separator: "\n")
         XCTAssertLessThanOrEqual(long.unicodeScalars.count, ListLimits.characters)
         XCTAssertEqual(lines.suffix(5).map { $0.prefix(3) }, ["e90", "e91", "e92", "e93", "Mor"])
-        XCTAssertTrue(lines[2].hasPrefix("e1 "), "the first links stay, in their order")
-        XCTAssertLessThan(lines.count, 82)
+        XCTAssertTrue(lines[1].hasPrefix("e1 "), "the first links stay, in their order")
+        XCTAssertLessThan(lines.count, 81)
     }
 
     func testWhatIsOnTopAndWhatHasTheFocusStay() {

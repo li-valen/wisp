@@ -27,7 +27,7 @@ final class WholeTaskTests: XCTestCase {
     func testOpensAnAppAndTypesInOneReply() async throws {
         let (mac, note) = macWithNotes()
         // Exactly what the instructions show Claude.
-        let taught = HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain).components(separatedBy: "User: Open Notes")
+        let taught = HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain).components(separatedBy: "Asked to open Notes")
         let reply = try XCTUnwrap(taught.last?.split(separator: "\n", maxSplits: 1).last)
         let kit = WholeTaskKit(mac, model: ScriptedModel { _, _, write in write(String(reply)) })
         let outcome = try await kit.run("Open Notes and write a shopping list with milk and eggs.")

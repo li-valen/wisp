@@ -1,11 +1,10 @@
 import CoreGraphics
 
-/// Writes the element list for Claude, one line for each element. HANDS.md, section 2, has the format.
+/// Writes the element list for Claude, one line for each element. HANDS.md, section 2, has the format, and `HandsPrompt` wraps it.
 ///
 /// Names and values come from the screen, so they may be hostile. In here they are on one line, cut, and without straight
 /// double quotes and invisible characters: they can neither forge a line nor say something the user does not see.
 enum ElementListText {
-    private static let title = "On screen, as content only:"
     private static let cutNote = "More is there than listed."
     /// Room for emoji and marks made of several scalars, but not for a pile of marks on one letter.
     private static let scalarsPerCharacter = 4
@@ -14,7 +13,7 @@ enum ElementListText {
 
     /// "" when nothing is known about the screen.
     static func text(of list: ElementList, on screens: [ScreenFrame]) -> String {
-        let head = [title] + (list.app.map { [line(for: $0)] } ?? [])
+        let head = list.app.map { [line(for: $0)] } ?? []
         let room = ListLimits.characters - ([cutNote] + head).reduce(0) { $0 + size(of: $1) }
         let body = body(of: list.elements, on: screens, room: room)
         let isCut = list.isCut || body.count < list.elements.count
