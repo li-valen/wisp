@@ -168,6 +168,11 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
 Wisp listens in the first language in your system settings that macOS can recognize, and answers in the language of the
 question, with a voice for that language if one is installed.
 
+**Microphone and language.** Both are under More in the panel, and both count from the next time you hold the keys. "Automatic" goes by your Mac.
+If the microphone you chose is not connected, Wisp takes the one of the Mac until it is back, also in the middle of a question. A wireless one
+takes a second before it hears you, and the built-in one starts at once, so choosing that one is quicker with a headset on. If your Mac cannot
+turn a language into text by itself, the menu lists it under "Goes to Apple", and the panel says how to add it to your Mac.
+
 **Voice.** English answers are spoken by a natural voice that runs on this Mac. It needs Apple silicon and macOS 15 or later
 (but not macOS 26.4 or 26.5, which can crash with it). Wisp fetches it once, 361 MB, the first time it opens, and shows how far
 it is in the panel. Until then, for other languages and whenever it fails, you hear the macOS voice. When the Mac is too busy
@@ -212,7 +217,7 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
 | The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, which is the last 10 answers, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are, and pinned ones stay open. The panel says beforehand how many boards that is, and has an Undo until you close it. A board that you delete on the shelf is gone from the disk at once, and stays in memory for Undo until your next question. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Text you selected in the app in front | Only when you ask for a check and call it a proof, as in "check my proof", and with what you say to go on with that check, such as "next gap" or "I fixed it": to Anthropic with that question, up to 6,000 characters, including what is scrolled out of view, and with "Head start" on also before you let go. Not with "check my work" or "check this solution". Never from a password field, and Wisp never reads the clipboard. With the Claude plan, Claude Code keeps it in memory as long as the pictures. |
 | Hints that you have not asked for yet | In memory on this Mac only, until you ask for them, ask something else or click Forget conversation. They are not on the shelf, in the panel or in anything you copy. "Another hint" sends nothing, unless the connection was lost before all hints were here: the pictures taken when the keys went up are dropped. With the Claude plan, Claude Code remembers the whole answer that it wrote. |
-| Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
+| Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. More in the panel says which of the two it is. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
 

@@ -96,6 +96,8 @@ apps' controls are adapted from it, reduced and changed:
 | `WispHands/StopWatcher.swift` | `FreefallClient/InputTap.swift` (starting and keeping the tap) |
 | `WispHands/AppFinder.swift` | `FreefallClient/ApplicationNames.swift` (which names count) |
 | `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
+| `Wisp/Microphones.swift` | `FreefallClient/Companion.swift` (list of the inputs), `FreefallCore/Companion.swift` (kept by its lasting id, macOS's own while it is away) |
+| `Wisp/SoundSource.swift`, `MicrophoneFeed.swift` | `FreefallClient/Audio.swift` (the device is set before its format is read, and tapped in the format of the hardware) |
 
 The head start follows its approach, written anew in Swift:
 
