@@ -32,6 +32,8 @@ struct FoldableFlow {
         let gapStart: CGFloat
         /// Where its content ends across the flow.
         let end: CGFloat
+        /// The lines in the gap before this row. Nil for the first one.
+        let lanes: BridgeLanes?
     }
 
     let flat: Drawing
@@ -103,32 +105,39 @@ struct FoldableFlow {
             graph.part.nodes[index].placed(at: moves[rowOfLayer[graph.items[index].layer]].point(flat.nodes[index].frame.center))
         }
         let used = folds.filter { rowOfLayer[$0.end] != rowOfLayer[$0.start] }
-        let edges = lines.map { line -> LaidOutBoard.Edge in
-            guard let link = line.link, let fold = used.first(where: { $0.link == link || $0.bridges.contains(link) }) else {
-                let move = moves[rowOfLayer[line.layer]]
-                return line.edge.with(curve: move.curve(line.edge.curve), label: line.edge.label.map(move.label))
-            }
-            return Bridge(graph: graph, fold: fold, nodes: nodes, gapStart: rows[rowOfLayer[fold.start]].gapStart).edge(link, line.edge)
+        let bridges = used.reduce(into: [Int: Bridge]()) { bridges, fold in
+            let row = rows[rowOfLayer[fold.start]]
+            guard let lanes = row.lanes else { return }
+            let bridge = Bridge(graph: graph, lanes: lanes, nodes: nodes, gapStart: row.gapStart)
+            for link in [fold.link] + fold.bridges { bridges[link] = bridge }
         }
-        guard let clear = clearLabels(edges, used: used, nodes: nodes) else { return nil }
+        let edges = lines.map { line -> LaidOutBoard.Edge in
+            if let link = line.link, let bridge = bridges[link] { return bridge.edge(link, line.edge) }
+            let move = moves[rowOfLayer[line.layer]]
+            return line.edge.with(curve: move.curve(line.edge.curve), label: line.edge.label.map(move.label))
+        }
         let groups = zip(groupLayers, flat.groups).map { layers, group -> LaidOutBoard.Group in
             let move = moves[rowOfLayer[layers.lowerBound]]
             return .init(id: group.id, title: group.title.map(move.label), frame: move.rect(group.frame))
         }
+        guard let clear = clearLabels(edges, bridges: bridges, nodes: nodes, groups: groups) else { return nil }
         return Drawing(nodes: nodes, edges: clear, groups: groups, pinX: .start, pinY: .start)
     }
 
     /// Finds a free place for the labels of all lines between rows. Nil when there is none.
-    private func clearLabels(_ edges: [LaidOutBoard.Edge], used: [Fold], nodes: [LaidOutBoard.Node]) -> [LaidOutBoard.Edge]? {
-        let between = Set(used.flatMap { [$0.link] + $0.bridges })
-        guard between.contains(where: { graph.part.links[$0].label != nil }) else { return edges }
+    private func clearLabels(
+        _ edges: [LaidOutBoard.Edge], bridges: [Int: Bridge], nodes: [LaidOutBoard.Node], groups: [LaidOutBoard.Group]
+    ) -> [LaidOutBoard.Edge]? {
+        guard bridges.keys.contains(where: { graph.part.links[$0].label != nil }) else { return edges }
         let traces = edges.map { $0.curve.points(perSegment: 16) }
+        let boxes = nodes.map(\.frame) + groups.compactMap(\.title?.frame)
         return edges.indices.reduce(edges) { result, index -> [LaidOutBoard.Edge]? in
-            guard let result, let link = lines[index].link, between.contains(link), let label = result[index].label else { return result }
-            let others = result.indices.filter { $0 != index }.compactMap { result[$0].label?.frame } + nodes.map(\.frame)
-            let free = Bridge.places(for: label, along: result[index].curve, axis: graph.axis).first { option in
+            guard let result, let link = lines[index].link, let bridge = bridges[link], let label = result[index].label else { return result }
+            let others = result.indices.filter { $0 != index }.compactMap { result[$0].label?.frame } + boxes
+            let free = bridge.places(for: label, of: link, along: result[index].curve).first { option in
                 let room = option.frame.insetBy(dx: -2, dy: -2)
-                return !others.contains(where: room.intersects) && !traces.contains { zip($0, $0.dropFirst()).contains { room.isTouched(from: $0, to: $1) } }
+                return !others.contains(where: room.intersects) && !groups.contains { $0.frame.intersects(room) && !$0.frame.contains(room) }
+                    && !traces.contains { zip($0, $0.dropFirst()).contains { room.isTouched(from: $0, to: $1) } }
             }
             guard let free else { return nil }
             return Array(result[..<index]) + [result[index].with(curve: result[index].curve, label: free)] + Array(result[(index + 1)...])
@@ -158,12 +167,25 @@ struct FoldableFlow {
     /// Moves each row past the one before it, with room for the lines between them and their labels.
     private func stacked(_ ranges: [ClosedRange<Int>]) -> [Row] {
         var end: CGFloat = 0
-        return ranges.map { layers in
+        return ranges.enumerated().map { index, layers in
             let extent = extent(of: layers)
-            let gap = folds.first { $0.start == layers.lowerBound && layers.lowerBound > 0 }.map { Bridge.room(for: $0, in: graph) } ?? 0
-            let (gapStart, shift) = (end, end + gap - extent.lowerBound)
+            let lanes = index > 0 ? lanes(from: ranges[index - 1], to: layers) : nil
+            let (gapStart, shift) = (end, end + (lanes?.room ?? 0) - extent.lowerBound)
             end = shift + extent.upperBound
-            return Row(layers: layers, origin: spans[layers.lowerBound].lowerBound, shift: shift, gapStart: gapStart, end: end)
+            return Row(
+                layers: layers, origin: spans[layers.lowerBound].lowerBound, shift: shift, gapStart: gapStart, end: end, lanes: lanes
+            )
+        }
+    }
+
+    /// The lines from one row to the next. Each row starts at zero along the flow.
+    private func lanes(from upper: ClosedRange<Int>, to lower: ClosedRange<Int>) -> BridgeLanes? {
+        folds.first { $0.start == lower.lowerBound }.map { fold in
+            BridgeLanes(of: fold, in: graph) { node in
+                let row = upper.contains(graph.items[node].layer) ? upper : lower
+                let middle = flat.nodes[node].frame.center
+                return (graph.axis == .right ? middle.x : middle.y) - spans[row.lowerBound].lowerBound
+            }
         }
     }
 

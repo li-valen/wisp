@@ -34,56 +34,32 @@ extension LayerGraph {
 
 /// A line from a node in one row to a node in the next, by way of the gap between the two.
 struct Bridge {
-    private static let lane: CGFloat = 20
-    private static let air: CGFloat = 10
-    /// Room for an arrowhead and the bend before it.
-    private static let approach: CGFloat = 23
     private static let corner: CGFloat = 13
-    /// How far beside each other two lines are when they use the same side of a node.
-    private static let step: CGFloat = 14
+    /// Where the label of a line that leaves a decision may start, counted from the node.
+    private static let nearNode: [CGFloat] = [5, 9, 13, 17, 21]
+    private static let labelStep: CGFloat = 12
+    /// From the start of a lane to its label.
+    private static let labelInset: CGFloat = 10
 
     let graph: LayerGraph
-    let fold: FoldableFlow.Fold
+    let lanes: BridgeLanes
     /// The nodes in their rows.
     let nodes: [LaidOutBoard.Node]
     let gapStart: CGFloat
 
     private var axis: FlowAxis { graph.axis }
 
-    /// The lines of a fold from the first lane to the last. The one back to the start of the row comes before lines that
-    /// leave the same node and after all others, which is how they cross least.
-    private static func lanes(of fold: FoldableFlow.Fold, in graph: LayerGraph) -> [Int] {
-        let drawn = fold.bridges.filter { graph.part.links[$0].isDrawn }
-        let after = drawn.filter { graph.chains[$0][0] == fold.from }
-        return drawn.filter { !after.contains($0) } + [fold.link] + after
-    }
-
-    /// How far apart the rows have to be for all the lines of a fold.
-    static func room(for fold: FoldableFlow.Fold, in graph: LayerGraph) -> CGFloat {
-        air + approach + lanes(of: fold, in: graph).map { lane + labelRoom($0, graph) }.reduce(0, +)
-    }
-
-    private static func labelRoom(_ link: Int, _ graph: LayerGraph) -> CGFloat {
-        graph.part.links[link].label.map { graph.axis.cross($0.size) + LayerGraph.labelGap } ?? 0
-    }
-
     func edge(_ link: Int, _ edge: LaidOutBoard.Edge) -> LaidOutBoard.Edge {
+        guard let lane = lanes.lane(of: link) else { return edge }
         let chain = graph.chains[link]
-        let (first, last) = (chain[0], chain[chain.count - 1])
-        let lanes = Self.lanes(of: fold, in: graph)
-        // Lines that share a side of a node stand next to each other on it.
-        let starts = lanes.filter { graph.chains[$0][0] == first }
-        let ends = lanes.filter { graph.chains[$0][graph.chains[$0].count - 1] == last }
-        let shift = (link == fold.link && starts.count == 1 && ends.count == 1) ? straightShift(first, last) : 0
-        let start = port(first, offset: offset(of: link, among: starts) + shift, side: 1)
-        let end = port(last, offset: offset(of: link, among: ends), side: -1)
-        let cross = lane(of: link, in: lanes)
+        let (start, end) = (port(chain[0], main: lane.start, side: 1), port(chain[chain.count - 1], main: lane.end, side: -1))
+        let cross = gapStart + lane.depth
         let curve = EdgeCurve.rounded(through: [
-            axis.point(start.main, start.cross), axis.point(start.main, cross), axis.point(end.main, cross), axis.point(end.main, end.cross),
+            axis.point(lane.start, start), axis.point(lane.start, cross), axis.point(lane.end, cross), axis.point(lane.end, end),
         ], corner: Self.corner)
         let label = graph.part.links[link].label.map { label -> LaidOutBoard.Label in
-            let way: CGFloat = end.main >= start.main ? 1 : -1
-            let near = start.main + way * 10
+            let way: CGFloat = lane.end >= lane.start ? 1 : -1
+            let near = lane.start + way * Self.labelInset
             return label.label(at: axis.point(
                 way > 0 ? near : near - axis.main(label.size),
                 axis == .right ? cross - LayerGraph.labelGap - label.size.height : cross + LayerGraph.labelGap
@@ -92,43 +68,54 @@ struct Bridge {
         return edge.with(curve: graph.isReversed[link] ? curve.reversed : curve, label: label)
     }
 
-    /// A row that starts nearly under the end of the last one is joined by a straight line.
-    private func straightShift(_ first: Int, _ last: Int) -> CGFloat {
-        let step = main(last) - main(first)
-        return abs(step) <= axis.main(nodes[first].frame.size) * 0.3 ? step : 0
+    /// Where the line meets the border of a node that faces the gap.
+    private func port(_ node: Int, main: CGFloat, side: CGFloat) -> CGFloat {
+        let (placed, middle) = (nodes[node], nodes[node].frame.center)
+        let (long, broad) = (axis.main(placed.frame.size) / 2, axis.cross(placed.frame.size) / 2)
+        let reach = placed.shape.reach(half: broad, across: long, offset: main - (axis == .right ? middle.x : middle.y))
+        return (axis == .right ? middle.y : middle.x) + side * reach
     }
 
-    private func offset(of link: Int, among links: [Int]) -> CGFloat {
-        (CGFloat(links.firstIndex(of: link) ?? 0) - CGFloat(links.count - 1) / 2) * Self.step
+    // MARK: Labels
+
+    /// Places for a label, best first. The answers of a decision are read together, so theirs go right beside it.
+    func places(for label: LaidOutBoard.Label, of link: Int, along curve: EdgeCurve) -> [LaidOutBoard.Label] {
+        let isAnswer = graph.part.nodes[graph.part.links[link].from].node.kind == .decision
+        return (isAnswer ? Self.places(for: label, atStartOf: curve) : []) + places(for: label, alongLaneOf: curve)
+    }
+
+    /// Beside the first straight stretch of a line, on the side it turns to and then on the other.
+    private static func places(for label: LaidOutBoard.Label, atStartOf curve: EdgeCurve) -> [LaidOutBoard.Label] {
+        guard let first = curve.segments.first?.end else { return [] }
+        let (start, size) = (curve.start, label.frame.size)
+        let isUpright = abs(first.y - start.y) > abs(first.x - start.x)
+        /// The near side of the label, given where it starts and which way it goes from there.
+        func side(_ from: CGFloat, _ way: CGFloat, _ distance: CGFloat, _ length: CGFloat) -> CGFloat {
+            way > 0 ? from + distance : from - distance - length
+        }
+        let ahead: CGFloat = (isUpright ? first.y > start.y : first.x > start.x) ? 1 : -1
+        // Next to an upright line, or above a level one.
+        let beside: CGFloat = isUpright && curve.end.x >= start.x ? 1 : -1
+        return [beside, -beside].flatMap { beside in
+            nearNode.map { distance in
+                let origin = isUpright
+                    ? CGPoint(x: side(start.x, beside, LayerGraph.labelGap, size.width), y: side(start.y, ahead, distance, size.height))
+                    : CGPoint(x: side(start.x, ahead, distance, size.width), y: side(start.y, beside, LayerGraph.labelGap, size.height))
+                return LaidOutBoard.Label(text: label.text, frame: CGRect(origin: origin, size: size))
+            }
+        }
     }
 
     /// Places along the lane of a line, from the end where its label is now to the other one.
-    static func places(for label: LaidOutBoard.Label, along curve: EdgeCurve, axis: FlowAxis) -> [LaidOutBoard.Label] {
+    private func places(for label: LaidOutBoard.Label, alongLaneOf curve: EdgeCurve) -> [LaidOutBoard.Label] {
         let ends = [curve.start, curve.end].map { axis == .right ? $0.x : $0.y }
         let (first, length) = (axis == .right ? label.frame.minX : label.frame.minY, axis.main(label.frame.size))
-        let (low, high) = (min(ends[0], ends[1]) + corner, max(ends[0], ends[1]) - corner - length)
-        let steps = high > low ? stride(from: low, through: high, by: 12).sorted { abs($0 - first) < abs($1 - first) } : []
+        let (low, high) = (min(ends[0], ends[1]) + Self.corner, max(ends[0], ends[1]) - Self.corner - length)
+        let steps = high > low ? stride(from: low, through: high, by: Self.labelStep).sorted { abs($0 - first) < abs($1 - first) } : []
         return ([first] + steps).map { main in
             LaidOutBoard.Label(text: label.text, frame: CGRect(
                 origin: axis == .right ? CGPoint(x: main, y: label.frame.minY) : CGPoint(x: label.frame.minX, y: main), size: label.frame.size
             ))
         }
-    }
-
-    private func main(_ node: Int) -> CGFloat { axis == .right ? nodes[node].frame.midX : nodes[node].frame.midY }
-
-    /// The place on the border of a node that faces the gap.
-    private func port(_ node: Int, offset: CGFloat, side: CGFloat) -> (main: CGFloat, cross: CGFloat) {
-        let placed = nodes[node]
-        let (long, broad) = (axis.main(placed.frame.size) / 2, axis.cross(placed.frame.size) / 2)
-        let reach = placed.shape.reach(half: broad, across: long, offset: offset)
-        return (main(node) + offset, (axis == .right ? placed.frame.midY : placed.frame.midX) + side * reach)
-    }
-
-    /// Each line has a lane of its own.
-    private func lane(of link: Int, in lanes: [Int]) -> CGFloat {
-        let before = lanes.prefix { $0 != link }
-        let start = gapStart + Self.air + before.map { Self.lane + Self.labelRoom($0, graph) }.reduce(0, +)
-        return start + Self.lane / 2 + (axis == .right ? Self.labelRoom(link, graph) : 0)
     }
 }
