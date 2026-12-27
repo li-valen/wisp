@@ -244,6 +244,18 @@ final class Dictation: ObservableObject {
         self.ears = ears
     }
 
+    /// What was chosen counts from the next `start()` on.
+    func use(_ choice: EarChoice) { ears.use(choice) }
+
+    /// The language that is listened for, or nil if nobody knows.
+    var language: Locale? { ears.language }
+
+    /// Whether speech stays on this Mac, looked up anew.
+    func way() -> SpeechWay? {
+        ears.lookAgain()
+        return ears.way()
+    }
+
     /// Checks everything that can be checked at once, then opens the microphone in the background. Problems found later
     /// are thrown by `finish()`. Never prompts for permission.
     func start() throws {

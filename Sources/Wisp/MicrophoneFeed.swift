@@ -6,7 +6,7 @@ import WispCore
 import os
 
 /// Runs the audio engine on its own queue, because starting one can block for a second with a Bluetooth microphone.
-/// Rebuilds the engine when the input device changes, and finds the input that carries the voice.
+/// Rebuilds the engine when the input device changes, and finds the input that carries the voice. `MicrophonePick` says which device.
 final class MicrophoneFeed: @unchecked Sendable {
     typealias AudioHandler = @Sendable (AVAudioPCMBuffer) -> Void
     typealias SoundHandler = @MainActor (SpeechEnd.Sound) -> Void
@@ -25,6 +25,8 @@ final class MicrophoneFeed: @unchecked Sendable {
     private static let quiet = -50.0, loud = -12.0  // decibels
 
     private let format: AVAudioFormat
+    private let pick: MicrophonePick
+    private let makeSource: @Sendable () -> any SoundSource
     private let onAudio: AudioHandler
     private let onSound: SoundHandler
     private let onLive: LiveHandler
@@ -32,8 +34,10 @@ final class MicrophoneFeed: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.valen.wisp.microphone", qos: .userInitiated)
 
     // Used only on `queue`.
-    private var engine: AVAudioEngine?
+    private var source: (any SoundSource)?
     private var changes: AnyCancellable?
+    /// Microphones that come and go. Only looked at when one was chosen, because otherwise the engine tells.
+    private var arrivals: AnyCancellable?
     private var device: AudioDeviceID?
     private var failures = 0
     private var isStopped: Bool { report.withLock { $0.isStopped } }
@@ -41,10 +45,12 @@ final class MicrophoneFeed: @unchecked Sendable {
     /// `onSound` describes each piece of sound after `onAudio` got it. `onLive` tells when sound starts to arrive and when it
     /// stops, because an engine can take a second to start.
     init(
-        format: AVAudioFormat, onAudio: @escaping AudioHandler, onSound: @escaping SoundHandler,
-        onLive: @escaping LiveHandler
+        format: AVAudioFormat, pick: MicrophonePick = MicrophonePick(), makeSource: @escaping @Sendable () -> any SoundSource = { EngineSource() },
+        onAudio: @escaping AudioHandler, onSound: @escaping SoundHandler, onLive: @escaping LiveHandler
     ) {
         self.format = format
+        self.pick = pick
+        self.makeSource = makeSource
         self.onAudio = onAudio
         self.onSound = onSound
         self.onLive = onLive
@@ -74,13 +80,22 @@ final class MicrophoneFeed: @unchecked Sendable {
     }
 
     func start() {
-        queue.async { self.open() }
+        queue.async {
+            self.watchArrivals()
+            self.open()
+        }
+    }
+
+    private func watchArrivals() {
+        guard pick.chosen != nil, !isStopped else { return }
+        arrivals = pick.microphones.watch(queue) { [weak self] in self?.rebuildSoon() }
     }
 
     /// Safe to call at any time and more than once. An engine that is still starting is closed as soon as it is up.
     func stop(completion: @escaping @MainActor @Sendable (Report) -> Void = { _ in }) {
         report.withLock { $0.isStopped = true }
         queue.async {
+            self.arrivals = nil
             self.close()
             let final = self.report.withLock { $0 }
             DispatchQueue.main.async { completion(final) }
@@ -104,34 +119,33 @@ final class MicrophoneFeed: @unchecked Sendable {
     }
 
     private func startEngine() throws {
-        device = InputDevice.current
-        let engine = AVAudioEngine()
-        let input = engine.inputNode
+        let picked = pick.find(mayChoose: failures == 0)
+        device = picked?.device
+        let source = makeSource()
+        if let picked, picked.isAskedFor { try source.use(picked.device) }
         // Without a usable input, installing a tap raises an exception that Swift cannot catch.
-        let formats = [input.inputFormat(forBus: 0), input.outputFormat(forBus: 0)]
-        guard let device, formats.allSatisfy({ $0.sampleRate > 0 && $0.channelCount > 0 }) else {
+        let formats = source.formats
+        guard let picked, [formats.hardware, formats.node].allSatisfy({ $0.sampleRate > 0 && $0.channelCount > 0 }) else {
             throw DictationError.noMicrophone
         }
-        let latency = Double(InputDevice.latency(of: device)) / formats[0].sampleRate
-        self.engine = engine
-        changes = NotificationCenter.default.publisher(for: .AVAudioEngineConfigurationChange, object: engine)
-            .sink { [weak self] _ in self?.rebuildSoon() }
+        let latency = Double(InputDevice.latency(of: picked.device)) / formats.hardware.sampleRate
+        self.source = source
+        changes = source.watch { [weak self] in self?.rebuildSoon() }
 
         var converter: AVAudioConverter?
-        input.installTap(onBus: 0, bufferSize: Self.tapFrames, format: nil) { [weak self] buffer, time in
+        // The node of a microphone that was asked for can still have the format of the other one.
+        source.tap(frames: Self.tapFrames, format: picked.isAskedFor ? formats.hardware : nil) { [weak self] buffer, time in
             self?.receive(buffer, until: Self.end(of: buffer, at: time, latency: latency), converter: &converter)
         }
-        engine.prepare()
         guard !isStopped else { return }  // released already, so do not light the microphone indicator
-        try engine.start()
+        try source.start()
     }
 
     private func close() {
         changes = nil
-        guard let engine else { return }
-        engine.stop()
-        engine.inputNode.removeTap(onBus: 0)
-        self.engine = nil
+        guard let source else { return }
+        source.stop()
+        self.source = nil
         report.withLock { $0.isLive = false }
         DispatchQueue.main.async { self.onLive(false) }
     }
@@ -140,8 +154,8 @@ final class MicrophoneFeed: @unchecked Sendable {
     /// moment also lets the new device settle.
     private func rebuildSoon() {
         queue.asyncAfter(deadline: .now() + Self.settleDelay) { [weak self] in
-            guard let self, let engine = self.engine else { return }
-            if !engine.isRunning || self.device != InputDevice.current { self.open() }
+            guard let self, let source = self.source else { return }
+            if !source.isRunning || !self.pick.isStillRight(self.device) { self.open() }
         }
     }
 
