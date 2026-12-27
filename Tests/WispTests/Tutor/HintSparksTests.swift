@@ -54,6 +54,33 @@ final class HintSparksTests: TutorTestCase {
         await app.shutdown()
     }
 
+    func testTheRowSaysWhatIsLeft() {
+        XCTAssertEqual(HintButtons.count(.init(left: 3)), "3 more hints")
+        XCTAssertEqual(HintButtons.count(.init(left: 1)), "1 more hint")
+        XCTAssertTrue(HintButtons.isLast(.init(left: 1)), "Both buttons would do the same")
+        XCTAssertFalse(HintButtons.isLast(.init(left: 2)))
+        XCTAssertFalse(HintButtons.isLast(.init(left: 1, isMoreToCome: true)), "Only one of them brings what is still to come")
+    }
+
+    func testADoubleClickIsOneWish() async throws {
+        let app = try app()
+        StubAPI.answer = pieces(Self.ladder, of: 9)
+        try await ask(app, "How do I do exercise 7?")
+        app.pressedForMore(all: false)
+        app.pressedForMore(all: false)
+        try await quiet(app) { heard.all.count > 1 }
+        XCTAssertEqual(heard.all, Self.words[0] + Self.words[1])
+        XCTAssertEqual(app.tutor.rungsLeft, 2)
+        // With the first click the buttons can change places.
+        later = .seconds(10)
+        app.pressedForMore(all: false)
+        later += .milliseconds(300)
+        app.pressedForMore(all: true)
+        try await quiet(app) { heard.all.count > 2 }
+        XCTAssertEqual(app.tutor.rungsLeft, 1)
+        await app.shutdown()
+    }
+
     func testEachSwitchHasItsOwnStart() throws {
         let defaults = try settings()
         XCTAssertEqual(Switch.allCases.filter { !$0.isOn(in: defaults) }, [.hintsFirst])

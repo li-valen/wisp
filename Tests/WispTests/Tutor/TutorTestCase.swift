@@ -15,6 +15,7 @@ class TutorTestCase: PlanTestCase {
         private var sentences: [(text: String, at: ContinuousClock.Instant)] = []
         var all: [String] { lock.withLock { sentences.map(\.text) } }
         func first(after count: Int) -> ContinuousClock.Instant? { lock.withLock { sentences.dropFirst(count).first?.at } }
+        func forget() { lock.withLock { sentences = [] } }
         func add(_ sentence: String) { lock.withLock { sentences += [(sentence, .now)] } }
     }
 
@@ -83,6 +84,13 @@ class TutorTestCase: PlanTestCase {
         let before = StubAPI.questions.count
         app.ask(question)
         try await quiet(app) { StubAPI.questions.count > before }
+    }
+
+    /// Asks for the exercise. The nudge is here at once, and the rest comes in pieces, the seconds of `pace` apart.
+    func askSlowly(_ app: AppState, _ rest: [String], pace: TimeInterval = 0.05) async throws {
+        (StubAPI.answer, StubAPI.pace) = ([Self.rungs[0] + "@hold\n"] + rest, pace)
+        app.ask("How do I do exercise 7?")
+        try await eventually("the nudge was spoken") { heard.all == Self.words[0] }
     }
 
     /// Says something that Wisp answers by itself, and returns what was then spoken.
