@@ -1,0 +1,134 @@
+import CoreGraphics
+
+// The parts `HandsLoop` works with. The loop is the only one that calls them, except for `EventPosting`, which belongs to
+// `InputGate`.
+
+/// Claude, over whichever connection is on.
+public protocol HandsBrain: Sendable {
+    /// Streams the reply to one turn. Cancelling the task that reads it, or dropping the stream, cancels the question.
+    func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error>
+}
+
+/// Takes pictures of the screens, without Wisp's own windows.
+public protocol PictureTaking: Sendable {
+    /// Of every screen, the one with the pointer first, or of one screen by its number. Numbers never change during a task.
+    func pictures(of screen: Int?) async throws -> [HandsPicture]
+}
+
+/// Lists what can be acted on, and checks a target right before it is used. It works off the main thread.
+public protocol ElementListing: Sendable {
+    /// Forgets the elements of the last task and starts numbering at 1 again.
+    func begin() async
+    /// The front window, within `ListLimits`. An app that cannot be read gives an empty list, not an error.
+    func read() async throws -> ElementList
+    /// Finds where the command acts and what is there now. Throws `HandsFailure` when it must not or cannot run.
+    func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim
+    /// The app and window in front now. Nil when that is not known, and then nothing is compared with it. A listing that wraps
+    /// another one passes this and `judges` on.
+    func inFront() async -> FrontApp?
+    /// Whether the user is asked before risky steps. If not, `aim` leaves out what only that question needs.
+    func judges(_ asksBeforeRisky: Bool) async
+}
+
+extension ElementListing {
+    public func inFront() async -> FrontApp? { nil }
+    public func judges(_ asksBeforeRisky: Bool) async {}
+}
+
+/// Carries out one command. Posts only through the gate, and checks it before everything else it does.
+public protocol HandsActing: Sendable {
+    /// Returns once the command is carried out, not once the screen has reacted. For `open` and `focus` that is when the
+    /// app is in front. Throws `HandsFailure`, `HandsStopped` or `CancellationError`. Never gets `wait` or `done`: those are
+    /// the loop's.
+    func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect
+}
+
+/// What is known about the screen once a command is carried out.
+public enum HandsEffect: Equatable, Sendable {
+    /// The next step can go on from here.
+    case done
+    /// Something was opened, but nothing of it is in front yet: an app that lives in the menu bar, or a page the server has not
+    /// sent. The next step would hit what was there before, so Claude looks first.
+    case notInSight
+}
+
+/// Knows when the screen has reacted, from the events macOS sends, not by comparing pictures.
+public protocol ScreenSettling: Sendable {
+    /// Starts to listen. Call it before the first command, so that no event is missed.
+    func begin() async
+    /// Returns as soon as the screen is quiet after what was done last, and at the latest after `HandsTiming`'s limit.
+    func settle(_ moment: SettleMoment) async throws
+    func end() async
+}
+
+public enum SettleMoment: Equatable, Sendable {
+    /// Before the next command of the same reply.
+    case after(HandCommand)
+    /// Before the next look.
+    case endOfTurn
+}
+
+/// Watches for Esc and the mouse while a task is acting, and never at other times.
+@MainActor
+public protocol StopWatching: AnyObject {
+    /// Throws when macOS does not let Wisp listen. Wisp must not act then: the user could not stop it.
+    func start(_ onStop: @escaping @MainActor (StopReason) -> Void) throws
+    func stop()
+}
+
+/// What the user sees and hears.
+@MainActor
+public protocol HandsStage: AnyObject {
+    /// The next piece of the reply without its "@do" lines, for the canvas splitter and then the voice.
+    func hear(_ text: String)
+    /// The reply of one turn is complete, so nothing more belongs to its last line.
+    func replyEnded()
+    /// Called before the first step of a task, and before Wisp looks where it goes. Whatever of Wisp's takes the keyboard has to
+    /// be gone when this returns, or typed text could land there. Never called for an answer without steps.
+    func willAct()
+    /// Called before each command. Flies the companion to `aim.point`, if there is one, and returns when it is there.
+    /// The loop goes on after `HandsTiming.flight` in any case.
+    func approach(_ aim: Aim, for command: HandCommand) async
+    /// Asks before a risky step. False for no, for no answer in time and when the task is cancelled.
+    func confirm(_ question: RiskQuestion) async -> Bool
+}
+
+extension HandsStage {
+    public func willAct() {}
+}
+
+/// How long things may take. Everything here is time the user waits.
+public enum HandsTiming {
+    /// The longest flight to a target while acting. It mostly hides behind Claude writing the next line.
+    public static let flight: Duration = .milliseconds(160)
+    /// No answer to `confirm` by then is a no.
+    public static let confirm: Duration = .seconds(30)
+    /// After a yes: the question has to go away, the app gets the keyboard back, and the hand comes to rest. Moves count
+    /// as a stop when three come within this time.
+    public static let afterAnswer: Duration = .milliseconds(250)
+    /// How long an app may take to come to the front.
+    public static let launch: Duration = .seconds(8)
+    /// How long a page or folder may take to show up in an app that was already there.
+    public static let page: Duration = .seconds(3)
+    /// How long a field may take to get the focus after a click on something like "Reply". Waiting for it is much quicker than
+    /// another turn.
+    public static let field: Duration = .milliseconds(1500)
+    /// One call to an app through accessibility.
+    public static let accessCall: Duration = .milliseconds(250)
+
+    /// How long it has to be quiet to count as settled, and when to go on regardless.
+    public static func settle(_ moment: SettleMoment) -> (quiet: Duration, limit: Duration) {
+        switch moment {
+        case .after(.type), .after(.scroll), .after(.done), .after(.wait(.some)):
+            return (.milliseconds(20), .milliseconds(200))
+        case .after(.open), .after(.focus):
+            return (.milliseconds(120), .seconds(3))
+        case .after(.click), .after(.key), .after(.drag), .after(.menu):
+            return (.milliseconds(60), .milliseconds(600))
+        case .after(.wait(.none)):
+            return (.milliseconds(300), .seconds(10))
+        case .endOfTurn:
+            return (.milliseconds(120), .milliseconds(1500))
+        }
+    }
+}

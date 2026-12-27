@@ -1,0 +1,142 @@
+/// Everything Claude gets for one turn. `HandsPrompt.message(for:)` writes the text that goes with the pictures.
+public struct HandsTurn: Sendable {
+    /// Counts from 1.
+    public let number: Int
+    /// What the user asked for, in their words.
+    public let request: String
+    public let look: ScreenLook
+    /// How the steps of the turn before went. Empty in the first turn.
+    public let results: [StepResult]
+    /// The turns of this task so far, for a connection that does not remember them itself.
+    public let earlier: [TurnRecord]
+
+    public init(number: Int, request: String, look: ScreenLook, results: [StepResult] = [], earlier: [TurnRecord] = []) {
+        self.number = number
+        self.request = request
+        self.look = look
+        self.results = results
+        self.earlier = earlier
+    }
+}
+
+/// A finished turn, without its pictures and element list: those are out of date. Kept in memory, for this task only.
+public struct TurnRecord: Equatable, Sendable {
+    public let message: String
+    /// The whole reply, "@do" lines included, so that Claude knows what it did.
+    public let reply: String
+
+    public init(message: String, reply: String) {
+        self.message = message
+        self.reply = reply
+    }
+}
+
+/// How one "@do" line of a reply went.
+public struct StepResult: Equatable, Sendable {
+    public enum Status: Equatable, Sendable {
+        case ok
+        case failed(HandsFailure)
+        /// A step before it failed, so it was left out.
+        case notRun
+    }
+
+    /// Its place among the "@do" lines of that reply, from 1.
+    public let number: Int
+    public let status: Status
+
+    public init(number: Int, status: Status) {
+        self.number = number
+        self.status = status
+    }
+}
+
+/// Why a step did not happen. Claude reads `note` and tries another way.
+public enum HandsFailure: Error, Equatable, Sendable {
+    case unreadable
+    case gone
+    case covered
+    case offScreen
+    case dimmed
+    case passwordField
+    /// The field did not take the focus, so nothing was typed.
+    case noFocus
+    /// Something else took the focus in the middle of a text.
+    case focusLeft
+    case noSuchApp
+    case noSuchMenu
+    case refusedAddress
+    case notAnswering
+    /// macOS refused. The string is its reason, without anything from the screen.
+    case system(String)
+
+    public var note: String {
+        switch self {
+        case .unreadable: return "not a valid step line"
+        case .gone: return "no longer there"
+        case .covered: return "something is in front of it"
+        case .offScreen: return "outside the picture"
+        case .dimmed: return "dimmed"
+        case .passwordField: return "password field, only the user types there"
+        case .noFocus: return "no text field had the focus, nothing typed"
+        case .focusLeft: return "the focus went elsewhere, typed only in part"
+        case .noSuchApp: return "no such app"
+        case .noSuchMenu: return "no such menu item"
+        case .refusedAddress: return "only http, https and mailto addresses open"
+        case .notAnswering: return "the app is not answering"
+        case .system(let reason): return reason
+        }
+    }
+}
+
+/// What ends a task at once, before it is finished.
+public enum StopReason: Equatable, Sendable {
+    /// Esc, twice in a row.
+    case escape
+    case talkShortcut
+    /// The user moved, clicked or scrolled.
+    case mouse
+    /// The user said no to a risky step.
+    case declined
+    /// A Stop button, a new question, a locked screen or quitting.
+    case app
+}
+
+/// How a task ended. A failed connection is thrown instead.
+public enum HandsOutcome: Equatable, Sendable {
+    /// Claude only talked or drew, in the first turn or after some steps. A question back to the user is this as well.
+    case answered
+    /// The text was already handed to `HandsStage.hear`.
+    case done(String)
+    case stopped(StopReason)
+    case gaveUp(HandsLimit)
+}
+
+public enum HandsLimit: Equatable, Sendable {
+    case turns, time
+    /// Too many turns in a row in which a step failed.
+    case failures
+}
+
+/// Limits on one task.
+public struct HandsLimits: Equatable, Sendable {
+    public static let standard = HandsLimits()
+
+    public let turns: Int
+    /// Waiting for the user's yes does not count.
+    public let time: Duration
+    public let stepsPerTurn: Int
+    public let failedTurnsInARow: Int
+    /// How old a list from `HandsLoop.lookAhead` may be. Wisp has the words at most 2.5 s after the end of the question.
+    public let lookAge: Duration
+
+    public init(
+        turns: Int = 30, time: Duration = .seconds(300), stepsPerTurn: Int = 25, failedTurnsInARow: Int = 3,
+        lookAge: Duration = .seconds(3)
+    ) {
+        self.turns = turns
+        self.time = time
+        self.stepsPerTurn = stepsPerTurn
+        self.failedTurnsInARow = failedTurnsInARow
+        self.lookAge = lookAge
+    }
+}

@@ -1,0 +1,130 @@
+import Foundation
+import WispHandsCore
+import XCTest
+@testable import WispHands
+
+/// Stands in for Claude. Its script sees only what Claude would: the text of the turn. What it writes arrives in small pieces.
+final class ScriptedModel: HandsBrain, @unchecked Sendable {
+    typealias Write = @Sendable (String) -> Void
+    /// Gets the number of the turn and the message.
+    typealias Script = @Sendable (Int, String, Write) async throws -> Void
+
+    private let lock = NSLock()
+    private var asked: [String] = []
+    private let pieceLength: Int
+    private let script: Script
+
+    init(pieceLength: Int = 6, _ script: @escaping Script) {
+        self.pieceLength = pieceLength
+        self.script = script
+    }
+
+    /// The text of each turn.
+    var messages: [String] { lock.withLock { asked } }
+
+    func reply(to turn: HandsTurn) -> AsyncThrowingStream<String, Error> {
+        let message = HandsPrompt.message(for: turn)
+        lock.withLock { asked.append(message) }
+        return AsyncThrowingStream { [script, pieceLength] continuation in
+            let writing = Task {
+                do {
+                    try await script(turn.number, message) { text in
+                        let characters = Array(text)
+                        for start in stride(from: 0, to: characters.count, by: pieceLength) {
+                            continuation.yield(String(characters[start..<min(start + pieceLength, characters.count)]))
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in writing.cancel() }
+        }
+    }
+}
+
+extension String {
+    /// The number of the listed element that is described like this, such as `button "Send"`. "e0" when there is none, which
+    /// no list ever has.
+    func id(of element: String) -> String {
+        for line in split(separator: "\n") {
+            let words = line.split(separator: " ", maxSplits: 1)
+            if words.count == 2, words[0].hasPrefix("e"), words[1].hasPrefix(element) { return String(words[0]) }
+        }
+        return "e0"
+    }
+}
+
+@MainActor
+final class MacStage: HandsStage {
+    var onApproach: (Aim) async -> Void = { _ in }
+    var onConfirm: (RiskQuestion) async -> Bool = { _ in
+        XCTFail("Nobody expected a question")
+        return false
+    }
+    private(set) var heard = ""
+
+    func hear(_ text: String) { heard += text }
+    func replyEnded() {}
+    func approach(_ aim: Aim, for command: HandCommand) async { await onApproach(aim) }
+    func confirm(_ question: RiskQuestion) async -> Bool { await onConfirm(question) }
+}
+
+@MainActor
+final class MacWatcher: StopWatching {
+    private(set) var onStop: ((StopReason) -> Void)?
+
+    func start(_ onStop: @escaping @MainActor (StopReason) -> Void) { self.onStop = onStop }
+    func stop() { onStop = nil }
+}
+
+struct NoCamera: PictureTaking {
+    static let pictures = [HandsPicture(jpeg: Data([0xFF]), label: "The only screen", screen: FakeMac.screen)]
+
+    func pictures(of screen: Int?) -> [HandsPicture] { Self.pictures }
+}
+
+/// The whole package on a made-up Mac, with a made-up Claude, user and watcher.
+@MainActor
+final class WholeTaskKit {
+    let mac: FakeMac
+    let stage = MacStage()
+    let watcher = MacWatcher()
+    let model: ScriptedModel
+    let loop: HandsLoop
+
+    /// `sleep` stands for the pauses between events, `settling` for waiting until the screen has reacted.
+    init(
+        _ mac: FakeMac, settling: (any ScreenSettling)? = nil,
+        sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep, model: ScriptedModel
+    ) {
+        self.mac = mac
+        self.model = model
+        let reader = ElementReader(desktop: mac)
+        let hands = MacHands(
+            desktop: mac, node: { await reader.node(for: $0) }, apps: mac, pauseInputMethod: { nil }, sleep: sleep
+        )
+        loop = HandsLoop(
+            brain: model, pictures: NoCamera(), stage: stage,
+            tools: HandsTools(
+                listing: reader, hands: hands, settling: settling ?? ScreenSettler(events: MacEvents(mac: mac)),
+                watcher: watcher, poster: mac
+            ),
+            settings: HandsSettings(), mark: .plain
+        )
+    }
+
+    func run(_ request: String) async throws -> HandsOutcome {
+        try await loop.run(request, pictures: NoCamera.pictures)
+    }
+
+    /// Waits until it is so. Fails the test instead of hanging.
+    func waitUntil(_ what: String, file: StaticString = #filePath, line: UInt = #line, _ isSo: () -> Bool) async {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !isSo() {
+            guard ContinuousClock.now < deadline else { return XCTFail("Never happened: \(what)", file: file, line: line) }
+            await Task.yield()
+        }
+    }
+}

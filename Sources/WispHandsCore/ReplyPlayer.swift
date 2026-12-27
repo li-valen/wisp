@@ -1,0 +1,164 @@
+/// Plays one reply: its words go to the stage as they arrive, and its steps are carried out in order while Claude is still
+/// writing the next ones.
+@MainActor
+final class ReplyPlayer {
+    private let brain: any HandsBrain
+    private let stage: any HandsStage
+    private let runner: StepRunner
+    private let stepLimit: Int
+    private let mark: StepMark
+    /// The reply as far as it was read.
+    private(set) var text = ""
+    private var stepsRead = 0
+    private var stepsDone = 0
+    private var failure: HandsFailure?
+    /// Whether more of the reply counts. Once it does not, nothing more of it is spoken.
+    private var isOpen = true
+    private var isBroken = false
+
+    init(brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark) {
+        self.brain = brain
+        self.mark = mark
+        self.stage = stage
+        self.runner = runner
+        self.stepLimit = stepLimit
+    }
+
+    var hasFailed: Bool { failure != nil }
+
+    /// How each step went, for the next turn.
+    var results: [StepResult] {
+        (1...max(stepsRead, 1)).prefix(stepsRead).map { number in
+            if number <= stepsDone { return StepResult(number: number, status: .ok) }
+            guard let failure, number == stepsDone + 1 else { return StepResult(number: number, status: .notRun) }
+            return StepResult(number: number, status: .failed(failure))
+        }
+    }
+
+    /// Returns how the task ended, or nil when Claude has to see the screen again.
+    func play(_ turn: HandsTurn) async throws -> HandsOutcome? {
+        let (steps, queue) = AsyncStream.makeStream(of: HandsPiece.self)
+        async let reading: Void = readReply(to: turn, into: queue)
+        let outcome = try await carryOut(steps)
+        if isBroken { try await reading }
+        // If it is still reading, a step failed. Returning cancels it, which ends the question, and waits until it is over.
+        return outcome
+    }
+
+    // MARK: - Reading
+
+    /// Nothing else holds on to the stream, so returning early drops it, and Claude stops writing.
+    private func readReply(to turn: HandsTurn, into queue: AsyncStream<HandsPiece>.Continuation) async throws {
+        defer { queue.finish() }
+        var splitter = HandsSplitter(mark: mark)
+        do {
+            for try await chunk in try await brain.reply(to: turn) {
+                // What had already arrived is still handed out after a stop.
+                try Task.checkCancellation()
+                text += chunk
+                guard take(splitter.feed(chunk), into: queue) else { return }
+            }
+            // A cancelled stream ends quietly, so without this a cut-off line would count as complete.
+            try Task.checkCancellation()
+            if take(splitter.finish(), into: queue) { close() }
+        } catch {
+            isBroken = true
+            throw error
+        }
+    }
+
+    /// False once nothing more of the reply counts.
+    private func take(_ pieces: [HandsPiece], into queue: AsyncStream<HandsPiece>.Continuation) -> Bool {
+        for piece in pieces {
+            if case let .text(words) = piece {
+                stage.hear(words)
+                continue
+            }
+            stepsRead += 1
+            // "done" does nothing on the Mac, and refusing it would only cost another turn.
+            let isWithinLimit = stepsRead <= stepLimit || piece.isDone
+            if isWithinLimit { queue.yield(piece) }
+            guard isWithinLimit, !piece.endsReply else {
+                close()
+                return false
+            }
+        }
+        return true
+    }
+
+    private func close() {
+        guard isOpen else { return }
+        isOpen = false
+        stage.replyEnded()
+    }
+
+    // MARK: - Acting
+
+    private func carryOut(_ steps: AsyncStream<HandsPiece>) async throws -> HandsOutcome? {
+        for await piece in steps {
+            // The connection failed halfway, so it is not known what the steps still waiting would have been part of.
+            if isBroken { return nil }
+            guard case let .step(step) = piece else { return fail(.unreadable) }
+            if case let .done(sentence) = step.command { return try finish(saying: sentence) }
+            // What was opened is not there yet, so this step would hit what was there before.
+            if runner.needsLook, !step.command.standsAlone {
+                close()
+                return nil
+            }
+            do {
+                try await runner.run(step)
+            } catch {
+                guard let failure = HandsFailure(stepError: error) else { throw error }
+                return fail(failure)
+            }
+            stepsDone += 1
+            try await runner.settle(.after(step.command))
+        }
+        try Task.checkCancellation()
+        return stepsRead == 0 ? .answered : nil
+    }
+
+    private func fail(_ reason: HandsFailure) -> HandsOutcome? {
+        failure = reason
+        close()
+        return nil
+    }
+
+    private func finish(saying sentence: String) throws -> HandsOutcome {
+        try runner.checkGate()
+        // `replyEnded` came before this, so the sentence only needs an end to be a line of its own.
+        if !sentence.isEmpty { stage.hear(sentence + "\n") }
+        return .done(sentence)
+    }
+}
+
+private extension HandsPiece {
+    /// Whatever comes after "done" is ignored, and after a line that makes no sense nothing runs anyway.
+    var endsReply: Bool {
+        switch self {
+        case .text: return false
+        case .unreadable: return true
+        case .step: return isDone
+        }
+    }
+
+    var isDone: Bool {
+        if case let .step(step) = self, case .done = step.command { return true }
+        return false
+    }
+}
+
+extension HandsFailure {
+    /// What Claude is told about an error from a step. Nil if it is not about the step, such as a stop.
+    init?(stepError error: Error) {
+        switch error {
+        case let failure as HandsFailure: self = failure
+        case AccessError.gone: self = .gone
+        case AccessError.busy: self = .notAnswering
+        case AccessError.notAllowed: self = .system("macOS does not let Wisp control apps")
+        case AccessError.unsupported: self = .system("it cannot do that")
+        case let AccessError.other(code): self = .system("macOS said no, error \(code)")
+        default: return nil
+        }
+    }
+}

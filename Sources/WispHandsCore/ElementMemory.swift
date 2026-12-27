@@ -1,0 +1,52 @@
+/// Which number belongs to which element, for one task.
+struct ElementMemory<Node: AccessNode> {
+    /// An element as Claude last saw it in the list.
+    struct Listed {
+        let node: Node
+        let kind: ElementKind
+        let name: String
+        /// Whether the name says what it is for, and not what it holds.
+        let isNameFixed: Bool
+        /// The nearest text beside it, if another one in the list has the same kind and name. Apps use the "Delete" of one row
+        /// for the next row once the first is gone.
+        let beside: String?
+    }
+
+    private(set) var listed: [ElementID: Listed] = [:]
+    /// Fields for personal details in `personalApp`, also those that were scrolled away since. The last seen come last.
+    private(set) var personal: [Node] = []
+    private(set) var personalApp = ""
+    /// Whether the last list had a web page in it.
+    private(set) var hasPage = false
+    private var ids: [Node: ElementID] = [:]
+
+    /// Gives the element its number, the old one if it has been listed before.
+    mutating func number(_ element: FoundElement<Node>, beside: String?) -> ScreenElement {
+        let id = ids[element.node] ?? ElementID(ids.count + 1)
+        let facts = element.facts
+        ids[element.node] = id
+        listed[id] = Listed(
+            node: element.node, kind: facts.kind, name: facts.name, isNameFixed: facts.isNameFixed, beside: beside
+        )
+        return ScreenElement(
+            id: id, kind: facts.kind, name: facts.name, value: facts.value, states: facts.states, frame: element.frame,
+            isOnTop: element.isOnTop
+        )
+    }
+
+    mutating func notePersonalFields(in found: [FoundElement<Node>], app: String) {
+        // The address bar of a browser is a filled-in field called "address", so with a page only the page counts.
+        hasPage = found.contains(where: \.isInPage)
+        let seen = found.filter {
+            $0.facts.kind.isText && $0.facts.kind != .search && (!hasPage || $0.isInPage)
+                && PersonalField.isAsked(by: $0.facts.name, isInPage: $0.isInPage)
+        }.map(\.node)
+        note(personal: seen, app: app)
+    }
+
+    mutating func note(personal seen: [Node], app: String) {
+        let earlier = app == personalApp ? personal.filter { !seen.contains($0) } : []
+        personal = (earlier + seen).suffix(20)
+        personalApp = app
+    }
+}

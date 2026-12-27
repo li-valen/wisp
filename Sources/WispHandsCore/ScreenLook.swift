@@ -1,0 +1,102 @@
+import CoreGraphics
+import Foundation
+
+// All places on the desktop in this package are Quartz global points: the origin is the top left corner of the main screen
+// and y grows downward, as in CGEvent and the accessibility API. Wisp's overlay uses AppKit points; see `QuartzSpace`.
+
+/// One screen: where it is on the desktop and how large its picture is.
+public struct ScreenFrame: Equatable, Sendable {
+    /// Counts from 1 and stays the same for the whole task.
+    public let number: Int
+    public let pixelWidth: Int
+    public let pixelHeight: Int
+    /// In Quartz global points.
+    public let frame: CGRect
+
+    public init(number: Int, pixelWidth: Int, pixelHeight: Int, frame: CGRect) {
+        self.number = number
+        self.pixelWidth = pixelWidth
+        self.pixelHeight = pixelHeight
+        self.frame = frame
+    }
+
+    /// The middle of that pixel on the desktop. Nil outside the picture: clicking the nearest edge instead could set off
+    /// a hot corner or the Dock.
+    public func point(of pixel: PicturePixel) -> CGPoint? {
+        guard pixel.screen == number, (0..<Double(pixelWidth)).contains(pixel.x),
+              (0..<Double(pixelHeight)).contains(pixel.y) else { return nil }
+        return CGPoint(
+            x: frame.minX + (pixel.x.rounded(.down) + 0.5) * frame.width / Double(pixelWidth),
+            y: frame.minY + (pixel.y.rounded(.down) + 0.5) * frame.height / Double(pixelHeight)
+        )
+    }
+
+    /// The pixel that shows this place, or nil when it is on another screen.
+    public func pixel(of point: CGPoint) -> PicturePixel? {
+        guard frame.contains(point) else { return nil }
+        return PicturePixel(
+            x: ((point.x - frame.minX) * Double(pixelWidth) / frame.width).rounded(.down),
+            y: ((point.y - frame.minY) * Double(pixelHeight) / frame.height).rounded(.down),
+            screen: number
+        )
+    }
+}
+
+/// Turns Quartz global coordinates into AppKit's and back. `mainHeight` is the height of the main screen, the one whose
+/// AppKit frame starts at zero, and not of the screen with the focus.
+public enum QuartzSpace {
+    public static func flipped(_ point: CGPoint, mainHeight: CGFloat) -> CGPoint {
+        CGPoint(x: point.x, y: mainHeight - point.y)
+    }
+
+    public static func flipped(_ rect: CGRect, mainHeight: CGFloat) -> CGRect {
+        CGRect(x: rect.minX, y: mainHeight - rect.maxY, width: rect.width, height: rect.height)
+    }
+}
+
+/// The picture of one screen. Never logged or saved.
+public struct HandsPicture: Sendable {
+    public let jpeg: Data
+    /// What Claude is told about it, without its size.
+    public let label: String
+    public let screen: ScreenFrame
+
+    public init(jpeg: Data, label: String, screen: ScreenFrame) {
+        self.jpeg = jpeg
+        self.label = label
+        self.screen = screen
+    }
+}
+
+/// The screen at one moment, as Claude gets it at the start of a turn.
+public struct ScreenLook: Sendable {
+    /// Of every screen in the first turn, later only of the one in use.
+    public let pictures: [HandsPicture]
+    /// Every screen of the task, also those without a picture this time.
+    public let screens: [ScreenFrame]
+    public let list: ElementList
+
+    public init(pictures: [HandsPicture], screens: [ScreenFrame], list: ElementList) {
+        self.pictures = pictures
+        self.screens = screens
+        self.list = list
+    }
+}
+
+/// Where a command will act and what is there, read right before it runs.
+public struct Aim: Equatable, Sendable {
+    /// Where the companion flies and the mouse goes. Nil when the command has no place, such as `open`.
+    public let point: CGPoint?
+    /// Where a drag lets go.
+    public let end: CGPoint?
+    /// What is there in a few words, for the companion's label.
+    public let label: String
+    public let context: ActionContext
+
+    public init(point: CGPoint? = nil, end: CGPoint? = nil, label: String = "", context: ActionContext = ActionContext()) {
+        self.point = point
+        self.end = end
+        self.label = label
+        self.context = context
+    }
+}

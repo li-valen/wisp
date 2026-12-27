@@ -1,0 +1,138 @@
+import CoreGraphics
+import WispHandsCore
+
+/// Types a text and looks again and again at where it lands, because a window that opens in between would get the rest.
+struct Typist<Desktop: AccessDesktop>: Sendable {
+    typealias PauseInputMethod = @Sendable () async throws -> InputMethod.Resume?
+    typealias Focus = ScreenProbe<Desktop>.Focus
+
+    /// How long the focus may take to move on after Tab or Return. A text that was typed before that could end up in a
+    /// password field.
+    private static var focusMove: Duration { .milliseconds(100) }
+
+    let probe: ScreenProbe<Desktop>
+    let runner: InputRunner
+    /// The app the text is meant for.
+    let app: FrontApp?
+    let pauseInputMethod: PauseInputMethod
+
+    /// `target` has the focus already, or something in it. Without one the text goes to whatever has it.
+    func type(_ text: String, in target: Desktop.Node? = nil, replacing: Bool = false) async throws {
+        try await withoutInputMethod { try await typeNow(text, in: target, replacing: replacing) }
+    }
+
+    /// An input method would take the letters for its own.
+    func withoutInputMethod(_ work: () async throws -> Void) async throws {
+        guard let resume = try await pauseInputMethod() else { return try await work() }
+        do {
+            try await probe.sleep(InputMethod.switchTime)
+            try await work()
+        } catch {
+            try await resume()
+            throw error
+        }
+        try await resume()
+    }
+
+    /// Where a key would land right now. Nil when the app does not say. Throws when nothing may be typed there.
+    func place() async throws -> Focus? {
+        guard try await probe.isInFront(app) else { throw HandsFailure.noFocus }
+        let focus = try await probe.focus()
+        let isOrdinary = focus?.outline.kind?.isText == true
+        if focus?.outline.isPassword == true || (probe.desktop.isTypingProtected && !isOrdinary) {
+            throw HandsFailure.passwordField
+        }
+        return focus
+    }
+
+    // MARK: - Fields
+
+    /// Where a text would land. On a page, a row or a button letters are shortcuts: in Gmail "e" archives and "#" deletes.
+    /// After a click on "Reply" the field may need a moment to get the focus, so this waits for it.
+    private func field() async throws -> Focus? {
+        let first = try await place()
+        guard let first, try await !takesText(first) else { return first }
+        var field: Focus?
+        _ = try await probe.waits(HandsTiming.field) {
+            guard let focus = try await place(), try await takesText(focus) else { return false }
+            field = focus
+            return true
+        }
+        guard let field else { throw HandsFailure.noFocus }
+        return field
+    }
+
+    /// Also true for what the list has no word for, such as a table, where typing begins to edit, or a game.
+    private func takesText(_ focus: Focus) async throws -> Bool {
+        if let kind = focus.outline.kind { return kind.mayHoldText }
+        guard focus.outline.role == "AXWebArea" else { return true }
+        return try await probe.answer(focus.node.isEditable)
+    }
+
+    // MARK: - Typing
+
+    private func typeNow(_ text: String, in target: Desktop.Node?, replacing: Bool) async throws {
+        /// What has to have the focus still. Nil when the app does not say, and when a key may have moved it on.
+        var held: Focus?
+        if let target {
+            guard let focus = try await place(), try await probe.isInside(focus.node, target) else {
+                throw HandsFailure.noFocus
+            }
+            held = focus
+        }
+        if replacing { try await runner.run(InputPlanner.replacing(with: text)) }
+        let stretches = InputPlanner.stretches(of: text)
+        for (index, stretch) in stretches.enumerated() {
+            let focus: Focus?
+            if let before = held {
+                guard try await isStill(before, in: target) else { throw index > 0 ? HandsFailure.focusLeft : .noFocus }
+                focus = before
+            } else {
+                // Return and Tab may also press a button or lead away from it.
+                focus = stretch.key == nil ? try await field() : try await place()
+            }
+            try await runner.run(stretch.steps)
+            held = Self.keepsFocus(stretch.key, in: focus?.outline.kind) ? focus : nil
+            // After the last Tab as well: the next step has to see where it has led.
+            let matters = index < stretches.count - 1 || stretch.key == .tab
+            if matters, let focus, Self.movesFocus(stretch.key, in: focus.outline.kind) { try await waitToLeave(focus) }
+        }
+    }
+
+    /// Whether the focus is still where the text has gone so far, and not in a chat window that has just opened. A page may
+    /// draw the same field anew. While a field shows suggestions, the app may name one of them, and the letters still go to
+    /// the field.
+    private func isStill(_ before: Focus, in target: Desktop.Node?) async throws -> Bool {
+        try await probe.waits(Self.focusMove) {
+            guard let focus = try await place() else { return false }
+            if focus.node == before.node { return true }
+            if let target, try await probe.isInside(focus.node, target) { return true }
+            guard let kind = focus.outline.kind else { return focus.outline.role != "AXWebArea" }
+            if [.item, .row, .cell].contains(kind) { return true }
+            return kind.isText && focus.outline.frame?.origin == before.outline.frame?.origin
+        }
+    }
+
+    private func waitToLeave(_ focus: Focus) async throws {
+        _ = try await probe.waits(Self.focusMove) { try await probe.focus()?.node != focus.node }
+    }
+
+    /// Return is a new line in a text area. Tab may go on to the next field even there, on web pages.
+    private static func keepsFocus(_ key: NamedKey?, in kind: ElementKind?) -> Bool {
+        key == nil || key == .enter && kind == .area
+    }
+
+    /// In a table neither is worth the wait: the focus stays with the table.
+    private static func movesFocus(_ key: NamedKey?, in kind: ElementKind?) -> Bool {
+        switch key {
+        case .tab: return kind != nil && kind != .cell
+        case .enter: return kind?.isOneLine == true
+        default: return false
+        }
+    }
+}
+
+extension ElementKind {
+    /// Whether typing there puts in a text. In a cell it begins to edit.
+    var mayHoldText: Bool { isText || self == .cell }
+}

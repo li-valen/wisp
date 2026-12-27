@@ -1,0 +1,131 @@
+import CoreGraphics
+
+/// One control on the screen, as the element list names it. Never logged.
+public struct ScreenElement: Equatable, Sendable {
+    public let id: ElementID
+    public let kind: ElementKind
+    /// What it is called, or "".
+    public let name: String
+    /// What it holds. Nil when empty, and always nil for a password field.
+    public let value: String?
+    public let states: Set<ElementState>
+    /// In Quartz global points, already cut to the part that can be seen.
+    public let frame: CGRect
+    /// Whether an open menu, popover, sheet or dialog holds it.
+    public let isOnTop: Bool
+
+    public init(
+        id: ElementID, kind: ElementKind, name: String, value: String? = nil, states: Set<ElementState> = [], frame: CGRect,
+        isOnTop: Bool = false
+    ) {
+        self.id = id
+        self.kind = kind
+        self.name = kind == .password ? "" : name
+        self.value = kind == .password ? nil : value
+        self.states = states
+        self.frame = frame
+        self.isOnTop = isOnTop
+    }
+}
+
+/// Raw values are the words in the list. "on" also stands for checked and for a chosen radio button.
+public enum ElementState: String, CaseIterable, Sendable {
+    case focused, selected, on, dimmed
+}
+
+/// The kinds of element worth listing. Raw values are the words in the list, so they are short.
+public enum ElementKind: String, CaseIterable, Sendable {
+    case button, link, field, search, area, password, combo, checkbox, `switch`, radio, tab, popup, item, slider, stepper
+    case disclosure, row, cell
+
+    /// The kind for an accessibility role and subrole, or nil for one the list leaves out, such as plain text.
+    public init?(role: String, subrole: String) {
+        guard let kind = Self.isPassword(role: role, subrole: subrole)
+            ? .password : Self.bySubrole[subrole] ?? Self.byRole[role] else { return nil }
+        self = kind
+    }
+
+    public static func isPassword(role: String, subrole: String) -> Bool {
+        role == "AXSecureTextField" || subrole == "AXSecureTextField"
+    }
+
+    /// Whether it takes typed text. A password field does not: Wisp never types into one.
+    public var isText: Bool {
+        switch self {
+        case .field, .search, .area, .combo: return true
+        default: return false
+        }
+    }
+
+    /// What is left out first when a list gets too long: the highest numbers. Links and rows are often many, and the fields and
+    /// buttons of a form are what a task needs.
+    static func weight(_ kind: ElementKind, isFocused: Bool, isOnTop: Bool) -> Int {
+        if isOnTop { return 0 }
+        if kind.isText || isFocused { return 1 }
+        return kind.isOftenMany ? 3 : 2
+    }
+
+    var isOftenMany: Bool { [.link, .row, .cell].contains(self) }
+
+    private static let bySubrole: [String: ElementKind] = [
+        "AXSearchField": .search, "AXSwitch": .switch, "AXTabButton": .tab,
+    ]
+
+    private static let byRole: [String: ElementKind] = [
+        "AXButton": .button, "AXLink": .link, "AXTextField": .field, "AXTextArea": .area, "AXComboBox": .combo,
+        "AXCheckBox": .checkbox, "AXRadioButton": .radio, "AXPopUpButton": .popup, "AXMenuButton": .popup,
+        "AXMenuItem": .item, "AXSlider": .slider, "AXIncrementor": .stepper, "AXDisclosureTriangle": .disclosure,
+        "AXRow": .row, "AXCell": .cell,
+    ]
+}
+
+/// The app in front and its front window.
+public struct FrontApp: Equatable, Sendable {
+    public let name: String
+    public let bundleID: String
+    /// The title of the front window, or "".
+    public let window: String
+    /// Where that window is, in Quartz global points. Nil when the app does not say.
+    public let frame: CGRect?
+
+    public init(name: String, bundleID: String, window: String = "", frame: CGRect? = nil) {
+        self.name = name
+        self.bundleID = bundleID
+        self.window = window
+        self.frame = frame
+    }
+
+    /// Whatever its window is called by now: many titles count unread mail or show what is running.
+    public func isSame(as other: FrontApp) -> Bool {
+        bundleID == other.bundleID && name == other.name
+    }
+}
+
+/// What can be acted on in the front window, as read through accessibility.
+public struct ElementList: Equatable, Sendable {
+    public let app: FrontApp?
+    /// The order they are listed in: what an open menu, sheet or dialog holds first, then by position.
+    public let elements: [ScreenElement]
+    /// Whether some were left out, for want of room or time.
+    public let isCut: Bool
+
+    public init(app: FrontApp?, elements: [ScreenElement], isCut: Bool = false) {
+        self.app = app
+        self.elements = elements
+        self.isCut = isCut
+    }
+}
+
+public enum ListLimits {
+    public static let elements = 80
+    /// Of the whole list as text.
+    public static let characters = 4_000
+    public static let nameCharacters = 40
+    public static let valueCharacters = 40
+    /// Nodes of the accessibility tree looked at, at most.
+    public static let nodes = 1_500
+    /// A look returns what it has by then, and says that it is cut.
+    public static let readTime: Duration = .milliseconds(150)
+    /// Of that, for telling controls with the same name apart.
+    static let besideTime: Duration = .milliseconds(30)
+}

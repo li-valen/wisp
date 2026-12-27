@@ -1,0 +1,129 @@
+/// Answers one request at a time: asks Claude, carries out the "@do" lines while the reply is still being written, looks
+/// again, and goes on until the task is over. Questions with nothing to do go through it as well.
+@MainActor
+public final class HandsLoop {
+    private let parts: HandsParts
+    /// Counts from the next task on.
+    public var settings: HandsSettings
+    private let limits: HandsLimits
+    private let mark: StepMark
+    private let prepare: @Sendable () -> Void
+    private var current: HandsTask?
+    private var ahead: (start: ContinuousClock.Instant, list: Task<ElementList, Error>)?
+
+    public init(
+        brain: any HandsBrain, pictures: any PictureTaking, listing: any ElementListing, hands: any HandsActing,
+        settling: any ScreenSettling, watcher: any StopWatching, stage: any HandsStage, poster: any EventPosting,
+        settings: HandsSettings, limits: HandsLimits = .standard, mark: StepMark = .ofThisLaunch,
+        prepare: @escaping @Sendable () -> Void = {}
+    ) {
+        parts = HandsParts(
+            brain: brain, pictures: pictures, listing: listing, hands: hands, settling: settling, watcher: watcher,
+            stage: stage, poster: poster
+        )
+        self.settings = settings
+        self.limits = limits
+        self.mark = mark
+        self.prepare = prepare
+    }
+
+    /// Without the brain, the pictures and the stage, which are Wisp's own. `mark` has to be the one in the instructions.
+    public convenience init(
+        brain: any HandsBrain, pictures: any PictureTaking, stage: any HandsStage, tools: HandsTools,
+        settings: HandsSettings, limits: HandsLimits = .standard, mark: StepMark = .ofThisLaunch
+    ) {
+        self.init(
+            brain: brain, pictures: pictures, listing: tools.listing, hands: tools.hands, settling: tools.settling,
+            watcher: tools.watcher, stage: stage, poster: tools.poster, settings: settings, limits: limits,
+            mark: mark, prepare: tools.prepare
+        )
+    }
+
+    /// Call it when the user begins to ask: some apps need a moment before their window can be read. Returns at once.
+    public func getReady() { prepare() }
+
+    /// Whether a task has begun to act on the Mac, and not only to talk.
+    public var isActing: Bool { current?.isActing ?? false }
+
+    /// Reads the list of the front window ahead of time. Call it when the user finishes asking, together with taking the
+    /// pictures: both then show the same moment, and Claude does not have to wait for the list once the words are there. Stops
+    /// a task that is still running. Nothing has to be undone if no question comes of it.
+    public func lookAhead() {
+        let earlier = current
+        earlier?.stop.halt(.app)
+        let listing = parts.listing
+        ahead = (.now, Task {
+            await earlier?.isOver()
+            await listing.begin()
+            return try await listing.read()
+        })
+    }
+
+    /// `pictures` are of every screen, taken when the user finished asking. A task that is still running is stopped first.
+    /// Throws what went wrong with the connection, the pictures or the permissions, and `CancellationError` if the caller
+    /// was cancelled. Everything is let go of and switched off by the time it returns.
+    public func run(_ request: String, pictures: [HandsPicture]) async throws -> HandsOutcome {
+        let earlier = current
+        earlier?.stop.halt(.app)
+        let task = HandsTask(parts: parts, settings: settings, limits: limits, mark: mark)
+        current = task
+        defer { if current === task { current = nil } }
+        let work = task.begin(request, pictures: pictures, list: takeAhead(), after: earlier)
+        let stop = task.stop
+        let outcome = try await withTaskCancellationHandler {
+            try await work.value
+        } onCancel: {
+            stop.halt(.app)
+        }
+        // Being cancelled is not an answer to the question.
+        if outcome == .stopped(.app) { try Task.checkCancellation() }
+        return outcome
+    }
+
+    /// The list of `lookAhead`, once, and only if it belongs to this question.
+    private func takeAhead() -> Task<ElementList, Error>? {
+        defer { ahead = nil }
+        guard let ahead, ahead.start.duration(to: .now) <= limits.lookAge else { return nil }
+        return ahead.list
+    }
+
+    /// Once this returns, nothing is held down and nothing more is posted. Without a task it does nothing.
+    public func stop(_ reason: StopReason) {
+        current?.stop.halt(reason)
+    }
+}
+
+/// What acts on the Mac and looks at it. `HandsTools.mac()` in WispHands makes the real ones, tests bring their own.
+public struct HandsTools {
+    public let listing: any ElementListing
+    public let hands: any HandsActing
+    public let settling: any ScreenSettling
+    public let watcher: any StopWatching
+    public let poster: any EventPosting
+    /// What `HandsLoop.getReady` does. Must not block.
+    public let prepare: @Sendable () -> Void
+
+    public init(
+        listing: any ElementListing, hands: any HandsActing, settling: any ScreenSettling, watcher: any StopWatching,
+        poster: any EventPosting, prepare: @escaping @Sendable () -> Void = {}
+    ) {
+        self.listing = listing
+        self.hands = hands
+        self.settling = settling
+        self.watcher = watcher
+        self.poster = poster
+        self.prepare = prepare
+    }
+}
+
+/// Everything a task works with.
+struct HandsParts {
+    let brain: any HandsBrain
+    let pictures: any PictureTaking
+    let listing: any ElementListing
+    let hands: any HandsActing
+    let settling: any ScreenSettling
+    let watcher: any StopWatching
+    let stage: any HandsStage
+    let poster: any EventPosting
+}

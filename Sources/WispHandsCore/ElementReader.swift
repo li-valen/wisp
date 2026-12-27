@@ -1,0 +1,144 @@
+import CoreGraphics
+import Dispatch
+
+/// Lists the controls of the front window and finds them again when they are used. The names, values and places it holds stay
+/// in memory until the next task begins.
+public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
+    public typealias Node = Desktop.Node
+
+    let desktop: Desktop
+    var memory = ElementMemory<Node>()
+    /// Without the question about risky steps, nothing is read that only the question needs.
+    private(set) var asksBeforeRisky = true
+    /// What the last aim went through on its way up, for the one right after it.
+    var parents: (parents: [Node: Node?], at: ContinuousClock.Instant)?
+    let now: @Sendable () -> ContinuousClock.Instant
+    /// Every call to an app blocks until it answers. Here that holds up neither the main thread nor Swift's few shared ones.
+    private let queue = DispatchSerialQueue(label: "wisp.hands.reader", qos: .userInitiated)
+
+    public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    public init(desktop: Desktop, now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }) {
+        self.desktop = desktop
+        self.now = now
+    }
+
+    public func begin() {
+        memory = ElementMemory()
+        parents = nil
+    }
+
+    // Both are async so that nobody gets the protocol's own version of them by mistake.
+    public func judges(_ asksBeforeRisky: Bool) async {
+        self.asksBeforeRisky = asksBeforeRisky
+    }
+
+    /// Nil when there is nothing in front, and when the app does not answer: the next step then finds out for itself.
+    public func inFront() async -> FrontApp? {
+        do { return try desktop.frontApp() } catch { return nil }
+    }
+
+    /// The element with that number, or nil if this task never listed it. It may be gone by now.
+    public func node(for id: ElementID) -> Node? {
+        memory.listed[id]?.node
+    }
+
+    /// An app that does not answer, or no permission, gives a list without elements that says it is cut. The task ends with
+    /// the reason at its first step, because the watcher needs the same permission.
+    public func read() async throws -> ElementList {
+        var app: FrontApp?
+        do {
+            app = try desktop.frontApp()
+            guard let app else { return ElementList(app: nil, elements: []) }
+            return try await list(app)
+        } catch is AccessError {
+            return ElementList(app: app, elements: [], isCut: true)
+        }
+    }
+
+    private func list(_ app: FrontApp) async throws -> ElementList {
+        let window = try desktop.frontWindow()
+        let end = now() + ListLimits.readTime
+        var looks = looksForList(until: end)
+        var walk = try walk(window, looks)
+        // A browser that was never asked before is still building the tree of the page.
+        while walk.hasEmptyPage, !walk.found.contains(where: \.isInPage), now() < end {
+            try await Task.sleep(for: .milliseconds(20))
+            looks = looksForList(until: end)
+            walk = try self.walk(window, looks)
+        }
+        let kept = ElementWalk.listed(walk.found)
+        memory.notePersonalFields(in: walk.found, app: app.bundleID)
+        let beside = try textsBeside(kept, looks)
+        let elements = kept.map { memory.number($0, beside: beside[$0.node]) }
+        return ElementList(app: app, elements: elements, isCut: walk.isCut || kept.count < walk.found.count)
+    }
+
+    /// What stands beside the controls that have a namesake in the list. Rows and cells are what stands there themselves.
+    private func textsBeside(_ found: [FoundElement<Node>], _ looks: Looks) throws -> [Node: String] {
+        let end = now() + ListLimits.besideTime
+        let namesakes = Dictionary(grouping: found) { [$0.facts.kind.rawValue, $0.facts.name] }.values.filter { $0.count > 1 }
+        var texts: [Node: String] = [:]
+        for element in namesakes.joined() where ![.row, .cell].contains(element.facts.kind) {
+            guard now() < end else { break }
+            do {
+                texts[element.node] = try looks.textBeside(element.node)
+            } catch is AccessError {
+                continue  // the element is known by its name alone then
+            } catch is Looks.Spent {
+                break
+            }
+        }
+        return texts
+    }
+
+    private var label: @Sendable (Node) throws -> Node? {
+        { [desktop] node in try desktop.label(of: node) }
+    }
+
+    /// For one step. Limited by the number of nodes only, so that asking twice gives the same answer.
+    func looksForAim(nodes: Int = AimLimits.nodes, parents: [Node: Node?] = [:]) -> NodeLooks<Node> {
+        NodeLooks(nodes: nodes, parents: parents, label: label)
+    }
+
+    func knownParents() -> (parents: [Node: Node?], at: ContinuousClock.Instant)? {
+        parents.flatMap { $0.at + AimLimits.parentsAge > now() ? $0 : nil }
+    }
+
+    private func looksForList(until end: ContinuousClock.Instant) -> NodeLooks<Node> {
+        NodeLooks(nodes: ListLimits.nodes, until: end, label: label, now: now)
+    }
+
+    private func walk(_ window: Node?, _ looks: NodeLooks<Node>) throws -> ElementWalk<Node> {
+        var onTop: [Node] = []
+        var isCut = false
+        do {
+            onTop = try desktop.openMenus() + [layerAroundFocus(looks)].compactMap { $0 }
+        } catch let error as AccessError where error != .notAllowed {
+            isCut = true  // the window can still be read
+        } catch is NodeLooks<Node>.Spent {
+            isCut = true
+        }
+        var walk = ElementWalk(looks: looks, screens: desktop.screens(), isCut: isCut) { [desktop] page in
+            try desktop.controls(in: page)
+        }
+        try walk.run(onTop: onTop, window: window)
+        return walk
+    }
+
+    /// The popover, menu or sheet that has the focus. Popovers can hang deep in the window, from the button that opened them.
+    /// Nil for a dialog inside a web page: only the walk through the page knows what surrounds it.
+    private func layerAroundFocus(_ looks: NodeLooks<Node>) throws -> Node? {
+        var layer: Node?
+        var next = try desktop.focusedNode()
+        for _ in 0..<40 {
+            guard let node = next else { return layer }
+            let outline = try looks.outline(of: node)
+            if outline.isPage { return nil }
+            if layer == nil, outline.isOnTop { layer = node }
+            if outline.role == "AXWindow" { return layer }
+            next = try node.parent()
+        }
+        return layer
+    }
+}

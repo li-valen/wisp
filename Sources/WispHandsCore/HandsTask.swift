@@ -1,0 +1,146 @@
+import CoreGraphics
+
+/// One request from the first look to the outcome, turn by turn. What was typed and said is gone with it.
+@MainActor
+final class HandsTask {
+    let stop: TaskStop
+    private let parts: HandsParts
+    private let limits: HandsLimits
+    private let mark: StepMark
+    private let clock: TaskClock
+    private let runner: StepRunner
+    private var work: Task<HandsOutcome, Error>?
+
+    init(parts: HandsParts, settings: HandsSettings, limits: HandsLimits, mark: StepMark) {
+        self.parts = parts
+        self.limits = limits
+        self.mark = mark
+        stop = TaskStop(gate: InputGate(poster: parts.poster))
+        clock = TaskClock(limit: limits.time, stop: stop)
+        runner = StepRunner(parts: parts, settings: settings, stop: stop, clock: clock)
+    }
+
+    var isActing: Bool { runner.isActing }
+
+    /// `list` is one that was read ahead of time.
+    func begin(
+        _ request: String, pictures: [HandsPicture], list: Task<ElementList, Error>?, after earlier: HandsTask?
+    ) -> Task<HandsOutcome, Error> {
+        let work = Task {
+            // Both use the same watcher and listeners, so the earlier task has to be done with them.
+            await earlier?.isOver()
+            return try await run(request, pictures: pictures, list: list)
+        }
+        self.work = work
+        stop.cancels(work)
+        return work
+    }
+
+    /// Returns once nothing of it is left running.
+    func isOver() async {
+        _ = await work?.result
+    }
+
+    private func run(
+        _ request: String, pictures: [HandsPicture], list: Task<ElementList, Error>?
+    ) async throws -> HandsOutcome {
+        clock.start()
+        let result: Result<HandsOutcome, Error>
+        do {
+            result = .success(try await takeTurns(request, on: try await firstLook(pictures, list)))
+        } catch {
+            result = .failure(error)
+        }
+        let reason = stop.gate.stopReason
+        await end()
+        if let error = stop.releaseError { throw error }
+        switch result {
+        case let .success(outcome): return outcome
+        case .failure where clock.isOver: return .gaveUp(.time)
+        case let .failure(error):
+            // After a stop, every error is only a sign of it.
+            guard let reason else { throw error }
+            return .stopped(reason)
+        }
+    }
+
+    private func end() async {
+        clock.pause()
+        stop.shut(.app)
+        await runner.end()
+    }
+
+    // MARK: - Turns
+
+    private func takeTurns(_ request: String, on first: ScreenLook) async throws -> HandsOutcome {
+        var look = first
+        var results: [StepResult] = []
+        var earlier: [TurnRecord] = []
+        var failedInARow = 0
+        for number in 1...max(limits.turns, 1) {
+            try stop.gate.check()
+            let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier)
+            let player = ReplyPlayer(
+                brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark
+            )
+            runner.begin(on: look)
+            if let outcome = try await player.play(turn) { return outcome }
+
+            failedInARow = player.hasFailed ? failedInARow + 1 : 0
+            if failedInARow >= limits.failedTurnsInARow { return .gaveUp(.failures) }
+            if number >= limits.turns { break }
+            results = player.results
+            earlier += [HandsPrompt.record(of: turn, reply: player.text)]
+            try await runner.settle(.endOfTurn)
+            look = try await lookAgain(on: look.screens)
+        }
+        return .gaveUp(.turns)
+    }
+
+    // MARK: - Looking
+
+    private func firstLook(_ pictures: [HandsPicture], _ list: Task<ElementList, Error>?) async throws -> ScreenLook {
+        let screens = pictures.map(\.screen)
+        if let list { return ScreenLook(pictures: pictures, screens: screens, list: try await list.value) }
+        await parts.listing.begin()
+        return ScreenLook(pictures: pictures, screens: screens, list: try await parts.listing.read())
+    }
+
+    /// Takes only the pictures of the screens in use: each one costs time and tokens. The first one is taken together with the
+    /// list, before that can say where the front window is, because the guess is mostly right.
+    private func lookAgain(on screens: [ScreenFrame]) async throws -> ScreenLook {
+        try stop.gate.check()
+        let (listing, camera) = (parts.listing, parts.pictures)
+        let acted = screens.number(at: runner.lastPlace)
+        let guess = acted ?? screens.number(at: runner.view?.frame?.middle) ?? screens.first?.number
+        async let reading = listing.read()
+        async let taking = camera.pictures(of: guess)
+        let (list, guessed) = try await (reading, taking)
+
+        var pictures = guessed
+        let inFront = screens.number(at: list.app?.frame?.middle ?? list.elements.first?.frame.middle)
+        // An app that says nothing could be on any of them.
+        let wanted = inFront.map { [acted, $0].compactMap { $0 } } ?? screens.map(\.number)
+        for number in Set(wanted).subtracting([guess].compactMap { $0 }).sorted() {
+            pictures += try await camera.pictures(of: number)
+        }
+        // A guess that was wrong only costs tokens.
+        let needed = pictures.filter { wanted.isEmpty || wanted.contains($0.screen.number) }
+        return ScreenLook(pictures: needed, screens: screens.updated(from: pictures), list: list)
+    }
+}
+
+private extension CGRect {
+    var middle: CGPoint { CGPoint(x: midX, y: midY) }
+}
+
+private extension [ScreenFrame] {
+    func number(at place: CGPoint?) -> Int? {
+        place.flatMap { place in first { $0.frame.contains(place) }?.number }
+    }
+
+    /// Claude's pixels are those of the newest picture, whose size may have changed with the display settings.
+    func updated(from pictures: [HandsPicture]) -> [ScreenFrame] {
+        map { screen in pictures.first { $0.screen.number == screen.number }?.screen ?? screen }
+    }
+}
