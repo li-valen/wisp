@@ -45,7 +45,8 @@ extension AppState {
         // Talks, draws and acts while the answer arrives, see AppState+Hands.swift.
         let end = try await hands.run(
             prompt(for: question, board: board, marked: marked, check: check, on: screens), on: screens,
-            asksBeforeRisky: asksBeforeRisky, canAct: !isForMore && mayAct(on: question, check: check, latex: latex), looksAhead: isHeadStartOn
+            asksBeforeRisky: asksBeforeRisky, canAct: !isForMore && mayAct(on: question, check: check, latex: latex), looksAhead: isHeadStartOn,
+            remembersTurns: connection.kind == .plan
         )
         try Task.checkCancellation()
         if case let .stopped(reason) = end, reason != .declined { return stopped(by: reason) }

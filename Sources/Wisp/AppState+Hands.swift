@@ -113,7 +113,13 @@ extension AppState {
         drawings.arrive()
         trail.fade()
         onAct?()
-        hands.expectPicture()
+        hands.expectPicture(watching: { [weak self] in self?.watchesTasks ?? false })
+    }
+
+    /// Whatever has ended a task, the screens are not watched for a moment longer.
+    func actingChanged() {
+        drawings.isActing = isActing
+        if !isActing { hands.stopWatching() }
     }
 
     /// Flies the companion to the place of a step. A step waits for it only if it really has to fly.

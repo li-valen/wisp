@@ -9,9 +9,11 @@ extension AppState {
     /// Drawing can be switched off between two questions, and Claude is only asked for what will be shown.
     var isDrawing: Bool { Switch.drawings.isOn(in: defaults) }
     var asksBeforeRisky: Bool { Switch.askBeforeRisky.isOn(in: defaults) }
+    /// Whether a task may use the live view, for which macOS shows its sign. Asked again whenever a setting changes.
+    var watchesTasks: Bool { Switch.watchTasks.isOn(in: defaults) }
     /// The same for every question, and only different after a switch in the panel: the `claude` process that is started ahead of time has it.
     var system: String {
-        VoicePrompt.system(isDrawing: isDrawing) + "\n\n" + HandsPrompt.instructions(asksBeforeRisky: asksBeforeRisky)
+        VoicePrompt.system(isDrawing: isDrawing) + "\n\n" + HandsPrompt.instructions(asksBeforeRisky: asksBeforeRisky) + TaskWatch.instructions
     }
 
     func setupProblem(for purpose: Problem.Purpose) -> Problem? {

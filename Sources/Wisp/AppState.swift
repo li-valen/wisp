@@ -19,7 +19,7 @@ final class AppState: ObservableObject {
     @Published var hasMemory = false
     /// Whether the answer under way has begun to use the Mac. Then Wisp's own windows stand back.
     @Published var isActing = false {
-        didSet { if isActing != oldValue { drawings.isActing = isActing } }
+        didSet { if isActing != oldValue { actingChanged() } }
     }
     @Published var model: ClaudeModel {
         didSet { defaults.set(model.rawValue, forKey: Self.modelDefaultsKey) }

@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import LiveWatchCore
 import ScreenCaptureKit
 import UniformTypeIdentifiers
 import WispCore
@@ -56,8 +57,11 @@ struct Camera {
     let find: () async throws -> [Shot]
     var displayFrames: () -> [CGRect] = { NSScreen.screens.map(\.frame) }
     var pointer: () -> CGPoint = { NSEvent.mouseLocation }
+    /// Watches the screens while a task is carried out. The pictures of a question never come from it. A stand-in has none, so that no test
+    /// captures anything.
+    var feed: (() -> any LiveFeed)?
 
-    static let screens = Camera(find: ScreenCapture.shots)
+    static let screens = Camera(find: ScreenCapture.shots, feed: liveScreen)
 
     /// Captures every display now, the one under the pointer first. `earlier` is a search that was started ahead of time. It
     /// saves the wait, but only counts if the displays are still where they were.

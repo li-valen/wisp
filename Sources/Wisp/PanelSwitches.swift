@@ -31,7 +31,15 @@ private struct SwitchRow: View {
 extension Switch {
     /// What the title leaves open, shown when the pointer rests on the line.
     func tip(in defaults: UserDefaults) -> String? {
-        guard self == .headStart else { return nil }
+        switch self {
+        case .watchTasks:
+            "While Wisp does something for you, it follows what happens on the screen. macOS shows that the screen is shared until the task is over."
+        case .headStart: Self.headStartTip(in: defaults)
+        case .sounds, .drawings, .boards, .hintsFirst, .askBeforeRisky: nil
+        }
+    }
+
+    private static func headStartTip(in defaults: UserDefaults) -> String {
         let what = "While you hold the keys, Wisp looks at your screens and asks Claude as soon as you pause. You see and hear nothing of it until you let go."
         // Counters that cannot be read start again at zero with the next question.
         guard let record = try? GuessRecord.saved(in: defaults), record.sent > 0 else { return what }

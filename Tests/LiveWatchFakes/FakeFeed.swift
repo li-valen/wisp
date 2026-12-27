@@ -17,6 +17,7 @@ public final class FakeFeed: LiveFeed, @unchecked Sendable {
     private var frames: [CGDirectDisplayID: LiveFrame] = [:]
     private var readers: [Reader] = []
     private var holds: Set<FeedHold> = []
+    private var takenHolds = 0
     private var lastNumber = 0
     private var failure: LiveFeedError?
     /// How often a frame still fails. Nil until told otherwise.
@@ -73,6 +74,8 @@ public final class FakeFeed: LiveFeed, @unchecked Sendable {
     public var lastSerial: Int? { lock.withLock { frames.values.map(\.serial).max() } }
 
     public var holdCount: Int { lock.withLock { holds.count } }
+    /// How often somebody has asked for it to be turned on, also in vain. macOS would have shown its sign each time.
+    public var timesWanted: Int { lock.withLock { takenHolds } }
 
     // MARK: - LiveFeed
 
@@ -117,6 +120,7 @@ public final class FakeFeed: LiveFeed, @unchecked Sendable {
 
     public func hold() async throws -> FeedHold {
         try lock.withLock {
+            takenHolds += 1
             if let failure, failuresLeft == nil { throw failure }
             lastNumber += 1
             let hold = FeedHold(number: lastNumber)

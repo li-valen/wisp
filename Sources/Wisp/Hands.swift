@@ -1,4 +1,5 @@
 import AppKit
+import LiveWatchCore
 import WispCore
 import WispHands
 import WispHandsCore
@@ -9,12 +10,15 @@ import WispHandsCore
 final class Hands {
     private let makeTools: @MainActor () throws -> HandsTools
     private let link: HandsLink
+    /// Watches the screens while a task acts. Nil if there is nothing to watch them with, as in most tests.
+    private var watch: TaskWatch?
+    private let makeFeed: (() -> any LiveFeed)?
     /// Made at launch, because the keyboard layout is read then. If macOS refuses that, questions are answered all the same, and the
     /// first step says why it cannot be done.
-    private lazy var loop = HandsLoop(brain: link, pictures: link.camera, stage: link, tools: tools(), settings: HandsSettings())
+    private lazy var loop = makeLoop()
 
     init(_ makeTools: @escaping @MainActor () throws -> HandsTools, camera: Camera) {
-        self.makeTools = makeTools
+        (self.makeTools, makeFeed) = (makeTools, camera.feed)
         link = HandsLink(camera: TaskCamera(camera: camera))
     }
 
@@ -22,8 +26,20 @@ final class Hands {
         do { return try makeTools() } catch { return .refusing(error) }
     }
 
+    private func makeLoop() -> HandsLoop {
+        let (tools, camera) = (tools(), link.camera)
+        guard let makeFeed else { return HandsLoop(brain: link, pictures: camera, stage: link, tools: tools, settings: HandsSettings()) }
+        let watch = TaskWatch(feed: makeFeed(), tools: tools, camera: camera)
+        watch.onEnd = { [weak self] in self?.loop.stop(.app) }
+        self.watch = watch
+        // All three or none. With `link` itself nobody would know which pictures Claude has.
+        let parts = watch.eyes.parts
+        return HandsLoop(brain: parts.brain(link), pictures: watch.eyes, stage: link, tools: parts.tools, settings: HandsSettings())
+    }
+
     func connect(to state: AppState) {
         link.state = state
+        state.drawings.parts = { [weak self] in self?.watch?.eyes.parts.origins ?? [:] }
         loop.openConnection = { [weak state] in state?.openConnection() }
     }
 
@@ -56,16 +72,28 @@ final class Hands {
     /// - Parameters:
     ///   - canAct: Whether steps count. Without it the answer only talks and draws.
     ///   - looksAhead: Whether the next look of a task is taken while the screen still settles after the last step.
+    ///   - remembersTurns: Whether the connection still has the pictures of the turns before.
     func run(
-        _ request: String, on screens: [CapturedScreen], asksBeforeRisky: Bool, canAct: Bool, looksAhead: Bool = false
+        _ request: String, on screens: [CapturedScreen], asksBeforeRisky: Bool, canAct: Bool, looksAhead: Bool = false,
+        remembersTurns: Bool = false
     ) async throws -> HandsOutcome {
         loop.settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
         loop.settings.looksAhead = looksAhead
+        let answer = watch?.begin(remembersTurns: remembersTurns)
+        // However it ends. What was known of the screens goes with it, and nothing is watched while the voice still talks.
+        defer { answer.map { watch?.eyes.end($0) } }
         return try await loop.run(request, pictures: link.camera.begin(with: screens), canAct: canAct)
     }
 
-    /// Call it when something begins to change on the screens: there may be a next picture, and Claude is still writing.
-    func expectPicture() { link.camera.getReady() }
+    /// Call it before the first step of an answer: something begins to change on the screens, and there may be a next picture. From here on
+    /// the screens are watched as long as that is wanted. Nothing waits for it.
+    func expectPicture(watching isWanted: @escaping @MainActor () -> Bool = { false }) {
+        link.camera.getReady()
+        watch?.start(asLongAs: isWanted)
+    }
+
+    /// The task is over, although it may still have to let go of a key.
+    func stopWatching() { watch?.stop() }
 
     /// The screens that a turn is about, with the pictures that came with it.
     func screens(of look: ScreenLook) -> [CapturedScreen] { link.camera.screens(with: look.pictures) }
@@ -95,8 +123,9 @@ final class HandsLink: HandsBrain, HandsStage {
 
 // MARK: - Pictures
 
-/// Takes the pictures between two turns. A screen keeps the number that it had in the first one, wherever the pointer goes: Claude's
-/// pixels and the list of controls count on it. Single pictures, as for every question, so macOS shows no sign of sharing.
+/// Takes the pictures between two turns, unless a live view does it: see `TaskWatch`. A screen keeps the number that it had in the first
+/// one, wherever the pointer goes: Claude's pixels and the list of controls count on it. Single pictures, as for every question, so macOS
+/// shows no sign of sharing.
 @MainActor
 final class TaskCamera: PictureTaking {
     /// Where each screen is, and how large its newest picture was, by number. Never a picture itself: this outlives the answer.
