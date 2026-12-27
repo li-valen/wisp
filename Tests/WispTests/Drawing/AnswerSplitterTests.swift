@@ -1,0 +1,128 @@
+import WispCanvas
+import WispCore
+import XCTest
+@testable import Wisp
+
+/// Nothing of a draw line may be spoken, wherever Claude puts it and however the stream is cut.
+final class AnswerSplitterTests: XCTestCase {
+    private func split(_ answer: String, every length: Int) -> (words: String, commands: [DrawCommand]) {
+        var pieces: [String] = []
+        var rest = answer[...]
+        while !rest.isEmpty {
+            pieces += [String(rest.prefix(length))]
+            rest = rest.dropFirst(length)
+        }
+        return split(pieces)
+    }
+
+    private func split(_ pieces: [String]) -> (words: String, commands: [DrawCommand]) {
+        var splitter = AnswerSplitter()
+        let all = pieces.flatMap { splitter.feed($0) } + splitter.finish()
+        return all.reduce(into: ("", [])) { result, piece in
+            switch piece {
+            case let .speech(text): result.0 += text
+            case let .draw(command): result.1 += [command]
+            }
+        }
+    }
+
+    /// The same result for every way to cut the answer.
+    private func check(
+        _ answer: String, words: String, _ commands: [DrawCommand], file: StaticString = #filePath, line: UInt = #line
+    ) {
+        for length in [1, 2, 3, 5, 8, 13, 1000] {
+            let result = split(answer, every: length)
+            XCTAssertEqual(result.words, words, "pieces of \(length)", file: file, line: line)
+            XCTAssertEqual(result.commands, commands, "pieces of \(length)", file: file, line: line)
+        }
+    }
+
+    private let share = DrawCommand.point(at: CGPoint(x: 1312, y: 64), label: "Share")
+
+    func testWordsAndDrawLinesComeApart() {
+        check("@point 1312 64 \"Share\"\nIt is up here.\n@clear\nClick it.", words: "It is up here.\nClick it.", [share, .clear])
+    }
+
+    func testADrawLineBehindWordsIsStillOne() {
+        check("It is up here. @point 1312 64 \"Share\"\nClick it.", words: "It is up here. \nClick it.", [share])
+        check("- @point 1312 64 \"Share\"\nClick it.", words: "- \nClick it.", [share])
+    }
+
+    func testSeveralDrawLinesOnOneLine() {
+        check(
+            "@col \"Memory\" @item \"Very fast\" @item \"Gone\"\nIt is fast.", words: "It is fast.",
+            [.col(title: "Memory"), .item(text: "Very fast"), .item(text: "Gone")]
+        )
+    }
+
+    func testALabelMayHoldAnythingEvenACommand() {
+        check("@node a \"Say \\\"@box\\\" @step 1\"\nDone.", words: "Done.", [.node(id: "a", text: "Say \"@box\" @step 1")])
+    }
+
+    func testAddressesAndOtherWordsAreSpoken() {
+        for words in ["Write to ana@box.com today.", "Meet @ noon.", "Thank @anna for it.", "A lone @", "Ask her @p."] {
+            check(words, words: words.replacingOccurrences(of: "A lone @", with: "A lone "), [])
+        }
+    }
+
+    func testABrokenOrCutOffDrawLineIsNeverSpoken() {
+        check("Look. @point 1312 \"Share\nClick it.", words: "Look. \nClick it.", [])
+        check("Look. @highlight", words: "Look. @highlight", [])  // not a command, so a word
+        for cut in ["@", "@poi", "@point", "@point 13", "@point 1312 64 \"Sha"] {
+            let (words, commands) = split("Look here. " + cut, every: 1)
+            XCTAssertEqual(words.trimmingCharacters(in: .whitespacesAndNewlines), "Look here.", cut)
+            XCTAssertEqual(commands, [], cut)
+        }
+    }
+
+    func testRandomCutsNeverChangeTheResult() {
+        let answer = "@board flow \"Caf\u{E9}, \u{1F525}\"\n@node a \"One\" start\nFirst, one. @node b \"Two\"\r\n@edge a b \"yes\"\nThen \u{1F468}\u{200D}\u{1F469} two."
+        let whole = split([answer])
+        XCTAssertEqual(whole.commands.count, 4)
+        for _ in 0..<500 {
+            var pieces: [String] = []
+            var rest = answer.unicodeScalars[...]
+            while !rest.isEmpty {
+                let length = Int.random(in: 1...9)
+                pieces += [String(String.UnicodeScalarView(rest.prefix(length)))]
+                rest = rest.dropFirst(length)
+            }
+            let result = split(pieces)
+            XCTAssertEqual(Array(result.words.unicodeScalars), Array(whole.words.unicodeScalars))
+            XCTAssertEqual(result.commands, whole.commands)
+        }
+    }
+
+    // MARK: The prompt
+
+    func testEveryExampleInThePromptIsDrawn() throws {
+        let prompt = VoicePrompt.system(isDrawing: true)
+        let examples = try XCTUnwrap(prompt.components(separatedBy: "\nExamples\n").last)
+        let lines = examples.split(separator: "\n").filter { $0.hasPrefix("@") }
+        XCTAssertGreaterThan(lines.count, 6)
+        for line in lines { XCTAssertEqual(split([String(line)]).commands.count, 1, String(line)) }
+        XCTAssertFalse(split([examples]).words.contains("@"))
+    }
+
+    /// The engine can learn new commands. They have to be known here, or one behind a sentence would be read out.
+    func testEveryCommandOfTheEngineIsKnownAndTaught() {
+        let taught = CanvasPrompt.instructions.matches(of: #/@([a-z]+)/#).map { String($0.1) }
+        XCTAssertGreaterThan(taught.count, 15)
+        let prompt = VoicePrompt.system(isDrawing: true)
+        for command in Set(taught) {
+            XCTAssertTrue(AnswerSplitter.commands.contains(command), command)
+            XCTAssertTrue(prompt.contains("@\(command)"), command)
+        }
+    }
+
+    func testWithDrawingOffClaudeIsOnlyToldHowToPoint() {
+        let prompt = VoicePrompt.system(isDrawing: false)
+        XCTAssertTrue(prompt.contains("@point x y"))
+        for command in AnswerSplitter.commands where command != "point" { XCTAssertFalse(prompt.contains("@\(command)"), command) }
+        XCTAssertTrue(prompt.hasPrefix(WispPrompt.system))
+    }
+
+    func testThePromptStaysShort() {
+        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1100)
+    }
+}

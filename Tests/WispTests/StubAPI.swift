@@ -1,4 +1,5 @@
 import Foundation
+import os
 import XCTest
 
 /// Answers API requests inside the test process, so nothing touches the network.
@@ -9,12 +10,19 @@ final class StubAPI: URLProtocol {
     /// Where requests that only open the connection are sent on to.
     nonisolated(unsafe) static var redirect: URL?
 
+    /// The answer to every question, in the pieces it is streamed in, and the seconds before each piece.
+    nonisolated(unsafe) static var answer = standard
+    nonisolated(unsafe) static var pace: TimeInterval = 0
+    private static let standard = ["From the API."]
+    private let isStopped = OSAllocatedUnfairLock(initialState: false)
+
     static var requests: [URLRequest] { lock.withLock { seen } }
     static var questions: [URLRequest] { requests.filter { $0.httpMethod == "POST" } }
 
     static func reset() {
         lock.withLock { seen = [] }
         redirect = nil
+        (answer, pace) = (standard, 0)
     }
 
     static func session() -> URLSession {
@@ -29,15 +37,28 @@ final class StubAPI: URLProtocol {
     override func startLoading() {
         Self.lock.withLock { Self.seen.append(request) }
         if request.httpMethod == "HEAD", let target = Self.redirect { return redirect(to: target) }
-        let events = [
-            #"data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"From the API."}}"#,
-            #"data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#,
-        ]
         guard let url = request.url,
               let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
         else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data((events.joined(separator: "\n\n") + "\n\n").utf8))
+        let end = #"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#
+        let (events, pace) = (Self.answer.map(Self.event) + [end], Self.pace)
+        guard pace > 0 else { return send(events, pace: 0) }
+        Thread.detachNewThread { self.send(events, pace: pace) }
+    }
+
+    private static func event(for text: String) -> String {
+        let event: [String: Any] = ["type": "content_block_delta", "delta": ["type": "text_delta", "text": text]]
+        guard let data = try? JSONSerialization.data(withJSONObject: event) else { fatalError("Not JSON: \(text)") }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private func send(_ events: [String], pace: TimeInterval) {
+        for event in events {
+            if pace > 0 { Thread.sleep(forTimeInterval: pace) }
+            guard !isStopped.withLock({ $0 }) else { return }
+            client?.urlProtocol(self, didLoad: Data("data: \(event)\n\n".utf8))
+        }
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -50,5 +71,5 @@ final class StubAPI: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    override func stopLoading() {}
+    override func stopLoading() { isStopped.withLock { $0 = true } }
 }
