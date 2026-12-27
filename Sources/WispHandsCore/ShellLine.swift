@@ -2,6 +2,8 @@
 /// -delete`, `rsync --delete`, emptying a file with `>`, and what `git` throws away. It reads words, not shell grammar, so when in doubt it
 /// says yes.
 enum ShellLine {
+    /// Between two commands in one line.
+    static let separator = ";"
     private static let separators = Set(";|&(){}`\n\r")
     private static let quoting = Set("\"'\\")
     /// Commands with an `rm` of their own, which can be undone or only prints something.

@@ -1,7 +1,8 @@
 /// What `RiskJudge` has to know of the steps before, for one task. What was typed is never logged.
 struct StepMemory {
-    /// What this task typed since the last Return.
-    private(set) var typed = ""
+    /// What this task typed since the last Return, and where the last of it went.
+    private var typed = ""
+    private var typedInto: ActionContext?
     /// Whether the line of a terminal may hold more than that: an earlier command, a paste, or what Tab has added.
     private var mayHoldMore = false
     /// Whether the step has typed a personal detail. The app may need a moment to show it.
@@ -31,8 +32,15 @@ struct StepMemory {
         return next
     }
 
+    /// What stands in front of whatever is typed or pressed there now. What went into another app or field counts as a line of its own, or the
+    /// end of a note would hide the "rm" behind it.
+    func typed(before context: ActionContext) -> String {
+        guard !typed.isEmpty, let typedInto, !typedInto.isSameField(as: context) else { return typed }
+        return typed + ShellLine.separator
+    }
+
     mutating func willDo(_ command: HandCommand, in context: ActionContext) {
-        typed += command.typedText
+        if !command.typedText.isEmpty { (typed, typedInto) = (typed(before: context) + command.typedText, context) }
         if command.typesWords, !RiskJudge.isSearch(context) { typedIn.insert(context.app?.bundleID ?? "") }
     }
 

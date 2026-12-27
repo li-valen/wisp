@@ -64,6 +64,12 @@ public struct ActionContext: Equatable, Sendable {
     func hasSameFocus(as other: ActionContext) -> Bool { focus.flatMap { focus in other.focus.map { $0 == focus } } ?? true }
     func showsSame(as other: ActionContext) -> Bool { app.flatMap { app in other.app.map(app.showsSame) } ?? true }
 
+    /// Whether a text goes to where the other one went. Not every app names what has the focus.
+    func isSameField(as other: ActionContext) -> Bool {
+        guard app.flatMap({ app in other.app.map(app.isSame) }) ?? true else { return false }
+        return focus.flatMap { focus in other.focus.map { $0 == focus } } ?? (kind == other.kind && name == other.name)
+    }
+
     /// Whether nothing around has changed. The title of the window may, and does when mail comes.
     func isSamePlace(as other: ActionContext) -> Bool {
         let isSameApp = app.map { app in other.app.map(app.isSame) ?? false } ?? (other.app == nil)

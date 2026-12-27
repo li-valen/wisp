@@ -275,7 +275,7 @@ final class StepRunner {
     // MARK: - Asking
 
     private func risk(of step: HandStep, in context: ActionContext) -> Risk? {
-        RiskJudge.risk(of: step, in: context, typed: memory.typed)
+        RiskJudge.risk(of: step, in: context, typed: memory.typed(before: context))
     }
 
     /// Wisp cannot tell what it would do, so Claude has to say it, who sees the thing. That costs a look, and asks the person nothing.

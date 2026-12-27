@@ -183,6 +183,30 @@ final class RiskReadingTests: XCTestCase {
         XCTAssertEqual(completed.questions, [.delete], "only the terminal knows what Tab has added")
     }
 
+    /// A note that ends without a Return does not stand in front of the command: "donerm" is no "rm".
+    func testWhatWasTypedElsewhereDoesNotHideACommand() async throws {
+        let window = tree.window()
+        let note = tree.add("AXTextArea", "Note", at: place(20), in: window)
+        let line = tree.add("AXTextArea", at: place(60, width: 700), in: window) { $0.value = "a@mac ~ % " }
+        let notes = FrontApp(name: "Notes", bundleID: "com.apple.Notes"), shell = shell
+        let editor = FrontApp(name: "Code", bundleID: "com.microsoft.VSCode")
+        // Another app, and another field of the same one.
+        for (first, second) in [(notes, shell), (editor, editor)] {
+            tree.change(line) { $0.title = second == editor ? "Terminal 1, zsh" : "" }
+            for command in ["@do type \"rm -rf build\\n\"\n", "@do type \"rm -rf build\"\n@do key return\n", "@do type \"rm -rf \"\n@do type \"build\\n\"\n"] {
+                let kit = LoopKit()
+                let desk = Desk(app: first, window: window, focus: note)
+                let hands = ScriptedHands(log: kit.log) { command, _, _ in
+                    if case .key(KeyChord(.character("t"), .command), _) = command { desk.change(app: second, focus: line) }
+                }
+                let steps = "@do type \"cleanup done\"\n@do key cmd+t\n\(command)@do done \"Yes.\"\n"
+                let outcome = try await kit.loop(ScriptedBrain([steps]), listing: ElementReader(desktop: desk), hands: hands).run()
+                XCTAssertEqual(outcome, .done("Yes."))
+                XCTAssertEqual(kit.stage.questions.map(\.risk), [.delete], "\(second.name): \(command)")
+            }
+        }
+    }
+
     func testALineThatCannotBeReadIsNotEntered() async throws {
         let hidden = try await run("@do key up\n@do key return\n", in: terminal(nil))
         XCTAssertEqual(hidden.statuses, [.ok, .failed(.unknownLine)])
