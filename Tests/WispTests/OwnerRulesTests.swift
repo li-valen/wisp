@@ -111,7 +111,9 @@ final class OwnerRulesTests: XCTestCase {
     }
 
     func testABoardKeepsItsSizeWhileItFillsAndWhenItIsDone() throws {
-        for stream in Self.boards {
+        let events = (1 ... 6).map { "@node n\($0) \"19\($0)0: Something happened there\"" }.joined(separator: "\n")
+        let dots = (1 ... 5).map { "@dot \"Car \($0)\" \($0 * 300) \($0 * $0)" }.joined(separator: "\n")
+        for stream in Self.boards + ["@board timeline \"Events\"\n" + events, "@board chart \"Dots\"\n@axis \"Weight\" \"Price\"\n" + dots] {
             let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) })
             _ = drawings.begin(question: "How?", on: TwoDisplays.pictures(), isDrawing: true)
             var frames: [CGRect] = []
@@ -122,7 +124,6 @@ final class OwnerRulesTests: XCTestCase {
             _ = drawings.finish()
             frames += drawings.boards.map(\.frame)
             XCTAssertGreaterThan(frames.count, 2)
-            print("DBG", stream.prefix(16), frames.map { "\($0.size)" }, drawings.boards.map { ($0.paper, $0.laidOut.size) })
             XCTAssertEqual(Set(frames.map { "\($0)" }).count, 1, stream)
         }
     }

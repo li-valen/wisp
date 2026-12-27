@@ -22,8 +22,7 @@ struct BoardsSection: View {
                 Button("Boards") { shelf.onShow?("") }.buttonStyle(PillStyle(seed: "Boards"))
             }
             Toggle(isOn: $isKeeping) { Text(Switch.boards.title).frame(maxWidth: .infinity, alignment: .leading) }
-                .toggleStyle(.switch)
-                .controlSize(.mini)
+                .toggleStyle(InkSwitchStyle())
             HStack(alignment: .firstTextBaseline) {
                 Text("Pictures are saved in \(place)").panelCaption()
                 Spacer()

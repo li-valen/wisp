@@ -38,11 +38,15 @@ final class Drawings: ObservableObject {
     var hasPointed: Bool { answer.hasPointed }
     var hasDrawn: Bool { answer.hasDrawn }
 
-    private enum Layout {
+    enum Layout {
         /// How long marks stay after the voice is done.
         static let linger: Duration = .seconds(20)
+        static let largestBoard = CGSize(width: 900, height: 560)
+        static let narrowestBoard: CGFloat = 560
         /// More would leave no room for the work. The oldest one goes first.
         static let mostBoards = 3
+        /// The part of a screen's width that a board starts out with. The rest shows what the user was looking at.
+        static let share: CGFloat = 0.45
         /// What the user asks about is around the pointer.
         static let pointerArea = CGSize(width: 140, height: 100)
         static let pointArea = CGSize(width: 90, height: 90)
@@ -283,6 +287,18 @@ extension Drawings {
         answer.changed = []
     }
 
+    /// Enough for a usual board of its kind, so that the sheet keeps its size while the board fills.
+    nonisolated static func openingHeight(of board: LiveBoard) -> CGFloat {
+        guard !board.hasMath else { return 360 }
+        switch board.ink.kind {
+        case .flow: return 360
+        case .timeline: return 400
+        case .tree, .compare: return 420
+        case .chart: return 440
+        case .cycle: return Layout.largestBoard.height  // even three things in a ring are this high
+        }
+    }
+
     private static func thinned(_ boards: [OpenBoard]) -> [OpenBoard] {
         let excess = boards.filter { !$0.isPinned }.dropLast(Layout.mostBoards).map(\.id)
         return boards.filter { !excess.contains($0.id) }
@@ -325,7 +341,7 @@ extension Drawings {
         guard let board = boards.first(where: { $0.id == id }) else { return }
         let pinned = board.pinned(!board.isPinned)
         replace(pinned)
-        keep(pinned)
+        if answer.changed.contains(where: { $0.id == id }) { keep(pinned) } else { onKeep?([pinned]) }
     }
 
     func close(_ id: OpenBoard.ID) {

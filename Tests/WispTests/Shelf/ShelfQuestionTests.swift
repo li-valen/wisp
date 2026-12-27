@@ -54,6 +54,7 @@ final class ShelfQuestionTests: ShelfTestCase {
         drawings.togglePin(drawings.boards[0].id)
         drawings.withdraw()
         XCTAssertEqual(kept, [])
+        XCTAssertEqual(drawings.boards, [])
         _ = drawings.begin(question: "How?", on: TwoDisplays.pictures(), isDrawing: true)
         _ = drawings.words(in: "@board flow \"Good\"\n@node a \"One\"\n@board flow \"Better\"\n@node a \"One\"\n")
         drawings.close(drawings.boards[0].id)
@@ -64,6 +65,10 @@ final class ShelfQuestionTests: ShelfTestCase {
         drawings.togglePin(drawings.boards[0].id)
         XCTAssertEqual(kept.count, 2)
         XCTAssertTrue(kept[1][0].isPinned)
+        _ = drawings.begin(question: "Next", on: TwoDisplays.pictures(), isDrawing: true)
+        drawings.togglePin(drawings.boards[0].id)
+        XCTAssertEqual(kept.count, 3, "This answer did not draw on it, so there is nothing to wait for")
+        drawings.withdraw()
     }
 
     func testWithTheSwitchOffNoFileIsWritten() async throws {
