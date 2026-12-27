@@ -121,7 +121,11 @@ struct HoldStep {
         guard !hold.isReleased else { return self }
         let isOld = hold.guess.map { now - $0.sentAt > HeadStartSettings.guessLife } ?? false
         let isLookFresh = hold.isLookFresh(for: mark, at: now)
-        let released = (isOld ? settling(.screenChanged) : givingUp(mark)).changing { $0.isReleased = true }
+        let released = (isOld ? settling(.screenChanged) : givingUp(mark)).changing { hold in
+            hold.isReleased = true
+            // Nobody talks to Wisp any more. The last word may still be on its way.
+            if hold.voice == .talking { hold.voice = .quiet(since: now) }
+        }
         let isConnectionOld = now - hold.startedAt > HeadStartSettings.connectionLife
         let ready = (isConnectionOld ? released.doing(.openConnection) : released).opening()
         return (isLookFresh ? ready : ready.looking(mark)).guessing(mark, mayLook: false)

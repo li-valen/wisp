@@ -179,6 +179,7 @@ final class ScreenChangeTests: HeadStartTestCase {
         await run(last + 100)
         headStart.released()
         work.keyPresses += 5
-        assertEarly(try await finish(at: last + 200, with: question), words: question)
+        await run(last + 400)
+        assertEarly(try await settle(on: question), words: question)
     }
 }

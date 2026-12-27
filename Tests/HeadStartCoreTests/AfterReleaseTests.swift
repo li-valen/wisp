@@ -25,11 +25,27 @@ final class AfterReleaseTests: HeadStartTestCase {
         await run(1300)
         headStart.released()
         await run(1340)
-        headStart.heard("delete the draft in Mail no wait keep it")
+        headStart.heard("delete the draft in Mail no wait keep it", afterRelease: true)
         await run(1700)
         XCTAssertEqual(work.asked, ["delete the draft in Mail no wait keep it"], "nothing without the last words")
         let settled = try await settle(on: "Delete the draft in Mail. No, wait, keep it.")
         assertEarly(settled, words: "delete the draft in Mail no wait keep it")
+    }
+
+    /// Whoever lets go while talking has not been heard to stop.
+    func testTheReleaseEndsTheVoice() async throws {
+        start()
+        headStart.pressed()
+        headStart.voice(isTalking: true)
+        let last = await say("what is the capital of", from: 300)
+        await run(last + 100)
+        headStart.released()
+        await run(last + 300)
+        headStart.heard(question, afterRelease: true)
+        await run(last + 1000)
+        XCTAssertEqual(work.asked, [question])
+        XCTAssertEqual(asked(question), .milliseconds(last + 550))
+        assertEarly(try await settle(on: question), words: question)
     }
 
     func testAWrongOneCostsNoTime() async throws {
@@ -50,7 +66,8 @@ final class AfterReleaseTests: HeadStartTestCase {
         await run(last + 100)
         headStart.released()
         work.screen = work.screen.with(pointer: CGPoint(x: 500, y: 500), inputs: 3)
-        let settled = try await finish(at: last + 150, with: question)
+        await run(last + 400)
+        let settled = try await settle(on: question)
         assertEarly(settled, words: question)
         XCTAssertEqual(work.asked.count, 1)
     }
@@ -62,7 +79,7 @@ final class AfterReleaseTests: HeadStartTestCase {
         await run(last + 100)
         headStart.released()
         await run(last + 300)
-        headStart.drop()
+        headStart.stopAnswer()
         await run(last + 301)
         XCTAssertNotNil(work.moment(of: .cancelled(question)))
         XCTAssertEqual(headStart.record.abandoned, 1)

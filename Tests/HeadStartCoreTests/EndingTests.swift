@@ -39,7 +39,7 @@ final class EndingTests: HeadStartTestCase {
         await run(last + 600)
         headStart.released()
         await run(last + 700)
-        headStart.drop()
+        headStart.stopAnswer()
         let settling = Task { try await headStart.settle(on: question) }
         settling.cancel()
         await run(last + 900)
@@ -92,6 +92,42 @@ final class EndingTests: HeadStartTestCase {
         let settled = try await finish(at: last + 700, with: question)
         assertFresh(settled)
         XCTAssertEqual(look(of: settled).takenAt, .milliseconds(last + 1000))
+    }
+
+    /// Wisp may still wait for the final words of the last question when the keys go down again.
+    func testTwoQuestionsInARowKeepApart() async throws {
+        start()
+        headStart.pressed()
+        let last = await say(question, from: 300)
+        await run(last + 400)
+        headStart.released()
+        await run(last + 500)
+        headStart.pressed()
+        headStart.heard("of Paris", afterRelease: false)
+        let first = Task { try await headStart.settle(on: "What is the capital of France?") }
+        await run(last + 700)
+        assertEarly(try await first.value, words: question)
+        let again = await say("who wrote this fine book", from: last + 1000)
+        let second = try await finish(at: again + 700, with: "Who wrote this fine book?")
+        assertEarly(second, words: "who wrote this fine book")
+        XCTAssertEqual([headStart.record.right, headStart.record.sent], [2, 2])
+    }
+
+    func testStoppingTheAnswerLeavesTheNewHoldAlone() async throws {
+        start()
+        headStart.pressed()
+        let last = await say(question, from: 300)
+        await run(last + 100)
+        headStart.released()
+        await run(last + 200)
+        headStart.pressed()
+        await run(last + 550)
+        headStart.stopAnswer()
+        await run(last + 560)
+        XCTAssertNotNil(work.moment(of: .cancelled(question)))
+        let again = await say("who wrote this fine book", from: last + 1000)
+        let settled = try await finish(at: again + 700, with: "Who wrote this fine book?")
+        assertEarly(settled, words: "who wrote this fine book")
     }
 
     /// The keys are down for something else, such as another app's shortcut, while the last question waits for its picture.

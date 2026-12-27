@@ -1,5 +1,5 @@
 /// Decides what may start before the user has finished talking. Plain logic: it is told what happened, and answers with what to
-/// do. `HeadStart` carries that out, and `HoldStep` holds the rules for each event.
+/// do. `HoldRun` carries that out, and `HoldStep` holds the rules for each event.
 ///
 /// What it keeps to, whatever the order of events:
 /// - Nothing is sent before the words have rested, and nothing at all when the hold was not a question.

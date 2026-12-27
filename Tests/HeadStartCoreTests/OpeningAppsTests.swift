@@ -76,9 +76,28 @@ final class OpeningAppsTests: HeadStartTestCase {
         await run(last + 800)
         headStart.released()
         await run(last + 850)
-        headStart.drop()
+        headStart.stopAnswer()
         await run(last + 4000)
         XCTAssertNil(work.moment(of: .opened("Notes")))
+    }
+
+    /// Photos would see that Option is down and offer another library, or come up in the middle of another app's shortcut.
+    func testANewPressStopsAnAppOnItsWay() async throws {
+        for isDecided in [false, true] {
+            startWithNotes(isRunning: false)
+            let begin = Int(clock.now / .milliseconds(1))
+            headStart.pressed()
+            let last = await say("open notes", from: begin + 300)
+            await run(last + 200)
+            headStart.released()
+            let settling = isDecided ? Task { try await headStart.settle(on: "Open Notes.") } : nil
+            await run(last + 380)
+            XCTAssertNil(work.moment(of: .opened("Notes")))
+            headStart.pressed()
+            await run(last + 4000)
+            XCTAssertNil(work.moment(of: .opened("Notes")), "\(isDecided)")
+            if let settling { assertFresh(try await settling.value) }
+        }
     }
 
     func testSwitchingItOffStopsAnAppOnItsWay() async {
