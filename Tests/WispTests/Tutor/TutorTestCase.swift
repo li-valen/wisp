@@ -3,6 +3,10 @@ import WispCore
 import XCTest
 @testable import Wisp
 
+extension Tutor {
+    var rungsLeft: Int { offer.left }
+}
+
 /// Whole questions with tutor mode, answered by a scripted stream. No window is opened.
 @MainActor
 class TutorTestCase: PlanTestCase {

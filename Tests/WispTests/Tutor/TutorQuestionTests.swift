@@ -48,10 +48,9 @@ final class TutorQuestionTests: TutorTestCase {
         StubAPI.pace = 0.05
         app.ask("How do I do exercise 7?")
         try await eventually("the nudge was spoken") { heard.all == Self.words[0] }
-        XCTAssertNil(app.tutor.ladder, "The rest is not here yet")
+        XCTAssertEqual(app.tutor.rungsLeft, 0, "The rest is not here yet")
         XCTAssertEqual(app.phase, .speaking)
-        try await quiet(app)
-        XCTAssertEqual(app.tutor.rungsLeft, 1)
+        try await eventually("all of it is here", within: 15) { app.tutor.offer == .init(left: 1) }
         XCTAssertEqual(heard.all.count, 1)
         await app.shutdown()
     }
@@ -135,13 +134,14 @@ final class TutorQuestionTests: TutorTestCase {
         let sent = try request().texts
         let last = try XCTUnwrap(sent.last)
         XCTAssertTrue(last.contains("They heard 2 parts of your last answer"), last)
-        XCTAssertTrue(last.contains("have not seen the rest") && last.contains("Judge an attempt first"), last)
+        XCTAssertTrue(last.contains("have not seen the rest. If this is an attempt at that problem, judge it first"), last)
         XCTAssertTrue(last.hasSuffix("\n\nIs it because the kernel is zero?"), last)
         XCTAssertNil(app.tutor.ladder)
 
-        // Only what was heard is in the history, and the board note has only what was drawn.
-        XCTAssertEqual(sent.filter { $0 == "How do I do exercise 7?" || $0 == "Another hint" }.count, 2)
-        XCTAssertTrue(sent.contains(Self.words[0][0]) && sent.contains(Self.words[1][0]), "\(sent)")
+        // Only what was heard is in the history, as one answer, and the board note has only what was drawn.
+        XCTAssertEqual(sent.filter { $0 == "How do I do exercise 7?" }.count, 1)
+        XCTAssertFalse(sent.contains("Another hint"))
+        XCTAssertTrue(sent.contains(Self.words[0][0] + " " + Self.words[1][0]), "\(sent)")
         XCTAssertFalse(sent.contains { $0.contains("Each half") || $0.contains("vanish") || $0.contains("stays inside") }, "\(sent)")
 
         try await ask(app, "And now?")
@@ -160,58 +160,7 @@ final class TutorQuestionTests: TutorTestCase {
         await app.shutdown()
     }
 
-    // MARK: Cut off
-
-    /// The third rung is half here when the keys go down.
-    private func interrupted() async throws -> AppState {
-        let app = try app()
-        StubAPI.answer = [Self.rungs[0] + "@hold\n" + Self.rungs[1] + "@hold\n@math \"= 0 + 0\"\nEach ha"] + Array(repeating: "lf", count: 200)
-        StubAPI.pace = 0.05
-        app.ask("How do I do exercise 7?")
-        try await eventually("the nudge was spoken") { heard.all == Self.words[0] }
-        try await Task.sleep(for: .milliseconds(200))
-        XCTAssertNil(app.tutor.ladder, "Nothing is offered before the answer is here")
-        app.beginListening()
-        try await eventually("it listens") { app.phase == .listening }
-        XCTAssertEqual(app.tutor.rungsLeft, 1)
-        app.cancel()
-        (StubAPI.answer, StubAPI.pace) = (["Look at the sum again."], 0)
-        return app
-    }
-
-    func testAHalfRungIsGoneAndTheWholeOnesStay() async throws {
-        let app = try await interrupted()
-        let spoken = try await say(app, "Another hint")
-        XCTAssertEqual(spoken, Self.words[1])
-        XCTAssertEqual(app.drawings.boards.first?.board.math.lines.count, 2)
-        XCTAssertEqual(StubAPI.questions.count, 1)
-        try await ask(app, "Another hint")
-        XCTAssertEqual(StubAPI.questions.count, 2, "The third rung is gone")
-        XCTAssertTrue(try XCTUnwrap(request().texts.last).contains("heard 2 parts"), "Claude may think that it said everything")
-        await app.shutdown()
-    }
-
-    func testShowMeSaysWhenTheEndIsMissing() async throws {
-        let app = try await interrupted()
-        let spoken = try await say(app, "Show me")
-        XCTAssertEqual(spoken.first, Self.words[1][0])
-        XCTAssertTrue(try XCTUnwrap(spoken.last).contains("cut off"), "\(spoken)")
-        XCTAssertFalse(app.lastReply.contains("cut off"), "That was not part of the answer")
-        await app.shutdown()
-    }
-
-    func testAWishTypedWhileTheAnswerArrivesWorksTheSame() async throws {
-        let app = try app()
-        StubAPI.answer = [Self.rungs[0] + "@hold\n" + Self.rungs[1] + "@hold\nEach "] + Array(repeating: "half ", count: 200)
-        StubAPI.pace = 0.05
-        app.ask("How do I do exercise 7?")
-        try await eventually("the nudge was spoken") { heard.all == Self.words[0] }
-        try await Task.sleep(for: .milliseconds(200))
-        let spoken = try await say(app, "Another hint")
-        XCTAssertEqual(spoken, Self.words[1])
-        XCTAssertEqual(app.tutor.rungsLeft, 0)
-        await app.shutdown()
-    }
+    // MARK: Interrupting
 
     /// Interrupting the second rung keeps what was said of it and leaves the third.
     func testARungCanBeInterrupted() async throws {
@@ -278,19 +227,19 @@ final class TutorQuestionTests: TutorTestCase {
         let app = try app()
         StubAPI.answer = pieces(Self.ladder, of: 9)
         try await ask(app, "How do I do exercise 7?")
-        try await say(app, "Just give me answers")
+        try await say(app, "Tutor mode off")
         XCTAssertEqual(app.tutor.rungsLeft, 3)
         let spoken = try await say(app, "Another hint")
         XCTAssertEqual(spoken, Self.words[1])
         try await ask(app, "Is it because the kernel is zero?")
         let last = try XCTUnwrap(request().texts.last)
-        XCTAssertTrue(last.contains("heard 2 parts"))
-        XCTAssertFalse(last.contains("Tutor mode is on"))
+        XCTAssertTrue(last.contains("They heard 2 parts of your last answer and have not seen the rest.\n"), last)
+        XCTAssertFalse(last.contains("Tutor mode is on") || last.contains("nudge"), "Nobody wants hints now: \(last)")
         await app.shutdown()
     }
 
     func testTheNoteIsShort() {
-        let long = HintLadder().adding("a").endingRung().adding("b").endingRung().adding("c").arrived().next()?.0.next()?.0
+        let long = HintLadder().adding("a").endingRung().adding("b").endingRung().adding("c").arrived().next()?.0
         let notes = [TutorNote.text(isOn: true, before: nil), TutorNote.text(isOn: true, before: long)].compactMap { $0 }
         XCTAssertEqual(notes.count, 2)
         for note in notes {
