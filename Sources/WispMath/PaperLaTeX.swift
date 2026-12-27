@@ -55,6 +55,18 @@ public struct PaperLaTeX: Equatable, Sendable {
         }.joined()
     }
 
+    /// What of a formula is missing in its LaTeX, or looks different there. Whoever copies it has to say so.
+    public static func losses(in latex: String) -> [PaperLoss] {
+        let tokens = LaTeXLexer.tokens(in: latex)
+        return PaperLoss.allCases.filter { loss in tokens.indices.contains { loss.isAt($0, in: tokens) } }
+    }
+
+    /// The same for a label with formulas between dollar signs.
+    public static func losses(inLabel label: String) -> [PaperLoss] {
+        let found = MathText.runs(in: label).flatMap { run -> [PaperLoss] in if case let .math(latex) = run { losses(in: latex) } else { [] } }
+        return PaperLoss.allCases.filter { found.contains($0) }
+    }
+
     private static func startsWithRelation(_ nodes: [LaTeXNode]) -> Bool {
         nodes.first { $0 != .mark && !PaperWriter.isSpace($0) }.map(isRelation) ?? false
     }
@@ -62,6 +74,31 @@ public struct PaperLaTeX: Equatable, Sendable {
     private static func isRelation(_ node: LaTeXNode) -> Bool {
         if case .relation = MathRelations.kind(of: node) { return true }
         return false
+    }
+}
+
+/// What needs another package than amsmath and amssymb, or no formula can hold.
+public enum PaperLoss: CaseIterable, Sendable {
+    /// The strokes through a canceled term.
+    case strokes
+    /// The number beside an equation.
+    case numbers
+    case colors
+    /// Script letters and a 1 with a double stroke, which are set in another style.
+    case letters
+
+    fileprivate func isAt(_ index: Int, in tokens: [LaTeXToken]) -> Bool {
+        guard case let .command(name) = tokens[index] else { return tokens[index] == .character("𝟙") && self == .letters }
+        switch self {
+        case .strokes: return ["cancel", "bcancel", "xcancel"].contains(name)
+        case .numbers: return ["tag", "tag*"].contains(name)
+        case .colors: return ["color", "textcolor", "colorbox"].contains(name)
+        case .letters:
+            guard MathVocabulary.fonts[name] == "mathbb" else { return MathVocabulary.fonts[name] == "mathscr" }
+            // Of the letters with a double stroke, amssymb has the capitals and the k.
+            guard case let .character(letter)? = tokens[(index + 1)...].first(where: { $0 != .open && $0 != .space }) else { return false }
+            return !letter.isUppercase && letter != "k"
+        }
     }
 }
 
