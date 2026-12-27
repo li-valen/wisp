@@ -60,6 +60,12 @@ public struct Stage: Equatable, Sendable {
         return next
     }
 
+    /// The same stage with a view, once its picture is complete. One that has a view keeps it.
+    public func framed() -> Stage {
+        guard view == nil, !things.isEmpty else { return self }
+        return showing(Reel(self).fittingView())
+    }
+
     public func showing(_ view: StageView) -> Stage {
         var next = self
         next.view = view
