@@ -27,7 +27,7 @@ final class MacHandsTests: XCTestCase {
     }
 
     func testAnAppThatIsBusyWithThePressGotIt() async throws {
-        let button = place(HandsTestNode("AXPopUpButton"))
+        let button = place(HandsTestNode("AXButton", "Export…"))
         button.onPress = { throw AccessError.busy }
         try await bench.perform(.click(one))
         XCTAssertEqual(button.presses, 1)
@@ -51,8 +51,8 @@ final class MacHandsTests: XCTestCase {
         XCTAssertEqual(button.presses, 1)
     }
 
-    func testAFieldAndARowAreClickedBecauseAPressWouldNotDoTheSame() async throws {
-        for role in ["AXTextField", "AXRow"] {
+    func testAFieldARowAndAPopUpAreClickedBecauseAPressWouldNotDoTheSame() async throws {
+        for role in ["AXTextField", "AXRow", "AXPopUpButton"] {
             let bench = HandsTestBench()
             let node = HandsTestNode(role)
             node.onPress = {}

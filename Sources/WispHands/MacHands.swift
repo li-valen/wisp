@@ -235,12 +235,13 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
 }
 
 extension ElementKind {
-    /// Whether a press through accessibility does what a click does. It needs no free view of the element and leaves the
-    /// mouse alone. A click on a field or a row does something else: it places the cursor or selects.
+    /// Whether a press through accessibility does what a click does, at least as fast. It needs no free view of the element
+    /// and leaves the mouse alone. A click on a field or a row does something else: it places the cursor or selects. A pop-up
+    /// button answers a press only once its menu is closed again, which would cost `HandsTiming.accessCall` each time.
     var canBePressed: Bool {
         switch self {
-        case .button, .link, .checkbox, .switch, .radio, .tab, .popup, .item, .disclosure: return true
-        case .field, .search, .area, .password, .combo, .slider, .stepper, .row, .cell: return false
+        case .button, .link, .checkbox, .switch, .radio, .tab, .item, .disclosure: return true
+        case .popup, .field, .search, .area, .password, .combo, .slider, .stepper, .row, .cell: return false
         }
     }
 }
