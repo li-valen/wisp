@@ -289,7 +289,9 @@ final class AppState: ObservableObject {
             guard !question.isEmpty else {
                 return fail("Wisp did not hear any words. Keep \(shortcutName) down while you talk.")
             }
-            switch ownAnswer(to: Sentence(text: question, board: pointedAt, isAboutScreen: traced.isOnScreen)) {
+            let own = ownAnswer(to: Sentence(text: question, board: pointedAt, isAboutScreen: traced.isOnScreen))
+            if own != nil { headStart.stopAnswer() }  // the live words may have sounded like a question
+            switch own {
             case .done: return
             case let .says(words): try await tell(words, answering: question)
             case nil:

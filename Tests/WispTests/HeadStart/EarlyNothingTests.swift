@@ -59,6 +59,28 @@ final class EarlyNothingTests: EarlyTestCase {
         await app.shutdown()
     }
 
+    /// The live words sounded like a question and went out. What was really said is for Wisp.
+    func testAQuestionThatTurnsOutToBeForWispIsDropped() async throws {
+        let app = try app("coffee that is late hex")
+        ears.script.finalText = "Show my boards."
+        ears.script.finalLag = .milliseconds(20)
+        answer("One coffee.\n@do key cmd+n\n")
+        var shown = 0
+        app.shelf.onShow = { _ in shown += 1 }
+        app.beginListening()
+        try await pass(Self.longHold)
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        ears.recognitions.first?.endAudio()
+        try await pass(100)
+        app.finishListening()
+        try await finish(app)
+        XCTAssertEqual(shown, 1)
+        XCTAssertEqual(app.headStart.record.abandoned, 1)
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        XCTAssertEqual([heard.all.count, hands.performed.count, app.conversation.exchanges.count], [0, 0, 0])
+        await app.shutdown()
+    }
+
     /// Asking whether Wisp would take a sentence must not do what it says.
     func testAskingDoesNothing() async throws {
         let app = try app()
