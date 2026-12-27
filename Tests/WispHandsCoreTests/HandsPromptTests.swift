@@ -3,7 +3,7 @@ import XCTest
 @testable import WispHandsCore
 
 final class HandsPromptTests: XCTestCase {
-    private let longest = 1_800
+    private let longest = 2_350
 
     // MARK: - The system prompt
 
@@ -55,6 +55,49 @@ final class HandsPromptTests: XCTestCase {
             XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: true, mark: .plain).contains(risk.rawValue))
         }
         XCTAssertFalse(HandsPrompt.instructions(asksBeforeRisky: false, mark: .plain).contains("submits"))
+    }
+
+    /// Whoever turns the question off wants none from Claude either.
+    func testClaudeNeverAsksInWordsBeforeARiskyStep() {
+        XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: true).contains("Don't ask in words. Wisp asks."))
+        XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: false).contains("They want no question before you send, delete or pay."))
+    }
+
+    /// On a board a backslash is written once. In a step "\\n" is Return, so there it has to be doubled, or \\nabla would press Return.
+    func testLaTeXSurvivesAStepWrittenAsTheInstructionsSay() throws {
+        for asks in [true, false] {
+            let instructions = HandsPrompt.instructions(asksBeforeRisky: asks)
+            XCTAssertTrue(instructions.contains(#"\n is Return, \t Tab, \" a quote and \\ a backslash: double every backslash of LaTeX or code"#))
+        }
+        let formula = #"\nabla f \to \theta, \begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix} print("a\n")"#
+        let written = formula.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let step = try XCTUnwrap(HandLine.step(in: "@do type \"\(written)\""))
+        XCTAssertEqual(step.command, .type(text: formula))
+        let stretches = InputPlanner.stretches(of: step.command.typedText)
+        XCTAssertFalse(stretches.contains { $0.key != nil }, "neither Return nor Tab is pressed")
+        let once = try XCTUnwrap(HandLine.step(in: "@do type \"\\nabla \\to\""))
+        XCTAssertTrue(InputPlanner.stretches(of: once.command.typedText).contains { $0.key == .enter }, "this is what went wrong")
+    }
+
+    func testClaudeIsToldHowATaskGoesOnAndEnds() {
+        for asks in [true, false] {
+            let instructions = HandsPrompt.instructions(asksBeforeRisky: asks, mark: .plain)
+            for rule in [
+                "To see something first, end the reply after a step", "send @do wait. A reply without a step ends the task.", "10 seconds are the most",
+                "Your earlier answers are shown without their steps. Still send steps in this one.", "carry on lists, numbers and indents after Return",
+            ] {
+                XCTAssertTrue(instructions.contains(rule), rule)
+            }
+        }
+        XCTAssertEqual(LineLimits.waitSeconds.upperBound, 10)
+    }
+
+    /// Notes are cut at a length, and the end of these says what to do.
+    func testWhatClaudeHasToDoAboutAFailedStepFits() {
+        for failure in [HandsFailure.noName, .unknownLine, .noPicture] {
+            let results = [StepResult(number: 1, status: .failed(failure))]
+            XCTAssertTrue(HandsPrompt.message(for: turn(2, results: results)).contains("(\(failure.note))"), failure.note)
+        }
     }
 
     // MARK: - A turn
