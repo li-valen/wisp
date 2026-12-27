@@ -15,11 +15,12 @@ struct TikzGrid {
     }
 
     static let straight = Bend(degrees: 0)
-    /// What is tried for an arrow that cannot run straight, the flattest first. The first one also clears the labels below it.
-    private static let detours = [
-        Bend(degrees: 45), Bend(degrees: 60), Bend(degrees: 60, looseness: 1.5), Bend(degrees: 60, looseness: 2), Bend(degrees: 60, looseness: 2.5),
-        Bend(degrees: 60, looseness: 3), Bend(degrees: 75, looseness: 4),
-    ]
+    /// What is tried for an arrow that cannot run straight. The first one also clears the labels of the maps along the row, the
+    /// next one still fits under another row.
+    private static let usual = [Bend(degrees: 45), Bend(degrees: 30), Bend(degrees: 60)]
+    /// For wide or tall objects. None is so loose for its angle that the curve gets a point.
+    private static let loose = [1.5, 2].map { Bend(degrees: 60, looseness: $0) } + [2, 2.5, 3, 3.5, 4].map { Bend(degrees: 75, looseness: $0) }
+        + [4, 5, 6].map { Bend(degrees: 90, looseness: $0) }
 
     /// The usual distances of tikz-cd, and the room that it leaves around an object: 1ex to the sides, 0.85ex above and below.
     private static let columnGap: CGFloat = 2.4, rowGap: CGFloat = 1.8
@@ -52,15 +53,16 @@ struct TikzGrid {
         }
     }
 
-    /// The bend that keeps an arrow clear of the objects between its ends: the one it has if that does, or else the flattest one
-    /// that does, to the side where the board has it.
+    /// The bend that keeps an arrow clear of the objects between its ends: the one it has if that does, or else one to the side
+    /// where the board has it. Only an arrow for which no bend was asked may go to the other side, before it swings out far.
     func bend(from: Int, to: Int, asked: Bend, isLeft: Bool) -> Bend {
         guard !isClear(asked, from, to) else { return asked }
-        let steeper = Self.detours.filter { $0.degrees > abs(asked.degrees) || $0.looseness > 1 }
-        let here = steeper.map { isLeft ? $0 : $0.mirrored() }
-        // Another side than the one that was asked for would say something else.
-        let there = asked == Self.straight ? here.map { $0.mirrored() } : []
-        return (here + there).first { isClear($0, from, to) } ?? here.last ?? asked
+        func turned(_ bends: [Bend], left: Bool) -> [Bend] { left ? bends : bends.map { $0.mirrored() } }
+        let steeper = Self.usual.filter { $0.degrees > abs(asked.degrees) }
+        let isFree = asked == Self.straight
+        let near = turned(steeper, left: isLeft) + (isFree ? turned(Self.usual, left: !isLeft) : [])
+        let far = turned(Self.loose, left: isLeft)
+        return (near + far + (isFree ? turned(Self.loose, left: !isLeft) : [])).first { isClear($0, from, to) } ?? far.last ?? asked
     }
 
     private func isClear(_ bend: Bend, _ from: Int, _ to: Int) -> Bool {

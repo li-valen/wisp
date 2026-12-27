@@ -188,8 +188,8 @@ private struct DiagramLaTeX {
 
     private func arrow(_ link: DiagramLink, label: String, bend: TikzGrid.Bend) -> String {
         let hasLabel = link.label != nil
-        // "\cong" as a label looks like the wave on the board, and is what Claude read all the same.
-        let sign = hasLabel || label.trimmingPrefix(" ").isEmpty ? DiagramLinker.sign : label
+        // "\cong" as a label is a wave on the board too, but it is what was read. A typed "~" is a blank in LaTeX.
+        let sign = hasLabel || label.isEmpty || label == #"\ "# ? DiagramLinker.sign : label
         let options = [direction(of: link)] + Self.style(of: link.map.kind) + Self.path(of: link, bend: bend)
             + (hasLabel ? [Self.quoted(label, isLeft: link.side > 0)] : [])
             // The wave of an isomorphism goes on the side that the label leaves free.
