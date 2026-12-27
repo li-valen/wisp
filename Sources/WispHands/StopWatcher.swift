@@ -78,11 +78,8 @@ public final class StopWatcher: StopWatching {
 
     /// The part of `receive` that tests can feed.
     func handle(_ type: CGEventType, _ event: CGEvent, at time: Double) {
-        guard event.getIntegerValueField(.eventSourceUserData) != HandsEventTag.value else {
-            if type != .keyDown { rule = rule.afterOwnMove() }
-            return
-        }
-        guard let kind = Self.kind(of: type, event) else { return }
+        guard event.getIntegerValueField(.eventSourceUserData) != HandsEventTag.value,
+              let kind = Self.kind(of: type, event) else { return }
         let (next, reason) = rule.seeing(SeenInput(kind, at: time))
         rule = next
         if let reason { onStop?(reason) }
@@ -105,7 +102,9 @@ public final class StopWatcher: StopWatching {
             let isHeld = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
             return isEscape && !isHeld ? .escape : nil
         case .leftMouseDown, .rightMouseDown, .otherMouseDown: return .button
-        case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged: return .moved(to: event.location)
+        case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged:
+            let way = [CGEventField.mouseEventDeltaX, .mouseEventDeltaY].map { event.getDoubleValueField($0) }
+            return .moved(by: CGVector(dx: way[0], dy: way[1]))
         case .scrollWheel: return isScroll(event) ? .scrolled : nil
         default: return nil
         }

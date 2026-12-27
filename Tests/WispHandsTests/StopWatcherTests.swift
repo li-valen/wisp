@@ -19,10 +19,14 @@ final class StopWatcherTests: XCTestCase {
         return event
     }
 
-    private func mouse(_ type: CGEventType, x: Double = 0) throws -> CGEvent {
-        try XCTUnwrap(CGEvent(
+    /// `way` is what the mouse itself says about how far it moved.
+    private func mouse(_ type: CGEventType, x: Double = 0, way: Int64 = 0) throws -> CGEvent {
+        let event = try XCTUnwrap(CGEvent(
             mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: 0), mouseButton: .left
         ))
+        event.setIntegerValueField(.mouseEventDeltaX, value: way)
+        event.setIntegerValueField(.mouseEventDeltaY, value: 0)
+        return event
     }
 
     private func scroll(by points: Int32) throws -> CGEvent {
@@ -82,16 +86,34 @@ final class StopWatcherTests: XCTestCase {
     func testAJumpOfThePointerByWispIsNotTheUsersMove() throws {
         let watcher = watcher()
         for (x, time) in [(0, 0), (1, 0.02)] as [(Double, Double)] {
-            watcher.handle(.mouseMoved, try mouse(.mouseMoved, x: x), at: time)
+            watcher.handle(.mouseMoved, try mouse(.mouseMoved, x: x, way: 1), at: time)
         }
-        watcher.handle(.mouseMoved, tagged(try mouse(.mouseMoved, x: 900)), at: 0.03)
+        watcher.handle(.mouseMoved, tagged(try mouse(.mouseMoved, x: 900, way: 899)), at: 0.03)
         for (x, time) in [(901, 0.04), (902, 0.06), (903, 0.08)] as [(Double, Double)] {
-            watcher.handle(.mouseMoved, try mouse(.mouseMoved, x: x), at: time)
+            watcher.handle(.mouseMoved, try mouse(.mouseMoved, x: x, way: 1), at: time)
         }
         XCTAssertEqual(reasons, [])
         for (x, time) in [(920, 0.1), (940, 0.12)] as [(Double, Double)] {
-            watcher.handle(.leftMouseDragged, try mouse(.leftMouseDragged, x: x), at: time)
+            watcher.handle(.leftMouseDragged, try mouse(.leftMouseDragged, x: x, way: 18), at: time)
         }
         XCTAssertEqual(reasons, [.mouse])
+    }
+
+    /// Wisp posts an event every 8 to 12 ms while it drags or scrolls, and a mouse reports about as often.
+    func testTheMouseStopsADragAndAScrollWhileTheyRun() throws {
+        let own: [(CGEventType, Int, () throws -> CGEvent)] = [
+            (.leftMouseDragged, 12, { try self.mouse(.leftMouseDragged, x: 700, way: 40) }),
+            (.scrollWheel, 8, { try self.scroll(by: -100) }),
+        ]
+        for (type, pause, event) in own {
+            reasons = []
+            let watcher = watcher()
+            for millisecond in 0..<100 {
+                let time = Double(millisecond) / 1000
+                if millisecond % pause == 0 { watcher.handle(type, tagged(try event()), at: time) }
+                if millisecond % 8 == 4 { watcher.handle(.mouseMoved, try mouse(.mouseMoved, x: 700, way: 10), at: time) }
+            }
+            XCTAssertEqual(reasons.first, .mouse, "\(type)")
+        }
     }
 }

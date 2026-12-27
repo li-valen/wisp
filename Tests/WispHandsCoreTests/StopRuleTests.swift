@@ -13,8 +13,8 @@ final class StopRuleTests: XCTestCase {
         return nil
     }
 
-    private func moves(_ points: [(x: Double, at: Double)]) -> [SeenInput] {
-        points.map { SeenInput(.moved(to: CGPoint(x: $0.x, y: 50)), at: $0.at) }
+    private func moves(_ ways: [(x: Double, at: Double)]) -> [SeenInput] {
+        ways.map { SeenInput(.moved(by: CGVector(dx: $0.x, dy: 0)), at: $0.at) }
     }
 
     func testEscTwiceWithinASecondStops() {
@@ -30,26 +30,15 @@ final class StopRuleTests: XCTestCase {
     }
 
     func testTheMouseHasToReallyMove() {
-        XCTAssertEqual(reason(moves([(0, 0), (10, 0.05), (20, 0.1)])), .mouse)
-        XCTAssertNil(reason(moves([(0, 0), (40, 0.1)])), "two moves")
-        XCTAssertNil(reason(moves([(0, 0), (1, 0.05), (2, 0.1), (1, 0.15), (0, 0.2)])), "a nudge of the desk")
-        XCTAssertNil(reason(moves([(0, 0), (10, 0.2), (20, 0.4), (30, 0.6)])), "too slow")
-        XCTAssertEqual(reason(moves([(0, 0), (22, 0.05), (0, 0.1)])), .mouse, "back and forth")
+        XCTAssertEqual(reason(moves([(4, 0), (8, 0.05), (8, 0.1)])), .mouse)
+        XCTAssertNil(reason(moves([(20, 0), (40, 0.1)])), "two moves")
+        XCTAssertNil(reason(moves([(1, 0), (1, 0.05), (1, 0.1), (-1, 0.15), (-1, 0.2)])), "a nudge of the desk")
+        XCTAssertNil(reason(moves([(8, 0), (8, 0.2), (8, 0.4), (8, 0.6)])), "too slow")
+        XCTAssertEqual(reason(moves([(2, 0), (22, 0.05), (-22, 0.1)])), .mouse, "back and forth")
     }
 
     func testAMoveBetweenTwoEscDoesNotHideThem() {
         let inputs = [SeenInput(.escape, at: 0)] + moves([(0, 0.1)]) + [SeenInput(.escape, at: 0.5)]
         XCTAssertEqual(reason(inputs), .escape)
-    }
-
-    func testWispsOwnMoveIsNotTakenForTheUsers() {
-        var rule = StopRule()
-        for input in moves([(0, 0), (1, 0.02)]) { rule = rule.seeing(input).0 }
-        rule = rule.afterOwnMove()
-        for input in moves([(800, 0.04), (801, 0.06), (802, 0.08)]) {
-            let (next, reason) = rule.seeing(input)
-            XCTAssertNil(reason)
-            rule = next
-        }
     }
 }

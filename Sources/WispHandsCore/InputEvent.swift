@@ -41,7 +41,8 @@ public enum HandsEventTag {
 public struct SeenInput: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case escape
-        case moved(to: CGPoint)
+        /// How far the mouse moved, as it says itself. Where the pointer is says nothing while Wisp moves it as well.
+        case moved(by: CGVector)
         /// A mouse button went down.
         case button
         case scrolled

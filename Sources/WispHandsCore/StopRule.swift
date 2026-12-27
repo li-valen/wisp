@@ -9,7 +9,7 @@ public struct StopRule: Equatable, Sendable {
     static let distance = 20.0
 
     private struct Move: Equatable, Sendable {
-        let point: CGPoint
+        let way: CGVector
         let time: Double
     }
 
@@ -32,21 +32,19 @@ public struct StopRule: Equatable, Sendable {
         case .escape:
             if let lastEscape, input.time - lastEscape <= Self.escapeSeconds { return (StopRule(), .escape) }
             return (StopRule(lastEscape: input.time, recentMoves: recentMoves), nil)
-        case let .moved(point):
-            let moves = recentMoves.filter { input.time - $0.time <= Self.moveSeconds } + [Move(point: point, time: input.time)]
-            if moves.count >= Self.moves, Self.extent(of: moves.map(\.point)) >= Self.distance { return (StopRule(), .mouse) }
+        case let .moved(way):
+            let moves = recentMoves.filter { input.time - $0.time <= Self.moveSeconds } + [Move(way: way, time: input.time)]
+            if moves.count >= Self.moves, Self.extent(of: moves.map(\.way)) >= Self.distance { return (StopRule(), .mouse) }
             return (StopRule(lastEscape: lastEscape, recentMoves: moves), nil)
         }
     }
 
-    /// Call it when Wisp has moved the pointer itself. The user's next move starts from there, and the way between would
-    /// look like theirs.
-    public func afterOwnMove() -> StopRule {
-        StopRule(lastEscape: lastEscape, recentMoves: [])
-    }
-
     /// Across the area the moves cover, so that shaking the mouse back and forth counts too.
-    private static func extent(of points: [CGPoint]) -> Double {
+    private static func extent(of ways: [CGVector]) -> Double {
+        let points = ways.reduce(into: [CGPoint.zero]) { points, way in
+            let last = points[points.count - 1]
+            points.append(CGPoint(x: last.x + way.dx, y: last.y + way.dy))
+        }
         let xs = points.map(\.x), ys = points.map(\.y)
         guard let left = xs.min(), let right = xs.max(), let top = ys.min(), let bottom = ys.max() else { return 0 }
         return hypot(right - left, bottom - top)
