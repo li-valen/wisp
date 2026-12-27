@@ -70,8 +70,13 @@ package struct RunningGuess<Look: Sendable> {
     package let reply: HeldReply
     let task: Task<Void, Never>
 
+    /// Hands the reply over.
+    func answer() -> EarlyAnswer<Look> {
+        EarlyAnswer(words: words, look: look, pieces: pieces(), stop: { [task] in task.cancel() })
+    }
+
     /// The request ends when nobody reads the stream any more.
-    func pieces() -> AsyncThrowingStream<String, Error> {
+    private func pieces() -> AsyncThrowingStream<String, Error> {
         let (stream, continuation) = AsyncThrowingStream<String, Error>.makeStream()
         continuation.onTermination = { [task] _ in task.cancel() }
         reply.release { news in
@@ -105,4 +110,6 @@ public struct EarlyAnswer<Look: Sendable>: Sendable {
     /// The reply so far at once, then the rest as it comes. Ends with the error if the connection fails. As with every
     /// `AsyncThrowingStream`, it ends quietly when the task that reads it is cancelled.
     public let pieces: AsyncThrowingStream<String, Error>
+    /// Ends the request, for a reader who has seen enough. A cancelled reader, or none at all, ends it as well.
+    public let stop: @Sendable () -> Void
 }

@@ -90,7 +90,7 @@ public final class HeadStart<Work: HeadStartWork> {
     /// whatever kept Wisp from looking at the screen, and `CancellationError` only if the calling task was cancelled.
     public func answer(to words: String) async throws -> HeadStartAnswer<Look> {
         switch try await settle(on: words) {
-        case .early(let guess): return .early(EarlyAnswer(words: guess.words, look: guess.look, pieces: guess.pieces()))
+        case .early(let guess): return .early(guess.answer())
         case .fresh(let look): return .fresh(look)
         }
     }
@@ -106,7 +106,7 @@ public final class HeadStart<Work: HeadStartWork> {
     public func lookNow() async throws -> Look {
         try Task.checkCancellation()
         work.findDisplays()
-        return try await work.handingOver(try await work.look(isFirst: true))
+        return try await work.handingOver(try await work.look())
     }
 
     package func settle(on words: String) async throws -> Settled<Look> {

@@ -103,7 +103,7 @@ public final class ScriptedWork: HeadStartWork {
     public func findDisplays() { note(.displays) }
     public func warmVoice() { note(.voice) }
 
-    public func look(isFirst: Bool) async throws -> Look {
+    public func look() async throws -> Look {
         looks += 1
         let look = Look(number: looks, takenAt: clock.now, content: content)
         note(.look(look.number))

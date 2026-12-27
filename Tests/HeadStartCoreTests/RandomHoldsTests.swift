@@ -107,7 +107,7 @@ final class RandomHoldsTests: XCTestCase {
             seen.openedInHold += 1
             seen.opened += 1
             XCTAssertEqual(seen.openedInHold, 1)
-        case .look(let number, _): seen.lastLook = number
+        case .look(let number): seen.lastLook = number
         case .openConnection, .findDisplays, .warmVoice: break
         }
     }

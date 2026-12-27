@@ -60,9 +60,9 @@ public protocol HeadStartWork: AnyObject {
     /// Looks up which displays there are, for the looks to come. Takes no picture.
     func findDisplays()
     func warmVoice()
-    /// `isFirst` is true for the first look of a hold, when the elements are numbered anew. A look must not change what the
-    /// element numbers of earlier ones mean: that is up to `adopt(_:)`.
-    func look(isFirst: Bool) async throws -> Look
+    /// Looks at the screen for a new question, so its elements are numbered from 1. What the numbers of any other look mean
+    /// must not change with that: the answer before may still be acting on them. That is up to `adopt(_:)`.
+    func look() async throws -> Look
     /// Whether nothing on the screen has changed by itself from one look to the other. False when that cannot be told.
     func showsSame(_ earlier: Look, _ later: Look) async -> Bool
     /// The answer is about this look, so the element numbers in it are the ones to act on. Called once for each answer, right

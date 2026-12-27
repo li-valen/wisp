@@ -168,6 +168,21 @@ final class EndingTests: HeadStartTestCase {
         try await waitUntil { self.work.moment(of: .cancelled(self.question)) != nil }
     }
 
+    /// Somebody still holds the stream, as the hands do after a step that failed.
+    func testAReaderWhoHasSeenEnoughStopsTheRequest() async throws {
+        start(reply: { _ in ScriptedWork.Reply(String(repeating: "word ", count: 2000)) })
+        headStart.pressed()
+        let last = await say(question, from: 300)
+        await run(last + 1500)
+        headStart.released()
+        guard case let .early(answer) = try await answer(to: question) else { return XCTFail("asked anew") }
+        await run(last + 1800)
+        XCTAssertNil(work.moment(of: .cancelled(question)))
+        answer.stop()
+        try await waitUntil { self.work.moment(of: .cancelled(self.question)) != nil }
+        withExtendedLifetime(answer) {}
+    }
+
     func testAnAnswerNobodyReadsStopsTheRequest() async throws {
         start(reply: { _ in ScriptedWork.Reply(String(repeating: "word ", count: 2000)) })
         headStart.pressed()

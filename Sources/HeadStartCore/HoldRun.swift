@@ -165,7 +165,7 @@ final class HoldRun<Work: HeadStartWork> {
         case .openConnection: work.openConnection()
         case .findDisplays: work.findDisplays()
         case .warmVoice: work.warmVoice()
-        case let .look(number, isFirst): look(number, isFirst: isFirst)
+        case .look(let number): look(number)
         case let .bringForward(number, app): bringForward(app, number: number)
         case let .guess(number, words, look): guess(number, words: words, look: look)
         case let .settle(number, outcome):
@@ -174,13 +174,13 @@ final class HoldRun<Work: HeadStartWork> {
         }
     }
 
-    private func look(_ number: Int, isFirst: Bool) {
+    private func look(_ number: Int) {
         forgetLook()
         let task = Task { [work] in
             do {
                 // It may be out of date before it began.
                 try Task.checkCancellation()
-                let look = try await work.look(isFirst: isFirst)
+                let look = try await work.look()
                 try Task.checkCancellation()
                 // Otherwise an answer waits for it, and has taken it.
                 if looking?.number == number {

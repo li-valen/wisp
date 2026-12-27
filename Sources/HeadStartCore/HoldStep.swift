@@ -61,7 +61,7 @@ struct HoldStep {
     }
 
     func looking(_ mark: ScreenMark) -> HoldStep {
-        numbered { .look($0, isFirst: hold.look == nil) } _: { $0.look = Hold.Look(number: $1, mark: mark) }
+        numbered { .look($0) } _: { $0.look = Hold.Look(number: $1, mark: mark) }
     }
 
     private func noting(_ state: Hold.Look.State, of number: Int) -> HoldStep {

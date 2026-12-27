@@ -26,7 +26,7 @@ public struct HeadStartMachine: Equatable, Sendable {
 
     public enum Effect: Equatable, Sendable {
         case openConnection, findDisplays, warmVoice
-        case look(Int, isFirst: Bool)
+        case look(Int)
         case bringForward(Int, AppName)
         case guess(Int, words: String, look: Int)
         /// The guess is over. Take it back unseen.
