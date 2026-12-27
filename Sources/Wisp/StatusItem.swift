@@ -14,6 +14,7 @@ final class StatusItem: NSObject {
         static let launchDelay: TimeInterval = 0.4
         /// The companion and its label stay within this distance of what they point at, except sideways.
         static let pointingRoom: CGFloat = 60
+        static let tallestMenuBar: CGFloat = 60
     }
 
     private static let setupClosedKey = "setupClosed"
@@ -38,6 +39,9 @@ final class StatusItem: NSObject {
             if phase == .listening { self?.hidePanel() }
         }
         state.onPoint = { [weak self] place in self?.uncover(place) }
+        // The icon can be hidden, for example behind the notch when the menu bar is full.
+        state.onDoublePress = { [weak self] in self?.showPanel() }
+        state.drawings.panelFrame = { [weak self] in self.flatMap { $0.panel.isVisible ? $0.panel.frame : nil } }
         openIfSetupIsNeeded()
     }
 
@@ -146,9 +150,11 @@ final class StatusItem: NSObject {
         panel.invalidateShadow()
     }
 
+    /// Nil when macOS has no room for the icon. It then puts it outside of the menu bar.
     private var iconFrame: CGRect? {
-        guard let button = item.button, let window = button.window, window.screen != nil else { return nil }
-        return window.convertToScreen(button.convert(button.bounds, to: nil))
+        guard let button = item.button, let window = button.window, let screen = window.screen else { return nil }
+        let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+        return frame.minY > screen.frame.maxY - Layout.tallestMenuBar ? frame : nil
     }
 
     // MARK: - Icon

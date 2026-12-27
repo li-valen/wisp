@@ -157,6 +157,8 @@ final class BoardStage: NSView {
     let host: NSHostingView<BoardCard>
     var onHover: ((Bool) -> Void)?
     var onMove: ((CGPoint) -> Void)?
+    /// On the desktop. The place in the event is no use, because the window it is measured in moves.
+    var pointer: () -> CGPoint = { NSEvent.mouseLocation }
     /// From the corner of the window to the pointer, while the paper is held.
     private var grip: CGVector?
 
@@ -186,14 +188,14 @@ final class BoardStage: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
-        guard let window else { return }
-        let pointer = window.convertPoint(toScreen: event.locationInWindow)
-        grip = CGVector(dx: pointer.x - window.frame.minX, dy: pointer.y - window.frame.minY)
+        guard let corner = window?.frame.origin else { return }
+        let pointer = pointer()
+        grip = CGVector(dx: pointer.x - corner.x, dy: pointer.y - corner.y)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let window, let grip else { return }
-        let pointer = window.convertPoint(toScreen: event.locationInWindow)
+        guard let grip else { return }
+        let pointer = pointer()
         onMove?(CGPoint(x: pointer.x - grip.dx, y: pointer.y - grip.dy))
     }
 

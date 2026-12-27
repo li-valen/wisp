@@ -13,8 +13,6 @@ enum Cue: String, CaseIterable {
 /// Keeps the cues loaded, so that one is heard the moment the keys go down.
 @MainActor
 final class SoundCues: CuePlaying {
-    static let defaultsKey = "sounds"
-
     private let players: [Cue: AVAudioPlayer]
     private let defaults: UserDefaults
 
@@ -33,7 +31,7 @@ final class SoundCues: CuePlaying {
     }
 
     func play(_ cue: Cue) {
-        guard defaults.object(forKey: Self.defaultsKey) as? Bool ?? true, let player = players[cue] else { return }
+        guard Switch.sounds.isOn(in: defaults), let player = players[cue] else { return }
         player.currentTime = 0
         player.play()
     }

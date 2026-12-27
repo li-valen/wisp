@@ -52,18 +52,18 @@ final class Connector: ObservableObject {
 
     // MARK: - Questions
 
-    /// Waits for the choice to be settled, so nothing is started that turns out not to be used.
-    func warm(model: ClaudeModel) {
-        guard state.choice != nil else { return }
+    /// Waits until it is clear which connection is on, so nothing is started that turns out not to be used.
+    func warm(model: ClaudeModel, system: String = VoicePrompt.system(isDrawing: true)) {
+        guard state.choice != nil || state.kind == .apiKey else { return }
         let connection = current
         addErrand { [weak self] in
             // The question tries again and reports it. Only what it says about the setup is worth knowing now.
-            do { try await connection.warm(model: model) } catch { _ = self?.failure(from: error) }
+            do { try await connection.warm(model: model, system: system) } catch { _ = self?.failure(from: error) }
         }
     }
 
     func ask(_ question: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error> {
-        if state.choice == nil { await finishPlanCheck() }
+        if state.choice == nil, state.kind == .plan { await finishPlanCheck() }
         await errands?.value
         try Task.checkCancellation()
         if state.choice == nil { settle(on: state.kind) }
@@ -122,9 +122,9 @@ final class Connector: ObservableObject {
 
     // MARK: - Claude plan
 
-    /// Checks the sign-in again if the plan may be used but is not known to be ready.
+    /// Checks the sign-in again if the plan is on but not known to be ready.
     func refreshPlan() {
-        guard state.choice != .apiKey, state.plan != .ready else { return }
+        guard state.kind == .plan, state.plan != .ready else { return }
         checkPlan()
     }
 
@@ -137,7 +137,7 @@ final class Connector: ObservableObject {
             planCheck = nil
             // A check that was stopped found out nothing.
             state = noting(Task.isCancelled ? state.plan : status)
-            if state.choice == nil, state.plan == .ready { settle(on: .plan) }
+            if state.choice == nil, state.kind == .plan, state.plan == .ready { settle(on: .plan) }
         }
     }
 
@@ -162,5 +162,6 @@ final class Connector: ObservableObject {
 
     func removeKey() throws {
         try savedKey.remove()
+        refreshPlan()  // without a choice, the plan is on now
     }
 }

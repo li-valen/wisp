@@ -34,9 +34,12 @@ final class AppState: ObservableObject {
     let dictation: Dictation
     let speaker: Speaker
     let connector: Connector
+    let drawings: Drawings
 
-    /// Called with the place on the desktop that the companion is about to point at.
+    /// Called with a place on the desktop that is about to be pointed at or marked.
     var onPoint: ((CGPoint) -> Void)?
+    /// Called when Control+Option was tapped twice.
+    var onDoublePress: (() -> Void)?
     /// Called at each step of a question, for the speed bench.
     var onMilestone: ((Milestone) -> Void)?
     /// Setup is only watched while the panel shows it.
@@ -46,25 +49,17 @@ final class AppState: ObservableObject {
 
     private static let modelDefaultsKey = "model"
 
-    private enum Timing {
-        /// Control+Option also starts other apps' shortcuts, so a quick tap is not treated as a question.
-        static let shortestQuestion: Duration = .milliseconds(350)
-        static let speechPoll: Duration = .milliseconds(150)
-        /// Quiet polls in a row that mean the voice is done, not between sentences or about to start.
-        static let quietPolls = 4
-        static let pointLinger: Duration = .milliseconds(2500)
-        static let setupPoll: Duration = .seconds(2)
-    }
-
     private let camera: Camera
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     private let gate = HotkeyGate()
     private var overlay: Overlay?
+    private var drawingWindows: DrawingWindows?
     private var conversation = Conversation()
     /// The answer that is arriving now.
     private var draft: ReplyDraft?
     private let cues: any CuePlaying
     private var press: Press?
+    private var taps = DoublePress()
     private var isShutDown = false
     private var shownProblem: Problem?
     private var replyTask: Task<Void, Never>?
@@ -74,7 +69,7 @@ final class AppState: ObservableObject {
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
         let senses = senses ?? Senses()
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
-        (camera, cues) = (senses.camera, senses.cues)
+        (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
         self.connector = connector
         self.defaults = defaults
         connection = connector.state
@@ -101,6 +96,7 @@ final class AppState: ObservableObject {
         let overlay = Overlay(state: self)
         self.overlay = overlay
         overlay.show()
+        drawingWindows = DrawingWindows(drawings)
         // With the plan on, a key that cannot be read is only mentioned next to the key itself.
         do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(error.localizedDescription) } }
         refreshSetup()
@@ -130,8 +126,6 @@ final class AppState: ObservableObject {
             setupTask = nil
         }
     }
-
-    private var isShortcutUsable: Bool { permissions.allGranted && shortcut == .ready }
 
     private func checkSetup() {
         permissions.refresh()
@@ -166,6 +160,7 @@ final class AppState: ObservableObject {
         conversation = Conversation()
         lastReply = ""
         hasMemory = false
+        drawings.forget()
         connector.resetConversation()
     }
 
@@ -185,7 +180,7 @@ final class AppState: ObservableObject {
         let displays = problem == nil ? Task { try await camera.find() } : nil
         press = Press(startedAt: .now, problem: problem, takeover: takeover, displays: displays)
         guard problem == nil else { return }
-        connector.warm(model: model)
+        connector.warm(model: model, system: system)
         cues.play(.listen)
         if !isAnswering { phase = .listening }
     }
@@ -207,7 +202,7 @@ final class AppState: ObservableObject {
     func finishListening() {
         guard let press else { return }  // stopped while the keys were down
         mark(.released)
-        guard press.startedAt.duration(to: .now) >= Timing.shortestQuestion else { return abandonListening() }
+        guard press.startedAt.duration(to: .now) >= Timing.shortestQuestion else { return finishTap(press) }
         endPress()
         stopReply()
         if let problem = press.problem { return fail(problem) }
@@ -226,6 +221,13 @@ final class AppState: ObservableObject {
             }
             try await respond(to: question, on: try await screens)
         }
+    }
+
+    private func finishTap(_ tap: Press) {
+        abandonListening()
+        let (next, isDouble) = taps.tapped(from: tap.startedAt, to: .now)
+        taps = next
+        if isDouble { onDoublePress?() }
     }
 
     /// The keys were not held for a question after all. What was heard is thrown away, and a paused answer goes on.
@@ -260,7 +262,10 @@ final class AppState: ObservableObject {
     }
 
     private func report(_ error: Error) {
-        if error as? ClaudeError == .refused { draft = nil }  // what was said until then is withdrawn
+        if error as? ClaudeError == .refused {  // what was said and drawn until then is withdrawn
+            draft = nil
+            drawings.withdraw()
+        }
         keepInterruptedReply()
         let isSetupGap = error as? ScreenCaptureError == .permissionNeeded || connection.missing != nil
         fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil))
@@ -282,40 +287,49 @@ final class AppState: ObservableObject {
         try Task.checkCancellation()
         hasMemory = true
         speaker.expectAnswer(to: question)
+        drawings.onPoint = { [weak self] in self?.point(at: $0, on: screens) }
+        drawings.onMark = { [weak self] in self?.onPoint?($0) }
+        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing)
         let pieces = try await connector.ask(ScreenQuestion(
-            prompt: question, images: screens.map(\.image), history: conversation.exchanges, model: model
+            prompt: [board, question].compactMap { $0 }.joined(separator: "\n\n"), images: screens.map(\.image),
+            history: conversation.exchanges, model: model, system: system
         ))
         mark(.asked)
         let reply = PointTagParser.parse(try await speak(pieces, answering: question))
-        let answer = reply.spoken.isEmpty ? (reply.target?.label ?? "") : reply.spoken
+        let silent = drawings.hasDrawn || drawings.hasPointed ? Drawings.wordsForSilence : reply.target?.label ?? ""
+        let answer = reply.spoken.isEmpty ? silent : reply.spoken
         guard !answer.isEmpty else { throw ClaudeError.emptyReply }
         if reply.spoken.isEmpty { say(answer) }
 
         draft = nil
         remember(Exchange(user: question, assistant: answer))
-        if let target = reply.target { point(at: target, on: screens) }
+        if let target = reply.target, !drawings.hasPointed { point(at: target, on: screens) }
         try await waitForSpeechToEnd()
         phase = .idle
-        guard reply.target != nil else { return }
+        drawings.voiceEnded()
+        guard reply.target != nil || drawings.hasPointed else { return }
         try await pause(for: Timing.pointLinger)
         overlay?.returnHome()
     }
 
-    /// Speaks each sentence as soon as it is complete and returns the whole reply, tag included.
+    /// Draws each draw line and speaks each sentence as soon as it is complete. Returns all the words, an old point tag included.
     private func speak(_ pieces: AsyncThrowingStream<String, Error>, answering question: String) async throws -> String {
         var reply = ReplyDraft(question: question)
+        var isFirst = true
         for try await delta in pieces {
             try Task.checkCancellation()
-            if reply.text.isEmpty { mark(.firstText) }
-            let (next, sentences) = reply.appending(delta)
+            if isFirst { mark(.firstText) }
+            isFirst = false
+            let (next, sentences) = reply.appending(drawings.words(in: delta))
             reply = next
             draft = next
             sentences.forEach(say)
         }
         // A cancelled AsyncThrowingStream ends quietly, so a cut-off reply would look complete without this check.
         try Task.checkCancellation()
-        reply.finish().forEach(say)
-        return reply.text
+        let (whole, sentences) = reply.appending(drawings.finish())
+        (sentences + whole.finish()).forEach(say)
+        return whole.text
     }
 
     private func say(_ sentence: String) {
@@ -325,23 +339,9 @@ final class AppState: ObservableObject {
         if isFirst { mark(.firstSpeech) }
     }
 
-    private func waitForSpeechToEnd() async throws {
-        var quiet = 0
-        while quiet < Timing.quietPolls {
-            try await pause(for: Timing.speechPoll)
-            quiet = speaker.isSpeaking ? 0 : quiet + 1
-        }
-    }
-
     private func mark(_ milestone: Milestone) {
         milestone.signpost()
         onMilestone?(milestone)
-    }
-
-    /// Sleeps, and throws if the task was cancelled by the time it wakes up.
-    private func pause(for duration: Duration) async throws {
-        try await Task.sleep(for: duration)
-        try Task.checkCancellation()
     }
 
     private func remember(_ exchange: Exchange) {
@@ -356,7 +356,7 @@ final class AppState: ObservableObject {
     }
 
     private func point(at target: PointTarget, on screens: [CapturedScreen]) {
-        guard let destination = screens.place(of: target) else { return }
+        guard let destination = screens.place(of: target, on: camera.displayFrames()) else { return }
         onPoint?(destination)
         overlay?.fly(to: destination, label: target.label)
     }
@@ -374,6 +374,7 @@ final class AppState: ObservableObject {
         replyTask = nil
         keepInterruptedReply()
         speaker.stop()
+        drawings.stop()
         overlay?.returnHome()
     }
 
@@ -387,13 +388,10 @@ final class AppState: ObservableObject {
 
     private func fail(_ problem: Problem) {
         speaker.stop()
+        drawings.stop()
         overlay?.returnHome()
         shownProblem = problem
         phase = .failed(problem.message)
         Announcer.announce(problem.message)
-    }
-
-    private func setupProblem(for purpose: Problem.Purpose) -> Problem? {
-        Problem.missingSetup(for: purpose, connection: connection, permissions: permissions)
     }
 }

@@ -7,13 +7,13 @@ struct ScreenQuestion: Sendable {
     /// The conversation so far, oldest first.
     let history: [Exchange]
     let model: ClaudeModel
-    var system = WispPrompt.system
+    var system = VoicePrompt.system(isDrawing: true)
 }
 
 /// One way to reach Claude. Cancelling the task that reads an answer cancels the question.
 protocol Connection: Sendable {
     /// Gets ready for a question that is probably on its way.
-    func warm(model: ClaudeModel) async throws
+    func warm(model: ClaudeModel, system: String) async throws
     /// Hands back the answer as it is written.
     func ask(_ question: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error>
     func resetConversation() async
@@ -24,10 +24,6 @@ protocol Connection: Sendable {
 // MARK: - Claude plan
 
 extension PlanClient: Connection {
-    func warm(model: ClaudeModel) throws {
-        try warm(model: model, system: WispPrompt.system)
-    }
-
     func ask(_ question: ScreenQuestion) throws -> AsyncThrowingStream<String, Error> {
         // A question that was cancelled on its way here must not push out the one that replaced it.
         try Task.checkCancellation()
@@ -45,7 +41,7 @@ struct KeyConnection: Connection {
     let savedKey: SavedKey
     let client: ClaudeClient
 
-    func warm(model: ClaudeModel) { client.openConnection() }
+    func warm(model: ClaudeModel, system: String) { client.openConnection() }
 
     func ask(_ question: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error> {
         let request = try ClaudeRequestBuilder.urlRequest(
@@ -86,13 +82,8 @@ struct ConnectionState: Equatable {
     var isCheckingPlan = false
     var key: KeyStatus = .missing
 
-    /// Without a choice it is the plan. Only someone who has a key saved and is certainly not signed in to a plan starts
-    /// out with the key.
-    var kind: ConnectionKind {
-        if let choice { return choice }
-        let isPlanOut = plan == .signedOut || plan == .missingCLI
-        return isPlanOut && key != .missing ? .apiKey : .plan
-    }
+    /// Without a choice it is the key once one is saved, and the plan until then.
+    var kind: ConnectionKind { choice ?? (key == .missing ? .plan : .apiKey) }
 
     /// What has to be set up before a question can be asked. It never looks at the connection that is off.
     var missing: ClaudeError? {

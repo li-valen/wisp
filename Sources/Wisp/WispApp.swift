@@ -1,4 +1,5 @@
 import AppKit
+import WispCanvas
 import WispCore
 
 @main
@@ -59,7 +60,7 @@ enum SelfTest {
     /// Prints OK, or every problem found, and returns whether the app passed.
     static func run() -> Bool {
         let problems = bundleProblems(.main) + resourceProblems(.main)
-            + ClaudeModel.allCases.flatMap(requestProblems) + planProblems() + replyProblems()
+            + ClaudeModel.allCases.flatMap(requestProblems) + planProblems() + replyProblems() + drawingProblems()
         guard problems.isEmpty else {
             let report = problems.map { "self-test: \($0)\n" }.joined()
             FileHandle.standardError.write(Data(report.utf8))
@@ -94,7 +95,7 @@ enum SelfTest {
         let screen = ScreenImage(jpeg: Data([0xFF, 0xD8]), label: "Self-test", size: PixelSize(width: 1600, height: 1000))
         do {
             let request = try ClaudeRequestBuilder.urlRequest(
-                apiKey: placeholderKey, model: model, system: WispPrompt.system,
+                apiKey: placeholderKey, model: model, system: VoicePrompt.system(isDrawing: true),
                 history: [Exchange(user: "Hello", assistant: "Hi")], images: [screen], prompt: "Where is Save?"
             )
             let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any]
@@ -134,5 +135,18 @@ enum SelfTest {
         let isRight = reply.spoken == "It is up here." && reply.target?.label == "Save"
             && abs(center.x - 400) < 1 && abs(center.y - 250) < 1
         return isRight ? [] : ["a sample reply was not split into speech and a place on the screen"]
+    }
+
+    /// Splits a small answer and lays its board out, without a window.
+    private static func drawingProblems() -> [String] {
+        var splitter = AnswerSplitter()
+        let pieces = splitter.feed("@board flow \"Steps\"\n@node a \"One\" start\nFirst this. @node b \"Two\"\n@edge a b\n")
+            + splitter.finish()
+        let words = pieces.compactMap { if case let .speech(text) = $0 { text } else { nil } }.joined()
+        let board = pieces.reduce(Board()) { if case let .draw(command) = $1 { $0.applying(command) } else { $0 } }
+        let laidOut = BoardLayout.layout(board, in: CGSize(width: 700, height: 500))
+        let isRight = words.trimmingCharacters(in: .whitespacesAndNewlines) == "First this."
+            && laidOut.nodes.count == 2 && laidOut.edges.count == 1
+        return isRight ? [] : ["a sample drawing was not split from the speech and laid out"]
     }
 }

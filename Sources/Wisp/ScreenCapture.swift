@@ -14,10 +14,8 @@ struct CapturedScreen: Sendable {
 extension [CapturedScreen] {
     /// The spot on the desktop that Claude means, on the screen it named or else the one with the pointer. Nil for a screen
     /// that does not exist, or that was unplugged or moved since the picture: a guess would label the wrong thing.
-    @MainActor
-    func place(of target: PointTarget) -> CGPoint? {
-        guard let screen = screen(for: target),
-              NSScreen.screens.contains(where: { $0.frame == screen.displayFrame }) else { return nil }
+    func place(of target: PointTarget, on displayFrames: [CGRect]) -> CGPoint? {
+        guard let screen = screen(for: target), displayFrames.contains(screen.displayFrame) else { return nil }
         return CoordinateMapper.globalPoint(
             x: target.x, y: target.y, image: screen.image.size, displayFrame: screen.displayFrame
         )
