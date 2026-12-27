@@ -50,16 +50,14 @@ class WatchTestCase: PlanTestCase {
 
     func settings() throws -> UserDefaults { try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path)) }
 
-    func app(
-        _ hands: NotedHands, listing: (any ElementListing)? = nil, hasFeed: Bool = true, hasHeadStart: Bool = false, via kind: ConnectionKind = .apiKey
-    ) throws -> AppState {
+    func app(_ hands: NotedHands, listing: (any ElementListing)? = nil, hasFeed: Bool = true, hasHeadStart: Bool = false) throws -> AppState {
         let defaults = try settings()
         let connector = Connector(
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
             client: ClaudeClient(session: StubAPI.session()), defaults: defaults
         )
         try connector.loadKey()
-        connector.choose(kind)
+        connector.choose(.apiKey)
         let tools = hands.tools
         let app = AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ears),

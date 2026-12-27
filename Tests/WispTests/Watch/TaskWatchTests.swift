@@ -253,6 +253,27 @@ final class TaskWatchTests: WatchTestCase {
         await app.shutdown()
     }
 
+    /// A step scrolls the page, the live look after it fails, and Claude points at a pixel of the camera's picture. What the live view knew
+    /// is only what the page looked like before that.
+    func testAPixelOfTheCamerasPictureIsClickedWhereItIs() async throws {
+        show(try scrolled(by: 0))
+        let new = try scrolled(by: 40)
+        let hands = NotedHands { [weak self, feed] command in
+            guard case .scroll = command else { return }
+            DispatchQueue.main.sync { MainActor.assumeIsolated { self?.show(new) } }
+            feed.fail(.failed("one picture"), frames: 1)
+        }
+        let aims = NotedAims(hands)
+        let app = try app(hands, listing: aims)
+        answer("@do key cmd+n\n@do wait 0.3\n@do scroll down 3\n", "@do click 60 40\n@do done \"It is open.\"")
+        app.ask("Open it")
+        try await finish(app)
+        XCTAssertEqual(try whoTookThem(), [["camera"], ["camera"]])
+        XCTAssertEqual(aims.clicks, Array(repeating: PicturePixel(x: 60, y: 40), count: 2), "as Claude wrote it")
+        XCTAssertEqual(feed.timesWanted, 1)
+        await app.shutdown()
+    }
+
     // MARK: - One after the other
 
     /// The first task is still being talked about when the second one begins. Each is watched on its own.
