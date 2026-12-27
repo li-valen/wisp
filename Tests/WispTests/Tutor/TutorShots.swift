@@ -105,6 +105,11 @@ final class TutorShots: TutorTestCase {
             "@node c \"Last index is count - 1\" note\n@edge b c\nIt stops one earlier.\n",
             "@node d \"Use a half-open range\" result\n@edge c d\nSo leave the end out.\n",
         ]),
+        ("tree", [
+            "@board tree \"Cases\"\n@node a \"Dimension\" start\n@node b \"Finite\"\n@edge a b\nWhich cases are there?\n",
+            "@node c \"Infinite\"\n@edge a c\nTwo of them.\n",
+            "@node d \"Has a basis\" result\n@edge b d\n@node e \"Needs choice\" note\n@edge c e\nOnly one is easy.\n",
+        ]),
         ("diagram", [
             "@board diagram \"First isomorphism theorem\"\n@obj g 1 1 \"G\"\n@obj h 1 2 \"H\"\n@map g h \"\\varphi\"\nWhat does it kill?\n",
             "@obj q 2 1 \"G/\\ker\\varphi\"\n@map g q \"\\pi\" epi\nCollapse the kernel.\n",
@@ -120,7 +125,7 @@ final class TutorShots: TutorTestCase {
             var steps: [[OpenBoard]] = []
             for (index, rung) in rungs.enumerated() {
                 if index == 0 {
-                    _ = drawings.begin(question: "Why?", on: TwoDisplays.pictures(), isDrawing: true)
+                    _ = drawings.begin(question: "Why?", on: TwoDisplays.pictures(), isDrawing: true, isGrowing: true)
                 } else {
                     drawings.stop()
                     drawings.resume(isDrawing: true)
