@@ -16,11 +16,11 @@ final class PageTrials: XCTestCase {
         let reader = PageReader(MacPages(), told: .never)
         for round in 1...3 {
             let started = ContinuousClock.now
-            let note = await reader.read(wish, of: .process(process), at: nil)
+            let note = await reader.read(wish, of: .process(process), at: nil, mayAsk: false)
             print("round \(round): \(started.duration(to: .now) / .milliseconds(1)) ms, \(note.text.count) characters, a page: \(note.hasPage)")
             if let file = settings["WISP_PAGE_OUT"] { try note.text.write(toFile: file, atomically: true, encoding: .utf8) }
         }
-        let page = try await MacPages().page(of: .process(process))
+        let page = try await MacPages().page(of: .process(process), until: .now + .seconds(2))
         print("part that can be seen: \(page?.view as Any), loaded: \(page?.isLoaded as Any)")
     }
 }

@@ -98,9 +98,10 @@ final class HandsTask {
             defer { overlap.stop() }
             let player = ReplyPlayer(
                 brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark, canAct: canAct,
-                mayStep: reading.mayStep, overlap: overlap
+                reading: reading, overlap: overlap
             )
             runner.begin(on: look)
+            reading.saw(look)
             if let outcome = try await player.play(turn) { return outcome }
 
             failedInARow = player.hasFailed ? failedInARow + 1 : 0
@@ -110,7 +111,7 @@ final class HandsTask {
             earlier += [HandsPrompt.record(of: turn, reply: player.text)]
             // Reading changes nothing, so the pictures and the numbers in the list are still right.
             if !player.hasOnlyRead { look = try await overlap.nextLook() }
-            if let wish = player.wish { results = results.bringing(await reading.answer(to: wish, on: look)) }
+            if let wish = player.wish { results = results.bringing(await reading.answer(to: wish, on: look, isActing: runner.isActing)) }
         }
         return .gaveUp(.turns)
     }

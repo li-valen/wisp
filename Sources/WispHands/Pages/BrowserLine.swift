@@ -4,7 +4,7 @@ import WispHandsCore
 /// Asks a browser by Apple event and waits for its answer, never on the main thread and never for good.
 ///
 /// macOS asks the person once for each browser whether Wisp may. That happens here, the first time somebody asks about the code of a page, and
-/// not before.
+/// not before. Never while a task goes on: they would have to use the mouse, and that stops a task.
 struct BrowserLine: Sendable {
     /// Whether Wisp may ask this process. With `true` macOS shows its question, and this returns once it is answered.
     let permission: @Sendable (pid_t, Bool) -> OSStatus
@@ -18,8 +18,8 @@ struct BrowserLine: Sendable {
 
     static let live = BrowserLine(permission: status, send: sendEvent)
 
-    func answer(_ script: String, from process: pid_t, _ kind: BrowserKind) async throws -> String {
-        try await mayAsk(process, kind)
+    func answer(_ script: String, from process: pid_t, _ kind: BrowserKind, mayAsk: Bool = true) async throws -> String {
+        try await checkPermission(process, kind, mayAsk: mayAsk)
         let send = send
         let answer: Result<String, any Error>? = await waiting(for: .seconds(Self.patience + 1)) {
             Result { try BrowserEvent.answer(in: try send(BrowserEvent.run(script, in: kind, process), Self.patience), from: kind) }
@@ -30,10 +30,11 @@ struct BrowserLine: Sendable {
         }
     }
 
-    private func mayAsk(_ process: pid_t, _ kind: BrowserKind) async throws {
+    private func checkPermission(_ process: pid_t, _ kind: BrowserKind, mayAsk: Bool) async throws {
         let permission = permission
         var status = await waiting(for: .seconds(1)) { permission(process, false) }
         if let known = status, BrowserEvent.trouble(Int(known), kind) == .unanswered {
+            guard mayAsk else { throw PageTrouble.notAsked }
             status = await waiting(for: consent) { permission(process, true) }
             try Task.checkCancellation()
             guard status != nil else { throw PageTrouble.unanswered }

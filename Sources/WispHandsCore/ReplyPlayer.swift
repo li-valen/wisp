@@ -11,8 +11,8 @@ final class ReplyPlayer {
     private let mark: StepMark
     /// Without it, steps are left out: this answer must only talk and draw.
     private let canAct: Bool
-    /// False once a page was read for somebody who only asked something.
-    private let mayStep: Bool
+    /// Knows whether a step may come from a page that Claude has read. Nil without any pages.
+    private let reading: TaskReading?
     /// Looks for the next turn while this one ends.
     private let overlap: TurnOverlap<ScreenLook>?
     /// The reply as far as it was read.
@@ -29,9 +29,9 @@ final class ReplyPlayer {
 
     init(
         brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark, canAct: Bool = true,
-        mayStep: Bool = true, overlap: TurnOverlap<ScreenLook>? = nil
+        reading: TaskReading? = nil, overlap: TurnOverlap<ScreenLook>? = nil
     ) {
-        self.mayStep = mayStep
+        self.reading = reading
         self.overlap = overlap
         self.brain = brain
         self.mark = mark
@@ -140,7 +140,8 @@ final class ReplyPlayer {
             }
             guard case let .step(step) = piece else { return fail(.unreadable) }
             if case let .done(sentence) = step.command { return try finish(saying: sentence) }
-            guard mayStep else { return fail(.onlyAsked) }
+            let leave = reading?.leave(for: step.command) ?? .free
+            guard leave != .refused else { return fail(.onlyAsked) }
             overlap?.stepBegins()
             do {
                 try await runner.run(step)

@@ -21,18 +21,40 @@ public enum PageOwner: Equatable, Sendable {
     case front
     /// The one that was in front when the question was asked.
     case process(Int32)
-    /// The one that a task works in.
+    /// The one that a task works in or that a question is about, with the window that Claude saw.
     case app(FrontApp)
+
+    /// Whether a window with this title still shows what Claude saw. They may have gone to another tab since.
+    public func isStill(inWindow title: String) -> Bool {
+        guard case let .app(app) = self else { return true }
+        return FrontApp(name: app.name, bundleID: app.bundleID, window: title).showsSame(as: app)
+    }
+
+    func isSameApp(as other: PageOwner) -> Bool {
+        guard case let .app(app) = self, case let .app(other) = other else { return self == other }
+        return app.isSame(as: other)
+    }
 }
 
 /// Reads pages for Claude. Changes nothing, shows nothing, and answers in any case, so an answer never waits for it for good.
 public protocol PageReading: Sendable {
-    /// - Parameter place: Where the element is that `wish` is about, in Quartz points. Nil if it names none.
-    func read(_ wish: PageWish, of owner: PageOwner, at place: CGPoint?) async -> PageNote
+    /// - Parameters:
+    ///   - place: Where the element is that `wish` is about, in Quartz points. Nil if it names none.
+    ///   - mayAsk: Whether macOS may ask the person if Wisp may use their browser. Not while a task goes on: the click for it would stop that.
+    func read(_ wish: PageWish, of owner: PageOwner, at place: CGPoint?, mayAsk: Bool) async -> PageNote
+    /// Another answer begins, and what the person was to be told with the last one may not have been said.
+    func answerBegins()
+    /// The person has heard all of the answer.
+    func answerWasHeard()
+}
+
+extension PageReading {
+    public func answerBegins() {}
+    public func answerWasHeard() {}
 }
 
 /// For tests, and for a Mac that cannot be read.
 public struct NoPages: PageReading {
     public init() {}
-    public func read(_ wish: PageWish, of owner: PageOwner, at place: CGPoint?) -> PageNote { .noPage }
+    public func read(_ wish: PageWish, of owner: PageOwner, at place: CGPoint?, mayAsk: Bool) -> PageNote { .noPage }
 }

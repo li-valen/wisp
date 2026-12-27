@@ -44,9 +44,9 @@ final class BrowserLineTests: XCTestCase {
     }
 
     func testWhatClaudeWritesIsDataAndNoCode() {
-        let call = PageQuestion(.name("a\"})+alert(1)//\n\u{2028}é"), host: "a.example:80").call("look")
-        XCTAssertEqual(call, #"look({"limit":12000,"milliseconds":400,"nodes":1000000,"text":"a\u0022\u007d\u0029\u002balert\u00281\u0029\u002f\u002f\u000a\u2028\u00e9","host":"a\u002eexample\u003a80"})"#)
-        XCTAssertTrue(PageQuestion(.place(x: .nan, y: 7), host: nil).call("look").hasSuffix(#""x":0,"y":1.000000})"#))
+        let call = PageQuestion(.name("a\"})+alert(1)//\n\u{2028}é"), address: "http://a.example:81/b?c=1").call("look")
+        XCTAssertEqual(call, #"look({"limit":12000,"milliseconds":400,"page":"a\u002eexample\u003a81\u002fb","text":"a\u0027\u007d\u0029\u002balert\u00281\u0029\u002f\u002f \u00e9"})"#)
+        XCTAssertTrue(PageQuestion(.place(x: .nan, y: 7), address: "").call("look").hasSuffix(#""page":"","x":0,"y":1.000000})"#))
     }
 
     // MARK: - The answer
@@ -88,6 +88,24 @@ final class BrowserLineTests: XCTestCase {
         })
         _ = try await line.answer("look()", from: 7, .chromium)
         XCTAssertEqual(asked.all, ["looks", "asks the person", "sends"])
+    }
+
+    /// The click on Allow would end the task, because the person uses the mouse.
+    func testInTheMiddleOfATaskMacOSAsksNothing() async {
+        let asked = Asked()
+        nonisolated(unsafe) let reply = reply("Page: Shop")
+        let line = BrowserLine(permission: { _, asks in
+            asked.add(asks ? "asks the person" : "looks")
+            return -1744
+        }, send: { _, _ in
+            asked.add("sends")
+            return reply
+        })
+        do {
+            _ = try await line.answer("look()", from: 7, .chromium, mayAsk: false)
+            XCTFail("There is no answer yet")
+        } catch { XCTAssertEqual(error as? PageTrouble, .notAsked) }
+        XCTAssertEqual(asked.all, ["looks"])
     }
 
     func testAfterANoNothingIsSentAndNobodyIsAskedAgain() async {

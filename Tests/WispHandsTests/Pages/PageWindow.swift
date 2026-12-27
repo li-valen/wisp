@@ -39,9 +39,9 @@ final class PageWindow: NSObject, WKNavigationDelegate, WKURLSchemeHandler {
     }
 
     /// Asks as Safari does, beside the page's own code, or as Chromium does, apart from it.
-    func ask(_ subject: PageQuestion.Subject, host: String? = nil, isApart: Bool = false) async throws -> String {
+    func ask(_ subject: PageQuestion.Subject, about address: String = "page://one/start", isApart: Bool = false) async throws -> String {
         let answer = try await view.evaluateJavaScript(
-            PageQuestion(subject, host: host).call(PageScript.source), in: nil, contentWorld: isApart ? .defaultClient : .page
+            PageQuestion(subject, address: address).call(PageScript.source), in: nil, contentWorld: isApart ? .defaultClient : .page
         )
         guard let text = answer as? String else { throw NoText() }
         return text

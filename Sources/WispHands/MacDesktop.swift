@@ -199,7 +199,7 @@ public struct MacDesktop: AccessDesktop {
         do { return AXValues.text(try handle.value(of: kAXRoleAttribute)) ?? "" } catch AccessError.gone { return "" }
     }
 
-    private static func hit(_ point: CGPoint, in root: AXHandle) throws -> AXHandle? {
+    static func hit(_ point: CGPoint, in root: AXHandle) throws -> AXHandle? {
         var found: AXUIElement?
         let error = AXUIElementCopyElementAtPosition(root.element, Float(point.x), Float(point.y), &found)
         if error == .noValue { return nil }

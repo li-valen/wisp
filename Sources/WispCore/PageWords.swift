@@ -10,12 +10,6 @@ public enum PageWords {
         return aboutPage.contains { $0.matches(words) }
     }
 
-    /// Whether nothing is to be done, only said. When in doubt no, because then something that was wanted would not happen.
-    public static func onlyAsks(_ question: String) -> Bool {
-        let words = core(of: question)
-        return !anotherSentence.matches(question) && asking.matches(words) && !doing.matches(words)
-    }
-
     // MARK: - The words
 
     /// "this long article", "the whole page". What else "the paper" or "the discussion" may be, nobody knows.
@@ -43,21 +37,6 @@ public enum PageWords {
         // "Open Notes and write down what this page says."
         "\\b(?:write|make|create|put|note|jot|type|add|save)\\b.*\\b(?:\(summary) (?:of|from) |what )\(page)\\b",
     ].map(WordPattern.init)
-
-    /// How a sentence begins that wants to know something.
-    private static let asking = WordPattern("""
-    ^(?:what|whats|whatre|where|wheres|when|whens|why|whys|who|whos|whose|which|how|hows|is|are|was|were|does|do|did|has|have|tell me|summari[sz]e|sum up|\
-    recap|tl ?dr|explain|describe|read|skim|find|look for|search for|list|compare|give me (?:a|an|the))\\b
-    """)
-    /// Words for things that Wisp could do on the Mac, and for what comes after the answer.
-    private static let doing = WordPattern("""
-    \\b(?:and|then|afterwards?|you|lets|do it|do this|do that|open|close|click|tap|press|type|write|send|mail|email|message|text (?:him|her|them)|reply|answer|post|\
-    share|copy|paste|put|save|store|add|insert|remove|delete|make|create|draw|book|buy|order|pay|purchase|subscribe|download|upload|install|print|export|\
-    fill|submit|sign|log|join|move|drag|scroll|turn|switch|set|change|rename|schedule|remind|play|pause|start|stop|call|use|enter|select|choose|go|\
-    in(?:to)? (?:an?|my|notes|word|pages|mail|slack))\\b
-    """)
-    /// More comes after the end of a sentence.
-    private static let anotherSentence = WordPattern("[.?!;:,\\n]\\s*\\w+\\s+\\w")
 
     private static let openings = WordPattern("""
     ^(?:(?:hey|hi|ok|okay|so|well|um|uh|wisp|please|just|now|can you|could you|would you|will you|i want you to|id like you to|quickly|tell me) )+(?=\\w)

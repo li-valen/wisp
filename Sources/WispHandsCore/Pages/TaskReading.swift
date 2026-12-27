@@ -7,20 +7,26 @@ final class TaskReading {
     static let most = 6
 
     private let pages: any PageReading
-    private let isOnlyQuestion: Bool
+    private let start: PageStart
     private var count = 0
-    /// Whether Claude has anything of a page in this answer.
-    private var hasPage: Bool
+    /// What Claude has read, and what may still be done.
+    private lazy var rule = StepRule(start)
+    /// The apps that Claude has seen in this answer, the newest first, each as it was seen last.
+    private var seen: [PageOwner] = []
 
-    init(_ pages: any PageReading, _ settings: HandsSettings) {
-        (self.pages, isOnlyQuestion, hasPage) = (pages, settings.isOnlyQuestion, settings.hasPage)
+    init(_ pages: any PageReading, _ start: PageStart) { (self.pages, self.start) = (pages, start) }
+
+    /// Call it with each look that Claude gets.
+    func saw(_ look: ScreenLook) {
+        guard let owner = look.list.app.map(PageOwner.app) else { return }
+        seen = [owner] + seen.filter { !$0.isSameApp(as: owner) }
     }
 
-    /// Whether steps still count. Somebody who only asks wants nothing done, so after a page was read a step could only be the page's wish.
-    var mayStep: Bool { !hasPage || !isOnlyQuestion }
+    func leave(for command: HandCommand) -> StepLeave { rule.leave(for: command) }
 
     /// What Claude gets with the next turn.
-    func answer(to wish: PageWish, on look: ScreenLook) async -> String {
+    /// - Parameter isActing: Whether the task has begun to act on the Mac.
+    func answer(to wish: PageWish, on look: ScreenLook, isActing: Bool) async -> String {
         guard count < Self.most else { return "Nothing more is read for this answer. Answer with what you have." }
         count += 1
         var place: CGPoint?
@@ -28,9 +34,29 @@ final class TaskReading {
             place = Self.place(of: target, on: look)
             guard place != nil else { return "That element is not in the list, or the place is on no picture. Nothing was read." }
         }
-        let note = await pages.read(wish, of: look.list.app.map(PageOwner.app) ?? .front, at: place)
-        hasPage = hasPage || note.hasPage
+        let note = await read(wish, at: place, of: await owners(for: look), mayAsk: !isActing)
+        if note.hasPage { rule.pages.append(note) }
         return note.text
+    }
+
+    /// The app that Claude sees now, then those that it saw before, and then what was in front when the person asked.
+    private func owners(for look: ScreenLook) async -> [PageOwner] {
+        saw(look)
+        let known = look.list.app == nil ? [] : seen
+        let more = await start.owners().filter { owner in !known.contains { $0.isSameApp(as: owner) } }
+        let all = known + more
+        return all.isEmpty ? [.front] : all
+    }
+
+    /// "Open Notes and write a summary of this page" is about the page behind Notes. A place can only be in what is in front.
+    private func read(_ wish: PageWish, at place: CGPoint?, of owners: [PageOwner], mayAsk: Bool) async -> PageNote {
+        var first: PageNote?
+        for owner in place == nil ? owners : Array(owners.prefix(1)) {
+            let note = await pages.read(wish, of: owner, at: place, mayAsk: mayAsk)
+            guard note == .noPage else { return first == nil ? note : note.saying("It is the page that was in front before, not in the app in front now.") }
+            first = first ?? note
+        }
+        return first ?? .noPage
     }
 
     /// Where Claude saw it.

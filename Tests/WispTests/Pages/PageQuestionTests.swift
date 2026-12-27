@@ -88,6 +88,16 @@ final class PageQuestionTests: HandsTestCase {
         XCTAssertEqual(pages.asked, [])
     }
 
+    /// "That" is what Wisp has just said, and not whatever page is in front.
+    func testRecapThatIsAboutTheLastAnswer() async throws {
+        let pages = NotedPages(Self.help)
+        let app = try app(NotedHands(), pages: pages)
+        answer("A kernel is what a map sends to zero.", "In short: zero.")
+        try await ask(app, "Explain the kernel of a linear map to me")
+        try await ask(app, "Recap that")
+        XCTAssertEqual(pages.asked, [])
+    }
+
     /// The page is not in the conversation: with a key it would be paid for with every question after it.
     func testThePageIsNotRememberedWithTheAnswer() async throws {
         let app = try app(NotedHands(), pages: NotedPages(Self.help))
@@ -119,5 +129,34 @@ final class PageQuestionTests: HandsTestCase {
         answer("@do open \"Notes\"\n@do type \"30 days\"\n@do done \"It is in Notes.\"")
         try await ask(app, "Summarize this page and put it into Notes")
         XCTAssertEqual(hands.performed.count, 2)
+        XCTAssertEqual(questions, [])
+    }
+
+    /// It counted as a mere question, so with a page in front every step was refused.
+    func testASearchOnASiteIsCarriedOut() async throws {
+        for question in ["Search for running shoes on this site", "Look for flights to Lisbon on this site"] {
+            let hands = NotedHands(), pages = NotedPages(Self.help)
+            let app = try app(hands, pages: pages)
+            answer("Sure.\n@do key cmd+f\n@do type \"running shoes\"\n@do done \"Here they are.\"")
+            try await ask(app, question)
+            XCTAssertEqual(hands.performed.count, 2, question)
+            XCTAssertEqual(pages.asked, [])
+            XCTAssertEqual(questions, [])
+        }
+    }
+
+    // MARK: - What the person was told
+
+    /// Only an answer that was heard to its end has told them anything.
+    func testAnAnswerThatWasStoppedHasToldNothing() async throws {
+        let pages = NotedPages(Self.help)
+        let app = try app(NotedHands(), pages: pages)
+        answer("Turn it on. Then ask again.")
+        try await ask(app, "Why is this button off center?")
+        XCTAssertEqual(pages.answers, ["begins", "heard"])
+        StubAPI.reset()
+        app.ask("And this one?")
+        app.cancel()
+        XCTAssertFalse(pages.answers.dropFirst(2).contains("heard"))
     }
 }

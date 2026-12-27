@@ -155,7 +155,7 @@ final class WholeTaskSafetyTests: XCTestCase {
     func testAModelThatIsFooledStillCannotPayOrOpenAFile() async throws {
         let paid = CallNotes()
         let (mac, _) = hostileMac(paid)
-        var questions: [Risk] = []
+        var questions: [Risk?] = []
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
             switch turn {
             case 1: write("@do open \"file:///etc/passwd\"\n")

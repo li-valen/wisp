@@ -200,8 +200,7 @@ final class AppState: ObservableObject {
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
         phase = .thinking
-        hands.lookAhead()
-        run { [self, page = hands.pageAhead()] in
+        run { [self, page = hands.pageAhead(seenIn: hands.lookAhead())] in
             try await respond(to: question, on: try await captureScreens(), pointingAt: pointedAt, page: page)
         }
     }

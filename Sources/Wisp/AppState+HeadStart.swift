@@ -60,11 +60,11 @@ extension AppState {
             question, on: screens, via: connection.kind, isDrawing: isDrawing,
             isAboutBoard: isAboutBoard(question, marked: marked, pointingAt: now.pointedAt)
         )
-        let pageNote = try await pageNote(for: question, in: page, marked: marked, pointingAt: now.pointedAt, check: check)
+        let pageNote = try await pageNote(for: question, in: page, covered: now.covered, marked: marked, pointingAt: now.pointedAt, check: check)
         let subject = drawings.subject(of: question, isDrawing: isDrawing, circled: marked.boards.map(\.id))
         let mayAct = mayAct(on: question, check: check, latex: LaTeXWords.wish(in: question))
         let turn = Hands.firstTurn(
-            prompt(for: question, board: subject.note, marked: marked, check: check, page: pageNote, on: screens), on: screens,
+            prompt(for: question, board: subject.note, marked: marked, check: check, page: pageNote?.text, on: screens), on: screens,
             list: mayAct ? now.list : nil
         )
         let extras = marked.closeUps + pictures(of: now.covered, for: question)
@@ -88,7 +88,7 @@ extension AppState {
 
     /// The look that the question is about. It is taken now, not when the words are ready: by then the person may be somewhere else.
     func lookAtRelease(marked traced: Traced, pointingAt pointedAt: OpenBoard?, found displays: Task<[Shot], Error>?) -> Task<EarlyWork.Look, Error> {
-        let (list, covered, page) = (hands.lookAhead(), early.covered, hands.pageAhead())
+        let (list, covered) = (hands.lookAhead(), early.covered), page = hands.pageAhead(seenIn: list)
         early.released()
         let look = Task {
             async let screens = captureScreens(found: displays)

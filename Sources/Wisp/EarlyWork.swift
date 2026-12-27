@@ -87,12 +87,14 @@ final class EarlyWork: HeadStartWork {
     func bringForward(_ app: AppName) async throws {
         guard let mac else { return }
         let front = mac.mark().front
+        async let page = isOpen ? state?.hands.pageInFront() : nil
         // Without a picture the app still comes. What went wrong comes up again with the pictures of the question, which reports it.
         let before = isOpen ? try? await camera.capture(found: displays) : nil
+        let covers = await page
         try Task.checkCancellation()
         try await mac.bringForward(app)
         guard isOpen, mac.mark().front != front, let screen = before?.first else { return }
-        covered = CoveredScreen(screen, behind: app.name)
+        covered = CoveredScreen(screen, with: covers, behind: app.name)
     }
 
     // MARK: - Asking

@@ -2,17 +2,13 @@
 public enum HandLine {
     /// Nil when any part of the line is wrong, missing or left over: a step that was half understood must not run.
     public static func step(in line: String, mark: StepMark = .plain) -> HandStep? {
-        let steps = steps(in: line, mark: mark)
-        return steps.count == 1 ? steps[0] : nil
+        let pieces = pieces(in: line, mark: mark)
+        guard pieces.count == 1, case let .step(step) = pieces[0] else { return nil }
+        return step
     }
 
-    /// The steps of one line. Claude sometimes puts the next one right behind the first, each with its mark. Ends with nil at the first
-    /// one that makes no sense.
-    public static func steps(in line: String, mark: StepMark) -> [HandStep?] {
-        pieces(in: line, mark: mark).map { if case let .step(step) = $0 { step } else { nil } }
-    }
-
-    /// The same with the wishes to read, which are no steps. Ends with `.unreadable` at the first one that makes no sense.
+    /// The steps of one line and what Claude wants to read. Sometimes the next one comes right behind the first, each with its mark. Ends with
+    /// `.unreadable` at the first one that makes no sense.
     static func pieces(in line: String, mark: StepMark) -> [HandsPiece] {
         guard line.utf8.count <= LineLimits.bytes, let tokens = HandToken.tokens(in: line),
               tokens.first == .word(mark.text) else { return [.unreadable] }

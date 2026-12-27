@@ -19,12 +19,23 @@ public struct MacPages: PageBrowser {
 
     // MARK: - The text
 
-    public func page(of owner: PageOwner) async throws -> OpenPage<AXHandle>? {
-        guard let app = Self.process(of: owner) else { return nil }
+    public func page(of owner: PageOwner, until end: ContinuousClock.Instant) async throws -> OpenPage<AXHandle>? {
+        var isOther = false
+        // Two copies of a browser can run at the same time. The one with the window that Claude saw is meant.
+        for app in Self.processes(of: owner) {
+            do {
+                if let page = try await page(in: app, of: owner, until: end) { return page }
+            } catch is OtherPageInFront { isOther = true }
+        }
+        if isOther { throw OtherPageInFront() }
+        return nil
+    }
+
+    private func page(in app: NSRunningApplication, of owner: PageOwner, until end: ContinuousClock.Instant) async throws -> OpenPage<AXHandle>? {
         // Only browsers build their page for a question: other apps would take Wisp for a screen reader, and some say so.
         try WebTree.shared.wake(app)
-        guard let found = try await Self.find(in: app) else { return nil }
-        let isLoaded = try await Self.waitUntilLoaded(found.page)
+        guard let found = try await Self.find(in: app, of: owner, until: end) else { return nil }
+        let isLoaded = try await Self.waitUntilLoaded(found.page, until: end)
         return OpenPage(
             element: found.page, app: app.localizedName ?? "the browser", bundleID: app.bundleIdentifier ?? "", process: app.processIdentifier,
             address: try Self.address(of: found.page), view: found.view, isLoaded: isLoaded
@@ -32,23 +43,26 @@ public struct MacPages: PageBrowser {
     }
 
     /// Asks until the page is there: whoever is asked for the first time only begins to build it, also WebKit.
-    private static func find(in app: NSRunningApplication) async throws -> PageFinder<AXHandle>.Found? {
+    private static func find(
+        in app: NSRunningApplication, of owner: PageOwner, until limit: ContinuousClock.Instant
+    ) async throws -> PageFinder<AXHandle>.Found? {
         let isBrowser = BrowserKind(bundleID: app.bundleIdentifier ?? "") != nil, start = ContinuousClock.now
         var found: PageFinder<AXHandle>.Found?
         while true {
-            let window = try MacDesktop.view(of: app.processIdentifier).window
+            let view = try MacDesktop.view(of: app.processIdentifier)
+            guard owner.isStill(inWindow: view.title) else { throw OtherPageInFront() }
             // One that stays empty is a page all the same, and Claude hears that it shows no text.
             let finder = PageFinder<AXHandle>(outline: { try $0.pageOutline() }, address: address)
-            found = try window.flatMap { try finder.find(in: $0, until: start + build) } ?? found
+            found = try view.window.flatMap { try finder.find(in: $0, until: start + build) } ?? found
             // Other apps can have pages, too, but one without any is not worth a long wait.
-            let end = start + (isBrowser || found != nil ? build : search)
+            let end = min(start + (isBrowser || found != nil ? build : search), limit)
             guard !(found?.isBuilt ?? false), ContinuousClock.now < end else { return found }
             try await Task.sleep(for: .milliseconds(20))
         }
     }
 
-    private static func waitUntilLoaded(_ page: AXHandle) async throws -> Bool {
-        let end = ContinuousClock.now + load
+    private static func waitUntilLoaded(_ page: AXHandle, until limit: ContinuousClock.Instant) async throws -> Bool {
+        let end = min(ContinuousClock.now + load, limit)
         // An app that does not say has loaded it.
         while try page.value(of: "AXLoaded") as? Bool == false {
             guard ContinuousClock.now < end else { return false }
@@ -59,22 +73,36 @@ public struct MacPages: PageBrowser {
 
     private static func address(of page: AXHandle) throws -> String { AXValues.text(try page.value(of: kAXURLAttribute)) ?? "" }
 
-    private static func process(of owner: PageOwner) -> NSRunningApplication? {
+    private static func processes(of owner: PageOwner) -> [NSRunningApplication] {
         let front = MacDesktop.frontProcess()
         switch owner {
-        case .front: return front
-        case let .process(pid): return NSRunningApplication(processIdentifier: pid)
+        case .front: return [front].compactMap { $0 }
+        case let .process(pid): return [NSRunningApplication(processIdentifier: pid)].compactMap { $0 }
         case let .app(app):
-            if front?.bundleIdentifier == app.bundleID { return front }
-            return NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID).first
+            let all = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID)
+            return all.filter { $0 == front } + all.filter { $0 != front }
         }
+    }
+
+    // MARK: - One link
+
+    public func link(at place: CGPoint, of page: OpenPage<AXHandle>) throws -> PageNode? {
+        let deepest = 6
+        var next = try MacDesktop.hit(place, in: MacDesktop.root(of: page.process))
+        for _ in 0..<deepest {
+            guard let handle = next else { return nil }
+            let node = try handle.facts().node
+            if node.role == "AXLink" { return node }
+            next = try handle.parent()
+        }
+        return nil
     }
 
     // MARK: - The code
 
-    public func code(_ question: PageQuestion, of page: OpenPage<AXHandle>) async throws -> String {
+    public func code(_ question: PageQuestion, of page: OpenPage<AXHandle>, mayAsk: Bool) async throws -> String {
         guard let kind = BrowserKind(bundleID: page.bundleID) else { throw PageTrouble.noScripts }
-        let answer = try await line.answer(question.call(PageScript.source), from: page.process, kind)
+        let answer = try await line.answer(question.call(PageScript.source), from: page.process, kind, mayAsk: mayAsk)
         guard answer != PageScript.otherPage else { throw PageTrouble.otherPage }
         return answer
     }

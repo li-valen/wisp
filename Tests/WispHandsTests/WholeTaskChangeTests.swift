@@ -146,7 +146,7 @@ final class WholeTaskChangeTests: XCTestCase {
         let kit = WholeTaskKit(mac, model: ScriptedModel { _, message, write in
             write("@do type \(message.id(of: "area")) \"Hi,\\nsee you at 8.\\t\\n\"\n@do done \"It is sent.\"\n")
         })
-        var questions: [Risk] = []
+        var questions: [Risk?] = []
         kit.stage.onConfirm = { question in
             questions.append(question.risk)
             XCTAssertEqual(sent.all, [])

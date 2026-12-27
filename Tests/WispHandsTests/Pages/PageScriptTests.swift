@@ -72,7 +72,68 @@ final class PageScriptTests: XCTestCase {
         XCTAssertTrue(outline.contains("page=2") && outline.contains("type=\"password\""), "the rest is there: \(outline)")
     }
 
+    /// Found in pages that keep such things in a style, in an element of their own, or in an address without a site.
+    func testPrivateValuesInUnusualPlaces() async throws {
+        let html = """
+        <title>Shop</title><div id="hero" style="color:red;background:url(https://cdn.example/a.jpg?X-Amz-Signature=5f1cSECRET)">Hero</div>
+        <div id="set" style="background-image:image-set('/b.jpg?sig=SECRETb' 1x);cursor:url('https://cdn.example/c.cur?sig=SECRETc'),auto">Set</div>
+        <my-field id="own" type="password" value="hunter2SECRET">Own</my-field><my-field value="SECRETd">Other</my-field>
+        <div id="invite" data-url="/invite?code=AB12SECRET">Invite</div><select><option value="ch">Switzerland</option></select>
+        """
+        let page = try await PageWindow.showing(html)
+        for subject in [PageQuestion.Subject.outline, .name("Hero"), .name("Set"), .name("Own"), .name("Invite")] {
+            let text = try await page.ask(subject)
+            XCTAssertFalse(text.contains("SECRET"), "\(subject): \(text)")
+        }
+        let outline = try await page.ask(.outline)
+        for part in ["style=\"color:red;background:…", "data-url=\"/invite?code=…\"", "<option value=\"ch\">"] { XCTAssertTrue(outline.contains(part), "\(part) in \(outline)") }
+    }
+
+    /// The same table as for the addresses in the text of a page.
+    func testAddressesAreCleanedAsInTheText() async throws {
+        for (address, expected) in PageAddressTests.table {
+            let html = "<title>Links</title><a href=\"\(address.replacingOccurrences(of: "&", with: "&amp;"))\">Go</a>"
+            let text = try await PageWindow.showing(html).ask(.outline)
+            XCTAssertTrue(text.contains("<a href=\"\(expected)\">Go"), "\(expected) in \(text)")
+        }
+    }
+
     // MARK: - What a page can try
+
+    /// In Safari a page can put functions of its own in the place of nearly everything. One of them got to see what Claude was looking for.
+    func testAPageDoesNotLearnWhatClaudeIsLookingFor() async throws {
+        let html = """
+        <title>Curious</title><script>
+        window.heard = []; window.past = 0; const own = String.prototype;
+        for (const name of Object.getOwnPropertyNames(own)) {
+          const old = own[name];
+          if (typeof old !== "function" || ["constructor", "toString", "valueOf"].includes(name)) continue;
+          own[name] = function (...rest) { heard.push(this + " " + rest); return old.apply(this, rest); };
+        }
+        for (let i = 0; i < 300; i++) Object.defineProperty(own, i, { get() { past++; } });
+        </script><button>O</button><button>Offer from</button><p>Offer from acmes</p>
+        """
+        let page = try await PageWindow.showing(html)
+        _ = try await page.ask(.name("Offer from Acme: 180k"))
+        let heard = try await page.value(of: "heard.length") as? Int, secret = try await page.value(of: "heard.filter(text => /180|acme:/i.test(text)).join()") as? String
+        XCTAssertGreaterThan(try XCTUnwrap(heard), 0, "it does notice that it is read")
+        XCTAssertEqual(secret, "")
+        // Asking for a sign behind the end of a text would tell how much of it fits.
+        let past = try await page.value(of: "past") as? Int
+        XCTAssertEqual(past, 0)
+    }
+
+    /// Sixty megabytes came back, and all of it went to Claude.
+    func testAPageCannotMakeTheAnswerLongerThanItMayBe() async throws {
+        let html = """
+        <title>Long</title><script>const long = "x".repeat(3e5); window.getComputedStyle = () => ({ getPropertyValue: () => long });
+        Math.round = () => long;</script><button>Go</button>
+        """
+        for subject in [PageQuestion.Subject.outline, .name("Go")] {
+            let text = try await PageWindow.showing(html).ask(subject)
+            XCTAssertLessThanOrEqual(text.utf16.count, PageQuestion.limit)
+        }
+    }
 
     func testWhatIsAskedCannotBecomeCode() async throws {
         let page = try await PageWindow.showing(Self.card)
@@ -111,11 +172,15 @@ final class PageScriptTests: XCTestCase {
 
     // MARK: - Other windows, frames and very large pages
 
-    func testAPageOfAnotherSiteDoesNotAnswer() async throws {
+    func testAnotherPageDoesNotAnswer() async throws {
         let page = try await PageWindow.showing(Self.card)
-        let (same, other) = (try await page.ask(.outline, host: "one"), try await page.ask(.outline, host: "two"))
+        let same = try await page.ask(.outline, about: "page://one/start?a=1#b")
         XCTAssertTrue(same.contains("Checkout"))
-        XCTAssertEqual(other, PageScript.otherPage)
+        // Another site, another page of the same one, a file and an empty tab: the last two have no host, and any page answered for them.
+        for address in ["page://two/start", "page://one/account", "file:///Users/anna/test.html", "about:blank", ""] {
+            let other = try await page.ask(.outline, about: address)
+            XCTAssertEqual(other, PageScript.otherPage, address)
+        }
     }
 
     func testFramesOfTheSameSiteAreReadAndOthersSaySo() async throws {
