@@ -8,6 +8,7 @@
 # Set these to change the scene. Times are in milliseconds.
 #   WISP_BENCH_PAUSE   silence between the last word and letting go (500); negative: still talking
 #   WISP_BENCH_HOLD    how long the keys are down (900)
+#   WISP_BENCH_FINAL   what the recognizer takes for its final text once the sound has ended (300)
 #   WISP_BENCH_RTT, WISP_BENCH_UPLINK   a network for the API key: round trip, megabits per second up (off)
 #   WISP_BENCH_SCREENS, WISP_BENCH_LOOKUP, WISP_BENCH_CAPTURE   displays (1), finding them (40), each picture (40)
 
@@ -26,7 +27,7 @@ run_test() {
 
 main() {
   local mode="${1:-}" samples="${3:-15}" out
-  [[ "$mode" == launch || "$mode" == later ]] || { sed -n '2,15s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1; }
+  [[ "$mode" == launch || "$mode" == later ]] || { sed -n '2,16s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1; }
   export WISP_BENCH="${2:-plan}"
   cd "$ROOT"
   swift build "${BUILD[@]}" --build-tests 2>&1 | grep -E 'error|warning:' >&2 || true

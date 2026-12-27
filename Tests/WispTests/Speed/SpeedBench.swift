@@ -14,6 +14,8 @@ final class SpeedBench: PlanTestCase {
         let samples = number("SAMPLES", 1)
         let roundTrip = number("RTT", 0), uplink = number("UPLINK", 0)
         let pause = number("PAUSE", 500), screens = number("SCREENS", 1), hold = number("HOLD", 900)
+        /// Assumed: how long the recognizer takes for its final text.
+        let final = number("FINAL", 300)
         /// Assumed, for finding the displays and for each picture.
         let lookup = number("LOOKUP", 40), capture = number("CAPTURE", 40)
         let output = environment["WISP_BENCH_OUT"]
@@ -105,7 +107,7 @@ final class SpeedBench: PlanTestCase {
         let voiceEnds = Duration.milliseconds(plan.hold - plan.pause)
         let app = AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: .allGranted),
-            dictation: Dictation(ears: ScriptedEars(SpokenScript(voiceEnds: voiceEnds))),
+            dictation: Dictation(ears: ScriptedEars(SpokenScript(voiceEnds: voiceEnds, finalLag: .milliseconds(plan.final)))),
             speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
             camera: camera()
         ), defaults: defaults)
