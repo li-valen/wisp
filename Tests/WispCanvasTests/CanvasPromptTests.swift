@@ -14,13 +14,13 @@ final class CanvasPromptTests: XCTestCase {
     func testEveryExampleLineDraws() {
         let lines = examples.flatMap { $0.components(separatedBy: "\n") }.filter { $0.hasPrefix("@") }
         XCTAssertGreaterThan(lines.count, 15)
-        for line in lines { XCTAssertNotNil(draw(line), line) }
+        for line in lines { XCTAssertEqual(joined([line]).filter(\.isDraw).count, 1, line) }
     }
 
     func testNamesEveryCommandAndKind() {
         let names = ["point", "circle", "box", "arrow", "underline", "step", "board", "node", "edge", "group", "bar",
                      "dot", "col", "item", "focus", "clear", "math", "obj", "map", "commute"].map { "@\($0)" }
-        let kinds = BoardKind.allCases.map(\.rawValue) + NodeKind.allCases.map(\.rawValue)
+        let kinds = BoardKind.allCases.map(\.rawValue) + MathBoardKind.allCases.map(\.rawValue) + NodeKind.allCases.map(\.rawValue)
             + MapKind.allCases.map(\.rawValue) + LabelSide.allCases.map(\.rawValue) + ["bend"]
         for word in names + kinds { XCTAssertTrue(CanvasPrompt.instructions.contains(word), word) }
     }
@@ -46,14 +46,14 @@ final class CanvasPromptTests: XCTestCase {
 
     func testExampleBoardsAreComplete() {
         for example in examples {
-            let board = draws(example.components(separatedBy: "\n")).reduce(Board()) { $0.applying($1) }
-            XCTAssertEqual(board.drawableMaps, board.maps)
-            XCTAssertEqual(board.drawableFaces, board.faces)
-            XCTAssertEqual(board.drawableEdges, board.edges)
-            let cells = board.objects.map { [$0.row, $0.col] }
+            let board = live(example)
+            XCTAssertEqual(board.math.drawableMaps, board.math.maps)
+            XCTAssertEqual(board.math.drawableFaces, board.math.faces)
+            XCTAssertEqual(board.ink.drawableEdges, board.ink.edges)
+            let cells = board.math.objects.map { [$0.row, $0.col] }
             XCTAssertEqual(Set(cells).count, cells.count)
-            guard let focus = board.focusedID else { continue }
-            let ids = board.nodes.map(\.id) + board.objects.map(\.id) + board.lines.map(\.id)
+            guard let focus = board.math.focusedID ?? board.ink.focusedID else { continue }
+            let ids = board.ink.nodes.map(\.id) + board.math.objects.map(\.id) + board.math.lines.map(\.id)
             XCTAssertTrue(ids.contains(focus), focus)
         }
     }

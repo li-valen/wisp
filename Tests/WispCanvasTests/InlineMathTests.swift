@@ -1,4 +1,5 @@
 import WispCanvas
+import WispMath
 import XCTest
 
 final class InlineMathTests: XCTestCase {
@@ -61,11 +62,11 @@ final class InlineMathTests: XCTestCase {
     }
 
     func testNeverCutsAFormulaInHalf() {
-        let words = String(repeating: "a", count: CanvasLimits.symbolLength - 10)
+        let words = String(repeating: "a", count: MathLimits.symbolLength - 10)
         let formula = "$" + String(repeating: "x", count: 30) + "$"
         XCTAssertEqual(draw("@item \"\(words)\(formula)\""), .item(text: words + "…"))
-        let tail = String(repeating: "b", count: CanvasLimits.symbolLength)
-        let kept = CanvasLimits.symbolLength - 1 - formula.count
+        let tail = String(repeating: "b", count: MathLimits.symbolLength)
+        let kept = MathLimits.symbolLength - 1 - formula.count
         XCTAssertEqual(draw("@item \"\(formula)\(tail)\""), .item(text: formula + tail.prefix(kept) + "…"))
     }
 }

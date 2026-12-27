@@ -13,6 +13,22 @@ extension XCTestCase {
         return command
     }
 
+    /// The same for a line of math.
+    func math(_ line: String) -> MathCommand? {
+        guard case let .math(command)? = pieces(line).first else { return nil }
+        return command
+    }
+
+    func maths(_ lines: [String]) -> [MathCommand] {
+        pieces(lines.joined(separator: "\n")).compactMap { piece in
+            guard case let .math(command) = piece else { return nil }
+            return command
+        }
+    }
+
+    /// The board that a stream leaves behind, through the real parser.
+    func live(_ stream: String) -> LiveBoard { pieces(stream).reduce(LiveBoard()) { $0.applying($1) } }
+
     func draws(_ lines: [String]) -> [DrawCommand] {
         pieces(lines.joined(separator: "\n")).compactMap { piece in
             guard case let .draw(command) = piece else { return nil }
@@ -37,6 +53,8 @@ extension XCTestCase {
             switch piece {
             case let .draw(command):
                 result.append(.draw(command))
+            case let .math(command):
+                result.append(.math(command))
             case let .speech(text):
                 XCTAssertFalse(text.isEmpty)
                 guard case let .speech(before)? = result.last else { return result.append(.speech(Array(text.utf8))) }
@@ -65,10 +83,10 @@ extension XCTestCase {
 enum JoinedPiece: Equatable {
     case speech([UInt8])
     case draw(DrawCommand)
+    case math(MathCommand)
 
     var isDraw: Bool {
-        guard case .draw = self else { return false }
-        return true
+        if case .speech = self { false } else { true }
     }
 }
 

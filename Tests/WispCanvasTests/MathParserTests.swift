@@ -7,7 +7,7 @@ final class MathParserTests: XCTestCase {
     // MARK: Grammar
 
     func testReadsEveryMathLine() {
-        let expected: [(String, DrawCommand)] = [
+        let expected: [(String, MathCommand)] = [
             (#"@board math "Kernels""#, .board(kind: .math, title: "Kernels")),
             (#"@board diagram "Quotients""#, .board(kind: .diagram, title: "Quotients")),
             (#"@math "Tv = 0""#, .math(latex: "Tv = 0")),
@@ -21,36 +21,38 @@ final class MathParserTests: XCTestCase {
             (#"@map a b "f" mono left bend 1"#,
              .map(from: "a", to: "b", latex: "f", kind: .mono, side: .left, bend: 1)),
             ("@commute a b c", .commute(ids: ["a", "b", "c"])),
-            ("@focus 2", .focus(id: "2")),
         ]
-        expected.forEach { line, command in XCTAssertEqual(draw(line), command, line) }
+        expected.forEach { line, command in XCTAssertEqual(math(line), command, line) }
+        XCTAssertEqual(draw("@focus 2"), .focus(id: "2"))
+        XCTAssertEqual(draw(#"@focus "Fast ones""#), .focus(id: "Fast ones"), "a bar goes by its label")
+        XCTAssertEqual(draw(#"@board flow "Then""#), .board(kind: .flow, title: "Then"))
     }
 
     func testReadsEveryMapKindAndSide() {
         XCTAssertEqual(MapKind.allCases.map(\.rawValue), ["plain", "mono", "epi", "iso", "dashed", "equal"])
         for kind in MapKind.allCases {
-            XCTAssertEqual(draw(#"@map a b "f" \#(kind.rawValue)"#), .map(from: "a", to: "b", latex: "f", kind: kind))
+            XCTAssertEqual(math(#"@map a b "f" \#(kind.rawValue)"#), .map(from: "a", to: "b", latex: "f", kind: kind))
         }
         for side in LabelSide.allCases {
-            XCTAssertEqual(draw(#"@map a b "f" \#(side.rawValue)"#), .map(from: "a", to: "b", latex: "f", side: side))
+            XCTAssertEqual(math(#"@map a b "f" \#(side.rawValue)"#), .map(from: "a", to: "b", latex: "f", side: side))
         }
     }
 
     func testMapOptionsComeInAnyOrder() {
-        let expected = DrawCommand.map(from: "a", to: "b", latex: "f", kind: .epi, side: .right, bend: -2)
+        let expected = MathCommand.map(from: "a", to: "b", latex: "f", kind: .epi, side: .right, bend: -2)
         for options in ["epi right bend -2", "bend -2 epi right", "right bend -2 epi"] {
-            XCTAssertEqual(draw(#"@map a b "f" \#(options)"#), expected, options)
+            XCTAssertEqual(math(#"@map a b "f" \#(options)"#), expected, options)
         }
     }
 
     /// Someone used to TikZ gives degrees, and still gets the arrow.
     func testBendIsHeldToItsRange() {
-        XCTAssertEqual(draw("@map a b bend 30"), .map(from: "a", to: "b", bend: CanvasLimits.bend))
-        XCTAssertEqual(draw("@map a b bend -30"), .map(from: "a", to: "b", bend: -CanvasLimits.bend))
+        XCTAssertEqual(math("@map a b bend 30"), .map(from: "a", to: "b", bend: MathLimits.bend))
+        XCTAssertEqual(math("@map a b bend -30"), .map(from: "a", to: "b", bend: -MathLimits.bend))
     }
 
     func testAFaceListsEachObjectOnce() {
-        XCTAssertEqual(draw("@commute a b c a"), .commute(ids: ["a", "b", "c"]))
+        XCTAssertEqual(math("@commute a b c a"), .commute(ids: ["a", "b", "c"]))
     }
 
     // MARK: LaTeX
@@ -61,9 +63,9 @@ final class MathParserTests: XCTestCase {
             #"f(x) = \begin{cases} 0 & x < 0 \\ 1 & x \geq 0 \end{cases}"#, #"\sum_{i=1}^{n} \lambda_i"#,
         ]
         for latex in formulas {
-            XCTAssertEqual(draw("@math \"\(latex)\""), .math(latex: latex), latex)
-            XCTAssertEqual(draw("@obj a 0 0 \"\(latex)\""), .obj(id: "a", row: 0, col: 0, latex: latex), latex)
-            XCTAssertEqual(draw("@map a b \"\(latex)\""), .map(from: "a", to: "b", latex: latex), latex)
+            XCTAssertEqual(math("@math \"\(latex)\""), .math(latex: latex), latex)
+            XCTAssertEqual(math("@obj a 0 0 \"\(latex)\""), .obj(id: "a", row: 0, col: 0, latex: latex), latex)
+            XCTAssertEqual(math("@map a b \"\(latex)\""), .map(from: "a", to: "b", latex: latex), latex)
             XCTAssertEqual(draw("@node a \"$\(latex)$\""), .node(id: "a", text: "$\(latex)$"), latex)
         }
     }
@@ -71,36 +73,36 @@ final class MathParserTests: XCTestCase {
     /// Whether LaTeX parses is for the renderer to find out, which then shows it as text.
     func testBrokenLaTeXIsPassedOn() {
         for latex in [#"\frac{1"#, "x^", "}{", #"\nosuchthing{x}"#, #"\left( x"#, #"\begin{pmatrix} 1"#, "a & b", "$"] {
-            XCTAssertEqual(draw("@math \"\(latex)\""), .math(latex: latex), latex)
+            XCTAssertEqual(math("@math \"\(latex)\""), .math(latex: latex), latex)
         }
     }
 
     func testStripsMathDelimitersAroundAWholeFormula() {
         for wrapped in ["$x+y$", "$$x+y$$", #"\(x+y\)"#, #"\[ x+y \]"#, "$ x+y $"] {
-            XCTAssertEqual(draw("@math \"\(wrapped)\""), .math(latex: "x+y"), wrapped)
+            XCTAssertEqual(math("@math \"\(wrapped)\""), .math(latex: "x+y"), wrapped)
         }
-        XCTAssertEqual(draw(#"@math "$a$ and $b$""#), .math(latex: "$a$ and $b$"))
-        XCTAssertEqual(draw(#"@math "$x\$""#), .math(latex: #"$x\$"#))
+        XCTAssertEqual(math(#"@math "$a$ and $b$""#), .math(latex: "$a$ and $b$"))
+        XCTAssertEqual(math(#"@math "$x\$""#), .math(latex: #"$x\$"#))
     }
 
     /// `\ ` is a space in LaTeX. Trimming the blank must not leave half a command.
     func testTrimsASpaceCommandAtTheEnd() {
-        XCTAssertEqual(draw(#"@math "x \ ""#), .math(latex: "x"))
-        XCTAssertEqual(draw(#"@math "x \\ ""#), .math(latex: #"x \\"#))
+        XCTAssertEqual(math(#"@math "x \ ""#), .math(latex: "x"))
+        XCTAssertEqual(math(#"@math "x \\ ""#), .math(latex: #"x \\"#))
     }
 
     func testCleansControlAndBidiCharactersFromLaTeX() {
-        XCTAssertEqual(draw("@math \"a\u{0}\u{202E}+\t  b\""), .math(latex: "a + b"))
+        XCTAssertEqual(math("@math \"a\u{0}\u{202E}+\t  b\""), .math(latex: "a + b"))
     }
 
     // MARK: Limits
 
     func testDropsLaTeXPastItsLimitInsteadOfCuttingIt() {
-        let long = String(repeating: "x", count: CanvasLimits.mathLength)
-        let short = String(repeating: "x", count: CanvasLimits.symbolLength)
-        XCTAssertEqual(draw("@math \"\(long)\""), .math(latex: long))
-        XCTAssertEqual(draw("@obj a 1 1 \"\(short)\""), .obj(id: "a", row: 1, col: 1, latex: short))
-        XCTAssertEqual(draw("@map a b \"\(short)\""), .map(from: "a", to: "b", latex: short))
+        let long = String(repeating: "x", count: MathLimits.lineLength)
+        let short = String(repeating: "x", count: MathLimits.symbolLength)
+        XCTAssertEqual(math("@math \"\(long)\""), .math(latex: long))
+        XCTAssertEqual(math("@obj a 1 1 \"\(short)\""), .obj(id: "a", row: 1, col: 1, latex: short))
+        XCTAssertEqual(math("@map a b \"\(short)\""), .map(from: "a", to: "b", latex: short))
         for line in ["@math \"\(long)x\"", "@obj a 1 1 \"\(short)x\"", "@map a b \"\(short)x\""] {
             XCTAssertEqual(pieces(line), [], line)
         }
@@ -110,7 +112,7 @@ final class MathParserTests: XCTestCase {
         let row = Array(repeating: #"\lambda_{1}"#, count: 8).joined(separator: " & ")
         let rows = Array(repeating: row, count: 8).joined(separator: #" \\ "#)
         let latex = #"\begin{pmatrix} \#(rows) \end{pmatrix}"#
-        XCTAssertEqual(draw("@math \"\(latex)\""), .math(latex: latex))
+        XCTAssertEqual(math("@math \"\(latex)\""), .math(latex: latex))
     }
 
     /// A LaTeX parser recurses, so nesting without end would overflow its stack.
@@ -127,10 +129,10 @@ final class MathParserTests: XCTestCase {
         // Ten braces, but a hundred levels.
         let hidden = String(repeating: String(repeating: #"\sqrt"#, count: 9) + "{", count: 10)
         XCTAssertEqual(pieces("@math \"\(hidden)x\""), [])
-        let depth = CanvasLimits.mathDepth
+        let depth = MathLimits.depth
         let fine = String(repeating: "{", count: depth) + "x" + String(repeating: "}", count: depth)
-        XCTAssertEqual(draw("@math \"\(fine)\""), .math(latex: fine))
-        XCTAssertNil(draw("@math \"{\(fine)}\""))
+        XCTAssertEqual(math("@math \"\(fine)\""), .math(latex: fine))
+        XCTAssertNil(math("@math \"{\(fine)}\""))
     }
 
     func testLongFormulasAreNotDeep() {
@@ -140,20 +142,20 @@ final class MathParserTests: XCTestCase {
             #"\begin{matrix} \alpha \end{matrix}"#, "x^2_i", "}",
         ]
         for unit in units {
-            let latex = String(repeating: unit, count: CanvasLimits.mathLength / unit.count)
-            XCTAssertNotNil(draw("@math \"\(latex)\""), unit)
+            let latex = String(repeating: unit, count: MathLimits.lineLength / unit.count)
+            XCTAssertNotNil(math("@math \"\(latex)\""), unit)
         }
     }
 
     func testStopsAtEveryMathLimit() {
         let cases: [(String, Int)] = [
-            (#"@math "x""#, CanvasLimits.mathLines), (#"@obj o# 1 1 "X""#, CanvasLimits.objects),
-            (#"@map a b "f_#""#, CanvasLimits.maps), ("@commute a b c#", CanvasLimits.faces),
+            (#"@math "x""#, MathLimits.lines), (#"@obj o# 1 1 "X""#, MathLimits.objects),
+            (#"@map a b "f_#""#, MathLimits.maps), ("@commute a b c#", MathLimits.faces),
         ]
         for (line, limit) in cases {
             let lines = (0..<200).map { line.replacingOccurrences(of: "#", with: String($0)) }
-            XCTAssertEqual(draws(lines).count, limit, line)
-            XCTAssertEqual(draws(lines + ["@board math"] + lines).count, 2 * limit + 1, line)
+            XCTAssertEqual(maths(lines).count, limit, line)
+            XCTAssertEqual(maths(lines + ["@board math"] + lines).count, 2 * limit + 1, line)
         }
     }
 
@@ -197,7 +199,7 @@ final class MathParserTests: XCTestCase {
         let sample = "Hi\n@math \"\\{a\\} \\\\ \\\"\\nu\\\\\" \"a $b$\"\r\nBye"
         let all = Array(sample.unicodeScalars)
         let whole = joined([sample])
-        XCTAssertEqual(whole.dropFirst().first, .draw(.math(latex: #"\{a\} \\ "\nu\\"#, note: "a $b$")))
+        XCTAssertEqual(whole.dropFirst().first, .math(.math(latex: #"\{a\} \\ "\nu\\"#, note: "a $b$")))
         for first in 0...all.count {
             for second in first...all.count {
                 let chunks = [text(all[..<first]), text(all[first..<second]), text(all[second...])]

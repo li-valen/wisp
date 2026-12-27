@@ -1,23 +1,22 @@
 import CoreGraphics
+import WispMath
 import XCTest
-@testable import WispDiagram
+@testable import WispCanvas
 
-/// Labels as plain boxes with a width that is easy to predict. Draws nothing, so pictures show arrows only.
+/// Labels as plain boxes with a width that is easy to predict.
 struct BoxTypesetter: DiagramTypesetter {
-    var letter: CGFloat = 20
-    var height: CGFloat = 40
+    var letter: CGFloat = 12
+    var height: CGFloat = 24
 
     func measure(_ latex: String, as role: DiagramTextRole) -> DiagramLabelSize {
         let zoom: CGFloat = role == .object ? 1 : 0.65
         return DiagramLabelSize(
-            width: CGFloat(PlainLatex.readable(latex).count) * letter * zoom, ascent: height * zoom * 0.55, descent: height * zoom * 0.45
+            width: CGFloat(MathRenderer.readable(latex).count) * letter * zoom, ascent: height * zoom * 0.55, descent: height * zoom * 0.45
         )
     }
-
-    func draw(_ latex: String, as role: DiagramTextRole, in cg: CGContext, color: CGColor) {}
 }
 
-struct SeededRandom: RandomNumberGenerator {
+struct DiagramRandom: RandomNumberGenerator {
     private var state: UInt64
 
     init(seed: UInt64) { state = seed }
@@ -92,13 +91,13 @@ private func arrowProblems(_ arrow: LaidOutDiagram.Arrow, _ board: LaidOutDiagra
     var problems = samples.allSatisfy(page.contains) ? [] : ["\(name) leaves the board"]
     for object in board.objects {
         let nearest = samples.map(object.frame.gap(to:)).min() ?? 0
-        if nearest < 6 * board.scale { problems.append("\(name) is \(nearest / board.scale) from \(object.id)") }
+        if nearest < 4 * board.scale { problems.append("\(name) is \(nearest / board.scale) from \(object.id)") }
     }
     for (id, tip) in [(arrow.id.from, arrow.start), (arrow.id.to, arrow.end)] {
         let distance = board[id].gap(to: tip) / board.scale
-        if distance > 24 { problems.append("\(name) stops \(distance) short of \(id)") }
+        if distance > 16 { problems.append("\(name) stops \(distance) short of \(id)") }
     }
-    if arrow.route.length < 34 * board.scale { problems.append("\(name) is only \(arrow.route.length / board.scale) long") }
+    if arrow.route.length < 20 * board.scale { problems.append("\(name) is only \(arrow.route.length / board.scale) long") }
     return problems
 }
 
@@ -109,7 +108,7 @@ private func labelProblems(_ board: LaidOutDiagram) -> [String] {
     for (index, (arrow, frame)) in labels.enumerated() {
         let name = "label \(arrow.id.latex)"
         if !page.contains(frame) { problems.append("\(name) is outside") }
-        for other in board.arrows where other.samples.contains(where: { frame.gap(to: $0) < 4 * board.scale }) {
+        for other in board.arrows where other.samples.contains(where: { frame.gap(to: $0) < 2.4 * board.scale }) {
             problems.append("\(name) touches \(other.id.from)>\(other.id.to)")
         }
         for object in board.objects where object.frame.intersects(frame) { problems.append("\(name) is on \(object.id)") }

@@ -7,7 +7,7 @@ import SwiftMath
 /// one em and scaled down. Sizes here are in em. SwiftMath's own state is only touched behind one lock.
 final class MathInk: @unchecked Sendable {
     /// Lete Sans Math: a sans that is complete, and sturdy enough to stand next to heavy type.
-    static let font = MathFont.leteSansFont
+    static let font: MathFont = MathFont(rawValue: ProcessInfo.processInfo.environment["MF"] ?? "LeteSansMath")!
     private static let em: CGFloat = 1000
     /// Extra weight is ink in the middle and all around it. Outlining the type would be the obvious way, but the context of a
     /// SwiftUI canvas gets the width of such outlines wrong, and bars that are not type would stay thin.

@@ -70,7 +70,7 @@ final class DrawParserTests: XCTestCase {
     func testADoubleBackslashIsALineBreakAndDoesNotEscapeAQuote() {
         XCTAssertEqual(draw(#"@item "a\\""#), .item(text: #"a\\"#))
         XCTAssertEqual(draw(#"@item "a\\\"b""#), .item(text: #"a\\"b"#))
-        XCTAssertEqual(draw(#"@math "a \\" "note""#), .math(latex: #"a \\"#, note: "note"))
+        XCTAssertEqual(math(#"@math "a \\" "note""#), .math(latex: #"a \\"#, note: "note"))
     }
 
     func testKeepsUnicodeLabelsAndIDs() {

@@ -1,22 +1,21 @@
 import CoreGraphics
-import DiagramFixtures
 import XCTest
-@testable import WispDiagram
+@testable import WispCanvas
 
 final class DiagramLayoutTests: XCTestCase {
-    private let wide = CGSize(width: 960, height: 600)
+    private let wide = CGSize(width: 640, height: 400)
 
-    private func layout(_ diagram: Diagram, in size: CGSize? = nil) -> LaidOutDiagram {
+    private func layout(_ diagram: MathBoard, in size: CGSize? = nil) -> LaidOutDiagram {
         DiagramLayout.layout(diagram, in: size ?? wide, typesetter: BoxTypesetter())
     }
 
-    private func layout(_ stream: String) -> LaidOutDiagram { layout(LineReader.diagram(stream)) }
+    private func layout(_ stream: String) -> LaidOutDiagram { layout(MathBoard(stream: stream)) }
 
     // MARK: Soundness
 
     func testEveryFixtureIsSoundAtEverySizeWithEveryTypesetter() {
-        let sizes = [wide, CGSize(width: 420, height: 720), CGSize(width: 1500, height: 420)]
-        let typesetters: [any DiagramTypesetter] = [BoxTypesetter(), PlainTypesetter(), BoxTypesetter(letter: 9, height: 70)]
+        let sizes = [wide, CGSize(width: 260, height: 440), CGSize(width: 900, height: 260)]
+        let typesetters: [any DiagramTypesetter] = [BoxTypesetter(), MathTypesetter(), BoxTypesetter(letter: 5.4, height: 42)]
         for fixture in DiagramFixture.all {
             for size in sizes {
                 for (index, typesetter) in typesetters.enumerated() {
@@ -37,11 +36,11 @@ final class DiagramLayoutTests: XCTestCase {
     }
 
     func testRandomDiagramsAreSound() {
-        var random = SeededRandom(seed: 55)
+        var random = DiagramRandom(seed: 55)
         var bad: [String] = []
         for round in 0 ..< 400 {
-            let diagram = Diagram.random(using: &random)
-            let size = CGSize(width: .random(in: 400 ... 1400, using: &random), height: .random(in: 320 ... 900, using: &random))
+            let diagram = MathBoard.random(using: &random)
+            let size = CGSize(width: .random(in: 260 ... 840, using: &random), height: .random(in: 200 ... 560, using: &random))
             let problems = problems(in: layout(diagram, in: size))
             if !problems.isEmpty { bad.append("\(round): \(problems.prefix(2).joined(separator: ", "))") }
         }
@@ -63,7 +62,7 @@ final class DiagramLayoutTests: XCTestCase {
     func testAWideObjectWidensItsOwnColumnOnly() {
         let row = #"@obj b 0 1 "B"\#n@obj c 0 2 "C"\#n@obj d 0 3 "D"\#n"#
         let (narrow, broad) = (layout("@obj a 0 0 \"A\"\n" + row), layout("@obj a 0 0 \"AAAAAAAAAAAA\"\n" + row))
-        XCTAssertGreaterThan(broad["b"].midX - broad["a"].midX, narrow["b"].midX - narrow["a"].midX + 40)
+        XCTAssertGreaterThan(broad["b"].midX - broad["a"].midX, narrow["b"].midX - narrow["a"].midX + 24)
         XCTAssertEqual(broad["d"].midX - broad["c"].midX, narrow["d"].midX - narrow["c"].midX, accuracy: 0.01)
     }
 
@@ -84,7 +83,8 @@ final class DiagramLayoutTests: XCTestCase {
         let zero = layout("@obj a 0 0 \"A\"\n@obj b 1 1 \"B\"\n@map a b \"f\"")
         let one = layout("@obj a 1 1 \"A\"\n@obj b 2 2 \"B\"\n@map a b \"f\"")
         XCTAssertEqual(zero.objects.map(\.frame), one.objects.map(\.frame))
-        assertSound(layout("@obj a -40 7 \"A\"\n@obj b 900 90000 \"B\"\n@map a b \"f\""), "far apart")
+        let far = MathBoard().applying(.obj(id: "a", row: -40, col: 7, latex: "A")).applying(.obj(id: "b", row: 900, col: 90000, latex: "B"))
+        assertSound(layout(far.applying(.map(from: "a", to: "b", latex: "f"))), "far apart")
     }
 
     func testTwoObjectsInOneCellSitSideBySide() {
@@ -122,16 +122,16 @@ final class DiagramLayoutTests: XCTestCase {
             return try laidOut.axis("a") - laidOut.arrow("a", "b").middle.y
         }
         XCTAssertEqual(try rise(0), 0, accuracy: 0.01)
-        XCTAssertGreaterThan(try rise(1), 15)
-        XCTAssertGreaterThan(try rise(2), try rise(1) + 10)
-        XCTAssertLessThan(try rise(-1), -15)
+        XCTAssertGreaterThan(try rise(1), 9)
+        XCTAssertGreaterThan(try rise(2), try rise(1) + 6)
+        XCTAssertLessThan(try rise(-1), -9)
     }
 
     func testParallelMapsAreEvenLinesWithTheirLabelsOutside() throws {
         let laidOut = layout("@obj a 0 0 \"A\"\n@obj b 0 1 \"B\"\n@map a b \"f\"\n@map a b \"g\"")
         let (f, g) = (try laidOut.arrow("a", "b", "f"), try laidOut.arrow("a", "b", "g"))
         XCTAssertEqual(f.start.y, f.end.y, accuracy: 0.01)
-        XCTAssertGreaterThan(g.start.y - f.start.y, 18 * laidOut.scale)
+        XCTAssertGreaterThan(g.start.y - f.start.y, 11 * laidOut.scale)
         XCTAssertEqual((f.start.y + g.start.y) / 2, laidOut.axis("a"), accuracy: 0.1)
         XCTAssertLessThan(try XCTUnwrap(f.label).frame.maxY, f.start.y)
         XCTAssertGreaterThan(try XCTUnwrap(g.label).frame.minY, g.start.y)
@@ -139,7 +139,7 @@ final class DiagramLayoutTests: XCTestCase {
 
     func testOppositeAndTripleMapsKeepApart() throws {
         let back = layout("@obj a 0 0 \"A\"\n@obj b 1 0 \"B\"\n@map a b \"f\"\n@map b a \"g\"")
-        XCTAssertGreaterThan(abs(try back.arrow("a", "b").start.x - back.arrow("b", "a").start.x), 18 * back.scale)
+        XCTAssertGreaterThan(abs(try back.arrow("a", "b").start.x - back.arrow("b", "a").start.x), 11 * back.scale)
         assertSound(back, "there and back")
         let triple = layout("@obj a 0 0 \"A\"\n@obj b 0 1 \"B\"\n@map a b \"f\"\n@map a b \"g\"\n@map a b \"h\"")
         assertSound(triple, "triple")
@@ -150,7 +150,7 @@ final class DiagramLayoutTests: XCTestCase {
     func testAMapPastAnotherObjectGoesAroundIt() throws {
         let laidOut = layout("@obj a 0 0 \"A\"\n@obj b 0 1 \"B\"\n@obj c 0 2 \"C\"\n@map a b \"f\"\n@map b c \"g\"\n@map a c \"gf\"")
         assertSound(laidOut, "composite")
-        XCTAssertGreaterThan(laidOut["b"].gap(to: try laidOut.arrow("a", "c").middle), 6 * laidOut.scale)
+        XCTAssertGreaterThan(laidOut["b"].gap(to: try laidOut.arrow("a", "c").middle), 3.6 * laidOut.scale)
     }
 
     func testLoopsLeaveAndReturnOnAFreeSide() throws {
@@ -158,7 +158,7 @@ final class DiagramLayoutTests: XCTestCase {
         assertSound(laidOut, "loops")
         let (s, t, r) = (try laidOut.arrow("v", "v", "S"), try laidOut.arrow("v", "v", "T"), try laidOut.arrow("w", "w"))
         XCTAssertLessThan(s.middle.y, laidOut["v"].minY)
-        XCTAssertGreaterThan(hypot(s.middle.x - t.middle.x, s.middle.y - t.middle.y), 40 * laidOut.scale)
+        XCTAssertGreaterThan(hypot(s.middle.x - t.middle.x, s.middle.y - t.middle.y), 22.4 * laidOut.scale)
         XCTAssertGreaterThan(r.middle.y, laidOut["w"].maxY)
     }
 
@@ -170,17 +170,17 @@ final class DiagramLayoutTests: XCTestCase {
             let (front, back) = (try laidOut.arrow(over.0, over.1), try laidOut.arrow(under.0, under.1))
             XCTAssertTrue(front.cuts.isEmpty, "the near face is whole")
             XCTAssertEqual(back.cuts.map(\.over), [front.id])
-            let ink = ArrowShape(back, scale: laidOut.scale, tip: 1).strokes.flatMap { $0 }
+            let ink = ArrowShape(back, scale: laidOut.scale).lines.flatMap(\.points)
             let nearest = ink.flatMap { point in front.samples.map { hypot($0.x - point.x, $0.y - point.y) } }.min()
-            XCTAssertGreaterThan(try XCTUnwrap(nearest), 4 * laidOut.scale)
+            XCTAssertGreaterThan(try XCTUnwrap(nearest), 2.4 * laidOut.scale)
         }
     }
 
     func testTheNearFaceOfACubeIsInFrontWhateverTheOrder() throws {
-        var random = SeededRandom(seed: 3)
+        var random = DiagramRandom(seed: 3)
         let whole = DiagramFixture.cube.diagram
         for _ in 0 ..< 20 {
-            let shuffled = whole.maps.shuffled(using: &random).reduce(Diagram(objects: whole.objects)) {
+            let shuffled = whole.maps.shuffled(using: &random).reduce(MathBoard(objects: whole.objects)) {
                 $0.applying(.map(from: $1.from, to: $1.to, latex: $1.latex))
             }
             let laidOut = layout(shuffled)
@@ -207,10 +207,10 @@ final class DiagramLayoutTests: XCTestCase {
     func testAFaceIsTheSameInAnyOrderOfItsCorners() throws {
         let square = DiagramFixture.square.diagram
         let areas = [["a", "b", "c", "d"], ["a", "b", "d", "c"], ["d", "a", "c", "b"]].map { ids -> CGFloat in
-            let laidOut = layout(Diagram(objects: square.objects, maps: square.maps).applying(.commute(ids: ids)))
+            let laidOut = layout(MathBoard(objects: square.objects, maps: square.maps).applying(.commute(ids: ids)))
             return abs(laidOut.faces.first?.outline.signedArea ?? 0)
         }
-        XCTAssertGreaterThan(areas[0], 1000)
+        XCTAssertGreaterThan(areas[0], 400)
         XCTAssertEqual(areas[0], areas[1], accuracy: 1)
         XCTAssertEqual(areas[0], areas[2], accuracy: 1)
         XCTAssertNotNil(layout(square).faces.first?.badge)
@@ -242,7 +242,7 @@ final class DiagramLayoutTests: XCTestCase {
     func testLabelsKeepAwayFromACrossingWhenThereIsRoom() throws {
         let laidOut = layout(DiagramFixture.cube.diagram)
         let label = try XCTUnwrap(laidOut.arrow("a", "b").label).frame
-        XCTAssertGreaterThan(try laidOut.arrow("b2", "d2").samples.map(label.gap(to:)).min() ?? 0, 12 * laidOut.scale)
+        XCTAssertGreaterThan(try laidOut.arrow("b2", "d2").samples.map(label.gap(to:)).min() ?? 0, 7 * laidOut.scale)
     }
 
     func testAFaceWithUnknownOrTooFewCornersIsLeftOut() {
@@ -284,7 +284,7 @@ final class DiagramLayoutTests: XCTestCase {
         let laidOut = layout(DiagramFixture.square.diagram)
         let settled = laidOut.settled()
         XCTAssertGreaterThan(settled.scale, laidOut.scale)
-        XCTAssertEqual(settled.contentBounds.midX, wide.width / 2, accuracy: 1)
+        XCTAssertEqual(settled.contentBounds.midX, settled.size.width / 2, accuracy: 1)
         XCTAssertEqual(settled.settled().contentBounds.midX, settled.contentBounds.midX, accuracy: 0.5)
     }
 
@@ -296,15 +296,15 @@ final class DiagramLayoutTests: XCTestCase {
             let laidOut = DiagramLayout.layout(DiagramFixture.cube.diagram, in: wide, typesetter: BoxTypesetter(letter: letter, height: letter))
             XCTAssertTrue(laidOut.objects.allSatisfy { $0.frame.origin.x.isFinite && $0.frame.width.isFinite })
         }
-        XCTAssertTrue(layout(Diagram()).objects.isEmpty)
-        XCTAssertNotNil(layout(Diagram(title: "Only a title")).title)
+        XCTAssertTrue(layout(MathBoard()).objects.isEmpty)
+        XCTAssertEqual(layout(MathBoard(title: "Only a title")).title, "Only a title")
     }
 
     func testLayoutIsFast() throws {
         #if DEBUG
         throw XCTSkip("timed in release only")
         #else
-        let diagram = Diagram.dense(rows: 5, cols: 8)
+        let diagram = MathBoard.dense(rows: 5, cols: 8)
         _ = layout(diagram)
         let clock = ContinuousClock()
         let times = (0 ..< 20).map { _ in clock.measure { _ = layout(diagram) } }.sorted()
@@ -313,17 +313,17 @@ final class DiagramLayoutTests: XCTestCase {
     }
 }
 
-extension Diagram {
+extension MathBoard {
     /// Up to 14 objects on a grid of at most 4 by 5, some with long labels, joined at random.
-    static func random(using random: inout SeededRandom) -> Diagram {
+    static func random(using random: inout DiagramRandom) -> MathBoard {
         let (rows, cols) = (Int.random(in: 1 ... 4, using: &random), Int.random(in: 1 ... 5, using: &random))
         let cells = (0 ..< rows * cols).shuffled(using: &random).prefix(.random(in: 1 ... 14, using: &random))
         let letters = Array("abcdefghijklmnopqrstuvwxyz")
         func word(_ longest: Int) -> String {
             String((0 ..< Int.random(in: 1 ... longest, using: &random)).map { _ in letters.randomElement(using: &random) ?? "a" })
         }
-        let start = cells.reduce(Diagram()) { diagram, cell in
-            diagram.applying(.object(id: "\(cell)", row: cell / cols, col: cell % cols, latex: word(cell % 4 == 0 ? 8 : 2)))
+        let start = cells.reduce(MathBoard()) { diagram, cell in
+            diagram.applying(.obj(id: "\(cell)", row: cell / cols, col: cell % cols, latex: word(cell % 4 == 0 ? 8 : 2)))
         }
         let ids = start.objects.map(\.id)
         return (0 ..< Int.random(in: 0 ... ids.count * 3 / 2, using: &random)).reduce(start) { diagram, _ in
@@ -336,9 +336,9 @@ extension Diagram {
     }
 
     /// A full grid where every object maps to its right and lower neighbor.
-    static func dense(rows: Int, cols: Int) -> Diagram {
+    static func dense(rows: Int, cols: Int) -> MathBoard {
         let cells = (0 ..< rows).flatMap { row in (0 ..< cols).map { (row, $0) } }
-        let objects = cells.reduce(Diagram()) { $0.applying(.object(id: "\($1.0).\($1.1)", row: $1.0, col: $1.1, latex: "X")) }
+        let objects = cells.reduce(MathBoard()) { $0.applying(.obj(id: "\($1.0).\($1.1)", row: $1.0, col: $1.1, latex: "X")) }
         return cells.reduce(objects) { diagram, cell in
             let (row, col) = cell
             let right = diagram.applying(.map(from: "\(row).\(col)", to: "\(row).\(col + 1)", latex: "f"))
