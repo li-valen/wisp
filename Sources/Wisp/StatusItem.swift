@@ -12,7 +12,11 @@ final class StatusItem: NSObject {
         static let screenMargin: CGFloat = 8
         /// The menu bar needs a moment after launch before the icon has its final position.
         static let launchDelay: TimeInterval = 0.4
+        /// The companion and its label stay within this distance of what they point at, except sideways.
+        static let pointingRoom: CGFloat = 60
     }
+
+    private static let setupClosedKey = "setupClosed"
 
     private let state: AppState
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -33,25 +37,28 @@ final class StatusItem: NSObject {
         phaseWatch = state.$phase.sink { [weak self] phase in
             if phase == .listening { self?.hidePanel() }
         }
+        state.onPoint = { [weak self] place in self?.uncover(place) }
         openIfSetupIsNeeded()
     }
 
-    /// Covers the first run, and later launches where the key or a permission is missing.
+    /// Covers the first run, and later launches while no question can be asked. Someone who can type questions and closed
+    /// the panel does not want the rest of the setup, so it does not come back by itself.
     private func openIfSetupIsNeeded() {
         DispatchQueue.main.asyncAfter(deadline: .now() + Layout.launchDelay) { [weak self] in
             guard let self, !self.state.isSetUp else { return }
-            self.showPanel()
+            let isSettled = self.state.canAsk && UserDefaults.standard.bool(forKey: Self.setupClosedKey)
+            if !isSettled { self.showPanel() }
         }
     }
 
     // MARK: - Showing and hiding
 
     @objc private func togglePanel() {
-        if panel.isVisible { hidePanel() } else { showPanel() }
+        if panel.isVisible { dismissPanel() } else { showPanel() }
     }
 
     func showPanel() {
-        state.refreshSetup()
+        state.isPanelOpen = true
         if let content = panel.contentView { place(contentSize: content.fittingSize) }
         panel.makeKeyAndOrderFront(nil)
         watchOutsideClicks()
@@ -61,16 +68,30 @@ final class StatusItem: NSObject {
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
         outsideClicks = nil
         panel.orderOut(nil)
+        state.isPanelOpen = false
+    }
+
+    /// Closing the panel by hand, once typing works, ends the setup.
+    private func dismissPanel() {
+        if state.canAsk { UserDefaults.standard.set(true, forKey: Self.setupClosedKey) }
+        hidePanel()
+    }
+
+    /// Pictures leave the panel out, so Claude can point at something behind it. Then the panel makes way; the answer is
+    /// spoken, and is still there when the panel is opened again.
+    private func uncover(_ place: CGPoint) {
+        let covered = panel.frame.insetBy(dx: -Layout.pointingRoom, dy: -Layout.pointingRoom)
+        if panel.isVisible, covered.contains(place) { hidePanel() }
     }
 
     /// Closes the panel on a click elsewhere, but not during setup, which sends the user to System Settings and back.
     private func watchOutsideClicks() {
         guard outsideClicks == nil else { return }
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            guard let self, self.state.isSetUp else { return }
+            guard let self, self.state.canAsk, !self.state.permissions.isWaitingForUser else { return }
             // A click on the icon belongs to togglePanel, which would open the panel again if it closed here.
             if let icon = self.iconFrame, icon.contains(NSEvent.mouseLocation) { return }
-            self.hidePanel()
+            self.dismissPanel()
         }
     }
 
@@ -79,7 +100,7 @@ final class StatusItem: NSObject {
     private func makePanel() -> KeyablePanel {
         let view = PanelView(
             state: state,
-            onClose: { [weak self] in self?.hidePanel() },
+            onClose: { [weak self] in self?.dismissPanel() },
             onSizeChange: { [weak self] size in
                 // Resizing the window inside the layout pass that reported the size would start another one.
                 DispatchQueue.main.async { self?.place(contentSize: size) }
@@ -100,7 +121,7 @@ final class StatusItem: NSObject {
         panel.level = .floating
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.onCancel = { [weak self] in self?.hidePanel() }
+        panel.onCancel = { [weak self] in self?.dismissPanel() }
         return panel
     }
 
@@ -155,7 +176,8 @@ private final class KeyablePanel: NSPanel {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        let key = event.charactersIgnoringModifiers?.lowercased()
+        // Keyboards for other scripts give Latin letters while Command is down, which is what menus go by as well.
+        let key = (event.characters(byApplyingModifiers: .command) ?? event.charactersIgnoringModifiers)?.lowercased()
         if modifiers == .command, key == "w" {
             onCancel?()
             return true

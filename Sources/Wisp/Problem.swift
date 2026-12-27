@@ -1,0 +1,26 @@
+import WispCore
+
+/// Something that went wrong, in words for the user.
+struct Problem {
+    enum Purpose { case typing, speaking }
+
+    let message: String
+    /// Set for a missing part of setup: what cannot be done without it. The message goes away once the part is there.
+    var blocks: Purpose?
+
+    init(_ message: String, blocks: Purpose? = nil) {
+        self.message = message
+        self.blocks = blocks
+    }
+
+    /// What the user still has to set up for a question, or nil when nothing is missing.
+    @MainActor
+    static func missingSetup(for purpose: Purpose, hasKey: Bool, permissions: Permissions) -> Problem? {
+        guard hasKey else { return Problem(ClaudeError.missingKey.localizedDescription, blocks: purpose) }
+        guard permissions.screen else {
+            return Problem("Wisp cannot see your screen yet. Allow Screen Recording in the Wisp panel.", blocks: purpose)
+        }
+        guard purpose == .speaking, !(permissions.microphone && permissions.speech) else { return nil }
+        return Problem("Wisp cannot hear you yet. Allow Microphone and Speech Recognition in the Wisp panel.", blocks: purpose)
+    }
+}

@@ -21,12 +21,12 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             PanelHeader(onClose: onClose)
-            StatusSection(state: state, isSetUp: state.isSetUp)
+            StatusSection(state: state, permissions: permissions)
             PanelDivider()
-            PermissionsSection(permissions: permissions)
+            PermissionsSection(permissions: permissions, isShortcutBroken: state.shortcut == .notAllowed)
             KeySection(state: state)
             PanelDivider()
-            AskSection(state: state, isEnabled: state.hasKey && permissions.screen)
+            AskSection(state: state, isEnabled: state.canAsk)
             if !state.lastReply.isEmpty { ReplySection(state: state) }
             PanelDivider()
             PanelFooter(state: state)
@@ -74,7 +74,7 @@ private struct PanelHeader: View {
 
 private struct StatusSection: View {
     @ObservedObject var state: AppState
-    let isSetUp: Bool
+    @ObservedObject var permissions: Permissions
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -91,14 +91,24 @@ private struct StatusSection: View {
 
     private var message: String {
         switch state.phase {
-        case .idle where !isSetUp: return "Finish the setup below, and Wisp is ready."
-        case .idle where !state.isHotkeyReady: return "The shortcut is not working. Reopen Wisp, or type your question."
-        case .idle: return "Hold Control and Option, ask about your screen, then let go."
+        case .idle: return idleMessage
         case .listening: return "Listening"
         case .thinking: return "Looking at your screen"
         case .speaking: return "Answering"
         case .failed(let reason): return reason
         }
+    }
+
+    private var idleMessage: String {
+        guard state.canAsk else { return "Finish the setup below, and Wisp is ready." }
+        if state.shortcut == .voiceOver {
+            return "The shortcut is off while VoiceOver is on, because both use Control and Option. Type your question."
+        }
+        guard state.isSetUp else { return "You can type a question. Turn on the rest to ask out loud." }
+        guard state.shortcut == .ready else {
+            return "The shortcut is not working. Turn Wisp off and on again under Accessibility, or type your question."
+        }
+        return "Hold Control and Option, ask about your screen, then let go."
     }
 
     private var action: String? {
@@ -110,139 +120,7 @@ private struct StatusSection: View {
     }
 
     private var dotColor: Color {
-        state.phase == .idle && isSetUp && state.isHotkeyReady ? Theme.sage : Theme.coral
-    }
-}
-
-// MARK: - Setup
-
-private struct PermissionsSection: View {
-    @ObservedObject var permissions: Permissions
-
-    var body: some View {
-        if permissions.allGranted {
-            DoneRow(text: "Permissions are on")
-        } else {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Permissions.Kind.allCases, id: \.self) { kind in
-                    PermissionRow(kind: kind, isGranted: permissions.isGranted(kind)) { permissions.request(kind) }
-                }
-                if !permissions.screen {
-                    Text("macOS may ask you to reopen Wisp after you turn on Screen Recording.")
-                        .panelCaption()
-                }
-            }
-        }
-    }
-}
-
-private struct PermissionRow: View {
-    let kind: Permissions.Kind
-    let isGranted: Bool
-    let onRequest: () -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: kind.symbol).frame(width: 20).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(kind.title)
-                Text(kind.reason).panelCaption()
-            }
-            Spacer(minLength: 0)
-            if isGranted {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Theme.plum, Theme.sage)
-                    .accessibilityLabel("On")
-            } else {
-                Button("Allow", action: onRequest)
-                    .buttonStyle(PillStyle(isProminent: true))
-                    .accessibilityLabel("Allow \(kind.title)")
-            }
-        }
-    }
-}
-
-private extension Permissions.Kind {
-    var title: String {
-        switch self {
-        case .screen: return "Screen Recording"
-        case .microphone: return "Microphone"
-        case .speech: return "Speech Recognition"
-        case .accessibility: return "Accessibility"
-        }
-    }
-
-    var reason: String {
-        switch self {
-        case .screen: return "To see what you ask about"
-        case .microphone: return "To hear you while the keys are down"
-        case .speech: return "To turn your question into text"
-        case .accessibility: return "To notice Control and Option"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .screen: return "display"
-        case .microphone: return "mic"
-        case .speech: return "waveform"
-        case .accessibility: return "keyboard"
-        }
-    }
-}
-
-private struct KeySection: View {
-    @ObservedObject var state: AppState
-    @State private var draft = ""
-    @State private var isConfirmingRemoval = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if state.hasKey { savedRow } else { entryRow }
-            Text(note).panelCaption()
-        }
-    }
-
-    private var note: String {
-        let storage = "It is kept in this Mac's Keychain and sent only to Anthropic."
-        return state.hasKey ? storage : "You can make a key in the Claude Console. " + storage
-    }
-
-    private var entryRow: some View {
-        HStack(spacing: 8) {
-            SecureField("Anthropic API key", text: $draft)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit(save)
-            Button("Save", action: save)
-                .buttonStyle(PillStyle(isProminent: true))
-                .disabled(draft.isEmpty)
-        }
-    }
-
-    @ViewBuilder private var savedRow: some View {
-        if isConfirmingRemoval {
-            HStack(spacing: 8) {
-                Text("Remove the API key?").frame(maxWidth: .infinity, alignment: .leading)
-                Button("Keep") { isConfirmingRemoval = false }.buttonStyle(PillStyle())
-                Button("Remove", action: remove).buttonStyle(PillStyle(isProminent: true))
-            }
-        } else {
-            HStack(spacing: 8) {
-                DoneRow(text: "API key is saved")
-                Button("Remove") { isConfirmingRemoval = true }.buttonStyle(PillStyle())
-            }
-        }
-    }
-
-    private func save() {
-        guard !draft.isEmpty else { return }
-        state.saveKey(draft)
-        if state.hasKey { draft = "" }
-    }
-
-    private func remove() {
-        isConfirmingRemoval = false
-        state.removeKey()
+        state.phase == .idle && state.isSetUp && state.shortcut == .ready ? Theme.sage : Theme.coral
     }
 }
 
@@ -318,51 +196,5 @@ private struct PanelFooter: View {
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }.buttonStyle(PillStyle())
         }
-    }
-}
-
-// MARK: - Pieces
-
-private struct DoneRow: View {
-    let text: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(Theme.plum, Theme.sage)
-                .accessibilityHidden(true)
-            Text(text)
-            Spacer(minLength: 0)
-        }
-    }
-}
-
-private struct PanelDivider: View {
-    var body: some View {
-        Rectangle().fill(Theme.plum.opacity(0.12)).frame(height: 1)
-    }
-}
-
-/// Plum on coral or on a light tint, because white on coral is too faint to read.
-private struct PillStyle: ButtonStyle {
-    var isProminent = false
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .semibold, design: .rounded))
-            .padding(.horizontal, 11)
-            .padding(.vertical, 4)
-            .background(isProminent ? Theme.coral : Theme.plum.opacity(0.1), in: Capsule())
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
-            .contentShape(Capsule())
-    }
-}
-
-private extension Text {
-    func panelCaption() -> some View {
-        font(Theme.captionFont)
-            .foregroundStyle(Theme.plum.opacity(0.7))
-            .fixedSize(horizontal: false, vertical: true)
     }
 }

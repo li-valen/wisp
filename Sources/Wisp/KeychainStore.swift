@@ -5,6 +5,7 @@ import Security
 enum KeychainError: LocalizedError, Equatable {
     case emptyKey
     case malformedKey
+    case otherSecret(expectedPrefix: String)
     case unreadable
     case status(OSStatus)
 
@@ -14,8 +15,10 @@ enum KeychainError: LocalizedError, Equatable {
             return "Paste your Anthropic API key first."
         case .malformedKey:
             return "That does not look like an API key. Copy the whole key again, with no spaces inside it."
+        case .otherSecret(let prefix):
+            return "That is not an Anthropic API key. Those start with \(prefix)"
         case .unreadable:
-            return "The saved API key is damaged. Remove it and save it again."
+            return "The saved API key is damaged. Paste it again to replace it."
         case .status(let code):
             let reason = SecCopyErrorMessageString(code, nil) as String? ?? "unknown reason"
             return "The Keychain refused the request: \(reason) (\(code))."
@@ -23,8 +26,8 @@ enum KeychainError: LocalizedError, Equatable {
     }
 }
 
-/// Keeps the Anthropic API key in the user's login Keychain. The item is not marked
-/// for iCloud sync, so it stays on this Mac.
+/// Keeps the Anthropic API key in the user's login Keychain, encrypted and never synced to iCloud. The login Keychain is
+/// part of the home folder, so a backup or a move to a new Mac takes the key along.
 enum KeychainStore {
     private static let service = "com.valen.wisp"
     private static let account = "anthropic-api-key"
@@ -49,10 +52,7 @@ enum KeychainStore {
 
     /// Saves the key, replacing any earlier one.
     static func saveKey(_ key: String) throws {
-        let values: [CFString: Any] = [
-            kSecValueData: Data(try cleaned(key).utf8),
-            kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-        ]
+        let values: [CFString: Any] = [kSecValueData: Data(try cleaned(key).utf8)]
 
         // Updating first means a failed save never loses the key that was already there.
         let updateStatus = SecItemUpdate(itemQuery as CFDictionary, values as CFDictionary)
