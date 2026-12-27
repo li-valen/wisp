@@ -3,7 +3,8 @@ import WispCore
 
 /// Sends one prepared request to Claude and hands back the reply as it is written.
 ///
-/// Every failure arrives as a `ClaudeError`. Cancelling the task that reads the stream closes the connection. As with any
+/// Every failure arrives as a `ClaudeError`. A failure that tends to pass is tried again first, as long as no part of the
+/// answer has been handed out, so nothing is ever spoken twice. Cancelling the task that reads the stream closes the connection. As with any
 /// `AsyncThrowingStream`, the loop then ends without an error, so callers check `Task.isCancelled` after it.
 struct ClaudeClient: Sendable {
     static let sharedSession = URLSession(configuration: privateConfiguration)
@@ -12,6 +13,10 @@ struct ClaudeClient: Sendable {
     private static let idleTimeout: TimeInterval = 60
     private static let totalTimeout: TimeInterval = 300
     private static let maxErrorBodyBytes = 64 * 1024
+    /// Connection problems that are often over a moment later. Being offline is not one, and a timeout took long enough.
+    private static let passingFailures: Set<URLError.Code> = [
+        .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
+    ]
 
     private let session: URLSession
 
@@ -49,7 +54,47 @@ struct ClaudeClient: Sendable {
         return configuration
     }
 
+    /// A failing HTTP status, with the wait the server asked for, if any.
+    private struct Rejection: Error {
+        let reason: ClaudeError
+        let retryAfter: TimeInterval?
+    }
+
     private static func send(
+        _ request: URLRequest,
+        on session: URLSession,
+        emit: (String) -> Void
+    ) async throws {
+        var hasEmitted = false
+        for retry in 1... {
+            do {
+                return try await sendOnce(request, on: session) { delta in
+                    hasEmitted = true
+                    emit(delta)
+                }
+            } catch {
+                guard !hasEmitted, let wait = wait(beforeRetry: retry, after: error) else {
+                    throw (error as? Rejection)?.reason ?? error
+                }
+                try await Task.sleep(for: .seconds(wait))
+            }
+        }
+    }
+
+    private static func wait(beforeRetry retry: Int, after error: Error) -> TimeInterval? {
+        switch error {
+        case let rejection as Rejection:
+            return RetryPolicy.wait(beforeRetry: retry, after: rejection.reason, retryAfter: rejection.retryAfter)
+        case let reason as ClaudeError:
+            return RetryPolicy.wait(beforeRetry: retry, after: reason, retryAfter: nil)
+        case let error as URLError where passingFailures.contains(error.code) && retry <= RetryPolicy.maximumRetries:
+            return RetryPolicy.backoff(retry)
+        default:
+            return nil
+        }
+    }
+
+    private static func sendOnce(
         _ request: URLRequest,
         on session: URLSession,
         emit: (String) -> Void
@@ -65,7 +110,10 @@ struct ClaudeClient: Sendable {
             throw ClaudeError.stream("The server sent something that is not a web response.")
         }
         guard (200...299).contains(http.statusCode) else {
-            throw ClaudeError.from(status: http.statusCode, body: try await errorBody(from: bytes))
+            throw Rejection(
+                reason: ClaudeError.from(status: http.statusCode, body: try await errorBody(from: bytes)),
+                retryAfter: http.value(forHTTPHeaderField: "retry-after").flatMap(TimeInterval.init)
+            )
         }
         try await relay(bytes, emit: emit)
     }
