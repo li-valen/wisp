@@ -45,8 +45,9 @@ struct KokoroVoice: SentenceVoice {
         return samples
     }
 
-    /// The largest fast model holds 240 frames. A sound takes 2.3 of them, and a sentence 20 more.
-    private static func longestPart(at speed: Double) -> Int { min(120, Int(88 * speed)) }
+    /// The largest fast model holds 240 frames. A sound takes 2.3 of them at normal speed, and a sentence 20 more. The rest is
+    /// room for sentences that take longer, which differ more when they are spoken slowly.
+    private static func longestPart(at speed: Double) -> Int { min(120, Int((speed < 1 ? 80 : 84) * speed)) }
 
     /// What the model is given to say.
     func phonemes(for text: String) async throws -> String { try await manager.phonemes(for: SpokenText.reading(of: text)) }
