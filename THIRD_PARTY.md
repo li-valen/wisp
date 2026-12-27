@@ -11,7 +11,7 @@ https://github.com/walidboulanouar/freefall, commit 58036f2a533b, MIT License. R
 | `WispHands/AXHandle.swift` | `FreefallClient/AX.swift` (batched reads) |
 | `WispHandsCore/ScreenLayers.swift`, `ElementContext.swift` | `FreefallCore/ElementContext.swift` (what lies on top, text of a dialog) |
 | `WispHandsCore/ElementWalk.swift` | `FreefallClient/LiveSupport.swift` (order of the walk) |
-| `WispHands/MacDesktop.swift` | `FreefallClient/LiveSupport.swift` (open menus), `SecureFieldMask.swift` (focus in a page) |
+| `WispHands/MacDesktop.swift` | `FreefallClient/LiveSupport.swift` (open menus), `SecureFieldMask.swift` (focus in a page), `Executor.swift` (what is behind its own overlay) |
 | `WispHands/WebTree.swift` | `FreefallClient/SecureFieldMask.swift` (Chromium browsers, waking the tree) |
 | `WispHandsCore/InputPlanner.swift` | `FreefallCore/EventPlan.swift` (pieces of text, parts and pauses of a drag) |
 | `WispHandsCore/OpenRequest.swift` | `FreefallCore/OpenTarget.swift` (which addresses and folders open) |

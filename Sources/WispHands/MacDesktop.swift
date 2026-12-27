@@ -1,5 +1,5 @@
-// Where open menus are found comes from Freefall's LiveSupport.swift, and the focus inside a page from its
-// SecureFieldMask.swift (MIT, see THIRD_PARTY.md).
+// Where open menus are found comes from Freefall's LiveSupport.swift, the focus inside a page from its SecureFieldMask.swift,
+// and asking the app itself what is behind Wisp from its Executor.swift (MIT, see THIRD_PARTY.md).
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
@@ -79,9 +79,17 @@ public struct MacDesktop: AccessDesktop {
         return focus
     }
 
+    /// Never something of Wisp's: the companion sits right on the target and lets clicks through, so what is behind it counts.
     public func node(at point: CGPoint) throws -> AXHandle? {
         _ = try Self.callTime.get()
-        return try Self.hit(point, in: AXHandle(AXUIElementCreateSystemWide()))
+        do {
+            let top = try Self.hit(point, in: AXHandle(AXUIElementCreateSystemWide()))
+            guard let top, try top.pid() == getpid() else { return top }
+        } catch AccessError.unsupported {
+            // Freefall saw this wherever a window of its own took the clicks.
+        }
+        // An app that is asked itself looks past the windows of others.
+        return try Self.frontProcess().flatMap { try Self.hit(point, in: Self.root(of: $0)) }
     }
 
     public var isTypingProtected: Bool { IsSecureEventInputEnabled() }
