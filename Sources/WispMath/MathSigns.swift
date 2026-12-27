@@ -28,8 +28,7 @@ enum MathSigns {
         guard let glyph = arrows[name].flatMap({ MathGlyphs.glyph($0) }) else { return nil }
         let width = max(least, arrowWidth([above, below].compactMap { $0 }))
         let (box, side) = (glyph.box, (glyph.advance - glyph.box.width) / 2)
-        // Heads and hooks are at the ends, so there is nothing but the line itself in the middle.
-        let path = glyph.outline.lengthened(by: max(0, width - glyph.advance), at: box.midX)
+        let path = glyph.outline.lengthened(by: max(0, width - glyph.advance), at: glyph.outline.middleOfLongestLine)
         let line = MathLayout(path, width: max(width, glyph.advance), ascent: box.maxY, descent: -box.minY).moved(x: side - box.minX)
         func centered(_ label: MathLayout) -> CGFloat { (line.width - label.width) / 2 }
         let over = above.moved(x: centered(above), y: axis + Arrow.above + Arrow.labelGap + above.descent)
@@ -43,8 +42,6 @@ enum MathSigns {
         static let reach: CGFloat = 0.12
         static let weight: CGFloat = 0.045
         static let slope: CGFloat = 1.9
-        /// The empty edge on either side of the stroke, which keeps the inside of the triangle open.
-        static let air: CGFloat = 0.03
     }
 
     private static let struck: [Character: Character] = ["⋬": "⊴", "⋪": "⊲", "⋭": "⊵", "⋫": "⊳"]
@@ -63,14 +60,11 @@ enum MathSigns {
     static func struckTriangle(_ character: Character) -> MathLayout? {
         guard let glyph = struck[character].flatMap({ MathGlyphs.glyph($0) }) else { return nil }
         let (box, half) = (glyph.box, glyph.box.height / 2 + Slash.reach)
-        func stroke(_ weight: CGFloat, half: CGFloat) -> CGPath {
-            let line = CGMutablePath()
-            line.addLines(between: [-1, 1].map { CGPoint(x: box.midX + $0 * half / Slash.slope, y: box.midY + $0 * half) })
-            return line.copy(strokingWithWidth: weight, lineCap: .butt, lineJoin: .miter, miterLimit: 2)
-        }
-        let triangle = glyph.outline.subtracting(stroke(Slash.weight + Slash.air * 2, half: half * 1.2))
-        let sign = triangle.union(stroke(Slash.weight, half: half))
-        return MathLayout(sign, width: glyph.advance, ascent: box.midY + half, descent: half - box.midY, boldness: 0.5)
+        let line = CGMutablePath()
+        line.addLines(between: [-1, 1].map { CGPoint(x: box.midX + $0 * half / Slash.slope, y: box.midY + $0 * half) })
+        let stroke = line.copy(strokingWithWidth: Slash.weight, lineCap: .butt, lineJoin: .miter, miterLimit: 2)
+        // Extra weight would fill the small corners between the lines.
+        return MathLayout(glyph.outline.union(stroke), width: glyph.advance, ascent: box.midY + half, descent: half - box.midY, boldness: 0)
     }
 
     // MARK: Calligraphic capitals

@@ -42,6 +42,17 @@ extension CGPath {
         return copy(using: &change) ?? self
     }
 
+    /// Where an arrow has nothing but its line, between its heads, hooks and tails: the middle of the widest stretch without a corner.
+    var middleOfLongestLine: CGFloat {
+        var places: [CGFloat] = []
+        applyWithBlock { element in
+            let count: [CGPathElementType: Int] = [.moveToPoint: 1, .addLineToPoint: 1, .addQuadCurveToPoint: 2, .addCurveToPoint: 3]
+            places += (0 ..< (count[element.pointee.type] ?? 0)).map { element.pointee.points[$0].x }
+        }
+        let sorted = places.sorted()
+        return zip(sorted, sorted.dropFirst()).max { $0.1 - $0.0 < $1.1 - $1.0 }.map { ($0 + $1) / 2 } ?? boundingBoxOfPath.midX
+    }
+
     /// Longer by `extra`, all of it added at `cut`, where only level lines may pass. So a line of the font gets longer and
     /// keeps its thickness and its ends, without a joint.
     func lengthened(by extra: CGFloat, at cut: CGFloat) -> CGPath {

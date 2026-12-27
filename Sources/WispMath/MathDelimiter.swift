@@ -153,8 +153,9 @@ struct MathDelimiter {
         let edge = atTop ? box.maxY : box.minY
         var ends: [CGFloat] = []
         path.applyWithBlock { element in
-            guard [.moveToPoint, .addLineToPoint].contains(element.pointee.type) else { return }
-            let point = element.pointee.points[0]
+            // Where the last point of each kind of element is.
+            let last: [CGPathElementType: Int] = [.moveToPoint: 0, .addLineToPoint: 0, .addQuadCurveToPoint: 1, .addCurveToPoint: 2]
+            guard let index = last[element.pointee.type], case let point = element.pointee.points[index] else { return }
             if abs(point.y - edge) < 0.002 { ends.append(point.x) }
         }
         return (ends.min() ?? box.minX, ends.max() ?? box.maxX)
