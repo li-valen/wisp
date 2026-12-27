@@ -23,6 +23,8 @@ final class TaskReading {
     }
 
     func leave(for command: HandCommand) -> StepLeave { rule.leave(for: command) }
+    /// The person has said yes to a step that was in doubt.
+    func wasAllowed() { rule.isAllowed = true }
 
     /// What Claude gets with the next turn.
     /// - Parameter isActing: Whether the task has begun to act on the Mac.

@@ -111,10 +111,12 @@ extension HandCommand {
 }
 
 extension RiskQuestion {
-    init(risk: Risk, command: HandCommand, aim: Aim) {
+    init(risk: Risk?, command: HandCommand, aim: Aim) {
         let app = aim.context.app
+        // Without a risk it is about who wants it, and then an address says the most.
+        let address = risk == nil ? command.address.map(Self.short) : nil
         self.init(
-            risk: risk, app: Self.short(app?.name ?? ""), name: Self.name(of: command, aim: aim),
+            risk: risk, app: Self.short(app?.name ?? ""), name: address ?? Self.name(of: command, aim: aim),
             window: risk == .send ? Self.short(app?.window ?? "") : "",
             place: aim.point ?? app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }
         )

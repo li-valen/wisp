@@ -144,7 +144,7 @@ final class ReplyPlayer {
             guard leave != .refused else { return fail(.onlyAsked) }
             overlap?.stepBegins()
             do {
-                try await runner.run(step)
+                try await runner.run(step, isDoubted: leave == .doubted)
             } catch let refusal as StepRunner.CannotStart {
                 throw refusal.reason
             } catch {
@@ -152,6 +152,7 @@ final class ReplyPlayer {
                 return fail(failure)
             }
             stepsDone += 1
+            if leave == .doubted { reading?.wasAllowed() }
             try await runner.settle(.after(step.command))
             overlap?.stepLanded(isLast: stepsDone == stepsRead)
         }
