@@ -109,8 +109,9 @@ private extension FlowRouter {
             let hasLabel = graph.isLabelLayer[layer] || graph.isLabelLayer[layer - 1]
             let base = (graph.axis == .right ? (hasLabel ? 27 : 50) : (hasLabel ? 24 : 46)) * graph.part.density.gap
             let stretch = min(36, reach[layer] * 0.14) * graph.part.density.gap
-            let isEdgeOfGroup = spans.contains { $0.lowerBound == layer || $0.upperBound == layer - 1 }
-            let frameRoom = isEdgeOfGroup ? GroupRoom.padding + titleRooms[layer] : 0
+            // A frame that starts here and one that ends just before both need their room.
+            let sides = [spans.contains { $0.lowerBound == layer }, spans.contains { $0.upperBound == layer - 1 }].filter { $0 }.count
+            let frameRoom = CGFloat(sides) * GroupRoom.padding + titleRooms[layer]
             bands.append(Band(start: last.end + base + stretch + frameRoom, length: length))
         }
     }
@@ -119,13 +120,13 @@ private extension FlowRouter {
         let (axis, group) = (graph.axis, graph.part.groups[index])
         let layers = Self.layers(of: index, in: graph)
         let titleHeight = group.title.map { $0.size.height + GroupRoom.titleGap } ?? 0
-        let start = bands[layers.lowerBound].start - GroupRoom.padding - (axis == .down ? titleHeight : 0)
-        let end = bands[layers.upperBound].end + GroupRoom.padding
+        let room = GroupRoom.roomAlong(axis, titleHeight: titleHeight)
+        let (start, end) = (bands[layers.lowerBound].start - room.before, bands[layers.upperBound].end + room.after)
         let span = spans[index]
         let frame = axis.rect(main: start, cross: span.low, length: end - start, breadth: span.high - span.low)
         let strip = CGRect(
-            x: frame.minX + GroupRoom.padding, y: frame.minY + GroupRoom.padding * 0.75,
-            width: frame.width - GroupRoom.padding * 2, height: group.title?.size.height ?? 0
+            x: frame.minX + (axis == .right ? room.before : GroupRoom.padding), y: frame.minY + GroupRoom.padding * 0.75,
+            width: frame.width - GroupRoom.padding - (axis == .right ? room.before : GroupRoom.padding), height: group.title?.size.height ?? 0
         )
         return LaidOutBoard.Group(
             id: group.id, title: group.title.map { BoardLayout.groupTitle($0, in: strip, lines: lines) }, frame: frame

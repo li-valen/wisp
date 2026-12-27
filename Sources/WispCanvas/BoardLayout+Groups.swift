@@ -3,6 +3,8 @@ import CoreGraphics
 /// Makes room for the frames of groups: members inside, everyone else outside, frames apart.
 struct GroupRoom {
     static let padding: CGFloat = 12
+    /// Where lines come in. An arrowhead of 11 points then stands inside the frame, clear of its border.
+    static let entryPadding: CGFloat = 22
     static let margin: CGFloat = 14
     static let titleGap: CGFloat = 6
 
@@ -47,10 +49,26 @@ struct GroupRoom {
         return (room.places, spans)
     }
 
+    /// Room along the flow from the border of a frame to its members, on the side where the flow comes in and where it goes out.
+    /// A title above the members is room enough for an arrowhead.
+    static func roomAlong(_ axis: FlowAxis, titleHeight: CGFloat) -> (before: CGFloat, after: CGFloat) {
+        axis == .right ? (entryPadding, entryPadding) : (max(entryPadding, padding + titleHeight), padding)
+    }
+
     /// Room above the members for the title when the flow runs right. When it runs down, the title is in the flow's way.
     private func titleRoom(_ group: Int) -> CGFloat {
         guard graph.axis == .right, let title = graph.part.groups[group].title else { return 0 }
         return title.size.height + Self.titleGap
+    }
+
+    /// Room after the members. A line that runs back from outside comes in there, with its arrowhead.
+    private func roomAfter(_ group: Int) -> CGFloat {
+        let isEntered = graph.part.links.indices.contains { link in
+            let ends = graph.part.links[link]
+            return graph.isReversed[link] && graph.chains[link].count > 2 && ends.isDrawn
+                && graph.part.groupOf[ends.to] == group && graph.part.groupOf[ends.from] != group
+        }
+        return isEntered ? Self.entryPadding : Self.padding
     }
 
     private func leastBreadth(_ group: Int) -> CGFloat {
@@ -62,7 +80,7 @@ struct GroupRoom {
         let members = graph.items.indices.filter { graph.items[$0].group == group && graph.items[$0].role != .spacer }
         let low = members.map { places[$0] - graph.items[$0].before }.min() ?? 0
         let high = members.map { places[$0] + graph.items[$0].after }.max() ?? 0
-        return Span(low: low - Self.padding - titleRoom(group), high: high + Self.padding)
+        return Span(low: low - Self.padding - titleRoom(group), high: high + roomAfter(group))
     }
 
     /// The tight span, widened for the title inside the room that was kept for it.
@@ -80,7 +98,7 @@ struct GroupRoom {
             guard let group = graph.items[item].group else { return [] }
             return [
                 Rule(from: low(group), to: item, distance: Self.padding + titleRoom(group) + graph.items[item].before),
-                Rule(from: item, to: high(group), distance: Self.padding + graph.items[item].after),
+                Rule(from: item, to: high(group), distance: roomAfter(group) + graph.items[item].after),
             ]
         }
         let neighbors = order.flatMap { layer in
