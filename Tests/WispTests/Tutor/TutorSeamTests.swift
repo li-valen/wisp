@@ -129,7 +129,7 @@ final class TutorSeamTests: TutorTestCase {
         try await say(app, "Another hint")
         let third = try XCTUnwrap(app.drawings.boards.first)
         XCTAssertEqual(third.laidOut.plays, 1, "The matrix alone moves it once more")
-        try await say(app, "Another hint")
+        try await say(app, "Show me")
         let last = try XCTUnwrap(app.drawings.boards.first)
         XCTAssertEqual(last.board.math.plane.vectors.map(\.label), ["v"])
         XCTAssertEqual([first, second, third, last].map(\.frame), Array(repeating: first.frame, count: 4))
@@ -143,14 +143,14 @@ final class TutorSeamTests: TutorTestCase {
     /// A plane with the title of the lines is another drawing.
     func testAPlaneIsNotLinesUnderTheSameTitle() async throws {
         let app = try await ladder("@board math \"A\"\n@math \"\\det A = 5\"\nWhat does that mean?\n@hold\n@board plane \"A\"\n@matrix 2 1 1 3\nSee.\n")
-        try await say(app, "Another hint")
+        try await say(app, "Show me")
         XCTAssertNotNil(app.drawings.boards.last?.laidOut.replayed)
         await app.shutdown()
     }
 
     /// After a hint that only talks, "again" is not about the plane from before.
     func testAHintEndsWhatAgainMeans() async throws {
-        let app = try await ladder(Self.planeRungs[0] + "@hold\nThink of the columns.\n")
+        let app = try await ladder(Self.planeRungs[0] + "@hold\nThink of the columns.\n@hold\nThat is all.\n")
         XCTAssertNotNil(app.drawings.shownPlane)
         try await say(app, "Another hint")
         XCTAssertNil(app.drawings.shownPlane)
@@ -166,6 +166,9 @@ final class TutorSeamTests: TutorTestCase {
             XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence, isAboutScreen: true)), sentence)
         }
         XCTAssertEqual(app.tutor.rungsLeft, 3)
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Just give me the answers", isAboutScreen: true)), "To this exercise")
+        XCTAssertFalse(app.isTutoring)
+        app.defaults.set(true, forKey: Switch.hintsFirst.rawValue)
         let step = Traced([loop(CGRect(x: 1200, y: 100, width: 160, height: 60))], on: [])
         let prompt = app.prompt(for: "I'm stuck", board: "The open board", marked: step, on: TwoDisplays.pictures())
         let parts = prompt.components(separatedBy: "\n\n")

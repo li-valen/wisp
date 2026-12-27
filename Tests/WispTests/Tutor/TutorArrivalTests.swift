@@ -72,6 +72,23 @@ final class TutorArrivalTests: TutorTestCase {
         await app.shutdown()
     }
 
+    /// Claude Code takes the next question only once the old answer has ended, which must not add to the wait after the keys go up.
+    func testAnotherQuestionCutsTheRestWhileItIsStillBeingSaid() async throws {
+        let app = try app(hearing: SpokenScript(timedWords: [
+            .init("What", 50...120), .init("does", 120...200), .init("ker", 200...300), .init("mean", 300...400), .init("here", 400...500),
+        ]))
+        try await askSlowly(app, [Self.rungs[1] + "@hold\n"] + Array(repeating: "half ", count: 400))
+        try await eventually("the second rung is here") { app.tutor.rungsLeft == 1 }
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(app.tutor.ladder?.isArriving, true, "It could still be a wish")
+        try await eventually("the old answer was stopped") { app.tutor.ladder?.isArriving == false }
+        XCTAssertEqual(app.phase, .listening, "The keys are still down")
+        XCTAssertEqual(app.tutor.rungsLeft, 1, "What is here stays, in case that this comes to nothing")
+        app.cancel()
+        await app.shutdown()
+    }
+
     func testNothingMoreComesOverAConnectionThatIsOff() async throws {
         for isSwitched in [false, true] {  // the choice is saved, so the switch comes last
             let app = try app()

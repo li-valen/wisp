@@ -78,7 +78,7 @@ final class TutorWishTests: TutorTestCase {
         app.drawings.close(try XCTUnwrap(app.drawings.boards.first).id)
         try await say(app, "Another hint")
         XCTAssertEqual(app.drawings.boards.map(\.board.title), ["The kernel"])
-        try await say(app, "I'm stuck")
+        try await say(app, "Show me")
         XCTAssertEqual(app.drawings.boards.map(\.board.math.lines.count), [2])
         XCTAssertEqual(StubAPI.questions.count, 2)
         await app.shutdown()
@@ -107,7 +107,7 @@ final class TutorWishTests: TutorTestCase {
         app.ask("Another hint")
         try await Task.sleep(for: .milliseconds(250))
         XCTAssertLessThan(lines(app).count, 5, "It is still being told")
-        app.ask("Another hint")
+        app.ask("Show me")
         try await quiet(app) { heard.all.last == "That is all." }
         XCTAssertEqual(lines(app), ["a = b", "b = c", "c = d", "d = e", "e = f", "f = g"])
         await app.shutdown()
@@ -139,12 +139,64 @@ final class TutorWishTests: TutorTestCase {
     func testJustTheAnswersMeansTheseToo() async throws {
         let app = try await ladder()
         let spoken = try await say(app, "Just give me the answers")
-        XCTAssertEqual(spoken, ["Tutor mode is off."] + Self.words[1] + Self.words[2] + Self.words[3])
+        XCTAssertEqual(spoken, ["Hints first is off."] + Self.words[1] + Self.words[2] + Self.words[3])
         XCTAssertFalse(app.isTutoring)
         XCTAssertNil(app.tutor.ladder)
         XCTAssertEqual(StubAPI.questions.count, 1)
         try await ask(app, "How do I do exercise 8?")
-        XCTAssertFalse(try XCTUnwrap(request().texts.last).contains("nudge"))
+        let next = try request()
+        XCTAssertFalse((next.texts + [next.system]).contains { $0.contains("nudge") || $0.contains("hint") }, "Nothing tells Claude to hold back")
+        await app.shutdown()
+    }
+
+    /// Nothing is held back for this exercise, so only Claude has the answers.
+    func testJustTheAnswersWithoutAHeldHintGoesToClaude() async throws {
+        for isTutoring in [true, false] {
+            heard.forget()
+            let app = try app(isTutoring: isTutoring)
+            StubAPI.answer = ["The kernel is zero."]
+            let count = StubAPI.questions.count
+            try await ask(app, "Just give me the answers")
+            XCTAssertEqual(StubAPI.questions.count, count + 1)
+            XCTAssertEqual(heard.all, (isTutoring ? ["Hints first is off."] : []) + ["The kernel is zero."])
+            XCTAssertEqual(app.lastReply, "The kernel is zero.", "Claude must not learn to say the other")
+            XCTAssertFalse(app.isTutoring)
+            XCTAssertEqual(try request().texts.last, "Just give me the answers", "And no note about hints")
+            await app.shutdown()
+        }
+    }
+
+    // MARK: The solution
+
+    /// It cannot be unheard, and whoever asks for a hint does not want it.
+    func testAHintIsNeverTheSolution() async throws {
+        let app = try await ladder()
+        for part in [1, 2] {
+            let spoken = try await say(app, "Another hint")
+            XCTAssertEqual(spoken, Self.words[part])
+        }
+        for sentence in ["Another hint", "I'm stuck"] {
+            let spoken = try await say(app, sentence)
+            XCTAssertEqual(spoken.joined(separator: " "), "Only the solution is left. Say show me when you want it.")
+            XCTAssertEqual(app.tutor.offer, .init(left: 1), "It is still there")
+        }
+        XCTAssertEqual(app.drawings.boards.map(\.board.math.lines.count), [3])
+        let spoken = try await say(app, "Show me")
+        XCTAssertEqual(spoken, Self.words[3])
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        XCTAssertFalse(app.conversation.exchanges.contains { $0.assistant.contains("Only the solution") })
+        await app.shutdown()
+    }
+
+    /// Nobody knows that it is the last part until the answer is over.
+    func testTheSolutionIsRecognizedWhileItStillArrives() async throws {
+        let app = try app()
+        try await askSlowly(app, pieces(Self.rungs[3], of: 6), pace: 0.03)
+        app.ask("Another hint")
+        try await quiet(app) { heard.all.count > 1 }
+        XCTAssertEqual(heard.all.dropFirst().joined(separator: " "), "Only the solution is left. Say show me when you want it.")
+        let spoken = try await say(app, "Show me")
+        XCTAssertEqual(spoken, Self.words[3])
         await app.shutdown()
     }
 
@@ -165,15 +217,15 @@ final class TutorWishTests: TutorTestCase {
     private static let onlyMarks = rungs[0] + "@hold\n@circle 10 20 30 40 \"Here\"\n"
 
     func testAHintThatOnlyMarksIsSkippedWithoutAWord() async throws {
-        let app = try await ladder(Self.onlyMarks + "@hold\n" + Self.rungs[1])
+        let app = try await ladder(Self.onlyMarks + "@hold\n" + Self.rungs[1] + "@hold\n" + Self.rungs[2])
         let spoken = try await say(app, "Another hint")
         XCTAssertEqual(spoken, Self.words[1])
-        XCTAssertNil(app.tutor.ladder)
+        XCTAssertEqual(app.tutor.rungsLeft, 1)
         await app.shutdown()
     }
 
     func testWithoutAnotherOneClaudeIsAsked() async throws {
-        for sentence in ["Another hint", "Show me"] {
+        for sentence in ["I give up", "Show me"] {
             let app = try await ladder(Self.onlyMarks)
             let count = StubAPI.questions.count
             let spoken = try await say(app, sentence)
@@ -185,7 +237,7 @@ final class TutorWishTests: TutorTestCase {
 
     func testAHintThatOnlyDrawsStillSaysSo() async throws {
         let app = try await ladder(Self.rungs[0] + "@hold\n@math \"= 0\"\n")
-        let spoken = try await say(app, "Another hint")
+        let spoken = try await say(app, "Show me")
         XCTAssertEqual(spoken, [Drawings.wordsForSilence])
         XCTAssertEqual(app.drawings.boards.first?.board.math.lines.count, 2)
         await app.shutdown()
@@ -200,7 +252,7 @@ final class TutorWishTests: TutorTestCase {
         for number in 1 ... 3 {
             StubAPI.answer = pieces(Self.ladder, of: 40)
             try await ask(app, "Problem \(number)")
-            for _ in 1 ... 3 { try await say(app, "Another hint") }
+            for sentence in ["Another hint", "Another hint", "Show me"] { try await say(app, sentence) }
         }
         XCTAssertEqual(app.lastReply, Self.words[3].joined(separator: " "), "The panel shows the newest hint")
         try await ask(app, "Problem 4")

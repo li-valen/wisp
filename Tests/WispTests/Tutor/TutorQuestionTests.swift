@@ -62,7 +62,7 @@ final class TutorQuestionTests: TutorTestCase {
         StubAPI.answer = pieces(Self.ladder, of: 7)
         try await ask(app, "How do I do exercise 7?")
         let first = try XCTUnwrap(app.drawings.boards.first)
-        for (sentence, expected, left) in [("Another hint", Self.words[1], 2), ("I'm stuck.", Self.words[2], 1), ("hint", Self.words[3], 0)] {
+        for (sentence, expected, left) in [("Another hint", Self.words[1], 2), ("I'm stuck.", Self.words[2], 1), ("Show me", Self.words[3], 0)] {
             let count = heard.all.count
             let start = ContinuousClock.now
             let spoken = try await say(app, sentence)
@@ -212,7 +212,7 @@ final class TutorQuestionTests: TutorTestCase {
         try await ask(app, "How do I do exercise 7?")
         let on = try request()
         XCTAssertEqual(Data(on.system.utf8), Data(off.system.utf8))
-        XCTAssertFalse(on.system.contains("@hold"))
+        XCTAssertFalse(on.system.contains("@hold") || on.system.contains("hint"), "With the mode off, a problem takes one question")
         XCTAssertTrue(try XCTUnwrap(on.texts.last).contains("@hold"))
         await app.shutdown()
     }
@@ -220,10 +220,9 @@ final class TutorQuestionTests: TutorTestCase {
     func testEveryPhraseSwitchesTheModeWithoutARequest() async throws {
         let app = try app(isTutoring: false)
         XCTAssertFalse(app.isTutoring, "Off on the first start")
-        for (sentence, isOn) in [("Tutor mode on.", true), ("just give me answers", false), ("Hints first", true), ("tutor mode off", false)] {
+        for (sentence, isOn) in [("Tutor mode on.", true), ("Stop tutor mode", false), ("Hints first", true), ("tutor mode off", false)] {
             let spoken = try await say(app, sentence)
-            XCTAssertEqual(spoken.isEmpty, false)
-            XCTAssertLessThanOrEqual(spoken.joined(separator: " ").split(separator: " ").count, 7, "A few words")
+            XCTAssertEqual(spoken, ["Hints first is \(isOn ? "on" : "off")."], "The name that the switch in the panel has")
             XCTAssertEqual(app.isTutoring, isOn, sentence)
             XCTAssertEqual(try self.app(isTutoring: false).isTutoring, isOn, "It stays after a restart")
         }
@@ -255,7 +254,7 @@ final class TutorQuestionTests: TutorTestCase {
         XCTAssertEqual(notes.count, 2)
         for note in notes {
             XCTAssertLessThanOrEqual(note.split(whereSeparator: \.isWhitespace).count, 120)
-            XCTAssertTrue(note.contains("replaces the rule to hint before you answer"))
+            XCTAssertFalse(note.contains("rule"), "There is no other rule about hints")
         }
         XCTAssertNil(TutorNote.text(isOn: false, before: nil))
     }
