@@ -31,7 +31,7 @@ struct MoreSection: View {
         HStack(spacing: 8) {
             Text("More").frame(maxWidth: .infinity, alignment: .leading)
             // Something in there is worth knowing, but nothing is broken.
-            if !state.isShowingMore, shortcuts.hint != nil { InkDot(color: Theme.apricot) }
+            if !state.isShowingMore, let hint = shortcuts.hint { InkDot(color: Theme.apricot).help(hint.message) }
             InkGlyphView(glyph: .down, side: 17).rotationEffect(.degrees(state.isShowingMore ? 180 : 0))
         }
         .contentShape(Rectangle())

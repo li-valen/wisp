@@ -22,7 +22,7 @@ struct ExportButtons: View {
         HStack(spacing: BoardButtons.gap) {
             if hasLaTeX {
                 button("Copy as LaTeX", isDone: outcome == .done(.latex)) { .latex } face: {
-                    Text("TeX").font(.system(size: 11, weight: .bold, design: .serif))
+                    Text("TeX").font(.system(size: 10, weight: .bold, design: .serif))
                 }
             }
             button("Copy this board", isDone: outcome == .done(.copy)) { .copy } face: { Image(systemName: "doc.on.doc") }
