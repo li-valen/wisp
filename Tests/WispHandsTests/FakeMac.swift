@@ -23,6 +23,10 @@ final class FakeMac: @unchecked Sendable {
         var letter: String?
         /// The text next to it that says what it is for.
         var label: Int?
+        /// Whether it says yes to everything, and letters that are sent to its app vanish.
+        var isDeaf = false
+        /// Of a window or a sheet: what Return and Esc press.
+        var defaultButton: Int?, cancelButton: Int?
         /// What a click or a press sets off, on top of what every control of its kind does.
         var act: Action?
         fileprivate(set) var parent: Int?
@@ -37,7 +41,7 @@ final class FakeMac: @unchecked Sendable {
     )
 
     let lock = NSRecursiveLock()
-    fileprivate(set) var items: [Int: Item] = [:]
+    var items: [Int: Item] = [:]
     var apps: [String: App] = [:]
     /// The app in front.
     var front: String?
@@ -52,7 +56,7 @@ final class FakeMac: @unchecked Sendable {
     /// The app whose shortcut is being carried out.
     var acting: String?
     var pressed: (item: Int?, at: CGPoint)?
-    var events: [(event: InputEvent, time: ContinuousClock.Instant)] = []
+    var events: [(event: InputEvent, target: EventTarget, time: ContinuousClock.Instant)] = []
     /// When something last changed, in each app by its name, and "" for what the whole screen shows.
     var changes: [String: ContinuousClock.Instant] = [:]
     /// The app and window that the task works in.
@@ -62,6 +66,14 @@ final class FakeMac: @unchecked Sendable {
     /// Windows on another desktop, and minimized ones.
     var away: Set<Int> = [], minimized: Set<Int> = []
     var touches = Touches()
+    /// Whether an Open or Save panel lies over the window of the task.
+    var isFilePanelOpen = false
+    /// The windows that are kept awake.
+    var awake: Set<Int> = []
+    /// How often an input method would have been switched off, for the whole Mac.
+    var inputMethodPauses = 0
+    /// How far each app has scrolled, by name.
+    var scrolled: [String: Double] = [:]
     /// The apps that were asked to show their page, by name.
     var shownPages: [String] = []
     /// The apps that Wisp has put in front again, by name.
@@ -164,6 +176,8 @@ final class FakeMac: @unchecked Sendable {
     // MARK: - Looking at it
 
     var posted: [InputEvent] { lock.withLock { events.map(\.event) } }
+    /// What moved the person's pointer or went through their keyboard.
+    var postedToScreen: [InputEvent] { lock.withLock { events.filter { $0.target == .screen }.map(\.event) } }
     var firstPost: ContinuousClock.Instant? { lock.withLock { events.first?.time } }
     var openedLinks: [URL] { lock.withLock { links } }
     /// What was let go of somewhere else than where it was picked up.
@@ -191,11 +205,34 @@ final class FakeMac: @unchecked Sendable {
         case let .buttonUp(.left, place, _):
             defer { pressed = nil }
             guard let pressed, let item = pressed.item else { return }
-            if pressed.at == place, hit(place) == item { return click(item) }
+            if pressed.at == place, hit(place) == item {
+                bringUp(root(of: item))
+                return click(item)
+            }
             if pressed.at != place { drops.append(items[item]?.title ?? "") }
         case let .text(text): if let front { insert(text, in: front) }
         case let .keyDown(chord): if let front { press(chord, in: front) }
-        case .buttonDown, .buttonUp, .move, .drag, .keyUp, .scroll: break
+        case let .scroll(down, _, _): if let front { scrolled[front, default: 0] += down }
+        case .buttonDown, .buttonUp, .move, .drag, .keyUp: break
+        }
+    }
+
+    /// To what is sent to one app: it goes to the window with its keys, whatever is in front. Only pages of Chromium take a click.
+    func react(to event: InputEvent, sentTo target: ProcessTarget) {
+        guard let app = apps.values.first(where: { $0.pid == target.pid }) else { return }
+        switch event {
+        case let .text(text):
+            if let focus = focus(of: app.name), items[focus]?.isDeaf == true { return }
+            insert(text, in: app.name)
+        case let .keyDown(chord): press(chord, in: app.name)
+        case let .buttonDown(.left, place, _):
+            guard app.isChromium, let window = target.window, let item = hit(place, in: window) else { return }
+            apps[app.name]?.window = window
+            click(item)
+        case let .scroll(down, _, _):
+            guard let window = target.window, !app.isChromium || awake.contains(window) else { return }
+            scrolled[app.name, default: 0] += down
+        case .buttonDown, .buttonUp, .move, .drag, .keyUp: break
         }
     }
 
@@ -215,9 +252,7 @@ final class FakeMac: @unchecked Sendable {
         return item.frame == nil ? nil : id
     }
 
-    /// The first click on a window behind brings it to the front, as macOS does.
     private func click(_ id: Int) {
-        bringUp(root(of: id))
         var next: Int? = id
         while let id = next, let item = items[id] {
             if ["AXTextField", "AXTextArea"].contains(item.role) {
@@ -247,9 +282,12 @@ final class FakeMac: @unchecked Sendable {
         react(to: focus)
     }
 
+    /// In an app that is not active, shortcuts answer nothing and do nothing, and a sheet takes no Return.
     func press(_ chord: KeyChord, in app: String) {
         let focus = focus(of: app)
-        let isArea = focus.flatMap { items[$0]?.role } == "AXTextArea"
+        let isArea = focus.flatMap { items[$0]?.role } == "AXTextArea", isActive = app == front
+        let isShortcut = !chord.modifiers.isDisjoint(with: [.command, .control])
+        if !isActive, isShortcut || chord == KeyChord(.named(.enter)) && apps[app]?.window.flatMap(sheet) != nil && !isArea { return }
         switch chord {
         case KeyChord(.character("a"), .command): selected = focus
         case KeyChord(.named(.enter)) where isArea: insert("\n", in: app)

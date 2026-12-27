@@ -1,5 +1,5 @@
-// That an app may answer with something that does not hold the place, mostly its menu bar, comes from Freefall's AX.swift (MIT, see
-// THIRD_PARTY.md).
+// That an app may answer with something that does not hold the place, mostly its menu bar, comes from Freefall's AX.swift, and who shows
+// Open and Save panels from its Executor.swift (MIT, see THIRD_PARTY.md).
 import AppKit
 import ApplicationServices
 import WispHandsCore
@@ -130,6 +130,52 @@ extension MacDesktop {
         guard Self.frontProcess()?.processIdentifier == place.pid, let app = try Self.appWithKeyboard(),
               try app.pid() != getpid() else { return own }
         return app
+    }
+
+    // MARK: - Reaching it from behind
+
+    public func eventTarget() throws -> ProcessTarget? {
+        guard let place = try found(), !place.hasQuit else { return nil }
+        let shown = WindowCalls.canAddress ? WindowOrder.windows().first { $0.number == place.number } : nil
+        return ProcessTarget(pid: place.pid, window: shown?.number, corner: shown?.frame.origin ?? .zero, takesSingleLetters: pagesTakeClicks)
+    }
+
+    public var pagesTakeClicks: Bool { task.place.map { WebTree.shared.showsPages($0.pid) } ?? false }
+
+    /// Keys go to the window that the app names as its focused one, whatever they are addressed to. On another desktop it names none, and then
+    /// what has the focus decides.
+    public func hasKeys() throws -> Bool {
+        guard let place = try found(), let window = place.window, !place.hasQuit else { return false }
+        let root = try Self.root(of: place.pid)
+        if let focused = try root.handle(kAXFocusedWindowAttribute) { return try focused == window || Self.base(of: focused) == window }
+        return try root.handle(kAXFocusedUIElementAttribute).map(isInWorkplace) ?? false
+    }
+
+    public func takeKeys() throws { try task.place?.window?.set(kAXMainAttribute, to: kCFBooleanTrue) }
+
+    public func cancelButton() throws -> AXHandle? {
+        guard let app = process() else { return nil }
+        return try window(of: app)?.handle(kAXCancelButtonAttribute)
+    }
+
+    public func hasFilePanel() -> Bool {
+        guard let place = task.place else { return false }
+        return WindowOrder.hasFilePanel(over: place.pid, in: WindowOrder.windows()) {
+            NSRunningApplication(processIdentifier: $0)?.bundleIdentifier == WindowOrder.filePanels
+        }
+    }
+
+    public func coveredWindow() throws -> Int? {
+        guard let place = task.place, !isFront(place), let number = place.number else { return nil }
+        return [.behind, .elsewhere].contains(try whereabouts(of: place)) ? number : nil
+    }
+
+    /// Chromium corrects everything once it is asked what is at a place.
+    public func refresh() throws {
+        guard let place = task.place, pagesTakeClicks, !isFront(place), let window = place.window else { return }
+        let values = try window.values(of: [kAXPositionAttribute, kAXSizeAttribute])
+        guard let frame = AXValues.frame(position: values[0], size: values[1]) else { return }
+        _ = try Self.hit(CGPoint(x: frame.midX, y: frame.midY), in: Self.root(of: place.pid))
     }
 
     // MARK: - The person

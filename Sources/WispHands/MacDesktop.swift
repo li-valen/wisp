@@ -166,8 +166,19 @@ public struct MacDesktop: AccessDesktop {
 
     static func window(_ root: AXHandle) throws -> AXHandle? {
         if let window = try root.handle(kAXFocusedWindowAttribute) ?? root.handle(kAXMainWindowAttribute) { return window }
-        return try windows(root).first
+        return try windows(root).first { try !isSharingSign($0) }
     }
+
+    /// While a window is captured, macOS puts its sign on it, and the app names that as a window of its own, before all others.
+    static func isSharingSign(_ window: AXHandle) throws -> Bool {
+        let values = try window.values(of: [kAXSubroleAttribute, kAXTitleAttribute, kAXPositionAttribute, kAXSizeAttribute])
+        guard AXValues.text(values[0]) == kAXDialogSubrole, AXValues.text(values[1]) == "Window",
+              let frame = AXValues.frame(position: values[2], size: values[3]) else { return false }
+        return frame.height <= signHeight
+    }
+
+    /// It was 20 points high and 66 wide.
+    private static let signHeight = 24.0
 
     static func windows(_ root: AXHandle) throws -> [AXHandle] {
         (try root.value(of: kAXWindowsAttribute) as? [AXUIElement] ?? []).map(AXHandle.init)

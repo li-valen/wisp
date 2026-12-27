@@ -15,6 +15,8 @@ extension FakeMac {
         var focus: [Int: Int] = [:]
         var windows: [Int] = []
         var shortcuts: [KeyChord: Action] = [:]
+        /// In its pages a press does nothing, and a click that is sent to it arrives.
+        var isChromium = false
     }
 
     static let windowFrame = CGRect(x: 0, y: 0, width: 1200, height: 900)
@@ -23,9 +25,13 @@ extension FakeMac {
 
     /// Adds an app with a window. The first one is in front.
     @discardableResult
-    func addApp(_ name: String, _ bundleID: String, window title: String, shortcuts: [KeyChord: Action] = [:]) -> MacNode {
+    func addApp(
+        _ name: String, _ bundleID: String, window title: String, isChromium: Bool = false, shortcuts: [KeyChord: Action] = [:]
+    ) -> MacNode {
         lock.withLock {
-            apps[name] = App(name: name, bundleID: bundleID, pid: 100 + Int32(apps.count), shortcuts: shortcuts)
+            apps[name] = App(
+                name: name, bundleID: bundleID, pid: 100 + Int32(apps.count), shortcuts: shortcuts, isChromium: isChromium
+            )
             front = front ?? name
             return openWindow(title, in: name)
         }
@@ -144,7 +150,14 @@ extension FakeMac {
     }
 }
 
-extension FakeMac {
+extension FakeMac: WindowWaking {
+    func wake(_ window: Int) async -> Bool {
+        lock.withLock { awake = [window] }
+        return true
+    }
+
+    func rest() async { lock.withLock { awake = [] } }
+
     /// How Wisp gives the front back. That is no change that the person has made.
     var fronts: FrontSwitch {
         FrontSwitch(front: { [self] in lock.withLock { front.flatMap { apps[$0]?.pid } } }, activate: { _ in }, push: { [self] pid in

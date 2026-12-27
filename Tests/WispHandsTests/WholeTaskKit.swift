@@ -101,9 +101,13 @@ final class WholeTaskKit {
     ) {
         self.mac = mac
         self.model = model
-        let reader = ElementReader(desktop: mac)
+        let reader = ElementReader(desktop: mac, waking: mac)
         let hands = MacHands(
-            desktop: mac, node: { await reader.node(for: $0) }, apps: mac, fronts: mac.fronts, pauseInputMethod: { nil }, sleep: sleep
+            desktop: mac, node: { await reader.node(for: $0) }, apps: mac, fronts: mac.fronts, waking: mac,
+            pauseInputMethod: { [mac] in
+                mac.lock.withLock { mac.inputMethodPauses += 1 }
+                return nil
+            }, sleep: sleep
         )
         loop = HandsLoop(
             brain: model, pictures: NoCamera(), stage: stage,

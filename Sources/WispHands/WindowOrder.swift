@@ -28,6 +28,19 @@ enum WindowOrder {
         }
     }
 
+    /// Whether an Open or Save panel lies over a window of the app: the next ordinary window below the panel is one of its own. The person may
+    /// be saving something in another app meanwhile.
+    static func hasFilePanel(over app: pid_t, in windows: [Window], isPanel: (pid_t) -> Bool) -> Bool {
+        let shown = windows.filter { $0.opacity > 0 }
+        return shown.indices.contains { index in
+            guard isPanel(shown[index].app) else { return false }
+            return shown[(index + 1)...].first { $0.layer == 0 && !isPanel($0.app) }?.app == app
+        }
+    }
+
+    /// The process that shows them for all apps. Its windows belong to no app that accessibility could be asked about.
+    static let filePanels = "com.apple.appkit.xpc.openAndSavePanelService"
+
     /// The owners of the windows there, from the top down to the first ordinary one. Without those that only look like a cover:
     /// invisible ones, and floating ones as large as a screen, as the Dock and drawing tools have them, which let clicks through.
     static func apps(at point: CGPoint, in windows: [Window], screens: [CGRect], without own: pid_t) -> [pid_t] {

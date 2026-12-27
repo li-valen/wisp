@@ -10,19 +10,27 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
     /// password field.
     private static var focusMove: Duration { .milliseconds(100) }
 
-    let probe: ScreenProbe<Desktop>
-    let runner: InputRunner
-    /// The app the text is meant for.
-    let app: FrontApp?
+    let keys: KeyWay<Desktop>
     let pauseInputMethod: PauseInputMethod
+    private var probe: ScreenProbe<Desktop> { keys.probe }
 
-    /// `target` has the focus already, or something in it. Without one the text goes to whatever has it.
-    func type(_ text: String, in target: Desktop.Node? = nil, replacing: Bool = false) async throws {
-        try await withoutInputMethod { try await typeNow(text, in: target, replacing: replacing) }
+    init(keys: KeyWay<Desktop>, pauseInputMethod: @escaping PauseInputMethod) {
+        self.keys = keys
+        self.pauseInputMethod = pauseInputMethod
     }
 
-    /// An input method would take the letters for its own.
+    /// `target` has the focus already, or something in it. Without one the text goes to whatever has it. `afterWords` runs once the first letters are
+    /// out, before any Return or Tab.
+    func type(
+        _ text: String, in target: Desktop.Node? = nil, replacing: Bool = false, afterWords: () async throws -> Void = {}
+    ) async throws {
+        try await withoutInputMethod { try await typeNow(text, in: target, replacing: replacing, afterWords: afterWords) }
+    }
+
+    /// An input method would take the letters for its own. It is on or off for the whole Mac, so it stays on while the person may be using it:
+    /// what is sent to one app does not go through it.
     func withoutInputMethod(_ work: () async throws -> Void) async throws {
+        guard keys.isToScreen else { return try await work() }
         guard let resume = try await pauseInputMethod() else { return try await work() }
         do {
             try await probe.sleep(InputMethod.switchTime)
@@ -36,8 +44,7 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
 
     /// Where a key would land right now. Nil when the app does not say. Throws when nothing may be typed there.
     func place() async throws -> Focus? {
-        guard try await probe.isInFront(app) else { throw HandsFailure.noFocus }
-        try await probe.getsKeyboard()
+        try await keys.check()
         let focus = try await probe.focus()
         let isOrdinary = focus?.outline.kind?.isText == true
         if focus?.outline.isPassword == true || (probe.desktop.isTypingProtected && !isOrdinary) {
@@ -73,7 +80,9 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
 
     // MARK: - Typing
 
-    private func typeNow(_ text: String, in target: Desktop.Node?, replacing: Bool) async throws {
+    private func typeNow(
+        _ text: String, in target: Desktop.Node?, replacing: Bool, afterWords: () async throws -> Void
+    ) async throws {
         /// What has to have the focus still. Nil when the app does not say, and when a key may have moved it on.
         var held: Focus?
         if let target {
@@ -82,7 +91,7 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
             }
             held = focus
         }
-        if replacing { try await runner.run(InputPlanner.replacing(with: text)) }
+        if replacing { try await keys.replace(in: target, with: text) }
         let stretches = InputPlanner.stretches(of: text)
         for (index, stretch) in stretches.enumerated() {
             let focus: Focus?
@@ -93,7 +102,8 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
                 // Return and Tab may also press a button or lead away from it.
                 focus = stretch.key == nil ? try await field() : try await place()
             }
-            try await runner.run(stretch.steps)
+            try await keys.press(stretch)
+            if index == 0, stretch.key == nil { try await afterWords() }
             held = Self.keepsFocus(stretch.key, in: focus?.outline.kind) ? focus : nil
             // After the last Tab as well: the next step has to see where it has led.
             let matters = index < stretches.count - 1 || stretch.key == .tab

@@ -5,10 +5,15 @@ import WispHandsCore
 // What the package sees of a `FakeMac`: the same as of the real one.
 
 extension FakeMac: EventPosting {
-    func post(_ event: InputEvent) {
+    func post(_ event: InputEvent) { post(event, to: .screen) }
+
+    func post(_ event: InputEvent, to target: EventTarget) {
         lock.withLock {
-            events.append((event, .now))
-            react(to: event)
+            events.append((event, target, .now))
+            switch target {
+            case .screen: react(to: event)
+            case let .process(app): react(to: event, sentTo: app)
+            }
         }
     }
 }
@@ -87,7 +92,7 @@ extension FakeMac: AccessDesktop {
                 let gone = App(name: app.name, bundleID: app.bundleID, pid: app.pid ?? 0)
                 return place = (gone, app.windowNumber)
             }
-            let listed = app.windowNumber.flatMap { number in window?.id ?? now.windows.first { $0 == number } }
+            let listed = app.windowNumber.flatMap { number in window.map { root(of: $0.id) } ?? now.windows.first { $0 == number } }
             let before = place.flatMap { $0.app.pid == now.pid ? $0.window : nil }
             place = (now, listed ?? app.windowNumber ?? now.window ?? before ?? now.windows.last)
         }
@@ -109,11 +114,43 @@ extension FakeMac: AccessDesktop {
         return away.contains(window) ? .elsewhere : .behind
     }
 
-    private func sheet(on window: Int) -> Int? { items[window]?.children.first { items[$0]?.role == "AXSheet" } }
+    func sheet(on window: Int) -> Int? { items[window]?.children.first { items[$0]?.role == "AXSheet" } }
 
     func isInWorkplace(_ node: MacNode) -> Bool {
         asks()
         return lock.withLock { place == nil || root(of: node.id) == place?.window }
+    }
+
+    func eventTarget() -> ProcessTarget? {
+        lock.withLock {
+            guard let place, let app = apps[place.app.name] else { return nil }
+            return ProcessTarget(pid: app.pid, window: place.window.flatMap { order.contains($0) ? $0 : nil }, takesSingleLetters: app.isChromium)
+        }
+    }
+
+    var pagesTakeClicks: Bool { lock.withLock { place?.app.isChromium ?? false } }
+
+    func hasKeys() -> Bool {
+        asks()
+        return lock.withLock {
+            guard let place, let app = apps[place.app.name] else { return false }
+            return app.window.map { $0 == place.window } ?? (place.window.flatMap { app.focus[$0] } != nil)
+        }
+    }
+
+    func takeKeys() { lock.withLock { if let place, let window = place.window { apps[place.app.name]?.window = window } } }
+
+    func defaultButton() -> MacNode? { asks(); return dialogButton(\.defaultButton) }
+    func cancelButton() -> MacNode? { asks(); return dialogButton(\.cancelButton) }
+
+    private func dialogButton(_ which: KeyPath<Item, Int?>) -> MacNode? {
+        frontWindow().flatMap { window in node(lock.withLock { items[window.id]?[keyPath: which] }) }
+    }
+
+    func hasFilePanel() -> Bool { lock.withLock { isFilePanelOpen } }
+
+    func coveredWindow() -> Int? {
+        lock.withLock { place.flatMap { $0.app.name != front && [.behind, .elsewhere].contains(whereabouts()) ? $0.window : nil } }
     }
 
     func personsApp() -> FrontApp? {
@@ -131,7 +168,36 @@ extension FakeMac: AccessDesktop {
         try lock.withLock {
             guard let item = items[id] else { throw AccessError.gone }
             guard item.act != nil || item.role == "AXCheckBox" else { throw AccessError.unsupported }
+            if owner(of: root(of: id)).flatMap({ apps[$0]?.isChromium }) == true, isInPage(id) { throw AccessError.unsupported }
+            // An item that is meant for the window answers "ok" and does nothing while its app is not active.
+            if let place, root(of: id) == bar, place.app.name != front { return }
             activate(id)
+        }
+    }
+
+    private func isInPage(_ id: Int) -> Bool {
+        var next: Int? = id
+        while let id = next {
+            if items[id]?.role == "AXWebArea" { return true }
+            next = items[id]?.parent
+        }
+        return false
+    }
+
+    fileprivate func select(_ id: Int) throws {
+        asks()
+        try lock.withLock {
+            guard items[id]?.role == "AXRow" else { throw AccessError.unsupported }
+            if items[id]?.isDeaf == false { items[id]?.isSelected = true }
+        }
+    }
+
+    fileprivate func selectAll(in id: Int) -> Bool {
+        asks()
+        return lock.withLock {
+            if selected == id { return true }
+            if items[id]?.isDeaf == false { selected = id }
+            return false
         }
     }
 
@@ -180,6 +246,8 @@ struct MacNode: AccessNode {
     func parent() throws -> MacNode? { try item().parent.map { MacNode(mac: mac, id: $0) } }
     func press() throws { try mac.pressThroughAccessibility(id) }
     func takeFocus() throws { try mac.giveFocus(to: id) }
+    func select() throws { try mac.select(id) }
+    func selectAll() throws -> Bool { mac.selectAll(in: id) }
     func shortcutLetter() throws -> String? { try item().letter }
     func isEditable() throws -> Bool { try item().isEditable }
 }
