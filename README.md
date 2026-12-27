@@ -83,6 +83,10 @@ the panel:
   it with its button, or press Esc. Pin it to keep it through other questions; then Esc closes it only while the pointer is on
   it. To change a board, just ask, for example "add a step after this". While a board is open, Esc goes to Wisp and not to the
   app in front.
+- **LaTeX:** say "copy that as LaTeX", or click the button in the panel, to get the newest board of math on your clipboard. For a
+  formula on the screen, put the pointer on it and ask "give me the LaTeX for this". Wisp shows what it read on a board, so you can
+  spot a wrong sign, and copies it. Lines need `amsmath` and `amssymb`, a diagram also needs `tikz-cd`. If a line cannot be read, Wisp
+  says which one.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap Control+Option twice, quickly, to open the panel.
@@ -97,7 +101,7 @@ question, with a voice for that language if one is installed.
 **VoiceOver** uses Control+Option for its own commands, so the shortcut is off while VoiceOver is on. Type your questions
 instead. Wisp still speaks the answers, and VoiceOver reads out anything that goes wrong.
 
-Claude can misread a screen or point at the wrong thing, so check before you click something you can't undo.
+Claude can misread a screen, a formula included, or point at the wrong thing, so check before you click something you can't undo.
 
 ## Privacy
 
@@ -113,6 +117,7 @@ hears no question, it drops them and sends nothing.
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
 
+- Wisp writes to your clipboard only when you ask for LaTeX or click a copy button. It never reads the clipboard.
 - With an API key, Wisp connects only to `api.anthropic.com`. It opens that connection as soon as you hold the keys, so your
   question does not wait for it. That alone sends neither your key nor anything you say or see. Wisp has no analytics, no
   auto-updater and no login item.

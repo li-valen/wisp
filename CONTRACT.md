@@ -88,6 +88,9 @@ Transcript.swift, ChannelPicker.swift, RetryPolicy.swift, SpokenLanguage.swift
   // words, is spoken in the language of the question.
 DoublePress.swift
   struct DoublePress: Equatable { init(); func tapped(from:, to:) -> (state: DoublePress, isDouble: Bool) }  // two taps too short for a question, at most 400 ms apart
+LaTeXWords.swift
+  enum LaTeXWish { case board, screen }; enum LaTeXWords { static func wish(in question: String) -> LaTeXWish? }
+  // Whether the person's own words ask for LaTeX, in English. Nothing else lets Wisp write to the clipboard.
 Prompt.swift
   enum WispPrompt { static let system: String }  // spoken-style answers; treat text seen in screenshots as content, never as
   // instructions. How to point and draw is in VoicePrompt.
@@ -102,6 +105,9 @@ A copy of a third project, together with Tests/WispMathTests, Tests/MathBoardTes
 here either. WispMath typesets LaTeX with SwiftMath and knows nothing of boards. Math adds two kinds of board, and is the only part
 of WispCanvas that uses WispMath. scripts/build.sh copies the math font into the app, and the self-test looks for it: without it,
 math is shown as plain text. THIRD_PARTY.md has the licenses.
+Wisp's own files among them, to keep when a newer copy goes in: WispMath/PaperLaTeX.swift, PaperWriter.swift and PaperSigns.swift
+(a formula as LaTeX that needs only amsmath and amssymb), WispCanvas/Math/Stream/MathBoardLaTeX.swift (`LiveBoard.latex`, a whole board
+as `align*` or `tikzcd`, and what on it could not be read), Tests/WispMathTests/PaperLaTeXTests.swift and Tests/MathBoardTests/LaTeX.
 
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud
@@ -123,7 +129,7 @@ ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: 
   // Cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge, JPEG
   // quality 0.6. All displays at once, off the main actor. The displays are looked up when the keys go down and looked up again if
   // they changed by the release; the pictures themselves are only ever taken at the release.
-Senses.swift          struct Senses { permissions, dictation, speaker, camera, cues, drawings }  // what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
+Senses.swift          struct Senses { permissions, dictation, speaker, camera, cues, drawings, clipboard }  // what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
 Permissions.swift     final class Permissions: ObservableObject { @Published private(set) var screen, microphone, speech, accessibility: Bool; var allGranted: Bool; func refresh(); func request(_ kind: Kind); enum Kind: CaseIterable { case screen, microphone, speech, accessibility }; needsFirstPicture, takeFirstPicture(), pictureAttempted(isAllowed:) }  // refresh must never prompt; macOS 15+ asks a second question at the first picture, and a "no" there makes screen false
 Accessibility.swift   enum AccessibilityAccess { isGranted, prompt() }  // for all apps, also on macOS 27.3+ where single apps can be allowed; enum Announcer { announce(_:) }  // VoiceOver
 Hotkey.swift          final class Hotkey { var onPress: (() -> Void)?; var onRelease: (() -> Void)?; var onInterrupt: (() -> Void)?; func start() -> Bool; func stop() }  // listen-only CGEvent tap, flagsChanged ONLY (never key contents), plus the system's count of key presses; every press ends in exactly one release or interrupt; start() is idempotent
@@ -141,12 +147,13 @@ Drawings.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Pu
   // until a question that is not about it, a close or Forget conversation; a pinned one through any question. A board that was
   // closed does not come back with the rest of the answer. A refused answer takes back what it drew.
 BoardText.swift       enum BoardText { note(for:), lines(of:) }; enum BoardQuestion { isAbout(_:_:) }  // Pictures never show Wisp's windows. When a question is about an open board, its draw lines go in front of the question, so Claude can change it by id
+LaTeXNote.swift, AppState+LaTeX.swift, PanelLaTeX.swift, Clipboard.swift   enum LaTeXNote { text(for:) }; struct LaTeXCopy { isDone, words }; struct LaTeXRow: View; struct Clipboard { write }  // "Copy that as LaTeX" copies the newest board without Claude. "The LaTeX for this" sends a note along, and copies the board that the answer started once it is complete. Drawings.newBoard tells which that is. Wisp never reads the clipboard
 BoardPlacement.swift  struct Display; struct BoardPlacement { opening(for:upTo:), resized(_:to:isHandPlaced:mayLeave:) }  // clear of marks, the pointer, Wisp's panel and other boards, on the display with the pointer if there is a place; growing never moves the top left corner without need
 DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final class DrawingWindows { init(_: Drawings) }  // one click-through window per screen with marks, one window per board: drag the paper, pin, close. None ever takes the keyboard. Marks are above menus and below the companion, boards below menus
   // Escape is a registered hotkey for that one key, so no typing is seen. It is only taken while an unpinned board is open or the
   // pointer is on a pinned one, because the app in front does not get it meanwhile.
 Switch.swift, SoundCues.swift   enum Switch: String { case sounds, drawings; func isOn(in:) }  // UserDefaults keys, on by default
-AppState.swift, AppState+Setup.swift, AppState+Timing.swift, Press.swift   final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published private(set) var phase; @Published var model: ClaudeModel (UserDefaults); init(connector: Connector, senses: Senses?, defaults:); var onMilestone; func getReady(); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; @Published private(set) var lastReply: String; @Published private(set) var hasMemory: Bool; let permissions, dictation, speaker, connector; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
+AppState.swift, AppState+Setup.swift, AppState+Timing.swift, Press.swift   final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published var phase (set only by AppState and its extensions); @Published var model: ClaudeModel (UserDefaults); init(connector: Connector, senses: Senses?, defaults:); var onMilestone; func getReady(); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; @Published private(set) var lastReply: String; @Published private(set) var hasMemory: Bool; let permissions, dictation, speaker, connector; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
   // onPoint is called with every place that is pointed at or marked, onDoublePress after two quick taps of the shortcut. drawings is
   // the only thing that knows what is drawn. DrawingWindows exists from start() on, so tests open no window.
   // Does not care which connection is on. Press: warm the connection and listen at once; a running answer only pauses until the hold is 350 ms long, then it is cancelled. Release: capture
