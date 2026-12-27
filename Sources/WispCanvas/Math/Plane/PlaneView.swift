@@ -65,17 +65,27 @@ struct PlaneStage: View {
         .task(id: show.map { Rest(version: $0.version, displayScale: displayScale) }) { await rest() }
     }
 
+    /// One canvas for everything, so that what fades and what moves are always of the same moment.
     private func moving(_ show: PlaneShow) -> some View {
         TimelineView(.animation) { timeline in
-            let arrival = show.arrival(at: timeline.date)
-            if let old = show.old { PlanePicture(picture: old).opacity(arrival.old) }
-            PlanePicture(picture: show.background).opacity(arrival.new)
             Canvas { context, _ in
                 onFrame()
-                context.withCGContext { show.ink.draw(in: $0, at: show.moment(at: timeline.date)) }
+                let arrival = show.arrival(at: timeline.date)
+                Self.draw(show.old, in: context, opacity: arrival.old)
+                context.opacity = arrival.new
+                context.drawLayer { layer in
+                    Self.draw(show.background, in: layer, opacity: 1)
+                    layer.withCGContext { show.ink.draw(in: $0, at: show.moment(at: timeline.date)) }
+                }
             }
-            .opacity(arrival.new)
         }
+    }
+
+    private static func draw(_ picture: InkPicture?, in context: GraphicsContext, opacity: Double) {
+        guard let picture, opacity > 0 else { return }
+        var context = context
+        context.opacity *= opacity
+        context.draw(Image(decorative: picture.image, scale: 1), in: picture.frame)
     }
 
     /// Puts a picture in the place of the moving drawing, once that is done.
