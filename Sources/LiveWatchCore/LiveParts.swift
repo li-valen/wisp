@@ -27,10 +27,11 @@ public final class LiveParts {
             frames: feed, comparing: comparing, memory: .forgotten, oldest: oldest, clock: clock, pointer: pointer
         )
         let listing = TrackedListing(listing: tools.listing, sent: gate, frames: feed)
+        let settler = LiveSettler(events: tools.settling, changes: changes, clock: clock)
         (self.feed, self.changes, self.gate, self.listing) = (feed, changes, gate, listing)
         self.tools = HandsTools(
-            listing: listing, hands: tools.hands, settling: LiveSettler(events: tools.settling, changes: changes, clock: clock),
-            watcher: tools.watcher, poster: tools.poster, prepare: tools.prepare
+            listing: listing, hands: NotedHands(hands: tools.hands, settler: settler), settling: settler, watcher: tools.watcher,
+            poster: tools.poster, prepare: tools.prepare
         )
     }
 
@@ -121,6 +122,17 @@ public final class LiveQuestion {
         of display: CGDirectDisplayID, seenAfter moment: ContinuousClock.Instant, from feed: any LiveFrames
     ) async throws -> LiveFrame? {
         do { return try await feed.frame(of: display, seenAfter: moment) } catch LiveFeedError.noSuchDisplay { return nil }
+    }
+}
+
+/// Tells the settler when a step begins.
+private struct NotedHands: HandsActing {
+    let hands: any HandsActing
+    let settler: LiveSettler
+
+    func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
+        await settler.stepBegins()
+        return try await hands.perform(command, aim: aim, through: gate)
     }
 }
 

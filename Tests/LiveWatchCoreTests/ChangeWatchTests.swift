@@ -75,10 +75,51 @@ final class ChangeWatchTests: ChangeWatchTestCase {
 
     // MARK: - Quiet
 
-    func testItIsQuietAtOnceWhenNothingChanged() async throws {
+    /// The stream sends a picture every 33 ms at most, so before two could have come, nothing new says nothing.
+    func testNothingNewCountsOnceTwoPicturesCouldHaveShownIt() async throws {
         let step = await beginWatching()
-        let isQuiet = try await atOnce { [watch] in
+        for end in [Duration.milliseconds(600), .milliseconds(20)] {
+            let asked = clock.now
+            let answer = ChangeAnswer(clock) { [watch] in
+                try await watch.quiet(for: .milliseconds(20), since: asked, until: asked + end)
+            }
+            try await clock.waitForSleepers(1)
+            let expected = min(WatchTiming.still, end)
+            await clock.advance(by: expected - .milliseconds(1))
+            XCTAssertNil(answer.at)
+            await clock.advance(by: .milliseconds(1))
+            let isQuiet = try await answer.value()
+            XCTAssertTrue(isQuiet)
+            XCTAssertEqual(answer.at, asked + expected, "never past the end")
+        }
+        let later = try await atOnce { [watch] in
             try await watch.quiet(for: .milliseconds(60), since: step, until: step + .milliseconds(600))
+        }
+        XCTAssertTrue(later)
+    }
+
+    /// The page was moving when it was asked, and the next picture is still on its way.
+    func testMotionThatNoPictureHasShownYetIsWaitedFor() async throws {
+        _ = await beginWatching()
+        show(.speckled(seed: 2))
+        let step = clock.now
+        let answer = ChangeAnswer(clock) { [watch] in
+            try await watch.quiet(for: .milliseconds(67), since: step, until: step + .milliseconds(200))
+        }
+        try await clock.waitForSleepers(1)
+        for frame in 1...4 {
+            await clock.advance(by: .milliseconds(30))
+            show(.speckled(seed: 2 + frame))
+            try await watch.waitForQuestions(1, on: clock)
+        }
+        await clock.advance(by: .milliseconds(67))
+        _ = try await answer.value()
+        XCTAssertEqual(answer.at, step + .milliseconds(187), "67 after the last picture that moved")
+    }
+
+    func testWithoutPicturesItIsQuietAtOnce() async throws {
+        let isQuiet = try await atOnce { [watch, clock] in
+            try await watch.quiet(for: .milliseconds(60), since: clock.now, until: clock.now + .seconds(1))
         }
         XCTAssertTrue(isQuiet)
     }
@@ -172,6 +213,21 @@ final class ChangeWatchTests: ChangeWatchTestCase {
         XCTAssertEqual(sign?.areas, [button])
     }
 
+    func testACursorIsKnownOnceItHasBlinkedForThreeSeconds() async throws {
+        show(page)
+        await watch.begin()
+        let cursor = area(100, 50, 2, 18)
+        for blink in 0..<8 {
+            await clock.advance(by: .milliseconds(530))
+            show(blink.isMultiple(of: 2) ? page.painting(cursor, shade: 0) : page)
+            let cursors = await watch.cursors(on: 1)
+            XCTAssertEqual(cursors.contains { $0.contains(cursor) }, blink > 4, "after blink \(blink)")
+            XCTAssertFalse(cursors.contains { $0.contains(area(100, 50, 6, 18)) }, "a letter is none")
+        }
+        let elsewhere = await watch.cursors(on: 2)
+        XCTAssertEqual(elsewhere, [])
+    }
+
     // MARK: - Something appears
 
     func testAnAppearanceIsReportedAsSoonAsItIsThere() async throws {
@@ -218,16 +274,17 @@ final class ChangeWatchTests: ChangeWatchTestCase {
         show(page.painting(button, shade: 0))
         let end = step + .milliseconds(500)
         let other = area(200, 100, 50, 50)
-        let elsewhere = try await atOnce { [watch] in
-            try await watch.quiet(in: other, of: 1, for: .milliseconds(60), since: step, until: end)
-        }
-        XCTAssertTrue(elsewhere)
-        XCTAssertEqual(clock.now, step + .milliseconds(10))
         let answer = ChangeAnswer(clock) { [watch, button] in
             try await watch.quiet(in: button, of: 1, for: .milliseconds(60), since: step, until: end)
         }
         try await clock.waitForSleepers(1)
-        await clock.advance(by: .milliseconds(60))
+        await clock.advance(by: .milliseconds(58))
+        let elsewhere = try await atOnce { [watch] in
+            try await watch.quiet(in: other, of: 1, for: .milliseconds(60), since: step, until: end)
+        }
+        XCTAssertTrue(elsewhere)
+        XCTAssertNil(answer.at)
+        await clock.advance(by: .milliseconds(2))
         let isQuiet = try await answer.value()
         XCTAssertTrue(isQuiet)
         XCTAssertEqual(answer.at, step + .milliseconds(70))

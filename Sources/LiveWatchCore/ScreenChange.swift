@@ -46,9 +46,10 @@ public protocol ChangeWatching: Sendable {
     /// of the picture if it was not watching at that moment, or no longer remembers.
     func change(on display: CGDirectDisplayID, since moment: ContinuousClock.Instant) async -> ScreenChange?
 
-    /// Whether it is quiet: no display has changed for `duration`. Returns true at once if nothing has changed since
-    /// `moment`, or the last change is that long ago, or it is not watching. Otherwise it waits for that, and returns false
-    /// at `end`. Throws `CancellationError`.
+    /// Whether it is quiet: no display has changed for `duration`. Returns true at once if the last change is that long ago, or
+    /// it is not watching. If nothing has changed since `moment`, that only counts once two pictures could have shown it, so
+    /// from `WatchTiming.still` after `moment` on, or from `end`. Otherwise it waits for that, and returns false at `end`.
+    /// Throws `CancellationError`.
     func quiet(
         for duration: Duration, since moment: ContinuousClock.Instant, until end: ContinuousClock.Instant
     ) async throws -> Bool

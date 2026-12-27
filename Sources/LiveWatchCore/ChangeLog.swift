@@ -1,4 +1,5 @@
 import CoreGraphics
+import WispHandsCore
 
 /// What changed on one display and when, over the last seconds. Knows which of it moves by itself.
 struct ChangeLog: Equatable, Sendable {
@@ -9,8 +10,9 @@ struct ChangeLog: Equatable, Sendable {
         let at: ContinuousClock.Instant
     }
 
-    /// Longer than `WatchTiming.memory`: what moves by itself shows in the seconds before the moment that is asked about.
-    private static let kept = WatchTiming.memory + RestlessPlaces.needed
+    /// Longer than `WatchTiming.memory`: what moves by itself shows in the seconds before the moment that is asked about, and
+    /// that must not be forgotten while someone waits for the answer.
+    private static let kept = WatchTiming.memory + HandsTiming.settle(.after(.wait())).limit + RestlessPlaces.needed
 
     /// The whole picture.
     let bounds: PixelRect
@@ -68,6 +70,11 @@ struct ChangeLog: Equatable, Sendable {
         changes(after: moment, in: place).last?.at
     }
 
+    /// The blinking cursors at that moment.
+    func cursors(at moment: ContinuousClock.Instant) -> [PixelRect] {
+        RestlessPlaces(before: moment, in: entries, since: since).cursors
+    }
+
     /// Looks at an entry only when it is asked for.
     private func changes(after moment: ContinuousClock.Instant, in place: PixelRect? = nil)
         -> some BidirectionalCollection<Entry> {
@@ -79,47 +86,5 @@ struct ChangeLog: Equatable, Sendable {
             }
             return areas.isEmpty ? nil : Entry(areas: areas, at: entry.at)
         }
-    }
-}
-
-/// What moves by itself: places that changed in each of the seconds before a moment.
-private struct RestlessPlaces {
-    /// How long before a moment it has to have been watching.
-    static let watched = WatchTiming.restlessStretch * WatchTiming.restlessStretches
-    /// A clock ticks every second, but the frames that show it come a little early or late. Without this a second could stay
-    /// empty.
-    private static let slack = WatchTiming.still
-    static let needed = watched + slack
-
-    /// Areas closer together than this belong to the same place. A calm video changes in small pieces, each time in others.
-    private static let gap = 64
-    /// A digit or a turning wheel never changes at exactly the same pixels, so there is some room around a place.
-    private static let room = 12
-    /// A place up to this wide is a blinking cursor. That one stays where it is, and a letter typed there is news.
-    private static let thin = 4
-    private static let roomAroundThin = 1
-
-    /// For each of the seconds the places that changed. Empty when it has not been watching long enough.
-    private let stretches: [[PixelRect]]
-
-    init(before moment: ContinuousClock.Instant, in entries: [ChangeLog.Entry], since: ContinuousClock.Instant) {
-        guard since <= moment - Self.watched else {
-            stretches = []
-            return
-        }
-        stretches = (0..<WatchTiming.restlessStretches).map { index in
-            let end = moment - WatchTiming.restlessStretch * index
-            let start = end - WatchTiming.restlessStretch - Self.slack
-            let areas = entries.filter { $0.at > start && $0.at <= end }.flatMap(\.areas)
-            return ChangeAreas.grouped(areas, gap: Self.gap).map(Self.withRoom)
-        }
-    }
-
-    func hold(_ area: PixelRect) -> Bool {
-        !stretches.isEmpty && stretches.allSatisfy { places in places.contains { $0.contains(area) } }
-    }
-
-    private static func withRoom(_ place: PixelRect) -> PixelRect {
-        place.padded(by: min(place.width, place.height) <= thin ? roomAroundThin : room)
     }
 }

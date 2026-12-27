@@ -28,7 +28,7 @@ public enum WatchTiming {
     public static let present: Duration = .milliseconds(100)
     /// How long to wait for the stream before taking a single picture. A stream that is alive answers within one interval.
     public static let frameWait: Duration = .milliseconds(50)
-    /// How long a click may go without any sign of life before the next step.
+    /// How long a click or a key may go without a reaction before the next step.
     public static let firstSign: Duration = .milliseconds(150)
     /// How long pictures alone may hold up the next step of a reply once the events are quiet.
     public static let longestMotion: Duration = .milliseconds(600)
@@ -42,4 +42,6 @@ public enum WatchTiming {
 public enum WatchLimits {
     /// Of one change or comparison. More are joined to larger ones.
     public static let areas = 16
+    /// Hardly any button, link or row is larger than this, in pixels of the picture.
+    static let control = (width: 800, height: 80)
 }

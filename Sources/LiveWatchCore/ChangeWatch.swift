@@ -92,6 +92,12 @@ public actor ChangeWatch: ChangeWatching {
         return logs(of: .anywhere).compactMap { $0.log.last(after: moment) }.max()
     }
 
+    /// Where a cursor blinks on that display. It says nothing about what is on the screen.
+    public func cursors(on display: CGDirectDisplayID) -> [PixelRect] {
+        catchUp()
+        return seen[display]?.log.cursors(at: clock.now) ?? []
+    }
+
     // MARK: - Answers
 
     private func quiet(
@@ -100,12 +106,15 @@ public actor ChangeWatch: ChangeWatching {
         while true {
             try Task.checkCancellation()
             catchUp()
-            let changes = logs(of: place).compactMap { $0.log.last(after: moment, in: place.area) }
-            guard let last = changes.max() else { return true }
+            let logs = logs(of: place)
+            guard !logs.isEmpty else { return true }
+            let last = logs.compactMap { $0.log.last(after: moment, in: place.area) }.max()
+            // Something may be moving although no picture since then has shown it yet.
+            let quietAt = last.map { $0 + duration } ?? min(moment + WatchTiming.still, end)
             let now = clock.now
-            if now >= last + duration { return true }
+            if now >= quietAt { return true }
             guard now < end else { return false }
-            try await waitForNews(until: min(last + duration, end))
+            try await waitForNews(until: min(quietAt, end))
         }
     }
 

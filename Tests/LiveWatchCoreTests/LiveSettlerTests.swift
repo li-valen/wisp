@@ -14,12 +14,14 @@ final class LiveSettlerTests: XCTestCase {
         LiveSettler(events: FakeEventSettling(log: log, clock: clock, duration: events), changes: changes, clock: clock)
     }
 
+    /// Only for this moment, not for the ones before it.
     private func asked(_ moment: SettleMoment, events: Duration = .zero) async throws -> [String] {
+        let earlier = log.all.count
         let changes = NotedChanges(log: log, clock: clock)
         let settler = settler(events: events, changes: changes)
         await settler.begin()
         try await settle(settler, moment, events: events)
-        return log.all.filter { $0.hasPrefix("quiet") || $0.hasPrefix("appearance") }
+        return log.all.dropFirst(earlier).filter { $0.hasPrefix("quiet") || $0.hasPrefix("appearance") }
     }
 
     private func settle(_ settler: LiveSettler, _ moment: SettleMoment, events: Duration) async throws {
@@ -53,17 +55,22 @@ final class LiveSettlerTests: XCTestCase {
         XCTAssertTrue(log.all[2].hasPrefix("quiet "))
     }
 
-    func testAClickAndAMenuWaitForAFirstSign() async throws {
-        for command in [click, .menu(["File", "Save"])] {
-            let log = try await asked(.after(command)).suffix(2)
+    /// The same ones that HANDS.md counts as bringing something up, but for `open` and `focus`, which wait for a window.
+    func testWhatCanBringSomethingUpWaitsForAFirstSign() async throws {
+        let key = HandCommand.key(try XCTUnwrap(KeyChord(parsing: "cmd+k")))
+        let nodes = [ElementID(1), ElementID(2)].map { HandTarget.element($0) }
+        for command in [click, .menu(["File", "Save"]), key, .drag(from: nodes[0], to: nodes[1])] {
+            let log = try await asked(.after(command))
             XCTAssertEqual(log, ["appearance since 0 until \(ms(WatchTiming.firstSign))", quiet(.after(command))])
+        }
+        for text in ["report\n", "a\nb"] {
+            let log = try await asked(.after(.type(text: text, into: nodes[0])))
+            XCTAssertEqual(log, ["appearance since 0 until \(ms(WatchTiming.firstSign))", quiet(.after(key))], "like the key")
         }
     }
 
     func testOtherStepsOnlyWaitUntilItIsQuiet() async throws {
-        let key = try XCTUnwrap(KeyChord(parsing: "cmd+n"))
-        let nodes = [ElementID(1), ElementID(2)].map { HandTarget.element($0) }
-        for command in [HandCommand.key(key), .drag(from: nodes[0], to: nodes[1]), .scroll(.down), .wait()] {
+        for command in [HandCommand.scroll(.down), .wait()] {
             let last = try await asked(.after(command)).last
             XCTAssertEqual(last, quiet(.after(command)), "\(command)")
         }
@@ -79,6 +86,41 @@ final class LiveSettlerTests: XCTestCase {
             let log = try await asked(.after(command))
             XCTAssertEqual(log, [], "\(command)")
         }
+    }
+
+    /// Claude looked at a wheel that began to turn after the click, and asks to wait for it.
+    func testAWaitCountsFromTheLastStepThatDidSomething() async throws {
+        let settler = settler(changes: NotedChanges(log: log, clock: clock))
+        await settler.begin()
+        await clock.advance(by: .milliseconds(100))
+        try await settler.settle(.after(click))
+        await clock.advance(by: .seconds(4))
+        let limit = ms(HandsTiming.settle(.after(.wait())).limit)
+        try await settler.settle(.after(.wait()))
+        XCTAssertEqual(log.all.last, quiet(.after(.wait()), since: 100, until: .milliseconds(4100 + limit)))
+        await clock.advance(by: .seconds(5))
+        try await settler.settle(.after(.wait()))
+        XCTAssertEqual(log.all.last, quiet(.after(.wait()), since: 100, until: .milliseconds(9100 + limit)), "no wait counts")
+        await clock.advance(by: .seconds(5))
+        try await settler.settle(.after(.wait()))
+        let oldest = 14_100 - ms(WatchTiming.memory)
+        XCTAssertEqual(
+            log.all.last, quiet(.after(.wait()), since: oldest, until: .milliseconds(14_100 + limit)), "that is all it remembers"
+        )
+    }
+
+    /// The app shows its dialog and only then answers the press.
+    func testWhatAppearedDuringTheStepIsASign() async throws {
+        let settler = settler(changes: NotedChanges(log: log, clock: clock))
+        await settler.begin()
+        await settler.stepBegins()
+        await clock.advance(by: .milliseconds(250))
+        try await settler.settle(.after(click))
+        let sign = 250 + ms(WatchTiming.firstSign)
+        XCTAssertEqual(log.all.suffix(2), ["appearance since 0 until \(sign)", quiet(.after(click), since: 250)])
+        await clock.advance(by: .milliseconds(100))
+        try await settler.settle(.after(click))
+        XCTAssertEqual(log.all.suffix(2).first, "appearance since 350 until \(sign + 100)", "that was another step")
     }
 
     func testTheEndOfATurnCountsFromTheLastStep() async throws {
@@ -109,6 +151,59 @@ final class LiveSettlerTests: XCTestCase {
     func testAClickThatDoesNothingCostsTheFirstSignAndNoMore() async throws {
         let screen = await watching()
         try await expectAClick(on: screen, toTake: ms(WatchTiming.firstSign)) { _ in nil }
+    }
+
+    /// The button lights up under the mouse at once. The page behind it takes longer.
+    func testAHighlightIsNoReaction() async throws {
+        let button = PixelRect(x: 40, y: 40, width: 60, height: 20)
+        let (cursor, left) = (PixelRect(x: 200, y: 20, width: 2, height: 16), PixelRect(x: 40, y: 150, width: 60, height: 20))
+        let lit = GrayImage.speckled().painting(button, shade: 60).painting(cursor, shade: 0).painting(left, shade: 90)
+        let screen = await watching()
+        try await expectAClick(on: screen, toTake: 207) { $0 == 40 ? lit : $0 == 140 ? .plain() : nil }  // 67 after the page
+        // Without a page there is nothing else to wait for.
+        screen.feed.show(.speckled(), at: clock.now)
+        await clock.advance(by: .seconds(5))
+        try await expectAClick(on: screen, toTake: ms(WatchTiming.firstSign)) { $0 == 40 ? lit : nil }
+    }
+
+    /// A dialog that was there 40 ms before the app answered the press.
+    func testADialogThatIsAlreadyThereCostsNoFirstSign() async throws {
+        let screen = await watching()
+        await screen.settler.stepBegins()
+        await clock.advance(by: .milliseconds(210))
+        screen.feed.show(.speckled().painting(PixelRect(x: 60, y: 40, width: 200, height: 120), shade: 250), at: clock.now)
+        await clock.advance(by: .milliseconds(40))
+        try await expectAClick(on: screen, toTake: ms(WatchTiming.still)) { _ in nil }
+    }
+
+    /// A switcher that comes up 100 ms after the key, in an app that reports nothing. The text after it is meant for that.
+    func testAKeyWaitsForAnAppThatIsSlowToReact() async throws {
+        let screen = await watching()
+        let key = HandCommand.key(try XCTUnwrap(KeyChord(parsing: "cmd+k")))
+        try await expect(key, on: screen, toTake: 167) { $0 == 100 ? .plain() : nil }
+    }
+
+    /// The page moves already when the scroll has been carried out, and the next picture comes 30 ms later.
+    func testAScrollIsNotOverBeforeThePageStandsStill() async throws {
+        let screen = await watching()
+        screen.feed.show(.speckled(seed: 2), at: clock.now)
+        try await expect(.scroll(.down), on: screen, toTake: 187) { $0 <= 120 ? .speckled(seed: 2 + $0) : nil }
+    }
+
+    /// A wheel turns since the click, and Claude asks to wait for it four seconds later. By then it has turned for longer than
+    /// what counts as moving by itself.
+    func testAWaitGoesOnAsLongAsTheWheelThatTheStepSetOff() async throws {
+        let screen = await watching()
+        let wheel = { (time: Int) -> GrayImage in
+            let look = GrayImage.speckled(width: 24, height: 24, seed: time)
+            return GrayImage.speckled().pasting(look, x: 150, y: 90)
+        }
+        try await expect(click, on: screen, toTake: 600) { $0 >= 100 ? wheel($0) : nil }
+        for time in stride(from: 620, to: 4000, by: 20) {
+            await clock.advance(by: .milliseconds(20))
+            screen.feed.show(wheel(time), at: clock.now)
+        }
+        try await expect(.wait(), on: screen, toTake: 1300) { $0 < 1000 ? wheel(5000 + $0) : $0 == 1000 ? .plain() : nil }
     }
 
     func testASheetThatSlidesInIsWaitedForAndNotLonger() async throws {
@@ -176,12 +271,18 @@ final class LiveSettlerTests: XCTestCase {
         return Screen(feed: feed, changes: changes, settler: settler(changes: changes))
     }
 
-    /// Settles after a click, to the millisecond. `showing` says which picture is new so many milliseconds after it, every 20.
     private func expectAClick(
         on screen: Screen, toTake expected: Int, showing: (Int) -> GrayImage?, line: UInt = #line
     ) async throws {
+        try await expect(click, on: screen, toTake: expected, showing: showing, line: line)
+    }
+
+    /// Settles after a step, to the millisecond. `showing` says which picture is new so many milliseconds after it, every 20.
+    private func expect(
+        _ command: HandCommand, on screen: Screen, toTake expected: Int, showing: (Int) -> GrayImage?, line: UInt = #line
+    ) async throws {
         let begin = clock.now
-        let answer = ChangeAnswer(clock) { [click] in try await screen.settler.settle(.after(click)) }
+        let answer = ChangeAnswer(clock) { try await screen.settler.settle(.after(command)) }
         try await clock.waitForSleepers(1)
         for time in stride(from: 20, to: expected, by: 20) {
             await clock.advance(by: clock.now.duration(to: begin + .milliseconds(time)))

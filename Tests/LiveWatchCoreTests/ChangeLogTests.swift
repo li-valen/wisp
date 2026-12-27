@@ -58,7 +58,7 @@ final class ChangeLogTests: XCTestCase {
 
     func testItDoesNotGrowForever() {
         let log = log((0..<6000).map { (Double($0) / 30, button) })
-        XCTAssertLessThan(log.count, 500)
+        XCTAssertLessThan(log.count, 750, "about 23 seconds")
     }
 
     // MARK: - What moves by itself
@@ -136,6 +136,16 @@ final class ChangeLogTests: XCTestCase {
         XCTAssertEqual(log(ends + [(0.5, button)]).change(on: 1, since: at(0), now: at(1))?.areas, [button])
         let between = area(140, 104, 8, 12)
         XCTAssertEqual(log(ends + [(0.5, between)]).change(on: 1, since: at(0), now: at(1))?.areas, [between])
+    }
+
+    /// An animated banner along the top and a picture down the side touch, and the page lies in the corner between them.
+    func testWhatLiesBetweenThingsThatMoveCounts() {
+        let (banner, picture) = (area(0, 0, 320, 24), area(0, 60, 40, 140))
+        let moving = stride(from: -4.0, to: 1, by: 0.1).flatMap { [($0, banner), ($0 + 0.05, picture)] }
+        XCTAssertNil(log(moving).change(on: 1, since: at(0), now: at(1)), "neither of the two counts")
+        let panel = area(150, 95, 150, 90)
+        let change = log(moving + [(0.5, panel)]).change(on: 1, since: at(0), now: at(1))
+        XCTAssertEqual(change?.areas, [panel])
     }
 
     func testAClockThatTicksOnceASecondDoesNotCountWheneverTheQuestionComes() {

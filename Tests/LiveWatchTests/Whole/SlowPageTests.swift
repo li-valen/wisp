@@ -60,6 +60,28 @@ final class SlowPageTests: WatchedTaskCase {
         XCTAssertFalse(try XCTUnwrap(claude.turns.last).message.contains("Download"))
     }
 
+    /// Claude takes its time before it asks to wait. By then the wheel has turned for longer than what counts as moving by
+    /// itself, but it has turned because of the click.
+    func testAWaitThatComesLateIsStillAboutTheWheel() async throws {
+        let (mac, download) = (shop(loadingUntil: .seconds(7)), download)
+        let claude = MadeUpClaude(clock: clock) { turn in
+            switch turn.number {
+            case 1: turn.write("@do click \(turn.id(of: "link \"Reports\""))\n")
+            case 2:
+                try await turn.pause(.milliseconds(2500))
+                turn.write("It is still loading.\n@do wait\n")
+            default: turn.write("@do click \(try turn.pixel(of: download))\n@do done \"Here it is.\"\n")
+            }
+        }
+        let outcome = try await run(claude, on: mac)
+        XCTAssertEqual(outcome, .done("Here it is."))
+        XCTAssertEqual(mac.clicked, ["Reports", "Download"])
+        XCTAssertEqual(claude.turns.count, 3)
+        let time = mac.clicks[0].at.duration(to: claude.turns[2].at)
+        XCTAssertGreaterThan(time, .seconds(7))
+        XCTAssertLessThan(time, .milliseconds(7600), "and no time is lost once it is there")
+    }
+
     /// Waiting for ever is no use either. Claude sees the wheel and asks to wait.
     func testAPageSlowerThanTheLimitTakesOneMoreTurn() async throws {
         let (mac, download) = (shop(loadingUntil: .seconds(5)), download)
