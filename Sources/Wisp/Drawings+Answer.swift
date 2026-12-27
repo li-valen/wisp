@@ -43,11 +43,8 @@ extension Drawings {
         var boardID: OpenBoard.ID?
         /// The board that it drew on last.
         var drawnID: OpenBoard.ID?
-        /// The sheet whose text goes on on this board, and the sheets that a text had before it was written anew.
-        var continues: OpenBoard.ID?
-        var spare: [OpenBoard] = []
-        /// The board beside this one, when an answer draws and writes, see `findPlace(for:)`.
-        var other: OpenBoard.ID?
+        /// The boards that belong to that one, see Drawings+Text.swift.
+        var linked = Linked()
         /// That board if the user closed it. `board` still has all that it held, and gets the rest of the answer.
         var closedID: OpenBoard.ID?
         var closed: Closed?
@@ -72,7 +69,7 @@ extension Drawings {
         var newBoards = 0, lostLines = 0
 
         /// What `resume(isDrawing:)` needs to go on with it.
-        var stopped: Answer { Answer(board: board, boardID: boardID, drawnID: drawnID, continues: continues, other: other, closedID: closedID, lostLines: lostLines) }
+        var stopped: Answer { Answer(board: board, boardID: boardID, drawnID: drawnID, linked: linked, closedID: closedID, lostLines: lostLines) }
     }
 }
 

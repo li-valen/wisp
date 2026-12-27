@@ -5,6 +5,16 @@ import WispCanvas
 ///
 /// The lines of a text are counted through, and a number finds its line whichever sheet that is on. Claude gets all of it as one text.
 extension Drawings {
+    /// The boards that belong to the one that an answer draws on.
+    struct Linked {
+        /// The sheet whose text goes on there.
+        var continues: OpenBoard.ID?
+        /// The other sheets that the text had before it was written anew.
+        var spare: [OpenBoard] = []
+        /// The board beside it, when an answer draws and writes, see `findPlace(for:)`.
+        var other: OpenBoard.ID?
+    }
+
     func draw(_ command: MathCommand) {
         guard case let .text(lines, number) = command, answer.isDrawing, answer.closed != .subject, findPlace(for: .math(command)) else {
             return drawOnBoard(.math(command))
@@ -17,6 +27,8 @@ extension Drawings {
 
     /// All sheets of the text at hand that are open.
     var sheetsAtHand: [OpenBoard] { sheetAtHand.map { ContinuedText.sheets(of: $0, among: boards) } ?? [] }
+    /// Those that are open when another one begins.
+    var sheetsBefore: [OpenBoard] { boards.first { $0.id == answer.linked.continues }.map { ContinuedText.sheets(of: $0, among: boards) } ?? [] }
 
     // MARK: - Lines
 
@@ -42,7 +54,7 @@ extension Drawings {
 
     /// Nothing yet of a text that is written again, whatever is still on the screen.
     private var lastNumber: Int {
-        let before = boards.first { $0.id == answer.continues }?.page
+        let before = boards.first { $0.id == answer.linked.continues }?.page
         let last = answer.board.hasContent ? sheetsAtHand.last?.page : nil
         return [before, last, answer.board.math.page].compactMap { $0?.lines.last?.number }.max() ?? 0
     }
@@ -104,10 +116,10 @@ extension Drawings {
 
     /// The one that is there, or one that the text had before it was written anew, in its old place, or a new one.
     private func turnToNextSheet() {
-        let (before, other) = (sheetAtHand?.id, answer.other)
+        let (before, other) = (sheetAtHand?.id, answer.linked.other)
         if let before, let next = boards.first(where: { $0.continues == before && $0.isText }) { return turn(to: next) }
-        if let before, let old = answer.spare.first?.continuing(before) {
-            answer.spare = Array(answer.spare.dropFirst())
+        if let before, let old = answer.linked.spare.first?.continuing(before) {
+            answer.linked.spare = Array(answer.linked.spare.dropFirst())
             boards += [old]
             turn(to: old)
             (answer.board, answer.lostLines) = (LiveBoard().applying(.board(kind: .text, title: old.board.title)), 0)
@@ -115,7 +127,7 @@ extension Drawings {
             let title = ContinuedText.title(after: answer.board.title, besides: boards.map(\.board.title))
             drawOnBoard(.math(.board(kind: .text, title: title)))
         }
-        (answer.continues, answer.other) = (before, other)
+        (answer.linked.continues, answer.linked.other) = (before, other)
     }
 
     /// A text that is written again from its beginning may not need its other sheets any more. The first line takes them away, and they
@@ -125,7 +137,7 @@ extension Drawings {
         let later = Array(sheetsAtHand.drop { $0.id != first.id }.dropFirst())
         guard !later.isEmpty else { return }
         later.forEach(leave)
-        answer.spare = later.filter { !$0.isPinned }
+        answer.linked.spare = later.filter { !$0.isPinned }
     }
 
     /// Takes a sheet out of its text. It is a board of its own then: on the shelf, and also on the screen if it is pinned.
@@ -141,7 +153,7 @@ extension Drawings {
         // Lines that were lost before anything was drawn count for the board that is drawn next.
         let lost = answer.hasUnsettledBoard ? 0 : lostLines - (sheetAtHand?.lostLines ?? 0)
         settleBoard()
-        (answer.board, answer.boardID, answer.continues) = (board.board, board.id, board.continues)
+        (answer.board, answer.boardID, answer.linked.continues) = (board.board, board.id, board.continues)
         answer.lostLines = 0
         answer.lostLines = board.lostLines - lostLines + max(lost, 0)
     }

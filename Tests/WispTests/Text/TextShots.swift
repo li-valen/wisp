@@ -52,6 +52,17 @@ final class TextShots: XCTestCase {
         "@text \"Paragraph \($0) says it once more. A linear map lets you split the sum, so each vector goes on its own and lands on zero. Two zeros add up to zero, and a multiple of zero is zero, which is all that a subspace asks for.\""
     }.joined(separator: "\n")
 
+    private static let deploy = """
+    @board flow "Ship a new version"
+    @node a "Build it" start
+    @node b "Tests pass?" decision
+    @edge a b
+    @node c "Upload" result
+    @edge b c "yes"
+    @code "swift build --configuration release"
+    @text "Run this first. It takes about **two minutes**."
+    """
+
     private func folder() throws -> URL {
         guard let folder = ProcessInfo.processInfo.environment["WISP_SHOTS"] else { throw XCTSkip("Set WISP_SHOTS to a folder") }
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
@@ -104,7 +115,7 @@ final class TextShots: XCTestCase {
     func testRenderATextBesideAnApp() throws {
         _ = try folder()
         let frame = TwoDisplays.laptop.frame
-        for (name, text) in [("reply", Self.reply), ("long", Self.long)] {
+        for (name, text) in [("reply", Self.reply), ("long", Self.long), ("command", Self.command), ("chart", Self.deploy)] {
             let boards = drawn(text)
             try save(ZStack(alignment: .topLeading) {
                 FakeApp(size: frame.size, isDark: false)
@@ -119,7 +130,9 @@ final class TextShots: XCTestCase {
 
     /// How a small sheet looks on the shelf, and what a file holds.
     func testRenderATextAsAFile() throws {
-        let sheet = ShelfFixture.sheet(ShelfFixture.text)
+        let open = try XCTUnwrap(drawn(ShelfFixture.text).first)
+        XCTAssertLessThan(open.paperOfFile.height, open.paper.height, "nothing empty under the text")
+        let sheet = BoardSheet(title: "Reply to Anna", date: .now, laidOut: open.laidOut, paper: open.paperOfFile)
         try BoardExport.png(sheet).write(to: try folder().appending(path: "text-file.png"))
         try BoardExport.pdf(sheet).write(to: try folder().appending(path: "text-file.pdf"))
     }

@@ -51,5 +51,5 @@ extension AppState {
 
 extension Drawings {
     /// The board of text that the last answer wrote on, while it is open.
-    var newText: OpenBoard? { boards.last { ($0.id == answer.drawnID || $0.id == answer.other) && $0.isText } }
+    var newText: OpenBoard? { boards.last { ($0.id == answer.drawnID || $0.id == answer.linked.other) && $0.isText } }
 }

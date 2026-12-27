@@ -13,13 +13,13 @@ extension Drawings {
         }
         guard let isText = piece.isText, isText != (answer.board.page != nil) else { return true }
         let here = answer.boardID
-        if let other = answer.other {
+        if let other = answer.linked.other {
             guard let board = boards.first(where: { $0.id == other }) else { return false }
             turn(to: board)
         } else {
             begin(for: piece, titled: ContinuedText.title(after: answer.board.title, besides: sheetsAtHand.map(\.board.title)))
         }
-        answer.other = here
+        answer.linked.other = here
         return true
     }
 
@@ -38,22 +38,27 @@ extension Drawings {
 
     // MARK: - Where the next sheet goes
 
-    /// To the right of the sheet before, with its top as high, because that is how people read. The one before makes room for it, unless a
-    /// person put it where it is or points at it. Nil when there is no such place.
-    func placeBesideSheetBefore(for size: CGSize) -> CGRect? {
-        guard let before = boards.first(where: { $0.id == answer.continues }) else { return nil }
-        let placement = placement()
-        guard let room = placement.room(around: before.frame) else { return nil }
-        func place(endingAt right: CGFloat) -> CGRect { CGRect(x: right - size.width, y: before.frame.maxY - size.height, width: size.width, height: size.height) }
-        let right = place(endingAt: room.maxX)
-        if right.minX >= before.frame.maxX, placement.isClear(right) { return right }
-        let left = CGRect(origin: CGPoint(x: room.minX, y: before.frame.minY), size: before.frame.size), beside = place(endingAt: before.frame.maxX)
-        let mayMove = !before.isHandPlaced && !before.isPinned && !answer.underPointer.contains(before.id)
-        // What the pointer is on may get covered. Two full sheets leave little of the screen anyway, and nobody finds a second half on the left.
-        let withoutPointer = self.placement(for: before.id, at: CGPoint(x: before.frame.midX, y: before.frame.midY))
-        guard mayMove, left.maxX <= beside.minX, withoutPointer.isClear(left) else { return nil }
-        replace(before.at(left, byHand: false))
-        return beside
+    private static let gapBetweenSheets: CGFloat = 24
+    /// Away from every display.
+    private static let nowhere = CGPoint(x: -1_000_000, y: -1_000_000)
+
+    /// To the right of the sheets before, with its top as high, because that is how people read. They move to the left as far as it takes,
+    /// unless a person put one where it is or points at it. Nil when there is no such place.
+    func placeAfterSheets(for size: CGSize) -> CGRect? {
+        let sheets = sheetsBefore
+        guard let last = sheets.last?.frame, let room = placement().room(around: last) else { return nil }
+        let place = CGRect(x: last.maxX + Self.gapBetweenSheets, y: last.maxY - size.height, width: size.width, height: size.height)
+        let shift = max(place.maxX - room.maxX, 0)
+        guard shift > 0 else { return placement().isClear(place) ? place : nil }
+        // What the pointer is on may get covered: two full sheets leave little of the screen anyway.
+        let inTheWay = placement(for: nil, at: Self.nowhere).keepClear.filter { frame in !sheets.contains { $0.frame == frame } }
+        // On whole points, or a sheet would move by a hair when it changes.
+        let moved = sheets.map { $0.at($0.frame.offsetBy(dx: -shift, dy: 0).moved(inside: room), byHand: false) }
+        let mayMove = sheets.allSatisfy { !$0.isHandPlaced && !$0.isPinned && !answer.underPointer.contains($0.id) }
+        let isFree = moved.allSatisfy { sheet in !inTheWay.contains { $0.intersects(sheet.frame) } }
+        guard mayMove, isFree, sheets[0].frame.minX - shift >= room.minX else { return nil }
+        moved.forEach(replace)
+        return place.offsetBy(dx: -shift, dy: 0).moved(inside: room)
     }
 }
 

@@ -38,6 +38,26 @@ final class TextBesideTests: LaTeXTestCase {
         await app.shutdown()
     }
 
+    /// The chart was drawn last, and the command is still from the same answer.
+    func testACommandBeforeAChartIsFound() async throws {
+        let app = try app()
+        open("@code \"swift build\"\n@node a \"Build\"\n@node b \"Ship\"\n", on: app)
+        XCTAssertEqual(app.drawings.boards.count, 2)
+        XCTAssertEqual(say("Copy the command", app), .says("Copied."))
+        XCTAssertEqual(pasted, "swift build")
+        await app.shutdown()
+    }
+
+    func testAHeldHintRepeatsNeitherTheChartNorTheCommand() async throws {
+        let app = try app()
+        open(Self.deploy, on: app)
+        let before = app.drawings.boards.map(\.board)
+        app.drawings.resume(isDrawing: true)
+        _ = app.drawings.words(in: Self.deploy) + app.drawings.finish()
+        XCTAssertEqual(app.drawings.boards.map(\.board), before)
+        await app.shutdown()
+    }
+
     func testMathAndTextAreTwoBoardsAsWell() async throws {
         let app = try app()
         open("@board math \"Sums\"\n@math \"a = b\"\n@text \"In words: they are the same.\"\n@math \"b = c\"\n", on: app)

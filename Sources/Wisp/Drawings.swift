@@ -170,8 +170,8 @@ final class Drawings: ObservableObject {
         let isGone = open == nil && last.boardID != nil && last.boardID != last.drawnID
         let board = (last.closedID == nil ? open?.board : nil) ?? (isGone ? LiveBoard() : last.board)
         answer = Answer(
-            isDrawing: isDrawing, pointer: pointer(), board: board, boardID: isGone ? nil : id, drawnID: last.drawnID, continues: last.continues,
-            other: last.other, before: boards, isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines(isLookedFor: true), isRunning: true,
+            isDrawing: isDrawing, pointer: pointer(), board: board, boardID: isGone ? nil : id, drawnID: last.drawnID, linked: last.linked,
+            before: boards, isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines(isLookedFor: true), isRunning: true,
             lostLines: open == nil ? last.lostLines : 0
         )
     }
@@ -264,13 +264,13 @@ final class Drawings: ObservableObject {
         settleBoard()
         let same = boards.last { $0.board.title == title && !mustStay($0) }
         (answer.board, answer.boardID) = (answer.repeated.isLookedFor ? same?.board ?? LiveBoard() : LiveBoard(), same?.id)
-        (answer.continues, answer.other) = (same?.continues, nil)
+        answer.linked = Linked(continues: same?.continues)
     }
 
     private func wipe() {
         removeMarks()
         boards = boards.filter(\.isPinned)
-        (answer.board, answer.boardID, answer.hasUnsettledBoard) = (LiveBoard(), nil, false)
+        (answer.board, answer.boardID, answer.hasUnsettledBoard, answer.linked) = (LiveBoard(), nil, false, Linked())
     }
 
     func settleBoard() {
@@ -308,7 +308,7 @@ extension Drawings {
             // One from the shelf keeps its id, and so does one that had to make room while it was drawn.
             let new = OpenBoard(
                 id: answer.boardID ?? UUID(), board: board, laidOut: sheet, paper: paper, room: room, frame: frame, isPinned: isPinned,
-                lostLines: lostLines, continues: answer.continues
+                lostLines: lostLines, continues: answer.linked.continues
             )
             answer.boardID = new.id
             boards += [new]
@@ -363,7 +363,7 @@ extension Drawings {
     func open(_ board: LiveBoard, id: OpenBoard.ID, isPinned: Bool, lostLines: Int = 0, continues: OpenBoard.ID? = nil) -> Bool {
         guard !boards.contains(where: { $0.id == id }) else { return false }
         let running = answer
-        answer = Answer(pointer: pointer(), boardID: id, continues: continues, isRunning: true, lostLines: lostLines)
+        answer = Answer(pointer: pointer(), boardID: id, linked: Linked(continues: continues), isRunning: true, lostLines: lostLines)
         show(board, isDone: true, isPinned: isPinned)
         answer = running
         guard let opened = boards.first(where: { $0.id == id }) else { return false }

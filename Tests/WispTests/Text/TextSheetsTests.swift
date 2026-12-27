@@ -219,6 +219,54 @@ final class TextSheetsTests: LaTeXTestCase {
         await app.shutdown()
     }
 
+    /// What is too much for one answer is dropped, and that has to be said.
+    func testMoreThanAnAnswerHoldsIsSaid() async throws {
+        let app = try app()
+        open(list(200), on: app)
+        XCTAssertEqual(all(app), things(1 ... 180))
+        XCTAssertEqual(say("Copy that", app), .says("20 lines did not come through. The rest is copied."))
+        await app.shutdown()
+    }
+
+    // MARK: Closed, cleared and gone on with
+
+    /// The old second sheet belongs to a text that is gone.
+    func testAnotherTextDoesNotGetTheOldSheets() async throws {
+        for between in ["@clear\n", ""] {
+            let app = try app()
+            open(list(60), on: app)
+            answer("@board text \"Trip\"\n@text \"- Tent\"\n" + between + list(50, "Home"), to: "Make it shorter, and the same for home", on: app)
+            XCTAssertEqual(titles(app).suffix(2), ["Home", "Home (2)"])
+            XCTAssertEqual(all(app).suffix(50), things(1 ... 50)[...])
+            await app.shutdown()
+        }
+    }
+
+    func testASheetThatWasClosedComesBackWithTheRest() async throws {
+        let app = try app()
+        _ = app.drawings.begin(question: "Write it down", on: TwoDisplays.pictures(), isDrawing: true, isGrowing: true)
+        _ = app.drawings.words(in: list(45))
+        app.drawings.close(app.drawings.boards[1].id)
+        _ = app.drawings.words(in: "@text \"- Milk\"\n") + app.drawings.finish()
+        XCTAssertEqual(all(app), things(1 ... 40))
+        app.drawings.resume(isDrawing: true)
+        _ = app.drawings.words(in: "@text \"- Bread\"\n") + app.drawings.finish()
+        XCTAssertEqual(all(app), things(1 ... 45) + ["Milk", "Bread"])
+        XCTAssertEqual(say("Copy that", app), .says("Copied."))
+        XCTAssertEqual(pasted?.components(separatedBy: "\n").count, 47)
+        await app.shutdown()
+    }
+
+    /// A rung that is held back can name its board once more and repeat what is there, on both sheets.
+    func testAHeldHintRepeatsNothingOnTwoSheets() async throws {
+        let app = try app()
+        open(list(45), on: app)
+        app.drawings.resume(isDrawing: true)
+        _ = app.drawings.words(in: list(45) + "@text \"- And this\"\n") + app.drawings.finish()
+        XCTAssertEqual(all(app), things(1 ... 45) + ["And this"])
+        await app.shutdown()
+    }
+
     // MARK: Where they are
 
     func testASheetGrowsInFewStepsAndItsTopStays() async throws {
@@ -243,6 +291,20 @@ final class TextSheetsTests: LaTeXTestCase {
         XCTAssertEqual(frames[0].maxY, frames[1].maxY, "their tops are level")
         XCTAssertTrue(TwoDisplays.laptop.visibleFrame.contains(frames[1]))
         await app.shutdown()
+    }
+
+    /// On a wide display they stand next to each other and not at its two ends, and a third one goes on the same way.
+    func testSheetsStandInARow() async throws {
+        let drawings = Drawings(displays: { [TwoDisplays.large] }, pointer: { CGPoint(x: 300, y: 500) })
+        _ = drawings.begin(question: "Write it down", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = drawings.words(in: list(170)) + drawings.finish()
+        let frames = drawings.boards.map(\.frame)
+        XCTAssertEqual(frames.count, 3)
+        for (left, right) in zip(frames, frames.dropFirst()) {
+            XCTAssertEqual(right.minX - left.maxX, 24, accuracy: 1, "\(frames)")
+            XCTAssertEqual(right.maxY, left.maxY)
+        }
+        XCTAssertTrue(TwoDisplays.large.visibleFrame.contains(frames[0]))
     }
 
     /// Where a person put it, or what they point at, it stays.

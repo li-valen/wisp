@@ -14,6 +14,8 @@ protocol TextSheet: Identifiable where ID == UUID {
 extension OpenBoard: TextSheet {
     var isText: Bool { page != nil }
     var page: TextPage? { board.page }
+    /// On the screen a sheet of text has room for more. A file ends where the text does.
+    var paperOfFile: CGSize { isText ? CGSize(width: paper.width, height: laidOut.size.height) : paper }
 }
 
 extension ShelfEntry: TextSheet {
