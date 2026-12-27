@@ -50,6 +50,36 @@ struct InkSegments<Value: Hashable>: View {
     }
 }
 
+/// An inked switch, with sage marker while it is on. The system's own one turns grey as soon as the panel is not the key window.
+struct InkSwitchStyle: ToggleStyle {
+    private static let size = CGSize(width: 30, height: 17)
+    private static let knob: CGFloat = 11
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 8) {
+                configuration.label.foregroundStyle(Theme.ink.ink.color)
+                face(isOn: configuration.isOn)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // VoiceOver gets the system's own switch, which says what it is and whether it is on.
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
+        }
+    }
+
+    private func face(isOn: Bool) -> some View {
+        ZStack(alignment: isOn ? .trailing : .leading) {
+            InkPatch(radius: Self.size.height / 2).fill(isOn ? Theme.sage : Theme.ink.card.color).offset(x: 0.8, y: 1.1)
+            InkFrame(radius: Self.size.height / 2, pen: Pen(weight: 1.3), seed: "switch").fill(Theme.ink.ink.color)
+            InkDot(color: Theme.ink.card.color, side: Self.knob).padding(.horizontal, (Self.size.height - Self.knob) / 2)
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+}
+
 /// The model picker: a system menu behind an inked box.
 struct ModelMenu: View {
     @Binding var model: ClaudeModel
