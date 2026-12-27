@@ -24,7 +24,8 @@ public final class LiveParts {
         let comparing = PictureDiff()
         let changes = ChangeWatch(frames: feed, comparing: comparing, clock: clock)
         let gate = SendGate(
-            frames: feed, comparing: comparing, memory: .forgotten, oldest: oldest, clock: clock, pointer: pointer
+            frames: feed, comparing: comparing, memory: .forgotten, oldest: oldest, clock: clock,
+            cursors: { await changes.cursors(on: $0) }, pointer: pointer
         )
         let listing = TrackedListing(listing: tools.listing, sent: gate, frames: feed)
         let settler = LiveSettler(events: tools.settling, changes: changes, clock: clock)
@@ -46,6 +47,13 @@ public final class LiveParts {
     public func question() -> LiveQuestion {
         questions += 1
         return LiveQuestion(parts: self)
+    }
+
+    /// Claude's pictures come from elsewhere, from now on or for the question that begins. Whoever takes them has to call this
+    /// first: a pixel of theirs would be looked up in an old picture, and land on what that one showed there.
+    public func standDown() async {
+        origins = [:]
+        await gate.forget()
     }
 
     fileprivate func open(with look: FirstLook, memory: PictureMemory) async {
@@ -160,7 +168,7 @@ private struct GatedBrain: HandsBrain {
         await onParts(gate.origins)
         return try await brain.reply(to: HandsTurn(
             number: turn.number, request: turn.request,
-            look: ScreenLook(pictures: pictures, screens: turn.look.screens, list: turn.look.list),
+            look: ScreenLook(pictures: pictures, screens: await gate.known(turn.look.screens), list: turn.look.list),
             results: turn.results, earlier: turn.earlier
         ))
     }

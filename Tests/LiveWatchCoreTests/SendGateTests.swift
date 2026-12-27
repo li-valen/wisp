@@ -130,6 +130,24 @@ final class SendGateTests: XCTestCase {
         XCTAssertEqual(second.compactMap { Drawn($0) }.map(\.part), [PixelRect(x: 360, y: 204, width: 280, height: 196)])
     }
 
+    /// A cursor in a text field, in the other half of its blink at each look.
+    func testABlinkingCursorAloneIsNothingNew() async throws {
+        let cursor = PixelRect(x: 200, y: 200, width: 2, height: 16)
+        let gate = SendGate(
+            frames: feed, comparing: PictureDiff(), memory: .kept, clock: clock,
+            cursors: { $0 == 1 ? [cursor.padded(by: 1)] : [] }, pointer: { .zero }
+        )
+        for turn in 0..<8 {
+            feed.show(turn.isMultiple(of: 2) ? blank : blank.painting(cursor, shade: 0), on: display, at: clock.now)
+            let pictures = try await gate.turn(of: 1)
+            XCTAssertEqual(pictures.count, turn == 0 ? 1 : 0, "turn \(turn)")
+        }
+        let letter = PixelRect(x: 200, y: 200, width: 9, height: 16)
+        feed.show(blank.painting(letter, shade: 0), on: display, at: clock.now)
+        let pictures = try await gate.turn(of: 1)
+        XCTAssertEqual(pictures.map(\.screen.number), [2], "a letter there is news, under the first number that is free")
+    }
+
     // MARK: - Displays that change
 
     func testANewSizeOrPlaceSendsAWholePictureAndOldPartsMeanNothingAnyMore() async throws {

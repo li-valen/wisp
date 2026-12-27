@@ -18,6 +18,8 @@ struct SentRecord: Sendable {
     private var numbers: [CGDirectDisplayID: Int] = [:]
     private var wholes: [CGDirectDisplayID: Whole] = [:]
     private var parts: [Int: SentPicture] = [:]
+    /// Displays that were gone when somebody asked for them, so that others were shown under their numbers.
+    private var lent: Set<CGDirectDisplayID> = []
 
     /// By number.
     var displays: [CGDirectDisplayID] {
@@ -33,6 +35,9 @@ struct SentRecord: Sendable {
     func display(of number: Int) -> CGDirectDisplayID? {
         owners.indices.contains(number - 1) ? owners[number - 1] : nil
     }
+
+    /// Whether its number still means other displays to the hands, although it may be back.
+    func isLent(_ display: CGDirectDisplayID) -> Bool { lent.contains(display) }
 
     /// Nil when Claude has no picture of it, or only one from before it was moved or got another size.
     func whole(of display: LiveDisplay) -> Whole? {
@@ -71,12 +76,27 @@ struct SentRecord: Sendable {
         return (next, next.owners.count)
     }
 
+    func lending(_ display: CGDirectDisplayID) -> SentRecord {
+        var next = self
+        next.lent.insert(display)
+        return next
+    }
+
     // MARK: - What Claude gets
+
+    /// Claude has something else under these numbers now, and what that is nobody here knows.
+    func forgetting(_ numbers: [Int]) -> SentRecord {
+        numbers.reduce(into: self) { record, number in
+            record.parts[number] = nil
+            if let display = display(of: number), self.numbers[display] == number { record.wholes[display] = nil }
+        }
+    }
 
     /// Claude has these now, whole pictures and parts. `numbers` are those of everything it got. The ones that were taken for
     /// something it did not get are free again.
     func having(_ pictures: [SentPicture], numbers sent: [Int]) -> SentRecord {
         var next = pictures.reduce(self) { $0.adding($1) }
+        next.lent.subtract(pictures.map(\.display))
         next.lastSent = max(lastSent, sent.max() ?? 0)
         next.owners = Array(owners.prefix(max(next.lastSent, numbers.values.max() ?? 0)))
         return next

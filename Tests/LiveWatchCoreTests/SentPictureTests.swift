@@ -74,8 +74,11 @@ final class SentPictureTests: XCTestCase {
         XCTAssertEqual(next.map(\.screen.number), [4], "three is Claude's, and four was never used")
         let late = await gate.send(looks[0])
         XCTAssertEqual(late.map(\.screen.number), [1])
+        // A look of an earlier turn comes too late. Claude has got it all the same, and what number 1 shows is not known now.
         let after = await gate.picture(number: 1)
-        XCTAssertEqual(after?.gray, pages[2], "a look of an earlier turn comes too late")
+        XCTAssertNil(after)
+        let whole = try await gate.turn(of: 1)
+        XCTAssertEqual(whole.map(\.screen), [display.numbered(1)], "so it gets all of it again")
     }
 
     func testOfTwoScreensOnlyTheOneThatWasSentCounts() async throws {

@@ -15,11 +15,7 @@ final class LivePartsTests: XCTestCase {
 
     private func parts(_ list: ElementList = ElementList(app: nil, elements: [])) -> LiveParts {
         let dialog = ActionContext(kind: .button, name: "Restart")
-        let tools = HandsTools(
-            listing: FakeListing(log: log, list: list, context: dialog), hands: NoHands(), settling: FakeEventSettling(log: log, clock: clock),
-            watcher: NoWatcher(), poster: NoPoster()
-        )
-        return LiveParts(feed: feed, tools: tools, clock: clock) { .zero }
+        return MadeUpParts.around(feed, listing: FakeListing(log: log, list: list, context: dialog), log: log, clock: clock)
     }
 
     private let button = ScreenElement(
@@ -79,6 +75,45 @@ final class LivePartsTests: XCTestCase {
         }
         await question.end()
         XCTAssertEqual(feed.holdCount, 0)
+    }
+
+    /// The user ends the recording in the menu bar while still talking. No other way may be tried then.
+    func testARecordingThatTheUserEndedIsNotJustOff() async throws {
+        let live = parts()
+        feed.show(blank, on: display, at: clock.now)
+        let question = live.question()
+        _ = try await question.look(seenAfter: clock.now, pointer: .zero)
+        feed.connect([])
+        feed.fail(.endedByUser)
+        do {
+            _ = try await question.look(seenAfter: clock.now, pointer: .zero)
+            XCTFail("the user has ended it")
+        } catch {
+            XCTAssertEqual(error as? LiveFeedError, .endedByUser)
+        }
+        await question.end()
+    }
+
+    /// While a step is carried out, its dialog comes up. The settler has to know that this was the reaction.
+    func testTheSettlerHearsWhenAStepBegins() async throws {
+        let hands = NoHands { [feed, clock, display] in
+            feed.show(.speckled(width: 640, height: 400), on: display, at: clock.now + .milliseconds(1))
+        }
+        let live = MadeUpParts.around(feed, listing: FakeListing(log: log), hands: hands, log: log, clock: clock)
+        feed.show(blank, on: display, at: clock.now)
+        let question = live.question()
+        _ = try await question.look(seenAfter: clock.now, pointer: .zero)
+        await live.tools.settling.begin()
+        let click = HandCommand.click(.element(ElementID(1)))
+        _ = try await live.tools.hands.perform(click, aim: Aim(), through: InputGate(poster: NoPoster()))
+        await clock.advance(by: .milliseconds(40))
+        let step = clock.now
+        let answer = ChangeAnswer(clock) { try await live.tools.settling.settle(.after(click)) }
+        try await clock.waitForSleepers(1)
+        await clock.advance(by: WatchTiming.still)
+        try await answer.value()
+        XCTAssertEqual(answer.at, step + WatchTiming.still, "no wait for a sign that was there already")
+        await question.end()
     }
 
     func testAQuestionThatEndsWhileTheFeedStartsHoldsNothing() async throws {
@@ -141,27 +176,4 @@ final class LivePartsTests: XCTestCase {
             XCTAssertEqual(turn.earlier.count, 1)
         }
     }
-}
-
-private actor NotingBrain: HandsBrain {
-    private(set) var turns: [HandsTurn] = []
-
-    func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
-        turns.append(turn)
-        return AsyncThrowingStream { $0.finish() }
-    }
-}
-
-private struct NoHands: HandsActing {
-    func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect { .done }
-}
-
-private struct NoPoster: EventPosting {
-    func post(_ event: InputEvent) throws {}
-}
-
-@MainActor
-private final class NoWatcher: StopWatching {
-    func start(_ onStop: @escaping @MainActor (StopReason) -> Void) {}
-    func stop() {}
 }
