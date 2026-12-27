@@ -91,12 +91,14 @@ the panel:
   its own.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
-- **Boards:** a board opens beside what you asked about. Drag it by its paper. It stays until you ask about something else, close
-  it with its button, or press Esc. Pin it to keep it through other questions; then Esc closes it only while the pointer is on
-  it. To change a board, just ask, for example "add a step after this". While a board is open, Esc goes to Wisp and not to the
-  app in front. While you press a new shortcut in the panel, Esc cancels that and leaves the boards alone.
+- **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
+  and Claude clears them when the subject changes. When there are three or more and no screen has a free place for another, the
+  oldest one goes. Close a board yourself with its button or Esc. Pin it to keep it whatever you ask; then Esc closes it only
+  while the pointer is on it. To change a board, just ask, for example "add a step after this". With several open, name the one you
+  mean or put the pointer on it, or else it is the newest. While a board is open, Esc goes to Wisp and not to the app in front;
+  if Wisp's panel is open and has your typing, Esc closes the panel first. While you press a new shortcut there, it only ends that.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
-  flies to what the answer is about.
+  flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel.
 - **Type instead:** use the question field in the panel. This needs only Screen Recording and
   a connection.
@@ -120,7 +122,7 @@ hears no question, it drops them and sends nothing.
 | What | Where it goes |
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
-| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. If you ask about a board that is open, its text goes along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
+| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. While boards are open, the text of one of them and the titles of the others go along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
@@ -137,10 +139,10 @@ hears no question, it drops them and sends nothing.
   sends anything you say or see. With each question, Claude Code also sends your account's email address.
 - The keyboard shortcut watches modifier keys such as Control and Option. While you hold them, Wisp also checks whether
   the Mac's count of key presses went up, to notice other apps' shortcuts. With some shortcuts it also looks at the count of
-  clicks and drags. Those are only numbers: Wisp never sees what you
-  type or click. If you choose an ordinary key such as F5, macOS tells Wisp when that one key goes down and up. While a board is open,
-  macOS also tells Wisp when you press Esc, and no other key. While you press a new shortcut in the panel, Wisp sees the keys you
-  press there, and nothing you type elsewhere. For its hints it looks at which apps are running, by their ids only.
+  clicks and drags. Those are only numbers: Wisp never sees what you type or click. If you choose an ordinary key such as F5,
+  macOS tells Wisp when that one key goes down and up. While a board is open, macOS also tells Wisp when you press Esc, and no
+  other key. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
+  its hints it looks at which apps are running, by their ids only.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
 - With an API key, Anthropic keeps data under its API terms. Deep (Claude Opus 5.6) needs 30-day data retention to
