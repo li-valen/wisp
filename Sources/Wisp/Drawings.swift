@@ -1,4 +1,5 @@
 import AppKit
+import LiveWatchCore
 import WispCanvas
 import WispCore
 
@@ -32,6 +33,8 @@ final class Drawings: ObservableObject {
     var onMark: ((CGPoint) -> Void)?
     /// Wisp's own panel while it is open, which a board should not cover.
     var panelFrame: () -> CGRect? = { nil }
+    /// The parts of screens that Claude can name in the reply that is arriving, by number. None as long as it only gets whole screens.
+    var parts: () -> [Int: PartOrigin] = { [:] }
     /// Whether that panel takes the typing. Then Escape is meant for it and closes no board.
     @Published var isPanelTyping = false
     /// Whether Wisp uses the mouse and the keys itself. Boards then let clicks through, and Escape is left alone.
@@ -196,7 +199,7 @@ final class Drawings: ObservableObject {
             for piece in line.pieces {
                 switch piece {
                 case let .speech(text): words += text
-                case let .draw(command): draw(command)
+                case let .draw(command): draw(command.onWholeScreen(parts()))
                 case .math: drawOnBoard(piece)
                 }
             }
