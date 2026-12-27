@@ -335,15 +335,14 @@ struct CompanionView: View {
 /// A short text on a slip of paper beside the companion: the label of the element it points at, or what went wrong.
 private struct LabelBubble: View {
     let bubble: CompanionModel.Bubble
-    @Environment(\.ink) private var ink
 
     var body: some View {
         Text(verbatim: bubble.text)
             .font(Theme.labelFont)
-            .foregroundStyle(ink.ink.color)
+            .foregroundStyle(Theme.plum)
             .lineLimit(CompanionMetrics.bubbleMaxLines)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
+            .padding(.horizontal, PaperSlip.padding.width)
+            .padding(.vertical, PaperSlip.padding.height)
             .background { PaperSlip() }
             .frame(width: CompanionMetrics.bubbleMaxWidth, height: regionHeight, alignment: alignment)
             .offset(x: horizontalOffset, y: verticalOffset)

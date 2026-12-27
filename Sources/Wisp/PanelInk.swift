@@ -18,18 +18,24 @@ struct PaperSheet: View {
 }
 
 /// A slip of paper that lies on top of another app, with the shadow of a hard lamp.
+///
+/// It is cream in dark mode as well, like the labels of the marks: what floats over other apps cannot go by the system
+/// appearance, and two kinds of label on one screen would look like two apps. The cream rim is its edge on a dark app.
 struct PaperSlip: View {
-    private static let radius: CGFloat = 9
-    private static let shadow = CGSize(width: 1.5, height: 2.5)
+    /// Around the text on it. The same as in `MarkLabels`.
+    static let padding = CGSize(width: 10, height: 4)
 
-    @Environment(\.ink) private var ink
+    private static let shadow = CGSize(width: 1.5, height: 2.5)
+    private static let rim: CGFloat = 3
+    private static let frame = InkFrame(radius: 9, pen: Pen(weight: 1.6, wobble: 0.7, entry: 0.6, exit: 0.4), seed: "slip")
 
     var body: some View {
-        let slip = InkPatch(radius: Self.radius)
+        let slip = InkPatch(radius: Self.frame.radius)
         ZStack {
+            Self.frame.widened(by: Self.rim).fill(Theme.cream)
             slip.fill(Theme.plum.opacity(0.5)).offset(Self.shadow)
-            slip.fill(ink.paper.color)
-            InkFrame(radius: Self.radius, pen: Pen(weight: 1.6, wobble: 0.7, entry: 0.6, exit: 0.4), seed: "slip").fill(ink.ink.color)
+            slip.fill(Theme.cream)
+            Self.frame.fill(Theme.plum)
         }
     }
 }
@@ -49,10 +55,22 @@ struct InkFrame: Shape {
     var pen = Pen(weight: 1.4)
     /// Gives each box its own line. The same box always looks the same.
     var seed = "frame"
+    private var extra: CGFloat = 0
+
+    init(radius: CGFloat, pen: Pen = Pen(weight: 1.4), seed: String = "frame") {
+        (self.radius, self.pen, self.seed) = (radius, pen, seed)
+    }
+
+    /// The same line drawn thicker, for the rim under it.
+    func widened(by extra: CGFloat) -> InkFrame {
+        var frame = self
+        frame.extra = extra
+        return frame
+    }
 
     func path(in rect: CGRect) -> Path {
         guard rect.width > 1, rect.height > 1 else { return Path() }
-        return Path(PenStroke(around: NodeShape.rounded(radius: radius).path(in: rect), pen: pen, seed: seed).path)
+        return Path(PenStroke(around: NodeShape.rounded(radius: radius).path(in: rect), pen: pen, seed: seed).widened(by: extra).path)
     }
 }
 
@@ -76,23 +94,34 @@ struct InkSwash: Shape {
     }
 }
 
-/// A dab of marker with ink around it: how things stand, at a glance.
+/// A dab of marker with ink around it: how things stand, at a glance. A large one has room for a sign.
 struct InkDot: View {
     let color: Color
+    var side: CGFloat = 11
+    var sign: InkGlyph?
     @Environment(\.ink) private var ink
 
-    private static let size: CGFloat = 11
-    private static let line = Path(PenStroke(
-        around: CGPath(ellipseIn: CGRect(x: 0, y: 0, width: size, height: size), transform: nil),
-        pen: Pen(weight: 1.3, wobble: 0.3, taper: 4, overshoot: 4, drift: 0.7, detail: 4), seed: "dot"
-    ).path)
+    /// How far the marker is off the line, as a part of the width.
+    private static let slip = CGSize(width: 0.055, height: 0.07)
+    private static let signScale: CGFloat = 0.8
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            Circle().fill(color).offset(x: 0.6, y: 0.8)
-            Self.line.fill(ink.ink.color)
+        ZStack {
+            Circle().fill(color).offset(x: side * Self.slip.width, y: side * Self.slip.height)
+            // Plum on every marker, in both modes.
+            if let sign { InkGlyphView(glyph: sign, side: side * Self.signScale, color: ink.onTint.color) }
+            InkRing().fill(ink.ink.color)
         }
-        .frame(width: Self.size, height: Self.size)
+        .frame(width: side, height: side)
         .accessibilityHidden(true)
+    }
+}
+
+/// A small circle drawn in one go.
+private struct InkRing: Shape {
+    private static let pen = Pen(weight: 1.3, wobble: 0.3, taper: 4, overshoot: 4, drift: 0.3, detail: 4)
+
+    func path(in rect: CGRect) -> Path {
+        Path(PenStroke(around: CGPath(ellipseIn: rect, transform: nil), pen: Self.pen, seed: "dot").path)
     }
 }

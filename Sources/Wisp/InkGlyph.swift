@@ -4,7 +4,7 @@ import WispCanvas
 /// The panel's icons, drawn with the same pen as everything else. Each one sits in a square of 20 points.
 enum InkGlyph: CaseIterable {
     case screen, microphone, voice, keyboard
-    case check, cross, updown
+    case check, bang, cross, updown, down
 
     static let side: CGFloat = 20
 
@@ -31,8 +31,9 @@ enum InkGlyph: CaseIterable {
     private var weight: CGFloat {
         switch self {
         case .screen, .microphone, .voice, .keyboard: return 1.45
-        case .check: return 2
-        case .cross, .updown: return 1.7
+        case .check: return 2.3
+        case .bang: return 2.8
+        case .cross, .updown, .down: return 1.7
         }
     }
 
@@ -60,8 +61,10 @@ enum InkGlyph: CaseIterable {
             return [Self.box(1.4, 4.4, 17.2, 11.2, radius: 2.6), Self.line((7, 12.4), (13, 12.3))]
                 + [5.2, 8.4, 11.6, 14.8].map { Self.line(($0 - 0.4, 8.2), ($0 + 0.4, 8.2)) }
         case .check: return [Self.line((4.6, 10.6), (8.4, 14.4), (15.6, 5.4))]
+        case .bang: return [Self.line((10, 4), (10, 11.2)), Self.line((10, 15.4), (10, 15.8))]
         case .cross: return [Self.line((5.6, 5.8), (14.4, 14.4)), Self.line((14.6, 5.4), (5.4, 14.6))]
         case .updown: return [Self.line((6.6, 7.8), (10, 4.4), (13.4, 7.8)), Self.line((6.6, 12.2), (10, 15.6), (13.4, 12.2))]
+        case .down: return [Self.line((5, 7.6), (10, 12.8), (15, 7.6))]
         }
     }
 

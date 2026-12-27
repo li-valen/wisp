@@ -18,9 +18,9 @@ enum Theme {
     /// Headings are in a serif and everything else in a sans, as on a board.
     static let titleFont = Font.system(size: 20, weight: .bold, design: .serif)
     static let bodyFont = Font.system(size: 13)
-    static let captionFont = Font.system(size: 11)
+    static let captionFont = Font.system(size: 12)
     /// The companion's label bubble. The same as the labels of the marks.
-    static let labelFont = Font.system(size: 13.5, weight: .semibold)
+    static let labelFont = Font.system(size: 14, weight: .semibold)
 }
 
 extension EnvironmentValues {
@@ -64,7 +64,7 @@ struct EmberDrawing: Sendable {
     /// - Parameter rimWidth: How far the light edge reaches past the ink, for an ember that lies on no paper.
     init(size: CGSize, weight: CGFloat, rimWidth: CGFloat = 0) {
         let frame = CGRect(origin: .zero, size: size)
-        let pen = Pen(weight: weight, wobble: 0.3, entry: 0.5, exit: 0.3, taper: 5, overshoot: 4.5, drift: 0.9, detail: 5)
+        let pen = Pen(weight: weight, wobble: 0.3, entry: 0.5, exit: 0.3, taper: 5, overshoot: 4.5, drift: 0, detail: 5)
         let line = PenStroke(around: EmberShape().path(in: frame).cgPath, pen: pen, seed: "ember")
         self.size = size
         body = EmberShape().path(in: frame)
