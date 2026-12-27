@@ -29,6 +29,7 @@ struct PanelView: View {
             PanelDivider()
             AskSection(state: state, isEnabled: state.canAsk)
             SwitchesSection(defaults: state.defaults)
+            BoardsSection(state: state)
             if state.hasMemory { ConversationSection(state: state) }
             PanelDivider()
             PanelFooter(state: state)

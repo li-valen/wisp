@@ -11,6 +11,8 @@ enum Theme {
     static let plum = Color(red: 0x2A / 255, green: 0x1A / 255, blue: 0x2E / 255)
     /// "Ready": a granted permission, a saved key.
     static let sage = Color(red: 0x8F / 255, green: 0xBF / 255, blue: 0x9F / 255)
+    /// Coral that is dark enough for small text on cream.
+    static let warning = Color(red: 0xA4 / 255, green: 0x31 / 255, blue: 0x0F / 255)
 
     static let titleFont = Font.system(size: 15, weight: .semibold, design: .rounded)
     static let bodyFont = Font.system(size: 13, design: .rounded)

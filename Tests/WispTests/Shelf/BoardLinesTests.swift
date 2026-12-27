@@ -22,6 +22,7 @@ final class BoardLinesTests: XCTestCase {
         try survives("@board compare \"A or B\"\n@col \"A\"\n@item \"Fast\"\n@item \"Loud\"\n@col \"B\"\n@item \"Slow\"\n", "compare")
         try survives("@board timeline \"Space\"\n@node a \"1957: Sputnik\"\n@node b \"1969: Moon\" result\n", "timeline")
         try survives("@board cycle \"Water\"\n@node a \"Rain\"\n@node b \"Sea\"\n@node c \"Cloud\"\n@edge a b\n@edge b c\n@edge c a\n", "cycle")
+        try survives("@board diagram \"Bent\"\n@obj a 0 0 \"A\"\n@obj b 0 2 \"B\"\n@map a b \"f\" epi right bend 2\n@map a b \"\"\n@map a a \"g\"\n@focus b\n", "bent")
         try survives("@board chart \"Cars\"\n@axis \"Weight, kg\" \"Price, $\"\n@dot \"Van\" 1200 0.25\n@dot \"\" 900 -1e-7\n", "dots")
     }
 
@@ -30,7 +31,7 @@ final class BoardLinesTests: XCTestCase {
         let board = ShelfFixture.board(ShelfFixture.diagram)
         let again = ShelfFixture.entry(ShelfFixture.diagram).board
         XCTAssertEqual(again.math.maps.map(\.objectsBefore), board.math.drawableMaps.map(\.objectsBefore))
-        XCTAssertEqual(board.math.drawableMaps.map(\.objectsBefore), [2, 2, 3, 3, 4])
+        XCTAssertEqual(board.math.drawableMaps.map(\.objectsBefore), [2, 2, 3, 3])
     }
 
     /// Claude mixes them up now and then. What is seen stays what is seen.

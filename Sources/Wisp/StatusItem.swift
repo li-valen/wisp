@@ -177,7 +177,7 @@ final class StatusItem: NSObject {
 }
 
 /// A borderless panel that accepts typing. Wisp has no menus, so the usual editing shortcuts are handled here.
-private final class KeyablePanel: NSPanel {
+class KeyablePanel: NSPanel {
     var onCancel: (() -> Void)?
 
     override var canBecomeKey: Bool { true }

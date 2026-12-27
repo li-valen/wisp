@@ -45,13 +45,12 @@ enum ShelfFixture {
     @obj g 0 0 "G"
     @obj h 0 1 "H"
     @map g h "\varphi"
-    @map h i "\iota" mono
+    @map i h "\iota" mono
     @obj q 1 0 "G/K"
     @map g q "\pi" epi
-    @map q h "\bar\varphi" dashed
+    @map q i "\bar\varphi" dashed
     @obj i 1 1 "\im \varphi"
-    @map q i "\sim" iso right bend 2
-    @commute g h q
+    @commute g h i q
 
     """#
     static let tree = """

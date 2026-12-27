@@ -22,8 +22,9 @@ enum WispApp {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let state = AppState(connector: Connector())
+    private let state = AppState(connector: Connector(), senses: Senses(shelf: BoardShelf(folder: BoardShelf.standardFolder)))
     private var statusItem: StatusItem?
+    private var shelfWindow: ShelfWindow?
     private var isQuitting = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -31,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Loads the fonts of boards in the background, or the first one would wait some 30 ms for them.
         Task { await SheetLayout.warmUp() }
         statusItem = StatusItem(state: state)
+        shelfWindow = ShelfWindow(state: state) { [weak self] in self?.statusItem?.hidePanel() }
     }
 
     /// Opening Wisp again while it runs shows the panel, which helps when the menu bar has no room for the icon.
@@ -45,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !isQuitting else { return .terminateLater }
         isQuitting = true
         statusItem?.hidePanel()  // its buttons could start something new
+        shelfWindow?.hide()
         Task {
             await state.shutdown()
             sender.reply(toApplicationShouldTerminate: true)
