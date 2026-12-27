@@ -11,7 +11,7 @@ extension LaidOutMathBoard {
         let place = CGRect(x: edge, y: last.frame.maxY, width: size.width - edge * 2, height: size.height - edge - last.frame.maxY)
         guard place.width > 0 else { return nil }
         let sheet = MathContinuation(of: self, in: place, lines: MathBoardLine.lines(of: longer))
-        let new = sheet.rows(upToWidth: min(room.width, size.width) - edge * 2)
+        guard let new = sheet.rows(upToWidth: min(room.width, size.width) - edge * 2) else { return nil }
         let bottom = new.last?.frame.maxY ?? last.frame.maxY
         guard bottom <= place.maxY + 0.01 || new.isEmpty else { return nil }
         let right = new.map(\.frame.maxX).max() ?? 0
@@ -34,6 +34,8 @@ private extension MathBoardLine {
 /// Finds places for the lines that are new. All x are counted from the left edge of the lines.
 private struct MathContinuation {
     private typealias Metrics = MathPage.Metrics
+    /// A line that has to be set smaller than this is no help. The whole board then needs another layout.
+    private static let smallest: CGFloat = 12
     /// How close a line may come to the margin that is there. Any closer, and the margin makes way for it.
     private static let besideMargin: CGFloat = 8
     /// A column of reasons has at least this much room, or they go under their lines.
@@ -65,12 +67,10 @@ private struct MathContinuation {
         return area.width >= Metrics.narrow && area.width - left >= narrowestNotes ? left : nil
     }
 
-    /// In the width that the board had so far if that is enough, and otherwise in all there is.
-    func rows(upToWidth usual: CGFloat) -> [LaidOutMathBoard.Row] {
-        let boxes = lines.map { line in
-            box(line, width: min(usual, area.width), Self.attempts(em)) ?? box(line, width: area.width, Self.attempts(em) + [Self.smaller(em)])
-        }
-        let known = boxes.compactMap { $0 }
+    /// In the width that the board had so far if that is enough, and otherwise in all there is. Nil when a line has no room.
+    func rows(upToWidth usual: CGFloat) -> [LaidOutMathBoard.Row]? {
+        let known = lines.compactMap { box($0, width: min(usual, area.width)) ?? box($0, width: area.width) ?? smaller($0) }
+        guard known.count == lines.count else { return nil }
         let widest = known.filter { !$0.isBeside }.compactMap { $0.note?.size.width }.max() ?? 0
         let page = MathPage(area: area, isSettled: false)
         let placed = page.placed(.init(
@@ -80,23 +80,29 @@ private struct MathContinuation {
     }
 
     /// Aligned with the others, then broken at its relations, then with its left side on a line of its own.
-    private static func attempts(_ em: CGFloat) -> [MathAttempt] {
+    private var attempts: [MathAttempt] {
         [MathAttempt(em: em), MathAttempt(em: em, breaksLines: true), MathAttempt(em: em, breaksLines: true, hangsLines: true)]
     }
 
-    private static func smaller(_ em: CGFloat) -> MathAttempt { MathAttempt(em: em, breaksLines: true, shrinksLines: true) }
-
     /// Beside the column of reasons if it fits there. A longer line runs across, with its reason underneath.
-    private func box(_ line: MathBoardLine, width: CGFloat, _ attempts: [MathAttempt]) -> MathRowBox? {
+    private func box(_ line: MathBoardLine, width: CGFloat) -> MathRowBox? {
         let beside = notesLeft.map { $0 - Metrics.besideMargin - Self.besideMargin }
         for (room, isBeside) in [(beside, true), (width, false)] {
             guard let room, room > 0 else { continue }
-            for attempt in attempts where !(isBeside && attempt.shrinksLines) {
+            for attempt in attempts {
                 guard let set = MathLineSetter(width: room, anchor: anchor, attempt: attempt).set(line) else { continue }
                 return MathRowBox(set, note: note(of: line.line, isBeside: isBeside), isBeside: isBeside, em: em)
             }
         }
         return nil
+    }
+
+    /// Too long at any price, so this line alone is set smaller. It may leave the others' alignment to make room for its left side.
+    private func smaller(_ line: MathBoardLine) -> MathRowBox? {
+        let anchor = max(anchor, min(line.leadWidth * em, area.width * Metrics.widestLead))
+        let setter = MathLineSetter(width: area.width, anchor: anchor, attempt: MathAttempt(em: em, breaksLines: true, shrinksLines: true))
+        guard let set = setter.set(line), set.formulas.allSatisfy({ $0.em >= min(em, Self.smallest) }) else { return nil }
+        return MathRowBox(set, note: note(of: line.line, isBeside: false), isBeside: false, em: em)
     }
 
     private func note(of line: MathBoard.Line, isBeside: Bool) -> MathRowBox.Words? {

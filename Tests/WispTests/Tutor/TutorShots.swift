@@ -95,6 +95,11 @@ final class TutorShots: TutorTestCase {
             "@math \"\\det(A^T - \\lambda I) = \\det((A - \\lambda I)^T)\" \"$I$ is symmetric\"\nMove the transpose outside.\n",
             "@math \"= \\det(A - \\lambda I)\" \"by line 2\"\n@math \"\\det(A^T - \\lambda I) = 0 \\iff \\det(A - \\lambda I) = 0\"\nSo the roots agree.\n",
         ]),
+        ("reduction", [
+            "@board math \"Row reduction\"\n@math \"A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}\"\nWhich entry is in the way?\n",
+            "@math \"\\xrightarrow{R_2 \\to R_2 - 3R_1} \\begin{pmatrix} 1 & 2 \\\\ 0 & -2 \\end{pmatrix}\" \"clears the corner\"\nClear the three.\n",
+            "@math \"\\det(A - \\lambda I) = (1 - \\lambda)(4 - \\lambda) - 6 = \\lambda^2 - 5\\lambda - 2 = 0\" \"both roots are real\"\n@math \"\\lambda = \\frac{5 \\pm \\sqrt{33}}{2}\"\n@focus 4\nTwo of them.\n",
+        ]),
         ("flow", [
             "@board flow \"Off by one\"\n@node a \"Loop starts at 0\" start\n@node b \"Runs to count\"\n@edge a b\nWhat is the last index?\n",
             "@node c \"Last index is count - 1\" note\n@edge b c\nIt stops one earlier.\n",
