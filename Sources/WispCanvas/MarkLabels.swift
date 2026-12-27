@@ -54,7 +54,7 @@ struct MarkLabels {
     private static let leaderWidth: CGFloat = 9
     /// How near other words in the same row are when a label seems to be about them, and what each of their edges costs.
     private static let rowReach = CGSize(width: 24, height: 14)
-    private static let rowCost: CGFloat = 2
+    private static let rowCost: CGFloat = 2.5
 
     let bounds: CGRect
     var texture: ScreenTexture?
@@ -107,9 +107,11 @@ struct MarkLabels {
         let further = [2, 3].flatMap { times in
             [right, left, below[0], above[0]].flatMap { [$0.offsetBy(dx: 0, dy: step * (times - 1)), $0.offsetBy(dx: 0, dy: -step * (times - 1))] }
         }
+        // A point or two decides whether it fits between two rows.
+        let level = [0, -1, 1, -2, 2, -3, 3].flatMap { nudge in [right, left].map { $0.offsetBy(dx: 0, dy: nudge) } }
         switch shape.kind {
-        case .pin: return [right, left] + below + above + further
-        case .loop, .line, .sparks: return below + above + [right, left] + further
+        case .pin: return level + below + above + further
+        case .loop, .line, .sparks: return below + above + level + further
         case .arrow:
             let away = shape.away ?? CGVector(dx: 0, dy: 1)
             let sides = [(right, away.dx), (left, -away.dx), (below[0], away.dy), (above[0], -away.dy)]
@@ -155,7 +157,9 @@ struct MarkLabels {
         guard cost < limit, let texture else { return cost < limit ? cost : nil }
         cost += texture.edges(in: frame.insetBy(dx: -Self.rim, dy: -Self.rim)) * Self.edgeCost
         guard cost < limit else { return nil }
-        cost += words(beside: frame, of: shape, texture) + hidden(by: leader(from: shape, to: frame), texture, tags)
+        cost += words(beside: frame, of: shape, texture) + words(between: frame, and: shape, texture)
+        guard cost < limit else { return nil }
+        cost += hidden(by: leader(from: shape, to: frame), texture, tags)
         return cost < limit ? cost : nil
     }
 
@@ -177,7 +181,17 @@ struct MarkLabels {
         let foreign = strips.map { strip in
             texture.edges(in: strip) - shape.zones.map { texture.edges(in: $0.intersection(strip)) }.reduce(0, max)
         }
-        return foreign.reduce(0) { $0 + max(0, $1) } * Self.rowCost
+        // The border of a window or a button has as many edges as the strip is high, and is no word.
+        return foreign.reduce(0) { $0 + max(0, $1 - reach.height * 1.2) } * Self.rowCost
+    }
+
+    /// What it costs to stand past another row of words, which the label would then seem to be about.
+    private func words(between frame: CGRect, and shape: MarkShape, _ texture: ScreenTexture) -> CGFloat {
+        let anchor = shape.anchor
+        let (left, right) = (max(frame.minX, anchor.minX), min(frame.maxX, anchor.maxX))
+        let (top, bottom) = frame.minY > anchor.maxY ? (anchor.maxY, frame.minY) : (frame.maxY, anchor.minY)
+        guard left < right, top < bottom else { return 0 }
+        return texture.edges(in: CGRect(x: left, y: top, width: right - left, height: bottom - top)) * Self.rowCost
     }
 
     // MARK: Leaders

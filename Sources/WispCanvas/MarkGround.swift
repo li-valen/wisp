@@ -12,9 +12,9 @@ struct MarkGround {
     /// How wide a line is with its rim, and a fine one.
     private static let lineWidth: CGFloat = 8
     private static let fineWidth: CGFloat = 6
-    /// Text this near a box is hidden by its pen, and this many edges are more than an icon or a border.
+    /// Text this near a box touches its pen. The tail of one letter has more edges than this.
     private static let crowdedReach: CGFloat = 6
-    private static let crowdedEdges: CGFloat = 24
+    private static let crowdedEdges: CGFloat = 4
     private static let pinGap: CGFloat = 8
 
     // MARK: Boxes and lines
@@ -30,13 +30,12 @@ struct MarkGround {
         return CGRect(x: rect.minX - left, y: rect.minY - top, width: rect.width + left + right, height: rect.height + top + bottom)
     }
 
-    /// Whether there is text right along the box that would go around an element.
+    /// Whether other text comes right up to the box around an element. The border of the element itself does not count.
     func isCrowded(_ rect: CGRect) -> Bool {
         guard let texture else { return false }
         let (line, reach) = (fitted(rect), Self.crowdedReach)
-        let bands = [line.minY, line.maxY].map { CGRect(x: line.minX, y: $0 - reach, width: line.width, height: reach * 2) }
-            + [line.minX, line.maxX].map { CGRect(x: $0 - reach, y: line.minY, width: reach * 2, height: line.height) }
-        return bands.map(texture.edges).reduce(0, +) > Self.crowdedEdges
+        let around = line.insetBy(dx: -reach, dy: -reach)
+        return texture.edges(in: around) - texture.edges(in: line) > Self.crowdedEdges
     }
 
     /// Where a line under some words starts, between them and whatever comes below.
