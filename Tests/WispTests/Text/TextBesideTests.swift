@@ -66,6 +66,17 @@ final class TextBesideTests: LaTeXTestCase {
         await app.shutdown()
     }
 
+    /// The remark under the formula does not get in the way of what was asked for.
+    func testTheLaTeXIsCopiedWithARemarkBesideIt() async throws {
+        let app = try app()
+        StubAPI.answer = ["@board math \"Sums\"\n@math \"a = b\"\n@text \"In words: they are the same.\"\nHere it is."]
+        try await ask(app, "Give me the LaTeX of this formula")
+        XCTAssertEqual(app.drawings.boards.count, 2)
+        XCTAssertEqual(pasted?.contains("a = b"), true, pasted ?? "nothing")
+        XCTAssertEqual(heard.all, ["Here it is.", "It's on your clipboard."])
+        await app.shutdown()
+    }
+
     func testANodeThatComesForATextIsSeen() async throws {
         let app = try app()
         open(Self.mail, on: app)

@@ -27,10 +27,10 @@ extension AppState {
     func copyAnswer(to question: String) -> String? {
         guard let wish = LaTeXWords.wish(in: question), !wish.mayBeNew else {
             if LaTeXWords.isUnclearCopy(question) { return LaTeXCopy.notUnderstood.words }
-            let isReady = drawings.newBoard?.board.latexKind != nil && LaTeXWords.wantsNewWork(question)
+            let isReady = drawings.newMath?.board.latexKind != nil && LaTeXWords.wantsNewWork(question)
             return isReady ? LaTeXCopy.nextStep : nil
         }
-        guard let new = drawings.newBoard, let latex = new.board.latex(hasReasons: wish.hasReasons) else { return LaTeXCopy.nothing.words }
+        guard let new = drawings.newMath, let latex = new.board.latex(hasReasons: wish.hasReasons) else { return LaTeXCopy.nothing.words }
         // Someone who sees the formula on the screen does not look for what is missing on the board.
         guard new.missingLines == 0 else { return LaTeXCopy.incomplete(new).words }
         let done = drawings.hasSeveralNewBoards ? "The last board is on your clipboard." : "It's on your clipboard."

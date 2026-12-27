@@ -12,12 +12,13 @@ extension Drawings {
             return true
         }
         guard let isText = piece.isText, isText != (answer.board.page != nil) else { return true }
-        let here = answer.boardID
+        let (here, newBoards) = (answer.boardID, answer.newBoards)
         if let other = answer.linked.other {
             guard let board = boards.first(where: { $0.id == other }) else { return false }
             turn(to: board)
         } else {
             begin(for: piece, titled: ContinuedText.title(after: answer.board.title, besides: sheetsAtHand.map(\.board.title)))
+            answer.newBoards = newBoards  // Claude started one, and this is a part of it
         }
         answer.linked.other = here
         return true
@@ -34,6 +35,13 @@ extension Drawings {
         // The text may have come first on a board that was meant to be a timeline.
         case .draw, .speech: drawOnBoard(.draw(.board(kind: answer.board.ink.kind, title: title)))
         }
+    }
+
+    /// The board of math that this answer started, also when a remark beside it came last.
+    var newMath: OpenBoard? {
+        let isNew = answer.newBoards > 0 || answer.before?.contains { $0.id == answer.linked.other } != true
+        let other = boards.first { $0.id == answer.linked.other && $0.board.latexKind != nil }
+        return newBoard?.board.latexKind == nil && isNew ? other ?? newBoard : newBoard
     }
 
     // MARK: - Where the next sheet goes
