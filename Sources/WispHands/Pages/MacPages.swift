@@ -38,7 +38,8 @@ public struct MacPages: PageBrowser {
         while true {
             let window = try MacDesktop.view(of: app.processIdentifier).window
             // One that stays empty is a page all the same, and Claude hears that it shows no text.
-            found = try window.flatMap { try PageFinder(address: address).find(in: $0, until: start + build) } ?? found
+            let finder = PageFinder<AXHandle>(outline: { try $0.pageOutline() }, address: address)
+            found = try window.flatMap { try finder.find(in: $0, until: start + build) } ?? found
             // Other apps can have pages, too, but one without any is not worth a long wait.
             let end = start + (isBrowser || found != nil ? build : search)
             guard !(found?.isBuilt ?? false), ContinuousClock.now < end else { return found }

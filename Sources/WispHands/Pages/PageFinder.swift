@@ -14,6 +14,7 @@ struct PageFinder<Node: AccessNode> {
     /// Enough for the toolbars and side bars of every browser: the page came after 36 in Chrome.
     private static var mostNodes: Int { 400 }
 
+    let outline: (Node) throws -> NodeOutline<Node>
     /// Of a page. Only asked when there are several.
     let address: (Node) throws -> String
 
@@ -34,7 +35,7 @@ struct PageFinder<Node: AccessNode> {
         for _ in 0..<Self.mostNodes {
             guard let (node, view) = queue.popFirst(), ContinuousClock.now < end else { break }
             do {
-                let outline = try node.outline()
+                let outline = try outline(node)
                 if outline.role == "AXWebArea" {
                     found.append(Found(page: node, view: view ?? outline.frame, isBuilt: !outline.children.isEmpty))
                     continue

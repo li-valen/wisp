@@ -13,7 +13,7 @@ final class PageFinderTests: XCTestCase {
     }
 
     private func found(in window: HandsTestNode) throws -> PageFinder<HandsTestNode>.Found? {
-        try PageFinder { $0.title }.find(in: window, until: later)
+        try PageFinder(outline: { try $0.outline() }, address: { $0.title }).find(in: window, until: later)
     }
 
     /// The page is as large as all of its text. A place on it is measured in the part that can be seen.
@@ -43,6 +43,6 @@ final class PageFinderTests: XCTestCase {
 
     func testDoesNotLookForever() throws {
         let window = HandsTestNode("AXWindow", children: [page("https://a.example", in: view)])
-        XCTAssertNil(try PageFinder { $0.title }.find(in: window, until: .now))
+        XCTAssertNil(try PageFinder(outline: { try $0.outline() }, address: { $0.title }).find(in: window, until: .now))
     }
 }
