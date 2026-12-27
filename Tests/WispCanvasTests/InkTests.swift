@@ -111,7 +111,8 @@ final class InkTests: XCTestCase {
         for _ in 0 ..< 200 {
             let marks = (0 ..< 4).map { index -> DrawCommand in
                 let at = CGPoint(x: Int.random(in: 0 ... 1200, using: &random), y: Int.random(in: 0 ... 760, using: &random))
-                return index % 2 == 0 ? .step(number: index, at: at, label: "Click this one") : .circle(around: CGRect(origin: at, size: CGSize(width: 60, height: 30)), label: "Right here")
+                let box = CGRect(origin: at, size: CGSize(width: 60, height: 30))
+                return index % 2 == 0 ? .step(number: index, at: at, label: "Click this one") : .circle(around: box, label: "Right here")
             }
             let sheet = MarkSheet(marks: marks, size: screen, screenshot: screen, screen: 1)
             let tags = MarkLabels(bounds: CGRect(origin: .zero, size: screen)).placed(sheet.shapes)
@@ -126,6 +127,15 @@ final class InkTests: XCTestCase {
         let shapes = MarkSheet(marks: marks, size: screen, screenshot: CGSize(width: 2400, height: 1520), screen: 1).shapes
         XCTAssertEqual(shapes.count, 1)
         XCTAssertEqual(shapes[0].anchor.midX, 120, accuracy: 0.01)
+    }
+
+    func testAPinTurnsOverNearTheTopAndNeverCoversItsSpot() {
+        for (y, isAbove) in [(300, true), (20, false)] as [(CGFloat, Bool)] {
+            let spot = CGPoint(x: 600, y: y)
+            let shape = MarkSheet(marks: [.step(number: 1, at: spot)], size: screen, screenshot: screen, screen: 1).shapes[0]
+            XCTAssertEqual(shape.anchor.midY < y, isAbove)
+            XCTAssertTrue(shape.routes[0].allSatisfy { abs($0.y - y) > 7 })
+        }
     }
 
     /// See `InkStroke.path`: the renderer draws clean edges as long as a drawing has fewer than about 7,000.

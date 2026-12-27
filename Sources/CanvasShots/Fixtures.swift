@@ -234,9 +234,9 @@ enum MarkFixture {
     @box 268 140 262 128 "This month so far"
     @arrow 900 586 1062 540 "Drag it to Done"
     @underline 268 322 148 "The filter that is on"
-    @step 1 78 168 "Open Reports"
-    @step 2 372 408 "Pick a row"
-    @step 3 1090 652 "Export"
+    @step 1 84 176 "Open Reports"
+    @step 2 420 409 "Pick a row"
+    @step 3 1090 667 "Export"
     @point 1172 700 "Help is down in this corner"
     """)
 
@@ -247,7 +247,7 @@ enum MarkFixture {
     @underline 328 400 96 "Runs on every key press"
     @step 1 813 54 "Save"
     @step 2 1121 54 "Run"
-    @step 3 300 630 "Read the error"
+    @step 3 288 638 "Read the error"
     @point 1152 738 "Branch"
     """)
 }

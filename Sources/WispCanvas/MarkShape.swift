@@ -20,6 +20,7 @@ struct MarkShape {
 
     static let pinRadius: CGFloat = 12.5
     static let pinReach: CGFloat = 23
+    private static let pinGap: CGFloat = 8
 
     init?(_ command: DrawCommand, index: Int, scale: CGSize, bounds: CGRect) {
         func point(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x * scale.width, y: point.y * scale.height) }
@@ -101,9 +102,11 @@ struct MarkShape {
         return MarkShape(.line, index, label, routes: [route], anchor: words, zones: [words])
     }
 
-    /// A numbered pin whose tip is on the spot, above it when there is room.
-    private static func pin(_ number: Int, _ tip: CGPoint, _ index: Int, _ label: String, _ bounds: CGRect) -> MarkShape {
-        let isAbove = tip.y - pinReach - pinRadius - 6 > bounds.minY
+    /// A numbered pin that points at a spot from above, or from below when there is no room. It stops just short, since the
+    /// spot is the middle of a button or a word that should stay in view.
+    private static func pin(_ number: Int, _ spot: CGPoint, _ index: Int, _ label: String, _ bounds: CGRect) -> MarkShape {
+        let isAbove = spot.y - pinGap - pinReach - pinRadius - 4 > bounds.minY
+        let tip = CGPoint(x: spot.x, y: spot.y + (isAbove ? -pinGap : pinGap))
         let center = CGPoint(x: tip.x, y: tip.y + (isAbove ? -pinReach : pinReach))
         // The sides of the tip touch the circle.
         let open = acos(pinRadius / pinReach)
@@ -114,7 +117,7 @@ struct MarkShape {
         }
         let disc = CGRect(center: center, size: CGSize(width: pinRadius * 2 + 6, height: pinRadius * 2 + 6))
         // How big the thing at the tip is, nobody knows. This is about a word.
-        let target = CGRect(x: tip.x - 44, y: tip.y - (isAbove ? 2 : 24), width: 88, height: 26)
+        let target = CGRect(center: spot, size: CGSize(width: 88, height: 24))
         return MarkShape(.pin(number), index, label, routes: [round + [tip]], anchor: disc, zones: [disc.including(tip), target])
     }
 
