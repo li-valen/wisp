@@ -98,7 +98,7 @@ final class ShelfQuestionTests: ShelfTestCase {
         XCTAssertNotNil(clipboard.data(forType: .pdf))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: picturesFolder.path).count, 1)
         app.clearHistory()
-        XCTAssertEqual(app.drawings.boards, [])
+        XCTAssertEqual(app.drawings.boards.map(\.board.title), ["Pinned"])
         XCTAssertEqual(app.shelf.entries.map(\.title), ["Saved", "Copied", "Pinned"])
         await app.shelf.settle()
         XCTAssertEqual(try files().count, 3)

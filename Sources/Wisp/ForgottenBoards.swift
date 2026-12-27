@@ -13,7 +13,8 @@ struct ForgottenBoards: Equatable {
     /// The same in one line, because this stands in the panel nearly all the time.
     var shortWarning: String? {
         let (gone, older) = (deleted.count, reverted.count)
-        let parts = [gone > 0 ? "deletes \(Self.boards(gone))" : nil, older > 0 ? "puts \(Self.boards(older, "older ")) back" : nil].compactMap { $0 }
+        let reverting = gone > 0 ? "puts \(older) back" : "puts \(Self.boards(older, "older ")) back"
+        let parts = [gone > 0 ? "deletes \(Self.boards(gone))" : nil, older > 0 ? reverting : nil].compactMap { $0 }
         return parts.isEmpty ? nil : "Also \(parts.joined(separator: " and "))."
     }
 

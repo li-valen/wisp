@@ -59,8 +59,8 @@ final class QuestionTests: PlanTestCase {
         try await eventually("it was answered") { app.lastReply == "From the API." && app.phase == .idle }
         XCTAssertEqual(counter.searches, 1)
         XCTAssertEqual(StubAPI.questions.count, 1)
-        XCTAssertEqual(Set(milestones), [.released, .transcript, .pictures, .asked, .firstText, .firstSpeech])
-        XCTAssertEqual(milestones.count, 6)
+        XCTAssertEqual(Set(milestones), [.released, .transcript, .pictures, .asked, .firstText, .firstSpeech, .firstSound])
+        XCTAssertEqual(milestones.count, 7)
         await app.shutdown()
     }
 

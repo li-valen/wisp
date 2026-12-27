@@ -43,7 +43,7 @@ final class ShelfForgettingTests: ShelfTestCase {
         let before = app.shelf.entries
         let warning = "Also deletes 1 board from this conversation and puts 1 older board back as it was. Pinned, copied and saved ones stay."
         XCTAssertEqual(app.shelf.forgettable.warning, warning)
-        XCTAssertEqual(app.shelf.forgettable.shortWarning, "Also deletes 1 board and puts 1 older board back.")
+        XCTAssertEqual(app.shelf.forgettable.shortWarning, "Also deletes 1 board and puts 1 back.")
         app.isPanelOpen = true
         app.clearHistory()
         XCTAssertEqual(app.shelf.entries, [entry])

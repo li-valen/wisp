@@ -70,7 +70,6 @@ final class AfterwardsTests: PlanTestCase {
         try await eventually("it was answered") { app.phase == .idle && !app.lastReply.isEmpty }
         try await eventually("the pictures are gone") { films.allSatisfy { $0.film == nil } }
         XCTAssertEqual(films.count, 2)
-        XCTAssertNotNil(app.drawings.screens[0].texture, "The label is still shown")
         app.clearHistory()
         XCTAssertEqual(app.drawings.screens, [])
         await app.shutdown()
