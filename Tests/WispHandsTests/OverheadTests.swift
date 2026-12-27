@@ -73,7 +73,8 @@ final class OverheadTests: XCTestCase {
         print("MEASURED a task without a step, with one look at 80 controls: median \(String(format: "%.3f", empty)) ms")
     }
 
-    /// Every trip to an app takes as long as the app likes, so what a step asks for is counted.
+    /// Every trip to an app takes as long as the app likes, so what a step asks for is counted. That a task knows its own window, and can go on in
+    /// it while the person works elsewhere, may cost a step in front two trips. The numbers are what it took before.
     func testHowOftenAStepAsksTheAppInFront() async throws {
         func trips(_ step: @escaping @Sendable (String) -> String, copies: Int) async throws -> Int {
             let mac = fullMac()
@@ -85,13 +86,14 @@ final class OverheadTests: XCTestCase {
             XCTAssertEqual(outcome, .done("Ready."))
             return mac.trips
         }
-        let steps: [(String, @Sendable (String) -> String)] = [
-            ("click on a button", { "@do click \($0.id(of: "button \"Button 40\""))" }), ("key", { _ in "@do key down" }),
-            ("type into an area", { "@do type \($0.id(of: "area")) \"Milk\"" }), ("click on a pixel", { _ in "@do click 80 52" }),
+        let steps: [(String, before: Int, @Sendable (String) -> String)] = [
+            ("click on a button", 13, { "@do click \($0.id(of: "button \"Button 40\""))" }), ("key", 5, { _ in "@do key down" }),
+            ("type into an area", 20, { "@do type \($0.id(of: "area")) \"Milk\"" }), ("click on a pixel", 9, { _ in "@do click 80 52" }),
         ]
-        for (name, step) in steps {
+        for (name, before, step) in steps {
             let (one, two) = (try await trips(step, copies: 1), try await trips(step, copies: 2))
             print("COUNTED \(name): \(two - one) trips, and \(2 * one - two) for the first step of a task")
+            XCTAssertLessThanOrEqual(two - one, before + 2, name)
         }
     }
 
