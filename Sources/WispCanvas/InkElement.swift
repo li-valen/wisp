@@ -41,6 +41,8 @@ struct InkElement: Sendable {
     var isLine = false
     /// False for what should not swell as it arrives, such as a title.
     var settles = false
+    /// An element of the same frame that this one is part of, such as the node under a highlight. It moves along with it.
+    var host: Key?
     let parts: [Part]
 }
 

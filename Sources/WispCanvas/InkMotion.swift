@@ -53,6 +53,7 @@ struct InkMotion: Sendable {
                 origins[element.key] = pose(of: old, at: now) ?? old.pose
             } else {
                 births[element.key] = now.addingTimeInterval(min(wait, CanvasTheme.longestWait))
+                origins[element.key] = element.host.flatMap { known[$0] }.map { pose(of: $0, at: now) ?? $0.pose }
                 wait += Self.waitStep
             }
         }
@@ -74,7 +75,8 @@ struct InkMotion: Sendable {
         guard !isSettled else { return elements.forEach { $0.draw(in: context, .init()) } }
         for item in leaving {
             let part = max(0, min(1, now.timeIntervalSince(item.since) / Self.exit))
-            item.element.draw(in: context, .init(opacity: 1 - part, pose: item.pose))
+            let host = elements.first { $0.key == item.element.host }
+            item.element.draw(in: context, .init(opacity: 1 - part, pose: host.map { pose(of: $0, at: now) ?? $0.pose } ?? item.pose))
         }
         for element in elements {
             let pose = isFade ? nil : pose(of: element, at: now)

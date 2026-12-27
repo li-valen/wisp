@@ -89,6 +89,17 @@ final class InkTests: XCTestCase {
         XCTAssertNil(back.pose(of: element("a", x: 0), at: start.addingTimeInterval(1)))
     }
 
+    func testAHighlightTravelsWithItsNode() throws {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        func ring(_ x: CGFloat) -> InkElement {
+            InkElement(key: .focusRing("a"), frame: CGRect(x: x, y: 0, width: 50, height: 30), host: .node("a"), parts: [])
+        }
+        let motion = InkMotion().receiving([element("a", x: 0)], at: start).receiving([element("a", x: 100), ring(100)], at: start)
+        let middle = start.addingTimeInterval(0.1)
+        XCTAssertEqual(motion.pose(of: ring(100), at: middle)?.frame, motion.pose(of: element("a", x: 100), at: middle)?.frame)
+        XCTAssertNotNil(motion.pose(of: ring(100), at: middle))
+    }
+
     private func element(_ id: String, x: CGFloat) -> InkElement {
         InkElement(key: .node(id), frame: CGRect(x: x, y: 0, width: 50, height: 30), parts: [])
     }

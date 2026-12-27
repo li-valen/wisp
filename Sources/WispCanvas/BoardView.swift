@@ -9,6 +9,9 @@ public struct BoardView: View {
     private let progress: Double?
     private let showsPaper: Bool
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var isMotionReduced
+    /// The ink keeps the largest room it has had, so that nothing is cut off while a sheet shrinks around it.
+    @State private var inkSize: CGSize
 
     /// - Parameters:
     ///   - progress: A fixed moment for a still picture, from 0 (nothing yet) to 1 (done). Nil plays every arrival live.
@@ -17,15 +20,25 @@ public struct BoardView: View {
         self.laidOut = laidOut
         self.progress = progress
         self.showsPaper = showsPaper
+        _inkSize = State(initialValue: laidOut.size)
     }
 
     public var body: some View {
         let theme = CanvasTheme.resolved(for: colorScheme)
-        ZStack {
-            if showsPaper { Paper(theme: theme) }
+        ZStack(alignment: .topLeading) {
+            if showsPaper {
+                Paper(theme: theme)
+                    .frame(width: laidOut.size.width, height: laidOut.size.height)
+                    .animation(isMotionReduced ? nil : .easeOut(duration: InkMotion.glide), value: laidOut.size)
+            }
             InkStage(source: laidOut, theme: theme, progress: progress)
+                .frame(width: inkSize.width, height: inkSize.height)
+                .allowsHitTesting(false)
         }
-        .frame(width: laidOut.size.width, height: laidOut.size.height)
+        .frame(width: laidOut.size.width, height: laidOut.size.height, alignment: .topLeading)
+        .onChange(of: laidOut.size) { _, size in
+            inkSize = CGSize(width: max(inkSize.width, size.width), height: max(inkSize.height, size.height))
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(laidOut.spokenSummary)
         .accessibilityAddTraits(.isImage)

@@ -51,14 +51,13 @@ struct Shots {
 
     /// Moments of an arrival side by side, to check that no frame in between looks broken.
     func motion() throws {
-        let moments = [0.15, 0.35, 0.6, 0.85]
         let laidOut = layout(.webRequest)
-        try save(VStack(spacing: 12) {
-            ForEach([0, 2], id: \.self) { row in
-                HStack(spacing: 12) {
-                    ForEach(moments[row ..< row + 2], id: \.self) { BoardView(laidOut: laidOut, progress: $0) }
-                }
-            }
+        let frames = try [0.15, 0.35, 0.6, 0.85].map { moment in
+            Image(decorative: try image(of: BoardView(laidOut: laidOut, progress: moment), "motion"), scale: 2)
+        }
+        try save(Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+            GridRow { frames[0]; frames[1] }
+            GridRow { frames[2]; frames[3] }
         }.padding(12).background(Color.gray), as: "motion")
     }
 }

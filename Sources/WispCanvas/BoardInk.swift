@@ -102,7 +102,7 @@ struct BoardInk {
         let reach = 7 * board.scale
         let path = NodeShape.rounded(radius: 18 * board.scale).path(in: node.frame.insetBy(dx: -reach, dy: -reach))
         let shape = node.shape == .diamond ? NodeShape.diamond.path(in: node.frame.insetBy(dx: -reach * 1.7, dy: -reach * 1.1)) : path
-        return InkElement(key: .focusWash(node.id), frame: node.frame, settles: true, parts: [.fill(shape, theme.accent.opacity(0.3))])
+        return InkElement(key: .focusWash(node.id), frame: node.frame, host: .node(node.id), parts: [.fill(shape, theme.accent.opacity(0.3))])
     }
 
     private func focusRing(_ node: Node) -> InkElement {
@@ -110,7 +110,7 @@ struct BoardInk {
             node.shape.path(in: node.frame).corners, pen: pen(3.2, wobble: 0.7, entry: 0.6, exit: 0.3, taper: 14), overshoot: 16, drift: 1.6,
             seed: inkSeed(node.id)
         )
-        return InkElement(key: .focusRing(node.id), frame: node.frame, parts: [.pen(outline, theme.accent)])
+        return InkElement(key: .focusRing(node.id), frame: node.frame, host: .node(node.id), parts: [.pen(outline, theme.accent)])
     }
 
     // MARK: Lines
