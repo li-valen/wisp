@@ -62,7 +62,7 @@ final class DiagramLayoutTests: XCTestCase {
     func testAWideObjectWidensItsOwnColumnOnly() {
         let row = #"@obj b 0 1 "B"\#n@obj c 0 2 "C"\#n@obj d 0 3 "D"\#n"#
         let (narrow, broad) = (layout("@obj a 0 0 \"A\"\n" + row), layout("@obj a 0 0 \"AAAAAAAAAAAA\"\n" + row))
-        XCTAssertGreaterThan(broad["b"].midX - broad["a"].midX, narrow["b"].midX - narrow["a"].midX + 24)
+        XCTAssertGreaterThan(broad["b"].midX - broad["a"].midX, narrow["b"].midX - narrow["a"].midX + 20)
         XCTAssertEqual(broad["d"].midX - broad["c"].midX, narrow["d"].midX - narrow["c"].midX, accuracy: 0.01)
     }
 

@@ -69,7 +69,7 @@ private extension LabelText {
         _ text: String, _ type: InkType, width: CGFloat, in room: CGSize, isCentered: Bool
     ) -> (block: MathTextBlock, scale: CGFloat) {
         func block(_ text: String, _ scale: CGFloat) -> MathTextBlock {
-            MathText.block(paragraphs(of: text, type), width: width / scale, isBalanced: isCentered)
+            MathText.block(paragraphs(of: text, type), width: width / scale, isBalanced: isCentered, mayStretch: !room.height.isFinite)
         }
         func fits(_ block: MathTextBlock, _ scale: CGFloat) -> Bool {
             block.size.width * scale <= room.width + 1 && block.size.height * scale <= room.height + 1

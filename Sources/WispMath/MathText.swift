@@ -37,20 +37,20 @@ public enum MathText {
         }.joined()
     }
 
-    /// Broken into lines. They are no wider than `width`, unless a formula needs more.
+    /// Broken into lines no wider than `width`. With `mayStretch` they get wider for a formula that needs more room.
     ///
     /// `isBalanced` finds the narrowest block with as many lines, which avoids a lone last word. A block that was measured
     /// that way breaks at the same places when it is made again at its own width.
-    public static func block(_ text: String, _ face: MathTypeface, width: CGFloat, isBalanced: Bool = false) -> MathTextBlock {
-        block([Paragraph(text, face)], width: width, isBalanced: isBalanced)
+    public static func block(_ text: String, _ face: MathTypeface, width: CGFloat, isBalanced: Bool = false, mayStretch: Bool = false) -> MathTextBlock {
+        block([Paragraph(text, face)], width: width, isBalanced: isBalanced, mayStretch: mayStretch)
     }
 
-    public static func block(_ paragraphs: [Paragraph], width: CGFloat, isBalanced: Bool = false) -> MathTextBlock {
+    public static func block(_ paragraphs: [Paragraph], width: CGFloat, isBalanced: Bool = false, mayStretch: Bool = false) -> MathTextBlock {
         let width = min(max(width, 1), 100_000)
-        let key = MathTextCache.Key(paragraphs: paragraphs, width: (width * 2).rounded(.up) / 2, isBalanced: isBalanced)
+        let key = MathTextCache.Key(paragraphs: paragraphs, width: (width * 2).rounded(.up) / 2, isBalanced: isBalanced, mayStretch: mayStretch)
         if let known = MathTextCache.shared[key] { return known }
         let parts = paragraphs.map { MathTextParts(runs(in: $0.text), $0.face) }
-        let widest = parts.map(\.widestFormula).max() ?? 0
+        let widest = mayStretch ? parts.map(\.widestFormula).max() ?? 0 : 0
         let room = max(key.width, min(widest, key.width * widestStretch))
         let block = MathTextBlock(parts.flatMap { MathTextSetter($0, width: room).lines(isBalanced: isBalanced) })
         MathTextCache.shared[key] = block
@@ -132,6 +132,7 @@ private final class MathTextCache: @unchecked Sendable {
         let paragraphs: [MathText.Paragraph]
         let width: CGFloat
         let isBalanced: Bool
+        let mayStretch: Bool
     }
 
     static let shared = MathTextCache()

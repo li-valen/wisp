@@ -29,7 +29,11 @@ final class MathRendererTests: XCTestCase {
             var glyphs = [CGGlyph](repeating: 0, count: units.count)
             return !CTFontGetGlyphsForCharacters(font, &units, &glyphs, units.count)
         }
-        XCTAssertEqual(missing, [])
+        // Core Text takes these few from a system font, which they get ink from too.
+        XCTAssertEqual(Set(missing).subtracting(["ϝ", "⤖", "⥰", "″", "≟"]), [])
+        for latex in [#"\digamma"#, #"a \questeq b"#] where !MathRenderer.drawing(latex, size: 40, color: ink).isPlain {
+            XCTAssertNotNil(Pixels.ink(of: MathRenderer.drawing(latex, size: 40, color: ink)), latex)
+        }
     }
 
     /// SwiftMath asks the font for these by glyph names it does not have, and then draws a box with a question mark.

@@ -170,7 +170,7 @@ extension MathPage {
 
     /// Rows from the top down.
     func placed(_ arrangement: Arrangement) -> [LaidOutMathBoard.Row] {
-        let notes = arrangement.rows.compactMap { $0.note.map { (arrangement.notesLeft ?? 0) + $0.frame.width } }
+        let notes = arrangement.rows.compactMap { row in row.note.map { (arrangement.notesLeft ?? noteInset(of: row)) + $0.frame.width } }
         let width = min(area.width, max(arrangement.rows.map(\.right).max() ?? 0, notes.max() ?? 0))
         let tops = arrangement.rows.reduce(into: [area.minY]) { $0.append($0[$0.count - 1] + $1.height) }
         return zip(arrangement.rows, tops).enumerated().map { index, item in
@@ -179,15 +179,18 @@ extension MathPage {
         }
     }
 
+    /// The left side of a reason under its line: that of the line, as far to the right as it fits.
+    private func noteInset(of box: RowBox) -> CGFloat {
+        max(0, min(box.formulas.map(\.frame.minX).min() ?? 0, area.width - (box.note?.frame.width ?? 0)))
+    }
+
     private func placed(_ box: RowBox, id: String, in frame: CGRect, notesLeft: CGFloat?) -> LaidOutMathBoard.Row {
         let note = box.note?.frame.size ?? .zero
         let gap = isNarrow && box.note != nil ? min(6, frame.height * 0.08) : 0
         let content = box.contentHeight + (isNarrow ? note.height + gap : 0)
         let top = CGPoint(x: frame.minX, y: frame.midY - content / 2)
-        // Under its own formula, as far to the right as it fits.
-        let under = max(0, min(box.formulas.map(\.frame.minX).min() ?? 0, area.width - note.width))
         let corner = notesLeft.map { CGPoint(x: frame.minX + $0, y: frame.midY - note.height / 2) }
-            ?? CGPoint(x: frame.minX + under, y: top.y + box.contentHeight + gap)
+            ?? CGPoint(x: frame.minX + noteInset(of: box), y: top.y + box.contentHeight + gap)
         return LaidOutMathBoard.Row(
             id: id, frame: frame, formulas: box.formulas.map { $0.moved(by: top) }, relation: box.relation.map { $0 + frame.minX },
             words: box.words?.moved(by: top), note: box.note?.moved(by: corner)

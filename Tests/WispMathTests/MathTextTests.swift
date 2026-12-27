@@ -72,7 +72,7 @@ final class MathTextTests: XCTestCase {
     }
 
     func testMathTooWideForItsBoxShrinks() {
-        let block = MathText.block(#"$a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7 + a_8$"#, face, width: 120)
+        let block = MathText.block(#"$a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7 + a_8$"#, face, width: 120, mayStretch: true)
         XCTAssertLessThanOrEqual(block.size.width, 217, "a little wider than asked first, then smaller")
         XCTAssertGreaterThan(block.size.width, 120)
         XCTAssertEqual(block.lineCount, 1)
