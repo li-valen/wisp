@@ -67,7 +67,8 @@ struct EmberDrawing: Sendable {
     /// - Parameter rimWidth: How far the light edge reaches past the ink, for an ember that lies on no paper.
     init(size: CGSize, weight: CGFloat, rimWidth: CGFloat = 0) {
         let frame = CGRect(origin: .zero, size: size)
-        let pen = Pen(weight: weight, wobble: 0.3, entry: 0.5, exit: 0.3, taper: 5, overshoot: 4.5, drift: 0, detail: 5)
+        // The end lies on the start and lifts off once that has its full weight, so the overlap leaves no notch.
+        let pen = Pen(weight: weight, wobble: 0.3, entry: 0.5, exit: 0.3, taper: 5, overshoot: 10, drift: 0, detail: 5)
         let line = PenStroke(around: EmberShape().path(in: frame).cgPath, pen: pen, seed: "ember")
         self.size = size
         body = EmberShape().path(in: frame)

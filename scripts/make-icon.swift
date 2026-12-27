@@ -105,12 +105,13 @@ enum Ember {
 struct PenRound {
     let weight: CGFloat
     var wobble: CGFloat = 1.1
-    /// How far the pen runs on past its start. It stays on its own line and ends in a point, so the lift leaves no notch.
-    var overshoot: CGFloat = 40
     /// Thickness where the pen comes down, as a part of the weight.
     var entry: CGFloat = 0.4
     /// How long it takes to come down, and to lift off again.
     var taper: CGFloat = 23
+    /// How far the pen runs on past its start. It stays on its own line, and it lifts off only where the start has reached
+    /// its full weight, so the overlap shows neither a notch nor a dent.
+    var overshoot: CGFloat { taper * 2 }
     /// Where the slow waves of the line start.
     var phase: CGFloat = 1.3
 
