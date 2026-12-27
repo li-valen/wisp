@@ -17,11 +17,11 @@ final class Drawings: ObservableObject {
     @Published private(set) var boards: [OpenBoard] = [] {
         didSet {
             let gone = oldValue.map(\.id).filter { id in !boards.contains { $0.id == id } }
-            if !gone.isEmpty { closed = closed.filter { !gone.contains($0) } + gone }
+            if !gone.isEmpty { closedIDs = closedIDs.filter { !gone.contains($0) } + gone }
         }
     }
     /// The boards that left the screen, whoever closed them, the last one at the end. Some may be open again.
-    private(set) var closed: [OpenBoard.ID] = []
+    private(set) var closedIDs: [OpenBoard.ID] = []
 
     /// Sends the companion to a spot that the answer talks about.
     var onPoint: ((PointTarget) -> Void)?

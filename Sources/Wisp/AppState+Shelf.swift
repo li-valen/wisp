@@ -55,7 +55,7 @@ extension AppState {
         case let .bringBack(name): return (ShelfSearch.best(for: name, in: shelf.entries), name)
         case let .open(name): return (ShelfSearch.titled(name, in: shelf.entries), name)
         case let .bringBackLast(kind):
-            let last = ShelfSearch.last(kind: kind, in: shelf.entries, open: drawings.boards.map(\.id), closed: drawings.closed)
+            let last = ShelfSearch.last(kind: kind, in: shelf.entries, open: drawings.boards.map(\.id), closed: drawings.closedIDs)
             return ([last].compactMap { $0 }, "")
         }
     }

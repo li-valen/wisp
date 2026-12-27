@@ -62,9 +62,12 @@ final class ShelfRequestTests: ShelfTestCase {
 
     /// The words for kinds are in WispCore, which does not know the boards.
     func testEveryKindThatCanBeAskedForExists() {
-        let words = BoardKind.allCases.map { $0 == .compare ? "comparison" : $0.rawValue } + [MathBoardKind.math.rawValue]
-        let kinds = BoardKind.allCases.map(\.rawValue) + [MathBoardKind.math.rawValue]
-        XCTAssertEqual(words.map { ShelfPhrase("Bring back the \($0)") }, kinds.map { .bringBackLast(kind: $0) })
+        // "Diagram" is said about any board.
+        let kinds = BoardKind.allCases.map(\.rawValue) + MathBoardKind.allCases.filter { $0 != .diagram }.map(\.rawValue)
+        for kind in kinds {
+            let word = kind == BoardKind.compare.rawValue ? "comparison" : kind
+            XCTAssertEqual(ShelfPhrase("Bring back the \(word)"), .bringBackLast(kind: kind), kind)
+        }
     }
 
     func testABoardThatClaudeClearedOrThatMadeRoomWasClosedToo() {
@@ -72,16 +75,16 @@ final class ShelfRequestTests: ShelfTestCase {
         func answer(_ text: String) { _ = drawings.begin(question: "Next", on: TwoDisplays.pictures(), isDrawing: true); _ = drawings.words(in: text) + drawings.finish() }
         for title in ["A", "B", "C"] { answer(flow(title)) }
         let ids = drawings.boards.map(\.id)
-        XCTAssertEqual(drawings.closed, [])
+        XCTAssertEqual(drawings.closedIDs, [])
         answer(flow("D"))
-        XCTAssertEqual(drawings.closed, [ids[0]], "A laptop has room for three")
+        XCTAssertEqual(drawings.closedIDs, [ids[0]], "A laptop has room for three")
         drawings.close(ids[2])
         let last = drawings.boards.last?.id
         answer("@clear\nDone.")
-        XCTAssertEqual(drawings.closed, [ids[0], ids[2], ids[1], last])
+        XCTAssertEqual(drawings.closedIDs, [ids[0], ids[2], ids[1], last])
         drawings.open(ShelfFixture.entry(flow("A")).board, id: ids[0], isPinned: false)
         drawings.close(ids[0])
-        XCTAssertEqual(drawings.closed, [ids[2], ids[1], last, ids[0]])
+        XCTAssertEqual(drawings.closedIDs, [ids[2], ids[1], last, ids[0]])
     }
 
     func testTheLastBoardIsTheOneThatWasClosedLast() async throws {
