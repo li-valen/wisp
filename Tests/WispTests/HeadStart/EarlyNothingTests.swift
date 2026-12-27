@@ -144,6 +144,37 @@ final class EarlyNothingTests: EarlyTestCase {
         await app.shutdown()
     }
 
+    /// By the time the pictures are taken, Notes lies on top of the page.
+    func testWhatTheAppCoversGoesAlongIfTheQuestionCanBeAboutIt() async throws {
+        for (words, isMeant) in [("open Notes and write down what this page says", true), ("open Notes and write a list", false)] {
+            forgetQuestions()
+            mac.opened = []
+            withApps()
+            let app = try app(words)
+            try await hold(app) { XCTAssertEqual(StubAPI.questions.count, 1, words) }
+            XCTAssertEqual(mac.opened, ["Notes"])
+            XCTAssertEqual(StubAPI.questions.count, 1, "the early one counts")
+            XCTAssertEqual(try sent(0).pictures.count, isMeant ? 2 : 1, words)
+            XCTAssertNil(app.early.covered, "No picture outlives its question")
+            XCTAssertEqual(try sent(0).texts.contains { $0.hasPrefix("What was on this screen before Notes came to the front") }, isMeant, words)
+            await app.shutdown()
+        }
+        // It was in front already, so it covers nothing.
+        forgetQuestions()
+        withApps()
+        mac.front = "Notes"
+        let app = try app("open Notes and write down what this page says")
+        try await hold(app)
+        XCTAssertEqual(try sent(0).pictures.count, 1)
+        await app.shutdown()
+    }
+
+    func testARequestInAnotherLanguageAlwaysCanBeAboutIt() {
+        XCTAssertTrue(CoveredScreen.isMeant(in: "öffne Notizen und schreib das auf", language: "de"))
+        XCTAssertTrue(CoveredScreen.isMeant(in: "Open Notes and write what I\u{2019}m reading", language: "en"))
+        XCTAssertFalse(CoveredScreen.isMeant(in: "Open Notes and write a shopping list with milk and eggs", language: "en"))
+    }
+
     /// The keys are down while the person talks, and some apps start in another way when Option is down.
     func testAnAppThatIsNotRunningWaitsForTheRelease() async throws {
         withApps(running: false)

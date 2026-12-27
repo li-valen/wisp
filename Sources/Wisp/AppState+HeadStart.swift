@@ -13,7 +13,7 @@ extension AppState {
 
     /// Call it when everything else about a new hold is on its way.
     func beginHeadStart(found displays: Task<[Shot], Error>?) {
-        early.displays = displays
+        early.begin(found: displays)
         headStart.isOn = isHeadStartOn
         if !headStart.isOn { connector.endEarly() }
         // Without it nobody has to work out where the voice ends.
@@ -24,6 +24,12 @@ extension AppState {
     /// The hold is long enough for a question. Before that, not even a process is started for it.
     func readyHeadStart() {
         if headStart.mayGuess { connector.warmEarly(model: model, system: system) }
+    }
+
+    /// The hold was no question.
+    func dropHeadStart() {
+        headStart.drop()
+        early.end()
     }
 
     /// What may be done for the words so far. A sentence that Wisp answers by itself never goes out early, and as long as this can still
@@ -53,7 +59,14 @@ extension AppState {
         let turn = Hands.firstTurn(
             prompt(for: question, board: subject.note, marked: marked, check: check, on: screens), on: screens, list: mayAct ? now.list : nil
         )
-        return screenQuestion(for: turn, Answering(closeUps: marked.closeUps, model: model, system: system))
+        let extras = marked.closeUps + pictures(of: now.covered, for: question)
+        return screenQuestion(for: turn, Answering(closeUps: extras, model: model, system: system))
+    }
+
+    /// Only if the question can be about what was there.
+    func pictures(of covered: CoveredScreen?, for question: String) -> [ScreenImage] {
+        guard let covered, CoveredScreen.isMeant(in: question, language: headStart.settings.language) else { return [] }
+        return [covered.picture]
     }
 
     // MARK: - After the release
@@ -67,11 +80,11 @@ extension AppState {
 
     /// The look that the question is about. It is taken now, not when the words are ready: by then the person may be somewhere else.
     func lookAtRelease(marked traced: Traced, pointingAt pointedAt: OpenBoard?, found displays: Task<[Shot], Error>?) -> Task<EarlyWork.Look, Error> {
-        let list = hands.lookAhead()
+        let (list, covered) = (hands.lookAhead(), early.covered)
         let look = Task {
             async let screens = captureScreens(found: displays)
             async let marked = lookCloser(at: traced, found: displays)
-            return EarlyWork.Look(screens: try await screens, list: list, marked: await marked, pointedAt: pointedAt)
+            return EarlyWork.Look(screens: try await screens, list: list, marked: await marked, pointedAt: pointedAt, covered: covered)
         }
         // With a circle it is another question than any that went out early.
         if traced.items.isEmpty { headStart.released { try await look.valueForCaller } } else { headStart.drop() }
@@ -81,12 +94,16 @@ extension AppState {
     /// Finds out whether the question was asked early, now that all of it is known. If the words, the pictures or anything that goes with
     /// them is different by now, the early answer is gone, and nobody has seen any of it.
     func opening(for question: String, about look: Task<EarlyWork.Look, Error>) async throws -> Opening {
+        defer { early.end() }
         switch try await headStart.answer(to: question) {
         case let .early(answer)?:
             let now = try await look.valueForCaller
             // The pictures and the list are those that Claude saw. The rest is the same by now.
-            let seen = EarlyWork.Look(screens: answer.look.screens, list: answer.look.list, marked: now.marked, pointedAt: now.pointedAt)
-            return Opening(question: answer.words, look: seen, early: EarlyReply(answer, connector: connector))
+            let (seen, rest) = (answer.look, now)
+            let look = EarlyWork.Look(
+                screens: seen.screens, list: seen.list, marked: rest.marked, pointedAt: rest.pointedAt, covered: rest.covered
+            )
+            return Opening(question: answer.words, look: look, early: EarlyReply(answer, connector: connector))
         case let .fresh(look)?: return Opening(question: question, look: look)
         case nil: return Opening(question: question, look: try await look.valueForCaller)
         }
@@ -96,7 +113,9 @@ extension AppState {
     func respond(to opening: Opening) async throws {
         defer { opening.early?.leave() }  // does nothing once it was read
         let look = opening.look
-        try await respond(to: opening.question, on: look.screens, marked: look.marked, pointingAt: look.pointedAt, early: opening.early)
+        try await respond(
+            to: opening.question, on: look.screens, marked: look.marked, pointingAt: look.pointedAt, covered: look.covered, early: opening.early
+        )
     }
 
     /// What Claude has written already if this is just what it was asked, or else the question.

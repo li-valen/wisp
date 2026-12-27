@@ -16,6 +16,8 @@ extension EarlyWork {
         var marked = Traced.nothing
         /// The open board that was circled last, or that the pointer is on.
         var pointedAt: OpenBoard?
+        /// What was there before an app came forward for this question.
+        var covered: CoveredScreen?
     }
 
 
@@ -26,7 +28,7 @@ extension EarlyWork {
         let list = state.hands.peek()
         let screens = try await camera.capture(found: displays).map(\.withOneSharpPicture)
         list.screens = Hands.frames(of: screens)
-        return Look(screens: screens, list: list, pointedAt: state.drawings.boardAtPointer)
+        return Look(screens: screens, list: list, pointedAt: state.drawings.boardAtPointer, covered: covered)
     }
 
     /// Whether nothing has changed by itself, such as a page that finished loading. Anything smaller than about a word is missed here,

@@ -23,13 +23,20 @@ final class EarlyWork: HeadStartWork {
     let camera: Camera
     let connector: Connector
     /// Where the displays are, looked up when the keys went down.
-    var displays: Task<[Shot], Error>?
+    private(set) var displays: Task<[Shot], Error>?
+    /// What an app that came forward early may have covered. Only kept until the question goes out.
+    private(set) var covered: CoveredScreen?
+    /// From the press until the final words are there. After that nothing more is taken for this question.
+    private var isOpen = false
 
     init(mac: EarlyMac?, camera: Camera, connector: Connector) {
         self.mac = mac
         self.camera = camera
         self.connector = connector
     }
+
+    func begin(found displays: Task<[Shot], Error>?) { (self.displays, covered, isOpen) = (displays, nil, true) }
+    func end() { (displays, covered, isOpen) = (nil, nil, false) }
 
     /// With both connections, once the person has chosen one: an early question must not settle that. Before the first picture ever macOS
     /// asks something, and that does not belong into the middle of a sentence.
@@ -64,7 +71,17 @@ final class EarlyWork: HeadStartWork {
         if let state { connector.warm(model: state.model, system: state.system) }
     }
 
-    func bringForward(_ app: AppName) async throws { try await mac?.bringForward(app) }
+    /// The person may go on with something that is on the screen now, and that the app is about to cover.
+    func bringForward(_ app: AppName) async throws {
+        guard let mac else { return }
+        let front = mac.mark().front
+        // Without a picture the app still comes. What went wrong comes up again with the pictures of the question, which reports it.
+        let before = isOpen ? try? await camera.capture(found: displays) : nil
+        try Task.checkCancellation()
+        try await mac.bringForward(app)
+        guard isOpen, mac.mark().front != front, let screen = before?.first else { return }
+        covered = CoveredScreen(screen, behind: app.name)
+    }
 
     // MARK: - Asking
 

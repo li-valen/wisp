@@ -2,7 +2,7 @@ import WispCore
 
 /// The answer that is arriving. One that does things on the Mac has several replies, because Claude looks at the screen again in between.
 struct Answering {
-    /// Sharp pictures of what was circled. They only go with the question itself.
+    /// Sharp pictures of what was circled, and what an app has covered that came forward early. They only go with the question itself.
     let closeUps: [ScreenImage]
     /// The same for every reply, whatever is switched in the panel meanwhile, or the `claude` process would be replaced in the middle.
     let model: ClaudeModel

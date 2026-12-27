@@ -19,10 +19,11 @@ extension AppState {
     /// - Parameters:
     ///   - pointedAt: The open board that the pointer was on.
     ///   - isForMore: It asks for more of the last answer, which is something to say and never something to do.
+    ///   - covered: What was on the screen before an app came forward for this question.
     ///   - early: What Claude has written already, if it was asked before the keys went up.
     func respond(
         to question: String, on screens: [CapturedScreen], marked: Traced = .nothing, pointingAt pointedAt: OpenBoard? = nil,
-        isForMore: Bool = false, early: EarlyReply? = nil
+        isForMore: Bool = false, covered: CoveredScreen? = nil, early: EarlyReply? = nil
     ) async throws {
         // From here on only these screens count: one of them is sharper when a proof is checked, and marks are measured in its pixels.
         let (check, screens) = try await proofs.prepare(
@@ -39,7 +40,8 @@ extension AppState {
             isGrowing: isHinting, isReading: latex.map { !$0.mayBeNew } ?? false
         )
         tutor.begin(isOn: isHinting, for: question)
-        (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: marked.closeUps, model: model, system: system, early: early))
+        let extras = marked.closeUps + pictures(of: covered, for: question)
+        (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: system, early: early))
         // Talks, draws and acts while the answer arrives, see AppState+Hands.swift.
         let end = try await hands.run(
             prompt(for: question, board: board, marked: marked, check: check, on: screens), on: screens,

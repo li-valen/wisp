@@ -310,7 +310,7 @@ final class AppState: ObservableObject {
     func abandonListening() {
         guard let press else { return }
         endPress()
-        headStart.drop()
+        dropHeadStart()
         dictation.cancel()
         speaker.resume()
         if phase == .listening { phase = press.before }
@@ -355,7 +355,7 @@ final class AppState: ObservableObject {
 
     private func stopEverything() {
         endPress()
-        headStart.drop()
+        dropHeadStart()
         dictation.cancel()
         stopReply()
     }
