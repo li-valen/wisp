@@ -95,14 +95,14 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
 - **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that does
-  not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I fix it" or
-  what you changed, such as "I added the base case". Any other question ends the check, and so do 15 minutes without a word. The mark
+  not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I fix it",
+  "show me the gap again" or what you changed, such as "I added the base case". Any other question ends the check, and so do 15 minutes without a word. The mark
   stays while you think, for up to five minutes. It goes with your next question, or once you scroll there or switch to another app,
   because it would then sit on the wrong line. Esc removes it, too, until 20 seconds after Wisp stops talking. After that, Esc goes to
   the app in front again.
 - **Hints first:** turn it on in the panel, or say "tutor mode on". For an exercise, a proof or a bug, Wisp then gives you one nudge. Say
   "another hint" for the next one or "show me" for the rest, or press the buttons in the panel. The small gray embers show how many are
-  left. Say "just give me the answers" to turn it off and hear the rest. A check of a proof and a question for LaTeX are answered as usual.
+  left. The last one is the solution, which only "show me" tells. Say "just give me the answers" to turn it off and hear the rest. A check of a proof and a question for LaTeX are answered as usual.
 - **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
   and Claude clears them when the subject changes. When there are three or more and no screen has a free place for another, the
   oldest one goes. Close a board yourself with its button or Esc. Pin it to keep it whatever you ask; then Esc closes it only
@@ -113,20 +113,21 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
   Hold Option while you click Save to get a PDF. You can pick another folder under More in the panel.
 - **Boards from before:** Wisp keeps every board it drew. Click Boards in the panel, or say "show my boards", to see them all and
   search the words on them. "Bring back the rank nullity board" opens one at once, without asking Claude, and "bring back the
-  board" the one that was closed last. If it is open already, the ember flies to it. A board that is open again can be changed by
+  board" or "reopen it" the one that was closed last. If it is open already, the ember flies to it. A board that is open again can be changed by
   asking, like any other.
 - **LaTeX:** say "copy that as LaTeX", or click TeX above a board of math, to get it on your clipboard. Say "without the reasons"
   to leave those out. With several boards open, name one ("copy the diagram as LaTeX") or put the pointer on it. For a formula on
-  the screen, put the pointer on it or circle it, and ask "give me the LaTeX for this". Wisp shows what it read on a board, so you can spot a
+  the screen, put the pointer on it or circle it, and ask "give me the LaTeX for this". Wisp shows what it read on a board of its own, so you can spot a
   wrong sign, and copies it. Lines need `amsmath` and `amssymb`, a diagram also needs `tikz-cd`. Wisp says so when a line cannot be
   read, got lost, or needs another package. For a solution in LaTeX, ask for the solution first, then copy it.
-- **Matrices:** ask what a 2 by 2 matrix does, and the plane moves with it. Click the paper or say "play it again" to see it once
-  more.
+- **Matrices:** ask what a 2 by 2 matrix does, and the plane moves with it. Click the play button above it or the paper, or say "play it again", to see it once
+  more. With several planes, put the pointer on the one you mean.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel.
 - **Type instead:** use the question field in the panel. This needs only Screen Recording and
-  a connection.
+  a connection. If the question fails, it is in the field again. The panel also shows what Wisp says by itself, such as what came of a
+  copy, for when the sound is off.
 - **Follow up:** Wisp remembers your last 10 questions and answers until you quit it or click Forget conversation. When you
   interrupt an answer, it remembers the part it had started to say.
 
@@ -135,7 +136,8 @@ question, with a voice for that language if one is installed.
 
 **Voice.** English answers are spoken by a natural voice that runs on this Mac. It needs Apple silicon and macOS 15 or later (but
 not macOS 26.4 or 26.5, which can crash with it). Wisp fetches it once, 361 MB, the first time it opens, and shows how far it is
-in the panel. Until then, for other languages and whenever it fails, you hear the macOS voice. Choose the voice and its speed under
+in the panel. Until then, for other languages and whenever it fails, you hear the macOS voice. When the Mac is too busy for the natural one three
+times in a row, the macOS voice takes over for ten minutes. Choose the voice and its speed under
 More in the panel. With "macOS voice", nothing is fetched. No voice can be copied or added.
 
 **VoiceOver** uses Control+Option for its own commands, so a shortcut with both of these keys is off while VoiceOver is on. Choose
@@ -155,7 +157,7 @@ hears no question, it drops them and sends nothing.
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
 | What you circle while you ask | To Anthropic with that question: where it is, and one sharp picture of each place with a little around it. On a board, the names of what you circled and the text of that board. With the Claude plan, Claude Code keeps the sharp pictures and the places and sends them again for as long as it does the pictures of your screens. Wisp itself follows the pointer only while you hold the keys, and forgets its way with the answer. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. While boards are open, the text of one of them and the titles of the others go along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
-| The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are. The panel says beforehand how many boards that is, and has an Undo until you close it. Turn off "Keep my boards" in the panel, and no new ones are kept. |
+| The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, which is the last 10 answers, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are, and pinned ones stay open. The panel says beforehand how many boards that is, and has an Undo until you close it. A board that you delete on the shelf is gone from the disk at once, and stays in memory for Undo until your next question. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Text you selected in the app in front | Only when you ask for a check and call it a proof, as in "check my proof", and with what you say to go on with that check, such as "next gap" or "I fixed it": to Anthropic with that question, up to 6,000 characters, including what is scrolled out of view. Not with "check my work" or "check this solution". Never from a password field, and Wisp never reads the clipboard. With the Claude plan, Claude Code keeps it in memory as long as the pictures. |
 | Hints that you have not asked for yet | In memory on this Mac only, until you ask for them, ask something else or click Forget conversation. They are not on the shelf, in the panel or in anything you copy. "Another hint" sends nothing, unless the connection was lost before all hints were here: the pictures taken when the keys went up are dropped. With the Claude plan, Claude Code remembers the whole answer that it wrote. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
