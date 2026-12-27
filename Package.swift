@@ -19,9 +19,13 @@ let package = Package(
         .target(name: "HeadStartMac", dependencies: ["HeadStartCore"]),
         // A made-up Mac and Claude with a clock that a test moves by hand, for the tests and the simulation.
         .target(name: "HeadStartFakes", dependencies: ["HeadStartCore"]),
+        .target(name: "LiveWatchCore", dependencies: ["WispHandsCore"]),
+        .target(name: "LiveWatch", dependencies: ["LiveWatchCore"]),
+        // A made-up feed and a clock for the tests, not in the app.
+        .target(name: "LiveWatchFakes", dependencies: ["LiveWatchCore"], path: "Tests/LiveWatchFakes"),
         .executableTarget(name: "Wisp", dependencies: [
             .product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispCanvas", "WispMath", "WispHandsCore", "WispHands",
-            "HeadStartCore", "HeadStartMac",
+            "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatch",
         ]),
         .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas", "WispMath"]),
@@ -34,8 +38,10 @@ let package = Package(
         .testTarget(name: "WispHandsTests", dependencies: ["WispHands", "WispHandsCore"]),
         .testTarget(name: "HeadStartCoreTests", dependencies: ["HeadStartCore", "HeadStartFakes"]),
         .testTarget(name: "HeadStartMacTests", dependencies: ["HeadStartMac", "HeadStartCore", "HeadStartFakes"]),
+        .testTarget(name: "LiveWatchCoreTests", dependencies: ["LiveWatchCore", "LiveWatchFakes", "HeadStartCore"]),
+        .testTarget(name: "LiveWatchTests", dependencies: ["LiveWatch", "LiveWatchCore", "LiveWatchFakes"]),
         .testTarget(name: "WispTests", dependencies: [
-            "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac",
+            "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatchFakes",
         ], resources: [.copy("Fixtures")]),
     ]
 )
