@@ -66,7 +66,7 @@ struct Shots {
 
 extension BoardFixture {
     func laidOut() -> LaidOutBoard {
-        let laidOut = BoardLayout.layout(board, preferring: size, upTo: Self.laptopRoom)
+        let laidOut = BoardLayout.layout(board, preferring: size, upTo: room)
         return isDone ? laidOut.settled() : laidOut.growing()
     }
 }

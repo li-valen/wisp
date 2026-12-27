@@ -6,12 +6,15 @@ struct BoardFixture {
     let name: String
     let size: CGSize
     let board: Board
+    /// The most it may grow to.
+    let room: CGSize
     /// False for a board that is still growing, which stays pinned where it started.
     var isDone = true
 
-    init(_ name: String, _ size: CGSize, isDone: Bool = true, _ stream: String) {
+    init(_ name: String, _ size: CGSize, room: CGSize = laptopRoom, isDone: Bool = true, _ stream: String) {
         self.name = name
         self.size = size
+        self.room = room
         self.isDone = isDone
         board = Self.commands(stream).reduce(Board()) { $0.applying($1) }
     }
@@ -48,7 +51,7 @@ extension BoardFixture {
     """
 
     static let webRequest = BoardFixture("flow", CGSize(width: 900, height: 540), wholeRequest)
-    static let tall = BoardFixture("flow-tall", CGSize(width: 420, height: 740), wholeRequest)
+    static let tall = BoardFixture("flow-tall", CGSize(width: 460, height: 800), room: CGSize(width: 460, height: 800), wholeRequest)
 
     private static let wholeRequest = request + """
 
@@ -78,7 +81,7 @@ extension BoardFixture {
     @focus page
     """)
 
-    static let narrow = BoardFixture("narrow", CGSize(width: 440, height: 700), """
+    static let narrow = BoardFixture("narrow", CGSize(width: 440, height: 700), room: CGSize(width: 440, height: 700), """
     @board timeline "How the web grew"
     @node a "1989: Tim Berners-Lee writes a proposal" start
     @node b "1993: Mosaic shows pictures"

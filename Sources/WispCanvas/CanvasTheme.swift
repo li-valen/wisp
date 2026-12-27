@@ -102,11 +102,7 @@ public extension CanvasTheme {
 public extension CanvasTheme {
     /// The size of a text in the type it is drawn in. Hand this to `BoardLayout.layout`. Safe on any thread.
     static func measure(_ text: String, _ kind: NodeKind, _ width: CGFloat) -> CGSize {
-        let size = InkTextSizes.shared.size(of: text, in: .node(kind), width: width)
-        guard kind == .start else { return size }
-        // The layout measures column titles as start nodes, and they are set in the serif of a heading.
-        let heading = InkTextSizes.shared.size(of: text, in: .heading, width: width)
-        return CGSize(width: max(size.width, heading.width), height: max(size.height, heading.height))
+        InkTextSizes.shared.size(of: text, in: .node(kind), width: width)
     }
 
     /// The type steps, largest first. The smallest is a line label, and `BoardLayout.readableScale` keeps it at 13 points.

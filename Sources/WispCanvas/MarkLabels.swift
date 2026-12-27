@@ -22,7 +22,9 @@ struct MarkLabels {
     /// What it costs to be a point further away, in letters covered.
     private static let distanceCost: CGFloat = 2.6
     /// A label this near needs no line to its mark.
-    private static let shortestLeader: CGFloat = 16
+    private static let shortestLeader: CGFloat = 9
+    /// What it costs to sit off a corner, where a label belongs to nothing in particular.
+    private static let cornerCost: CGFloat = 70
 
     let bounds: CGRect
     var texture: ScreenTexture?
@@ -80,6 +82,7 @@ struct MarkLabels {
         for (rank, option) in options.enumerated() {
             let frame = option.pushed(into: room)
             var cost = max(0, frame.distance(to: shape.anchor) - Self.gap) * Self.distanceCost + CGFloat(min(rank, 24))
+            if texture != nil, frame.isOffCorner(of: shape.anchor) { cost += Self.cornerCost }
             guard cost < best.cost else { continue }
             for zone in zones { cost += frame.overlap(with: zone) * 4 }
             for tag in tags { cost += frame.overlap(with: tag) * 32 }
@@ -109,7 +112,7 @@ struct MarkLabels {
         return (0 ... count).reduce(0) { sum, step in
             let point = leader.from.moved(toward: leader.to, by: CGFloat(step) / CGFloat(count))
             let spot = CGRect(center: point, size: CGSize(width: 6, height: 6))
-            return sum + texture.edges(in: spot) + (tags.contains { $0.intersects(spot) } ? 60 : 0)
+            return sum + texture.edges(in: spot) * 3 + (tags.contains { $0.intersects(spot) } ? 60 : 0)
         }
     }
 }
@@ -133,6 +136,11 @@ extension CGRect {
     }
 
     func distance(to point: CGPoint) -> CGFloat { distance(to: CGRect(origin: point, size: .zero)) }
+
+    /// True when it is neither beside nor above or below the other one.
+    func isOffCorner(of other: CGRect) -> Bool {
+        (minX > other.maxX || maxX < other.minX) && (minY > other.maxY || maxY < other.minY)
+    }
 
     /// The point on or in the rectangle that is nearest to another, away from the corners.
     func nearestPoint(to point: CGPoint, inset: CGFloat) -> CGPoint {

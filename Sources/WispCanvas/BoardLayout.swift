@@ -7,8 +7,8 @@ import CoreGraphics
 public enum BoardLayout {
     /// The size of a text at scale 1, wrapped to at most the given width, without padding.
     ///
-    /// Nodes are measured with their own kind. Labels of lines, groups and charts are measured as `.note`, column titles
-    /// as `.start` and column items as `.step`, so draw them in those styles. Called once for each text, never kept.
+    /// Nodes are measured with their own kind, column items as `.step`, and labels of lines, groups and charts as `.note`.
+    /// Column titles and the values of bars are measured as `.note` and get `headingScale` times that. Never kept.
     public typealias Measure = (String, NodeKind, CGFloat) -> CGSize
 
     /// The board's title is not measured: it gets one line of this height, as wide as the board, before scaling.

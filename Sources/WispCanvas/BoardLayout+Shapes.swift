@@ -80,6 +80,8 @@ struct SizedNode {
 }
 
 extension BoardLayout {
+    /// How much larger a heading is than a note, with a little to spare for its weight.
+    static let headingScale: CGFloat = 1.27
     private static let smallestNode = CGSize(width: 64, height: 38)
     /// A runaway measurement must not produce a board that is all one node.
     private static let longestSide: CGFloat = 2000
@@ -88,6 +90,13 @@ extension BoardLayout {
         let size = measure(text, kind, width)
         func clean(_ side: CGFloat) -> CGFloat { side.isFinite ? min(max(side, 0), longestSide) : 0 }
         return SizedLabel(text: text, size: CGSize(width: clean(size.width), height: clean(size.height)))
+    }
+
+    /// Titles of columns and the values of bars are set larger than any node. They are measured as notes, in narrower lines,
+    /// and then enlarged.
+    static func heading(_ text: String, width: CGFloat, measure: Measure) -> SizedLabel {
+        let label = self.text(text, .note, width: width / headingScale, measure: measure)
+        return SizedLabel(text: text, size: CGSize(width: (label.size.width * headingScale).rounded(.up), height: label.size.height * headingScale))
     }
 
     /// Labels of lines, groups and charts are measured as notes. Nil for an empty text.

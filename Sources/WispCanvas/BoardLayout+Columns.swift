@@ -14,7 +14,7 @@ extension BoardLayout {
         let width = max(columnWidths.lowerBound, min(columnWidths.upperBound, fair))
         let cellWidth = width - columnPadding * 2
         let textWidth = cellWidth - cellPadding.width * 2
-        let titles = columns.map { $0.title.isEmpty ? nil : text($0.title, .start, width: textWidth, measure: measure) }
+        let titles = columns.map { $0.title.isEmpty ? nil : heading($0.title, width: textWidth, measure: measure) }
         let texts = columns.map { $0.items.map { text($0, .step, width: textWidth, measure: measure) } }
         let titleHeight = titles.compactMap { $0?.size.height }.max().map { $0 + rowGap + 4 } ?? 0
         let rowHeights = (0 ..< (texts.map(\.count).max() ?? 0)).map { row in

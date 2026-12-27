@@ -43,12 +43,12 @@ struct MarkGround {
     /// The middle of a pin and its tip. It comes from above where it can, and stays further off where there are words.
     func pin(at spot: CGPoint) -> (center: CGPoint, tip: CGPoint) {
         let ways = [CGVector(dx: 0, dy: -1), CGVector(dx: 0, dy: 1), CGVector(dx: 1, dy: 0), CGVector(dx: -1, dy: 0)]
-        let gaps = texture == nil ? [Self.pinGap] : Array(stride(from: Self.pinGap, through: 60, by: 3))
+        let gaps = texture == nil ? [Self.pinGap] : Array(stride(from: Self.pinGap, through: 80, by: 3))
         let options = ways.enumerated().flatMap { rank, way in
             gaps.map { gap -> (center: CGPoint, tip: CGPoint, cost: CGFloat) in
                 func at(_ distance: CGFloat) -> CGPoint { CGPoint(x: spot.x + way.dx * distance, y: spot.y + way.dy * distance) }
                 let (tip, center) = (at(gap), at(gap + MarkShape.pinReach))
-                let cost = CGFloat(rank == 0 ? 0 : 12) + (gap - Self.pinGap) * 2.4 + cost(center: center, tip: tip)
+                let cost = CGFloat(rank == 0 ? 0 : 12) + (gap - Self.pinGap) * 1.6 + cost(center: center, tip: tip) + skipped(from: spot, to: tip)
                 return (center, tip, cost)
             }
         }
@@ -56,11 +56,19 @@ struct MarkGround {
         return (best.center, best.tip)
     }
 
+    /// A pin that stands past another line of text seems to point at that one. Along its own line it may stand off.
+    private func skipped(from spot: CGPoint, to tip: CGPoint) -> CGFloat {
+        let ownLine: CGFloat = 9
+        guard let texture, abs(tip.y - spot.y) > ownLine else { return 0 }
+        let (near, far) = (spot.y + (tip.y > spot.y ? ownLine : -ownLine), tip.y)
+        return texture.edges(in: CGRect(x: spot.x - 16, y: min(near, far), width: 32, height: abs(far - near))) * 6
+    }
+
     private func cost(center: CGPoint, tip: CGPoint) -> CGFloat {
         let side = MarkShape.pinRadius * 2 + 5
         let disc = CGRect(center: center, size: CGSize(width: side, height: side))
-        let point = CGRect(center: center.moved(toward: tip, by: 0.75), size: CGSize(width: 9, height: 9))
-        let hidden = texture.map { $0.edges(in: disc) + $0.edges(in: point) } ?? 0
+        let point = CGRect(center: center.moved(toward: tip, by: 0.85), size: CGSize(width: 11, height: 11))
+        let hidden = texture.map { $0.edges(in: disc) + $0.edges(in: point) * 2 } ?? 0
         let outside = bounds.insetBy(dx: 1, dy: 1).contains(disc) ? 0 : CGFloat(10_000)
         return hidden + outside + taken.reduce(0) { $0 + disc.overlap(with: $1) * 2 }
     }
