@@ -27,7 +27,12 @@ struct BoardFixture {
 }
 
 extension BoardFixture {
-    static let all = [webRequest, tree, cycle, timeline, compare, bars, dots, dense, streaming, grouped]
+    static let all = [
+        webRequest, tall, narrow, tree, cycle, timeline, compare, bars, barsFocus, dots, dense, streaming, streamingOn, grouped,
+    ]
+    /// What a 13 inch MacBook can spare for a board: 1440 by 900 points without the menu bar, the Dock and some air.
+    static let laptop = CGSize(width: 1440, height: 900)
+    static let laptopRoom = CGSize(width: 1360, height: 740)
 
     private static let request = """
     @board flow "How a web request works"
@@ -42,7 +47,10 @@ extension BoardFixture {
     @edge cached page "yes"
     """
 
-    static let webRequest = BoardFixture("flow", CGSize(width: 900, height: 540), request + """
+    static let webRequest = BoardFixture("flow", CGSize(width: 900, height: 540), wholeRequest)
+    static let tall = BoardFixture("flow-tall", CGSize(width: 420, height: 740), wholeRequest)
+
+    private static let wholeRequest = request + """
 
     @node db "Read the database" data
     @edge cached db "no"
@@ -50,7 +58,7 @@ extension BoardFixture {
     @edge db build
     @edge build cached "save a copy"
     @focus cached
-    """)
+    """
 
     static let streaming = BoardFixture("streaming", CGSize(width: 900, height: 540), isDone: false, """
     @board flow "How a web request works"
@@ -61,6 +69,21 @@ extension BoardFixture {
     @edge dns server
     @node cached "Already cached?" decision
     @focus server
+    """)
+
+    /// A line later: the new node is joined up, and the board goes on in a second row.
+    static let streamingOn = BoardFixture("streaming-next", CGSize(width: 900, height: 540), isDone: false, request + """
+
+    @node db "Read the database" data
+    @focus page
+    """)
+
+    static let narrow = BoardFixture("narrow", CGSize(width: 440, height: 700), """
+    @board timeline "How the web grew"
+    @node a "1989: Tim Berners-Lee writes a proposal" start
+    @node b "1993: Mosaic shows pictures"
+    @node c "1998: Google starts in a garage"
+    @node d "2007: The iPhone puts it in a pocket" result
     """)
 
     static let tree = BoardFixture("tree", CGSize(width: 900, height: 560), """
@@ -136,6 +159,17 @@ extension BoardFixture {
     @bar "Denmark" 8.7
     @bar "Netherlands" 8.4
     @bar "Sweden" 8.2
+    """)
+
+    static let barsFocus = BoardFixture("bars-focus", CGSize(width: 860, height: 460), """
+    @board chart "Coffee per person, kg a year"
+    @bar "Finland" 12
+    @bar "Norway" 9.9
+    @bar "Iceland" 9
+    @bar "Denmark" 8.7
+    @bar "Netherlands" 8.4
+    @bar "Sweden" 8.2
+    @focus Denmark
     """)
 
     static let dots = BoardFixture("dots", CGSize(width: 860, height: 520), """
