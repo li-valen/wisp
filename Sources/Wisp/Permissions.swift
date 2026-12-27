@@ -1,5 +1,4 @@
 import AppKit
-import ApplicationServices
 import AVFoundation
 import Combine
 import os
@@ -16,14 +15,27 @@ final class Permissions: ObservableObject {
     @Published private(set) var microphone = false
     @Published private(set) var speech = false
     @Published private(set) var accessibility = false
+    /// From macOS 15 on, a second question comes with the first picture an app takes. Setup takes that picture, so the
+    /// question does not come up in the middle of the user's first one.
+    @Published private(set) var needsFirstPicture = false
+    /// Why the last request did not work, in words for the panel.
+    @Published private(set) var problem: String?
+
+    /// True for a while after a request, when the user is probably answering macOS or looking at System Settings.
+    private(set) var isWaitingForUser = false
 
     var allGranted: Bool { Kind.allCases.allSatisfy(isGranted) }
 
     private static let watchSeconds = 120
+    private static let screenAskedKey = "permissionAsked.screen"
+    private static let pictureTakenKey = "hasTakenPicture"
     private static let log = Logger(subsystem: "com.valen.wisp", category: "permissions")
 
     private let defaults: UserDefaults
     private var watcher: Task<Void, Never>?
+    /// The switch can read as on although the user turned the second question down.
+    private var isPictureDeclined = false
+    private var hasPromptedForAccessibility = false
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -41,15 +53,35 @@ final class Permissions: ObservableObject {
 
     /// Reads the current state. Safe to call often: nothing is published unless something changed.
     func refresh() {
-        update(\.screen, to: CGPreflightScreenCaptureAccess())
+        refreshScreen()
         update(\.microphone, to: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
         update(\.speech, to: SFSpeechRecognizer.authorizationStatus() == .authorized)
-        update(\.accessibility, to: AXIsProcessTrusted())
+        update(\.accessibility, to: AccessibilityAccess.isGranted)
+    }
+
+    private func refreshScreen() {
+        let isSwitchedOn = CGPreflightScreenCaptureAccess()
+        if !isSwitchedOn {
+            // Turning the switch off, or `tccutil reset`, also withdraws the answer to the second question.
+            isPictureDeclined = false
+            if defaults.bool(forKey: Self.pictureTakenKey) { defaults.removeObject(forKey: Self.pictureTakenKey) }
+        }
+        update(\.screen, to: isSwitchedOn && !isPictureDeclined)
+        guard #available(macOS 15, *) else { return }
+        update(\.needsFirstPicture, to: screen && !defaults.bool(forKey: Self.pictureTakenKey))
+    }
+
+    /// Notes whether macOS let Wisp take a picture. Only that shows how the second question was answered.
+    func pictureAttempted(isAllowed: Bool) {
+        isPictureDeclined = !isAllowed
+        if isAllowed { defaults.set(true, forKey: Self.pictureTakenKey) }
+        refreshScreen()
     }
 
     /// Shows the system prompt if macOS will still show one, otherwise opens the matching page in System Settings.
     func request(_ kind: Kind) {
         refresh()
+        problem = nil
         guard !isGranted(kind) else { return }
 
         switch kind {
@@ -65,9 +97,28 @@ final class Permissions: ObservableObject {
 
     /// macOS prompts for this once and never says whether it did, so a repeat request also opens System Settings.
     private func requestScreen() {
-        let isRepeat = markAsked(.screen)
+        guard !CGPreflightScreenCaptureAccess() else { return takeFirstPicture() }
+        let isRepeat = defaults.bool(forKey: Self.screenAskedKey)
+        defaults.set(true, forKey: Self.screenAskedKey)
         _ = CGRequestScreenCaptureAccess()
         if isRepeat { openSettings(for: .screen) }
+    }
+
+    /// Takes a tiny picture and throws it away, so that macOS asks its second question now.
+    func takeFirstPicture() {
+        problem = nil
+        Task {
+            do {
+                try await ScreenCapture.rehearse()
+                pictureAttempted(isAllowed: true)
+            } catch ScreenCaptureError.permissionNeeded {
+                pictureAttempted(isAllowed: false)
+                openSettings(for: .screen)
+            } catch {
+                Self.log.error("The first picture failed: \(error.localizedDescription, privacy: .public)")
+                problem = error.localizedDescription
+            }
+        }
     }
 
     private func requestMicrophone() {
@@ -88,11 +139,12 @@ final class Permissions: ObservableObject {
         }
     }
 
-    /// The first request shows the system alert, which has its own button to System Settings. Later ones go straight there.
+    /// The system alert puts Wisp on the list and has its own button to System Settings. After that, once per launch, go
+    /// straight there. This is not remembered for longer, because `tccutil reset` takes Wisp off the list again.
     private func requestAccessibility() {
-        guard !markAsked(.accessibility) else { return openSettings(for: .accessibility) }
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
+        guard !hasPromptedForAccessibility else { return openSettings(for: .accessibility) }
+        hasPromptedForAccessibility = true
+        AccessibilityAccess.prompt()
     }
 
     // MARK: - Helpers
@@ -101,28 +153,22 @@ final class Permissions: ObservableObject {
         if self[keyPath: path] != value { self[keyPath: path] = value }
     }
 
-    /// Remembers that a prompt was shown. Returns whether it had been shown before, in this run or an earlier one.
-    private func markAsked(_ kind: Kind) -> Bool {
-        let key = "permissionAsked.\(kind)"
-        let wasAsked = defaults.bool(forKey: key)
-        defaults.set(true, forKey: key)
-        return wasAsked
-    }
-
     /// macOS does not announce a switch flipped in System Settings, so look once a second for a short while.
     private func watch(_ kind: Kind) {
         watcher?.cancel()
+        isWaitingForUser = true
         watcher = Task { [weak self] in
             for _ in 0..<Self.watchSeconds {
-                try? await Task.sleep(for: .seconds(1))
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }  // a newer request took over
                 guard !Task.isCancelled, let self else { return }
                 self.refresh()
-                if self.isGranted(kind) { return }
+                if self.isGranted(kind) { break }
             }
+            self?.isWaitingForUser = false
         }
     }
 
-    private func openSettings(for kind: Kind) {
+    func openSettings(for kind: Kind) {
         let page: String
         switch kind {
         case .screen: page = "Privacy_ScreenCapture"
@@ -133,6 +179,7 @@ final class Permissions: ObservableObject {
         let address = "x-apple.systempreferences:com.apple.preference.security?\(page)"
         guard let url = URL(string: address), NSWorkspace.shared.open(url) else {
             Self.log.error("Could not open System Settings at \(page, privacy: .public)")
+            problem = "System Settings did not open. Open it yourself, under Privacy & Security."
             return
         }
     }

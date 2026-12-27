@@ -20,7 +20,7 @@ enum ScreenCaptureError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .permissionNeeded:
-            return "Wisp needs Screen Recording permission before it can look at your screen."
+            return "Wisp needs Screen Recording permission before it can look at your screen. Allow it in the Wisp panel."
         case .noDisplay:
             return "Wisp could not find a display to look at."
         case .encodingFailed:
@@ -34,6 +34,7 @@ enum ScreenCaptureError: LocalizedError, Equatable {
 @MainActor
 enum ScreenCapture {
     private static let maxEdge = 1600
+    private static let rehearsalEdge = 16
     nonisolated private static let jpegQuality = 0.8
 
     private struct Target {
@@ -45,11 +46,28 @@ enum ScreenCapture {
     /// Captures every display, the one under the pointer first. A picture's place in the result, counted from 1, is the
     /// screen number in its label, so one failed display fails the whole call instead of shifting the numbers.
     static func all() async throws -> [CapturedScreen] {
+        try await readingErrors(captureAll)
+    }
+
+    /// Takes one tiny picture and throws it away, only to have macOS ask what it asks before a first picture.
+    static func rehearse() async throws {
+        try await readingErrors {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            guard let display = content.displays.first else { throw ScreenCaptureError.noDisplay }
+            let configuration = SCStreamConfiguration()
+            configuration.width = rehearsalEdge
+            configuration.height = rehearsalEdge
+            let filter = SCContentFilter(display: display, excludingWindows: [])
+            _ = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+        }
+    }
+
+    private static func readingErrors<Result>(_ capture: () async throws -> Result) async throws -> Result {
         // Asking ScreenCaptureKit without permission would put up a system prompt in the middle of a question.
         guard CGPreflightScreenCaptureAccess() else { throw ScreenCaptureError.permissionNeeded }
 
         do {
-            return try await captureAll()
+            return try await capture()
         } catch let error as SCStreamError where error.code == .userDeclined {
             throw ScreenCaptureError.permissionNeeded
         } catch let error as SCStreamError {
