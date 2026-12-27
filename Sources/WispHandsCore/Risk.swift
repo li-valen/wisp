@@ -1,4 +1,4 @@
-/// The four things Wisp asks about before it does them, while `HandsSettings.askBeforeRisky` is on. Nothing else asks.
+/// The four things Wisp asks about before it does them, while the switch "Ask before risky steps" is on. Nothing else asks.
 /// Raw values are the words Claude may put at the end of an "@do" line.
 public enum Risk: String, CaseIterable, Sendable {
     /// Sends or publishes something to other people.
@@ -12,9 +12,6 @@ public enum Risk: String, CaseIterable, Sendable {
 }
 
 public struct HandsSettings: Equatable, Sendable {
-    /// Where the app keeps the setting in UserDefaults. A missing value means on.
-    public static let askBeforeRiskyKey = "askBeforeRisky"
-
     public let askBeforeRisky: Bool
 
     public init(askBeforeRisky: Bool = true) {
