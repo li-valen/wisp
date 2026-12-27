@@ -15,29 +15,45 @@ final class TraceSpeedTests: TraceTestCase {
         return [Shot(displayFrame: TwoDisplays.laptop.frame, hidesWisp: true) { whole } takePart: { _ in part }]
     }
 
-    private func timeToRequest(_ pointer: ScriptedPointer, _ shots: [Shot], closeUps: Int) async throws -> Duration {
+    /// From the moment the words and pictures are there to the request.
+    private func timeAfterTheWords(_ pointer: ScriptedPointer, _ shots: [Shot], closeUps: Int) async throws -> Duration {
         let app = try app(pointer, shots: { shots })
         var reached: [Milestone: ContinuousClock.Instant] = [:]
         app.onMilestone = { reached[$0] = .now }
         try await askAloud(app, pointer)
         XCTAssertEqual(try sent().count, 3 + closeUps * 2)
         await app.shutdown()
-        return try XCTUnwrap(reached[.released]).duration(to: XCTUnwrap(reached[.asked]))
+        let ready = max(try XCTUnwrap(reached[.transcript]), try XCTUnwrap(reached[.pictures]))
+        return ready.duration(to: try XCTUnwrap(reached[.asked]))
     }
 
+    /// From the release to all pictures, close-ups included.
+    private func timeForPictures(_ app: AppState, _ marks: [PointerMark]) async throws -> Duration {
+        try await ContinuousClock().measure {
+            async let screens = app.camera.capture()
+            async let traced = app.lookCloser(at: marks, found: nil)
+            let (count, closeUps) = (try await screens.count, await traced.closeUps.count)
+            XCTAssertEqual([count, closeUps], [1, marks.count])
+        }
+    }
+
+    private static func median(_ times: [Duration]) -> Duration { times.sorted()[times.count / 2] }
+
+    /// How long the words take is left out. It swings by a tenth of a second with the moment of the release, because sound arrives
+    /// in pieces, and a mark has no part in it. All else that happens from the release to the request is in here.
     func testOneMarkAddsLessThan30MillisecondsToTheRelease() async throws {
-        let shots = Self.camera()
-        // The words are known long before the keys are let go, so the pictures are what the question waits for.
-        let circle = ScriptedPointer([.around(CGRect(x: 300, y: 300, width: 400, height: 250), seconds: 1.2), .rest(at: CGPoint(x: 500, y: 550), seconds: 0.8)])
-        let still = ScriptedPointer([.rest(at: CGPoint(x: 500, y: 550), seconds: 2)])
+        let (shots, box) = (Self.camera(), CGRect(x: 300, y: 300, width: 400, height: 250))
+        let circle = ScriptedPointer([.around(box), .rest(at: CGPoint(x: 500, y: 550), seconds: 0.3)])
+        let still = ScriptedPointer([.rest(at: CGPoint(x: 500, y: 550), seconds: 1)])
+        let (camera, mark) = (try app(still, shots: { shots }), PointerMark.loop(ScriptedPointer.Leg.around(box).line))
         var (with, without) = ([Duration](), [Duration]())
         for _ in 0 ..< Self.runs {
-            without.append(try await timeToRequest(still, shots, closeUps: 0))
-            with.append(try await timeToRequest(circle, shots, closeUps: 1))
+            without.append(try await timeForPictures(camera, []) + timeAfterTheWords(still, shots, closeUps: 0))
+            with.append(try await timeForPictures(camera, [mark]) + timeAfterTheWords(circle, shots, closeUps: 1))
         }
-        let (slow, fast) = (with.sorted()[Self.runs / 2], without.sorted()[Self.runs / 2])
-        print("release to request: \(fast) without a mark, \(slow) with one")
-        XCTAssertLessThan(slow - fast, .milliseconds(30))
+        await camera.shutdown()
+        print("release to request, without the words: \(Self.median(without)) without a mark, \(Self.median(with)) with one")
+        XCTAssertLessThan(Self.median(with) - Self.median(without), .milliseconds(30))
     }
 
     /// With everything that the real window does at each step, but no window.
