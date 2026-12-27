@@ -13,6 +13,8 @@ final class StubAPI: URLProtocol {
     /// The answer to every question, in the pieces it is streamed in, and the seconds before each piece.
     nonisolated(unsafe) static var answer = standard
     nonisolated(unsafe) static var pace: TimeInterval = 0
+    /// Why the answer ends.
+    nonisolated(unsafe) static var stop = "end_turn"
     private static let standard = ["From the API."]
     private let isStopped = OSAllocatedUnfairLock(initialState: false)
 
@@ -22,7 +24,7 @@ final class StubAPI: URLProtocol {
     static func reset() {
         lock.withLock { seen = [] }
         redirect = nil
-        (answer, pace) = (standard, 0)
+        (answer, pace, stop) = (standard, 0, "end_turn")
     }
 
     static func session() -> URLSession {
@@ -41,7 +43,7 @@ final class StubAPI: URLProtocol {
               let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
         else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        let end = #"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#
+        let end = #"{"type":"message_delta","delta":{"stop_reason":"\#(Self.stop)"}}"#
         let (events, pace) = (Self.answer.map(Self.event) + [end], Self.pace)
         guard pace > 0 else { return send(events, pace: 0) }
         Thread.detachNewThread { self.send(events, pace: pace) }
