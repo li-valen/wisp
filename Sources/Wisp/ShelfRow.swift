@@ -2,6 +2,11 @@ import SwiftUI
 import WispCanvas
 import WispCore
 
+extension [ShelfEntry] {
+    /// What a row is called, after its first sheet.
+    var shelfRow: String { "row \(first?.id.uuidString ?? "")" }
+}
+
 /// Up to three sheets that stand on one inked line, with their names below it.
 struct ShelfRow: View {
     @ObservedObject var model: ShelfModel
@@ -12,7 +17,7 @@ struct ShelfRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Self.gap) {
-            ForEach(sheets) { ShelfSheet(model: model, entry: $0).id($0.id) }
+            ForEach(sheets) { ShelfSheet(model: model, entry: $0) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .top) {

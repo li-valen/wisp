@@ -11,6 +11,7 @@ final class ShelfWindow {
     private let state: AppState
     private let willShow: () -> Void
     private var panel: ShelfPanel?
+    private var pictures: ShelfPictures?
     private var outsideClicks: Any?
     private var phaseWatch: AnyCancellable?
 
@@ -28,7 +29,10 @@ final class ShelfWindow {
     func show(search: String) {
         hide()
         willShow()
-        let model = ShelfModel(state: state, search: search)
+        let room = state.drawings.room
+        let pictures = self.pictures.flatMap { $0.room == room ? $0 : nil } ?? ShelfPictures(room: room)
+        self.pictures = pictures
+        let model = ShelfModel(state: state, search: search, pictures: pictures)
         model.onClose = { [weak self] in self?.hide() }
         let panel = ShelfPanel(model)
         self.panel = panel

@@ -21,8 +21,6 @@ final class ShelfModel: ObservableObject {
     @Published private(set) var selected: ShelfEntry.ID?
     /// Whether all boards are about to be deleted.
     @Published var isConfirming = false
-    /// The sheet that was deleted last, which can still be put back.
-    @Published private(set) var deleted: ShelfEntry?
     @Published private(set) var problem: String?
 
     let shelf: BoardShelf
@@ -32,11 +30,12 @@ final class ShelfModel: ObservableObject {
     private let state: AppState
     private var changes: Set<AnyCancellable> = []
 
-    init(state: AppState, search: String = "") {
+    /// - Parameter pictures: Those that were drawn before.
+    init(state: AppState, search: String = "", pictures: ShelfPictures? = nil) {
         self.state = state
         self.search = search
         shelf = state.shelf
-        pictures = ShelfPictures(room: state.drawings.room)
+        self.pictures = pictures ?? ShelfPictures(room: state.drawings.room)
         shelf.$entries.combineLatest($search).sink { [weak self] entries, search in
             self?.days = Self.days(of: entries.filter { $0.matches(search) })
         }.store(in: &changes)
@@ -114,52 +113,20 @@ final class ShelfModel: ObservableObject {
 
     func delete(_ entry: ShelfEntry) {
         state.deleteBoard(entry.id)
-        (deleted, isConfirming) = (entry, false)
+        isConfirming = false
     }
 
-    func undo() {
-        if let deleted { shelf.restore(deleted) }
-        deleted = nil
+    /// What can be put back, in words. One that was deleted by mistake may only be noticed after the next one.
+    var deleted: String? {
+        guard let last = shelf.deletedBoards.last else { return nil }
+        let others = shelf.deletedBoards.count - 1
+        return "Deleted “\(last.title.isEmpty ? "Untitled" : last.title)”" + (others == 0 ? "." : " and \(others) more.")
     }
+
+    func undo() { shelf.undoDeleting() }
 
     func deleteAll() {
         state.deleteAllBoards()
-        (deleted, isConfirming, search) = (nil, false, "")
+        (isConfirming, search) = (false, "")
     }
-}
-
-/// Small pictures of sheets, drawn once and away from the main thread.
-@MainActor
-final class ShelfPictures {
-    /// The most that a sheet can take up on the shelf.
-    nonisolated static let largest = CGSize(width: 224, height: 146)
-    nonisolated static let scale: CGFloat = 2
-    private static let mostKept = 120
-
-    private let room: CGSize
-    private let known = NSCache<NSString, CGImage>()
-
-    init(room: CGSize) {
-        self.room = room
-        known.countLimit = Self.mostKept
-    }
-
-    func known(_ entry: ShelfEntry) -> CGImage? { known.object(forKey: Self.name(of: entry)) }
-
-    /// Nil when there is nothing on the board that could be drawn.
-    func picture(of entry: ShelfEntry) async -> CGImage? {
-        if let picture = known(entry) { return picture }
-        let room = room
-        let picture = await Task.detached(priority: .userInitiated) { () -> CGImage? in
-            let board = entry.board
-            guard board.hasContent else { return nil }
-            let (laidOut, paper) = BoardSizing.sheet(of: board, in: BoardRoom(on: room))
-            let fit = min(Self.largest.width / paper.width, Self.largest.height / paper.height)
-            return try? BoardExport.image(of: laidOut, on: paper, scale: fit * Self.scale)  // the shelf shows an empty sheet then
-        }.value
-        if let picture { known.setObject(picture, forKey: Self.name(of: entry)) }
-        return picture
-    }
-
-    private static func name(of entry: ShelfEntry) -> NSString { "\(entry.id) \(entry.date.timeIntervalSince1970)" as NSString }
 }

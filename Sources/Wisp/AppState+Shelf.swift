@@ -28,7 +28,7 @@ extension AppState {
         }
     }
 
-    /// Forgets the boards of the conversation, but not those that the user pinned, copied or saved.
+    /// Forgets the boards of the conversation, but not those that the user pinned, copied or saved. Pinned ones also stay open.
     func forgetBoards() {
         drawings.forget()
         shelf.forgetConversation()
@@ -92,10 +92,10 @@ extension AppState {
 
     // MARK: - Deleting
 
-    /// Deletes boards from the shelf, and takes them off the screen, or their next change would bring them back.
+    /// Deletes a board from the shelf, and takes it off the screen, or its next change would bring it back.
     func deleteBoard(_ id: ShelfEntry.ID) {
         drawings.discard(id)
-        shelf.remove([id])
+        shelf.delete(id)
     }
 
     func deleteAllBoards() {

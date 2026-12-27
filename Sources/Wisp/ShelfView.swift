@@ -27,19 +27,20 @@ struct ShelfView: View {
     private var sheets: some View {
         ScrollViewReader { scroller in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 26) {
+                // Every row by itself, so that only those in sight are drawn. A day of study has dozens.
+                LazyVStack(alignment: .leading, spacing: 14) {
                     ForEach(model.days) { day in
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text(day.title).font(.system(size: 15, weight: .bold, design: .serif)).accessibilityAddTraits(.isHeader)
-                            ForEach(day.rows, id: \.first?.id) { ShelfRow(model: model, sheets: $0) }
-                        }
+                        Text(day.title).font(.system(size: 15, weight: .bold, design: .serif)).accessibilityAddTraits(.isHeader)
+                            .padding(.top, day.id == model.days.first?.id ? 0 : 12)
+                        ForEach(day.rows, id: \.shelfRow) { ShelfRow(model: model, sheets: $0) }
                     }
                 }
                 .padding(.horizontal, Self.margin)
                 .padding(.vertical, 20)
             }
             .onChange(of: model.selected) { _, id in
-                if let id { scroller.scrollTo(id) }
+                // Only rows have names while they are out of sight.
+                if let row = model.days.flatMap(\.rows).first(where: { $0.contains { $0.id == id } }) { scroller.scrollTo(row.shelfRow) }
             }
         }
     }
@@ -85,7 +86,7 @@ private struct ShelfFooter: View {
     @ViewBuilder private var summary: some View {
         Text(notes.joined(separator: " ")).panelCaption()
         if let deleted = model.deleted {
-            Text("Deleted “\(deleted.title)”.").panelCaption().lineLimit(1)
+            Text(deleted).panelCaption().lineLimit(1)
             Button("Undo", action: model.undo).buttonStyle(PillStyle(seed: "Undo"))
         }
         Spacer(minLength: 0)

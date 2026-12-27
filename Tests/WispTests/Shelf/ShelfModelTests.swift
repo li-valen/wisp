@@ -95,7 +95,7 @@ final class ShelfModelTests: ShelfTestCase {
         let entry = app.shelf.entries[1]
         model.delete(entry)
         XCTAssertEqual(app.shelf.entries.count, 6)
-        XCTAssertEqual(model.deleted, entry)
+        XCTAssertEqual(model.deleted, "Deleted “\(entry.title)”.")
         model.undo()
         XCTAssertEqual(app.shelf.entries[1], entry)
         await app.shelf.settle()
