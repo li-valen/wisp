@@ -67,7 +67,7 @@ final class InkShellTests: XCTestCase {
                 let slope = (radius(1) - radius(-1)) / (2 * step)
                 let bend = (radius(1) - 2 * radius(0) + radius(-1)) / (step * step)
                 let curvature = (radius(0) * radius(0) + 2 * slope * slope - radius(0) * bend) / pow(radius(0) * radius(0) + slope * slope, 1.5)
-                XCTAssertGreaterThan(curvature, 0.2 / radius(0), "at \(degrees) degrees, loudness \(loudness)")
+                XCTAssertGreaterThan(curvature, 0.5 / radius(0), "at \(degrees) degrees, loudness \(loudness)")
             }
         }
     }

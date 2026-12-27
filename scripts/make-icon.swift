@@ -88,7 +88,7 @@ enum Ember {
         return path
     }
 
-    static let body = PenRound.softened(path(in: frame), by: 3)
+    static let body = PenRound.softened(path(in: frame), by: 5.5)
 
     /// A smaller ember that sits low in the belly of the whole one.
     static func inner(scale: CGFloat, drop: CGFloat) -> CGPath {

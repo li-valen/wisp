@@ -86,8 +86,7 @@ final class FieldBox: NSView, NSTextFieldDelegate {
         let isEnabled: Bool
     }
 
-    /// AppKit leaves 2 points free on both sides of the text, so this puts the text 9 points from the line.
-    private static let padding = CGSize(width: 7, height: 6)
+    private static let padding = CGSize(width: 9, height: 6)
 
     var onChange: ((String) -> Void)?
     var onFocusChange: ((Bool) -> Void)?

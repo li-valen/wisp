@@ -177,13 +177,13 @@ struct ListeningRing: View {
 enum VoiceReach {
     static let restingRadius = 19.0
     private static let growth = 6.6
-    private static let ripple = 1.3
+    private static let ripple = 1.5
 
     /// Few and slow waves. More of them would flatten the sides of a ring this small and give it corners.
     static func reach(at angle: Double, loudness: Double) -> Double {
         // The waves turn as they grow, so a voice that rises and falls keeps the ring alive.
         let turn = loudness * 2.6
-        return loudness * (growth + ripple * (0.65 * sin(3 * angle + turn) + 0.35 * sin(5 * angle - turn * 1.7)))
+        return loudness * (growth + ripple * (0.6 * sin(2 * angle + turn) + 0.4 * sin(3 * angle - turn * 1.7)))
     }
 }
 
@@ -208,7 +208,7 @@ struct VoiceRing: Shape {
     private static let layers: [Layer: PenStroke] = {
         let inset = Aura.side / 2 - VoiceReach.restingRadius
         let circle = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: Aura.side, height: Aura.side).insetBy(dx: inset, dy: inset), transform: nil)
-        let pen = Pen(weight: CasedInk.weight, wobble: 0.6, entry: 0.2, exit: 0.2, taper: 14, overshoot: 14, drift: 2.2, detail: 3)
+        let pen = Pen(weight: CasedInk.weight, wobble: 0.6, entry: 0.2, exit: 0.2, taper: 14, overshoot: 14, drift: 1.4, detail: 3)
         let line = PenStroke(around: circle, pen: pen, seed: "listening")
         let casing = CasedInk.Casing.regular
         return [.rim: line.widened(by: casing.rim), .edge: line.widened(by: casing.edge), .core: line]

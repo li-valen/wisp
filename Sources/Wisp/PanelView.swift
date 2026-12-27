@@ -112,7 +112,7 @@ private struct StatusSection: View {
     }
 
     private var idleMessage: String {
-        guard state.canAsk else { return "Finish the setup below, and Wisp is ready." }
+        guard state.canAsk else { return "Finish the setup below to start." }
         if state.connection.kind == .apiKey, case .unreadable = state.connection.key {
             return "Wisp could not read your API key. It tries again when you ask something."
         }

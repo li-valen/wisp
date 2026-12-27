@@ -101,13 +101,13 @@ struct InkDot: View {
     var sign: InkGlyph?
     @Environment(\.ink) private var ink
 
-    /// How far the marker is off the line, as a part of the width.
-    private static let slip = CGSize(width: 0.055, height: 0.07)
+    /// How far the marker is off the line.
+    private static let slip = CGSize(width: 0.6, height: 0.8)
     private static let signScale: CGFloat = 0.8
 
     var body: some View {
         ZStack {
-            Circle().fill(color).offset(x: side * Self.slip.width, y: side * Self.slip.height)
+            Circle().fill(color).offset(Self.slip)
             // Plum on every marker, in both modes.
             if let sign { InkGlyphView(glyph: sign, side: side * Self.signScale, color: ink.onTint.color) }
             InkRing().fill(ink.ink.color)
