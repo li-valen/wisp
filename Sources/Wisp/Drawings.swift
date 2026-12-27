@@ -22,6 +22,8 @@ final class Drawings: ObservableObject {
     var onMark: ((CGPoint) -> Void)?
     /// Wisp's own panel while it is open, which a board should not cover.
     var panelFrame: () -> CGRect? = { nil }
+    /// What was shown can be handed over. Its slip comes and goes with the marks.
+    let handover = Handover()
 
     var hasPointed: Bool { answer.hasPointed }
     var hasDrawn: Bool { answer.hasDrawn }
@@ -94,7 +96,8 @@ final class Drawings: ObservableObject {
             boardID: subject?.id, original: subject
         )
         if isDrawing { screens.forEach(readPicture) }
-        return subject.map { BoardText.note(for: $0.board) }
+        let notes = [subject.map { BoardText.note(for: $0.board) }, handover.begin(question)].compactMap { $0 }
+        return notes.isEmpty ? nil : notes.joined(separator: "\n\n")
     }
 
     /// Draws what this piece of the answer completes, and returns the part of it that is to be spoken.
@@ -111,6 +114,7 @@ final class Drawings: ObservableObject {
     /// Call this when the voice is done, which can be long after the answer arrived.
     func voiceEnded() {
         hiding?.cancel()
+        handover.voiceEnded(on: displays(), clearOf: boards.map(\.frame) + [panelFrame()].compactMap { $0 })
         guard screens.contains(where: { !$0.marks.isEmpty }) else { return }
         hiding = Task { [weak self] in
             // Sleeping only fails when it was cancelled, because a new answer draws now.
@@ -143,6 +147,7 @@ final class Drawings: ObservableObject {
         answer.hasUnsettledBoard = false
         stop()
         boards = []
+        handover.forget()
     }
 
     private func spoken(_ pieces: [ReplyPiece]) -> String {
@@ -164,6 +169,7 @@ final class Drawings: ObservableObject {
             answer.hasPointed = true
             if let area = screens.first(where: { $0.id == screen })?.area(of: command) {
                 answer.pointedAt += [CGRect(center: area, size: Layout.pointArea)]
+                handover.show(command, at: area)
                 makeWay()
             }
             onPoint?(PointTarget(x: at.x, y: at.y, label: label, screen: screen))
@@ -179,6 +185,7 @@ final class Drawings: ObservableObject {
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command) else { return }
         screens = screens.map { $0.id == number ? $0.adding(command) : $0 }
         answer.hasDrawn = true
+        handover.show(command, at: area)
         makeWay()
         onMark?(CGPoint(x: area.midX, y: area.midY))
     }
@@ -228,6 +235,7 @@ final class Drawings: ObservableObject {
     }
 
     private func removeMarks() {
+        handover.takeAway()
         guard screens.contains(where: { !$0.marks.isEmpty }) else { return }
         screens = screens.map { $0.cleared() }
     }
@@ -329,6 +337,7 @@ extension Drawings {
     func desktopChanged() { removeMarks() }
 
     func displaysChanged() {
+        handover.takeAway()
         let all = displays()
         guard !all.isEmpty else { return }
         let frames = all.map(\.frame)

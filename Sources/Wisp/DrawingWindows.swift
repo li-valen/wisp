@@ -9,6 +9,7 @@ import SwiftUI
 final class DrawingWindows {
     private let drawings: Drawings
     private let escape = EscapeKey()
+    private let slip: SlipWindow
     private var marks: [DrawnScreen.ID: (frame: CGRect, panel: NSPanel)] = [:]
     private var boards: [OpenBoard.ID: BoardWindow] = [:]
     /// The board under the pointer, which is the one that Escape closes.
@@ -17,6 +18,7 @@ final class DrawingWindows {
 
     init(_ drawings: Drawings) {
         self.drawings = drawings
+        slip = SlipWindow(drawings.handover)
         escape.onPress = { [weak self] in self?.closeOne() }
         // @Published announces a value before storing it, so only the value passed in is current.
         drawings.$screens.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)

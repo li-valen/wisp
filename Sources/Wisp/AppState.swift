@@ -75,6 +75,7 @@ final class AppState: ObservableObject {
         connection = connector.state
         model = ClaudeModel(saved: defaults.string(forKey: Self.modelDefaultsKey))
         connector.$state.assign(to: &$connection)
+        connectHandover()
     }
 
     // MARK: - Lifecycle
@@ -84,7 +85,7 @@ final class AppState: ObservableObject {
         gate.hotkey.onPress = { [weak self] in self?.beginListening() }
         gate.hotkey.onRelease = { [weak self] in self?.finishListening() }
         gate.hotkey.onInterrupt = { [weak self] in self?.abandonListening() }
-        gate.onLock = { [weak self] in self?.cancel() }
+        gate.onLock = { [weak self] in self?.macWasLocked() }
         gate.$status.assign(to: &$shortcut)
         gate.open()
         // The shortcut starts working together with its permission. The rest needs the new value, which is stored later.
