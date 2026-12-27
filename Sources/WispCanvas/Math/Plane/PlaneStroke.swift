@@ -29,15 +29,24 @@ struct PlaneStroke {
     }
 
     /// A long line of the grid. The hand sets the pen down anew every now and then, at another place for every line.
-    init(line length: CGFloat, weight: CGFloat, wobble: CGFloat = 1.1, seed: String) {
-        let (length, mixed) = (max(length, Self.spacing), inkSeed(seed))
+    ///
+    /// Only the `sight` points in its middle can be seen at the start. Further out the waves get longer with the distance, since a
+    /// map that brings those parts into view shrinks them as much. So a line of any length takes few points.
+    init(line length: CGFloat, sight: CGFloat = .infinity, weight: CGFloat, wobble: CGFloat = 1.1, seed: String) {
+        let (half, mixed) = (max(length, Self.spacing) / 2, inkSeed(seed))
+        let near = min(half, max(sight, Self.spacing) / 2)
+        let drawn = near * (1 + log(half / near))
         let pen = InkPen(weight: weight, wobble: wobble)
         let first = -Self.reach * CGFloat(mixed % 89) / 89
-        let count = Int(((length - first) / Self.reach).rounded(.up))
+        let count = Int(((drawn * 2 - first) / Self.reach).rounded(.up))
         points = (0 ..< count).flatMap { index -> [Point] in
-            let start = first + Self.reach * CGFloat(index)
+            let start = first + Self.reach * CGFloat(index) - drawn
             let part = Self.points(length: Self.reach, pen: pen, seed: mixed &+ UInt64(index) &* 7_919)
-            return part.dropLast().map { Point(along: ($0.along + start) / length, sway: $0.sway, half: $0.half) }
+            return part.dropLast().map { point in
+                let place = point.along + start
+                let spread = abs(place) <= near ? place : (place < 0 ? -near : near) * exp(abs(place) / near - 1)
+                return Point(along: (spread / half + 1) / 2, sway: point.sway, half: point.half)
+            }
         }
     }
 
@@ -54,23 +63,23 @@ struct PlaneStroke {
         }
     }
 
-    /// Adds its outline between two places, cut at the edge of `frame`.
-    func add(to path: CGMutablePath, from start: CGPoint, to end: CGPoint, within frame: CGRect) {
+    /// Adds its outline between two places, cut at the edge of `frame`. `thickness` is next to the weight it was made with.
+    func add(to path: CGMutablePath, from start: CGPoint, to end: CGPoint, within frame: CGRect, thickness: CGFloat = 1) {
         let (gap, length) = (end - start, start.distance(to: end))
-        guard length > Self.shortest else { return addDot(to: path, at: start, within: frame) }
+        guard length > Self.shortest else { return addDot(to: path, at: start, within: frame, thickness: thickness) }
         guard let part = Self.part(from: start, to: end, within: frame) else { return }
         let side = CGPoint(x: gap.y / length, y: -gap.x / length)
         let inner = points.filter { part.lowerBound < $0.along && $0.along < part.upperBound }
         let spine = [point(at: part.lowerBound)] + inner + [point(at: part.upperBound)]
-        let left = spine.map { start + gap * $0.along + side * ($0.sway + $0.half) }
-        let right = spine.reversed().map { start + gap * $0.along + side * ($0.sway - $0.half) }
+        let left = spine.map { start + gap * $0.along + side * ($0.sway + $0.half * thickness) }
+        let right = spine.reversed().map { start + gap * $0.along + side * ($0.sway - $0.half * thickness) }
         path.addLines(between: left + right)
         path.closeSubpath()
     }
 
-    private func addDot(to path: CGMutablePath, at place: CGPoint, within frame: CGRect) {
-        guard frame.contains(place), let half = points.first?.half else { return }
-        path.addEllipse(in: CGRect(center: place, size: CGSize(width: half * 2, height: half * 2)))
+    private func addDot(to path: CGMutablePath, at place: CGPoint, within frame: CGRect, thickness: CGFloat) {
+        guard frame.contains(place), let width = points.first.map({ $0.half * 2 * thickness }) else { return }
+        path.addEllipse(in: CGRect(center: place, size: CGSize(width: width, height: width)))
     }
 
     /// Between the two points around it.

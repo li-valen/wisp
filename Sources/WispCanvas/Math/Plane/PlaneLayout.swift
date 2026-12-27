@@ -24,10 +24,6 @@ public enum PlaneLayout {
         static let farthest = 2.5
         /// The least distance between two lines of the grid at the start, in points.
         static let leastCell = 20.0
-        static let mostLines = 16
-        /// When the lines come closer together than this, only those are drawn that were in sight at the start. More of them
-        /// would be a gray smear.
-        static let densest = 6.0
     }
 
     public static func layout(_ board: MathBoard, in size: CGSize) -> LaidOutPlane {
@@ -63,14 +59,7 @@ public enum PlaneLayout {
         let wanted = max(Metrics.leastReach, max(near, ends.max() ?? 0) * Metrics.air)
         let half = max(Double(square.width) / 2, 1)
         let step = [1.0, 2, 5, 10, 20, 50].first { half / wanted * $0 >= Metrics.leastCell } ?? 100
-        let reach = clear(wanted, step: step)
-        // A plane that shrinks still has to fill the square, as far as that takes no more lines than one can tell apart.
-        let widest = max(simd_length(map.columns.0), simd_length(map.columns.1), 0.01)
-        let distance = abs(map.determinant) / widest * step * half / reach
-        let isDense = matrix.facts.rank == 2 && distance < Metrics.densest
-        let needed = isDense ? 0 : reach * 2.0.squareRoot() / max(shrinking(map), 0.01) / step
-        let lines = min(max(needed, reach / step) + 1, Double(Metrics.mostLines))
-        return PlaneFrame(frame: square, reach: reach, step: step, lines: max(Int(lines), Int(reach / step) + 1))
+        return PlaneFrame(frame: square, reach: clear(wanted, step: step), step: step)
     }
 
     /// How far it is from the axes.
@@ -80,13 +69,6 @@ public enum PlaneLayout {
     private static func clear(_ reach: Double, step: Double) -> Double {
         let (cells, least) = ((reach / step).rounded(.down), 0.22)
         return reach / step - cells < least ? (cells + least) * step : reach
-    }
-
-    /// The factor of the direction that a map shrinks the most.
-    private static func shrinking(_ map: simd_double2x2) -> Double {
-        let square = map.transpose * map
-        let (half, gap) = ((square[0, 0] + square[1, 1]) / 2, (square[0, 0] - square[1, 1]) / 2)
-        return max(half - (gap * gap + square[0, 1] * square[0, 1]).squareRoot(), 0).squareRoot()
     }
 }
 

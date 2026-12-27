@@ -9,9 +9,6 @@ struct PlaneFrame: Equatable, Sendable {
     let reach: Double
     /// How many units there are from one line of the grid to the next.
     let step: Double
-    /// How many lines there are on each side of an axis, also outside of the square. The plane may shrink, and then they come
-    /// into view.
-    let lines: Int
 
     /// One unit in points.
     var unit: Double { Double(frame.width) / 2 / reach }
