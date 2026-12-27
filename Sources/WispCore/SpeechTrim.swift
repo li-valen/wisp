@@ -3,8 +3,9 @@
 public enum SpeechTrim {
     /// Quieter than this is silence (-54 dBFS). Soft first sounds such as "f" and "h" are louder.
     private static let silence: Float = 0.002
-    /// Kept around the voice, so that no soft start or end is lost.
-    private static let margin = 0.02
+    /// Kept around the voice, so that no soft start or end is lost. The one before it delays the first sound.
+    private static let marginBefore = 0.008
+    private static let marginAfter = 0.02
     private static let fade = 0.005
 
     /// How long to wait after a piece of text before the next one starts, in seconds.
@@ -21,9 +22,9 @@ public enum SpeechTrim {
     public static func trimmed(_ samples: [Float], sampleRate: Double, pause: Double) -> [Float] {
         guard let first = samples.firstIndex(where: { abs($0) > silence }),
               let last = samples.lastIndex(where: { abs($0) > silence }) else { return [] }
-        let margin = Int(margin * sampleRate)
-        let end = min(samples.count, last + 1 + max(margin, Int(pause * sampleRate)))
-        let voice = faded(Array(samples[max(0, first - margin)..<end]), over: Int(fade * sampleRate))
+        let start = max(0, first - Int(marginBefore * sampleRate))
+        let end = min(samples.count, last + 1 + Int(max(marginAfter, pause) * sampleRate))
+        let voice = faded(Array(samples[start..<end]), over: Int(fade * sampleRate))
         let missing = max(0, last + 1 + Int(pause * sampleRate) - end)
         return voice + [Float](repeating: 0, count: missing)
     }

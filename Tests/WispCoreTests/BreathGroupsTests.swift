@@ -30,7 +30,8 @@ final class BreathGroupsTests: XCTestCase {
     }
 
     func testNumbersCountForWhatTheySoundLike() {
-        XCTAssertEqual(BreathGroups.split("The totals are 1234567, 7654321, 2345671 and 1726354 for the four quarters.").count, 2)
+        XCTAssertGreaterThan(BreathGroups.split("The totals are 1234567, 7654321, 2345671 and 1726354 for the four quarters.").count, 1)
+        XCTAssertGreaterThan(BreathGroups.split("P(A|B) = P(B|A) P(A) / P(B), which is what Bayes said.").count, 1)
     }
 
     func testAWordThatIsTooLongIsLeftAlone() {

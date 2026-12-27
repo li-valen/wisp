@@ -65,8 +65,10 @@ final class RealVoiceTests: XCTestCase {
             voice.expectSpeech()
             try await Task.sleep(for: .milliseconds(100))
             booth.startRecording()
+            // Cut up as it is while Claude writes: the very first piece may end at a comma.
+            let (chunker, pieces) = SpeechChunker().appending(sentence)
             let start = clock.now
-            voice.speak(sentence)
+            (pieces + chunker.finish()).forEach(voice.speak)
             try await silence(of: voice)
             let sound = booth.stopRecording()
             let first = try XCTUnwrap(booth.firstSound).duration(to: start)

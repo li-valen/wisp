@@ -4,7 +4,7 @@
 /// the model, which ends at six seconds of sound.
 public enum BreathGroups {
     /// Letters that take about five and a half seconds to say at normal speed.
-    public static let longest = 84
+    public static let longest = 80
 
     /// How bad a place for a breath is. Fewer cuts are better than more, so even the best place costs something.
     private enum Cost {
@@ -17,9 +17,10 @@ public enum BreathGroups {
         static let tooLong = 1000
     }
     private static let comfortable = 30
-    /// "7" is a word, and "√" is four of them.
-    private static let digitLength = 4
-    private static let symbolLength = 9
+    /// "7" is a whole word when it is said, and so is every letter of "PDF". Measured with what the model is given.
+    private static let digitLength = 6
+    private static let nameLength = 2
+    private static let longestInitials = 5
 
     private static let newThought: Set<String> = [
         "and", "but", "so", "because", "which", "while", "although", "unless", "until", "whereas", "then", "when", "where", "if",
@@ -77,10 +78,12 @@ public enum BreathGroups {
         length > longest ? Cost.tooLong + length : max(0, comfortable - length) * Cost.short
     }
 
+    /// "x²" takes as long as "x squared".
     private static func spokenLength(of word: String) -> Int {
-        word.reduce(0) { length, letter in
-            if letter.isNumber { return length + digitLength }
-            return length + (letter.isMathSymbol || letter.isCurrencySymbol || "%/^&@#*".contains(letter) ? symbolLength : 1)
-        }
+        let letters = word.filter(\.isLetter)
+        let isSpelled = letters.count == 1 || (letters.count <= longestInitials && letters.allSatisfy(\.isUppercase))
+        let isPlain = word.allSatisfy { $0.isLetter || ",.;:!?'\"".contains($0) }
+        let reading = isPlain ? word : SpokenText.reading(of: word)
+        return reading.reduce(isSpelled ? letters.count * (nameLength - 1) : 0) { $0 + ($1.isNumber ? digitLength : 1) }
     }
 }

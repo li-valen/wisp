@@ -7,12 +7,12 @@ final class SpeechTrimTests: XCTestCase {
 
     func testSilenceBeforeTheVoiceIsCutAndThePauseIsExact() {
         let trimmed = SpeechTrim.trimmed(raw, sampleRate: rate, pause: 0.1)
-        XCTAssertEqual(trimmed.count, 20 + 500 + 100)
-        XCTAssertGreaterThan(abs(trimmed[25]), 0.4)
+        XCTAssertEqual(trimmed.count, 8 + 500 + 100)
+        XCTAssertGreaterThan(abs(trimmed[15]), 0.4)
     }
 
     func testAPauseThatIsLongerThanTheRecordingIsFilledUp() {
-        XCTAssertEqual(SpeechTrim.trimmed(raw, sampleRate: rate, pause: 0.6).count, 20 + 500 + 600)
+        XCTAssertEqual(SpeechTrim.trimmed(raw, sampleRate: rate, pause: 0.6).count, 8 + 500 + 600)
     }
 
     func testBothEndsAreZeroSoThatNothingClicks() {
