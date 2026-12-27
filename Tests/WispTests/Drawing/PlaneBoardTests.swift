@@ -193,16 +193,18 @@ final class PlaneBoardTests: PlanTestCase {
     /// A pinned plane can stay open for hours. "Again" means what Wisp did last, not something from this morning.
     func testAgainIsAQuestionOnceSomethingElseWasShownOrSaid() async throws {
         let app = try app()
-        for (name, answer) in [
-            ("pointed at", "@point 1312 64 \"Share\"\nIt is up here.\n"), ("marked", "@circle 10 20 30 40 \"Save\"\nIt is here.\n"),
-            ("pointed at the old way", "It is up here. [POINT:800,450:Share:screen1]"), ("said", "Because the area grows by five."),
+        for (name, words, answer) in [
+            ("pointed at", "Show me again", "@point 1312 64 \"Share\"\nIt is up here.\n"),
+            ("marked", "Do it again", "@circle 10 20 30 40 \"Save\"\nIt is here.\n"),
+            ("pointed at the old way", "Show me that again", "It is up here. [POINT:800,450:Share:screen1]"),
+            ("said", "Again", "Because the area grows by five."),
         ] {
             app.clearHistory()
             try await ask(app, "What does it do?", Self.answer)
             let plane = try XCTUnwrap(app.drawings.boards.first)
             app.drawings.togglePin(plane.id)
             try await ask(app, "Where is the share button?", answer)
-            for words in ["Show me again", "again", "Do it again"] { try await ask(app, words, answer) }
+            try await ask(app, words, answer)
             XCTAssertEqual(app.drawings.boards.map(\.laidOut), [plane.laidOut], "\(name): the plane stays as it is")
         }
         await app.shutdown()

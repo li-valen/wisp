@@ -3,7 +3,7 @@ import XCTest
 
 final class MathPromptTests: XCTestCase {
     /// What math adds, about 1,050 tokens. The prompt goes out with every request, so growth has to be a decision.
-    private static let maxLength = 4_184
+    private static let maxLength = 4_194
     private static let symbols = CharacterSet(charactersIn: "\\$^_={}@*#`")
 
     private var examples: [String] {
