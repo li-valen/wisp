@@ -53,6 +53,17 @@ final class AppOpeningTests: XCTestCase {
         }
     }
 
+    func testAnAppIsFoundByTheFirstLettersOfItsName() {
+        let apps = [app("Visual Studio Code"), app("Xcode"), app("Google Chrome")]
+        for name in ["VS Code", "vsc", "VS"] {
+            XCTAssertEqual(AppFinder.onlyOne(withWordsOf: name, in: apps)?.fileName, "Visual Studio Code", name)
+        }
+        // The first letters of words that do not follow each other, a single letter, and two apps that fit.
+        for (name, apps) in [("VC", apps), ("V Code", apps), ("GC", apps + [app("Garden Calendar")])] {
+            XCTAssertNil(AppFinder.onlyOne(withWordsOf: name, in: apps), name)
+        }
+    }
+
     func testARunningAppComesFirstAndItsShownNameCounts() async {
         let running = [app("TextEdit", shown: "Notes"), app("Calendar", shown: "Kalender")]
         let notes = await finder(running: running).app(named: "Notes")

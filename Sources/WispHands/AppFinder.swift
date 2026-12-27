@@ -61,16 +61,27 @@ struct AppFinder: Sendable {
         return apps.first { [$0.fileName, $0.bundleID, $0.shownName].map(plain).contains(wanted) }
     }
 
-    /// The app whose name has all these words, as "Google Chrome" has for "Chrome". Nil when there are several.
+    /// The app whose name has all these words, as "Google Chrome" has for "Chrome" and "Visual Studio Code" for "VS Code".
+    /// Nil when there are several.
     static func onlyOne(withWordsOf name: String, in apps: [App]) -> App? {
         let wanted = words(name)
         guard !wanted.isEmpty else { return nil }
-        let fitting = apps.filter { app in [app.fileName, app.shownName].contains { wanted.isSubset(of: words($0)) } }
+        let fitting = apps.filter { app in
+            [app.fileName, app.shownName].contains { shown in
+                let words = words(shown)
+                return wanted.allSatisfy { words.contains($0) || shortens($0, words) }
+            }
+        }
         return Set(fitting.map { $0.url.resolvingSymlinksInPath().path }).count == 1 ? fitting.first : nil
     }
 
-    private static func words(_ name: String) -> Set<String> {
-        Set(plain(name).split { !$0.isLetter && !$0.isNumber }.map(String.init))
+    /// Whether it is made of the first letters of words that follow each other.
+    private static func shortens(_ short: String, _ words: [String]) -> Bool {
+        short.count > 1 && String(words.compactMap(\.first)).contains(short)
+    }
+
+    private static func words(_ name: String) -> [String] {
+        plain(name).split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
 
     /// Some names hold characters nobody sees: WhatsApp's starts with a mark for the writing direction.
