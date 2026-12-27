@@ -90,7 +90,7 @@ enum ScreenCaptureError: LocalizedError, Equatable {
 enum ScreenCapture {
     nonisolated private static let maxEdge = 1600
     private static let rehearsalEdge = 16
-    /// Text down to 9 points reads as well as at 0.8, in a third less data. At 0.4 colored text starts to suffer.
+    /// Text from 9 points up reads as well as at 0.8, in a quarter to a third less data. At 0.4 colored text suffers.
     nonisolated private static let jpegQuality = 0.6
 
     /// Takes one tiny picture and throws it away, only to have macOS ask what it asks before a first picture.
