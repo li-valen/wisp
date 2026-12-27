@@ -1,5 +1,6 @@
 import CoreGraphics
 import HeadStartCore
+import HeadStartMac
 import WispCore
 import XCTest
 @testable import Wisp
@@ -59,7 +60,23 @@ final class EarlyPartsTests: XCTestCase {
         )
     }
 
-    // MARK: One sharp picture
+    // MARK: Pictures
+
+    /// This stands between the last word and the answer, for every question that was asked early.
+    func testComparingTheScreensTakesNoTime() async throws {
+        let picture = SyntheticScreen.picture()
+        let one = try ScreenCapture.jpeg(from: picture)
+        let other = one + Data([0])  // the same picture, but not the same bytes
+        var times: [Duration] = []
+        for _ in 0 ..< 10 {
+            let start = ContinuousClock.now
+            let isSame = await ScreenSketch.areAlike([one, one], [other, other])
+            XCTAssertTrue(isSame)
+            times += [start.duration(to: .now)]
+        }
+        XCTAssertLessThan(times.sorted()[5], .milliseconds(80))
+        print("Compared in \(times.sorted()[5])")
+    }
 
     func testTheSharpPictureIsTakenOnce() async throws {
         final class Count: @unchecked Sendable { var taken = 0 }
