@@ -63,7 +63,10 @@ struct HoldStep {
     }
 
     private func looking(_ mark: ScreenMark) -> HoldStep {
-        numbered { .look($0) } _: { $0.look = Hold.Look(number: $1, mark: mark) }
+        numbered { .look($0) } _: { hold, number in
+            hold.look = Hold.Look(number: number, mark: mark)
+            hold.looksTaken += 1
+        }
     }
 
     private func noting(_ state: Hold.Look.State, of number: Int) -> HoldStep {
@@ -102,7 +105,7 @@ struct HoldStep {
         // Nothing that is sent early says what was circled.
         guard hold.wantsGuess, !mark.isCircled, now >= hold.lookIsDue else { return self }
         guard hold.isLookFresh(for: mark, at: max(now, due)), let look = hold.look else {
-            return mayLook ? looking(mark) : self
+            return mayLook && hold.looksTaken < HeadStartSettings.looksPerHold ? looking(mark) : self
         }
         guard case .ready = look.state, now >= due else { return self }
         return settling(.wordsChanged).numbered { .guess($0, words: hold.text, look: look.number) } _: { hold, number in

@@ -18,6 +18,8 @@ public struct HeadStartSettings: Equatable, Sendable {
     static let lookAhead: Duration = .milliseconds(160)
     static let leastWords = 4
     static let guessesPerHold = 2
+    /// macOS may show a sign for every picture, and somebody who thinks aloud pauses often. The one at the release comes on top.
+    static let looksPerHold = 4
     /// Control and Option also start other apps' shortcuts. The same time as for a question in Wisp. Before this nothing is looked at,
     /// asked or opened.
     static let shortestHold: Duration = .milliseconds(350)

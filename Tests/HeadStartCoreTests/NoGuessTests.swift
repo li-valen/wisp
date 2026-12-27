@@ -141,3 +141,28 @@ final class NoGuessTests: HeadStartTestCase {
         XCTAssertEqual(counter.lookups, 1, "once in a hold")
     }
 }
+
+/// Pictures that nobody may ever need.
+@MainActor
+final class FewLooksTests: HeadStartTestCase {
+    func testSomebodyWhoPausesOftenGetsNoMoreThanAFewPictures() async throws {
+        start()
+        headStart.pressed()
+        headStart.voice(quietFor: .zero)
+        var said = "well what I mean is"
+        for step in 0 ..< 12 {
+            // The words change right before they would have rested, and the picture is out of date by the next time.
+            await run(500 + step * 1000)
+            said += " and"
+            headStart.heard(said)
+            await run(500 + step * 1000 + 200)
+            said += " so"
+            headStart.heard(said)
+            work.screen = work.screen.with(inputs: UInt32(step))
+        }
+        let looks = work.entries.filter { if case .look = $0 { return true } else { return false } }.count
+        XCTAssertLessThanOrEqual(looks, HeadStartSettings.looksPerHold)
+        _ = try await finish(at: 13_000, with: said)
+        XCTAssertEqual(work.entries.filter { if case .look = $0 { return true } else { return false } }.count, looks + 1, "and always the one of the release")
+    }
+}

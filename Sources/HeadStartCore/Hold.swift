@@ -66,6 +66,7 @@ struct Hold: Equatable, Sendable {
     var lastCheck: Check?
     var guess: Guess?
     var guessesSent = 0
+    var looksTaken = 0
     /// Whether this hold is done with guessing, because one failed or it was switched off.
     var isDoneGuessing = false
     var named: NamedApp?
