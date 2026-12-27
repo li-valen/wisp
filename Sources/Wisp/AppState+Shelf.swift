@@ -126,6 +126,7 @@ extension AppState {
             let copy = copyLaTeX(of: [open])
             return copy.isWhole ? nil : copy.words
         }
+        if way == .copy, open.board.page != nil { return copyText(of: [open]) }
         let entry = shelf.entries.first { $0.id == open.id } ?? ShelfEntry(open)
         let sheet = BoardSheet(title: entry.title, date: entry.date, laidOut: open.laidOut, paper: open.paper)
         let folder = boardFolder
