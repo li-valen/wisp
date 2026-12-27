@@ -83,6 +83,11 @@ the panel:
   it with its button, or press Esc. Pin it to keep it through other questions; then Esc closes it only while the pointer is on
   it. To change a board, just ask, for example "add a step after this". While a board is open, Esc goes to Wisp and not to the
   app in front.
+- **Boards in your notes:** the buttons above a board copy it, as a picture and a PDF, or save it as a picture in `~/Pictures/Wisp`.
+  Hold Option while you click Save to get a PDF. The panel has another folder, if you want one.
+- **Boards from before:** Wisp keeps every board it drew. Click Boards in the panel, or say "show my boards", to see them all and
+  search the words on them. "Bring back the rank nullity board" opens one at once, without asking Claude. A board that is open
+  again can be changed by asking, like any other.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap Control+Option twice, quickly, to open the panel.
@@ -109,6 +114,7 @@ hears no question, it drops them and sends nothing.
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. If you ask about a board that is open, its text goes along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
+| The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, except those you pinned, copied or saved. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
@@ -141,7 +147,7 @@ build/Wisp.app/Contents/MacOS/Wisp --self-test
 ```
 
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
-without opening Wisp. The tests stay offline, too: a small script stands in for Claude Code, and the API answers from
+without opening Wisp. `ShelfShots` and `BoardExportTests` do the same for the shelf and for saved boards. The tests stay offline, too: a small script stands in for Claude Code, and the API answers from
 inside the test. The self-test checks the bundle and how requests are built. It opens no windows and asks for no
 permissions.
 
@@ -170,7 +176,7 @@ To time real questions, ask some and then run this. It shows when each step was 
 ## Uninstall
 
 If you saved an API key, click Remove next to it in the panel. Quit Wisp, and delete it from Applications. To sign out of the
-Claude plan and clear Wisp's permissions and settings as well:
+Claude plan and clear Wisp's permissions, settings and boards as well (pictures you saved stay in `~/Pictures/Wisp`):
 
 ```sh
 CLAUDE_CONFIG_DIR="$HOME/Library/Application Support/Wisp/claude" claude auth logout

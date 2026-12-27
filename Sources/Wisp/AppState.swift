@@ -143,7 +143,8 @@ final class AppState: ObservableObject {
     /// Asks a typed question about what is on screen.
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !isShutDown, !shelfAnswers(question) else { return }
+        guard !question.isEmpty, !isShutDown else { return }
+        if shelfAnswers(question) { return }
         stopEverything()
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
