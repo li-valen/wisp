@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the user can turn off, and how to get back to the panel when the menu bar has no room for the icon.
+/// What the user can turn off.
 struct SwitchesSection: View {
     @AppStorage private var hasSounds: Bool
     @AppStorage private var hasDrawings: Bool
@@ -14,7 +14,6 @@ struct SwitchesSection: View {
         VStack(alignment: .leading, spacing: 8) {
             row(.sounds, isOn: $hasSounds)
             row(.drawings, isOn: $hasDrawings)
-            Text("Tap Control and Option together twice to open this panel.").panelCaption()
         }
     }
 

@@ -24,7 +24,7 @@ final class HotkeyGate: NSObject, ObservableObject {
     private let keyboard: Keyboard
     private var subscriptions: Set<AnyCancellable> = []
 
-    init(_ shortcut: TalkShortcut = .standard, keyboard: Keyboard = .mac) {
+    init(_ shortcut: TalkShortcut, keyboard: Keyboard) {
         self.keyboard = keyboard
         hotkey = Hotkey(shortcut, keyboard: keyboard)
     }

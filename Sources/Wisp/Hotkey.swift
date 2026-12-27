@@ -28,7 +28,7 @@ final class Hotkey {
 
     private enum KeyHold { case up, down, seenDown }
 
-    init(_ shortcut: TalkShortcut = .standard, keyboard: Keyboard = .mac) {
+    init(_ shortcut: TalkShortcut, keyboard: Keyboard) {
         self.shortcut = shortcut
         self.keyboard = keyboard
         chord = ChordState(for: shortcut)

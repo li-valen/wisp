@@ -43,13 +43,14 @@ private struct PermissionRow: View {
     let kind: Permissions.Kind
     let isGranted: Bool
     let onRequest: () -> Void
+    @Environment(\.shortcutName) private var shortcutName
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: kind.symbol).frame(width: 20).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(kind.title)
-                Text(kind.reason).panelCaption()
+                Text(kind.reason(for: shortcutName)).panelCaption()
             }
             Spacer(minLength: 0)
             if isGranted {
@@ -75,12 +76,12 @@ private extension Permissions.Kind {
         }
     }
 
-    var reason: String {
+    func reason(for shortcut: String) -> String {
         switch self {
         case .screen: return "To see what you ask about"
-        case .microphone: return "To hear you while the keys are down"
+        case .microphone: return "To hear you while you hold the shortcut"
         case .speech: return "To turn your question into text"
-        case .accessibility: return "To notice Control and Option"
+        case .accessibility: return "To notice \(shortcut)"
         }
     }
 

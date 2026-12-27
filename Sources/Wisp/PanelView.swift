@@ -28,6 +28,7 @@ struct PanelView: View {
             ConnectionSection(state: state)
             PanelDivider()
             AskSection(state: state, isEnabled: state.canAsk)
+            ShortcutSection(shortcuts: state.shortcuts)
             SwitchesSection(defaults: state.defaults)
             if state.hasMemory { ConversationSection(state: state) }
             PanelDivider()
@@ -39,6 +40,7 @@ struct PanelView: View {
         .font(Theme.bodyFont)
         .foregroundStyle(Theme.plum)
         .tint(Theme.coral)
+        .environment(\.shortcutName, state.shortcutName)
         .background(Theme.cream, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onGeometryChange(for: CGSize.self, of: \.size, action: onSizeChange)
         // Holds the top edge still while the window catches up with a new height.
@@ -107,13 +109,16 @@ private struct StatusSection: View {
             return "Wisp could not read your API key. It tries again when you ask something."
         }
         if state.shortcut == .voiceOver {
-            return "The shortcut is off while VoiceOver is on, because both use Control and Option. Type your question."
+            return "The shortcut is off while VoiceOver is on, because both use Control and Option. Type your question, or change the shortcut."
+        }
+        if state.shortcut == .refused {
+            return "macOS did not hand \(state.shortcutName) to Wisp. Change the shortcut, or type your question."
         }
         guard permissions.allGranted else { return "You can type a question. Turn on the rest to ask out loud." }
         guard state.shortcut == .ready else {
             return "The shortcut is not working. Turn Wisp off and on again under Accessibility, or type your question."
         }
-        return "Hold Control and Option, ask about your screen, then let go."
+        return "Hold \(state.shortcutName), ask about your screen, then let go."
     }
 
     private var action: String? {

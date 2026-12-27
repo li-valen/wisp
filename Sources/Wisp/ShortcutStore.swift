@@ -31,7 +31,7 @@ final class ShortcutStore: ObservableObject {
     private var isPanelOpen = false
     private var statusWatch: AnyCancellable?
 
-    init(defaults: UserDefaults, keyboard: Keyboard = .mac) {
+    init(defaults: UserDefaults, keyboard: Keyboard) {
         let saved = Self.load(from: defaults)
         self.defaults = defaults
         self.keyboard = keyboard
