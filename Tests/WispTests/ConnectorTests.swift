@@ -129,7 +129,8 @@ final class ConnectorTests: PlanTestCase {
         let readsBefore = vault.reads
         for prompt in ["signed-out", "limit", "overloaded", "api-key", "refused", "empty", "other", "crash-always"] {
             let outcome = await ask(connector, prompt)
-            XCTAssertNotNil(outcome.error, prompt)
+            // What the app does with every failure. It also takes the state back to signed out here and there.
+            _ = connector.failure(from: try XCTUnwrap(outcome.error, prompt))
             XCTAssertEqual(connector.state.kind, .plan, prompt)
         }
         XCTAssertEqual(vault.reads, readsBefore)

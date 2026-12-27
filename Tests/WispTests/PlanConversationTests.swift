@@ -69,6 +69,25 @@ final class PlanConversationTests: PlanTestCase {
         await client.shutdown()
     }
 
+    func testAQuestionCancelledOnItsWayDoesNotPushOutTheNewerOne() async throws {
+        let client = PlanClient(setup: try setup())
+        let newer = await client.ask(images: [], prompt: "hello", model: .opus, system: "S")
+        let late = Task {
+            while !Task.isCancelled { await Task.yield() }
+            return try await client.ask(ScreenQuestion(prompt: "slow", images: [], history: [], model: .opus, system: "S"))
+        }
+        late.cancel()
+        do {
+            _ = try await late.value
+            XCTFail("It must not be asked")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+        let outcome = await read(newer)
+        XCTAssertEqual(outcome.text, "Hello there.")
+        await client.shutdown()
+    }
+
     func testCancelWithNothingToCancelIsHarmless() async throws {
         let client = PlanClient(setup: try setup())
         await client.cancel()
