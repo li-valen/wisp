@@ -372,7 +372,7 @@ Tests cannot tell these. In this order, because each needs the one before:
 15. "Write a numbered list" in Notes and in Google Docs, and a Python function in VS Code. **If the numbers or indents are doubled**, the line about lists in `HandsPrompt` is not enough.
    Then a line of LaTeX in Overleaf: every backslash has to be there.
 16. A chat and a mail in a browser: "tell Anna I'm late" in WhatsApp Web, and a mail in Gmail with several paragraphs. The first has to ask before Return, the second only before it is sent. If the first does not ask, look at the title of the window
-   and the role of the field (`RiskPlaces`). In Messages, choosing the name must not ask.
+   and the role of the field (`RiskPlaces`). Both once in Safari and once in Chrome, which name the box differently. Then a document in Google Docs with "teams" in its name: no question there. In Messages, choosing the name must not ask.
 17. Typing "@" and a name in Slack: the list of names must not end the text (`Typist.showsSuggestion`).
 18. The click on "Go ahead", and moving the hand away right after it. Then a no, and "did it go out?".
 19. With an API key: whether `usage.cache_read_input_tokens` is more than 0 from the second question on.
@@ -411,6 +411,6 @@ not heard, and the talk shortcut may not be; the mouse always stops Wisp. Chat a
 a service that is on no list is only recognized by the name of a button and Claude's own mark. Opening an address is not asked about. Risk words
 for sending, paying and deleting cover thirteen languages, those for handing in a form five; in others only Claude's mark counts. If the user types while Wisp types, both end up in the text.
 A user who goes to another app within the moment in which a click or key of Wisp settles is taken for its effect. In an app with one title for all chats, such as WhatsApp, going to another chat while Claude writes
-is not noticed: the text lands there, and the question before it is sent can only name the app. A window title that changes its words by itself before the first step costs a look. A page counts as
+is not noticed: the text lands there, and the question before it is sent can only name the app. While that question is open, another draft in the field takes back a yes to Return, but not one to a click on "Send". A window title that changes its words by itself before the first step costs a look. A page counts as
 there when the tab or its title changes, which can be before all of it is loaded. Elements with the same name and no text beside them
 are only told apart by their place in the app's tree.
