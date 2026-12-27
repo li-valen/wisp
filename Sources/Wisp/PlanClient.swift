@@ -61,6 +61,9 @@ actor PlanClient {
     }
 
     deinit {
+        // Nobody is left to finish these, and an unfinished answer would keep its reader waiting forever.
+        waiting?.reply.finish(throwing: CancellationError())
+        turn?.question.reply.finish(throwing: CancellationError())
         watchdog?.cancel()
         session?.process.stop()
     }
@@ -128,7 +131,8 @@ actor PlanClient {
         try? openSession(old.settings)
     }
 
-    /// Ends every process and forgets the conversation. Returns once they are gone. A later question starts afresh.
+    /// Ends the current process and any still quitting, and forgets the conversation. Returns once they are gone. A question
+    /// asked after this call starts a new process, even if this call has not returned yet.
     func shutdown() async {
         cancel()
         history = []
@@ -148,7 +152,10 @@ actor PlanClient {
         let id = nextID()
         session = Session(id: id, settings: settings, process: process)
         Task { [weak self] in
-            for await line in process.lines { await self?.receive(PlanOutput.parse(line), from: id) }
+            for await line in process.lines {
+                process.noteRead(line)
+                await self?.receive(PlanOutput.parse(line), from: id)
+            }
             await self?.outputEnded(id)
             await process.waitForExit()
             await self?.forgetProcess(id)

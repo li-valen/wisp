@@ -149,13 +149,39 @@ final class PlanConversationTests: PlanTestCase {
         await client.shutdown()
     }
 
-    func testDroppingTheClientEndsItsProcess() async throws {
+    func testDroppingTheClientEndsItsProcessAndItsAnswers() async throws {
         var client: PlanClient? = PlanClient(setup: try setup())
-        _ = await ask(try XCTUnwrap(client), "hello")
+        let slow = await client?.ask(images: [], prompt: "stubborn", model: .opus, system: "S")
+        try await eventually("the question arrived") { try questions().count == 1 }
+        let next = await client?.ask(images: [], prompt: "hello", model: .opus, system: "S")
         let pid = try XCTUnwrap(try launches().first).pid
-        XCTAssertTrue(isAlive(pid))
         client = nil
+        for stream in [try XCTUnwrap(slow), try XCTUnwrap(next)] {
+            let outcome = await read(stream)
+            XCTAssertTrue(outcome.error is CancellationError)
+        }
         try await eventually("the process ended") { !isAlive(pid) }
+    }
+
+    func testDroppingTheClientMidAnswerEndsTheAnswer() async throws {
+        var client: PlanClient? = PlanClient(setup: try setup())
+        let hung = await client?.ask(images: [], prompt: "hang", model: .opus, system: "S")
+        try await eventually("the question arrived") { try questions().count == 1 }
+        client = nil
+        let outcome = await read(try XCTUnwrap(hung))
+        XCTAssertTrue(outcome.error is CancellationError)
+        let pid = try XCTUnwrap(try launches().first).pid
+        try await eventually("the process ended") { !isAlive(pid) }
+    }
+
+    func testOutputNobodyReadsIsCutOffInsteadOfPilingUp() async throws {
+        let process = try PlanProcess(setup: try setup(), arguments: [])
+        process.send(try PlanInput.turn(images: [], prompt: "flood"))
+        await process.waitForExit()
+        var bytes = 0
+        for await line in process.lines { bytes += line.count }
+        XCTAssertGreaterThan(bytes, 0)
+        XCTAssertLessThanOrEqual(bytes, 16 * 1024 * 1024)
     }
 
     func testManyRestartsLeakNoFileDescriptors() async throws {

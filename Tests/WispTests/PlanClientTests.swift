@@ -92,6 +92,19 @@ final class PlanClientTests: PlanTestCase {
         }
     }
 
+    func testACommandThatCannotBeStartedIsReported() async throws {
+        let broken = folder.appending(path: "broken")
+        try Data("#!/nowhere/interpreter\n".utf8).write(to: broken)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: broken.path)
+        let outcome = await ask(PlanClient(setup: try setup(command: broken.path)), "hello")
+        XCTAssertNotNil(outcome.planError)
+
+        try FileManager.default.removeItem(at: folder.appending(path: "work"))
+        try Data().write(to: folder.appending(path: "work"))
+        let blocked = await ask(PlanClient(setup: try setup()), "hello")
+        guard case .other = blocked.planError else { return XCTFail("A folder problem must be reported") }
+    }
+
     // MARK: Failures
 
     func testFailuresGetTheirOwnReasonAndTheNextQuestionWorks() async throws {

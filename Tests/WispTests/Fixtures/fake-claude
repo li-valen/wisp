@@ -96,6 +96,7 @@ SCENARIOS = {
     "refused": lambda: (begin(), result("no", stop_reason="refusal")),
     "whole": lambda: (begin(), result("All at once.")), "empty": lambda: (begin(), result("")),
     "api-key": lambda: (begin("ANTHROPIC_API_KEY"), time.sleep(0.2), emit(delta("PAID")), result("PAID")),
+    "flood": lambda: [raw(b"z" * 1_000_000 + b"\n") for _ in range(60)],
     "garbled": lambda: (begin(), raw(b'{"type":"stream_event","event":{"type":\n'), emit(delta("rest")), result("rest")),
     "endless-line": lambda: (begin(), raw(b"{" + b"x" * 6_000_000), time.sleep(600)),
     "endless-answer": lambda: (begin(), [emit(delta("y" * 60_000)) for _ in range(40)], time.sleep(600)),
