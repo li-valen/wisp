@@ -60,6 +60,11 @@ struct RingPath {
 }
 
 extension CGRect {
+    /// How far a short piece of a line is from the rectangle, near enough for placing words.
+    func distance(toLineFrom a: CGPoint, to b: CGPoint) -> CGFloat {
+        [0, 0.5, 1].map { distance(to: a.moved(toward: b, by: $0)) }.min() ?? 0
+    }
+
     /// Whether a straight line between two points meets the rectangle.
     func isTouched(from a: CGPoint, to b: CGPoint) -> Bool {
         guard max(a.x, b.x) >= minX, min(a.x, b.x) <= maxX, max(a.y, b.y) >= minY, min(a.y, b.y) <= maxY else { return false }
