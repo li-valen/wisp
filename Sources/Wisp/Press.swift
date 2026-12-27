@@ -1,4 +1,4 @@
-/// Control+Option being held. The microphone is open for exactly as long as this exists.
+/// The shortcut being held. The microphone is open for exactly as long as this exists.
 struct Press {
     let startedAt: ContinuousClock.Instant
     /// Reported when the keys are let go, because until then this may be another app's shortcut.

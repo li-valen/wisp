@@ -1,6 +1,6 @@
 # Wisp: module contract
 
-Wisp is a macOS menu bar companion. Hold Control+Option, speak, release. It captures the screens, asks Claude,
+Wisp is a macOS menu bar companion. Hold Control+Option (or other keys the user chose), speak, release. It captures the screens, asks Claude,
 speaks the answer with a macOS voice, and draws while it talks: it flies its on-screen companion to a UI element and labels
 it, marks things on the screens, and explains the rest on a board.
 Logic adapted from github.com/farzaa/clicky (MIT, LICENSE keeps that notice).
@@ -81,7 +81,12 @@ Conversation.swift
   struct Conversation: Equatable { init(); let exchanges: [Exchange]; func adding(_: Exchange) -> Conversation }  // last 10
   struct ReplyDraft { init(question: String); let text: String; func appending(_: String) -> (ReplyDraft, [String]); func finish() -> [String]; var interrupted: Exchange? }  // a cut-off answer keeps what was handed out to speak
 ChordState.swift
-  struct ChordState: Equatable { init(); enum Change { case pressed, released, interrupted }; func updated(with: CGEventFlags, keyPresses: UInt32) -> (state: ChordState, change: Change?) }  // another key, Command or Shift means another app's shortcut
+  struct ChordState: Equatable { init(for: TalkShortcut = .standard, wait: Duration = 180 ms); enum Change { case pressed, released, interrupted }; func updated(with: CGEventFlags, keyPresses: UInt32, at:) -> (state: ChordState, change: Change?); isHeld(in:), settlesAt, tap }  // another key or modifier means another app's shortcut
+  // For modifiers only. A single modifier counts once it was down by itself for the wait: update again at settlesAt. One that goes up
+  // earlier is a tap, which is no Change. Sides are only compared for a single modifier, and flags without a side do not end a hold.
+TalkShortcut.swift, ShortcutKeys.swift, ShortcutRecorder.swift
+  struct TalkShortcut: Codable { modifiers, key: OrdinaryKey?; standard, rightOption, globe, ready; name, caps, flags, stroke, isLone, clashesWithVoiceOver; static func checked(_: HeldKeys, takenByMac: Set<KeyStroke>) -> Result<TalkShortcut, ShortcutRefusal> }  // only checked() and decoding make one, and both go through the rules
+  struct ShortcutRecorder { init(takenByMac:); held; func updated(with: Event) -> (state:, outcome: .chosen | .refused | .cancelled | nil) }  // decides when all keys are up again
 Transcript.swift, ChannelPicker.swift, RetryPolicy.swift, SpokenLanguage.swift
   // Joining recognized stretches, which audio input has the voice, which failures to retry (at most twice), which language to
   // listen for and speak (NaturalLanguage, on this Mac). An answer that does not say clearly which language it is, such as its first
@@ -123,11 +128,17 @@ ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: 
   // Cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge, JPEG
   // quality 0.6. All displays at once, off the main actor. The displays are looked up when the keys go down and looked up again if
   // they changed by the release; the pictures themselves are only ever taken at the release.
-Senses.swift          struct Senses { permissions, dictation, speaker, camera, cues, drawings }  // what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
+Senses.swift          struct Senses { permissions, dictation, speaker, camera, cues, drawings, keyboard }  // what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
 Permissions.swift     final class Permissions: ObservableObject { @Published private(set) var screen, microphone, speech, accessibility: Bool; var allGranted: Bool; func refresh(); func request(_ kind: Kind); enum Kind: CaseIterable { case screen, microphone, speech, accessibility }; needsFirstPicture, takeFirstPicture(), pictureAttempted(isAllowed:) }  // refresh must never prompt; macOS 15+ asks a second question at the first picture, and a "no" there makes screen false
 Accessibility.swift   enum AccessibilityAccess { isGranted, prompt() }  // for all apps, also on macOS 27.3+ where single apps can be allowed; enum Announcer { announce(_:) }  // VoiceOver
-Hotkey.swift          final class Hotkey { var onPress: (() -> Void)?; var onRelease: (() -> Void)?; var onInterrupt: (() -> Void)?; func start() -> Bool; func stop() }  // listen-only CGEvent tap, flagsChanged ONLY (never key contents), plus the system's count of key presses; every press ends in exactly one release or interrupt; start() is idempotent
-HotkeyGate.swift      final class HotkeyGate: ObservableObject { enum Status { case ready, notAllowed, voiceOver, locked }; status, hotkey, onLock, open(), refresh(), close() }  // off while VoiceOver is on or the Mac is locked
+Hotkey.swift, ModifierTap.swift, RegisteredKey.swift   final class Hotkey { init(_: TalkShortcut, keyboard: Keyboard); onPress, onRelease, onInterrupt, onTap; func start() -> Bool; func stop(); func use(_: TalkShortcut) }  // every press ends in exactly one release or interrupt; start() is idempotent
+  // Modifiers: listen-only CGEvent tap, flagsChanged ONLY (never key contents), plus the system's count of key presses. An ordinary key:
+  // registered through Carbon, which reports that one key, and given back in stop(). Every Carbon handler of the app gets every
+  // registered key, so each looks for its own HotKeyNumber.
+Keyboard.swift        struct Keyboard { watchModifiers, register, keyPresses, sessionFlags, ...; static let mac }; enum SystemShortcuts { read() }  // all that Wisp asks the Mac about keys. Tests replace it: they never make a tap or register a key
+HotkeyGate.swift      final class HotkeyGate: ObservableObject { enum Status { case ready, notAllowed, voiceOver, locked, refused }; status, hotkey, onLock, open(), refresh(), close(), pause(), resume(), use(_:) -> Bool }  // off while the Mac is locked, and while VoiceOver is on if the shortcut has Control and Option
+ShortcutStore.swift, ShortcutHint.swift, AppState+Shortcut.swift   final class ShortcutStore: ObservableObject { shortcut, stage, recorder, refusal, hint, wasReset, gate; change(), record(), hear(_:), choose(_:), cancel(), panelChanged(isOpen:) }  // UserDefaults "talkShortcut". The old keys stay the shortcut until new ones are settled, but are paused while recording
+PanelShortcut.swift, KeyCaps.swift, ShortcutField.swift   the row in the panel. ShortcutField hears keys only while the panel has the keyboard. Texts anywhere in the panel take the name from @Environment(\.shortcutName)
 Dictation.swift, Ears.swift, MicrophoneFeed.swift, InputDevice.swift   final class Dictation: ObservableObject { init(ears: any Ears); @Published private(set) var level: Double; @Published private(set) var isReady: Bool; func start() throws; func finish() async throws -> String; func cancel() }  // AVAudioEngine + SFSpeechRecognizer; on-device when supported; never a recognizer for another language; isReady once sound arrives; finish() returns with the recognizer's final text, or earlier once SpeechEnd says that on-device text has settled, and always within 2.5 s. Then start() and cancel() no longer touch that question; only cancelling the task that waits for finish() does. MicrophoneFeed dates sound by the tap's time and the latency the device reports
 Speaker.swift         final class Speaker: NSObject, ObservableObject { @Published private(set) var isSpeaking: Bool; func prepare(); func expectAnswer(to question: String); func enqueue(_ sentence: String); func pause(); func resume(); func stop() }  // AVSpeechSynthesizer, best installed voice for the language of the answer. prepare() has the synthesizer say one word into memory, which takes about 0.3 s off the first answer; it runs at launch and after every stop()
 SpeedMarks.swift      enum Milestone { released, transcript, pictures, asked, firstText, firstSpeech }  // signposts, names only, never content

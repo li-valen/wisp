@@ -53,6 +53,7 @@ final class AppState: ObservableObject {
 
     private let camera: Camera
     let defaults: UserDefaults
+    /// The keys to hold, and listening for them.
     let shortcuts: ShortcutStore
     private var overlay: Overlay?
     private var drawingWindows: DrawingWindows?

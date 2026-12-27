@@ -1,4 +1,4 @@
-/// Recognizes two quick taps of Control+Option in a row, which open the panel.
+/// Recognizes two quick taps of the shortcut in a row, which open the panel.
 ///
 /// Only taps that are too short for a question are reported here, so a double press never asks anything.
 public struct DoublePress: Equatable, Sendable {

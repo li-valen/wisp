@@ -1,6 +1,7 @@
 # Wisp
 
 Wisp is a macOS menu bar companion that can see your screen. Hold Control+Option, ask a question out loud, and let go.
+You can choose other keys.
 Wisp takes a picture of your screens, sends it to Claude with your question, and reads the answer aloud. While it talks
 it draws: a small ember flies to things on your screen, rings and numbers mark them, and a board explains how something
 works.
@@ -35,7 +36,7 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
    | Screen Recording | taking the picture that goes with each question |
    | Microphone | hearing you while you hold the keys |
    | Speech Recognition | turning what you said into text |
-   | Accessibility | noticing Control+Option while you are in another app |
+   | Accessibility | noticing your shortcut while you are in another app |
 
    After you turn on Screen Recording, macOS may ask you to quit and reopen Wisp. From macOS 15 on, it also asks once more
    before the first picture. Click Continue in the panel to answer that during setup. macOS may repeat the question from
@@ -73,11 +74,18 @@ the panel:
 
 ## Use it
 
-- **Ask:** hold Control+Option, wait for the ring around the ember to turn solid, speak, let go. The ring is dotted while
-  the microphone starts, which can take a second with a Bluetooth headset. Wisp takes its pictures when you let go.
+- **Ask:** hold Control+Option, or the keys you chose, wait for the ring around the ember to turn solid, speak, let go. The
+  ring is dotted while the microphone starts, which can take a second with a Bluetooth headset. Wisp takes its pictures when
+  you let go.
+- **Your own shortcut:** click Change next to Shortcut in the panel. Take Control+Option, right Option or Fn, or press your own:
+  two to four of Control, Option, Shift, Command and Fn; right Option, right Command, right Control or Fn alone; F1 to F20; or
+  another key together with Control, Option or Command. The new keys work at once. While an ordinary key such as F5 is your
+  shortcut, the app in front does not get it.
 - **Other shortcuts:** many apps use Control+Option together with another key. Wisp drops the recording as soon as another
-  key joins in, and asks nothing. A quick tap asks nothing either.
-- **Interrupt:** hold Control+Option again. Wisp stops talking and listens.
+  key joins in, and asks nothing. A quick tap asks nothing either. A single key such as right Option has to be down by itself
+  for a moment before Wisp listens, so you can still type accented letters with it. The panel tells you when Rectangle, Magnet or
+  a similar app uses the same keys, or when the Globe key does something of its own.
+- **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
 - **Boards:** a board opens beside what you asked about. Drag it by its paper. It stays until you ask about something else, close
   it with its button, or press Esc. Pin it to keep it through other questions; then Esc closes it only while the pointer is on
@@ -85,7 +93,7 @@ the panel:
   app in front.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about.
-- **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap Control+Option twice, quickly, to open the panel.
+- **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel.
 - **Type instead:** use the question field in the panel. This needs only Screen Recording and
   a connection.
 - **Follow up:** Wisp remembers your last 10 questions and answers until you quit it or click Forget conversation. When you
@@ -94,8 +102,8 @@ the panel:
 Wisp listens in the first language in your system settings that macOS can recognize, and answers in the language of the
 question, with a voice for that language if one is installed.
 
-**VoiceOver** uses Control+Option for its own commands, so the shortcut is off while VoiceOver is on. Type your questions
-instead. Wisp still speaks the answers, and VoiceOver reads out anything that goes wrong.
+**VoiceOver** uses Control+Option for its own commands, so a shortcut with both of these keys is off while VoiceOver is on. Choose
+another one, such as right Option, or type your questions instead. Wisp still speaks the answers, and VoiceOver reads out anything that goes wrong.
 
 Claude can misread a screen or point at the wrong thing, so check before you click something you can't undo.
 
@@ -121,11 +129,13 @@ hears no question, it drops them and sends nothing.
   saved sessions, and with telemetry, error reports and self-updates turned off. One Claude Code process starts when you first
   hold the keys or ask, stays ready between questions, and ends when you quit Wisp or switch to the API key.
 - Claude Code uses your plan sign-in as soon as it starts, before you have asked anything: it looks up your account at Anthropic.
-  So even a quick tap of Control+Option can cause such a request, and so does Wisp's check whether you are signed in. Neither
+  So even a quick tap of the shortcut can cause such a request, and so does Wisp's check whether you are signed in. Neither
   sends anything you say or see. With each question, Claude Code also sends your account's email address.
 - The keyboard shortcut watches modifier keys such as Control and Option. While you hold them, Wisp also checks whether
   the Mac's count of key presses went up, to notice other apps' shortcuts. That is only a number: it never sees what you
-  type. While a board is open, macOS also tells Wisp when you press Esc, and no other key.
+  type. If you choose an ordinary key such as F5, macOS tells Wisp when that one key goes down and up. While a board is open,
+  macOS also tells Wisp when you press Esc, and no other key. While you press a new shortcut in the panel, Wisp sees the keys you
+  press there, and nothing you type elsewhere. For its hints it looks at which apps are running, by their ids only.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
 - With an API key, Anthropic keeps data under its API terms. Deep (Claude Opus 5.6) needs 30-day data retention to
@@ -141,7 +151,7 @@ build/Wisp.app/Contents/MacOS/Wisp --self-test
 ```
 
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
-without opening Wisp. The tests stay offline, too: a small script stands in for Claude Code, and the API answers from
+without opening Wisp, and `--filter ShortcutShots` renders the panel's shortcut row. The tests stay offline, too: a small script stands in for Claude Code, and the API answers from
 inside the test. The self-test checks the bundle and how requests are built. It opens no windows and asks for no
 permissions.
 
