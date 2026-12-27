@@ -221,7 +221,8 @@ final class ProofQuestionTests: ProofTestCase {
         let clock = ManualClock()
         app.drawings.clock = clock
         for isQuestion in [true, false] {
-            (StubAPI.answer, StubAPI.pace) = (["You show it.\n@underline 100 100 200 \"gap\"\nZero is left out. "] + Array(repeating: "And so on. ", count: 60), 0.05)
+            let gap = "You show it.\n@underline 100 100 200 \"gap\"\nZero is left out. "
+            (StubAPI.answer, StubAPI.pace) = ([gap] + Array(repeating: "And so on. ", count: 60), 0.05)
             app.ask("Check my proof")
             try await eventually("the gap is marked", within: 15) { app.drawings.hasLastingMarks && app.phase == .speaking }
             app.beginListening()

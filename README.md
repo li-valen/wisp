@@ -94,15 +94,16 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
   does not work, or when the Globe key does something of its own.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
-- **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that does
-  not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I fix it",
-  "show me the gap again" or what you changed, such as "I added the base case". Any other question ends the check, and so do 15 minutes without a word. The mark
-  stays while you think, for up to five minutes. It goes with your next question, or once you scroll there or switch to another app,
-  because it would then sit on the wrong line. Esc removes it, too, until 20 seconds after Wisp stops talking. After that, Esc goes to
-  the app in front again.
-- **Hints first:** turn it on in the panel, or say "tutor mode on". For an exercise, a proof or a bug, Wisp then gives you one nudge. Say
-  "another hint" for the next one or "show me" for the rest, or press the buttons in the panel. The small gray embers show how many are
-  left. The last one is the solution, which only "show me" tells. Say "just give me the answers" to turn it off and hear the rest. A check of a proof and a question for LaTeX are answered as usual.
+- **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that
+  does not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I
+  fix it", "show me the gap again" or what you changed, such as "I added the base case". Any other question ends the check, and
+  so do 15 minutes without a word. The mark stays while you think, for up to five minutes. It goes with your next question, or
+  once you scroll there or switch to another app, because it would then sit on the wrong line. Esc removes it, too, until 20
+  seconds after Wisp stops talking. After that, Esc goes to the app in front again.
+- **Hints first:** turn it on in the panel, or say "tutor mode on". For an exercise, a proof or a bug, Wisp then gives you one
+  nudge. Say "another hint" for the next one or "show me" for the rest, or press the buttons in the panel. The small gray embers
+  show how many are left. The last one is the solution, which only "show me" tells. Say "just give me the answers" to turn it
+  off and hear the rest. A check of a proof and a question for LaTeX are answered as usual.
 - **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
   and Claude clears them when the subject changes. When there are three or more and no screen has a free place for another, the
   oldest one goes. Close a board yourself with its button or Esc. Pin it to keep it whatever you ask; then Esc closes it only
@@ -111,17 +112,18 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
   if Wisp's panel is open and has your typing, Esc closes the panel first. While you press a new shortcut there, it only ends that.
 - **Boards in your notes:** the buttons above a board copy it, as a picture and a PDF, or save it as a picture in `~/Pictures/Wisp`.
   Hold Option while you click Save to get a PDF. You can pick another folder under More in the panel.
-- **Boards from before:** Wisp keeps every board it drew. Click Boards in the panel, or say "show my boards", to see them all and
-  search the words on them. "Bring back the rank nullity board" opens one at once, without asking Claude, and "bring back the
-  board" or "reopen it" the one that was closed last. If it is open already, the ember flies to it. A board that is open again can be changed by
-  asking, like any other.
-- **LaTeX:** say "copy that as LaTeX", or click TeX above a board of math, to get it on your clipboard. Say "without the reasons"
-  to leave those out. With several boards open, name one ("copy the diagram as LaTeX") or put the pointer on it. For a formula on
-  the screen, put the pointer on it or circle it, and ask "give me the LaTeX for this". Wisp shows what it read on a board of its own, so you can spot a
-  wrong sign, and copies it. Lines need `amsmath` and `amssymb`, a diagram also needs `tikz-cd`. Wisp says so when a line cannot be
-  read, got lost, or needs another package. For a solution in LaTeX, ask for the solution first, then copy it.
-- **Matrices:** ask what a 2 by 2 matrix does, and the plane moves with it. Click the play button above it or the paper, or say "play it again", to see it once
-  more. With several planes, put the pointer on the one you mean.
+- **Boards from before:** Wisp keeps every board it drew. Click Boards in the panel, or say "show my boards", to see them all
+  and search the words on them. "Bring back the rank nullity board" opens one at once, without asking Claude, and "bring back
+  the board" or "reopen it" the one that was closed last. If it is open already, the ember flies to it. A board that is open
+  again can be changed by asking, like any other.
+- **LaTeX:** say "copy that as LaTeX", or click TeX above a board of math, to get it on your clipboard. Say "without the
+  reasons" to leave those out. With several boards open, name one ("copy the diagram as LaTeX") or put the pointer on it. For a
+  formula on the screen, put the pointer on it or circle it, and ask "give me the LaTeX for this". Wisp shows what it read on a
+  board of its own, so you can spot a wrong sign, and copies it. Lines need `amsmath` and `amssymb`, a diagram also needs
+  `tikz-cd`. Wisp says so when a line cannot be read, got lost, or needs another package. For a solution in LaTeX, ask for the
+  solution first, then copy it.
+- **Matrices:** ask what a 2 by 2 matrix does, and the plane moves with it. Click the play button above it or the paper, or say
+  "play it again", to see it once more. With several planes, put the pointer on the one you mean.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel.
@@ -134,11 +136,11 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
 Wisp listens in the first language in your system settings that macOS can recognize, and answers in the language of the
 question, with a voice for that language if one is installed.
 
-**Voice.** English answers are spoken by a natural voice that runs on this Mac. It needs Apple silicon and macOS 15 or later (but
-not macOS 26.4 or 26.5, which can crash with it). Wisp fetches it once, 361 MB, the first time it opens, and shows how far it is
-in the panel. Until then, for other languages and whenever it fails, you hear the macOS voice. When the Mac is too busy for the natural one three
-times in a row, the macOS voice takes over for ten minutes. Choose the voice and its speed under
-More in the panel. With "macOS voice", nothing is fetched. No voice can be copied or added.
+**Voice.** English answers are spoken by a natural voice that runs on this Mac. It needs Apple silicon and macOS 15 or later
+(but not macOS 26.4 or 26.5, which can crash with it). Wisp fetches it once, 361 MB, the first time it opens, and shows how far
+it is in the panel. Until then, for other languages and whenever it fails, you hear the macOS voice. When the Mac is too busy
+for the natural one three times in a row, the macOS voice takes over for ten minutes. Choose the voice and its speed under More
+in the panel. With "macOS voice", nothing is fetched. No voice can be copied or added.
 
 **VoiceOver** uses Control+Option for its own commands, so a shortcut with both of these keys is off while VoiceOver is on. Choose
 another one, such as right Option, or type your questions instead. Wisp still speaks the answers, and VoiceOver reads out anything

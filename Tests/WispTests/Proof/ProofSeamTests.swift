@@ -62,7 +62,8 @@ final class ProofSeamTests: ProofTestCase {
         _ = app.drawings.begin(question: "", on: TwoDisplays.pictures(), isDrawing: true)
         _ = app.drawings.words(in: "@board math \"Sums stay in the kernel\"\n@math \"T(0) = 0\"\n") + app.drawings.finish()
         let board = try XCTUnwrap(app.drawings.boards.first)
-        for (question, isOnBoard) in [("Is this proof complete?", true), ("Is the proof on this board right?", true), ("Is the proof on the board right?", false)] {
+        let questions = [("Is this proof complete?", true), ("Is the proof on this board right?", true), ("Is the proof on the board right?", false)]
+        for (question, isOnBoard) in questions {
             pointer = isOnBoard ? CGPoint(x: board.frame.midX, y: board.frame.midY) : CGPoint(x: 700, y: 500)
             try await ask(app, question)
             let prompt = try sent().prompt

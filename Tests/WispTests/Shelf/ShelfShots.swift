@@ -95,7 +95,8 @@ final class ShelfShots: ShelfTestCase {
     func testRenderTheButtonsAboveABoard() async throws {
         _ = try shots()
         let states: [(String, String, ExportButtons.Outcome, Bool)] = [
-            ("idle", ShelfFixture.flow, .none, false), ("plane", ShelfFixture.plane, .none, false), ("math", ShelfFixture.math, .none, false), ("copied", ShelfFixture.math, .done(.copy), false),
+            ("idle", ShelfFixture.flow, .none, false), ("plane", ShelfFixture.plane, .none, false),
+            ("math", ShelfFixture.math, .none, false), ("copied", ShelfFixture.math, .done(.copy), false),
             ("latex", ShelfFixture.math, .done(.latex), false), ("saved", ShelfFixture.math, .done(.png), true),
             ("partly", ShelfFixture.math, .failed("Line 2 looks wrong, so I left it out. The rest is copied."), false),
             ("failed", ShelfFixture.math, .failed("Not saved. You don’t have permission to save the file in the folder “Lectures”."), false),

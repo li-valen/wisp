@@ -28,7 +28,7 @@ final class OwnAnswerTests: LaTeXTestCase {
         await app.shutdown()
     }
 
-    /// "LaTeX" is the title of every board that Claude read a formula onto, so both features know that word.
+    /// Boards that Claude read a formula onto used to be called "LaTeX", and some are on the shelf. Both features know that word.
     func testTheShelfComesBeforeLaTeX() async throws {
         let app = try app()
         open(Self.latexBoard, on: app)

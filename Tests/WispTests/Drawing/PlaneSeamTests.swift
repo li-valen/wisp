@@ -68,7 +68,9 @@ final class PlaneSeamTests: LaTeXTestCase {
     func testAPlaneHasAButtonToPlayItAgain() throws {
         let app = try app()
         for stream in [ShelfFixture.plane, Self.derivation, Self.flow] { open(stream, on: app) }
-        let widths = app.drawings.boards.map { BoardCard(laidOut: $0.laidOut, paper: $0.paper, isPinned: false, hasLaTeX: $0.board.latexKind != nil).buttonsWidth }
+        let widths = app.drawings.boards.map { open in
+            BoardCard(laidOut: open.laidOut, paper: open.paper, isPinned: false, hasLaTeX: open.board.latexKind != nil).buttonsWidth
+        }
         let step = BoardButtons.button.width + BoardButtons.gap
         XCTAssertEqual(widths, [widths[2] + step, widths[2] + step, widths[2]])
         XCTAssertGreaterThanOrEqual(BoardCard.size(for: .zero).width, widths[0], "There is room for it on a small sheet")
