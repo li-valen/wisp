@@ -33,6 +33,10 @@ struct Shot: Sendable {
     /// Whether Wisp's own windows are left out of the picture.
     let hidesWisp: Bool
     let take: @Sendable () async throws -> CGImage
+    /// Takes only this part of it at full sharpness, in points from its top left corner. Nil when nobody needs that.
+    var takePart: Part?
+
+    typealias Part = @Sendable (CGRect) async throws -> CGImage
 }
 
 /// Takes the pictures that go with a question. Tests and the speed bench put stand-ins here.
@@ -55,7 +59,7 @@ struct Camera {
         return try await ScreenCapture.develop(shots.filter(hasCursor), shots.filter { !hasCursor($0) })
     }
 
-    private func usableShots(from earlier: Task<[Shot], Error>?) async throws -> [Shot] {
+    func usableShots(from earlier: Task<[Shot], Error>?) async throws -> [Shot] {
         guard let earlier else { return try await find() }
         // A failure is not lost: the search is repeated, and reports it.
         guard let shots = try? await earlier.value, shots.allSatisfy(\.hidesWisp),
@@ -131,6 +135,8 @@ enum ScreenCapture {
             let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
             return Shot(displayFrame: screen.frame, hidesWisp: !ownApps.isEmpty) {
                 try await readingErrors { try await picture(of: filter) }
+            } takePart: { part in
+                try await readingErrors { try await CloseUp.picture(of: part, on: filter) }
             }
         }
     }

@@ -79,10 +79,10 @@ final class Drawings: ObservableObject {
 
     /// Starts the answer to a question about these pictures. Returns the board that the question is most likely about as text,
     /// so that Claude can change it, add another one, or clear it. With drawing off nobody could clear a board, so then only
-    /// those stay that are pinned or that the question names.
-    func begin(question: String, on pictures: [CapturedScreen], isDrawing: Bool) -> String? {
+    /// those stay that are pinned or that the question names. A board that was circled while asking is the one it is about.
+    func begin(question: String, on pictures: [CapturedScreen], isDrawing: Bool, circled: OpenBoard.ID? = nil) -> String? {
         hiding?.cancel()
-        let named = boards.last { BoardQuestion.isAbout($0.board, question) }
+        let named = boards.last { $0.id == circled } ?? boards.last { BoardQuestion.isAbout($0.board, question) }
         let staying = isDrawing ? boards : boards.filter { $0.isPinned || $0.id == named?.id }
         if staying != boards { boards = staying }
         let subject = named ?? staying.last

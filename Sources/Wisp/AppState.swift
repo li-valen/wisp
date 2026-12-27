@@ -9,14 +9,6 @@ import WispCore
 /// includes sleeping, which can end normally although the cancellation came first.
 @MainActor
 final class AppState: ObservableObject {
-    enum Phase: Equatable {
-        case idle
-        case listening
-        case thinking
-        case speaking
-        case failed(String)
-    }
-
     @Published private(set) var phase: Phase = .idle
     @Published var model: ClaudeModel {
         didSet { defaults.set(model.rawValue, forKey: Self.modelDefaultsKey) }
@@ -35,6 +27,7 @@ final class AppState: ObservableObject {
     let speaker: Speaker
     let connector: Connector
     let drawings: Drawings
+    private(set) lazy var trail = makeTrail(following: camera.pointer)
 
     /// Called with a place on the desktop that is about to be pointed at or marked.
     var onPoint: ((CGPoint) -> Void)?
@@ -49,7 +42,7 @@ final class AppState: ObservableObject {
 
     private static let modelDefaultsKey = "model"
 
-    private let camera: Camera
+    let camera: Camera
     let defaults: UserDefaults
     private let gate = HotkeyGate()
     private var overlay: Overlay?
@@ -97,6 +90,7 @@ final class AppState: ObservableObject {
         self.overlay = overlay
         overlay.show()
         drawingWindows = DrawingWindows(drawings)
+        trail.window = TrailWindow(trail)
         // With the plan on, a key that cannot be read is only mentioned next to the key itself.
         do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(error.localizedDescription) } }
         refreshSetup()
@@ -180,6 +174,7 @@ final class AppState: ObservableObject {
         let displays = problem == nil ? Task { try await camera.find() } : nil
         press = Press(startedAt: .now, problem: problem, takeover: takeover, displays: displays)
         guard problem == nil else { return }
+        trail.begin()
         connector.warm(model: model, system: system)
         cues.play(.listen)
         if !isAnswering { phase = .listening }
@@ -203,6 +198,7 @@ final class AppState: ObservableObject {
         guard let press else { return }  // stopped while the keys were down
         mark(.released)
         guard press.startedAt.duration(to: .now) >= Timing.shortestQuestion else { return finishTap(press) }
+        let marks = trail.finish()
         endPress()
         stopReply()
         if let problem = press.problem { return fail(problem) }
@@ -212,6 +208,7 @@ final class AppState: ObservableObject {
             // The pictures are taken now, not when the words are ready: by then the user may be somewhere else. They
             // are dropped if there turns out to be no question.
             async let screens = captureScreens(found: press.displays)
+            async let traced = lookCloser(at: marks, found: press.displays)
             let transcript = try await dictation.finish()
             try Task.checkCancellation()
             mark(.transcript)
@@ -219,7 +216,7 @@ final class AppState: ObservableObject {
             guard !question.isEmpty else {
                 return fail("Wisp did not hear any words. Keep both keys down while you talk.")
             }
-            try await respond(to: question, on: try await screens)
+            try await respond(to: question, on: try await screens, marked: await traced)
         }
     }
 
@@ -242,6 +239,7 @@ final class AppState: ObservableObject {
     private func endPress() {
         press?.takeover?.cancel()
         press = nil
+        trail.drop()
     }
 
     // MARK: - Answering
@@ -283,16 +281,16 @@ final class AppState: ObservableObject {
         }
     }
 
-    private func respond(to question: String, on screens: [CapturedScreen]) async throws {
+    private func respond(to question: String, on screens: [CapturedScreen], marked: Traced = .nothing) async throws {
         try Task.checkCancellation()
         hasMemory = true
         speaker.expectAnswer(to: question)
         drawings.onPoint = { [weak self] in self?.point(at: $0, on: screens) }
         drawings.onMark = { [weak self] in self?.onPoint?($0) }
-        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing)
+        let board = drawings.begin(question: question, on: screens, isDrawing: isDrawing, circled: marked.board)
         let pieces = try await connector.ask(ScreenQuestion(
-            prompt: [board, question].compactMap { $0 }.joined(separator: "\n\n"), images: screens.map(\.image),
-            history: conversation.exchanges, model: model, system: system
+            prompt: [board, marked.note(on: screens), question].compactMap { $0 }.joined(separator: "\n\n"),
+            images: screens.map(\.image) + marked.closeUps, history: conversation.exchanges, model: model, system: system
         ))
         mark(.asked)
         let reply = PointTagParser.parse(try await speak(pieces, answering: question))
@@ -324,6 +322,7 @@ final class AppState: ObservableObject {
             let (next, sentences) = reply.appending(drawings.words(in: delta))
             reply = next
             draft = next
+            if drawings.hasDrawn || drawings.hasPointed { trail.fade() }
             sentences.forEach(say)
         }
         // A cancelled AsyncThrowingStream ends quietly, so a cut-off reply would look complete without this check.

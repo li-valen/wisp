@@ -28,6 +28,8 @@ final class PointerTrail {
     @Published private(set) var scene = TrailScene()
     /// Whoever shows the trail. Nobody does in tests.
     var window: TrailWindow?
+    /// Whatever calls `fade()`.
+    var fades: AnyCancellable?
 
     private enum Limits {
         static let interval = 1.0 / 60
