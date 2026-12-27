@@ -1,28 +1,38 @@
-# LiveWatch: Wisp keeps an eye on the screen
+# LiveWatch: Wisp keeps an eye on the screen during a task
 
-Claude gets single pictures, not video. LiveWatch watches the screen on this Mac instead and uses that for four things: a
-picture is there the moment one is needed, Wisp knows when the screen has reacted, a click lands on a thing that has moved, and
-Claude gets only what is new. Goals, in order: it works, it is fast, nothing is watched when Wisp is not in use.
+Claude gets single pictures, not video. While Wisp carries out a task, LiveWatch watches the screen on this Mac and uses that for four
+things: a picture is there the moment one is needed, Wisp knows when the screen has reacted, a click lands on a thing that has moved,
+and Claude could get only what is new. Goals, in order: it works, it is fast, nothing is watched when no task is being carried out.
 
-It is an addition to HANDS.md (`../hands`), whose rules hold here too. Every part goes in through one of its protocols, so
-nothing there is edited, and taking a part out leaves what was there before. One small file is added to the hands: `peek`,
-section 5. **No part may make a step fail that would have
-done the right thing without it.** How to put it into Wisp is in MERGE.md.
+**When it runs.** macOS shows its "currently sharing" sign for as long as anything is watched, and the owner does not want to see it for a
+question. So:
 
-Rules: Swift 5.10 mode, macOS 14.2+, no packages but `../hands`, files under 400 lines, functions under 50. No error is
+- The pictures of a question, also those of the head start, are single ones and come from the camera (`Camera`, `TaskCamera`). Holding
+  the keys, asking and an answer without steps never start a stream.
+- It begins with the first step of a reply (`AppState.willAct`), and nothing waits for it. Until every screen has its first frame, everything works as it
+  does without it: a step is aimed as the hands do, and a look that is due comes from the camera.
+- It ends with the task, whatever has ended that: `AppState.isActing` goes back, and the return of `Hands.run` ends it once more. It never lingers for the
+  voice or the companion. Turning the switch "Watch the screen during tasks" off ends it at once as well, and the task goes on.
+- With the switch off, or when the stream fails, tasks work as they do without any of this, with single pictures.
+
+It is an addition to HANDS.md, whose rules hold here too. Every part goes in through one of its protocols, so taking a part out leaves
+what was there before. One small file of the hands belongs to it: `peek`, section 5. **No part may make a step fail that would have
+done the right thing without it.**
+
+Rules: Swift 5.10 mode, macOS 14.2+, no packages, files under 400 lines, functions under 50. No error is
 swallowed. Pictures and screen text are never logged, saved or put into an error message. No network. Tests never capture,
 ask for a permission, open a window or post input: they use `Tests/LiveWatchFakes`. Whole tasks are tested in
-`Tests/LiveWatchTests/Whole`, with the real `LiveScreen`, all parts, and the hands' real reader and loop; only the Mac, Claude
-and the time are made up. A test that runs Wisp's `AppState` sets `confirmRisk`: its own way to ask opens a panel. Code taken from Freefall gets a line in THIRD_PARTY.md.
+`Tests/LiveWatchTests/Whole`, with the real `LiveScreen`, all parts, and the hands' real reader and loop; only the Mac, the camera, Claude
+and the time are made up. Whole questions in the app are in `Tests/WispTests/Watch`.
 
 `LiveWatchCore` is logic without AppKit or ScreenCaptureKit. `LiveWatch` is the thin macOS side, and only LiveScreen needs
-it.
+it. `Sources/Wisp/TaskWatch.swift` connects them with the app.
 
 Three things that are easy to mix up:
 - **Places.** `PixelRect` is whole pixels of a display's *picture* (1596 x 1036 for a 14-inch MacBook Pro). Everything on the
   desktop is Quartz points (1512 x 982). `LiveDisplay` turns one into the other. AppKit points do not occur here.
-- **Screens.** LiveWatch goes by display id. Claude's numbers, 1 for the screen with the pointer, start with a question and
-  stay for the task.
+- **Screens.** LiveWatch goes by display id. Claude's numbers, 1 for the screen with the pointer, are those of the camera's first
+  pictures and stay for the whole answer.
 - **Times.** `ContinuousClock.Instant`, always from the `WatchClock` that was passed in. A change happened at the
   `capturedAt` of the frame that shows it, not when that frame arrived.
 
@@ -34,7 +44,9 @@ Three things that are easy to mix up:
 | ChangeWatch | `PictureComparing`, `ChangeWatching`, and `ScreenSettling` around HANDS.md's | `LiveFrames` |
 | TargetTrack | `ElementListing` around HANDS.md's | `LiveFrames`, `SentPictures` |
 | SendGate | `PictureTaking`, `SentPictures` | `LiveFrames`, `PictureComparing` |
-| LiveParts | the four put together, with what one question needs | all of them |
+| LiveParts | the four put together | all of them |
+| LiveTask | the hold of one task, and the moment from which the hands go by the live view | LiveParts |
+| LiveEyes | `PictureTaking`: the camera, then the live view, then the camera again if that fails | LiveParts |
 
 The parts know each other only through these protocols. Each has a stand-in in the fakes. A fifth one, EarlyCheck, was built and
 left out: section 7.
@@ -45,7 +57,8 @@ One `SCStream` for each display with an `NSScreen`, as long as there is a hold. 
 for a capture.
 
 - `CGPreflightScreenCaptureAccess` first, or macOS puts up a prompt. False is `.notAllowed`.
-- Same size as today's pictures: `pictureSize` comes from Wisp (`ScreenCapture.pictureSize`). sRGB, `showsCursor` false,
+- Same size as the camera's pictures: `pictureSize` comes from Wisp (`ScreenCapture.pictureSize`), which rounds down to even numbers for
+  this reason. A 14-inch MacBook Pro would have 1596 x 1037. sRGB, `showsCursor` false,
   `queueDepth` 5, `minimumFrameInterval` from `WatchTiming.frameInterval`. Format `420YpCbCr8BiPlanarFullRange`: its first
   plane *is* `gray`, row by row, mind the bytes per row. Two pixels share a color in each direction, so an odd size is rounded
   down to an even one. The JPEG has quality 0.6 and is made from the same buffer.
@@ -67,9 +80,9 @@ for a capture.
 - `hold` waits at most `WatchTiming.start`. A display without a frame by then joins `displays` when it has one; if none has,
   it is `.failed`. A second `hold` during the start waits for the same start. A cancelled `hold` is no hold, and the last one
   to go stops the start.
-- `allDisplays` also names the ones that have not shown a frame yet, and throws the reason when nothing is captured. The first
-  look goes by that: a late display is asked for its frame like the others and gets a single picture. No screen is left out
-  without a word.
+- `allDisplays` also names the ones that have not shown a frame yet, and throws the reason when nothing is captured. `LiveTask.open`
+  goes by that: a late display is asked for its frame like the others and gets a single picture. Without that, a click on it would be
+  refused as if it were unplugged.
 
 ## 3. ChangeWatch: what changed, is it quiet, did it appear
 
@@ -83,7 +96,8 @@ there are the contract.
 
 Things that move by themselves: an area that changed in *each* of the three seconds before `moment`. A sheet that slid in
 half a second ago does not count as one, and neither does a spinner that began after the step: that one is worth waiting for.
-If it has not been watching for three seconds, nothing counts as moving by itself.
+If it has not been watching for three seconds, nothing counts as moving by itself. As it only begins with the first step, that is so
+for the first steps of every task: beside a video each of them, and the look after them, takes as long as `HandsTiming` allows.
 
 A calm video changes in small pieces, each time in others. So changes closer together than 64 pixels within one second are one
 place, with 12 pixels of room around it, or 1 around a blinking cursor, because a letter typed there is news. Of such a place
@@ -116,6 +130,7 @@ without events, sheets that are still sliding, pages that are still loading. `se
 the next picture, long before the app does what was asked of it. Up to four areas no larger than a control (800 x 80) are taken for
 that, and it goes on looking. So a step whose only effect is small, or none, costs the whole 150 ms. The time to look back to is
 when the step *began*, which `LiveParts` tells the settler: an app that opens a dialog may answer the press only 250 ms later.
+The first step of a task has none of this, because nothing is watched yet.
 
 **A `wait` without a number** waits until it is quiet since the last step that did something, not since itself. Claude takes seconds
 to say that a page is still loading. By then its wheel has turned for more than three seconds and would count as moving by itself.
@@ -127,7 +142,8 @@ the events say. Reaching the end is not an error. `begin` and `end` go to `event
 ## 5. TargetTrack: things that move
 
 `TrackedListing.aim`, for every pixel in a command (both ends of a drag). `640 312` belongs to the picture Claude has, and the
-page may have scrolled since.
+page may have scrolled since. As long as `SentPictures.isOpen` is false, before the first frame and after the end, the listing underneath
+does all of it alone: nothing is refused here, and nothing is read a second time.
 
 1. `sent.picture(number:)`. None: leave the pixel as it is.
 2. **Its display is gone, or lies elsewhere, or has another size: `.gone`.** macOS would move such a click to the nearest edge,
@@ -157,7 +173,9 @@ the bottom, and a page leaves its rows in place and writes other names into them
 checked, and anything else if Claude's list has another one of that name. In this order:
 
 1. The pictures. Nothing has changed on it or within 64 pixels above and below: it is there. Or it has moved, and the pictures show
-   it where the reader says that it is. As a rule that is all, and it costs next to nothing.
+   it where the reader says that it is. As a rule that is all, and it costs next to nothing. The first list of an answer was read before anything
+   was watched, together with the camera's pictures. What looks the same in the first frame as in those has looked like that all the
+   time, so the first frame stands for it (`ToldElements.saw`). Where they differ, nothing is known, and it goes by step 2.
 2. If the pictures cannot tell, the list is read again inside `aim`, and `ElementTrack` decides by the others. *How they moved:* if
    some rows went up and this one went down, it was used again. It is only trusted if three times as many went its way. *What stands
    beside it:* once two rows are called something else, most of the nearest rows of the same list have to be where they were. Rows
@@ -169,7 +187,7 @@ A picture is only worth something if it shows what was read. What changed while 
 within 64 pixels of that goes by the list.
 
 **The second look must not teach the reader anything.** Each `read` tells it which name and which text beside it belong to a number,
-and after that it no longer notices a change that Claude does not know of. MERGE.md adds `peek` to it, which reads and learns
+and after that it no longer notices a change that Claude does not know of. `ElementPeek.swift` in the hands adds `peek` to it, which reads and learns
 nothing. Where that is missing, `ToldElements` remembers what was learnt and refuses a button with a namesake that it cannot vouch
 for.
 
@@ -181,7 +199,22 @@ always looks for the first look, not the last one, or small errors add up. `.los
 
 ## 6. SendGate: what Claude has to see
 
-`SendGate` is the `PictureTaking` of the task. For each display asked for it takes `frame(of:seenAfter: now - present)`,
+**What Claude has begins with the camera's pictures.** Every turn of every answer goes through `send`, also while nothing is watched, and what
+came from the camera is noted by its number, unread. When the live view begins, `open(on:for:)` gives the hands' screens their
+displays under the numbers that Claude uses, and reads the camera's newest JPEGs of this answer (`CameraPicture.swift`, about 10 ms each, not on
+the actor). From then on a pixel is looked up in just the picture that Claude has: from the camera or from here, and never in an older one.
+
+- A JPEG is a little off at the edges of letters, and the mouse pointer is in the camera's pictures. The search blurs both and allows for the
+  first. What the pointer covered is `.lost`, and Claude's own pixel counts.
+- A turn may go out with the camera's pictures while the live view begins, or after that, if they were taken before. They replace what was known
+  under their numbers, and are read when somebody asks.
+- A picture that cannot be read, or does not have the size that Claude was told, makes its number unknown.
+- A connection that forgets has nothing but the pictures of the newest turn. Whatever was sent before that does not count any more: a pixel of a
+  screen that is not among them can only come from the list, which is newer.
+- A new answer begins with nothing (`begin(_:memory:)`, with its first turn), whether or not the one before has ended. What still arrives
+  from that one names its own number and is ignored.
+
+`SendGate` is also the `PictureTaking` of the task, once the first frame is there. For each display asked for it takes `frame(of:seenAfter: now - oldest)`,
 compares it with what Claude has, and answers with a `PictureNeed`:
 
 - **whole**: Claude has nothing of this display yet, or its size or place changed, or `PictureMemory` is `.forgotten`, or the box
@@ -201,11 +234,6 @@ takes looks that it throws away. So `pictures(of:)` only offers pictures. Every 
 which `LiveParts.brain` does: what it is given counts, the other offers are void and their numbers free again. The look for a turn
 is always taken after the turn before it went out.
 
-**What comes from elsewhere is not known.** If `send` gets a picture that it has not offered, such as one from the camera, it
-forgets what was under that number, and a pixel then stays where Claude wrote it. Whoever takes over the pictures calls
-`LiveParts.standDown` first, also when a new question begins without a live look: the one before may still be ending, and its
-numbers may mean other displays.
-
 **The hands do not know about parts.** They go by the number of the screen they asked for and drop everything else, so without
 this Claude would never see a part. `pictures(of:)` hands a part out under its screen's own number and size, and `send` gives it
 the real ones. So nothing in the hands has to change, but their loop must have `LiveParts.brain(_:)`, never the brain itself.
@@ -213,18 +241,18 @@ the real ones. So nothing in the hands has to change, but their loop must have `
 If the screen that is asked for has been unplugged, the others are shown in its place, under the number that was asked for: its
 windows are there now. Claude gets them under their own numbers, and `known` gives the places in the element list the same ones.
 Once the display is back, its next look is a whole picture even if nothing on it is new: only that gives the hands the right screen
-for its number again. Without any display it is `.noSuchDisplay`, and the task ends.
+for its number again. Without any display it is `.noSuchDisplay`: the camera is asked instead, finds nothing either, and the task ends.
 
 A blinking cursor alone is nothing new, or every other look would be a part of the screen in which nothing has happened.
 
-**In Wisp parts are off at first** (`LiveEyes.sendsParts`): every look is a whole picture, as with an API key. No real Claude was seen
+**In Wisp parts are off** (`TaskWatch.sendsParts`): every look is a whole picture, as with an API key. No real Claude was seen
 to write the number of a part after its pixels yet, and without it a click lands on another place of screen 1. That is worse than
 the tokens parts save.
 
-The first turn is always whole pictures, the pointer's screen first and as number 1: `FirstLook`. It holds on to no frame.
+With parts on, the first live look is mostly a whole picture as well, because a JPEG of the camera differs a little everywhere.
 
-`oldest` is how long ago a frame may last have been true, 100 ms at first. That is right after settling, which takes longer. For
-looks that begin before the screen has settled, as with HeadStart, it has to be zero.
+`oldest` is how long ago a frame may last have been true, 100 ms if nothing is said. That is right after settling, which takes longer. For
+looks that begin before the screen has settled, as with the head start, it has to be zero, and in Wisp it is.
 
 With `overview: true` each part comes with the whole screen at a quarter of its size, in gray, for 150 tokens more. It is off:
 Claude still has the last whole picture, and it uses up numbers twice as fast. Turn it on if a real Claude loses its way in parts.
@@ -244,19 +272,14 @@ It was built, tested and measured, and it is not worth having:
   for three seconds before the question.
 - A change that no picture shows can make it hand out an outdated look. The step then fails where a real look would have worked.
 
-The code is in `LeftOut/EarlyCheck` and is not built. Look at it again if a look at the target often takes 100 ms or more in real
-apps: MERGE.md, section 6, says how to see that.
+Its code is not in this project. Think of it again if a look at the target often takes 100 ms or more in real apps.
 
 ## 8. The head start
 
-HeadStart sends a question before the user has finished it, and looks for the next turn while the last step still settles.
+HeadStart sends a question before the user has finished it. Those pictures are the camera's, like all pictures of a question, and nothing here
+has a part in them. What it does between two turns of a task concerns LiveWatch: it looks for the next turn while the last step still settles.
 
-- `LiveQuestion.look` may be called as often as needed. It changes nothing and belongs to no task. A `FirstLook` can be kept, and
-  `looksLike` says whether a later one still shows the same, down to a single letter.
-- Only `open(with:memory:)` makes a look the one that the task is about. It has to be the look that Claude was asked with, not a
-  newer one: pixels count in the pictures Claude has.
-- It takes no hold of its own: it lives within the question's.
-- Between two turns, `ChangeWatching.lastChange(since:)` says what an app keeps to itself. With it `LiveSettler.lastChange` finds an
+- `ChangeWatching.lastChange(since:)` says what an app keeps to itself. With it `LiveSettler.lastChange` finds an
   early look out of date that HeadStart alone would have trusted, and vouches for one in an app that cannot be heard. The hands say
   "now" about such an app. Asked twice, that is a later now each time, while the time of a real report stays the same.
 - `preview` must not change what numbers mean. `TrackedListing` keeps the last four lists with their pictures until one is adopted.
@@ -276,36 +299,70 @@ HeadStart sends a question before the user has finished it, and looks for the ne
 | PatchFinder, PatchLook, PatchProbes, SoftPatch | finding a patch of one picture in another, also when it has scrolled by a fraction of a pixel |
 | TrackedListing, ToldElements, ScreenGlance, ControlName | section 5: the listing, what Claude was told (and `ElementPeeking`), how the screen looked then and looks now, names that count |
 | ElementTrack, ElementCrowd, TargetFollower | an element of one list in a later one, how the others have moved, following continuously |
-| SendGate, SendRule, SentRecord, SmallOverview, PicturePrompt, FirstLook | section 6: taking and sending, how much, whose number is whose, the overview, what Claude is told, the first look |
-| LiveParts | `LiveParts`, `LiveQuestion` |
+| SendGate, SendRule, SentRecord, SmallOverview, PicturePrompt | section 6: taking and sending, how much, whose number is whose, the overview, what Claude is told |
+| CameraPicture | what a JPEG of the camera shows, in the shades of a frame |
+| LiveParts, LiveTask, LiveEyes | the parts together and what an answer begins and ends with; the hold of one task; who takes the pictures |
+| HandsPeek, HeadStartPasses | what the hands and the head start need passed on |
 
 `LiveWatch`, the macOS side: LiveScreen, StreamRun (keeps the streams going), DisplaySource (what LiveScreen needs of macOS),
 MacScreens and DisplayStream (ScreenCaptureKit), SampleReader, FrameIntake, BufferPicture, PointerArrow, HostTime.
 
 Tests: `Tests/LiveWatchFakes` has `VirtualClock`, `FakeFeed`, made-up pictures and stand-ins for every protocol.
-`Tests/LiveWatchTests/Whole` has a Mac that can be seen as pixels and as controls. `Tests/LiveWatchTests/Bench` is measured by
-`scripts/bench.sh`. `VirtualClock.waitForSleepers` before `advance`, or the work may not have reached its wait.
+`Tests/LiveWatchTests/Whole` has a Mac that can be seen as pixels and as controls, and a camera. `Tests/LiveWatchTests/Bench` is measured by
+`scripts/watch-bench.sh`. `VirtualClock.waitForSleepers` before `advance`, or the work may not have reached its wait.
 `LiveDisplay.madeUp()` has 1.5 points to a pixel, so mixing the two up shows. Whole-size pictures are slow in a debug build.
 
-`Merge` is what goes into Wisp besides: see MERGE.md. `scripts/check-headstart.sh` and `scripts/check-wisp.sh` try it on copies.
+In `Sources/Wisp`: `TaskWatch.swift` (the switch, the log, the feed of this Mac), `Hands.swift` (puts it around the hands), `PartMarks.swift`
+(marks on a part of a screen, while parts are off without effect).
 
 ## 10. How it runs
 
-- **One question, one `LiveQuestion`.** `LiveParts.question()` once the keys have been down for 350 ms, or when a typed question
-  is sent; `end()` as soon as Wisp shows itself as idle, so not only after the companion has lingered at its place, and also after a
-  failure, a cancel and a lock. Never otherwise: macOS shows that the screen is being recorded, and that has to be true only while
-  Wisp is in use. Whoever is cancelled while the streams still start does not wait for them, so that the end comes at once. The feed is on as long as any question is open, so
-  an old one that ends late cannot switch off a new one. After the last one no picture and no list is kept.
-- **First turn.** At the release of the keys `look(seenAfter:)` that moment, then `open(with:memory:)`, then `HandsLoop.run`.
-- If `look` throws `.failed`, call `standDown` and take the pictures as before. The parts then do what the hands did without them,
-  only that a row or a link still goes by its neighbours.
-  `.notAllowed` is Wisp's message about the permission. `.endedByUser` stops the task like a Stop button, also when the user ended
-  the recording before the first look. Then nothing takes any picture.
+1. `Hands` makes one `LiveParts` and one `LiveEyes` at launch, if `Camera` has a `feed`. The loop gets `parts.brain(link)`, `eyes` and
+   `parts.tools`: **all three or none.** Nothing is captured by that.
+2. **An answer begins:** `eyes.begin(memory:)`, then `HandsLoop.run` with the camera's pictures. Its first turn passes the gate. Most answers end
+   here, with `eyes.end`, and nothing was ever watched.
+3. **The first step:** `AppState.willAct` calls `eyes.watch()`, which returns at once. The step is carried out as if there were nothing.
+   `LiveTask` takes its hold, waits until every screen that the hands know has a frame, and then opens the gate. If the
+   displays are not the hands' any more, or have another size, it stays with the camera.
+4. **From then on** `eyes.pictures` asks the gate. If that throws, the watching is over for the rest of this task, the log says why, and the camera
+   goes on, with the same numbers for the same screens.
+5. **The end:** `eyes.stop()` as soon as `isActing` goes back, and `eyes.end` when the loop returns. The feed is on as long as any `LiveTask`
+   is open, so an old one that ends late cannot switch off a new one. After the last one no picture and no list is kept. Whoever ends it while the streams
+   still start does not wait for them.
+
+- `.endedByUser`, when the person ends the recording in the menu bar, is a Stop: the task ends at the next look at the latest, and nothing
+  takes any picture for it. The mouse on its way there mostly stops it before that.
 - With `.kept` a task must stay with one `claude` process. If the process is replaced in the middle, the task has to end.
+
+    log stream --predicate 'subsystem == "com.valen.wisp" AND category == "live screen"'
+
+### Try this first in the real app
+
+In this order. No test can tell these.
+
+1. **Ask something that needs no step**, spoken and typed. The sharing sign must not show up at any time.
+2. **"Open Notes and write a list with milk and eggs."** Does the sign come with the first step, and go when Wisp says that it is
+   done, before it has finished talking? How long macOS itself leaves it there is not known.
+3. **A page that puts something in on top while Claude writes**, in the first reply, with two steps in it. If the second click goes to the old place, the
+   camera's pictures and the frames of the stream differ more than in the tests: look at `PatchLook.tolerance` and `ScreenGlance.jpegNoise`.
+4. **A click that opens a slow page.** Claude should see the finished page. If it looks too early, raise `WatchTiming.still`: frames come later
+   than thought. Then **a shortcut with text after it**, such as cmd+k in Slack: the text
+   has to land in what comes up. If it does not, raise `WatchTiming.firstSign`.
+5. **A task beside a playing video.** Its first steps may take up to two seconds each.
+6. **`@do wait` in a window with a blinking cursor** (TextEdit, Notes). Longer than a second means that macOS fades the cursor so
+   that it never stands still. Then `RestlessPlaces.swift` has to know it from the first blink on.
+7. **From the end of the reply to the next picture:** under 40 ms, or about 60 to 150? The second means that macOS sends no idle
+   messages on a quiet screen, so each look takes a single picture, and so does each aim at a pixel or a row. Then lower `WatchTiming.frameWait`.
+8. Is the companion left out of what Claude sees, and the pointer in it? If the companion is in it, look at `StreamRun.keepRunning`.
+9. **Close the lid's display or pull the cable in the middle of a task.** It should go on where the window is now.
+10. **End the recording in the menu bar** in the middle of a task, and turn the switch off in the middle of another. The first stops, the second goes on.
+11. **Then turn parts on:** `TaskWatch.sendsParts = true`. That saves about 40% of the picture tokens over the Claude plan; the API key
+    always gets whole pictures. It is off because no real Claude was seen to write the number of a part after its pixels yet. Try tasks with
+    dialogs, with ids switched off in the request ("click by position"). If it leaves the number out, keep parts off, or try `SendGate(overview: true)`.
 
 ## 11. Speed
 
-Simulated: `scripts/bench.sh`, 27 December, 08:45, release build, Apple M5 Pro with little else to do (load 2.7), made-up buffers of
+Simulated: `scripts/watch-bench.sh`, 27 December, 08:45, release build, Apple M5 Pro with little else to do (load 2.7), made-up buffers of
 1596 x 1036, medians. What macOS needs to capture and scale the screen, and how late it hands a picture over, is in none of these.
 
 | | |
@@ -325,14 +382,18 @@ run again right next to this one, took the same as this one. Probably macOS lets
 Settling, on the made-up Mac: a click beside a video is settled, and the next look taken, within half a second, where the limits
 allow two. A page that loads for 1.1 seconds is looked at within 0.3 seconds of its end.
 
-Not measured, because nothing here may capture: the first frame within 300 ms of `hold`, how often `.idle` really comes, and how
+A question without steps takes as long as it did before: `scripts/bench.sh` runs it with all of this in place, and the feed is never asked.
+
+Not measured, because nothing here may capture: how long the stream takes to begin, how often `.idle` really comes, and how
 late a frame arrives. That has to be looked at in the app before `frameWait` and `still` are final.
 
 ## 12. Known limits
 
 - Only what can be seen is watched: a change behind a window or on another Space is none. Neither is one between two colors of the
   same brightness, as only gray is compared. Protected video is black in the pictures.
-- Video or a game next to the target makes the first three seconds slower, until it counts as moving by itself.
+- Nothing is watched before the first step. What moved while Claude was thinking about the question is only noticed by a later step.
+- Video or a game next to the target makes the first three seconds of every task slower, until it counts as moving by itself.
+- What lies under the mouse pointer in the camera's picture is not followed.
 - A key, a click or a drag that shows nothing, or no more than a small change, costs 150 ms: cmd+c, or a tick in a box.
 - Anything that keeps moving far from the work, such as a clock with seconds or a video, makes every look a whole picture.
 - A click on something plain or repeated is not tracked, unless the list says what is there. A thing close to the edge of what
@@ -342,14 +403,14 @@ late a frame arrives. That has to be looked at in the app before `frameWait` and
   more than three quarters it can be the other way round, if the pictures do not tell the rows apart either.
 - A row that was archived while another with the same name came in at the edge is `.gone` as well, and so is one that was sorted to
   the end of the list: the lists look the same.
-- If the stream falls silent on a quiet screen, each aim at a pixel or a row takes a single picture, about 100 ms. MERGE.md,
-  section 6, step 2.
-- The list of a typed question is read before the first picture is there. A row in it goes by its neighbours in that turn.
+- If the stream falls silent on a quiet screen, each aim at a pixel or a row takes a single picture, about 100 ms. Section 10, step 7.
 - A pixel on something that is not in the list, such as a cell of a web page, is clicked where Claude said when it is lost, whatever
   lies there now.
-- An element that a page has built anew counts as gone, even if ElementTrack finds it again: `Aim` can only return a place, and
-  the hands act on the number in Claude's command. MERGE.md, section 7.
+- An element that a page has built anew counts as gone and costs a turn, even if ElementTrack finds it again: `Aim` can only return a place, and
+  the hands act on the number in Claude's command. It would need `element: ElementID?` in `Aim`.
+- Labels and marks do not follow their thing while a page scrolls. `TargetFollower` can do that and is tested, but nothing uses it yet.
 - A display that is plugged in during a task is not shown to Claude. One that is unplugged and comes back is watched again from the
-  next question or the next picture of another display on.
-- A display that never delivers a frame makes the start take its full second.
+  next task or the next picture of another display on.
+- A display that never delivers a frame makes the start take its full second, and if a single picture of it fails too, the task goes on with the
+  camera alone.
 - A part shows Claude less around it than a whole picture.
