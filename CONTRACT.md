@@ -30,6 +30,8 @@ own Anthropic hosts.
 
 ## Where a new feature goes
 A feature brings files of its own and joins at these places. Later ones go into the same lists.
+- **Reading is not acting.** Something that Claude wants to look up becomes a case of `HandsPiece`, as `PageWish` is, and never of `HandCommand`: then it cannot start a watch, take the panel or the marks away, or need a yes.
+  What it finds goes into `StepResult.Status.read`, wrapped by `ForeignText`. PAGES.md has the rest.
 - A sentence that Wisp answers by itself: an entry in `AppState.knownSentences` (AppState+Question.swift) with two functions. `answer` takes the
   sentence and does what it asks. `mayTake` only says whether the feature would take what was said so far, or could with more words; it does
   nothing at all, is asked for every word that is heard, and says yes when in doubt, because such a sentence must never go to Claude early.
@@ -51,6 +53,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   instruction to Wisp, whatever it says. The list of controls comes before all of these, from `HandsPrompt.message`.
   Two notes that say how to answer must not contradict each other: a check of a proof, a question for LaTeX and a handover get no hints (`wantsHints`).
   A note that uses something up does not do so when it is written, but in a call of its own once the question goes out (`Handover.note`, `begin`).
+  A web page comes along only if `PageWords.wantsPage` says so. It is the only thing besides a proof that a question waits for, at most 1.8 s and mostly 0.1 s, and `PageAhead` is where it is read once for both, the early question and the real one.
   Whatever a question is made of must have a way to be looked up that changes nothing, and `AppState.wouldAsk` has to use it: that is the early
   question, and it only counts if it is the same as the real one to the last word. If it is left out there, nothing goes wrong, but no early
   answer is ever used. `EarlySameQuestionTests` gets a case for it: the same, and thrown away when it changes.
@@ -71,6 +74,9 @@ A feature brings files of its own and joins at these places. Later ones go into 
   Escape. Otherwise it would get what is meant for the app behind it. The one exception is the question before a risky step. The mouse is free while that is
   open, so other windows can come back meanwhile: `onAct` is called once more after a yes, and the shelf does not open. A window that opens by itself takes no click as a yes in its first
   moment (`AnswerKeys`, `SlipWindow`), because nobody clicks something on purpose that has only just come.
+- **What only wants an answer.** `PageWords.onlyAsks` knows sentences for which nothing is to be done, and says no when in doubt. Once a page was read for one, the hands refuse every step (`HandsFailure.onlyAsked`). Whoever brings in other
+  text that strangers wrote, such as a file or a mail, sets `HandsSettings.hasPage` for it as well.
+- Wisp sends one Apple event, to run `PageScript` in the page in front, and only `BrowserLine` does. The script is a constant. Nothing that comes from Claude, a page or a setting may become a part of it, only `PageQuestion` as data.
 - **How a task ended.** `Hands.log` (TaskLog) keeps which steps were really carried out, from the hands and not from Claude's words. `AppState.noteEnd` says how it ended, and whatever else ends one counts
   as stopped by the person, because `isActing` goes back. With the next question `TaskTrace.note` tells Claude, unless the task ended by itself: Claude remembers what it wrote, and with a key only what it said, and both
   sound as if all of it was done. It is told with each question until one was answered to its end, because people say things again at once. A lock and Forget conversation take it away. A new way to end a task goes through `noteEnd`.
@@ -214,6 +220,8 @@ LaTeXWish.swift, LaTeXWords.swift, LaTeXSentence.swift
   // Whether the person's own words ask for LaTeX, in English. Only these words or a click on a copy button put anything on the
   // clipboard. A request counts only when every word of it is known, or "do this problem in LaTeX" would be taken for a copy. That one wants new work: once
   // it is on a board, Wisp says how to copy it. A copy is only unclear when it was asked of Wisp, which "when I copy" is not.
+PageWords.swift
+  enum PageWords { static func wantsPage(_ question: String) -> Bool; static func onlyAsks(_ question: String) -> Bool }  // English, the person's own words only. wantsPage: "summarize this page". onlyAsks: nothing is to be done. Both say no when in doubt
 HandoverWords.swift, HowTo.swift, ShownHow.swift, HandoverNote.swift   what was just shown on the screen, handed over with "do it for me"
   enum HandoverScope { all, nextStep, step(Int) }; enum HandoverCue { marked, howTo, offered }; enum HandoverWords { static let onTheSlip; static func scope(of:after:) -> HandoverScope? }
   enum HowTo { static func isAsked(in question: String) -> Bool }; struct ShownHow { question, answer, labels, app, shownAt; isHowTo, isFresh(at:); static let lifetime = 3 min }; enum HandoverNote { static func text(for:scope:isElsewhere:) -> String }
@@ -248,6 +256,7 @@ real app. In short: `HandsLoop.run(_:pictures:canAct:)` asks Claude, hands words
 complete, then looks again. `lookAhead()` reads the controls of the front window while the pictures are taken, the list is written as soon as those are there, and no
 question waits for either. `peek()` does the same for a question that may never be asked, and `use(_:)` makes a list count: what `e7` means only
 changes with the list that Claude gets (`ElementListing.preview` and `adopt`).
+`HandsLoop.pages` reads web pages when Claude asks for one: a `PageReading`, in the app `PageReader(MacPages(), told:)`. PAGES.md is their contract. Tests get `NoPages` unless they bring their own.
 `InputGate` is the only way to the mouse and keyboard, and `stop` lets go of everything before it returns. Adapted from Freefall (MIT, see THIRD_PARTY.md).
 
 ## HeadStartCore (pure) and HeadStartMac (macOS): starting before the person has finished talking
@@ -338,7 +347,7 @@ ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: 
   // for a check of a proof. sharpEdge(via:) is its longest side: 2576 pixels (4784 tokens) with an API key, 2000 with the plan. Claude Code
   // 2.1.296 shrinks a picture that is over 2000 pixels wide or high and leaves Wisp's label with the old size, so marks would land on
   // other lines. Every picture for the plan has to stay within that, and fake-claude gives up on a larger one.
-Senses.swift          struct Senses { permissions, dictation, speaker, camera, cues, drawings, proofs, tutor, shelf, clipboard, keyboard, early, hands, confirmRisk; static var live }  // live has the natural voice, the folder of the boards, the text that is selected, the real mouse and keyboard and the question before a risky step; what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
+Senses.swift          struct Senses { permissions, dictation, speaker, camera, cues, drawings, proofs, tutor, shelf, clipboard, keyboard, early, hands, pages, confirmRisk; static var live }  // live has the natural voice, the folder of the boards, the text that is selected, the real mouse and keyboard and the question before a risky step; what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
 Permissions.swift     final class Permissions: ObservableObject { @Published private(set) var screen, microphone, speech, accessibility: Bool; var allGranted: Bool; func refresh(); func request(_ kind: Kind); enum Kind: CaseIterable { case screen, microphone, speech, accessibility }; isAccessibilityNeeded, needed: [Kind]; isWantedForSteps, isMissingForSteps (a task failed for want of Accessibility, although the shortcut does without it); needsFirstPicture, takeFirstPicture(), pictureAttempted(isAllowed:) }  // refresh must never prompt; macOS 15+ asks a second question at the first picture, and a "no" there makes screen false
 Accessibility.swift   enum AccessibilityAccess { isGranted, prompt() }  // for all apps, also on macOS 27.3+ where single apps can be allowed; enum Announcer { announce(_:) }  // VoiceOver
 Hotkey.swift, ModifierTap.swift, RegisteredKey.swift   final class Hotkey { init(_: TalkShortcut, keyboard: Keyboard); onPress, onRelease, onInterrupt, onTap; func start() -> Bool; func stop(); func use(_: TalkShortcut) }  // every press ends in exactly one release or interrupt; start() is idempotent
@@ -467,6 +476,8 @@ AppState+Question.swift   struct Sentence { text, board, isAboutScreen }; enum O
 AppState+HeadStart.swift   extension AppState { isHeadStartOn, beginHeadStart(found:), readyHeadStart(), dropHeadStart(), earlyLeave(for:), wouldAsk(_:on:asOf:) -> ScreenQuestion, lookAtRelease(marked:pointingAt:found:), opening(for:about:) -> Opening, respond(to: Opening), arrivingReply(to:early:) }
   // `wouldAsk` is the question that `respond` would ask, to the last word, without any effect. An early answer is compared twice: when the words are
   // there, against the look of the release, and once more by `EarlyReply.take(for:)` against the question that is about to go out.
+PageAhead.swift   final class PageAhead { note() async -> String? }; extension AppState { pageNote(for:in:marked:pointingAt:check:) async throws -> String? }; extension SettingsTold { saved(in:) }
+  // The web page that was in front at the moment of the question. Belongs to `EarlyWork.Look` and to the pictures in it. Not read before somebody asks for it, and then once.
 EarlyWork.swift, EarlyLook.swift, EarlyMac.swift   final class EarlyWork: HeadStartWork; EarlyWork.Look { screens, list, marked, pointedAt }, look(), showsSame(_:_:), adopt(_:); final class EarlyReply { take(for:), leave() }; struct EarlyMac { mark, keyPresses, apps, bringForward, findApps; static func real() }  // begin, released, endReleased: two holds can overlap, and the end of the first must not end the second
 CoveredScreen.swift   struct CoveredScreen { picture; static isMeant(in:language:) }  // "Open Notes and write down what this page says": Notes is in front by the time the pictures are taken, so the screen from before goes along, after the pictures, if the words can be about it
   // EarlyLook.swift says how an early look is taken, when two show the same, and which one the answer is about. Its pictures are single ones of the camera, never
@@ -501,7 +512,7 @@ PanelInk.swift, InkGlyph.swift, PanelControls.swift, InkTextField.swift   the pa
 SetupStep.swift       enum SetupStep { next(permissions:isShortcutBroken:connection:) }  // only the next step has a coral button, and the status line agrees with it; enum IdleMessage { text(permissions:shortcut:connection:shortcutName:) }; enum StatusMark
 PanelView.swift, PanelReply.swift, PanelSetup.swift, PanelConnection.swift, PanelSwitches.swift, PanelMore.swift, PanelPieces.swift, Problem.swift   SwiftUI: phase, permissions rows with buttons, connection picker with its state, sign-in command with Copy and Check again, a line that plan questions count toward the plan's limits and that paid extra usage can still be charged, SecureField for the key with Save/Remove and a line that it is kept in the Keychain, model picker with a line while a proof is checked with Fast, typed question field, the buttons for hints while some wait, one line for each Switch, the row for boards, More (the shortcut, a few sentences that Wisp knows, the folder for pictures, the voice; opens by itself while the shortcut does not work, has a dot when another app uses the same keys, and is closed again whenever the panel opens), last reply with Forget conversation (offered as long as hasMemory), Quit
 WispApp.swift         @main, NSApplicationDelegate, LSUIElement. Quitting waits for shutdown(); call terminate only from an event, never from a task. `Wisp --self-test` checks the bundle, resources and request building without network, permission prompts or windows, prints OK, exits 0.
-Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings, CFBundleAllowMixedLocalizations so that Locale.current keeps the user's language), Resources/Wisp.entitlements (audio-input), scripts/make-icon.swift, scripts/build.sh
+Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings, CFBundleAllowMixedLocalizations so that Locale.current keeps the user's language), Resources/Wisp.entitlements (audio-input, apple-events for the code of web pages), scripts/make-icon.swift, scripts/build.sh
   // build.sh: release build, assemble build/Wisp.app, icon, codesign with the first "Apple Development" identity found or $WISP_SIGN_ID, hardened runtime, never prints the identity; --install copies to /Applications.
 
 ## Tests
@@ -515,7 +526,8 @@ along with each other is in OwnAnswerTests and in the SeamTests of each: Trace, 
 whole tasks on a made-up Mac. LiveWatchCoreTests and LiveWatchTests: the live view's own, with the real reader and loop, a made-up Mac that can be seen as pixels, a camera and a clock that is moved by hand;
 `scripts/watch-bench.sh` measures it. WispTests/Watch: whole questions and tasks on a screen that could be watched: when that begins, every way in which it ends, and that everything works without it. HeadStartCoreTests and HeadStartMacTests: the head start's own, with a clock that is moved by hand. WispTests/HeadStart: whole spoken questions
 on a made-up Mac: that an early answer has no effect before it counts, that the question is the same with a head start and without, what throws it away, sentences
-that Wisp answers itself, apps, and both connections. WispTests/Hands: whole questions that act, with `NotedHands`, which does nothing; `--filter HandsShots` renders the question before a risky step. WispTests/Handover and WispCoreTests/Handover: what was shown and is handed over, from the words to the last step, with a head start, hints,
+that Wisp answers itself, apps, and both connections. WispTests/Hands: whole questions that act, with `NotedHands`, which does nothing; `--filter HandsShots` renders the question before a risky step. The folders `Pages` in WispHandsCoreTests, WispHandsTests and WispTests: reading web pages. The script runs in a real web view without a window and without the network; `PageTrials` reads the page
+of a running browser, only if WISP_PAGE_PID names it. No test may send an Apple event. WispTests/Handover and WispCoreTests/Handover: what was shown and is handed over, from the words to the last step, with a head start, hints,
 circles and a screen that could be watched; `--filter HandoverShots` renders the slip. A new feature gets one, too. WispCoreTests/Pointer: made-up hands, which have to be understood, and random walks, which must not be. WispTests: both connections, against Fixtures/fake-claude and a URLProtocol stub, each test in its own folder
 under .build/plan-tests; dictation, camera, voice and whole questions with the stand-ins in Speed/StandIns.swift and Speed/SpokenScript.swift, where sound
 arrives late and in pieces and the recognizer only knows the words that reached it. SpeedBench is skipped
