@@ -9,6 +9,9 @@ final class MathInk: @unchecked Sendable {
     /// Lete Sans Math: a sans that is complete, and sturdy enough to stand next to heavy type.
     static let font = MathFont.leteSansFont
     private static let em: CGFloat = 1000
+    /// Extra weight is ink in the middle and all around it. Outlining the type would be the obvious way, but the context of a
+    /// SwiftUI canvas gets the width of such outlines wrong, and bars that are not type would stay thin.
+    private static let offsets = [CGSize.zero] + (0..<8).map { CGSize(width: cos(Double($0) * .pi / 4), height: sin(Double($0) * .pi / 4)) }
     private static let typesetter = NSLock()
     /// Fractions and limits as in TeX. Must be set before anything is typeset.
     private static let conventions: Void = { MTLayoutConventions.current = .tex }()
@@ -20,8 +23,6 @@ final class MathInk: @unchecked Sendable {
     private typealias Drawer = (NSRect) -> Bool
     private let latex: String
     private let isDisplay: Bool
-    /// Where to repeat the lines that are not type, in halves of the extra weight.
-    private let rules: [CGSize]
     private let lock = NSLock()
     /// Colors are part of what SwiftMath sets, so there is one drawer for each.
     private var drawers: [MathTint: Drawer]
@@ -31,7 +32,6 @@ final class MathInk: @unchecked Sendable {
         let (drawer, info, width) = try Self.typeset(latex, isDisplay: isDisplay, tint: tint)
         self.latex = latex
         self.isDisplay = isDisplay
-        rules = Self.rules(in: latex)
         self.width = width / Self.em
         ascent = info.ascent / Self.em
         descent = info.descent / Self.em
@@ -52,32 +52,19 @@ final class MathInk: @unchecked Sendable {
         cg.saveGState()
         cg.scaleBy(x: 1 / Self.em, y: 1 / Self.em)
         cg.translateBy(x: 0, y: -baseline)
-        cg.textMatrix = .identity
-        cg.setTextDrawingMode(.fillStroke)
-        cg.setStrokeColor(tint.cgColor)
-        cg.setLineWidth(weight * Self.em)
-        cg.setLineJoin(.round)
         // Fraction bars go through AppKit, which draws into the current context of the thread.
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: false)
         let box = NSRect(x: 0, y: 0, width: width * Self.em, height: height)
-        _ = drawer(box)
-        // Fraction bars and roots are not type, so they missed the extra weight. Once more, up and down, without the type.
-        cg.setTextDrawingMode(.invisible)
-        for offset in rules.map({ $0.scaled(by: weight * Self.em / 2) }) {
+        for offset in weight > 0 ? Self.offsets : [.zero] {
             cg.saveGState()
-            cg.translateBy(x: offset.width, y: offset.height)
+            cg.translateBy(x: offset.width * weight / 2 * Self.em, y: offset.height * weight / 2 * Self.em)
+            cg.textMatrix = .identity
             _ = drawer(box)
             cg.restoreGState()
         }
         NSGraphicsContext.restoreGraphicsState()
         cg.restoreGState()
-    }
-
-    private static func rules(in latex: String) -> [CGSize] {
-        if latex.contains("boxed") { return [(1, 1), (-1, 1), (1, -1), (-1, -1)].map { CGSize(width: $0.0, height: $0.1) } }
-        let hasRules = ["frac", "sqrt", "line", "cancel"].contains(where: latex.contains)
-        return hasRules ? [CGSize(width: 0, height: 1), CGSize(width: 0, height: -1)] : []
     }
 
     private func drawer(for tint: MathTint) -> Drawer? {
@@ -106,10 +93,6 @@ final class MathInk: @unchecked Sendable {
             return (drawer, info, picture.size.width)
         }
     }
-}
-
-private extension CGSize {
-    func scaled(by factor: CGFloat) -> CGSize { CGSize(width: width * factor, height: height * factor) }
 }
 
 /// SwiftMath stops the app when it cannot find its fonts, so this looks first, in the same places.

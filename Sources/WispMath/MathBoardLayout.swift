@@ -1,22 +1,28 @@
 import CoreGraphics
+import Foundation
 
 /// Turns a math board into geometry. A pure function, so it can run off the main thread, which is where it belongs the
 /// first time: it typesets every line.
 ///
 /// Lines align at their main relation. Reasons stand in a column of color on the right, or under their line on a narrow
 /// board. While a board streams in, its type keeps one size until that no longer fits. A settled board grows to fill its area.
+///
+/// On the main thread, before the font is loaded, it returns at once with only the title. `isProvisional` says so, and
+/// `MathBoardView` brings in the lines by itself a moment later.
 public enum MathBoardLayout {
     /// `theme` only decides which colors are made ready to draw.
     public static func layout(_ board: MathBoard, in size: CGSize, isSettled: Bool = false, theme: MathTheme = .light) -> LaidOutMathBoard {
+        let isTooEarly = Thread.isMainThread && !MathRenderer.isWarm
+        if isTooEarly { MathEngine.shared.startWarming() }
         let page = MathPage(board, size: size)
-        guard let page else {
-            return LaidOutMathBoard(board: board, size: size, isSettled: isSettled, isProvisional: false, title: nil, rows: [], notes: nil, em: 0)
+        guard let page, !isTooEarly else {
+            return LaidOutMathBoard(board: board, size: size, isSettled: isSettled, isProvisional: isTooEarly, title: page?.title, rows: [], notes: nil, em: 0)
         }
         let lines = board.lines.map { MathBoardLine($0) }
         let fit = attempts(isSettled: isSettled, scale: page.typeScale).lazy.compactMap { page.arranged(lines, $0) }.first
             ?? page.squeezed(lines)
         let laidOut = LaidOutMathBoard(
-            board: board, size: size, isSettled: isSettled, isProvisional: lines.contains { $0.formula.isProvisional },
+            board: board, size: size, isSettled: isSettled, isProvisional: false,
             title: page.title, rows: page.placed(fit, isSettled: isSettled), notes: fit.notesWidth > 0 ? page.notesFrame(width: fit.notesWidth) : nil,
             em: fit.attempt.em
         )

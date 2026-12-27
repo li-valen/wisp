@@ -100,16 +100,23 @@ private struct MovingMathBoard: View {
                 Color(cgColor: theme.paper.cgColor)
             }
         }
-        .onChange(of: laidOut, initial: true) { _, next in
-            let now = Date.timeIntervalSinceReferenceDate
-            motion = motion?.advanced(to: next, at: now) ?? MathBoardMotion(next, at: now)
-            isMoving = true
-        }
+        .onChange(of: laidOut, initial: true) { _, next in advance(to: next) }
         .task(id: laidOut) {
+            if laidOut.isProvisional {
+                let whole = await MathBoardLayout.layoutInBackground(laidOut.board, in: laidOut.size, isSettled: laidOut.isSettled, theme: theme)
+                guard !Task.isCancelled else { return }
+                advance(to: whole)
+            }
             guard let end = motion?.end else { return }
             try? await Task.sleep(for: .seconds(max(0, end - Date.timeIntervalSinceReferenceDate) + 0.03))
             if !Task.isCancelled { isMoving = false }
         }
+    }
+
+    private func advance(to next: LaidOutMathBoard) {
+        let now = Date.timeIntervalSinceReferenceDate
+        motion = motion?.advanced(to: next, at: now) ?? MathBoardMotion(next, at: now)
+        isMoving = true
     }
 }
 

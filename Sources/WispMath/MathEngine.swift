@@ -70,7 +70,7 @@ final class MathEngine: @unchecked Sendable {
     }
 
     @discardableResult
-    private func startWarming() -> Task<Void, Never> {
+    func startWarming() -> Task<Void, Never> {
         lock.withLock {
             if let warming { return warming }
             let task = Task.detached(priority: .userInitiated) { [self] in

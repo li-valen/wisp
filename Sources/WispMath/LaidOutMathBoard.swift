@@ -41,7 +41,7 @@ public struct LaidOutMathBoard: Equatable, Sendable {
     public let board: MathBoard
     public let size: CGSize
     public let isSettled: Bool
-    /// Whether some math is still plain text because the font is loading. Lay out again after `MathRenderer.warmUp()`.
+    /// Whether the lines are missing because the font is still loading.
     public let isProvisional: Bool
 
     let title: Words?

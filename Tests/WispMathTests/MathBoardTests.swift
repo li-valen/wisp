@@ -125,13 +125,13 @@ final class MathBoardTests: XCTestCase {
     // MARK: Motion
 
     func testLinesComeInOneAfterAnotherWithin280Milliseconds() {
-        let motion = MathBoardMotion(laidOut(proof), at: 100)
-        XCTAssertLessThanOrEqual(motion.end - 100, 0.28)
-        let early = motion.scene(at: 100.06, isReduced: false)
+        let motion = MathBoardMotion(laidOut(proof), at: 0)
+        XCTAssertLessThan(motion.end, 0.28)
+        let early = motion.scene(at: 0.06, isReduced: false)
         let progress = proof.lines.map { early.progress(of: $0.id) }
         XCTAssertEqual(progress, progress.sorted(by: >), "the first line leads")
         XCTAssertGreaterThan(progress[0], progress[4])
-        let done = motion.scene(at: motion.end, isReduced: false)
+        let done = motion.scene(at: motion.end + 0.001, isReduced: false)
         XCTAssertTrue(proof.lines.allSatisfy { done.progress(of: $0.id) == 1 })
         XCTAssertEqual(done.emphasis["5"], 1)
     }
