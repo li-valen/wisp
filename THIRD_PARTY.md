@@ -104,6 +104,13 @@ The head start follows its approach, written anew in Swift:
 | `HeadStartCore/ClearlyNamedApp.swift` | `instant.py` (plain rules for "open <app>", what may stand before and after the name) |
 | `HeadStartCore/HeadStartMachine.swift` | `audio/early.py` (start in the pause at the end of a request, drop it when the speaker goes on, count both) |
 
+The short commands without Claude do, too:
+
+| Here | From `src/freefall` |
+| --- | --- |
+| `WispHandsCore/Own/InstantWords.swift`, `InstantLists.swift`, `SpokenChord.swift`, and their tests | `instant.py` (which sentences count, their amounts and keys, which of them only in a browser), `audio/utterance.py` (the words that stop), `tests/test_instant.py`, `tests/test_instant_shortcuts.py` |
+| `WispHandsCore/Own/BrowserNames.swift` | `instant.py` (the names of browsers) |
+
 Add a line for every file that takes more from it, to the table that fits.
 
 ### MIT license of Freefall
