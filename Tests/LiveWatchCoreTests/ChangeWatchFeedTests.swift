@@ -22,9 +22,11 @@ final class ChangeWatchFeedTests: ChangeWatchTestCase {
     func testItHoldsNobodyUpWhileItIsNotWatching() async throws {
         show(page)
         let end = clock.now + .seconds(10)
-        let isQuiet = try await watch.quiet(for: .seconds(1), since: clock.now, until: end)
+        let isQuiet = try await atOnce { [watch, clock] in
+            try await watch.quiet(for: .seconds(1), since: clock.now, until: end)
+        }
         XCTAssertTrue(isQuiet)
-        let sign = try await watch.appearance(since: clock.now, until: end)
+        let sign = try await atOnce { [watch, clock] in try await watch.appearance(since: clock.now, until: end) }
         XCTAssertNil(sign)
     }
 
@@ -71,10 +73,12 @@ final class ChangeWatchFeedTests: ChangeWatchTestCase {
                 let picture = page.painting(button, shade: shade).painting(area(0, 0, 9, 9), shade: UInt8(first.id))
                 feed.show(picture, on: display, at: clock.now)
             }
-            let sign = try await watch.appearance(since: step, until: step + .seconds(1))
+            let sign = try await atOnce { [watch] in try await watch.appearance(since: step, until: step + .seconds(1)) }
             XCTAssertEqual(sign?.display, first.id, "the first one, on whatever display")
             await clock.advance(by: .milliseconds(20))
-            let isQuiet = try await watch.quiet(for: .milliseconds(60), since: step, until: clock.now)
+            let isQuiet = try await atOnce { [watch, clock] in
+                try await watch.quiet(for: .milliseconds(60), since: step, until: clock.now)
+            }
             XCTAssertFalse(isQuiet, "quiet on one display is not enough")
             let onFirst = await watch.change(on: first.id, since: step + .milliseconds(50))
             XCTAssertNil(onFirst)

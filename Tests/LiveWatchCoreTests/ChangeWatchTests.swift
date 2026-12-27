@@ -77,7 +77,9 @@ final class ChangeWatchTests: ChangeWatchTestCase {
 
     func testItIsQuietAtOnceWhenNothingChanged() async throws {
         let step = await beginWatching()
-        let isQuiet = try await watch.quiet(for: .milliseconds(60), since: step, until: step + .milliseconds(600))
+        let isQuiet = try await atOnce { [watch] in
+            try await watch.quiet(for: .milliseconds(60), since: step, until: step + .milliseconds(600))
+        }
         XCTAssertTrue(isQuiet)
     }
 
@@ -98,7 +100,9 @@ final class ChangeWatchTests: ChangeWatchTestCase {
         let isQuiet = try await answer.value()
         XCTAssertTrue(isQuiet)
         XCTAssertEqual(answer.at, step + .milliseconds(100))
-        let later = try await watch.quiet(for: .milliseconds(60), since: step, until: step + .seconds(1))
+        let later = try await atOnce { [watch] in
+            try await watch.quiet(for: .milliseconds(60), since: step, until: step + .seconds(1))
+        }
         XCTAssertTrue(later, "long enough ago already")
     }
 
@@ -121,7 +125,7 @@ final class ChangeWatchTests: ChangeWatchTestCase {
         let isQuiet = try await answer.value()
         XCTAssertFalse(isQuiet)
         XCTAssertEqual(answer.at, end)
-        let after = try await watch.quiet(for: .milliseconds(60), since: step, until: end)
+        let after = try await atOnce { [watch] in try await watch.quiet(for: .milliseconds(60), since: step, until: end) }
         XCTAssertFalse(after, "at once when the end has passed")
     }
 
@@ -156,13 +160,15 @@ final class ChangeWatchTests: ChangeWatchTestCase {
             await clock.advance(by: .milliseconds(33))
             show(page.pasting(.speckled(width: 96, height: 64, seed: frame), x: video.x, y: video.y))
         }
-        let isQuiet = try await watch.quiet(for: .milliseconds(60), since: step, until: step + .seconds(5))
+        let isQuiet = try await atOnce { [watch] in
+            try await watch.quiet(for: .milliseconds(60), since: step, until: step + .seconds(5))
+        }
         XCTAssertTrue(isQuiet)
         XCTAssertEqual(clock.now, step + .milliseconds(165), "without waiting")
         let change = await watch.change(on: 1, since: step)
         XCTAssertNil(change)
         show(page.pasting(.speckled(width: 96, height: 64, seed: 300), x: video.x, y: video.y).painting(button, shade: 0))
-        let sign = try await watch.appearance(since: step, until: step + .seconds(5))
+        let sign = try await atOnce { [watch] in try await watch.appearance(since: step, until: step + .seconds(5)) }
         XCTAssertEqual(sign?.areas, [button])
     }
 
@@ -182,7 +188,9 @@ final class ChangeWatchTests: ChangeWatchTestCase {
         XCTAssertEqual(answer.at, step + .milliseconds(80))
         await clock.advance(by: .milliseconds(20))
         show(page)
-        let again = try await watch.appearance(since: step, until: step + .milliseconds(150))
+        let again = try await atOnce { [watch] in
+            try await watch.appearance(since: step, until: step + .milliseconds(150))
+        }
         XCTAssertEqual(again?.firstAt, step + .milliseconds(80), "the first one, at once")
     }
 
@@ -198,7 +206,7 @@ final class ChangeWatchTests: ChangeWatchTestCase {
         XCTAssertEqual(answer.at, step + .milliseconds(150))
         await clock.advance(by: .milliseconds(10))
         show(.plain())
-        let late = try await watch.appearance(since: step, until: step + .milliseconds(150))
+        let late = try await atOnce { [watch] in try await watch.appearance(since: step, until: step + .milliseconds(150)) }
         XCTAssertNil(late, "what comes after the end is too late, however late one asks")
     }
 
@@ -210,7 +218,9 @@ final class ChangeWatchTests: ChangeWatchTestCase {
         show(page.painting(button, shade: 0))
         let end = step + .milliseconds(500)
         let other = area(200, 100, 50, 50)
-        let elsewhere = try await watch.quiet(in: other, of: 1, for: .milliseconds(60), since: step, until: end)
+        let elsewhere = try await atOnce { [watch] in
+            try await watch.quiet(in: other, of: 1, for: .milliseconds(60), since: step, until: end)
+        }
         XCTAssertTrue(elsewhere)
         XCTAssertEqual(clock.now, step + .milliseconds(10))
         let answer = ChangeAnswer(clock) { [watch, button] in
@@ -238,7 +248,9 @@ final class ChangeWatchTests: ChangeWatchTestCase {
         show(page.painting(button, shade: 0).painting(menu, shade: 250))
         let sign = try await answer.value()
         XCTAssertEqual(sign?.firstAt, step + .milliseconds(66))
-        let other = try await watch.appearance(in: menu, of: 2, since: step, until: step + .seconds(1))
+        let other = try await atOnce { [watch] in
+            try await watch.appearance(in: menu, of: 2, since: step, until: step + .seconds(1))
+        }
         XCTAssertNil(other, "a display that is not watched holds nobody up")
     }
 

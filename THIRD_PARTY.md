@@ -9,7 +9,7 @@ for every file that takes code from it.
 
 | Here | From |
 | --- | --- |
-| Sources/LiveWatchCore/FirstClickGuess.swift | src/freefall/brain/first_press.py: the rule and the English small words |
+| LeftOut/EarlyCheck/Sources/FirstClickGuess.swift, not built and not part of Wisp | src/freefall/brain/first_press.py: the rule and the English small words |
 
 MIT License
 

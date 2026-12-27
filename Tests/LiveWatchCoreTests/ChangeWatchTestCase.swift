@@ -25,6 +25,11 @@ class ChangeWatchTestCase: XCTestCase {
         return clock.now
     }
 
+    /// The answer to a question that should not have to wait. Fails if it does, because nobody moves the clock meanwhile.
+    func atOnce<Value: Sendable>(_ question: @escaping @Sendable () async throws -> Value) async throws -> Value {
+        try await ChangeAnswer(clock, question).value()
+    }
+
     func area(_ x: Int, _ y: Int, _ width: Int, _ height: Int) -> PixelRect {
         PixelRect(x: x, y: y, width: width, height: height)
     }
