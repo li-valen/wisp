@@ -428,6 +428,8 @@ load, median:
 
     swift test -c release -Xswiftc -enable-testing --filter OverheadTests
 
+That a task knows its own window costs each command 0.02 to 0.06 ms more than that, compared side by side on the same day, and the last line nothing that can be measured. `testHowOftenAStepAsksTheAppInFront` counts the trips to the app: two more at most for each step in front.
+
 A simple task is one reply, and it is worked off while Claude is still writing, so the pauses mostly cost nothing. **Not measured:
 real apps.** Targets there: 10 ms to aim, 20 to 60 to settle, 150 at most for a list. Input: 2,350 characters of prompt, a list of
 4,000 at most, one picture. In the whole app, `scripts/bench.sh` has a list of 80 controls that takes 60 ms to read: a question without
