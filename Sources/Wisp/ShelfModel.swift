@@ -153,7 +153,7 @@ final class ShelfPictures {
         let picture = await Task.detached(priority: .userInitiated) { () -> CGImage? in
             let board = entry.board
             guard board.hasContent else { return nil }
-            let (laidOut, paper) = BoardSizing.sheet(of: board, in: room)
+            let (laidOut, paper) = BoardSizing.sheet(of: board, in: BoardRoom(on: room))
             let fit = min(Self.largest.width / paper.width, Self.largest.height / paper.height)
             return try? BoardExport.image(of: laidOut, on: paper, scale: fit * Self.scale)  // the shelf shows an empty sheet then
         }.value

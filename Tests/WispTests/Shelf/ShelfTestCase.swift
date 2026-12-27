@@ -68,13 +68,13 @@ enum ShelfFixture {
     }
 
     static func entry(_ text: String, age: TimeInterval = 0, isPinned: Bool = false) -> ShelfEntry {
-        let (laidOut, paper) = BoardSizing.sheet(of: board(text), in: BoardSizing.laptop)
-        let open = OpenBoard(id: UUID(), board: board(text), laidOut: laidOut, paper: paper, frame: .zero, isPinned: isPinned)
+        let (laidOut, paper) = BoardSizing.sheet(of: board(text), in: BoardRoom(on: BoardSizing.laptop))
+        let open = OpenBoard(id: UUID(), board: board(text), laidOut: laidOut, paper: paper, room: BoardRoom(on: BoardSizing.laptop), frame: .zero, isPinned: isPinned)
         return ShelfEntry(open, date: .now.addingTimeInterval(-age))
     }
 
     static func sheet(_ text: String) -> BoardSheet {
-        let (laidOut, paper) = BoardSizing.sheet(of: board(text), in: BoardSizing.laptop)
+        let (laidOut, paper) = BoardSizing.sheet(of: board(text), in: BoardRoom(on: BoardSizing.laptop))
         return BoardSheet(title: entry(text).title, date: .now, laidOut: laidOut, paper: paper)
     }
 }

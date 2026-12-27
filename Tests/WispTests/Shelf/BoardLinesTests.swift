@@ -5,7 +5,7 @@ import XCTest
 
 /// A board that went into a file has to come back as the same drawing.
 final class BoardLinesTests: XCTestCase {
-    private func layout(_ board: LiveBoard) -> LaidOutSheet { BoardSizing.sheet(of: board, in: BoardSizing.laptop).laidOut }
+    private func layout(_ board: LiveBoard) -> LaidOutSheet { BoardSizing.sheet(of: board, in: BoardRoom(on: BoardSizing.laptop)).laidOut }
 
     private func survives(_ text: String, _ name: String) throws {
         let board = ShelfFixture.board(text)

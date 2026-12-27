@@ -108,7 +108,7 @@ extension AppState {
         if let open = drawings.boards.first(where: { $0.id == entry.id }) { return await export(open, way) }
         let room = drawings.room
         let sheet = await Task.detached(priority: .userInitiated) {
-            let (laidOut, paper) = BoardSizing.sheet(of: entry.board, in: room)
+            let (laidOut, paper) = BoardSizing.sheet(of: entry.board, in: BoardRoom(on: room))
             return BoardSheet(title: entry.title, date: entry.date, laidOut: laidOut, paper: paper)
         }.value
         return await export(sheet, of: entry.id, way)

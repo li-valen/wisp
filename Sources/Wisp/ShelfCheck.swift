@@ -15,7 +15,7 @@ enum ShelfCheck {
             guard read == sample, BoardLines.lines(of: read.board) == lines, read.matches("injective") else {
                 return ["a sample board did not come back from its file"]
             }
-            let (laidOut, paper) = BoardSizing.sheet(of: read.board, in: BoardSizing.laptop)
+            let (laidOut, paper) = BoardSizing.sheet(of: read.board, in: BoardRoom(on: BoardSizing.laptop))
             let sheet = BoardSheet(title: read.title, date: read.date, laidOut: laidOut, paper: paper)
             let isRight = try BoardExport.png(sheet).starts(with: Data([0x89, 0x50, 0x4E, 0x47])) && BoardExport.pdf(sheet).starts(with: Data("%PDF".utf8))
             return isRight ? [] : ["a sample board gave no picture or no PDF"]

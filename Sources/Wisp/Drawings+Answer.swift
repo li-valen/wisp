@@ -1,0 +1,50 @@
+import Foundation
+import WispCanvas
+
+/// What `Drawings` remembers while an answer arrives.
+extension Drawings {
+    enum Layout {
+        /// How long marks stay after the voice is done.
+        static let linger: Duration = .seconds(20)
+        /// So many always stay open. Beyond that the oldest one goes when no display has a free place for a new one.
+        static let boardsThatStay = 3
+        /// What the user asks about is around the pointer.
+        static let pointerArea = CGSize(width: 140, height: 100)
+        /// The companion and its aura beside the thing it points at.
+        static let pointArea = CGSize(width: 106, height: 106)
+    }
+
+    /// What the user closed while the answer was on its way.
+    enum Closed {
+        /// The board that the question seemed to be about. Lines that change it go nowhere, but the answer can start another one.
+        case subject
+        /// A board of this answer, so the rest of the answer must not bring it back.
+        case own
+    }
+
+    /// The answer that is arriving, or the last one.
+    struct Answer {
+        let id = UUID()
+        var splitter = AnswerSplitter()
+        /// False when the user turned drawing off, and once the answer was stopped.
+        var isDrawing = false
+        /// What the marks are measured in. Dropped as soon as the answer is complete.
+        var pictures: [CapturedScreen] = []
+        var pointer = CGPoint.zero
+        var pointedAt: [CGRect] = []
+        var board = LiveBoard()
+        /// The open board that this answer draws on, or would change.
+        var boardID: OpenBoard.ID?
+        /// The board that it drew on last.
+        var drawnID: OpenBoard.ID?
+        var closed: Closed?
+        /// All boards as they were before this answer, for when it is taken back. Nil when there is no answer.
+        var before: [OpenBoard]?
+        /// The boards that the pointer was on when the question began.
+        var underPointer: Set<OpenBoard.ID> = []
+        /// What it drew or changed, as it is now, also if that has left the screen.
+        var changed: [OpenBoard] = []
+        var isRunning = false
+        var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false
+    }
+}

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import WispCanvas
 
@@ -92,6 +93,7 @@ final class FieldBox: NSView, NSTextFieldDelegate {
     private var look: Look?
     private var isFocused = false
     private var focusWatch: NSKeyValueObservation?
+    private var undoWatch: AnyCancellable?
 
     init(isSecret: Bool) {
         field = isSecret ? NSSecureTextField() : NSTextField()
@@ -113,6 +115,10 @@ final class FieldBox: NSView, NSTextFieldDelegate {
             field.topAnchor.constraint(equalTo: topAnchor, constant: Self.padding.height),
             field.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.padding.height),
         ])
+        // The editor of a field takes typing back without telling the field.
+        let center = NotificationCenter.default
+        undoWatch = center.publisher(for: .NSUndoManagerDidUndoChange).merge(with: center.publisher(for: .NSUndoManagerDidRedoChange))
+            .sink { [weak self] change in self?.typingWasUndone(by: change.object as? UndoManager) }
     }
 
     @available(*, unavailable)
@@ -157,10 +163,18 @@ final class FieldBox: NSView, NSTextFieldDelegate {
 
     // MARK: Typing
 
-    func controlTextDidChange(_ notification: Notification) { onChange?(field.stringValue) }
+    func controlTextDidChange(_ notification: Notification) { reportText() }
+
+    private func reportText() { onChange?(field.stringValue) }
+
+    private func typingWasUndone(by manager: UndoManager?) {
+        guard let editor, let manager, editor.undoManager === manager, !editor.hasMarkedText() else { return }
+        reportText()
+    }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
         guard command == #selector(NSResponder.insertNewline(_:)) else { return false }
+        reportText()  // only what can be seen is ever sent
         onSubmit?()
         return true
     }

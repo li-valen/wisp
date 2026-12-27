@@ -234,9 +234,27 @@ final class ShelfQuestionTests: ShelfTestCase {
         drawings.open(entry.board, id: entry.id, isPinned: entry.isPinned)
         drawings.open(ShelfFixture.entry(ShelfFixture.tree).board, id: UUID(), isPinned: false)
         _ = drawings.words(in: "@node b \"Two\"\n") + drawings.finish()
-        XCTAssertEqual(drawings.boards.map(\.board.title), ["B", "C", "Rank and nullity", "Subspaces"])
-        XCTAssertEqual(drawings.boards[1].id, id)
-        XCTAssertEqual(drawings.boards[1].board.ink.nodes.count, 2)
-        XCTAssertTrue(drawings.boards[2].isPinned)
+        XCTAssertEqual(drawings.boards.map(\.board.title), ["A", "B", "C", "Rank and nullity", "Subspaces"])
+        XCTAssertEqual(drawings.boards[2].id, id)
+        XCTAssertEqual(drawings.boards[2].board.ink.nodes.count, 2)
+        XCTAssertTrue(drawings.boards[3].isPinned)
+    }
+
+    func testARefusedAnswerLeavesWhatTheUserDidMeanwhile() async throws {
+        let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
+        let (old, other) = (ShelfFixture.entry(ShelfFixture.tree), ShelfFixture.entry(ShelfFixture.math))
+        drawings.open(old.board, id: old.id, isPinned: false)
+        var kept: [OpenBoard] = []
+        drawings.onKeep = { kept += $0 }
+        _ = drawings.begin(question: "Add W to the tree", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = drawings.words(in: "@node w \"$W$\"\n@edge v w\n")
+        drawings.togglePin(old.id)
+        drawings.open(other.board, id: other.id, isPinned: false)
+        drawings.withdraw()
+        XCTAssertEqual(drawings.boards.map(\.id), [old.id, other.id])
+        XCTAssertEqual(drawings.boards[0].board.ink.nodes.count, 2, "Without what the answer added")
+        XCTAssertEqual(kept.map(\.id), [old.id])
+        XCTAssertEqual(kept.map(\.board), [drawings.boards[0].board])
+        XCTAssertEqual(kept.map(\.isPinned), [true], "The shelf hears of the pin")
     }
 }

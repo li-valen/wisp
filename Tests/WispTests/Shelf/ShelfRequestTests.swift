@@ -68,13 +68,13 @@ final class ShelfRequestTests: ShelfTestCase {
     }
 
     func testABoardThatClaudeClearedOrThatMadeRoomWasClosedToo() {
-        let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
+        let drawings = Drawings(displays: { [TwoDisplays.laptop] }, pointer: { .zero })
         func answer(_ text: String) { _ = drawings.begin(question: "Next", on: TwoDisplays.pictures(), isDrawing: true); _ = drawings.words(in: text) + drawings.finish() }
         for title in ["A", "B", "C"] { answer(flow(title)) }
         let ids = drawings.boards.map(\.id)
         XCTAssertEqual(drawings.closed, [])
         answer(flow("D"))
-        XCTAssertEqual(drawings.closed, [ids[0]], "Only three stay")
+        XCTAssertEqual(drawings.closed, [ids[0]], "A laptop has room for three")
         drawings.close(ids[2])
         let last = drawings.boards.last?.id
         answer("@clear\nDone.")
