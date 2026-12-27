@@ -137,9 +137,9 @@ extension HandsStage {
 public enum HandsTiming {
     /// The longest flight to a target while acting. It mostly hides behind Claude writing the next line.
     public static let flight: Duration = .milliseconds(160)
-    /// Without an answer to `confirm` by then the step is left out, and the task ends.
-    public static let confirm: Duration = .seconds(30)
-    /// After a yes: the question has to go away, and the app gets the keyboard back. Then `RestingHand` waits for the mouse.
+    /// Without an answer to `confirm` by then the step is left out, and the task ends. Long, because they may be busy somewhere else.
+    public static let confirm: Duration = .seconds(120)
+    /// After a yes: the question has to go away. Then `RestingHand` waits for the mouse.
     public static let afterAnswer: Duration = .milliseconds(250)
     /// How long an app may take to come to the front.
     public static let launch: Duration = .seconds(8)

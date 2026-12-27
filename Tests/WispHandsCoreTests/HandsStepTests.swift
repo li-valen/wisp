@@ -136,7 +136,7 @@ final class HandsStepTests: XCTestCase {
         let outcome = try await kit.loop(ScriptedBrain(["@do click 5 5 sends\n@do done \"Sent.\""]), stage: stage, limits: limits).run()
         XCTAssertEqual(outcome, .stopped(.unanswered))
         XCTAssertEqual(kit.performed, [])
-        XCTAssertEqual(HandsLimits.standard.answer, .seconds(30))
+        XCTAssertEqual(HandsLimits.standard.answer, .seconds(120), "they may be busy elsewhere")
     }
 
     func testNeverAsksWhenThatIsOff() async throws {
@@ -173,7 +173,8 @@ final class HandsStepTests: XCTestCase {
         let (kit, stage) = (kit, ScriptedStage())
         let watcher = CountingWatcher(log: kit.log)
         stage.onConfirm = { _ in
-            XCTAssertNil(watcher.onStop)
+            // The way to the answer, and the click on it.
+            watcher.onStop?(.mouse)
             // Longer than the whole task may take.
             do { try await Task.sleep(for: .milliseconds(700)) } catch { XCTFail("\(error)") }
             return true
@@ -186,10 +187,22 @@ final class HandsStepTests: XCTestCase {
         let outcome = try await loop.run()
         XCTAssertEqual(outcome, .done("Sent."))
         XCTAssertGreaterThanOrEqual(start.duration(to: .now), .milliseconds(700) + HandsTiming.afterAnswer)
-        XCTAssertEqual(watcher.starts, 2)
+        XCTAssertEqual(watcher.starts, 1, "it listens for Esc all the time")
         XCTAssertNil(watcher.onStop)
-        // Watching goes on before the step runs.
-        XCTAssertEqual(kit.log.all.filter { $0.hasPrefix("perform") || $0 == "watch" }.last?.hasPrefix("perform"), true)
+    }
+
+    /// The question never has the keyboard, so Esc stops the task there as it does everywhere.
+    func testEscStopsTheTaskWhileItAsks() async throws {
+        let (kit, stage) = (kit, ScriptedStage())
+        let watcher = CountingWatcher(log: kit.log)
+        stage.onConfirm = { _ in
+            watcher.onStop?(.escape)
+            return true
+        }
+        let brain = ScriptedBrain(["@do click 5 5 sends\n@do done \"Sent.\""])
+        let outcome = try await kit.loop(brain, watcher: watcher, stage: stage).run()
+        XCTAssertEqual(outcome, .stopped(.escape))
+        XCTAssertEqual(kit.performed, [])
     }
 
     func testAStopWhileAskingIsNotANo() async throws {

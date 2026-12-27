@@ -41,6 +41,8 @@ final class StepRunner {
     private var isWatching = false
     /// Whether a step is on its way right now. The mouse only gets in the way of one.
     private var isStepping = false
+    /// While the question before a risky step is open and until the hand has rested after it, the mouse is theirs.
+    private var isAsking = false
     /// The mouse was used while nothing was being done. Counts once there is another step.
     private var heldStop: StopReason?
     /// What the list of the first turn still has to do, if the question went out without waiting for it.
@@ -193,8 +195,9 @@ final class StepRunner {
     /// there is anything left to do.
     private func startWatching() throws {
         try parts.watcher.start { [weak self, stop] reason in
-            guard let self, reason == .mouse, !self.isStepping else { return stop.halt(reason) }
-            self.heldStop = reason
+            guard let self, reason == .mouse else { return stop.halt(reason) }
+            if self.isAsking { return }
+            if self.isStepping { stop.halt(reason) } else { self.heldStop = reason }
         }
         isWatching = true
     }
@@ -292,10 +295,11 @@ final class StepRunner {
         if part.command.pressesReturn, context.line == nil, RiskJudge.isTerminal(context) { throw HandsFailure.unknownLine }
     }
 
-    /// Returns after a yes, once the hand is off the mouse. Meanwhile nothing acts, so the mouse may move to the answer without stopping the
-    /// task, and the task's time stands still.
+    /// Returns after a yes, once the hand is off the mouse. Meanwhile nothing acts, so the mouse may go to the answer without stopping the
+    /// task, and the task's time stands still. Esc stops it as ever.
     private func ask(_ question: RiskQuestion) async throws {
-        stopWatching()
+        isAsking = true
+        defer { isAsking = false }
         clock.pause()
         let stage = parts.stage
         let answer = await outcome(within: answerTime) { await stage.confirm(question) }
@@ -308,7 +312,6 @@ final class StepRunner {
         clock.start()
         try await Task.sleep(for: HandsTiming.afterAnswer)
         try await RestingHand.wait(on: ContinuousClock(), still: parts.watcher.stillness)
-        try startWatching()
     }
 }
 

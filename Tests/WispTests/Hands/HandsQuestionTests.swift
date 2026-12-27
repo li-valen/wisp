@@ -120,6 +120,16 @@ final class HandsQuestionTests: HandsTestCase {
         XCTAssertThrowsError(try tools.poster.post(.text("a")))
     }
 
+    /// They click "No" or drag the slip aside, and go on writing: their Return goes to their own window.
+    func testAfterAClickOnTheSlipAReturnIsNoAnswer() {
+        let window = RiskWindow(RiskQuestionView(text: "Go ahead?") { _ in })
+        XCTAssertFalse(window.canBecomeKey || window.canBecomeMain)
+        XCTAssertTrue(window.styleMask.contains(.nonactivatingPanel))
+        XCTAssertTrue(window.contentView?.acceptsFirstMouse(for: nil) == true, "the first click counts, although another app is in front")
+        XCTAssertTrue(window.isMovableByWindowBackground)
+        XCTAssertFalse(window.isVisible)
+    }
+
     // MARK: - Stopping
 
     func testTheTalkShortcutStopsATaskAtOnce() async throws {

@@ -2,10 +2,9 @@ import AppKit
 import SwiftUI
 import WispHandsCore
 
-/// Asks before a step that sends, deletes for good, pays or hands in personal details. It takes the keyboard without making Wisp the
-/// active app: Return is yes, Escape is no. It is gone before the answer goes back, so nothing is typed into it. A Return that was still
-/// meant for the text that the person is typing somewhere else does not count, and neither does a click in the first moment: see `AnswerKeys`.
-/// It comes up on the screen on which the step would happen.
+/// Asks before a step that sends, deletes for good, pays or hands in personal details. Yes and No are clicks and nothing else: it never
+/// takes the keyboard, because the person may be typing somewhere else. Pressing Escape twice stops the task, as always. It comes up on
+/// the screen on which the step would happen, and never under the pointer. A click in the first moment is no yes: see `AnswerClick`.
 ///
 /// Only `Senses.live` has it. No test may open it.
 @MainActor
@@ -29,12 +28,12 @@ final class RiskPanel {
 
     private func show(_ question: RiskQuestion) {
         let window = RiskWindow(RiskQuestionView(text: question.text) { [weak self] in self?.clicked(isYes: $0) })
-        window.onAnswer = { [weak self] in self?.close(with: $0) }
         self.window = window
-        let place = Self.place(of: question, pointer: NSEvent.mouseLocation, mainHeight: TaskCamera.mainHeight)
+        let pointer = NSEvent.mouseLocation
+        let place = Self.place(of: question, pointer: pointer, mainHeight: TaskCamera.mainHeight)
         let screen = NSScreen.screens.first { NSMouseInRect(place, $0.frame, false) } ?? NSScreen.main
-        if let screen { window.setFrameOrigin(RiskWindow.origin(for: window.frame.size, in: screen.visibleFrame)) }
-        window.makeKeyAndOrderFront(nil)
+        if let screen { window.setFrameOrigin(RiskWindow.origin(for: window.frame.size, in: screen.visibleFrame, awayFrom: pointer)) }
+        window.orderFrontRegardless()
     }
 
     /// Where somebody looks who watches the step. A button is mostly pressed without the mouse, so that can be on another screen.
@@ -57,21 +56,18 @@ final class RiskPanel {
     }
 }
 
-private final class RiskWindow: KeyablePanel {
-    private static let returnKeys: Set<UInt16> = [36, 76]
+final class RiskWindow: NSPanel {
     /// How far up it stands, of the room that is left.
     private static let height = 0.7
+    /// Between it and the pointer.
+    private static let pointerRoom: CGFloat = 24
 
-    var onAnswer: ((Bool) -> Void)?
-    private var keys: AnswerKeys
-    var takesClick: Bool { keys.takesClick(at: ProcessInfo.processInfo.systemUptime) }
+    private let click = AnswerClick(shownAt: ProcessInfo.processInfo.systemUptime)
+    var takesClick: Bool { click.counts(at: ProcessInfo.processInfo.systemUptime) }
+    override var canBecomeKey: Bool { false }
 
     init(_ view: RiskQuestionView) {
-        let now = ProcessInfo.processInfo.systemUptime
-        // How long ago the last key was, and not which one. That needs no permission.
-        let sinceLastKey = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
-        keys = AnswerKeys(shownAt: now, lastKeyAt: now - sinceLastKey)
-        let content = NSHostingView(rootView: view)
+        let content = FirstClickHost(rootView: view)
         let frame = CGRect(origin: .zero, size: content.fittingSize)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         contentView = content
@@ -84,20 +80,24 @@ private final class RiskWindow: KeyablePanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         animationBehavior = .none
+        // It may stay for two minutes, and must not cover what they write.
+        isMovableByWindowBackground = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        onCancel = { [weak self] in self?.onAnswer?(false) }
     }
 
-    static func origin(for size: CGSize, in area: CGRect) -> CGPoint {
-        CGPoint(x: (area.midX - size.width / 2).rounded(), y: (area.minY + (area.height - size.height) * height).rounded())
-    }
-
-    override func keyDown(with event: NSEvent) {
-        let isReturn = Self.returnKeys.contains(event.keyCode)
-        let (next, isYes) = keys.pressing(isReturn: isReturn, isRepeat: event.isARepeat, at: event.timestamp)
-        keys = next
-        if isYes { onAnswer?(true) }
-        if !isReturn { super.keyDown(with: event) }
+    /// Its usual place, or the nearest one beside the pointer: a click that is already on its way must not hit it.
+    static func origin(for size: CGSize, in area: CGRect, awayFrom pointer: CGPoint) -> CGPoint {
+        let usual = CGPoint(x: (area.midX - size.width / 2).rounded(), y: (area.minY + (area.height - size.height) * height).rounded())
+        let isFree = { (origin: CGPoint) in
+            !CGRect(origin: origin, size: size).insetBy(dx: 1 - pointerRoom, dy: 1 - pointerRoom).contains(pointer)
+        }
+        guard !isFree(usual) else { return usual }
+        let beside = [
+            CGPoint(x: pointer.x + pointerRoom, y: usual.y), CGPoint(x: pointer.x - pointerRoom - size.width, y: usual.y),
+            CGPoint(x: usual.x, y: pointer.y + pointerRoom), CGPoint(x: usual.x, y: pointer.y - pointerRoom - size.height),
+        ]
+        let way = { (origin: CGPoint) in abs(origin.x - usual.x) + abs(origin.y - usual.y) }
+        return beside.filter { area.contains(CGRect(origin: $0, size: size)) }.min { way($0) < way($1) } ?? usual
     }
 }
 
