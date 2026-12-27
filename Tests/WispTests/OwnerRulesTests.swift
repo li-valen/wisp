@@ -36,21 +36,32 @@ final class OwnerRulesTests: XCTestCase {
         return try XCTUnwrap(image.dataProvider?.data as Data?)
     }
 
+    /// On a busy Mac the renderer rounds a color up one time and down the next.
+    private static let rounding = 1
+
+    /// How far the two looks are apart where they differ most, of 255.
+    private func darkModeGap(_ view: some View) throws -> Int {
+        let (light, dark) = try (pixels(view, .light), pixels(view, .dark))
+        XCTAssertEqual(light.count, dark.count)
+        return zip(light, dark).reduce(0) { max($0, abs(Int($1.0) - Int($1.1))) }
+    }
+
     func testBoardsMarksAndCompanionLookTheSameInDarkMode() throws {
         for stream in Self.boards {
             let sheet = layout(stream).finished()
             XCTAssertNotEqual(sheet.size, .zero)
             let card = BoardCard(laidOut: sheet, paper: sheet.size, isPinned: true, progress: 1)
-            XCTAssertEqual(try pixels(card, .light), try pixels(card, .dark), stream)
+            XCTAssertLessThanOrEqual(try darkModeGap(card), Self.rounding, stream)
         }
         let marks = MarksView(marks: Self.marks, size: CGSize(width: 800, height: 500), progress: 1)
-        XCTAssertEqual(try pixels(marks, .light), try pixels(marks, .dark))
+        XCTAssertLessThanOrEqual(try darkModeGap(marks), Self.rounding)
         for phase in [AppState.Phase.idle, .listening, .failed("No")] {
             let model = CompanionModel()
             (model.phase, model.isMicrophoneReady, model.level) = (phase, true, 0.5)
             model.bubble = .init(text: "Save", placement: BubblePlacement(beside: .zero, in: CGRect(x: -900, y: -900, width: 1800, height: 1800)))
-            XCTAssertEqual(try pixels(CompanionView(model: model), .light), try pixels(CompanionView(model: model), .dark))
+            XCTAssertLessThanOrEqual(try darkModeGap(CompanionView(model: model)), Self.rounding)
         }
+        XCTAssertGreaterThan(try darkModeGap(Rectangle().fill(.background).frame(width: 20, height: 20)), 100, "a color that follows the Mac is noticed")
     }
 
     /// The windows ask for the light look themselves, so that menus and system controls in them follow.
@@ -147,12 +158,12 @@ final class OwnerRulesTests: XCTestCase {
     private func inkSize(of element: InkElement, at pose: InkPose? = nil) throws -> CGSize {
         let words = element.parts.filter { if case .text = $0 { true } else { false } }
         guard !words.isEmpty else { return .zero }
-        let (width, height) = (1000, 800)
+        let (width, height) = (800, 580)
         let context = try XCTUnwrap(CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
-        context.translateBy(x: 100, y: 100)
+        context.translateBy(x: 80, y: 80)
         InkElement(key: element.key, frame: element.frame, isLine: element.isLine, parts: words).draw(in: context, .init(pose: pose))
         let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
         var (left, right, top, bottom) = (width, -1, height, -1)

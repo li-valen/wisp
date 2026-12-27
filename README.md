@@ -85,12 +85,14 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
   stays while you think, for up to five minutes. It goes with your next question, or once you scroll there or switch to another app,
   because it would then sit on the wrong line. Esc removes it, too, until 20 seconds after Wisp stops talking. After that, Esc goes to
   the app in front again.
-- **Boards:** a board opens beside what you asked about. Drag it by its paper. It stays until you ask about something else, close
-  it with its button, or press Esc. Pin it to keep it through other questions; then Esc closes it only while the pointer is on
-  it. To change a board, just ask, for example "add a step after this". While a board is open, Esc goes to Wisp and not to the
-  app in front.
+- **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
+  and Claude clears them when the subject changes. When there are three or more and no screen has a free place for another, the
+  oldest one goes. Close a board yourself with its button or Esc. Pin it to keep it whatever you ask; then Esc closes it only
+  while the pointer is on it. To change a board, just ask, for example "add a step after this". With several open, name the one you
+  mean or put the pointer on it, or else it is the newest. While a board is open, Esc goes to Wisp and not to the app in front;
+  if Wisp's panel is open and has your typing, Esc closes the panel first.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
-  flies to what the answer is about.
+  flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap Control+Option twice, quickly, to open the panel.
 - **Type instead:** use the question field in the panel. This needs only Screen Recording and
   a connection.
@@ -114,7 +116,7 @@ hears no question, it drops them and sends nothing.
 | What | Where it goes |
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
-| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. If you ask about a board that is open, its text goes along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
+| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. While boards are open, the text of one of them and the titles of the others go along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | Text you selected in the app in front | Only when you ask for a check and call it a proof, as in "check my proof", and with what you say to go on with that check, such as "next gap" or "I fixed it": to Anthropic with that question, up to 6,000 characters, including what is scrolled out of view. Not with "check my work" or "check this solution". Never from a password field, and Wisp never reads the clipboard. With the Claude plan, Claude Code keeps it in memory as long as the pictures. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
