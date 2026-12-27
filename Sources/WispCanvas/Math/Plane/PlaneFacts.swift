@@ -7,6 +7,8 @@ struct PlaneFacts {
         static let matrixSize: CGFloat = 23
         static let size: CGFloat = 20
         static let noteWidth: CGFloat = 190
+        /// The room at which everything is at its natural size.
+        static let usualWidth: CGFloat = 160
         /// How much larger everything may get where there is room.
         static let largest: CGFloat = 1.25
         /// Between two lines, in points at scale 1. The ring around the one that the voice is at fits in.
@@ -32,20 +34,31 @@ struct PlaneFacts {
 
     func placed(in room: CGRect, isBeside: Bool) -> [LaidOutPlane.Fact] {
         guard room.width > 1, room.height > 1 else { return [] }
-        let natural = block(scale: 1, isBeside: isBeside)
-        let fit = min(room.width / natural.size.width, room.height / natural.size.height, Metrics.largest)
-        let block = block(scale: fit, isBeside: isBeside)
+        let natural = isBeside ? column(scale: 1, width: room.width) : band(scale: 1)
+        let fit = min(room.height / natural.size.height, isBeside ? room.width / Metrics.usualWidth : room.width / natural.size.width, Metrics.largest)
+        let block = isBeside ? column(scale: fit, width: room.width) : band(scale: fit)
         // In the middle of what is left beside the plane, or to the left under it.
         let corner = CGPoint(
-            x: room.minX + (isBeside ? (room.width - block.size.width) / 2 : 0), y: room.minY + (isBeside ? (room.height - block.size.height) / 2 : 0)
+            x: room.minX + (isBeside ? max(room.width - block.size.width, 0) / 2 : 0), y: room.minY + (isBeside ? (room.height - block.size.height) / 2 : 0)
         )
         return block.lines.map { $0.moved(by: corner) }
     }
 
-    private func block(scale: CGFloat, isBeside: Bool) -> (lines: [LaidOutPlane.Fact], size: CGSize) {
-        let rows = [matrixRow(scale)] + numbers(scale) + [noteRow(scale)].compactMap { $0 }
-        if isBeside { return Self.stacked(rows, gap: Metrics.gap * scale) }
-        let (first, rest) = (Self.stacked([rows[0]], gap: 0), Self.stacked(Array(rows.dropFirst()), gap: Metrics.gap * scale * 0.4))
+    /// All lines under each other. One that is too wide is set smaller, and the others keep their size.
+    private func column(scale: CGFloat, width: CGFloat) -> (lines: [LaidOutPlane.Fact], size: CGSize) {
+        let anchor = numbers(scale).map(\.left).max() ?? 0
+        let rows = ([matrixRow] + numberRows).map { row in
+            let natural = row(scale)
+            let right = natural.size.width - natural.left
+            return right > width - anchor ? row(scale * (width - anchor) / right) : natural
+        }
+        return Self.stacked(rows + [noteRow(width: width)].compactMap { $0 }, gap: Metrics.gap * scale)
+    }
+
+    /// The matrix, and everything else to its right.
+    private func band(scale: CGFloat) -> (lines: [LaidOutPlane.Fact], size: CGSize) {
+        let rest = Self.stacked(numbers(scale) + [noteRow(width: Metrics.noteWidth)].compactMap { $0 }, gap: Metrics.gap * scale * 0.4)
+        let first = Self.stacked([matrixRow(scale)], gap: 0)
         let left = first.size.width + Metrics.columns * scale
         let height = max(first.size.height, rest.size.height)
         let lines = first.lines.map { $0.moved(by: CGPoint(x: 0, y: (height - first.size.height) / 2)) } + rest.lines.map { $0.moved(by: CGPoint(x: left, y: 0)) }
@@ -62,20 +75,24 @@ struct PlaneFacts {
 
     // MARK: Lines
 
-    private func numbers(_ scale: CGFloat) -> [Row] {
+    private func numbers(_ scale: CGFloat) -> [Row] { numberRows.map { $0(scale) } }
+
+    private var numberRows: [(CGFloat) -> Row] {
         [
             (PlaneLayout.FactID.determinant, #"\det A "#, facts.determinant), (PlaneLayout.FactID.trace, #"\tr A "#, facts.trace),
             (PlaneLayout.FactID.eigenvalues, #"\lambda "#, facts.eigenvalues),
         ].map { id, name, value in
-            let formula = MathRenderer.formula(name + value.claim)
-            let text = LabelText(formula.whole, em: Metrics.size * scale)
-            return Row(id: id, layers: [.init(text: text, corner: .zero, tint: .ink)], left: Self.left(of: formula, Metrics.size * scale), size: text.size)
+            { scale in
+                let formula = MathRenderer.formula(name + value.claim)
+                let text = LabelText(formula.whole, em: Metrics.size * scale)
+                return Row(id: id, layers: [.init(text: text, corner: .zero, tint: .ink)], left: Self.left(of: formula, Metrics.size * scale), size: text.size)
+            }
         }
     }
 
-    private func noteRow(_ scale: CGFloat) -> Row? {
+    private func noteRow(width: CGFloat) -> Row? {
         facts.note.map { note in
-            let text = LabelText(note, type: .node(.note), width: Metrics.noteWidth, isCentered: false)
+            let text = LabelText(note, type: .node(.note), width: width, isCentered: false)
             return Row(id: PlaneLayout.FactID.note, layers: [.init(text: text, corner: .zero, tint: .note)], left: 0, size: text.size)
         }
     }

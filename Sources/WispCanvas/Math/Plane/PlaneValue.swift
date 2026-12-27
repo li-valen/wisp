@@ -32,7 +32,7 @@ struct PlaneValue: Hashable, Sendable {
 
     /// Several in one line, such as "2, 3".
     init(listing values: [PlaneValue]) {
-        self.init(value: values.first?.value ?? 0, latex: values.map(\.latex).joined(separator: ", "), isRounded: values.contains(where: \.isRounded))
+        self.init(value: values.first?.value ?? 0, latex: values.map(\.row).joined(separator: ", "), isRounded: values.contains(where: \.isRounded))
     }
 
     /// Without its sign.

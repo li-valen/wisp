@@ -14,7 +14,7 @@ public enum PlaneLayout {
         /// Between the plane and the numbers.
         static let gap: CGFloat = 28
         /// The least width of the numbers when they are beside the plane, and their least height below it.
-        static let column: CGFloat = 150
+        static let column: CGFloat = 160
         static let band: CGFloat = 118
         /// The least number of units from the middle to an edge.
         static let leastReach = 2.6
