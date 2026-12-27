@@ -17,6 +17,7 @@ import UniformTypeIdentifiers
 
 enum Palette {
     static let coral = color(0xFF6B4A)
+    static let apricot = color(0xFFC58A)
     static let cream = color(0xFFF4E8)
     /// The far corner of the paper, for a slight fall of light.
     static let creamShade = color(0xFDEBDA)
@@ -37,15 +38,16 @@ enum Palette {
 struct IconLayout {
     let tileInset: CGFloat
     let emberHeight: CGFloat
+    /// Size of the core, as a part of the ember.
     let coreScale: CGFloat
     /// Weight of the pen, as a part of the ember's height.
     let penWeight: CGFloat
     let hasDetail: Bool
 
     /// Follows Apple's macOS icon grid: an 824 pt tile on a 1024 pt canvas.
-    static let regular = IconLayout(tileInset: 100.0 / 1024, emberHeight: 0.52, coreScale: 0.36, penWeight: 0.066, hasDetail: true)
+    static let regular = IconLayout(tileInset: 100.0 / 1024, emberHeight: 0.53, coreScale: 0.4, penWeight: 0.062, hasDetail: true)
     /// At 16 and 32 pixels the ember, its core and the pen grow, and the shadow goes, so the shape stays readable.
-    static let small = IconLayout(tileInset: 0.04, emberHeight: 0.7, coreScale: 0.4, penWeight: 0.1, hasDetail: false)
+    static let small = IconLayout(tileInset: 0.03, emberHeight: 0.74, coreScale: 0.46, penWeight: 0.085, hasDetail: false)
 
     static let largestSmallSize = 32
 
@@ -56,34 +58,37 @@ struct IconLayout {
 
 // MARK: - Shapes
 
-/// Everything is drawn with y growing downward. The tip leans right, as if in a light draft.
-func emberPath(in rect: CGRect) -> CGPath {
-    func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-        CGPoint(x: rect.minX + x * rect.width, y: rect.maxY - y * rect.height)
+/// The ember is drawn 100 units high and then set to size.
+enum Ember {
+    static let frame = CGRect(x: 0, y: 0, width: 75, height: 100)
+    /// It leans to the right, as if in a light draft.
+    static let lean: CGFloat = 0.14
+
+    /// The same shape as `EmberShape` in Theme.swift, with y growing downward.
+    private static func path(in rect: CGRect) -> CGPath {
+        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height)
+        }
+        let path = CGMutablePath()
+        path.move(to: at(0.42, 0.07))
+        path.addQuadCurve(to: at(0.59, 0.06), control: at(0.50, -0.04))
+        path.addCurve(to: at(1.00, 0.63), control1: at(0.70, 0.24), control2: at(1.00, 0.40))
+        path.addCurve(to: at(0.50, 1.00), control1: at(1.00, 0.84), control2: at(0.78, 1.00))
+        path.addCurve(to: at(0.00, 0.63), control1: at(0.22, 1.00), control2: at(0.00, 0.84))
+        path.addCurve(to: at(0.42, 0.07), control1: at(0.00, 0.38), control2: at(0.40, 0.34))
+        path.closeSubpath()
+        return path
     }
-    let path = CGMutablePath()
-    path.move(to: at(0.50, 0))
-    path.addCurve(to: at(0, 0.38), control1: at(0.22, 0), control2: at(0, 0.165))
-    path.addCurve(to: at(0.585, 0.965), control1: at(0, 0.63), control2: at(0.39, 0.735))
-    path.addCurve(to: at(0.70, 0.945), control1: at(0.625, 1.015), control2: at(0.672, 1.005))
-    path.addCurve(to: at(1, 0.38), control1: at(0.785, 0.765), control2: at(1, 0.61))
-    path.addCurve(to: at(0.50, 0), control1: at(1, 0.165), control2: at(0.78, 0))
-    path.closeSubpath()
-    return path
-}
 
-let emberAspect: CGFloat = 0.76
+    static let body = PenRound.softened(path(in: frame), by: 3)
 
-func emberRect(side: CGFloat, layout: IconLayout) -> CGRect {
-    let height = side * layout.emberHeight
-    let width = height * emberAspect
-    return CGRect(x: (side - width) / 2, y: (side - height) / 2, width: width, height: height)
-}
-
-/// The core is a disc that sits low in the belly of the ember.
-func coreRect(in ember: CGRect, layout: IconLayout) -> CGRect {
-    let diameter = ember.width * layout.coreScale
-    return CGRect(x: ember.midX - diameter / 2, y: ember.maxY - ember.height * 0.36 - diameter / 2, width: diameter, height: diameter)
+    /// A smaller ember that sits low in the belly of the whole one.
+    static func inner(scale: CGFloat, drop: CGFloat) -> CGPath {
+        let inset = (1 - scale) / 2
+        return PenRound.softened(
+            path(in: frame.insetBy(dx: frame.width * inset, dy: frame.height * inset).offsetBy(dx: 0, dy: frame.height * drop))
+        )
+    }
 }
 
 // MARK: - Pen
@@ -92,30 +97,29 @@ func coreRect(in ember: CGRect, layout: IconLayout) -> CGRect {
 struct PenRound {
     let weight: CGFloat
     var wobble: CGFloat = 1.1
-    var overshoot: CGFloat = 15
-    var drift: CGFloat = 3
+    /// How far the pen runs on past its start, and how far it has drifted outward by then.
+    var overshoot: CGFloat = 38
+    var drift: CGFloat = 4.6
     /// Thickness at the two ends, as a part of the weight.
-    var ends: (entry: CGFloat, exit: CGFloat) = (0.5, 0.25)
-    var taper: CGFloat = 20
-    /// Where on the line the pen starts, and where its slow waves do.
-    var start: CGFloat = 0
-    var phase: CGFloat = 0
+    var ends: (entry: CGFloat, exit: CGFloat) = (0.4, 0.22)
+    var taper: CGFloat = 26
+    /// Where the slow waves of the line start.
+    var phase: CGFloat = 1.3
 
     private static let spacing: CGFloat = 2.5
     private static let nibAngle: CGFloat = -0.7
     private static let nibContrast: CGFloat = 0.24
 
-    /// The filled shape of the stroke around `outline`, which runs clockwise.
+    /// The filled shape of the stroke around `outline`, which runs clockwise and starts where the pen does.
     func path(around outline: CGPath) -> CGPath {
         let ring = Self.samples(of: outline)
-        let first = Int(start * CGFloat(ring.count))
         let extra = Int(overshoot / Self.spacing)
-        let route = (0...ring.count + extra).map { ring[(first + $0) % ring.count] }
+        let route = (0...ring.count + extra).map { ring[$0 % ring.count] }
         let length = CGFloat(route.count - 1) * Self.spacing
         let sides = route.indices.map { index -> (left: CGPoint, right: CGPoint) in
             let (place, normal) = (CGFloat(index) * Self.spacing, Self.normal(of: route, at: index))
-            let past = max(0, CGFloat(index - (route.count - extra * 2))) / CGFloat(extra * 2)
-            let away = wave(place, 62, phase) * wobble + past * drift
+            let past = max(0, CGFloat(index - ring.count)) / CGFloat(extra)
+            let away = wave(place, 130, phase) * wobble + past * drift
             let half = halfWidth(at: place, of: length, normal: normal)
             func beside(_ distance: CGFloat) -> CGPoint {
                 CGPoint(x: route[index].x + normal.dx * distance, y: route[index].y + normal.dy * distance)
@@ -133,7 +137,7 @@ struct PenRound {
         let nib = 1 - Self.nibContrast / 2 + Self.nibContrast * abs(normal.dx * cos(Self.nibAngle) + normal.dy * sin(Self.nibAngle))
         let entry = ends.entry + (1 - ends.entry) * rise(place / taper)
         let exit = ends.exit + (1 - ends.exit) * rise((length - place) / taper)
-        return weight / 2 * nib * (1 + 0.1 * wave(place, 47, phase + 2)) * entry * exit
+        return weight / 2 * nib * (1 + 0.1 * wave(place, 90, phase + 2)) * entry * exit
     }
 
     private func wave(_ place: CGFloat, _ length: CGFloat, _ phase: CGFloat) -> CGFloat {
@@ -147,8 +151,11 @@ struct PenRound {
         return CGVector(dx: (after.y - before.y) / length, dy: (before.x - after.x) / length)
     }
 
+    /// The same closed shape without its small corners.
+    static func softened(_ outline: CGPath, by spacing: CGFloat = 4) -> CGPath { closed(samples(of: outline, spacing: spacing)) }
+
     /// Points at even distances along a closed path.
-    private static func samples(of outline: CGPath) -> [CGPoint] {
+    private static func samples(of outline: CGPath, spacing: CGFloat = Self.spacing) -> [CGPoint] {
         var corners: [CGPoint] = []
         outline.flattened(threshold: 0.02).applyWithBlock { element in
             if element.pointee.type != .closeSubpath { corners.append(element.pointee.points[0]) }
@@ -233,20 +240,21 @@ func drawTile(in context: CGContext, side: CGFloat, layout: IconLayout, pixels: 
     context.restoreGState()
 }
 
-/// Marker first, a touch off the line, then ink.
+/// Marker first, each color a touch off the line, then ink.
 func drawEmber(in context: CGContext, side: CGFloat, layout: IconLayout) {
-    let place = emberRect(side: side, layout: layout)
+    let size = side * layout.emberHeight / Ember.frame.height
     context.saveGState()
     defer { context.restoreGState() }
-    context.translateBy(x: place.minX, y: place.minY)
-    context.scaleBy(x: place.height / 100, y: place.height / 100)
+    context.translateBy(x: side / 2, y: side / 2)
+    context.scaleBy(x: size, y: size)
+    context.rotate(by: Ember.lean)
+    context.translateBy(x: -Ember.frame.midX, y: -Ember.frame.midY)
 
-    let ember = CGRect(x: 0, y: 0, width: 100 * emberAspect, height: 100)
-    let body = emberPath(in: ember)
-    var slip = CGAffineTransform(translationX: layout.hasDetail ? 2.6 : 0, y: layout.hasDetail ? 3 : 0)
-    context.fill(body.copy(using: &slip) ?? body, Palette.coral)
-    context.fill(CGPath(ellipseIn: coreRect(in: ember, layout: layout), transform: nil), Palette.cream)
-    context.fill(PenRound(weight: layout.penWeight * 100, start: 0.42).path(around: body), Palette.plum)
+    var slip = CGAffineTransform(translationX: layout.hasDetail ? 3 : 0, y: layout.hasDetail ? 3.4 : 0)
+    context.fill(Ember.body.copy(using: &slip) ?? Ember.body, Palette.coral)
+    if layout.hasDetail { context.fill(Ember.inner(scale: 0.62, drop: 0.13), Palette.apricot) }
+    context.fill(Ember.inner(scale: layout.coreScale, drop: 0.18), Palette.cream)
+    context.fill(PenRound(weight: layout.penWeight * 100).path(around: Ember.body), Palette.plum)
 }
 
 func renderIcon(pixels: Int) throws -> CGImage {
