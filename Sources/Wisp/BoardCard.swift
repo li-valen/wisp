@@ -9,6 +9,7 @@ struct BoardCard: View {
     let isPinned: Bool
     /// Whether there is math on it that can be copied as LaTeX.
     var hasLaTeX = false
+    var onReplay: () -> Void = {}
     var onPin: () -> Void = {}
     var onClose: () -> Void = {}
     /// Copies or saves the board, and returns what went wrong.
@@ -20,9 +21,11 @@ struct BoardCard: View {
 
     /// Room for the buttons above the paper, where they hide nothing of the board.
     nonisolated static let strip: CGFloat = 34
-    var buttonsWidth: CGFloat { BoardButtons.width(hasLaTeX: hasLaTeX) }
+    /// The motion of a plane is over in a moment, often before anybody looks. So it is offered again.
+    private var hasMotion: Bool { laidOut.replayed != nil }
+    var buttonsWidth: CGFloat { BoardButtons.width(hasLaTeX: hasLaTeX, hasMotion: hasMotion) }
 
-    /// The window for a sheet, with room for every button that a board can have.
+    /// The window for a sheet, with room for every button that a board can have. No board has both math for LaTeX and a motion.
     static func size(for paper: CGSize) -> CGSize {
         CGSize(width: max(paper.width, BoardButtons.width(hasLaTeX: true)), height: paper.height + strip)
     }
@@ -33,7 +36,8 @@ struct BoardCard: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             BoardButtons(
-                isPinned: isPinned, hasLaTeX: hasLaTeX, onPin: onPin, onClose: onClose, onExport: onExport, outcome: exported
+                isPinned: isPinned, hasLaTeX: hasLaTeX, hasMotion: hasMotion, onReplay: onReplay, onPin: onPin, onClose: onClose,
+                onExport: onExport, outcome: exported
             )
             .frame(height: Self.strip, alignment: .top)
             ZStack(alignment: .topLeading) {

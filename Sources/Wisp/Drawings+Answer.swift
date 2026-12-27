@@ -48,10 +48,14 @@ extension Drawings {
         var closed: Closed?
         /// All boards as they were before this answer, for when it is taken back. Nil when there is no answer.
         var before: [OpenBoard]?
+        /// Those of them that nobody could clear with drawing off, so they go when the answer begins.
+        var unrelated: Set<OpenBoard.ID> = []
         /// The boards that the pointer was on when the question began.
         var underPointer: Set<OpenBoard.ID> = []
         /// More will be added later to what this answer draws, so its boards leave room for that.
         var isGrowing = false
+        /// It reads something off a screen, so its board never takes the place of one that was read before.
+        var isReading = false
         /// The boards that were there before a held rung goes on, and what it repeats of them.
         var kept: Set<OpenBoard.ID> = []
         var repeated = RepeatedLines(isLookedFor: false)

@@ -170,7 +170,7 @@ private final class BoardWindow {
     private static func card(for board: OpenBoard, in drawings: Drawings) -> BoardCard {
         BoardCard(
             laidOut: board.laidOut, paper: board.paper, isPinned: board.isPinned, hasLaTeX: board.board.latexKind != nil,
-            onPin: { drawings.togglePin(board.id) }, onClose: { drawings.close(board.id) }, onExport: { await drawings.export(board.id, $0) }
+            onReplay: { drawings.playAgain(board.id) }, onPin: { drawings.togglePin(board.id) }, onClose: { drawings.close(board.id) }, onExport: { await drawings.export(board.id, $0) }
         )
     }
 }

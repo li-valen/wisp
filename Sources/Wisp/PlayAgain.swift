@@ -21,10 +21,12 @@ enum PlayAgain {
 }
 
 extension AppState {
-    /// Moves the plane that was shown last once more when that is what was asked for. Returns nil for every other sentence.
+    /// Moves a plane once more when that is what was asked for: the one that was circled or is under the pointer, or else the one that was
+    /// shown last. Returns nil for every other sentence. With something circled on a screen, "that" is there.
     func replayAnswer(to sentence: Sentence) -> OwnAnswer? {
-        guard PlayAgain.isAsked(in: sentence.text), let board = drawings.boards.first(where: { $0.id == drawings.shownPlane }),
-              board.laidOut.replayed != nil else { return nil }
+        guard PlayAgain.isAsked(in: sentence.text), !sentence.isAboutScreen else { return nil }
+        let shown = drawings.boards.first { $0.id == drawings.shownPlane }
+        guard let board = [sentence.board, shown].compactMap({ $0 }).first(where: { $0.laidOut.replayed != nil }) else { return nil }
         cancel()
         drawings.playAgain(board.id)
         return .done
@@ -40,16 +42,17 @@ extension Drawings {
         shownPlane = boards.first { $0.id == id }?.laidOut.replayed == nil ? nil : id
     }
 
-    /// Moves the plane on a board once more. Nothing else on the paper changes.
+    /// Moves the plane on a board once more, which is then the one that "again" means. Nothing else on the paper changes.
     func playAgain(_ id: OpenBoard.ID) {
         guard let board = boards.first(where: { $0.id == id }), let plane = board.laidOut.replayed else { return }
+        shownPlane = id
         replace(board.showing(board.board, plane, paper: board.paper, in: board.frame))
     }
 
     /// Call it after an answer drew something on a board. Claude sends the matrix of an open plane again to show the motion again.
     func drew(_ piece: ReplyPiece, on id: OpenBoard.ID, wasOpen: Bool) {
         guard boards.first(where: { $0.id == id })?.laidOut.replayed != nil else { return }
-        shownPlane = id
+        look(at: id)
         if wasOpen, case .math(.matrix) = piece { playAgain(id) }
     }
 }

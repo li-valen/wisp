@@ -77,14 +77,15 @@ final class Drawings: ObservableObject {
 
     /// Starts the answer to a question about these pictures. Returns the board that the question is most likely about as text,
     /// and the names of the others, so that Claude can change it, add another one, or clear them. With drawing off nobody could
-    /// clear a board, so then only those stay that are pinned, that were `circled` while asking or that the question is about.
-    /// The last one that was circled is what it is about.
+    /// clear a board, so once the answer begins only those stay that are pinned, that were `circled` while asking or that the question
+    /// is about. The last one that was circled is what it is about.
     /// - Parameters:
     ///   - marksStay: Whether the marks stay while the person thinks, see `hasLastingMarks`.
     ///   - isGrowing: Whether more may be added to the answer later, see `resume(isDrawing:)`.
+    ///   - isReading: Whether it reads something off a screen. What was read before stays then, whatever its title is.
     func begin(
         question: String, on pictures: [CapturedScreen], isDrawing: Bool, circled: [OpenBoard.ID] = [], marksStay: Bool = false,
-        isGrowing: Bool = false
+        isGrowing: Bool = false, isReading: Bool = false
     ) -> String? {
         hiding?.cancel()
         earlier = earlier ?? answer
@@ -95,15 +96,14 @@ final class Drawings: ObservableObject {
         )
         let asked = boards.last { $0.id == circled.last } ?? place.map { boards[$0] }
         let staying = isDrawing ? boards : boards.filter { $0.isPinned || $0.id == asked?.id || circled.contains($0.id) }
-        if staying != boards { boards = staying }
         let subject = asked ?? staying.last
         screens = pictures.enumerated().map { index, picture in
             DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
         }
         answer = Answer(
             isDrawing: isDrawing, marksStay: marksStay, app: marksStay ? frontApp() : nil, pictures: pictures, pointer: pointer,
-            board: subject?.board ?? LiveBoard(), boardID: subject?.id, before: staying,
-            underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isGrowing: isGrowing, isRunning: true
+            board: subject?.board ?? LiveBoard(), boardID: subject?.id, before: boards, unrelated: Set(boards.map(\.id)).subtracting(staying.map(\.id)),
+            underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isGrowing: isGrowing, isReading: isReading, isRunning: true
         )
         marksTakeEscape = marksStay
         if isDrawing { screens.forEach(readPicture) }
@@ -114,8 +114,18 @@ final class Drawings: ObservableObject {
 
     /// Draws what this piece of the answer completes, and returns the part of it that is to be spoken.
     func words(in piece: String) -> String {
-        if !piece.isEmpty { earlier = nil }
+        if !piece.isEmpty, earlier != nil {
+            earlier = nil
+            closeUnrelated()
+        }
         return spoken(answer.splitter.lines(in: piece))
+    }
+
+    /// With drawing off, once there is an answer. A question that comes to nothing closes no board.
+    private func closeUnrelated() {
+        guard !answer.unrelated.isEmpty else { return }
+        boards = boards.filter { $0.isPinned || !answer.unrelated.contains($0.id) }
+        answer.unrelated = []
     }
 
     /// The words that were held back at the end of the answer. The board then takes its final size.
@@ -124,19 +134,27 @@ final class Drawings: ObservableObject {
         settleBoard()
         answer.pictures = []
         answer.isRunning = false
+        dropTextures()
         keep()
         return rest
     }
 
     /// The answer was stopped. What is on a board stays, because it was said until then.
-    func stop() {
+    /// - Parameter keepsLastingMarks: The person may be about to ask about the gap that is marked, so it stays in view until the keys go up,
+    ///   and as long as ever if this was no question.
+    func stop(keepsLastingMarks: Bool = false) {
         hiding?.cancel()
         settleBoard()
-        removeMarks()
         answer.isRunning = false
+        let staying = keepsLastingMarks && hasLastingMarks ? answer : nil
+        if staying == nil { removeMarks() }
+        dropTextures()
         keep()
         answer = (earlier ?? answer).stopped
         earlier = nil
+        guard let staying else { return }
+        (answer.marksStay, answer.app) = (staying.marksStay, staying.app)
+        voiceEnded()
     }
 
     /// Goes on with the answer that was stopped, on the board that it drew on. What is there keeps its place wherever that is
@@ -170,12 +188,12 @@ final class Drawings: ObservableObject {
         if !isUnanswered { answer = Answer() }  // nobody can ask for more of it
     }
 
-    /// Closes everything, pinned boards included.
+    /// Closes everything but pinned boards, which the person keeps whatever becomes of the conversation.
     func forget() {
         (answer.hasUnsettledBoard, answer.changed) = (false, [])
         stop()
         lookAway()
-        (boards, answer) = ([], Answer())
+        (screens, boards, answer) = ([], boards.filter(\.isPinned), Answer())
     }
 
     private func spoken(_ lines: [AnswerLine]) -> String {
@@ -217,7 +235,7 @@ final class Drawings: ObservableObject {
         let title = piece.newTitle
         if title != nil, answer.closed == .subject { answer.closed = nil }
         guard answer.closed != .subject else { return answer.hasDrawn = true }
-        if let title, answer.board.isEmpty || answer.board.title != title { start(title) }
+        if let title, answer.board.isEmpty || answer.board.title != title || openBoard.map(mustStay) == true { start(title) }
         let known = answer.board
         (answer.repeated, answer.board) = answer.repeated.adding(piece, to: known)
         if title != nil, !answer.repeated.isRepeating { (answer.newBoards, answer.lostLines) = (answer.newBoards + 1, 0) }
@@ -231,11 +249,18 @@ final class Drawings: ObservableObject {
         if case .math(.matrix) = piece { answer.hasDrawn = true }  // the same one moves the plane once more
     }
 
+    /// Whether another board with the title of this one goes beside it. A pinned board is never drawn over, and neither is a formula that
+    /// was read before the one at hand. A held hint only adds to its board.
+    private func mustStay(_ board: OpenBoard) -> Bool {
+        guard !answer.repeated.isLookedFor else { return false }
+        return board.isPinned || (answer.isReading && answer.before?.contains { $0.id == board.id } == true)
+    }
+
     /// Another board begins. The open one stays. This one goes beside it, or takes the place of the one that has its title.
     private func start(_ title: String) {
         guard answer.closed == nil else { return answer.closedID = nil }  // it is not the board any more that was closed
         settleBoard()
-        let same = boards.last { $0.board.title == title }
+        let same = boards.last { $0.board.title == title && !mustStay($0) }
         (answer.board, answer.boardID) = (answer.repeated.isLookedFor ? same?.board ?? LiveBoard() : LiveBoard(), same?.id)
     }
 
