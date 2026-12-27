@@ -256,6 +256,8 @@ final class CompanionModel: ObservableObject {
     @Published var phase: AppState.Phase = .idle
     /// Loudness of the dictation, from 0 to 1. Only kept up to date while listening.
     @Published var level = 0.0
+    /// Whether the microphone is on yet. Only matters while listening.
+    @Published var isMicrophoneReady = false
     @Published var pose = Pose(rotation: 0, stretch: 0)
     @Published var bubble: Bubble?
     @Published var isMotionReduced = false
@@ -282,7 +284,7 @@ struct CompanionView: View {
         .frame(width: CompanionMetrics.stageSize.width, height: CompanionMetrics.stageSize.height)
         .overlay { bubble }
         .allowsHitTesting(false)
-        // The spoken answer and the menu bar panel carry the same information.
+        // VoiceOver gets the same from the spoken answer, the panel and, for failures, an announcement.
         .accessibilityHidden(true)
     }
 
@@ -296,7 +298,8 @@ struct CompanionView: View {
         case .idle, .failed:
             EmptyView()
         case .listening:
-            ListeningRing(level: model.level, isMotionReduced: model.isMotionReduced).transition(.opacity)
+            ListeningRing(isReady: model.isMicrophoneReady, level: model.level, isMotionReduced: model.isMotionReduced)
+                .transition(.opacity)
         case .thinking:
             ThinkingOrbit(isMotionReduced: model.isMotionReduced).transition(.opacity)
         case .speaking:

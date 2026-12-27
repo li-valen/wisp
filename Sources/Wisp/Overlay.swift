@@ -72,6 +72,9 @@ final class Overlay {
         state.dictation.$level
             .sink { [weak self] level in self?.levelChanged(to: level) }
             .store(in: &subscriptions)
+        state.dictation.$isReady
+            .sink { [weak self] isReady in self?.model.isMicrophoneReady = isReady }
+            .store(in: &subscriptions)
     }
 
     private func observeSystem() {
@@ -114,6 +117,8 @@ final class Overlay {
             } catch {
                 return // Cancelled: something newer took over the bubble.
             }
+            // The timer can run out just before the cancellation, and then the bubble is no longer this one.
+            guard !Task.isCancelled else { return }
             self?.clearBubble()
         }
     }

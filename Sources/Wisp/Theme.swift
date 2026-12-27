@@ -89,8 +89,10 @@ private enum Cycle {
     }
 }
 
-/// A ring that grows and brightens with the voice. It redraws only when the level changes.
+/// A ring that grows and brightens with the voice. It redraws only when the level changes. Until the microphone is on it is
+/// a thin dotted circle, so nobody starts talking too early.
 struct ListeningRing: View {
+    let isReady: Bool
     let level: Double
     let isMotionReduced: Bool
 
@@ -98,9 +100,21 @@ struct ListeningRing: View {
     private static let growth = 18.0
 
     var body: some View {
+        if isReady { ring } else { waitingRing }
+    }
+
+    private var waitingRing: some View {
+        let dots = StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [0.1, 7])
+        return Circle()
+            .stroke(Theme.plum.opacity(0.35), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: dots.dash))
+            .overlay(Circle().stroke(Theme.cream, style: dots))
+            .frame(width: Self.restingDiameter, height: Self.restingDiameter)
+    }
+
+    private var ring: some View {
         let loudness = level.isFinite ? min(max(level, 0), 1) : 0
         let diameter = Self.restingDiameter + (isMotionReduced ? 0 : loudness * Self.growth)
-        Circle()
+        return Circle()
             .fill(Theme.coral.opacity(0.10 + loudness * 0.18))
             .overlay(Circle().strokeBorder(Theme.cream.opacity(0.8), lineWidth: 3.5))
             .overlay(Circle().inset(by: 0.75).strokeBorder(Theme.coral.opacity(0.55 + loudness * 0.45), lineWidth: 2))
