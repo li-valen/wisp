@@ -124,7 +124,7 @@ private extension Ring {
         if step == 1 || (step == count - 1 && !hasTwin) {
             let isForward = step == 1
             let first = Self.angle(slots[isForward ? link.from : link.to], of: count)
-            let arc = RingPath.arc(from: first, to: first + 2 * .pi / CGFloat(count), radii: radii)
+            let arc = RingPath.bow(from: first, to: first + 2 * .pi / CGFloat(count), radii: radii)
             let curve = isForward ? arc.trimmed(between: from, and: to) : arc.trimmed(between: to, and: from)
             return isForward ? curve : curve?.reversed
         }

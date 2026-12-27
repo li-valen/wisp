@@ -51,7 +51,7 @@ extension BoardInk {
                 [CGPoint(x: title.frame.minX - 5 * scale, y: y + 0.8), CGPoint(x: title.frame.maxX + 7 * scale, y: y - 0.8)],
                 pen: InkPen(weight: 9 * scale, wobble: 0.7, entry: 0.8, exit: 0.7, taper: 8), seed: inkSeed(title.text)
             )
-            return [.pen(swash, marker.tint, during: 0.2 ... 1), .label(title, .node(.start), scale: scale, color: theme.ink)]
+            return [.pen(swash, marker.tint, during: 0.2 ... 1), .label(title, .heading, scale: scale, color: theme.ink)]
         }
         let card = InkElement(
             key: .column(index), frame: column.frame, settles: true,
@@ -76,18 +76,22 @@ extension BoardInk {
         board.bars.map(bar) + baseline + (board.plot.map { [grid($0)] + dots($0) } ?? [])
     }
 
-    /// A bar is one stroke of a broad marker, from the zero line to its value.
+    /// A bar is one stroke of a broad marker from the zero line to its value, with an inked edge around it.
     private func bar(_ bar: LaidOutBoard.Bar) -> InkElement {
-        let (frame, isNegative) = (bar.frame, bar.value < 0)
+        let (frame, isNegative, scale) = (bar.frame, bar.value < 0, board.scale)
         let isDimmed = board.bars.contains { $0.id == board.focusedID } && bar.id != board.focusedID
-        let ends = [CGPoint(x: frame.minX, y: frame.midY), CGPoint(x: frame.maxX, y: frame.midY)]
-        var stroke = InkStroke.line(isNegative ? ends.reversed() : ends, pen: InkPen(weight: frame.height, wobble: 0.5), seed: inkSeed(bar.id))
-        stroke.isFlat = true
-        let color = (isNegative ? theme.lilac : theme.coral).tint.opacity(isDimmed ? 0.4 : 1)
-        let marks: [InkElement.Part] = frame.width > 0.5 ? [.pen(stroke, color)] : []
+        let tint = isDimmed ? theme.apricot.tint : (isNegative ? theme.lilac : theme.coral).tint
+        let (zero, end) = isNegative ? (frame.maxX, frame.minX) : (frame.minX, frame.maxX)
+        let shift = 1.2 * scale
+        var fill = InkStroke.line(
+            [CGPoint(x: zero, y: frame.midY + shift), CGPoint(x: end, y: frame.midY + shift)], pen: InkPen(weight: frame.height, wobble: 0), seed: 1
+        )
+        fill.isFlat = true
+        let corners = [(zero, frame.minY), (end, frame.minY), (end, frame.maxY), (zero, frame.maxY)].map { CGPoint(x: $0.0, y: $0.1) }
+        let outline = InkStroke.line(corners, pen: pen(1.6, wobble: 0.9), spacing: 2.5, seed: inkSeed(bar.id))
+        let marks: [InkElement.Part] = frame.width > 0.5 ? [.pen(fill, tint), .pen(outline, theme.ink)] : []
         return InkElement(key: .bar(bar.id), frame: frame.union(bar.label.frame), parts: marks + [
-            .label(bar.label, .node(.note), scale: board.scale, color: theme.ink),
-            .label(bar.valueLabel, .node(.note), scale: board.scale, color: theme.ink),
+            .label(bar.label, .node(.note), scale: scale, color: theme.ink), .label(bar.valueLabel, .node(.note), scale: scale, color: theme.ink),
         ])
     }
 

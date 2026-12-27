@@ -7,7 +7,7 @@ struct InkElement: Sendable {
         case title, axis, plot
         case group(String), column(Int), item(Int, Int)
         case focusWash(String), focusRing(String)
-        case edge(Board.Edge.ID), node(String), tick(String)
+        case edge(Board.Edge.ID), head(Board.Edge.ID), node(String), tick(String)
         case bar(String), dot(Int)
         case mark(Int), tag(Int)
     }
@@ -15,12 +15,12 @@ struct InkElement: Sendable {
     /// What it is made of, in the order it is drawn.
     enum Part: @unchecked Sendable {
         case fill(CGPath, InkColor)
-        /// `path` is the whole stroke, kept for when it is done. It is drawn on during a part of the arrival.
-        case stroke(InkStroke, path: CGPath, InkColor, during: ClosedRange<CGFloat>)
+        /// `paths` are the whole stroke, kept for when it is done. It is drawn on during a part of the arrival.
+        case stroke(InkStroke, paths: [CGPath], InkColor, during: ClosedRange<CGFloat>)
         case text(InkText, at: CGPoint, scale: CGFloat, InkColor)
 
         static func pen(_ stroke: InkStroke, _ color: InkColor, during window: ClosedRange<CGFloat> = 0 ... 1) -> Part {
-            .stroke(stroke, path: stroke.path(), color, during: window)
+            .stroke(stroke, paths: stroke.paths(), color, during: window)
         }
 
         static func label(_ label: LaidOutBoard.Label, _ type: InkType, scale: CGFloat, color: InkColor, isCentered: Bool = false) -> Part {
@@ -116,14 +116,13 @@ extension InkElement {
             case let .fill(path, color):
                 context.setAlpha(opacity * Self.ramp(progress, 0 ... 0.55))
                 Self.fill(path, color, in: context)
-            case let .stroke(stroke, path, color, window):
+            case let .stroke(stroke, paths, color, window):
                 context.setAlpha(opacity)
                 let reach = Self.eased(Self.part(progress, of: window))
                 let current = isLine ? moved?.next() : nil
                 context.translateBy(x: back?.x ?? 0, y: back?.y ?? 0)
-                if let current { Self.fill(current.path(upTo: reach), color, in: context) } else {
-                    Self.fill(reach >= 1 ? path : stroke.path(upTo: reach), color, in: context)
-                }
+                let shapes = current?.paths(upTo: reach) ?? (reach >= 1 ? paths : stroke.paths(upTo: reach))
+                shapes.forEach { Self.fill($0, color, in: context) }
                 context.translateBy(x: -(back?.x ?? 0), y: -(back?.y ?? 0))
             case let .text(text, origin, scale, color):
                 context.setAlpha(opacity * Self.ramp(progress, 0.25 ... 0.8))

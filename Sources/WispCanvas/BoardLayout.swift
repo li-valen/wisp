@@ -56,8 +56,13 @@ public enum BoardLayout {
 
 /// The parts of the board's area: a line for the title, and the rest for the content.
 struct Page {
+    /// Room under the title for its underline and some air, as a part of its height.
+    static let titleGap: CGFloat = 0.8
+
     let title: LaidOutBoard.Label?
     let area: CGRect
+
+    static func margin(for size: CGSize) -> CGFloat { min(24, min(size.width, size.height) * 0.06) }
 
     init(size: CGSize, title text: String) {
         guard size.width.isFinite, size.height.isFinite, size.width >= 1, size.height >= 1 else {
@@ -65,7 +70,7 @@ struct Page {
             area = .zero
             return
         }
-        let margin = min(24, min(size.width, size.height) * 0.06)
+        let margin = Self.margin(for: size)
         let inner = CGRect(origin: .zero, size: size).insetBy(dx: margin, dy: margin)
         guard !text.isEmpty else {
             title = nil
@@ -75,6 +80,6 @@ struct Page {
         let height = min(BoardLayout.titleHeight, inner.height * 0.2)
         let bands = inner.divided(atDistance: height, from: .minYEdge)
         title = LaidOutBoard.Label(text: text, frame: bands.slice)
-        area = bands.remainder.divided(atDistance: height * 0.5, from: .minYEdge).remainder
+        area = bands.remainder.divided(atDistance: height * Self.titleGap, from: .minYEdge).remainder
     }
 }

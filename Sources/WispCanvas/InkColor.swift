@@ -33,6 +33,11 @@ public struct InkColor: Hashable, Sendable {
         return InkColor(red: mix(red, base.red), green: mix(green, base.green), blue: mix(blue, base.blue))
     }
 
+    /// Partway to another color, and just as opaque.
+    public func mixed(with other: InkColor, by part: Double) -> InkColor {
+        other.opacity(part).over(self).opacity(alpha)
+    }
+
     /// The WCAG contrast ratio of two opaque colors, from 1 to 21.
     public func contrast(with other: InkColor) -> Double {
         let (first, second) = (luminance, other.luminance)

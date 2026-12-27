@@ -59,7 +59,7 @@ public extension CanvasTheme {
 
     static let light = CanvasTheme(
         paper: brandCream, paperShade: InkColor(0xFDEBDA), paperEdge: InkColor(0x2A1A2E, alpha: 0.14), card: InkColor(0xFFFCF7),
-        ink: brandPlum, softInk: InkColor(0x6A5168), hairline: InkColor(0x2A1A2E, alpha: 0.16),
+        ink: brandPlum, softInk: InkColor(0x6A5168), hairline: InkColor(0x2A1A2E, alpha: 0.15).over(brandCream),
         accent: brandCoral, onTint: brandPlum,
         coral: Marker(tint: brandCoral, ink: InkColor(0xB23A1C)), sage: Marker(tint: brandSage, ink: InkColor(0x2C6246)),
         lilac: Marker(tint: InkColor(0xCDB7EA), ink: InkColor(0x6A47A0)), apricot: Marker(tint: InkColor(0xFFC58A), ink: InkColor(0x8F4E0C)),
@@ -76,7 +76,7 @@ public extension CanvasTheme {
 
     static let dark = CanvasTheme(
         paper: brandPlum, paperShade: InkColor(0x221425), paperEdge: InkColor(0xFFF4E8, alpha: 0.16), card: InkColor(0x37243C),
-        ink: brandCream, softInk: InkColor(0xCDB6C4), hairline: InkColor(0xFFF4E8, alpha: 0.17),
+        ink: brandCream, softInk: InkColor(0xCDB6C4), hairline: InkColor(0xFFF4E8, alpha: 0.17).over(brandPlum),
         accent: brandCoral, onTint: brandPlum,
         coral: Marker(tint: brandCoral, ink: InkColor(0xFFA68F)), sage: Marker(tint: brandSage, ink: InkColor(0xA6D3B5)),
         lilac: Marker(tint: InkColor(0xBDA3E2), ink: InkColor(0xD5C2F2)), apricot: Marker(tint: InkColor(0xFFBE7D), ink: InkColor(0xFFCB95)),
@@ -97,7 +97,11 @@ public extension CanvasTheme {
 public extension CanvasTheme {
     /// The size of a text in the type it is drawn in. Hand this to `BoardLayout.layout`. Safe on any thread.
     static func measure(_ text: String, _ kind: NodeKind, _ width: CGFloat) -> CGSize {
-        InkTextSizes.shared.size(of: text, in: .node(kind), width: width)
+        let size = InkTextSizes.shared.size(of: text, in: .node(kind), width: width)
+        guard kind == .start else { return size }
+        // The layout measures column titles as start nodes, and they are set in the serif of a heading.
+        let heading = InkTextSizes.shared.size(of: text, in: .heading, width: width)
+        return CGSize(width: max(size.width, heading.width), height: max(size.height, heading.height))
     }
 
     static let cornerRadius: CGFloat = 22

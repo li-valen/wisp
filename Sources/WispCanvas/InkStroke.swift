@@ -35,8 +35,8 @@ struct InkStroke: Sendable {
     private static let nibContrast: CGFloat = 0.24
 
     /// An open stroke along a line.
-    static func line(_ route: [CGPoint], pen: InkPen, seed: UInt64) -> InkStroke {
-        inked(resampled(route, spacing: 5), pen: pen, seed: seed)
+    static func line(_ route: [CGPoint], pen: InkPen, spacing: CGFloat = 5, seed: UInt64) -> InkStroke {
+        inked(resampled(route, spacing: spacing), pen: pen, seed: seed)
     }
 
     /// A closed shape, drawn clockwise from the top left. The end runs a little past the start, as a hand does.
@@ -81,8 +81,26 @@ struct InkStroke: Sendable {
 // MARK: - Outline
 
 extension InkStroke {
-    /// The filled shape of the stroke, up to a part of its length.
-    func path(upTo part: CGFloat = 1) -> CGPath {
+    private static let longestPiece = 48
+
+    /// The filled shapes of the stroke, up to a part of its length. They overlap a little, so the color must be opaque.
+    ///
+    /// A loop crosses its own start, and CoreGraphics gives up on smooth edges for a shape that overlaps itself. That is
+    /// why a long stroke comes in pieces.
+    func paths(upTo part: CGFloat = 1) -> [CGPath] {
+        guard points.count > Self.longestPiece else { return [path(upTo: part)] }
+        let last = points.count - 1
+        let count = (last + Self.longestPiece - 1) / Self.longestPiece
+        let reach = max(0, min(1, part)) * CGFloat(last)
+        return (0 ..< count).compactMap { piece in
+            let (low, high) = (max(0, last * piece / count - 1), last * (piece + 1) / count)
+            guard reach > CGFloat(low) else { return nil }
+            let slice = InkStroke(points: Array(points[low ... high]), halfWidths: Array(halfWidths[low ... high]), isFlat: isFlat)
+            return slice.path(upTo: (reach - CGFloat(low)) / CGFloat(high - low))
+        }
+    }
+
+    private func path(upTo part: CGFloat) -> CGPath {
         let path = CGMutablePath()
         guard points.count > 1, part > 0 else { return path }
         let reach = min(part, 1) * CGFloat(points.count - 1)
@@ -134,7 +152,10 @@ private extension InkStroke {
         guard route.count > 1 else { return InkStroke(points: route, halfWidths: route.map { _ in pen.weight / 2 }) }
         let steps = zip(route, route.dropFirst()).reduce(into: [CGFloat(0)]) { $0.append($0[$0.count - 1] + $1.0.distance(to: $1.1)) }
         let total = steps[steps.count - 1]
-        let (sway, swell) = (InkNoise(seed: seed, wave: 104), InkNoise(seed: seed &* 31 &+ 7, wave: 74))
+        // Long waves look sure of themselves, and short ones look nervous.
+        let wave = max(130, min(420, total * 0.42))
+        let (sway, swell) = (InkNoise(seed: seed, wave: wave), InkNoise(seed: seed &* 31 &+ 7, wave: wave * 0.7))
+        let swing = min(0.12, 0.7 / pen.weight)
         let points = route.indices.map { index -> CGPoint in
             let hold = pen.isPinned ? smooth(min(steps[index], total - steps[index]) / 16) : 1
             let (normal, away) = (normal(of: route, at: index), sway.value(at: steps[index]) * pen.wobble * hold)
@@ -145,7 +166,7 @@ private extension InkStroke {
             let nib = 1 - nibContrast / 2 + nibContrast * abs(normal.dx * cos(nibAngle) + normal.dy * sin(nibAngle))
             let entry = pen.entry + (1 - pen.entry) * smooth(steps[index] / pen.taper)
             let exit = pen.exit + (1 - pen.exit) * smooth((total - steps[index]) / pen.taper)
-            return pen.weight / 2 * nib * (1 + 0.13 * swell.value(at: steps[index])) * entry * exit
+            return pen.weight / 2 * nib * (1 + swing * swell.value(at: steps[index])) * entry * exit
         }
         return InkStroke(points: points, halfWidths: widths)
     }
@@ -199,7 +220,7 @@ private struct InkNoise {
     }
 
     func value(at place: CGFloat) -> CGFloat {
-        0.64 * sin(place / wave * 2 * .pi + first) + 0.36 * sin(place / wave * 2 * .pi * 2.3 + second)
+        0.78 * sin(place / wave * 2 * .pi + first) + 0.22 * sin(place / wave * 2 * .pi * 2.1 + second)
     }
 }
 

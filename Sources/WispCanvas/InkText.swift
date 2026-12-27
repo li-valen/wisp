@@ -4,7 +4,7 @@ import os
 
 /// The type styles of a drawing. Headings and margin notes are in a serif, and what sits in a shape is in a sans.
 enum InkType: Hashable, Sendable {
-    case title
+    case title, heading
     case node(NodeKind)
     case mark
     case number
@@ -22,11 +22,12 @@ enum InkType: Hashable, Sendable {
 
 private enum InkFonts {
     static let title = serif(22, .bold)
-    static let lead = serif(14.5, .bold)
+    static let heading = serif(15.5, .bold)
+    static let lead = serif(15, .bold)
     static let mark = NSFont.systemFont(ofSize: 13.5, weight: .semibold) as CTFont
     static let number = serif(15, .heavy)
     static let nodes: [NodeKind: CTFont] = [
-        .start: serif(14.5, .semibold), .result: NSFont.systemFont(ofSize: 13.5, weight: .semibold),
+        .start: NSFont.systemFont(ofSize: 13.5, weight: .semibold), .result: NSFont.systemFont(ofSize: 13.5, weight: .semibold),
         .step: NSFont.systemFont(ofSize: 13.5, weight: .medium), .decision: NSFont.systemFont(ofSize: 13, weight: .medium),
         .data: NSFont.systemFont(ofSize: 13.5, weight: .medium), .note: serif(12.5, .medium),
     ]
@@ -34,6 +35,7 @@ private enum InkFonts {
     static func font(for type: InkType) -> CTFont {
         switch type {
         case .title: return title
+        case .heading: return heading
         case let .node(kind): return nodes[kind] ?? mark
         case .mark: return mark
         case .number: return number

@@ -19,7 +19,8 @@ struct BoardInk {
         let under = [title].compactMap { $0 } + board.groups.enumerated().map { group($1, index: $0) } + [focused.map(focusWash)].compactMap { $0 }
         let cards = board.columns.enumerated().flatMap { column($1, index: $0) }
         let shapes = board.nodes.map(node) + [focused.map(focusRing)].compactMap { $0 }
-        return under + cards + chart + axis + board.edges.compactMap(edge) + ticks + shapes
+        // Arrowheads lie on top, since one that meets a slanted border would lose half of itself under the node.
+        return under + cards + chart + axis + board.edges.compactMap(edge) + ticks + shapes + board.edges.compactMap(arrowhead)
     }
 
     func pen(_ weight: CGFloat, wobble: CGFloat = 0.8, entry: CGFloat = 1, exit: CGFloat = 1, taper: CGFloat = 10) -> InkPen {
@@ -50,7 +51,7 @@ struct BoardInk {
         let outline = InkStroke.loop(path.corners, pen: pen(1.1, wobble: 1.1, entry: 0.4, exit: 0.3), overshoot: 12, seed: inkSeed("g" + group.id))
         let title = group.title.map { InkElement.Part.label($0, .node(.note), scale: board.scale, color: marker.ink) }
         return InkElement(key: .group(group.id), frame: group.frame, parts: [
-            .fill(path, marker.tint.opacity(theme.washStrength)), .pen(outline, marker.ink.opacity(0.55)),
+            .fill(path, marker.tint.opacity(theme.washStrength)), .pen(outline, theme.paper.mixed(with: marker.ink, by: 0.6)),
         ] + (title.map { [$0] } ?? []))
     }
 
@@ -80,7 +81,7 @@ struct BoardInk {
             guard case let .rounded(radius) = node.shape else { return [] }
             let path = NodeShape.rounded(radius: max(radius - 3.6 * scale, 2)).path(in: inner)
             let line = InkStroke.loop(path.corners, pen: pen(0.95, wobble: 0.6, entry: 0.5, exit: 0.4), seed: inkSeed(node.id + "inner"))
-            return [.pen(line, style.outline.opacity(0.75), during: 0.25 ... 1)]
+            return [.pen(line, style.fill.mixed(with: style.outline, by: 0.75), during: 0.25 ... 1)]
         case .data:
             let (left, right, top) = (frame.minX + 1.5 * scale, frame.maxX - 1.5 * scale, frame.minY + 3.2 * scale)
             let rim = (0 ... 16).map { step -> CGPoint in
@@ -88,7 +89,7 @@ struct BoardInk {
                 return CGPoint(x: left + (right - left) * part, y: top + sin(part * .pi) * 3.4 * scale)
             }
             let line = InkStroke.line(rim, pen: pen(1, wobble: 0.3, entry: 0.6, exit: 0.6), seed: inkSeed(node.id + "rim"))
-            return [.pen(line, style.outline.opacity(0.75), during: 0.3 ... 1)]
+            return [.pen(line, style.fill.mixed(with: style.outline, by: 0.75), during: 0.3 ... 1)]
         case .start, .step, .decision, .note:
             return []
         }
@@ -114,30 +115,50 @@ struct BoardInk {
 
     // MARK: Lines
 
+    /// Lines between neighbors on a timeline are the axis itself, so only their label is drawn.
+    private func isOnAxis(_ edge: LaidOutBoard.Edge) -> Bool { board.kind == .timeline && edge.curve.segments.count == 1 }
+
+    private func route(of edge: LaidOutBoard.Edge) -> [CGPoint] {
+        edge.curve.points(perSegment: 28).droppingEnd(2.2 * board.scale)
+    }
+
     private func edge(_ edge: LaidOutBoard.Edge) -> InkElement? {
         let label = edge.label.map {
             InkElement.Part.label($0, .node(.note), scale: board.scale, color: theme.coral.ink, isCentered: true)
         }
         let frame = edge.label?.frame ?? CGRect(origin: edge.curve.start, size: .zero)
-        // Lines between neighbors on a timeline are the axis itself.
-        if board.kind == .timeline, edge.curve.segments.count == 1 {
-            return label.map { InkElement(key: .edge(edge.id), frame: frame, isLine: true, parts: [$0]) }
-        }
-        let color = runsBack(edge) ? theme.coral.ink : theme.ink
-        let route = edge.curve.points().droppingEnd(1.6 * board.scale)
-        let shaft = InkStroke.line(route, pen: pen(1.7, wobble: 0.9, entry: 0.8, exit: 1.05), seed: inkSeed(edge.from + ">" + edge.to))
-        let head = arrowhead(at: route.last ?? edge.curve.end, along: edge.curve.endDirection, length: 9 * board.scale, weight: 1.9)
+        let shaft = isOnAxis(edge) ? nil : InkElement.Part.pen(
+            .line(route(of: edge), pen: pen(1.7, wobble: 1, entry: 0.8, exit: 1.05), seed: inkSeed(edge.from + ">" + edge.to)),
+            color(of: edge), during: 0 ... 0.85
+        )
+        let parts = [shaft, label].compactMap { $0 }
+        return parts.isEmpty ? nil : InkElement(key: .edge(edge.id), frame: frame, isLine: true, parts: parts)
+    }
+
+    private func arrowhead(_ edge: LaidOutBoard.Edge) -> InkElement? {
+        guard !isOnAxis(edge), let tip = route(of: edge).last else { return nil }
+        let head = arrowhead(at: tip, along: edge.curve.endDirection, length: 9 * board.scale, weight: 1.9)
         return InkElement(
-            key: .edge(edge.id), frame: frame, isLine: true,
-            parts: [.pen(shaft, color, during: 0 ... 0.85)] + head.map { .pen($0, color, during: 0.7 ... 1) } + (label.map { [$0] } ?? [])
+            key: .head(edge.id), frame: CGRect(origin: tip, size: .zero), isLine: true,
+            parts: head.map { .pen($0, color(of: edge), during: 0.65 ... 1) }
         )
     }
 
-    /// A line to something that came earlier is a way back, and gets the second pen.
-    private func runsBack(_ edge: LaidOutBoard.Edge) -> Bool {
-        guard board.kind == .flow, let from = board.nodes.firstIndex(where: { $0.id == edge.from }),
-              let to = board.nodes.firstIndex(where: { $0.id == edge.to }) else { return false }
-        return to <= from
+    /// The line that closes a loop gets the second pen, since it runs against the rest of the flow.
+    private func color(of edge: LaidOutBoard.Edge) -> InkColor {
+        board.kind == .flow && closesLoop(edge) ? theme.coral.ink : theme.ink
+    }
+
+    private func closesLoop(_ edge: LaidOutBoard.Edge) -> Bool {
+        guard edge.from != edge.to else { return true }
+        guard let from = board.nodes.firstIndex(where: { $0.id == edge.from }), let to = board.nodes.firstIndex(where: { $0.id == edge.to }),
+              to < from else { return false }
+        var (seen, open) = (Set([edge.to]), [edge.to])
+        while let node = open.popLast() {
+            if node == edge.from { return true }
+            open += board.edges.filter { $0.from == node && seen.insert($0.to).inserted }.map(\.to)
+        }
+        return false
     }
 
     /// Two short strokes that meet at the tip.
