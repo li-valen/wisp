@@ -48,6 +48,7 @@ private struct Ring {
     private static let labelAir: CGFloat = 10
     private static let wordsInset: CGFloat = 0.2
     private static let slides = 6
+    private static let closeEnough: CGFloat = 0.3
 
     let nodes: [SizedNode]
     let links: [FlowLink]
@@ -145,36 +146,40 @@ private extension Ring {
         )
     }
 
-    /// Places for a label, best first: outside the ring at the middle of an arc, then along the line on either side. Each is
-    /// worked out only when it is tried.
-    func options(for link: FlowLink, _ curve: EdgeCurve) -> [() -> LaidOutBoard.Label] {
+    /// Places for a label, best first: outside the ring at the middle of an arc, then along the line on either side.
+    func options(for link: FlowLink, _ curve: EdgeCurve) -> [RingLabels.Option] {
         guard let label = link.label else { return [] }
-        guard link.from != link.to else { return [{ loop(on: link.from).label(label) }] }
-        let points = curve.points(perSegment: 24)
+        guard link.from != link.to else {
+            let place = loop(on: link.from).label(label)
+            return [.init(label: place, slid: { place })]
+        }
+        let points = curve.points(perSegment: 20)
         guard points.count > 2 else { return [] }
-        return [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78].flatMap { part -> [() -> LaidOutBoard.Label] in
-            let index = max(1, min(points.count - 2, Int((CGFloat(points.count - 1) * part).rounded())))
+        return [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78].flatMap { part -> [RingLabels.Option] in
+            let index = max(1, min(points.count - 2, Int(CGFloat(points.count - 1) * part)))
             let (point, before, after) = (points[index], points[index - 1], points[index + 1])
             let length = max(before.distance(to: after), 0.001)
             let normal = CGVector(dx: (after.y - before.y) / length, dy: (before.x - after.x) / length)
             let outward: CGFloat = normal.dx * point.x + normal.dy * point.y >= 0 ? 1 : -1
+            let distance = abs(normal.dx) * label.size.width / 2 + abs(normal.dy) * label.size.height / 2 + Self.labelAir
             return [outward, -outward].map { side in
-                { near(points, at: point, along: CGVector(dx: normal.dx * side, dy: normal.dy * side), label) }
+                func placed(_ distance: CGFloat) -> LaidOutBoard.Label {
+                    label.label(centeredAt: CGPoint(x: point.x + normal.dx * distance * side, y: point.y + normal.dy * distance * side))
+                }
+                return .init(label: placed(distance), slid: { slid(toward: points, from: distance, placed) })
             }
         }
     }
 
     /// Slides a label toward its line until the nearest corner of its words is as far away as it should be. It can never slide
     /// too far, since no step is longer than the room that is left.
-    func near(_ line: [CGPoint], at point: CGPoint, along normal: CGVector, _ label: SizedLabel) -> LaidOutBoard.Label {
-        func placed(_ distance: CGFloat) -> LaidOutBoard.Label {
-            label.label(centeredAt: CGPoint(x: point.x + normal.dx * distance, y: point.y + normal.dy * distance))
-        }
-        let start = abs(normal.dx) * label.size.width / 2 + abs(normal.dy) * label.size.height / 2 + Self.labelAir
-        let distance = (0 ..< Self.slides).reduce(start) { distance, _ in
-            let frame = placed(distance).frame.insetBy(dx: 0, dy: label.size.height * Self.wordsInset)
-            let air = zip(line, line.dropFirst()).map { frame.distance(toLineFrom: $0, to: $1) }.min() ?? Self.labelAir
-            return distance - (air - Self.labelAir)
+    func slid(toward line: [CGPoint], from start: CGFloat, _ placed: (CGFloat) -> LaidOutBoard.Label) -> LaidOutBoard.Label {
+        var distance = start
+        for _ in 0 ..< Self.slides {
+            let frame = placed(distance).frame
+            let spare = frame.insetBy(dx: 0, dy: frame.height * Self.wordsInset).distance(toLine: line) - Self.labelAir
+            distance -= spare
+            if abs(spare) < Self.closeEnough { break }
         }
         return placed(distance)
     }
@@ -182,16 +187,24 @@ private extension Ring {
 
 /// Picks a clear place for each label.
 private struct RingLabels {
+    struct Option {
+        let label: LaidOutBoard.Label
+        /// The same place, as near to the line as it should be. This takes longer to find, so only the best place is asked.
+        let slid: () -> LaidOutBoard.Label
+    }
+
     let nodes: [CGRect]
     let lines: [[CGPoint]]
 
-    func placed(_ options: [[() -> LaidOutBoard.Label]], isStrict: Bool) -> [LaidOutBoard.Label?]? {
+    func placed(_ options: [[Option]], isStrict: Bool) -> [LaidOutBoard.Label?]? {
         var taken: [LaidOutBoard.Label?] = []
         for choices in options {
             let labels = taken.compactMap { $0?.frame }
-            let free = choices.lazy.map { $0() }.first { isClear($0.frame.insetBy(dx: -3, dy: -3), of: labels) }
+            func isFree(_ label: LaidOutBoard.Label) -> Bool { isClear(label.frame.insetBy(dx: -3, dy: -3), of: labels) }
+            let free = choices.first { isFree($0.label) }
             if isStrict, free == nil, !choices.isEmpty { return nil }
-            taken.append(free ?? choices.first?())
+            let near = (free ?? choices.first)?.slid()
+            taken.append(near.flatMap { isFree($0) ? $0 : nil } ?? free?.label ?? choices.first?.label)
         }
         return taken
     }
