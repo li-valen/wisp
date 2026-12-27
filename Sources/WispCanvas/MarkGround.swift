@@ -16,6 +16,8 @@ struct MarkGround {
     private static let crowdedReach: CGFloat = 6
     private static let crowdedEdges: CGFloat = 4
     private static let pinGap: CGFloat = 8
+    /// What it costs a pin when its label has no room beside it. Then it would hang from a line, next to something else.
+    private static let homelessCost: CGFloat = 40
 
     // MARK: Boxes and lines
 
@@ -52,16 +54,20 @@ struct MarkGround {
 
     // MARK: Pins
 
-    /// The middle of a pin and its tip. It comes from above where it can, and stays further off where there are words.
-    func pin(at spot: CGPoint) -> (center: CGPoint, tip: CGPoint) {
+    /// The middle of a pin and its tip. It comes from above where it can, and stays further off where there are words. `target`
+    /// is the thing at its tip.
+    func pin(at spot: CGPoint, on target: CGRect, label: String) -> (center: CGPoint, tip: CGPoint) {
         let ways = [CGVector(dx: 0, dy: -1), CGVector(dx: 0, dy: 1), CGVector(dx: 1, dy: 0), CGVector(dx: -1, dy: 0)]
+        let labels = MarkLabels(bounds: bounds, texture: texture)
+        let slips = labels.sizes(of: label)
         let gaps = texture == nil ? [Self.pinGap] : Array(stride(from: Self.pinGap, through: 80, by: 3))
         let options = ways.enumerated().flatMap { rank, way in
             gaps.map { gap -> (center: CGPoint, tip: CGPoint, cost: CGFloat) in
                 func at(_ distance: CGFloat) -> CGPoint { CGPoint(x: spot.x + way.dx * distance, y: spot.y + way.dy * distance) }
                 let (tip, center) = (at(gap), at(gap + MarkShape.pinReach))
                 let cost = CGFloat(rank == 0 ? 0 : 12) + (gap - Self.pinGap) * 1.6 + cost(center: center, tip: tip) + skipped(from: spot, to: tip)
-                return (center, tip, cost)
+                let hasRoom = labels.hasRoom(for: slips, beside: MarkShape.disc(around: center), avoiding: taken + [target])
+                return (center, tip, hasRoom ? cost : cost + Self.homelessCost)
             }
         }
         let best = options.min { $0.cost < $1.cost } ?? (spot, spot, 0)

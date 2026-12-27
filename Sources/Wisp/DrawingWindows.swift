@@ -21,6 +21,7 @@ final class DrawingWindows {
         // @Published announces a value before storing it, so only the value passed in is current.
         drawings.$screens.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
         drawings.$boards.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
+        drawings.$isPanelTyping.sink { [weak self] in self?.takeEscape(for: drawings.boards, isPanelTyping: $0) }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.drawings.displaysChanged() }.store(in: &subscriptions)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
@@ -82,10 +83,15 @@ final class DrawingWindows {
         takeEscape(for: drawings.boards)
     }
 
+    private func takeEscape(for open: [OpenBoard], isPanelTyping: Bool? = nil) {
+        let isTyping = isPanelTyping ?? drawings.isPanelTyping
+        escape.set(isOn: Self.takesEscape(for: open, isPointerOnBoard: hovered != nil, isPanelTyping: isTyping))
+    }
+
     /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
-    /// pointer is on it.
-    private func takeEscape(for open: [OpenBoard]) {
-        escape.set(isOn: hovered != nil || open.contains { !$0.isPinned })
+    /// pointer is on it. Wisp's own panel comes before all boards, or Escape would close one and leave the panel open.
+    static func takesEscape(for open: [OpenBoard], isPointerOnBoard: Bool, isPanelTyping: Bool) -> Bool {
+        !isPanelTyping && (isPointerOnBoard || open.contains { !$0.isPinned })
     }
 
     private func closeOne() {

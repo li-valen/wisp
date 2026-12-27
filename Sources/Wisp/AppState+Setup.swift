@@ -12,6 +12,15 @@ extension AppState {
         Problem.missingSetup(for: purpose, connection: connection, permissions: permissions)
     }
 
+    func openMicrophone() -> Problem? {
+        do {
+            try dictation.start()
+            return nil
+        } catch {
+            return Problem(error.localizedDescription)
+        }
+    }
+
     /// Does ahead of time what would hold up the first answer.
     func getReady() {
         speaker.prepare()

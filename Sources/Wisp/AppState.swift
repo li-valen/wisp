@@ -33,6 +33,8 @@ final class AppState: ObservableObject {
     var onPoint: ((CGPoint) -> Void)?
     /// Called when Control+Option was tapped twice.
     var onDoublePress: (() -> Void)?
+    /// Called when Control+Option has been down for long enough to be a question.
+    var onHold: (() -> Void)?
     /// Called at each step of a question, for the speed bench.
     var onMilestone: ((Milestone) -> Void)?
     /// Setup is only watched while the panel shows it.
@@ -167,9 +169,10 @@ final class AppState: ObservableObject {
         if isAnswering { speaker.pause() } else { cancel() }
         refreshSetup()
         let problem = setupProblem(for: .speaking) ?? openMicrophone()
-        let takeover = isAnswering && problem == nil ? Task {
+        let takeover = problem == nil ? Task {
             do { try await pause(for: Timing.shortestQuestion) } catch { return }  // let go, or interrupted
-            takeOver()
+            if isAnswering { takeOver() }
+            onHold?()
         } : nil
         let displays = problem == nil ? Task { try await camera.find() } : nil
         press = Press(startedAt: .now, problem: problem, takeover: takeover, displays: displays)
@@ -178,15 +181,6 @@ final class AppState: ObservableObject {
         connector.warm(model: model, system: system)
         cues.play(.listen)
         if !isAnswering { phase = .listening }
-    }
-
-    private func openMicrophone() -> Problem? {
-        do {
-            try dictation.start()
-            return nil
-        } catch {
-            return Problem(error.localizedDescription)
-        }
     }
 
     private func takeOver() {
@@ -202,6 +196,7 @@ final class AppState: ObservableObject {
         let marks = trail.finish()
         endPress()
         if let problem = press.problem { return fail(problem) }
+        onHold?()  // the timer can be a moment later than the keys
         cues.play(.heard)
         phase = .thinking
         run { [self] in
