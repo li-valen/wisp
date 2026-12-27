@@ -24,6 +24,7 @@ actor PlanClient {
         let history: [Exchange]
         let settings: Settings
         let reply: AsyncThrowingStream<String, Error>.Continuation
+        let isFollowUp: Bool
         var isRetry = false
     }
 
@@ -31,6 +32,8 @@ actor PlanClient {
         let id: Int
         let settings: Settings
         let process: PlanProcess
+        /// Everything that it was sent, follow-ups included.
+        var turns = 0
         var questions = 0
     }
 
@@ -93,23 +96,26 @@ actor PlanClient {
     /// Starts the process ahead of a question. Does nothing while a question is being answered.
     func warm(model: ClaudeModel, system: String) throws {
         guard turn == nil, waiting == nil else { return }
+        if isSessionFull { closeSession() }
         try openSession(Settings(model: model, system: system))
     }
 
     /// Asks a question and hands back the answer as it is written. A question still in progress is cancelled first.
-    /// `history` is the conversation so far, for a process that has not heard it.
+    /// `history` is the conversation so far, for a process that has not heard it. A follow-up belongs to the question before it, and
+    /// stays with the process that knows the pictures of that one.
     func ask(
         images: [ScreenImage],
         prompt: String,
         history: [Exchange] = [],
         model: ClaudeModel,
-        system: String
+        system: String,
+        isFollowUp: Bool = false
     ) -> AsyncThrowingStream<String, Error> {
         cancel()
         let (stream, reply) = AsyncThrowingStream<String, Error>.makeStream()
         let settings = Settings(model: model, system: system)
         let question = Question(
-            id: nextID(), images: images, prompt: prompt, history: history, settings: settings, reply: reply
+            id: nextID(), images: images, prompt: prompt, history: history, settings: settings, reply: reply, isFollowUp: isFollowUp
         )
         reply.onTermination = { [weak self] reason in
             guard case .cancelled = reason else { return }
@@ -148,7 +154,7 @@ actor PlanClient {
     /// Makes the process forget the conversation, by replacing it.
     func resetConversation() {
         cancel()
-        guard let old = session, old.questions > 0 else { return }
+        guard let old = session, old.turns > 0 else { return }
         closeSession()
         // A failure here is not lost: the next question tries again and reports it.
         try? openSession(old.settings)
@@ -224,16 +230,18 @@ actor PlanClient {
         // A cancelled answer is still winding down. Wait for it, unless its process is about to be replaced anyway.
         if turn != nil, session?.settings == question.settings { return }
         waiting = nil
+        if isSessionFull, !question.isFollowUp { closeSession() }
         do {
             try openSession(question.settings)
-            let isNewProcess = session?.questions == 0
+            let isNewProcess = session?.turns == 0
             let line = try PlanInput.turn(
                 images: question.images,
                 prompt: question.prompt,
                 history: isNewProcess ? question.history : []
             )
             session?.process.send(line)
-            session?.questions += 1
+            session?.turns += 1
+            if !question.isFollowUp { session?.questions += 1 }
             turn = Turn(question: question)
             watch(question.id)
         } catch {
@@ -311,12 +319,19 @@ actor PlanClient {
     private func endTurn() {
         watchdog?.cancel()
         turn = nil
-        renewSessionIfFull()
         sendWaitingQuestion()
     }
 
-    private func renewSessionIfFull() {
-        guard let old = session, old.questions >= setup.limits.questionsPerProcess else { return }
+    /// It is replaced between two questions and never within one, because a new process would not know the pictures so far.
+    private var isSessionFull: Bool {
+        guard let session else { return false }
+        return session.questions >= setup.limits.questionsPerProcess || session.turns >= setup.limits.turnsPerProcess
+    }
+
+    /// Nothing more belongs to the last question, so a full process makes way now, and the next question finds a new one ready. If this
+    /// comes too early, because held hints still arrive, the next question sees to it.
+    func answerEnded() {
+        guard turn == nil, waiting == nil, isSessionFull, let old = session else { return }
         closeSession()
         // A failure here is not lost: the next question tries again and reports it.
         try? openSession(old.settings)

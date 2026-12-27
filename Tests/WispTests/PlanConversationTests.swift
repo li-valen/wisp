@@ -143,6 +143,41 @@ final class PlanConversationTests: PlanTestCase {
         await client.shutdown()
     }
 
+    /// While Claude works on the Mac, each look at the screen is a question to the same process.
+    func testAnAnswerWithManyLooksStaysWithTheProcessThatKnowsItsPictures() async throws {
+        let client = PlanClient(setup: try setup { $0.questionsPerProcess = 2 })
+        for isFollowUp in [false, false, true, true, true] {
+            let question = ScreenQuestion(prompt: "hello", images: [], history: Self.earlier, model: .haiku, isFollowUp: isFollowUp, system: "S")
+            _ = await read(try await client.ask(question))
+        }
+        XCTAssertEqual(try launches().count, 1)
+        XCTAssertEqual(try questions().map(\.count), [2, 1, 1, 1, 1], "only a new process hears the conversation")
+        await client.answerEnded()
+        try await eventually("a new one is ready for the next question") { try launches().count == 2 }
+        _ = await ask(client, "hello", history: Self.earlier, model: .haiku)
+        XCTAssertEqual(try launches().count, 2)
+        XCTAssertEqual(try questions().last?.count, 2)
+        await client.shutdown()
+    }
+
+    func testAProcessWithTooManyPicturesMakesWayAsWell() async throws {
+        let client = PlanClient(setup: try setup { ($0.questionsPerProcess, $0.turnsPerProcess) = (9, 2) })
+        for isFollowUp in [false, true, true, false] {
+            let question = ScreenQuestion(prompt: "hello", images: [], history: [], model: .haiku, isFollowUp: isFollowUp, system: "S")
+            _ = await read(try await client.ask(question))
+        }
+        XCTAssertEqual(try launches().count, 2, "but not within an answer")
+        await client.shutdown()
+    }
+
+    func testTheKeysGoingDownGetsANewProcessReadyWhenTheOldOneIsFull() async throws {
+        let client = PlanClient(setup: try setup { $0.questionsPerProcess = 1 })
+        _ = await ask(client, "hello")
+        try await client.warm(model: .opus, system: "S")
+        try await eventually("a new one") { try launches().count == 2 }
+        await client.shutdown()
+    }
+
     // MARK: Leaving nothing behind
 
     func testShutdownEndsEvenAStubbornProcessBeforeItReturns() async throws {

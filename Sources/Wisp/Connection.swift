@@ -7,6 +7,8 @@ struct ScreenQuestion: Sendable {
     /// The conversation so far, oldest first.
     let history: [Exchange]
     let model: ClaudeModel
+    /// Goes on with the answer to the question before it: Claude has done something on the Mac and looks at what came of it.
+    var isFollowUp = false
     var system = VoicePrompt.system(isDrawing: true)
 }
 
@@ -16,6 +18,8 @@ protocol Connection: Sendable {
     func warm(model: ClaudeModel, system: String) async throws
     /// Hands back the answer as it is written.
     func ask(_ question: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error>
+    /// The answer is complete, with all of its follow-ups.
+    func answerEnded() async
     func resetConversation() async
     /// Returns once nothing is left running. The connection can be used again afterwards.
     func shutdown() async
@@ -29,7 +33,7 @@ extension PlanClient: Connection {
         try Task.checkCancellation()
         return ask(
             images: question.images, prompt: question.prompt, history: question.history,
-            model: question.model, system: question.system
+            model: question.model, system: question.system, isFollowUp: question.isFollowUp
         )
     }
 }
@@ -52,6 +56,8 @@ struct KeyConnection: Connection {
         try Task.checkCancellation()
         return client.stream(request)
     }
+
+    func answerEnded() {}
 
     func resetConversation() {}
 

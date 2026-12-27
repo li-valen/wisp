@@ -13,6 +13,8 @@ struct PlanSetup: Sendable {
         var status: Duration = .seconds(10)
         /// Every question adds screenshots to the process's memory of the conversation, so it is renewed now and then.
         var questionsPerProcess = 10
+        /// The same for an answer that took many looks at the screen.
+        var turnsPerProcess = 30
         var replyBytes = 1024 * 1024
     }
 

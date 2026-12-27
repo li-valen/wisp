@@ -70,6 +70,12 @@ final class Connector: ObservableObject {
         return try await current.ask(question)
     }
 
+    /// Call it once an answer is over and nothing more of it can be asked. What takes a moment is done now, and not at the next question.
+    func answerEnded() {
+        let connection = current
+        addErrand { await connection.answerEnded() }
+    }
+
     func resetConversation() {
         let connection = current
         addErrand { await connection.resetConversation() }
