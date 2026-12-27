@@ -15,8 +15,11 @@ public struct InputRunner: Sendable {
 
     /// Throws `HandsStopped`, `CancellationError` or what the poster throws. If the plan breaks off half way, what it
     /// holds down is let go, a drag back where it began: the task may go on with the gate still open.
-    /// `beforeLast` runs right before the last step, and may throw as well.
-    public func run(_ steps: [InputStep], beforeLast: () async throws -> Void = {}) async throws {
+    /// `beforeEach` runs right before each event, and `beforeLast` before the last step. Both may throw as well.
+    public func run(
+        _ steps: [InputStep], to target: EventTarget = .screen, beforeEach: () async throws -> Void = {},
+        beforeLast: () async throws -> Void = {}
+    ) async throws {
         var held = HeldInput()
         do {
             for (index, step) in steps.enumerated() {
@@ -24,8 +27,9 @@ public struct InputRunner: Sendable {
                 switch step {
                 case let .pause(time): try await sleep(time)
                 case let .post(event):
-                    held = held.after(event)
-                    try gate.post(event)
+                    try await beforeEach()
+                    held = held.after(event, to: target)
+                    try gate.post(event, to: target)
                 }
             }
         } catch {
@@ -36,6 +40,6 @@ public struct InputRunner: Sendable {
 
     /// A gate that was stopped has done this itself.
     private func letGo(of held: HeldInput) throws {
-        for event in held.releases where gate.stopReason == nil { try gate.post(event) }
+        for (event, target) in held.releases where gate.stopReason == nil { try gate.post(event, to: target) }
     }
 }

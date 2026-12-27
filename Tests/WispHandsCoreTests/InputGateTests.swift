@@ -35,6 +35,24 @@ final class InputGateTests: XCTestCase {
         XCTAssertEqual(poster.events.suffix(2), [.keyUp(down), .keyUp(copy)])
     }
 
+    /// A key that comes up somewhere else stays down in the app that got it.
+    func testLetsGoWhereItWasPressed() async throws {
+        let poster = RecordingPoster(), app = EventTarget.process(ProcessTarget(pid: 7))
+        let gate = InputGate(poster: poster)
+        try gate.post(.keyDown(copy), to: app)
+        try gate.post(.buttonDown(.left, at: start), to: app)
+        try gate.stop(.escape)
+        XCTAssertEqual(poster.targets, Array(repeating: app, count: 5))
+
+        let broken = RecordingPoster(), open = InputGate(poster: broken)
+        do {
+            try await InputRunner(gate: open) { _ in throw CancellationError() }.run([.post(.keyDown(copy)), .pause(.zero), .post(.keyUp(copy))], to: app)
+            XCTFail("was not cancelled")
+        } catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertEqual(broken.events, [.keyDown(copy), .keyUp(copy)])
+        XCTAssertEqual(broken.targets, [app, app])
+    }
+
     func testReleasesOnlyWhatIsStillDown() throws {
         let poster = RecordingPoster()
         let gate = InputGate(poster: poster)

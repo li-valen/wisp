@@ -21,6 +21,32 @@ public enum InputEvent: Equatable, Sendable {
     public static let maxTextUnits = 20
 }
 
+/// Where an event goes.
+public enum EventTarget: Equatable, Sendable {
+    /// Wherever macOS takes it, as if it came from the mouse and keyboard: a click to what is on top there, a key to the app in front.
+    case screen
+    /// To one app, wherever its window is. The person's pointer and keys are not touched.
+    case process(ProcessTarget)
+}
+
+public struct ProcessTarget: Equatable, Sendable {
+    public let pid: Int32
+    /// The window server's number of the window that clicks and the wheel are meant for, and its top left corner in Quartz points. Without
+    /// them these are lost.
+    public let window: Int?
+    public let corner: CGPoint
+    /// Whether every letter needs an event of its own. A page of Chromium drops the others without a word once somebody has used its window
+    /// and left.
+    public let takesSingleLetters: Bool
+
+    public init(pid: Int32, window: Int? = nil, corner: CGPoint = .zero, takesSingleLetters: Bool = false) {
+        self.pid = pid
+        self.window = window
+        self.corner = corner
+        self.takesSingleLetters = takesSingleLetters
+    }
+}
+
 public enum MouseButton: Hashable, Sendable {
     case left, right
 }
