@@ -1,0 +1,61 @@
+import SwiftUI
+
+/// The one row of buttons above a board. Whatever a feature lets people do with a board goes in here, and `count` has to know of it.
+/// One that only some boards have goes to the left end, so that the others are always in the same place.
+struct BoardButtons: View {
+    /// The same for a button above a board and for one on the shelf.
+    nonisolated static let button = CGSize(width: 27, height: 26)
+    nonisolated static let gap: CGFloat = 2
+    private static let edge: CGFloat = 3
+    static let height: CGFloat = 28
+
+    let isPinned: Bool
+    let hasLaTeX: Bool
+    let onPin: () -> Void
+    let onClose: () -> Void
+    let onExport: (BoardExport.Way) async -> String?
+    @State var outcome: ExportButtons.Outcome
+
+    private static func count(hasLaTeX: Bool) -> Int { hasLaTeX ? 5 : 4 }
+
+    /// How wide the row is. A click beside it goes to what is behind the board.
+    static func width(hasLaTeX: Bool) -> CGFloat {
+        let count = CGFloat(count(hasLaTeX: hasLaTeX))
+        return count * button.width + (count - 1) * gap + edge * 2
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if case let .failed(reason) = outcome { ExportProblem(reason: reason) }
+            row.frame(width: Self.width(hasLaTeX: hasLaTeX), height: Self.height)
+        }
+    }
+
+    private var row: some View {
+        HStack(spacing: Self.gap) {
+            ExportButtons(outcome: $outcome, hasLaTeX: hasLaTeX, onExport: onExport).foregroundStyle(Theme.ink.ink.color)
+            button(isPinned ? "pin.fill" : "pin", isPinned ? "Unpin this board" : "Keep this board open", action: onPin)
+                .foregroundStyle(isPinned ? Theme.ink.coral.ink.color : Theme.ink.ink.color)
+            button("xmark", "Close this board", action: onClose).foregroundStyle(Theme.ink.ink.color)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.ink.paper.color, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.ink.paperEdge.color, lineWidth: 1))
+    }
+
+    private func button(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).boardButton() }
+            .buttonStyle(.plain)
+            .help(name)
+            .accessibilityLabel(name)
+    }
+}
+
+extension View {
+    /// The symbols above a board and on the shelf.
+    func boardButton() -> some View {
+        font(.system(size: 12, weight: .semibold))
+            .frame(width: BoardButtons.button.width, height: BoardButtons.button.height)
+            .contentShape(Rectangle())
+    }
+}

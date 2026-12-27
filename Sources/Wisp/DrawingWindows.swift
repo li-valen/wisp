@@ -151,8 +151,8 @@ private final class BoardWindow {
 
     private static func card(for board: OpenBoard, in drawings: Drawings) -> BoardCard {
         BoardCard(
-            laidOut: board.laidOut, paper: board.paper, isPinned: board.isPinned, onPin: { drawings.togglePin(board.id) },
-            onClose: { drawings.close(board.id) }, onExport: { await drawings.export(board.id, $0) }
+            laidOut: board.laidOut, paper: board.paper, isPinned: board.isPinned, hasLaTeX: board.board.latexKind != nil,
+            onPin: { drawings.togglePin(board.id) }, onClose: { drawings.close(board.id) }, onExport: { await drawings.export(board.id, $0) }
         )
     }
 }
@@ -188,7 +188,7 @@ final class BoardStage: NSView {
         let place = convert(point, from: superview)
         guard bounds.contains(place) else { return nil }
         if place.y < bounds.maxY - BoardCard.strip { return self }
-        return place.x >= bounds.maxX - BoardCard.buttons.width ? super.hitTest(point) : nil
+        return place.x >= bounds.maxX - host.rootView.buttonsWidth ? super.hitTest(point) : nil
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

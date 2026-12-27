@@ -27,7 +27,7 @@ extension AppState {
         // Someone who sees the formula on the screen does not look for what is missing on the board.
         guard new.missingLines == 0 else { return LaTeXCopy.incomplete(new).words }
         let done = drawings.hasSeveralNewBoards ? "The last board is on your clipboard." : "It's on your clipboard."
-        return copy(latex.source, saying: .result(of: latex, done: done)).words
+        return copy(latex.source, of: [new], saying: .result(of: latex, done: done)).words
     }
 
     /// Copies one board or several, of which each has math.
@@ -37,15 +37,20 @@ extension AppState {
         guard let first = parts.first else { return .nothing }
         guard parts.count > 1 else {
             let done = LaTeXCopy.done(first.board, isOneOfSeveral: drawings.boards.withMath.count > 1, wantsOneFormula: wish.isOneFormula)
-            return copy(first.latex.source, saying: .result(of: first.latex, done: done, lost: LaTeXCopy.lost(from: first.board)))
+            let result = LaTeXCopy.result(of: first.latex, done: done, lost: LaTeXCopy.lost(from: first.board))
+            return copy(first.latex.source, of: [first.board], saying: result)
         }
         let sources = parts.compactMap(\.latex.display)
-        return copy(sources.count == parts.count ? sources.joined(separator: "\n\n") : nil, saying: .result(ofAll: parts))
+        let all = sources.count == parts.count ? sources.joined(separator: "\n\n") : nil
+        return copy(all, of: parts.map(\.board), saying: .result(ofAll: parts))
     }
 
-    private func copy(_ source: String?, saying copy: LaTeXCopy) -> LaTeXCopy {
+    /// Boards that were copied stay on the shelf when the conversation is forgotten, whichever way they were copied.
+    private func copy(_ source: String?, of boards: [OpenBoard], saying copy: LaTeXCopy) -> LaTeXCopy {
         guard let source else { return copy }
-        return clipboard.write(source) ? copy : .notWritten
+        guard clipboard.write(source) else { return .notWritten }
+        boards.forEach { shelf.hold($0.id) }
+        return copy
     }
 }
 

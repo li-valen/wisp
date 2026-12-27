@@ -97,24 +97,26 @@ extension AppState {
 
     // MARK: - Copying and saving
 
-    /// Copies or saves a board as it is on the screen. Returns what went wrong, in words for the user.
-    func export(_ open: OpenBoard, _ way: BoardExport.Way) async -> String? {
-        let entry = shelf.entries.first { $0.id == open.id } ?? ShelfEntry(open)
-        return await export(BoardSheet(title: entry.title, date: entry.date, laidOut: open.laidOut, paper: open.paper), of: open.id, way)
-    }
-
     /// Copies or saves a board from the shelf, laid out as it would open now.
     func export(_ entry: ShelfEntry, _ way: BoardExport.Way) async -> String? {
         if let open = drawings.boards.first(where: { $0.id == entry.id }) { return await export(open, way) }
-        let room = drawings.room
-        let sheet = await Task.detached(priority: .userInitiated) {
-            let (laidOut, paper) = BoardSizing.sheet(of: entry.board, in: BoardRoom(on: room))
-            return BoardSheet(title: entry.title, date: entry.date, laidOut: laidOut, paper: paper)
+        let room = BoardRoom(on: drawings.room)
+        let board = await Task.detached(priority: .userInitiated) {
+            let board = entry.board
+            let (laidOut, paper) = BoardSizing.sheet(of: board, in: room)
+            return OpenBoard(id: entry.id, board: board, laidOut: laidOut, paper: paper, room: room, frame: .zero, lostLines: entry.lostLines)
         }.value
-        return await export(sheet, of: entry.id, way)
+        return await export(board, way)
     }
 
-    private func export(_ sheet: BoardSheet, of id: ShelfEntry.ID, _ way: BoardExport.Way) async -> String? {
+    /// Copies or saves a board as it is on the screen. Returns what went wrong or what is missing, in words for the user.
+    func export(_ open: OpenBoard, _ way: BoardExport.Way) async -> String? {
+        guard way != .latex else {
+            let copy = copyLaTeX(of: [open])
+            return copy.isWhole ? nil : copy.words
+        }
+        let entry = shelf.entries.first { $0.id == open.id } ?? ShelfEntry(open)
+        let sheet = BoardSheet(title: entry.title, date: entry.date, laidOut: open.laidOut, paper: open.paper)
         let folder = boardFolder
         do {
             // Drawing and packing takes a tenth of a second, which would stop everything that moves.
@@ -124,7 +126,7 @@ extension AppState {
             } else {
                 try await Task.detached(priority: .userInitiated) { _ = try BoardExport.save(sheet, as: way, in: folder) }.value
             }
-            shelf.hold(id)
+            shelf.hold(open.id)
             return nil
         } catch {
             return error.localizedDescription

@@ -59,7 +59,7 @@ private struct ShelfSheet: View {
     }
 
     private func export(_ way: BoardExport.Way) {
-        Task { Announcer.announce(await model.export(entry, way) ?? (way == .copy ? "Copied" : "Saved")) }
+        Task { Announcer.announce(await model.export(entry, way) ?? way.success) }
     }
 
     private var paper: some View {

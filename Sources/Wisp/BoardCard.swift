@@ -1,12 +1,14 @@
 import SwiftUI
 import WispCanvas
 
-/// A board as it is on the screen: the sheet of paper, with four small buttons above its corner.
+/// A board as it is on the screen: the sheet of paper, with a row of small buttons above its corner.
 struct BoardCard: View {
     let laidOut: LaidOutSheet
     /// The sheet, which can be larger than what is on it so far. It does not change while the board fills.
     let paper: CGSize
     let isPinned: Bool
+    /// Whether there is math on it that can be copied as LaTeX.
+    var hasLaTeX = false
     var onPin: () -> Void = {}
     var onClose: () -> Void = {}
     /// Copies or saves the board, and returns what went wrong.
@@ -18,11 +20,11 @@ struct BoardCard: View {
 
     /// Room for the buttons above the paper, where they hide nothing of the board.
     nonisolated static let strip: CGFloat = 34
-    static let buttons = CGSize(width: 120, height: 28)
+    var buttonsWidth: CGFloat { BoardButtons.width(hasLaTeX: hasLaTeX) }
 
-    /// The window for a sheet.
+    /// The window for a sheet, with room for every button that a board can have.
     static func size(for paper: CGSize) -> CGSize {
-        CGSize(width: max(paper.width, buttons.width), height: paper.height + strip)
+        CGSize(width: max(paper.width, BoardButtons.width(hasLaTeX: true)), height: paper.height + strip)
     }
 
     /// The largest sheet that fits into a room.
@@ -30,8 +32,10 @@ struct BoardCard: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
-            BoardButtons(isPinned: isPinned, onPin: onPin, onClose: onClose, onExport: onExport, outcome: exported)
-                .frame(height: Self.strip, alignment: .top)
+            BoardButtons(
+                isPinned: isPinned, hasLaTeX: hasLaTeX, onPin: onPin, onClose: onClose, onExport: onExport, outcome: exported
+            )
+            .frame(height: Self.strip, alignment: .top)
             ZStack(alignment: .topLeading) {
                 PaperSheet()
                 SheetView(laidOut: laidOut, progress: progress, showsPaper: false)
@@ -39,42 +43,6 @@ struct BoardCard: View {
             .frame(width: paper.width, height: paper.height, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-    }
-}
-
-private struct BoardButtons: View {
-    let isPinned: Bool
-    let onPin: () -> Void
-    let onClose: () -> Void
-    let onExport: (BoardExport.Way) async -> String?
-    @State var outcome: ExportButtons.Outcome
-
-    var body: some View {
-        HStack(spacing: 8) {
-            if case let .failed(reason) = outcome { ExportProblem(reason: reason) }
-            capsule.frame(width: BoardCard.buttons.width, height: BoardCard.buttons.height)
-        }
-    }
-
-    private var capsule: some View {
-        HStack(spacing: 2) {
-            ExportButtons(outcome: $outcome, onExport: onExport).foregroundStyle(Theme.ink.ink.color)
-            button(isPinned ? "pin.fill" : "pin", isPinned ? "Unpin this board" : "Keep this board open", action: onPin)
-                .foregroundStyle(isPinned ? Theme.ink.coral.ink.color : Theme.ink.ink.color)
-            button("xmark", "Close this board", action: onClose).foregroundStyle(Theme.ink.ink.color)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.ink.paper.color, in: Capsule())
-        .overlay(Capsule().strokeBorder(Theme.ink.paperEdge.color, lineWidth: 1))
-    }
-
-    private func button(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).boardButton()
-        }
-        .buttonStyle(.plain)
-        .help(name)
-        .accessibilityLabel(name)
     }
 }
 

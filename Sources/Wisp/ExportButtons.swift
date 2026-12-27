@@ -10,6 +10,8 @@ struct ExportButtons: View {
 
     /// Belongs to the view around the buttons, because the reason for a failure has its place next to them.
     @Binding var outcome: Outcome
+    /// Whether there is math that can be copied as LaTeX, too.
+    var hasLaTeX = false
     let onExport: (BoardExport.Way) async -> String?
 
     private static let checkTime: Duration = .milliseconds(1500)
@@ -17,10 +19,17 @@ struct ExportButtons: View {
     private static let problemTime: Duration = .seconds(6)
 
     var body: some View {
-        HStack(spacing: 2) {
-            button("doc.on.doc", "Copy this board", isDone: outcome == .done(.copy)) { .copy }
-            button("square.and.arrow.down", "Save as a picture. Hold Option for a PDF", isDone: isSaved) {
+        HStack(spacing: BoardButtons.gap) {
+            if hasLaTeX {
+                button("Copy as LaTeX", isDone: outcome == .done(.latex)) { .latex } face: {
+                    Text("TeX").font(.system(size: 11, weight: .bold, design: .serif))
+                }
+            }
+            button("Copy this board", isDone: outcome == .done(.copy)) { .copy } face: { Image(systemName: "doc.on.doc") }
+            button("Save as a picture. Hold Option for a PDF", isDone: isSaved) {
                 NSEvent.modifierFlags.contains(.option) ? .pdf : .png
+            } face: {
+                Image(systemName: "square.and.arrow.down")
             }
             .accessibilityAction(named: "Save as a PDF") { export(.pdf) }
         }
@@ -35,13 +44,12 @@ struct ExportButtons: View {
     private var isSaved: Bool { outcome == .done(.png) || outcome == .done(.pdf) }
     private var isProblem: Bool { if case .failed = outcome { true } else { false } }
 
-    private func button(_ symbol: String, _ name: String, isDone: Bool, way: @escaping () -> BoardExport.Way) -> some View {
-        Button { export(way()) } label: {
-            if isDone {
-                InkDot(color: Theme.sage, side: 16, sign: .check).frame(width: 27, height: 26)
-            } else {
-                Image(systemName: symbol).boardButton()
-            }
+    private func button(
+        _ name: String, isDone: Bool, way: @escaping () -> BoardExport.Way, @ViewBuilder face: () -> some View
+    ) -> some View {
+        let face = face()
+        return Button { export(way()) } label: {
+            Group { if isDone { InkDot(color: Theme.sage, side: 16, sign: .check) } else { face } }.boardButton()
         }
         .buttonStyle(.plain)
         .help(name)
@@ -53,12 +61,22 @@ struct ExportButtons: View {
             outcome = .none
             let problem = await onExport(way)
             outcome = problem.map(Outcome.failed) ?? .done(way)
-            Announcer.announce(problem ?? (way == .copy ? "Copied" : "Saved"))
+            Announcer.announce(problem ?? way.success)
         }
     }
 }
 
-/// Why a board was not copied or saved, on a slip of paper.
+extension BoardExport.Way {
+    /// What VoiceOver says when it worked.
+    var success: String {
+        switch self {
+        case .copy, .latex: "Copied"
+        case .png, .pdf: "Saved"
+        }
+    }
+}
+
+/// Why a board was not copied or saved, or what a copy lacks, on a slip of paper.
 struct ExportProblem: View {
     let reason: String
 
@@ -69,17 +87,10 @@ struct ExportProblem: View {
             .lineLimit(1)
             .truncationMode(.middle)
             .padding(.horizontal, 10)
-            .frame(height: BoardCard.buttons.height)
+            .frame(height: BoardButtons.height)
             .background(Theme.ink.paper.color, in: Capsule())
             .overlay(Capsule().strokeBorder(Theme.ink.paperEdge.color, lineWidth: 1))
             .help(reason)
-    }
-}
-
-extension Image {
-    /// The symbols above a board and on the shelf.
-    func boardButton() -> some View {
-        font(.system(size: 12, weight: .semibold)).frame(width: 27, height: 26).contentShape(Rectangle())
     }
 }
 

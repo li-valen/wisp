@@ -180,17 +180,63 @@ final class LaTeXBoardChoiceTests: LaTeXTestCase {
 
     // MARK: The button
 
-    func testTheButtonOffersToCopyAgainAfterAMoment() async throws {
+    /// It copies the board that it belongs to, whichever is the newest.
+    func testTheButtonAboveABoardCopiesThatBoard() async throws {
+        let app = try app()
+        open(Self.diagram, on: app)
+        open(Self.derivation, on: app)
+        let (diagram, lines) = (app.drawings.boards[0], app.drawings.boards[1])
+        for (board, text) in [(diagram, Self.copiedDiagram), (lines, Self.copied)] {
+            let problem = await app.drawings.export(board.id, .latex)
+            XCTAssertNil(problem, "A check mark is enough")
+            XCTAssertEqual(pasted, text)
+        }
+        await app.shutdown()
+    }
+
+    func testTheButtonSaysWhatTheCopyLacks() async throws {
         let app = try app()
         open("@board math \"F\"\n@math \"T(0) = 0\"\n@math \"\\frac{1}{\"\n@math \"x = 1\"", on: app)
-        let partial = app.copyLaTeX(of: app.drawings.boards)
-        XCTAssertTrue(partial.isDone)
-        XCTAssertEqual(partial.afterAMoment?.words, "Line 2 looks wrong, so I left it out. The rest is copied.", "The words stay, the check mark goes")
-        open(Self.diagram, on: app)
-        let named = app.copyLaTeX(of: app.drawings.boards.suffix(1))
-        XCTAssertEqual(named.words, "Copied “One map”.")
-        XCTAssertNil(named.afterAMoment)
-        XCTAssertNil(LaTeXCopy(isDone: true, isWhole: true, words: LaTeXCopy.copied).afterAMoment)
+        let problem = await app.drawings.export(app.drawings.boards[0].id, .latex)
+        XCTAssertEqual(problem, "Line 2 looks wrong, so I left it out. The rest is copied.")
+        XCTAssertNotEqual(pasted, Self.before)
+        await app.shutdown()
+    }
+
+    func testOnlyABoardWithMathHasTheButton() throws {
+        let app = try app()
+        for (stream, hasMath) in [(Self.derivation, true), (Self.diagram, true), (Self.flow, false)] {
+            open(stream, on: app)
+            XCTAssertEqual(try XCTUnwrap(app.drawings.boards.last).board.latexKind != nil, hasMath, stream)
+        }
+        XCTAssertEqual(BoardButtons.width(hasLaTeX: true) - BoardButtons.width(hasLaTeX: false), BoardButtons.button.width + BoardButtons.gap)
+    }
+
+    /// Like a board that was copied as a picture.
+    func testABoardThatWasCopiedStaysOnTheShelf() async throws {
+        let app = try app()
+        for (title, copies) in [("Loose", false), ("By voice", true), ("By click", true)] {
+            open("@board math \"\(title)\"\n@math \"x = 1\"", on: app)
+            guard copies else { continue }
+            if title == "By voice" { _ = try await copy(app, "Copy that as LaTeX") } else { _ = await app.drawings.export(app.drawings.boards[2].id, .latex) }
+        }
+        app.clearHistory()
+        XCTAssertEqual(Set(app.shelf.entries.map(\.title)), ["By voice", "By click"])
+        await app.shutdown()
+    }
+
+    /// Both features know this board, and each keeps what the other one needs.
+    func testABoardFromTheShelfIsCopiedWithWhatItLacked() async throws {
+        let app = try app()
+        open("@board math \"Two lines\"\n@math \"x = 1\"\n@math nonsense \"\"\n", on: app)
+        let board = try XCTUnwrap(app.drawings.boards.first)
+        XCTAssertEqual(board.lostLines, 1)
+        app.drawings.close(board.id)
+        app.ask("Bring back the two lines board")
+        XCTAssertEqual(app.drawings.boards.map(\.lostLines), [1])
+        let words = try await copy(app, "Copy that as LaTeX")
+        XCTAssertEqual(words, "Copied. One line of it never arrived.")
+        XCTAssertEqual(pasted, "x = 1")
         await app.shutdown()
     }
 }
