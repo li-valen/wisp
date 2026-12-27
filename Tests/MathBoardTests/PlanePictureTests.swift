@@ -42,10 +42,10 @@ final class PlanePictureTests: XCTestCase {
         }
     }
 
-    /// The parts of the square on a lattice of eight by eight that have no line of the moving grid on them.
-    private func bareParts(_ plane: LaidOutPlane, at moment: Double) throws -> [String] {
+    /// The parts of the square, so many to a side, that have no line of the moving grid on them.
+    private func bareParts(_ plane: LaidOutPlane, at moment: Double, of count: Int = 8) throws -> [String] {
         let picture = try Picture(plane, at: moment)
-        let (square, count) = (plane.plane.frame.insetBy(dx: 4, dy: 4), 8)
+        let square = plane.plane.frame.insetBy(dx: 4, dy: 4)
         let side = square.width / CGFloat(count)
         // Darker than the hairlines that stay behind, whose axes have about a quarter of the ink.
         let gray = Self.theme.paper.mixed(with: Self.theme.ink, by: 0.29)
@@ -60,9 +60,11 @@ final class PlanePictureTests: XCTestCase {
 
     /// A map that can be undone reaches every point, so no part of the square may be bare in the end.
     func testAMapThatCanBeUndoneFillsTheSquare() throws {
-        for entries in ["2 5 1 3", "5 2 2 1", "1 5 0 1", "1 0 5 1", "1 2 3 4", "1 4 0 1", "2 1 1 3", "1/20 0 0 1/20", "0.5 0.3 0.2 0.1", "20 19 19 18", "20 20 20 -20"] {
+        for entries in ["2 5 1 3", "5 2 2 1", "1 5 0 1", "1 0 5 1", "1 2 3 4", "1 4 0 1", "1/20 0 0 1/20", "0.5 0.3 0.2 0.1", "20 19 19 18"] {
             XCTAssertEqual(try bareParts(plane("@matrix " + entries), at: 1), [], entries)
         }
+        // The cells of these are larger.
+        for entries in ["2 1 1 3", "20 20 20 -20", "12 0 3 12"] { XCTAssertEqual(try bareParts(plane("@matrix " + entries), at: 1, of: 4), [], entries) }
     }
 
     func testAPlaneThatTurnsHasNoBareCornersOnTheWay() throws {

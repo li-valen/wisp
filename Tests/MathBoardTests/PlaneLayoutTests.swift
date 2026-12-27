@@ -147,7 +147,7 @@ final class PlaneLayoutTests: XCTestCase {
         func highlights(_ focus: String) -> Int {
             let plane = plane("@vector 1 0 \"e1\"\n@matrix 2 1 1 2\n@focus \(focus)")
             let wash = CanvasTheme.light.accent.opacity(0.3)
-            return PlaneInk(plane, .light).all(at: 1).flatMap(\.element.parts).filter { if case .fill(_, wash) = $0 { true } else { false } }.count
+            return PlaneInk(plane, .light).all(at: 1).map(\.element).filter { $0.frame == plane.plane.frame }.flatMap(\.parts).filter { if case .fill(_, wash) = $0 { true } else { false } }.count
         }
         XCTAssertEqual(highlights("e1"), 1, "its highlight goes to the arrow that is there")
         XCTAssertEqual(highlights("basis"), 2)
@@ -169,7 +169,7 @@ final class PlaneLayoutTests: XCTestCase {
             XCTAssertTrue(summary.contains(part), summary)
         }
         let rounded = plane("@vector 1/3 2 \"v\"\n@matrix 0.5 0.3 0.2 0.1").spokenSummary
-        for part in ["Determinant -0.01", "eigenvalues about -0.016, 0.62", "v goes to about 0.77, 0.27"] { XCTAssertTrue(rounded.contains(part), rounded) }
+        for part in ["Determinant −0.01", "eigenvalues about −0.016, 0.62", "v goes to about 0.77, 0.27"] { XCTAssertTrue(rounded.contains(part), rounded) }
         for lines in Self.eight { XCTAssertFalse(plane(lines).spokenSummary.contains { "$\\{}".contains($0) }, plane(lines).spokenSummary) }
     }
 

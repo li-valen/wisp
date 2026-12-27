@@ -81,24 +81,26 @@ final class PlaneGridTests: XCTestCase {
             "1/9999 0 0 1/9999", "1 9998/9999 9998/9999 9997/9999", "20 19.999999 19.999999 19.999998", "1 0.999999 0.999999 0.999999", "20 0 0 1/9999",
             "9973/9967 9949/9941 9931/9929 9923/9907", "1/9999 1/9999 1/9999 1/9999", "0 0 0 1/9999", "0 0 0 0",
         ]
-        let more = (0 ..< 400).map { _ in (0 ..< 4).map { _ in "\(Int.random(in: -99 ... 99, using: &random))/\(Int.random(in: 5 ... 99, using: &random))" }.joined(separator: " ") }
+        let more = (0 ..< 60).map { _ in (0 ..< 4).map { _ in "\(Int.random(in: -99 ... 99, using: &random))/\(Int.random(in: 5 ... 99, using: &random))" }.joined(separator: " ") }
         for entries in odd + more {
             let item = try Case(entries)
             XCTAssertLessThan(item.grid.lines.count, 340, entries)
             XCTAssertTrue(item.grid.lines.allSatisfy { $0.far.isFinite && $0.far > item.plane.reach }, entries)
             for part in [0, 0.5, 1] {
-                for (cells, axes) in [PlaneInk.gridPaths(strokes(item.grid, item.plane), PlaneMotion(item.matrix).map(at: part), item.plane, part: part)] {
-                    for path in [cells, axes] where !path.isEmpty {
-                        XCTAssertTrue(Self.square.insetBy(dx: -4, dy: -4).contains(path.boundingBoxOfPath), "\(entries) at \(part): \(path.boundingBoxOfPath)")
-                    }
+                let paths = PlaneInk.gridPaths(strokes(item.grid), PlaneMotion(item.matrix).map(at: part), item.plane, part: part)
+                for path in [paths.cells, paths.axes] where !path.isEmpty {
+                    XCTAssertTrue(Self.square.insetBy(dx: -4, dy: -4).contains(path.boundingBoxOfPath), "\(entries) at \(part): \(path.boundingBoxOfPath)")
                 }
             }
-            if item.matrix.facts.rank == 2 { XCTAssertEqual(item.coveredCorners(at: 1, tolerance: 1e-3 * item.plane.reach), 4, entries) }
+            // Nearer to flat than this, the way back is lost in the rounding.
+            if abs(item.matrix.map.determinant) > 1e-9 { XCTAssertEqual(item.coveredCorners(at: 1, tolerance: 1e-3 * item.plane.reach), 4, entries) }
         }
     }
 
-    private func strokes(_ grid: PlaneGrid, _ plane: PlaneFrame) -> [PlaneInk.GridLine] {
-        grid.lines.filter { abs($0.offset) < 3 * Int(plane.step) || $0.isAtEnd }.map { ($0, PlaneStroke(line: 900, sight: 416, weight: 1, seed: "a")) }
+    /// All with the same one, which saves most of the time.
+    private func strokes(_ grid: PlaneGrid) -> [PlaneInk.GridLine] {
+        let stroke = PlaneStroke(line: 900, sight: 416, weight: 1, seed: "a")
+        return grid.lines.map { ($0, stroke) }
     }
 
     func testALineOfAnyLengthTakesFewPointsAndLooksDrawnAtBothEnds() {

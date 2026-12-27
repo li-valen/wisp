@@ -129,7 +129,7 @@ final class PlaneBoardTests: PlanTestCase {
     }
 
     func testOnlyAPlainRequestCountsAsOne() {
-        for words in ["play it again", "Play it again.", "Okay Wisp, can you play that again, please?", "Again!", "once more", "Show me again"] {
+        for words in ["play it again", "Play it again.", "Run the motion again", "Okay Wisp, can you play that again, please?", "Again!", "once more", "Show me again"] {
             XCTAssertTrue(PlayAgain.isAsked(in: words), words)
         }
         for words in ["Play it again with a 3 in the corner", "What does that mean again?", "Play some music", "", "please", "Why does it flip?"] {
@@ -181,6 +181,76 @@ final class PlaneBoardTests: PlanTestCase {
         try await eventually("it was answered") { app.lastReply == "From the API." && app.phase == .idle }
         XCTAssertEqual(StubAPI.questions.count, 1)
         await app.shutdown()
+    }
+
+    private func ask(_ app: AppState, _ question: String, _ answer: String) async throws {
+        let count = StubAPI.questions.count
+        StubAPI.answer = [answer]
+        app.ask(question)
+        try await eventually("\(question) was answered", within: 15) { app.phase == .idle && StubAPI.questions.count == count + 1 }
+    }
+
+    /// A pinned plane can stay open for hours. "Again" means what Wisp did last, not something from this morning.
+    func testAgainIsAQuestionOnceSomethingElseWasShownOrSaid() async throws {
+        let app = try app()
+        for (name, answer) in [
+            ("pointed at", "@point 1312 64 \"Share\"\nIt is up here.\n"), ("marked", "@circle 10 20 30 40 \"Save\"\nIt is here.\n"),
+            ("pointed at the old way", "It is up here. [POINT:800,450:Share:screen1]"), ("said", "Because the area grows by five."),
+        ] {
+            app.clearHistory()
+            try await ask(app, "What does it do?", Self.answer)
+            let plane = try XCTUnwrap(app.drawings.boards.first)
+            app.drawings.togglePin(plane.id)
+            try await ask(app, "Where is the share button?", answer)
+            for words in ["Show me again", "again", "Do it again"] { try await ask(app, words, answer) }
+            XCTAssertEqual(app.drawings.boards.map(\.laidOut), [plane.laidOut], "\(name): the plane stays as it is")
+        }
+        await app.shutdown()
+    }
+
+    /// An answer that points and then comes back to the plane is about the plane.
+    func testAgainMeansThePlaneWhenItWasShownLast() async throws {
+        let app = try app()
+        try await ask(app, "What does it do?", "@point 1312 64 \"Here\"\nFrom this line.\n" + Self.answer)
+        let plane = try XCTUnwrap(app.drawings.boards.first)
+        app.ask("Show me again")
+        XCTAssertEqual(app.drawings.boards.first?.laidOut, plane.laidOut.replayed)
+        try await ask(app, "And the area?", "@focus area\nIt grows by five.")
+        app.ask("Once more, please")
+        XCTAssertNotEqual(app.drawings.boards.first?.laidOut, plane.laidOut.replayed)
+        XCTAssertEqual(StubAPI.questions.count, 2)
+        await app.shutdown()
+    }
+
+    /// When the words do go to Claude, the same matrix again is how a plane that is open plays again.
+    func testClaudeCanPlayItAgain() throws {
+        answer("What does it do?", Self.answer)
+        let board = try XCTUnwrap(drawings.boards.first)
+        for again in ["@matrix 2 1 1 3\n", Self.answer] {
+            let before = try XCTUnwrap(drawings.boards.first)
+            answer("Show me that once more, slowly", again + "There it goes.")
+            XCTAssertEqual(drawings.boards.map(\.id), [board.id])
+            XCTAssertEqual(drawings.boards.map(\.frame), [board.frame])
+            XCTAssertNotEqual(drawings.boards.first?.laidOut, before.laidOut, again)
+        }
+        let played = try XCTUnwrap(drawings.boards.first)
+        answer("And the area?", "@focus area\nIt is five.")
+        answer("And the lines?", "@focus eigen\nTwo of them stay.")
+        XCTAssertEqual(drawings.boards.first?.laidOut, played.laidOut, "a highlight plays nothing")
+    }
+
+    /// The count of replays has to outlive a new layout, or the next replay would look like the last one to the view.
+    func testAReplayDuringAnAnswerIsNotLostWhenTheAnswerIsStopped() throws {
+        _ = drawings.begin(question: "What does it do?", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = drawings.words(in: "@board plane \"t\"\n@matrix 2 1 1 3\nThe grid")
+        let board = try XCTUnwrap(drawings.boards.first)
+        drawings.playAgain(board.id)
+        let clicked = try XCTUnwrap(drawings.boards.first)
+        drawings.stop()
+        XCTAssertEqual(drawings.boards.first?.laidOut, clicked.laidOut, "settling the board forgets nothing")
+        drawings.playAgain(board.id)
+        XCTAssertEqual(drawings.boards.first?.laidOut, clicked.laidOut.replayed)
+        XCTAssertNotEqual(drawings.boards.first?.laidOut, clicked.laidOut)
     }
 
     // MARK: Pictures
