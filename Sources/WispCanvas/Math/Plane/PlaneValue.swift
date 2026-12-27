@@ -17,8 +17,8 @@ struct PlaneValue: Hashable, Sendable {
     /// On the plane, where nothing stands to its left: "5", or "\approx 0.71".
     var mark: String { (isRounded ? #"\approx "# : "") + row }
 
-    /// Behind a times sign.
-    var factor: String { isSum ? "(\(row))" : mark }
+    /// What something is multiplied by, as a label: "×2", "×(1 + √2)" or "≈ ×0.62".
+    var factor: String { (isRounded ? #"$\approx$ "# : "") + "\u{D7}$" + (isSum ? "(\(row))" : row) + "$" }
 
     /// Two of them as a point of the plane, such as "(4, 7)".
     static func point(_ x: PlaneValue, _ y: PlaneValue) -> String { (x.isRounded || y.isRounded ? #"\approx "# : "") + "(\(x.row), \(y.row))" }

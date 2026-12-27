@@ -140,14 +140,13 @@ struct PlaneLabels {
             let text = text(label)
             return Wish(id: id, text: text, tint: .line, shown: .always, places: places(along: direction, size: text.size))
         }
-        func factor(_ line: MatrixFacts.Eigenline) -> String { "\u{D7}$\(line.factor.factor)$" }
         guard facts.rank == 1, let image = facts.image, let kernel = facts.kernel else {
-            return facts.eigenlines.enumerated().map { wish("line\($0)", factor($1), $1.direction) }
+            return facts.eigenlines.enumerated().map { wish("line\($0)", $1.factor.factor, $1.direction) }
         }
         guard facts.eigenlines.count > 1, let line = facts.eigenlines.first(where: { $0.factor.value != 0 }) else {
             return [wish("kernel", "image and kernel, \u{D7}$0$", kernel)]
         }
-        return [wish("image", "image, \(factor(line))", image), wish("kernel", "kernel, \u{D7}$0$", kernel)]
+        return [wish("image", "image, \(line.factor.factor)", image), wish("kernel", "kernel, \u{D7}$0$", kernel)]
     }
 
     private func basisWishes(_ shown: LaidOutPlane.Shown) -> [Wish] {

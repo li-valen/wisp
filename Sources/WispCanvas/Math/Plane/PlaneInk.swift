@@ -62,8 +62,8 @@ struct PlaneInk {
         let paper = PlanePaper(plane: plane, theme: theme)
         grid = PlaneGrid(plane.plane, for: plane.matrix, rank: plane.facts.rank).lines.map { line in
             let (length, sight) = (CGFloat(line.far * 2 * plane.plane.unit), plane.plane.frame.width)
-            let weight = line.index == 0 ? Weight.axis : Weight.grid
-            return (line, PlaneStroke(line: length, sight: sight, weight: weight, seed: "\(line.isUpright)\(line.index)"))
+            let weight = line.offset == 0 ? Weight.axis : Weight.grid
+            return (line, PlaneStroke(line: length, sight: sight, weight: weight, seed: "\(line.isUpright)\(line.offset)"))
         }
         pointers = Self.pointers(plane, theme)
         edges = ["far", "near"].map { PlaneStroke(arrow: plane.plane.frame.width / 3, weight: Weight.square, seed: $0) }
@@ -122,14 +122,14 @@ struct PlaneInk {
         ])]
     }
 
-    /// `part` says how much of the way is done. The lines that are not to stay get thinner with it.
+    /// `part` says how much of the way is done.
     static func gridPaths(_ grid: [GridLine], _ map: simd_double2x2, _ plane: PlaneFrame, part: Double) -> (cells: CGPath, axes: CGPath) {
         let (cells, axes) = (CGMutablePath(), CGMutablePath())
-        for (line, stroke) in grid where line.isKept || part < 1 {
+        for (line, stroke) in grid where line.presence(at: part) > 0 {
             let ends = line.ends(under: map)
             stroke.add(
-                to: line.index == 0 ? axes : cells, from: plane.place(ends.0), to: plane.place(ends.1), within: plane.frame,
-                thickness: line.isKept ? 1 : 1 - part
+                to: line.offset == 0 ? axes : cells, from: plane.place(ends.0), to: plane.place(ends.1), within: plane.frame,
+                thickness: line.presence(at: part)
             )
         }
         return (cells, axes)

@@ -13,18 +13,25 @@ struct PlaneStroke {
         /// To the left of the line, in points on the paper.
         let sway: CGFloat
         let half: CGFloat
+        /// How long the waves are here, next to the ones of the hand.
+        var stretch: CGFloat = 1
     }
 
     /// How far apart the points are that are kept. The waves of the hand are ten times as long.
     private static let spacing: CGFloat = 14
     /// Shorter than this, a line has no direction any more and is a dot.
     private static let shortest: CGFloat = 0.75
+    /// Waves that get shorter than this part of what the hand draws get flatter as well, or a line that shrinks would shiver.
+    private static let calm: CGFloat = 0.6
 
     private let points: [Point]
+    /// How long it is as the hand drew it, in points.
+    private let drawn: CGFloat
 
     /// An arrow or an edge, thinner where it starts. `length` is how long it is when it is made.
     init(arrow length: CGFloat, weight: CGFloat, seed: String) {
         let length = max(length, Self.spacing)
+        drawn = length
         points = Self.points(length: length, pen: InkPen(weight: weight, wobble: 0.4, entry: 0.8), seed: inkSeed(seed))
             .map { Point(along: $0.along / length, sway: $0.sway, half: $0.half) }
     }
@@ -36,17 +43,19 @@ struct PlaneStroke {
     init(line length: CGFloat, sight: CGFloat = .infinity, weight: CGFloat, wobble: CGFloat = 1.1, seed: String) {
         let (half, mixed) = (max(length, Self.spacing) / 2, inkSeed(seed))
         let near = min(half, max(sight, Self.spacing) / 2)
-        let drawn = near * (1 + log(half / near))
+        let last = near * (1 + log(half / near))
+        drawn = half * 2
         let pen = InkPen(weight: weight, wobble: wobble)
         let first = -Self.reach * CGFloat(mixed % 89) / 89
-        let count = Int(((drawn * 2 - first) / Self.reach).rounded(.up))
+        let count = Int(((last * 2 - first) / Self.reach).rounded(.up))
         points = (0 ..< count).flatMap { index -> [Point] in
-            let start = first + Self.reach * CGFloat(index) - drawn
+            let start = first + Self.reach * CGFloat(index) - last
             let part = Self.points(length: Self.reach, pen: pen, seed: mixed &+ UInt64(index) &* 7_919)
             return part.dropLast().map { point in
                 let place = point.along + start
-                let spread = abs(place) <= near ? place : (place < 0 ? -near : near) * exp(abs(place) / near - 1)
-                return Point(along: (spread / half + 1) / 2, sway: point.sway, half: point.half)
+                let stretch = exp(max(abs(place) / near - 1, 0))
+                let spread = stretch > 1 ? (place < 0 ? -near : near) * stretch : place
+                return Point(along: (spread / half + 1) / 2, sway: point.sway, half: point.half, stretch: stretch)
             }
         }
     }
@@ -72,8 +81,9 @@ struct PlaneStroke {
         let side = CGPoint(x: gap.y / length, y: -gap.x / length)
         let inner = points.filter { part.lowerBound < $0.along && $0.along < part.upperBound }
         let spine = [point(at: part.lowerBound)] + inner + [point(at: part.upperBound)]
-        let left = spine.map { start + gap * $0.along + side * ($0.sway + $0.half * thickness) }
-        let right = spine.reversed().map { start + gap * $0.along + side * ($0.sway - $0.half * thickness) }
+        let sways = spine.map { $0.sway * min(1, length / drawn * $0.stretch / Self.calm) }
+        let left = zip(spine, sways).map { start + gap * $0.along + side * ($1 + $0.half * thickness) }
+        let right = zip(spine, sways).reversed().map { start + gap * $0.along + side * ($1 - $0.half * thickness) }
         path.addLines(between: left + right)
         path.closeSubpath()
     }
@@ -88,7 +98,8 @@ struct PlaneStroke {
         let next = points.firstIndex { $0.along >= along } ?? points.count - 1
         let (a, b) = (points[max(next - 1, 0)], points[next])
         let part = b.along > a.along ? max(0, min(1, (along - a.along) / (b.along - a.along))) : 0
-        return Point(along: along, sway: a.sway + (b.sway - a.sway) * part, half: a.half + (b.half - a.half) * part)
+        func between(_ value: KeyPath<Point, CGFloat>) -> CGFloat { a[keyPath: value] + (b[keyPath: value] - a[keyPath: value]) * part }
+        return Point(along: along, sway: between(\.sway), half: between(\.half), stretch: between(\.stretch))
     }
 
     /// Which part of a line is inside of a frame, or nil when none is.
