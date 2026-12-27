@@ -63,6 +63,8 @@ public enum ClaudeError: Error, LocalizedError, Equatable, Sendable {
     case emptyReply
     case http(Int, String)
     case stream(String)
+    /// Only happens with the Claude plan. See `from(plan:)`.
+    case plan(PlanError)
 
     private static let maxMessageLength = 300
 
@@ -85,6 +87,18 @@ public enum ClaudeError: Error, LocalizedError, Equatable, Sendable {
         }
     }
 
+    /// The same failure in the terms both connections share, so a declined or empty answer is treated alike.
+    public static func from(plan error: PlanError) -> ClaudeError {
+        switch error {
+        case .overloaded: .overloaded
+        case .refused: .refused
+        case .emptyReply: .emptyReply
+        case .timedOut: .stream("Claude took too long to answer.")
+        case let .other(message): .stream(message)
+        case .missingCLI, .signedOut, .billsAPIKey, .usageLimit, .stopped: .plan(error)
+        }
+    }
+
     public var errorDescription: String? {
         switch self {
         case .missingKey: "Add your Anthropic API key in the Wisp panel first."
@@ -96,6 +110,7 @@ public enum ClaudeError: Error, LocalizedError, Equatable, Sendable {
         case .emptyReply: "Claude sent an empty answer. Try asking again."
         case let .http(status, message): "Claude returned error \(status): \(message)"
         case let .stream(message): "The answer did not come through: \(message)"
+        case let .plan(error): error.errorDescription
         }
     }
 
