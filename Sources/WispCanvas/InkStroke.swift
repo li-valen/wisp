@@ -81,26 +81,14 @@ struct InkStroke: Sendable {
 // MARK: - Outline
 
 extension InkStroke {
-    private static let longestPiece = 48
+    /// How far the straight pieces of an outline may be from its true curve, in points.
+    private static let flatness: CGFloat = 0.03
 
-    /// The filled shapes of the stroke, up to a part of its length. They overlap a little, so the color must be opaque.
+    /// The filled shape of the stroke, up to a part of its length.
     ///
-    /// A loop crosses its own start, and CoreGraphics gives up on smooth edges for a shape that overlaps itself. That is
-    /// why a long stroke comes in pieces.
-    func paths(upTo part: CGFloat = 1) -> [CGPath] {
-        guard points.count > Self.longestPiece else { return [path(upTo: part)] }
-        let last = points.count - 1
-        let count = (last + Self.longestPiece - 1) / Self.longestPiece
-        let reach = max(0, min(1, part)) * CGFloat(last)
-        return (0 ..< count).compactMap { piece in
-            let (low, high) = (max(0, last * piece / count - 1), last * (piece + 1) / count)
-            guard reach > CGFloat(low) else { return nil }
-            let slice = InkStroke(points: Array(points[low ... high]), halfWidths: Array(halfWidths[low ... high]), isFlat: isFlat)
-            return slice.path(upTo: (reach - CGFloat(low)) / CGFloat(high - low))
-        }
-    }
-
-    private func path(upTo part: CGFloat) -> CGPath {
+    /// It is made of straight pieces, too short to see. SwiftUI's renderer now and then draws a nearly flat curve with a
+    /// jagged edge.
+    func path(upTo part: CGFloat = 1) -> CGPath {
         let path = CGMutablePath()
         guard points.count > 1, part > 0 else { return path }
         let reach = min(part, 1) * CGFloat(points.count - 1)
@@ -123,7 +111,7 @@ extension InkStroke {
         Self.addSmooth(sides.map(\.right).reversed(), to: path)
         addCap(at: spine[0], from: spine[1], half: halfWidths[0], to: sides[0].left, in: path)
         path.closeSubpath()
-        return path
+        return path.flattened(threshold: Self.flatness)
     }
 
     private func addCap(at end: CGPoint, from before: CGPoint, half: CGFloat, to side: CGPoint, in path: CGMutablePath) {

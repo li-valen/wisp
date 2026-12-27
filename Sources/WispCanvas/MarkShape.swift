@@ -95,9 +95,9 @@ struct MarkShape {
     private static func underline(_ at: CGPoint, _ width: CGFloat, _ index: Int, _ label: String) -> MarkShape {
         let route = (0 ... 12).map { step -> CGPoint in
             let part = CGFloat(step) / 12
-            return CGPoint(x: at.x - 2 + (width + 4) * part, y: at.y + 3 - sin(part * .pi) * 1.6 - part * 1.2)
+            return CGPoint(x: at.x - 2 + (width + 4) * part, y: at.y + 5 - sin(part * .pi) * 1.6 - part * 1.2)
         }
-        let words = CGRect(x: at.x - 4, y: at.y - 20, width: width + 8, height: 29)
+        let words = CGRect(x: at.x - 4, y: at.y - 20, width: width + 8, height: 31)
         return MarkShape(.line, index, label, routes: [route], anchor: words, zones: [words])
     }
 
@@ -113,7 +113,9 @@ struct MarkShape {
             return CGPoint(x: center.x + cos(angle) * pinRadius, y: center.y + sin(angle) * pinRadius)
         }
         let disc = CGRect(center: center, size: CGSize(width: pinRadius * 2 + 6, height: pinRadius * 2 + 6))
-        return MarkShape(.pin(number), index, label, routes: [round + [tip]], anchor: disc, zones: [disc.including(tip)])
+        // How big the thing at the tip is, nobody knows. This is about a word.
+        let target = CGRect(x: tip.x - 44, y: tip.y - (isAbove ? 2 : 24), width: 88, height: 26)
+        return MarkShape(.pin(number), index, label, routes: [round + [tip]], anchor: disc, zones: [disc.including(tip), target])
     }
 
     /// Three short strokes around a point, for a spot that the companion flies to.

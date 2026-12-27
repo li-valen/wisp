@@ -232,7 +232,7 @@ enum MarkFixture {
     static let light = BoardFixture.commands("""
     @circle 1034 58 84 30 "Share it from here"
     @box 268 140 262 128 "This month so far"
-    @arrow 700 560 846 408 "Drag the card into Done"
+    @arrow 900 586 1062 540 "Drag it to Done"
     @underline 268 322 148 "The filter that is on"
     @step 1 78 168 "Open Reports"
     @step 2 372 408 "Pick a row"
