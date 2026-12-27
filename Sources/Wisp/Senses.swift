@@ -30,7 +30,7 @@ struct Senses {
     static var live: Senses {
         Senses(
             speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
-            hands: HandsTools.mac, confirmRisk: RiskPanel().ask
+            hands: { try .mac(isAllowed: { AccessibilityAccess.isGranted }) }, confirmRisk: RiskPanel().ask
         )
     }
 }
