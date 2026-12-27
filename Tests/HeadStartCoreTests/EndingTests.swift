@@ -103,6 +103,15 @@ final class EndingTests: HeadStartTestCase {
         XCTAssertEqual(heardText, "Answer to who wrote this fine book.\n")
     }
 
+    func testAReplyThatWasTakenBackIsForgotten() {
+        let reply = HeldReply()
+        reply.hear(.text("Deleting it."))
+        reply.discard()
+        reply.hear(.text(" Done."))
+        reply.end(nil)
+        reply.release { _ in XCTFail("something was kept") }
+    }
+
     // MARK: Connection failure
 
     func testAFailedGuessIsForgottenAndTheQuestionAskedNormally() async throws {

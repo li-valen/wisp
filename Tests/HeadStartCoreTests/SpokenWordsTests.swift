@@ -65,6 +65,7 @@ final class SpokenWordsTests: XCTestCase {
 
     func testKnowsWhenThePointerMatters() {
         XCTAssertTrue(SpokenWords("what does this do").mayMeanPointer)
+        XCTAssertTrue(SpokenWords("What\u{2019}s wrong").mayMeanPointer)
         XCTAssertFalse(SpokenWords("open notes and write a list").mayMeanPointer)
         XCTAssertTrue(SpokenWords("öffne Notizen", language: "de").mayMeanPointer, "not known, so it may")
     }
