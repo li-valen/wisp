@@ -68,6 +68,7 @@ struct PanelView: View {
             ConnectionSection(state: state, isNext: next == .connect)
             PanelDivider(seed: "connection")
             AskSection(state: state, isEnabled: state.canAsk)
+            if let voice = state.speaker.natural { VoiceSection(voice: voice) }
             SwitchesSection(defaults: state.defaults, isShortcutOn: state.shortcut == .ready)
             if state.hasMemory { ConversationSection(state: state) }
         }

@@ -79,14 +79,16 @@ the panel:
   key joins in, and asks nothing. A quick tap asks nothing either.
 - **Interrupt:** hold Control+Option again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
-- **Boards:** a board opens beside what you asked about. Drag it by its paper. It stays until you ask about something else, close
-  it with its button, or press Esc. Pin it to keep it through other questions; then Esc closes it only while the pointer is on
-  it. To change a board, just ask, for example "add a step after this". While a board is open, Esc goes to Wisp and not to the
-  app in front.
+- **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
+  and Claude clears them when the subject changes. When there are three or more and no screen has a free place for another, the
+  oldest one goes. Close a board yourself with its button or Esc. Pin it to keep it whatever you ask; then Esc closes it only
+  while the pointer is on it. To change a board, just ask, for example "add a step after this". With several open, name the one you
+  mean or put the pointer on it, or else it is the newest. While a board is open, Esc goes to Wisp and not to the app in front;
+  if Wisp's panel is open and has your typing, Esc closes the panel first.
 - **Matrices:** ask what a 2 by 2 matrix does, and the plane moves with it. Click the paper or say "play it again" to see it once
   more.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
-  flies to what the answer is about.
+  flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap Control+Option twice, quickly, to open the panel.
 - **Type instead:** use the question field in the panel. This needs only Screen Recording and
   a connection.
@@ -95,6 +97,11 @@ the panel:
 
 Wisp listens in the first language in your system settings that macOS can recognize, and answers in the language of the
 question, with a voice for that language if one is installed.
+
+**Voice.** English answers are spoken by a natural voice that runs on this Mac. It needs Apple silicon and macOS 15 or later (but
+not macOS 26.4 or 26.5, which can crash with it). Wisp fetches it once, 361 MB, the first time it opens, and shows how far it is
+in the panel. Until then, for other languages and whenever it fails, you hear the macOS voice. Choose the voice and its speed in
+the panel. With "macOS voice", nothing is fetched. No voice can be copied or added.
 
 **VoiceOver** uses Control+Option for its own commands, so the shortcut is off while VoiceOver is on. Type your questions
 instead. Wisp still speaks the answers, and VoiceOver reads out anything that goes wrong.
@@ -110,15 +117,18 @@ hears no question, it drops them and sends nothing.
 | What | Where it goes |
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
-| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. If you ask about a board that is open, its text goes along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
+| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. While boards are open, the text of one of them and the titles of the others go along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
 
-- With an API key, Wisp connects only to `api.anthropic.com`. It opens that connection as soon as you hold the keys, so your
+- The natural voice comes from its official place, the repository `FluidInference/kokoro-82m-coreml` on huggingface.co, at fixed
+  versions. Wisp checks the size and SHA-256 of every file. Hugging Face sees your IP address during that one download, and
+  nothing you say or hear. Speech is made on this Mac.
+- Apart from that download, with an API key, Wisp connects only to `api.anthropic.com`. It opens that connection as soon as you hold the keys, so your
   question does not wait for it. That alone sends neither your key nor anything you say or see. Wisp has no analytics, no
   auto-updater and no login item.
-- With the Claude plan, Wisp itself connects to nothing. It hands each question to Claude Code, which picks the Anthropic
+- With the Claude plan, Wisp itself connects to nothing else. It hands each question to Claude Code, which picks the Anthropic
   servers it talks to. Wisp starts it without tools, without your Claude Code settings and memory files, without
   saved sessions, and with telemetry, error reports and self-updates turned off. One Claude Code process starts when you first
   hold the keys or ask, stays ready between questions, and ends when you quit Wisp or switch to the API key.
@@ -185,5 +195,6 @@ defaults delete com.valen.wisp
 ## Credit
 
 Wisp's logic is adapted from [Clicky](https://github.com/farzaa/clicky) by Farza, under the MIT license. That notice is in
-[LICENSE](LICENSE) and inside the built app. The name, design and text here are Wisp's own. Wisp is not affiliated with
+[LICENSE](LICENSE) and inside the built app. The natural voice is Kokoro-82M, run by FluidAudio, both under the Apache License 2.0;
+their notices are in [Resources/VOICE-LICENSES.txt](Resources/VOICE-LICENSES.txt) and inside the app, too. The name, design and text here are Wisp's own. Wisp is not affiliated with
 Clicky, HeyClicky or Anthropic.

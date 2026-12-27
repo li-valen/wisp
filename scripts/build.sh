@@ -61,6 +61,9 @@ assemble() {
   add_math "$bin_dir"
   # The MIT license asks for its notice to travel with every copy.
   cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
+  # The same for the natural voice. FluidAudio is linked into the program, so there is nothing else to copy or sign. Its
+  # FluidAudio_LuxTtsG2pResources.bundle stays out: Wisp does not use it, and its data is partly under the GPL.
+  cp "$ROOT/Resources/VOICE-LICENSES.txt" "$APP/Contents/Resources/VOICE-LICENSES.txt"
   printf 'APPL????' > "$APP/Contents/PkgInfo"
   plutil -lint -s "$APP/Contents/Info.plist"
   xattr -cr "$APP"

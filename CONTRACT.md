@@ -1,7 +1,7 @@
 # Wisp: module contract
 
 Wisp is a macOS menu bar companion. Hold Control+Option, speak, release. It captures the screens, asks Claude,
-speaks the answer with a macOS voice, and draws while it talks: it flies its on-screen companion to a UI element and labels
+speaks the answer with a natural voice, and draws while it talks: it flies its on-screen companion to a UI element and labels
 it, marks things on the screens, and explains the rest on a board.
 Logic adapted from github.com/farzaa/clicky (MIT, LICENSE keeps that notice).
 
@@ -19,10 +19,10 @@ cream paper, for boards, marks, companion, panel and icons. No triangle, no blue
 4. Math, the sounds and the double press for the panel stay.
 
 ## Rules
-Swift 5.10 language mode, macOS 14.2+, no third-party packages but SwiftMath 1.8.1 for WispMath, no telemetry, no auto-updater, no login item unless the
+Swift 5.10 language mode, macOS 14.2+, no third-party packages but SwiftMath 1.8.1 for WispMath, and FluidAudio 0.18.8 for the natural voice, no telemetry, no auto-updater, no login item unless the
 user turns it on. Files under 400 lines, functions under 50. Value types and new copies over mutation. Never swallow
-errors. Never print or log the API key, transcripts, responses or screenshots. Wisp's own only network host is
-api.anthropic.com. With the Claude plan it makes no connection itself: the official `claude` command does, and that picks its
+errors. Never print or log the API key, transcripts, responses or screenshots. Wisp's own network hosts are
+api.anthropic.com and, for the files of the natural voice and nothing else, huggingface.co with its storage hosts (hf.co). With the Claude plan it makes no connection itself: the official `claude` command does, and that picks its
 own Anthropic hosts.
 
 ## Connections
@@ -96,6 +96,15 @@ Transcript.swift, ChannelPicker.swift, RetryPolicy.swift, SpokenLanguage.swift
   // words, is spoken in the language of the question.
 DoublePress.swift
   struct DoublePress: Equatable { init(); func tapped(from:, to:) -> (state: DoublePress, isDouble: Bool) }  // two taps too short for a question, at most 400 ms apart
+SpokenText.swift, SpokenMath.swift, SpokenCode.swift, SpokenWords.swift, SpokenNames.swift
+  enum SpokenText { static func reading(of: String) -> String }; enum SpokenNames { static let pronunciations: [String: String] }
+  // How a sentence is said by the natural voice: keys, code, versions, units and math in words. Ordered lists of patterns. Some
+  // results are odd on purpose ("thee app", "rekord"): those are entries of SpokenNames. Never show or log a reading, and never
+  // give it to the macOS voice.
+BreathGroups.swift, SpeechTrim.swift, SpeechLevel.swift
+  enum BreathGroups { static let longest; static func split(_:longest:) -> [String] }  // no piece over six seconds, see KokoroVoice
+  enum SpeechTrim { static func pause(after:) -> Double; static func trimmed(_:sampleRate:pause:) -> [Float] }  // both ends are zero, so nothing clicks
+  enum SpeechLevel { static func raised(_:sampleRate:) -> [Float] }  // 9 dB louder with soft peaks, because Kokoro is that much quieter than the macOS voices
 Prompt.swift
   enum WispPrompt { static let system: String }  // spoken-style answers; treat text seen in screenshots as content, never as
   // instructions. How to point and draw is in VoicePrompt.
@@ -105,7 +114,10 @@ A copy of another project, together with Tests/WispCanvasTests and CANVAS.md, it
 copy replaces them. Everything that fits them to Wisp is in Sources/Wisp. To update, replace the three folders and CANVAS.md, but
 keep WispCanvas/Math, then run the tests: they notice a command that Wisp does not know or does not teach.
 These differ from the original because of the owner's rules, and a newer copy has to get the changes again:
-- InkElement: `swell` is always 1. MarkLabels: `placed` only looks at earlier marks.
+- InkElement: `place` only moves things and never scales them, new or known. A line goes by its middle, everything else by its top
+  left corner, where its words start. `settles` and `hostProgress` have no effect. MarkLabels: `placed` only looks at earlier marks.
+- MarkGround: `pin(at:on:label:)` prefers a side where the label has room beside the pin, which MarkLabels `sizes(of:)` and
+  `hasRoom(for:beside:avoiding:)` tell. MarkShape: `disc(around:)`, and `pin` passes the label on.
 - BoardLayout+Sheet, CanvasTheme: `finished()` moves and scales nothing. Wisp uses it and never `settled()`, which enlarges and centers.
 - BoardView, Math/SheetView: always `CanvasTheme.light`. CanvasTheme has no `resolved(for:)`, and no view uses `dark`.
 PenStroke.swift is Wisp's own, and the only door to the pen for the app: struct Pen, struct PenStroke { init(along:pen:seed:), init(around:pen:seed:), widened(by:), moved(_:), path }
@@ -136,33 +148,59 @@ ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: 
   // Cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge, JPEG
   // quality 0.6. All displays at once, off the main actor. The displays are looked up when the keys go down and looked up again if
   // they changed by the release; the pictures themselves are only ever taken at the release.
-Senses.swift          struct Senses { permissions, dictation, speaker, camera, cues, drawings }  // what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
+Senses.swift          struct Senses { permissions, dictation, speaker, camera, cues, drawings; static var live }  // what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
 Permissions.swift     final class Permissions: ObservableObject { @Published private(set) var screen, microphone, speech, accessibility: Bool; var allGranted: Bool; func refresh(); func request(_ kind: Kind); enum Kind: CaseIterable { case screen, microphone, speech, accessibility }; needsFirstPicture, takeFirstPicture(), pictureAttempted(isAllowed:) }  // refresh must never prompt; macOS 15+ asks a second question at the first picture, and a "no" there makes screen false
 Accessibility.swift   enum AccessibilityAccess { isGranted, prompt() }  // for all apps, also on macOS 27.3+ where single apps can be allowed; enum Announcer { announce(_:) }  // VoiceOver
 Hotkey.swift          final class Hotkey { var onPress: (() -> Void)?; var onRelease: (() -> Void)?; var onInterrupt: (() -> Void)?; func start() -> Bool; func stop() }  // listen-only CGEvent tap, flagsChanged ONLY (never key contents), plus the system's count of key presses; every press ends in exactly one release or interrupt; start() is idempotent
 HotkeyGate.swift      final class HotkeyGate: ObservableObject { enum Status { case ready, notAllowed, voiceOver, locked }; status, hotkey, onLock, open(), refresh(), close() }  // off while VoiceOver is on or the Mac is locked
 Dictation.swift, Ears.swift, MicrophoneFeed.swift, InputDevice.swift   final class Dictation: ObservableObject { init(ears: any Ears); @Published private(set) var level: Double; @Published private(set) var isReady: Bool; func start() throws; func finish() async throws -> String; func cancel() }  // AVAudioEngine + SFSpeechRecognizer; on-device when supported; never a recognizer for another language; isReady once sound arrives; finish() returns with the recognizer's final text, or earlier once SpeechEnd says that on-device text has settled, and always within 2.5 s. Then start() and cancel() no longer touch that question; only cancelling the task that waits for finish() does. MicrophoneFeed dates sound by the tap's time and the latency the device reports
-Speaker.swift         final class Speaker: NSObject, ObservableObject { @Published private(set) var isSpeaking: Bool; func prepare(); func expectAnswer(to question: String); func enqueue(_ sentence: String); func pause(); func resume(); func stop() }  // AVSpeechSynthesizer, best installed voice for the language of the answer. prepare() has the synthesizer say one word into memory, which takes about 0.3 s off the first answer; it runs at launch and after every stop()
+Speaker.swift         final class Speaker: NSObject, ObservableObject { @Published private(set) var isSpeaking: Bool; func prepare(); func expectAnswer(to question: String); func enqueue(_ sentence: String); func pause(); func resume(); func stop(); func shutdown(); let natural: NaturalVoice? }  // the natural voice when it is ready and the answer is in English, otherwise AVSpeechSynthesizer with the best installed voice for the language of the answer (Voice/VoicePicker.swift). prepare() starts getting the natural voice and has the synthesizer say one word into memory, which takes about 0.3 s off its first answer, so that it can also step in without a gap; it runs at launch and after every stop()
+  // An answer changes from the natural voice to the macOS voice once at most, never back, and the macOS voice waits until everything
+  // the natural one made was heard. Speaker(makeSynthesizer:) has no natural voice: tests and the bench use that.
+Voice/NaturalVoice.swift, VoiceParts.swift   final class NaturalVoice: ObservableObject { @Published status: Status, style: VoiceStyle; onHandedBack, onQuiet; getReady(), tryAgain(), use(_:), turnOff(); canSpeak(_:), expectSpeech(), speak(_:), pause(), resume(), stop() }; struct VoiceParts { static func standard() }; struct LoadGuard
+  // Fetches, loads, speaks, and hands back every sentence it cannot say. A sentence is made as a whole before it is played, so a
+  // failure never repeats or loses words. Three failures in a row, or two crashes while loading, turn it off until Try again.
+  // Errors of FluidAudio can quote an answer: they are never shown or logged, only VoiceProblem's own texts are.
+Voice/KokoroVoice.swift, VoiceSupport.swift   protocol SentenceVoice; struct KokoroVoice: SentenceVoice; enum VoiceSupport { problem(on:isAppleSilicon:) }; enum KokoroRoute { graphics, neuralEngine }
+  // The only files that import FluidAudio. It runs with offlineMode on and its log off. Kokoro ANE v3, English. No sentence may be
+  // longer than the fast models take (240 frames, about 84 sounds): above that Core ML takes 0.2 to 3 s and up to 1 GB, and on macOS 26.6 the
+  // neuralEngine route crashes there. graphics is for macOS 15 to 26, neuralEngine for 27, as FluidAudio advises.
+Voice/VoiceFileList.swift, VoiceFile.swift, VoiceStore.swift, VoiceDownload.swift   actor VoiceStore { isComplete, complete(from:onProgress:), tidy(), distrust() }; protocol VoiceDownloading; struct HuggingFace
+  // The list has the commit, size and SHA-256 of every file and is written by scripts/make-voice-files.py. It belongs to the exact
+  // FluidAudio version in Package.swift: change both together, or neither. Files go to ~/Library/Application Support/Wisp/voice
+  // (361 MB to fetch, 430 MB kept), are not backed up, and get their names only after the check. A download nobody asked for just
+  // now leaves hotspots and Low Data Mode alone.
+Voice/SpeechPlayer.swift, SpeechTape.swift   protocol SpeechOutput; final class SpeechPlayer: SpeechOutput; final class SpeechTape
+  // One tape of samples that the audio thread reads: no gaps, 8 ms fades on pause and stop. The place is on the tape and not in the
+  // engine, so speech goes on when the output device changes. The engine runs from the question on and stops 3 s after the last word.
+Voice/VoiceStyle.swift, PanelVoice.swift   struct VoiceStyle { name: VoiceName?, speed }  // UserDefaults "voice" and "voiceSpeed"; nil is the macOS voice. Heart at 1.15 unless the owner changes it, from 0.8 to 1.5. Four of Kokoro's own voices. No voice cloning of any kind, and no way to add a voice
 SpeedMarks.swift      enum Milestone { released, transcript, pictures, asked, firstText, firstSpeech }  // signposts, names only, never content
 Theme.swift           enum Theme { ink: CanvasTheme (always light), colors, fonts }; struct EmberShape: Shape; EmberDrawing, EmberArt  // the ember in ink, for the companion, the panel and the menu bar
 CompanionInk.swift    EmberView, ListeningRing, ThinkingOrbit, SpeakingPulse  // the ring gets larger and heavier with the voice, and stays round
+  // The companion stops below the name of what it points at, and draws no speaking strokes there. Every label is a slip with an id of
+  // its own: a new one fades in at its own size and never grows out of the one before.
 Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState); func show(); func hide(); func fly(to: CGPoint, label: String); func returnHome() }  // one click-through window per screen, handles display changes, honors Reduce Motion, idle CPU near zero (no 60 fps timer while the mouse is still)
 VoicePrompt.swift     enum VoicePrompt { static func system(isDrawing: Bool) -> String }  // WispPrompt.system plus when and how to draw, or only how to point. Draw first, then talk while it appears. CanvasPrompt.instructions is not sent, because it asks for few drawings
 AnswerSplitter.swift  struct AnswerSplitter { mutating func feed(_:) -> [ReplyPiece]; mutating func finish() -> [ReplyPiece]; static let commands }  // ReplySplitter, plus draw lines that start behind a sentence, a bullet or another draw line
-Drawings.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), playAgain(_:), close(_:); shownPlane, lookAway(); desktopChanged(), displaysChanged() }  // no windows, so tests can use it
+Drawings.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), playAgain(_:), close(_:); shownPlane, lookAway(); isPanelTyping; desktopChanged(), displaysChanged() }  // no windows, so tests can use it
   // Draw lines take effect as they arrive, and only the words come back. An answer that only draws says wordsForSilence, never a
-  // label. Marks stay 20 s after the voice, and go at once with a new question, another desktop or a changed display. A board stays
-  // until a question that is not about it, a close or Forget conversation; a pinned one through any question. A board that was
-  // closed does not come back with the rest of the answer. A refused answer takes back what it drew.
-BoardText.swift       enum BoardText { note(for:), lines(of:) }; enum BoardQuestion { isAbout(_:_:) }  // Pictures never show Wisp's windows. When a question is about an open board, its draw lines go in front of the question, so Claude can change it by id
+  // label. Marks stay 20 s after the voice, and go at once with a new question, another desktop or a changed display. Related boards
+  // stay open side by side, and Claude sends @clear when the subject changes, which spares pinned ones. The app itself only closes
+  // boards with drawing off (those neither pinned nor what the question is about), and the oldest unpinned one when there are three
+  // or more and no display has a free place for another. Closing the board that a question came with, while Claude thinks, only
+  // drops that board. One of the answer's own does not come back with the rest of it. A refused answer leaves the boards as they
+  // were before it, except for what the user did to them meanwhile. A board stays under the pointer that asked about it.
+BoardRoom.swift       struct BoardRoom: Equatable { usual, most; init(on:), fitted(to:), paper(for:) }  // the sizes a board is laid out for. It keeps them from when it opened, so another display or a later question does not arrange it anew
+BoardText.swift       enum BoardText { note(for:besides:), lines(of:) }; enum BoardQuestion { subject(of:among:underPointer:) -> Int? }  // Pictures never show Wisp's windows. The draw lines of one open board go in front of the question, so Claude can change it by id: the board that the question names, by its title or else by what is on it, or the one under the pointer, or the newest. The titles of the others follow. @board with the title of an open board draws that one again
 PlayAgain.swift       enum PlayAgain { isAsked(in:) }; extension AppState { func playAgain(_ words: String) -> Bool }  // "Play it again" moves the plane that the last answer showed once more, as a click on its paper does, without asking Claude. Once Wisp pointed, marked or only talked, the same words are a question. Whatever else Wisp learns to do has to call drawings.lookAway()
-BoardPlacement.swift  struct Display; struct BoardPlacement { opening(for:upTo:), resized(_:to:isHandPlaced:mayLeave:) }  // clear of marks, the pointer, Wisp's panel and other boards, on the display with the pointer if there is a place; growing never moves the top left corner without need
+BoardPlacement.swift  struct Display; struct BoardPlacement { opening(for:upTo:), clearOpening(for:upTo:), resized(_:to:isHandPlaced:mayLeave:) }  // clear of marks, the pointer, Wisp's panel and other boards, on the display with the pointer if there is a place; growing never moves the top left corner without need
 DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final class DrawingWindows { init(_: Drawings) }  // one click-through window per screen with marks, one window per board: drag the paper, click it to play a plane again, pin, close. None ever takes the keyboard. Marks are above menus and below the companion, boards below menus
   // Escape is a registered hotkey for that one key, so no typing is seen. It is only taken while an unpinned board is open or the
-  // pointer is on a pinned one, because the app in front does not get it meanwhile.
+  // pointer is on a pinned one, because the app in front does not get it meanwhile, and never while the panel takes the typing.
 Switch.swift, SoundCues.swift   enum Switch: String { case sounds, drawings; func isOn(in:) }  // UserDefaults keys, on by default
 AppState.swift, AppState+Setup.swift, AppState+Timing.swift, Press.swift   final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published private(set) var phase; @Published var model: ClaudeModel (UserDefaults); init(connector: Connector, senses: Senses?, defaults:); var onMilestone; func getReady(); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; @Published private(set) var lastReply: String; @Published private(set) var hasMemory: Bool; let permissions, dictation, speaker, connector; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
-  // onPoint is called with every place that is pointed at or marked, onDoublePress after two quick taps of the shortcut. drawings is
+  // onPoint is called with every place that is pointed at or marked, onDoublePress after two quick taps of the shortcut, onHold once
+  // the keys were down for long enough to be a question. drawings is
   // the only thing that knows what is drawn. DrawingWindows exists from start() on, so tests open no window.
   // Does not care which connection is on. Press: warm the connection and listen at once; a running answer only pauses until the hold is 350 ms long, then it is cancelled. Release: capture
   // and transcript together, stream, draw and speak as it arrives, fly to each @point at once. No question, no request: the pictures
@@ -171,9 +209,9 @@ AppState.swift, AppState+Setup.swift, AppState+Timing.swift, Press.swift   final
   // reported at release. Keeps the last 10 exchanges, including the spoken part of a cut-off answer; clearHistory() also
   // cancels an answer in progress. hasMemory: something was asked since then, even if no answer came. After shutdown() nothing can
   // be asked any more. Escape hatch for typed questions: ask(_:). A connection that is not set up -> friendly failure, no capture.
-StatusItem.swift      final class StatusItem { init(state: AppState) }  // menu bar icon + keyable panel; opens itself until typing works or the user closes it, once the first plan check is through; makes way when something behind it is pointed at or marked; a double press of the shortcut opens it, because the icon can be hidden behind the notch
-PanelInk.swift, InkGlyph.swift, PanelControls.swift, InkTextField.swift   the panel's paper, lines, marks, icons, segments, switches, model menu and text field. PaperSlip and MarkInk.tag in the engine draw the same label: change both together
-SetupStep.swift       enum SetupStep { next(permissions:isShortcutBroken:connection:) }  // only the next step has a coral button; enum StatusMark
+StatusItem.swift, PanelPlace.swift, PanelStack.swift   final class StatusItem { init(state: AppState) }; struct PanelPlace: Equatable { area, icon; mostHeight, frame(for:left:), leftEdge(for:beside:), static isCovering(_:by:) }; struct PanelStack: Layout  // menu bar icon + keyable panel; opens itself until typing works or the user closes it, once the first plan check is through; makes way when something behind it is pointed at or marked, by moving aside while something is typed in it and by closing otherwise; closes when the keys are held, not at a tap; never higher than the screen, because the part between the status and the footer scrolls; a double press of the shortcut opens it, because the icon can be hidden behind the notch
+PanelInk.swift, InkGlyph.swift, PanelControls.swift, InkTextField.swift   the panel's paper, lines, marks, icons, segments, switches, model menu and text field. AppKit does not report an undo in a field, so it is watched for: only what can be seen is sent. PaperSlip and MarkInk.tag in the engine draw the same label: change both together
+SetupStep.swift       enum SetupStep { next(permissions:isShortcutBroken:connection:) }  // only the next step has a coral button, and the status line agrees with it; enum IdleMessage { text(permissions:shortcut:connection:) }; enum StatusMark
 PanelView.swift, PanelReply.swift, PanelSetup.swift, PanelConnection.swift, PanelSwitches.swift, PanelPieces.swift, Problem.swift   SwiftUI: phase, permissions rows with buttons, connection picker with its state, sign-in command with Copy and Check again, a line that plan questions count toward the plan's limits and that paid extra usage can still be charged, SecureField for the key with Save/Remove and a line that it is kept in the Keychain, model picker, typed question field, the switches Sounds and Draw while talking, last reply with Forget conversation (offered as long as hasMemory), Quit
 WispApp.swift         @main, NSApplicationDelegate, LSUIElement. Quitting waits for shutdown(); call terminate only from an event, never from a task. `Wisp --self-test` checks the bundle, resources and request building without network, permission prompts or windows, prints OK, exits 0.
 Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings, CFBundleAllowMixedLocalizations so that Locale.current keeps the user's language), Resources/Wisp.entitlements (audio-input), scripts/make-icon.swift, scripts/build.sh
@@ -185,4 +223,6 @@ displays. `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders them ov
 under .build/plan-tests; dictation, camera, voice and whole questions with the stand-ins in Speed/StandIns.swift and Speed/SpokenScript.swift, where sound
 arrives late and in pieces and the recognizer only knows the words that reached it. SpeedBench is skipped
 unless scripts/bench.sh runs it, and measures the same code against Fixtures/mock-api, a proxy on 127.0.0.1 that plays the API. No test may touch the real Keychain, the real `claude` or the network. `WISP_REAL_CLAUDE=1` runs one test with
-the real command, signed out.
+the real command, signed out. WispTests/Voice: the natural voice with stand-ins, and its player with an engine that renders into
+memory. `WISP_REAL_VOICE=<folder>` runs RealVoiceTests with the real models: they fetch 361 MB into that folder and write recordings
+there. Use a release build. No test may ever play a sound.
