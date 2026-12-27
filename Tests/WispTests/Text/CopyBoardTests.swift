@@ -102,7 +102,7 @@ final class CopyBoardTests: LaTeXTestCase {
         XCTAssertNil(say("Copy that", app), "the last answer wrote nothing")
         XCTAssertEqual(pasted, Self.before)
         XCTAssertEqual(say("Copy that", app, board: app.drawings.boards[1]), .says("Copied."), "but it is pointed at")
-        XCTAssertEqual(say("Copy the text", app), .says("Copied."))
+        XCTAssertNil(say("Copy the text", app), "that can be on the screen, too")
         await app.shutdown()
     }
 

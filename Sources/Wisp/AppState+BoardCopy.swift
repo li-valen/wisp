@@ -5,31 +5,39 @@ import WispCore
 extension AppState {
     private static let copied = "Copied."
 
-    /// "Copy that board", "copy the reply". Nil when no board is meant.
+    /// "Copy that board", "copy the reply". Nil when no board is meant, and in doubt: what was on the clipboard before is gone afterwards.
     func boardCopyAnswer(to sentence: Sentence) -> OwnAnswer? {
-        guard let wish = CopyWords.wish(in: sentence.text), !sentence.isAboutScreen, let board = board(for: wish, pointingAt: sentence.board) else { return nil }
-        guard board.board.page != nil else { return copyPicture(of: board, answering: sentence.text) }
-        return .says(copyText(of: ContinuedTitle.parts(of: board, among: drawings.boards), isOnlyCode: wish == .code) ?? Self.copied)
+        guard let wish = CopyWords.wish(in: sentence.text), !sentence.isAboutScreen, let board = sentence.board ?? lastBoard(for: wish) else { return nil }
+        guard board.isText else { return wish == .board || wish == .that ? copyPicture(of: board, answering: sentence.text) : nil }
+        let sheets = ContinuedText.sheets(of: board, among: drawings.boards)
+        if case let .code(code) = wish { return copy(code, of: sheets) }
+        return .says(copyText(of: sheets) ?? Self.copied)
     }
 
-    /// The one that is pointed at comes first. "The board" is any board, and "the reply" only one with text. "That" can be on the screen just
-    /// as well, so without pointing it needs a text that the last answer wrote.
-    private func board(for wish: CopyWords.Wish, pointingAt pointed: OpenBoard?) -> OpenBoard? {
-        let all = drawings.boards.filter { $0.id != pointed?.id } + [pointed].compactMap { $0 }
-        switch wish {
-        case .board: return all.last
-        case .text: return all.last { $0.board.page != nil }
-        case .code: return all.last { $0.board.page?.code != nil }
-        case .that: return pointed?.board.page != nil ? pointed : drawings.newText
+    /// Without pointing, "the board" is any board. "That", "the reply" and "my email" can be on the screen just as well, so they need a text
+    /// that the last answer wrote.
+    private func lastBoard(for wish: CopyWords.Wish) -> OpenBoard? { wish == .board ? drawings.boards.last : drawings.newText }
+
+    /// Puts all of a text on the clipboard. Returns what went wrong or is missing.
+    func copyText(of sheets: [some TextSheet]) -> String? { copy(ContinuedText.page(of: sheets).plainText, from: sheets) }
+
+    /// Says how much it was, unless that was asked for: in a terminal two commands are not the same as one.
+    private func copy(_ code: CopyWords.Code, of sheets: [OpenBoard]) -> OwnAnswer? {
+        let page = ContinuedText.page(of: sheets), cards = page.cards
+        guard let last = cards.last else { return nil }
+        let (text, words) = switch code {
+        case .last: (last, Self.copied)
+        case .lastLine: (page.lastLineOfCode ?? last, Self.copied)
+        case .one: (last, cards.count == 1 ? Self.copied : "Copied the last one.")
+        case .all: (cards.joined(separator: "\n"), cards.count == 1 ? Self.copied : cards.count == 2 ? "Copied both." : "Copied all \(cards.count).")
         }
+        return .says(copy(text, from: sheets) ?? words)
     }
 
-    /// Puts what is written on these boards on the clipboard. Returns what went wrong or is missing.
-    func copyText(of boards: [OpenBoard], isOnlyCode: Bool = false) -> String? {
-        let texts = boards.compactMap(\.board.page).compactMap { isOnlyCode ? $0.code : $0.plainText }
-        guard clipboard.write(texts.joined(separator: isOnlyCode ? "\n" : "\n\n")) else { return LaTeXCopy.notWritten.words }
-        boards.forEach { shelf.hold($0.id) }
-        let lost = boards.reduce(0) { $0 + $1.lostLines }
+    private func copy(_ text: String, from sheets: [some TextSheet]) -> String? {
+        guard clipboard.write(text) else { return LaTeXCopy.notWritten.words }
+        sheets.forEach { shelf.hold($0.id) }
+        let lost = sheets.reduce(0) { $0 + $1.lostLines }
         return lost == 0 ? nil : "\(lost == 1 ? "One line" : "\(lost) lines") did not come through. The rest is copied."
     }
 
@@ -42,6 +50,6 @@ extension AppState {
 }
 
 extension Drawings {
-    /// The board that the last answer wrote on, while it is open.
-    var newText: OpenBoard? { boards.last { $0.id == answer.drawnID && $0.board.page != nil } }
+    /// The board of text that the last answer wrote on, while it is open.
+    var newText: OpenBoard? { boards.last { ($0.id == answer.drawnID || $0.id == answer.other) && $0.isText } }
 }

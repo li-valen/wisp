@@ -61,12 +61,6 @@ extension TextPage {
             .joined()
     }
 
-    /// Only the lines of code. Nil when there are none.
-    public var code: String? {
-        let code = lines.filter { $0.content.kind == .code }
-        return code.isEmpty ? nil : code.map(\.content.text).joined(separator: "\n")
-    }
-
     /// Only the code, as it stands on each of its cards.
     public var cards: [String] { runs.map { $0.joined(separator: "\n") } }
 

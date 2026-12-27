@@ -166,34 +166,3 @@ private extension TextPage {
         return (1 ... 2).reduce(self) { $0.putting(TextLine(.paragraph, "…"), at: last + $1) }
     }
 }
-
-/// "Reply", "Reply (2)", "Reply (3)": the boards of one text.
-enum ContinuedTitle {
-    static func next(after title: String) -> String {
-        let (name, number) = parts(of: title)
-        return "\(name) (\(number + 1))"
-    }
-
-    /// The boards that `board` is a part of, in their order. Only itself when the text has room on one.
-    static func parts(of board: OpenBoard, among boards: [OpenBoard]) -> [OpenBoard] {
-        let (name, _) = parts(of: board.board.title)
-        let texts = boards.filter { $0.board.page != nil }
-        let all = sequence(first: (title: name, board: texts.last { $0.board.title == name })) { before in
-            let title = next(after: before.title)
-            return texts.last { $0.board.title == title }.map { (title, $0) }
-        }.compactMap(\.board)
-        return all.contains { $0.id == board.id } ? all : [board]
-    }
-
-    /// "Type it here" means all of a text, so Claude gets the boards that belong to it as well. Empty when there are none.
-    static func note(besides board: OpenBoard, among boards: [OpenBoard]) -> String {
-        parts(of: board, among: boards).filter { $0.id != board.id }.map { part in
-            "\nThe same text is also on this board:\n" + BoardText.lines(of: part.board).joined(separator: "\n")
-        }.joined()
-    }
-
-    private static func parts(of title: String) -> (name: String, number: Int) {
-        guard let match = title.wholeMatch(of: #/(.*\S) \((\d{1,2})\)/#), let number = Int(match.output.2), number > 1 else { return (title, 1) }
-        return (String(match.output.1), number)
-    }
-}
