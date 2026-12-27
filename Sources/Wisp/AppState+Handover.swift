@@ -30,5 +30,6 @@ extension AppState {
         cancel()
         drawings.handover.forget()
         hands.log.forget()
+        diary.forgetNote()
     }
 }

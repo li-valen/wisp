@@ -21,6 +21,20 @@ final class DiaryQuestionTests: DiaryTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: questionsFolder.path), "not even an empty folder")
     }
 
+    /// It is on the way of every question: the keys go down, and what came before ends. After a task of 20 steps, putting it together took 0.16 ms.
+    func testWithTheSwitchOffNothingIsPutTogether() async throws {
+        let app = try await app()
+        for index in 0 ..< DiaryEntry.mostSteps {
+            app.hands.log.note(.began(.open("Some application number \(index)"), Aim()))
+            app.hands.log.note(.ended(hasWorked: true))
+        }
+        app.hands.log.end(.stopped(.app))
+        XCTAssertNotNil(app.hands.log.note)
+        let times = (0 ..< 300).map { _ in ContinuousClock().measure { app.writeDown(nil) } }
+        XCTAssertLessThan(times.min() ?? .seconds(1), .microseconds(20))
+        await app.shutdown()
+    }
+
     func testAQuestionIsKeptWithItsAnswer() async throws {
         let app = try await app(keeps: true)
         answer("It is up here. It has a disk on it. [POINT:100,100:Save]")
@@ -59,7 +73,7 @@ final class DiaryQuestionTests: DiaryTestCase {
         try await ask(app, "Send this to Anna")
         XCTAssertEqual(try last(app).ending, .declined)
         XCTAssertEqual(try last(app).steps.map(\.state), [.refused])
-        XCTAssertEqual(app.diary.book.note?.contains("they said no to a step"), true)
+        XCTAssertEqual(app.diary.book.note?.text.contains("they said no to a step"), true)
         try await ask(app, "Make a new message")
         XCTAssertEqual(try last(app).ending, .answered)
         XCTAssertNil(app.diary.book.note, "nothing is left to put right")
@@ -124,6 +138,7 @@ final class DiaryQuestionTests: DiaryTestCase {
         XCTAssertEqual(app.conversation.exchanges, [])
         XCTAssertEqual(app.diary.book.entries.map(\.question), ["How do I do exercise 7?"])
         XCTAssertEqual(app.diary.book.entries.map(\.answer), [nil])
+        XCTAssertEqual(app.diary.book.entries.map(\.outcome), ["No answer came"])
         await app.shutdown()
     }
 

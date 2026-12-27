@@ -50,7 +50,7 @@ final class DiaryEarlyTests: EarlyTestCase {
         try await eventually("it was read") { diary.isLoaded }
         let book = try XCTUnwrap(recalled)
         app.conversation = book.talk.compactMap(\.exchange).reduce(Conversation()) { $0.adding($1) }
-        app.hands.log.recall(book.note)
+        app.hands.log.recall(book.note?.text)
         try await hold(app) { XCTAssertEqual(StubAPI.questions.count, 1) }
         XCTAssertEqual(StubAPI.questions.count, 1, "the early one counts")
         XCTAssertEqual(try sent(0).earlier, ["user: Send this to Anna", "assistant: Okay, I left it."])

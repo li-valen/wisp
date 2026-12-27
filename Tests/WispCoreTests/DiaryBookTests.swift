@@ -89,10 +89,31 @@ final class DiaryBookTests: XCTestCase {
 
     func testANoteIsOnlyThatOfTheLastQuestion() {
         let stopped = book(1).adding(entry("Send it", after: 5), note: "Not finished.")
-        XCTAssertEqual(stopped.note, "Not finished.")
+        XCTAssertEqual(stopped.note?.text, "Not finished.")
         XCTAssertNil(stopped.adding(entry("Go on", after: 6), note: nil).note)
     }
 
+    /// It names what stood on the screen, so it must not outlive the question that it belongs to.
+    func testANoteGoesWithItsQuestion() throws {
+        let stopped = book(1).adding(entry("Send it", after: 5), note: "Not finished.")
+        let (first, task) = (stopped.entries[0], stopped.entries[1])
+        XCTAssertEqual(stopped.removing(first.id).note?.text, "Not finished.")
+        let without = stopped.removing(task.id)
+        XCTAssertNil(without.note)
+        XCTAssertFalse(String(decoding: try without.json(), as: UTF8.self).contains("Not finished"))
+        XCTAssertEqual(without.restoring(task, note: stopped.note), stopped)
+        XCTAssertNil(without.restoring(task).note)
+        // The next question came to nothing, and Claude has still to be told. That one can go by itself.
+        let again = stopped.adding(entry("Go on", nil, after: 6, ending: .interrupted), note: nil, keepsNote: true)
+        XCTAssertEqual(again.note?.question, task.id)
+        XCTAssertEqual(again.removing(again.entries[2].id).note, stopped.note)
+        XCTAssertNil(again.removing(task.id).note)
+        // Something newer has to be told by now.
+        let newer = without.adding(entry("Mail it", after: 7), note: "Broke off.")
+        XCTAssertEqual(newer.restoring(task, note: stopped.note).note?.text, "Broke off.")
+        XCTAssertNil(stopped.withoutNote().note)
+        XCTAssertEqual(stopped.withoutNote().entries, stopped.entries)
+    }
     // MARK: - The file
 
     func testABookComesBackFromItsFile() throws {

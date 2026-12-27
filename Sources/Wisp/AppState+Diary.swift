@@ -10,18 +10,19 @@ extension AppState {
     /// Goes on with the conversation from before Wisp was started again. False if there is none, or if something was asked since.
     private func recall(_ book: DiaryBook) -> Bool {
         let talk = book.talk.compactMap(\.exchange)
-        guard !hasMemory, let last = talk.last else { return false }
+        guard !hasMemory, !talk.isEmpty || book.note != nil else { return false }
         conversation = talk.reduce(Conversation()) { $0.adding($1) }
-        (lastReply, hasMemory) = (last.assistant, true)
-        hands.log.recall(book.note)
+        (lastReply, hasMemory) = (talk.last?.assistant ?? "", true)
+        hands.log.recall(book.note?.text)
         return true
     }
 
     /// The answer is over, or was cut off. Whoever says so first counts.
     /// - Parameter heard: What the person heard of it.
     func writeDown(_ heard: String?) {
-        let trace = hands.log.trace
-        diary.end(answer: heard, steps: trace.diarySteps, ending: DiaryEntry.Ending(trace.end), note: hands.log.note)
+        guard diary.isWaiting else { return }
+        let (log, trace) = (hands.log, hands.log.trace)
+        diary.end(answer: heard, steps: trace.diarySteps, ending: DiaryEntry.Ending(trace.end), note: trace.note, keepsNote: log.note != nil)
     }
 }
 

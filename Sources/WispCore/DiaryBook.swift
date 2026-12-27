@@ -6,24 +6,35 @@ public struct DiaryBook: Equatable, Sendable {
     /// For so long after its last question a conversation goes on when Wisp is started again.
     static let longestPause: TimeInterval = 24 * 60 * 60
 
+    /// What Claude still has to be told about a task, see `TaskTrace.note`. It names the steps, so it goes with the question that they were for.
+    public struct Note: Codable, Equatable, Sendable {
+        public let text: String
+        public let question: DiaryEntry.ID
+    }
+
     /// The newest last.
     public let entries: [DiaryEntry]
     /// What was asked before this belongs to no conversation any more.
     let talkBegan: Date
-    /// What Claude still has to be told about the last task, see `TaskTrace.note`.
-    public let note: String?
+    public let note: Note?
 
     public init() { self.init([], from: Date(timeIntervalSince1970: 0), note: nil) }
 
-    private init(_ entries: [DiaryEntry], from talkBegan: Date, note: String?) {
+    private init(_ entries: [DiaryEntry], from talkBegan: Date, note: Note?) {
         self.entries = entries.suffix(Self.mostQuestions)
         self.talkBegan = Date(timeIntervalSince1970: talkBegan.timeIntervalSince1970)
-        self.note = note
+        self.note = note.flatMap { note in entries.contains { $0.id == note.question } ? note : nil }
     }
 
     // MARK: - Keeping
 
-    public func adding(_ entry: DiaryEntry, note: String?) -> DiaryBook { DiaryBook(entries + [entry], from: talkBegan, note: note) }
+    /// - Parameters:
+    ///   - note: What Claude has to be told about its task.
+    ///   - keepsNote: Whether what was to be told before still is, because nothing came of this question.
+    public func adding(_ entry: DiaryEntry, note: String?, keepsNote: Bool = false) -> DiaryBook {
+        let new = note.map { Note(text: $0, question: entry.id) }
+        return DiaryBook(entries + [entry], from: talkBegan, note: new ?? (keepsNote ? self.note : nil))
+    }
 
     /// More of the answer to the last question, told later. The same as `Conversation.continuing`.
     public func continuing(_ question: String, with words: String) -> DiaryBook {
@@ -38,9 +49,15 @@ public struct DiaryBook: Equatable, Sendable {
         return DiaryBook(entries.dropLast() + [change(last)], from: talkBegan, note: note)
     }
 
+
     public func removing(_ id: DiaryEntry.ID) -> DiaryBook { DiaryBook(entries.filter { $0.id != id }, from: talkBegan, note: note) }
 
-    public func restoring(_ entry: DiaryEntry) -> DiaryBook { DiaryBook(Self.joined(entries, [entry]), from: talkBegan, note: note) }
+    /// - Parameter note: The one that went with it, unless there is a newer one.
+    public func restoring(_ entry: DiaryEntry, note: Note? = nil) -> DiaryBook {
+        DiaryBook(Self.joined(entries, [entry]), from: talkBegan, note: self.note ?? note)
+    }
+
+    public func withoutNote() -> DiaryBook { DiaryBook(entries, from: talkBegan, note: nil) }
 
     /// Both lists as one. What is only in `newer` came later, and so did its note.
     public func merged(with newer: DiaryBook) -> DiaryBook {
@@ -89,7 +106,7 @@ public extension DiaryBook {
     private struct File: Codable {
         let version: Int
         let talkBegan: Date
-        let note: String?
+        let note: Note?
         let questions: [DiaryEntry]
     }
 

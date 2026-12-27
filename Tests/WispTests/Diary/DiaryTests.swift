@@ -75,7 +75,7 @@ final class DiaryTests: DiaryTestCase {
         diary.end(answer: "I wrote: Dear Anna, see you", steps: [step], ending: .stopped, note: "1. click \"Dear Anna\": cut off")
         let text = try await text(of: diary)
         for typed in ["Dear Anna", "see you"] { XCTAssertFalse(text.contains(typed), text) }
-        XCTAssertEqual(diary.book.note, "1. click \"[9 characters]\": cut off")
+        XCTAssertEqual(diary.book.note?.text, "1. click \"[9 characters]\": cut off")
         asked(diary, "What did you write?", "It says see you.")
         XCTAssertEqual(diary.book.entries.last?.answer, "It says [7 characters].", "also in a later answer")
         diary.goOn("What did you write?", with: "And Dear Anna.")

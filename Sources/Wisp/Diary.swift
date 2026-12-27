@@ -39,6 +39,10 @@ final class Diary: ObservableObject {
     private var typed = TypedText()
     /// The last of it, which is only looked at when an answer is over.
     private var newlyTyped: [String] = []
+    /// Goes with the one of `deleted` that it is about.
+    private var deletedNote: DiaryBook.Note?
+    /// The note was forgotten before the file was read.
+    private var isNoteForgotten = false
     private var readingSince = Date.now
     /// Goes on with the conversation of the book. False if there is a newer one.
     private var recall: (DiaryBook) -> Bool = { _ in false }
@@ -58,7 +62,7 @@ final class Diary: ObservableObject {
 
     func turnOn() {
         guard !isOn else { return }
-        (isOn, problem, readingSince) = (true, nil, .now)
+        (isOn, problem, readingSince, isNoteForgotten) = (true, nil, .now, false)
         defaults.set(true, forKey: Self.switchKey)
         read()
     }
@@ -85,11 +89,12 @@ final class Diary: ObservableObject {
         switch result {
         case let .success(found):
             (isLoaded, file, unreadable) = (true, found.file, found.unreadable)
-            let (older, asked) = (found.book.resumed(at: .now), book)
+            let (resumed, asked) = (found.book.resumed(at: .now), book)
+            let older = isNoteForgotten ? resumed.withoutNote() : resumed
             // Whatever was asked or forgotten while the file was read began a conversation of its own.
             let isUntouched = asked == DiaryBook() && page == nil
             book = isUntouched && recall(older) ? older : older.startingAnew(at: readingSince).merged(with: asked)
-            if !isUntouched { write() }
+            if !isUntouched || isNoteForgotten { write() }
         case let .failure(error):
             problem = "Wisp could not read your questions. \(error.localizedDescription)"
         }
@@ -103,7 +108,7 @@ final class Diary: ObservableObject {
     /// A question goes out to Claude.
     func begin(_ question: String) {
         guard isOn else { return }
-        page = Page(question: question, date: .now)
+        (page, deletedNote) = (Page(question: question, date: .now), nil)
     }
 
     /// What was typed is remembered, to take it out of this answer and of those that come after it.
@@ -117,13 +122,15 @@ final class Diary: ObservableObject {
     }
 
     /// The answer is over. Does nothing if that was said already.
-    /// - Parameter note: What Claude has to be told about the task.
-    func end(answer: String?, steps: [DiaryEntry.Step], ending: DiaryEntry.Ending, note: String?) {
+    /// - Parameters:
+    ///   - note: What Claude has to be told about the task.
+    ///   - keepsNote: Whether it still has to be told what there was to tell before.
+    func end(answer: String?, steps: [DiaryEntry.Step], ending: DiaryEntry.Ending, note: String?, keepsNote: Bool = false) {
         guard let page else { return }
         self.page = nil
         let typed = readTyped()
         let entry = DiaryEntry(date: page.date, question: page.question, answer: answer, steps: steps, ending: ending, typed: typed)
-        change { $0.adding(entry, note: note.map(typed.hiddenInNames)) }
+        change { $0.adding(entry, note: note.map(typed.hiddenInNames), keepsNote: keepsNote) }
     }
 
     /// More of the answer to the last question was told.
@@ -139,10 +146,17 @@ final class Diary: ObservableObject {
         change { $0.forgettingTalk(at: .now) }
     }
 
+    /// Claude does not hear of the last task any more. Its question stays in the list.
+    func forgetNote() {
+        (deletedNote, isNoteForgotten) = (nil, isOn && !isLoaded)
+        change { $0.withoutNote() }
+    }
+
     /// Deletes one question. It can be put back until the window closes.
     func delete(_ id: DiaryEntry.ID) {
         guard let entry = book.entries.first(where: { $0.id == id }) else { return }
         deleted += [entry]
+        if let note = book.note, note.question == id { deletedNote = note }
         change { $0.removing(id) }
     }
 
@@ -150,23 +164,24 @@ final class Diary: ObservableObject {
     func undoDeleting() {
         guard let last = deleted.last else { return }
         deleted = deleted.dropLast()
-        change { $0.restoring(last) }
+        change { [deletedNote] in $0.restoring(last, note: deletedNote) }
     }
 
     /// Lets go of what was deleted. After this it is gone from memory, too.
     func endUndo() {
+        deletedNote = nil
         if !deleted.isEmpty { deleted = [] }
     }
 
     func removeAll() {
-        (book, unreadable, deleted) = (DiaryBook(), 0, [])
+        (book, unreadable, deleted, deletedNote) = (DiaryBook(), 0, [], nil)
         save("deleted") { try $0.deleteAll() }
     }
 
     /// Everything that is only in memory.
     private func letGo() {
         (page, typed, newlyTyped) = (nil, TypedText(), [])
-        deleted = []
+        (deleted, deletedNote) = ([], nil)
     }
 
     // MARK: - The file
