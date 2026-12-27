@@ -12,6 +12,7 @@ struct ClaudeClient: Sendable {
     private static let allowedHost = "api.anthropic.com"
     private static let idleTimeout: TimeInterval = 60
     private static let totalTimeout: TimeInterval = 300
+    private static let openingTimeout: TimeInterval = 10
     private static let maxErrorBodyBytes = 64 * 1024
     /// Connection problems that are often over a moment later. Being offline is not one, and a timeout took long enough.
     private static let passingFailures: Set<URLError.Code> = [
@@ -22,6 +23,18 @@ struct ClaudeClient: Sendable {
 
     init(session: URLSession = ClaudeClient.sharedSession) {
         self.session = session
+    }
+
+    /// Opens the connection for a question that is probably on its way, so that the question does not have to wait for it.
+    /// This sends neither the key nor any content. Whether it works does not matter: a question that finds no open
+    /// connection opens its own, and reports what is wrong.
+    func openConnection() {
+        guard let url = URL(string: "https://\(Self.allowedHost)/") else { return }
+        var request = URLRequest(url: url, timeoutInterval: Self.openingTimeout)
+        request.httpMethod = "HEAD"
+        let task = session.dataTask(with: request)
+        task.delegate = RedirectBlocker()
+        task.resume()
     }
 
     func stream(_ request: URLRequest) -> AsyncThrowingStream<String, Error> {

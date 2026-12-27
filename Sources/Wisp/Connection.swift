@@ -40,12 +40,12 @@ extension PlanClient: Connection {
 
 // MARK: - API key
 
-/// Sends each question as a request of its own, so there is nothing to start, forget or stop.
+/// Sends each question as a request of its own, so there is nothing to forget or stop.
 struct KeyConnection: Connection {
     let savedKey: SavedKey
     let client: ClaudeClient
 
-    func warm(model: ClaudeModel) {}
+    func warm(model: ClaudeModel) { client.openConnection() }
 
     func ask(_ question: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error> {
         let request = try ClaudeRequestBuilder.urlRequest(
