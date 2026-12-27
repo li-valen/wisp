@@ -8,6 +8,7 @@ let package = Package(
     targets: [
         .target(name: "WispDiagram"),
         .target(name: "DiagramFixtures", dependencies: ["WispDiagram"]),
+        .executableTarget(name: "DiagramShots", dependencies: ["WispDiagram", "DiagramFixtures"]),
         .testTarget(name: "WispDiagramTests", dependencies: ["WispDiagram", "DiagramFixtures"]),
     ]
 )
