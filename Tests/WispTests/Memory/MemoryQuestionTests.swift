@@ -92,7 +92,7 @@ final class MemoryQuestionTests: MemoryTestCase {
         let app = try app()
         for sentence in ["Remember that I use Arc", "What do you know about me?"] {
             let words = try await say(sentence, to: app)
-            XCTAssertEqual(words, "I can't read what I kept before, so I left it as it is.")
+            XCTAssertEqual(words, "I can't read what I kept before. I left the file alone.")
         }
         XCTAssertEqual(try Data(contentsOf: file), Data("no JSON".utf8))
         try await say("What is this?", to: app)

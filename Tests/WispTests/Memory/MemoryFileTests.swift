@@ -49,7 +49,7 @@ final class MemoryFileTests: MemoryTestCase {
             try Data(text.utf8).write(to: file)
             let memory = memory()
             XCTAssertFalse(memory.isReadable)
-            XCTAssertEqual(memory.problem, "I can't read what I kept before, so I left it as it is.")
+            XCTAssertEqual(memory.problem, "I can't read what I kept before. I left the file alone.")
             XCTAssertThrowsError(try keep("I use Arc", in: memory))
             XCTAssertThrowsError(try memory.forget([.fact("I use Arc")]))
             XCTAssertEqual(String(decoding: try Data(contentsOf: file), as: UTF8.self), text)
@@ -100,7 +100,7 @@ final class MemoryFileTests: MemoryTestCase {
         try memory.bringBack(.fact("I use Arc"))
         XCTAssertEqual(memory.kept.facts, ["I use Arc", "Call me Sam"], "In its old place")
         XCTAssertEqual(self.memory().kept.facts, ["I use Arc", "Call me Sam"])
-        memory.endUndo()
+        memory.closed()
         XCTAssertEqual(memory.listed.facts, ["I use Arc", "Call me Sam"])
     }
 

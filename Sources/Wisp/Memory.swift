@@ -19,6 +19,8 @@ final class Memory: ObservableObject {
     @Published private(set) var problem: String?
     /// False for a file that is damaged or from a later Wisp. It is left alone, and nothing is kept.
     @Published private(set) var isReadable = true
+    /// Whether the panel was opened for the list, and has to bring it into sight.
+    @Published private(set) var isAskedFor = false
     /// What every question brings along, see `AppState.system`.
     private(set) var instructions = ""
     /// What "forget that" means: what was kept last, as long as Claude has said nothing since.
@@ -44,7 +46,7 @@ final class Memory: ObservableObject {
 
         var errorDescription: String? {
             switch self {
-            case .unreadable: "I can't read what I kept before, so I left it as it is."
+            case .unreadable: "I can't read what I kept before. I left the file alone."
             case let .noWriting(reason): "I couldn't write that down. \(reason)"
             }
         }
@@ -76,7 +78,13 @@ final class Memory: ObservableObject {
     }
 
     /// The list was closed. What was crossed off is now gone from memory, too.
-    func endUndo() { if listed != kept { listed = kept } }
+    func closed() {
+        if listed != kept { listed = kept }
+        if isAskedFor { isAskedFor = false }
+    }
+
+    /// The person wants to see the list.
+    func askedFor() { isAskedFor = true }
 
     /// Puts the file that cannot be read beside a new one.
     func startOver() {
