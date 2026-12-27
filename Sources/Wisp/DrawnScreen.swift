@@ -1,0 +1,81 @@
+import Foundation
+import WispCanvas
+import WispCore
+
+/// The marks on one screen, in the pixels of the picture Claude got of it.
+struct DrawnScreen: Equatable, Identifiable {
+    /// The number Claude knows this screen by, from 1.
+    let id: Int
+    let displayFrame: CGRect
+    let picture: PixelSize
+    var marks: [DrawCommand] = []
+    /// Where there is something to read, so that labels stay off it. Nil until the picture was looked at.
+    var texture: ScreenTexture?
+
+    func adding(_ mark: DrawCommand) -> DrawnScreen { with(marks: marks + [mark], texture: texture) }
+    func with(texture: ScreenTexture?) -> DrawnScreen { with(marks: marks, texture: texture) }
+    func cleared() -> DrawnScreen { with(marks: [], texture: texture) }
+
+    private func with(marks: [DrawCommand], texture: ScreenTexture?) -> DrawnScreen {
+        DrawnScreen(id: id, displayFrame: displayFrame, picture: picture, marks: marks, texture: texture)
+    }
+
+    /// Where the marks are on the desktop, each with some room for its label.
+    var markedAreas: [CGRect] { marks.compactMap(area) }
+
+    /// Nil for a command that draws nothing on a screen.
+    func area(of mark: DrawCommand) -> CGRect? {
+        let labelRoom: CGFloat = 36
+        return pixels(of: mark).map { pixels in
+            let corners = [pixels.origin, CGPoint(x: pixels.maxX, y: pixels.maxY)].map { corner in
+                CoordinateMapper.globalPoint(x: corner.x, y: corner.y, image: picture, displayFrame: displayFrame)
+            }
+            return CGRect(
+                x: corners[0].x, y: corners[1].y, width: corners[1].x - corners[0].x, height: corners[0].y - corners[1].y
+            ).insetBy(dx: -labelRoom, dy: -labelRoom)
+        }
+    }
+
+    private func pixels(of mark: DrawCommand) -> CGRect? {
+        switch mark {
+        case let .circle(around, _, _), let .box(around, _, _): return around
+        case let .underline(at, width, _, _): return CGRect(x: at.x, y: at.y, width: width, height: 0)
+        case let .point(at, _, _), let .step(_, at, _, _): return CGRect(origin: at, size: .zero)
+        case let .arrow(from, to, _, _):
+            return CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y))
+        case .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear: return nil
+        }
+    }
+}
+
+/// A board in its window.
+struct OpenBoard: Equatable, Identifiable {
+    let id: UUID
+    let board: Board
+    let laidOut: LaidOutBoard
+    /// Its window, in AppKit global coordinates.
+    let frame: CGRect
+    /// A pinned board stays when the next question comes.
+    var isPinned = false
+    /// The user moved it, so it is not moved out of the way any more.
+    var isHandPlaced = false
+
+    func showing(_ board: Board, _ laidOut: LaidOutBoard, in frame: CGRect) -> OpenBoard {
+        OpenBoard(id: id, board: board, laidOut: laidOut, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced)
+    }
+
+    func at(_ frame: CGRect, byHand: Bool) -> OpenBoard {
+        OpenBoard(
+            id: id, board: board, laidOut: laidOut, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced || byHand
+        )
+    }
+
+    func pinned(_ isPinned: Bool) -> OpenBoard {
+        OpenBoard(id: id, board: board, laidOut: laidOut, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced)
+    }
+}
+
+extension Board {
+    /// Whether there is more than a title.
+    var hasContent: Bool { !(nodes.isEmpty && bars.isEmpty && dots.isEmpty && columns.isEmpty) }
+}

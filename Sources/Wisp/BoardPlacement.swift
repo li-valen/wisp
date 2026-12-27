@@ -1,0 +1,100 @@
+import AppKit
+import WispCanvas
+import WispCore
+
+/// A display as Wisp's windows see it, in AppKit global coordinates.
+struct Display: Equatable, Sendable {
+    let frame: CGRect
+    /// The part without the menu bar and the Dock.
+    let visibleFrame: CGRect
+
+    @MainActor
+    static func all() -> [Display] {
+        NSScreen.screens.map { Display(frame: $0.frame, visibleFrame: $0.visibleFrame) }
+    }
+}
+
+/// Finds a place for a board that leaves what is being talked about in view. Everything is in AppKit global coordinates.
+struct BoardPlacement {
+    /// What a board may cover, the display with the pointer first.
+    let rooms: [CGRect]
+    /// What it should not cover: marks, the pointer, other boards.
+    let keepClear: [CGRect]
+
+    private static let margin: CGFloat = 24
+
+    init(displays: [Display], keepClear: [CGRect]) {
+        rooms = displays.map(Self.room)
+        self.keepClear = keepClear
+    }
+
+    static func room(of display: Display) -> CGRect { display.visibleFrame.insetBy(dx: margin, dy: margin) }
+
+    /// Where a new board opens. It grows to the right and down, so there has to be a place for what it may become.
+    func opening(for size: CGSize, upTo reserve: CGSize) -> CGRect? {
+        let most = CGSize(width: max(size.width, reserve.width), height: max(size.height, reserve.height))
+        let spot = clearSpot(for: most) ?? clearSpot(for: size) ?? leastCovering(size)
+        return spot.map { CGRect(x: $0.minX, y: $0.maxY - size.height, width: size.width, height: size.height) }
+    }
+
+    /// The place of a board whose size changed. Its top left corner stays, unless the board would leave the screen or cover
+    /// what it should not. One that the user moved is only kept on the screen.
+    func resized(_ frame: CGRect, to size: CGSize, isHandPlaced: Bool) -> CGRect {
+        guard let room = room(around: frame) else { return frame }
+        let same = CGRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height)
+        let kept = same.moved(inside: room)
+        guard !isHandPlaced, covered(by: kept) > 0 else { return kept }
+        if let clear = clearSpot(for: size) { return clear }
+        guard let other = leastCovering(size), covered(by: other) < covered(by: kept) / 2 else { return kept }
+        return other
+    }
+
+    private func room(around frame: CGRect) -> CGRect? {
+        rooms.max { $0.intersection(frame).area < $1.intersection(frame).area }
+    }
+
+    // MARK: - Spots
+
+    private func clearSpot(for size: CGSize) -> CGRect? {
+        rooms.lazy.flatMap { Self.spots(for: size, in: $0) }.first { covered(by: $0) == 0 }
+    }
+
+    /// The place of last resort is on the display with the pointer, where the user looks.
+    private func leastCovering(_ size: CGSize) -> CGRect? {
+        rooms.first.flatMap { room in
+            (Self.spots(for: size, in: room) + [CGRect(center: room, size: size).moved(inside: room)])
+                .min { covered(by: $0) < covered(by: $1) }
+        }
+    }
+
+    /// Along the edges, best first: the sides, then the corners, then the top and the bottom.
+    private static func spots(for size: CGSize, in room: CGRect) -> [CGRect] {
+        guard size.width <= room.width, size.height <= room.height else { return [] }
+        let (left, middle, right) = (room.minX, room.midX - size.width / 2, room.maxX - size.width)
+        let (bottom, center, top) = (room.minY, room.midY - size.height / 2, room.maxY - size.height)
+        let origins = [
+            (right, center), (left, center), (right, top), (left, top), (right, bottom), (left, bottom), (middle, top),
+            (middle, bottom),
+        ]
+        return origins.map { CGRect(origin: CGPoint(x: $0.0.rounded(), y: $0.1.rounded()), size: size) }
+    }
+
+    private func covered(by frame: CGRect) -> CGFloat {
+        keepClear.reduce(0) { $0 + $1.intersection(frame).area }
+    }
+}
+
+extension CGRect {
+    var area: CGFloat { isNull || isInfinite ? 0 : width * height }
+
+    init(center room: CGRect, size: CGSize) {
+        self.init(x: room.midX - size.width / 2, y: room.midY - size.height / 2, width: size.width, height: size.height)
+    }
+
+    /// Moved as little as needed to be inside. What is too large keeps its top left corner inside.
+    func moved(inside room: CGRect) -> CGRect {
+        let x = max(room.minX, min(minX, room.maxX - width))
+        let y = height > room.height ? room.maxY - height : max(room.minY, min(minY, room.maxY - height))
+        return CGRect(x: x.rounded(), y: y.rounded(), width: width, height: height)
+    }
+}
