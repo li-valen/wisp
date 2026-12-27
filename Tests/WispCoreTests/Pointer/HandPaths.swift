@@ -51,14 +51,15 @@ enum HandPath {
         }
     }
 
-    /// An oval by hand. `sweep` is in degrees, and more than 360 runs on past the start. The hand comes back a little off.
+    /// An oval by hand. `sweep` is in degrees, and more than 360 runs on past the start. The hand comes back a little off, and
+    /// `lumps` is how far it strays from the oval on the way, both as a part of the width.
     static func oval(
-        _ box: CGRect, from angle: CGFloat = 100, sweep: CGFloat = 352, clockwise: Bool = false, off: CGFloat = 0.06
+        _ box: CGRect, from angle: CGFloat = 100, sweep: CGFloat = 352, clockwise: Bool = false, off: CGFloat = 0.06, lumps: CGFloat = 0.04
     ) -> [CGPoint] {
         (0 ... 90).map { step in
             let part = CGFloat(step) / 90
             let turn = (angle + (clockwise ? -1 : 1) * sweep * part) * .pi / 180
-            let reach = 1 + off * (part - 0.5)
+            let reach = 1 + off * (part - 0.5) + lumps * (cos(2 * turn + angle) + sin(3 * turn + 2 * angle))
             return CGPoint(x: box.midX + cos(turn) * box.width / 2 * reach, y: box.midY + sin(turn) * box.height / 2 * reach)
         }
     }

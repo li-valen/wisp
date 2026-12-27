@@ -8,20 +8,25 @@ struct LoopFinder: Sendable {
         static let height: CGFloat = 13
         /// How far apart the ends may be, as a part of the width.
         static let gap: CGFloat = 1 / 3
-        static let turning: CGFloat = 300 * .pi / 180
-        /// A box that is begun in a corner never turns that last corner. It has to close better instead.
-        static let lastCorner: CGFloat = 45 * .pi / 180
-        static let cornerGap: CGFloat = 0.2
-        /// The part of its own box that a loop fills. A triangle, the way between three things, never fills more than half.
-        static let fullness: CGFloat = 0.55
         /// The length of a loop, measured against the way around its box. More means that it runs to and fro.
         static let length: ClosedRange<CGFloat> = 0.6 ... 1.12
+        /// The part of its box that a loop fills. A circle fills 0.79. The way between three things never fills more than half.
+        static let fullness: CGFloat = 0.68
         /// The seconds that a loop may take: some to think, and some for each point of its length.
         static let thinking = 1.0, perPoint = 1.0 / 250, longest = 5.0
         /// A loop is complete once the pointer has gone on by this part of its width, or this many points.
         static let goingOn: CGFloat = 0.12, leastGoingOn: CGFloat = 10
-        /// How much of the way around its middle may lead backward.
-        static let backward: CGFloat = 0.06
+        /// What the pointer turns by in all, in degrees.
+        static let turning: ClosedRange<CGFloat> = 300 ... 430
+        /// How uneven the way around may be: the farthest reach from the middle against the nearest one, 1 for any oval. An open
+        /// end counts as uneven, too, so a loop is either a little careless or a little open.
+        static let unevenness: CGFloat = 1.42, openness: CGFloat = 0.6
+        /// No corner of a loop is sharper than that of a box, in degrees within this part of its length. Flat ones turn at once.
+        static let corner: CGFloat = 100, cornerLength: CGFloat = 0.08, flatness: CGFloat = 2.5
+        /// A box that is begun in a corner never turns that last one, and a flat loop begun at its end turns only at the other.
+        static let boxFullness: CGFloat = 0.85, boxTurning: CGFloat = 255, flatTurning: CGFloat = 200
+        /// The corners of a box reach farther out.
+        static let boxUnevenness: CGFloat = 1.55
     }
 
     private struct Step {
@@ -90,19 +95,16 @@ struct LoopFinder: Sendable {
     }
 
     private static func isLoop(_ line: [CGPoint], box: CGRect, gap: CGFloat) -> Bool {
-        let length = line.length
+        let isBox = abs(line.area) >= Limits.boxFullness * box.width * box.height
+        let isFlat = max(box.width, box.height) > min(box.width, box.height) * Limits.flatness
+        guard line.unevenness + gap * Limits.openness <= (isBox ? Limits.boxUnevenness : Limits.unevenness) else { return false }
         // Coarse enough that a tremble does not count as a turn, and fine enough for the ends of a flat loop.
+        let length = line.length
         let spacing = max(PointerPath.smallestStep, min(min(box.width, box.height) / 2, length / 24))
-        let coarse = line.resampled(spacing: spacing)
-        let needed = gap <= Limits.cornerGap ? Limits.turning - Limits.lastCorner : Limits.turning
-        guard abs(coarse.turning) >= needed else { return false }
-        return backwardPart(of: coarse, around: CGPoint(x: box.midX, y: box.midY)) <= Limits.backward
-    }
-
-    /// The part of the way around a middle that leads back.
-    private static func backwardPart(of line: [CGPoint], around middle: CGPoint) -> CGFloat {
-        let turns = zip(line, line.dropFirst()).map { CGVector(middle, $0).turn(to: CGVector(middle, $1)) }
-        let (sum, total) = (abs(turns.reduce(0, +)), turns.reduce(0) { $0 + abs($1) })
-        return total > 0 ? (total - sum) / 2 / total : 1
+        let turns = line.resampled(spacing: spacing).turns.map { $0 * 180 / .pi }
+        let needed = isFlat ? Limits.flatTurning : isBox ? Limits.boxTurning : Limits.turning.lowerBound
+        guard (needed ... Limits.turning.upperBound).contains(abs(turns.reduce(0, +))) else { return false }
+        let reach = max(Int((length * Limits.cornerLength / spacing).rounded()), 1)
+        return isFlat || turns.indices.dropLast(reach - 1).allSatisfy { abs(turns[$0 ..< $0 + reach].reduce(0, +)) <= Limits.corner }
     }
 }

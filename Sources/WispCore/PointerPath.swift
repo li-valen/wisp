@@ -45,12 +45,10 @@ extension [CGPoint] {
 
     var length: CGFloat { zip(self, dropFirst()).reduce(0) { $0 + $1.0.gap(to: $1.1) } }
 
-    /// How far the line turns in all, in radians. Turns to the left and to the right cancel each other out.
-    var turning: CGFloat {
-        guard count > 2 else { return 0 }
-        return indices.dropFirst().dropLast().reduce(0) { sum, index in
-            sum + CGVector(self[index - 1], self[index]).turn(to: CGVector(self[index], self[index + 1]))
-        }
+    /// What the line turns by at each of its corners, in radians. Turns to the left and to the right have opposite signs.
+    var turns: [CGFloat] {
+        guard count > 2 else { return [] }
+        return indices.dropFirst().dropLast().map { CGVector(self[$0 - 1], self[$0]).turn(to: CGVector(self[$0], self[$0 + 1])) }
     }
 
     /// The area inside the closed line, positive when it runs from the x axis toward the y axis.
@@ -59,19 +57,13 @@ extension [CGPoint] {
         return zip([last] + self, self).reduce(0) { $0 + $1.0.x * $1.1.y - $1.1.x * $1.0.y } / 2
     }
 
-    /// The corners of a rubber band around all points.
-    var hull: [CGPoint] {
-        let sorted = sorted { ($0.x, $0.y) < ($1.x, $1.y) }
-        guard sorted.count > 2 else { return sorted }
-        func half(_ points: some Sequence<CGPoint>) -> ArraySlice<CGPoint> {
-            points.reduce(into: [CGPoint]()) { chain, point in
-                while chain.count > 1, CGVector(chain[chain.count - 2], chain[chain.count - 1]).cross(CGVector(chain[chain.count - 1], point)) <= 0 {
-                    chain.removeLast()
-                }
-                chain.append(point)
-            }.dropLast()
-        }
-        return Array(half(sorted) + half(sorted.reversed()))
+    /// The farthest reach of the closed line from its middle, against the nearest one. It is measured in the oval with the same
+    /// spread, so that any oval has 1, flat and tilted ones too.
+    var unevenness: CGFloat {
+        guard let spread = AreaSpread(corners: self) else { return .infinity }
+        let reaches = map(spread.reach)
+        guard let nearest = reaches.min(), let farthest = reaches.max(), nearest > 0 else { return .infinity }
+        return farthest / nearest
     }
 
     /// Points at equal distances along the line, with both its ends.
@@ -100,6 +92,40 @@ extension [CGPoint] {
             guard (a.y > point.y) != (b.y > point.y) else { return isInside }
             return point.x < a.x + (point.y - a.y) / (b.y - a.y) * (b.x - a.x) ? !isInside : isInside
         }
+    }
+}
+
+/// Where the area inside a closed line has its middle, and how far it spreads along both axes.
+private struct AreaSpread {
+    private let middle: CGPoint
+    private let across: CGFloat, up: CGFloat, both: CGFloat
+
+    /// Nil when the line has no area.
+    init?(corners: [CGPoint]) {
+        guard let origin = corners.first else { return nil }
+        // Counted from a corner, because the squares of places far out on a desktop leave no digits for a small loop.
+        let sides = zip(corners, corners.dropFirst() + corners.prefix(1)).map { (CGVector(origin, $0), CGVector(origin, $1)) }
+        var (area, sumX, sumY, sumXX, sumYY, sumXY) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+        for (a, b) in sides {
+            let part = a.cross(b)
+            area += part / 2
+            sumX += (a.dx + b.dx) * part / 6
+            sumY += (a.dy + b.dy) * part / 6
+            sumXX += (a.dx * a.dx + a.dx * b.dx + b.dx * b.dx) * part / 12
+            sumYY += (a.dy * a.dy + a.dy * b.dy + b.dy * b.dy) * part / 12
+            sumXY += (a.dx * b.dy + 2 * a.dx * a.dy + 2 * b.dx * b.dy + b.dx * a.dy) * part / 24
+        }
+        guard abs(area) > 1 else { return nil }
+        let (x, y) = (sumX / area, sumY / area)
+        middle = CGPoint(x: origin.x + x, y: origin.y + y)
+        (across, up, both) = (sumXX / area - x * x, sumYY / area - y * y, sumXY / area - x * y)
+        guard across * up - both * both > 0.01 else { return nil }
+    }
+
+    func reach(of point: CGPoint) -> CGFloat {
+        let way = CGVector(middle, point)
+        let square = up * way.dx * way.dx - 2 * both * way.dx * way.dy + across * way.dy * way.dy
+        return (square / (across * up - both * both)).squareRoot()
     }
 }
 
