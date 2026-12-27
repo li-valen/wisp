@@ -11,6 +11,8 @@ public struct MacPages: PageBrowser {
     private static let search: Duration = .milliseconds(100)
     /// For a page that says that it is still loading.
     private static let load: Duration = .seconds(1)
+    /// Some pages change their title to and fro, "Messenger" and "Anna messaged you". So another title only counts if it stays.
+    private static let blink: Duration = .milliseconds(1_200)
 
     private let line: BrowserLine
 
@@ -46,11 +48,16 @@ public struct MacPages: PageBrowser {
     private static func find(
         in app: NSRunningApplication, of owner: PageOwner, until limit: ContinuousClock.Instant
     ) async throws -> PageFinder<AXHandle>.Found? {
-        let isBrowser = BrowserKind(bundleID: app.bundleIdentifier ?? "") != nil, start = ContinuousClock.now
-        var found: PageFinder<AXHandle>.Found?
+        let isBrowser = BrowserKind(bundleID: app.bundleIdentifier ?? "") != nil, begun = ContinuousClock.now
+        var found: PageFinder<AXHandle>.Found?, start = begun
         while true {
             let view = try MacDesktop.view(of: app.processIdentifier)
-            guard owner.isStill(inWindow: view.title) else { throw OtherPageInFront() }
+            guard owner.isStill(inWindow: view.title) else {
+                guard ContinuousClock.now < min(begun + blink, limit) else { throw OtherPageInFront() }
+                try await Task.sleep(for: .milliseconds(100))
+                start = .now
+                continue
+            }
             // One that stays empty is a page all the same, and Claude hears that it shows no text.
             let finder = PageFinder<AXHandle>(outline: { try $0.pageOutline() }, address: address)
             found = try view.window.flatMap { try finder.find(in: $0, until: start + build) } ?? found
