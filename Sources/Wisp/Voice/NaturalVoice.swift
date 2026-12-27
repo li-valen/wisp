@@ -223,8 +223,9 @@ final class NaturalVoice: ObservableObject {
     ) async -> Result<[Float], Error> {
         do {
             let raw = try await voice.samples(for: text, name: name, speed: speed)
-            let pause = SpeechTrim.pause(after: text) / speed
-            return .success(SpeechTrim.trimmed(raw, sampleRate: type(of: voice).sampleRate, pause: pause))
+            let rate = type(of: voice).sampleRate
+            let sentence = SpeechTrim.trimmed(raw, sampleRate: rate, pause: SpeechTrim.pause(after: text) / speed)
+            return .success(SpeechLevel.raised(sentence, sampleRate: rate))
         } catch {
             return .failure(error)
         }
