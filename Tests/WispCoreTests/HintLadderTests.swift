@@ -60,15 +60,16 @@ final class HintLadderTests: XCTestCase {
         }
     }
 
-    func testTheRungsComeOneByOneAndThenAllAtOnce() throws {
+    func testTheRungsComeOneByOne() throws {
         let whole = ladder(["two", "three", "four"]).arrived()
         XCTAssertEqual([whole.heard, whole.left], [1, 3])
         let (second, text) = try XCTUnwrap(whole.next())
         XCTAssertEqual(text, "two")
         XCTAssertEqual([second.heard, second.left], [2, 2])
         XCTAssertEqual([whole.heard, whole.left], [1, 3], "Taking one leaves the old value as it was")
-        let (last, rest) = second.rest()
-        XCTAssertEqual(rest, ["three", "four"])
+        let (third, next) = try XCTUnwrap(second.next())
+        let (last, end) = try XCTUnwrap(third.next())
+        XCTAssertEqual([next, end], ["three", "four"])
         XCTAssertEqual([last.heard, last.left], [4, 0])
         XCTAssertNil(last.next())
         XCTAssertFalse(last.hasUnheard)
@@ -85,6 +86,20 @@ final class HintLadderTests: XCTestCase {
         XCTAssertTrue(second.isCut)
     }
 
+    /// Asked for more before all of it is here.
+    func testARungCanBeTakenWhileTheOthersArrive() throws {
+        let arriving = ladder(["two", "thr"])
+        XCTAssertTrue(arriving.isArriving && arriving.hasUnheard)
+        let (second, text) = try XCTUnwrap(arriving.next())
+        XCTAssertEqual(text, "two")
+        XCTAssertNil(second.next())
+        XCTAssertTrue(second.isArriving && second.hasUnheard)
+        let whole = second.adding("ee").endingRung().adding("four").arrived()
+        XCTAssertEqual([whole.heard, whole.left], [2, 2])
+        XCTAssertEqual(whole.next()?.1, "three")
+        XCTAssertEqual(whole.cut(), whole, "What is complete cannot be cut off any more")
+    }
+
     func testEmptyRungsDoNotCount() {
         let ladder = HintLadder().endingRung().adding(" \n").endingRung().adding("two\n").endingRung().adding("\n").arrived()
         XCTAssertEqual(ladder.left, 1)
@@ -93,7 +108,8 @@ final class HintLadderTests: XCTestCase {
 
     func testAFifthPartBelongsToTheFourth() {
         let whole = ladder(["two\n", "three\n", "four\n", "five\n", "six\n"]).arrived()
-        XCTAssertEqual(whole.rest().1, ["two\n", "three\n", "four\nfive\nsix\n"])
+        let rungs = sequence(first: whole.next()) { $0?.0.next() }.prefix(while: { $0 != nil }).compactMap { $0?.1 }
+        XCTAssertEqual(rungs, ["two\n", "three\n", "four\nfive\nsix\n"])
     }
 
     /// A ladder can end up in a message by accident, and what is held back must not.
