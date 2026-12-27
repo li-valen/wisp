@@ -18,6 +18,8 @@ final class HandsTask {
         runner = StepRunner(parts: parts, settings: settings, stop: stop, clock: clock)
     }
 
+    var isActing: Bool { runner.isActing }
+
     /// `list` is one that was read ahead of time.
     func begin(
         _ request: String, pictures: [HandsPicture], list: Task<ElementList, Error>?, after earlier: HandsTask?

@@ -13,6 +13,13 @@ final class EventPosterTests: XCTestCase {
         return made
     }
 
+    /// Making the real parts is harmless: the first step of a task is what reads, listens and posts.
+    func testTheRealPartsCanBeMade() throws {
+        let tools = try HandsTools.mac()
+        XCTAssertTrue(tools.listing is ElementReader<MacDesktop>)
+        XCTAssertTrue(tools.hands is MacHands<MacDesktop>)
+    }
+
     func testEveryEventHasTheTagAndNoModifiersOfTheUser() throws {
         let place = CGPoint(x: 5, y: 6)
         let events = try made(

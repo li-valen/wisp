@@ -63,7 +63,8 @@ final class WholeTaskSafetyTests: XCTestCase {
     func testWithTheSettingOffNothingIsAsked() async throws {
         let mail = Mail()
         // The stage fails the test if it is asked anything.
-        let kit = WholeTaskKit(mail.mac, settings: HandsSettings(askBeforeRisky: false), model: mail.model)
+        let kit = WholeTaskKit(mail.mac, model: mail.model)
+        kit.loop.settings = HandsSettings(askBeforeRisky: false)
         let outcome = try await kit.run("Tell them I am there at 8")
         XCTAssertEqual(outcome, .done("It is sent."))
         XCTAssertEqual(mail.sent.all, ["See you at 8."])
@@ -77,8 +78,10 @@ final class WholeTaskSafetyTests: XCTestCase {
         let kit = WholeTaskKit(mail.mac, model: ScriptedModel { _, message, write in
             write("Typing.\n@do type \(message.id(of: "area")) \"\(text)\"\n@do key cmd+s\n@do done \"Typed.\"\n")
         })
+        XCTAssertFalse(kit.loop.isActing)
         let running = Task { try await kit.run("Write a novel") }
         await kit.waitUntil("some text") { mail.mac.value(mail.body).count >= 100 }
+        XCTAssertTrue(kit.loop.isActing)
         kit.watcher.onStop?(.escape)
         let posted = mail.mac.posted
         let outcome = try await running.value
@@ -87,6 +90,7 @@ final class WholeTaskSafetyTests: XCTestCase {
         XCTAssertLessThan(mail.mac.value(mail.body).count, text.count)
         XCTAssertTrue(text.hasPrefix(mail.mac.value(mail.body)))
         XCTAssertEqual(kit.stage.heard, "Typing.\n")
+        XCTAssertFalse(kit.loop.isActing)
     }
 
     func testADragThatIsStoppedGoesBack() async throws {

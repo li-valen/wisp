@@ -141,9 +141,9 @@ final class HandsLoopTests: XCTestCase {
         let old = Task { try await loop.run() }
         await waitUntil("the step") { kit.performed.count == 1 }
         loop.lookAhead()
-        let new = try await loop.run("New", pictures: LoopKit.onePicture)
         let first = try await old.value
         XCTAssertEqual(first, .stopped(.app))
+        let new = try await loop.run("New", pictures: LoopKit.onePicture)
         XCTAssertEqual(new, .answered)
         XCTAssertEqual(Array(kit.log.all.suffix(3)), ["end settling", "begin listing", "read"])
     }

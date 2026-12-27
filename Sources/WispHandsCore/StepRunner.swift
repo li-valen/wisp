@@ -13,7 +13,7 @@ final class StepRunner {
     private let clock: TaskClock
     /// What this task typed since the last Return, for `RiskJudge`. Never logged.
     private var typed = ""
-    private var isActing = false
+    private(set) var isActing = false
     private var isWatching = false
 
     init(parts: HandsParts, settings: HandsSettings, stop: TaskStop, clock: TaskClock) {

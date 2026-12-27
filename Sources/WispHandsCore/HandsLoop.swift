@@ -3,7 +3,8 @@
 @MainActor
 public final class HandsLoop {
     private let parts: HandsParts
-    private let settings: HandsSettings
+    /// Counts from the next task on.
+    public var settings: HandsSettings
     private let limits: HandsLimits
     private var current: HandsTask?
     private var ahead: (start: ContinuousClock.Instant, list: Task<ElementList, Error>)?
@@ -20,6 +21,20 @@ public final class HandsLoop {
         self.settings = settings
         self.limits = limits
     }
+
+    /// Without the brain, the pictures and the stage, which are Wisp's own.
+    public convenience init(
+        brain: any HandsBrain, pictures: any PictureTaking, stage: any HandsStage, tools: HandsTools,
+        settings: HandsSettings, limits: HandsLimits = .standard
+    ) {
+        self.init(
+            brain: brain, pictures: pictures, listing: tools.listing, hands: tools.hands, settling: tools.settling,
+            watcher: tools.watcher, stage: stage, poster: tools.poster, settings: settings, limits: limits
+        )
+    }
+
+    /// Whether a task has begun to act on the Mac, and not only to talk.
+    public var isActing: Bool { current?.isActing ?? false }
 
     /// Reads the list of the front window ahead of time. Call it when the user finishes asking, together with taking the
     /// pictures: both then show the same moment, and Claude does not have to wait for the list once the words are there. Stops
@@ -66,6 +81,26 @@ public final class HandsLoop {
     /// Once this returns, nothing is held down and nothing more is posted. Without a task it does nothing.
     public func stop(_ reason: StopReason) {
         current?.stop.halt(reason)
+    }
+}
+
+/// What acts on the Mac and looks at it. `HandsTools.mac()` in WispHands makes the real ones, tests bring their own.
+public struct HandsTools {
+    public let listing: any ElementListing
+    public let hands: any HandsActing
+    public let settling: any ScreenSettling
+    public let watcher: any StopWatching
+    public let poster: any EventPosting
+
+    public init(
+        listing: any ElementListing, hands: any HandsActing, settling: any ScreenSettling, watcher: any StopWatching,
+        poster: any EventPosting
+    ) {
+        self.listing = listing
+        self.hands = hands
+        self.settling = settling
+        self.watcher = watcher
+        self.poster = poster
     }
 }
 
