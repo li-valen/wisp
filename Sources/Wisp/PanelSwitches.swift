@@ -19,7 +19,6 @@ struct SwitchesSection: View {
 
     private func row(_ name: Switch, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) { Text(name.title).frame(maxWidth: .infinity, alignment: .leading) }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
+            .toggleStyle(InkSwitchStyle())
     }
 }

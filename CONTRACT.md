@@ -7,8 +7,16 @@ Logic adapted from github.com/farzaa/clicky (MIT, LICENSE keeps that notice).
 
 ## Identity (original; do not borrow Clicky/HeyClicky branding)
 Name "Wisp". Companion shape: a rounded teardrop/ember with a small lighter core, drawn in code. Palette: coral
-#FF6B4A, warm cream #FFF4E8, deep plum #2A1A2E, sage #8FBF9F for "ready". Drawings are "Warm ink": one pen on cream or plum
-paper. No triangle, no blue, no copied art, music, video, onboarding copy or phrases from Clicky. Write all UI text and prompts fresh.
+#FF6B4A, warm cream #FFF4E8, deep plum #2A1A2E, sage #8FBF9F for "ready". Everything is "Warm ink": one pen with plum ink on
+cream paper, for boards, marks, companion, panel and icons. No triangle, no blue, no copied art, music, video, onboarding copy or phrases from Clicky. Write all UI text and prompts fresh.
+
+## The owner's rules (they win over any older note, patch or copy; `OwnerRulesTests` checks the first two)
+1. Light only: cream paper everywhere, also on a Mac in dark mode. Nothing asks for the system appearance.
+2. Nothing changes shape by accident. The companion only turns to point: it never stretches, swells or trails anything. Marks and
+   labels never move or change once drawn. New things appear in their own size. A board opens at one size, keeps it while it fills
+   and when it is done, and only grows if something has no room.
+3. Related boards stay open side by side. Claude clears them when the subject changes.
+4. Math, the sounds and the double press for the panel stay.
 
 ## Rules
 Swift 5.10 language mode, macOS 14.2+, no third-party packages but SwiftMath 1.8.1 for WispMath, no telemetry, no auto-updater, no login item unless the
@@ -101,6 +109,11 @@ Prompt.swift
 A copy of another project, together with Tests/WispCanvasTests and CANVAS.md, its contract. Never edit these files here: a newer
 copy replaces them. Everything that fits them to Wisp is in Sources/Wisp. To update, replace the three folders and CANVAS.md, but
 keep WispCanvas/Math, then run the tests: they notice a command that Wisp does not know or does not teach.
+These differ from the original because of the owner's rules, and a newer copy has to get the changes again:
+- InkElement: `swell` is always 1. MarkLabels: `placed` only looks at earlier marks.
+- BoardLayout+Sheet, CanvasTheme: `finished()` moves and scales nothing. Wisp uses it and never `settled()`, which enlarges and centers.
+- BoardView, Math/SheetView: always `CanvasTheme.light`. CanvasTheme has no `resolved(for:)`, and no view uses `dark`.
+PenStroke.swift is Wisp's own, and the only door to the pen for the app: struct Pen, struct PenStroke { init(along:pen:seed:), init(around:pen:seed:), widened(by:), moved(_:), path }
 
 ## WispMath, WispCanvas/Math (math on boards and in every label) and MathShots (its pictures, not in the app)
 A copy of a third project, together with Tests/WispMathTests, Tests/MathBoardTests and MATH.md, its contract. Never edit these files
@@ -142,7 +155,8 @@ PanelShortcut.swift, KeyCaps.swift, ShortcutField.swift   the row in the panel. 
 Dictation.swift, Ears.swift, MicrophoneFeed.swift, InputDevice.swift   final class Dictation: ObservableObject { init(ears: any Ears); @Published private(set) var level: Double; @Published private(set) var isReady: Bool; func start() throws; func finish() async throws -> String; func cancel() }  // AVAudioEngine + SFSpeechRecognizer; on-device when supported; never a recognizer for another language; isReady once sound arrives; finish() returns with the recognizer's final text, or earlier once SpeechEnd says that on-device text has settled, and always within 2.5 s. Then start() and cancel() no longer touch that question; only cancelling the task that waits for finish() does. MicrophoneFeed dates sound by the tap's time and the latency the device reports
 Speaker.swift         final class Speaker: NSObject, ObservableObject { @Published private(set) var isSpeaking: Bool; func prepare(); func expectAnswer(to question: String); func enqueue(_ sentence: String); func pause(); func resume(); func stop() }  // AVSpeechSynthesizer, best installed voice for the language of the answer. prepare() has the synthesizer say one word into memory, which takes about 0.3 s off the first answer; it runs at launch and after every stop()
 SpeedMarks.swift      enum Milestone { released, transcript, pictures, asked, firstText, firstSpeech }  // signposts, names only, never content
-Theme.swift           enum Theme { colors, fonts }; struct EmberShape: Shape
+Theme.swift           enum Theme { ink: CanvasTheme (always light), colors, fonts }; struct EmberShape: Shape; EmberDrawing, EmberArt  // the ember in ink, for the companion, the panel and the menu bar
+CompanionInk.swift    EmberView, ListeningRing, ThinkingOrbit, SpeakingPulse  // the ring gets larger and heavier with the voice, and stays round
 Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState); func show(); func hide(); func fly(to: CGPoint, label: String); func returnHome() }  // one click-through window per screen, handles display changes, honors Reduce Motion, idle CPU near zero (no 60 fps timer while the mouse is still)
 VoicePrompt.swift     enum VoicePrompt { static func system(isDrawing: Bool) -> String }  // WispPrompt.system plus when and how to draw, or only how to point. Draw first, then talk while it appears. CanvasPrompt.instructions is not sent, because it asks for few drawings
 AnswerSplitter.swift  struct AnswerSplitter { mutating func feed(_:) -> [ReplyPiece]; mutating func finish() -> [ReplyPiece]; static let commands }  // ReplySplitter, plus draw lines that start behind a sentence, a bullet or another draw line
@@ -168,7 +182,9 @@ AppState.swift, AppState+Setup.swift, AppState+Timing.swift, Press.swift   final
   // cancels an answer in progress. hasMemory: something was asked since then, even if no answer came. After shutdown() nothing can
   // be asked any more. Escape hatch for typed questions: ask(_:). A connection that is not set up -> friendly failure, no capture.
 StatusItem.swift      final class StatusItem { init(state: AppState) }  // menu bar icon + keyable panel; opens itself until typing works or the user closes it, once the first plan check is through; makes way when something behind it is pointed at or marked; a double press of the shortcut opens it, because the icon can be hidden behind the notch
-PanelView.swift, PanelSetup.swift, PanelConnection.swift, PanelSwitches.swift, PanelPieces.swift, Problem.swift   SwiftUI: phase, permissions rows with buttons, connection picker with its state, sign-in command with Copy and Check again, a line that plan questions count toward the plan's limits and that paid extra usage can still be charged, SecureField for the key with Save/Remove and a line that it is kept in the Keychain, model picker, typed question field, the switches Sounds and Draw while talking, last reply with Forget conversation (offered as long as hasMemory), Quit
+PanelInk.swift, InkGlyph.swift, PanelControls.swift, InkTextField.swift   the panel's paper, lines, marks, icons, segments, switches, model menu and text field. PaperSlip and MarkInk.tag in the engine draw the same label: change both together
+SetupStep.swift       enum SetupStep { next(permissions:isShortcutBroken:connection:) }  // only the next step has a coral button; enum StatusMark
+PanelView.swift, PanelReply.swift, PanelSetup.swift, PanelConnection.swift, PanelSwitches.swift, PanelPieces.swift, Problem.swift   SwiftUI: phase, permissions rows with buttons, connection picker with its state, sign-in command with Copy and Check again, a line that plan questions count toward the plan's limits and that paid extra usage can still be charged, SecureField for the key with Save/Remove and a line that it is kept in the Keychain, model picker, typed question field, the switches Sounds and Draw while talking, last reply with Forget conversation (offered as long as hasMemory), Quit
 WispApp.swift         @main, NSApplicationDelegate, LSUIElement. Quitting waits for shutdown(); call terminate only from an event, never from a task. `Wisp --self-test` checks the bundle, resources and request building without network, permission prompts or windows, prints OK, exits 0.
 Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings, CFBundleAllowMixedLocalizations so that Locale.current keeps the user's language), Resources/Wisp.entitlements (audio-input), scripts/make-icon.swift, scripts/build.sh
   // build.sh: release build, assemble build/Wisp.app, icon, codesign with the first "Apple Development" identity found or $WISP_SIGN_ID, hardened runtime, never prints the identity; --install copies to /Applications.

@@ -8,7 +8,7 @@ import WispCore
 /// two, and while the Mac is locked, when whoever is at the keyboard may not be the person whose conversation this is.
 @MainActor
 final class HotkeyGate: NSObject, ObservableObject {
-    /// `refused` is for an ordinary key that macOS keeps, or that another app has.
+    /// `refused` is for an ordinary key that macOS does not hand over.
     enum Status: Equatable { case ready, notAllowed, voiceOver, locked, refused }
 
     @Published private(set) var status: Status = .notAllowed

@@ -121,7 +121,7 @@ final class CarbonKey: KeyRegistration {
             let key = Unmanaged<CarbonKey>.fromOpaque(context).takeUnretainedValue()
             let isDown = GetEventKind(event) == UInt32(kEventHotKeyPressed)
             // Carbon events arrive on the main thread. The key can be given back in here, so let this event end first.
-            DispatchQueue.main.async { key.onChange(isDown) }
+            DispatchQueue.main.async { if key.key != nil { key.onChange(isDown) } }
             return noErr
         }, kinds.count, kinds, Unmanaged.passUnretained(self).toOpaque(), &handler)
         guard status == noErr else { throw Refused(status: status) }
