@@ -105,6 +105,11 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
 - **Let it do things:** say what you want done, such as "open Notes and write a list with milk and eggs" or "reply that I'm coming".
   Wisp says one sentence, does it, looks again when it has to, and says when it is done. Ask *how* to do something, and it shows
   and explains instead of doing it. There are no apps to allow.
+- **Do it for me:** when Wisp has just shown you where to click, say "do it for me", or only "do the next step" or "do step two". This works for
+  three minutes. After a question like "how do I export this", a small slip of paper also hangs beside what it showed: click it, and it is the same as
+  saying it. Wisp looks at the screen anew, starts from what is there then and does it at once. It still asks before risky steps. If nothing could be done,
+  it says so. The slip goes after 20 seconds, when you click anything else, go to another app or hold the keys, and the words still work. A check of a proof, hints, LaTeX
+  and answers with a board have no slip.
 - **The sharing sign:** from its first step until it is done, Wisp follows what happens on the screen. It then waits for a page that is still
   loading, and clicks a thing where it is now, also if it has moved. For that time, and never for a mere question, macOS shows that your screen is being
   shared. Nobody else sees it. Turn off "Watch the screen during tasks" in the panel if you don't want this: Wisp then does the same with single pictures. If you
@@ -197,7 +202,7 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
 | What you circle while you ask | To Anthropic with that question: where it is, and one sharp picture of each place with a little around it. On a board, the names of what you circled and the text of that board. With the Claude plan, Claude Code keeps the sharp pictures and the places and sends them again for as long as it does the pictures of your screens. Wisp itself follows the pointer only while you hold the keys, and forgets its way with the answer. |
 | The names of the buttons, links, rows and fields in the front window, its title, and the first 40 characters in each field | To Anthropic with each question and each new picture, as text, so that Wisp can use them. Up to 80 of them. Nothing for a check of a proof, LaTeX and hints, and never what is in a password field. Wisp itself forgets them with the next question. With the Claude plan, Claude Code keeps them as long as the pictures. |
 | What Wisp typed and clicked for you | Claude writes it, so Anthropic has it like every answer. Wisp keeps it only while it works on it, and remembers just what it said. |
-| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. With "Head start" on, also what you had said when you paused, even if you never finished the question. While boards are open, the text of one of them and the titles of the others go along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
+| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. With "Head start" on, also what you had said when you paused, even if you never finished the question. While boards are open, the text of one of them and the titles of the others go along. With "do it for me", the question before it, Wisp's answer, the names it wrote beside things and the name of the app go along once more, but no old places. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, which is the last 10 answers, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are, and pinned ones stay open. The panel says beforehand how many boards that is, and has an Undo until you close it. A board that you delete on the shelf is gone from the disk at once, and stays in memory for Undo until your next question. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Text you selected in the app in front | Only when you ask for a check and call it a proof, as in "check my proof", and with what you say to go on with that check, such as "next gap" or "I fixed it": to Anthropic with that question, up to 6,000 characters, including what is scrolled out of view, and with "Head start" on also before you let go. Not with "check my work" or "check this solution". Never from a password field, and Wisp never reads the clipboard. With the Claude plan, Claude Code keeps it in memory as long as the pictures. |
 | Hints that you have not asked for yet | In memory on this Mac only, until you ask for them, ask something else or click Forget conversation. They are not on the shelf, in the panel or in anything you copy. "Another hint" sends nothing, unless the connection was lost before all hints were here: the pictures taken when the keys went up are dropped. With the Claude plan, Claude Code remembers the whole answer that it wrote. |
@@ -233,7 +238,9 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
   its hints it looks at which apps are running, by their ids only.
 - While Wisp does something for you, and only then, it also notices Esc, clicks, scrolling and mouse movement, so that you can stop it. It
   looks at no other key. What it reads of an app through Accessibility is the front window when you ask, and what it is about to use.
-- Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
+- While "Do it for me" hangs on the screen, and while Wisp still talks about something that it may offer to do, it notices that you click in another
+  app, to take the slip away. It looks at nothing else of that click. It also compares the number of the window in front with the one from before.
+- Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it. What it had shown can no longer be handed over then.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
 - Wisp writes to your clipboard only when you ask for LaTeX or click a copy button. It never reads the clipboard.
 - With an API key, Anthropic keeps data under its API terms. Deep (Claude Opus 5.6) needs 30-day data retention to
@@ -250,7 +257,8 @@ build/Wisp.app/Contents/MacOS/Wisp --self-test
 
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
 without opening Wisp. `ShortcutShots` does the same for the shortcut's row, and `ShelfShots` and `BoardExportTests` for the shelf, the
-buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints, and `HandsShots` the question before a risky step.
+buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints, `HandsShots` the question before a risky step, and `HandoverShots` the slip
+"Do it for me".
 `scripts/proof-trials.sh` prints what Wisp would send to have each proof in [Trials/proofs](Trials/proofs/EXPECTED.md) checked, without
 sending it. The tests stay offline, too: a small script stands in for Claude Code, and the API
 answers from inside the test. The self-test checks the bundle and how requests are built. It opens no windows and asks for no

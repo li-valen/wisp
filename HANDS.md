@@ -299,6 +299,8 @@ calls to macOS itself are made up there.
 | Answering.swift | what stays the same for all replies of one answer |
 | Drawings+Hands.swift | marks go with the first step after them, boards stay, new pictures for the next reply |
 | RiskPanel.swift | the question before a risky step |
+| NotingHands.swift | whether a command was really carried out, for what was handed over with "do it for me" |
+| Handover.swift, AppState+Handover.swift | "do it for me": what was shown before goes in front of the request. CONTRACT.md says how |
 
 The order of a reply: `Tutor` takes out what is held back (`@hold`), then `HandsSplitter` the steps, then `AnswerSplitter` the draw lines. So
 nothing that is held back ever gets as far as the hands, and when it is told later, `Tutor.next` leaves its steps out for good.
@@ -306,6 +308,12 @@ nothing that is held back ever gets as far as the hands, and when it is told lat
 While Wisp acts (`AppState.isActing`), its own windows stand back. The panel and the shelf close, boards let clicks through, and Escape is not
 taken by a board, because a step may press it and the user stops Wisp with it. `Keyboard.keyPressesByHand` leaves out what Wisp types,
 or the keys that are held to stop it would look like another app's shortcut.
+
+**What was handed over.** "Do it for me" is a request like any other, with a note about what Wisp has just shown: new pictures, a new list, the same
+questions before risky steps. Two things are different. Claude can say "it is on your desktop" without a step that worked, so `HandsLink.hear` leaves out the sentence of
+`done` until `NotingHands` has seen a command carried out, and `AppState.lastWords` says "I didn't change anything." or "That didn't work." `willAct` proves nothing: it comes before the
+button is looked for. And after a click on the slip the hand is still on the mouse, so `AppState.reply(to:)` holds the reply before its first step until the hand rests (`RestingHand`).
+That cannot wait in `willAct`, because `StopWatcher` is on by then.
 
 ### Try this first in the real app
 
@@ -330,6 +338,9 @@ Tests cannot tell these. In this order, because each needs the one before:
 11. Time per step in a slow app (Slack, Word). `ListLimits.readTime` and `HandsTiming` are guesses until then.
 12. A click on something that lies under a board, and Esc as a step while a board is open. The board has to let both through.
 13. A task in VS Code or Slack. Their page is only asked for from the second look on (`WebTree`), so the first steps go by pixel.
+14. "How do I export this as a PDF?" in Preview, then a click on the slip "Do it for me", and once more with the words. Does the slip hang under the companion's label and
+   off the button? Does the first click elsewhere take it away, also one on a menu? **If the task stops at once "because you used the mouse"**, the hand needs longer than
+   `RestingHand.quiet`. Does Claude start from the new pictures, and do only one step for "do the next step"?
 
 
 ## 9. Speed
