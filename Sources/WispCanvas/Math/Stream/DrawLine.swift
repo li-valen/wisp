@@ -42,7 +42,7 @@ enum DrawLine {
     private static func mathCommand(_ name: String, _ fields: inout DrawFields) throws -> MathCommand? {
         switch name {
         case "@board":
-            return try fields.mathKind().map { .board(kind: $0, title: fields.label()) }
+            return fields.mathKind().map { .board(kind: $0, title: fields.label()) }
         case "@math":
             return .math(latex: try fields.latex(limit: MathLimits.lineLength), note: fields.label())
         case "@obj":

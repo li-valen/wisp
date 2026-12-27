@@ -50,15 +50,16 @@ public enum SheetLayout {
     /// `room` is what the screen can spare for a board that would be too small to read in the preferred size.
     public static func layout(_ board: LiveBoard, preferring size: CGSize, upTo room: CGSize) -> LaidOutSheet {
         let most = CGSize(width: max(size.width, room.width), height: max(size.height, room.height))
+        let math = board.math.titled(board.title)
         switch board.content {
         case .ink:
             // The engine draws the title of a math board that has nothing on it yet.
             let ink = board.math.kind == nil ? board.ink : Board(title: board.title)
             return .ink(BoardLayout.layout(ink, preferring: size, upTo: room))
         case .lines:
-            return .lines(roomiest(size, most, isReadable: { $0.em >= MathBoardLayout.readableSize }) { MathBoardLayout.layout(board.math, in: $0) })
+            return .lines(roomiest(size, most, isReadable: { $0.em >= MathBoardLayout.readableSize }) { MathBoardLayout.layout(math, in: $0) })
         case .diagram:
-            return .diagram(roomiest(size, most, isReadable: { $0.scale >= DiagramMetrics.readableScale }) { DiagramLayout.layout(board.math, in: $0) })
+            return .diagram(roomiest(size, most, isReadable: { $0.scale >= DiagramMetrics.readableScale }) { DiagramLayout.layout(math, in: $0) })
         }
     }
 

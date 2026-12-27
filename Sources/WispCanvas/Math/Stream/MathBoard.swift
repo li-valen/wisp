@@ -151,6 +151,11 @@ public extension MathBoard {
         MathBoard(kind: kind, title: title, lines: lines, objects: objects, maps: maps, faces: faces, focusedID: id)
     }
 
+    /// The same board under another title.
+    internal func titled(_ title: String) -> MathBoard {
+        MathBoard(kind: kind, title: title, lines: lines, objects: objects, maps: maps, faces: faces, focusedID: focusedID)
+    }
+
     private func with(lines: [Line]? = nil, objects: [Object]? = nil, maps: [Map]? = nil, faces: [Face]? = nil) -> MathBoard {
         MathBoard(
             kind: kind, title: title, lines: lines ?? self.lines, objects: objects ?? self.objects, maps: maps ?? self.maps,
