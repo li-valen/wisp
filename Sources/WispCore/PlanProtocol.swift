@@ -126,10 +126,10 @@ public struct PlanLineBuffer: Sendable {
     }
 
     public func appending(_ chunk: Data) throws -> (PlanLineBuffer, [Data]) {
-        let pieces = (partial + chunk).split(separator: Self.newline, omittingEmptySubsequences: false)
+        let cuts = chunk.split(separator: Self.newline, omittingEmptySubsequences: false)
+        let pieces = [partial + (cuts.first ?? Data())] + cuts.dropFirst().map { Data($0) }
         guard let rest = pieces.last, pieces.allSatisfy({ $0.count <= Self.maxLineBytes }) else { throw LineTooLong() }
-        let lines = pieces.dropLast().filter { !$0.isEmpty }.map { Data($0) }
-        return (PlanLineBuffer(partial: Data(rest)), lines)
+        return (PlanLineBuffer(partial: rest), pieces.dropLast().filter { !$0.isEmpty })
     }
 }
 
