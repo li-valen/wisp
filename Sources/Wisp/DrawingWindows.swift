@@ -89,7 +89,7 @@ final class DrawingWindows {
     }
 
     private func closeOne() {
-        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return }
+        guard !drawings.closesShelf(), let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return }
         drawings.close(id)
     }
 }

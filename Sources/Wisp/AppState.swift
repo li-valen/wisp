@@ -35,6 +35,7 @@ final class AppState: ObservableObject {
     let speaker: Speaker
     let connector: Connector
     let drawings: Drawings
+    let shelf: BoardShelf
 
     /// Called with a place on the desktop that is about to be pointed at or marked.
     var onPoint: ((CGPoint) -> Void)?
@@ -69,12 +70,13 @@ final class AppState: ObservableObject {
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
         let senses = senses ?? Senses()
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
-        (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
+        (camera, cues, drawings, shelf) = (senses.camera, senses.cues, senses.drawings, senses.shelf)
         self.connector = connector
         self.defaults = defaults
         connection = connector.state
         model = ClaudeModel(saved: defaults.string(forKey: Self.modelDefaultsKey))
         connector.$state.assign(to: &$connection)
+        connectShelf()
     }
 
     // MARK: - Lifecycle
@@ -108,6 +110,7 @@ final class AppState: ObservableObject {
         isShutDown = true
         gate.close()
         cancel()
+        await shelf.settle()
         await connector.shutdown()
     }
 
@@ -140,7 +143,7 @@ final class AppState: ObservableObject {
     /// Asks a typed question about what is on screen.
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !isShutDown else { return }
+        guard !question.isEmpty, !isShutDown, !shelfAnswers(question) else { return }
         stopEverything()
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
@@ -160,7 +163,7 @@ final class AppState: ObservableObject {
         conversation = Conversation()
         lastReply = ""
         hasMemory = false
-        drawings.forget()
+        forgetBoards()
         connector.resetConversation()
     }
 
@@ -219,6 +222,7 @@ final class AppState: ObservableObject {
             guard !question.isEmpty else {
                 return fail("Wisp did not hear any words. Keep both keys down while you talk.")
             }
+            if shelfAnswers(question) { return }
             try await respond(to: question, on: try await screens)
         }
     }
@@ -379,9 +383,7 @@ final class AppState: ObservableObject {
         overlay?.returnHome()
     }
 
-    func fail(_ message: String) {
-        fail(Problem(message))
-    }
+    func fail(_ message: String) { fail(Problem(message)) }
 
     func dismissFailure() {
         if case .failed = phase { phase = .idle }

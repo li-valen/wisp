@@ -82,9 +82,9 @@ enum BoardExport {
     // MARK: - Where they go
 
     /// One thing in two forms. Apps take the first that they know, and the picture is what all of them know.
-    static func copy(_ sheet: BoardSheet, to clipboard: NSPasteboard) throws {
+    static func copy(png: Data, pdf: Data, to clipboard: NSPasteboard) throws {
         let item = NSPasteboardItem()
-        guard item.setData(try png(sheet), forType: .png), item.setData(try pdf(sheet), forType: .pdf) else { throw Failure.noClipboard }
+        guard item.setData(png, forType: .png), item.setData(pdf, forType: .pdf) else { throw Failure.noClipboard }
         clipboard.clearContents()
         guard clipboard.writeObjects([item]) else { throw Failure.noClipboard }
     }

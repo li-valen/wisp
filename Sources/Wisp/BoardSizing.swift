@@ -4,6 +4,8 @@ import WispCanvas
 /// How large a board is drawn. The same rules hold on the screen, on the shelf and in a file, so it looks the same everywhere.
 /// Works on any thread.
 enum BoardSizing {
+    /// The room on a 14 inch MacBook, for when no display is known.
+    static let laptop = CGSize(width: 1464, height: 831)
     private static let largestBoard = CGSize(width: 900, height: 560)
     private static let narrowestBoard: CGFloat = 560
     /// The part of a screen's width that a board starts out with. The rest shows what the user was looking at.

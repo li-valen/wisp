@@ -29,6 +29,12 @@ final class Drawings: ObservableObject {
     /// Closes the shelf if it is open, because Escape is for whatever is in front.
     var closesShelf: () -> Bool = { false }
 
+    /// What a board can have of the display with the pointer.
+    var room: CGSize {
+        let (all, pointer) = (displays(), pointer())
+        let home = all.first { NSMouseInRect(pointer, $0.frame, false) } ?? all.first
+        return home.map { BoardPlacement.room(of: $0).size } ?? BoardSizing.laptop
+    }
     var hasPointed: Bool { answer.hasPointed }
     var hasDrawn: Bool { answer.hasDrawn }
 
