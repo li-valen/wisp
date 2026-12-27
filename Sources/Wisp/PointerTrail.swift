@@ -4,13 +4,8 @@ import WispCore
 
 /// What there is to see of the pointer's way, in AppKit global coordinates.
 struct TrailScene: Equatable {
-    struct Bead: Equatable {
-        let place: CGPoint
-        /// 1 where the pointer is now, 0 where the tail is gone.
-        let life: CGFloat
-    }
-
-    var tail: [Bead] = []
+    /// Where the pointer was a moment ago, up to where it is now.
+    var tail: [CGPoint] = []
     /// What counted, in the order it was made.
     var marks: [PointerMark] = []
     /// Whether the keys are still down, so that more can come at any moment.
@@ -118,7 +113,7 @@ final class PointerTrail {
         show(TrailScene(tail: tail, marks: now.marks, isHeld: true))
     }
 
-    private static func tail(to sample: PointerSample, in hold: inout Hold) -> [TrailScene.Bead] {
+    private static func tail(to sample: PointerSample, in hold: inout Hold) -> [CGPoint] {
         let known = hold.recent.filter { sample.time - $0.time < Limits.tail }
         hold.recent = PointerPath(thinning: known + [sample]).samples
         guard hold.recent.count > 1 else {
@@ -130,8 +125,7 @@ final class PointerTrail {
             hold.origin = nil
         }
         // The newest places are where the pointer really is, however small its last step was.
-        let shown = hold.recent.last == sample ? hold.recent : hold.recent + [sample]
-        return shown.map { TrailScene.Bead(place: $0.place, life: 1 - (sample.time - $0.time) / Limits.tail) }
+        return hold.recent.map(\.place) + (hold.recent.last == sample ? [] : [sample.place])
     }
 
     /// Nothing is drawn again while nothing changes.

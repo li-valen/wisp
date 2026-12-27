@@ -1,6 +1,5 @@
 import AppKit
 import Combine
-import WispCanvas
 import WispCore
 
 /// Shows a `PointerTrail`: one click-through window for each screen that has some of it.
@@ -88,7 +87,7 @@ private extension TrailScene {
 
     func touches(_ display: CGRect) -> Bool {
         let reach = display.insetBy(dx: -Self.penReach, dy: -Self.penReach)
-        return tail.contains { reach.contains($0.place) } || marks.contains { $0.frame.intersects(reach) }
+        return tail.contains(where: reach.contains) || marks.contains { $0.frame.intersects(reach) }
     }
 }
 
@@ -122,23 +121,14 @@ final class TrailStage: NSView {
         defer { CATransaction.commit() }
         if scene.marks != marks {
             marks = scene.marks
-            fill(ink, with: marks.flatMap { drawn($0).layers })
+            fill(ink, with: marks.flatMap { TraceInk.mark($0, at: local) })
         }
-        fill(tail, with: TracedInk.tail(scene.tail.map { (local($0.place), $0.life) }).layers)
-    }
-
-    /// The seed is where the mark is, so a mark looks the same when another one is added.
-    private func drawn(_ mark: PointerMark) -> TracedInk {
-        let (line, seed) = (mark.line.map(local), "trace \(Int(mark.frame.minX)) \(Int(mark.frame.minY))")
-        switch mark.shape {
-        case .loop: return .loop(line, seed: seed)
-        case .line: return .line(from: line[0], to: line[line.count - 1], seed: seed)
-        }
+        fill(tail, with: TraceInk.tail(along: scene.tail.map(local)))
     }
 
     private func local(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x - display.minX, y: display.maxY - point.y) }
 
-    private func fill(_ group: CALayer, with shapes: [TracedInk.Layer]) {
+    private func fill(_ group: CALayer, with shapes: [TraceInk.Shape]) {
         let known = group.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
         known.dropFirst(shapes.count).forEach { $0.removeFromSuperlayer() }
         for (index, shape) in shapes.enumerated() {

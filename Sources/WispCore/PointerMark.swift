@@ -29,6 +29,19 @@ public struct PointerMark: Equatable, Sendable {
         )
     }
 
+    /// The line without the tremble of the hand, for showing it. The two ends of a loop are led over to each other.
+    public var calmLine: [CGPoint] {
+        let spacing: CGFloat = 4, calm: CGFloat = 0.22
+        guard shape == .loop, let start = line.first else { return line }
+        let ring = Array((line + [start]).resampled(spacing: spacing).dropLast())
+        let reach = min(max(Int(min(frame.width, frame.height) * calm / spacing), 1), ring.count / 8)
+        return ring.indices.map { index in
+            let near = (-reach ... reach).map { ring[(index + $0 + ring.count) % ring.count] }
+            let sum = near.reduce(CGPoint.zero) { CGPoint(x: $0.x + $1.x, y: $0.y + $1.y) }
+            return CGPoint(x: sum.x / CGFloat(near.count), y: sum.y / CGFloat(near.count))
+        }
+    }
+
     /// Whether a point of the desktop was marked.
     public func covers(_ point: CGPoint) -> Bool { shape == .loop ? line.encloses(point) : frame.contains(point) }
 

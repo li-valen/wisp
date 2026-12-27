@@ -56,9 +56,7 @@ final class PointerTrailTests: XCTestCase {
         read(CGPoint(x: 323, y: 300))
         XCTAssertEqual(trail.scene.tail, [], "The hand on the keys pushed the mouse")
         read(CGPoint(x: 330, y: 300))
-        XCTAssertEqual(trail.scene.tail.last, .init(place: CGPoint(x: 330, y: 300), life: 1))
-        XCTAssertGreaterThan(trail.scene.tail.count, 2)
-        XCTAssertEqual(trail.scene.tail.map(\.life), trail.scene.tail.map(\.life).sorted())
+        XCTAssertEqual(trail.scene.tail, [300, 312, 323, 330].map { CGPoint(x: $0, y: 300) }, "All of the way so far")
         trail.drop()
     }
 

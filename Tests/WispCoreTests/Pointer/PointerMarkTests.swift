@@ -113,6 +113,16 @@ final class PointerMarkTests: XCTestCase {
         XCTAssertNotNil(finder.finish())
     }
 
+    func testTheCalmLineStaysAroundTheSamePlace() throws {
+        for way in Self.marking where way.loop != nil {
+            let mark = try XCTUnwrap(PointerMarkFinder.marks(in: way.samples).first)
+            let calm = mark.calmLine
+            for side in [\CGRect.minX, \.maxX, \.minY, \.maxY] { XCTAssertEqual(calm.bounds[keyPath: side], mark.frame[keyPath: side], accuracy: 9, way.name) }
+            let steps = zip(calm, calm.dropFirst() + calm.prefix(1)).map { $0.gap(to: $1) }
+            XCTAssertLessThan(steps.max() ?? 99, 9, "No gap is left: \(way.name)")
+        }
+    }
+
     // MARK: Several marks
 
     private func loops(_ count: Int) -> [PointerSample] {
