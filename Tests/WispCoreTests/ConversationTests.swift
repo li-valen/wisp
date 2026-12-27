@@ -47,4 +47,16 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(draft.text, "It is up there. Press it [POINT:1,2:Save]")
         XCTAssertEqual(spoken + draft.finish(), ["It is up there.", "Press it"])
     }
+
+    // MARK: - Several replies in one answer
+
+    func testTheNextReplyStartsAfreshAndNothingThatWasSpokenIsForgotten() {
+        let (first, spoken) = draft(["Sure, opening it. One mom", "ent"])
+        let (next, rest) = first.ending()
+        XCTAssertEqual(spoken + rest, ["Sure, opening it.", "One moment"])
+        XCTAssertEqual(next.text, "")
+        let (second, more) = next.appending("It is open now. And")
+        XCTAssertEqual(more, ["It is open now."])
+        XCTAssertEqual(second.interrupted?.assistant, "Sure, opening it. One moment It is open now.")
+    }
 }

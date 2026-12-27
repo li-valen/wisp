@@ -32,7 +32,7 @@ public struct Conversation: Equatable, Sendable {
 /// that is interrupted can still be followed up.
 public struct ReplyDraft: Sendable {
     public let question: String
-    /// Everything received so far, tag included.
+    /// Everything received so far of the reply that is arriving, tag included.
     public let text: String
     private let chunker: SpeechChunker
     private let sentences: [String]
@@ -57,6 +57,13 @@ public struct ReplyDraft: Sendable {
     /// The sentences left over once the whole answer is here.
     public func finish() -> [String] {
         chunker.finish()
+    }
+
+    /// The draft for the next reply of the same answer, and the sentences that this one still had. An answer has several when Claude does
+    /// something on the Mac and looks again in between.
+    public func ending() -> (ReplyDraft, [String]) {
+        let rest = finish()
+        return (ReplyDraft(question: question, text: "", chunker: SpeechChunker(), sentences: sentences + rest), rest)
     }
 
     /// What to remember if the answer stops here: only what was handed out to be spoken. Nil when that is nothing.
