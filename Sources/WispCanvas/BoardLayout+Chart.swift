@@ -30,7 +30,7 @@ extension BoardLayout {
         let negativeRoom = least < 0 ? valueRoom : 0
         // The longest bar changes in steps, so that most new rows leave the others as they are.
         let (up, down) = (CGFloat(ChartNumber.ceiling(Double(most))), CGFloat(ChartNumber.ceiling(Double(-least))))
-        let unit = max(width - nameRoom - negativeRoom - valueRoom, 20) / max(up + down, .leastNormalMagnitude)
+        let unit = up + down > 0 ? max(width - nameRoom - negativeRoom - valueRoom, 20) / (up + down) : 0
         let zero = nameRoom + negativeRoom + down * unit
         return bars.indices.map { index in
             let middle = (CGFloat(index) + 0.5) * rowHeight
@@ -71,7 +71,9 @@ private struct PlotLayout {
         plot = LaidOutBoard.Plot(
             frame: frame,
             xTicks: zip(xScale.ticks, xLabels).map { value, label in
-                .init(position: CGPoint(x: x(value), y: frame.maxY), label: label.label(at: CGPoint(x: x(value) - label.size.width / 2, y: frame.maxY + 8)))
+                .init(position: CGPoint(x: x(value), y: frame.maxY), label: label.label(at: CGPoint(
+                    x: x(value) - label.size.width / 2, y: frame.maxY + 8
+                )))
             },
             yTicks: zip(yScale.ticks, yLabels).map { value, label in
                 .init(position: CGPoint(x: frame.minX, y: y(value)), label: label.label(at: CGPoint(
@@ -90,7 +92,9 @@ private struct PlotLayout {
         return zip(names, centers).map { name, center in
             guard let name else { return nil }
             let (dx, dy) = (dotRadius + labelGap + name.size.width / 2, dotRadius + labelGap / 2 + name.size.height / 2)
-            let sides = [(dx, 0), (-dx, 0), (0, -dy), (0, dy)].map { name.label(centeredAt: CGPoint(x: center.x + $0.0, y: center.y + $0.1)) }
+            let sides = [(dx, 0), (-dx, 0), (0, -dy), (0, dy)].map { side in
+                name.label(centeredAt: CGPoint(x: center.x + side.0, y: center.y + side.1))
+            }
             let free = sides.first { side in
                 frame.contains(side.frame) && !marks.contains(where: side.frame.intersects) && !taken.contains(where: side.frame.intersects)
             }

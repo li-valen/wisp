@@ -59,7 +59,7 @@ struct ChartScale {
         // Zero is worth showing when it is near.
         let start = low > 0 && low < high * 0.4 ? 0 : low
         let end = high < 0 && high > low * 0.4 ? 0 : high
-        let isFlat = end - start <= max(abs(start), abs(end)) * 1e-9
+        let isFlat = end - start <= max(abs(start), abs(end), 1e-80) * 1e-9
         let margin = isFlat ? max(abs(end) * 0.1, 1) : 0
         let rough = (end - start + margin * 2) / 5
         let power = ChartNumber.magnitude(rough)

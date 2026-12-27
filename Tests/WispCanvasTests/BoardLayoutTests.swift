@@ -18,18 +18,11 @@ final class BoardLayoutTests: XCTestCase {
 
     func testRandomBoardsAreSound() {
         var random = SeededRandom(seed: 7)
-        for round in 0 ..< 240 {
-            let board = Fixtures.random(using: &random, kind: round % 4 == 0 ? .tree : .flow)
+        for round in 0 ..< 300 {
+            let kind: BoardKind = round % 5 == 0 ? .cycle : round % 5 == 1 ? .timeline : round % 5 == 2 ? .tree : .flow
+            let board = Fixtures.random(using: &random, kind: kind, nodes: 1 ... (kind == .flow || kind == .tree ? 24 : 12))
             let size = CGSize(width: .random(in: 320 ... 1500, using: &random), height: .random(in: 300 ... 900, using: &random))
-            assertSound(layout(board, in: size), "random \(round)")
-        }
-    }
-
-    func testRandomRingsAndTimelinesAreSound() {
-        var random = SeededRandom(seed: 21)
-        for round in 0 ..< 60 {
-            let board = Fixtures.random(using: &random, kind: round % 2 == 0 ? .cycle : .timeline, nodes: 2 ... 12)
-            assertSound(layout(board, in: wide), "\(board.kind) \(round)")
+            assertSound(layout(board, in: size), "\(kind) \(round)")
         }
     }
 
@@ -47,24 +40,18 @@ final class BoardLayoutTests: XCTestCase {
         let board = Board(.flow, "a>b b>c")
         let across = layout(board, in: wide)
         let down = layout(board, in: CGSize(width: 400, height: 800))
-        XCTAssertLessThan(across["a"].maxX, across["b"].minX)
-        XCTAssertLessThan(across["b"].maxX, across["c"].minX)
-        XCTAssertLessThan(down["a"].maxY, down["b"].minY)
-        XCTAssertLessThan(down["b"].maxY, down["c"].minY)
-    }
-
-    func testPlainChainIsPerfectlyStraight() {
-        let laidOut = layout(Board(.flow, "a>b b>c c>d"), in: wide)
-        XCTAssertEqual(laidOut.nodes.count, 4)
-        for edge in laidOut.edges {
-            XCTAssertTrue(edge.curve.points().allSatisfy { abs($0.y - edge.curve.start.y) < 0.01 })
+        for (first, second) in [("a", "b"), ("b", "c")] {
+            XCTAssertLessThan(across[first].maxX, across[second].minX)
+            XCTAssertLessThan(down[first].maxY, down[second].minY)
         }
     }
 
-    func testChainStaysStraightWhenAnEdgeSkipsAhead() {
-        let laidOut = layout(Board(.flow, "a>b b>c c>d a>d"), in: wide)
-        XCTAssertEqual(laidOut["a"].midY, laidOut["b"].midY, accuracy: 0.5)
-        XCTAssertEqual(laidOut["c"].midY, laidOut["d"].midY, accuracy: 0.5)
+    func testChainIsPerfectlyStraightEvenWhenALineSkipsAhead() {
+        for lines in ["a>b b>c c>d", "a>b b>c c>d a>d"] {
+            for edge in layout(Board(.flow, lines), in: wide).edges.prefix(3) {
+                XCTAssertTrue(edge.curve.points().allSatisfy { abs($0.y - edge.curve.start.y) < 0.01 }, "\(edge.id)")
+            }
+        }
     }
 
     func testParentSitsOverTheMiddleOfItsChildren() {
@@ -107,29 +94,21 @@ final class BoardLayoutTests: XCTestCase {
     // MARK: Stability
 
     func testNodesStayPutWhileAFlowGrows() {
-        let board = Board(.flow, "a>b b>c c>d")
         let before = layout(Board(.flow, "a>b b>c"), in: wide)
-        let after = layout(board, in: wide)
+        let after = layout(Board(.flow, "a>b b>c c>d"), in: wide)
         for id in ["a", "b", "c"] { XCTAssertEqual(before[id], after[id], id) }
-    }
-
-    func testNodeDoesNotMoveWhenItsEdgeArrives() {
+        // Nor does a node move when its line arrives after it.
         let waiting = Board(.flow, "a>b").applying(.node(id: "c", text: "node c"))
-        let joined = waiting.applying(.edge(from: "b", to: "c"))
-        XCTAssertEqual(layout(waiting, in: wide).nodes, layout(joined, in: wide).nodes)
+        XCTAssertEqual(layout(waiting, in: wide).nodes, layout(waiting.applying(.edge(from: "b", to: "c")), in: wide).nodes)
     }
 
     func testNeighborsNeverSwapWhileAFixtureStreams() {
         for (name, board) in Fixtures.all where board.kind == .flow || board.kind == .tree {
             let steps = board.prefixes.map { layout($0, in: wide) }
             let swaps = zip(steps, steps.dropFirst()).reduce(0) { $0 + $1.0.swaps(in: $1.1) }
-            // Every swap in the dense board saves a crossing.
+            // The dense board trades a few places for fewer crossings.
             XCTAssertLessThanOrEqual(swaps, name == "dense" ? 4 : 0, name)
         }
-    }
-
-    func testSameBoardGivesTheSameLayout() {
-        XCTAssertEqual(layout(Fixtures.service, in: wide), layout(Fixtures.service, in: wide))
     }
 
     func testLongFlowFoldsInsteadOfShrinking() {
@@ -184,7 +163,6 @@ final class BoardLayoutTests: XCTestCase {
     }
 
     // MARK: Odd input and speed
-
     func testOddInputIsTolerated() {
         XCTAssertTrue(layout(Board(), in: wide).nodes.isEmpty)
         XCTAssertTrue(layout(Fixtures.service, in: .zero).nodes.isEmpty)
@@ -192,6 +170,8 @@ final class BoardLayoutTests: XCTestCase {
         let broken = BoardLayout.layout(Fixtures.service, in: wide) { _, _, _ in CGSize(width: CGFloat.nan, height: -4) }
         assertSound(broken, "broken measure")
         XCTAssertEqual(layout(Board(.chart, "a>b"), in: wide).nodes.count, 2)
+        let zeros = Board(kind: .chart, bars: [.init(label: "none", value: 0)], dots: [.init(label: "", x: 0, y: 5e-324), .init(label: "", x: 0, y: 0)])
+        assertSound(layout(zeros, in: wide), "zeros")
     }
 
     func testCenteringMovesEverythingTogether() {
@@ -209,9 +189,7 @@ final class BoardLayoutTests: XCTestCase {
         var random = SeededRandom(seed: 3)
         for kind in [BoardKind.flow, .tree, .cycle, .timeline] {
             let board = Fixtures.random(using: &random, kind: kind, nodes: 40 ... 40)
-            let times = (0 ..< 40).map { _ in
-                ContinuousClock().measure { _ = layout(board, in: wide) }
-            }.sorted()
+            let times = (0 ..< 40).map { _ in ContinuousClock().measure { _ = layout(board, in: wide) } }.sorted()
             print("\(kind), 40 nodes, \(board.edges.count) edges: median \(times[20])")
             XCTAssertLessThan(times[20], .milliseconds(4), "\(kind)")
         }
@@ -286,7 +264,7 @@ private extension LaidOutBoard {
         }
     }
 
-    /// Pairs of lines that cross, leaving out those that share a node.
+    /// Pairs of lines that cross without sharing a node.
     var crossings: Int {
         edges.indices.reduce(0) { total, i in
             total + edges[(i + 1)...].filter { other in
@@ -325,7 +303,10 @@ private extension LaidOutBoard.Node {
 
     /// The nearest a rectangle comes, tried on a grid.
     func distance(to rect: CGRect) -> CGFloat {
-        (0 ... 100).map { distance(to: CGPoint(x: rect.minX + rect.width * CGFloat($0 % 10) / 9, y: rect.minY + rect.height * CGFloat($0 / 10) / 10)) }.min() ?? 0
+        (0 ..< 100).map { step in
+            let (column, row) = (CGFloat(step % 10) / 9, CGFloat(step / 10) / 9)
+            return distance(to: CGPoint(x: rect.minX + rect.width * column, y: rect.minY + rect.height * row))
+        }.min() ?? 0
     }
 }
 

@@ -12,7 +12,8 @@ enum FlowAxis {
     }
 
     func rect(main: CGFloat, cross: CGFloat, length: CGFloat, breadth: CGFloat) -> CGRect {
-        self == .right ? CGRect(x: main, y: cross, width: length, height: breadth) : CGRect(x: cross, y: main, width: breadth, height: length)
+        self == .right ? CGRect(x: main, y: cross, width: length, height: breadth)
+            : CGRect(x: cross, y: main, width: breadth, height: length)
     }
 }
 

@@ -122,7 +122,8 @@ struct FoldableFlow {
             guard let next = fitting.last ?? open.first else { break }
             let fold = folds[next]
             let done = Row(
-                layers: row.layers.lowerBound ... fold.start - 1, direction: row.direction, origin: row.origin, target: row.target, shift: row.shift
+                layers: row.layers.lowerBound ... fold.start - 1, direction: row.direction, origin: row.origin, target: row.target,
+                shift: row.shift
             )
             rows[rows.count - 1] = done
             rows.append(Row(
