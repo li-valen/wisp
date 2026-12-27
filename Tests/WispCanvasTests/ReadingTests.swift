@@ -55,6 +55,24 @@ final class ReadingTests: XCTestCase {
         XCTAssertEqual(small, 0)
     }
 
+    /// Twelve nodes are the most the prompt allows.
+    func testTwelveNodesOfAnyKindCanBeRead() {
+        var random = SeededRandom(seed: 99)
+        for kind in [BoardKind.flow, .tree, .cycle, .timeline] {
+            for round in 0 ..< 25 {
+                let made = (0 ..< 12).map { index -> Board.Node in
+                    let words = (0 ..< Int.random(in: 1 ... 4, using: &random)).map { _ in ["Load", "check", "the page", "deploy", "a token"].randomElement(using: &random)! }
+                    return .init(id: "n\(index)", text: words.joined(separator: " "), kind: NodeKind.allCases.randomElement(using: &random)!)
+                }
+                let edges = kind == .timeline ? [] : (1 ..< 12).map { index in
+                    Board.Edge(from: "n\(kind == .tree ? (index - 1) / 2 : max(0, index - .random(in: 1 ... 2, using: &random)))", to: "n\(index)", label: index % 5 == 0 ? "yes" : "")
+                }
+                let laidOut = BoardLayout.layout(Board(kind: kind, title: "Twelve", nodes: made, edges: edges), preferring: wide, upTo: laptop)
+                XCTAssertTrue(laidOut.isReadable, "\(kind) \(round) at \(laidOut.scale)")
+            }
+        }
+    }
+
     func testSmallestTypeIsThirteenPoints() {
         XCTAssertGreaterThanOrEqual(CanvasTheme.smallestType * BoardLayout.readableScale, 13)
         // Steps that can be told apart at a glance.

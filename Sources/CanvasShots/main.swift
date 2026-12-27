@@ -1,4 +1,4 @@
-// Renders every fixture to PNG at 2x, without a window: swift run -c release CanvasShots <outdir>
+// Renders every fixture to PNG at 2x, without a window: swift run -c release CanvasShots <outdir> [<contact.png>]
 // Times layout and first draw:                          swift run -c release CanvasShots --time
 import SwiftUI
 import WispCanvas
@@ -22,6 +22,12 @@ struct Shots {
     static func write(_ image: CGImage, as name: String, to folder: URL) throws {
         guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { throw Failure.render(name) }
         try data.write(to: folder.appendingPathComponent(name + ".png"))
+    }
+
+    func read(_ name: String) throws -> CGImage {
+        let file = try Data(contentsOf: folder.appendingPathComponent(name + ".png"))
+        guard let image = NSBitmapImageRep(data: file)?.cgImage else { throw Failure.render(name) }
+        return image
     }
 
     func boards() throws {
@@ -72,8 +78,8 @@ extension BoardFixture {
 }
 
 do {
-    guard CommandLine.arguments.count == 2 else {
-        FileHandle.standardError.write(Data("usage: CanvasShots <outdir> | --time\n".utf8))
+    guard (2 ... 3).contains(CommandLine.arguments.count) else {
+        FileHandle.standardError.write(Data("usage: CanvasShots <outdir> [<contact.png>] | --time\n".utf8))
         exit(64)
     }
     try MainActor.assumeIsolated {
@@ -85,7 +91,7 @@ do {
         try shots.marks()
         try shots.motion()
         try shots.laptop()
-        try shots.contact()
+        if CommandLine.arguments.count == 3 { try shots.contact(at: URL(fileURLWithPath: CommandLine.arguments[2])) }
     }
 } catch {
     FileHandle.standardError.write(Data("could not render: \(error)\n".utf8))

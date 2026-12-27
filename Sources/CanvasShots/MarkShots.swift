@@ -14,6 +14,4 @@ extension Shots {
             }, as: name)
         }
     }
-
-    func contact() throws {}
 }
