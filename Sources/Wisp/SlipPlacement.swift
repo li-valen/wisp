@@ -9,6 +9,8 @@ enum SlipPlacement {
     private static let ember: CGFloat = 32, spot: CGFloat = 20
     /// How far from a mark, nearest first. The label of the mark can be on any side of it.
     private static let distances: [CGFloat] = [14, 48, 82]
+    /// A numbered pin marks a spot. What it stands on is mostly this large, such as a button.
+    private static let smallestMark: CGFloat = 32
 
     /// Always inside the part of the display that has no menu bar and no Dock. Nil when the display is gone.
     /// - Parameter ink: How much of an area is covered by what is drawn.
@@ -59,8 +61,9 @@ enum SlipPlacement {
         return (wishes, [label, square(ember, around: perch.center), square(spot, around: target)])
     }
 
-    private static func beside(_ mark: CGRect) -> [CGPoint] {
+    private static func beside(_ place: CGRect) -> [CGPoint] {
         let size = HandoverSlip.size
+        let mark = place.union(square(smallestMark, around: CGPoint(x: place.midX, y: place.midY)))
         let (across, up) = (mark.midX - size.width / 2, mark.midY - size.height / 2)
         return distances.flatMap { distance in [
             CGPoint(x: across, y: mark.minY - distance - size.height), CGPoint(x: mark.maxX + distance, y: up),
