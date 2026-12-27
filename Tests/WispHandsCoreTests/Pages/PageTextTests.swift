@@ -124,7 +124,7 @@ final class PageTextTests: XCTestCase {
         let tree = try page(paragraph("Start"), table((0..<20_000).map { [words("Lamp \($0)"), words("in stock")] })).walked()
         let started = ContinuousClock.now
         let found = PageText.passages(about: "lamp", in: tree)
-        XCTAssertLessThan(started.duration(to: .now), .seconds(4), "a debug build took over a minute before")
+        XCTAssertLessThan(started.duration(to: .now), .seconds(4), "a debug build took half a minute before")
         XCTAssertTrue(try XCTUnwrap(found.note).contains("more places") && found.text.utf8.count < PageText.passagesLimit + 100)
     }
 

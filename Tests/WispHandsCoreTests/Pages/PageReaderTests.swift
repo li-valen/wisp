@@ -134,16 +134,16 @@ final class PageReaderTests: XCTestCase {
 
     /// Each look at a book can take all the time that one may take. Nine of them took 16 seconds, and the question waited for them.
     func testAllLooksTogetherHaveOneLimit() async {
-        var sheet = page(paragraph("Sheet"), title: "", at: "https://paper.example/a.pdf")
-        sheet.pause = .milliseconds(40)
-        let browser = FakeBrowser(sheet), started = ContinuousClock.now
+        var sheet = paragraph("Sheet")
+        sheet.pause = .milliseconds(20)
+        let browser = FakeBrowser(), started = ContinuousClock.now
         browser.pages = (1...100).map { number in
-            var next = sheet
-            next.children.append(paragraph("\(number)"))
-            return next
+            var book = page(title: "", at: "https://paper.example/a.pdf")
+            book.children = [paragraph("\(number)")] + Array(repeating: sheet, count: 60)
+            return book
         }
         let note = await PageReader(browser, told: .never, growth: .milliseconds(1), time: .milliseconds(200)).read(.text, of: .front, at: nil, mayAsk: true)
-        XCTAssertLessThan(started.duration(to: .now), .milliseconds(600))
+        XCTAssertLessThan(started.duration(to: .now), .milliseconds(900), "going through it once would take 1.2 s")
         XCTAssertTrue(note.text.contains("its end is missing"), note.text)
     }
 
@@ -317,6 +317,14 @@ final class PageReaderTests: XCTestCase {
             let note = await read(FakeBrowser(tree))
             XCTAssertLessThan(note.text.utf8.count, PageNote.most + 1_500)
             XCTAssertGreaterThan(note.text.utf8.count, 30_000)
+        }
+    }
+
+    /// Whatever a page finds to get around the other limits.
+    func testNothingIsLongerThanTheLastLimit() {
+        for note in [PageNote(text: String(repeating: "é", count: 500_000), remarks: ["Mind this."]), PageNote(code: String(repeating: "x", count: 500_000), remarks: [])] {
+            XCTAssertLessThan(note.text.utf8.count, PageNote.most + 1_000)
+            XCTAssertTrue(note.text.hasSuffix("The end is cut off."))
         }
     }
 

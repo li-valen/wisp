@@ -127,7 +127,7 @@ final class PageScriptTests: XCTestCase {
     func testAPageCannotMakeTheAnswerLongerThanItMayBe() async throws {
         let html = """
         <title>Long</title><script>const long = "x".repeat(3e5); window.getComputedStyle = () => ({ getPropertyValue: () => long });
-        Math.round = () => long;</script><button>Go</button>
+        Math.round = () => long; Object.defineProperty(Element.prototype, "scrollWidth", { get: () => long });</script><button>Go</button>
         """
         for subject in [PageQuestion.Subject.outline, .name("Go")] {
             let text = try await PageWindow.showing(html).ask(subject)
