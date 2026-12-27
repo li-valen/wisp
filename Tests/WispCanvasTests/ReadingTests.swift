@@ -55,13 +55,13 @@ final class ReadingTests: XCTestCase {
         XCTAssertEqual(small, 0)
     }
 
-    /// Twelve nodes are the most the prompt allows.
+    /// Twelve nodes with five words each are the most the prompt allows.
     func testTwelveNodesOfAnyKindCanBeRead() {
         var random = SeededRandom(seed: 99)
         for kind in [BoardKind.flow, .tree, .cycle, .timeline] {
-            for round in 0 ..< 25 {
+            for round in 0 ..< 60 {
                 let made = (0 ..< 12).map { index -> Board.Node in
-                    let words = (0 ..< Int.random(in: 1 ... 4, using: &random)).map { _ in ["Load", "check", "the page", "deploy", "a token"].randomElement(using: &random)! }
+                    let words = (0 ..< Int.random(in: 1 ... 5, using: &random)).map { _ in ["Load", "check", "page", "deploy", "token", "validate"].randomElement(using: &random)! }
                     return .init(id: "n\(index)", text: words.joined(separator: " "), kind: NodeKind.allCases.randomElement(using: &random)!)
                 }
                 let edges = kind == .timeline ? [] : (1 ..< 12).map { index in

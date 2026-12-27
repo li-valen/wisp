@@ -149,11 +149,12 @@ struct NodeStyle {
 
     private var isCompact: Bool { density != .airy }
 
+    /// A diamond with narrow text gets tall instead of small, so it is the last to change.
     var textWidth: CGFloat {
         switch density {
         case .airy: return kind == .decision ? 122 : 164
-        case .compact: return kind == .decision ? 84 : 92
-        case .tight: return kind == .decision ? 72 : 78
+        case .compact: return kind == .decision ? 104 : 92
+        case .tight: return kind == .decision ? 80 : 78
         }
     }
 
