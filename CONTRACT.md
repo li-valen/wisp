@@ -39,7 +39,8 @@ Geometry.swift
   // image is top-left origin; result is AppKit global, bottom-left origin; clamps to the image.
   struct FlightPath { init(from: CGPoint, to: CGPoint); let duration: Double; func point(at t: Double) -> CGPoint; func angle(at t: Double) -> Double }
 ClaudeModel.swift
-  enum ClaudeModel: String, CaseIterable { case opus = "claude-opus-5-6", sonnet = "claude-sonnet-5-6", haiku = "claude-haiku-5-5"; var displayName: String; var supportsFallbacks: Bool }  // haiku false; default is .opus
+  enum ClaudeModel: String, CaseIterable { case haiku = "claude-haiku-5-5", sonnet = "claude-sonnet-5-6", opus = "claude-opus-5-6"; static let standard = .sonnet; init(saved: String?); var displayName: String; var supportsFallbacks: Bool }
+  // Shown as Fast, Balanced and Deep. haiku has no fallbacks. A choice the user saved is kept.
 ClaudeRequest.swift
   struct ScreenImage { jpeg: Data; label: String; size: PixelSize }
   struct Exchange: Equatable { user: String; assistant: String }
@@ -62,7 +63,12 @@ PlanProtocol.swift
   enum PlanError: Error, LocalizedError, Equatable { case missingCLI, signedOut, billsAPIKey, usageLimit(resetsAt: Date?), overloaded, refused, emptyReply, timedOut, stopped, other(String) }
 SpeechChunker.swift
   struct SpeechChunker { init(); func appending(_ text: String) -> (SpeechChunker, [String]); func finish() -> [String] }
-  // Emits whole sentences from streamed text, so speech starts early. Holds back anything from "[" on, so a tag is never spoken.
+  // Emits whole sentences from streamed text, so speech starts early. Only the very first piece may end at a comma, semicolon or
+  // colon, with at least 4 words before it. Holds back anything from "[" on, so a tag is never spoken.
+SpeechEnd.swift
+  struct SpeechEnd: Equatable { init(); func hearing(_ level: Double, at:) -> SpeechEnd; func reading(at:) -> SpeechEnd; func tail(afterRelease:) -> Duration; var settlesAt: ContinuousClock.Instant? }
+  // When a question has been heard completely: how long the microphone stays open after the keys, and when the recognized text
+  // counts as complete without the recognizer's final word. The times are assumptions about Apple's recognizer, on the safe side.
 Conversation.swift
   struct Conversation: Equatable { init(); let exchanges: [Exchange]; func adding(_: Exchange) -> Conversation }  // last 10
   struct ReplyDraft { init(question: String); let text: String; func appending(_: String) -> (ReplyDraft, [String]); func finish() -> [String]; var interrupted: Exchange? }  // a cut-off answer keeps what was handed out to speak
@@ -78,7 +84,7 @@ Prompt.swift
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud
 SavedKey.swift        struct KeyStore { read, save, delete; static let keychain }; enum KeyStatus { case missing, saved, unreadable(String) }; final class SavedKey: ObservableObject { init(store: KeyStore); status; read(), save(_:), remove() }  // read again for every question, so one refusal does not last; tests use a KeyStore in memory
-ClaudeClient.swift    struct ClaudeClient: Sendable { func stream(_ request: URLRequest) -> AsyncThrowingStream<String, Error> }  // text deltas; throws ClaudeError; refusal -> .refused; cancellable; retries passing failures only before any text was emitted
+ClaudeClient.swift    struct ClaudeClient: Sendable { func openConnection(); func stream(_ request: URLRequest) -> AsyncThrowingStream<String, Error> }  // text deltas; throws ClaudeError; refusal -> .refused; cancellable; retries passing failures only before any text was emitted. openConnection() sends a HEAD without key or content, so the question finds an open connection
 Connection.swift      struct ScreenQuestion { prompt, images, history, model, system }; protocol Connection: Sendable { func warm(model:) async throws; func ask(_: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error>; func resetConversation() async; func shutdown() async }; extension PlanClient: Connection; struct KeyConnection: Connection
                       enum ConnectionKind { case plan, apiKey }; struct ConnectionState: Equatable { choice: ConnectionKind?, plan: PlanStatus?, isCheckingPlan, key: KeyStatus; var kind; var missing: ClaudeError?; var isReady }  // missing never looks at the connection that is off
 Connector.swift       final class Connector: ObservableObject { init(setup:, keyStore:, client:, defaults:); @Published private(set) var state: ConnectionState; signInCommand; warm(model:), ask(_:), resetConversation(), shutdown(), failure(from: Error) -> Error, choose(_: ConnectionKind), refreshPlan(), checkPlan(), finishPlanCheck(), loadKey(), saveKey(_:), removeKey() }
@@ -90,16 +96,21 @@ PlanClient.swift, PlanProcess.swift, PlanSetup.swift   actor PlanClient { init(s
   // A cancelled answer has to end for good before the next question is sent, or the process is replaced within a second.
   // PlanSetup: where `claude` may be, Wisp's own CLAUDE_CONFIG_DIR (~/Library/Application Support/Wisp/claude), an empty work folder,
   // an environment built from a short list so that no key, token or server address gets in, and the time limits.
-ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool }; enum ScreenCapture { static func all() async throws -> [CapturedScreen]; static func rehearse() async throws }; extension [CapturedScreen] { func place(of: PointTarget) -> CGPoint? }  // cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge
+ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool }; struct Shot { displayFrame, hidesWisp, take }; struct Camera { find: () async throws -> [Shot]; displayFrames; pointer; static let screens; func capture(found: Task<[Shot], Error>?) async throws -> [CapturedScreen] }; enum ScreenCapture { shots(), develop(_:_:), rehearse() }; extension [CapturedScreen] { func place(of: PointTarget) -> CGPoint? }
+  // Cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge, JPEG
+  // quality 0.6. All displays at once, off the main actor. The displays are looked up when the keys go down and looked up again if
+  // they changed by the release; the pictures themselves are only ever taken at the release.
+Senses.swift          struct Senses { permissions, dictation, speaker, camera }  // what tests and the bench replace. Also PermissionReader, Ears, Speaker(makeSynthesizer:)
 Permissions.swift     final class Permissions: ObservableObject { @Published private(set) var screen, microphone, speech, accessibility: Bool; var allGranted: Bool; func refresh(); func request(_ kind: Kind); enum Kind: CaseIterable { case screen, microphone, speech, accessibility }; needsFirstPicture, takeFirstPicture(), pictureAttempted(isAllowed:) }  // refresh must never prompt; macOS 15+ asks a second question at the first picture, and a "no" there makes screen false
 Accessibility.swift   enum AccessibilityAccess { isGranted, prompt() }  // for all apps, also on macOS 27.3+ where single apps can be allowed; enum Announcer { announce(_:) }  // VoiceOver
 Hotkey.swift          final class Hotkey { var onPress: (() -> Void)?; var onRelease: (() -> Void)?; var onInterrupt: (() -> Void)?; func start() -> Bool; func stop() }  // listen-only CGEvent tap, flagsChanged ONLY (never key contents), plus the system's count of key presses; every press ends in exactly one release or interrupt; start() is idempotent
 HotkeyGate.swift      final class HotkeyGate: ObservableObject { enum Status { case ready, notAllowed, voiceOver, locked }; status, hotkey, onLock, open(), refresh() }  // off while VoiceOver is on or the Mac is locked
-Dictation.swift, MicrophoneFeed.swift   final class Dictation: ObservableObject { @Published private(set) var level: Double; @Published private(set) var isReady: Bool; func start() throws; func finish() async throws -> String; func cancel() }  // AVAudioEngine + SFSpeechRecognizer; on-device when supported; never a recognizer for another language; isReady once sound arrives; finish() always returns within 2.5 s
-Speaker.swift         final class Speaker: NSObject, ObservableObject { @Published private(set) var isSpeaking: Bool; func enqueue(_ sentence: String); func pause(); func resume(); func stop() }  // AVSpeechSynthesizer, best installed voice for the language of the answer
+Dictation.swift, Ears.swift, MicrophoneFeed.swift   final class Dictation: ObservableObject { init(ears: any Ears); @Published private(set) var level: Double; @Published private(set) var isReady: Bool; func start() throws; func finish() async throws -> String; func cancel() }  // AVAudioEngine + SFSpeechRecognizer; on-device when supported; never a recognizer for another language; isReady once sound arrives; finish() returns with the recognizer's final text, or earlier once SpeechEnd says that the text has settled, and always within 2.5 s
+Speaker.swift         final class Speaker: NSObject, ObservableObject { @Published private(set) var isSpeaking: Bool; func prepare(); func enqueue(_ sentence: String); func pause(); func resume(); func stop() }  // AVSpeechSynthesizer, best installed voice for the language of the answer. prepare() has the synthesizer say one word into memory, which takes about 0.3 s off the first answer; it runs at launch and after every stop()
+SpeedMarks.swift      enum Milestone { released, transcript, pictures, asked, firstText, firstSpeech }  // signposts, names only, never content
 Theme.swift           enum Theme { colors, fonts }; struct EmberShape: Shape
 Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState); func show(); func hide(); func fly(to: CGPoint, label: String); func returnHome() }  // one click-through window per screen, handles display changes, honors Reduce Motion, idle CPU near zero (no 60 fps timer while the mouse is still)
-AppState.swift        final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published private(set) var phase; @Published var model: ClaudeModel (UserDefaults); init(connector: Connector); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; @Published private(set) var lastReply: String; let permissions, dictation, speaker, connector; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
+AppState.swift, AppState+Connection.swift, Press.swift   final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published private(set) var phase; @Published var model: ClaudeModel (UserDefaults); init(connector: Connector, senses: Senses?, defaults:); var onMilestone; func getReady(); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; @Published private(set) var lastReply: String; let permissions, dictation, speaker, connector; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
   // Does not care which connection is on. Press: warm the connection and listen at once; a running answer only pauses until the hold is 350 ms long, then it is cancelled. Release: capture
   // and transcript together, stream, speak sentences as they arrive, fly to the target. No question, no request: the pictures
   // are dropped. Interrupt or quick tap: drop the recording, go on with the answer, report nothing. Setup problems are
@@ -113,5 +124,6 @@ Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings, CF
 
 ## Tests
 WispCoreTests: the logic. WispTests: both connections, against Fixtures/fake-claude and a URLProtocol stub, each test in its own folder
-under .build/plan-tests. No test may touch the real Keychain, the real `claude` or the network. `WISP_REAL_CLAUDE=1` runs one test with
+under .build/plan-tests; dictation, camera, voice and whole questions with the stand-ins in Speed/StandIns.swift. SpeedBench is skipped
+unless scripts/bench.sh runs it, and measures the same code against Fixtures/mock-api, a proxy on 127.0.0.1 that plays the API. No test may touch the real Keychain, the real `claude` or the network. `WISP_REAL_CLAUDE=1` runs one test with
 the real command, signed out.

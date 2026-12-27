@@ -64,7 +64,11 @@ After your first question, only you change the connection. When the plan is sign
 and stops there. It does not turn to a saved API key, because that would bill a different account.
 
 Each question sends one picture per display, so a second monitor makes every question cost more. You can switch models in
-the panel. Opus is the default, and Haiku is the cheapest.
+the panel:
+
+- **Fast** is Claude Haiku 5.5, the quickest and cheapest.
+- **Balanced** is Claude Sonnet 5.6, the default.
+- **Deep** is Claude Opus 5.6, for harder questions.
 
 ## Use it
 
@@ -100,7 +104,9 @@ hears no question, it drops them and sends nothing.
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
 
-- With an API key, Wisp connects only to `api.anthropic.com`. It has no analytics, no auto-updater and no login item.
+- With an API key, Wisp connects only to `api.anthropic.com`. It opens that connection as soon as you hold the keys, so your
+  question does not wait for it. That alone sends neither your key nor anything you say or see. Wisp has no analytics, no
+  auto-updater and no login item.
 - With the Claude plan, Wisp itself connects to nothing. It hands each question to Claude Code, which picks the Anthropic
   servers it talks to. Wisp starts it without tools, without your Claude Code settings and memory files, without
   saved sessions, and with telemetry, error reports and self-updates turned off. One Claude Code process starts when you first
@@ -109,8 +115,8 @@ hears no question, it drops them and sends nothing.
   Mac's count of key presses went up, to notice other apps' shortcuts. That is only a number: it never sees what you type.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
-- With an API key, Anthropic keeps data under its API terms. Claude Opus 5.6, the default, needs 30-day data retention to
-  be on for your Console organization. If yours uses zero data retention, choose Sonnet or Haiku. If Opus or Sonnet
+- With an API key, Anthropic keeps data under its API terms. Deep (Claude Opus 5.6) needs 30-day data retention to
+  be on for your Console organization. If yours uses zero data retention, choose Balanced or Fast. If Opus or Sonnet
   declines a question, Anthropic may answer it with another Claude model instead.
 
 ## Build and test
@@ -129,6 +135,18 @@ macOS then treats each build as a new app and asks for every permission again.
 
 `Sources/WispCore` holds the parts that need no Mac interface: building requests, reading replies, finding the point tag,
 mapping coordinates, and telling a question from another app's shortcut. `Sources/Wisp` is the app. The icon is drawn by `scripts/make-icon.swift`.
+
+### How fast it is
+
+`scripts/bench.sh` times the way from letting go of the keys to the first spoken word, offline and without a sound. The
+microphone, the recognizer, the screen, Claude and the loudspeaker are stand-ins with fixed delays, and everything between
+them is Wisp's own code. Run it without arguments to see the options.
+
+To time real questions, ask some and then run this. It shows when each step was reached, and nothing about its content:
+
+```sh
+/usr/bin/log show --signpost --last 5m --style compact --predicate 'subsystem == "com.valen.wisp" AND category == "speed"'
+```
 
 ## Uninstall
 
