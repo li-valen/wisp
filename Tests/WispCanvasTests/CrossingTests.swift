@@ -48,6 +48,7 @@ final class CrossingTests: XCTestCase {
         for (index, places) in cuts.enumerated() {
             for place in places {
                 let reach = routes[index].straightReach(around: place) / board.scale
+                if reach < 17 { print("DBG", name, board.scale, board.edges[index].id, place, routes[index].map { "\(Int($0.x)),\(Int($0.y))" }.enumerated().filter { $0.offset % 5 == 0 }.map(\.element)) ; for (o, r) in routes.enumerated() where o != index { let c = routes[index].crossings(with: r); if !c.isEmpty { print("DBG with", board.edges[o].id, c, r.straightReach(around: c[0].there), r.enumerated().filter { $0.offset % 5 == 0 }.map { "\(Int($0.element.x)),\(Int($0.element.y))" }) } } }
                 XCTAssertGreaterThanOrEqual(reach, straight + halfGap - 0.5, "\(name): gap in \(board.edges[index].id)", line: line)
             }
         }

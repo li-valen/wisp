@@ -116,9 +116,11 @@ struct FoldableFlow {
             let move = moves[rowOfLayer[line.layer]]
             return line.edge.with(curve: move.curve(line.edge.curve), label: line.edge.label.map(move.label))
         }
-        let groups = zip(groupLayers, flat.groups).map { layers, group -> LaidOutBoard.Group in
-            let move = moves[rowOfLayer[layers.lowerBound]]
-            return .init(id: group.id, title: group.title.map(move.label), frame: move.rect(group.frame))
+        // Lines between rows come in from above, where the titles are.
+        let traces = graph.part.groups.isEmpty ? [] : edges.map { $0.curve.points(perSegment: 8) }
+        let groups = graph.part.groups.indices.map { index in
+            let frame = moves[rowOfLayer[groupLayers[index].lowerBound]].rect(flat.groups[index].frame)
+            return graph.part.groups[index].placed(in: frame, axis: graph.axis, lines: traces)
         }
         guard let clear = clearLabels(edges, bridges: bridges, nodes: nodes, groups: groups) else { return nil }
         return Drawing(nodes: nodes, edges: clear, groups: groups, pinX: .start, pinY: .start)

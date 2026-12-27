@@ -124,13 +124,7 @@ private extension FlowRouter {
         let (start, end) = (bands[layers.lowerBound].start - room.before, bands[layers.upperBound].end + room.after)
         let span = spans[index]
         let frame = axis.rect(main: start, cross: span.low, length: end - start, breadth: span.high - span.low)
-        let strip = CGRect(
-            x: frame.minX + (axis == .right ? room.before : GroupRoom.padding), y: frame.minY + GroupRoom.padding * 0.75,
-            width: frame.width - GroupRoom.padding - (axis == .right ? room.before : GroupRoom.padding), height: group.title?.size.height ?? 0
-        )
-        return LaidOutBoard.Group(
-            id: group.id, title: group.title.map { BoardLayout.groupTitle($0, in: strip, lines: lines) }, frame: frame
-        )
+        return group.placed(in: frame, axis: axis, lines: lines)
     }
 }
 
