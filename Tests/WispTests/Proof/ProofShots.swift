@@ -58,6 +58,19 @@ final class ProofShots: ProofTestCase {
         await app.shutdown()
     }
 
+    /// What the panel says about Accessibility during setup, where the button is next to it.
+    func testRenderTheReasonForAccessibility() async throws {
+        let permissions = Permissions(defaults: try settings(), reader: PermissionReader(
+            screen: { true }, microphone: { true }, speech: { true }, accessibility: { false }
+        ))
+        permissions.refresh()
+        let section = PermissionsSection(permissions: permissions, isShortcutBroken: false, next: .allow(.accessibility))
+        try save(
+            section.font(Theme.bodyFont).foregroundStyle(Theme.plum).padding(16).frame(width: PanelView.width).background(Theme.cream),
+            try output().appending(path: "proof-accessibility.png")
+        )
+    }
+
     private func save(_ view: some View, _ file: URL) throws {
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
