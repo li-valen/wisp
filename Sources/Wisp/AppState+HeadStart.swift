@@ -81,6 +81,7 @@ extension AppState {
     /// The look that the question is about. It is taken now, not when the words are ready: by then the person may be somewhere else.
     func lookAtRelease(marked traced: Traced, pointingAt pointedAt: OpenBoard?, found displays: Task<[Shot], Error>?) -> Task<EarlyWork.Look, Error> {
         let (list, covered) = (hands.lookAhead(), early.covered)
+        early.released()
         let look = Task {
             async let screens = captureScreens(found: displays)
             async let marked = lookCloser(at: traced, found: displays)
@@ -94,7 +95,7 @@ extension AppState {
     /// Finds out whether the question was asked early, now that all of it is known. If the words, the pictures or anything that goes with
     /// them is different by now, the early answer is gone, and nobody has seen any of it.
     func opening(for question: String, about look: Task<EarlyWork.Look, Error>) async throws -> Opening {
-        defer { early.end() }
+        defer { early.endReleased() }
         switch try await headStart.answer(to: question) {
         case let .early(answer)?:
             let now = try await look.valueForCaller

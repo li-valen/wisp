@@ -28,6 +28,10 @@ final class EarlyWork: HeadStartWork {
     private(set) var covered: CoveredScreen?
     /// From the press until the final words are there. After that nothing more is taken for this question.
     private var isOpen = false
+    /// Counts the holds. The keys may be down again while the words of the last one are still being recognized, and what that one ends must
+    /// not be the new one's.
+    private var hold = 0
+    private var releasedHold = 0
 
     init(mac: EarlyMac?, camera: Camera, connector: Connector) {
         self.mac = mac
@@ -35,8 +39,16 @@ final class EarlyWork: HeadStartWork {
         self.connector = connector
     }
 
-    func begin(found displays: Task<[Shot], Error>?) { (self.displays, covered, isOpen) = (displays, nil, true) }
+    func begin(found displays: Task<[Shot], Error>?) {
+        (self.displays, covered, isOpen) = (displays, nil, true)
+        hold += 1
+    }
     func end() { (displays, covered, isOpen) = (nil, nil, false) }
+
+    /// The keys went up.
+    func released() { releasedHold = hold }
+    /// The words of the hold that was let go of are there.
+    func endReleased() { if releasedHold == hold { end() } }
 
     /// With both connections, once the person has chosen one: an early question must not settle that. Before the first picture ever macOS
     /// asks something, and that does not belong into the middle of a sentence.

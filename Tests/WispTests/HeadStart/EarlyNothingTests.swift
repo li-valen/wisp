@@ -32,6 +32,22 @@ final class EarlyNothingTests: EarlyTestCase {
 
     // MARK: - Sentences that Wisp answers by itself
 
+    /// The keys go down again while the words of the last hold are still being recognized. What that one ends is not the new one's: an app
+    /// that comes forward now would cover the page without a picture of it.
+    func testTheHoldBeforeDoesNotEndTheNextOne() async throws {
+        let app = try app()
+        let displays = { Task<[Shot], Error> { [] } }
+        app.early.begin(found: displays())
+        app.early.released()
+        app.early.begin(found: displays())
+        app.early.endReleased()
+        XCTAssertNotNil(app.early.displays)
+        app.early.released()
+        app.early.endReleased()
+        XCTAssertNil(app.early.displays)
+        await app.shutdown()
+    }
+
     func testTheyNeverGoOutEarly() async throws {
         try await assertOwn("please show me all my boards")
         try await assertOwn("bring back the kernel board please", after: Self.math) { $0.drawings.close($0.drawings.boards[0].id) }
