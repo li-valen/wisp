@@ -15,7 +15,8 @@ public struct KeyChord: Hashable, Sendable {
     public init?(parsing text: String) {
         let name = text.lowercased()
         let isPlusKey = name == "+" || name.hasSuffix("++")
-        let parts = (isPlusKey ? name.dropLast() : name[...]).split(separator: "+", omittingEmptySubsequences: false)
+        let rest = isPlusKey ? name.dropLast() : name[...]
+        let parts = rest.split(separator: "+", omittingEmptySubsequences: false)
         guard let last = parts.last,
               let key = isPlusKey ? .character("+") : ChordKey(name: String(last)) else { return nil }
         let modifiers = parts.dropLast().map { KeyModifiers(name: String($0)) }
