@@ -40,6 +40,8 @@ enum DiagramMetrics {
     /// The label of a connecting map keeps this far from the maps that it crosses and from their labels, or it would seem to
     /// be one of theirs. The most first.
     static let crossingComfort: [CGFloat] = [48, 40, 32, 24, 16]
+    /// How much further than usual a label may be from its arrow when nothing else helps.
+    static let straying: [CGFloat] = [7, 14, 21]
     /// From an arrow to an object that is not one of its ends.
     static let bypass: CGFloat = 5.4
     /// The gap on either side of an arrow that passes over another one.
@@ -55,7 +57,7 @@ enum DiagramMetrics {
     /// How much closer together everything is on a board that would otherwise be too small to read.
     static let tightPitch: CGFloat = 0.38
     static let tightestArrow: CGFloat = 20.2
-    static let tightSwing: CGFloat = 0.75
+    static let tightSwing: CGFloat = 0.65
     /// Room to the left of and above the middle of the first object, kept free from the start for what may go there.
     static let leadingRoom: CGFloat = 38
     static let topRoom: CGFloat = 37
@@ -63,6 +65,8 @@ enum DiagramMetrics {
     static let headroom: CGFloat = 8
 
     static let laneGap: CGFloat = 14
+    /// How far a lane may pass beside its objects before it bows back to them.
+    static let laneOverhang: CGFloat = 11.2
     static let bendRise: CGFloat = 16
     static let bendRisePart: CGFloat = 0.15
     /// How far a bent arrow starts beside the middle of its object, for each step of bend.

@@ -124,7 +124,7 @@ struct DiagramRouter {
     /// instead, and comes back to the object.
     private func foot(of link: DiagramLink, shift: CGFloat, left: CGPoint) -> CGFloat {
         let reach = [link.from, link.to].map { abs(left.x) * boxes[$0].width / 2 + abs(left.y) * boxes[$0].height / 2 }.min() ?? 0
-        guard abs(shift) > reach + 1.4 * DiagramMetrics.objectRoom else { return shift }
+        guard abs(shift) > reach + DiagramMetrics.laneOverhang else { return shift }
         let place = abs(CGFloat(link.lane) - CGFloat(link.lanes - 1) / 2) * DiagramMetrics.laneGap
         return max(-max(reach, place), min(max(reach, place), shift))
     }

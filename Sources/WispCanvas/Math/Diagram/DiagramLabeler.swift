@@ -14,6 +14,8 @@ struct DiagramLabeler {
         let at: CGFloat
         /// 1 for the side the label should be on, -1 for the other one.
         let side: CGFloat
+        /// How much further than usual from the arrow.
+        var away: CGFloat = 0
         let cost: CGFloat
     }
 
@@ -25,12 +27,15 @@ struct DiagramLabeler {
 
     let routed: [DiagramRouter.Routed]
     let boxes: [CGRect]
+    /// Whether a label may be some way off its arrow when there is no place next to it. For when more room did not help.
+    let mayStray: Bool
     private let lines: [DiagramObstacle]
     /// Heads and tails, which are wider than the line.
     private let ends: [[DiagramObstacle]]
 
-    init(routed: [DiagramRouter.Routed], boxes: [CGRect]) {
+    init(routed: [DiagramRouter.Routed], boxes: [CGRect], mayStray: Bool = false) {
         self.routed = routed
+        self.mayStray = mayStray
         self.boxes = boxes
         lines = routed.map { DiagramObstacle($0.route.points, radius: DiagramMetrics.halfWidth($0.link.map.kind)) }
         ends = routed.map(Self.ends)
@@ -59,8 +64,8 @@ struct DiagramLabeler {
         let (link, own) = (routed[index].link, ends[index] + [lines[index]])
         let isConnecting = link.path == .connecting
         let crossed = isConnecting ? crossed(by: index) : []
-        let places = Self.spots(isAsked: link.map.side != nil, isDense: isConnecting).map { spot in
-            (spot: spot, frame: frame(of: size, for: index, at: spot.at, side: side * spot.side, gap: gap))
+        let places = Self.spots(isAsked: link.map.side != nil, isDense: isConnecting, mayStray: mayStray).map { spot in
+            (spot: spot, frame: frame(of: size, for: index, at: spot.at, side: side * spot.side, gap: gap + spot.away))
         }
         func isFree(_ box: CGRect, _ room: CGFloat) -> Bool { clash(of: box, for: index, own: own, room: room, avoiding: taken) == 0 }
         // In the middle of a free stretch between two maps that it crosses.
@@ -84,11 +89,13 @@ struct DiagramLabeler {
     }
 
     /// The middle of the arrow first, then along it, then the other side. A side that was asked for is given up last.
-    private static func spots(isAsked: Bool, isDense: Bool) -> [Spot] {
+    private static func spots(isAsked: Bool, isDense: Bool, mayStray: Bool) -> [Spot] {
         let steps = isDense ? (-21 ... 21).map { CGFloat($0) * 0.015 } : (-7 ... 7).map { CGFloat($0) * 0.045 }
-        return [CGFloat(1), -1].flatMap { side in
+        let near = [CGFloat(1), -1].flatMap { side in
             steps.map { Spot(at: 0.5 + $0, side: side, cost: abs($0) + (side < 0 ? (isAsked ? 0.9 : 0.19) : 0)) }
-        }.sorted { $0.cost < $1.cost }
+        }
+        let far = mayStray ? DiagramMetrics.straying.flatMap { away in near.map { Spot(at: $0.at, side: $0.side, away: away, cost: $0.cost + away) } } : []
+        return (near + far).sorted { $0.cost < $1.cost }
     }
 
     /// The arrows that cross this one.

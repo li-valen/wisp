@@ -51,7 +51,9 @@ public enum DiagramLayout {
             last = DiagramDraft(input, extra: extra)
             if last.crowded.count < best.crowded.count { best = last }
         }
-        return best
+        guard !best.crowded.isEmpty else { return best }
+        let strayed = DiagramDraft(input, extra: best.extra, mayStray: true)
+        return strayed.crowded.count < best.crowded.count ? strayed : best
     }
 
     /// More room where the crowded links are, or everywhere.
@@ -93,6 +95,7 @@ struct DiagramDraft {
 
     private static let besideSign = DiagramMetrics.clearance - DiagramMetrics.comfort
 
+    let extra: DiagramSpacing.Extra
     private let input: Input
     private let boxes: [CGRect]
     private let middles: [CGPoint]
@@ -100,15 +103,16 @@ struct DiagramDraft {
     private let labels: [DiagramLabeler.Placed]
     private let obstacles: [DiagramObstacle]
 
-    init(_ input: Input, extra: DiagramSpacing.Extra) {
+    init(_ input: Input, extra: DiagramSpacing.Extra, mayStray: Bool = false) {
         self.input = input
+        self.extra = extra
         middles = DiagramSpacing(grid: input.grid, sizes: input.sizes, links: input.links, extra: extra, pitch: input.pitch).middles()
         boxes = zip(middles, input.sizes).map { middle, size in
             CGRect(x: middle.x - size.width / 2, y: middle.y - size.ascent, width: size.width, height: size.height)
         }
         let swing = input.pitch < 1 ? DiagramMetrics.tightSwing : 1
         routed = DiagramRouter(cells: input.grid.cells, middles: middles, boxes: boxes, links: input.links, swing: swing).routes()
-        let labeler = DiagramLabeler(routed: routed, boxes: boxes)
+        let labeler = DiagramLabeler(routed: routed, boxes: boxes, mayStray: mayStray)
         labels = labeler.placed()
         obstacles = labeler.obstacles
     }

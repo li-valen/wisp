@@ -9,6 +9,8 @@ struct BoxTypesetter: DiagramTypesetter {
     var height: CGFloat = 24
 
     func measure(_ latex: String, as role: DiagramTextRole) -> DiagramLabelSize {
+        // The wave is wide and flat, unlike any letter.
+        guard role != .sign else { return DiagramLabelSize(width: 13, ascent: 2, descent: 2) }
         let zoom: CGFloat = role == .object ? 1 : 0.65
         return DiagramLabelSize(
             width: CGFloat(MathRenderer.readable(latex).count) * letter * zoom, ascent: height * zoom * 0.55, descent: height * zoom * 0.45
@@ -98,7 +100,7 @@ private func arrowProblems(_ arrow: LaidOutDiagram.Arrow, _ board: LaidOutDiagra
     }
     for (id, tip) in [(arrow.id.from, arrow.start), (arrow.id.to, arrow.end)] {
         let distance = board[id].gap(to: tip) / board.scale
-        if distance > 27.2 { problems.append("\(name) stops \(distance) short of \(id)") }
+        if distance > 22 { problems.append("\(name) stops \(distance) short of \(id)") }
     }
     if arrow.route.length < 20 * board.scale { problems.append("\(name) is only \(arrow.route.length / board.scale) long") }
     return problems
