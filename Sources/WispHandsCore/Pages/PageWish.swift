@@ -1,0 +1,38 @@
+import CoreGraphics
+
+/// What Claude wants to read of the web page, from a line such as "@do read page". It is no `HandCommand`, because reading changes nothing
+/// on the Mac: it never gets to the hands, turns nothing on and asks nobody. The reply ends with it, and the next turn brings the page.
+public enum PageWish: Equatable, Sendable {
+    /// Its text with headings, links, lists and tables, also what is not in view.
+    case text
+    /// The parts of its text that are about something.
+    case passages(about: String)
+    /// Its code, as deep as fits.
+    case code
+    /// The code and the layout of one element, and of what is around it.
+    case element(HandTarget)
+    /// The same for one with this name or text.
+    case named(String)
+}
+
+/// Whose page it is.
+public enum PageOwner: Equatable, Sendable {
+    /// The app in front.
+    case front
+    /// The one that was in front when the question was asked.
+    case process(Int32)
+    /// The one that a task works in.
+    case app(FrontApp)
+}
+
+/// Reads pages for Claude. Changes nothing, shows nothing, and answers in any case, so an answer never waits for it for good.
+public protocol PageReading: Sendable {
+    /// - Parameter place: Where the element is that `wish` is about, in Quartz points. Nil if it names none.
+    func read(_ wish: PageWish, of owner: PageOwner, at place: CGPoint?) async -> PageNote
+}
+
+/// For tests, and for a Mac that cannot be read.
+public struct NoPages: PageReading {
+    public init() {}
+    public func read(_ wish: PageWish, of owner: PageOwner, at place: CGPoint?) -> PageNote { .noPage }
+}
