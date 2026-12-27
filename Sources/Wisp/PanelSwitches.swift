@@ -1,3 +1,4 @@
+import HeadStartCore
 import SwiftUI
 
 /// What the user can turn on and off, one line for each. A new `Switch` gets its line here by itself.
@@ -12,16 +13,31 @@ struct SwitchesSection: View {
 }
 
 private struct SwitchRow: View {
-    private let title: String
+    private let title: String, tip: String?
     @AppStorage private var isOn: Bool
 
     init(_ name: Switch, defaults: UserDefaults) {
-        title = name.title
+        (title, tip) = (name.title, name.tip(in: defaults))
         _isOn = AppStorage(wrappedValue: name.isOnAtFirst, name.rawValue, store: defaults)
     }
 
     var body: some View {
         Toggle(isOn: $isOn) { Text(title).frame(maxWidth: .infinity, alignment: .leading) }
             .toggleStyle(InkSwitchStyle())
+            .help(tip ?? "")
+    }
+}
+
+extension Switch {
+    /// What the title leaves open, shown when the pointer rests on the line.
+    func tip(in defaults: UserDefaults) -> String? {
+        guard self == .headStart else { return nil }
+        let what = "While you hold the keys, Wisp looks at your screens and asks Claude as soon as you pause. You see and hear nothing of it until you let go."
+        // Counters that cannot be read start again at zero with the next question.
+        guard let record = try? GuessRecord.saved(in: defaults), record.sent > 0 else { return what }
+        let wasted = record.wasted.input + record.wasted.output
+        let right = " \(record.right) of \(record.sent) early questions were right."
+        let cost = wasted > 0 ? " The others cost about \(wasted.formatted()) tokens." : ""
+        return what + right + cost + (record.mayGuess ? "" : " Wisp now waits a while before it tries again.")
     }
 }
