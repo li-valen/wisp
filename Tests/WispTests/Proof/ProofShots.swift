@@ -31,7 +31,7 @@ final class ProofShots: ProofTestCase {
             )
             let drawings = Drawings(displays: { [display] }, pointer: { CGPoint(x: 300, y: 300) })
             _ = drawings.begin(question: "Check my proof", on: await taken.sharpened(), isDrawing: true, marksStay: true)
-            try await Task.sleep(for: .milliseconds(400))  // the texture of the picture
+            try await eventually("the picture was read") { drawings.screens[0].texture != nil }
             _ = drawings.words(in: answer) + drawings.finish()
             try save(
                 Image(nsImage: screen).resizable().frame(width: display.frame.width, height: display.frame.height)
