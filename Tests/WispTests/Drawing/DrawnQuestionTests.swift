@@ -124,9 +124,10 @@ final class DrawnQuestionTests: PlanTestCase {
         try await ask(app, "Who won the match yesterday?")
         let sent = try request()
         XCTAssertEqual(sent.images, 2, "Only the new pictures")
-        XCTAssertFalse(sent.texts.contains { $0.contains("@") || $0.contains("Pick someone") }, "\(sent.texts)")
-        XCTAssertEqual(sent.texts.last, "Who won the match yesterday?")
-        XCTAssertEqual(app.drawings.boards, [], "The question was about something else")
+        XCTAssertFalse(sent.texts.dropLast().contains { $0.contains("@") || $0.contains("Pick someone") }, "\(sent.texts)")
+        let last = try XCTUnwrap(sent.texts.last)
+        XCTAssertTrue(last.hasPrefix("The board that is open now"), "Claude decides whether it still belongs to the subject")
+        XCTAssertTrue(last.hasSuffix("\n\nWho won the match yesterday?"), last)
         await app.shutdown()
     }
 

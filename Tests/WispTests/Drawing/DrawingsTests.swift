@@ -121,7 +121,7 @@ final class DrawingsTests: XCTestCase {
         }
     }
 
-    func testTheNextQuestionClosesTheBoardUnlessItIsAboutIt() throws {
+    func testTheNextQuestionCanChangeTheBoard() throws {
         answer("How?", Self.steps)
         let id = try XCTUnwrap(drawings.boards.first).id
         let note = try XCTUnwrap(drawings.begin(question: "Add a step after this", on: TwoDisplays.pictures(), isDrawing: true))
@@ -131,8 +131,69 @@ final class DrawingsTests: XCTestCase {
         XCTAssertEqual(drawings.boards.map(\.id), [id])
         XCTAssertEqual(drawings.boards[0].board.nodes.map(\.text), ["One", "Two", "Three"])
 
-        XCTAssertNil(drawings.begin(question: "Who won the match yesterday?", on: TwoDisplays.pictures(), isDrawing: true))
+    }
+
+    func testANewBoardOnTheSameSubjectOpensBesideTheOldOne() throws {
+        answer("How?", Self.steps)
+        let old = try XCTUnwrap(drawings.boards.first)
+        answer("Now draw how the second step works", "@board flow \"Inside two\"\n@node x \"Load\"\n@node y \"Save\"\n@edge x y\nLike so.")
+        XCTAssertEqual(drawings.boards.map(\.board.title), ["Steps", "Inside two"])
+        XCTAssertEqual(drawings.boards[0], old, "The old one is exactly as it was")
+        XCTAssertFalse(drawings.boards[0].frame.intersects(drawings.boards[1].frame))
+        answer("What about the weather?", "It will rain.")
+        XCTAssertEqual(drawings.boards.count, 2, "Only Claude knows whether the subject changed, and it did not clear")
+    }
+
+    func testClaudeClearsTheBoardsWhenTheSubjectChanges() throws {
+        answer("How?", Self.steps)
+        answer("Who won the match yesterday?", "@clear\nThe home team did.")
         XCTAssertEqual(drawings.boards, [])
+        answer("How?", Self.steps)
+        let kept = drawings.boards
+        _ = drawings.begin(question: "Who won?", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = stream("@clear\n@board flow \"Final\"\n@node a \"Kick-off\"\n")
+        XCTAssertEqual(drawings.boards.map(\.board.title), ["Final"])
+        drawings.withdraw()
+        XCTAssertEqual(drawings.boards, kept, "A refused answer changes nothing")
+    }
+
+    func testWithDrawingOffAnUnrelatedQuestionClosesTheBoard() {
+        answer("How?", Self.steps)
+        answer("Who won the match yesterday?", "They did.", isDrawing: false)
+        XCTAssertEqual(drawings.boards, [])
+    }
+
+    func testTheOldestBoardGoesWhenThereAreTooMany() throws {
+        for title in ["A", "B", "C", "D"] { answer("And then?", "@board flow \"\(title)\"\n@node a \"One\"\nSo.") }
+        XCTAssertEqual(drawings.boards.map(\.board.title), ["B", "C", "D"])
+        drawings.togglePin(try XCTUnwrap(drawings.boards.first).id)
+        for title in ["E", "F"] { answer("And then?", "@board flow \"\(title)\"\n@node a \"One\"\nSo.") }
+        XCTAssertEqual(drawings.boards.map(\.board.title), ["B", "D", "E", "F"], "A pinned one does not count")
+    }
+
+    // MARK: Nothing changes its shape
+
+    func testABoardKeepsItsSizeWhileItFillsAndWhenItIsDone() throws {
+        _ = drawings.begin(question: "How?", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = stream("@board flow \"Steps\"\n@node a \"One\" start\n")
+        let first = try XCTUnwrap(drawings.boards.first)
+        for line in ["@node b \"Two\"\n", "@edge a b\n", "@node c \"Three\" result\n", "@edge b c\n"] {
+            _ = stream(line)
+            XCTAssertEqual(drawings.boards[0].frame, first.frame, line)
+        }
+        let nodes = drawings.boards[0].laidOut.nodes.map(\.frame)
+        _ = drawings.finish()
+        XCTAssertEqual(drawings.boards[0].frame, first.frame)
+        XCTAssertEqual(drawings.boards[0].laidOut.nodes.map(\.frame), nodes, "Finishing moves nothing")
+        XCTAssertEqual(first.laidOut.nodes[0].frame, nodes[0], "The first node is where it was from the start")
+    }
+
+    func testAMarkKeepsTheShapeItWasDrawnWith() async throws {
+        _ = drawings.begin(question: "Where?", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = stream("@box 400 300 80 40 \"Here\"\n")
+        let drawn = drawings.screens[0]
+        try await Task.sleep(for: .milliseconds(400))  // by now the picture was read
+        XCTAssertEqual(drawings.screens[0], drawn)
     }
 
     func testAPinnedBoardStaysAndTheNextOneOpensBesideIt() throws {
@@ -144,10 +205,10 @@ final class DrawingsTests: XCTestCase {
         XCTAssertFalse(drawings.boards[0].frame.intersects(drawings.boards[1].frame))
         // Also when the question is about the pinned one and Claude starts over.
         answer("Compare these steps", "@board compare \"Both\"\n@col \"One\"\n@item \"Fast\"\nHere.")
-        XCTAssertEqual(drawings.boards.map(\.board.title), ["Steps", "Both"])
+        XCTAssertEqual(drawings.boards.map(\.board.title), ["Steps", "Final", "Both"])
         XCTAssertEqual(drawings.boards[0].board, pinned.board)
         drawings.close(pinned.id)
-        XCTAssertEqual(drawings.boards.map(\.board.title), ["Both"])
+        XCTAssertEqual(drawings.boards.map(\.board.title), ["Final", "Both"])
     }
 
     func testABoardThatWasClosedDoesNotComeBackWithTheRestOfTheAnswer() throws {
@@ -176,7 +237,7 @@ final class DrawingsTests: XCTestCase {
         _ = drawings.begin(question: "Who won the match yesterday?", on: TwoDisplays.pictures(), isDrawing: true)
         _ = stream("@board flow \"Final\"\n@node a \"One\"\n")
         drawings.withdraw()
-        XCTAssertEqual(drawings.boards, [])
+        XCTAssertEqual(drawings.boards, [before], "Only what the refused answer drew goes")
     }
 
     func testAMovedBoardStaysWhereItWasPutAndReturnsWhenItsDisplayGoes() throws {
