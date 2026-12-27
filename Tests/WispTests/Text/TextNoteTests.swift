@@ -45,6 +45,16 @@ final class TextNoteTests: LaTeXTestCase {
         await app.shutdown()
     }
 
+    /// The last answer changed the first sheet, and the second one is the newest board.
+    func testATextThatWasJustChangedGoesAlongWhole() async throws {
+        let app = try app()
+        open("@board text \"Trip\"\n" + (1 ... 60).map { "@text \"- Thing number \($0) of many\"\n" }.joined(), on: app)
+        open("@text 3 \"- Tea\"\nDone.", on: app)
+        let note = note("Rewrite all of the points so that a landlord would like them", app)
+        XCTAssertTrue(note.contains("Thing number 60"), note)
+        await app.shutdown()
+    }
+
     func testWithDrawingOffBothSheetsOfTheTextStay() async throws {
         let app = try app()
         open("@board text \"Trip\"\n" + (1 ... 60).map { "@text \"- Thing \($0)\"\n" }.joined(), on: app)

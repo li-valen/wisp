@@ -30,3 +30,10 @@ enum TextNote {
 
     private static func shortened(_ line: String) -> String { line.count > longestLine ? line.prefix(longestLine) + "…\"" : line }
 }
+
+extension Drawings {
+    /// Whether the last answer wrote on this board, on another sheet of its text, or on the board beside it.
+    func wasJustWritten(_ board: OpenBoard) -> Bool {
+        ContinuedText.sheets(of: board, among: boards).contains { $0.id == answer.drawnID || $0.id == answer.linked.other }
+    }
+}

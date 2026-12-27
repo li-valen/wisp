@@ -23,7 +23,7 @@ extension Drawings {
         let asked = boards.last { $0.id == circled.last } ?? place.map { boards[$0] }
         let sheets = asked.map { ContinuedText.sheets(of: $0, among: boards).map(\.id) } ?? []
         let staying = isDrawing ? boards : boards.filter { $0.isPinned || sheets.contains($0.id) || circled.contains($0.id) }
-        let isAbout = asked != nil || staying.last.map { $0.id == answer.drawnID || $0.frame.contains(pointer) } ?? false
+        let isAbout = asked != nil || staying.last.map { wasJustWritten($0) || $0.frame.contains(pointer) } ?? false
         return Subject(board: asked ?? staying.last, staying: staying, isAbout: isAbout)
     }
 }
