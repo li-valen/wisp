@@ -53,11 +53,12 @@ final class SmallRulesTests: XCTestCase {
     // MARK: - The mark of a step
 
     func testTheMarkIsShortAndNeverLooksLikeADrawLine() throws {
-        for _ in 0..<50 {
-            let ending = StepMark.random().text.dropFirst(StepMark.start.count)
-            XCTAssertEqual(ending.count, 2)
+        let endings = (0..<200).map { _ in StepMark.random().text.dropFirst(StepMark.start.count) }
+        for ending in endings {
+            XCTAssertEqual(ending.count, 4)
             XCTAssertEqual(ending.first?.isNumber, true)
         }
+        XCTAssertGreaterThan(Set(endings).count, 190, "a mail cannot try them all: with two signs there were 184")
         XCTAssertEqual(StepMark.ofThisLaunch, StepMark.ofThisLaunch)
         XCTAssertNotEqual(StepMark.ofThisLaunch, .plain)
     }
