@@ -71,6 +71,16 @@ final class TextOverLinesTests: XCTestCase {
         check("@node a \"No end\nBye.", words: "Bye.", [])
     }
 
+    /// Every answer goes through it, letter by letter.
+    func testAnOrdinaryAnswerPaysNothing() {
+        let answer = Array(String(repeating: "The kernel is all that a map sends to zero, so it holds zero itself. @point 10 20 \"Here\"\n", count: 20).unicodeScalars)
+        var (reader, output) = (StringOverLines(), String.UnicodeScalarView())
+        let time = ContinuousClock().measure { for scalar in answer { reader.read(scalar, into: &output) } }
+        print("Reading \(answer.count) characters for strings over lines takes \(time)")
+        XCTAssertEqual(Array(output), answer)
+        XCTAssertLessThan(time, .milliseconds(20), "in a debug build, over a whole answer")
+    }
+
     /// Each point is a line of its own, so the whole list may be longer than one line can be.
     func testALongListInOneStringIsNotCut() {
         let points = (1 ... 55).map { "- Point number \($0), with a few more words" }
