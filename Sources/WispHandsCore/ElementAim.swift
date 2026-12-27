@@ -9,6 +9,8 @@ extension ElementReader {
             return try aimed(command, on: screens)
         } catch let error as AccessError {
             throw Self.failure(error)
+        } catch is NodeLooks<Node>.Spent {
+            throw HandsFailure.system("too much there to be sure what it is")
         }
     }
 
@@ -136,20 +138,7 @@ extension ElementReader {
         return Aim(point: CGPoint(x: part.midX, y: part.midY), context: ActionContext(app: try desktop.frontApp()))
     }
 
-    /// The place is the title in the menu bar. Whether the item is there is found out when it is pressed.
-    private func atMenu(_ path: [String]) throws -> Aim {
-        let name = path.last ?? ""
-        let context = ActionContext(app: try desktop.frontApp(), kind: .item, name: name)
-        let looks = looksForAim()
-        guard let title = path.first, let bar = try desktop.menuBar() else { return Aim(label: Self.label(name), context: context) }
-        let item = try looks.outline(of: bar).children.first {
-            try looks.details(of: $0).name.compare(title, options: .caseInsensitive) == .orderedSame
-        }
-        let frame = try item.flatMap { try looks.outline(of: $0).solidFrame }
-        return Aim(point: frame.map { CGPoint(x: $0.midX, y: $0.midY) }, label: Self.label(name), context: context)
-    }
-
-    private static func label(_ name: String) -> String {
+    static func label(_ name: String) -> String {
         name.count > ListLimits.nameCharacters ? name.prefix(ListLimits.nameCharacters - 1) + "…" : name
     }
 
@@ -166,6 +155,8 @@ extension ElementReader {
 
 enum AimLimits {
     static let nodes = 400
+    /// Some menus hold hundreds of items, such as a browser's history.
+    static let menuNodes = 1_500
     /// How far up a dialog, a window or a scroll area is looked for. Web pages are deep.
     static let levels = 64
     static let levelsToControl = 8

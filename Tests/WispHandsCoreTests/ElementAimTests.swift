@@ -196,15 +196,24 @@ final class ElementAimTests: XCTestCase {
         await expect(.system("the app in front shows no window to scroll"), .scroll(.down), without)
     }
 
-    func testAMenuItemIsPointedToInTheMenuBar() async throws {
+    func testAMenuItemIsPointedToInTheMenuBarAndGetsItsFullTitle() async throws {
         let bar = tree.add("AXMenuBar", at: CGRect(x: 0, y: 0, width: 1600, height: 24))
-        tree.add("AXMenuBarItem", "File", at: CGRect(x: 100, y: 0, width: 40, height: 24), in: bar)
+        let file = tree.add("AXMenuBarItem", "File", at: CGRect(x: 100, y: 0, width: 40, height: 24), in: bar)
+        let menu = tree.add("AXMenu", at: nil, in: file)
+        for title in ["Save", "Save As…", "Delete Immediately…", "Export", "Exit"] {
+            tree.add("AXMenuItem", title, at: nil, in: menu)
+        }
         let reader = try await reader(TreeDesktop(bar: bar))
-        let aim = try await reader.aim(.menu(["file", "Save"]), on: screens)
-        XCTAssertEqual(aim.point, CGPoint(x: 120, y: 12))
-        XCTAssertEqual(aim.context.kind, .item)
-        XCTAssertEqual(aim.context.name, "Save")
-        let unknown = try await reader.aim(.menu(["Nothing"]), on: screens)
+        let expected = [
+            "save": "Save", "Save as...": "Save As…", "Delete": "Delete Immediately…", "Ex": "Ex", "Print": "Print",
+        ]
+        for (written, full) in expected {
+            let aim = try await reader.aim(.menu(["file", written]), on: screens)
+            XCTAssertEqual(aim.point, CGPoint(x: 120, y: 12))
+            XCTAssertEqual(aim.context.kind, .item)
+            XCTAssertEqual(aim.context.name, full)
+        }
+        let unknown = try await reader.aim(.menu(["Nothing", "Save"]), on: screens)
         XCTAssertNil(unknown.point)
     }
 
