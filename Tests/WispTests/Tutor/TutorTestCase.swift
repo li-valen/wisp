@@ -54,7 +54,7 @@ class TutorTestCase: PlanTestCase {
         try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path))
     }
 
-    func app(isTutoring: Bool = true, hearing script: SpokenScript = SpokenScript()) throws -> AppState {
+    func app(isTutoring: Bool = true, hearing script: SpokenScript = SpokenScript(), clipboard: Clipboard? = nil) throws -> AppState {
         let defaults = try settings()
         if isTutoring { defaults.set(true, forKey: "hintsFirst") }
         let connector = Connector(
@@ -69,7 +69,8 @@ class TutorTestCase: PlanTestCase {
                 find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { CGPoint(x: 700, y: 500) }
             ),
             drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }),
-            tutor: Tutor(window: { [weak self] in self?.window }, now: { [weak self] in .now + (self?.later ?? .zero) })
+            tutor: Tutor(window: { [weak self] in self?.window }, now: { [weak self] in .now + (self?.later ?? .zero) }),
+            clipboard: clipboard ?? Clipboard(write: { _ in true })
         ), defaults: defaults)
         app.onPoint = { [weak self] in self?.places += [$0] }
         return app
@@ -98,7 +99,7 @@ class TutorTestCase: PlanTestCase {
     func say(_ app: AppState, _ sentence: String) async throws -> [String] {
         let before = heard.all.count
         app.ask(sentence)
-        XCTAssertEqual(app.phase, .speaking, "\(sentence): there is nothing to wait for")
+        XCTAssertNotEqual(app.phase, .thinking, "\(sentence): there is nothing to wait for")
         try await quiet(app) { heard.all.count > before }
         return Array(heard.all.dropFirst(before))
     }

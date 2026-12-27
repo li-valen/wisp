@@ -89,7 +89,7 @@ final class TutorArrivalTests: TutorTestCase {
     func testAQuestionStopsTheReadingOnAPlanToo() async throws {
         let client = PlanClient(setup: try setup())
         let tutor = Tutor(window: { nil })
-        _ = tutor.begin(isOn: true, for: "slow")
+        tutor.begin(isOn: true, for: "slow")
         let old = await client.ask(images: [], prompt: "slow", model: .opus, system: "S")
         for try await piece in old {
             XCTAssertEqual(tutor.words(in: "Look." + "\n@hold\n" + piece), "Look.\n\n")
@@ -101,7 +101,7 @@ final class TutorArrivalTests: TutorTestCase {
 
         XCTAssertEqual(tutor.stopped(), "")
         XCTAssertEqual(tutor.ladder?.isArriving, true, "Stopping the voice does not stop that")
-        _ = tutor.begin(isOn: true, for: "hello")
+        tutor.begin(isOn: true, for: "hello")
         XCTAssertEqual(tutor.ladder?.isCut, true)
         var told = ""
         for try await piece in await client.ask(images: [], prompt: "hello", model: .opus, system: "S") { told += tutor.words(in: piece) }
