@@ -142,8 +142,8 @@ final class PlainLine: @unchecked Sendable {
     private let line: CTLine
 
     init(_ text: String) {
-        let base = NSFont.systemFont(ofSize: Self.em * Self.size, weight: .medium)
-        let font = base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 0) } ?? base
+        // The system's sans has every sign that plain text may need, down to small digits. Its serif does not.
+        let font = NSFont.systemFont(ofSize: Self.em * Self.size, weight: .medium)
         line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: MathTypeface.attributes(font)))
         width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) / Self.em
         ascent = font.ascender / Self.em

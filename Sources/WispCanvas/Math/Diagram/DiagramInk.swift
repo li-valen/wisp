@@ -69,10 +69,11 @@ private struct DiagramInk {
         }
         let heads = shape.heads.flatMap { pen.head(at: $0.tip, from: $0.back, length: DiagramMetrics.headLength * scale) }
         let label = arrow.label.map { [InkElement.Part.formula(MathTypesetter.label($0.latex, as: .map), in: $0.frame, scale: scale, words)] } ?? []
+        // The engine names a line by its two ends, and a diagram may have several between the same two.
+        let name = Board.Edge.ID(from: id.from, to: "\(id.to) \(id.latex) \(id.bend)")
         return InkElement(
-            // The engine names a line by its two ends, and a diagram may have several between the same two.
-            key: .edge(.init(from: id.from, to: "\(id.to) \(id.latex) \(id.bend)")), frame: arrow.label?.frame ?? CGRect(origin: arrow.route.point(at: 0), size: .zero),
-            isLine: true, parts: shaft + tail(shape.tail, line) + heads.map { .pen($0, line, during: 0.65 ... 1) } + tilde(arrow, line) + label
+            key: .edge(name), frame: arrow.label?.frame ?? CGRect(origin: arrow.route.point(at: 0), size: .zero), isLine: true,
+            parts: shaft + tail(shape.tail, line) + heads.map { .pen($0, line, during: 0.65 ... 1) } + tilde(arrow, line) + label
         )
     }
 

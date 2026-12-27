@@ -53,7 +53,8 @@ enum MathSymbols {
     static let characters: [Character: String] = [
         "*": #"\ast"#, "#": "\\#", "%": "\\%", "·": #"\cdot"#, "…": #"\ldots"#, "⋯": #"\cdots"#, "−": "-", "–": "-", "’": #"\prime"#, "′": #"\prime"#,
         "⟨": #"\langle"#, "⟩": #"\rangle"#, "‖": #"\|"#, "∣": #"\mid"#, "∗": #"\ast"#, "⊲": #"\triangleleft"#, "⊴": #"\trianglelefteq"#,
-        "⊵": #"\trianglerighteq"#, "⊳": #"\triangleright"#, "≔": #"\coloneqq"#, "⋬": #"\ntrianglelefteq"#, "⋪": #"\ntriangleleft"#, "□": #"\square"#, "∎": #"\qed"#, "⇝": #"\leadsto"#,
+        "⊵": #"\trianglerighteq"#, "⊳": #"\triangleright"#,
+        "≔": #"\coloneqq"#, "⋬": #"\ntrianglelefteq"#, "⋪": #"\ntriangleleft"#, "□": #"\square"#, "∎": #"\qed"#, "⇝": #"\leadsto"#,
     ]
 
     /// What `\not` can strike through, beyond the typesetter's own list.

@@ -26,13 +26,15 @@ public struct SheetView: View {
             .accessibilityAddTraits(.isImage)
     }
 
+    private func math(_ source: some InkSource, _ paper: LaidOutBoard) -> some View {
+        MathInkView(source: source, paper: paper, progress: progress, showsPaper: showsPaper)
+    }
+
     @ViewBuilder private var content: some View {
         switch laidOut {
         case let .ink(board): BoardView(laidOut: board, progress: progress, showsPaper: showsPaper)
-        case let .lines(board):
-            MathInkView(source: board, paper: MathSheet.paper(title: board.board.title, size: board.size, room: board.room), progress: progress, showsPaper: showsPaper)
-        case let .diagram(board):
-            MathInkView(source: board, paper: MathSheet.paper(title: board.title, size: board.size, room: board.room), progress: progress, showsPaper: showsPaper)
+        case let .lines(board): math(board, MathSheet.paper(title: board.board.title, size: board.size, room: board.room))
+        case let .diagram(board): math(board, MathSheet.paper(title: board.title, size: board.size, room: board.room))
         }
     }
 }

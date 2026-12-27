@@ -18,8 +18,8 @@ struct MathPage {
         /// Short lines keep an even rhythm, as if each had a capital.
         static let lowestRow: CGFloat = 0.9
         static let betweenParts: CGFloat = 0.4
-        /// The size of a line that is shown as words, where 1 is that of a note. Goes with the size of the formulas.
-        static let plainScale: CGFloat = 1 / 18
+        /// The size of a line that is shown as words, where 1 is that of a step in a flow. Goes with the size of the formulas.
+        static let plainScale: CGFloat = 1 / 20
         /// A very long left side must not push everything else off the board.
         static let widestLead: CGFloat = 0.55
     }
@@ -157,7 +157,7 @@ struct MathPage {
     /// LaTeX that cannot be read is set as words, which wrap.
     private func plain(_ line: MathBoardLine, _ attempt: MathAttempt, width: CGFloat) -> RowBox {
         let scale = attempt.em * Metrics.plainScale
-        let text = LabelText(MathRenderer.readable(line.line.latex).replacing("$", with: ""), type: .node(.note), width: width / scale, isCentered: false)
+        let text = LabelText(MathRenderer.readable(line.line.latex).replacing("$", with: ""), type: .node(.step), width: width / scale, isCentered: false)
         let words = LaidOutMathBoard.Words(text: text, corner: .zero, scale: scale)
         return RowBox(words: words, contentHeight: words.frame.height)
     }
