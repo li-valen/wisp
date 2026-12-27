@@ -12,10 +12,6 @@ struct HuggingFace: VoiceDownloading {
     private static let hosts = ["huggingface.co", "hf.co"]
     private static let attempts = 3
     private static let pause: Duration = .seconds(2)
-    private static let hostName: @Sendable (URL) -> Bool = { url in
-        guard url.scheme == "https", let host = url.host()?.lowercased() else { return false }
-        return hosts.contains { host == $0 || host.hasSuffix(".\($0)") }
-    }
 
     private let session: URLSession
 
@@ -28,7 +24,10 @@ struct HuggingFace: VoiceDownloading {
         session = URLSession(configuration: configuration)
     }
 
-    static func isKnown(_ url: URL) -> Bool { hostName(url) }
+    static func isKnown(_ url: URL) -> Bool {
+        guard url.scheme == "https", let host = url.host()?.lowercased() else { return false }
+        return hosts.contains { host == $0 || host.hasSuffix(".\($0)") }
+    }
 
     func download(_ file: VoiceFile, to target: URL, onBytes: @escaping @Sendable (Int) -> Void) async throws {
         for attempt in 1... {
