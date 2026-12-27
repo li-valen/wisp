@@ -177,6 +177,18 @@ final class TaskEndTests: HandsTestCase {
 
     // MARK: - The question before a risky step
 
+    func testNobodyThereIsNotANo() throws {
+        let app = try app(NotedHands())
+        for (risk, words) in [
+            (Risk.send, "I didn't send it, because you didn't answer."), (.delete, "I didn't delete it, because you didn't answer."),
+            (.pay, "I didn't pay, because you didn't answer."), (.submit, "I didn't hand it in, because you didn't answer."),
+        ] {
+            app.hands.log.asked(RiskQuestion(risk: risk, app: "Mail", name: "Send"))
+            XCTAssertEqual(app.lastWords(for: .stopped(.unanswered)), words)
+        }
+        XCTAssertNil(app.lastWords(for: .stopped(.mouse)))
+    }
+
     /// The sentence before it is heard to its end, and a sound says that Wisp waits.
     func testTheVoiceGoesOnWhileWispAsks() async throws {
         answer("Sure, I'll tell her you're coming.\n@do click e1\n@do done \"Sent.\"")

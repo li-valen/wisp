@@ -140,15 +140,18 @@ public struct HandsLimits: Equatable, Sendable {
     /// How old a list from `HandsLoop.lookAhead` may be. Wisp has the words at most 2.5 s after the end of the question, and the pictures
     /// soon after.
     public let lookAge: Duration
+    /// How long the question before a risky step waits for an answer.
+    public let answer: Duration
 
     public init(
         turns: Int = 30, time: Duration = .seconds(300), stepsPerTurn: Int = 25, failedTurnsInARow: Int = 3,
-        lookAge: Duration = .seconds(10)
+        lookAge: Duration = .seconds(10), answer: Duration = HandsTiming.confirm
     ) {
         self.turns = turns
         self.time = time
         self.stepsPerTurn = stepsPerTurn
         self.failedTurnsInARow = failedTurnsInARow
         self.lookAge = lookAge
+        self.answer = answer
     }
 }

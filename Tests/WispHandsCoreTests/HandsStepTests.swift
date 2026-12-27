@@ -125,6 +125,20 @@ final class HandsStepTests: XCTestCase {
         XCTAssertNil(kit.watcher.onStop)
     }
 
+    /// Nobody was there. That is no no, and Wisp says something else.
+    func testNoAnswerInTimeIsNotANo() async throws {
+        let stage = ScriptedStage()
+        stage.onConfirm = { _ in
+            do { try await Task.sleep(for: .seconds(30)) } catch { XCTAssertTrue(error is CancellationError) }
+            return false
+        }
+        let limits = HandsLimits(answer: .milliseconds(60))
+        let outcome = try await kit.loop(ScriptedBrain(["@do click 5 5 sends\n@do done \"Sent.\""]), stage: stage, limits: limits).run()
+        XCTAssertEqual(outcome, .stopped(.unanswered))
+        XCTAssertEqual(kit.performed, [])
+        XCTAssertEqual(HandsLimits.standard.answer, .seconds(30))
+    }
+
     func testNeverAsksWhenThatIsOff() async throws {
         let listing = FakeListing(log: kit.log, context: context("Send"))
         let brain = ScriptedBrain(["@do click 5 5 sends\n@do done \"Sent.\""])

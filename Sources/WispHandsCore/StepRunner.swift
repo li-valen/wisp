@@ -17,6 +17,7 @@ final class StepRunner {
     private(set) var isActing = false
     private let parts: HandsParts
     private let settings: HandsSettings
+    private let answerTime: Duration
     private let stop: TaskStop
     private let clock: TaskClock
     /// Every screen, as in the pictures Claude is looking at.
@@ -50,8 +51,9 @@ final class StepRunner {
         let late: EarlyList?
     }
 
-    init(parts: HandsParts, settings: HandsSettings, stop: TaskStop, clock: TaskClock) {
+    init(parts: HandsParts, settings: HandsSettings, answerTime: Duration, stop: TaskStop, clock: TaskClock) {
         self.parts = parts
+        self.answerTime = answerTime
         self.settings = settings
         self.stop = stop
         self.clock = clock
@@ -288,11 +290,12 @@ final class StepRunner {
         stopWatching()
         clock.pause()
         let stage = parts.stage
-        let answer = await outcome(within: HandsTiming.confirm) { await stage.confirm(question) }
+        let answer = await outcome(within: answerTime) { await stage.confirm(question) }
         guard answer == true else {
+            let reason: StopReason = answer == nil ? .unanswered : .declined
             // If the task was stopped in the meantime, that reason stays.
-            stop.halt(.declined)
-            throw HandsStopped(reason: .declined)
+            stop.halt(reason)
+            throw HandsStopped(reason: reason)
         }
         clock.start()
         try await Task.sleep(for: HandsTiming.afterAnswer)

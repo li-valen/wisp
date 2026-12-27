@@ -28,7 +28,7 @@ final class HandsTask {
         self.canAct = canAct
         stop = TaskStop(gate: InputGate(poster: parts.poster))
         clock = TaskClock(limit: limits.time, stop: stop)
-        runner = StepRunner(parts: parts, settings: settings, stop: stop, clock: clock)
+        runner = StepRunner(parts: parts, settings: settings, answerTime: limits.answer, stop: stop, clock: clock)
     }
 
     var isActing: Bool { runner.isActing }
