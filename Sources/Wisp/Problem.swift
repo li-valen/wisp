@@ -7,10 +7,13 @@ struct Problem {
     let message: String
     /// Set for a missing part of setup: what cannot be done without it. The message goes away once the part is there.
     var blocks: Purpose?
+    /// Names it in a report, where the message must not go.
+    var cause: (any Error)?
 
-    init(_ message: String, blocks: Purpose? = nil) {
+    init(_ message: String, blocks: Purpose? = nil, cause: (any Error)? = nil) {
         self.message = message
         self.blocks = blocks
+        self.cause = cause
     }
 
     /// What the user still has to set up for a question, or nil when nothing is missing.

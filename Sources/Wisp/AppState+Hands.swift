@@ -22,7 +22,10 @@ extension AppState {
         guard let answering else { throw CancellationError() }
         let isFirst = turn.number == 1
         if !isFirst { lookAgain(at: turn.look) }
-        let reply = try await arrivingReply(to: screenQuestion(for: turn, answering), early: isFirst ? answering.early : nil)
+        let question = screenQuestion(for: turn, answering)
+        record.asked(question)
+        let reply = try await arrivingReply(to: question, early: isFirst ? answering.early : nil)
+        reply.question = question
         try Task.checkCancellation()  // or this would count for the newer one
         if isFirst { mark(.asked) }
         let pieces = AsyncThrowingStream(unfolding: { [weak self] in try await self?.nextPiece(of: reply) })
@@ -205,6 +208,7 @@ extension AppState {
     /// Notes how the task ended, for the next question. Call it before anything else is done about it.
     /// - Parameter words: What Wisp says about it by itself.
     func noteEnd(_ end: HandsOutcome, saying words: String?) {
+        record.ended(end)
         switch end {
         case .answered, .done: hands.log.end(words == nil ? .finished : .nothingDone)
         case let .stopped(reason): hands.log.end(.stopped(reason))

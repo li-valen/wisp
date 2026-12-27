@@ -48,6 +48,7 @@ final class AppState: ObservableObject {
     /// Looks and asks while the person is still talking, see AppState+HeadStart.swift.
     let headStart: HeadStart<EarlyWork>
     let early: EarlyWork
+    let record = AnswerRecord()  // what the last answer cost, how long it took and what went wrong
     /// What clicks, types and opens things.
     let hands: Hands
     /// Asks the person before a risky step.
@@ -200,6 +201,7 @@ final class AppState: ObservableObject {
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
         phase = .thinking
+        record.begin()
         hands.lookAhead()
         run { [self] in try await respond(to: question, on: try await captureScreens(), pointingAt: pointedAt) }
     }
@@ -279,7 +281,7 @@ final class AppState: ObservableObject {
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !question.isEmpty else {
-                return fail("Wisp did not hear any words. Keep \(shortcutName) down while you talk.")
+                return fail(Problem("Wisp did not hear any words. Keep \(shortcutName) down while you talk.", cause: NothingHeard()))
             }
             let own = ownAnswer(to: Sentence(text: question, board: pointedAt, isAboutScreen: traced.isOnScreen))
             if own != nil { headStart.stopAnswer() }  // the live words may have sounded like a question
@@ -341,7 +343,7 @@ final class AppState: ObservableObject {
         keepInterruptedReply()
         if error as? AccessError == .notAllowed { permissions.isWantedForSteps = true }
         let isSetupGap = error as? ScreenCaptureError == .permissionNeeded || connection.missing != nil
-        fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil))
+        fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil, cause: error))
     }
 
     // MARK: - Stopping and failing
@@ -374,7 +376,8 @@ final class AppState: ObservableObject {
         if case .failed = phase { phase = .idle }
     }
 
-    private func fail(_ problem: Problem) {
+    func fail(_ problem: Problem) {
+        record.failed(problem.troubleName)
         headStart.stopAnswer()  // and not the hold: the keys may be down for the next question already
         speaker.stop()
         isActing = false

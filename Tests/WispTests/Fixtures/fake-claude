@@ -87,6 +87,13 @@ def cut_off(whole, starts_over):
     if starts_over:
         emit({"type": "system", "subtype": "api_retry", "attempt": 1, "session_id": "s", "uuid": "u"}); message("start"); emit(delta(whole))
     result(whole)
+def counted():
+    """With the tokens where the published types have them."""
+    emit({**SIGNED_OUT[0], "apiKeySource": "none"})
+    start = {"input_tokens": 12, "cache_creation_input_tokens": 900, "cache_read_input_tokens": 5000, "output_tokens": 1}
+    emit(stream({"type": "message_start", "message": {"content": [], "usage": start}})); emit(delta("Counted."))
+    emit(stream({"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {**start, "output_tokens": 40}}))
+    result("Counted.")
 def bench():
     """What the speed bench asks for: the same model delay and pace as mock-api."""
     time.sleep(SCRIPT["delay_ms"] / 1000)
@@ -127,7 +134,7 @@ def picture(source): return {"image": len(source["data"]), "type": source["media
 SCENARIOS = {
     "hello": lambda: answer("Hel", "lo ", "there.", pause=0.02), "slow": slow, "late": lambda: slow(late=5),
     "end-first": lambda: slow(end_first=True), "stubborn": stubborn, "hang": hang, "hard-hang": hard_hang,
-    "crash": crash, "crash-always": lambda: os._exit(3), "crash-once": crash_once, "chopped": chopped, "noisy": noisy,
+    "crash": crash, "crash-always": lambda: os._exit(3), "crash-once": crash_once, "chopped": chopped, "noisy": noisy, "counted": counted,
     "signed-out": lambda: [emit(event) for event in SIGNED_OUT], "limit": limit, "strange": strange,
     "limit-undated": lambda: (begin(), failure("rate_limit", "limit", 429)),
     "overloaded": lambda: (begin(), failure("server_error", "API Error: 529 Overloaded.", 529)),
