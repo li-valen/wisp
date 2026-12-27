@@ -113,7 +113,9 @@ struct MarkShape {
     /// A numbered pin that points at a spot from the side that hides least. It stops short of the spot, since that is the
     /// middle of a button or a word that should stay in view.
     private static func pin(_ number: Int, _ spot: CGPoint, _ index: Int, _ label: String, _ ground: MarkGround) -> MarkShape {
-        let (center, tip) = ground.pin(at: spot)
+        // How big the thing at the tip is, nobody knows. This is about a word.
+        let target = CGRect(center: spot, size: CGSize(width: 88, height: 24))
+        let (center, tip) = ground.pin(at: spot, on: target, label: label)
         // The sides of the tip touch the circle.
         let open = acos(pinRadius / pinReach)
         let toTip = atan2(tip.y - center.y, tip.x - center.x)
@@ -121,10 +123,13 @@ struct MarkShape {
             let angle = toTip + open + (2 * .pi - open * 2) * CGFloat(step) / 40
             return CGPoint(x: center.x + cos(angle) * pinRadius, y: center.y + sin(angle) * pinRadius)
         }
-        let disc = CGRect(center: center, size: CGSize(width: pinRadius * 2 + 6, height: pinRadius * 2 + 6))
-        // How big the thing at the tip is, nobody knows. This is about a word.
-        let target = CGRect(center: spot, size: CGSize(width: 88, height: 24))
+        let disc = disc(around: center)
         return MarkShape(.pin(number), index, label, routes: [round + [tip]], anchor: disc, zones: [disc.including(tip), target])
+    }
+
+    /// The round part of a pin with its rim.
+    static func disc(around center: CGPoint) -> CGRect {
+        CGRect(center: center, size: CGSize(width: pinRadius * 2 + 6, height: pinRadius * 2 + 6))
     }
 
     /// Three short strokes around a point, for a spot that the companion flies to.

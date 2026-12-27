@@ -9,14 +9,6 @@ import WispCore
 /// includes sleeping, which can end normally although the cancellation came first.
 @MainActor
 final class AppState: ObservableObject {
-    enum Phase: Equatable {
-        case idle
-        case listening
-        case thinking
-        case speaking
-        case failed(String)
-    }
-
     @Published var phase: Phase = .idle  // set only here and in extensions of this class
     @Published var model: ClaudeModel {
         didSet { defaults.set(model.rawValue, forKey: Self.modelDefaultsKey) }
@@ -41,6 +33,8 @@ final class AppState: ObservableObject {
     var onPoint: ((CGPoint) -> Void)?
     /// Called when Control+Option was tapped twice.
     var onDoublePress: (() -> Void)?
+    /// Called when Control+Option has been down for long enough to be a question.
+    var onHold: (() -> Void)?
     /// Called at each step of a question, for the speed bench.
     var onMilestone: ((Milestone) -> Void)?
     /// Setup is only watched while the panel shows it.
@@ -175,9 +169,10 @@ final class AppState: ObservableObject {
         if isAnswering { speaker.pause() } else { cancel() }
         refreshSetup()
         let problem = setupProblem(for: .speaking) ?? openMicrophone()
-        let takeover = isAnswering && problem == nil ? Task {
+        let takeover = problem == nil ? Task {
             do { try await pause(for: Timing.shortestQuestion) } catch { return }  // let go, or interrupted
-            takeOver()
+            if isAnswering { takeOver() }
+            onHold?()
         } : nil
         let displays = problem == nil ? Task { try await camera.find() } : nil
         press = Press(startedAt: .now, problem: problem, takeover: takeover, displays: displays)
@@ -208,8 +203,10 @@ final class AppState: ObservableObject {
         endPress()
         stopReply()
         if let problem = press.problem { return fail(problem) }
+        onHold?()  // the timer can be a moment later than the keys
         cues.play(.heard)
         phase = .thinking
+        let pointedAt = drawings.boardAtPointer
         run { [self] in
             // The pictures are taken now, not when the words are ready: by then the user may be somewhere else. They
             // are dropped if there turns out to be no question.
@@ -218,8 +215,10 @@ final class AppState: ObservableObject {
             try Task.checkCancellation()
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !question.isEmpty else { return fail("Wisp did not hear any words. Keep both keys down while you talk.") }
-            if let words = answerAboutLaTeX(to: question) { return try await tell(words, answering: question) }
+            guard !question.isEmpty else {
+                return fail("Wisp did not hear any words. Keep both keys down while you talk.")
+            }
+            if let words = answerAboutLaTeX(to: question, pointingAt: pointedAt) { return try await tell(words, answering: question) }
             try await respond(to: question, on: try await screens)
         }
     }

@@ -54,30 +54,58 @@ final class PanelStateTests: XCTestCase {
         XCTAssertNil(next(Set(Permissions.Kind.allCases), plan: nil), "the first check is still running")
     }
 
+    // MARK: - The status line
+
+    private func status(
+        _ granted: Set<Permissions.Kind>, shortcut: HotkeyGate.Status = .ready, plan: PlanStatus? = .ready, hasPicture: Bool = true
+    ) -> String {
+        defaults.set(hasPicture, forKey: "hasTakenPicture")
+        return IdleMessage.text(
+            permissions: permissions(granted), shortcut: shortcut, connection: ConnectionState(choice: .plan, plan: plan)
+        )
+    }
+
+    func testTheStatusLineAgreesWithTheCoralButton() {
+        let all = Set(Permissions.Kind.allCases)
+        XCTAssertTrue(status(all).hasPrefix("Hold Control and Option"))
+        for shortcut in [HotkeyGate.Status.ready, .voiceOver] {
+            XCTAssertEqual(status(all, shortcut: shortcut, hasPicture: false), "One step is left: click Continue below.")
+        }
+        XCTAssertTrue(status([.screen], shortcut: .notAllowed, hasPicture: false).contains("Turn on the rest"), "an Allow button is next")
+        XCTAssertTrue(status(all, plan: .signedOut, hasPicture: false).hasPrefix("Finish the setup"))
+        XCTAssertTrue(status(all, shortcut: .voiceOver).contains("VoiceOver"))
+        XCTAssertTrue(status(all, shortcut: .notAllowed).contains("not working"))
+    }
+
+    func testThePanelOnlyPromisesTheDoubleTapWhileItWorks() {
+        XCTAssertTrue(SwitchesSection.wayBack(isShortcutOn: true).contains("twice"))
+        XCTAssertFalse(SwitchesSection.wayBack(isShortcutOn: false).contains("Control"))
+    }
+
     // MARK: - Cutting a long answer
 
     func testCutGoesThroughTheMiddleOfALine() {
-        let lines = ConversationSection.Cut.height / ConversationSection.Cut.lineHeight
+        let lines = AnswerText.Cut.height / AnswerText.Cut.lineHeight
         XCTAssertEqual(lines - lines.rounded(.down), 0.5, accuracy: 0.01)
     }
 
     func testLineHeightIsThatOfTheBodyFont() {
         let one = NSHostingView(rootView: Text("Ag").font(Theme.bodyFont)).fittingSize.height
         let two = NSHostingView(rootView: Text("Ag\nAg").font(Theme.bodyFont)).fittingSize.height
-        XCTAssertEqual(two - one, ConversationSection.Cut.lineHeight, accuracy: 0.01)
+        XCTAssertEqual(two - one, AnswerText.Cut.lineHeight, accuracy: 0.01)
     }
 
     func testShortAnswerIsNotCut() {
-        XCTAssertEqual(ConversationSection.Cut.height(for: 48), 48)
-        XCTAssertEqual(ConversationSection.Cut.height(for: 176), 176)
-        XCTAssertEqual(ConversationSection.Cut.height(for: 192), ConversationSection.Cut.height)
+        XCTAssertEqual(AnswerText.Cut.height(for: 48), 48)
+        XCTAssertEqual(AnswerText.Cut.height(for: 176), 176)
+        XCTAssertEqual(AnswerText.Cut.height(for: 192), AnswerText.Cut.height)
     }
 
     func testArrowAlwaysMovesOn() {
         for offset in stride(from: CGFloat(-20), through: 600, by: 7) {
-            let page = CGFloat(ConversationSection.Cut.nextPage(after: offset)) * ConversationSection.Cut.page
-            XCTAssertGreaterThanOrEqual(page - offset, ConversationSection.Cut.lineHeight)
-            XCTAssertLessThanOrEqual(page - offset, ConversationSection.Cut.page + 20)
+            let page = CGFloat(AnswerText.Cut.nextPage(after: offset)) * AnswerText.Cut.page
+            XCTAssertGreaterThanOrEqual(page - offset, AnswerText.Cut.lineHeight)
+            XCTAssertLessThanOrEqual(page - offset, AnswerText.Cut.page + 20)
         }
     }
 
@@ -98,12 +126,37 @@ final class PanelStateTests: XCTestCase {
         let scene = try TypingScene()
         try scene.type("why")
         XCTAssertEqual(scene.model.text, "why")
-        scene.editor?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
-        scene.settle()
+        scene.pressReturn()
         XCTAssertEqual(scene.model.submitted, ["why"])
         XCTAssertEqual(scene.field.stringValue, "", "the app empties the field")
         try scene.type("and then")
         XCTAssertEqual(scene.model.text, "and then", "typing goes on after a question")
+    }
+
+    /// AppKit does not tell the field about an undo, and Return must not send what is no longer there.
+    func testOnlyWhatIsInTheFieldIsSent() throws {
+        let scene = try TypingScene()
+        try scene.type("Delete my draft to Anna?")
+        let undo = try XCTUnwrap(scene.editor?.undoManager)
+        XCTAssertTrue(undo.canUndo)
+        undo.undo()
+        scene.settle()
+        XCTAssertEqual(scene.field.stringValue, "")
+        XCTAssertEqual(scene.model.text, "", "the button goes grey, too")
+        scene.pressReturn()
+        XCTAssertEqual(scene.model.submitted, [""], "the app gets what is in the field, and asks nothing")
+        undo.redo()
+        scene.settle()
+        XCTAssertEqual(scene.model.text, scene.field.stringValue)
+    }
+
+    func testUndoAfterAQuestionLeavesTheFieldAndTheAppInStep() throws {
+        let scene = try TypingScene()
+        try scene.type("why")
+        scene.pressReturn()
+        scene.editor?.undoManager?.undo()
+        scene.settle()
+        XCTAssertEqual(scene.model.text, scene.field.stringValue)
     }
 
     /// Pinyin and the like: the letters are in the field before they are final, and the hint must not cover them.
@@ -195,6 +248,11 @@ private final class TypingScene {
     }
 
     var editor: NSTextView? { field.currentEditor() as? NSTextView }
+
+    func pressReturn() {
+        editor?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        settle()
+    }
 
     func settle() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
 
