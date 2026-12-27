@@ -13,15 +13,6 @@ extension AppState {
 
     var isTutoring: Bool { Switch.hintsFirst.isOn(in: defaults) }
 
-    /// Whether Wisp answers this sentence by itself. An early request to Claude must not be sent for one of those.
-    func isForTutor(_ sentence: String) -> Bool {
-        switch TutorWords.wish(in: sentence) {
-        case .mode: true
-        case .next, .rest: tutor.rungsLeft > 0
-        case nil: false
-        }
-    }
-
     /// Answers a sentence without a request, if it is one of the few that Wisp understands by itself. Returns false for a
     /// question to Claude.
     func tutorTakes(_ sentence: String) -> Bool {
@@ -61,7 +52,7 @@ extension AppState {
         drawings.resume(isDrawing: isDrawing)
         var reply = ReplyDraft(question: question)
         for line in rungs.flatMap({ $0.split(separator: "\n") }) {
-            if line.hasPrefix("@"), reply.interrupted != nil { try await pause(for: Self.inkPause) }
+            if isDrawing, line.hasPrefix("@"), reply.interrupted != nil { try await pause(for: Self.inkPause) }
             let (next, sentences) = reply.appending(drawings.words(in: String(line) + "\n"))
             (reply, draft) = (next, next)
             sentences.forEach(say)

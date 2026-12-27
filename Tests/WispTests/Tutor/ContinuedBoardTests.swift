@@ -2,6 +2,18 @@ import XCTest
 @testable import WispCanvas
 @testable import Wisp
 
+private struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var mixed = state
+        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+        return mixed ^ (mixed >> 31)
+    }
+}
+
 /// What a held rung does to the board that the person is looking at. No window is opened here.
 @MainActor
 final class ContinuedBoardTests: XCTestCase {
@@ -94,6 +106,39 @@ final class ContinuedBoardTests: XCTestCase {
         }
         XCTAssertEqual(try rows(board).count, 5)
         XCTAssertEqual(board.board.math.focusedID, "4")
+    }
+
+    /// Boards of every make, continued twice. Seeded, so that a failure can be looked at.
+    func testWhateverIsAddedTheOldLinesStay() throws {
+        let formulas = [
+            "x", "T(u) = 0", "= 0", "\\ker T", "T(u + v) = T(u) + T(v)", "v \\in \\ker T \\subseteq V", "\\frac{a}{b} = \\frac{c}{d}",
+            "\\det(A^T - \\lambda I) = \\det((A - \\lambda I)^T)", "\\xrightarrow{R_2 \\to R_2 - 3R_1} \\begin{pmatrix} 1 & 2 \\\\ 0 & 1 \\end{pmatrix}",
+            "p(x) = a_0 + a_1 x + a_2 x^2 + a_3 x^3 + a_4 x^4 + a_5 x^5 + a_6 x^6 + a_7 x^7 + a_8 x^8", "= (a + b) + (c + d) + (e + f)",
+            "\\sum_{i=1}^{n} \\lambda_i v_i = 0 \\implies \\lambda_1 = \\dots = \\lambda_n = 0", "\\dim V = \\dim \\ker T + \\dim \\operatorname{im} T",
+        ]
+        let notes = ["", "", "by linearity", "$T$ is linear", "because every vector in the kernel is sent to zero", "definition"]
+        var random = SplitMix(state: 55)
+        func line() -> String {
+            let note = notes.randomElement(using: &random) ?? ""
+            return "@math \"\(formulas.randomElement(using: &random) ?? "x")\"" + (note.isEmpty ? "" : " \"\(note)\"") + "\n"
+        }
+        var continued = 0
+        for round in 0 ..< 150 {
+            drawings.forget()
+            var board = try open("@board math \"Round \(round)\"\n" + (0 ..< Int.random(in: 1 ... 3, using: &random)).map { _ in line() }.joined())
+            for _ in 0 ..< 2 {
+                let more = (0 ..< Int.random(in: 1 ... 3, using: &random)).map { _ in line() }.joined()
+                goOn(more + "So.")
+                let what = "round \(round): \(more)"
+                let same = try XCTUnwrap(drawings.boards.first { $0.id == board.id })
+                XCTAssertEqual(places(Array(try rows(same).prefix(try rows(board).count))), places(try rows(board)), what)
+                check(same, after: board, what)
+                guard drawings.boards.last?.id == board.id else { break }  // no room, so it went on beside this one
+                continued += 1
+                board = same
+            }
+        }
+        XCTAssertGreaterThan(continued, 250, "Going on beside the old board is the exception")
     }
 
     /// Claude may name the board again that it goes on with.

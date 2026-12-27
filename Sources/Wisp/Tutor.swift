@@ -27,9 +27,12 @@ final class Tutor: ObservableObject {
 
     // MARK: - One answer
 
-    /// Starts the answer to a question for Claude, which closes the old ladder. Returns what Claude has to know first, if anything.
+    /// What Claude has to know before the next question, if anything.
+    func note(isOn: Bool) -> String? { TutorNote.text(isOn: isOn, before: ladder) }
+
+    /// Starts the answer to a question for Claude, which closes the old ladder. Returns the note that goes with the question.
     func begin(isOn: Bool) -> String? {
-        let note = TutorNote.text(isOn: isOn, before: ladder)
+        let note = note(isOn: isOn)
         close()
         arrival = isOn ? .first(hasBegun: false) : .open
         return note
