@@ -1,0 +1,99 @@
+/// Carries out steps that Wisp knows by itself. They go the way of Claude's, with the same look at what is there, the same question before a risky one
+/// and the same ways to stop, but there is no picture, no list, no flight and no wait afterwards.
+@MainActor
+public final class OwnSteps {
+    private let parts: HandsParts
+    private let limits: HandsLimits
+    private var current: (stop: TaskStop, work: Task<HandsOutcome, Error>)?
+
+    /// - Parameter stage: Only gets `willAct` and `confirm`, and `approach`, which should return at once.
+    public init(tools: HandsTools, stage: any HandsStage, limits: HandsLimits = .standard) {
+        parts = HandsParts(
+            brain: NoBrain(), pictures: NoPictures(), listing: PlainListing(listing: tools.listing), hands: tools.hands, settling: NoSettling(),
+            watcher: tools.watcher, stage: stage, poster: tools.poster
+        )
+        self.limits = limits
+    }
+
+    /// Returns `.done` once all of them are carried out, and what stopped them otherwise. Throws like `HandsLoop.run`, and the `HandsFailure` of a step.
+    /// - Parameters:
+    ///   - screens: A pixel of a step is one of these. No picture has to belong to them.
+    ///   - earlier: Returns once whatever used the same tools before has let go of them.
+    ///   - steps: Gets the app in front.
+    public func run(
+        on screens: [ScreenFrame], asksBeforeRisky: Bool, after earlier: @escaping @MainActor () async -> Void = {},
+        _ steps: @escaping @MainActor (FrontApp?) async -> [HandStep]
+    ) async throws -> HandsOutcome {
+        let before = current
+        before?.stop.halt(.app)
+        let stop = TaskStop(gate: InputGate(poster: parts.poster))
+        let work = Task {
+            _ = await before?.work.result
+            await earlier()
+            return try await carryOut(steps, on: screens, asksBeforeRisky: asksBeforeRisky, stop)
+        }
+        stop.cancels(work)
+        current = (stop, work)
+        defer { if current?.stop === stop { current = nil } }
+        let outcome = try await withTaskCancellationHandler { try await work.value } onCancel: { stop.halt(.app) }
+        // Being cancelled is not something to report.
+        if outcome == .stopped(.app) { try Task.checkCancellation() }
+        return outcome
+    }
+
+    private func carryOut(
+        _ steps: @MainActor (FrontApp?) async -> [HandStep], on screens: [ScreenFrame], asksBeforeRisky: Bool, _ stop: TaskStop
+    ) async throws -> HandsOutcome {
+        let clock = TaskClock(limit: limits.time, stop: stop)
+        let runner = StepRunner(
+            parts: parts, settings: HandsSettings(askBeforeRisky: asksBeforeRisky), answerTime: limits.answer, stop: stop, clock: clock
+        )
+        clock.start()
+        var failure: (any Error)?
+        do {
+            // The windows of the last question would refuse a click as gone.
+            await parts.listing.begin()
+            let app = await parts.listing.inFront()
+            let steps = await steps(app)
+            runner.begin(on: ScreenLook(pictures: [], screens: screens, list: ElementList(app: app, elements: [])))
+            for (index, step) in steps.enumerated() {
+                try await runner.run(step)
+                if index < steps.count - 1 { try await runner.settle(.after(step.command)) }
+            }
+        } catch { failure = (error as? StepRunner.CannotStart)?.reason ?? error }
+        let reason = stop.gate.stopReason
+        clock.pause()
+        stop.shut(.app)
+        await runner.end()
+        if let error = stop.releaseError { throw error }
+        guard let failure else { return .done("") }
+        // After a stop, every error is only a sign of it.
+        guard let reason else { throw failure }
+        return .stopped(reason)
+    }
+}
+
+/// Passes on what a step needs. The page of an app is not asked for: that can take 300 ms, and some apps act differently from then on.
+private struct PlainListing: ElementListing {
+    let listing: any ElementListing
+
+    func begin() async { await listing.begin() }
+    func read() async throws -> ElementList { .nothing }
+    func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim { try await listing.aim(command, on: screens) }
+    func inFront() async -> FrontApp? { await listing.inFront() }
+    func judges(_ asksBeforeRisky: Bool) async { await listing.judges(asksBeforeRisky) }
+}
+
+private struct NoBrain: HandsBrain {
+    func reply(to turn: HandsTurn) throws -> AsyncThrowingStream<String, Error> { throw CancellationError() }
+}
+
+private struct NoPictures: PictureTaking {
+    func pictures(of screen: Int?) -> [HandsPicture] { [] }
+}
+
+private struct NoSettling: ScreenSettling {
+    func begin() {}
+    func settle(_ moment: SettleMoment) {}
+    func end() {}
+}

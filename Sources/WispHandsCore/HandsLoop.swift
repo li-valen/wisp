@@ -47,6 +47,9 @@ public final class HandsLoop {
     /// Whether a task has begun to act on the Mac, and not only to talk.
     public var isActing: Bool { current?.isActing ?? false }
 
+    /// Returns once a task that may just be ending has let go of the watcher and the keys.
+    public func isOver() async { await current?.isOver() }
+
     /// Reads the list of the front window ahead of time. Call it when the user finishes asking, together with taking the
     /// pictures: both then show the same moment. The question never waits for it. If it is not here by then, Claude does without, and
     /// gets one with the next turn. Stops a task that is still running. Nothing has to be undone if no question comes of it.
