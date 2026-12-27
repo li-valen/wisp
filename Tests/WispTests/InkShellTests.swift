@@ -71,21 +71,25 @@ final class InkShellTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(CompanionMetrics.bubbleGap, CompanionMetrics.auraRadius)
     }
 
-    /// `@point` names the middle of a control. A line of its text is about 16 points high there.
-    func testTheEmberHidesNoLetterOfWhatItPointsAt() {
+    /// `@point` names the middle of a control. A line of its text is about 16 points high there, and can be long.
+    func testNothingHidesTheNameOfWhatTheCompanionPointsAt() throws {
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
-        let ember = EmberDrawing(size: CompanionMetrics.emberSize, weight: 1.7, rimWidth: 1.5)
         for target in [CGPoint(x: 600, y: 500), CGPoint(x: 1500, y: 500), CGPoint(x: 600, y: 8), CGPoint(x: 1500, y: 8)] {
             let perch = Perch(target: target, label: "Save", screen: screen)
-            // Down is up in the drawing.
-            let way = CGPoint(x: perch.center.x - target.x, y: target.y - perch.center.y)
-            var place = CGAffineTransform(translationX: way.x, y: way.y).rotated(by: perch.rotation)
-                .translatedBy(x: -ember.size.width / 2, y: -ember.size.height / 2)
-            let ink = ember.rim.cgPath.copy(using: &place)
-            let words = CGRect(x: -100, y: -8, width: 200, height: 16)
-            XCTAssertEqual(ink?.boundingBoxOfPath.intersects(words), false, "\(target): \(String(describing: ink?.boundingBoxOfPath))")
-            let tip = hypot(way.x, way.y) - CompanionMetrics.emberSize.height / 2
-            XCTAssertLessThan(tip, 20, "and it is still near enough to point")
+            let model = CompanionModel()
+            (model.phase, model.isMotionReduced, model.isPointing, model.pose) = (.speaking, true, true, .init(rotation: perch.rotation))
+            let picture = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: CompanionView(model: model)).cgImage))
+            // Down is up in the picture, and the companion is in the middle of it.
+            let place = CGPoint(
+                x: CompanionMetrics.stageSize.width / 2 + target.x - perch.center.x, y: CompanionMetrics.stageSize.height / 2 + perch.center.y - target.y
+            )
+            func isPainted(_ area: CGRect) -> Bool {
+                (Int(area.minX) ..< Int(area.maxX)).contains { x in
+                    (Int(area.minY) ..< Int(area.maxY)).contains { (picture.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.02 }
+                }
+            }
+            XCTAssertFalse(isPainted(CGRect(x: place.x - 150, y: place.y - 8, width: 300, height: 16)), "\(target)")
+            XCTAssertTrue(isPainted(CGRect(x: place.x - 18, y: place.y - 18, width: 36, height: 36)), "\(target): the tip is near")
         }
     }
 
