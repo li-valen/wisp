@@ -67,12 +67,11 @@ final class ConnectorTests: PlanTestCase {
 
     // MARK: Choosing
 
-    func testOnlyTheUserOrACertainLackOfAPlanTurnsTheKeyOn() {
+    func testWithoutAChoiceASavedKeyIsUsedAndThePlanOtherwise() {
         for plan in [nil, .ready, .unknown("x"), .signedOut, .missingCLI] as [PlanStatus?] {
             for key in [KeyStatus.missing, .saved, .unreadable("x")] {
                 let state = ConnectionState(plan: plan, key: key)
-                let hasNoPlan = plan == .signedOut || plan == .missingCLI
-                XCTAssertEqual(state.kind, hasNoPlan && key != .missing ? .apiKey : .plan)
+                XCTAssertEqual(state.kind, key == .missing ? .plan : .apiKey)
                 XCTAssertEqual(ConnectionState(choice: .plan, plan: plan, key: key).kind, .plan)
                 XCTAssertEqual(ConnectionState(choice: .apiKey, plan: plan, key: key).kind, .apiKey)
             }
@@ -90,7 +89,7 @@ final class ConnectorTests: PlanTestCase {
     func testSigningInMakesThePlanTheDefaultForGood() async throws {
         let defaults = try defaults()
         try signIn(true)
-        let first = try connector(Vault(Self.savedKey), defaults: defaults)
+        let first = try connector(Vault(nil), defaults: defaults)
         await check(first)
         XCTAssertEqual(first.state.choice, .plan)
         XCTAssertTrue(first.state.isReady)
@@ -102,22 +101,33 @@ final class ConnectorTests: PlanTestCase {
         XCTAssertEqual(later.state.missing, .plan(.signedOut))
     }
 
-    func testWithoutAPlanASavedKeyIsTheDefault() async throws {
-        try signIn(false)
+    func testASavedKeyIsTheDefaultEvenWithAPlan() async throws {
+        try signIn(true)
         let vault = Vault(Self.savedKey)
         let connector = try connector(vault, defaults: try defaults())
-        connector.checkPlan()
-        // Asked before the check is through, so the question has to wait for it.
+        connector.refreshPlan()
+        XCTAssertEqual(try launches().count, 0, "Claude Code is not even started")
+        await check(connector)
+        XCTAssertNil(connector.state.choice, "Being signed in does not choose the plan over a key")
         let outcome = await ask(connector, "hello")
         XCTAssertEqual(outcome.text, "From the API.")
         XCTAssertEqual(connector.state.choice, .apiKey, "The first question settles it")
         XCTAssertEqual(try questions().count, 0)
     }
 
-    func testAKeyIsNotUsedWhileItIsUnclearWhetherThePlanWorks() async throws {
+    func testRemovingTheKeyBringsThePlanBack() async throws {
+        try signIn(true)
+        let connector = try connector(Vault(Self.savedKey), defaults: try defaults())
+        XCTAssertEqual(connector.state.kind, .apiKey)
+        try connector.removeKey()
+        await connector.finishPlanCheck()
+        XCTAssertEqual(connector.state.choice, .plan)
+        XCTAssertTrue(connector.state.isReady)
+    }
+
+    func testThePlanIsTriedWhileItIsUnclearWhetherItWorks() async throws {
         try Data("oops".utf8).write(to: config.appending(path: "auth.json"))
-        let vault = Vault(Self.savedKey)
-        let connector = try connector(vault, defaults: try defaults())
+        let connector = try connector(Vault(nil), defaults: try defaults())
         await check(connector)
         XCTAssertEqual(connector.state.kind, .plan)
         XCTAssertNil(connector.state.missing, "The question itself finds out")
@@ -131,6 +141,7 @@ final class ConnectorTests: PlanTestCase {
         try signIn(true)
         let vault = Vault(Self.savedKey)
         let connector = try connector(vault, defaults: try defaults())
+        connector.choose(.plan)
         await check(connector)
         let readsBefore = vault.reads
         for prompt in ["signed-out", "limit", "overloaded", "api-key", "refused", "empty", "other", "crash-always"] {
