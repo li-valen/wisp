@@ -58,9 +58,16 @@ extension AppState {
     /// Says something that Wisp knows by itself. It does not become a part of the conversation.
     func tell(_ words: String, answering question: String) async throws {
         drawings.lookAway()
+        typed.answered()
         speaker.expectAnswer(to: question)
-        say(words)
+        note(words)
         try await waitForSpeechToEnd()
         phase = .idle
+    }
+
+    /// Says something that does not come from Claude, and shows it, too: with the sound off, nobody would know what came of a copy.
+    func note(_ words: String) {
+        say(words)
+        notice = words
     }
 }

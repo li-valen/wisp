@@ -9,6 +9,7 @@ extension AppState {
     func latexAnswer(to sentence: Sentence) -> OwnAnswer? {
         guard let wish = LaTeXWords.wish(in: sentence.text) else { return nil }
         let isOnScreen = sentence.isAboutScreen && wish.isPointedAt && !wish.isAll
+        if !isOnScreen, let board = sentence.board, board.isWithoutLaTeX(for: wish) { return .says(LaTeXCopy.noMath(on: board.board).words) }
         let meant = isOnScreen ? [] : drawings.boards.meant(by: wish, pointingAt: sentence.board)
         guard meant.isEmpty else { return .says(copyLaTeX(of: meant, for: wish).words) }
         if wish.mayBeNew { return nil }
@@ -22,7 +23,9 @@ extension AppState {
     /// to say, or nil when the question was about something else.
     func copyAnswer(to question: String) -> String? {
         guard let wish = LaTeXWords.wish(in: question), !wish.mayBeNew else {
-            return LaTeXWords.isUnclearCopy(question) ? LaTeXCopy.notUnderstood.words : nil
+            if LaTeXWords.isUnclearCopy(question) { return LaTeXCopy.notUnderstood.words }
+            let isReady = drawings.newBoard?.board.latexKind != nil && LaTeXWords.wantsNewWork(question)
+            return isReady ? LaTeXCopy.nextStep : nil
         }
         guard let new = drawings.newBoard, let latex = new.board.latex(hasReasons: wish.hasReasons) else { return LaTeXCopy.nothing.words }
         // Someone who sees the formula on the screen does not look for what is missing on the board.
@@ -73,6 +76,12 @@ extension [OpenBoard] {
 }
 
 extension OpenBoard {
+    /// Whether "this" is a board that has no LaTeX form. Another one beside it must not be copied instead. People call any drawing of
+    /// shapes a diagram.
+    func isWithoutLaTeX(for wish: LaTeXWish) -> Bool {
+        board.latexKind == nil && wish.isPointedAt && !wish.isAll && (wish.kinds.isEmpty || (wish.kinds == [.diagram] && board.ink.hasContent))
+    }
+
     /// What Claude sent for this board and what is not on it. A map between objects that are not there is not drawn either.
     var missingLines: Int { lostLines + board.math.maps.count - board.math.drawableMaps.count }
 }

@@ -16,6 +16,8 @@ final class Overlay {
     private var subscriptions: Set<AnyCancellable> = []
     private var noteTimeout: Task<Void, Never>?
     private var homeward: Task<Void, Never>?
+    /// Whether the bubble has something that Wisp said by itself. It stays for as long as it takes to read, also when the voice is done.
+    private var hasNotice = false
     /// The way there, and long enough to see where it is.
     private static let visitLength: Duration = .seconds(4)
     /// What the person circled, which the companion must not hide.
@@ -87,6 +89,9 @@ final class Overlay {
         state.$phase
             .sink { [weak self] phase in self?.phaseChanged(to: phase) }
             .store(in: &subscriptions)
+        state.$notice
+            .sink { [weak self] words in self?.noticeChanged(to: words) }
+            .store(in: &subscriptions)
         state.dictation.$level
             .sink { [weak self] level in self?.levelChanged(to: level) }
             .store(in: &subscriptions)
@@ -120,11 +125,19 @@ final class Overlay {
         model.phase = phase
         if phase != .listening { model.level = 0 }
         if case .failed(let message) = phase {
+            hasNotice = false
             returnHome()
             showNote(message)
-        } else if !motion.isPerched {
+        } else if !motion.isPerched, !(hasNotice && phase == .idle) {
             clearBubble()
         }
+    }
+
+    private func noticeChanged(to words: String?) {
+        guard hasNotice || words != nil else { return }
+        clearBubble()
+        hasNotice = words != nil
+        if let words { showNote(words) }
     }
 
     private func levelChanged(to level: Double) {

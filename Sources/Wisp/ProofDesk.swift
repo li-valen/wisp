@@ -30,8 +30,8 @@ final class ProofDesk: ObservableObject {
 
     /// The note for Claude and the pictures to send. Without a check, there is no note and the pictures stay as they are. Call it once
     /// for every question that is asked, because it starts a check, goes on with it, or ends it.
-    /// - Parameter isAboutBoard: Whether a board was circled. What is on it is not the person's proof but Wisp's, no picture shows it,
-    ///   and Claude gets its lines anyway.
+    /// - Parameter isAboutBoard: Whether a board was circled, or is what the question calls "this proof". What is on it is not the
+    ///   person's proof but Wisp's, no picture shows it, and Claude gets its lines anyway.
     func prepare(
         _ question: String, on screens: [CapturedScreen], via connection: ConnectionKind, model: ClaudeModel, isDrawing: Bool,
         isAboutBoard: Bool = false

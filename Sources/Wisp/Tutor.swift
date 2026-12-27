@@ -14,6 +14,9 @@ final class Tutor: ObservableObject {
         var left = 0
         /// There is more than those: it still arrives, or it was cut off.
         var isMoreToCome = false
+
+        /// The last part finishes the problem, so it is no hint any more.
+        var isOnlySolution: Bool { left == 1 && !isMoreToCome }
     }
 
     /// The answer that is arriving.
@@ -203,6 +206,15 @@ final class Tutor: ObservableObject {
         if let pressedAt, pressedAt.duration(to: now()) < Limit.doubleClick { return false }
         pressedAt = now()
         return offer.left > 0
+    }
+
+    /// Whether only the last part is left. Waits until that is certain.
+    func isAtSolution() async throws -> Bool {
+        while let ladder, ladder.left == 0, ladder.isArriving {
+            try await Task.sleep(for: Limit.poll)
+            try Task.checkCancellation()
+        }
+        return offer.isOnlySolution
     }
 
     /// Goes on to the next rung as soon as all of it is here. From then on it counts as heard, so tell it at once.

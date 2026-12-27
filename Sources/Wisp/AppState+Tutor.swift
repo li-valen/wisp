@@ -2,9 +2,11 @@ import WispCore
 
 /// Tutor mode: one nudge first, and the rest of the help when it is asked for.
 extension AppState {
+    /// These call the mode what the switch in the panel is called.
     private enum Reply {
-        static let on = "Tutor mode is on. Hints first."
-        static let off = "Tutor mode is off."
+        static let on = "\(Switch.hintsFirst.title) is on."
+        static let off = "\(Switch.hintsFirst.title) is off."
+        static let onlySolution = "Only the solution is left. Say show me when you want it."
     }
 
     /// Between two lines of a drawing, about as long as Claude takes to write one.
@@ -30,10 +32,18 @@ extension AppState {
             tellMore(all: wish == .rest, as: sentence.text)
             return .done
         case .answers:
+            let news = isTutoring ? Reply.off : nil
             defaults.set(false, forKey: Switch.hintsFirst.rawValue)
-            guard isForLadder else { return .says(Reply.off) }
-            tellMore(all: true, as: sentence.text, after: Reply.off)
-            return .done
+            if isForLadder {
+                tellMore(all: true, as: sentence.text, after: news)
+                return .done
+            }
+            // The answers are Claude's to give. That the mode is off is said while Claude thinks, which is no answer yet.
+            guard let news else { return nil }
+            speaker.expectAnswer(to: sentence.text)
+            speaker.enqueue(news)
+            notice = news
+            return nil
         case let .mode(isOn):
             defaults.set(isOn, forKey: Switch.hintsFirst.rawValue)
             return .says(isOn ? Reply.on : Reply.off)
@@ -64,23 +74,29 @@ extension AppState {
     // MARK: - Telling what was held back
 
     /// Tells the next rung, or all of them, the way an answer from Claude is told. Rungs that still arrive are waited for, and
-    /// what never came is asked for.
+    /// what never came is asked for. Whoever only wants a hint does not get the solution, which cannot be unheard.
     private func tellMore(all: Bool, as wish: String, after opening: String? = nil) {
         cancel()
         phase = tutor.offer.left > 0 || opening != nil ? .speaking : .thinking
         run { [self] in
             // The answer so far tells the language better than "another hint" does.
             speaker.expectAnswer(to: lastReply.isEmpty ? wish : lastReply)
-            if let opening { say(opening) }
+            if let opening { note(opening) }
             drawings.resume(isDrawing: isDrawing)
             var told: [String] = []
-            while all || (told.isEmpty && !drawings.hasDrawn), let rung = try await tutor.next() { told = try await tell(rung, after: told) }
+            while all || (told.isEmpty && !drawings.hasDrawn), let rung = try await nextRung(all: all) { told = try await tell(rung, after: told) }
             _ = drawings.finish()
             if told.isEmpty, drawings.hasDrawn { told = hear([Drawings.wordsForSilence], after: told) }
+            if !all, told.isEmpty, tutor.offer.isOnlySolution { return try await tell(Reply.onlySolution, answering: wish) }
             let isMissing = told.isEmpty || (all && tutor.ladder != nil)
             if isMissing { return try await askForMore(wish) }
             try await endTelling()
         }
+    }
+
+    private func nextRung(all: Bool) async throws -> String? {
+        if !all, try await tutor.isAtSolution() { return nil }
+        return try await tutor.next()
     }
 
     /// Draws and speaks one rung. The first sentence comes at once, and after that the lines of a drawing come one by one.

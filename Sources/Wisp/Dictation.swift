@@ -42,6 +42,7 @@ private final class DictationSession {
 
     private let ears: any Ears
     private let onLevel: @MainActor (Double) -> Void
+    private let onText: @MainActor (String) -> Void
     private let onLive: MicrophoneFeed.LiveHandler
     private let startedAt = ContinuousClock.now
     /// Read by the audio thread for every buffer.
@@ -63,10 +64,12 @@ private final class DictationSession {
     private var waiters: [CheckedContinuation<String, Error>] = []
 
     init(
-        ears: any Ears, onLevel: @escaping @MainActor (Double) -> Void, onLive: @escaping MicrophoneFeed.LiveHandler
+        ears: any Ears, onLevel: @escaping @MainActor (Double) -> Void, onText: @escaping @MainActor (String) -> Void,
+        onLive: @escaping MicrophoneFeed.LiveHandler
     ) {
         self.ears = ears
         self.onLevel = onLevel
+        self.onText = onText
         self.onLive = onLive
     }
 
@@ -131,7 +134,10 @@ private final class DictationSession {
             let before = transcript.text
             let heard = transcript.hearing(text)
             transcript = news.isFinal || news.endsStretch ? heard.settling() : heard
-            if transcript.text != before { speechEnd = speechEnd.reading(at: .now) }
+            if transcript.text != before {
+                speechEnd = speechEnd.reading(at: .now)
+                if isListening { onText(transcript.text) }
+            }
         }
         guard news.isFinal || news.error != nil else { return isFinishing ? endOnceSettled() : () }
         hasTaskEnded = true
@@ -220,6 +226,8 @@ final class Dictation: ObservableObject {
     @Published private(set) var level: Double = 0
     /// Whether sound is arriving. Starting a microphone can take a second, and words said before that are lost.
     @Published private(set) var isReady = false
+    /// Called with all that was understood so far, while the person still talks. Later words can change earlier ones.
+    var onText: ((String) -> Void)?
 
     private let ears: any Ears
     /// The one that is listening. One that only waits for its text belongs to the call of `finish()`.
@@ -241,6 +249,7 @@ final class Dictation: ObservableObject {
                 // Rises at once and falls gently, but a microphone that is muted reads as silence.
                 self.level = loudness > 0 ? max(loudness, self.level * Self.decay) : 0
             },
+            onText: { [weak self] in self?.onText?($0) },
             onLive: { [weak self] isLive in
                 self?.isReady = isLive
                 if !isLive { self?.level = 0 }

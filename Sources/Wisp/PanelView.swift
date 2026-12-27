@@ -69,7 +69,7 @@ struct PanelView: View {
             PanelDivider(seed: "permissions")
             ConnectionSection(state: state, isNext: next == .connect)
             PanelDivider(seed: "connection")
-            AskSection(state: state, isEnabled: state.canAsk)
+            AskSection(state: state, typed: state.typed, isEnabled: state.canAsk)
             HintButtons(state: state, tutor: state.tutor)
             SwitchesSection(defaults: state.defaults)
             BoardsSection(shelf: state.shelf)
@@ -133,12 +133,12 @@ private struct StatusSection: View {
     private var message: String {
         switch state.phase {
         case .idle:
-            return IdleMessage.text(
+            return state.notice ?? IdleMessage.text(
                 permissions: permissions, shortcut: state.shortcut, connection: state.connection, shortcutName: state.shortcutName
             )
         case .listening: return "Listening"
         case .thinking: return "Looking at your screen"
-        case .speaking: return "Answering"
+        case .speaking: return state.notice ?? "Answering"
         case .failed(let reason): return reason
         }
     }
@@ -165,16 +165,16 @@ private struct StatusSection: View {
 
 private struct AskSection: View {
     @ObservedObject var state: AppState
+    @ObservedObject var typed: TypedQuestion
     let isEnabled: Bool
-    @State private var question = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                InkTextField(hint: "Type a question instead", text: $question, seed: "question", onSubmit: ask)
+                InkTextField(hint: "Type a question instead", text: $typed.text, seed: "question", onSubmit: ask)
                 Button("Ask", action: ask)
                     .buttonStyle(PillStyle(isProminent: true, seed: "Ask"))
-                    .disabled(isBlank)
+                    .disabled(typed.isBlank)
             }
             .disabled(!isEnabled)
             ModelMenu(model: $state.model)
@@ -182,12 +182,8 @@ private struct AskSection: View {
         }
     }
 
-    private var isBlank: Bool { question.allSatisfy(\.isWhitespace) }
-
     private func ask() {
-        guard !isBlank else { return }
-        state.ask(question)
-        question = ""
+        if let question = typed.take() { state.ask(question) }
     }
 }
 

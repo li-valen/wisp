@@ -56,10 +56,11 @@ final class HintSparksTests: TutorTestCase {
 
     func testTheRowSaysWhatIsLeft() {
         XCTAssertEqual(HintButtons.count(.init(left: 3)), "3 more hints")
-        XCTAssertEqual(HintButtons.count(.init(left: 1)), "1 more hint")
-        XCTAssertTrue(HintButtons.isLast(.init(left: 1)), "Both buttons would do the same")
-        XCTAssertFalse(HintButtons.isLast(.init(left: 2)))
-        XCTAssertFalse(HintButtons.isLast(.init(left: 1, isMoreToCome: true)), "Only one of them brings what is still to come")
+        XCTAssertEqual(HintButtons.count(.init(left: 1, isMoreToCome: true)), "1 more hint")
+        XCTAssertEqual(HintButtons.count(.init(left: 1)), "The solution is left")
+        XCTAssertTrue(Tutor.Offer(left: 1).isOnlySolution, "Both buttons would do the same")
+        XCTAssertFalse(Tutor.Offer(left: 2).isOnlySolution)
+        XCTAssertFalse(Tutor.Offer(left: 1, isMoreToCome: true).isOnlySolution, "Only one of them brings what is still to come")
     }
 
     func testADoubleClickIsOneWish() async throws {

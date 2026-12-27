@@ -2,19 +2,25 @@ import WispCore
 
 /// An answer from Claude, from the question that goes out to the last word.
 extension AppState {
-    func respond(to question: String, on screens: [CapturedScreen], marked: Traced = .nothing) async throws {
+    /// - Parameter pointedAt: The open board that the pointer was on.
+    func respond(
+        to question: String, on screens: [CapturedScreen], marked: Traced = .nothing, pointingAt pointedAt: OpenBoard? = nil
+    ) async throws {
         // From here on only these screens count: one of them is sharper when a proof is checked, and marks are measured in its pixels.
         let (check, screens) = try await proofs.prepare(
-            question, on: screens, via: connection.kind, model: model, isDrawing: isDrawing, isAboutBoard: !marked.boards.isEmpty
+            question, on: screens, via: connection.kind, model: model, isDrawing: isDrawing,
+            isAboutBoard: isAboutBoard(question, marked: marked, pointingAt: pointedAt)
         )
         hasMemory = true
+        shelf.endUndoDeleting()
         speaker.expectAnswer(to: question)
-        drawings.onPoint = { [weak self] in self?.point(at: $0, on: screens) }
+        let places = screens.map(\.withoutPicture)  // this stays until the next question, and the pictures must not
+        drawings.onPoint = { [weak self] in self?.point(at: $0, on: places) }
         drawings.onMark = { [weak self] in self?.onPoint?($0) }
         let isHinting = wantsHints(for: question, check: check)
         let board = drawings.begin(
             question: question, on: screens, isDrawing: isDrawing, circled: marked.boards.map(\.id), marksStay: check != nil,
-            isGrowing: isHinting
+            isGrowing: isHinting, isReading: LaTeXNote.text(for: question) != nil
         )
         tutor.begin(isOn: isHinting, for: question)
         let pieces = try await connector.ask(ScreenQuestion(
@@ -28,7 +34,7 @@ extension AppState {
         let answer = reply.spoken.isEmpty ? silent : hasDrawn ? AnswerSplitter.joined(reply.spoken) : reply.spoken
         guard !answer.isEmpty else { throw ClaudeError.emptyReply }
         if reply.spoken.isEmpty { say(answer) }
-        if let words = copyAnswer(to: question) { say(words) }  // not remembered, or Claude would learn to say it
+        if let words = copyAnswer(to: question) { note(words) }  // not remembered, or Claude would learn to say it
 
         draft = nil
         remember(Exchange(user: question, assistant: answer))
@@ -41,6 +47,13 @@ extension AppState {
         overlay?.returnHome()
     }
 
+    /// Whether a question about a proof is about one that Wisp drew. No picture shows that one, and Claude gets its lines anyway.
+    private func isAboutBoard(_ question: String, marked: Traced, pointingAt pointedAt: OpenBoard?) -> Bool {
+        guard marked.boards.isEmpty else { return true }
+        guard !marked.isOnScreen, !drawings.boards.isEmpty else { return false }
+        return ProofWords.meansBoard(question, isPointingAtOne: pointedAt != nil)
+    }
+
     /// Draws each draw line and speaks each sentence as soon as it is complete. Returns all the words, an old point tag included.
     private func speak(_ pieces: AsyncThrowingStream<String, Error>, answering question: String) async throws -> String {
         var reply = ReplyDraft(question: question)
@@ -49,6 +62,7 @@ extension AppState {
             try Task.checkCancellation()
             if isFirst { mark(.firstText) }
             isFirst = false
+            typed.answered()
             let (next, sentences) = reply.appending(drawings.words(in: tutor.words(in: delta)))
             reply = next
             draft = next
@@ -79,6 +93,7 @@ extension AppState {
     private func remember(_ exchange: Exchange) {
         lastReply = exchange.assistant
         conversation = conversation.adding(exchange)
+        shelf.answerEnded()
         proofs.answered(exchange.assistant)
     }
 

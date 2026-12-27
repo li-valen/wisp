@@ -10,6 +10,11 @@ enum VoicePrompt {
         WispPrompt.system + "\n\n" + (isDrawing ? drawing : pointing)
     }
 
+    /// The chapter on math without its rule to hint before answering. In Wisp that is what the switch "Hints first" and `TutorNote` are
+    /// for, and with the switch off a problem would take two questions.
+    private static let math = MathPrompt.rules.components(separatedBy: "\n- ").filter { !$0.contains("hint before you answer") }
+        .joined(separator: "\n- ")
+
     private static let pointing = """
     Pointing
     You can fly to one thing on a screen and label it. Do it when the person asks where something is, or when their next \
@@ -55,7 +60,7 @@ enum VoicePrompt {
     title: it opens beside the old one, which stays. Only if the question has moved on to something else, send @clear first, \
     also when you draw nothing.
 
-    \(MathPrompt.rules)
+    \(math)
 
     Examples
     Asked how to export a page:

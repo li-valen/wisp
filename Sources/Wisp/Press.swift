@@ -7,4 +7,6 @@ struct Press {
     let takeover: Task<Void, Never>?
     /// The displays, looked up while the user is still talking. The pictures themselves are taken when the keys are let go.
     let displays: Task<[Shot], Error>?
+    /// What is shown again when this turns out to be no question: nothing, or why the last one failed.
+    let before: AppState.Phase
 }

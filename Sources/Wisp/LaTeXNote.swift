@@ -15,9 +15,10 @@ enum LaTeXNote {
     static let markedRules = rules(for: "what was marked")
 
     private static func rules(for formula: String) -> String { """
-    This asks for the LaTeX of \(formula), or of the one it names. Start a new board: @board math "LaTeX" \
-    with one @math for every displayed line, even past 12, or @board diagram "LaTeX". Copy exactly what is there: correct nothing, \
-    add no reasons. If a sign can't be read, say which. Say only a few words, and never that it was copied.
+    This asks for the LaTeX of \(formula), or of the one it names. Start a new board: @board math "title" \
+    with one @math for every displayed line, even past 12, or @board diagram "title". The title names the formula in two to four words. \
+    Copy exactly what is there: correct nothing, add no reasons. If a sign can't be read, say which. Say only a few words, and never \
+    that it was copied.
     """ }
 }
 
@@ -32,6 +33,8 @@ struct LaTeXCopy: Equatable {
     static let copied = "Copied."
     static let nothing = LaTeXCopy(isDone: false, words: "Nothing was copied.")
     static let notUnderstood = LaTeXCopy(isDone: false, words: "Nothing was copied. Just say: copy that as LaTeX.")
+    /// After an answer that was wanted as LaTeX.
+    static let nextStep = "For the LaTeX of it, say: copy that as LaTeX."
     static let notWritten = LaTeXCopy(isDone: false, words: "The clipboard did not take it. Try once more.")
     static let needsDrawing = "The LaTeX comes on a board. Turn on \(Switch.drawings.title) in the panel, then ask again."
 

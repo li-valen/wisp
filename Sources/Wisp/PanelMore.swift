@@ -42,9 +42,16 @@ struct MoreSection: View {
             ShortcutSection(shortcuts: shortcuts)
             Text(Self.wayBack(isShortcutOn: state.shortcut == .ready, shortcut: shortcuts.shortcut)).panelCaption()
         }
+        Text(Self.sentences).panelCaption()
         PictureFolderRow(state: state)
         if let voice = state.speaker.natural { VoiceSection(voice: voice) }
     }
+
+    /// What Wisp understands by itself, which nobody would guess.
+    static let sentences = """
+    You can say “check my proof”, “copy that as LaTeX”, “play it again” or “bring back the kernel board”. Go around something with the \
+    pointer while you talk, and “this” means that.
+    """
 
     /// How to open the panel without its icon. The double tap only works while the shortcut does.
     static func wayBack(isShortcutOn: Bool, shortcut: TalkShortcut = .standard) -> String {

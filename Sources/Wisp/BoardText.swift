@@ -4,9 +4,12 @@ import WispCanvas
 /// An open board as text for Claude, who gets no picture of it. These are the draw lines that would make the same board, so
 /// a change such as "add a step after this" can name its nodes.
 enum BoardText {
+    /// What only the person can do with a board. Without this, Claude says that it cannot save one, and not how it is done.
+    static let buttons = "The buttons above a board save it as a picture, copy it, copy its math as LaTeX, pin it or close it. The person clicks them."
+
     /// What goes in front of a question while a board is open. `others` are the titles of the boards beside it.
     static func note(for board: LiveBoard, besides others: [String] = []) -> String {
-        let note = "The board that is open now, as draw lines:\n" + lines(of: board).joined(separator: "\n")
+        let note = "The board that is open now, as draw lines:\n" + lines(of: board).joined(separator: "\n") + "\n" + buttons
         let titles = others.filter { !$0.isEmpty }.map(quoted)
         guard !titles.isEmpty else { return note }
         return note + "\nAlso open: \(titles.joined(separator: ", ")). To change one of these, draw all of it again, with that title in @board."

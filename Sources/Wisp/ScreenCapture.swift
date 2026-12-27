@@ -11,6 +11,11 @@ struct CapturedScreen: Sendable {
     let hasCursor: Bool
     /// Takes the same display again, large enough to read small print. See `Shot.takeSharp`.
     var takeSharp: Shot.Sharp?
+
+    /// Where it is and how large its picture was, for finding places on it later.
+    var withoutPicture: CapturedScreen {
+        CapturedScreen(image: ScreenImage(jpeg: Data(), label: image.label, size: image.size), displayFrame: displayFrame, hasCursor: hasCursor)
+    }
 }
 
 extension [CapturedScreen] {
