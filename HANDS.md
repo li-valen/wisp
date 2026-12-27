@@ -328,7 +328,7 @@ calls to macOS itself are made up there.
 | Drawings+Hands.swift | marks go with the first step after them, boards stay, new pictures for the next reply |
 | RiskPanel.swift | the question before a risky step |
 | NotingHands.swift, TaskLog.swift | whether a command was really carried out; what Wisp says about how a task ended, and what Claude hears about it with the next question |
-| InstantHands.swift, AppState+Instant.swift | short commands without Claude: section 11 |
+| InstantHands.swift, InstantScroll.swift, AppState+Instant.swift | short commands without Claude: section 11 |
 | Handover.swift, AppState+Handover.swift | "do it for me": what was shown before goes in front of the request. CONTRACT.md says how |
 
 The order of a reply: `Tutor` takes out what is held back (`@hold`), then `HandsSplitter` the steps, then `AnswerSplitter` the draw lines. So
@@ -429,20 +429,28 @@ Quotes and questions are for Claude, but not "can you scroll down?".
 
 - A step is 100 points. "Scroll down" is 5 of them, "a bit" 2, "a lot" 12, "by 8" 8. A page is 85% of what scrolls there, or of the window if the app does not say. "To the top" is 250,000 points: more than 50 steps go in 50 larger pieces
   (`InputPlanner.scroll`), so that takes 0.4 s, and no focus or cursor is touched as with Home.
-- "Again", "more", "a little more" and "another page" are about the last command, for 15 s and until Claude is asked something. "A little more" is always half of the first one. "Again" alone belongs to a plane, if that was shown last.
-- "Back", "forward", "reload", "new tab" and "find" only in a browser (`BrowserNames`): elsewhere the same keys do other things, and Claude gets the sentence.
-- "Click it" goes to Claude while something that Wisp has shown can still be handed over, and so does any click if something was circled.
+- Without "scroll" the sentence has to say how far, and in words that fit nothing else: "down a bit", "up two pages", "go a bit to the right". "The right one", "two left" and "a bit to the left" are answers to a question of Claude's. "Scroll a bit" goes down.
+  "To the end" and "to the beginning" need "scroll" or "of the page", because an explanation has them as well.
+- "Again", "more", "a little more" and "another page" are about the last command, for 15 s and until Claude is asked something. "A little more" is always half of the first one. "Scroll back up" and "scroll down again" go as far as the last scroll did, but never
+  all the way. "Again" alone belongs to a plane, if that was shown last.
+- "Back", "go forward", "reload", "new tab" and "find" only in a browser (`BrowserNames`): elsewhere the same keys do other things, and Claude gets the sentence. "Forward" alone only right after "back" or "forward", because it can be about a mail. What "again" remembers is
+  the wish and not its keys, so that it presses none of these in the next app.
+- "Click it" goes to Claude while something that Wisp has shown can still be handed over, and so does any click if something was circled. So does "cancel this" then, but not "stop".
+- "No" and "wait" count for nothing in front of a word that stops. In front of any other command they are for Claude.
 
 **The steps.** `OwnSteps.run` gives a `StepRunner` of its own what it needs, so aiming, risk, stopping and all checks of section 4 are the same. Three parts stand in: a settler that does not wait, a listing that asks no app to show its page
 (`taskBegins` can take 300 ms), and no brain. It begins with `listing.begin()`: the reader still knows the windows of the last question, and would refuse a click as `.gone`. It waits for a task that is just ending (`HandsLoop.isOver`), because both use the same
 watcher. The tools are those without `noting` (`Hands.plainTools`), so `TaskTrace` keeps the steps of the last task for "go on". Never use `expectPicture` here: the sharing sign would flash.
 
-- A click has `isSafe`: the person points at it, so an icon without a name needs no word from Claude. What `RiskJudge` finds asks as ever.
-- A scroll is for what the pointer is on, if that is in the window in front or scrolls by itself (`ScrollReading.scrollSight`), and else for the middle of the window in front.
+- Clicks and keys have `isSafe`: the person points at the thing or names the key, so an icon without a name needs no word from Claude. What `RiskJudge` finds asks as ever.
+- A scroll is for what the pointer is on, if that scrolls (`ScrollReading.scrollSight`), also in a window behind. If it is certain that nothing there does, as on a toolbar or a tab strip, it is for the middle of the window in front. An app that says nothing about
+  scrolling gets the wheel where the pointer is (`InstantScroll.find`).
+- A click lands where the pointer was when the keys were let go. The wheel turns where it is by then, or a pointer that has moved on would be pulled back.
 - Boards let the wheel and keys through (`Drawings.isActing`), but not a click: on a board that is meant for the board, and is posted without an aim, or the app behind it would be asked about.
 
 **Nothing moved.** `ScrollSight` compares the scroll bars before and 300 ms after. Tried with a small app made for it on macOS 26.6: AppKit's scroll views report `AXValueChanged` for their scroll bar, but a WebKit page reports nothing when it scrolls, although
-it takes the wish to be told. So `lastChange` says nothing here. The value of the scroll bar was right in both. A part of a page that scrolls by itself has no scroll bar in the tree, so in a page Wisp only ever says "That's the end." Chrome 159 has
+it takes the wish to be told. So `lastChange` says nothing here. The value of the scroll bar was right in both. A part of a page that scrolls by itself has no scroll bar in the tree, so in a page Wisp only ever says "That's the end.", and only if the same thing
+lies under the pointer in the same place as before (`ScrollSight.spot`): everything that scrolls takes that along. An area that names no bar, around or in one that does, makes all of it uncertain. Chrome 159 has
 the area and no bars, as the tests for working behind other windows have shown, and is never said to be stuck. Looking for the bars took 0.1 to 1.4 ms in that app, and gives up after 15.
 
 **Try this first in the real app.** 1. "Scroll down", "a little more", "to the top" in Safari, Chrome, Finder and Notes, with the pointer on a sidebar and on the text. 2. "Next tab", "back", "press command T" in Chrome. 3. "Click" on a link, an icon and on Send. 4. "Scroll

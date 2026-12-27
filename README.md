@@ -109,8 +109,9 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   and explains instead of doing it. There are no apps to allow. If you go to another app, tab or chat meanwhile, what was meant for the first one is not typed there: Wisp looks again.
   An app with the same window title for every chat, such as WhatsApp, does not tell Wisp that you switched, so stay in the chat there until it is written.
 - **Short commands:** "scroll down", "half a page up", "to the top", "next tab", "zoom in", "undo" and "press command T" are done as soon as you let go of the keys. Claude is
-  not asked, so nothing is sent and it costs nothing. In a browser that goes for "back", "forward", "reload", "new tab" and "find" as well. "Click", "double click" and "right click"
-  are for what the pointer is on, and so is scrolling. For a few seconds "again" does the same once more, and "a little more" half of it. "Stop", "cancel" and "never mind" end whatever Wisp is doing.
+  not asked, so nothing is sent and it costs nothing. In a browser that goes for "back", "go forward", "reload", "new tab" and "find" as well, and for "forward" alone right after "back".
+  "Click", "double click" and "right click" are for what the pointer is on, and so is scrolling. For a few seconds "again" does the same once more, "a little more" half of it, and "scroll back
+  up" goes as far up as it went down. "Stop", "never mind", "stop talking" and "that's enough" end whatever Wisp is doing.
   It has to be all you say: "scroll to the comments" is for Claude. A click on something like Send still asks, and typed commands go to the window in front.
 - **Do it for me:** when Wisp has just shown you where to click, say "do it for me", or only "do the next step" or "do step two". This works for
   three minutes. After a question like "how do I export this", a small slip of paper also hangs beside what it showed: click it, and it is the same as

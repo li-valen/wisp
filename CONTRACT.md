@@ -481,7 +481,7 @@ Hands.swift, Answering.swift, AppState+Hands.swift   final class Hands { init(_ 
   // A press of the shortcut ends a task at once, and an answer that begins to act while the keys are down ends as well. Between two looks
   // Wisp takes pictures of the screens in use only, and a screen keeps its number wherever the pointer goes. A step on a screen without a new picture is refused. They come from the live view, or
   // as single ones from TaskCamera as long as there is none.
-InstantHands.swift, AppState+Instant.swift   final class InstantHands { command(in:) -> Command?, isComplete(_:), remember(_:), forget(), carryOut(_:at:) async throws -> News? }; extension AppState { instantAnswer(to:) }
+InstantHands.swift, InstantScroll.swift, AppState+Instant.swift   final class InstantHands { command(in:) -> Command?, isComplete(_:), remember(_:), forget(), carryOut(_:at:) async throws -> News? }; struct InstantScroll { static find(_:from:in:by:), step(_:on:), news() }; struct PointerMap; extension AppState { instantAnswer(to:) }
   // "Scroll down", "next tab", "press command T", "click", "again", "stop": HANDS.md, section 11. No task: `isActing` stays false, `hands.log` hears nothing, and the live view never starts. What went wrong is said, that nothing moved is only shown.
 TaskWatch.swift, PartMarks.swift   final class TaskWatch { init(feed:, tools:, camera:); eyes: LiveEyes; onEnd; begin(remembersTurns:) -> Int, start(asLongAs:), stop(); static let instructions }; extension Camera { static func liveScreen() -> any LiveFeed }; extension DrawCommand { onWholeScreen(_:) }
   // The live view, only while a task is carried out: WATCH.md. It begins with the first step and never holds one up. The switch is asked again whenever a
