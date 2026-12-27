@@ -22,6 +22,7 @@ final class AnswerSplitterTests: XCTestCase {
             switch piece {
             case let .speech(text): result.0 += text
             case let .draw(command): result.1 += [command]
+            case .math: XCTFail("math in an answer without any")
             }
         }
     }
@@ -75,6 +76,22 @@ final class AnswerSplitterTests: XCTestCase {
         }
     }
 
+    func testMathIsDrawnWhereverItStands() {
+        let answer = "Look. @board math \"Sums\" @math \"T(u + v) = T(u) + T(v)\" \"$T$ is linear\"\nEach goes alone. @obj a 1 1 \"\\ker T\"\n@map a a \"f\" epi\n@commute a b c\nDone."
+        for length in [1, 2, 3, 5, 8, 13, 1000] {
+            var splitter = AnswerSplitter()
+            let cuts = stride(from: 0, to: answer.count, by: length).map { String(answer.dropFirst($0).prefix(length)) }
+            let pieces = cuts.flatMap { splitter.feed($0) } + splitter.finish()
+            let words = pieces.compactMap { if case let .speech(text) = $0 { text } else { nil } }.joined()
+            let math = pieces.compactMap { if case let .math(command) = $0 { command } else { nil } }
+            XCTAssertEqual(AnswerSplitter.joined(words), "Look. Each goes alone. Done.", "pieces of \(length)")
+            XCTAssertEqual(math, [
+                .board(kind: .math, title: "Sums"), .math(latex: "T(u + v) = T(u) + T(v)", note: "$T$ is linear"),
+                .obj(id: "a", row: 1, col: 1, latex: "\\ker T"), .map(from: "a", to: "a", latex: "f", kind: .epi), .commute(ids: ["a", "b", "c"]),
+            ], "pieces of \(length)")
+        }
+    }
+
     func testRandomCutsNeverChangeTheResult() {
         let answer = "@board flow \"Caf\u{E9}, \u{1F525}\"\n@node a \"One\" start\nFirst, one. @node b \"Two\"\r\n@edge a b \"yes\"\nThen \u{1F468}\u{200D}\u{1F469} two."
         let whole = split([answer])
@@ -100,13 +117,19 @@ final class AnswerSplitterTests: XCTestCase {
         let examples = try XCTUnwrap(prompt.components(separatedBy: "\nExamples\n").last)
         let lines = examples.split(separator: "\n").filter { $0.hasPrefix("@") }
         XCTAssertGreaterThan(lines.count, 6)
-        for line in lines { XCTAssertEqual(split([String(line)]).commands.count, 1, String(line)) }
-        XCTAssertFalse(split([examples]).words.contains("@"))
+        for line in lines {
+            var splitter = AnswerSplitter()
+            let pieces = splitter.feed(String(line)) + splitter.finish()
+            XCTAssertEqual(pieces.filter { if case .speech = $0 { false } else { true } }.count, 1, String(line))
+        }
+        var splitter = AnswerSplitter()
+        let spoken = (splitter.feed(examples) + splitter.finish()).compactMap { if case let .speech(text) = $0 { text } else { nil } }.joined()
+        XCTAssertFalse(spoken.contains("@"))
     }
 
     /// The engine can learn new commands. They have to be known here, or one behind a sentence would be read out.
     func testEveryCommandOfTheEngineIsKnownAndTaught() {
-        let taught = CanvasPrompt.instructions.matches(of: #/@([a-z]+)/#).map { String($0.1) }
+        let taught = (CanvasPrompt.instructions + MathPrompt.rules).matches(of: #/@([a-z]+)/#).map { String($0.1) }
         XCTAssertGreaterThan(taught.count, 15)
         let prompt = VoicePrompt.system(isDrawing: true)
         for command in Set(taught) {
@@ -123,6 +146,6 @@ final class AnswerSplitterTests: XCTestCase {
     }
 
     func testThePromptStaysShort() {
-        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1100)
+        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1400)
     }
 }

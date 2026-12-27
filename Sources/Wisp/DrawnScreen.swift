@@ -51,8 +51,8 @@ struct DrawnScreen: Equatable, Identifiable {
 /// A board in its window.
 struct OpenBoard: Equatable, Identifiable {
     let id: UUID
-    let board: Board
-    let laidOut: LaidOutBoard
+    let board: LiveBoard
+    let laidOut: LaidOutSheet
     /// The size of its sheet. It only ever grows, and only when something new has no room.
     let paper: CGSize
     /// Its window, in AppKit global coordinates.
@@ -62,7 +62,7 @@ struct OpenBoard: Equatable, Identifiable {
     /// The user moved it, so it is not moved out of the way any more.
     var isHandPlaced = false
 
-    func showing(_ board: Board, _ laidOut: LaidOutBoard, paper: CGSize, in frame: CGRect) -> OpenBoard {
+    func showing(_ board: LiveBoard, _ laidOut: LaidOutSheet, paper: CGSize, in frame: CGRect) -> OpenBoard {
         OpenBoard(id: id, board: board, laidOut: laidOut, paper: paper, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced)
     }
 
@@ -80,4 +80,16 @@ struct OpenBoard: Equatable, Identifiable {
 extension Board {
     /// Whether there is more than a title.
     var hasContent: Bool { !(nodes.isEmpty && bars.isEmpty && dots.isEmpty && columns.isEmpty) }
+}
+
+extension LiveBoard {
+    var hasMath: Bool { !(math.lines.isEmpty && math.objects.isEmpty) }
+    var hasContent: Bool { ink.hasContent || hasMath }
+}
+
+extension LaidOutSheet {
+    /// The whole board, with everything where it was while it grew. Math is never a guess, so nothing of it has to go.
+    func finished() -> LaidOutSheet {
+        if case let .ink(board) = self { .ink(board.finished()) } else { growing() }
+    }
 }

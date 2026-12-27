@@ -5,7 +5,7 @@ import XCTest
 /// What Claude is told about an open board, and where a board goes.
 final class BoardTests: XCTestCase {
     private func board(_ lines: [String]) -> Board {
-        var splitter = StreamSplitter()
+        var splitter = ReplySplitter()
         let pieces = splitter.feed(lines.joined(separator: "\n") + "\n") + splitter.finish()
         return pieces.reduce(Board()) { if case let .draw(command) = $1 { $0.applying(command) } else { $0 } }
     }
@@ -29,14 +29,27 @@ final class BoardTests: XCTestCase {
         }
     }
 
+    /// Claude gets the LaTeX of a board of math, as it wrote it.
+    func testABoardOfMathAsTextIsItsOwnLines() {
+        let lines = ["@board math \"The kernel\"", "@math \"T(u + v) = T(u) + T(v)\" \"$T$ is linear\"", "@math \"= 0\"", "@focus 2"]
+        var splitter = ReplySplitter()
+        let board = (splitter.feed(lines.joined(separator: "\n")) + splitter.finish()).reduce(LiveBoard()) { $0.applying($1) }
+        XCTAssertTrue(board.hasContent)
+        XCTAssertEqual(BoardText.lines(of: board), lines)
+        for question in ["Why is the second line true?", "What does linear mean here and why does it matter for this"] {
+            XCTAssertTrue(BoardQuestion.isAbout(board, question), question)
+        }
+        XCTAssertFalse(BoardQuestion.isAbout(board, "Who won the match yesterday?"))
+    }
+
     func testAQuestionAboutTheBoardIsRecognized() {
         for question in [
             "Add a step after this", "What does the second one mean?", "Why does the server do that?", "Explain the decision box again",
             "Can you make it simpler", "Was passiert auf der Server Seite genau und warum dauert das lange",
-        ] { XCTAssertTrue(BoardQuestion.isAbout(login, question), question) }
+        ] { XCTAssertTrue(BoardQuestion.isAbout(LiveBoard(ink: login), question), question) }
         for question in [
             "Who won the match yesterday?", "Where is the Safari download folder?", "How do I print a page on my Mac in black and white?",
-        ] { XCTAssertFalse(BoardQuestion.isAbout(login, question), question) }
+        ] { XCTAssertFalse(BoardQuestion.isAbout(LiveBoard(ink: login), question), question) }
     }
 
     // MARK: Placement

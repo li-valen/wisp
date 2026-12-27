@@ -3,7 +3,7 @@ import WispCanvas
 
 /// A board as it is on the screen: the sheet of paper, with two small buttons above its corner.
 struct BoardCard: View {
-    let laidOut: LaidOutBoard
+    let laidOut: LaidOutSheet
     /// The sheet, which can be larger than what is on it so far. It does not change while the board fills.
     let paper: CGSize
     let isPinned: Bool
@@ -31,7 +31,7 @@ struct BoardCard: View {
                 .frame(height: Self.strip, alignment: .top)
             ZStack(alignment: .topLeading) {
                 BoardPaper()
-                BoardView(laidOut: laidOut, progress: progress, showsPaper: false)
+                SheetView(laidOut: laidOut, progress: progress, showsPaper: false)
             }
             .frame(width: paper.width, height: paper.height, alignment: .topLeading)
         }

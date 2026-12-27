@@ -5,9 +5,11 @@ import WispCanvas
 /// a change such as "add a step after this" can name its nodes.
 enum BoardText {
     /// What goes in front of a question about the board.
-    static func note(for board: Board) -> String {
+    static func note(for board: LiveBoard) -> String {
         "The board that is open now, as draw lines:\n" + lines(of: board).joined(separator: "\n")
     }
+
+    static func lines(of board: LiveBoard) -> [String] { board.hasMath ? board.math.drawLines : lines(of: board.ink) }
 
     static func lines(of board: Board) -> [String] {
         let axis = board.xAxis.isEmpty && board.yAxis.isEmpty ? [] : ["@axis \(quoted(board.xAxis)) \(quoted(board.yAxis))"]
@@ -26,10 +28,7 @@ enum BoardText {
         return ["@focus " + (board.nodes.contains { $0.id == id } ? id : quoted(id))]
     }
 
-    private static func quoted(_ text: String) -> String {
-        let escaped = text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        return "\"\(escaped)\""
-    }
+    private static func quoted(_ text: String) -> String { ReplySplitter.quoted(text) }
 
     private static func number(_ value: Double) -> String {
         let text = String(value)
@@ -45,6 +44,7 @@ enum BoardQuestion {
     private static let boardWords: Set<String> = [
         "board", "diagram", "drawing", "chart", "graph", "timeline", "tree", "cycle", "flow", "flowchart", "comparison",
         "step", "steps", "node", "nodes", "box", "boxes", "arrow", "arrows", "bar", "bars", "column", "columns", "branch",
+        "line", "lines", "matrix", "equation", "formula", "proof", "map", "maps", "object",
         "add", "insert", "remove", "change", "rename", "move", "swap", "replace", "connect", "expand", "simplify", "simpler",
     ]
     private static let followUps: Set<String> = [
@@ -54,11 +54,11 @@ enum BoardQuestion {
     private static let longestFollowUp = 7
     private static let shortestName = 4
 
-    static func isAbout(_ board: Board, _ question: String) -> Bool {
+    static func isAbout(_ board: LiveBoard, _ question: String) -> Bool {
         let asked = words(in: question)
         if asked.contains(where: boardWords.contains) { return true }
         if asked.count <= longestFollowUp, asked.contains(where: followUps.contains) { return true }
-        let names = Set(names(on: board).flatMap(words).filter { $0.count >= shortestName })
+        let names = Set((names(on: board.ink) + board.math.spokenNames).flatMap(words).filter { $0.count >= shortestName })
         return asked.contains(where: names.contains)
     }
 

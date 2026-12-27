@@ -38,6 +38,18 @@ redact() {
     -e 's/[0-9A-Fa-f]{40}/(identity hidden)/g'
 }
 
+# The bundle that SwiftMath looks for. Wisp draws with one of its twelve fonts, so the others stay out. The licenses of the
+# font and of SwiftMath go along with it.
+add_math() {
+  local bundle="SwiftMath_SwiftMath.bundle" fonts="Contents/Resources/mathFonts.bundle" file
+  mkdir -p "$APP/Contents/Resources/$bundle/$fonts"
+  cp "$1/$bundle/Contents/Info.plist" "$APP/Contents/Resources/$bundle/Contents/"
+  for file in KpMath-Light.otf KpMath-Light.plist OFL.txt LICENSE; do
+    cp "$1/$bundle/$fonts/$file" "$APP/Contents/Resources/$bundle/$fonts/"
+  done
+  cp "$ROOT/THIRD_PARTY.md" "$APP/Contents/Resources/THIRD_PARTY.md"
+}
+
 assemble() {
   local bin_dir="$1"
   rm -rf "$APP"
@@ -46,6 +58,7 @@ assemble() {
   cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
   cp "$BUILD_DIR/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
   cp "$ROOT"/Resources/Sounds/*.wav "$APP/Contents/Resources/"
+  add_math "$bin_dir"
   # The MIT license asks for its notice to travel with every copy.
   cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
   printf 'APPL????' > "$APP/Contents/PkgInfo"

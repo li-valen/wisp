@@ -1,0 +1,62 @@
+# Third-party software
+
+`Sources/WispMath` uses one package. Its version is pinned in `Package.swift` and `Package.resolved`.
+
+| Package | Version | Commit | License | Source |
+| --- | --- | --- | --- | --- |
+| SwiftMath | 1.8.1 | 404bdc709e43d0940e27969db0d98adc6ff39c4b | MIT | https://github.com/mgriebling/SwiftMath |
+
+SwiftMath is a Swift translation of iosMath by Kostub Deshmukh (MIT). WispMath does not change it.
+
+## Fonts
+
+SwiftMath puts these fonts in `SwiftMath_SwiftMath.bundle/Contents/Resources/mathFonts.bundle`. **Wisp draws with KpMath
+Light only.** It needs `KpMath-Light.otf` and `KpMath-Light.plist` and runs without the other font files, so an app may leave
+them out: the bundle is then 608 KB instead of 7 MB, and every test picture comes out the same to the byte. An app that
+ships the whole bundle ships all of them, under these licenses. The credits are from the fonts themselves.
+
+| Font | Version | License | Copyright |
+| --- | --- | --- | --- |
+| Lete Sans Math | 0.41 | SIL OFL 1.1 | (c) 2024 Chenjing Bu, Daniel Flipo |
+| Asana Math | 000.958 | SIL OFL 1.1 | (c) 2007-2019 Apostolos Syropoulos, Reserved Font Name Asana Math; (c) 2000 Young Ryu, Reserved Font Name pxfonts; (c) 1997, 1999 Claudio Beccari, Reserved Font Name gsmn1000 |
+| Euler Math | 0.61 | SIL OFL 1.1 | (c) 1997, 2009 American Mathematical Society; (c) 2009, 2021 Khaled Hosny; (c) 2022-2024 Daniel Flipo |
+| Fira Math Regular | 0.3.4 | SIL OFL 1.1 | (c) 2018-2020 Xiangdong Zeng |
+| Garamond Math | 2022-01-03 | SIL OFL 1.1 | 2018-2022 Yuansheng Zhao and Xiangdong Zeng |
+| **KpMath Light** | 0.63 | SIL OFL 1.1 | (c) 2007-2018 Christophe Caignaert, Reserved Font Name Kp; (c) 2019-2024 Daniel Flipo, Reserved Font Name KpMath-Light |
+| KpMath Sans | 0.63 | SIL OFL 1.1 | (c) 2007-2018 Christophe Caignaert, Reserved Font Name Kp; (c) 2019-2024 Daniel Flipo, Reserved Font Name KpMath-Sans |
+| Latin Modern Math | 1.959 | GUST Font License (LPPL 1.3c) | 2012-2014 B. Jackowski, P. Strzelczyk and P. Pianowski, on behalf of TeX users groups |
+| Libertinus Math | 7.051 | SIL OFL 1.1 | (c) 2012-2024 The Libertinus Project Authors |
+| Noto Sans Math | 3.000 | SIL OFL 1.1 | 2022 Google LLC |
+| TeX Gyre Termes Math | 1.543 | GUST Font License (LPPL 1.3c) | 2012-2014 B. Jackowski, P. Strzelczyk and P. Pianowski, on behalf of TeX users groups |
+| XITS Math | 1.108 | SIL OFL 1.1 | (c) 2001-2011 STI Pub Companies; portions (c) 1998-2003 MicroPress, Inc., (c) 1990 Elsevier, Inc., (c) 2009-2012 Khaled Hosny |
+
+The bundle also has the license texts: `OFL.txt` (SIL OFL 1.1), `GUST-FONT-LICENSE.txt` and `LICENSE` (MIT, for the math
+tables from iosMath, (c) 2013 MathChat). The OFL asks that its text and the copyright notice go along with the font, so
+keep `OFL.txt` when you leave other files out. A changed copy of this font may not be called Kp or
+KpMath-Light, which are reserved names. Wisp does not change it.
+
+The words around the math are set in the system font, which is not shipped.
+
+## MIT license of SwiftMath
+
+MIT License
+
+Copyright (c) 2023 Computer Inspirations
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

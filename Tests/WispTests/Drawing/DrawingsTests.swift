@@ -100,7 +100,7 @@ final class DrawingsTests: XCTestCase {
         let first = try XCTUnwrap(drawings.boards.first)
         _ = stream("@node b \"Two\"\n@edge a b\n")
         XCTAssertEqual(drawings.boards.map(\.id), [first.id])
-        XCTAssertEqual(drawings.boards[0].laidOut.nodes.count, 2)
+        XCTAssertEqual(nodes(of: drawings.boards[0]).count, 2)
         XCTAssertEqual(drawings.boards[0].frame.maxY, first.frame.maxY)
         _ = drawings.finish()
         drawings.voiceEnded()
@@ -129,7 +129,7 @@ final class DrawingsTests: XCTestCase {
         _ = stream("@node c \"Three\" result\n@edge b c\nDone.")
         _ = drawings.finish()
         XCTAssertEqual(drawings.boards.map(\.id), [id])
-        XCTAssertEqual(drawings.boards[0].board.nodes.map(\.text), ["One", "Two", "Three"])
+        XCTAssertEqual(drawings.boards[0].board.ink.nodes.map(\.text), ["One", "Two", "Three"])
 
     }
 
@@ -181,11 +181,11 @@ final class DrawingsTests: XCTestCase {
             _ = stream(line)
             XCTAssertEqual(drawings.boards[0].frame, first.frame, line)
         }
-        let nodes = drawings.boards[0].laidOut.nodes.map(\.frame)
+        let nodes = self.nodes(of: drawings.boards[0])
         _ = drawings.finish()
         XCTAssertEqual(drawings.boards[0].frame, first.frame)
-        XCTAssertEqual(drawings.boards[0].laidOut.nodes.map(\.frame), nodes, "Finishing moves nothing")
-        XCTAssertEqual(first.laidOut.nodes[0].frame, nodes[0], "The first node is where it was from the start")
+        XCTAssertEqual(self.nodes(of: drawings.boards[0]), nodes, "Finishing moves nothing")
+        XCTAssertEqual(self.nodes(of: first)[0], nodes[0], "The first node is where it was from the start")
     }
 
     func testAMarkKeepsTheShapeItWasDrawnWith() async throws {
@@ -227,11 +227,11 @@ final class DrawingsTests: XCTestCase {
         _ = drawings.begin(question: "How?", on: TwoDisplays.pictures(), isDrawing: true)
         _ = stream("@board flow \"Steps\"\n@node a \"One\"\n@node b \"Tw")
         drawings.stop()
-        XCTAssertEqual(drawings.boards.first?.board.nodes.map(\.text), ["One"])
+        XCTAssertEqual(drawings.boards.first?.board.ink.nodes.map(\.text), ["One"])
         let before = try XCTUnwrap(drawings.boards.first)
         _ = drawings.begin(question: "Add a step", on: TwoDisplays.pictures(), isDrawing: true)
         _ = stream("@node b \"Bad\"\n")
-        XCTAssertEqual(drawings.boards.first?.board.nodes.count, 2)
+        XCTAssertEqual(drawings.boards.first?.board.ink.nodes.count, 2)
         drawings.withdraw()
         XCTAssertEqual(drawings.boards, [before], "The board is as it was before the refused answer")
         _ = drawings.begin(question: "Who won the match yesterday?", on: TwoDisplays.pictures(), isDrawing: true)
@@ -252,6 +252,27 @@ final class DrawingsTests: XCTestCase {
         displays = [TwoDisplays.laptop]
         drawings.displaysChanged()
         XCTAssertTrue(TwoDisplays.laptop.visibleFrame.contains(drawings.boards[0].frame))
+    }
+
+    /// Where the nodes of the engine's own board are.
+    private func nodes(of board: OpenBoard) -> [CGRect] { if case let .ink(laidOut) = board.laidOut { laidOut.nodes.map(\.frame) } else { [] } }
+
+    func testABoardOfMathIsABoardLikeAnyOther() throws {
+        answer("Why?", "@board math \"The kernel\"\n@math \"T(0) = 0\" \"so $0 \\in \\ker T$\"\nZero is in it.\n@math \"T(u + v) = 0\"\nSo are sums.")
+        let board = try XCTUnwrap(drawings.boards.first)
+        XCTAssertEqual(board.board.math.lines.count, 2)
+        XCTAssertTrue(TwoDisplays.laptop.visibleFrame.contains(board.frame))
+        let note = try XCTUnwrap(drawings.begin(question: "Why is the first line true?", on: TwoDisplays.pictures(), isDrawing: true))
+        XCTAssertTrue(note.contains("@math \"T(0) = 0\" \"so $0 \\in \\ker T$\""), note)
+        _ = stream("@focus 1\nBecause T is linear.")
+        _ = drawings.finish()
+        XCTAssertEqual(drawings.boards.map(\.id), [board.id])
+        XCTAssertEqual(drawings.boards[0].board.math.focusedID, "1")
+        // With drawing off, nothing of it is drawn or spoken.
+        drawings.forget()
+        _ = drawings.begin(question: "Why?", on: TwoDisplays.pictures(), isDrawing: false)
+        XCTAssertEqual(stream("@board math \"The kernel\"\n@math \"T(0) = 0\"\nZero is in it.") + drawings.finish(), "Zero is in it.")
+        XCTAssertEqual(drawings.boards, [])
     }
 
     func testClearWipesEverythingButAPinnedBoard() throws {

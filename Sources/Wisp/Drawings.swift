@@ -50,7 +50,7 @@ final class Drawings: ObservableObject {
         var pictures: [CapturedScreen] = []
         var pointer = CGPoint.zero
         var pointedAt: [CGRect] = []
-        var board = Board()
+        var board = LiveBoard()
         /// The open board that this answer draws on.
         var boardID: OpenBoard.ID?
         /// The board as it was before this answer changed it.
@@ -90,7 +90,7 @@ final class Drawings: ObservableObject {
             DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
         }
         answer = Answer(
-            isDrawing: isDrawing, pictures: pictures, pointer: pointer(), board: subject?.board ?? Board(),
+            isDrawing: isDrawing, pictures: pictures, pointer: pointer(), board: subject?.board ?? LiveBoard(),
             boardID: subject?.id, original: subject
         )
         if isDrawing { screens.forEach(readPicture) }
@@ -145,12 +145,13 @@ final class Drawings: ObservableObject {
         boards = []
     }
 
-    private func spoken(_ pieces: [Piece]) -> String {
+    private func spoken(_ pieces: [ReplyPiece]) -> String {
         var words = ""
         for piece in pieces {
             switch piece {
             case let .speech(text): words += text
             case let .draw(command): draw(command)
+            case .math: drawOnBoard(piece)
             }
         }
         return words
@@ -169,7 +170,7 @@ final class Drawings: ObservableObject {
             return
         }
         guard answer.isDrawing else { return }
-        if let screen = command.screen { mark(command, onScreen: screen) } else { drawOnBoard(command) }
+        if let screen = command.screen { mark(command, onScreen: screen) } else { drawOnBoard(.draw(command)) }
     }
 
     /// Nothing is drawn on a screen that does not exist, or that was unplugged or moved since the picture.
@@ -194,22 +195,31 @@ final class Drawings: ObservableObject {
         }
     }
 
-    private func drawOnBoard(_ command: DrawCommand) {
-        guard !answer.isBoardClosed else { return }
-        if command == .clear { return wipe() }
-        if case let .board(_, title) = command, let open = openBoard, open.board.title != title {
+    /// A line for a board, with or without math.
+    private func drawOnBoard(_ piece: ReplyPiece) {
+        guard answer.isDrawing, !answer.isBoardClosed else { return }
+        if piece == .draw(.clear) { return wipe() }
+        if let title = Self.newTitle(in: piece), let open = openBoard, open.board.title != title {
             settleBoard()
-            (answer.board, answer.boardID) = (Board(), nil)  // the open one stays, and this one goes beside it
+            (answer.board, answer.boardID) = (LiveBoard(), nil)  // the open one stays, and this one goes beside it
         }
-        answer.board = answer.board.applying(command)
+        answer.board = answer.board.applying(piece)
         if answer.board.hasContent { show(answer.board, isDone: false) }
+    }
+
+    /// The title of the board that this line starts, or nil for any other line.
+    private static func newTitle(in piece: ReplyPiece) -> String? {
+        switch piece {
+        case let .draw(.board(_, title)), let .math(.board(_, title)): return title
+        case .speech, .draw, .math: return nil
+        }
     }
 
     private func wipe() {
         removeMarks()
         answer.cleared += boards.filter { !$0.isPinned }.map { $0.id == answer.original?.id ? answer.original ?? $0 : $0 }
         boards = boards.filter(\.isPinned)
-        (answer.board, answer.boardID, answer.hasUnsettledBoard) = (Board(), nil, false)
+        (answer.board, answer.boardID, answer.hasUnsettledBoard) = (LiveBoard(), nil, false)
     }
 
     private func settleBoard() {
@@ -229,7 +239,7 @@ extension Drawings {
     private var openBoard: OpenBoard? { answer.boardID.flatMap { id in boards.first { $0.id == id } } }
 
     /// Lays the board out anew and puts it where it covers nothing that is being talked about.
-    private func show(_ board: Board, isDone: Bool) {
+    private func show(_ board: LiveBoard, isDone: Bool) {
         let open = openBoard
         let placement = placement()
         guard let room = open.map({ placement.room(around: $0.frame) }) ?? placement.rooms.first else { return }
@@ -238,9 +248,9 @@ extension Drawings {
             width: min(max(room.width * Layout.share, Layout.narrowestBoard), Layout.largestBoard.width, most.width),
             height: min(Layout.largestBoard.height, most.height)
         )
-        let laidOut = BoardLayout.layout(board, preferring: usual, upTo: most)
+        let laidOut = SheetLayout.layout(board, preferring: usual, upTo: most)
         let sheet = isDone ? laidOut.finished() : laidOut.growing()
-        let start = open?.paper ?? CGSize(width: usual.width, height: min(Self.openingHeight(of: board.kind), usual.height))
+        let start = open?.paper ?? CGSize(width: usual.width, height: min(Self.openingHeight(of: board), usual.height))
         let paper = CGSize(width: max(start.width, sheet.size.width), height: max(start.height, sheet.size.height))
         let size = BoardCard.size(for: paper)
         if let open {
@@ -255,8 +265,9 @@ extension Drawings {
     }
 
     /// Enough for a usual board of its kind, so that the sheet keeps its size while the board fills.
-    private static func openingHeight(of kind: BoardKind) -> CGFloat {
-        switch kind {
+    private static func openingHeight(of board: LiveBoard) -> CGFloat {
+        guard !board.hasMath else { return 360 }
+        switch board.ink.kind {
         case .flow, .timeline: return 360
         case .tree, .compare: return 420
         case .chart: return 440

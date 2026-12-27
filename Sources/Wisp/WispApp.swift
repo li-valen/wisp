@@ -1,6 +1,7 @@
 import AppKit
 import WispCanvas
 import WispCore
+import WispMath
 
 @main
 @MainActor
@@ -27,6 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         state.start()
+        // Loads the fonts of boards in the background, or the first one would wait some 30 ms for them.
+        Task { await SheetLayout.warmUp() }
         statusItem = StatusItem(state: state)
     }
 
@@ -144,6 +147,8 @@ enum SelfTest {
             + splitter.finish()
         let words = pieces.compactMap { if case let .speech(text) = $0 { text } else { nil } }.joined()
         let board = pieces.reduce(Board()) { if case let .draw(command) = $1 { $0.applying(command) } else { $0 } }
+        // SwiftMath looks for its font in the bundle that build.sh copies. Without it, math is shown as plain text.
+        guard !MathRenderer.drawing("T^2 = T", size: 20, color: .black).isPlain else { return ["the math font is missing"] }
         let laidOut = BoardLayout.layout(board, in: CGSize(width: 700, height: 500))
         let isRight = words.trimmingCharacters(in: .whitespacesAndNewlines) == "First this."
             && laidOut.nodes.count == 2 && laidOut.edges.count == 1

@@ -149,6 +149,8 @@ To sign with another certificate, set `WISP_SIGN_ID` to its name or SHA-1 hash. 
 macOS then treats each build as a new app and asks for every permission again.
 
 `Sources/WispCanvas` is the drawing engine, a copy that is not edited here; [CANVAS.md](CANVAS.md) describes it.
+`Sources/WispMath` and `Sources/WispCanvas/Math` put math on its boards; [MATH.md](MATH.md) describes them. They use one
+package, SwiftMath, whose license and fonts are in [THIRD_PARTY.md](THIRD_PARTY.md).
 `Sources/WispCore` holds the parts that need no Mac interface: building requests, reading replies, finding the point
 tag, mapping coordinates, and telling a question from another app's shortcut. `Sources/Wisp` is the app. The icon is
 drawn by `scripts/make-icon.swift`.

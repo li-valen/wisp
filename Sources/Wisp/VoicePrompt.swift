@@ -1,8 +1,9 @@
+import WispCanvas
 import WispCore
 
 /// Everything Claude is told before the first question: how to talk, and how to point and draw while it does.
 ///
-/// The draw lines are those of `StreamSplitter`. The tests read every example below with it, and check that no command of
+/// The draw lines are those of `ReplySplitter`. The chapter on math comes with it. The tests read every example below with it, and check that no command of
 /// the engine's own `CanvasPrompt` is missing. That prompt is not sent: it asks for fewer drawings than Wisp's owner wants.
 enum VoicePrompt {
     static func system(isDrawing: Bool) -> String {
@@ -54,6 +55,8 @@ enum VoicePrompt {
     title: it opens beside the old one, which stays. Only if the question has moved on to something else, send @clear first, \
     also when you draw nothing.
 
+    \(MathPrompt.rules)
+
     Examples
     Asked how to export a page:
     @point 1312 64 "Share"
@@ -71,5 +74,25 @@ enum VoicePrompt {
     @node d "Try again" note
     @edge b d "no"
     If they match you're in, and if not it asks again.
+
+    Asked why a sum of two kernel vectors stays in the kernel:
+    @board math "Sums stay in the kernel"
+    @math "T(u + v) = T(u) + T(v)" "$T$ is linear"
+    Send the sum through, and each vector goes on its own.
+    @math "= 0 + 0 = 0" "both in $\\ker T$"
+    Each of them lands on zero, so the sum does too.
+
+    Asked what the first isomorphism theorem says:
+    @board diagram "First isomorphism theorem"
+    @obj g 1 1 "G"
+    @obj h 1 2 "H"
+    @map g h "\\varphi"
+    Take any homomorphism from G to H.
+    @obj q 2 1 "G/\\ker\\varphi"
+    @map g q "\\pi" epi
+    First collapse what it kills.
+    @map q h "\\bar{\\varphi}" mono
+    @commute g h q
+    What is left goes into H without losing anything, so the quotient is a copy of the image.
     """
 }

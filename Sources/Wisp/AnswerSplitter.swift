@@ -2,26 +2,26 @@ import WispCanvas
 
 /// Splits an answer into words and draw commands while it streams in.
 ///
-/// `StreamSplitter` knows a draw line by the "@" at its start. Claude sometimes puts one right behind a sentence, a bullet or
+/// `ReplySplitter` knows a draw line by the "@" at its start. Claude sometimes puts one right behind a sentence, a bullet or
 /// another draw line, and that would be read out. So this starts a new line before every command first. Where the answer was
 /// cut into pieces never changes the result.
 struct AnswerSplitter {
     static let commands: Set<String> = [
         "point", "circle", "box", "arrow", "underline", "step", "board", "node", "edge", "group", "focus", "clear",
-        "col", "item", "bar", "dot", "axis",
+        "col", "item", "bar", "dot", "axis", "math", "obj", "map", "commute",
     ]
 
-    private var lines = StreamSplitter()
+    private var lines = ReplySplitter()
     private var line = Line()
     /// The end of the text so far, if it could still become a command, such as "@poi".
     private var held = ""
 
-    mutating func feed(_ chunk: String) -> [Piece] {
+    mutating func feed(_ chunk: String) -> [ReplyPiece] {
         lines.feed(separated(chunk))
     }
 
     /// Hands over what is left. The start of a command that never came is dropped, like a draw line that was cut off.
-    mutating func finish() -> [Piece] {
+    mutating func finish() -> [ReplyPiece] {
         let isWhole = Self.commands.contains(held.dropFirst().lowercased())
         let last = isWhole ? lines.feed("\n" + held) : []
         let rest = lines.finish()

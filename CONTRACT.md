@@ -11,7 +11,7 @@ Name "Wisp". Companion shape: a rounded teardrop/ember with a small lighter core
 paper. No triangle, no blue, no copied art, music, video, onboarding copy or phrases from Clicky. Write all UI text and prompts fresh.
 
 ## Rules
-Swift 5.10 language mode, macOS 14.2+, no third-party packages, no telemetry, no auto-updater, no login item unless the
+Swift 5.10 language mode, macOS 14.2+, no third-party packages but SwiftMath 1.8.1 for WispMath, no telemetry, no auto-updater, no login item unless the
 user turns it on. Files under 400 lines, functions under 50. Value types and new copies over mutation. Never swallow
 errors. Never print or log the API key, transcripts, responses or screenshots. Wisp's own only network host is
 api.anthropic.com. With the Claude plan it makes no connection itself: the official `claude` command does, and that picks its
@@ -94,8 +94,14 @@ Prompt.swift
 
 ## WispCanvas (the drawing engine; no app code) and CanvasShots (its pictures and timing, not in the app)
 A copy of another project, together with Tests/WispCanvasTests and CANVAS.md, its contract. Never edit these files here: a newer
-copy replaces them. Everything that fits them to Wisp is in Sources/Wisp. To update, replace the three folders and CANVAS.md, then
-run the tests: they notice a command that Wisp does not know or does not teach.
+copy replaces them. Everything that fits them to Wisp is in Sources/Wisp. To update, replace the three folders and CANVAS.md, but
+keep WispCanvas/Math, then run the tests: they notice a command that Wisp does not know or does not teach.
+
+## WispMath, WispCanvas/Math (math on boards and in every label) and MathShots (its pictures, not in the app)
+A copy of a third project, together with Tests/WispMathTests, Tests/MathBoardTests and MATH.md, its contract. Never edit these files
+here either. WispMath typesets LaTeX with SwiftMath and knows nothing of boards. Math adds two kinds of board, and is the only part
+of WispCanvas that uses WispMath. scripts/build.sh copies the math font into the app, and the self-test looks for it: without it,
+math is shown as plain text. THIRD_PARTY.md has the licenses.
 
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud
@@ -128,7 +134,7 @@ SpeedMarks.swift      enum Milestone { released, transcript, pictures, asked, fi
 Theme.swift           enum Theme { colors, fonts }; struct EmberShape: Shape
 Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState); func show(); func hide(); func fly(to: CGPoint, label: String); func returnHome() }  // one click-through window per screen, handles display changes, honors Reduce Motion, idle CPU near zero (no 60 fps timer while the mouse is still)
 VoicePrompt.swift     enum VoicePrompt { static func system(isDrawing: Bool) -> String }  // WispPrompt.system plus when and how to draw, or only how to point. Draw first, then talk while it appears. CanvasPrompt.instructions is not sent, because it asks for few drawings
-AnswerSplitter.swift  struct AnswerSplitter { mutating func feed(_:) -> [Piece]; mutating func finish() -> [Piece]; static let commands }  // StreamSplitter, plus draw lines that start behind a sentence, a bullet or another draw line
+AnswerSplitter.swift  struct AnswerSplitter { mutating func feed(_:) -> [ReplyPiece]; mutating func finish() -> [ReplyPiece]; static let commands }  // ReplySplitter, plus draw lines that start behind a sentence, a bullet or another draw line
 Drawings.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), close(_:); desktopChanged(), displaysChanged() }  // no windows, so tests can use it
   // Draw lines take effect as they arrive, and only the words come back. An answer that only draws says wordsForSilence, never a
   // label. Marks stay 20 s after the voice, and go at once with a new question, another desktop or a changed display. A board stays
@@ -157,7 +163,7 @@ Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings, CF
   // build.sh: release build, assemble build/Wisp.app, icon, codesign with the first "Apple Development" identity found or $WISP_SIGN_ID, hardened runtime, never prints the identity; --install copies to /Applications.
 
 ## Tests
-WispCoreTests: the logic. WispCanvasTests: the drawing engine's own. WispTests/Drawing: scripted streams, cut anywhere, with two
+WispCoreTests: the logic. WispCanvasTests: the drawing engine's own. WispMathTests, MathBoardTests: the math's own. WispTests/Drawing: scripted streams, cut anywhere, with two
 displays. `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders them over a made-up app, without a window. WispTests: both connections, against Fixtures/fake-claude and a URLProtocol stub, each test in its own folder
 under .build/plan-tests; dictation, camera, voice and whole questions with the stand-ins in Speed/StandIns.swift and Speed/SpokenScript.swift, where sound
 arrives late and in pieces and the recognizer only knows the words that reached it. SpeedBench is skipped
