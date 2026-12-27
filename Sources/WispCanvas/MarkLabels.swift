@@ -191,7 +191,11 @@ struct MarkLabels {
         let (left, right) = (max(frame.minX, anchor.minX), min(frame.maxX, anchor.maxX))
         let (top, bottom) = frame.minY > anchor.maxY ? (anchor.maxY, frame.minY) : (frame.maxY, anchor.minY)
         guard left < right, top < bottom else { return 0 }
-        return texture.edges(in: CGRect(x: left, y: top, width: right - left, height: bottom - top)) * Self.rowCost
+        return stride(from: top, to: bottom, by: 1).reduce(0) { sum, y in
+            let edges = texture.edges(in: CGRect(x: left, y: y, width: right - left, height: 1))
+            // One that runs all the way across is a line between two rows, and no word.
+            return edges > (right - left) * 0.8 ? sum : sum + edges * Self.rowCost
+        }
     }
 
     // MARK: Leaders
