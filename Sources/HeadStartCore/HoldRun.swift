@@ -55,10 +55,11 @@ final class HoldRun<Work: HeadStartWork> {
 
     func heard(_ transcript: String) { note(.heard(transcript)) }
 
-    func voice(isTalking: Bool) {
+    func voice(quietFor: Duration?) {
+        let isTalking = quietFor == nil
         guard isTalking != self.isTalking else { return }
         self.isTalking = isTalking
-        note(.voice(isTalking: isTalking))
+        note(.voice(quietSince: quietFor.map { clock.now - $0 }))
     }
 
     func released() { follow(.released(work.mark())) }

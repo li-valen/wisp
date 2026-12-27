@@ -23,11 +23,11 @@ final class VoiceTests: HeadStartTestCase {
         start()
         headStart.pressed()
         await run(100)
-        headStart.voice(isTalking: true)
+        headStart.voice(quietFor: nil)
         let last = await saySlowly(question, from: 300)
         XCTAssertTrue(work.asked.isEmpty)
         // The last word was recognized 100 ms after it was said.
-        headStart.voice(isTalking: false)
+        headStart.voice(quietFor: .zero)
         headStart.heard(question + "?")
         await run(last + 1000)
         XCTAssertEqual(work.asked, [question + "?"])
@@ -44,10 +44,10 @@ final class VoiceTests: HeadStartTestCase {
     func testTheLastWordMayStillBeOnItsWay() async {
         start()
         headStart.pressed()
-        headStart.voice(isTalking: true)
+        headStart.voice(quietFor: nil)
         let last = await say("what is the capital of", from: 300)
         await run(last + 50)
-        headStart.voice(isTalking: false)
+        headStart.voice(quietFor: .zero)
         await run(last + 500)
         XCTAssertTrue(work.asked.isEmpty, "the sound has only just ended, and no text came after it")
         headStart.heard(question)
@@ -55,13 +55,25 @@ final class VoiceTests: HeadStartTestCase {
         XCTAssertEqual(work.asked, [question])
     }
 
+    /// What the room sounds like is only known after a while of it.
+    func testAPauseCountsFromItsBeginningAlsoWhenItIsNoticedLate() async {
+        start()
+        headStart.pressed()
+        headStart.voice(quietFor: nil)
+        let last = await say(question, from: 300)
+        await run(last + 240)
+        headStart.voice(quietFor: .milliseconds(300))
+        await run(last + 1000)
+        XCTAssertEqual(asked(question), .milliseconds(last + 250))
+    }
+
     func testAWordThatNeverComesDoesNotHoldItUpForLong() async {
         start()
         headStart.pressed()
-        headStart.voice(isTalking: true)
+        headStart.voice(quietFor: nil)
         let last = await say(question, from: 300)
         await run(last + 50)
-        headStart.voice(isTalking: false)
+        headStart.voice(quietFor: .zero)
         await run(last + 700)
         XCTAssertEqual(work.moment { $0 == .asked(question, look: 3) || $0 == .asked(question, look: 2) }, .milliseconds(last + 650))
     }
@@ -69,12 +81,12 @@ final class VoiceTests: HeadStartTestCase {
     func testTheUserMayGoOnTalkingBeforeTheTimeIsUp() async {
         start()
         headStart.pressed()
-        headStart.voice(isTalking: true)
+        headStart.voice(quietFor: nil)
         let last = await say(question, from: 300)
-        headStart.voice(isTalking: false)
+        headStart.voice(quietFor: .zero)
         headStart.heard(question + ".")
         await run(last + 200)
-        headStart.voice(isTalking: true)
+        headStart.voice(quietFor: nil)
         await run(last + 800)
         XCTAssertTrue(work.asked.isEmpty)
         headStart.heard(question + " and of Spain")
@@ -86,7 +98,7 @@ final class VoiceTests: HeadStartTestCase {
     func testASoundThatNeverEndsOnlyDelaysTheGuess() async throws {
         start()
         headStart.pressed()
-        headStart.voice(isTalking: true)
+        headStart.voice(quietFor: nil)
         let last = await say(question, from: 300)
         assertEarly(try await finish(at: last + 2500, with: question), words: question)
         XCTAssertEqual(asked(question), .milliseconds(last + 900))
@@ -99,7 +111,7 @@ final class VoiceTests: HeadStartTestCase {
         let last = await say(question, from: 300)
         for step in 1...40 {
             await run(last + step * 45)
-            headStart.voice(isTalking: step.isMultiple(of: 2))
+            headStart.voice(quietFor: step.isMultiple(of: 2) ? nil : .zero)
         }
         XCTAssertLessThanOrEqual(asked(question) ?? .seconds(99), .milliseconds(last + 1000))
     }
@@ -109,15 +121,15 @@ final class VoiceTests: HeadStartTestCase {
         start()
         work.apps = [AppName(name: "Mail", isRunning: true)]
         headStart.pressed()
-        headStart.voice(isTalking: true)
+        headStart.voice(quietFor: nil)
         await say("open mail", from: 300)
         await run(800)
-        headStart.voice(isTalking: false)
+        headStart.voice(quietFor: .zero)
         await run(843)
-        headStart.voice(isTalking: true)
+        headStart.voice(quietFor: nil)
         await run(900)
         headStart.heard("open mail from Anna")
-        headStart.voice(isTalking: false)
+        headStart.voice(quietFor: .zero)
         await run(4000)
         XCTAssertNil(work.moment(of: .opened("Mail")))
     }
@@ -128,13 +140,13 @@ final class VoiceTests: HeadStartTestCase {
             work.apps = [AppName(name: "Notes", isRunning: true)]
             let begin = Int(clock.now / .milliseconds(1))
             headStart.pressed()
-            headStart.voice(isTalking: true)
+            headStart.voice(quietFor: nil)
             let last = await say(words, from: begin + 300)
             await run(last + 1000)
             // "Notes" comes 200 ms after "open", and the app takes 200 ms to come.
             let expected: Moment? = opens ? .milliseconds(begin + 500 + 250 + 200) : nil
             XCTAssertEqual(work.moment(of: .opened("Notes")), expected, words)
-            headStart.voice(isTalking: false)
+            headStart.voice(quietFor: .zero)
             await run(last + 1500)
             XCTAssertNotNil(work.moment(of: .opened("Notes")), words)
         }

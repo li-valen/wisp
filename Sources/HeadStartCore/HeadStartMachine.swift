@@ -11,8 +11,8 @@ public struct HeadStartMachine: Equatable, Sendable {
         case pressed(HoldStart)
         /// The live transcript, all of it. It may go on after the release, until the final one is there.
         case heard(String)
-        /// Whether the user can be heard. Optional: without it only the transcript counts.
-        case voice(isTalking: Bool)
+        /// Since when the user cannot be heard any more, or nil while they can. Optional: without it only the transcript counts.
+        case voice(quietSince: Moment?)
         /// It is `wakesAt`.
         case woke(ScreenMark)
         case looked(Int, ScreenMark), lookFailed(Int)
@@ -101,7 +101,9 @@ public struct HeadStartMachine: Equatable, Sendable {
             .compactMap { $0 }.filter { $0 > now }
         // The pointer and the screen can move without any news, until the release settles what the question is about.
         let isWatching = !hold.isReleased && (hold.guess != nil || due.map { $0 <= now } ?? false)
-        return (times + (isWatching ? [now + HeadStartSettings.check] : [])).min()
+        guard isWatching else { return times.min() }
+        let check = max(hold.lastCheck.map { $0.at + HeadStartSettings.check } ?? now, now + .milliseconds(1))
+        return (times + [check]).min()
     }
 
     // MARK: - Steps

@@ -112,11 +112,11 @@ public struct Scene: Sendable {
                 // The sound of a line begins a word before its first text, and ends a little before its last.
                 if hearsVoice, index == 0 {
                     await clock.run(until: textAt - Assumed.word)
-                    headStart.voice(isTalking: true)
+                    headStart.voice(quietFor: nil)
                 }
                 if hearsVoice, index == words.count - 1 {
                     await clock.run(until: textAt - Assumed.recognizer)
-                    headStart.voice(isTalking: false)
+                    headStart.voice(quietFor: .zero)
                 }
                 await clock.run(until: textAt)
                 said += (said.isEmpty ? "" : " ") + word

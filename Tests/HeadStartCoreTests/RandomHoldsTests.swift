@@ -43,7 +43,7 @@ final class RandomHoldsTests: XCTestCase {
                     let final = Bool.random(using: &dice) ? seen.lastText : texts.randomElement(using: &dice) ?? ""
                     decide(&machine, final: final, &seen)
                 } else {
-                    let event = event(&dice, seen, isHolding: machine.isHolding)
+                    let event = event(&dice, seen, at: now, isHolding: machine.isHolding)
                     let (next, effects) = machine.handling(event, at: now)
                     if case .pressed = event { (seen.sentInHold, seen.openedInHold, seen.isReleased) = (0, 0, false) }
                     if case .released = event { seen.isReleased = true }
@@ -66,7 +66,7 @@ final class RandomHoldsTests: XCTestCase {
         XCTAssertGreaterThan(late, 300)
     }
 
-    private func event(_ dice: inout Dice, _ seen: Seen, isHolding: Bool) -> HeadStartMachine.Event {
+    private func event(_ dice: inout Dice, _ seen: Seen, at now: Moment, isHolding: Bool) -> HeadStartMachine.Event {
         let mark = ScreenMark(front: "1", displays: [], pointer: .zero, inputs: UInt32.random(in: 0..<20, using: &dice) == 0 ? 1 : 0)
         let number = Int.random(in: 1...12, using: &dice)
         let start = HoldStart(
@@ -83,8 +83,8 @@ final class RandomHoldsTests: XCTestCase {
         case 9: return .appFailed(seen.lastOpening)
         case 10...24: return .looked(Int.random(in: 0..<4, using: &dice) > 0 ? seen.lastLook : number, mark)
         case 25...46: return .woke(mark)
-        case 47: return .voice(isTalking: true)
-        case 48...50: return .voice(isTalking: false)
+        case 47: return .voice(quietSince: nil)
+        case 48...50: return .voice(quietSince: now - .milliseconds(Int.random(in: 0..<400, using: &dice)))
         default: return .heard(texts.randomElement(using: &dice) ?? "")
         }
     }

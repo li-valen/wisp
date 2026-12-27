@@ -36,7 +36,7 @@ final class AfterReleaseTests: HeadStartTestCase {
     func testTheReleaseEndsTheVoice() async throws {
         start()
         headStart.pressed()
-        headStart.voice(isTalking: true)
+        headStart.voice(quietFor: nil)
         let last = await say("what is the capital of", from: 300)
         await run(last + 100)
         headStart.released()

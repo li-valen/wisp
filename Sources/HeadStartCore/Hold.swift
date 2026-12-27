@@ -34,6 +34,11 @@ struct Hold: Equatable, Sendable {
         var strayedAt: Moment?
     }
 
+    struct Check: Equatable, Sendable {
+        let mark: ScreenMark
+        let at: Moment
+    }
+
     struct NamedApp: Equatable, Sendable {
         let app: AppName
         let since: Moment
@@ -54,7 +59,7 @@ struct Hold: Equatable, Sendable {
     var voice = Voice.unknown
     var look: Look?
     /// The screen when it was last checked, to tell whether it has come to rest.
-    var lastMark: ScreenMark?
+    var lastCheck: Check?
     var guess: Guess?
     var guessesSent = 0
     /// Whether this hold is done with guessing, because one failed or it was switched off.
@@ -110,6 +115,12 @@ struct Hold: Equatable, Sendable {
         guard look.mark.isSame(as: mark) else { return false }
         guard case .ready(let since) = look.state else { return true }
         return moment - since <= HeadStartSettings.lookLife
+    }
+
+    /// Whether the pointer or the screen is on the move. A picture would be out of date at once.
+    func isMoving(_ mark: ScreenMark, at now: Moment) -> Bool {
+        guard let lastCheck, now - lastCheck.at <= HeadStartSettings.check * 2 else { return false }
+        return !lastCheck.mark.isSame(as: mark)
     }
 
     func hearing(_ text: String, at now: Moment) -> Hold {

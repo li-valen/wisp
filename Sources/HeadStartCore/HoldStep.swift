@@ -19,7 +19,8 @@ struct HoldStep {
         switch event {
         case .pressed, .dropped: return self  // these begin and end a hold, which is up to the machine
         case .heard(let text): return changing { $0 = $0.hearing(text, at: now) }.opening()
-        case .voice(let isTalking): return changing { $0.voice = isTalking ? .talking : .quiet(since: now) }.opening()
+        case .voice(let quietSince):
+            return changing { $0.voice = quietSince.map { .quiet(since: $0) } ?? .talking }.opening()
         case .woke(let mark): return waking(mark)
         case let .looked(number, mark): return noting(.ready(since: now), of: number).guessing(mark, mayLook: false)
         case .lookFailed(let number): return noting(.failed, of: number)
@@ -73,10 +74,9 @@ struct HoldStep {
     /// Only the clock says that the pointer has come to rest or that the screen has moved on, so it is looked up now and then.
     private func waking(_ mark: ScreenMark) -> HoldStep {
         let isAhead = now < hold.guessIsDue
-        let isStill = hold.lastMark?.isSame(as: mark) ?? false
-        let mayLookAgain = isStill && hold.look?.state != .failed
-        return givingUp(mark).changing { $0.lastMark = mark }.opening()
-            .guessing(mark, mayLook: !hold.isReleased && (isAhead || mayLookAgain))
+        let mayLookNow = !hold.isMoving(mark, at: now) && hold.look?.state != .failed
+        return givingUp(mark).changing { $0.lastCheck = Hold.Check(mark: mark, at: now) }.opening()
+            .guessing(mark, mayLook: !hold.isReleased && (isAhead || mayLookNow))
     }
 
     /// Takes back a guess that cannot be right any more: the words have been different for a while, or the screen is.

@@ -2,7 +2,7 @@
 /// once the words have rested. `HeadStartMachine` decides, `HoldRun` carries it out for one press of the keys.
 ///
 /// There can be two of them, as in Wisp: the keys may go down again while the last question still waits for its final words.
-/// Call `pressed()`, `heard(_:)` with every live transcript, `voice(isTalking:)`, `released()`, and then `answer(to:)` with
+/// Call `pressed()`, `heard(_:)` with every live transcript, `voice(quietFor:)`, `released()`, and then `answer(to:)` with
 /// the final one. Call `drop()` when a hold ends in another way, and `stopAnswer()` whenever the answer is stopped or fails.
 ///
 /// Switched off, it only opens the connection and finds the displays before the release, as Wisp does anyway.
@@ -65,9 +65,9 @@ public final class HeadStart<Work: HeadStartWork> {
         (afterRelease ? asked : hold)?.heard(transcript)
     }
 
-    /// Whether the user can be heard talking right now. Call it whenever that may have changed, as often as you like. It keeps
-    /// guesses from going out between two words.
-    public func voice(isTalking: Bool) { hold?.voice(isTalking: isTalking) }
+    /// How long the user has not been heard talking, or nil while they can be heard. Call it whenever that may have changed, as
+    /// often as you like. It keeps guesses from going out between two words.
+    public func voice(quietFor: Duration?) { hold?.voice(quietFor: quietFor) }
 
     /// The keys are up. Call it at once, and not when the final transcript is there: what is on the screen now is what the
     /// question is about.
