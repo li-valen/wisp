@@ -1,0 +1,26 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.2in]{geometry}
+\newtheorem*{claim}{Claim}
+\DeclareMathOperator{\im}{im}
+\pagestyle{empty}
+\begin{document}
+\begin{claim}
+Let $V$ be a finite-dimensional complex vector space, and let $A, B \colon V \to V$ be diagonalizable with $AB = BA$. Then $V$
+has a basis whose vectors are eigenvectors of both $A$ and $B$.
+\end{claim}
+
+\begin{proof}
+Since $A$ is diagonalizable, $V$ has a basis $v_1, \dots, v_n$ of eigenvectors of $A$, say $Av_i = \lambda_i v_i$.
+
+Fix $i$. Because $A$ and $B$ commute,
+\[
+  A(Bv_i) = B(Av_i) = \lambda_i \, Bv_i .
+\]
+So $Bv_i$ lies in the eigenspace of $A$ for the eigenvalue $\lambda_i$.
+
+The vector $v_i$ lies in this eigenspace, too. Hence $Bv_i = \mu_i v_i$ for some $\mu_i \in \mathbb{C}$.
+
+This means that each $v_i$ is also an eigenvector of $B$, so $v_1, \dots, v_n$ is the basis we wanted.
+\end{proof}
+\end{document}

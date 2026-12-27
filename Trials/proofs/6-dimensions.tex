@@ -1,0 +1,38 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.2in]{geometry}
+\newtheorem*{claim}{Claim}
+\DeclareMathOperator{\im}{im}
+\pagestyle{empty}
+\begin{document}
+\begin{claim}
+Let $U$ and $W$ be subspaces of a finite-dimensional vector space $V$. Then
+\[
+  \dim(U + W) = \dim U + \dim W - \dim(U \cap W) .
+\]
+\end{claim}
+
+\begin{proof}
+Let $x_1, \dots, x_r$ be a basis of $U \cap W$. Extend it to a basis $x_1, \dots, x_r, u_1, \dots, u_s$ of $U$, and to a basis
+$x_1, \dots, x_r, w_1, \dots, w_t$ of $W$.
+
+We show that the vectors
+\begin{equation}
+  x_1, \dots, x_r, \; u_1, \dots, u_s, \; w_1, \dots, w_t \tag{1}
+\end{equation}
+form a basis of $U + W$. They span $U + W$, because every vector of $U$ is a combination of the $x_i$ and $u_j$, and every
+vector of $W$ is a combination of the $x_i$ and $w_k$.
+
+For linear independence, suppose that
+\begin{equation}
+  \sum_i a_i x_i + \sum_j b_j u_j + \sum_k c_k w_k = 0 . \tag{2}
+\end{equation}
+Then $\sum_k c_k w_k = -\sum_i a_i x_i - \sum_j b_j u_j$ lies in $U$. It also lies in $W$, hence in $U \cap W$.
+% The screen ends here.
+
+So $\sum_k c_k w_k = \sum_i d_i x_i$ for some scalars $d_i$. Since the $x_i$ and $w_k$ together are a basis of $W$, all $c_k$ are
+zero. Then (2) is a relation between the $x_i$ and $u_j$, which are a basis of $U$, so all $a_i$ and $b_j$ are zero, too.
+
+Hence (1) is a basis of $U + W$, and $\dim(U + W) = r + s + t = (r + s) + (r + t) - r$.
+\end{proof}
+\end{document}

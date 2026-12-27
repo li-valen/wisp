@@ -1,0 +1,27 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.2in]{geometry}
+\newtheorem*{claim}{Claim}
+\DeclareMathOperator{\im}{im}
+\pagestyle{empty}
+\begin{document}
+\begin{claim}
+Let $V$ be a finite-dimensional vector space and let $T \colon V \to V$ be linear and injective. Then $T$ is surjective.
+\end{claim}
+
+\begin{proof}
+Choose a basis $(v_i)_{i \in I}$ of $V$.
+
+We first show that the family $(Tv_i)_{i \in I}$ is linearly independent. Suppose that $\sum_{i} a_i \, Tv_i = 0$, where only
+finitely many $a_i$ are not zero. Then
+\[
+  T\Bigl(\sum_i a_i v_i\Bigr) = 0 ,
+\]
+and since $T$ is injective, $\sum_i a_i v_i = 0$. The $v_i$ are linearly independent, so all $a_i$ are zero.
+
+The families $(Tv_i)_{i \in I}$ and $(v_i)_{i \in I}$ have the same index set. A linearly independent family with the same index
+set as a basis is itself a basis. So $(Tv_i)_{i \in I}$ is a basis of $V$.
+
+In particular, the vectors $Tv_i$ span $V$. They all lie in $\im T$, so $\im T = V$.
+\end{proof}
+\end{document}

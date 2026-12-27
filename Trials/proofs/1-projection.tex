@@ -1,0 +1,29 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.2in]{geometry}
+\newtheorem*{claim}{Claim}
+\DeclareMathOperator{\im}{im}
+\pagestyle{empty}
+\begin{document}
+\begin{claim}
+Let $V$ be a vector space and let $T \colon V \to V$ be linear with $T^2 = T$. Then $V = \ker T \oplus \im T$.
+\end{claim}
+
+\begin{proof}
+Let $v \in V$, and write
+\[
+  v = (v - Tv) + Tv .
+\]
+The second summand lies in $\im T$ by definition.
+
+For the first summand we compute
+\[
+  T(v - Tv) = Tv - T^2 v = Tv - Tv = 0 ,
+\]
+so $v - Tv \in \ker T$.
+
+Hence every vector of $V$ is the sum of a vector in $\ker T$ and a vector in $\im T$, that is, $V = \ker T + \im T$.
+
+Therefore $V = \ker T \oplus \im T$.
+\end{proof}
+\end{document}
