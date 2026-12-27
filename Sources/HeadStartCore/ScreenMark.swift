@@ -14,18 +14,22 @@ public struct ScreenMark: Equatable, Sendable {
     public let pointer: CGPoint
     /// How often a mouse button was pressed or something was scrolled since the Mac started.
     public let inputs: UInt32
+    /// Whether something was circled with the pointer in this hold, or would count as circled if the keys went up now. The question is
+    /// then about that, and an early request knows nothing of it.
+    public let isCircled: Bool
 
-    public init(front: String, displays: [CGRect], pointer: CGPoint, inputs: UInt32) {
+    public init(front: String, displays: [CGRect], pointer: CGPoint, inputs: UInt32, isCircled: Bool = false) {
         self.front = front
         self.displays = displays
         self.pointer = pointer
         self.inputs = inputs
+        self.isCircled = isCircled
     }
 
     func isSame(as other: ScreenMark) -> Bool {
         let distance = hypot(pointer.x - other.pointer.x, pointer.y - other.pointer.y)
         return front == other.front && displays == other.displays && inputs == other.inputs && display == other.display
-            && distance <= Self.pointerSlack
+            && isCircled == other.isCircled && distance <= Self.pointerSlack
     }
 
     /// The first picture is always of the one with the pointer.

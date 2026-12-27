@@ -40,26 +40,43 @@ public enum AskFailure: Equatable, Sendable {
     case answer
 }
 
+/// What may be done early for the words so far. Words go on, so a no can also mean "not yet".
+public struct EarlyLeave: Equatable, Sendable {
+    public static let all = EarlyLeave(mayAsk: true, mayOpen: true)
+    public static let none = EarlyLeave(mayAsk: false, mayOpen: false)
+
+    /// False while they are, or can still become, something that the app answers by itself. Claude never hears of that.
+    public let mayAsk: Bool
+    /// Whether an app that they name may be opened.
+    public let mayOpen: Bool
+
+    public init(mayAsk: Bool, mayOpen: Bool) {
+        self.mayAsk = mayAsk
+        self.mayOpen = mayOpen
+    }
+}
+
 /// What the app does for `HeadStart`. Only `ask` sends anything of the user's, and it is only called when the rules in
 /// `HeadStartMachine` allow it. None of these may prompt.
 @MainActor
 public protocol HeadStartWork: AnyObject {
-    /// The pictures and the element list, taken side by side.
+    /// The pictures and the element list, taken side by side, and whatever else a question is about.
     associatedtype Look: Sendable
+    /// A question to the last word, just as it goes out.
+    associatedtype Request: Equatable, Sendable
 
-    /// Whether the connection that is on takes early requests: the API key does. The Claude plan's process does not, because it
-    /// would remember the wrong ones.
+    /// Whether the connection that is on takes early requests.
     var canGuess: Bool { get }
-    /// The apps that may be brought forward early, or none if Wisp may not do things. Asked at every press, so keep it ready.
+    /// The apps that may be brought forward early, or none if the app may not do things. Asked once in a hold, and only when the
+    /// words begin with opening something.
     var apps: [AppName] { get }
     /// How many keys were pressed since the Mac started, modifiers not included. Another one means another app's shortcut.
     var keyPresses: UInt32 { get }
+    /// Must do nothing: the words go on.
+    func leave(for words: String) -> EarlyLeave
     func mark() -> ScreenMark
     /// Opens the connection without sending the key or any content.
     func openConnection()
-    /// Looks up which displays there are, for the looks to come. Takes no picture.
-    func findDisplays()
-    func warmVoice()
     /// Looks at the screen for a new question, so its elements are numbered from 1. What the numbers of any other look mean
     /// must not change with that: the answer before may still be acting on them. That is up to `adopt(_:)`.
     func look() async throws -> Look
@@ -68,12 +85,17 @@ public protocol HeadStartWork: AnyObject {
     /// The answer is about this look, so the element numbers in it are the ones to act on. Called once for each answer, right
     /// before it is handed over.
     func adopt(_ look: Look) async
+    /// The question as it would go out now, with the pictures of `look` and everything else as it is in `now`. Must change nothing
+    /// anywhere, because the question may never be asked.
+    func request(for words: String, with look: Look, asOf now: Look) async throws -> Request
     /// Asks Claude and hands on what comes. Returns when the reply is complete. Cancelling the task ends the request. It must
     /// not try again by itself: the question itself does.
-    func ask(_ words: String, with look: Look, hear: @escaping @MainActor (ReplyNews) -> Void) async throws
+    func ask(_ request: Request, hear: @escaping @MainActor (ReplyNews) -> Void) async throws
+    /// This request was asked and is of no use. Its task is cancelled already. Nothing of it may be left, neither with Claude nor here.
+    func takeBack(_ request: Request)
     func meaning(of error: any Error) -> AskFailure
     /// About how many tokens that request takes in, for when the API does not get to say.
-    func estimatedTokens(for words: String, with look: Look) -> Int
+    func estimatedTokens(for request: Request) -> Int
     /// Returns once the app is in front and shows a window. Opens it if it is not running. Cancelled before that, it must not
     /// open it any more.
     func bringForward(_ app: AppName) async throws

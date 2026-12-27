@@ -1,7 +1,10 @@
 /// Keeps an early reply to itself until it is known to be the right one. Nothing downstream, not the voice, the canvas or the
 /// hands, can act on a reply it has never seen, so holding it here holds all of them.
 @MainActor
-package final class HeldReply {
+package final class HeldReply<Request> {
+    /// What was asked. Nil until it goes out.
+    var request: Request?
+
     package enum News {
         case text(String)
         /// Nil when the reply is complete.
@@ -62,17 +65,17 @@ package final class HeldReply {
 
 /// An early request that is under way.
 @MainActor
-package struct RunningGuess<Look: Sendable> {
+package struct RunningGuess<Work: HeadStartWork> {
     /// The words as they were sent. The final ones may have other punctuation.
     package let words: String
-    package let look: Look
+    package let look: Work.Look
     let lookNumber: Int
-    package let reply: HeldReply
+    package let reply: HeldReply<Work.Request>
     let task: Task<Void, Never>
 
-    /// Hands the reply over.
-    func answer() -> EarlyAnswer<Look> {
-        EarlyAnswer(words: words, look: look, pieces: pieces(), stop: { [task] in task.cancel() })
+    /// Hands the reply over. Nil if nothing was asked, which cannot happen to a right one.
+    func answer() -> EarlyAnswer<Work>? {
+        reply.request.map { EarlyAnswer(words: words, look: look, request: $0, pieces: pieces(), stop: { [task] in task.cancel() }) }
     }
 
     /// The request ends when nobody reads the stream any more.
@@ -89,24 +92,26 @@ package struct RunningGuess<Look: Sendable> {
     }
 }
 
-package enum Settled<Look: Sendable> {
-    case early(RunningGuess<Look>)
-    case fresh(Look)
+package enum Settled<Work: HeadStartWork> {
+    case early(RunningGuess<Work>)
+    case fresh(Work.Look)
 }
 
 /// What to answer the question with.
-public enum HeadStartAnswer<Look: Sendable>: Sendable {
+public enum HeadStartAnswer<Work: HeadStartWork>: Sendable {
     /// The guess was right. The reply is under way or already there.
-    case early(EarlyAnswer<Look>)
+    case early(EarlyAnswer<Work>)
     /// Ask now, with this look.
-    case fresh(Look)
+    case fresh(Work.Look)
 }
 
-public struct EarlyAnswer<Look: Sendable>: Sendable {
+public struct EarlyAnswer<Work: HeadStartWork>: Sendable {
     /// What Claude was asked. Use this in the history, and not the final transcript.
     public let words: String
     /// What Claude saw. Places in the reply are places in these pictures.
-    public let look: Look
+    public let look: Work.Look
+    /// The question just as it went out.
+    public let request: Work.Request
     /// The reply so far at once, then the rest as it comes. Ends with the error if the connection fails. As with every
     /// `AsyncThrowingStream`, it ends quietly when the task that reads it is cancelled.
     public let pieces: AsyncThrowingStream<String, Error>

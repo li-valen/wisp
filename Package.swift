@@ -15,17 +15,27 @@ let package = Package(
         .target(name: "WispCanvas", dependencies: ["WispMath"]),
         .target(name: "WispHandsCore", dependencies: ["WispCore"]),
         .target(name: "WispHands", dependencies: ["WispHandsCore"]),
+        .target(name: "HeadStartCore"),
+        .target(name: "HeadStartMac", dependencies: ["HeadStartCore"]),
+        // A made-up Mac and Claude with a clock that a test moves by hand, for the tests and the simulation.
+        .target(name: "HeadStartFakes", dependencies: ["HeadStartCore"]),
         .executableTarget(name: "Wisp", dependencies: [
             .product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispCanvas", "WispMath", "WispHandsCore", "WispHands",
+            "HeadStartCore", "HeadStartMac",
         ]),
         .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas", "WispMath"]),
+        .executableTarget(name: "HeadStartSimulation", dependencies: ["HeadStartCore", "HeadStartFakes"]),
         .testTarget(name: "WispCoreTests", dependencies: ["WispCore"]),
         .testTarget(name: "WispCanvasTests", dependencies: ["WispCanvas"]),
         .testTarget(name: "WispMathTests", dependencies: ["WispMath"]),
         .testTarget(name: "MathBoardTests", dependencies: ["WispCanvas", "WispMath"]),
         .testTarget(name: "WispHandsCoreTests", dependencies: ["WispHandsCore"]),
         .testTarget(name: "WispHandsTests", dependencies: ["WispHands", "WispHandsCore"]),
-        .testTarget(name: "WispTests", dependencies: ["Wisp", "WispCore", "WispCanvas", "WispHandsCore"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "HeadStartCoreTests", dependencies: ["HeadStartCore", "HeadStartFakes"]),
+        .testTarget(name: "HeadStartMacTests", dependencies: ["HeadStartMac", "HeadStartCore", "HeadStartFakes"]),
+        .testTarget(name: "WispTests", dependencies: [
+            "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore",
+        ], resources: [.copy("Fixtures")]),
     ]
 )

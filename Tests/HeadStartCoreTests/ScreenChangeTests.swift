@@ -97,7 +97,7 @@ final class ScreenChangeTests: HeadStartTestCase {
         let last = await say(question, from: 300)
         await run(last + 300)
         let failures = troubles.count
-        XCTAssertGreaterThan(failures, 1, "at the press, and again for the guess")
+        XCTAssertEqual(failures, 1)
         await run(last + 9000)
         XCTAssertEqual(troubles.count, failures)
         XCTAssertTrue(work.asked.isEmpty)

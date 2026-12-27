@@ -17,18 +17,24 @@ final class HoldRun<Work: HeadStartWork> {
         var look: Look?
     }
 
+    typealias Taking = @MainActor () async throws -> Look
+
     private let work: Work
     private let clock: any HeadStartClock
     private let reports: Reports
     private var machine: HeadStartMachine
     private var looking: Looking?
-    private var guesses: [Int: RunningGuess<Look>] = [:]
+    private var guesses: [Int: RunningGuess<Work>] = [:]
     /// How the guesses of this hold went.
     private var outcomes: [GuessOutcome] = []
     private var opening: (number: Int?, task: Task<Void, Never>)?
     /// Named clearly in the final words, and not on its way yet.
     private var appToOpen: AppName?
     private var waking: Task<Void, Never>?
+    /// The look that the app takes at the release anyway. Only set while the release is handled.
+    private var takingAtRelease: Taking?
+    /// Whether the apps were asked for.
+    private var hasApps = false
     /// The latest news about the voice.
     private var isTalking: Bool?
     /// Whether this hold goes without a guess because too many were wrong.
@@ -45,15 +51,23 @@ final class HoldRun<Work: HeadStartWork> {
         machine = HeadStartMachine(settings: settings)
         keyPresses = work.keyPresses
         let canGuess = work.canGuess
-        isResting = settings.isOn && canGuess && !mayGuess
-        follow(.pressed(HoldStart(
-            mark: work.mark(), mayGuess: canGuess && mayGuess, apps: settings.isOn ? work.apps : []
-        )))
+        isResting = canGuess && !mayGuess
+        follow(.pressed(HoldStart(mark: work.mark(), mayGuess: canGuess && mayGuess)))
     }
 
     // MARK: - News
 
-    func heard(_ transcript: String) { note(.heard(transcript)) }
+    func heard(_ transcript: String) {
+        findApps(for: transcript)
+        note(.heard(transcript, work.leave(for: transcript)))
+    }
+
+    /// Which apps there are takes a moment to find out, and hardly any question needs it.
+    private func findApps(for words: String) {
+        guard !hasApps, machine.isHolding, ClearlyNamedApp.isAsked(in: SpokenWords(words, language: machine.settings.language)) else { return }
+        hasApps = true
+        follow(.found(work.apps))
+    }
 
     func voice(quietFor: Duration?) {
         let isTalking = quietFor == nil
@@ -62,12 +76,10 @@ final class HoldRun<Work: HeadStartWork> {
         note(.voice(quietSince: quietFor.map { clock.now - $0 }))
     }
 
-    func released() { follow(.released(work.mark())) }
-
-    func switched(on isOn: Bool) {
-        cancelOpening()
-        let next = machine.switched(on: isOn)
-        follow(next.machine, next.effects)
+    func released(lookingWith look: Taking?) {
+        takingAtRelease = look
+        follow(.released(work.mark()))
+        takingAtRelease = nil
     }
 
     /// Takes back whatever is under way and forgets it. A question that `settle(on:)` is working on has its look and its guess
@@ -90,8 +102,9 @@ final class HoldRun<Work: HeadStartWork> {
     // MARK: - The answer
 
     /// What to answer with, now that the final words are there. Nil if the hold was dropped.
-    func settle(on words: String) async throws -> Settled<Look>? {
-        let (next, decision, effects) = machine.deciding(words)
+    func settle(on words: String) async throws -> Settled<Work>? {
+        findApps(for: words)
+        let (next, decision, effects) = machine.deciding(words, work.leave(for: words))
         follow(next, effects)
         guard let decision, let looking else { return nil }
         // From here on this belongs to the answer.
@@ -107,11 +120,11 @@ final class HoldRun<Work: HeadStartWork> {
     /// The words of this guess were right. What changes on the screen by itself leaves no mark, so the picture from the release
     /// has to look like the one that Claude got.
     private func settle(
-        _ guess: RunningGuess<Look>, against looking: Looking, after earlier: [GuessOutcome]
-    ) async throws -> Settled<Look> {
+        _ guess: RunningGuess<Work>, against looking: Looking, after earlier: [GuessOutcome]
+    ) async throws -> Settled<Work> {
         do {
             let look = try await value(of: looking.task)
-            let isSame = guess.lookNumber == looking.number ? true : await work.showsSame(guess.look, look)
+            let isSame = await isStillRight(guess, now: look, isSameLook: guess.lookNumber == looking.number)
             let outcome = isLost(guess) ? GuessOutcome.failed : isSame ? .right : .screenChanged
             let chosen = try await work.handingOver(outcome == .right ? guess.look : look)
             end(guess, outcome)
@@ -125,8 +138,16 @@ final class HoldRun<Work: HeadStartWork> {
         }
     }
 
+    /// Whether Claude would be asked just the same now, to the last word, and the pictures still show what is there.
+    private func isStillRight(_ guess: RunningGuess<Work>, now: Look, isSameLook: Bool) async -> Bool {
+        guard let asked = guess.reply.request else { return false }
+        if !isSameLook, await !work.showsSame(guess.look, now) { return false }
+        // What cannot be put together now cannot be compared. The question itself finds out why.
+        do { return try await work.request(for: guess.words, with: guess.look, asOf: now) == asked } catch { return false }
+    }
+
     /// Whether the request broke off before the answer was handed over, so that it has to be asked again.
-    private func isLost(_ guess: RunningGuess<Look>) -> Bool {
+    private func isLost(_ guess: RunningGuess<Work>) -> Bool {
         guess.reply.failure.map { work.meaning(of: $0) != .answer } ?? false
     }
 
@@ -164,8 +185,6 @@ final class HoldRun<Work: HeadStartWork> {
     private func carryOut(_ effect: HeadStartMachine.Effect) {
         switch effect {
         case .openConnection: work.openConnection()
-        case .findDisplays: work.findDisplays()
-        case .warmVoice: work.warmVoice()
         case .look(let number): look(number)
         case let .bringForward(number, app): bringForward(app, number: number)
         case let .guess(number, words, look): guess(number, words: words, look: look)
@@ -177,11 +196,12 @@ final class HoldRun<Work: HeadStartWork> {
 
     private func look(_ number: Int) {
         forgetLook()
+        let taking = takingAtRelease ?? { [work] in try await work.look() }
         let task = Task { [work] in
             do {
                 // It may be out of date before it began.
                 try Task.checkCancellation()
-                let look = try await work.look()
+                let look = try await taking()
                 try Task.checkCancellation()
                 // Otherwise an answer waits for it, and has taken it.
                 if looking?.number == number {
@@ -205,10 +225,13 @@ final class HoldRun<Work: HeadStartWork> {
         guard let looking, looking.number == lookNumber, let look = looking.look else {
             return follow(.guessFailed(number, isTurnedAway: false))
         }
-        let reply = HeldReply()
+        let reply = HeldReply<Work.Request>()
         let task = Task { [work] in
             do {
-                try await work.ask(words, with: look) { reply.hear($0) }
+                let request = try await work.request(for: words, with: look, asOf: look)
+                try Task.checkCancellation()
+                reply.request = request
+                try await work.ask(request) { reply.hear($0) }
                 reply.end(nil)
             } catch {
                 reply.end(error)
@@ -219,7 +242,7 @@ final class HoldRun<Work: HeadStartWork> {
                 note(.guessFailed(number, isTurnedAway: meaning == .turnedAway))
             }
         }
-        guesses[number] = RunningGuess(words: words, look: look, lookNumber: lookNumber, reply: reply, task: task)
+        guesses[number] = RunningGuess<Work>(words: words, look: look, lookNumber: lookNumber, reply: reply, task: task)
     }
 
     // MARK: - Opening an app
@@ -262,14 +285,16 @@ final class HoldRun<Work: HeadStartWork> {
     // MARK: - Ending things
 
     /// Counts it. Unless it was right, it is stopped, and nobody ever sees it.
-    private func end(_ guess: RunningGuess<Look>?, _ outcome: GuessOutcome) {
+    private func end(_ guess: RunningGuess<Work>?, _ outcome: GuessOutcome) {
         // A request that failed was not answered, so only what the API has counted is taken for spent.
-        let estimate = outcome.isFailure ? 0 : guess.map { work.estimatedTokens(for: $0.words, with: $0.look) } ?? 0
+        let request = guess?.reply.request
+        let estimate = outcome.isFailure ? 0 : request.map(work.estimatedTokens) ?? 0
         let spent = guess?.reply.spent(estimatedInput: estimate) ?? .none
         reports.count { $0.adding(outcome, spent: spent) }
         guard outcome != .right else { return }
         guess?.reply.discard()
         guess?.task.cancel()
+        if let request { work.takeBack(request) }
     }
 
     private func takeOutcomes() -> [GuessOutcome] {

@@ -47,7 +47,7 @@ final class RandomHoldsTests: XCTestCase {
                     let (next, effects) = machine.handling(event, at: now)
                     if case .pressed = event { (seen.sentInHold, seen.openedInHold, seen.isReleased) = (0, 0, false) }
                     if case .released = event { seen.isReleased = true }
-                    if case .heard(let text) = event { seen.lastText = text }
+                    if case let .heard(text, _) = event { seen.lastText = text }
                     machine = next
                     effects.forEach { note($0, in: machine, &seen) }
                     if case .dropped = event { XCTAssertFalse(machine.isHolding) }
@@ -108,7 +108,7 @@ final class RandomHoldsTests: XCTestCase {
             seen.opened += 1
             XCTAssertEqual(seen.openedInHold, 1)
         case .look(let number): seen.lastLook = number
-        case .openConnection, .findDisplays, .warmVoice: break
+        case .openConnection: break
         }
     }
 

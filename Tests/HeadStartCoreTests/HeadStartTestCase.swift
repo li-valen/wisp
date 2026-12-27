@@ -40,7 +40,7 @@ class HeadStartTestCase: XCTestCase {
 
     /// Lets go of the keys, and hands in the final transcript 300 ms later, as Wisp does.
     @discardableResult
-    func finish(at release: Int, with final: String) async throws -> Settled<ScriptedWork.Look> {
+    func finish(at release: Int, with final: String) async throws -> Settled<ScriptedWork> {
         await run(release)
         headStart.released()
         await run(release + 300)
@@ -49,7 +49,7 @@ class HeadStartTestCase: XCTestCase {
 
     /// Waits for the decision, letting the clock go on only if a look has to be waited for. Then listens to the early reply, if
     /// it is one.
-    func settle(on final: String) async throws -> Settled<ScriptedWork.Look> {
+    func settle(on final: String) async throws -> Settled<ScriptedWork> {
         var isDecided = false
         let settling = Task {
             defer { isDecided = true }
@@ -57,7 +57,8 @@ class HeadStartTestCase: XCTestCase {
         }
         await clock.settle()
         if !isDecided { await clock.run(until: clock.now + work.lookTime) }
-        let settled = try await settling.value
+        let found = try await settling.value
+        let settled = try XCTUnwrap(found, "no hold is there")
         if case let .early(guess) = settled {
             guess.reply.release { [weak self] news in
                 guard let self, case let .text(text) = news else { return }
@@ -68,10 +69,11 @@ class HeadStartTestCase: XCTestCase {
     }
 
     /// The answer as the app gets it, letting the clock go on for as long as a look takes.
-    func answer(to final: String) async throws -> HeadStartAnswer<ScriptedWork.Look> {
+    func answer(to final: String) async throws -> HeadStartAnswer<ScriptedWork> {
         let answering = Task { try await headStart.answer(to: final) }
         await clock.run(until: clock.now + work.lookTime)
-        return try await answering.value
+        let answer = try await answering.value
+        return try XCTUnwrap(answer, "no hold is there")
     }
 
     /// When a request with these words went out.
@@ -80,7 +82,7 @@ class HeadStartTestCase: XCTestCase {
     }
 
     /// The look that the question or the right guess was asked with.
-    func look(of settled: Settled<ScriptedWork.Look>) -> ScriptedWork.Look {
+    func look(of settled: Settled<ScriptedWork>) -> ScriptedWork.Look {
         switch settled {
         case .early(let guess): return guess.look
         case .fresh(let look): return look
@@ -90,13 +92,13 @@ class HeadStartTestCase: XCTestCase {
     var heardText: String { heard.map(\.text).joined() }
 
     func assertEarly(
-        _ settled: Settled<ScriptedWork.Look>, words: String, file: StaticString = #filePath, line: UInt = #line
+        _ settled: Settled<ScriptedWork>, words: String, file: StaticString = #filePath, line: UInt = #line
     ) {
         guard case let .early(guess) = settled else { return XCTFail("asked anew", file: file, line: line) }
         XCTAssertEqual(guess.words, words, file: file, line: line)
     }
 
-    func assertFresh(_ settled: Settled<ScriptedWork.Look>, file: StaticString = #filePath, line: UInt = #line) {
+    func assertFresh(_ settled: Settled<ScriptedWork>, file: StaticString = #filePath, line: UInt = #line) {
         guard case .fresh = settled else { return XCTFail("used a guess", file: file, line: line) }
         XCTAssertTrue(heard.isEmpty, "nothing of a wrong guess may be seen", file: file, line: line)
     }

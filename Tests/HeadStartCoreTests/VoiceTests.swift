@@ -75,7 +75,7 @@ final class VoiceTests: HeadStartTestCase {
         await run(last + 50)
         headStart.voice(quietFor: .zero)
         await run(last + 700)
-        XCTAssertEqual(work.moment { $0 == .asked(question, look: 3) || $0 == .asked(question, look: 2) }, .milliseconds(last + 650))
+        XCTAssertEqual(work.moment(of: .asked(question, look: 1)), .milliseconds(last + 650))
     }
 
     func testTheUserMayGoOnTalkingBeforeTheTimeIsUp() async {

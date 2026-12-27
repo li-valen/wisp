@@ -18,7 +18,8 @@ struct HoldStep {
     func handling(_ event: HeadStartMachine.Event) -> HoldStep {
         switch event {
         case .pressed, .dropped: return self  // these begin and end a hold, which is up to the machine
-        case .heard(let text): return changing { $0 = $0.hearing(text, at: now) }.opening()
+        case .found(let apps): return changing { $0.apps = apps }
+        case let .heard(text, leave): return changing { $0 = $0.hearing(text, leave, at: now) }.opening()
         case .voice(let quietSince):
             return changing { $0.voice = quietSince.map { .quiet(since: $0) } ?? .talking }.opening()
         case .woke(let mark): return waking(mark)
@@ -61,7 +62,7 @@ struct HoldStep {
         return doing(.settle(guess.number, outcome)).changing { $0.guess = nil }
     }
 
-    func looking(_ mark: ScreenMark) -> HoldStep {
+    private func looking(_ mark: ScreenMark) -> HoldStep {
         numbered { .look($0) } _: { $0.look = Hold.Look(number: $1, mark: mark) }
     }
 
@@ -74,9 +75,9 @@ struct HoldStep {
     /// Only the clock says that the pointer has come to rest or that the screen has moved on, so it is looked up now and then.
     private func waking(_ mark: ScreenMark) -> HoldStep {
         let isAhead = now < hold.guessIsDue
-        let mayLookNow = !hold.isMoving(mark, at: now) && hold.look?.state != .failed
-        return givingUp(mark).changing { $0.lastCheck = Hold.Check(mark: mark, at: now) }.opening()
-            .guessing(mark, mayLook: !hold.isReleased && (isAhead || mayLookNow))
+        // One that failed would only fail again. The release has its own.
+        let mayLook = !hold.isReleased && hold.look?.state != .failed && (isAhead || !hold.isMoving(mark, at: now))
+        return givingUp(mark).changing { $0.lastCheck = Hold.Check(mark: mark, at: now) }.opening().guessing(mark, mayLook: mayLook)
     }
 
     /// Takes back a guess that cannot be right any more: the words have been different for a while, or the screen is.
@@ -98,7 +99,8 @@ struct HoldStep {
     /// Sends the words as they are if they have rested and there is a picture that fits. If not, gets that picture.
     private func guessing(_ mark: ScreenMark, mayLook: Bool) -> HoldStep {
         let due = hold.guessIsDue
-        guard hold.wantsGuess, now >= due - HeadStartSettings.lookAhead else { return self }
+        // Nothing that is sent early says what was circled.
+        guard hold.wantsGuess, !mark.isCircled, now >= hold.lookIsDue else { return self }
         guard hold.isLookFresh(for: mark, at: max(now, due)), let look = hold.look else {
             return mayLook ? looking(mark) : self
         }
@@ -115,12 +117,11 @@ struct HoldStep {
         return settling(outcome).changing { $0.isDoneGuessing = true }.doing(.openConnection)
     }
 
-    /// The screen as it is now is what the question is about, so everything that is out of date is renewed. The words may still
-    /// be on their way, so the question can also be guessed after this.
+    /// The screen as it is now is what the question is about, so there is always a look now, and an earlier guess is held against it. The
+    /// words may still be on their way, so the question can also be guessed after this.
     private func releasing(_ mark: ScreenMark) -> HoldStep {
         guard !hold.isReleased else { return self }
         let isOld = hold.guess.map { now - $0.sentAt > HeadStartSettings.guessLife } ?? false
-        let isLookFresh = hold.isLookFresh(for: mark, at: now)
         let released = (isOld ? settling(.screenChanged) : givingUp(mark)).changing { hold in
             hold.isReleased = true
             // Nobody talks to Wisp any more. The last word may still be on its way.
@@ -128,7 +129,7 @@ struct HoldStep {
         }
         let isConnectionOld = now - hold.startedAt > HeadStartSettings.connectionLife
         let ready = (isConnectionOld ? released.doing(.openConnection) : released).opening()
-        return (isLookFresh ? ready : ready.looking(mark)).guessing(mark, mayLook: false)
+        return ready.looking(mark)
     }
 
     /// The screen shows another app now, unless `mark` is nil because it did not come. A guess and a question both need that one.

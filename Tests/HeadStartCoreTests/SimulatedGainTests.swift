@@ -16,8 +16,9 @@ final class SimulatedGainTests: XCTestCase {
     }
 
     func testTheGainOfARightGuessGrowsWithTheTimeBetweenTheLastWordAndTheRelease() async throws {
-        // Up to 250 ms the question only goes out after the release, but still before the transcript is final.
-        for (linger, expected) in [(0, 1010), (100, 910), (200, 810), (400, 610), (600, 410), (800, 300), (1500, 300)] {
+        // Up to 250 ms the question only goes out after the release, but still before the transcript is final. It has the picture of the
+        // release then, which takes 150 ms here.
+        for (linger, expected) in [(0, 1010), (100, 910), (200, 910), (400, 610), (600, 410), (800, 300), (1500, 300)] {
             let result = try await Scene.question(linger: .milliseconds(linger)).play(isOn: true)
             try assertClose(result.firstText, .milliseconds(expected), "\(linger)")
             XCTAssertTrue(result.usedGuess)
@@ -41,7 +42,7 @@ final class SimulatedGainTests: XCTestCase {
         XCTAssertEqual(result.requests, ["delete the draft in Mail", "delete the draft in Mail no wait keep it"])
         XCTAssertTrue(result.usedGuess)
         XCTAssertEqual([result.record.right, result.record.wordsChanged], [1, 1])
-        try assertClose(result.firstText, .milliseconds(810))
+        try assertClose(result.firstText, .milliseconds(910))
     }
 
     func testWithoutTheSoundASlowSpeakerUsesUpBothGuessesInMidSentence() async throws {

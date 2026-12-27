@@ -10,6 +10,14 @@ public final class ScriptedWork: HeadStartWork {
         public let takenAt: Moment
         /// What was in the windows then.
         public let content: String
+        /// What else would go with a question then, such as an open board.
+        public let attached: String
+    }
+
+    public struct Request: Equatable, Sendable {
+        public let words: String
+        public let look: Int
+        public let attached: String
     }
 
     /// What Claude writes, and when. The times count from the request.
@@ -53,10 +61,12 @@ public final class ScriptedWork: HeadStartWork {
     }
 
     public enum Entry: Equatable, Sendable {
-        case connect, displays, voice
+        case connect
         case look(Int)
         case asked(String, look: Int)
         case cancelled(String)
+        /// It is of no use any more, and nothing of it may be left.
+        case tookBack(String)
         case finished(String)
         case opened(String)
         /// The answer is about this look.
@@ -66,10 +76,23 @@ public final class ScriptedWork: HeadStartWork {
     public struct NotAllowed: Error, Equatable { public init() {} }
 
     public var canGuess = true
-    public var apps: [AppName] = []
+    public var apps: [AppName] {
+        get {
+            onApps()
+            return installed
+        }
+        set { installed = newValue }
+    }
+    /// Called whenever somebody looks up the apps.
+    public var onApps: () -> Void = {}
+    private var installed: [AppName] = []
     public var screen = ScreenMark(front: "1/1", displays: [CGRect(x: 0, y: 0, width: 1600, height: 1000)], pointer: .zero, inputs: 0)
     /// Changes by itself, without a trace in `screen`.
     public var content = "a page"
+    /// Goes with every question, and changes without a trace in `screen` and in the pictures.
+    public var attached = ""
+    /// What may be done early for some words.
+    public var leaves: (String) -> EarlyLeave = { _ in .all }
     public var keyPresses: UInt32 = 0
     /// What an error of `reply` stands for.
     public var meaning = AskFailure.connection
@@ -100,12 +123,12 @@ public final class ScriptedWork: HeadStartWork {
 
     public func mark() -> ScreenMark { screen }
     public func openConnection() { note(.connect) }
-    public func findDisplays() { note(.displays) }
-    public func warmVoice() { note(.voice) }
+    public func leave(for words: String) -> EarlyLeave { leaves(words) }
+    public func takeBack(_ request: Request) { note(.tookBack(request.words)) }
 
     public func look() async throws -> Look {
         looks += 1
-        let look = Look(number: looks, takenAt: clock.now, content: content)
+        let look = Look(number: looks, takenAt: clock.now, content: content, attached: attached)
         note(.look(look.number))
         try await clock.sleep(until: clock.now + lookTime)
         if let lookFailure { throw lookFailure }
@@ -116,10 +139,13 @@ public final class ScriptedWork: HeadStartWork {
     public func adopt(_ look: Look) async { note(.adopted(look.number)) }
     public func meaning(of error: any Error) -> AskFailure { meaning }
 
-    public func ask(
-        _ words: String, with look: Look, hear: @escaping @MainActor (ReplyNews) -> Void
-    ) async throws {
-        note(.asked(words, look: look.number))
+    public func request(for words: String, with look: Look, asOf now: Look) -> Request {
+        Request(words: words, look: look.number, attached: now.attached)
+    }
+
+    public func ask(_ request: Request, hear: @escaping @MainActor (ReplyNews) -> Void) async throws {
+        let words = request.words
+        note(.asked(words, look: request.look))
         let (start, reply) = (clock.now, reply(words))
         do {
             for piece in reply.pieces {
@@ -137,7 +163,7 @@ public final class ScriptedWork: HeadStartWork {
         note(.finished(words))
     }
 
-    public func estimatedTokens(for words: String, with look: Look) -> Int { inputTokens }
+    public func estimatedTokens(for request: Request) -> Int { inputTokens }
 
     public func bringForward(_ app: AppName) async throws {
         try await clock.sleep(until: clock.now + openTime)

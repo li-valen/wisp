@@ -3,7 +3,7 @@ public struct HoldStart: Equatable, Sendable {
     public let mark: ScreenMark
     /// False when the connection is not made for early requests, or while they rest.
     public let mayGuess: Bool
-    /// The apps that may be opened early. None if Wisp may not do things.
+    /// The apps that may be opened early, if they are known already.
     public let apps: [AppName]
 
     public init(mark: ScreenMark, mayGuess: Bool, apps: [AppName] = []) {
@@ -51,11 +51,15 @@ struct Hold: Equatable, Sendable {
     enum Opening: Equatable, Sendable { case notYet, underWay(Int), over }
 
     let start: HoldStart
+    /// The apps that may be opened early. None as long as nobody asked for one, or if Wisp may not do things.
+    var apps: [AppName]
     let startedAt: Moment
     let language: String
     var text = ""
     var words: SpokenWords
     var changedAt: Moment
+    /// What the words so far allow.
+    var leave = EarlyLeave.all
     var voice = Voice.unknown
     var look: Look?
     /// The screen when it was last checked, to tell whether it has come to rest.
@@ -70,6 +74,7 @@ struct Hold: Equatable, Sendable {
 
     init(_ start: HoldStart, at now: Moment, language: String) {
         self.start = start
+        apps = start.apps
         self.language = language
         startedAt = now
         words = SpokenWords("", language: language)
@@ -79,17 +84,20 @@ struct Hold: Equatable, Sendable {
     /// Whether the words as they are now are worth an early request.
     var wantsGuess: Bool {
         if case .underWay = opening { return false }
-        return start.mayGuess && !isDoneGuessing && guessesSent < HeadStartSettings.guessesPerHold
+        return start.mayGuess && leave.mayAsk && !isDoneGuessing && guessesSent < HeadStartSettings.guessesPerHold
             && words.count >= HeadStartSettings.leastWords && guess?.words != words
     }
 
     /// When the words will have rested.
     var guessIsDue: Moment { complete(max(changedAt + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)) }
 
+    /// When to look for that guess, so that the picture is there when it goes out. A quick tap or another app's shortcut never takes one.
+    var lookIsDue: Moment { max(guessIsDue - HeadStartSettings.lookAhead, startedAt + HeadStartSettings.shortestHold) }
+
     /// When the app that was named may be opened, or nil if there is none left to open. A name at the end can still get
     /// longer, as in "open mail from Anna", so it has to wait like a guess.
     var openingIsDue: Moment? {
-        guard opening == .notYet, let named else { return nil }
+        guard opening == .notYet, leave.mayOpen, let named else { return nil }
         let rested = max(named.since + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)
         return named.isFollowed ? rested : complete(rested)
     }
@@ -123,12 +131,12 @@ struct Hold: Equatable, Sendable {
         return !lastCheck.mark.isSame(as: mark)
     }
 
-    func hearing(_ text: String, at now: Moment) -> Hold {
+    func hearing(_ text: String, _ leave: EarlyLeave = .all, at now: Moment) -> Hold {
         let words = SpokenWords(text, language: language)
         var next = self
-        next.text = text
+        (next.text, next.leave) = (text, leave)
         if words != self.words { (next.words, next.changedAt) = (words, now) }
-        next.named = ClearlyNamedApp.find(in: words, among: start.apps).map { match in
+        next.named = ClearlyNamedApp.find(in: words, among: apps).map { match in
             let since = named?.app == match.app ? named?.since : nil
             return NamedApp(app: match.app, since: since ?? now, isFollowed: match.isFollowed)
         }

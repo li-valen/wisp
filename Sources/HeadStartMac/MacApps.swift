@@ -61,7 +61,7 @@ public final class MacApps {
         static let window: Duration = .milliseconds(500)
     }
 
-    public static let usualFolders = [
+    public nonisolated static let usualFolders = [
         URL(filePath: "/Applications"), URL(filePath: "/System/Applications"),
         FileManager.default.homeDirectoryForCurrentUser.appending(path: "Applications"),
     ]

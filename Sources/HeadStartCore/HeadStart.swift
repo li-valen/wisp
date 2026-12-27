@@ -1,23 +1,30 @@
-/// Lets Wisp start before the user has finished talking: gets everything ready while the keys are down, and asks Claude early
-/// once the words have rested. `HeadStartMachine` decides, `HoldRun` carries it out for one press of the keys.
+/// Lets Wisp start before the user has finished talking: looks at the screen and asks Claude early once the words have rested, and
+/// brings an app forward that was clearly named. `HeadStartMachine` decides, `HoldRun` carries it out for one press of the keys.
 ///
 /// There can be two of them, as in Wisp: the keys may go down again while the last question still waits for its final words.
-/// Call `pressed()`, `heard(_:)` with every live transcript, `voice(quietFor:)`, `released()`, and then `answer(to:)` with
+/// Call `pressed()`, `heard(_:)` with every live transcript, `voice(quietFor:)`, `released(lookingWith:)`, and then `answer(to:)` with
 /// the final one. Call `drop()` when a hold ends in another way, and `stopAnswer()` whenever the answer is stopped or fails.
 ///
-/// Switched off, it only opens the connection and finds the displays before the release, as Wisp does anyway.
+/// It only ever adds to what the app does anyway. Without it, or switched off, the app opens the connection, looks at the release
+/// and asks once the words are there.
 @MainActor
 public final class HeadStart<Work: HeadStartWork> {
-    public typealias Look = Work.Look
-
     /// The counters. Save them whenever `onRecord` is called.
     public private(set) var record: GuessRecord
     public var onRecord: ((GuessRecord) -> Void)?
     public var onTrouble: ((HeadStartTrouble) -> Void)?
+    /// The setting. Switching it off takes back a guess and an app that are under way.
+    public var isOn = true {
+        didSet {
+            guard !isOn else { return }
+            drop()
+            stopAnswer()
+        }
+    }
 
     private let work: Work
     private let clock: any HeadStartClock
-    private var settings: HeadStartSettings
+    private let settings: HeadStartSettings
     /// The keys are down.
     private var hold: HoldRun<Work>?
     /// The keys are up, and this waits for the final words, or has got them.
@@ -35,23 +42,14 @@ public final class HeadStart<Work: HeadStartWork> {
         self.record = record
     }
 
-    /// The setting. Switching it off takes back a guess and an app that are under way.
-    public var isOn: Bool {
-        get { settings.isOn }
-        set {
-            guard newValue != isOn else { return }
-            settings = HeadStartSettings(isOn: newValue, language: settings.language)
-            [hold, asked].forEach { $0?.switched(on: newValue) }
-        }
-    }
-
     // MARK: - The hold
 
-    /// The keys went down. The question before goes on, in case this is only another app's shortcut.
+    /// The keys went down. The question before goes on, in case this is only another app's shortcut. Switched off, nothing begins.
     public func pressed() {
         drop()
         // It would come to the front in the middle of something else.
         asked?.stopOpening()
+        guard isOn else { return }
         hold = HoldRun(
             work: work, clock: clock, settings: settings, mayGuess: record.mayGuess, reports: HoldRun<Work>.Reports(
                 count: { [weak self] in self?.count($0) }, trouble: { [weak self] in self?.onTrouble?($0) }
@@ -70,11 +68,11 @@ public final class HeadStart<Work: HeadStartWork> {
     public func voice(quietFor: Duration?) { hold?.voice(quietFor: quietFor) }
 
     /// The keys are up. Call it at once, and not when the final transcript is there: what is on the screen now is what the
-    /// question is about.
-    public func released() {
+    /// question is about. `look` is the one that the app takes for that anyway.
+    public func released(lookingWith look: (@MainActor () async throws -> Work.Look)? = nil) {
         stopAnswer()
         (asked, hold) = (hold, nil)
-        asked?.released()
+        asked?.released(lookingWith: look)
     }
 
     /// The hold was no question, or everything has to stop. Takes back whatever is under way and forgets it. The question before
@@ -86,12 +84,14 @@ public final class HeadStart<Work: HeadStartWork> {
 
     // MARK: - The answer
 
-    /// Ends the hold that was let go of, with the final transcript. Call `stopAnswer()` instead if it has no words. Throws
-    /// whatever kept Wisp from looking at the screen, and `CancellationError` only if the calling task was cancelled.
-    public func answer(to words: String) async throws -> HeadStartAnswer<Look> {
+    /// Ends the hold that was let go of, with the final transcript. Call `stopAnswer()` instead if it has no words. Nil when no hold
+    /// had a head start, or when it was dropped: the question is then asked as always. Throws whatever kept the app from looking at
+    /// the screen, and `CancellationError` only if the calling task was cancelled.
+    public func answer(to words: String) async throws -> HeadStartAnswer<Work>? {
         switch try await settle(on: words) {
-        case .early(let guess): return .early(guess.answer())
-        case .fresh(let look): return .fresh(look)
+        case .early(let guess)?: return guess.answer().map(HeadStartAnswer.early)
+        case .fresh(let look)?: return .fresh(look)
+        case nil: return nil
         }
     }
 
@@ -102,19 +102,9 @@ public final class HeadStart<Work: HeadStartWork> {
         asked = nil
     }
 
-    /// Looks at the screen for a question without a hold, such as one that was typed.
-    public func lookNow() async throws -> Look {
+    package func settle(on words: String) async throws -> Settled<Work>? {
         try Task.checkCancellation()
-        work.findDisplays()
-        return try await work.handingOver(try await work.look())
-    }
-
-    package func settle(on words: String) async throws -> Settled<Look> {
-        try Task.checkCancellation()
-        guard let asked, let settled = try await asked.settle(on: words) else {
-            // Somebody has dropped the hold, but the question is there, so it is answered.
-            return .fresh(try await lookNow())
-        }
+        guard let asked, let settled = try await asked.settle(on: words) else { return nil }
         // By now the keys may be down for something else.
         if hold == nil { asked.openNamedApp() }
         return settled

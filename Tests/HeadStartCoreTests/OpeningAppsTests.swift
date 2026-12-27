@@ -96,7 +96,10 @@ final class OpeningAppsTests: HeadStartTestCase {
             headStart.pressed()
             await run(last + 4000)
             XCTAssertNil(work.moment(of: .opened("Notes")), "\(isDecided)")
-            if let settling { assertFresh(try await settling.value) }
+            if let settling {
+                let settled = try await settling.value
+                assertFresh(try XCTUnwrap(settled))
+            }
         }
     }
 

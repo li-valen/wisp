@@ -2,15 +2,19 @@
 /// do. `HoldRun` carries that out, and `HoldStep` holds the rules for each event.
 ///
 /// What it keeps to, whatever the order of events:
+/// - Nothing at all happens before the keys have been down for long enough to be a question: no picture, no request, no app.
 /// - Nothing is sent before the words have rested, and nothing at all when the hold was not a question.
+/// - Nothing is sent or opened for words that are, or can still become, something the app answers by itself.
 /// - At most two early requests in one hold, never two at a time.
 /// - A guess is only used if the final words are the same and the screen is too. Each one ends in exactly one outcome.
 /// - The only thing done early is to bring forward one app that was clearly named.
 public struct HeadStartMachine: Equatable, Sendable {
     public enum Event: Equatable, Sendable {
         case pressed(HoldStart)
+        /// The apps that may be opened, once it is known that they are needed.
+        case found([AppName])
         /// The live transcript, all of it. It may go on after the release, until the final one is there.
-        case heard(String)
+        case heard(String, EarlyLeave = .all)
         /// Since when the user cannot be heard any more, or nil while they can. Optional: without it only the transcript counts.
         case voice(quietSince: Moment?)
         /// It is `wakesAt`.
@@ -25,7 +29,7 @@ public struct HeadStartMachine: Equatable, Sendable {
     }
 
     public enum Effect: Equatable, Sendable {
-        case openConnection, findDisplays, warmVoice
+        case openConnection
         case look(Int)
         case bringForward(Int, AppName)
         case guess(Int, words: String, look: Int)
@@ -71,25 +75,14 @@ public struct HeadStartMachine: Equatable, Sendable {
 
     /// Ends the hold. `final` is what the user said in the end. Nil if there is no hold, as after `.dropped`, or if it was not
     /// released.
-    public func deciding(_ final: String) -> (machine: HeadStartMachine, decision: Decision?, effects: [Effect]) {
+    public func deciding(_ final: String, _ leave: EarlyLeave = .all) -> (machine: HeadStartMachine, decision: Decision?, effects: [Effect]) {
         guard let hold, hold.isReleased, let look = hold.look else { return (self, nil, []) }
         let words = SpokenWords(final, language: settings.language)
         let right = hold.guess.flatMap { $0.words == words ? $0.number : nil }
         let wrong = right == nil ? hold.guess.map { [Effect.settle($0.number, .wordsChanged)] } ?? [] : []
         // Only the final words tell whether a name at the end was all of it.
-        let app = hold.opening == .notYet ? ClearlyNamedApp.find(in: words, among: hold.start.apps)?.app : nil
+        let app = hold.opening == .notYet && leave.mayOpen ? ClearlyNamedApp.find(in: words, among: hold.apps)?.app : nil
         return (over, Decision(guess: right, look: look.number, app: app), wrong)
-    }
-
-    /// Switches it on or off. A guess that is under way is taken back, and the hold goes on without early work.
-    public func switched(on isOn: Bool) -> (machine: HeadStartMachine, effects: [Effect]) {
-        var next = hold
-        next?.guess = nil
-        next?.isDoneGuessing = true
-        next?.opening = .over
-        let settings = HeadStartSettings(isOn: isOn, language: settings.language)
-        let machine = HeadStartMachine(settings: settings, hold: next, lastNumber: lastNumber)
-        return (machine, step(at: .zero)?.abandoned ?? [])
     }
 
     /// When to send `.woke`, or nil if only news can change anything.
@@ -97,7 +90,7 @@ public struct HeadStartMachine: Equatable, Sendable {
         guard let hold else { return nil }
         let due = hold.wantsGuess ? hold.guessIsDue : nil
         let doubt = hold.guess?.strayedAt.map { $0 + HeadStartSettings.doubt }
-        let times = [due.map { $0 - HeadStartSettings.lookAhead }, due, hold.openingIsDue, doubt]
+        let times = [due == nil ? nil : hold.lookIsDue, due, hold.openingIsDue, doubt]
             .compactMap { $0 }.filter { $0 > now }
         // The pointer and the screen can move without any news, until the release settles what the question is about.
         let isWatching = !hold.isReleased && (hold.guess != nil || due.map { $0 <= now } ?? false)
@@ -116,14 +109,9 @@ public struct HeadStartMachine: Equatable, Sendable {
         (HeadStartMachine(settings: settings, hold: step.hold, lastNumber: step.lastNumber), step.effects)
     }
 
-    /// Switched off, only what Wisp does without a head start: nothing is sent, opened or looked at before the release.
     private func pressing(_ start: HoldStart, at now: Moment) -> (machine: HeadStartMachine, effects: [Effect]) {
-        let start = settings.isOn ? start : HoldStart(mark: start.mark, mayGuess: false)
-        let always = (step(at: now)?.abandoned ?? []) + [.openConnection, .findDisplays]
-        let step = HoldStep(
-            Hold(start, at: now, language: settings.language), effects: always + (settings.isOn ? [.warmVoice] : []),
-            lastNumber: lastNumber, now: now
-        )
-        return after(settings.isOn ? step.looking(start.mark) : step)
+        after(HoldStep(
+            Hold(start, at: now, language: settings.language), effects: step(at: now)?.abandoned ?? [], lastNumber: lastNumber, now: now
+        ))
     }
 }

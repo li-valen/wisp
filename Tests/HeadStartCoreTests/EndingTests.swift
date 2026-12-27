@@ -18,7 +18,7 @@ final class EndingTests: HeadStartTestCase {
         XCTAssertEqual(headStart.record.abandoned, 1)
         await run(last + 5000)
         XCTAssertTrue(heard.isEmpty)
-        XCTAssertEqual(work.entries.last, .cancelled(question), "nothing happens after that")
+        XCTAssertEqual(work.entries.suffix(2), [.tookBack(question), .cancelled(question)], "nothing happens after that")
     }
 
     func testAnotherAppsShortcutSendsNothing() async {
@@ -28,7 +28,7 @@ final class EndingTests: HeadStartTestCase {
         headStart.drop()
         headStart.heard("one two three four five")
         await run(5000)
-        XCTAssertEqual(work.entries, [.connect, .displays, .voice, .look(1)])
+        XCTAssertEqual(work.entries, [], "not even a picture")
         XCTAssertEqual(headStart.record, GuessRecord())
     }
 
@@ -62,7 +62,7 @@ final class EndingTests: HeadStartTestCase {
         await run(2301)
         let result = await settling.result
         XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError) }
-        XCTAssertFalse(work.entries.contains(.adopted(2)))
+        XCTAssertFalse(work.entries.contains(.adopted(1)))
     }
 
     /// The guess is no longer in any list by then, so nothing else would stop it.
@@ -82,16 +82,19 @@ final class EndingTests: HeadStartTestCase {
         XCTAssertEqual(headStart.record.abandoned, 1)
     }
 
-    /// Something else has dropped the hold, but the user did ask. That must never end without an answer.
-    func testAQuestionWithoutAHoldIsStillAnswered() async throws {
+    /// Something else has dropped the hold, but the user did ask. That must never end without an answer, and the app has a look of its own.
+    func testAQuestionWithoutAHoldIsAskedAsAlways() async throws {
         start()
         headStart.pressed()
         let last = await say(question, from: 300)
         await run(last + 600)
         headStart.drop()
-        let settled = try await finish(at: last + 700, with: question)
-        assertFresh(settled)
-        XCTAssertEqual(look(of: settled).takenAt, .milliseconds(last + 1000))
+        await run(last + 700)
+        headStart.released()
+        await run(last + 1000)
+        let answer = try await headStart.answer(to: question)
+        XCTAssertNil(answer)
+        XCTAssertNotNil(work.moment(of: .tookBack(question)))
     }
 
     /// Wisp may still wait for the final words of the last question when the keys go down again.
@@ -106,7 +109,8 @@ final class EndingTests: HeadStartTestCase {
         headStart.heard("of Paris", afterRelease: false)
         let first = Task { try await headStart.settle(on: "What is the capital of France?") }
         await run(last + 700)
-        assertEarly(try await first.value, words: question)
+        let old = try await first.value
+        assertEarly(try XCTUnwrap(old), words: question)
         let again = await say("who wrote this fine book", from: last + 1000)
         let second = try await finish(at: again + 700, with: "Who wrote this fine book?")
         assertEarly(second, words: "who wrote this fine book")
@@ -145,7 +149,8 @@ final class EndingTests: HeadStartTestCase {
             await run(last + 1600)
             headStart.drop()
             await run(last + 1700)
-            let settled = try await settling.value
+            let found = try await settling.value
+            let settled = try XCTUnwrap(found)
             if wasGuessed { assertEarly(settled, words: question) } else { assertFresh(settled) }
             XCTAssertEqual(headStart.record.abandoned, 0)
             XCTAssertEqual(headStart.looksInMemory, 0)
@@ -207,7 +212,7 @@ final class EndingTests: HeadStartTestCase {
     }
 
     func testAReplyThatWasTakenBackIsForgotten() {
-        let reply = HeldReply()
+        let reply = HeldReply<String>()
         reply.hear(.text("Deleting it."))
         reply.discard()
         reply.hear(.text(" Done."))
@@ -228,7 +233,7 @@ final class EndingTests: HeadStartTestCase {
         XCTAssertEqual(work.asked.count, 1, "no second try in the same hold")
         XCTAssertEqual(headStart.record.failed, 1)
         XCTAssertEqual(headStart.record.wordsChanged, 0)
-        XCTAssertEqual(work.entries.filter { $0 == .connect }.count, 2, "the connection is opened again")
+        XCTAssertEqual(work.entries.filter { $0 == .connect }.count, 1, "the connection is opened again")
         guard case .guess(let error)? = troubles.first else { return XCTFail("the failure was not reported") }
         XCTAssertTrue(error is Lost)
     }

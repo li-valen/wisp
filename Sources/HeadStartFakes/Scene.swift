@@ -80,16 +80,19 @@ public struct Scene: Sendable {
         }
         (work.apps, work.lookTime, work.inputTokens) = (apps, Assumed.look, Assumed.inputTokens)
         work.openTime = apps.allSatisfy(\.isRunning) ? Assumed.activation : Assumed.launch
-        let headStart = HeadStart(work: work, clock: clock, settings: HeadStartSettings(isOn: isOn))
+        let headStart = HeadStart(work: work, clock: clock)
+        headStart.isOn = isOn
         headStart.pressed()
         let said = await talk(to: headStart, clock: clock, hearsVoice: hearsVoice)
         let releasedAt = clock.now + linger
         await clock.run(until: releasedAt)
         isTalking = false
-        headStart.released()
+        // The app takes this one in any case, with a head start and without.
+        let atRelease = Task { try await work.look() }
+        headStart.released { try await atRelease.value }
         await clock.run(until: releasedAt + Assumed.transcript)
         let reader = Reader(clock: clock, releasedAt: releasedAt)
-        let answering = Task { try await answer(final ?? said, headStart, work, reader) }
+        let answering = Task { try await answer(final ?? said, headStart, work, atRelease, reader) }
         await clock.run(until: clock.now + .seconds(20))
         try await answering.value
 
@@ -128,14 +131,18 @@ public struct Scene: Sendable {
 
     @MainActor
     private func answer(
-        _ final: String, _ headStart: HeadStart<ScriptedWork>, _ work: ScriptedWork, _ reader: Reader
+        _ final: String, _ headStart: HeadStart<ScriptedWork>, _ work: ScriptedWork, _ atRelease: Task<ScriptedWork.Look, Error>,
+        _ reader: Reader
     ) async throws {
-        switch try await headStart.settle(on: final) {
+        let settled = if let settled = try await headStart.settle(on: final) { settled } else {
+            Settled<ScriptedWork>.fresh(try await atRelease.value)
+        }
+        switch settled {
         case .early(let guess):
             reader.result.usedGuess = true
             guess.reply.release { if case .text(let text) = $0 { reader.read(text) } }
         case .fresh(let look):
-            try await work.ask(final, with: look) { if case .text(let text) = $0 { reader.read(text) } }
+            try await work.ask(work.request(for: final, with: look, asOf: look)) { if case .text(let text) = $0 { reader.read(text) } }
         }
     }
 }
