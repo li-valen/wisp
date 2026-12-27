@@ -67,6 +67,41 @@ final class PointTagTests: XCTestCase {
         }
     }
 
+    func testScreenNumberMayBeWrittenLikeThePictureCaptions() {
+        for suffix in ["screen 2", "Screen 2", "screen 2 of 2", "Screen 2 of 3", "screen2 of 2", "screen #2"] {
+            XCTAssertEqual(
+                PointTagParser.parse("It's there. [POINT:310,188:report.pdf:\(suffix)]"),
+                ParsedReply(spoken: "It's there.", target: PointTarget(x: 310, y: 188, label: "report.pdf", screen: 2)),
+                suffix
+            )
+        }
+    }
+
+    /// Without a number the pixels could belong to any screen, and a guess would label the wrong thing.
+    func testScreenSuffixWithoutAUsableNumberDoesNotPoint() {
+        let suffixes = [
+            "screenN", "screen N", "screen", "Screen", "screen two", "screen-1", "screen 2.5", "screen 0", "screen 2nd",
+            "screen 0 of 2", "screen ?",
+        ]
+        for suffix in suffixes {
+            XCTAssertEqual(
+                PointTagParser.parse("It's there. [POINT:310,188:report.pdf:\(suffix)]"),
+                ParsedReply(spoken: "It's there.", target: nil),
+                suffix
+            )
+        }
+    }
+
+    func testLabelsThatOnlyMentionAScreenStillPoint() {
+        for label in ["Settings: Screen Time", "Desktop: Screen Saver", "Screenshot", "Edit: Screenshots", "Screen", "Screen N"] {
+            XCTAssertEqual(
+                PointTagParser.parse("Look here. [POINT:5,6:\(label)]").target,
+                PointTarget(x: 5, y: 6, label: label, screen: nil),
+                label
+            )
+        }
+    }
+
     func testOnlyTheLastScreenSuffixCounts() {
         XCTAssertEqual(
             PointTagParser.parse("[POINT:5,6:a:screen2:screen3]").target,

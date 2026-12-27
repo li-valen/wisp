@@ -103,11 +103,18 @@ public enum PointTagParser {
 
     // MARK: - Reading the target
 
-    /// Coordinates are limited to six digits, far beyond any screenshot, so they are always finite.
+    /// Coordinates are limited to six digits, far beyond any screenshot, so they are always finite. The screen may also
+    /// be written the way the pictures are captioned, as in "Screen 2 of 2".
     private static var pointForm: Regex<(Substring, Substring, Substring, Substring, Substring?)> {
-        #/\[[\s\p{M}\p{Cf}]*POINT\s?:\s?([0-9]{1,6}(?:\.[0-9]{1,6})?)\s?,\s?([0-9]{1,6}(?:\.[0-9]{1,6})?)\s?:(.*?)(?:\s?:\s?screen([0-9]+))?\s?\]/#
+        #/\[[\s\p{M}\p{Cf}]*POINT\s?:\s?([0-9]{1,6}(?:\.[0-9]{1,6})?)\s?,\s?([0-9]{1,6}(?:\.[0-9]{1,6})?)\s?:(.*?)(?:\s?:\s?screen\s?\#?([0-9]+)(?:\s?of\s?[0-9]+)?)?\s?\]/#
             .ignoresCase()
             .matchingSemantics(.unicodeScalar)
+    }
+
+    /// A last part that was meant as a screen but has no usable number, such as "screenN" or "screen two". Names like
+    /// "Screen Time" are ordinary labels.
+    private static var brokenScreen: Regex<Substring> {
+        #/\s?screen(?:\s?(?:[0-9\#?\-].*|\p{L}|one|two|three|four))?/#.ignoresCase()
     }
 
     private static func target(of tag: Tag) -> PointTarget? {
@@ -117,9 +124,17 @@ public enum PointTagParser {
               let x = Double(match.1), let y = Double(match.2) else { return nil }
         let label = match.3.trimmingCharacters(in: .whitespaces)
         guard !label.isEmpty else { return nil }
-        guard let number = match.4 else { return PointTarget(x: x, y: y, label: label, screen: nil) }
+        guard let number = match.4 else {
+            // Without its screen, the point would be drawn on whichever screen has the pointer.
+            return endsInBrokenScreen(label) ? nil : PointTarget(x: x, y: y, label: label, screen: nil)
+        }
         guard let screen = Int(number), screen >= 1 else { return nil }
         return PointTarget(x: x, y: y, label: label, screen: screen)
+    }
+
+    private static func endsInBrokenScreen(_ label: String) -> Bool {
+        guard let colon = label.lastIndex(of: ":") else { return false }
+        return label[label.index(after: colon)...].wholeMatch(of: brokenScreen) != nil
     }
 
     // MARK: - Joining what is left
