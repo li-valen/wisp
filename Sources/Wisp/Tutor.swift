@@ -91,9 +91,8 @@ final class Tutor: ObservableObject {
     /// Starts the answer to a question for Claude. What was still arriving is cut off, because Claude writes one answer at a time.
     /// Returns the note that goes with the question.
     func begin(isOn: Bool, for question: String) -> String? {
-        stopReading()
-        ladder = ladder?.cut()
-        (arrival, splitter) = (wantsHints(isOn, question) ? .first(hasBegun: false) : .open, HoldSplitter())
+        cut()
+        if wantsHints(isOn, question) { arrival = .first(hasBegun: false) }
         (isUnanswered, isTakenBack) = (true, false)
         asked = Subject(question: question, window: window())
         return note(isOn: isOn, for: question)
@@ -115,7 +114,10 @@ final class Tutor: ObservableObject {
         guard isHolding else { return ended { $0.arrived() } }
         reading = Task { [weak self] in
             do {
-                for try await piece in rest { _ = self?.words(in: piece) }
+                for try await piece in rest {
+                    try Task.checkCancellation()  // a newer answer may be on its way
+                    _ = self?.words(in: piece)
+                }
                 try Task.checkCancellation()
                 _ = self?.ended { $0.arrived() }
             } catch {
@@ -138,8 +140,8 @@ final class Tutor: ObservableObject {
     /// the rung that was being told, so that its lines still get on the board.
     func stopped() -> String {
         if reading == nil {
-            if isHolding { ladder = ladder?.cut() }
-            (arrival, splitter, isUnanswered) = (.open, HoldSplitter(), false)
+            cut()
+            isUnanswered = false
         }
         defer { untold = [] }
         return untold.map { $0 + "\n" }.joined()
@@ -152,16 +154,17 @@ final class Tutor: ObservableObject {
         isTakenBack = true
     }
 
-    /// Forgets what was held back.
-    func close() {
-        stopReading()
-        (arrival, splitter, isUnanswered, untold) = (.open, HoldSplitter(), false, [])
-        if ladder != nil { ladder = nil }
+    /// Stops the rest of the answer. The whole rungs that are here stay.
+    func cut() {
+        reading?.cancel()
+        (reading, arrival, splitter) = (nil, .open, HoldSplitter())
+        if ladder?.isArriving == true { ladder = ladder?.cut() }
     }
 
-    private func stopReading() {
-        reading?.cancel()
-        reading = nil
+    /// Forgets what was held back.
+    func close() {
+        cut()
+        (ladder, isUnanswered, untold) = (nil, false, [])
     }
 
     private func told(_ piece: HoldPiece) -> String {
@@ -208,7 +211,7 @@ final class Tutor: ObservableObject {
         while let ladder {
             if let (rest, rung) = ladder.next() {
                 self.ladder = rest.hasUnheard ? rest : nil
-                untold = rung.split(separator: "\n").map(String.init)
+                untold = rung.split(whereSeparator: \.isNewline).map(String.init)
                 (subject.toldAt, subject.window) = (now(), window())
                 return rung
             }

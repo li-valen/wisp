@@ -72,6 +72,19 @@ final class TutorArrivalTests: TutorTestCase {
         await app.shutdown()
     }
 
+    func testNothingMoreComesOverAConnectionThatIsOff() async throws {
+        for isSwitched in [true, false] {
+            let app = try app()
+            heard.forget()
+            try await askSlowly(app, [Self.rungs[1] + "@hold\n"] + Array(repeating: "half ", count: 400))
+            try await eventually("the second rung is here") { app.tutor.rungsLeft == 1 }
+            if isSwitched { app.use(.plan) } else { app.removeKey() }
+            XCTAssertEqual(app.tutor.offer, .init(left: 1, isMoreToCome: true))
+            XCTAssertEqual(app.tutor.ladder?.isArriving, false)
+            await app.shutdown()
+        }
+    }
+
     // MARK: Lost on the way
 
     /// The connection is lost in the middle of the third rung.

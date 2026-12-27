@@ -25,7 +25,9 @@ struct SwitchesSection: View {
 
     /// How to open the panel without its icon. The double tap only works while the shortcut does.
     static func wayBack(isShortcutOn: Bool) -> String {
-        isShortcutOn ? "Tap Control and Option together twice to open this panel." : "To open this panel without its icon, open Wisp again from Applications."
+        isShortcutOn
+            ? "Tap Control and Option together twice to open this panel."
+            : "To open this panel without its icon, open Wisp again from Applications."
     }
 
     private func row(_ name: Switch, isOn: Binding<Bool>) -> some View {

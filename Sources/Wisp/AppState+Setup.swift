@@ -20,6 +20,7 @@ extension AppState {
     /// Switches between the Claude plan and the API key.
     func use(_ kind: ConnectionKind) {
         cancel()
+        tutor.cut()  // nothing more comes over a connection that is off
         connector.choose(kind)
     }
 
@@ -35,6 +36,7 @@ extension AppState {
 
     func removeKey() {
         cancel()
+        tutor.cut()
         do { try connector.removeKey() } catch { fail(error.localizedDescription) }
     }
 }
