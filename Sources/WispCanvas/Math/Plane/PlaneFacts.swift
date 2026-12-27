@@ -75,7 +75,7 @@ struct PlaneFacts {
 
     private func noteRow(_ scale: CGFloat) -> Row? {
         facts.note.map { note in
-            let text = LabelText("$\\,$" + note, type: .node(.note), width: Metrics.noteWidth, isCentered: false)
+            let text = LabelText(note, type: .node(.note), width: Metrics.noteWidth, isCentered: false)
             return Row(id: PlaneLayout.FactID.note, layers: [.init(text: text, corner: .zero, tint: .note)], left: 0, size: text.size)
         }
     }
