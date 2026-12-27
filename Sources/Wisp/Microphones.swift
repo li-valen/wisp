@@ -28,7 +28,7 @@ struct Microphones: Sendable {
         all: { InputDevice.all.compactMap(InputDevice.microphone) }, current: { InputDevice.current }, find: InputDevice.find,
         id: { InputDevice.text(kAudioDevicePropertyDeviceUID, of: $0) },
         isConnected: { InputDevice.first(kAudioDevicePropertyDeviceIsAlive, of: $0, scope: kAudioObjectPropertyScopeGlobal) == 1 },
-        watch: InputDevice.watch
+        watch: { SoundWatch.start(for: SoundWatch.microphones, on: $0, onChange: $1) }
     )
 }
 
@@ -106,21 +106,6 @@ extension InputDevice {
         var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
         guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &text) == noErr else { return nil }
         return text?.takeRetainedValue() as String?
-    }
-
-    @Sendable fileprivate static func watch(on queue: DispatchQueue, _ onChange: @escaping @Sendable () -> Void) -> AnyCancellable {
-        let block: AudioObjectPropertyListenerBlock = { _, _ in onChange() }
-        let selectors = [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice]
-        for selector in selectors {
-            var address = address(selector, kAudioObjectPropertyScopeGlobal)
-            AudioObjectAddPropertyListenerBlock(system, &address, queue, block)
-        }
-        return AnyCancellable {
-            for selector in selectors {
-                var address = address(selector, kAudioObjectPropertyScopeGlobal)
-                AudioObjectRemovePropertyListenerBlock(system, &address, queue, block)
-            }
-        }
     }
 
     private static let system = AudioObjectID(kAudioObjectSystemObject)
