@@ -100,7 +100,7 @@ final class DrawnQuestionTests: PlanTestCase {
             let before = heard.all.count
             try await ask(app, "How do I share this?")
             XCTAssertEqual(Array(heard.all.dropFirst(before)), Self.words, "pieces of \(length)")
-            XCTAssertEqual(app.lastReply.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }, Self.words)
+            XCTAssertEqual(app.lastReply, Self.words.joined(separator: " "))
 
             // Half across and half down the picture of the monitor, once for the mark and once for the companion.
             let monitor = TwoDisplays.monitor.frame

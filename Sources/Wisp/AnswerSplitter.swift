@@ -29,6 +29,11 @@ struct AnswerSplitter {
         return last + rest
     }
 
+    /// The words of an answer that also drew, as one paragraph. The draw lines between them left line breaks behind.
+    static func joined(_ words: String) -> String {
+        words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
     // MARK: - Finding commands inside a line
 
     private enum Finding { case command, unfinished, words }

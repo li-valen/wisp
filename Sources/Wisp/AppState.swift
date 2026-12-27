@@ -296,8 +296,9 @@ final class AppState: ObservableObject {
         ))
         mark(.asked)
         let reply = PointTagParser.parse(try await speak(pieces, answering: question))
-        let silent = drawings.hasDrawn || drawings.hasPointed ? Drawings.wordsForSilence : reply.target?.label ?? ""
-        let answer = reply.spoken.isEmpty ? silent : reply.spoken
+        let hasDrawn = drawings.hasDrawn || drawings.hasPointed
+        let silent = hasDrawn ? Drawings.wordsForSilence : reply.target?.label ?? ""
+        let answer = reply.spoken.isEmpty ? silent : hasDrawn ? AnswerSplitter.joined(reply.spoken) : reply.spoken
         guard !answer.isEmpty else { throw ClaudeError.emptyReply }
         if reply.spoken.isEmpty { say(answer) }
 

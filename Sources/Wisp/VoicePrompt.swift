@@ -31,7 +31,7 @@ enum VoicePrompt {
     short word without quotes. Your earlier answers are shown without their draw lines. Still draw in this one.
 
     On a screen, in whole pixels of its picture from the top left corner. For screen 2, end the line with s2. Mark only \
-    what you can see. If a menu has to be opened first, mark the menu.
+    what you can see, and each thing only once. If a menu has to be opened first, mark the menu.
     @point x y "label" flies you to the middle of one thing, the usual choice
     @circle x y w h "label" rings a button or icon; x y is its top left corner
     @box x y w h "label" frames an area
