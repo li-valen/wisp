@@ -6,7 +6,10 @@ import Foundation
 /// leaves out: keys, code, file names, versions, short forms and math. The macOS voice does not need it.
 public enum SpokenText {
     public static func reading(of text: String) -> String {
-        let steps = [SpokenRules.cleanup, SpokenRules.keys, SpokenCode.rules, SpokenMath.rules, SpokenRules.shortForms, SpokenRules.tidying]
+        let steps = [
+            SpokenRules.cleanup, SpokenRules.keys, SpokenCode.rules, SpokenMath.rules, SpokenRules.shortForms, SpokenRules.tidying,
+            SpokenWords.rules,
+        ]
         return steps.reduce(text) { text, rules in rules.reduce(text) { $1.applied(to: $0) } }
     }
 }
@@ -74,18 +77,25 @@ enum SpokenRules {
         SpokenRule(#"(?<!\w)#(?=\d)"#, "number "),
         SpokenRule(#"\b([Aa])\.m\."#, "AM"),
         SpokenRule(#"\b([Pp])\.m\."#, "PM"),
-        SpokenRule(#"(\d)\s?hrs?\b\.?"#, "$1 hours"),
-        SpokenRule(#"(\d)\s?mins?\b\.?"#, "$1 minutes"),
-        SpokenRule(#"(\d)\s?(?:secs?\b\.?|s\b)(?!')"#, "$1 seconds"),
+        SpokenRule(#"(\d)\s?hrs?\b(?:\.(?=\s+[a-z]))?"#, "$1 hours"),
+        SpokenRule(#"(\d)\s?mins?\b(?:\.(?=\s+[a-z]))?"#, "$1 minutes"),
+        SpokenRule(#"(\d)\s?secs?\b(?:\.(?=\s+[a-z]))?"#, "$1 seconds"),
+        // "The 90s" and "1990s" are years.
+        SpokenRule(#"(?<!\bthe |\d{3}|['\d])(\d{1,3}(?:\.\d+)?)\s?s\b"#, "$1 seconds"),
         SpokenRule(#"(\d)\s?ms\b"#, "$1 milliseconds"),
-        SpokenRule(#"(\d)\s?[KkMGT]B(?:/s|ps)\b"#, "$0"),
-        SpokenRule(#"(\d)\s?[Kk]B\b"#, "$1 kilobytes"),
-        SpokenRule(#"(\d)\s?MB\b"#, "$1 megabytes"),
-        SpokenRule(#"(\d)\s?GB\b"#, "$1 gigabytes"),
-        SpokenRule(#"(\d)\s?TB\b"#, "$1 terabytes"),
+        SpokenRule(#"(\d)\s?[Kk]B"#, "$1 kilobytes"),
+        SpokenRule(#"(\d)\s?MB"#, "$1 megabytes"),
+        SpokenRule(#"(\d)\s?GB"#, "$1 gigabytes"),
+        SpokenRule(#"(\d)\s?TB"#, "$1 terabytes"),
+        SpokenRule(#"(?<=bytes)(?:/s|ps)\b"#, " per second"),
+        SpokenRule(#"(\d)\s?km/h\b"#, "$1 kilometers per hour"),
+        SpokenRule(#"(\d)\s?m/s\b"#, "$1 meters per second"),
         SpokenRule(#"(\d)\s?px\b"#, "$1 pixels"),
         SpokenRule(#"(\d)\s?fps\b"#, "$1 frames per second"),
-        SpokenRule(#"\bbytes/s\b|(?<=bytes)ps\b"#, "bytes per second"),
+        SpokenRule(#"(?<![$€£\d.,])(\d[\d.,]*)k\b"#, "$1 thousand"),
+        SpokenRule(#"(?<![$€£\d.,])(\d[\d.,]*)M\b"#, "$1 million"),
+        SpokenRule(#"(?<![$€£\d.,])(\d+\.\d+)B\b"#, "$1 billion"),
+        SpokenRule(#"(\d)\s?°(?=\s[a-z])"#, "$1 degree"),
         // "1 hours" and the like come from the rules above.
         SpokenRule(#"(?<![\d.,])1 (hour|minute|second|millisecond|kilobyte|megabyte|gigabyte|terabyte|pixel)s\b"#, "1 $1"),
         SpokenRule(#"(?<=\w)\s?&\s?(?=\w)"#, " and "),
@@ -98,6 +108,7 @@ enum SpokenRules {
     static let tidying = [
         SpokenRule(#"\(\s*\)"#, ""),
         SpokenRule(#"[_|\\{}]+"#, " "),
+        SpokenRule(#"(?<=\bthe )-(?= )"#, "minus"),
         SpokenRule(#"\s+([,.;:!?])"#, "$1"),
         SpokenRule(#",(\s*,)+"#, ","),
         SpokenRule(#"\s{2,}"#, " "),

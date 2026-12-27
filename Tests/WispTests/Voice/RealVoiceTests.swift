@@ -45,6 +45,7 @@ final class RealVoiceTests: XCTestCase {
 
     func testReading() async throws {
         let voice = KokoroVoice(folder: root.appending(path: "voice"), units: units)
+        try await voice.load()
         let file = root.appending(path: "reading.txt")
         for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") {
             print("READ \(line)\n  ->  \(SpokenText.reading(of: String(line)))\n  ->  \(try await voice.phonemes(for: String(line)))")

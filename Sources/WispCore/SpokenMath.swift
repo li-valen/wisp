@@ -13,6 +13,7 @@ enum SpokenMath {
         SpokenRule(#"\s*(?:>=|≥|⩾)\s*(?=\S)"#, " is at least "),
         SpokenRule(#"\s*(?:=>|⇒|⟹)\s*"#, " implies "),
         SpokenRule(#"\s*(?:⇔|⟺|↔)\s*"#, " if and only if "),
+        SpokenRule(#"(?<=\bas [a-z])\s*(?:->|→|⟶)\s*"#, " goes to "),
         SpokenRule(#"\s*(?:->|→|⟶)\s*"#, " to "),
         SpokenRule(#"\s*===?\s*"#, " equals "),
         SpokenRule(#"\s*≈\s*"#, " is about "),
@@ -54,8 +55,8 @@ enum SpokenMath {
         // mc² is two letters, not a word.
         SpokenRule(#"(?<![A-Za-z])([A-Za-z])([A-Za-z])(?=\^|[²³ⁿ⁴-⁹])"#, "$1 $2"),
         SpokenRule(#"\^\{([^{}]*)\}"#, "^($1)"),
-        SpokenRule(#"\^\(?2\)?(?![\w.])|²"#, " squared"),
-        SpokenRule(#"\^\(?3\)?(?![\w.])|³"#, " cubed"),
+        SpokenRule(#"\^\(?2\)?(?!\w|\.\d)|²"#, " squared "),
+        SpokenRule(#"\^\(?3\)?(?!\w|\.\d)|³"#, " cubed "),
         SpokenRule(#"(?<=[A-Za-z])(?:⁻¹|\^\(?-1\)?)"#, " inverse"),
         SpokenRule(#"\^\(?-"#, " to the minus "),
         SpokenRule(#"⁻(?=[¹⁴-⁹⁰])"#, " to the minus "),
@@ -83,14 +84,14 @@ enum SpokenMath {
 
     /// A number, a variable or the end of a bracket. Dashes, slashes and stars between those are math.
     private static let operations = [
-        SpokenRule(#"(?<=[\d)]|\b[A-Za-z]|squared|cubed|pi|theta)\s-\s(?=[\d(]|[A-Za-z]\b|the square root|pi\b)"#, " minus "),
+        SpokenRule(#"(?<=[\d)]|\b[A-Za-z]|\d[A-Za-z]|squared|cubed|pi|theta)\s{1,2}-\s(?=[\d(]|[A-Za-z]\b|the square root|pi\b)"#, " minus "),
         SpokenRule(#"(?<=\b[a-z])-(?=\d)"#, " minus "),
         SpokenRule(#"(?<=equals|to|of|is|than|plus|minus|times|over|most|least) -(?=[\da-z])"#, " minus "),
-        SpokenRule(#"(?<=\w|\))\s?\+\s?(?=[\w(])"#, " plus "),
+        SpokenRule(#"(?<=\w|\))\s{0,2}\+\s?(?=[\w(])"#, " plus "),
         SpokenRule(#"\s*÷\s*"#, " divided by "),
         SpokenRule(#"(?<=[\w)])\s?[×·⋅]\s?(?=[\w(])"#, " times "),
         SpokenRule(#"(?<=[\d)]|\b[A-Za-z])\s?\*\s?(?=[\d(]|[A-Za-z]\b)"#, " times "),
-        SpokenRule(#"(?<=\)|\b[a-zA-Z])\s?/\s?(?=[\d(]|[A-Za-z]\b)|(?<=\d)\s?/\s?(?=\(|[a-zA-Z]\b)"#, " over "),
+        SpokenRule(#"(?<=\)|\b[a-zA-Z]|squared|cubed)\s?/\s?(?=[\d(]|[A-Za-z]\b)|(?<=\d)\s?/\s?(?=\(|[a-zA-Z]\b)"#, " over "),
     ]
 }
 
