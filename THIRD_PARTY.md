@@ -4,11 +4,12 @@
 
 https://github.com/walidboulanouar/freefall, commit 58036f2a533b, MIT License.
 
-Nothing is copied yet. The ideas of the quiet-stream picture, the change grid and the early first press come from there. Add a line
+The ideas of the quiet-stream picture, the change grid and the early first press come from there. Add a line
 for every file that takes code from it.
 
 | Here | From |
 | --- | --- |
+| Sources/LiveWatchCore/FirstClickGuess.swift | src/freefall/brain/first_press.py: the rule and the English small words |
 
 MIT License
 
