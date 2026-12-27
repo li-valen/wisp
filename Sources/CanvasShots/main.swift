@@ -19,7 +19,7 @@ struct Shots {
 
     func layout(_ fixture: BoardFixture) -> LaidOutBoard {
         let board = BoardLayout.layout(fixture.board, in: fixture.size)
-        return fixture.isDone ? board.centered() : board
+        return fixture.isDone ? board.settled() : board
     }
 
     func boards() throws {

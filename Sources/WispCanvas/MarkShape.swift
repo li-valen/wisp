@@ -18,8 +18,8 @@ struct MarkShape {
     /// True when a label reads best on the side the arrow comes from.
     let away: CGVector?
 
-    static let pinRadius: CGFloat = 14
-    static let pinReach: CGFloat = 27
+    static let pinRadius: CGFloat = 12.5
+    static let pinReach: CGFloat = 23
 
     init?(_ command: DrawCommand, index: Int, scale: CGSize, bounds: CGRect) {
         func point(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x * scale.width, y: point.y * scale.height) }

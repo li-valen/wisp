@@ -116,3 +116,10 @@ public extension BoardLayout {
         layout(board, in: size, measure: CanvasTheme.measure)
     }
 }
+
+public extension LaidOutBoard {
+    /// The finished board on a sheet of its own size, with room for its title in the theme's type.
+    func settled() -> LaidOutBoard {
+        settled(titleWidth: InkTextSizes.shared.size(of: title?.text ?? "", in: .title, width: .greatestFiniteMagnitude).width)
+    }
+}

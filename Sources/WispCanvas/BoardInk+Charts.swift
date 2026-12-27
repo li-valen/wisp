@@ -82,9 +82,9 @@ extension BoardInk {
         let isDimmed = board.bars.contains { $0.id == board.focusedID } && bar.id != board.focusedID
         let tint = isDimmed ? theme.apricot.tint : (isNegative ? theme.lilac : theme.coral).tint
         let (zero, end) = isNegative ? (frame.maxX, frame.minX) : (frame.minX, frame.maxX)
-        let shift = 1.2 * scale
+        let middle = frame.midY + 1.2 * scale
         var fill = InkStroke.line(
-            [CGPoint(x: zero, y: frame.midY + shift), CGPoint(x: end, y: frame.midY + shift)], pen: InkPen(weight: frame.height, wobble: 0), seed: 1
+            [CGPoint(x: zero, y: middle), CGPoint(x: end, y: middle)], pen: InkPen(weight: frame.height, wobble: 0), seed: 1
         )
         fill.isFlat = true
         let corners = [(zero, frame.minY), (end, frame.minY), (end, frame.maxY), (zero, frame.maxY)].map { CGPoint(x: $0.0, y: $0.1) }
@@ -105,16 +105,30 @@ extension BoardInk {
 
     private func grid(_ plot: LaidOutBoard.Plot) -> InkElement {
         let (frame, scale) = (plot.frame, board.scale)
-        let thin = InkPen(weight: 1, wobble: 0)
-        let rows = plot.yTicks.map { [$0.position, CGPoint(x: frame.maxX, y: $0.position.y)] }
-        let columns = plot.xTicks.map { [$0.position, CGPoint(x: $0.position.x, y: frame.minY)] }
-        let lines = (rows + columns).map { InkElement.Part.pen(InkStroke.line($0, pen: thin, seed: 3), theme.hairline) }
+        let names = plot.dots.compactMap { $0.label?.frame.insetBy(dx: -4 * scale, dy: 0) }
+        let rows = plot.yTicks.flatMap { tick in
+            stretches(frame.minX ... frame.maxX, without: names.filter { $0.minY < tick.position.y && $0.maxY > tick.position.y }.map { $0.minX ... $0.maxX })
+                .map { [CGPoint(x: $0.lowerBound, y: tick.position.y), CGPoint(x: $0.upperBound, y: tick.position.y)] }
+        }
+        let columns = plot.xTicks.flatMap { tick in
+            stretches(frame.minY ... frame.maxY, without: names.filter { $0.minX < tick.position.x && $0.maxX > tick.position.x }.map { $0.minY ... $0.maxY })
+                .map { [CGPoint(x: tick.position.x, y: $0.lowerBound), CGPoint(x: tick.position.x, y: $0.upperBound)] }
+        }
+        let lines = (rows + columns).map { InkElement.Part.pen(.line($0, pen: InkPen(weight: 1, wobble: 0), seed: 3), theme.hairline) }
         let labels = (plot.xTicks + plot.yTicks).map { InkElement.Part.label($0.label, .node(.note), scale: scale, color: theme.softInk) }
         let corner = CGPoint(x: frame.minX, y: frame.maxY)
         let axes = [CGPoint(x: frame.minX, y: frame.minY - 6 * scale), CGPoint(x: frame.maxX + 6 * scale, y: frame.maxY)].map { end in
-            InkElement.Part.pen(InkStroke.line([corner, end], pen: pen(1.9, wobble: 0.7, exit: 0.4, taper: 18), seed: 9), theme.ink)
+            InkElement.Part.pen(.line([corner, end], pen: pen(1.9, wobble: 0.9, exit: 0.4, taper: 18), seed: 9), theme.ink)
         }
         return InkElement(key: .plot, frame: frame, parts: lines + axes + labels)
+    }
+
+    /// What is left of a grid line that stops for the names of the dots.
+    private func stretches(_ whole: ClosedRange<CGFloat>, without names: [ClosedRange<CGFloat>]) -> [ClosedRange<CGFloat>] {
+        let cuts = names.sorted { $0.lowerBound < $1.lowerBound }
+        let starts = [whole.lowerBound] + cuts.map(\.upperBound)
+        let ends = cuts.map(\.lowerBound) + [whole.upperBound]
+        return zip(starts, ends).filter { $0 < $1 }.map { $0 ... $1 }
     }
 
     private func dots(_ plot: LaidOutBoard.Plot) -> [InkElement] {
