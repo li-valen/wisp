@@ -284,7 +284,7 @@ final class HandoverTests: HandoverTestCase {
 
         begin("Do it for me")
         handover.willAct()
-        _ = handover.reading(Self.stream(""), before: "@do")
+        _ = handover.reading(Self.stream(""), isFirst: true, before: "@do")
         XCTAssertFalse(handover.isOnlyClaim)
         handover.replyEnded()
         XCTAssertTrue(handover.isOnlyClaim)
@@ -292,6 +292,21 @@ final class HandoverTests: HandoverTestCase {
         handover.tried(hasWorked: true)
         XCTAssertFalse(handover.isOnlyClaim)
         XCTAssertNil(handover.ending(after: "It is there."))
+    }
+
+    /// The task before was stopped, but its last click only comes back when this question is on its way already.
+    func testWhatTheTaskBeforeDidDoesNotCount() {
+        answer("How do I export this?", Self.twoSteps)
+        begin("Do it for me")
+        handover.tried(hasWorked: true)
+        _ = handover.reading(Self.stream(""), isFirst: true, before: "@do")
+        handover.replyEnded()
+        XCTAssertTrue(handover.isOnlyClaim)
+        XCTAssertEqual(handover.ending(after: "It is there."), "I didn't change anything.")
+        handover.tried(hasWorked: true)
+        _ = handover.reading(Self.stream(""), isFirst: false, before: "@do")
+        handover.replyEnded()
+        XCTAssertFalse(handover.isOnlyClaim, "The replies of one task belong together")
     }
 
     // MARK: The hand on the mouse
@@ -303,7 +318,7 @@ final class HandoverTests: HandoverTestCase {
         handover.onAccept = { [unowned self] in begin($0) }
         answer("How do I export this?", Self.twoSteps)
         handover.accept()
-        let clicked = try await read(handover.reading(Self.stream("Sure.\n@do click e1\n"), before: "@do"))
+        let clicked = try await read(handover.reading(Self.stream("Sure.\n@do click e1\n"), isFirst: true, before: "@do"))
         XCTAssertEqual(clicked, "Sure.\n@do click e1\n")
         XCTAssertGreaterThanOrEqual(began.duration(to: .now), .milliseconds(250))
 
@@ -313,7 +328,7 @@ final class HandoverTests: HandoverTestCase {
         }
         answer("How do I export this?", Self.twoSteps)
         begin("Do it for me")
-        let spoken = try await read(handover.reading(Self.stream("@do click e1\n"), before: "@do"))
+        let spoken = try await read(handover.reading(Self.stream("@do click e1\n"), isFirst: true, before: "@do"))
         XCTAssertEqual(spoken, "@do click e1\n")
     }
 

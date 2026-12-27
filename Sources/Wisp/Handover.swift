@@ -195,8 +195,10 @@ final class Handover: ObservableObject {
 
     /// Every reply of a task goes through here. After a click on the slip, the first step waits for the hand to rest, because the
     /// engine stops when the mouse moves.
-    func reading(_ reply: AsyncThrowingStream<String, Error>, before mark: String) -> AsyncThrowingStream<String, Error> {
-        question.task = question.task?.replyBegan()
+    /// - Parameter isFirst: The first one counts from the start: a task that was stopped for this question is only over by now, and what
+    ///   its last command came to must not count here.
+    func reading(_ reply: AsyncThrowingStream<String, Error>, isFirst: Bool, before mark: String) -> AsyncThrowingStream<String, Error> {
+        question.task = question.task.map { isFirst ? HandoverTask() : $0.replyBegan() }
         guard question.hasClickedSlip else { return reply }
         question.hasClickedSlip = false
         return RestingHand.hold(reply, before: mark) { [still] in try await RestingHand.wait(on: ContinuousClock(), still: still) }

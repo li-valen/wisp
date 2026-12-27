@@ -22,9 +22,10 @@ extension AppState {
         let isFirst = turn.number == 1
         if !isFirst { lookAgain(at: turn.look) }
         let reply = try await arrivingReply(to: screenQuestion(for: turn, answering), early: isFirst ? answering.early : nil)
+        try Task.checkCancellation()  // or this would count for the newer one
         if isFirst { mark(.asked) }
         let pieces = AsyncThrowingStream(unfolding: { [weak self] in try await self?.nextPiece(of: reply) })
-        return drawings.handover.reading(pieces, before: StepMark.ofThisLaunch.text)
+        return drawings.handover.reading(pieces, isFirst: isFirst, before: StepMark.ofThisLaunch.text)
     }
 
     /// The whole request for one turn. An early question is made here as well, so that the two can be compared.
