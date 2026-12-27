@@ -20,8 +20,8 @@ struct ShortcutSection: View {
     private var row: some View {
         HStack(spacing: 8) {
             Text("Shortcut").accessibilityHidden(true)
-            keys.accessibilityElement(children: .ignore).accessibilityLabel("Shortcut").accessibilityValue(spokenKeys)
-            Spacer(minLength: 0)
+            keys.frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore).accessibilityLabel("Shortcut").accessibilityValue(spokenKeys)
             if shortcuts.stage == .resting {
                 Button("Change", action: shortcuts.change).buttonStyle(PillStyle()).accessibilityLabel("Change the shortcut")
             } else {
@@ -80,9 +80,9 @@ private struct ShortcutChoices: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(TalkShortcut.ready, id: \.name, content: choice)
-            Button("Press your own", action: shortcuts.record).buttonStyle(PillStyle())
+            Button("Press your own", action: shortcuts.record).buttonStyle(PillStyle()).padding(.top, 2)
         }
     }
 
@@ -90,8 +90,11 @@ private struct ShortcutChoices: View {
         let isChosen = shortcut == shortcuts.shortcut
         return Button { shortcuts.choose(shortcut) } label: {
             HStack(spacing: 8) {
-                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isChosen ? theme.sage.ink.color : theme.softInk.color)
+                if isChosen {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.plum, Theme.sage)
+                } else {
+                    Image(systemName: "circle").foregroundStyle(CanvasTheme.resolved(for: scheme).softInk.color)
+                }
                 KeyCaps(caps: shortcut.caps)
                 Spacer(minLength: 0)
             }
@@ -101,8 +104,6 @@ private struct ShortcutChoices: View {
         .accessibilityLabel(shortcut == .globe ? "Fn, the Globe key" : shortcut.name)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
-
-    private var theme: CanvasTheme { .resolved(for: scheme) }
 }
 
 /// Something the user should know, on a slip of apricot marker.

@@ -25,7 +25,7 @@ enum ShortcutHint: Equatable {
         switch self {
         case .voiceOver: return "VoiceOver uses Control and Option, too."
         case .windowApp(let name): return "\(name) uses Control and Option, too."
-        case .globeKey: return "Fn also has a job in macOS. In System Settings, under Keyboard, set the Globe key to Do Nothing."
+        case .globeKey: return "macOS uses Fn, too. In Keyboard settings, set the Globe key to Do Nothing."
         }
     }
 

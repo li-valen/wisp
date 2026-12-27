@@ -29,7 +29,7 @@ private struct KeyCapView: View {
     @Environment(\.colorScheme) private var scheme
 
     /// How far the cap stands above the board it is on.
-    private static let height: CGFloat = 2
+    static let height: CGFloat = 2
 
     var body: some View {
         let theme = CanvasTheme.resolved(for: scheme)
@@ -40,7 +40,7 @@ private struct KeyCapView: View {
         .lineLimit(1)
         .fixedSize()
         .foregroundStyle(isPressed ? theme.onTint.color : theme.ink.color)
-        .padding(.horizontal, 7)
+        .padding(.horizontal, 6)
         .frame(minWidth: 25, minHeight: 21)
         .background {
             KeyCapShape().fill(isPressed ? theme.accent.color : theme.card.color)
@@ -48,7 +48,7 @@ private struct KeyCapView: View {
         }
         .offset(y: isPressed ? Self.height : 0)
         .background { KeyCapShape().fill(theme.ink.color).offset(y: Self.height) }
-        .padding(.bottom, Self.height)
+        .padding(.vertical, Self.height)  // on both sides, so that the name stays in the middle of its row
     }
 }
 
@@ -62,10 +62,11 @@ struct EmptyKeyCap: View {
             .font(.system(size: 11.5, weight: .medium))
             .foregroundStyle(theme.softInk.color)
             .padding(.horizontal, 9)
-            .frame(minHeight: 23)
+            .frame(minHeight: 21)
             .background {
                 KeyCapShape().stroke(theme.softInk.color, style: StrokeStyle(lineWidth: 1.3, lineCap: .round, dash: [3, 3.5]))
             }
+            .padding(.vertical, KeyCapView.height)
     }
 }
 
