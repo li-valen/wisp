@@ -7,12 +7,14 @@ extension HandsTools {
     /// - Parameter isAllowed: Whether the app has the Accessibility permission. Must not make macOS ask the user.
     @MainActor
     public static func mac(isAllowed: @escaping () -> Bool = AXIsProcessTrusted) throws -> HandsTools {
-        let desktop = MacDesktop()
+        // One desktop for all of them: it knows which app and window the task works in.
+        let desktop = MacDesktop(), person = Person.away
         // One reader for both: it knows which number belongs to which element.
         let reader = ElementReader(desktop: desktop)
         return HandsTools(
-            listing: reader, hands: MacHands(reader: reader, desktop: desktop), settling: ScreenSettler(),
-            watcher: StopWatcher(isAllowed: isAllowed), poster: try EventPoster(layout: KeyboardLayout()), prepare: { MacDesktop.prepare() }
+            listing: reader, hands: MacHands(reader: reader, desktop: desktop),
+            settling: ScreenSettler(events: FrontAppEvents(desktop: desktop, person: person)), watcher: StopWatcher(isAllowed: isAllowed),
+            poster: try EventPoster(layout: KeyboardLayout()), person: person, prepare: { MacDesktop.prepare() }
         )
     }
 }

@@ -153,6 +153,8 @@ final class HandsTask {
     private func lookAgain(on screens: [ScreenFrame]) async throws -> ScreenLook {
         try stop.gate.check()
         await runner.finishOpening()
+        // A link takes longer to bring up the browser than a step waits.
+        await runner.follow()
         let (listing, camera) = (parts.listing, parts.pictures)
         let acted = screens.number(at: runner.lastPlace)
         let guess = acted ?? screens.number(at: runner.view?.frame?.middle) ?? screens.first?.number

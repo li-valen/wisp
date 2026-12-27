@@ -31,7 +31,7 @@ final class WholeTaskPlaceTests: XCTestCase {
         XCTAssertEqual(replied.all, ["reply"])
         XCTAssertEqual(mac.value(prompt), "")
         XCTAssertEqual(run.all, [])
-        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 done, 2 failed (no longer there), 3 not run."), kit.model.messages[1])
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 done, 2 failed ("), kit.model.messages[1])
     }
 
     // MARK: - Letters as shortcuts

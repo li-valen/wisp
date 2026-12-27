@@ -34,7 +34,7 @@ public final class LiveParts {
         (self.feed, self.changes, self.gate, self.listing, self.clock) = (feed, changes, gate, listing, clock)
         self.tools = HandsTools(
             listing: listing, hands: NotedHands(hands: tools.hands, settler: settler), settling: settler, watcher: tools.watcher,
-            poster: tools.poster, prepare: tools.prepare
+            poster: tools.poster, person: tools.person, prepare: tools.prepare
         )
     }
 
@@ -84,6 +84,8 @@ private struct NotedHands: HandsActing {
         await settler.stepBegins()
         return try await hands.perform(command, aim: aim, through: gate)
     }
+
+    func giveFront(to app: FrontApp) async { await hands.giveFront(to: app) }
 }
 
 private struct GatedBrain: HandsBrain {

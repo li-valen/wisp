@@ -22,13 +22,15 @@ struct NotingHands: HandsActing {
             throw error
         }
     }
+
+    func giveFront(to app: WispHandsCore.FrontApp) async { await hands.giveFront(to: app) }
 }
 
 extension HandsTools {
     func noting(_ note: @escaping @MainActor @Sendable (HandsNews) -> Void) -> HandsTools {
         HandsTools(
             listing: listing, hands: NotingHands(hands: hands, note: note), settling: settling, watcher: watcher, poster: poster,
-            prepare: prepare
+            person: person, prepare: prepare
         )
     }
 }

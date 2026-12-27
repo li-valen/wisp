@@ -53,7 +53,19 @@ final class FakeMac: @unchecked Sendable {
     var acting: String?
     var pressed: (item: Int?, at: CGPoint)?
     var events: [(event: InputEvent, time: ContinuousClock.Instant)] = []
-    var changed: ContinuousClock.Instant?
+    /// When something last changed, in each app by its name, and "" for what the whole screen shows.
+    var changes: [String: ContinuousClock.Instant] = [:]
+    /// The app and window that the task works in.
+    var place: (app: App, window: Int?)?
+    /// The app that the settler listens to.
+    var heard: String?
+    /// Windows on another desktop, and minimized ones.
+    var away: Set<Int> = [], minimized: Set<Int> = []
+    var touches = Touches()
+    /// The apps that were asked to show their page, by name.
+    var shownPages: [String] = []
+    /// The apps that Wisp has put in front again, by name.
+    var gaveBack: [String] = []
     var links: [URL] = []
     var drops: [String] = []
     /// Whether a window of Wisp's own has the keyboard, as its panel does.
@@ -93,7 +105,7 @@ final class FakeMac: @unchecked Sendable {
             guard var item = items[node.id] else { return }
             change(&item)
             items[node.id] = item
-            changed = .now
+            noteChange(of: node.id)
         }
     }
 
@@ -118,14 +130,14 @@ final class FakeMac: @unchecked Sendable {
                 add("AXMenuItem", choice, at: row, in: menu) { $0.act = { chosen($0, choice); $0.closeMenu() } }
             }
             self.menu = menu.id
-            changed = .now
+            changes[""] = .now
         }
     }
 
     func closeMenu() {
         lock.withLock {
             menu = nil
-            changed = .now
+            changes[""] = .now
         }
     }
 
@@ -156,7 +168,6 @@ final class FakeMac: @unchecked Sendable {
     var openedLinks: [URL] { lock.withLock { links } }
     /// What was let go of somewhere else than where it was picked up.
     var dropped: [String] { lock.withLock { drops } }
-    var lastChange: ContinuousClock.Instant? { lock.withLock { changed } }
 
     func value(_ node: MacNode) -> String { lock.withLock { items[node.id]?.value ?? "" } }
     func item(_ node: MacNode) -> Item? { lock.withLock { items[node.id] } }
@@ -171,7 +182,7 @@ final class FakeMac: @unchecked Sendable {
         }
     }
 
-    // MARK: - Reacting to the mouse and the keyboard
+    // MARK: - Reacting to the mouse and keyboard
 
     /// To what the real ones do: a click goes to what is on top there, a key to the app in front.
     func react(to event: InputEvent) {
@@ -211,7 +222,7 @@ final class FakeMac: @unchecked Sendable {
         while let id = next, let item = items[id] {
             if ["AXTextField", "AXTextArea"].contains(item.role) {
                 setFocus(to: id)
-                return noteChange()
+                return react(to: id)
             }
             if item.act != nil || ["AXRow", "AXCheckBox"].contains(item.role) { return activate(id) }
             next = item.parent
@@ -224,7 +235,7 @@ final class FakeMac: @unchecked Sendable {
         if item.role == "AXCheckBox" { items[id]?.value = item.value == "1" ? "0" : "1" }
         if item.role == "AXRow" { items[id]?.isSelected = true }
         item.act?(self)
-        noteChange()
+        react(to: id)
     }
 
     /// Letters go to what has the focus in the window that the app names as its focused one.
@@ -233,7 +244,7 @@ final class FakeMac: @unchecked Sendable {
         let before = selected == focus ? "" : items[focus]?.value ?? ""
         items[focus]?.value = before + text
         selected = nil
-        noteChange()
+        react(to: focus)
     }
 
     func press(_ chord: KeyChord, in app: String) {
@@ -257,11 +268,14 @@ final class FakeMac: @unchecked Sendable {
         let fields = items.keys.sorted().filter { items[$0]?.role == "AXTextField" && root(of: $0) == window }
         guard let index = fields.firstIndex(of: focus), index + 1 < fields.count else { return }
         setFocus(to: fields[index + 1])
-        noteChange()
+        react(to: focus)
     }
 
-    func noteChange() {
-        changed = .now
+    /// The settler hears of it, if it listens to that app.
+    func noteChange(of id: Int) { changes[owner(of: root(of: id)) ?? ""] = .now }
+
+    private func react(to id: Int) {
+        noteChange(of: id)
         onChange?(self)
     }
 }

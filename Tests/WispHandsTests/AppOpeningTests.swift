@@ -126,7 +126,7 @@ final class AppOpeningTests: XCTestCase {
         let log = Log()
         let launcher = launcher(log, answer: .success(7), frontAfter: 5)
         let effect = try await launcher.open(.app("Notes"), through: gate())
-        XCTAssertEqual(effect, .done)
+        XCTAssertEqual(effect, .opened(7))
         XCTAssertEqual(log.looks, 6)
         guard case let .app(url) = log.items.first else { return XCTFail("no app was opened") }
         XCTAssertEqual(url.lastPathComponent, "Notes.app")
@@ -136,18 +136,18 @@ final class AppOpeningTests: XCTestCase {
         let log = Log()
         let silent = launcher(log, answer: .success(7), frontAfter: .max, isInMenuBar: { _ in true })
         let effect = try await silent.open(.app("Notes"), through: gate())
-        XCTAssertEqual(effect, .notInSight, "the keys would still go to the app that was in front before")
+        XCTAssertEqual(effect, .notInSight(nil), "the keys would still go to the app that was in front before")
         XCTAssertEqual(log.looks, AppLauncher.looksForKeyboard)
         let typing = launcher(Log(), answer: .success(7), frontAfter: .max, isInMenuBar: { _ in true }, keyboard: 7)
         let ready = try await typing.open(.app("Notes"), through: gate())
-        XCTAssertEqual(ready, .done)
+        XCTAssertEqual(ready, .opened(7))
     }
 
     func testAnAppThatOnlyStartsInTheMenuBarIsWaitedFor() async throws {
         let log = Log()
         let launcher = launcher(log, answer: .success(7), frontAfter: 60, isInMenuBar: { $0 < 10 })
         let effect = try await launcher.open(.app("Notes"), through: gate())
-        XCTAssertEqual(effect, .done)
+        XCTAssertEqual(effect, .opened(7))
         XCTAssertEqual(log.looks, 61)
     }
 
@@ -157,21 +157,21 @@ final class AppOpeningTests: XCTestCase {
         let log = Log()
         let loading = launcher(log, answer: .success(7), isRunning: true, views: ["News", "News", "News", "Form"])
         let effect = try await loading.open(link, through: gate())
-        XCTAssertEqual(effect, .done)
+        XCTAssertEqual(effect, .opened(7))
         XCTAssertEqual(log.views, 4)
         let stuck = launcher(Log(), answer: .success(7), isRunning: true, views: ["News"])
         let unseen = try await stuck.open(link, through: gate())
-        XCTAssertEqual(unseen, .notInSight)
+        XCTAssertEqual(unseen, .notInSight(7))
         let fresh = launcher(Log(), answer: .success(7), views: ["News"])
         let first = try await fresh.open(link, through: gate())
-        XCTAssertEqual(first, .done, "a browser that was not running shows nothing old")
+        XCTAssertEqual(first, .opened(7), "a browser that was not running shows nothing old")
     }
 
     func testAFolderThatIsOpenAlreadyIsNotWaitedFor() async throws {
         let log = Log()
         let launcher = launcher(log, answer: .success(7), isRunning: true, views: ["Office"])
         let effect = try await launcher.open(.folder(folder.appending(path: "Office").path), through: gate())
-        XCTAssertEqual(effect, .done)
+        XCTAssertEqual(effect, .opened(7))
         XCTAssertEqual(log.views, 1)
     }
 

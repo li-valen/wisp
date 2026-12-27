@@ -86,6 +86,7 @@ private extension HandsFailure {
         case .noSuchMenu: "I could not find the menu item"
         case .refusedAddress: "I can't open an address of that kind"
         case .notAnswering: "the app did not answer"
+        case .windowClosed: "the window I worked in was closed"
         case .system: "macOS did not let me"
         case .unreadable, .offScreen, .noPicture, .noName, .unknownLine: nil
         }

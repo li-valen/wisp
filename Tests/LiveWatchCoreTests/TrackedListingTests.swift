@@ -293,6 +293,12 @@ final class TrackedListingTests: XCTestCase {
         await listing.taskBegins()
         let front = await listing.inFront()
         XCTAssertEqual(front, list.app)
-        XCTAssertEqual(log.all, ["begin listing", "read", "asks false", "task begins"])
+        // Or the task would work in whatever the person has in front.
+        await listing.work(in: list.app)
+        let (place, sight) = (await listing.workplace(), await listing.sight())
+        XCTAssertEqual([place?.name, "\(sight)"], ["Workplace", "behind"])
+        let hasVisited = await listing.hasVisited(since: .now)
+        XCTAssertTrue(hasVisited)
+        XCTAssertEqual(log.all, ["begin listing", "read", "asks false", "task begins", "work in Notes"])
     }
 }

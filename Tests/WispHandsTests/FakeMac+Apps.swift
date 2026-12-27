@@ -40,7 +40,7 @@ extension FakeMac {
             apps[app]?.window = window.id
             let above = app == front ? 0 : order.lastIndex { apps[front ?? ""]?.windows.contains($0) == true }.map { $0 + 1 } ?? 0
             order.insert(window.id, at: above)
-            changed = .now
+            noteChange(of: window.id)
             return window
         }
     }
@@ -48,13 +48,32 @@ extension FakeMac {
     /// The app names its next window then, if it has one.
     func closeWindow(_ window: MacNode) {
         lock.withLock {
+            noteChange(of: window.id)
             remove(window.id)
             order.removeAll { $0 == window.id }
             for (name, app) in apps where app.windows.contains(window.id) {
                 apps[name]?.windows.removeAll { $0 == window.id }
                 if app.window == window.id { apps[name]?.window = app.windows.last { $0 != window.id } }
             }
-            changed = .now
+        }
+    }
+
+    /// With all of its windows. Another app comes to the front, as macOS does it.
+    func quit(_ name: String, front next: String) {
+        lock.withLock {
+            let windows = apps[name]?.windows ?? []
+            if front == name { switchTo(next) }
+            windows.forEach { closeWindow(MacNode(mac: self, id: $0)) }
+            apps[name] = nil
+        }
+    }
+
+    /// The person swipes to another desktop, and the window stays on this one. Its app names none then.
+    func moveToAnotherDesktop(_ window: MacNode) {
+        lock.withLock {
+            away.insert(window.id)
+            order.removeAll { $0 == window.id }
+            if let app = owner(of: window.id) { apps[app]?.window = nil }
         }
     }
 
@@ -85,7 +104,7 @@ extension FakeMac {
     func putFocus(on node: MacNode) {
         lock.withLock {
             setFocus(to: node.id)
-            changed = .now
+            noteChange(of: node.id)
         }
     }
 
@@ -105,11 +124,12 @@ extension FakeMac {
     func switchTo(_ name: String) {
         lock.withLock {
             bringForward(name)
-            (selected, menu, changed) = (nil, nil, .now)
+            (selected, menu, changes[""]) = (nil, nil, .now)
         }
     }
 
-    private func bringForward(_ name: String) {
+    func bringForward(_ name: String) {
+        if let front, front != name { touches.left[front] = .now }
         front = name
         let own = apps[name]?.windows ?? []
         order = order.filter(own.contains) + order.filter { !own.contains($0) }
@@ -124,6 +144,18 @@ extension FakeMac {
     }
 }
 
+extension FakeMac {
+    /// How Wisp gives the front back. That is no change that the person has made.
+    var fronts: FrontSwitch {
+        FrontSwitch(front: { [self] in lock.withLock { front.flatMap { apps[$0]?.pid } } }, activate: { _ in }, push: { [self] pid in
+            lock.withLock {
+                gaveBack += apps.values.filter { $0.pid == pid }.map(\.name)
+                if let name = gaveBack.last { bringForward(name) }
+            }
+        }, sleep: { _ in })
+    }
+}
+
 extension FakeMac: AppOpening {
     func open(_ request: OpenRequest, through gate: InputGate) async throws -> HandsEffect {
         switch request {
@@ -131,16 +163,16 @@ extension FakeMac: AppOpening {
         case let .link(url):
             try gate.check()
             lock.withLock { links.append(url) }
-            return .notInSight
+            return .notInSight(nil)
         case .folder: throw HandsFailure.system("no such folder")
         }
     }
 
     func focus(_ name: String, through gate: InputGate) async throws -> HandsEffect {
-        guard lock.withLock({ apps[name] != nil }) else { throw HandsFailure.noSuchApp }
+        guard let app = lock.withLock({ apps[name] }) else { throw HandsFailure.noSuchApp }
         try await Task.sleep(for: launchTime)
         try gate.check()
         switchTo(name)
-        return .done
+        return .opened(app.pid)
     }
 }

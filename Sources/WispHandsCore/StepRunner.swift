@@ -9,13 +9,14 @@ final class StepRunner {
 
     /// Where the last step acted. Nil when it had no place, such as a key.
     private(set) var lastPlace: CGPoint?
-    /// The app and window that keys and menus are meant for: what Claude saw, or what a step of this reply has brought
-    /// to the front since. Nil when that is not known.
-    private(set) var view: FrontApp?
-    /// Whether something was opened that is not in front yet, or something has come up that Claude has not seen.
-    private(set) var needsLook = false
+    /// The app and window that the task works in: what Claude saw, or what a step of this reply has led to since. Nil when that is not
+    /// known.
+    var view: FrontApp?
+    /// Whether something was opened that is not there yet, or something has come up that Claude has not seen.
+    var needsLook = false
     private(set) var isActing = false
-    private let parts: HandsParts
+    let parts: HandsParts
+    let now: @Sendable () -> ContinuousClock.Instant
     private let settings: HandsSettings
     private let answerTime: Duration
     private let stop: TaskStop
@@ -33,10 +34,8 @@ final class StepRunner {
     /// again, and the app decides.
     private var doubts: Set<Doubt> = []
     private enum Doubt { case firstStep, yes }
-    /// Whether what Claude saw was in front right before the step. A button can be pressed behind another app.
-    private var wasInFront = true
-    /// Whether the last step that was no wait may have brought something to the front.
-    private var mayHaveMoved = false
+    /// How things were before the last step of this reply that may bring something up.
+    var begun: Begun?
     private var memory = StepMemory()
     private var isWatching = false
     /// Whether a step is on its way right now. The mouse only gets in the way of one.
@@ -55,8 +54,12 @@ final class StepRunner {
         let late: EarlyList?
     }
 
-    init(parts: HandsParts, settings: HandsSettings, answerTime: Duration, stop: TaskStop, clock: TaskClock) {
+    init(
+        parts: HandsParts, settings: HandsSettings, answerTime: Duration, stop: TaskStop, clock: TaskClock,
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
+    ) {
         self.parts = parts
+        self.now = now
         self.answerTime = answerTime
         self.settings = settings
         self.stop = stop
@@ -72,7 +75,7 @@ final class StepRunner {
         screens = look.screens
         pictured = Set(look.pictures.map(\.screen.number))
         (view, seen) = (look.list.app, look.list.app)
-        (needsLook, mayHaveMoved, hasActed) = (false, false, false)
+        (needsLook, begun, hasActed) = (false, nil, false)
         memory.saw(look.list)
     }
 
@@ -97,6 +100,12 @@ final class StepRunner {
         defer { isStepping = false }
         if let heldStop { stop.halt(heldStop) }
         try checkGate()
+        do { try await carryOut(step) } catch HandsFailure.gone {
+            throw await parts.listing.sight() == .closed ? HandsFailure.windowClosed : .gone
+        }
+    }
+
+    private func carryOut(_ step: HandStep) async throws {
         lastPlace = nil
         memory.stepBegins()
         try await startActing()
@@ -113,7 +122,7 @@ final class StepRunner {
             // One yes is for the whole step.
             isAllowed = isAllowed || risk != nil
             let last = try await ready(part, first, risk: risk, isFirst: all == step)
-            await noteFront(before: part.command)
+            await noteBegun(before: part.command)
             try await act(part.command, at: last)
             if let risk { memory.allowed(risk, in: last.context) }
             left = rest
@@ -128,9 +137,9 @@ final class StepRunner {
         try await parts.settling.settle(moment)
         try checkGate()
         guard case let .after(command) = moment else { return }
-        var isWait = false
-        if case .wait = command { isWait = true } else { mayHaveMoved = command.mayBringSomethingUp }
-        if mayHaveMoved { lookInFront(await parts.listing.inFront(), isExpected: !isWait && !command.standsAlone) }
+        // A wait can take long, and so can an app until it is open. Nobody knows who has brought up what comes up then.
+        let isWait = if case .wait = command { true } else { false }
+        if isWait || command.mayBringSomethingUp { await follow(isWait: isWait || command.standsAlone) }
     }
 
     func end() async {
@@ -138,30 +147,12 @@ final class StepRunner {
         guard isActing else { return }
         isActing = false
         await parts.settling.end()
+        await parts.listing.work(in: nil)
     }
 
-    // MARK: - What is in front
+    // MARK: - What Claude saw
 
-    /// What the step has brought up is where the next one belongs. Not if the person was in another app already: a button that was pressed
-    /// behind it changes nothing there. And not what comes up during a wait, which can take long, or after an app was opened: nobody knows who
-    /// brought it, so Claude looks first. If nobody can say what is in front, as while an app quits, it is still about what Claude saw.
-    private func lookInFront(_ now: FrontApp?, isExpected: Bool) {
-        guard let now else { return }
-        let isSame = view.map(now.isSame) ?? true
-        guard isSame || wasInFront else { return }
-        if !isExpected, !isSame { needsLook = true }
-        view = now
-    }
-
-    /// Keys, menus and pixels were compared with what is in front when they were aimed. An element is found wherever it is.
-    private func noteFront(before command: HandCommand) async {
-        wasInFront = true
-        guard command.mayBringSomethingUp, !command.standsAlone, !command.needsWhatClaudeSaw, let view,
-              let front = await parts.listing.inFront() else { return }
-        wasInFront = front.isSame(as: view)
-    }
-
-    /// The user may have gone to another app, tab or chat while Claude was writing, or another one may have come up by itself.
+    /// The window may show another tab or chat by now, or lie somewhere else.
     private func isInView(_ command: HandCommand, _ app: FrontApp?) -> Bool {
         if command.hasPixel, let seen {
             guard let app, app.isSame(as: seen), app.frame == nil || seen.frame == nil || app.frame == seen.frame else { return false }
@@ -186,6 +177,9 @@ final class StepRunner {
         try checkGate()
         await parts.stage.willAct()
         try checkGate()
+        // Before anybody listens to the app or asks it for its page.
+        let place = if let view { view } else { await parts.listing.inFront() }
+        await parts.listing.work(in: place)
         await parts.listing.judges(settings.askBeforeRisky)
         await parts.listing.taskBegins()
         await parts.settling.begin()
@@ -223,9 +217,7 @@ final class StepRunner {
         memory.willDo(command, in: aim.context)
         let effect = try await parts.hands.perform(command, aim: aim, through: stop.gate)
         memory.hasDone(command)
-        needsLook = effect == .notInSight
-        // What was opened is in front now. The screen can take seconds to settle, and by then somebody may have gone elsewhere.
-        if command.standsAlone, !needsLook { view = await parts.listing.inFront() ?? view }
+        await moveOn(to: effect, of: command)
     }
 
     /// Asks and shows. While the user thinks and the companion flies, things move, vanish or turn into something else, so it
@@ -323,7 +315,7 @@ private extension HandsFailure {
         case .gone, .dimmed: return true
         // Listing asks a busy app again by itself, and the others stay as they are.
         case .unreadable, .covered, .offScreen, .noPicture, .noName, .unknownLine, .passwordField, .noFocus, .focusLeft, .noSuchApp,
-             .noSuchMenu, .refusedAddress, .notAnswering, .system: return false
+             .noSuchMenu, .refusedAddress, .notAnswering, .windowClosed, .system: return false
         }
     }
 }

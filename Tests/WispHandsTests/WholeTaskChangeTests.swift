@@ -37,7 +37,7 @@ final class WholeTaskChangeTests: XCTestCase {
         XCTAssertEqual(mac.value(letter), "Dear Ann,")
         XCTAssertEqual(closed.all, [])
         XCTAssertEqual(mac.posted, [])
-        XCTAssertEqual(kit.stage.heard, "You are in Pages now.")
+        XCTAssertEqual(kit.stage.heard, "You are in Notes now.", "the task stays there")
     }
 
     func testAPixelIsNotClickedInAnotherWindowThanTheOneInThePicture() async throws {

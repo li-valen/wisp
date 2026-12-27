@@ -72,6 +72,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case noSuchMenu
     case refusedAddress
     case notAnswering
+    /// The window that the task worked in is gone, and no step of the task has closed it.
+    case windowClosed
     /// macOS refused. The string is its reason, without anything from the screen.
     case system(String)
 
@@ -92,6 +94,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .noSuchMenu: return "no such menu item"
         case .refusedAddress: return "only http, https and mailto addresses open"
         case .notAnswering: return "the app is not answering"
+        case .windowClosed: return "your window was closed, perhaps by them: don't go on in another one unless you open it"
         case .system(let reason): return reason
         }
     }

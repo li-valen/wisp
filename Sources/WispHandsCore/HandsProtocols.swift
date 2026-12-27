@@ -69,15 +69,23 @@ public protocol HandsActing: Sendable {
     /// app is in front. Throws `HandsFailure`, `HandsStopped` or `CancellationError`. Never gets `wait` or `done`: those are
     /// the loop's.
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect
+    /// A step has brought an app forward, and the person was in this one: they get it back.
+    func giveFront(to app: FrontApp) async
+}
+
+extension HandsActing {
+    public func giveFront(to app: FrontApp) async {}
 }
 
 /// What is known about the screen once a command is carried out.
 public enum HandsEffect: Equatable, Sendable {
     /// The next step can go on from here.
     case done
-    /// Something was opened, but nothing of it is in front yet: an app that lives in the menu bar, or a page the server has not
-    /// sent. The next step would hit what was there before, so Claude looks first.
-    case notInSight
+    /// This process has opened it, and the next step can go on there.
+    case opened(Int32)
+    /// Something was opened, but nothing of it is there yet: an app that lives in the menu bar, or a page the server has not
+    /// sent. The next step would hit what was there before, so Claude looks first. With the process that will show it, if that is known.
+    case notInSight(Int32?)
 }
 
 /// Knows when the screen has reacted, from the events macOS sends, not by comparing pictures.
@@ -161,6 +169,8 @@ public enum HandsTiming {
     /// How long a field may take to get the focus after a click on something like "Reply". Waiting for it is much quicker than
     /// another turn.
     public static let field: Duration = .milliseconds(1500)
+    /// How long before a step something that the person did can still be what brings another app up.
+    public static let before: Duration = .milliseconds(500)
     /// One call to an app through accessibility.
     public static let accessCall: Duration = .milliseconds(250)
 

@@ -13,23 +13,25 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     private let probe: ScreenProbe<Desktop>
     private let findNode: FindNode
     private let apps: any AppOpening
+    private let fronts: FrontSwitch
     private let pauseInputMethod: Typist<Desktop>.PauseInputMethod
 
     /// The reader has to be the one that lists the elements, because it knows their numbers.
     public init(reader: ElementReader<Desktop>, desktop: Desktop) {
         self.init(
-            desktop: desktop, node: { await reader.node(for: $0) }, apps: AppLauncher(),
+            desktop: desktop, node: { await reader.node(for: $0) }, apps: AppLauncher(), fronts: .live,
             pauseInputMethod: { try await InputMethod.pause() }
         )
     }
 
     init(
-        desktop: Desktop, node: @escaping FindNode, apps: any AppOpening,
+        desktop: Desktop, node: @escaping FindNode, apps: any AppOpening, fronts: FrontSwitch = .none,
         pauseInputMethod: @escaping Typist<Desktop>.PauseInputMethod, sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep
     ) {
         probe = ScreenProbe(desktop: desktop, sleep: sleep)
         findNode = node
         self.apps = apps
+        self.fronts = fronts
         self.pauseInputMethod = pauseInputMethod
     }
 
@@ -43,10 +45,19 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         }
     }
 
+    public func giveFront(to app: FrontApp) async {
+        if let pid = app.pid { await fronts.give(to: pid) }
+    }
+
     private func carryOut(_ command: HandCommand, aim: Aim, gate: InputGate) async throws -> HandsEffect {
         switch command {
         case let .open(text): return try await apps.open(try OpenRequest.reading(text), through: gate)
         case let .focus(name): return try await apps.focus(name, through: gate)
+        case .wait, .done: return .done
+        default: break
+        }
+        if try await probe.answer(probe.desktop.sight) == .closed { throw HandsFailure.gone }
+        switch command {
         case let .click(target, kind): try await click(target, kind, aim: aim, gate: gate)
         case let .type(text, target): try await type(text, into: target, aim: aim, gate: gate)
         case let .key(chord, _): try await press(chord, command, aim: aim, gate: gate)
@@ -56,7 +67,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             try await run(command, aim: aim, gate: gate)
         case let .drag(from, to): try await drag(from, to, aim: aim, gate: gate)
         case let .menu(titles): try await choose(titles, aim: aim, gate: gate)
-        case .wait, .done: break
+        case .open, .focus, .wait, .done: break
         }
         return .done
     }
@@ -65,6 +76,8 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     private func run(
         _ command: HandCommand, aim: Aim, gate: InputGate, beforeLast: () async throws -> Void = {}
     ) async throws {
+        // Behind, a click would hit the person's window, and a key go to their app.
+        guard try await probe.answer(probe.desktop.sight) == .inFront else { throw HandsFailure.gone }
         let steps = InputPlanner.steps(for: command, aim: aim)
         guard !steps.isEmpty else { throw HandsFailure.offScreen }
         try await InputRunner(gate: gate, sleep: probe.sleep).run(steps, beforeLast: beforeLast)
