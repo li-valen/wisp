@@ -277,7 +277,7 @@ final class TaskWatchTests: WatchTestCase {
 
     /// The question's pictures and the live ones have to be of the same size on every Mac, or no pixel of one is a place in the other.
     func testPicturesHaveAnEvenNumberOfPixelsOnEachSide() {
-        for (width, height) in [(3024, 1964), (3456, 2234), (2940, 1912), (2560, 1440), (3420, 2214), (1511, 981), (1080, 1920)] {
+        for (width, height) in [(3600, 2338), (3024, 1964), (3456, 2234), (2940, 1912), (2560, 1440), (3420, 2214), (1511, 981), (1080, 1920)] {
             let native = PixelSize(width: width, height: height)
             let (usual, exact) = (ScreenCapture.pictureSize(for: native), ImageSizing.claudeSize(for: native, maxEdge: 1600))
             XCTAssertEqual([usual.width % 2, usual.height % 2], [0, 0])
