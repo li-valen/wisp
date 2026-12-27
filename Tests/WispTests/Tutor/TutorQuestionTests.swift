@@ -179,6 +179,17 @@ final class TutorQuestionTests: TutorTestCase {
 
     // MARK: The mode
 
+    /// Looking up the window in front takes time, which stands between the question and its answer.
+    func testWithoutHintsTheWindowIsNotLookedUp() {
+        var count = 0
+        let tutor = Tutor(window: { count += 1; return 7 })
+        tutor.begin(isOn: false, for: "Where is Save?")
+        tutor.begin(isOn: true, for: "Show me the answer")
+        XCTAssertEqual(count, 0)
+        tutor.begin(isOn: true, for: "How do I do exercise 7?")
+        XCTAssertEqual(count, 1)
+    }
+
     func testWithTheModeOffAStrayMarkIsDroppedAndEverythingPlays() async throws {
         for length in [1, 4, 11, 1000] {
             let app = try app(isTutoring: false)

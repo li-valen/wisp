@@ -91,8 +91,10 @@ final class Tutor: ObservableObject {
     /// Starts the answer to a question for Claude. What was still arriving is cut off, because Claude writes one answer at a time.
     func begin(isOn: Bool, for question: String) {
         cut()
-        if wantsHints(isOn, question) { arrival = .first(hasBegun: false) }
         (isUnanswered, isTakenBack) = (true, false)
+        // Without hints nothing is held back, and a question must not wait while the window is looked up for nothing.
+        guard wantsHints(isOn, question) else { return }
+        arrival = .first(hasBegun: false)
         asked = Subject(question: question, window: window())
     }
 
