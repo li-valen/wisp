@@ -91,6 +91,21 @@ final class HandsStepTests: XCTestCase {
         XCTAssertEqual(kit.performed, [])
     }
 
+    func testTheStageHearsOnceBeforeAnythingIsAimedAt() async throws {
+        let (log, stage) = (kit.log, ScriptedStage())
+        stage.onWillAct = { log.add("will act") }
+        let listing = ScriptedListing { _, _ in
+            log.add("aim")
+            return Aim()
+        }
+        let brain = ScriptedBrain(["Just talk.", "@do key a\n@do key b\n@do done \"Ready.\""])
+        let loop = kit.loop(brain, listing: listing, stage: stage)
+        _ = try await loop.run()
+        XCTAssertFalse(log.all.contains("will act"), "An answer without steps leaves the panel alone")
+        _ = try await loop.run()
+        XCTAssertEqual(log.all.filter { ["will act", "aim"].contains($0) }, ["will act", "aim", "aim"])
+    }
+
     // MARK: - Asking
 
     func testARiskyStepRunsAfterAYes() async throws {

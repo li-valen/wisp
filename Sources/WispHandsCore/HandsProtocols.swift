@@ -64,11 +64,18 @@ public protocol HandsStage: AnyObject {
     func hear(_ text: String)
     /// The reply of one turn is complete, so nothing more belongs to its last line.
     func replyEnded()
+    /// Called before the first step of a task, and before Wisp looks where it goes. Whatever of Wisp's takes the keyboard has to
+    /// be gone when this returns, or typed text could land there. Never called for an answer without steps.
+    func willAct()
     /// Called before each command. Flies the companion to `aim.point`, if there is one, and returns when it is there.
     /// The loop goes on after `HandsTiming.flight` in any case.
     func approach(_ aim: Aim, for command: HandCommand) async
     /// Asks before a risky step. False for no, for no answer in time and when the task is cancelled.
     func confirm(_ question: RiskQuestion) async -> Bool
+}
+
+extension HandsStage {
+    public func willAct() {}
 }
 
 /// How long things may take. Everything here is time the user waits.

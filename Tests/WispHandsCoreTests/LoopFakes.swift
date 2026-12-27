@@ -124,6 +124,7 @@ final class CountingWatcher: StopWatching {
 @MainActor
 final class ScriptedStage: HandsStage {
     var onHear: (String) -> Void = { _ in }
+    var onWillAct: () -> Void = {}
     var onApproach: (Aim) async -> Void = { _ in }
     var onConfirm: (RiskQuestion) async -> Bool = { _ in true }
     private(set) var heard = ""
@@ -134,6 +135,7 @@ final class ScriptedStage: HandsStage {
     }
 
     func replyEnded() { heard += "|" }
+    func willAct() { onWillAct() }
     func approach(_ aim: Aim, for command: HandCommand) async { await onApproach(aim) }
     func confirm(_ question: RiskQuestion) async -> Bool { await onConfirm(question) }
 }

@@ -62,6 +62,7 @@ final class StepRunner {
         guard !isActing else { return }
         try startWatching()
         isActing = true
+        parts.stage.willAct()
         await parts.settling.begin()
     }
 
