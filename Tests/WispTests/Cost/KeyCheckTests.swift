@@ -31,6 +31,7 @@ final class KeyCheckTests: CostTestCase {
             XCTAssertFalse(isSaved)
             XCTAssertNil(vault.key)
             XCTAssertEqual(app.phase, .failed(KeyRefused().localizedDescription))
+            XCTAssertEqual(app.record.trouble?.name, "Anthropic did not accept the API key")
             await app.shutdown()
         }
     }
