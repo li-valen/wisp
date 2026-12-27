@@ -16,8 +16,10 @@ public struct StyledRun: Equatable, Sendable {
 /// Code is read first, so that a `$` in it is a dollar sign.
 public enum StyledText {
     public static func runs(in text: String) -> [StyledRun] {
-        parts(of: text, #/`([^`]+)`/#) { [StyledRun(.text($0), .code)] } between: { words in
-            parts(of: words, #/\*\*(\S(?:.*?\S)?)\*\*/#) { styled($0, .bold) } between: { styled($0, .plain) }
+        pieces(of: text, keeping: text.matches(of: #/`[^`]+`/#).map(\.range)).flatMap { part, isCode in
+            isCode ? [StyledRun(.text(String(part.dropFirst().dropLast())), .code)] : pieces(of: part, keeping: boldParts(of: part)).flatMap { words, isBold in
+                isBold ? styled(String(words.dropFirst(2).dropLast(2)), .bold) : styled(words, .plain)
+            }
         }
     }
 
@@ -36,14 +38,33 @@ public enum StyledText {
     /// Changes the words, and neither code nor formulas.
     public static func mapWords(of text: String, _ change: (String) -> String) -> String {
         pieces(of: text, keeping: text.matches(of: #/`[^`]+`/#).map(\.range)).map { part, isCode in
-            isCode ? part : pieces(of: part, keeping: InlineMath.ranges(in: part)).map { $1 ? $0 : change($0) }.joined()
+            isCode ? part : pieces(of: part, keeping: InlineMath.ranges(in: part).filter { !isPath($0, in: part) }).map { $1 ? $0 : change($0) }.joined()
         }.joined()
     }
 
     private static func pieces(of text: String, keeping ranges: [Range<String.Index>]) -> [(String, isKept: Bool)] {
         let ends = [text.startIndex] + ranges.map(\.upperBound)
         let between = zip(ends, ranges.map(\.lowerBound) + [text.endIndex]).map { (String(text[$0 ..< $1]), isKept: false) }
-        return zip(between, ranges).flatMap { [$0, (String(text[$1]), isKept: true)] } + between.suffix(1)
+        return (zip(between, ranges).flatMap { [$0, (String(text[$1]), isKept: true)] } + between.suffix(1)).filter { !$0.0.isEmpty }
+    }
+
+    // MARK: - What only looks like a mark
+
+    /// `$HOME/bin:$PATH` is no formula. This text gets pasted, so a lost dollar sign counts more here than on a label.
+    private static func isPath(_ formula: Range<String.Index>, in text: String) -> Bool {
+        text[formula.upperBound...].first.map { $0.isUppercase || $0 == "_" } ?? false
+    }
+
+    /// Where `**bold**` is, with its marks. They stand at the edges of words, and `2**10` is a power. Chinese has no blanks between words.
+    private static func boldParts(of text: String) -> [Range<String.Index>] {
+        func isInWord(_ letter: Character?) -> Bool { letter.map { $0.isCased || ($0.isASCII && $0.isNumber) } ?? false }
+        var (parts, start) = ([Range<String.Index>](), text.startIndex)
+        while let part = text[start...].firstMatch(of: #/\*\*\S(?:.*?\S)?\*\*/#)?.range {
+            let isBold = !isInWord(text[..<part.lowerBound].last) && !isInWord(text[part.upperBound...].first)
+            parts += isBold ? [part] : []
+            start = isBold ? part.upperBound : text.index(part.lowerBound, offsetBy: 2)
+        }
+        return parts
     }
 
     /// Broken into lines no wider than `width`. A line break in the text starts a new one.
@@ -70,17 +91,9 @@ public enum StyledText {
         return (block(whole.substring(to: count), width), block(whole.substring(from: count), width - hanging))
     }
 
-    private static func styled(_ text: String, _ style: StyledRun.Style) -> [StyledRun] { MathText.runs(in: text).map { StyledRun($0, style) } }
-
-    private static func parts(
-        of text: String, _ mark: Regex<(Substring, Substring)>, inside: (String) -> [StyledRun], between: (String) -> [StyledRun]
-    ) -> [StyledRun] {
-        var (runs, start) = ([StyledRun](), text.startIndex)
-        for match in text.matches(of: mark) {
-            runs += start < match.range.lowerBound ? between(String(text[start ..< match.range.lowerBound])) : []
-            runs += inside(String(match.output.1))
-            start = match.range.upperBound
-        }
-        return runs + (start < text.endIndex ? between(String(text[start...])) : [])
+    private static func styled(_ text: String, _ style: StyledRun.Style) -> [StyledRun] {
+        let paths = InlineMath.ranges(in: text).filter { isPath($0, in: text) }
+        let words = paths.isEmpty ? text : pieces(of: text, keeping: paths).map { $1 ? $0.replacing("$", with: "\\$") : $0 }.joined()
+        return MathText.runs(in: words).map { StyledRun($0, style) }
     }
 }
