@@ -11,11 +11,8 @@ extension View {
 
 private struct InkField: ViewModifier {
     let seed: String
-    @Environment(\.ink) private var ink
     @Environment(\.isEnabled) private var isEnabled
     @FocusState private var isFocused: Bool
-
-    private static let radius: CGFloat = 8
 
     func body(content: Content) -> some View {
         content
@@ -23,20 +20,38 @@ private struct InkField: ViewModifier {
             .focused($isFocused)
             .padding(.horizontal, 9)
             .padding(.vertical, 6)
-            .background {
-                InkPatch(radius: Self.radius).fill(ink.card.color).offset(x: 0.8, y: 1.1)
-                if isFocused { InkFrame(radius: Self.radius, pen: Pen(weight: 4.4), seed: seed).fill(ink.accent.opacity(0.45).color) }
-                InkFrame(radius: Self.radius, pen: Pen(weight: 1.3), seed: seed).fill(isFocused ? ink.coral.ink.color : ink.ink.color)
-            }
+            .background { FieldFace(isFocused: isFocused, isEnabled: isEnabled, seed: seed) }
             .contentShape(Rectangle())
             .onTapGesture { isFocused = true }
-            .opacity(isEnabled ? 1 : 0.45)
+    }
+}
+
+/// The box of a text field.
+struct FieldFace: View {
+    var isFocused = false
+    var isEnabled = true
+    let seed: String
+    @Environment(\.ink) private var ink
+
+    private static let radius: CGFloat = 8
+
+    var body: some View {
+        ZStack {
+            if isEnabled { InkPatch(radius: Self.radius).fill(ink.card.color).offset(x: 0.8, y: 1.1) }
+            if isFocused { InkFrame(radius: Self.radius, pen: Pen(weight: 4.6), seed: seed).fill(ink.accent.opacity(0.5).color) }
+            InkFrame(radius: Self.radius, pen: Pen(weight: 1.3), seed: seed).fill(line.color)
+        }
+    }
+
+    private var line: InkColor {
+        if !isEnabled { return ink.softInk.opacity(0.7) }
+        return isFocused ? ink.coral.ink : ink.ink
     }
 }
 
 extension CanvasTheme {
     /// The hint in an empty text field. The system's own is too faint on paper.
-    func hint(_ text: String) -> Text { Text(text).foregroundStyle(softInk.color) }
+    func hint(_ text: String) -> Text { Text(text).foregroundColor(softInk.color) }
 }
 
 // MARK: - Choices
@@ -78,8 +93,10 @@ struct InkSegments<Value: Hashable>: View {
             .padding(.vertical, 6)
             .background {
                 if isOn {
-                    InkPatch(radius: 7).fill(ink.apricot.tint.color).padding(3).offset(x: 0.6, y: 0.8)
-                    InkFrame(radius: 7, pen: Pen(weight: 1.2), seed: name).fill(ink.onTint.color).padding(3)
+                    InkPatch(radius: 7).fill(ink.apricot.tint.color).padding(3.5).offset(x: 0.5, y: 0.6)
+                    // Next to the line of the box, so this one keeps to itself.
+                    InkFrame(radius: 7, pen: Pen(weight: 1.1, wobble: 0.4, overshoot: 4, drift: 0.2), seed: name)
+                        .fill(ink.onTint.color).padding(3.5)
                 }
             }
             .contentShape(Rectangle())

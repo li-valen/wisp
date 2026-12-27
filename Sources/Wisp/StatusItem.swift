@@ -154,7 +154,7 @@ final class StatusItem: NSObject {
 
     /// The ember in ink with its core, as a template image so that macOS colors it for the menu bar.
     private static let icon: NSImage = {
-        let ember = EmberDrawing(size: CGSize(width: 12, height: 15.5), weight: 1.7)
+        let ember = EmberDrawing(size: CGSize(width: 12, height: 15.5), weight: 1.55)
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { bounds in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             context.translateBy(x: (bounds.width - ember.size.width) / 2, y: (bounds.height - ember.size.height) / 2)

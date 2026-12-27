@@ -74,7 +74,7 @@ private struct KindMark: View {
 
     var body: some View {
         ZStack {
-            InkPatch(radius: 5).fill(marker.tint.opacity(ink.washStrength * 2).color).frame(width: 18, height: 14).offset(x: 2, y: 3)
+            InkPatch(radius: 5).fill(marker.tint.opacity(ink.washStrength * 2).color).frame(width: 20, height: 15).offset(x: 1.6, y: 2.4)
             InkGlyphView(glyph: kind.glyph)
         }
         .frame(width: 24, height: 22)

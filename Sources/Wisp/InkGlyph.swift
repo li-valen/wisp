@@ -18,12 +18,12 @@ enum InkGlyph: CaseIterable {
             case let .line(points): PenStroke(along: points, pen: Self.pen(weight), seed: seed)
             case let .loop(outline): PenStroke(around: outline, pen: Self.pen(weight), seed: seed)
             }
-            drawing.addPath(Path(stroke.path()))
+            drawing.addPath(Path(stroke.path))
         }
     }
 
     private static func pen(_ weight: CGFloat) -> Pen {
-        Pen(weight: weight, wobble: 0.3, entry: 0.7, exit: 0.5, taper: 4, overshoot: 3, drift: 0.5, detail: 4)
+        Pen(weight: weight, wobble: 0.3, entry: 0.85, exit: 0.7, taper: 3, overshoot: 3, drift: 0.5, detail: 4)
     }
 
     private var weight: CGFloat {
@@ -55,8 +55,8 @@ enum InkGlyph: CaseIterable {
         case .microphone: return [Self.box(7.1, 1.8, 5.8, 10, radius: 2.9), Self.cradle, Self.line((10, 15.2), (10, 18.2))]
         case .voice: return Self.bars
         case .keyboard:
-            return [Self.box(1.4, 4.4, 17.2, 11.2, radius: 2.6), Self.line((6.4, 12.4), (13.6, 12.3))]
-                + [4.9, 8.3, 11.7, 15.1].map { Self.line(($0 - 0.35, 8.1), ($0 + 0.35, 8.1)) }
+            return [Self.box(1.4, 4.4, 17.2, 11.2, radius: 2.6), Self.line((7, 12.4), (13, 12.3))]
+                + [5.2, 8.4, 11.6, 14.8].map { Self.line(($0 - 0.4, 8.2), ($0 + 0.4, 8.2)) }
         case .check: return [Self.line((4.6, 10.6), (8.4, 14.4), (15.6, 5.4))]
         case .cross: return [Self.line((5.6, 5.8), (14.4, 14.4)), Self.line((14.6, 5.4), (5.4, 14.6))]
         case .updown: return [Self.line((6.6, 7.8), (10, 4.4), (13.4, 7.8)), Self.line((6.6, 12.2), (10, 15.6), (13.4, 12.2))]
@@ -73,8 +73,8 @@ enum InkGlyph: CaseIterable {
 
     /// The bars of a voice.
     private static var bars: [Stroke] {
-        [2.6, 5.6, 7.6, 4.2, 2].enumerated().map { index, half in
-            let x = 2.8 + Double(index) * 3.6
+        [2.2, 5.4, 7.4, 4, 1.8].enumerated().map { index, half in
+            let x = 2.4 + Double(index) * 3.8
             return line((x, 10 - half), (x, 10 + half))
         }
     }

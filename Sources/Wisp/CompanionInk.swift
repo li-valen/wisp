@@ -6,19 +6,26 @@ import WispCanvas
 /// Strokes with a plum edge and a cream rim, like the marks Wisp draws on the screen. One of the three stands out on any
 /// background, light, dark or busy.
 private struct CasedInk: Sendable {
-    static let weight: CGFloat = 2.3
-    private static let edge: CGFloat = 1.8
-    private static let rim: CGFloat = 4
+    /// How much wider the layers under a stroke are.
+    struct Casing: Sendable {
+        let edge: CGFloat
+        let rim: CGFloat
+
+        static let regular = Casing(edge: 1.8, rim: 4)
+        static let thin = Casing(edge: 1.4, rim: 3)
+    }
+
+    static let weight: CGFloat = 2.4
 
     let rim: Path
     let edge: Path
     let core: Path
 
-    init(_ strokes: [PenStroke], upTo part: CGFloat = 1) {
+    init(_ strokes: [PenStroke], casing: Casing = .regular) {
         func layer(_ extra: CGFloat) -> Path {
-            strokes.reduce(into: Path()) { $0.addPath(Path($1.widened(by: extra).path(upTo: part))) }
+            strokes.reduce(into: Path()) { $0.addPath(Path($1.widened(by: extra).path)) }
         }
-        (rim, edge, core) = (layer(Self.rim), layer(Self.edge), layer(0))
+        (rim, edge, core) = (layer(casing.rim), layer(casing.edge), layer(0))
     }
 }
 
@@ -105,19 +112,33 @@ struct EmberView: View {
 
 /// Three quick strokes behind a flying ember, longer the faster it goes.
 private struct FlightStrokes: View {
-    static let leastStretch = 0.02
+    static let leastStretch = 0.03
 
     let stretch: Double
 
     private static let fullStretch = 0.2
-    private static let strokes: [PenStroke] = [(-6.0, 18.0, 25.5), (0, 20, 30.5), (6, 18, 25.5)].enumerated().map { index, line in
-        let pen = Pen(weight: 1.9, wobble: 0.3, entry: 1, exit: 0.25, taper: 9, detail: 3)
-        let ends = [line.1, line.2].map { CGPoint(x: Aura.side / 2 + line.0, y: Aura.side / 2 + $0) }
+    /// Where the strokes are across the way of flight, and where they start and end behind the center.
+    private static let places: [(across: Double, start: Double, end: Double)] = [(-6, 18.5, 27), (0.3, 20.5, 31), (6.2, 18.5, 26)]
+    private static let strokes = places.enumerated().map { index, place in
+        let pen = Pen(weight: 1.7, wobble: 0.3, entry: 1, exit: 0.1, taper: 9, detail: 4)
+        let ends = [place.start, place.end].map { CGPoint(x: Aura.side / 2 + place.across, y: Aura.side / 2 + $0) }
         return PenStroke(along: ends, pen: pen, seed: "flight\(index)")
     }
 
     var body: some View {
-        CasedInkView(ink: CasedInk(Self.strokes, upTo: min(stretch / Self.fullStretch, 1))).auraFrame()
+        let speed = min((stretch - Self.leastStretch) / (Self.fullStretch - Self.leastStretch), 1)
+        CasedInkView(ink: CasedInk(Self.drawn(to: 0.45 + 0.55 * speed), casing: .thin))
+            .auraFrame()
+            .compositingGroup()
+            .opacity(min(speed * 3, 1))
+    }
+
+    /// Shorter strokes keep their thin ends, because the line is pushed together and not cut.
+    private static func drawn(to reach: Double) -> [PenStroke] {
+        zip(strokes, places).map { stroke, place in
+            let start = Aura.side / 2 + place.start
+            return stroke.moved { CGPoint(x: $0.x, y: start + ($0.y - start) * reach) }
+        }
     }
 }
 
@@ -138,7 +159,7 @@ struct ListeningRing: View {
         let loudness = level.isFinite ? min(max(level, 0), 1) : 0
         let reach = isMotionReduced ? 0 : loudness
         return ZStack {
-            VoiceRing.wash(loudness: reach).fill(Theme.coral.opacity(0.12 + loudness * 0.22))
+            VoiceWash(loudness: reach).fill(Theme.coral.opacity(0.12 + loudness * 0.22))
             VoiceRing(loudness: reach, layer: .rim).fill(Theme.cream)
             VoiceRing(loudness: reach, layer: .edge).fill(Theme.plum)
             VoiceRing(loudness: reach, layer: .core).fill(Theme.coral)
@@ -148,13 +169,22 @@ struct ListeningRing: View {
     }
 }
 
+/// How far the voice pushes the ring outward.
+private enum VoiceReach {
+    static let restingRadius = 19.0
+    private static let growth = 7.0
+    private static let ripple = 1.3
+
+    static func reach(at angle: Double, loudness: Double) -> Double {
+        // The waves turn as they grow, so a voice that rises and falls keeps the ring alive.
+        let turn = loudness * 2.6
+        return loudness * (growth + ripple * (0.6 * sin(4 * angle + turn) + 0.4 * sin(7 * angle - turn * 1.7)))
+    }
+}
+
 /// One layer of the ring. The pen went around once; the voice only pushes that line outward.
 private struct VoiceRing: Shape {
     enum Layer: CaseIterable { case rim, edge, core }
-
-    static let restingRadius = 19.0
-    static let growth = 7.5
-    private static let ripple = 1.7
 
     var loudness: Double
     let layer: Layer
@@ -164,30 +194,40 @@ private struct VoiceRing: Shape {
         set { loudness = newValue }
     }
 
-    private static let line: PenStroke = {
-        let circle = CGPath(
-            ellipseIn: CGRect(x: 0, y: 0, width: Aura.side, height: Aura.side)
-                .insetBy(dx: Aura.side / 2 - restingRadius, dy: Aura.side / 2 - restingRadius), transform: nil
-        )
-        let pen = Pen(weight: CasedInk.weight, wobble: 0.7, entry: 0.4, exit: 0.3, taper: 12, overshoot: 15, drift: 2.4, detail: 2)
-        return PenStroke(around: circle, pen: pen, seed: "listening")
+    private static let layers: [Layer: PenStroke] = {
+        let inset = Aura.side / 2 - VoiceReach.restingRadius
+        let circle = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: Aura.side, height: Aura.side).insetBy(dx: inset, dy: inset), transform: nil)
+        let pen = Pen(weight: CasedInk.weight, wobble: 0.6, entry: 0.2, exit: 0.2, taper: 14, overshoot: 14, drift: 2.2, detail: 3)
+        let line = PenStroke(around: circle, pen: pen, seed: "listening")
+        let casing = CasedInk.Casing.regular
+        return [.rim: line.widened(by: casing.rim), .edge: line.widened(by: casing.edge), .core: line]
     }()
-    private static let layers: [Layer: PenStroke] = [.rim: line.widened(by: 4), .edge: line.widened(by: 1.8), .core: line]
 
-    static func wash(loudness: Double) -> some Shape {
-        Circle().inset(by: Aura.side / 2 - restingRadius - loudness * growth).offset(x: 0.8, y: 1)
+    func path(in rect: CGRect) -> Path {
+        guard let line = Self.layers[layer] else { return Path() }
+        return Path(line.moved { point in Aura.spread(point) { VoiceReach.reach(at: $0, loudness: loudness) } }.path)
+    }
+}
+
+/// The marker inside the ring, up to the middle of its line.
+private struct VoiceWash: Shape {
+    var loudness: Double
+
+    private static let corners = 90
+
+    var animatableData: Double {
+        get { loudness }
+        set { loudness = newValue }
     }
 
     func path(in rect: CGRect) -> Path {
-        let loudness = loudness
-        // The waves turn as they grow, so a voice that rises and falls keeps the ring alive.
-        let turn = loudness * 2.6
-        let line = (Self.layers[layer] ?? Self.line).moved { point in
-            Aura.spread(point) { angle in
-                loudness * (Self.growth + Self.ripple * (0.65 * sin(5 * angle + turn) + 0.35 * sin(8 * angle - turn * 1.7)))
-            }
+        Path { path in
+            path.addLines((0..<Self.corners).map { index in
+                let angle = Double(index) / Double(Self.corners) * 2 * .pi
+                return Aura.point(angle: angle, radius: VoiceReach.restingRadius + VoiceReach.reach(at: angle, loudness: loudness))
+            })
+            path.closeSubpath()
         }
-        return Path(line.path())
     }
 }
 
@@ -196,7 +236,7 @@ private struct WaitingRing: View {
     private static let ink = CasedInk((0..<dabs).map { index in
         let angle = Double(index) / Double(dabs) * 2 * .pi
         let pen = Pen(weight: 0.9, wobble: 0.2, entry: 0.8, exit: 0.6, taper: 2, detail: 4)
-        return PenStroke(along: Aura.arc(from: angle, to: angle + 0.16, radius: VoiceRing.restingRadius), pen: pen, seed: "wait\(index)")
+        return PenStroke(along: Aura.arc(from: angle, to: angle + 0.16, radius: VoiceReach.restingRadius), pen: pen, seed: "wait\(index)")
     })
 
     var body: some View {
@@ -240,7 +280,7 @@ struct ThinkingDabs: View {
     private static let colors = [Theme.coral, CanvasTheme.light.apricot.tint.color, CanvasTheme.light.lilac.tint.color]
     private static let dabs: [CasedInk] = (0..<count).map { index in
         let head = Double(index) / Double(count) * 2 * .pi - .pi / 2
-        let pen = Pen(weight: 3.6, wobble: 0.3, entry: 1, exit: 0.12, taper: 24, detail: 3)
+        let pen = Pen(weight: 3.8, wobble: 0.3, entry: 1, exit: 0.1, taper: 24, detail: 3)
         return CasedInk([PenStroke(along: Aura.arc(from: head, to: head - sweep, radius: radius), pen: pen, seed: "think\(index)")])
     }
 
@@ -287,7 +327,7 @@ struct SpeakingWaves: View {
     private static let radii = 16.5...28.5
     private static let halfSweep = 0.62
     private static let arcs: [PenStroke] = [0.0, .pi].enumerated().map { index, middle in
-        let pen = Pen(weight: CasedInk.weight, wobble: 0.4, entry: 0.3, exit: 0.3, taper: 9, detail: 3)
+        let pen = Pen(weight: 2.8, wobble: 0.4, entry: 0.25, exit: 0.25, taper: 10, detail: 3)
         let line = Aura.arc(from: middle - halfSweep, to: middle + halfSweep, radius: radii.lowerBound)
         return PenStroke(along: line, pen: pen, seed: "speak\(index)")
     }

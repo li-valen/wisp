@@ -38,42 +38,48 @@ public struct Pen: Hashable, Sendable {
 ///
 /// The same seed always gives the same stroke. Making one costs a little, so keep strokes that do not change.
 public struct PenStroke: Sendable {
+    /// Still as large as it was drawn. Only the finished path is reduced, so its round ends stay round.
     private let stroke: InkStroke
+    private let detail: CGFloat
 
     /// An open stroke along a line.
     public init(along line: [CGPoint], pen: Pen, seed: String) {
         let route = line.map { CGPoint(x: $0.x * pen.detail, y: $0.y * pen.detail) }
-        stroke = InkStroke.line(route, pen: pen.enlarged, seed: inkSeed(seed)).reduced(by: pen.detail)
+        self.init(InkStroke.line(route, pen: pen.enlarged, seed: inkSeed(seed)), detail: pen.detail)
     }
 
     /// A closed shape. The end runs a little past the start, as a hand does.
     public init(around outline: CGPath, pen: Pen, seed: String) {
         var scale = CGAffineTransform(scaleX: pen.detail, y: pen.detail)
         let corners = (outline.copy(using: &scale) ?? outline).corners
-        stroke = InkStroke.loop(
+        let stroke = InkStroke.loop(
             corners, pen: pen.enlarged, overshoot: pen.overshoot * pen.detail, drift: pen.drift * pen.detail, seed: inkSeed(seed)
-        ).reduced(by: pen.detail)
+        )
+        self.init(stroke, detail: pen.detail)
     }
 
-    private init(_ stroke: InkStroke) { self.stroke = stroke }
+    private init(_ stroke: InkStroke, detail: CGFloat) {
+        self.stroke = stroke
+        self.detail = detail
+    }
 
     /// The same line drawn thicker, for the casing under it.
-    public func widened(by extra: CGFloat) -> PenStroke { PenStroke(stroke.widened(by: extra)) }
+    public func widened(by extra: CGFloat) -> PenStroke { PenStroke(stroke.widened(by: extra * detail), detail: detail) }
 
     /// The same stroke with its line moved, for a shape that changes without being drawn anew.
     public func moved(_ move: (CGPoint) -> CGPoint) -> PenStroke {
-        PenStroke(InkStroke(points: stroke.points.map(move), halfWidths: stroke.halfWidths, isFlat: stroke.isFlat))
+        let points = stroke.points.map { point -> CGPoint in
+            let place = move(CGPoint(x: point.x / detail, y: point.y / detail))
+            return CGPoint(x: place.x * detail, y: place.y * detail)
+        }
+        return PenStroke(InkStroke(points: points, halfWidths: stroke.halfWidths, isFlat: stroke.isFlat), detail: detail)
     }
 
-    /// The filled shape of the stroke, up to a part of its length.
-    public func path(upTo part: CGFloat = 1) -> CGPath { stroke.path(upTo: part) }
-}
-
-private extension InkStroke {
-    func reduced(by detail: CGFloat) -> InkStroke {
-        guard detail != 1 else { return self }
-        return InkStroke(
-            points: points.map { CGPoint(x: $0.x / detail, y: $0.y / detail) }, halfWidths: halfWidths.map { $0 / detail }, isFlat: isFlat
-        )
+    /// The filled shape of the whole stroke.
+    public var path: CGPath {
+        guard detail != 1 else { return stroke.path() }
+        var scale = CGAffineTransform(scaleX: 1 / detail, y: 1 / detail)
+        let whole = stroke.path()
+        return whole.copy(using: &scale) ?? whole
     }
 }

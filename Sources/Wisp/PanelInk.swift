@@ -52,7 +52,7 @@ struct InkFrame: Shape {
 
     func path(in rect: CGRect) -> Path {
         guard rect.width > 1, rect.height > 1 else { return Path() }
-        return Path(PenStroke(around: NodeShape.rounded(radius: radius).path(in: rect), pen: pen, seed: seed).path())
+        return Path(PenStroke(around: NodeShape.rounded(radius: radius).path(in: rect), pen: pen, seed: seed).path)
     }
 }
 
@@ -63,7 +63,7 @@ struct InkRule: Shape {
 
     func path(in rect: CGRect) -> Path {
         let ends = [CGPoint(x: rect.minX, y: rect.midY), CGPoint(x: rect.maxX, y: rect.midY)]
-        return Path(PenStroke(along: ends, pen: pen, seed: seed).path())
+        return Path(PenStroke(along: ends, pen: pen, seed: seed).path)
     }
 }
 
@@ -72,7 +72,7 @@ struct InkSwash: Shape {
     func path(in rect: CGRect) -> Path {
         let ends = [CGPoint(x: rect.minX, y: rect.midY + 1.2), CGPoint(x: rect.maxX, y: rect.midY - 1.2)]
         let pen = Pen(weight: 3.8, wobble: 0.8, entry: 0.75, exit: 0.3, taper: 20)
-        return Path(PenStroke(along: ends, pen: pen, seed: "swash").path())
+        return Path(PenStroke(along: ends, pen: pen, seed: "swash").path)
     }
 }
 
@@ -85,7 +85,7 @@ struct InkDot: View {
     private static let line = Path(PenStroke(
         around: CGPath(ellipseIn: CGRect(x: 0, y: 0, width: size, height: size), transform: nil),
         pen: Pen(weight: 1.3, wobble: 0.3, taper: 4, overshoot: 4, drift: 0.7, detail: 4), seed: "dot"
-    ).path())
+    ).path)
 
     var body: some View {
         ZStack(alignment: .topLeading) {

@@ -69,8 +69,8 @@ struct EmberDrawing: Sendable {
         self.size = size
         body = EmberShape().path(in: frame)
         core = EmberShape().path(in: frame.insetBy(dx: size.width * 0.29, dy: size.height * 0.29).offsetBy(dx: 0, dy: size.height * 0.15))
-        outline = Path(line.path())
-        rim = Path(line.widened(by: rimWidth * 2).path())
+        outline = Path(line.path)
+        rim = Path(line.widened(by: rimWidth * 2).path)
         slip = CGSize(width: size.width * 0.045, height: size.height * 0.05)
     }
 }

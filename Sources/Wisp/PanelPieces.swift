@@ -59,30 +59,50 @@ struct PillStyle: ButtonStyle {
     /// Gives buttons of the same size a line of their own.
     var seed = "pill"
     @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let look: PillFace.Look = !isEnabled ? .off : configuration.isPressed ? .pressed : .ready
+        configuration.label
+            .font(.system(size: 12, weight: .semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .modifier(PillFace(look: look, isProminent: isProminent, seed: seed))
+            .contentShape([.interaction, .focusEffect], Capsule())
+    }
+}
+
+/// How a button is drawn. One that cannot be pressed yet has a line and no marker, and a press puts the marker right under
+/// the line.
+struct PillFace: ViewModifier {
+    enum Look: CaseIterable { case ready, pressed, off }
+
+    let look: Look
+    let isProminent: Bool
+    let seed: String
     @Environment(\.ink) private var ink
 
     private static let radius: CGFloat = 13
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(isProminent ? ink.onTint.color : ink.ink.color)
-            .lineLimit(1)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
-            .background { background(isPressed: configuration.isPressed) }
-            .opacity(isEnabled ? 1 : 0.45)
-            .contentShape([.interaction, .focusEffect], Capsule())
+    func body(content: Content) -> some View {
+        content.foregroundStyle(textColor.color).background { face }
     }
 
-    /// A press puts the marker right under the line.
-    private func background(isPressed: Bool) -> some View {
+    private var textColor: InkColor {
+        if look == .off { return ink.softInk }
+        return isProminent ? ink.onTint : ink.ink
+    }
+
+    private var face: some View {
         ZStack {
-            InkPatch(radius: Self.radius)
-                .fill(isProminent ? ink.accent.color : ink.card.color)
-                .offset(x: isPressed ? 0 : 1, y: isPressed ? 0 : 1.4)
-            if isPressed { InkPatch(radius: Self.radius).fill(ink.ink.opacity(0.14).color) }
-            InkFrame(radius: Self.radius, pen: Pen(weight: isProminent ? 1.6 : 1.3), seed: seed).fill(ink.ink.color)
+            if look != .off {
+                InkPatch(radius: Self.radius)
+                    .fill(isProminent ? ink.accent.color : ink.card.color)
+                    .offset(x: look == .pressed ? 0 : 1, y: look == .pressed ? 0 : 1.4)
+            }
+            if look == .pressed { InkPatch(radius: Self.radius).fill(ink.ink.opacity(0.14).color) }
+            InkFrame(radius: Self.radius, pen: Pen(weight: isProminent && look != .off ? 1.6 : 1.3), seed: seed)
+                .fill(look == .off ? ink.softInk.opacity(0.7).color : ink.ink.color)
         }
     }
 }
