@@ -51,3 +51,10 @@ public enum HandoverWords {
 
     private static func sentences(_ texts: String...) -> [[String]] { texts.map(\.spokenWords) }
 }
+
+extension String {
+    /// In small letters, without punctuation. "Where's" is one word.
+    var spokenWords: [String] {
+        lowercased().filter { $0 != "'" && $0 != "’" }.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+}
