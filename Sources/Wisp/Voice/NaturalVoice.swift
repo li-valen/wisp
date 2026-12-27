@@ -24,6 +24,8 @@ final class NaturalVoice: ObservableObject {
     var onHandedBack: (([String]) -> Void)?
     /// Called when everything was heard.
     var onQuiet: (() -> Void)?
+    /// Called with every piece that starts to be played, or waits behind one that is.
+    var onPlay: (() -> Void)?
 
     private enum Limit {
         /// Speech is made many times faster than it is spoken. The slowest seen took 2.8 seconds, when Core ML had to load a
@@ -32,6 +34,10 @@ final class NaturalVoice: ObservableObject {
         /// The same while nothing is heard. After that the macOS voice is the better choice.
         static let makingInSilence: Duration = .milliseconds(1500)
         static let failuresInARow = 3
+        /// A Mac that is hot or busy is too slow for a while, and the voice is not broken. After so many slow answers in a row the
+        /// macOS voice has the next ones, without a wait, until this time is over.
+        static let slowInARow = 3
+        static let rest: Duration = .seconds(10 * 60)
         static let progressStep = 0.01
     }
 
@@ -54,13 +60,19 @@ final class NaturalVoice: ObservableObject {
     private var waiting: [Piece] = []
     private var playing: [Piece] = []
     private var lastNumber = 0
-    private var failures = 0
+    private var failures = 0, slowAnswers = 0
+    private var restsUntil: ContinuousClock.Instant?
+    private let now: () -> ContinuousClock.Instant
 
-    init(parts: VoiceParts? = nil, defaults: UserDefaults = .standard, makingLimit: Duration? = nil) {
+    init(
+        parts: VoiceParts? = nil, defaults: UserDefaults = .standard, makingLimit: Duration? = nil,
+        now: @escaping () -> ContinuousClock.Instant = { .now }
+    ) {
         let parts = parts ?? .standard()
         self.parts = parts
         self.defaults = defaults
         self.makingLimit = makingLimit
+        self.now = now
         style = VoiceStyle(from: defaults)
         output = parts.makeOutput()
         output.onPlayed = { [weak self] in self?.played($0) }
@@ -113,7 +125,7 @@ final class NaturalVoice: ObservableObject {
                 try await install(isUserWaiting: isUserWaiting)
                 let voice = try await load()
                 try Task.checkCancellation()
-                (self.voice, failures, status) = (voice, 0, .ready)
+                (self.voice, failures, slowAnswers, restsUntil, status) = (voice, 0, 0, nil, .ready)
             } catch {
                 // Whoever cancelled this has set the status already.
                 guard !Task.isCancelled else { return }
@@ -159,9 +171,11 @@ final class NaturalVoice: ObservableObject {
     /// Whether there is anything left to be heard.
     var isSpeaking: Bool { !waiting.isEmpty || !playing.isEmpty }
 
+    private var isResting: Bool { restsUntil.map { now() < $0 } ?? false }
+
     /// English only, and no words in letters that it would leave out without a word.
     func canSpeak(_ text: String, in language: Locale) -> Bool {
-        status == .ready && language.language.languageCode == .english && !text.unicodeScalars.contains { scalar in
+        status == .ready && !isResting && language.language.languageCode == .english && !text.unicodeScalars.contains { scalar in
             scalar.properties.isAlphabetic && Self.unknownLetters.contains { $0.contains(scalar.value) }
         }
     }
@@ -171,7 +185,7 @@ final class NaturalVoice: ObservableObject {
 
     /// Turns the sound on, because an answer is on its way.
     func expectSpeech() {
-        if status == .ready { output.wake() }
+        if status == .ready, !isResting { output.wake() }
     }
 
     func speak(_ sentence: String) {
@@ -214,7 +228,7 @@ final class NaturalVoice: ObservableObject {
         watchdog = Task {
             try await Task.sleep(for: limit)
             try Task.checkCancellation()
-            makingFailed()
+            wasTooSlow()
         }
     }
 
@@ -233,10 +247,11 @@ final class NaturalVoice: ObservableObject {
 
     private func finish(_ piece: Piece, with made: Result<[Float], Error>) {
         guard case .success(let samples) = made, !samples.isEmpty else { return makingFailed() }
-        failures = 0
+        (failures, slowAnswers, restsUntil) = (0, 0, nil)
         waiting.removeFirst()
         playing += [piece]
         output.play(samples, id: piece.number)
+        onPlay?()
         makeNext()
     }
 
@@ -262,6 +277,14 @@ final class NaturalVoice: ObservableObject {
             voice = nil
             status = .failed("The natural voice kept failing.")
         }
+        handBack(waiting)
+    }
+
+    /// The macOS voice finishes this answer, too. After a rest one more slow answer is enough for the next rest, so that the wait for this
+    /// voice comes once in a long while and not with every answer.
+    private func wasTooSlow() {
+        slowAnswers += 1
+        if slowAnswers >= Limit.slowInARow { restsUntil = now() + Limit.rest }
         handBack(waiting)
     }
 

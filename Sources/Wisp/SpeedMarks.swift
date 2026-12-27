@@ -5,7 +5,7 @@ import os
 /// Each one is also a signpost, so Instruments or `log stream --signpost` can time a real question. A signpost says only
 /// that the moment came, never what was asked or answered.
 enum Milestone: Hashable {
-    case released, transcript, pictures, asked, firstText, firstSpeech
+    case released, transcript, pictures, asked, firstText, firstSpeech, firstSound
 
     private static let signposter = OSSignposter(subsystem: "com.valen.wisp", category: "speed")
 
@@ -21,6 +21,7 @@ enum Milestone: Hashable {
         case .asked: "question handed over"
         case .firstText: "first text"
         case .firstSpeech: "first words handed to the voice"
+        case .firstSound: "first sound"
         }
     }
 }

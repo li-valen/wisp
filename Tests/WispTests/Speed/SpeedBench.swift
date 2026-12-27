@@ -166,6 +166,7 @@ private extension Milestone {
         case .asked: "handed over"
         case .firstText: "first text"
         case .firstSpeech: "first words to voice"
+        case .firstSound: "first sound"
         }
     }
 }

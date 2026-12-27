@@ -11,6 +11,8 @@ import WispCore
 @MainActor
 final class Speaker: NSObject, ObservableObject {
     @Published private(set) var isSpeaking = false
+    /// Called when the first sound of an answer is about to be heard, which can be long after its sentence was handed over.
+    var onFirstSound: (() -> Void)?
 
     /// Any voice can say it, whatever its language.
     private static let rehearsal = "1"
@@ -29,6 +31,8 @@ final class Speaker: NSObject, ObservableObject {
     /// Everything since the last `stop()`. A whole answer tells its language better than one short sentence.
     private var answer = ""
     private var question = ""
+    /// Whether there was any sound since the last `stop()`.
+    private var isHeard = false
     /// One voice per locale. An entry without a voice means that none is installed.
     private var voices: [String: AVSpeechSynthesisVoice?] = [:]
     private var voiceChanges: AnyCancellable?
@@ -39,6 +43,7 @@ final class Speaker: NSObject, ObservableObject {
         super.init()
         natural?.onHandedBack = { [weak self] in self?.takeOver($0) }
         natural?.onQuiet = { [weak self] in self?.naturalVoiceEnded() }
+        natural?.onPlay = { [weak self] in self?.soundStarted() }
         voiceChanges = NotificationCenter.default
             .publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
             .receive(on: DispatchQueue.main)
@@ -103,7 +108,7 @@ final class Speaker: NSObject, ObservableObject {
     func stop() {
         isPaused = false
         staysWithMac = false
-        (question, answer) = ("", "")
+        (question, answer, isHeard) = ("", "", false)
         natural?.stop()
         held = []
         if isSpeaking { isSpeaking = false }
@@ -168,6 +173,12 @@ final class Speaker: NSObject, ObservableObject {
         return created
     }
 
+    private func soundStarted() {
+        guard !isHeard else { return }
+        isHeard = true
+        onFirstSound?()
+    }
+
     private func ended(_ utterance: AVSpeechUtterance) {
         guard queue.contains(where: { $0 === utterance }) else { return }
         queue = queue.filter { $0 !== utterance }
@@ -176,6 +187,11 @@ final class Speaker: NSObject, ObservableObject {
 }
 
 extension Speaker: AVSpeechSynthesizerDelegate {
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        nonisolated(unsafe) let utterance = utterance  // only its identity is used
+        DispatchQueue.main.async { if self.queue.contains(where: { $0 === utterance }) { self.soundStarted() } }
+    }
+
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         endLater(utterance)
     }
