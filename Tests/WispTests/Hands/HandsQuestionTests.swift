@@ -59,12 +59,12 @@ final class HandsQuestionTests: HandsTestCase {
     }
 
     func testAnswersThatOnlyTalkTouchNothing() async throws {
-        StubAPI.answer = ["Write to me ", "@home, or use ", "@do in Ruby. ", "@dot is one, too."]
+        StubAPI.answer = ["Write to me ", "@home, or use ", "@do in Ruby. ", "@domain is one, too."]
         let hands = NotedHands()
         let app = try app(hands)
         app.onAct = { XCTFail("The panel stays open") }
         try await ask(app, "How do I do that?")
-        XCTAssertEqual(app.lastReply, "Write to me @home, or use @do in Ruby. @dot is one, too.")
+        XCTAssertEqual(app.lastReply, "Write to me @home, or use @do in Ruby. @domain is one, too.")
         XCTAssertEqual(hands.performed, [])
         XCTAssertNil(hands.watcher.onStop)
         XCTAssertEqual(StubAPI.questions.count, 1)
