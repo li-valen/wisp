@@ -79,16 +79,19 @@ the panel:
   key joins in, and asks nothing. A quick tap asks nothing either.
 - **Interrupt:** hold Control+Option again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
-- **Boards:** a board opens beside what you asked about. Drag it by its paper. It stays until you ask about something else, close
-  it with its button, or press Esc. Pin it to keep it through other questions; then Esc closes it only while the pointer is on
-  it. To change a board, just ask, for example "add a step after this". While a board is open, Esc goes to Wisp and not to the
-  app in front.
-- **LaTeX:** say "copy that as LaTeX", or click the button in the panel, to get the newest board of math on your clipboard. For a
-  formula on the screen, put the pointer on it and ask "give me the LaTeX for this". Wisp shows what it read on a board, so you can
-  spot a wrong sign, and copies it. Lines need `amsmath` and `amssymb`, a diagram also needs `tikz-cd`. If a line cannot be read, Wisp
-  says which one.
+- **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
+  and Claude clears them when the subject changes. When there are three or more and no screen has a free place for another, the
+  oldest one goes. Close a board yourself with its button or Esc. Pin it to keep it whatever you ask; then Esc closes it only
+  while the pointer is on it. To change a board, just ask, for example "add a step after this". With several open, name the one you
+  mean or put the pointer on it, or else it is the newest. While a board is open, Esc goes to Wisp and not to the app in front;
+  if Wisp's panel is open and has your typing, Esc closes the panel first.
+- **LaTeX:** say "copy that as LaTeX", or click the button in the panel, to get a board of math on your clipboard, with or "without
+  the reasons". With several boards open, name one ("copy the diagram as LaTeX") or put the pointer on it. For a formula on the
+  screen, put the pointer on it and ask "give me the LaTeX for this". Wisp shows what it read on a board, so you can spot a wrong
+  sign, and copies it. Lines need `amsmath` and `amssymb`, a diagram also needs `tikz-cd`. Wisp says so when a line cannot be read,
+  got lost, or needs another package. For a solution in LaTeX, ask for the solution first, then copy it.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
-  flies to what the answer is about.
+  flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap Control+Option twice, quickly, to open the panel.
 - **Type instead:** use the question field in the panel. This needs only Screen Recording and
   a connection.
@@ -112,7 +115,7 @@ hears no question, it drops them and sends nothing.
 | What | Where it goes |
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
-| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. If you ask about a board that is open, its text goes along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
+| Your question, and up to 10 earlier questions and answers | To Anthropic, as text. While boards are open, the text of one of them and the titles of the others go along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
