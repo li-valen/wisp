@@ -21,6 +21,8 @@ let package = Package(
         .testTarget(
             name: "HeadStartCoreTests", dependencies: ["HeadStartCore", "HeadStartFakes"], swiftSettings: strict
         ),
-        .testTarget(name: "HeadStartMacTests", dependencies: ["HeadStartMac", "HeadStartCore"], swiftSettings: strict),
+        .testTarget(
+            name: "HeadStartMacTests", dependencies: ["HeadStartMac", "HeadStartCore", "HeadStartFakes"], swiftSettings: strict
+        ),
     ]
 )
