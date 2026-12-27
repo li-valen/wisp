@@ -59,6 +59,10 @@ public enum HandsFailure: Error, Equatable, Sendable {
     /// The pixel is on a screen of which this turn brought no picture.
     case noPicture
     case dimmed
+    /// The thing to press says nothing about itself, and Claude did not say what it does either.
+    case noName
+    /// A terminal's line may hold more than Wisp typed there, and it cannot be read.
+    case unknownLine
     case passwordField
     /// The field did not take the focus, so nothing was typed.
     case noFocus
@@ -79,6 +83,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .offScreen: return "outside the picture"
         case .noPicture: return "no picture of that screen now, its number is in the note under the picture"
         case .dimmed: return "dimmed"
+        case .noName: return "it has no name: send it again, ending with sends, deletes, pays, submits or safe"
+        case .unknownLine: return "can't read what is on that line: type the command yourself, or end the step with deletes or safe"
         case .passwordField: return "password field, only the user types there"
         case .noFocus: return "no text field had the focus, nothing typed"
         case .focusLeft: return "the focus went elsewhere, typed only in part"

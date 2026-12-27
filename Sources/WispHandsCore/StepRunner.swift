@@ -94,6 +94,7 @@ final class StepRunner {
         while let all = left {
             let first = try await aim(all.command)
             let (part, rest) = isAllowed ? (all, nil) : cutter.next(of: all, in: first.context)
+            if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
             let risk = isAllowed ? nil : risk(of: part, in: first.context)
             // One yes is for the whole step.
             isAllowed = isAllowed || risk != nil
@@ -261,6 +262,13 @@ final class StepRunner {
         RiskJudge.risk(of: step, in: context, typed: memory.typed)
     }
 
+    /// Wisp cannot tell what it would do, so Claude has to say it, who sees the thing. That costs a look, and asks the person nothing.
+    private func checkIsKnown(_ part: HandStep, of step: HandStep, in context: ActionContext) throws {
+        guard step.risk == nil, !step.isSafe else { return }
+        if RiskJudge.isUnknown(part.command, in: context) { throw HandsFailure.noName }
+        if part.command.pressesReturn, context.line == nil, RiskJudge.isTerminal(context) { throw HandsFailure.unknownLine }
+    }
+
     /// Returns after a yes. Meanwhile nothing acts, so the mouse may move to the answer without stopping the task, and the
     /// task's time stands still.
     private func ask(_ question: RiskQuestion) async throws {
@@ -285,8 +293,8 @@ private extension HandsFailure {
         switch self {
         case .gone, .dimmed: return true
         // Listing asks a busy app again by itself, and the others stay as they are.
-        case .unreadable, .covered, .offScreen, .noPicture, .passwordField, .noFocus, .focusLeft, .noSuchApp, .noSuchMenu,
-             .refusedAddress, .notAnswering, .system: return false
+        case .unreadable, .covered, .offScreen, .noPicture, .noName, .unknownLine, .passwordField, .noFocus, .focusLeft, .noSuchApp,
+             .noSuchMenu, .refusedAddress, .notAnswering, .system: return false
         }
     }
 }
