@@ -19,7 +19,7 @@ final class ShownHowTests: XCTestCase {
             "How do I export this?", "how can i make this bold", "Okay, so how do I turn that off?", "Where do I change the font?",
             "Where is the Share button?", "Where's Save?", "where can I see my drafts", "Show me how to add a column",
             "Help me export this page", "Can you help me to rename these files?", "I want this as a PDF, how do I do that?",
-            "How do I show hidden files?", "How would I print two pages on one sheet?", "How do you crop here?", "How’d I get here, and where’s Undo?",
+            "How do I show hidden files?", "How would I print two pages on one sheet?", "How do you crop here?", "How’d I end up here, and where’s Undo?",
         ] { XCTAssertTrue(HowTo.isAsked(in: question), question) }
     }
 
@@ -30,7 +30,7 @@ final class ShownHowTests: XCTestCase {
             // The words of a how-to, but nothing that a click could do.
             "How do I prove that T is injective?", "How do I know this is a basis?", "How do I show that the sum is direct?",
             "Help me understand this line", "Where is the mistake in this proof?", "Where do I use the hypothesis?",
-            "How do I solve this?", "How can I tell which one is larger?", "Show me how the proof goes",
+            "How do I get from this line to the next one?", "How do I solve this?", "How can I tell which one is larger?", "Show me how the proof goes",
         ] { XCTAssertFalse(HowTo.isAsked(in: question), question) }
     }
 }

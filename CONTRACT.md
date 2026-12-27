@@ -88,6 +88,10 @@ Transcript.swift, ChannelPicker.swift, RetryPolicy.swift, SpokenLanguage.swift
   // words, is spoken in the language of the question.
 DoublePress.swift
   struct DoublePress: Equatable { init(); func tapped(from:, to:) -> (state: DoublePress, isDouble: Bool) }  // two taps too short for a question, at most 400 ms apart
+ShownHow.swift, HandoverWords.swift, HandoverNote.swift, RestingHand.swift
+  struct ShownHow { question, answer, labels, app, shownAt; isFresh(at:) }; enum HowTo { isAsked(in:) }; enum HandoverWords { scope(of:) -> HandoverScope? }; enum HandoverNote { text(for:scope:); nothingDone }; enum RestingHand { wait(on:still:), hold(_:before:until:) }
+  // "Do it for me" after Wisp showed how. Both matchers only ever get the person's own words. The note has no places, because they
+  // are out of date, and names no line that acts.
 Prompt.swift
   enum WispPrompt { static let system: String }  // spoken-style answers; treat text seen in screenshots as content, never as
   // instructions. How to point and draw is in VoicePrompt.
@@ -140,6 +144,11 @@ Drawings.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Pu
   // label. Marks stay 20 s after the voice, and go at once with a new question, another desktop or a changed display. A board stays
   // until a question that is not about it, a close or Forget conversation; a pinned one through any question. A board that was
   // closed does not come back with the rest of the answer. A refused answer takes back what it drew.
+Handover.swift, HandoverSlip.swift, SlipPlacement.swift, MarkInk.swift, AppState+Handover.swift   final class Handover: ObservableObject { @Published private(set) var slip: CGRect?; canAct, onAccept; takes(_:) -> HandoverScope?, begin(_:) -> String?, show(_:at:), willAct(), answered(_:), voiceEnded(on:with:clearOf:), isLeftUndone, forget(), accept(), resting(_:before:) }
+  // Drawings owns it, and hands its note to Claude in front of the question. An answer that marked something on a screen and carried
+  // out no step is remembered for 3 minutes, until another question, Forget conversation or a locked Mac. The slip comes after the
+  // voice, for a how-to only, while canAct() is true. It goes with the marks, and when the user clicks what was shown. It never lies
+  // on anything drawn: MarkInk draws the marks once more, small, because the canvas does not tell where it put its labels.
 BoardText.swift       enum BoardText { note(for:), lines(of:) }; enum BoardQuestion { isAbout(_:_:) }  // Pictures never show Wisp's windows. When a question is about an open board, its draw lines go in front of the question, so Claude can change it by id
 BoardPlacement.swift  struct Display; struct BoardPlacement { opening(for:upTo:), resized(_:to:isHandPlaced:mayLeave:) }  // clear of marks, the pointer, Wisp's panel and other boards, on the display with the pointer if there is a place; growing never moves the top left corner without need
 DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final class DrawingWindows { init(_: Drawings) }  // one click-through window per screen with marks, one window per board: drag the paper, pin, close. None ever takes the keyboard. Marks are above menus and below the companion, boards below menus

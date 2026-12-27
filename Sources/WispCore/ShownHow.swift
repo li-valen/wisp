@@ -45,6 +45,8 @@ public enum HowTo {
     private static let thinking: Set<String> = [
         "prove", "know", "tell", "understand", "solve", "derive", "compute", "think", "explain", "interpret", "pronounce", "spell",
     ]
+    /// "How do I show hidden files" is about the Mac, "how do I show that the sum is direct" is not.
+    private static let thoughts = [["show", "that"], ["see", "that"], ["get", "from"]]
     /// Whoever talks about these wants to follow an argument.
     private static let argument: Set<String> = [
         "proof", "proofs", "theorem", "lemma", "corollary", "hypothesis", "assumption", "definition", "mistake",
@@ -61,9 +63,7 @@ public enum HowTo {
     private static func isAction(_ rest: ArraySlice<String>, after start: [String]) -> Bool {
         guard let first = rest.first else { return start != ["help", "me"] }
         if start.first == "help", afterHelp.contains(first) { return false }
-        // "How do I show hidden files" is about the Mac, "how do I show that the sum is direct" is not.
-        let isClaim = ["show", "see"].contains(first) && rest.dropFirst().first == "that"
-        return !thinking.contains(first) && !isClaim
+        return !thinking.contains(first) && !thoughts.contains(where: rest.starts(with:))
     }
 
     private static func phrases(_ first: [String], _ second: [String], _ third: [String]) -> [[String]] {

@@ -56,7 +56,7 @@ final class HandoverTests: XCTestCase {
     }
 
     func testMarksThatOnlyExplainGetNone() {
-        answer("How do I get from here to the next line?", "@underline 640 312 200 \"This one\"\nBy linearity.\n")
+        answer("How do I use this line?", "@underline 640 312 200 \"This one\"\nBy linearity.\n")
         XCTAssertNil(handover.slip)
         answer("How do I export this?", "@underline 640 312 200 \"This one\"\n@circle 10 20 30 40 \"Share\"\nHere.\n")
         XCTAssertNotNil(handover.slip, "A control was marked as well")
