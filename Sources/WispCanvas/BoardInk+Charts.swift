@@ -132,7 +132,7 @@ extension BoardInk {
 
     private func grid(_ plot: LaidOutBoard.Plot) -> InkElement {
         let (frame, scale) = (plot.frame, board.scale)
-        let names = plot.dots.compactMap { $0.label?.frame.insetBy(dx: -4 * scale, dy: 0) }
+        let names = plot.dots.compactMap { $0.label?.frame.insetBy(dx: -4 * scale, dy: 3 * scale) }
         let rows = plot.yTicks.flatMap { tick in
             stretches(frame.minX ... frame.maxX, without: names.filter { $0.minY < tick.position.y && $0.maxY > tick.position.y }.map { $0.minX ... $0.maxX })
                 .map { [CGPoint(x: $0.lowerBound, y: tick.position.y), CGPoint(x: $0.upperBound, y: tick.position.y)] }

@@ -20,6 +20,11 @@ struct MarkLabels {
         let cost: CGFloat
     }
 
+    private struct Place {
+        let frame: CGRect
+        let cost: CGFloat
+    }
+
     static let padding = CGSize(width: 10, height: 4)
     private static let widest: CGFloat = 230
     private static let gap: CGFloat = 6
@@ -35,7 +40,11 @@ struct MarkLabels {
     private static let rim: CGFloat = 2.5
     /// What it costs to be a point further away.
     private static let distanceCost: CGFloat = 2.6
+    private static let beforeWords: CGFloat = 2.5
+    private static let askewCost: CGFloat = 0.5
     private static let breakCost: CGFloat = 14
+    /// Places right beside a mark are ranked. All others come after this many.
+    private static let lastRank = 24
     /// A label this near needs no line to its mark.
     private static let shortestLeader: CGFloat = 9
     private static let leaderCost: CGFloat = 40
@@ -55,13 +64,14 @@ struct MarkLabels {
         let zones = shapes.flatMap(\.zones)
         return shapes.filter { !$0.label.isEmpty }.reduce(into: []) { tags, shape in
             let taken = tags.map { $0.frame.insetBy(dx: -4, dy: -4) }
-            let choices = slips(for: shape.label).map { slip in
-                let places = options(around: shape, size: slip.size) + wideOptions(around: shape, size: slip.size)
-                return (slip: slip, place: best(places, for: shape, avoiding: zones, taken))
+            var best: (text: InkText, place: Place)?
+            for slip in slips(for: shape.label) {
+                let limit = best.map { $0.place.cost - slip.cost } ?? .infinity
+                guard let place = place(slip.size, for: shape, avoiding: zones, taken, below: limit) else { continue }
+                best = (slip.text, Place(frame: place.frame, cost: place.cost + slip.cost))
             }
-            guard let best = choices.min(by: { $0.place.cost + $0.slip.cost < $1.place.cost + $1.slip.cost }) else { return }
-            let frame = best.place.frame
-            tags.append(MarkTag(index: shape.index, text: best.slip.text, frame: frame, leader: leader(from: shape, to: frame)))
+            guard let best else { return }
+            tags.append(MarkTag(index: shape.index, text: best.text, frame: best.place.frame, leader: leader(from: shape, to: best.place.frame)))
         }
     }
 
@@ -107,42 +117,57 @@ struct MarkLabels {
         }
     }
 
-    /// Places all around the mark. Only a picture of the screen can tell which of them are worth it.
-    private func wideOptions(around shape: MarkShape, size: CGSize) -> [CGRect] {
-        guard texture != nil else { return [] }
-        let area = shape.anchor.insetBy(dx: -Self.reach.width, dy: -Self.reach.height)
-        return stride(from: area.minY - size.height, through: area.maxY, by: Self.step.height).flatMap { y in
-            stride(from: area.minX - size.width, through: area.maxX, by: Self.step.width).map { CGRect(origin: CGPoint(x: $0, y: y), size: size) }
-        }
-    }
-
-    /// The place that covers least and is near.
-    private func best(
-        _ options: [CGRect], for shape: MarkShape, avoiding zones: [CGRect], _ tags: [CGRect]
-    ) -> (frame: CGRect, cost: CGFloat) {
+    /// The place that covers least and is near: right beside the mark, or anywhere around it when there is a picture of the
+    /// screen to tell which places are worth it. Nil when none costs less than `limit`.
+    private func place(
+        _ size: CGSize, for shape: MarkShape, avoiding zones: [CGRect], _ tags: [CGRect], below limit: CGFloat
+    ) -> Place? {
         let room = bounds.insetBy(dx: Self.edge, dy: Self.edge)
-        var best: (frame: CGRect, cost: CGFloat) = (options.first ?? .zero, .infinity)
-        for (rank, option) in options.enumerated() {
+        var best: Place?
+        func consider(_ option: CGRect, rank: Int) {
             let frame = option.pushed(into: room)
-            var cost = way(from: shape, to: frame) + CGFloat(min(rank, 24))
-            guard cost < best.cost else { continue }
-            for zone in zones { cost += frame.overlap(with: zone) * 4 }
-            for tag in tags { cost += frame.overlap(with: tag) * 32 }
-            guard cost < best.cost else { continue }
-            if let texture { cost += texture.edges(in: frame.insetBy(dx: -Self.rim, dy: -Self.rim)) * Self.edgeCost }
-            guard cost < best.cost else { continue }
-            if let texture { cost += words(beside: frame, of: shape, texture) + hidden(by: leader(from: shape, to: frame), texture, tags) }
-            if cost < best.cost { best = (frame, cost) }
+            let known = best?.cost ?? limit
+            guard let cost = cost(of: frame, for: shape, avoiding: zones, tags, from: CGFloat(rank), below: known) else { return }
+            best = Place(frame: frame, cost: cost)
+        }
+        for (rank, option) in options(around: shape, size: size).enumerated() { consider(option, rank: min(rank, Self.lastRank)) }
+        guard texture != nil else { return best }
+        let area = shape.anchor.insetBy(dx: -Self.reach.width, dy: -Self.reach.height)
+        for y in stride(from: area.minY - size.height, through: area.maxY, by: Self.step.height) {
+            // Most rows are too far away to be any better.
+            let off = max(0, shape.anchor.minY - y - size.height, y - shape.anchor.maxY) - Self.gap
+            guard off * Self.distanceCost + CGFloat(Self.lastRank) < best?.cost ?? limit else { continue }
+            for x in stride(from: area.minX - size.width, through: area.maxX, by: Self.step.width) {
+                consider(CGRect(origin: CGPoint(x: x, y: y), size: size), rank: Self.lastRank)
+            }
         }
         return best
     }
 
-    /// What it costs to be this far away, and to need a line.
+    /// What a place costs, or nil as soon as that is more than `limit`.
+    private func cost(
+        of frame: CGRect, for shape: MarkShape, avoiding zones: [CGRect], _ tags: [CGRect], from start: CGFloat, below limit: CGFloat
+    ) -> CGFloat? {
+        var cost = start + way(from: shape, to: frame)
+        guard cost < limit else { return nil }
+        for zone in zones { cost += frame.overlap(with: zone) * 4 }
+        for tag in tags { cost += frame.overlap(with: tag) * 32 }
+        guard cost < limit, let texture else { return cost < limit ? cost : nil }
+        cost += texture.edges(in: frame.insetBy(dx: -Self.rim, dy: -Self.rim)) * Self.edgeCost
+        guard cost < limit else { return nil }
+        cost += words(beside: frame, of: shape, texture) + hidden(by: leader(from: shape, to: frame), texture, tags)
+        return cost < limit ? cost : nil
+    }
+
+    /// What it costs to be this far away, to be neither level with the mark nor over its middle, and to need a line.
     private func way(from shape: MarkShape, to frame: CGRect) -> CGFloat {
-        let distance = frame.distance(to: shape.anchor)
-        let far = max(0, distance - Self.gap) * Self.distanceCost
-        guard needsLeader(frame, to: shape) else { return far }
-        return far + Self.leaderCost + max(0, Self.stub - distance) * Self.distanceCost
+        let (anchor, distance) = (shape.anchor, frame.distance(to: shape.anchor))
+        // A note follows the words that it is about, so one before them has to be nearer.
+        let isBeforeWords = shape.kind == .line && frame.maxX < anchor.minX
+        let far = max(0, distance - Self.gap) * Self.distanceCost * (isBeforeWords ? Self.beforeWords : 1)
+        let askew = min(abs(frame.midX - anchor.midX), abs(frame.midY - anchor.midY)) * Self.askewCost
+        guard needsLeader(frame, to: shape) else { return far + askew }
+        return far + askew + Self.leaderCost + max(0, Self.stub - distance) * Self.distanceCost
     }
 
     /// What it costs to stand in a row with other words, which the label would then seem to be about.

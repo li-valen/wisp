@@ -176,7 +176,8 @@ extension BoardFixture {
     """)
 
     static let dots = BoardFixture("dots", CGSize(width: 860, height: 520), """
-    @board chart "Weight and price of laptops, kg and $"
+    @board chart "Weight and price of laptops"
+    @axis "Weight, kg" "Price, $"
     @dot "Air" 1.24 1099
     @dot "Pro 14" 1.55 1599
     @dot "Pro 16" 2.14 2499

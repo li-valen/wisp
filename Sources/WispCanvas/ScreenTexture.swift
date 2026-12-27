@@ -50,6 +50,7 @@ public struct ScreenTexture: Equatable, Sendable {
 
     /// How many edges a rectangle covers, about one for each point along the strokes of a letter.
     func edges(in rect: CGRect) -> CGFloat {
+        guard !rect.isNull, !rect.isInfinite else { return 0 }
         func cell(_ value: CGFloat, _ limit: Int) -> Int { max(0, min(limit, Int((value * scale).rounded()))) }
         let (left, right) = (cell(rect.minX, grid.columns), cell(rect.maxX, grid.columns))
         let (top, bottom) = (cell(rect.minY, grid.rows), cell(rect.maxY, grid.rows))

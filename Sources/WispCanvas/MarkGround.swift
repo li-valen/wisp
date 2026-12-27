@@ -14,7 +14,7 @@ struct MarkGround {
     private static let fineWidth: CGFloat = 6
     /// Text this near a box is hidden by its pen, and this many edges are more than an icon or a border.
     private static let crowdedReach: CGFloat = 6
-    private static let crowdedEdges: CGFloat = 60
+    private static let crowdedEdges: CGFloat = 24
     private static let pinGap: CGFloat = 8
 
     // MARK: Boxes and lines
