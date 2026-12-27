@@ -61,12 +61,12 @@ final class LoginItem: ObservableObject {
     func turn(on isWanted: Bool) {
         refresh()
         guard isWanted != isOn else { return }
-        do {
-            if isWanted { try service.register() } else { try service.unregister() }
-        } catch {
-            problem = isWanted ? "macOS did not take it. Add Wisp yourself." : "macOS did not let go of it. Remove Wisp yourself."
-        }
+        var isRefused = false
+        do { if isWanted { try service.register() } else { try service.unregister() } } catch { isRefused = true }
         state = service.state()
+        // macOS also refuses when it only waits for a yes. Wisp is in its list then, and `note` says what is left to do.
+        guard isRefused, isWanted != isOn else { return }
+        problem = isWanted ? "macOS did not take it. Add Wisp yourself." : "macOS did not let go of it. Remove Wisp yourself."
     }
 
     func openSettings() { service.openSettings() }

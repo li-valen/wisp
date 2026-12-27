@@ -12,6 +12,7 @@ final class LoginItemTests: ShortcutAppCase {
         var state = LoginService.State.off
         var stateAfterwards = LoginService.State.on
         var isRefusing = false
+        var stateAfterRefusal: LoginService.State?
         var calls: [String] = []
 
         var service: LoginService {
@@ -19,7 +20,10 @@ final class LoginItemTests: ShortcutAppCase {
                 state: { [unowned self] in state },
                 register: { [unowned self] in
                     calls += ["register"]
-                    if isRefusing { throw Refused() }
+                    if isRefusing {
+                        state = stateAfterRefusal ?? state
+                        throw Refused()
+                    }
                     state = stateAfterwards
                 },
                 unregister: { [unowned self] in
@@ -89,6 +93,16 @@ final class LoginItemTests: ShortcutAppCase {
         XCTAssertEqual(item.note, "macOS did not let go of it. Remove Wisp yourself.")
         item.refresh()
         XCTAssertNil(item.note, "It is old news when More opens again")
+    }
+
+    /// macOS may refuse and still note the wish, as after somebody switched Wisp off there once. Then it is in the list already.
+    func testARefusalThatOnlyWantsAYesSaysSo() {
+        mac.isRefusing = true
+        mac.stateAfterRefusal = .needsApproval
+        let item = LoginItem(mac.service)
+        item.turn(on: true)
+        XCTAssertTrue(item.isOn)
+        XCTAssertEqual(item.note, "macOS waits for you to allow it.")
     }
 
     func testItIsUnderMoreAndReadEachTime() async throws {
