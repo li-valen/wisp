@@ -4,8 +4,9 @@ import WispHandsCore
 /// The watching that one task needs, from its first step until it is over. The feed is on as long as any of these has not ended.
 @MainActor
 public final class LiveTask {
+    /// The number of the answer that acts.
+    let answer: Int
     private let parts: LiveParts
-    private let answer: Int
     private let start: Task<FeedHold, Error>
     private var isOver = false
 

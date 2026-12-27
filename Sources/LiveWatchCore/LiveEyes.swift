@@ -15,8 +15,6 @@ public final class LiveEyes: PictureTaking {
     /// The hands' screens, by the numbers that Claude uses.
     private let screens: @MainActor () -> [ScreenFrame]
     private var task: LiveTask?
-    /// The answer that `task` belongs to.
-    private var answer = 0
     /// Whether the first frame is there. Until then everything goes as it does without this.
     public private(set) var isLive = false
 
@@ -36,7 +34,7 @@ public final class LiveEyes: PictureTaking {
     public func watch() {
         guard task == nil else { return }
         let new = parts.watch()
-        (task, answer) = (new, parts.newestAnswer)
+        task = new
         Task {
             do {
                 try await new.open(on: screens())
@@ -54,7 +52,7 @@ public final class LiveEyes: PictureTaking {
 
     /// The answer is over, and everything that was known of the screens goes with it.
     public func end(_ answer: Int) {
-        if answer == self.answer { stop() }
+        if answer == task?.answer { stop() }
         Task { await parts.end(answer) }
     }
 

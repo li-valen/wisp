@@ -81,7 +81,7 @@ final class Hands {
         loop.settings.looksAhead = looksAhead
         let answer = watch?.begin(remembersTurns: remembersTurns)
         // However it ends. What was known of the screens goes with it, and nothing is watched while the voice still talks.
-        defer { answer.map { watch?.eyes.end($0) } }
+        defer { if let answer { watch?.eyes.end(answer) } }
         return try await loop.run(request, pictures: link.camera.begin(with: screens), canAct: canAct)
     }
 

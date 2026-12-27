@@ -59,8 +59,6 @@ public final class LiveParts {
         if number == answer.number { await listing.forget() }
     }
 
-    var newestAnswer: Int { answer.number }
-
     /// Turns the feed on, for the answer that has just begun to act.
     public func watch() -> LiveTask { LiveTask(parts: self, answer: answer.number) }
 
