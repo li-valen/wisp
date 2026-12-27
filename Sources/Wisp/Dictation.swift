@@ -143,8 +143,11 @@ private final class DictationSession {
             self?.microphone?.stop { [weak self] in self?.microphoneClosed($0) }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.deadline) { [weak self] in
-            guard let heard = self?.transcript.text else { return }
-            self?.end(heard.isEmpty ? .failure(DictationError.timedOut) : .success(heard))
+            guard let self else { return }
+            let heard = self.transcript.text
+            // No report yet means that the microphone is still starting.
+            let reason: DictationError = self.microphoneReport == nil ? .microphoneStarting : .timedOut
+            self.end(heard.isEmpty ? .failure(reason) : .success(heard))
         }
     }
 
