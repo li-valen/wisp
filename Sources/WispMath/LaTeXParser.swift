@@ -108,7 +108,7 @@ extension LaTeXParser {
                 parser.position += 1
                 nodes = try parser.appending(token, to: nodes)
             }
-            return Self.tidied(nodes)
+            return Self.spacedSets(Self.tidied(nodes))
         }
     }
 
@@ -191,6 +191,25 @@ extension LaTeXParser {
         default: return nodes
         }
     }
+
+    /// The braces of a set such as `\{ x \mid x > 0 \}` get a little space inside, as is usual where there is a condition.
+    private static func spacedSets(_ nodes: [LaTeXNode]) -> [LaTeXNode] {
+        guard nodes.contains(where: isCondition) else { return nodes }
+        var (spaced, open): ([LaTeXNode], [(index: Int, hasCondition: Bool)]) = ([], [])
+        for node in nodes {
+            if node == .symbol(#"\}"#), let set = open.popLast(), set.hasCondition {
+                spaced.insert(thinSpace, at: set.index + 1)
+                spaced.append(thinSpace)
+            }
+            if isCondition(node), let last = open.indices.last { open[last].hasCondition = true }
+            if node == .symbol(#"\{"#) { open.append((spaced.count, false)) }
+            spaced.append(node)
+        }
+        return spaced
+    }
+
+    static let thinSpace = LaTeXNode.symbol(#"\,"#)
+    static func isCondition(_ node: LaTeXNode) -> Bool { [#"\mid"#, ":", #"\colon"#].map(LaTeXNode.symbol).contains(node) }
 
     /// `:=` is one symbol, and the colon of `f: V \to W` is punctuation.
     private static func tidied(_ nodes: [LaTeXNode]) -> [LaTeXNode] {

@@ -20,9 +20,43 @@ struct LaTeXWriter {
         return nodes.indices.map { index in
             let node = nodes[index]
             writer.style = Self.styles[node] ?? writer.style
-            let gap = index > 0 && writer.isInlineOperator(node) && Self.takesGap(after: nodes[index - 1]) ? #"\,"# : ""
-            return gap + writer.write(node) + (Self.isArrowLimit(node) ? #"\,"# : "")
+            return (index > 0 ? writer.gap(between: nodes[index - 1], and: node) : "") + writer.write(node) + (Self.isArrowLimit(node) ? #"\,"# : "")
         }.joined()
+    }
+
+    /// Where the typesetter leaves too much space between two neighbors, or none at all.
+    private func gap(between before: LaTeXNode, and node: LaTeXNode) -> String {
+        if isInlineOperator(node), Self.takesGap(after: before) { return #"\,"# }
+        // In "G/ker f" the slash belongs to both sides alike.
+        if before == .symbol("/"), Self.isOperatorName(node) { return #"\!"# }
+        // A sum and a tall bracket next to it would touch.
+        let touches = (Self.isLargeSymbol(before) && Self.isSizedBracket(node)) || (Self.isSizedBracket(before) && Self.isLargeSymbol(node))
+        return style == .display && touches ? #"\,"# : ""
+    }
+
+    private static func isOperatorName(_ node: LaTeXNode) -> Bool {
+        switch node {
+        case let .symbol(symbol): return MathVocabulary.isLargeOperator(symbol) && MathVocabulary.largeSymbol(String(symbol.dropFirst())) == nil
+        case let .command(name, _, _): return name.hasPrefix("operatorname")
+        case let .scripts(base?, _, _): return isOperatorName(base)
+        default: return false
+        }
+    }
+
+    /// A sum, a product or the like, with or without its limits.
+    private static func isLargeSymbol(_ node: LaTeXNode) -> Bool {
+        switch node {
+        case let .symbol(symbol): return symbol.split(separator: "\\").first.map { MathVocabulary.largeSymbol(String($0)) != nil } ?? false
+        case let .scripts(base?, _, _): return isLargeSymbol(base)
+        default: return false
+        }
+    }
+
+    /// An opening bracket such as `\Bigl(`.
+    private static func isSizedBracket(_ node: LaTeXNode) -> Bool {
+        guard case let .symbol(symbol) = node, symbol.hasPrefix("\\") else { return false }
+        let size = String(symbol.dropFirst().prefix { $0.isLetter })
+        return size.count < symbol.count - 1 && size.hasSuffix("l") && MathVocabulary.sizes.contains(size)
     }
 
     private func write(_ nodes: [LaTeXNode], in style: Style) -> String {
@@ -105,10 +139,18 @@ struct LaTeXWriter {
             let side = size.hasSuffix("l") ? "mathopen" : size.hasSuffix("r") ? "mathclose" : size.hasSuffix("m") ? "mathrel" : "mathord"
             return "\\\(side){\(symbol) }"
         }
+        if let sign = Self.signs[name] { return sign }
         guard let extra = MathSymbols.table[name] else { return symbol + (symbol.hasSuffix("}") ? "" : " ") }
         // As words, because some of these characters are other commands to the typesetter.
         return extra.atomClass == "mathord" ? #"\text{\#(extra.character)}"# : #"\\#(extra.atomClass){\#(extra.character)}"#
     }
+
+    private static let signs = [
+        // Punctuation, as in LaTeX: close to the name of the map, with a clear space after it.
+        "colon": #"\rule{0.11em}{0em}\mathord{:}\rule{0.33em}{0em}"#,
+        // The bar of the font is heavier than the letters around it. This is as thick as any other rule.
+        "mid": #"\mathrel{\rule[-0.2em]{0.042em}{0.92em}}"#,
+    ]
 
     // MARK: Commands
 
@@ -129,6 +171,7 @@ struct LaTeXWriter {
         // The font names the glyphs of wide accents in its own way. Its plain ones grow just as well.
         case "widehat": return #"\hat{\#(written[0])}"#
         case "widetilde": return #"\tilde{\#(written[0])}"#
+        case "mathscr": return #"\mathcal{\#(written[0])}"#
         case "vec": return #"\overset{\scriptscriptstyle \rightarrow }{\#(written[0])}"#
         case "overrightarrow", "overleftarrow", "overleftrightarrow":
             return #"\overset{\long\#(name.dropFirst(4)) }{\#(written[0])}"#

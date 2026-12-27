@@ -1,5 +1,4 @@
-import AppKit
-import CoreText
+import CoreGraphics
 
 /// Pieces of a formula in their places. Sizes are in em, y points up and the baseline is at 0.
 public struct MathLayout: Sendable {
@@ -126,33 +125,5 @@ public struct MathLayout: Sendable {
             }
             cg.restoreGState()
         }
-    }
-}
-
-/// One line of ordinary type, for formulas that could not be read.
-final class PlainLine: @unchecked Sendable {
-    private static let em: CGFloat = 100
-    /// A little smaller than math, whose letters are smaller for their size.
-    private static let size: CGFloat = 0.85
-    let width: CGFloat
-    let ascent: CGFloat
-    let descent: CGFloat
-    private let line: CTLine
-
-    init(_ text: String) {
-        // The system's sans has every sign that plain text may need, down to small digits. Its serif does not.
-        let font = NSFont.systemFont(ofSize: Self.em * Self.size, weight: .medium)
-        line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: MathTypeface.attributes(font)))
-        width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) / Self.em
-        ascent = font.ascender / Self.em
-        descent = -font.descender / Self.em
-    }
-
-    func draw(in cg: CGContext, _ tint: MathTint) {
-        cg.scaleBy(x: 1 / Self.em, y: 1 / Self.em)
-        cg.textMatrix = .identity
-        cg.setFillColor(tint.cgColor)
-        cg.textPosition = .zero
-        CTLineDraw(line, cg)
     }
 }

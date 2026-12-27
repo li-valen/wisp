@@ -96,7 +96,13 @@ private extension LaTeXParser {
             parts.append(try sequence())
         }
         guard let end = pop(), end == .command("right") || end == .command("mright") else { throw LaTeXError("missing \\right") }
-        return .fence(LaTeXFence(left: left, right: try delimiter(), middles: middles, parts: parts))
+        let right = try delimiter()
+        let isSet = left == #"\{"# && right == #"\}"# && (!middles.isEmpty || parts[0].contains(where: Self.isCondition))
+        if isSet {
+            parts[0] = [Self.thinSpace] + parts[0]
+            parts[parts.count - 1] += [Self.thinSpace]
+        }
+        return .fence(LaTeXFence(left: left, right: right, middles: middles, parts: parts))
     }
 }
 

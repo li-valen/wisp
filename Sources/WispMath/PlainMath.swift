@@ -4,8 +4,13 @@ import SwiftMath
 enum PlainMath {
     static let maxLength = 400
 
-    static func text(_ source: String) -> String {
-        var reader = Reader(tokens: flattened(LaTeXLexer.tokens(in: source)).prefix(1_500))
+    static func text(_ source: String) -> String { read(source, isStyled: false) }
+
+    /// The same for the eye, with variables as slanted letters of the math alphabet.
+    static func styled(_ source: String) -> String { read(source, isStyled: true) }
+
+    private static func read(_ source: String, isStyled: Bool) -> String {
+        var reader = PlainReader(tokens: flattened(LaTeXLexer.tokens(in: source)).prefix(1_500), isStyled: isStyled)
         let text = reader.sequence(depth: 0)
         let trimmed = text.drop { $0 == " " }.replacing(#/ +([)\]},;])/#) { $0.output.1 }
         return String(trimmed.reversed().drop { $0 == " " }.reversed().prefix(maxLength))
@@ -22,26 +27,35 @@ enum PlainMath {
     }
 }
 
-private struct Reader {
+private struct PlainReader {
     private static let maxDepth = 30
     var tokens: ArraySlice<LaTeXToken>
+    let isStyled: Bool
+    /// Inside words, where letters are no variables and spaces count.
+    private var isInWords = false
+
+    init(tokens: ArraySlice<LaTeXToken>, isStyled: Bool) { (self.tokens, self.isStyled) = (tokens, isStyled) }
 
     /// Up to a closing brace, which is taken.
     mutating func sequence(depth: Int) -> String {
-        var text = ""
+        var line = PlainLineOfMath()
         while let token = tokens.popFirst() {
             if token == .close {
                 if depth == 0 { continue }
-                return text
+                return line.text
             }
-            append(piece(token, depth: depth), to: &text)
+            let isScript = token == .sup || token == .sub
+            line.append(piece(token, depth: depth), isInWords ? .other : isScript ? nil : kind(of: token))
         }
-        return text
+        return line.text
     }
 
-    private func append(_ piece: String, to text: inout String) {
-        let isOpen = text.last.map { "([{⟨√ ".contains($0) } ?? true
-        text += isOpen ? String(piece.drop { $0 == " " }) : piece
+    private func kind(of token: LaTeXToken) -> PlainLineOfMath.Kind {
+        switch token {
+        case let .character(character): return character.isLetter ? .variable : .other
+        case let .command(name): return MathSymbols.operators[name] != nil || PlainSigns.isName(name) ? .name : PlainSigns.isLetter(name) ? .variable : .other
+        default: return .other
+        }
     }
 
     private mutating func argument(depth: Int) -> String {
@@ -51,31 +65,44 @@ private struct Reader {
         return depth > Self.maxDepth ? "" : token == .open ? sequence(depth: depth + 1) : piece(token, depth: depth + 1)
     }
 
+    private mutating func words(depth: Int) -> String {
+        let wasInWords = isInWords
+        isInWords = true
+        defer { isInWords = wasInWords }
+        return argument(depth: depth)
+    }
+
     private mutating func piece(_ token: LaTeXToken, depth: Int) -> String {
         switch token {
         case .space, .column: return " "
         case .row: return "; "
         case .close, .character("$"): return ""
         case .open: return depth > Self.maxDepth ? "" : sequence(depth: depth + 1)
-        case .sup: return Self.script(argument(depth: depth), Self.raised, "^")
-        case .sub: return Self.script(argument(depth: depth), Self.lowered, "_")
+        case .sup: return PlainSigns.script(argument(depth: depth), isRaised: true)
+        case .sub: return PlainSigns.script(argument(depth: depth), isRaised: false)
         case .character("'"): return "′"
-        case let .character(character): return String(character)
+        case .character("-") where !isInWords: return "\u{2212}"
+        case let .character(character): return letter(character)
         case let .command(name): return command(name, depth: depth)
         }
     }
+
+    private func letter(_ character: Character) -> String { isStyled && !isInWords ? PlainSigns.slanted(character) : String(character) }
 
     private mutating func command(_ name: String, depth: Int) -> String {
         let name = MathSymbols.aliases[name] ?? name
         switch name {
         case "": return ""
-        case "frac", "dfrac", "tfrac", "cfrac": return Self.wrapped(argument(depth: depth)) + "/" + Self.wrapped(argument(depth: depth))
+        case "frac", "dfrac", "tfrac", "cfrac":
+            let (above, below) = (argument(depth: depth), argument(depth: depth))
+            // Without its lower half, a stroke would promise a division that is not there.
+            return below.isEmpty ? above : PlainSigns.wrapped(above) + "/" + PlainSigns.wrapped(below)
         case "binom", "dbinom", "tbinom": return "(\(argument(depth: depth)) choose \(argument(depth: depth)))"
-        case "sqrt": return "√" + Self.wrapped(argument(depth: depth))
+        case "sqrt": return "√" + PlainSigns.wrapped(argument(depth: depth))
         case "overset", "underset", "stackrel":
             _ = argument(depth: depth)
             return argument(depth: depth)
-        case "mathbb": return argument(depth: depth).map(Self.blackboard).joined()
+        case "mathbb": return words(depth: depth).map(PlainSigns.blackboard).joined()
         case "begin": return table(depth: depth)
         case "end":
             _ = argument(depth: depth)
@@ -83,16 +110,20 @@ private struct Reader {
         case "left", "right", "middle", "limits", "nolimits": return delimiter()
         case ",", ":", ";", ">", "quad", "qquad", " ": return " "
         case "!": return ""
-        default: break
+        default: return other(name, depth: depth)
         }
+    }
+
+    private mutating func other(_ name: String, depth: Int) -> String {
         if let count = MathVocabulary.ignored[name] {
-            for _ in 0..<count { _ = argument(depth: depth) }
+            for _ in 0 ..< count { _ = argument(depth: depth) }
             return ""
         }
-        if MathVocabulary.texts[name] != nil || MathVocabulary.fonts[name] != nil || name.hasPrefix("operatorname") { return argument(depth: depth) }
-        if let mark = Self.accents[name] { return Self.accented(argument(depth: depth), mark) }
+        if MathVocabulary.texts[name] != nil || name == "mathrm" || name.hasPrefix("operatorname") { return words(depth: depth) }
+        if MathVocabulary.fonts[name] != nil { return argument(depth: depth) }
+        if let mark = PlainSigns.accents[name] { return PlainSigns.accented(argument(depth: depth), mark) }
         if MathVocabulary.oneArgument.contains(name) { return argument(depth: depth) }
-        return Self.symbol(name) ?? unknown(name, depth: depth)
+        return PlainSigns.symbol(name).map { $0.count == 1 ? $0.map(letter).joined() : $0 } ?? unknown(name, depth: depth)
     }
 
     /// Reads like a function: `\foo{x}` becomes foo(x).
@@ -110,62 +141,47 @@ private struct Reader {
     }
 
     private mutating func table(depth: Int) -> String {
-        let name = argument(depth: depth)
+        let name = words(depth: depth)
         if name == "array" || name.hasPrefix("alignat") { _ = argument(depth: depth) }
-        var text = ""
+        var line = PlainLineOfMath()
         while let token = tokens.popFirst() {
             if token == .command("end") {
                 _ = argument(depth: depth)
                 break
             }
-            let isBreak = token == .row || token == .column
-            if isBreak { text = String(text.reversed().drop { $0 == " " }.reversed()) }
-            append(token == .column ? ", " : depth > Self.maxDepth ? "" : piece(token, depth: depth + 1), to: &text)
+            if token == .row || token == .column { line.trim() }
+            line.append(token == .column ? ", " : depth > Self.maxDepth ? "" : piece(token, depth: depth + 1), kind(of: token))
         }
-        let inside = text.trimmingSuffix { $0 == " " || $0 == ";" }
+        let inside = line.text.trimmingSuffix { $0 == " " || $0 == ";" }
         return name.contains("matrix") || name == "array" ? "[\(inside)]" : name.contains("cases") ? "{\(inside)}" : String(inside)
     }
+}
 
-    // MARK: Characters
+/// Puts the pieces of a line together with the spaces that math has, and not those of the source.
+private struct PlainLineOfMath {
+    enum Kind { case variable, name, other }
 
-    private static func symbol(_ name: String) -> String? {
-        if let extra = MathSymbols.table[name] { return extra.character }
-        if name == "xrightarrow" || name == "xhookrightarrow" || name == "xtwoheadrightarrow" { return "→" }
-        if let atom = MTMathAtomFactory.atom(forLatexSymbol: name), !atom.nucleus.isEmpty { return atom.nucleus == "∗" ? "*" : atom.nucleus }
-        if name == "langle" { return "⟨" }
-        return MTMathAtomFactory.atom(forLatexSymbol: name) != nil ? "" : name.first?.isLetter == true ? nil : name
+    private(set) var text = ""
+    private var last = Kind.other
+    /// Whether the source had a blank after the last piece.
+    private var hasBlank = false
+
+    /// `kind` is nil for something that belongs to the piece before it, such as an exponent.
+    mutating func append(_ piece: String, _ kind: Kind?) {
+        guard piece != " " else { return hasBlank = true }
+        guard !piece.isEmpty else { return }
+        let next = kind ?? last
+        // "ab" is a product, and "ker T" needs its blank even where the source has none.
+        let isJoined = kind == nil || (last == .variable && next == .variable)
+        let isApart = last != .other && next != .other && !isJoined
+        let isOpen = text.last.map { "([{⟨√ ".contains($0) } ?? true
+        text += (!isOpen && !isJoined && (hasBlank || isApart) ? " " : "") + (isOpen ? String(piece.drop { $0 == " " }) : piece)
+        (last, hasBlank) = (next, false)
     }
 
-    private static func wrapped(_ text: String) -> String {
-        text.count > 1 && text.contains { " +-−=/,".contains($0) } ? "(\(text))" : text
-    }
-
-    private static func script(_ text: String, _ table: [Character: Character], _ sign: String) -> String {
-        guard !text.isEmpty else { return "" }
-        if ["*", "′", "′′"].contains(text) { return text }
-        let small = text.compactMap { table[$0] }
-        if small.count == text.count { return String(small) }
-        return text.allSatisfy { $0.isLetter || $0.isNumber } ? sign + text : "\(sign)(\(text))"
-    }
-
-    private static let raised: [Character: Character] = [
-        "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹",
-    ]
-    private static let lowered: [Character: Character] = [
-        "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉",
-    ]
-    private static let accents = [
-        "hat": "\u{302}", "widehat": "\u{302}", "bar": "\u{304}", "overline": "\u{304}", "tilde": "\u{303}", "widetilde": "\u{303}",
-        "dot": "\u{307}", "vec": "\u{20D7}",
-    ]
-
-    private static func accented(_ text: String, _ mark: String) -> String { text.count == 1 ? text + mark : text }
-
-    private static func blackboard(_ character: Character) -> String {
-        let known: [Character: String] = ["C": "ℂ", "H": "ℍ", "N": "ℕ", "P": "ℙ", "Q": "ℚ", "R": "ℝ", "Z": "ℤ", "1": "𝟙"]
-        if let letter = known[character] { return letter }
-        guard let ascii = character.asciiValue, character.isUppercase, let scalar = Unicode.Scalar(0x1D538 + UInt32(ascii) - 65) else { return String(character) }
-        return String(Character(scalar))
+    mutating func trim() {
+        text = String(text.trimmingSuffix { $0 == " " })
+        hasBlank = false
     }
 }
 
