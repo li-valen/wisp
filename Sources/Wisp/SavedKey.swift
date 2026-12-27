@@ -11,13 +11,15 @@ enum KeyStatus: Equatable {
 }
 
 /// Where the key is kept. Tests keep it in memory, so they never touch the Keychain.
-struct KeyStore {
-    let read: () throws -> String?
-    let save: (String) throws -> Void
-    let delete: () throws -> Void
+struct KeyStore: Sendable {
+    let read: @Sendable () throws -> String?
+    let save: @Sendable (String) throws -> Void
+    let delete: @Sendable () throws -> Void
 
     static let keychain = KeyStore(
-        read: KeychainStore.readKey, save: KeychainStore.saveKey, delete: KeychainStore.deleteKey
+        read: { try KeychainStore.readKey() },
+        save: { try KeychainStore.saveKey($0) },
+        delete: { try KeychainStore.deleteKey() }
     )
 }
 

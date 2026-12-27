@@ -35,7 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    /// Claude Code runs as a process of its own, so quitting waits until it is gone. That takes a second at most.
+    /// Claude Code runs as a process of its own, so quitting waits until it is gone. That takes about a second at most. Only
+    /// call `terminate` from an event: AppKit waits inside that call, so a task or queue block would block this one.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !isQuitting else { return .terminateLater }
         isQuitting = true

@@ -6,8 +6,8 @@ import XCTest
 /// Which connection answers, what each one is told, and what is left behind.
 @MainActor
 final class ConnectorTests: PlanTestCase {
-    /// A key store in memory that counts how often the key is read.
-    private final class Vault {
+    /// A key store in memory that counts how often the key is read. Only used on the main actor.
+    private final class Vault: @unchecked Sendable {
         var key: String?
         var reads = 0
 
