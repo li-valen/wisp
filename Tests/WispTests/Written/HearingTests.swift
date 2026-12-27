@@ -165,6 +165,36 @@ final class HearingTests: XCTestCase {
         XCTAssertEqual(spoken, ["Open the File menu."])
     }
 
+    /// It goes on looking while Wisp talks. No sentence waits for that, however long a look takes.
+    func testNoSentenceWaitsForALook() async throws {
+        let speaker = speaker()
+        let begun = OSAllocatedUnfairLock(initialState: 0), ended = OSAllocatedUnfairLock(initialState: 0), isStuck = OSAllocatedUnfairLock(initialState: false)
+        speaker.hearing = Hearing {
+            XCTAssertFalse(Thread.isMainThread)
+            begun.withLock { $0 += 1 }
+            while isStuck.withLock({ $0 }) { Thread.sleep(forTimeInterval: 0.005) }
+            ended.withLock { $0 += 1 }
+            return false
+        }
+        speaker.hearing.lookAhead(isNew: true)
+        try await until("the look for this question is done") { ended.withLock { $0 } == 1 }
+        try await Task.sleep(for: .milliseconds(20))
+        isStuck.withLock { $0 = true }
+        defer { isStuck.withLock { $0 = false } }
+        speaker.enqueue("Open the File menu.")
+        try await until("it looks by itself") { begun.withLock { $0 } == 2 }
+        speaker.enqueue("Then choose Export.")
+        XCTAssertEqual(spoken, ["Open the File menu.", "Then choose Export."])
+        XCTAssertEqual(ended.withLock { $0 }, 1)
+        isStuck.withLock { $0 = false }
+        try await until("and once more") { ended.withLock { $0 } > 2 }
+        speaker.stop()
+        try await Task.sleep(for: .milliseconds(50))
+        let last = begun.withLock { $0 }
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(begun.withLock { $0 }, last, "and never once it is silent")
+    }
+
     /// Reads the sound of this Mac and leaves it as it is.
     func testTheRealSoundCanBeRead() {
         _ = SoundOutput.isSilent()  // the first look loads the sound system
