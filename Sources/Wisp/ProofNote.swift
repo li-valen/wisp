@@ -13,13 +13,24 @@ enum ProofNote {
     // MARK: - The rules
 
     /// At most 150 words. They agree with the math chapter of the system prompt: a hint first, the solution only when asked for.
+    /// Every one has a way out, because words like "how do I fix it" can be about something else after all.
     static func rules(for request: ProofRequest, isDrawing: Bool) -> String {
-        guard request != .fix else { return hint }
-        let mark = isDrawing ? "Mark it with @underline or @box, labeled \"gap\"," : "Point at it with @point, labeled \"gap\","
-        return """
+        let mark = isDrawing ? "Mark it with @underline or @box, labeled \"gap\"" : "Point at it with @point, labeled \"gap\""
+        switch request {
+        case .start: return search("First say in half a sentence what it sets out to show. Then find the first step that does not follow.", mark)
+        case .next: return search("Find the next step that does not follow, after the ones you named.", mark)
+        case .changed: return search(changed, mark)
+        case .again: return search(again, mark)
+        case .why: return reason(mark)
+        case .fix: return hint
+        }
+    }
+
+    private static func search(_ opening: String, _ mark: String) -> String {
+        """
         Check the person's proof, don't write it. If they mean no proof or argument, just answer.
-        \(opening(request))
-        \(mark) and say in one or two sentences what is missing: an unproved claim, a missing case, an unused hypothesis, a wrong \
+        \(opening)
+        \(mark), and say in one or two sentences what is missing: an unproved claim, a missing case, an unused hypothesis, a wrong \
         implication or a misused definition.
         Then stop. No list, no rewriting, no corrected line. One nudge or question is fine.
         If you aren't sure, make the label "check this" and say why. If every step follows, say so and name the step you are least sure \
@@ -28,17 +39,26 @@ enum ProofNote {
         """
     }
 
-    private static func opening(_ request: ProofRequest) -> String {
-        switch request {
-        case .start, .fix: "First say in half a sentence what it sets out to show. Then find the first step that does not follow."
-        case .next: "Find the next step that does not follow, after the ones you named."
-        case .again: "The proof was changed. First say whether the last gap you named is closed. Then find the first step that still does not follow."
-        }
+    private static let changed = """
+    The person says they changed the proof. First say whether the last gap you named is closed. Then find the first step that still \
+    does not follow.
+    """
+    private static let again = """
+    Look at it anew. The proof may have changed, or the person may doubt the last gap you named. Say whether it is still there, and \
+    take it back if it was none. Then find the first step that does not follow.
+    """
+
+    private static func reason(_ mark: String) -> String {
+        """
+        The person asks about the last gap you named in their proof. If the question is about something else, just answer it.
+        \(mark) again. Say in two or three sentences why that step does not follow, with a small example where it fails if there is one. \
+        If it does follow after all, say so and take the gap back. Then stop. No corrected line, and no other gaps.
+        """
     }
 
     private static let hint = """
-    The person asks how to close the last gap you named in their proof. Give one hint in one or two sentences, then stop. No corrected \
-    line and no full repair, unless they ask for the whole repair.
+    The person asks how to close the last gap you named in their proof. If the question is about something else, just answer it.
+    Give one hint in one or two sentences, then stop. No corrected line and no full repair, unless they ask for the whole repair.
     """
 
     // MARK: - The selection

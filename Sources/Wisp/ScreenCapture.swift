@@ -9,8 +9,8 @@ struct CapturedScreen: Sendable {
     let image: ScreenImage
     let displayFrame: CGRect
     let hasCursor: Bool
-    /// Takes the same display again, large enough to read small print.
-    var takeSharp: (@Sendable () async throws -> CGImage)?
+    /// Takes the same display again, large enough to read small print. No side gets longer than the number it is given.
+    var takeSharp: (@Sendable (Int) async throws -> CGImage)?
 }
 
 extension [CapturedScreen] {
@@ -35,8 +35,8 @@ struct Shot: Sendable {
     /// Whether Wisp's own windows are left out of the picture.
     let hidesWisp: Bool
     let take: @Sendable () async throws -> CGImage
-    /// A larger picture, for reading a proof.
-    var takeSharp: (@Sendable () async throws -> CGImage)?
+    /// A larger picture, for reading a proof. No side gets longer than the number it is given.
+    var takeSharp: (@Sendable (Int) async throws -> CGImage)?
 }
 
 /// Takes the pictures that go with a question. Tests and the speed bench put stand-ins here.
@@ -91,8 +91,9 @@ enum ScreenCaptureError: LocalizedError, Equatable {
 @MainActor
 enum ScreenCapture {
     nonisolated static let usualEdge = 1600
-    /// The most that Claude looks at.
-    nonisolated static let sharpEdge = 2576
+    /// The longest side of a picture for reading a proof. Claude looks at up to 2576 pixels. Claude Code (2.1.296) shrinks what is over
+    /// 2000 on its way and leaves the label as it was, so marks could land on another line. Up to 2000, the picture stays as it is.
+    nonisolated static func sharpEdge(via connection: ConnectionKind) -> Int { connection == .plan ? 2000 : 2576 }
     private static let rehearsalEdge = 16
     /// Text from 9 points up reads as well as at 0.8, in a quarter to a third less data. At 0.4 colored text suffers.
     nonisolated private static let jpegQuality = 0.6
@@ -137,8 +138,8 @@ enum ScreenCapture {
             let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
             return Shot(displayFrame: screen.frame, hidesWisp: !ownApps.isEmpty, take: {
                 try await readingErrors { try await picture(of: filter) }
-            }, takeSharp: {
-                try await readingErrors { try await picture(of: filter, maxEdge: sharpEdge) }
+            }, takeSharp: { edge in
+                try await readingErrors { try await picture(of: filter, maxEdge: edge) }
             })
         }
     }

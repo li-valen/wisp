@@ -10,28 +10,32 @@ final class ProofDesk: ObservableObject {
     @Published private(set) var hasCheckedWithFast = false
 
     private let readSelection: @MainActor () async -> SelectedText?
+    private let frontApp: @MainActor () -> pid_t?
     private let now: () -> ContinuousClock.Instant
     private var check: ProofCheck?
     private var isFast = false
 
     init(
         readSelection: @escaping @MainActor () async -> SelectedText? = SelectedText.ofFrontApp,
+        frontApp: @escaping @MainActor () -> pid_t? = FrontApp.process,
         now: @escaping () -> ContinuousClock.Instant = { .now }
     ) {
         self.readSelection = readSelection
+        self.frontApp = frontApp
         self.now = now
     }
 
     /// The note for Claude and the pictures to send. Without a check, there is no note and the pictures stay as they are.
     func prepare(
-        _ question: String, on screens: [CapturedScreen], model: ClaudeModel, isDrawing: Bool
+        _ question: String, on screens: [CapturedScreen], via connection: ConnectionKind, model: ClaudeModel, isDrawing: Bool
     ) async throws -> (note: String?, screens: [CapturedScreen]) {
         try Task.checkCancellation()
-        check = ProofCheck.following(check, question: question, at: now())
+        check = ProofCheck.following(check, question: question, inApp: frontApp(), at: now())
         guard let check else { return (nil, screens) }
         isFast = model == .haiku
-        async let sharper = screens.sharpened()
-        let selection = await readSelection()
+        async let sharper = screens.sharpened(upTo: ScreenCapture.sharpEdge(via: connection))
+        // "My work" can be anything on the screen, and a selection reaches beyond what the picture shows.
+        let selection = check.isAboutProof ? await readSelection() : nil
         let ready = await sharper
         try Task.checkCancellation()
         return (ProofNote.text(for: check, selection: selection, isDrawing: isDrawing), ready)
@@ -52,10 +56,10 @@ extension [CapturedScreen] {
 
     /// The same screens, with a sharper picture of the first one, which has the pointer. It takes the place of the usual picture, so
     /// marks are measured in one set of pixels. If it cannot be taken, the usual one does.
-    func sharpened() async -> [CapturedScreen] {
+    func sharpened(upTo edge: Int) async -> [CapturedScreen] {
         guard let first, let take = first.takeSharp else { return self }
         do {
-            let picture = try await take()
+            let picture = try await take(edge)
             let image = ScreenImage(
                 jpeg: try ScreenCapture.jpeg(from: picture), label: first.image.label,
                 size: PixelSize(width: picture.width, height: picture.height)

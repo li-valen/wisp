@@ -22,9 +22,7 @@ struct SelectedText: Equatable, Sendable {
     /// Asks the app in front, never prompting. Nil without the permission, without a selection, and for Wisp's own panel.
     @MainActor
     static func ofFrontApp() async -> SelectedText? {
-        guard AccessibilityAccess.isGranted, let app = NSWorkspace.shared.frontmostApplication,
-              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
-        let process = app.processIdentifier
+        guard AccessibilityAccess.isGranted, let process = FrontApp.process() else { return nil }
         return SelectedText(await within(limit) { selection(inApp: process) })
     }
 

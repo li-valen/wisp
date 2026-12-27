@@ -285,7 +285,7 @@ final class AppState: ObservableObject {
     }
 
     private func respond(to question: String, on screens: [CapturedScreen]) async throws {
-        let (check, screens) = try await proofs.prepare(question, on: screens, model: model, isDrawing: isDrawing)
+        let (check, screens) = try await proofs.prepare(question, on: screens, via: connection.kind, model: model, isDrawing: isDrawing)
         hasMemory = true
         speaker.expectAnswer(to: question)
         drawings.onPoint = { [weak self] in self?.point(at: $0, on: screens) }
