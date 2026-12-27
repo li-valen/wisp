@@ -251,7 +251,7 @@ private final class OverlayStage {
         // Without this the menu bar and the notch would push the companion away from its spot.
         companion.safeAreaRegions = []
         companion.setFrameSize(CompanionMetrics.stageSize)
-        panel = Self.makePanel(frame: frame)
+        panel = .clear(frame: frame, level: .companion, isClickThrough: true)
         panel.contentView = canvas
         panel.setFrame(frame, display: false)
     }
@@ -277,23 +277,6 @@ private final class OverlayStage {
         ))
         if companion.alphaValue != opacity { companion.alphaValue = opacity }
         if companion.superview == nil { canvas.addSubview(companion) }
-    }
-
-    private static func makePanel(frame: CGRect) -> NSPanel {
-        let panel = NSPanel(
-            contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
-        )
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.ignoresMouseEvents = true
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
-        panel.animationBehavior = .none
-        // Above open menus, so the companion can point at a menu item.
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.popUpMenuWindow)) + 1)
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        return panel
     }
 }
 

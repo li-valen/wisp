@@ -1,0 +1,207 @@
+import AppKit
+import Combine
+import SwiftUI
+
+/// Shows what `Drawings` holds: one click-through window for each screen with marks, and one for each board.
+///
+/// No window exists while there is nothing to show, so an answer without a drawing costs nothing.
+@MainActor
+final class DrawingWindows {
+    private let drawings: Drawings
+    private let escape = EscapeKey()
+    private var marks: [DrawnScreen.ID: (frame: CGRect, panel: NSPanel)] = [:]
+    private var boards: [OpenBoard.ID: BoardWindow] = [:]
+    /// The board under the pointer, which is the one that Escape closes.
+    private var hovered: OpenBoard.ID?
+    private var subscriptions: Set<AnyCancellable> = []
+
+    init(_ drawings: Drawings) {
+        self.drawings = drawings
+        escape.onPress = { [weak self] in self?.closeOne() }
+        // @Published announces a value before storing it, so only the value passed in is current.
+        drawings.$screens.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
+        drawings.$boards.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .sink { [weak self] _ in self?.drawings.displaysChanged() }.store(in: &subscriptions)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
+            .sink { [weak self] _ in self?.drawings.desktopChanged() }.store(in: &subscriptions)
+    }
+
+    // MARK: - Marks
+
+    private func show(_ screens: [DrawnScreen]) {
+        let drawn = screens.filter { !$0.marks.isEmpty }
+        for (id, window) in marks where !drawn.contains(where: { $0.id == id && $0.displayFrame == window.frame }) {
+            window.panel.close()
+            marks[id] = nil
+        }
+        for screen in drawn {
+            if let host = marks[screen.id]?.panel.contentView as? NSHostingView<MarksLayer> {
+                host.rootView = MarksLayer(screen: screen)
+            } else {
+                marks[screen.id] = (screen.displayFrame, Self.window(for: screen))
+            }
+        }
+    }
+
+    private static func window(for screen: DrawnScreen) -> NSPanel {
+        let host = NSHostingView(rootView: MarksLayer(screen: screen))
+        host.sizingOptions = []
+        // Without this the menu bar and the notch would push every mark away from its spot.
+        host.safeAreaRegions = []
+        let panel = NSPanel.clear(frame: screen.displayFrame, level: .marks, isClickThrough: true)
+        panel.contentView = host
+        panel.setFrame(screen.displayFrame, display: false)
+        panel.orderFrontRegardless()
+        return panel
+    }
+
+    // MARK: - Boards
+
+    private func show(_ open: [OpenBoard]) {
+        for (id, window) in boards where !open.contains(where: { $0.id == id }) {
+            window.close()
+            boards[id] = nil
+            if hovered == id { hovered = nil }
+        }
+        for board in open {
+            if let window = boards[board.id] {
+                window.update(board)
+            } else {
+                boards[board.id] = BoardWindow(board, drawings: drawings) { [weak self] isOver in
+                    self?.pointerMoved(over: isOver ? board.id : nil, from: board.id)
+                }
+            }
+        }
+        takeEscape(for: open)
+    }
+
+    private func pointerMoved(over id: OpenBoard.ID?, from old: OpenBoard.ID) {
+        guard id != nil || hovered == old else { return }
+        hovered = id
+        takeEscape(for: drawings.boards)
+    }
+
+    /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
+    /// pointer is on it.
+    private func takeEscape(for open: [OpenBoard]) {
+        escape.set(isOn: hovered != nil || open.contains { !$0.isPinned })
+    }
+
+    private func closeOne() {
+        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return }
+        drawings.close(id)
+    }
+}
+
+// MARK: - One board
+
+@MainActor
+private final class BoardWindow {
+    /// The paper takes a moment to reach a new size, and the shadow is cut from what is drawn.
+    private static let shadowDelay: Duration = .milliseconds(350)
+
+    private let panel: NSPanel
+    private let stage: BoardStage
+    private let drawings: Drawings
+    private var shadow: Task<Void, Never>?
+
+    init(_ board: OpenBoard, drawings: Drawings, onHover: @escaping (Bool) -> Void) {
+        self.drawings = drawings
+        stage = BoardStage(Self.card(for: board, in: drawings))
+        panel = .clear(frame: board.frame, level: .board, isClickThrough: false)
+        panel.title = "Wisp board"
+        panel.hasShadow = true
+        panel.contentView = stage
+        panel.setFrame(board.frame, display: false)
+        stage.onHover = onHover
+        stage.onMove = { drawings.move(board.id, to: $0) }
+        panel.orderFrontRegardless()
+        renewShadow()
+    }
+
+    func update(_ board: OpenBoard) {
+        stage.host.rootView = Self.card(for: board, in: drawings)
+        guard panel.frame != board.frame else { return }
+        let isResized = panel.frame.size != board.frame.size
+        panel.setFrame(board.frame, display: true)
+        if isResized { renewShadow() }
+    }
+
+    func close() {
+        shadow?.cancel()
+        panel.close()
+    }
+
+    private func renewShadow() {
+        panel.invalidateShadow()
+        shadow?.cancel()
+        shadow = Task { [weak self] in
+            // Sleeping only fails when a newer size took over, which renews the shadow itself.
+            do { try await Task.sleep(for: Self.shadowDelay) } catch { return }
+            self?.panel.invalidateShadow()
+        }
+    }
+
+    private static func card(for board: OpenBoard, in drawings: Drawings) -> BoardCard {
+        BoardCard(
+            laidOut: board.laidOut, isPinned: board.isPinned, onPin: { drawings.togglePin(board.id) },
+            onClose: { drawings.close(board.id) }
+        )
+    }
+}
+
+/// Holds a board and moves its window when the paper is dragged. The buttons work without a first click to wake the window.
+@MainActor
+final class BoardStage: NSView {
+    let host: NSHostingView<BoardCard>
+    var onHover: ((Bool) -> Void)?
+    var onMove: ((CGPoint) -> Void)?
+    /// From the corner of the window to the pointer, while the paper is held.
+    private var grip: CGVector?
+
+    init(_ card: BoardCard) {
+        host = FirstClickHost(rootView: card)
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        super.init(frame: .zero)
+        host.autoresizingMask = [.width, .height]
+        addSubview(host)
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+        ))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("BoardStage is only made in code") }
+
+    /// The buttons get their clicks, the paper is for dragging, and the strip next to the buttons is not there.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let place = convert(point, from: superview)
+        guard bounds.contains(place) else { return nil }
+        if place.y < bounds.maxY - BoardCard.strip { return self }
+        return place.x >= bounds.maxX - BoardCard.buttons.width ? super.hitTest(point) : nil
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window else { return }
+        let pointer = window.convertPoint(toScreen: event.locationInWindow)
+        grip = CGVector(dx: pointer.x - window.frame.minX, dy: pointer.y - window.frame.minY)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let window, let grip else { return }
+        let pointer = window.convertPoint(toScreen: event.locationInWindow)
+        onMove?(CGPoint(x: pointer.x - grip.dx, y: pointer.y - grip.dy))
+    }
+
+    override func mouseUp(with event: NSEvent) { grip = nil }
+    override func mouseEntered(with event: NSEvent) { onHover?(true) }
+    override func mouseExited(with event: NSEvent) { onHover?(false) }
+}
+
+private final class FirstClickHost: NSHostingView<BoardCard> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
