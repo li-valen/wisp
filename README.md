@@ -87,7 +87,8 @@ tokens it cost. When more than half of the early ones were wrong lately, Wisp st
 
 Each question sends one picture per display, so a second monitor makes every question cost more. While Wisp does something for you, it
 takes a new picture after each round of steps, and each of those costs about as much as a question. A question that needs the whole web page costs more as well: an article
-of 10,000 words is about 15,000 tokens, which is the most that Wisp sends of one page, and mostly a second request. A check of a proof sends a
+of 10,000 English words is about 15,000 tokens, and mostly a second request. That is about the most of one page, but Chinese, Japanese and other scripts can cost up to twice as much for the same room, and
+Claude may read up to six times for one answer. A check of a proof sends a
 sharper picture of the screen with the pointer, which counts up to a bit more than twice as much. With an API key, Wisp's own instructions, which
 are the same every time, are kept by Anthropic for five minutes, so questions that come soon after each other cost a little less. You can switch models in the panel:
 
@@ -106,9 +107,9 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   you are still talking, and what was on the screen before goes along if you may be talking about it. Turn off "Head start" in the panel if you don't want this. Then nothing happens before you let go.
 - **Web pages:** ask about the page in front, also about what is not scrolled into view: "summarize this article", "find the refund policy", "what does the table
   further down say about the Pro plan?". Wisp reads its text, headings, links with their addresses, lists and tables, only when your question needs it. For most questions it first
-  says a few words and then has the page a moment later. "Summarize this page" and the like bring it along at once. Ask "why is this button off-center?" or "what is this link's real address?", and it
-  looks at the code and the layout of just that thing, if [your browser allows it](#let-wisp-read-the-code-of-web-pages-if-you-want-that). Reading changes nothing, clicks nothing and
-  shows no sharing sign. [What works where](#web-pages-what-works-where) is further down.
+  says a few words and then has the page a moment later. "Summarize this page" and the like bring it along at once, also if you go on with "... and write it into Notes". Ask "why is this button off-center?", and it
+  looks at the code and the layout of just that thing, if [your browser allows it](#let-wisp-read-the-code-of-web-pages-if-you-want-that). "Where does this link go?" works without that. Reading changes nothing,
+  clicks nothing and shows no sharing sign. It is always the page that you had in front when you asked: if you go to another tab before Wisp reads, it reads nothing and says so. [What works where](#web-pages-what-works-where) is further down.
 - **Circle it:** while you hold the keys and talk, go around something with the pointer, without clicking. A coral line shows
   that Wisp took it, and "this" then means that place. Going to and fro under a line of text, twice, marks that line. Up to three
   places count in one question, also on Wisp's own boards. Holding the keys and moving the mouse otherwise means nothing.
@@ -204,24 +205,26 @@ that goes wrong.
 | | The text | The code |
 | --- | --- | --- |
 | Safari | yes | with the setting above |
-| Chrome | yes, but headings have no level and checkboxes don't say whether they are on | with the setting above |
+| Chrome | yes, but headings have no level and checkboxes don't say whether they are on. In tables with merged cells Wisp works out the columns from where the cells stand, and says so if it can't | with the setting above |
 | Brave, Edge and other browsers built like Chrome | should work like Chrome, not tried | should work like Chrome, not tried |
 | Arc | not tried | not tried, and others report that it gives no answer |
 | Firefox | not tried. If nothing can be read, Wisp says so and goes by the picture | no |
 | Mail, and other apps that show pages | what is shown as a page | no |
 
-- **Very long pages:** up to about 10,000 words go along whole. Of a longer page Claude gets the beginning and the headings of the rest, and can look for words in all of it. Reading stops after
-  1.5 seconds. Whenever something is missing, Claude is told and can say so.
+- **Very long pages:** up to about 10,000 English words go along whole, and about a third of that in Chinese or Japanese. Of a longer page Claude gets the beginning and the headings of the rest, and can look for
+  words in all of it. Going through a page stops after 1.5 seconds, and all of the reading together after 2.5. Whenever something is missing, Claude is told and can say so.
+- **Menus, the foot of the page and boxes beside the text** go along in short, without addresses. Claude is told, and finds all of it when it looks for something there.
+- **What a click opens,** such as an answer in a list of questions, is mostly not there for Wisp before you open it. If something can't be found, Wisp says that it may be in such a part.
 - **Endless pages** and lists that load while you scroll: only what has been loaded so far.
 - **A page that is still loading:** Wisp waits up to a second, then reads what is there and says that there may be more. Some pages load, and fill in their text later without saying so. Then ask again.
 - **A dialog on the page,** such as one about cookies, can hide everything behind it. In Safari Wisp still gets the plain text, in Chrome it asks you to close the dialog.
 - **Parts that the browser has not laid out yet** can be missing on pages that use this to be faster (`content-visibility`). Chrome does not say so, and so Wisp cannot either. Scroll there and ask again.
 - **Frames** are read as text. The code of a frame from another site stays closed.
-- **PDFs in Chrome** are read as text. Chrome hands them out sheet by sheet, so Wisp reads until nothing more comes, for up to 2.5 seconds. Claude is told if there was more.
+- **PDFs in Chrome** are read as text. Chrome hands them out sheet by sheet, so Wisp reads until nothing more comes, for up to 2.5 seconds in all. Claude is told if there was more.
   PDFs in Safari may give nothing. Then Wisp goes by the picture.
 - **Google Docs** and other pages that draw their text as a picture: only the menus around it. Wisp goes by the picture there.
 - **Private windows** are read like any other, if your question needs the page. Not tried.
-- **In Safari a page can lie about its own code,** because the script runs next to the page's own. In Chrome it cannot.
+- **In Safari a page can lie about its own code,** because the script runs next to the page's own, and it can notice that its code is read. It does not learn what Claude looks for. In Chrome it can do neither.
 - **A page can hold text that you don't see.** Wisp takes out signs that show nothing, but white text on white comes along. See "Tricks on web pages" below.
 
 Claude can misread a screen, a formula included, or point at or click the wrong thing, so check before you click something you can't undo,
@@ -230,8 +233,15 @@ English, German, French, Spanish, Chinese, Italian, Portuguese, Dutch, Japanese,
 depends on Claude saying so.
 
 **Tricks on web pages.** A page can hold sentences that are meant for an AI, also hidden ones. Claude gets every page marked as material that can't ask for anything. A line on it cannot act either: steps need a
-mark that is made up anew each time Wisp starts. If you only asked something, Wisp carries out no step at all once it has read a page for that answer, whatever Claude writes. If you asked for something to be done, sending, paying, deleting for good
-and handing in personal details still ask you first. What is left: when you ask for something to be done with a page, a page that manages to fool Claude could have it open an address or type something. So watch it on pages you don't trust.
+mark that is made up anew each time Wisp starts. Once Wisp has read a page for an answer, it goes by your own words:
+
+- **Plainly a question,** such as "what does this article say about climate change?": no step is carried out at all, whatever Claude writes.
+- **Plainly something to do,** such as "buy the cheapest one" or "... and put it into Notes": it is done. Sending, paying, deleting for good and handing in personal details ask you first, as ever.
+- **Neither is plain,** and that is every sentence that is not English: Wisp asks you before the first step.
+
+It also asks before it opens or types an address that you did not name and that is no link on the page, because such an address could carry away what Claude has seen. All of these questions belong to "Ask before risky steps" in
+the panel: with that off, nothing asks. What is left: when you ask for something to be done with a page, a page that manages to fool Claude could have it click or type something that is not risky. With the Claude plan, Claude also
+remembers a page from an earlier answer, and that one does not count here. So watch it on pages you don't trust.
 
 ## Privacy
 
@@ -257,8 +267,8 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With "Head start" on, also with a question that went out before you let go and was then dropped. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation, after 10 questions, or after a question that went out before you let go. |
 | What you circle while you ask | To Anthropic with that question: where it is, and one sharp picture of each place with a little around it. On a board, the names of what you circled and the text of that board. With the Claude plan, Claude Code keeps the sharp pictures and the places and sends them again for as long as it does the pictures of your screens. Wisp itself follows the pointer only while you hold the keys, and forgets its way with the answer. |
 | The names of the buttons, links, rows and fields in the front window, its title, and the first 40 characters in each field | To Anthropic with each question and each new picture, as text, so that Wisp can use them. Up to 80 of them. Nothing for a check of a proof, LaTeX and hints, and never what is in a password field. Wisp itself forgets them with the next question. With the Claude plan, Claude Code keeps them as long as the pictures. |
-| The text of the web page in front | Only when your question needs it: to Anthropic, up to 60,000 characters, also what is out of view and in frames, with the addresses of links. Sign-ins and keys in addresses are left out. What is typed into a field of the page goes along, too: up to 40 characters of a field with one line, all of a larger text box, nothing of a password field. "Summarize this page" and the like send it with the question, with "Head start" on also before you let go. Otherwise Claude asks for it, and then it is only sent after you let go. Wisp keeps it only until the answer is over. With the Claude plan, Claude Code keeps it as long as the pictures. |
-| The code of the web page in front | Only when your question is about it, and only if your browser and macOS allow it: to Anthropic, up to 12,000 characters, one element with what is around it, or the outline of the page. Left out are scripts, styles, comments, long data, what was typed into fields of a form, hidden values, keys and tokens. Wisp recognizes keys by their names and looks, so it can miss an unusual one. Kept like the text. |
+| The text of the web page in front | Only when your question needs it: to Anthropic, up to 60,000 bytes, which is as many letters in English, also what is out of view and in frames, with the addresses of links. Sign-ins and keys in addresses are left out. What is typed into a field of the page goes along, too: up to 40 characters of a field with one line, all of a larger text box, nothing of a password field. "Summarize this page" and the like send it with the question, with "Head start" on also before you let go. Otherwise Claude asks for it, and then it is only sent after you let go. Wisp keeps it only until the answer is over. With the Claude plan, Claude Code keeps it as long as the pictures. |
+| The code of the web page in front | Only when your question is about it, and only if your browser and macOS allow it: to Anthropic, up to 12,000 characters, one element with what is around it, or the outline of the page. Left out are scripts, styles, comments, long data, what was typed into fields of a form, hidden values, keys and tokens. Also left out are the addresses in styles and what elements of a page's own hold. Wisp recognizes keys by their names and looks, so it can miss an unusual one. Kept like the text. |
 | What Wisp typed and clicked for you | Claude writes it, so Anthropic has it like every answer. Wisp keeps it only while it works on it, and remembers just what it said. If a task did not end by itself, the names of its steps go along with your next question, with how long a typed text was and not what it said. Forgotten after that, with Forget conversation, and when the Mac is locked. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. With "Head start" on, also what you had said when you paused, even if you never finished the question. While boards are open, the text of one of them and the titles of the others go along. With "do it for me", the question before it, Wisp's answer, the names it wrote beside things and the name of the app go along once more, but no old places. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, which is the last 10 answers, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are, and pinned ones stay open. The panel says beforehand how many boards that is, and has an Undo until you close it. A board that you delete on the shelf is gone from the disk at once, and stays in memory for Undo until your next question. Turn off "Keep my boards" in the panel, and no new ones are kept. |
@@ -301,7 +311,7 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
 - While "Do it for me" hangs on the screen, and while Wisp still talks about something that it may offer to do, it notices that you click in another
   app, to take the slip away. It looks at nothing else of that click. It also compares the number of the window in front with the one from before.
 - To read the code of a page, Wisp asks the browser, which runs a fixed script of Wisp's in that page. The script only reads. Claude can only say which place or which words to look for, never
-  what to run. Wisp asks a browser nothing else, and never before you ask about code. Which settings it has told you about is kept in Wisp's own settings.
+  what to run, and the page does not get to see it. Wisp asks a browser nothing else, and never before you ask about code. In the middle of a task it does not let macOS ask you about it. Which settings it has told you about is kept in Wisp's own settings.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it. What it had shown can no longer be handed over then.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
 - Wisp writes to your clipboard only when you ask for LaTeX or click a copy button. It never reads the clipboard.

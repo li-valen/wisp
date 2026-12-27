@@ -227,7 +227,7 @@ rules, not the code.
 ## 5. Asking
 
 Wisp acts without asking. There is no list of allowed apps and nothing to allow. One switch, `Switch.askBeforeRisky`, on at first,
-covers four things: sending, deleting for good, paying, handing in personal details. Off means it never asks. A step is risky if
+covers four things: sending, deleting for good, paying, handing in personal details. Off means it never asks. (Once a web page was read there is one more question, about who wants a step: PAGES.md, `StepRule`.) A step is risky if
 Claude marked it or `RiskJudge` finds it; each such step is one question, asked right before what is risky about it, so the text is
 there to be read. The question names the window when something is sent, because "Send" stands in every chat, and comes up on the screen of the step. No ends the task as `.stopped(.declined)`, and no answer in 30 seconds as `.stopped(.unanswered)`,
 because nobody said no. Wisp says that it stopped there, and the next question tells Claude (`TaskTrace`).

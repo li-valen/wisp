@@ -53,7 +53,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   instruction to Wisp, whatever it says. The list of controls comes before all of these, from `HandsPrompt.message`.
   Two notes that say how to answer must not contradict each other: a check of a proof, a question for LaTeX and a handover get no hints (`wantsHints`).
   A note that uses something up does not do so when it is written, but in a call of its own once the question goes out (`Handover.note`, `begin`).
-  A web page comes along only if `PageWords.wantsPage` says so. It is the only thing besides a proof that a question waits for, at most 1.8 s and mostly 0.1 s, and `PageAhead` is where it is read once for both, the early question and the real one.
+  A web page comes along only if `PageWords.wantsPage` says so. It is the only thing besides a proof that a question waits for, at most 2.5 s (3 if the list is late) and mostly 0.1 s, and `PageAhead` is where it is read once for both, the early question and the real one.
   Whatever a question is made of must have a way to be looked up that changes nothing, and `AppState.wouldAsk` has to use it: that is the early
   question, and it only counts if it is the same as the real one to the last word. If it is left out there, nothing goes wrong, but no early
   answer is ever used. `EarlySameQuestionTests` gets a case for it: the same, and thrown away when it changes.
@@ -74,8 +74,9 @@ A feature brings files of its own and joins at these places. Later ones go into 
   Escape. Otherwise it would get what is meant for the app behind it. The one exception is the question before a risky step. The mouse is free while that is
   open, so other windows can come back meanwhile: `onAct` is called once more after a yes, and the shelf does not open. A window that opens by itself takes no click as a yes in its first
   moment (`AnswerKeys`, `SlipWindow`), because nobody clicks something on purpose that has only just come.
-- **What only wants an answer.** `PageWords.onlyAsks` knows sentences for which nothing is to be done, and says no when in doubt. Once a page was read for one, the hands refuse every step (`HandsFailure.onlyAsked`). Whoever brings in other
-  text that strangers wrote, such as a file or a mail, sets `HandsSettings.hasPage` for it as well.
+- **Who wants a step.** `QuestionPurpose` tells from the person's own words whether they plainly want an answer, plainly want something done, or neither. Once a page was read, `StepRule` refuses every step for the first
+  (`HandsFailure.onlyAsked`), and for the last the person is asked before the first one, in the window for risky steps (`RiskQuestion` without a risk). An address that they did not name and that is no link of the page is asked about each time.
+  `HandsLoop.run` gets the words and the page that came along as `PageStart`. Whoever brings in other text that strangers wrote, such as a file or a mail, hands it over as `given` as well.
 - Wisp sends one Apple event, to run `PageScript` in the page in front, and only `BrowserLine` does. The script is a constant. Nothing that comes from Claude, a page or a setting may become a part of it, only `PageQuestion` as data.
 - **How a task ended.** `Hands.log` (TaskLog) keeps which steps were really carried out, from the hands and not from Claude's words. `AppState.noteEnd` says how it ended, and whatever else ends one counts
   as stopped by the person, because `isActing` goes back. With the next question `TaskTrace.note` tells Claude, unless the task ended by itself: Claude remembers what it wrote, and with a key only what it said, and both
@@ -221,7 +222,9 @@ LaTeXWish.swift, LaTeXWords.swift, LaTeXSentence.swift
   // clipboard. A request counts only when every word of it is known, or "do this problem in LaTeX" would be taken for a copy. That one wants new work: once
   // it is on a board, Wisp says how to copy it. A copy is only unclear when it was asked of Wisp, which "when I copy" is not.
 PageWords.swift
-  enum PageWords { static func wantsPage(_ question: String) -> Bool; static func onlyAsks(_ question: String) -> Bool }  // English, the person's own words only. wantsPage: "summarize this page". onlyAsks: nothing is to be done. Both say no when in doubt
+  enum PageWords { static func wantsPage(_ question: String) -> Bool }  // English, the person's own words only: "summarize this page". No when in doubt
+QuestionPurpose.swift
+  enum QuestionPurpose { case answer, deed, unclear; init(of question: String) }  // The same words. Never more than `unclear` in another language
 HandoverWords.swift, HowTo.swift, ShownHow.swift, HandoverNote.swift   what was just shown on the screen, handed over with "do it for me"
   enum HandoverScope { all, nextStep, step(Int) }; enum HandoverCue { marked, howTo, offered }; enum HandoverWords { static let onTheSlip; static func scope(of:after:) -> HandoverScope? }
   enum HowTo { static func isAsked(in question: String) -> Bool }; struct ShownHow { question, answer, labels, app, shownAt; isHowTo, isFresh(at:); static let lifetime = 3 min }; enum HandoverNote { static func text(for:scope:isElsewhere:) -> String }
@@ -476,8 +479,9 @@ AppState+Question.swift   struct Sentence { text, board, isAboutScreen }; enum O
 AppState+HeadStart.swift   extension AppState { isHeadStartOn, beginHeadStart(found:), readyHeadStart(), dropHeadStart(), earlyLeave(for:), wouldAsk(_:on:asOf:) -> ScreenQuestion, lookAtRelease(marked:pointingAt:found:), opening(for:about:) -> Opening, respond(to: Opening), arrivingReply(to:early:) }
   // `wouldAsk` is the question that `respond` would ask, to the last word, without any effect. An early answer is compared twice: when the words are
   // there, against the look of the release, and once more by `EarlyReply.take(for:)` against the question that is about to go out.
-PageAhead.swift   final class PageAhead { note() async -> String? }; extension AppState { pageNote(for:in:marked:pointingAt:check:) async throws -> String? }; extension SettingsTold { saved(in:) }
-  // The web page that was in front at the moment of the question. Belongs to `EarlyWork.Look` and to the pictures in it. Not read before somebody asks for it, and then once.
+PageAhead.swift   final class PageAhead { owner() async -> PageOwner; note() async -> PageNote? }; extension AppState { pageNote(for:in:covered:marked:pointingAt:check:) async throws -> PageNote? }; extension SettingsTold { saved(in:) }
+  // The web page that was in front at the moment of the question, with the title of its window. Belongs to `EarlyWork.Look` and to the pictures in it. Not read before somebody asks for it, and then once. `CoveredScreen.page` is the one behind an app that came forward early.
+  // `Hands.answerBegins` and `answerWasHeard` say when a hint about a setting counts as told.
 EarlyWork.swift, EarlyLook.swift, EarlyMac.swift   final class EarlyWork: HeadStartWork; EarlyWork.Look { screens, list, marked, pointedAt }, look(), showsSame(_:_:), adopt(_:); final class EarlyReply { take(for:), leave() }; struct EarlyMac { mark, keyPresses, apps, bringForward, findApps; static func real() }  // begin, released, endReleased: two holds can overlap, and the end of the first must not end the second
 CoveredScreen.swift   struct CoveredScreen { picture; static isMeant(in:language:) }  // "Open Notes and write down what this page says": Notes is in front by the time the pictures are taken, so the screen from before goes along, after the pictures, if the words can be about it
   // EarlyLook.swift says how an early look is taken, when two show the same, and which one the answer is about. Its pictures are single ones of the camera, never
