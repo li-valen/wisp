@@ -1,0 +1,41 @@
+import CoreGraphics
+
+/// Words for a stage, set in the engine's own type and measured once. They may hold math between dollar signs.
+public struct InkWords: Sendable {
+    // With math in the engine this name reads `$...$` too. Without it, leave this line out.
+    typealias InkText = LabelText
+
+    public enum Style: Sendable {
+        /// Names next to things, and captions.
+        case label
+        /// Like a label, for the one that counts.
+        case strong
+        case heading
+        /// Numbers whose digits are all as wide, so that a running one does not tremble.
+        case figure
+        /// Numbers along an axis.
+        case tick
+
+        var type: InkType {
+            switch self {
+            case .label, .tick: return .node(.note)
+            case .strong: return .loudName
+            case .heading: return .heading
+            case .figure: return .figure
+            }
+        }
+
+        var scale: CGFloat { self == .tick ? 0.9 : 1 }
+    }
+
+    public let size: CGSize
+    let text: InkText
+    let scale: CGFloat
+
+    /// Breaks lines at `width`.
+    public init(_ text: String, _ style: Style = .label, width: CGFloat = .greatestFiniteMagnitude, isCentered: Bool = false) {
+        scale = style.scale
+        self.text = InkText(text, type: style.type, width: width / style.scale, isCentered: isCentered)
+        size = CGSize(width: self.text.size.width * style.scale, height: self.text.size.height * style.scale)
+    }
+}

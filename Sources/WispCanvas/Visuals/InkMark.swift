@@ -1,0 +1,90 @@
+import CoreGraphics
+
+/// One piece of ink on a stage, at its place in points with the origin at the top left. Painters return these, and whoever shows,
+/// films or prints a stage draws them in order.
+public struct InkMark: Sendable {
+    enum Content: @unchecked Sendable {
+        case fill(CGPath)
+        case pen(StageStroke, CGPath)
+        case words(InkWords, at: CGPoint)
+    }
+
+    let content: Content
+    public let color: InkColor
+    public let opacity: CGFloat
+
+    private init(_ content: Content, _ color: InkColor, opacity: CGFloat = 1) {
+        (self.content, self.color, self.opacity) = (content, color, opacity)
+    }
+
+    public static func fill(_ path: CGPath, _ color: InkColor) -> InkMark { InkMark(.fill(path), color) }
+
+    /// `reach` is the part of the stroke that is on the paper already.
+    public static func pen(_ stroke: StageStroke, _ color: InkColor, upTo reach: CGFloat = 1) -> InkMark {
+        InkMark(.pen(stroke, stroke.path(upTo: reach)), color)
+    }
+
+    /// `corner` is the top left one.
+    public static func words(_ words: InkWords, at corner: CGPoint, _ color: InkColor) -> InkMark {
+        InkMark(.words(words, at: corner), color)
+    }
+
+    public func faded(_ opacity: CGFloat) -> InkMark { InkMark(content, color, opacity: self.opacity * max(0, min(1, opacity))) }
+
+    /// The same shape as a broad marker leaves it, to go behind the mark.
+    public func highlighted(_ color: InkColor) -> InkMark {
+        guard case let .pen(stroke, _) = content else { return InkMark(content, color, opacity: opacity * 0.22) }
+        let broad = StageStroke(stroke: stroke.stroke.widened(by: 11))
+        return InkMark(.pen(broad, broad.path()), color, opacity: opacity * 0.32)
+    }
+
+    /// Draws in a context whose y axis points down.
+    public func draw(in context: CGContext) {
+        guard opacity > 0.004 else { return }
+        context.saveGState()
+        context.setAlpha(opacity)
+        switch content {
+        case let .fill(path), let .pen(_, path):
+            if !path.isEmpty {
+                context.setFillColor(color.cgColor)
+                context.addPath(path)
+                context.fillPath()
+            }
+        case let .words(words, corner):
+            words.text.draw(in: context, at: corner, scale: words.scale, color: color.cgColor)
+        }
+        context.restoreGState()
+    }
+
+    /// Where its ink is.
+    public var bounds: CGRect {
+        switch content {
+        case let .fill(path), let .pen(_, path): return path.boundingBoxOfPath
+        // Slanted and tall letters reach a little past their line.
+        case let .words(words, corner): return CGRect(origin: corner, size: words.size).insetBy(dx: -3, dy: -3)
+        }
+    }
+
+    /// The center line of a stroke. Empty for everything else.
+    public var course: [CGPoint] {
+        guard case let .pen(stroke, _) = content else { return [] }
+        return stroke.course
+    }
+
+    var part: InkElement.Part {
+        let color = opacity < 1 ? color.opacity(color.alpha * opacity) : color
+        switch content {
+        case let .fill(path): return .fill(path, color)
+        case let .pen(stroke, path): return .stroke(stroke.stroke, path: path, color, during: 0 ... 1)
+        case let .words(words, corner): return .text(words.text, at: corner, scale: words.scale, color)
+        }
+    }
+}
+
+/// Everything that belongs to one thing on a stage. It arrives and leaves as a whole.
+public struct InkGroup: Sendable {
+    public let id: String
+    public let marks: [InkMark]
+
+    public init(id: String, marks: [InkMark]) { (self.id, self.marks) = (id, marks) }
+}
