@@ -2,7 +2,7 @@
 public struct HandsTurn: Sendable {
     /// Counts from 1.
     public let number: Int
-    /// What the user asked for, in their words.
+    /// What the user asked for, in their words, and whatever the app puts in front of them.
     public let request: String
     public let look: ScreenLook
     /// How the steps of the turn before went. Empty in the first turn.
@@ -126,12 +126,13 @@ public struct HandsLimits: Equatable, Sendable {
     public let time: Duration
     public let stepsPerTurn: Int
     public let failedTurnsInARow: Int
-    /// How old a list from `HandsLoop.lookAhead` may be. Wisp has the words at most 2.5 s after the end of the question.
+    /// How old a list from `HandsLoop.lookAhead` may be. Wisp has the words at most 2.5 s after the end of the question, and the pictures
+    /// soon after.
     public let lookAge: Duration
 
     public init(
         turns: Int = 30, time: Duration = .seconds(300), stepsPerTurn: Int = 25, failedTurnsInARow: Int = 3,
-        lookAge: Duration = .seconds(3)
+        lookAge: Duration = .seconds(10)
     ) {
         self.turns = turns
         self.time = time

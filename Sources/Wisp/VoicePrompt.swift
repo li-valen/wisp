@@ -1,7 +1,8 @@
 import WispCanvas
 import WispCore
 
-/// Everything Claude is told before the first question: how to talk, and how to point and draw while it does.
+/// What Claude is told before the first question: how to talk, and how to point and draw while it does. `HandsPrompt` comes after it and
+/// says how to act, see `AppState.system`. Nothing here may name the lines for that.
 ///
 /// The draw lines are those of `ReplySplitter`. The chapter on math comes with it. The tests read every example below with it, and check that no command of
 /// the engine's own `CanvasPrompt` is missing. That prompt is not sent: it asks for fewer drawings than Wisp's owner wants.
