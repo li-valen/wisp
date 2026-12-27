@@ -66,13 +66,18 @@ final class ShelfShots: ShelfTestCase {
 
     func testRenderTheButtonsAboveABoard() async throws {
         _ = try shots()
-        let sheet = ShelfFixture.sheet(ShelfFixture.math)
-        let states: [(String, ExportButtons.Outcome, Bool)] = [
-            ("idle", .none, false), ("copied", .done(.copy), false), ("saved", .done(.png), true),
-            ("failed", .failed("Not saved. You don’t have permission to save the file in the folder “Lectures”."), false),
+        let states: [(String, String, ExportButtons.Outcome, Bool)] = [
+            ("idle", ShelfFixture.flow, .none, false), ("math", ShelfFixture.math, .none, false), ("copied", ShelfFixture.math, .done(.copy), false),
+            ("latex", ShelfFixture.math, .done(.latex), false), ("saved", ShelfFixture.math, .done(.png), true),
+            ("partly", ShelfFixture.math, .failed("Line 2 looks wrong, so I left it out. The rest is copied."), false),
+            ("failed", ShelfFixture.math, .failed("Not saved. You don’t have permission to save the file in the folder “Lectures”."), false),
         ]
-        for (name, outcome, isPinned) in states {
-            let card = BoardCard(laidOut: sheet.laidOut, paper: sheet.paper, isPinned: isPinned, exported: outcome, progress: 1)
+        for (name, text, outcome, isPinned) in states {
+            let sheet = ShelfFixture.sheet(text)
+            let hasLaTeX = ShelfFixture.board(text).latexKind != nil
+            let card = BoardCard(
+                laidOut: sheet.laidOut, paper: sheet.paper, isPinned: isPinned, hasLaTeX: hasLaTeX, exported: outcome, progress: 1
+            )
             let size = BoardCard.size(for: sheet.paper)
             try await save(card.frame(width: size.width, height: size.height).padding(20).background(Color(white: 0.75)), "board-\(name)")
         }
@@ -83,6 +88,9 @@ final class ShelfShots: ShelfTestCase {
         let app = try await filled()
         app.defaults.removeObject(forKey: AppState.boardFolderKey)
         try await save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), "panel")
+        app.isShowingMore = true
+        try await save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), "panel-more")
+        app.isShowingMore = false
         XCTAssertTrue(app.reopen(app.shelf.entries[2]))
         try await ask(app, "Add a step after this", answer: "@node f \"You read it\" result\n@edge e f\nThen you read it.")
         try await ask(app, "And then?", answer: ShelfFixture.tree + "Subspaces hang below the whole space.")
