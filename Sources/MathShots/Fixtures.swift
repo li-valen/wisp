@@ -25,7 +25,7 @@ struct MathFixture {
     private static let wide = CGSize(width: 900, height: 560)
 
     static let all = [
-        rankNullity, changeOfBasis, exactSequence, firstIsomorphism, universal, blockReduction, augmented, proofSteps, streaming,
+        rankNullity, changeOfBasis, exactSequence, firstIsomorphism, brackets, universal, blockReduction, augmented, proofSteps, streaming,
         streamingDiagram, broken, brokenDiagram, symbols, labels, kinds, narrow, long, snake,
     ]
 }
@@ -272,5 +272,18 @@ extension MathFixture {
     @item "$\coker T = 0$"
     @item "$Tv = w$ can always be solved"
     @item "$\rank T = \dim W$"
+    """#)
+}
+
+// MARK: - Everything else that has to look right
+
+extension MathFixture {
+    static let brackets = MathFixture(name: "brackets", size: CGSize(width: 1000, height: 900), reply: #"""
+    @board math "Tall brackets"
+    @math "\begin{pmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{pmatrix} \begin{bmatrix} x \\ y \\ z \end{bmatrix} = \begin{Bmatrix} x \\ y \\ z \end{Bmatrix}, \quad \begin{vmatrix} a & b & c \\ d & e & f \\ g & h & i \end{vmatrix}, \quad \begin{Vmatrix} u \\ v \\ w \end{Vmatrix}"
+    @math "\operatorname{sgn}(\sigma) = \begin{cases} 1 & \text{if } \sigma \text{ is even} \\ -1 & \text{if } \sigma \text{ is odd} \end{cases}"
+    @math "\delta(x) = \begin{cases} 0 & x < 0 \\ 1 & x = 0 \\ 2 & 0 < x \le 1 \\ 3 & x > 1 \end{cases}"
+    @math "J = \begin{pmatrix} \lambda & 1 & & \\ & \lambda & \ddots & \\ & & \ddots & 1 \\ & & & \lambda \end{pmatrix}, \quad \left\lfloor \begin{matrix} a \\ b \\ c \end{matrix} \right\rceil"
+    @math "\left( \sum_{i=1}^{n} \frac{x_i^2}{2} \right)^{\frac{1}{2}} \le \left\langle \frac{u}{2} \,\middle|\, v \right\rangle"
     """#)
 }

@@ -11,7 +11,7 @@ import Foundation
 /// milliseconds. `warmUp` does that in the background, so that no board ever waits for it.
 public enum MathRenderer {
     /// How much thicker than its font a displayed formula is drawn, in em. It goes with the engine's pen.
-    public static let displayWeight: CGFloat = 0.014
+    public static let displayWeight: CGFloat = 0.02
     /// The space on either side of a relation, in em.
     public static let relationGap: CGFloat = MathComposer.Metrics.relationGap
     /// The height of a minus sign above the baseline, in em. Arrows, brackets and rows of a diagram center on it.

@@ -12,7 +12,7 @@ final class MathInk: @unchecked Sendable {
     private static let em: CGFloat = 1000
     /// Extra weight is ink in the middle and all around it. Outlining the type would be the obvious way, but the context of a
     /// SwiftUI canvas gets the width of such outlines wrong, and bars that are not type would stay thin.
-    static let offsets = [CGSize.zero] + (0..<8).map { CGSize(width: cos(Double($0) * .pi / 4), height: sin(Double($0) * .pi / 4)) }
+    static let offsets = [CGSize(width: -1, height: 0), CGSize(width: 1, height: 0)]
     private static let typesetter = NSLock()
     static func exclusively<T>(_ body: () throws -> T) rethrows -> T { try typesetter.withLock(body) }
     /// Fractions and limits as in TeX. Must be set before anything is typeset.

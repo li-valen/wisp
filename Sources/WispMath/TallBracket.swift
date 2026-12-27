@@ -39,9 +39,16 @@ struct TallBracket {
     func layout(half: CGFloat, axis: CGFloat) -> MathLayout? {
         let (low, high) = (axis - half, axis + half)
         guard let stretch = Self.outline(pieces.stretch) else { return nil }
-        let bottom = pieces.bottom.flatMap(Self.outline).map { $0.moved(y: low - $0.boundingBoxOfPath.minY) }
-        let top = pieces.top.flatMap(Self.outline).map { $0.moved(y: high - $0.boundingBoxOfPath.maxY) }
-        let middle = pieces.middle.flatMap(Self.outline).map { $0.moved(y: axis - $0.boundingBoxOfPath.midY) }
+        let outlines = [pieces.bottom, pieces.middle, pieces.top].map { $0.flatMap(Self.outline) }
+        // Between the largest glyph and the least that the pieces make together, they are pressed a little.
+        let natural = outlines.reduce(0) { $0 + ($1?.boundingBoxOfPath.height ?? 0) }
+        func placed(_ outline: CGPath?, _ anchor: CGFloat, at part: CGFloat) -> CGPath? {
+            outline.map { outline in
+                let height = outline.boundingBoxOfPath.height * min(1, half * 2 / natural)
+                return outline.stretched(from: anchor - height * part, to: anchor + height * (1 - part))
+            }
+        }
+        let (bottom, middle, top) = (placed(outlines[0], low, at: 0), placed(outlines[1], axis, at: 0.5), placed(outlines[2], high, at: 1))
         // The straight stretches fill what the other pieces leave open.
         let solid = [bottom, middle, top].compactMap { $0?.boundingBoxOfPath }
         let starts = [bottom == nil ? low : nil].compactMap { $0 } + solid.map(\.maxY)
@@ -76,12 +83,7 @@ struct TallBracket {
 }
 
 private extension CGPath {
-    func moved(y: CGFloat) -> CGPath {
-        var move = CGAffineTransform(translationX: 0, y: y)
-        return copy(using: &move) ?? self
-    }
-
-    /// Made as tall as the space between two heights. Only for upright strokes, which that does not distort.
+    /// Made as tall as the space between two heights.
     func stretched(from low: CGFloat, to high: CGFloat) -> CGPath {
         let box = boundingBoxOfPath
         guard box.height > 0 else { return self }
