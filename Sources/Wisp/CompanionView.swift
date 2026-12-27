@@ -7,9 +7,9 @@ import WispCore
 enum CompanionMetrics {
     static let emberSize = CGSize(width: 18, height: 24)
     /// Everything the companion draws except the bubble stays this close to its center.
-    static let auraRadius = 30.0
+    static let auraRadius = 33.0
     /// From the companion's center to the near edge of the bubble.
-    static let bubbleGap = 30.0
+    static let bubbleGap = 33.0
     static let bubbleMaxWidth = 240.0
     static let bubbleMaxLines = 4
     /// Half the height of a bubble with the most lines.
@@ -265,7 +265,7 @@ struct CompanionView: View {
     var body: some View {
         ZStack {
             aura
-            HintSparks(look: model.sparks, pose: model.pose, isMotionReduced: model.isMotionReduced)
+            HintSparks(look: model.sparks, pose: model.pose)
             EmberView(pose: model.pose, isDimmed: hasFailed)
         }
         .animation(.easeOut(duration: 0.18), value: model.phase)
@@ -291,32 +291,27 @@ struct CompanionView: View {
         case .thinking:
             ThinkingOrbit(isMotionReduced: model.isMotionReduced).transition(.opacity)
         case .speaking:
-            SpeakingPulse(isMotionReduced: model.isMotionReduced).transition(.opacity)
+            // The strokes leave from the flanks, so the tip keeps a clear view of what it points at.
+            SpeakingPulse(isMotionReduced: model.isMotionReduced)
+                .rotationEffect(.radians(model.pose.rotation))
+                .transition(.opacity)
         }
     }
 
     private var bubble: some View {
         ZStack {
             if let bubble = model.bubble {
-                LabelBubble(bubble: bubble)
-                    .transition(bubbleTransition(from: bubble.placement.side))
+                // It fades in at its own size. Like the labels of the marks, it never grows into place.
+                LabelBubble(bubble: bubble).transition(.opacity)
             }
         }
-        .animation(
-            model.isMotionReduced ? .easeOut(duration: 0.15) : .spring(response: 0.32, dampingFraction: 0.78),
-            value: model.bubble?.text
-        )
-    }
-
-    private func bubbleTransition(from side: BubblePlacement.Side) -> AnyTransition {
-        guard !model.isMotionReduced else { return .opacity }
-        return .scale(scale: 0.92, anchor: side == .right ? .leading : .trailing).combined(with: .opacity)
+        .animation(.easeOut(duration: 0.15), value: model.bubble?.text)
     }
 }
 
 // MARK: - Bubble
 
-/// A short text beside the companion: the label of the element it points at, or what went wrong.
+/// A short text on a slip of paper beside the companion: the label of the element it points at, or what went wrong.
 private struct LabelBubble: View {
     let bubble: CompanionModel.Bubble
 
@@ -325,15 +320,12 @@ private struct LabelBubble: View {
             .font(Theme.labelFont)
             .foregroundStyle(Theme.plum)
             .lineLimit(CompanionMetrics.bubbleMaxLines)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background { shape.fill(Theme.cream).shadow(color: Theme.plum.opacity(0.28), radius: 6, y: 2) }
-            .overlay(shape.strokeBorder(Theme.coral.opacity(0.55), lineWidth: 1))
+            .padding(.horizontal, PaperSlip.padding.width)
+            .padding(.vertical, PaperSlip.padding.height)
+            .background { PaperSlip() }
             .frame(width: CompanionMetrics.bubbleMaxWidth, height: regionHeight, alignment: alignment)
             .offset(x: horizontalOffset, y: verticalOffset)
     }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 11, style: .continuous) }
 
     private var horizontalOffset: Double {
         let distance = CompanionMetrics.bubbleGap + CompanionMetrics.bubbleMaxWidth / 2

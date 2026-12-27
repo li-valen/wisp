@@ -128,20 +128,18 @@ final class TutorShots: TutorTestCase {
                 _ = drawings.words(in: rung) + drawings.finish()
                 steps += [drawings.boards]
             }
-            for scheme in [ColorScheme.light, .dark] {
-                let view = VStack(alignment: .leading, spacing: 12) {
-                    ForEach(Array(steps.enumerated()), id: \.offset) { _, boards in
-                        HStack(alignment: .top, spacing: 12) {
-                            ForEach(boards) { board in
-                                BoardCard(laidOut: board.laidOut, paper: board.paper, isPinned: false, progress: 1)
-                                    .frame(width: board.frame.width, height: board.frame.height)
-                            }
+            let view = VStack(alignment: .leading, spacing: 12) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { _, boards in
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(boards) { board in
+                            BoardCard(laidOut: board.laidOut, paper: board.paper, isPinned: false, progress: 1)
+                                .frame(width: board.frame.width, height: board.frame.height)
                         }
                     }
                 }
-                .padding(12).background(Color(white: scheme == .dark ? 0.2 : 0.75)).environment(\.colorScheme, scheme)
-                try save(view, folder.appending(path: "board-\(name)-\(scheme == .dark ? "dark" : "light").png"), scale: 1)
             }
+            .padding(12).background(Color(white: 0.75))
+            try save(view, folder.appending(path: "board-\(name).png"), scale: 1)
         }
     }
 }

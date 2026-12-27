@@ -78,8 +78,10 @@ struct BoardInk {
     private func node(_ node: Node) -> [InkElement] {
         let (style, scale) = (theme.node(node.kind), board.scale)
         let path = node.shape.path(in: node.frame)
-        // The marker sits a touch off the outline, as if it was put down first and inked after.
-        var slip = CGAffineTransform(translationX: 1.1 * scale, y: 1.5 * scale)
+        // The marker sits a touch off the outline, as if it was put down first and inked after. Inside the ring of a highlight
+        // it has to fill the shape, or its edge shows on the other side of the ring.
+        let isFocused = node.id == board.focusedID
+        var slip = isFocused ? .identity : CGAffineTransform(translationX: 1.1 * scale, y: 1.5 * scale)
         let fill = path.copy(using: &slip) ?? path
         let outline = InkStroke.loop(path.corners, pen: pen(style.weight, entry: 0.55, exit: 0.35, taper: 9), seed: inkSeed(node.id))
         let text = LaidOutBoard.Label(text: node.text, frame: node.textFrame)
@@ -88,7 +90,7 @@ struct BoardInk {
             parts: [.fill(fill, style.fill)] + detail(of: node, style)
                 + [.label(text, .node(node.kind), scale: scale, color: style.text, isCentered: true)]
         )
-        guard node.id != board.focusedID else { return [shape] }
+        guard !isFocused else { return [shape] }
         return [shape, InkElement(
             key: .outline(node.id), frame: node.frame, settles: true, host: .node(node.id), parts: [.pen(outline, style.outline, during: 0 ... 0.9)]
         )]

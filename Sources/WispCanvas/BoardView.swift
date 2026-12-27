@@ -8,7 +8,6 @@ public struct BoardView: View {
     private let laidOut: LaidOutBoard
     private let progress: Double?
     private let showsPaper: Bool
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var isMotionReduced
     /// The ink keeps the largest room it has had, so that nothing is cut off while a sheet shrinks around it.
     @State private var inkSize: CGSize
@@ -27,7 +26,7 @@ public struct BoardView: View {
     private var isGrowing: Bool { laidOut.size.width >= inkSize.width && laidOut.size.height >= inkSize.height }
 
     public var body: some View {
-        let theme = CanvasTheme.resolved(for: colorScheme)
+        let theme = CanvasTheme.light
         ZStack(alignment: .topLeading) {
             if showsPaper {
                 Paper(theme: theme)

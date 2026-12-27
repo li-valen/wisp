@@ -14,8 +14,8 @@ struct HintButtons: View {
             HStack(spacing: 8) {
                 Text(tutor.rungsLeft == 1 ? "1 more part" : "\(tutor.rungsLeft) more parts").panelCaption()
                 Spacer(minLength: 0)
-                Button("Another hint") { Self.askForNext(state) }.buttonStyle(PillStyle(isProminent: true))
-                Button("Show me") { Self.askForRest(state) }.buttonStyle(PillStyle())
+                Button("Another hint") { Self.askForNext(state) }.buttonStyle(PillStyle(isProminent: true, seed: "Another hint"))
+                Button("Show me") { Self.askForRest(state) }.buttonStyle(PillStyle(seed: "Show me"))
             }
         }
     }

@@ -1,10 +1,14 @@
 import AppKit
 import SwiftUI
+import WispCanvas
 import WispCore
 
 /// The contents of the menu bar panel: what Wisp is doing, setup, a typed question and the last answer.
+///
+/// It is a sheet of the paper that the boards are drawn on, cream on every Mac.
 struct PanelView: View {
     static let width: CGFloat = 320
+    private static let margin: CGFloat = 18
 
     @ObservedObject private var state: AppState
     @ObservedObject private var permissions: Permissions
@@ -22,29 +26,35 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 14) {
             PanelHeader(onClose: onClose)
             StatusSection(state: state, permissions: permissions)
-            PanelDivider()
-            PermissionsSection(permissions: permissions, isShortcutBroken: state.shortcut == .notAllowed)
-            PanelDivider()
-            ConnectionSection(state: state)
-            PanelDivider()
+            PanelDivider(seed: "status")
+            PermissionsSection(permissions: permissions, isShortcutBroken: isShortcutBroken, next: next)
+            PanelDivider(seed: "permissions")
+            ConnectionSection(state: state, isNext: next == .connect)
+            PanelDivider(seed: "connection")
             AskSection(state: state, isEnabled: state.canAsk)
             HintButtons(state: state, tutor: state.tutor)
             SwitchesSection(defaults: state.defaults)
             if state.hasMemory { ConversationSection(state: state) }
-            PanelDivider()
+            PanelDivider(seed: "ask")
             PanelFooter(state: state)
         }
-        .padding(16)
+        .padding(Self.margin)
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
         .font(Theme.bodyFont)
-        .foregroundStyle(Theme.plum)
+        .foregroundStyle(Theme.ink.ink.color)
         .tint(Theme.coral)
-        .background(Theme.cream, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background { PaperSheet() }
         .onGeometryChange(for: CGSize.self, of: \.size, action: onSizeChange)
         // Holds the top edge still while the window catches up with a new height.
         .frame(maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .light)
+    }
+
+    private var isShortcutBroken: Bool { state.shortcut == .notAllowed }
+
+    private var next: SetupStep? {
+        SetupStep.next(permissions: permissions, isShortcutBroken: isShortcutBroken, connection: state.connection)
     }
 }
 
@@ -53,23 +63,25 @@ struct PanelView: View {
 private struct PanelHeader: View {
     let onClose: () -> Void
 
+    private static let ember = EmberDrawing(size: CGSize(width: 21, height: 28), weight: 1.8)
+    private static let crossRoom: CGFloat = 24
+    /// Between the ink of the cross and the edge of its button, so that the ink ends where everything else does.
+    private static let crossInset: CGFloat = 7.4
+
     var body: some View {
-        HStack(spacing: 8) {
-            ZStack {
-                EmberShape().fill(Theme.coral)
-                EmberShape().fill(Theme.cream).frame(width: 7, height: 9).offset(y: 3)
-            }
-            .frame(width: 17, height: 21)
-            .accessibilityHidden(true)
-            Text("Wisp").font(Theme.titleFont)
+        HStack(alignment: .top, spacing: MarkColumn.gap) {
+            EmberArt(drawing: Self.ember, ink: Theme.ink.ink.color).markColumn().accessibilityHidden(true)
+            Text("Wisp")
+                .font(Theme.titleFont)
+                .overlay(alignment: .bottomLeading) {
+                    InkSwash().fill(Theme.ink.accent.color).frame(width: 34, height: 5).offset(y: 4).accessibilityHidden(true)
+                }
             Spacer()
             Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
+                InkGlyphView(glyph: .cross, side: 17).frame(width: Self.crossRoom, height: Self.crossRoom).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(.trailing, -Self.crossInset)
             .accessibilityLabel("Close")
         }
     }
@@ -80,15 +92,13 @@ private struct StatusSection: View {
     @ObservedObject var permissions: Permissions
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Circle()
-                .fill(dotColor)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
+        HStack(alignment: .firstTextBaseline, spacing: MarkColumn.gap) {
+            // Its middle goes where the middle of a lowercase letter is.
+            mark.markColumn().accessibilityHidden(true).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             Text(message)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let action { Button(action, action: state.cancel).buttonStyle(PillStyle()) }
+            if let action { Button(action, action: state.cancel).buttonStyle(PillStyle(seed: action)) }
         }
     }
 
@@ -103,7 +113,7 @@ private struct StatusSection: View {
     }
 
     private var idleMessage: String {
-        guard state.canAsk else { return "Finish the setup below, and Wisp is ready." }
+        guard state.canAsk else { return "Finish the setup below to start." }
         if state.connection.kind == .apiKey, case .unreadable = state.connection.key {
             return "Wisp could not read your API key. It tries again when you ask something."
         }
@@ -125,8 +135,13 @@ private struct StatusSection: View {
         }
     }
 
-    private var dotColor: Color {
-        state.phase == .idle && state.isSetUp && state.shortcut == .ready ? Theme.sage : Theme.coral
+    @ViewBuilder private var mark: some View {
+        switch StatusMark(state) {
+        case .ready: InkDot(color: Theme.sage)
+        case .active: InkDot(color: Theme.coral)
+        case .needsYou: InkDot(color: Theme.apricot)
+        case .failed: FailedMark()
+        }
     }
 }
 
@@ -140,18 +155,13 @@ private struct AskSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                TextField("Type a question instead", text: $question)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit(ask)
+                InkTextField(hint: "Type a question instead", text: $question, seed: "question", onSubmit: ask)
                 Button("Ask", action: ask)
-                    .buttonStyle(PillStyle(isProminent: true))
+                    .buttonStyle(PillStyle(isProminent: true, seed: "Ask"))
                     .disabled(isBlank)
             }
             .disabled(!isEnabled)
-            Picker("Model", selection: $state.model) {
-                ForEach(ClaudeModel.allCases, id: \.self) { Text($0.displayName).tag($0) }
-            }
-            .pickerStyle(.menu)
+            ModelMenu(model: $state.model)
         }
     }
 
@@ -164,48 +174,14 @@ private struct AskSection: View {
     }
 }
 
-/// The last answer, if there was one, and a way to forget everything that was asked.
-private struct ConversationSection: View {
-    private static let maxHeight: CGFloat = 160
-
-    @ObservedObject var state: AppState
-    @State private var textHeight: CGFloat = 0
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(state.lastReply.isEmpty ? "No answer yet" : "Last answer").panelCaption()
-                Spacer()
-                Button("Forget conversation", action: state.clearHistory)
-                    .buttonStyle(.plain)
-                    .font(Theme.captionFont)
-                    .underline()
-            }
-            if !state.lastReply.isEmpty { answer }
-        }
-    }
-
-    private var answer: some View {
-        ScrollView {
-            Text(state.lastReply)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { textHeight = $0 }
-        }
-        // A scroll view has no height of its own, so it follows the text up to a limit.
-        .frame(height: min(textHeight, Self.maxHeight))
-    }
-}
-
 private struct PanelFooter: View {
     @ObservedObject var state: AppState
 
     var body: some View {
         HStack {
-            Text("Wisp looks at your screen only when you ask.").panelCaption()
+            Text("Wisp looks only when you ask.").panelCaption()
             Spacer()
-            Button("Quit") { NSApp.terminate(nil) }.buttonStyle(PillStyle())
+            Button("Quit") { NSApp.terminate(nil) }.buttonStyle(PillStyle(seed: "Quit"))
         }
     }
 }

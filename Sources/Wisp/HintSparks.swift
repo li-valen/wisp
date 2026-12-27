@@ -1,7 +1,9 @@
 import Combine
 import SwiftUI
 
-/// Sparks that are not lit yet, trailing behind the ember: one for each rung of help that can still be asked for.
+/// Sparks beside the ember that are not lit yet: one for each rung of help that can still be asked for.
+///
+/// Like everything else around the ember they only fade in and out. None of them moves or grows when another one goes.
 struct HintSparks: View {
     struct Look: Equatable {
         var count = 0
@@ -11,46 +13,28 @@ struct HintSparks: View {
 
     let look: Look
     let pose: CompanionModel.Pose
-    let isMotionReduced: Bool
 
-    private static let radius = 21.0
-    private static let size = 6.0
-    /// Between two sparks, in radians.
-    private static let spacing = 0.56
+    /// An ember as small as the pen can draw it, in the color of one that has gone out.
+    private static let drawing = EmberDrawing(size: CGSize(width: 6.5, height: 8.5), weight: 1.2, rimWidth: 1.2)
+    private static let radius = 23.0
+    /// From the middle, in radians. The first one stays the longest, so it has the middle.
+    private static let places = [0, -0.54, 0.54]
 
     var body: some View {
         ZStack {
-            ForEach(0..<look.count, id: \.self) { index in
-                spark.offset(place(of: index)).transition(transition(at: index))
+            ForEach(Array(Self.places.enumerated().prefix(look.count)), id: \.offset) { _, place in
+                spark(at: place).transition(.opacity)
             }
         }
         .opacity(look.isFaded ? 0 : 1)
-        .animation(.easeOut(duration: isMotionReduced ? 0.15 : 0.35), value: look)
+        .animation(.easeOut(duration: 0.25), value: look)
     }
 
-    /// Cold: the plum of ash in the cream rim that everything of Wisp's has, so it shows on any background.
-    private var spark: some View {
-        Circle()
-            .fill(Theme.plum.opacity(0.62))
-            .overlay(Circle().stroke(Theme.cream, lineWidth: 1.4))
-            .frame(width: Self.size, height: Self.size)
-            .shadow(color: Theme.plum.opacity(0.35), radius: 1.5)
-    }
-
-    /// Opposite the tip, so they never cover what the ember points at. The row stays centered on the tail.
-    private func place(of index: Int) -> CGSize {
-        let turn = pose.rotation + .pi + (Double(look.count - 1) / 2 - Double(index)) * Self.spacing
-        return CGSize(width: sin(turn) * Self.radius, height: -cos(turn) * Self.radius)
-    }
-
-    /// The one that is asked for flies into the ember.
-    private func transition(at index: Int) -> AnyTransition {
-        guard !isMotionReduced else { return .opacity }
-        let place = place(of: index)
-        return .asymmetric(
-            insertion: .scale(scale: 0.3).combined(with: .opacity),
-            removal: .offset(x: -place.width, y: -place.height).combined(with: .opacity)
-        )
+    /// Opposite the tip, so they never cover what the ember points at.
+    private func spark(at place: Double) -> some View {
+        let turn = pose.rotation + .pi + place
+        return EmberArt(drawing: Self.drawing, flame: Theme.ash)
+            .offset(x: sin(turn) * Self.radius, y: -cos(turn) * Self.radius)
     }
 }
 
