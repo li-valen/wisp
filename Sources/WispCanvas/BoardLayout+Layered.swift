@@ -3,6 +3,8 @@ import CoreGraphics
 extension BoardLayout {
     /// Below this, text is hard to read and it is worth turning the flow the other way.
     private static let readableScale: CGFloat = 0.74
+    /// Columns that run back up read badly, so a flow that runs down folds only when it would be this small.
+    private static let columnFoldScale: CGFloat = 0.55
     /// Turning moves every node, so it has to pay.
     private static let turnGain: CGFloat = 1.15
     private static let partGap: CGFloat = 40
@@ -27,8 +29,7 @@ extension BoardLayout {
     private static func drawing(of flows: [FoldableFlow], axis: FlowAxis, area: CGSize) -> Drawing {
         let flat = packed(flows.map(\.flat), axis: axis, area: area)
         let scale = exactScale(of: flat.bounds.size, area)
-        // Rows that run back read well, but columns that run up do not, so those are kept for when nothing else fits.
-        guard scale < (axis == .right ? 1 : readableScale), flows.contains(where: \.canFold) else { return flat }
+        guard scale < (axis == .right ? 1 : columnFoldScale), flows.contains(where: \.canFold) else { return flat }
         // The first size at which the rows fit is the largest.
         for size in stride(from: CGFloat(1), to: scale, by: -0.06) {
             let rows = flows.map { $0.folded(limit: axis.main(area) / size, breadth: axis.cross(area) / size) }

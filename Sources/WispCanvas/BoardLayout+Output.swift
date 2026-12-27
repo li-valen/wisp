@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// A board with a place for everything on it. All geometry is in points inside `size`, with a top-left origin.
 ///
-/// Draw text at `scale` times its normal size: the layout shrinks a board that is too big for `size`, and has already
-/// applied `scale` to every frame, radius and line here.
+/// The layout shrinks a board that is too big for `size`, and has already applied `scale` to everything here. Set text at
+/// its normal size and scale the drawing of it: a font that is made smaller instead can break its lines elsewhere.
 public struct LaidOutBoard: Equatable, Sendable {
     public struct Label: Equatable, Sendable {
         public let text: String

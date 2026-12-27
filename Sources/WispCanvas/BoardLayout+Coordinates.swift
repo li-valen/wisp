@@ -4,9 +4,11 @@ import CoreGraphics
 /// lines with as few bends as the nodes allow. Items always keep their order and their distance, so nothing overlaps.
 struct CrossPositions {
     private static let rounds = 5
+    private static let polishes = 4
     private static let straightenings = 3
     /// Lines give way to nodes. Heavier ones would push nodes out of line by a visible bit.
     private static let lineWeight: CGFloat = 0.0002
+    private static let slightBend: CGFloat = 16
     private static let looseWeight: CGFloat = 0.01
 
     let graph: LayerGraph
@@ -29,9 +31,15 @@ struct CrossPositions {
         var lowest = CGFloat.infinity
         for _ in 0 ..< Self.rounds {
             places = swept(swept(places, isDownward: true), isDownward: false)
-            let length = length(places)
-            guard length < lowest - 0.5 else { break }
-            (best, lowest) = (places, length)
+            let cost = cost(places)
+            guard cost < lowest - 0.5 else { break }
+            (best, lowest) = (places, cost)
+        }
+        for _ in 0 ..< Self.polishes {
+            places = swept(swept(best, isDownward: true, keepsSiblings: true), isDownward: false)
+            let cost = cost(places)
+            guard cost < lowest else { break }
+            (best, lowest) = (places, cost)
         }
         return (0 ..< Self.straightenings).reduce(best) { places, _ in straightened(places) }
     }
@@ -65,12 +73,17 @@ struct CrossPositions {
         }
     }
 
-    private func length(_ places: [CGFloat]) -> CGFloat {
-        graph.chains.reduce(0) { sum, chain in sum + abs(places[chain[0]] - places[chain[chain.count - 1]]) }
+    /// The length of the lines across the flow. A line that is nearly straight looks like a mistake, so it costs extra.
+    private func cost(_ places: [CGFloat]) -> CGFloat {
+        graph.chains.reduce(0) { sum, chain in
+            let distance = abs(places[chain[0]] - places[chain[chain.count - 1]])
+            return sum + distance + min(distance, Self.slightBend) * 2
+        }
     }
 
-    /// Moves each layer as near to its anchors as the distances allow.
-    private func swept(_ start: [CGFloat], isDownward: Bool) -> [CGFloat] {
+    /// Moves each layer as near to its anchors as the distances allow. With `keepsSiblings`, the children of a node move
+    /// as one, so that the middle one ends up right below it even when their widths differ.
+    private func swept(_ start: [CGFloat], isDownward: Bool, keepsSiblings: Bool = false) -> [CGFloat] {
         let anchors = isDownward ? upAnchors : downAnchors
         var places = start
         for step in order.indices {
@@ -78,11 +91,19 @@ struct CrossPositions {
             let goals = order[layer].map { item -> Goal in
                 let range = anchors.range(of: item)
                 guard !range.isEmpty else { return Goal(place: places[item], weight: Self.looseWeight * weight(of: item)) }
-                return Goal(place: Self.middle(of: anchors.values[range], in: places), weight: weight(of: item))
+                let middle = Self.middle(of: anchors.values[range], in: places)
+                let shift = keepsSiblings && range.count == 1 ? offset(of: item, under: anchors.values[range.lowerBound], in: places) : 0
+                return Goal(place: middle + shift, weight: weight(of: item))
             }
             for (item, place) in zip(order[layer], Goal.nearest(goals, gaps: gaps[layer])) { places[item] = place }
         }
         return places
+    }
+
+    /// How far a child is from the middle of all children of its parent.
+    private func offset(of item: Int, under parent: Int, in places: [CGFloat]) -> CGFloat {
+        let children = downAnchors.range(of: parent)
+        return children.isEmpty ? 0 : places[item] - Self.middle(of: downAnchors.values[children], in: places)
     }
 
     /// The median, which puts a parent of three right above the second.

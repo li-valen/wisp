@@ -1,8 +1,8 @@
 import CoreGraphics
 
 extension BoardLayout {
-    private static let growths = 26
-    private static let growth: CGFloat = 1.12
+    /// Small steps keep a common ring tight. Larger ones after that end the search soon for a crowded one.
+    private static let growths = [CGFloat](repeating: 1.12, count: 16) + [CGFloat](repeating: 1.3, count: 14)
 
     /// Nodes on a ring, clockwise from the top in the order the lines lead. The ring keeps its size while there is
     /// room and grows only when nodes, lines or labels would touch.
@@ -15,7 +15,7 @@ extension BoardLayout {
         let across = max(90, min(290, (area.width - widest) / 2))
         let down = max(80, min(185, (area.height - tallest) / 2))
         var radii = CGSize(width: min(across, down * 1.6), height: min(down, across * 1.2))
-        for _ in 0 ..< growths {
+        for growth in growths {
             let ring = Ring(nodes: nodes, order: order, links: links, radii: radii)
             if let drawing = ring.drawing(isStrict: true) { return drawing }
             radii = CGSize(width: radii.width * growth, height: radii.height * growth)

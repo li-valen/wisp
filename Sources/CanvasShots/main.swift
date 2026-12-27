@@ -281,3 +281,86 @@ func stream(_ b: Board) -> [Board] {
 }
 sheet(stream(service).suffix(9).map { ($0, m) }, columns: 3, to: out + "/s1.png")
 sheet(stream(dense).suffix(15).map { ($0, m) }, columns: 3, to: out + "/s2.png")
+let order = make(.flow, "How an order ships", """
+n a "Order placed" start
+n b "Card charged"
+e a b "instantly"
+n c "In stock?" decision
+e b c
+n d "Reserve the item"
+e c d "yes"
+n e "Order from supplier"
+e c e "no"
+n f "Pack the box"
+e d f
+e e f "two days"
+n g "Label printed"
+e f g
+n h "Courier collects" 
+e g h "same evening"
+n i "Delivered" result
+e h i
+n j "Ask for a review" note
+e i j
+""")
+let arch = make(.flow, "Voice companion", """
+n mic "Microphone" start
+n vad "Speech detector"
+e mic vad
+n stt "Transcriber"
+e vad stt "audio"
+n brain "Claude"
+e stt brain "text"
+n shot "Screenshot" data
+e shot brain "image"
+n split "Stream splitter"
+e brain split "tokens"
+n tts "Speech"
+e split tts "spoken lines"
+n board "Board layout"
+e split board "draw lines"
+n view "Canvas"
+e board view
+n out "Speaker" result
+e tts out
+n mem "Memory" data
+e brain mem "saves"
+e mem brain "recalls"
+g mac "On your Mac" mic vad stt shot split board view tts out
+""")
+let loose = make(.flow, "Before any lines", "n a \"First thing\"\nn b \"Second thing\"\nn c \"Third\"\nn d \"Fourth\"\nn e \"Fifth\"\nn f \"Sixth\"\nn g \"Seventh\"")
+let ring8 = make(.cycle, "Product loop", (0 ..< 8).map { "n n\($0) \"\(["Talk to users", "Pick the sharpest problem", "Sketch", "Build a rough version", "Watch people use it", "Fix what confuses them", "Ship", "Measure"][$0])\"" }.joined(separator: "\n") + "\n" + (0 ..< 8).map { "e n\($0) n\(($0 + 1) % 8)" }.joined(separator: "\n") + "\ne n4 n2 \"start over\"\ne n7 n1 \"surprise\"")
+let bigTree = make(.tree, "Animals", """
+n a "Animals" start
+n v "Vertebrates"
+e a v
+n i "Invertebrates"
+e a i
+n m "Mammals"
+e v m
+n b "Birds"
+e v b
+n r "Reptiles"
+e v r
+n f "Fish"
+e v f
+n in "Insects"
+e i in
+n mo "Molluscs"
+e i mo
+n w "Whales" result
+e m w
+n p "Primates"
+e m p
+n bats "Bats"
+e m bats
+n oct "Octopus" result
+e mo oct
+n bee "Bees"
+e in bee
+n ant "Ants"
+e in ant
+""")
+sheet([(order, m), (arch, m), (loose, m), (ring8, m), (bigTree, m), (space, m)], columns: 2, to: out + "/e.png")
+let slim = CGSize(width: 420, height: 560)
+sheet([(order, slim), (arch, slim), (ring8, slim), (bigTree, slim)], columns: 4, to: out + "/f.png")

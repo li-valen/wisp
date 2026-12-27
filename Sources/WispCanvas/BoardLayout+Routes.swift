@@ -21,6 +21,7 @@ struct FlowRouter {
 
     /// Straight line behind an arrowhead.
     private static let headRun: CGFloat = 9
+    private static let snap: CGFloat = 5
 
     let graph: LayerGraph
     let places: [CGFloat]
@@ -143,12 +144,22 @@ private extension FlowRouter {
         let band = bands[graph.items[item].layer]
         guard index == 0 || index == chain.count - 1 else { return Run(start: band.start, end: band.end, cross: places[item]) }
         let isLower = index == 0
-        let offset = ports.offset(of: item, isAfter: isLower, isArriving: isLower == isReversed)
+        let port = ports.offset(of: item, isAfter: isLower, isArriving: isLower == isReversed)
+        let offset = port + straightening(chain, isLower: isLower, isReversed: isReversed)
         let node = graph.part.nodes[item]
         let reach = node.shape.reach(half: graph.axis.main(node.size) / 2, across: graph.axis.cross(node.size) / 2, offset: offset)
         let cross = places[item] + offset
         return isLower ? Run(start: band.middle + reach, end: band.end, cross: cross)
             : Run(start: band.start, end: band.middle - reach, cross: cross)
+    }
+
+    /// Two ends that are only just out of line meet halfway, which makes the line straight.
+    private func straightening(_ chain: [Int], isLower: Bool, isReversed: Bool) -> CGFloat {
+        guard chain.count == 2 else { return 0 }
+        let low = places[chain[0]] + ports.offset(of: chain[0], isAfter: true, isArriving: isReversed)
+        let high = places[chain[1]] + ports.offset(of: chain[1], isAfter: false, isArriving: !isReversed)
+        guard abs(high - low) <= Self.snap else { return 0 }
+        return (isLower ? high - low : low - high) / 2
     }
 
     private func curve(through runs: [Run], layers: [Int], isReversed: Bool) -> EdgeCurve {
