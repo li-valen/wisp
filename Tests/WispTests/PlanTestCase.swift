@@ -10,6 +10,11 @@ class PlanTestCase: XCTestCase {
         let entry: [String: Any]
     }
 
+    struct Arrival {
+        let time: Double
+        let bytes: Int
+    }
+
     private(set) var folder = URL(filePath: "/")
 
     override func setUpWithError() throws {
@@ -59,6 +64,14 @@ class PlanTestCase: XCTestCase {
 
     /// The content of every question that reached a process: text, or a description of an image.
     func questions() throws -> [[Any]] { try log().compactMap { $0.entry["turn"] as? [Any] } }
+
+    /// When each question had arrived in full, in seconds since 1970, and how long its line was.
+    func arrivals() throws -> [Arrival] {
+        try log().compactMap { launch in
+            guard let time = launch.entry["received"] as? Double, let bytes = launch.entry["bytes"] as? Int else { return nil }
+            return Arrival(time: time, bytes: bytes)
+        }
+    }
 
     /// True for zombies too: they still answer signal 0 until someone collects their exit status.
     func isAlive(_ pid: pid_t) -> Bool { kill(pid, 0) == 0 }

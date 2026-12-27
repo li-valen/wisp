@@ -1,0 +1,13 @@
+{
+  "delay_ms": 400,
+  "token_ms": 12,
+  "start_ms": 230,
+  "replies": [
+    "Select the cells you want, then choose Chart in the toolbar, near the middle. It adds the chart next to your table. [POINT:842,96:Chart]",
+    "It's in the Finder window on your other screen, at the top of the list. [POINT:310,188:report.pdf]",
+    "Air scatters blue light much more than red, so blue reaches your eyes from every part of the sky. [POINT:none]",
+    "The build failed because the file main.swift is missing a closing brace on line 42. Add it and build again. [POINT:512,640:Line 42]",
+    "Yes. You can turn that on in System Settings under Displays, with the switch named True Tone. [POINT:none]",
+    "This chart shows that sales rose by 14 percent in March, while returns fell a little. April looks flat so far. [POINT:none]"
+  ]
+}
