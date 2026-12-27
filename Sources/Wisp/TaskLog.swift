@@ -87,7 +87,7 @@ private extension HandsFailure {
         case .refusedAddress: "I can't open an address of that kind"
         case .notAnswering: "the app did not answer"
         case .system: "macOS did not let me"
-        case .unreadable, .offScreen, .noPicture, .noName, .unknownLine: nil
+        case .unreadable, .offScreen, .noPicture, .noName, .unknownLine, .onlyAsked: nil
         }
     }
 }

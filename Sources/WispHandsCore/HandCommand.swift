@@ -85,6 +85,8 @@ public enum HandsPiece: Equatable, Sendable {
     /// Everything that is not an "@do" line, unchanged: words to speak and the canvas's draw lines. Never empty.
     case text(String)
     case step(HandStep)
+    /// Claude wants to read the page in front. Whatever follows in the reply does not count.
+    case read(PageWish)
     /// An "@do" line that makes no sense. Never spoken. Claude is told, and the steps after it do not run.
     case unreadable
 }

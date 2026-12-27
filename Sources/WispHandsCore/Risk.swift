@@ -17,6 +17,10 @@ public struct HandsSettings: Equatable, Sendable {
     public let askBeforeRisky: Bool
     /// The setting "Head start": look for the next turn while the screen still settles after the last one.
     public var looksAhead = false
+    /// The person only wants to know something. Once a page was read for it, no step is carried out: it could only come from the page.
+    public var isOnlyQuestion = false
+    /// The question has brought the page along already.
+    public var hasPage = false
 
     public init(askBeforeRisky: Bool = true) {
         self.askBeforeRisky = askBeforeRisky

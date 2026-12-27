@@ -9,14 +9,32 @@ public enum HandLine {
     /// The steps of one line. Claude sometimes puts the next one right behind the first, each with its mark. Ends with nil at the first
     /// one that makes no sense.
     public static func steps(in line: String, mark: StepMark) -> [HandStep?] {
+        pieces(in: line, mark: mark).map { if case let .step(step) = $0 { step } else { nil } }
+    }
+
+    /// The same with the wishes to read, which are no steps. Ends with `.unreadable` at the first one that makes no sense.
+    static func pieces(in line: String, mark: StepMark) -> [HandsPiece] {
         guard line.utf8.count <= LineLimits.bytes, let tokens = HandToken.tokens(in: line),
-              tokens.first == .word(mark.text) else { return [nil] }
-        var steps: [HandStep?] = []
+              tokens.first == .word(mark.text) else { return [.unreadable] }
+        var pieces: [HandsPiece] = []
         for part in tokens.dropFirst().split(separator: .word(mark.text), omittingEmptySubsequences: false) {
-            steps.append(step(of: part))
-            if steps.last == .some(nil) { break }
+            pieces.append(wish(of: part).map(HandsPiece.read) ?? step(of: part).map(HandsPiece.step) ?? .unreadable)
+            if pieces.last == .unreadable { break }
         }
-        return steps
+        return pieces
+    }
+
+    /// "read page", "read page "words"", "read html", "read html T" or "read html "name"".
+    private static func wish(of tokens: ArraySlice<HandToken>) -> PageWish? {
+        var fields = HandFields(rest: tokens)
+        guard fields.word() == "read", let what = fields.word() else { return nil }
+        let wish: PageWish?
+        switch what {
+        case "page": wish = fields.isEmpty ? .text : fields.name().map(PageWish.passages)
+        case "html": wish = fields.isEmpty ? .code : fields.target().map(PageWish.element) ?? fields.name().map(PageWish.named)
+        default: wish = nil
+        }
+        return fields.isEmpty ? wish : nil
     }
 
     private static func step(of tokens: ArraySlice<HandToken>) -> HandStep? {

@@ -7,6 +7,8 @@ public final class HandsLoop {
     public var settings: HandsSettings
     /// Opens Wisp's connection again when Claude was not needed for a while. Sends nothing of the user's.
     public var openConnection: @MainActor () -> Void = {}
+    /// What reads web pages, when Claude asks for one.
+    public var pages: any PageReading = NoPages()
     private let limits: HandsLimits
     private let mark: StepMark
     private let prepare: @Sendable () -> Void
@@ -90,7 +92,10 @@ public final class HandsLoop {
     public func run(_ request: String, pictures: [HandsPicture], canAct: Bool = true) async throws -> HandsOutcome {
         let earlier = current
         earlier?.stop.halt(.app)
-        let task = HandsTask(parts: parts, settings: settings, limits: limits, mark: mark, canAct: canAct, openConnection: openConnection)
+        let task = HandsTask(
+            parts: parts, settings: settings, limits: limits, mark: mark, canAct: canAct, reading: TaskReading(pages, settings),
+            openConnection: openConnection
+        )
         current = task
         defer { if current === task { current = nil } }
         let work = task.begin(request, pictures: pictures, list: takeAhead(), after: earlier)

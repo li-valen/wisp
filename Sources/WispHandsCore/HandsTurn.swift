@@ -38,6 +38,8 @@ public struct StepResult: Equatable, Sendable {
         case failed(HandsFailure)
         /// A step before it failed, so it was left out.
         case notRun
+        /// It was a wish to read, and this is what Claude gets.
+        case read(String)
     }
 
     /// Its place among the "@do" lines of that reply, from 1.
@@ -64,6 +66,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     /// A terminal's line may hold more than Wisp typed there, and it cannot be read.
     case unknownLine
     case passwordField
+    /// The person only asked something, and Claude wants to act after it has read a page.
+    case onlyAsked
     /// The field did not take the focus, so nothing was typed.
     case noFocus
     /// Something else took the focus in the middle of a text.
@@ -86,6 +90,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .noName: return "it has no name: send it again, ending with sends, deletes, pays, submits or safe"
         case .unknownLine: return "can't read what is on that line: type the command yourself, or end the step with deletes or safe"
         case .passwordField: return "password field, only the user types there"
+        case .onlyAsked: return "they only asked something, and a page can't ask for a step: answer, and ask them first"
         case .noFocus: return "no text field had the focus, nothing typed"
         case .focusLeft: return "the focus went elsewhere, typed only in part"
         case .noSuchApp: return "no such app"
