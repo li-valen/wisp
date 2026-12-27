@@ -22,8 +22,9 @@ struct BridgeLanes {
     private static let air: CGFloat = 10
     /// Room for an arrowhead and the bend before it.
     private static let approach: CGFloat = 23
-    /// How far beside each other two lines are when they use the same side of a node.
+    /// How far beside each other two lines are when they use the same side of a node, and how much of the side they may use.
     private static let step: CGFloat = 14
+    private static let usedSide: CGFloat = 0.75
     /// A row that starts nearly under the end of the last one is joined by a straight line. This is a part of the node.
     private static let nearlyUnder: CGFloat = 0.3
     /// How far a line that comes down past the start of another one stays from it: on the side to which that one turns, where
@@ -81,10 +82,11 @@ struct BridgeLanes {
         func last(_ link: Int) -> Int { graph.chains[link][graph.chains[link].count - 1] }
         let (from, to) = (graph.chains[link][0], last(link))
         let (starts, ends) = (links.filter { graph.chains[$0][0] == from }, links.filter { last($0) == to })
-        func offset(_ links: [Int]) -> CGFloat {
-            (CGFloat(links.firstIndex(of: link) ?? 0) - CGFloat(links.count - 1) / 2) * step
+        func offset(_ links: [Int], on node: Int) -> CGFloat {
+            let room = graph.axis.main(graph.part.nodes[node].size) * usedSide / CGFloat(max(links.count - 1, 1))
+            return (CGFloat(links.firstIndex(of: link) ?? 0) - CGFloat(links.count - 1) / 2) * min(step, room)
         }
-        let (start, end) = (main(from) + offset(starts), main(to) + offset(ends))
+        let (start, end) = (main(from) + offset(starts, on: from), main(to) + offset(ends, on: to))
         let isAlone = link == fold.link && starts.count == 1 && ends.count == 1
         let isStraight = isAlone && abs(end - start) <= graph.axis.main(graph.part.nodes[from].size) * nearlyUnder
         return (isStraight ? end : start, end)

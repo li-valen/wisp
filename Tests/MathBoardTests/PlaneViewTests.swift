@@ -12,7 +12,7 @@ final class PlaneViewTests: XCTestCase {
     private let start = Date(timeIntervalSinceReferenceDate: 0)
 
     private func show(_ plane: LaidOutPlane, after last: PlaneShow? = nil, at time: TimeInterval = 0, isStill: Bool = false) -> PlaneShow {
-        PlaneShow(plane, .light, after: last, resting: nil, displayScale: 1, isStill: isStill, at: start.addingTimeInterval(time))
+        PlaneShow(plane, after: last, resting: nil, displayScale: 1, isStill: isStill, at: start.addingTimeInterval(time))
     }
 
     private func moment(_ show: PlaneShow, _ time: TimeInterval) -> Double { show.moment(at: start.addingTimeInterval(time)) }
@@ -76,7 +76,7 @@ final class PlaneViewTests: XCTestCase {
         @ObservedObject var feed: Feed
         let isStill: Bool
         var body: some View {
-            PlaneStage(plane: feed.plane, theme: .light, progress: nil, isMotionReduced: isStill) { feed.frames += 1 }
+            PlaneStage(plane: feed.plane, progress: nil, isMotionReduced: isStill) { feed.frames += 1 }
                 .frame(width: feed.plane.size.width, height: feed.plane.size.height)
         }
     }
@@ -126,7 +126,7 @@ final class PlaneViewTests: XCTestCase {
     }
 
     private func still(_ plane: LaidOutPlane) throws -> NSBitmapImageRep {
-        let stage = PlaneStage(plane: plane, theme: .light, progress: 1, isMotionReduced: false)
+        let stage = PlaneStage(plane: plane, progress: 1, isMotionReduced: false)
         return try picture(of: hiddenWindow(stage.frame(width: plane.size.width, height: plane.size.height)).contentView)
     }
 
@@ -167,22 +167,25 @@ final class PlaneViewTests: XCTestCase {
 
     // MARK: Pictures
 
-    /// `PLANE_SHOTS=<folder>` keeps what the live view shows with Reduce Motion, for the eight planes in both schemes.
-    func testRenderWithReduceMotion() throws {
+    /// `PLANE_SHOTS=<folder>` keeps the eight planes at three moments, and as they are with Reduce Motion. Wisp only shows them on
+    /// cream paper. The ink can do plum paper too, and is rendered on it as well.
+    func testRenderTheEight() throws {
         guard let folder = ProcessInfo.processInfo.environment["PLANE_SHOTS"] else { throw XCTSkip("Set PLANE_SHOTS to a folder") }
         for (index, lines) in PlaneLayoutTests.eight.enumerated() {
+            let plane = plane(lines)
+            let reduced = show(plane, isStill: true).moment(at: start)
             for (name, theme) in [("light", CanvasTheme.light), ("dark", .dark)] {
-                let plane = plane(lines)
-                let show = PlaneShow(plane, theme, after: nil, resting: nil, displayScale: 2, isStill: true, at: start)
-                let picture = try XCTUnwrap(show.ink.picture(at: show.moment(at: start), displayScale: 2))
-                let view = ZStack(alignment: .topLeading) {
-                    theme.paper.color
-                    Image(decorative: picture.image, scale: 2).offset(x: picture.frame.minX, y: picture.frame.minY)
-                }.frame(width: plane.size.width, height: plane.size.height, alignment: .topLeading)
-                let renderer = ImageRenderer(content: view)
+                let pictures = try [0, 0.5, 1, reduced].map { try XCTUnwrap(PlaneInk(plane, theme).picture(at: $0, displayScale: 2)) }
+                let strip = HStack(spacing: 8) {
+                    ForEach(pictures.indices, id: \.self) { index in
+                        Image(decorative: pictures[index].image, scale: 2).offset(x: pictures[index].frame.minX, y: pictures[index].frame.minY)
+                            .frame(width: plane.size.width, height: plane.size.height, alignment: .topLeading).background(theme.paper.color)
+                    }
+                }
+                let renderer = ImageRenderer(content: strip)
                 renderer.scale = 2
                 let png = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage)).representation(using: .png, properties: [:])
-                try XCTUnwrap(png).write(to: URL(filePath: folder).appending(path: "reduced-\(index + 1)-\(name).png"))
+                try XCTUnwrap(png).write(to: URL(filePath: folder).appending(path: "eight-\(index + 1)-\(name).png"))
             }
         }
     }

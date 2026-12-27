@@ -21,11 +21,9 @@ struct PlaneShow: @unchecked Sendable {
     private let start: Date?
 
     /// `resting` is the picture that is on the paper now, or nil while something moves.
-    init(
-        _ plane: LaidOutPlane, _ theme: CanvasTheme, after last: PlaneShow?, resting: InkPicture?, displayScale: CGFloat, isStill: Bool, at now: Date
-    ) {
+    init(_ plane: LaidOutPlane, after last: PlaneShow?, resting: InkPicture?, displayScale: CGFloat, isStill: Bool, at now: Date) {
         self.plane = plane
-        ink = PlaneInk(plane, theme)
+        ink = PlaneInk(plane, .light)
         background = ink.background(displayScale: displayScale)
         version = (last?.version ?? 0) + 1
         let isNew = last.map { $0.plane.matrix != plane.matrix || $0.plane.plane != plane.plane || plane.plays > $0.plane.plays } ?? true

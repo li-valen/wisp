@@ -1,7 +1,7 @@
 import SwiftUI
 import WispCanvas
 
-/// Planes at the start, half way and at the end, each in light and dark, and one picture with all of them.
+/// Planes at the start, half way and at the end.
 extension MathShots {
     private static let size = CGSize(width: 660, height: 560)
     private static let moments = [0, 0.5, 1]
@@ -29,12 +29,10 @@ extension MathShots {
             let fixture = MathFixture(name: name, size: Self.size, reply: reply)
             let laidOut = fixture.laidOut()
             print("plane-\(name): again \(ContinuousClock().measure { for _ in 0 ..< 20 { _ = fixture.laidOut() } } / 20)")
-            for (scheme, colors) in Self.schemes {
-                let frames = try Self.moments.map { moment in
-                    Image(decorative: try image(of: SheetView(laidOut: laidOut, progress: moment).environment(\.colorScheme, colors), name), scale: 2)
-                }
-                try save(HStack(spacing: 12) { ForEach(frames.indices, id: \.self) { frames[$0] } }.padding(12).background(Color.gray), as: "plane-\(name)-\(scheme)")
+            let frames = try Self.moments.map { moment in
+                Image(decorative: try image(of: SheetView(laidOut: laidOut, progress: moment), name), scale: 2)
             }
+            try save(HStack(spacing: 12) { ForEach(frames.indices, id: \.self) { frames[$0] } }.padding(12).background(Color.gray), as: "plane-\(name)")
         }
         for (name, size) in [("narrow", CGSize(width: 380, height: 700)), ("wide", CGSize(width: 900, height: 560))] {
             let laidOut = MathFixture(name: name, size: size, reply: Self.planes[0].reply).laidOut()

@@ -7,14 +7,13 @@ struct PlaneView: View {
     let progress: Double?
     let showsPaper: Bool
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var isMotionReduced
 
     var body: some View {
         let paper = MathSheet.paper(title: plane.title, size: plane.size, room: plane.room)
         ZStack(alignment: .topLeading) {
             BoardView(laidOut: paper, progress: progress.map { _ in 1 }, showsPaper: showsPaper)
-            PlaneStage(plane: plane, theme: .resolved(for: colorScheme), progress: progress, isMotionReduced: isMotionReduced)
+            PlaneStage(plane: plane, progress: progress, isMotionReduced: isMotionReduced)
                 .frame(width: plane.size.width, height: plane.size.height)
                 .allowsHitTesting(false)
         }
@@ -24,18 +23,12 @@ struct PlaneView: View {
 
 /// Draws a plane and moves it. The clock runs only while something moves, and what is still is a picture.
 struct PlaneStage: View {
-    private struct Scene: Equatable {
-        let plane: LaidOutPlane
-        let theme: CanvasTheme
-    }
-
     private struct Rest: Equatable {
         let version: Int
         let displayScale: CGFloat
     }
 
     let plane: LaidOutPlane
-    let theme: CanvasTheme
     let progress: Double?
     let isMotionReduced: Bool
     /// Called for every frame that is drawn while something moves.
@@ -52,16 +45,16 @@ struct PlaneStage: View {
         ZStack(alignment: .topLeading) {
             Color.clear
             if let progress {
-                PlanePicture(picture: PlaneInk(plane, theme).picture(at: progress, displayScale: displayScale))
+                PlanePicture(picture: PlaneInk(plane, .light).picture(at: progress, displayScale: displayScale))
             } else if let picture {
                 PlanePicture(picture: picture)
             } else if let show {
                 moving(show)
             }
         }
-        .onChange(of: Scene(plane: plane, theme: theme), initial: true) { _, scene in
+        .onChange(of: plane, initial: true) { _, plane in
             guard progress == nil else { return }
-            show = PlaneShow(scene.plane, scene.theme, after: show, resting: picture, displayScale: displayScale, isStill: isMotionReduced, at: .now)
+            show = PlaneShow(plane, after: show, resting: picture, displayScale: displayScale, isStill: isMotionReduced, at: .now)
             (picture, isResting) = (nil, false)
         }
         .task(id: show.map { Rest(version: $0.version, displayScale: displayScale) }) { await rest() }

@@ -47,7 +47,6 @@ private struct MathInkView<Source: InkSource>: View {
     let progress: Double?
     let showsPaper: Bool
 
-    @Environment(\.colorScheme) private var colorScheme
     /// The ink keeps the largest room it has had, so that nothing is cut off while a sheet shrinks around it.
     @State private var inkSize = CGSize.zero
 
@@ -56,7 +55,7 @@ private struct MathInkView<Source: InkSource>: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             BoardView(laidOut: paper, progress: progress, showsPaper: showsPaper)
-            InkStage(source: source, theme: .resolved(for: colorScheme), size: room, progress: progress)
+            InkStage(source: source, theme: .light, size: room, progress: progress)
                 .frame(width: room.width, height: room.height)
                 .allowsHitTesting(false)
         }
