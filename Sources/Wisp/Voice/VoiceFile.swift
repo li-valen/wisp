@@ -51,7 +51,12 @@ enum VoiceFileError: Error, LocalizedError, Equatable {
 extension VoiceFileList {
     static let modelFolder = "kokoro-82m-coreml/ANE-v3/\(release)/en"
 
-    static func files() throws -> [VoiceFile] {
+    /// The list is part of the program, so a line that cannot be read is a mistake in it. The self-test reads it, too.
+    static let files: [VoiceFile] = {
+        do { return try parse(text) } catch { preconditionFailure(error.localizedDescription) }
+    }()
+
+    static func parse(_ text: String) throws -> [VoiceFile] {
         try text.split(separator: "\n").map { line in
             let parts = line.split(separator: " ", maxSplits: 3)
             guard parts.count == 4, let size = Int(parts[0]), size > 0, parts[1].count == 64, let revision = revisions[parts[2]],
