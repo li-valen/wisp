@@ -26,6 +26,11 @@ extension AppState {
         if headStart.mayGuess { connector.warmEarly(model: model, system: system) }
     }
 
+    /// Call it when an answer is over. An early question uses up the process that was standing by, and the next one shall not wait for a new one.
+    func warmNextHeadStart() {
+        if isHeadStartOn, headStart.record.mayGuess { connector.renewEarly(model: model, system: system) }
+    }
+
     /// The hold was no question.
     func dropHeadStart() {
         headStart.drop()

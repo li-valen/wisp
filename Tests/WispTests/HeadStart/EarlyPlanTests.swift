@@ -92,6 +92,19 @@ final class EarlyPlanTests: EarlyTestCase {
         await app.shutdown()
     }
 
+    /// An early question uses up the process that was standing by. The next hold may be short, so another one is made ready at once.
+    func testAfterAnEarlyAnswerTheNextProcessIsReadyBeforeTheNextHold() async throws {
+        let app = try await planApp(says: "In the toolbar.")
+        try await hold(app, for: 2200)
+        XCTAssertEqual(app.headStart.record.right, 1)
+        let used = try turns()[0].pid
+        try await eventually("another one is ready") { try conversations().filter(isAlive).contains { $0 != used } }
+        XCTAssertEqual(try conversations().count, 3, "the first one, the one that answered, and the next")
+        XCTAssertEqual(try turns().count, 1)
+        await app.shutdown()
+        XCTAssertEqual(try conversations().filter(isAlive), [])
+    }
+
     func testAQuickTapStartsNoSecondProcess() async throws {
         let app = try await planApp(says: "Yes.")
         app.beginListening()

@@ -23,6 +23,8 @@ final class Connector: ObservableObject {
     /// The process for an early question with the plan, see below.
     private var scout: PlanClient?
     private var isScoutAsked = false
+    /// Whether an early question has used up a scout since one was last made ready.
+    private var needsScout = false
     /// Processes that nobody needs any more, while they quit. No question waits for them.
     private var leaving: Task<Void, Never>?
     private var keyChanges: AnyCancellable?
@@ -142,12 +144,19 @@ final class Connector: ObservableObject {
         Task { try? await scout.warm(model: model, system: system) }
     }
 
+    /// Makes the next one ready, if there was one before. Without a first early question no second process is started.
+    func renewEarly(model: ClaudeModel, system: String) {
+        guard needsScout else { return }
+        needsScout = false
+        warmEarly(model: model, system: system)
+    }
+
     /// Asks a question that may turn out to be none. Follow it with `keepEarly` or `dropEarly`.
     func askEarly(_ question: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error> {
         guard state.kind == .plan else { return try await key.ask(question, retries: false) }
         if isScoutAsked { retireScout() }
         let scout = scout ?? PlanClient(setup: setup)
-        (self.scout, isScoutAsked) = (scout, true)
+        (self.scout, isScoutAsked, needsScout) = (scout, true, true)
         return try await scout.ask(question)
     }
 
@@ -164,7 +173,10 @@ final class Connector: ObservableObject {
     }
 
     /// There will be no early question for now, so no second process stays.
-    func endEarly() { retireScout() }
+    func endEarly() {
+        needsScout = false
+        retireScout()
+    }
 
     private func retireScout() {
         if let scout { retire(scout) }

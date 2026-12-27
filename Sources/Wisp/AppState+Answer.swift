@@ -92,6 +92,7 @@ extension AppState {
         if !hasActed, let words = copyAnswer(to: question) { note(words) }
         if hasActed || result != nil { notice = result ?? Self.lastSentence(of: answer) }
 
+        warmNextHeadStart()
         (draft, answering) = (nil, nil)
         remember(Exchange(user: question, assistant: answer))
         if let target, !drawings.hasPointed, !hasActed { point(at: target, on: screens) }
