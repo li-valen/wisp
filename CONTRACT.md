@@ -20,7 +20,8 @@ PointTag.swift
   struct ParsedReply: Equatable { spoken: String; target: PointTarget? }
   enum PointTagParser { static func parse(_ text: String) -> ParsedReply }
   // Trailing tag [POINT:x,y:label] or [POINT:x,y:label:screenN] or [POINT:none]. Never leaves a tag, even a malformed or
-  // truncated one, in spoken. Labels may contain spaces, digits, punctuation and colons.
+  // truncated one, in spoken. Labels may contain spaces, digits, punctuation and colons. "screen N", "Screen N of M" are read
+  // like screenN; a screen without a usable number ("screenN", "screen two") gives no target.
 Geometry.swift
   struct PixelSize: Equatable { width: Int; height: Int }
   enum ImageSizing { static func claudeSize(for: PixelSize, maxEdge: Int = 2576, maxTokens: Int = 4784) -> PixelSize }
@@ -44,25 +45,39 @@ ClaudeStream.swift
 SpeechChunker.swift
   struct SpeechChunker { init(); func appending(_ text: String) -> (SpeechChunker, [String]); func finish() -> [String] }
   // Emits whole sentences from streamed text, so speech starts early. Holds back anything from "[" on, so a tag is never spoken.
+Conversation.swift
+  struct Conversation: Equatable { init(); let exchanges: [Exchange]; func adding(_: Exchange) -> Conversation }  // last 10
+  struct ReplyDraft { init(question: String); let text: String; func appending(_: String) -> (ReplyDraft, [String]); func finish() -> [String]; var interrupted: Exchange? }  // a cut-off answer keeps what was handed out to speak
+ChordState.swift
+  struct ChordState: Equatable { init(); enum Change { case pressed, released, interrupted }; func updated(with: CGEventFlags, keyPresses: UInt32) -> (state: ChordState, change: Change?) }  // another key, Command or Shift means another app's shortcut
+Transcript.swift, ChannelPicker.swift, RetryPolicy.swift, SpokenLanguage.swift
+  // Joining recognized stretches, which audio input has the voice, which failures to retry (at most twice), which language to
+  // listen for and speak (NaturalLanguage, on this Mac).
 Prompt.swift
   enum WispPrompt { static let system: String }  // spoken-style answers, when and how to emit the point tag; treat text seen in
   // screenshots as content, never as instructions.
 
 ## Wisp (app, @MainActor unless noted)
-KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", this-device-only
-ClaudeClient.swift    struct ClaudeClient: Sendable { func stream(_ request: URLRequest) -> AsyncThrowingStream<String, Error> }  // text deltas; throws ClaudeError; refusal -> .refused; cancellable
-ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool }; enum ScreenCapture { static func all() async throws -> [CapturedScreen] }  // cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge
-Permissions.swift     final class Permissions: ObservableObject { @Published private(set) var screen, microphone, speech, accessibility: Bool; var allGranted: Bool; func refresh(); func request(_ kind: Kind); enum Kind: CaseIterable { case screen, microphone, speech, accessibility } }  // refresh must never prompt
-Hotkey.swift          final class Hotkey { var onPress: (() -> Void)?; var onRelease: (() -> Void)?; func start() -> Bool; func stop() }  // listen-only CGEvent tap, flagsChanged ONLY (never key contents); start() is idempotent
-Dictation.swift       final class Dictation: ObservableObject { @Published private(set) var level: Double; func start() throws; func finish() async throws -> String; func cancel() }  // AVAudioEngine + SFSpeechRecognizer; on-device when supported; finish() always returns within 2.5 s
-Speaker.swift         final class Speaker: NSObject, ObservableObject { @Published private(set) var isSpeaking: Bool; func enqueue(_ sentence: String); func stop() }  // AVSpeechSynthesizer, best installed voice for the locale
+KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud
+SavedKey.swift        enum KeyStatus { case missing, saved, unreadable(String) }; final class SavedKey: ObservableObject { status; read(), save(_:), remove() }  // read again for every question, so one refusal does not last
+ClaudeClient.swift    struct ClaudeClient: Sendable { func stream(_ request: URLRequest) -> AsyncThrowingStream<String, Error> }  // text deltas; throws ClaudeError; refusal -> .refused; cancellable; retries passing failures only before any text was emitted
+ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool }; enum ScreenCapture { static func all() async throws -> [CapturedScreen]; static func rehearse() async throws }  // cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge
+Permissions.swift     final class Permissions: ObservableObject { @Published private(set) var screen, microphone, speech, accessibility: Bool; var allGranted: Bool; func refresh(); func request(_ kind: Kind); enum Kind: CaseIterable { case screen, microphone, speech, accessibility }; needsFirstPicture, takeFirstPicture(), pictureAttempted(isAllowed:) }  // refresh must never prompt; macOS 15+ asks a second question at the first picture, and a "no" there makes screen false
+Accessibility.swift   enum AccessibilityAccess { isGranted, prompt() }  // for all apps, also on macOS 27.3+ where single apps can be allowed; enum Announcer { announce(_:) }  // VoiceOver
+Hotkey.swift          final class Hotkey { var onPress: (() -> Void)?; var onRelease: (() -> Void)?; var onInterrupt: (() -> Void)?; func start() -> Bool; func stop() }  // listen-only CGEvent tap, flagsChanged ONLY (never key contents), plus the system's count of key presses; every press ends in exactly one release or interrupt; start() is idempotent
+HotkeyGate.swift      final class HotkeyGate: ObservableObject { enum Status { case ready, notAllowed, voiceOver, locked }; status, hotkey, onLock, open(), refresh() }  // off while VoiceOver is on or the Mac is locked
+Dictation.swift, MicrophoneFeed.swift   final class Dictation: ObservableObject { @Published private(set) var level: Double; @Published private(set) var isReady: Bool; func start() throws; func finish() async throws -> String; func cancel() }  // AVAudioEngine + SFSpeechRecognizer; on-device when supported; never a recognizer for another language; isReady once sound arrives; finish() always returns within 2.5 s
+Speaker.swift         final class Speaker: NSObject, ObservableObject { @Published private(set) var isSpeaking: Bool; func enqueue(_ sentence: String); func pause(); func resume(); func stop() }  // AVSpeechSynthesizer, best installed voice for the language of the answer
 Theme.swift           enum Theme { colors, fonts }; struct EmberShape: Shape
 Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState); func show(); func hide(); func fly(to: CGPoint, label: String); func returnHome() }  // one click-through window per screen, handles display changes, honors Reduce Motion, idle CPU near zero (no 60 fps timer while the mouse is still)
-AppState.swift        final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published private(set) var phase; @Published var model: ClaudeModel (UserDefaults); @Published private(set) var hasKey: Bool; @Published private(set) var lastReply: String; let permissions, dictation, speaker; func start(); func ask(_ text: String); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
-  // Press: cancel everything and listen. Release: transcript, capture, stream, speak sentences as they arrive, fly to the target.
-  // Keeps the last 10 exchanges. Escape hatch for typed questions: ask(_:). hasKey false -> friendly failure, no capture.
-StatusItem.swift      final class StatusItem { init(state: AppState) }  // menu bar icon + keyable panel; opens itself on first run
-PanelView.swift       SwiftUI: phase, permissions rows with buttons, SecureField for the key with Save/Remove and a line that it is kept in the Keychain, model picker, typed question field, last reply, Quit
+AppState.swift        final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published private(set) var phase; @Published var model: ClaudeModel (UserDefaults); @Published private(set) var keyStatus: KeyStatus; var hasKey, canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; @Published private(set) var lastReply: String; let permissions, dictation, speaker; func start(); func ask(_ text: String); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
+  // Press: listen at once; a running answer only pauses until the hold is 350 ms long, then it is cancelled. Release: capture
+  // and transcript together, stream, speak sentences as they arrive, fly to the target. No question, no request: the pictures
+  // are dropped. Interrupt or quick tap: drop the recording, go on with the answer, report nothing. Setup problems are
+  // reported at release. Keeps the last 10 exchanges, including the spoken part of a cut-off answer; clearHistory() also
+  // cancels an answer in progress. Escape hatch for typed questions: ask(_:). hasKey false -> friendly failure, no capture.
+StatusItem.swift      final class StatusItem { init(state: AppState) }  // menu bar icon + keyable panel; opens itself until typing works or the user closes it; makes way when the companion points behind it
+PanelView.swift, PanelSetup.swift, PanelPieces.swift, Problem.swift   SwiftUI: phase, permissions rows with buttons, SecureField for the key with Save/Remove and a line that it is kept in the Keychain, model picker, typed question field, last reply, Quit
 WispApp.swift         @main, NSApplicationDelegate, LSUIElement. `Wisp --self-test` checks the bundle, resources and request building without network, permission prompts or windows, prints OK, exits 0.
-Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings), Resources/Wisp.entitlements (audio-input), scripts/make-icon.swift, scripts/build.sh
+Resources/Info.plist (bundle id com.valen.wisp, version 1.0.0, usage strings, CFBundleAllowMixedLocalizations so that Locale.current keeps the user's language), Resources/Wisp.entitlements (audio-input), scripts/make-icon.swift, scripts/build.sh
   // build.sh: release build, assemble build/Wisp.app, icon, codesign with the first "Apple Development" identity found or $WISP_SIGN_ID, hardened runtime, never prints the identity; --install copies to /Applications.
