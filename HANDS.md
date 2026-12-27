@@ -293,7 +293,7 @@ quietly, never prompt.
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
 | HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; what is known from the steps before; where a step is cut; what a step needs and is called |
-| TaskTrace | what was carried out and how it ended, and the note for the next question |
+| TaskTrace | what was carried out and how it ended, the note for the next question, and the steps for the person's own list of questions |
 | TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
 | Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerKeys | section 5 |
 | AccessNode | `AccessNode`, `AccessDesktop`: the accessibility tree, live or made up |
