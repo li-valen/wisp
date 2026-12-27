@@ -40,9 +40,11 @@ struct PlaneShow: @unchecked Sendable {
         let isAsked = last.map { plane.plays > $0.plane.plays } ?? false
         // A vector is there to be carried along, so a new one starts the plane again. A highlight only fades in.
         let hasNewVector = plane.board.plane.vectors.contains { last?.plane.board.plane.vectors.contains($0) == false }
-        // What comes while the plane moves, or shows its start, joins in.
-        let isBusy = last.map { now < $0.end && $0.way != .still } ?? false
-        let joined = isBusy && !isNew && (!isAsked || last?.way == .glancing) ? last : nil
+        // What comes before the last change is done joins in, unless it takes a motion that is not under way.
+        let joined = last.flatMap { last in
+            let isEnough = last.way == .glancing || !isAsked && (last.way != .still || isStill || !hasNewVector)
+            return now < last.end && !isNew && isEnough ? last : nil
+        }
         if let joined {
             way = joined.way
         } else if isStill {

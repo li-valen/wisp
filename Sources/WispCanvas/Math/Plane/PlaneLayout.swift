@@ -52,7 +52,7 @@ public enum PlaneLayout {
     // MARK: The view
 
     /// As many units as it takes to keep the images in sight.
-    private static func frame(_ square: CGRect, for matrix: Matrix2, _ vectors: [PlaneVector]) -> PlaneFrame {
+    static func frame(_ square: CGRect, for matrix: Matrix2, _ vectors: [PlaneVector]) -> PlaneFrame {
         let map = matrix.map
         let near = [SIMD2(1.0, 1), map.columns.0, map.columns.1, map.columns.0 + map.columns.1].map(extent).max() ?? 1
         let ends = vectors.flatMap { [$0.point, map * $0.point] }.map(extent).filter { $0 <= near * Metrics.farthest }

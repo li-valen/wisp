@@ -355,6 +355,7 @@ final class AppState: ObservableObject {
 
     private func point(at target: PointTarget, on screens: [CapturedScreen]) {
         guard let destination = screens.place(of: target, on: camera.displayFrames()) else { return }
+        drawings.lookAway()
         onPoint?(destination)
         overlay?.fly(to: destination, label: target.label)
     }

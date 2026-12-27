@@ -84,10 +84,10 @@ public struct LaidOutPlane: Equatable, Sendable {
     }
 
     /// The same plane, to be moved once more.
-    func replayed() -> LaidOutPlane {
-        LaidOutPlane(
-            board: board, size: size, room: room, plane: plane, matrix: matrix, facts: facts, labels: labels, lines: lines, plays: plays + 1
-        )
+    func replayed() -> LaidOutPlane { played(plays + 1) }
+
+    func played(_ plays: Int) -> LaidOutPlane {
+        LaidOutPlane(board: board, size: size, room: room, plane: plane, matrix: matrix, facts: facts, labels: labels, lines: lines, plays: plays)
     }
 
     /// What VoiceOver says for the whole plane.
@@ -108,6 +108,13 @@ public struct LaidOutPlane: Equatable, Sendable {
 public extension LaidOutSheet {
     /// A plane to be moved once more, or nil for a board on which nothing moves.
     var replayed: LaidOutSheet? { if case let .plane(plane) = self { .plane(plane.replayed()) } else { nil } }
+
+    /// A sheet that is laid out anew takes the count of replays from the one that is on the paper. Without it, the next replay
+    /// could look like the last one, and nothing would move.
+    func replaying(like last: LaidOutSheet?) -> LaidOutSheet {
+        guard case let .plane(plane) = self, case let .plane(last)? = last else { return self }
+        return .plane(plane.played(last.plays))
+    }
 }
 
 /// What the voice is at. An unknown name highlights nothing.

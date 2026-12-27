@@ -108,7 +108,7 @@ struct PlaneFacts {
         }
         let (a, b, c, d) = (matrix.a, matrix.b, matrix.c, matrix.d)
         let brackets = grid(gap(a), gap(b), gap(c), gap(d), "pmatrix")
-        let whole = MathRenderer.formula((matrix.entries.contains(where: \.isShortened) ? #"A \approx "# : "A = ") + brackets)
+        let whole = MathRenderer.formula("A \(matrix.entries.contains(where: \.isShortened) ? #"\approx"# : "=") " + brackets)
         let columns = [(grid(a.row, gap(b), c.row, gap(d), "matrix"), LaidOutPlane.Tint.first), (grid(gap(a), b.row, gap(c), d.row, "matrix"), .second)]
         let text = LabelText(whole.whole, em: em)
         let bracketed = MathRenderer.formula(brackets).whole.width

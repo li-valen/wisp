@@ -25,6 +25,9 @@ final class Drawings: ObservableObject {
     /// Whether that panel takes the typing. Then Escape is meant for it and closes no board.
     @Published var isPanelTyping = false
 
+    /// The plane that the last answer showed, which is what "again" then means. Nil once Wisp pointed at or marked something.
+    private(set) var shownPlane: OpenBoard.ID?
+
     var hasPointed: Bool { answer.hasPointed }
     var hasDrawn: Bool { answer.hasDrawn }
 
@@ -90,6 +93,7 @@ final class Drawings: ObservableObject {
     /// clear a board, so then only those stay that are pinned or that the question is about.
     func begin(question: String, on pictures: [CapturedScreen], isDrawing: Bool) -> String? {
         hiding?.cancel()
+        lookAway()
         let pointer = pointer()
         let place = BoardQuestion.subject(
             of: question, among: boards.map(\.board), underPointer: boards.lastIndex { $0.frame.contains(pointer) }
@@ -146,6 +150,7 @@ final class Drawings: ObservableObject {
         if let before = answer.before { boards = before }
         answer.hasUnsettledBoard = false
         stop()
+        lookAway()
     }
 
     /// Closes everything, pinned boards included.
@@ -172,6 +177,7 @@ final class Drawings: ObservableObject {
     private func draw(_ command: DrawCommand) {
         if case let .point(at, label, screen) = command {
             answer.hasPointed = true
+            lookAway()
             if let area = screens.first(where: { $0.id == screen })?.area(of: command) {
                 answer.pointedAt += [CGRect(center: area, size: Layout.pointArea)]
                 makeWay()
@@ -189,6 +195,7 @@ final class Drawings: ObservableObject {
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command) else { return }
         screens = screens.map { $0.id == number ? $0.adding(command) : $0 }
         answer.hasDrawn = true
+        lookAway()
         makeWay()
         onMark?(CGPoint(x: area.midX, y: area.midY))
     }
@@ -217,8 +224,14 @@ final class Drawings: ObservableObject {
             // The open one stays. This one goes beside it, or takes the place of the one that has its title.
             (answer.board, answer.boardID) = (LiveBoard(), boards.last { $0.board.title == title }?.id)
         }
+        let open = openBoard
         answer.board = answer.board.applying(piece)
-        if answer.board.hasContent { show(answer.board, isDone: false) }
+        guard answer.board.hasContent else { return }
+        show(answer.board, isDone: false)
+        guard openBoard?.laidOut.replayed != nil else { return }
+        shownPlane = answer.boardID
+        // Claude sends the matrix of an open plane again to show the motion again.
+        if let open, case .math(.matrix) = piece { playAgain(open.id) }
     }
 
     /// The title of the board that this line starts, or nil for any other line.
@@ -259,7 +272,7 @@ extension Drawings {
         let room = open?.room ?? BoardRoom(on: display.size)
         let fitted = room.fitted(to: display.size)
         let laidOut = SheetLayout.layout(board, preferring: fitted.usual, upTo: fitted.most)
-        let sheet = isDone ? laidOut.finished() : laidOut.growing()
+        let sheet = (isDone ? laidOut.finished() : laidOut.growing()).replaying(like: open?.laidOut)
         let start = open?.paper ?? room.paper(for: board)
         let paper = CGSize(width: max(start.width, sheet.size.width), height: max(start.height, sheet.size.height))
         let size = BoardCard.size(for: paper)
@@ -327,6 +340,9 @@ extension Drawings {
         guard let board = boards.first(where: { $0.id == id }) else { return }
         change(id) { $0.pinned(!board.isPinned) }
     }
+
+    /// Wisp shows or does something else now, so "again" does not mean a plane any more.
+    func lookAway() { shownPlane = nil }
 
     /// Moves the plane on a board once more. Nothing else on the paper changes.
     func playAgain(_ id: OpenBoard.ID) {
