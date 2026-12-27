@@ -1,46 +1,86 @@
-/// Cuts a long first sentence where a speaker would take a breath. The voice makes a sentence as a whole, and the longer it
-/// is, the later it can start.
+/// Cuts a long sentence where a speaker would take a breath.
+///
+/// The voice makes each piece as a whole. A long piece starts later, needs far more memory, and leaves the fast path of
+/// the model, which ends at six seconds of sound.
 public enum BreathGroups {
-    /// About five seconds of speech, which is where the voice has to switch to a slower way of making it.
-    private static let longest = 75
-    /// A shorter piece would sound chopped off, or be over before the next one is ready.
-    private static let shortest = 24
-    /// Words that start a new thought, in the order of how well they do.
-    private static let openers: [Set<String>] = [
-        ["and", "but", "so", "because", "which", "while", "although", "unless", "until", "whereas"],
-        ["then", "when", "where", "if", "that", "who", "or", "before", "after", "since", "as"],
-        ["to", "with", "from", "into", "in", "on", "at", "for", "by", "under", "near", "of"],
+    /// Letters that take about five and a half seconds to say at normal speed.
+    public static let longest = 84
+
+    /// How bad a place for a breath is. Fewer cuts are better than more, so even the best place costs something.
+    private enum Cost {
+        static let mark = 10
+        static let newThought = 40
+        static let addition = 60
+        static let anywhere = 120
+        /// For every letter that a piece is shorter than `comfortable`, because it would sound chopped off.
+        static let short = 2
+        static let tooLong = 1000
+    }
+    private static let comfortable = 30
+    /// "7" is a word, and "√" is four of them.
+    private static let digitLength = 4
+    private static let symbolLength = 9
+
+    private static let newThought: Set<String> = [
+        "and", "but", "so", "because", "which", "while", "although", "unless", "until", "whereas", "then", "when", "where", "if",
+        "that", "who", "or", "before", "after", "since", "as",
+    ]
+    private static let addition: Set<String> = [
+        "to", "with", "from", "into", "in", "on", "at", "for", "by", "under", "near", "of", "over", "through",
     ]
 
-    public static func split(_ sentence: String) -> [String] {
-        guard sentence.count > longest, let cut = bestCut(in: sentence) else { return [sentence] }
-        let first = sentence[..<cut].trimmed
-        let endsWithMark = first.last.map { !$0.isLetter && !$0.isNumber } ?? true
-        return [endsWithMark ? first : first + ",", sentence[cut...].trimmed]
-    }
+    /// Every piece ends in a mark, so the voice does not sound finished in the middle.
+    public static func split(_ sentence: String, longest: Int = longest) -> [String] {
+        let words = sentence.split(whereSeparator: \.isWhitespace).map(String.init)
+        let ends = words.reduce(into: [0]) { $0.append($0[$0.count - 1] + spokenLength(of: $1) + 1) }
+        guard ends[words.count] - 1 > longest else { return [sentence] }
 
-    /// The start of the second piece.
-    private static func bestCut(in sentence: String) -> String.Index? {
-        let gaps = sentence.indices.filter { sentence[$0] == " " }.filter { gap in
-            let before = sentence.distance(from: sentence.startIndex, to: gap)
-            return before >= shortest && before <= longest && sentence.count - before >= shortest
+        // The cheapest way to say everything up to each word, and where its last piece starts.
+        var best = [(cost: 0, start: 0)]
+        for end in 1...words.count {
+            let ways = (0..<end).map { start in
+                (cost: best[start].cost + cutCost(before: start, in: words)
+                    + lengthCost(ends[end] - ends[start] - 1, longest: longest), start: start)
+            }
+            best.append(ways.min { $0.cost < $1.cost } ?? (Cost.tooLong, 0))
         }
-        let marked = gaps.last { ",;:\u{2014}\u{2013}".contains(sentence[sentence.index(before: $0)]) }
-        if let marked { return marked }
-        for words in openers {
-            if let gap = gaps.last(where: { words.contains(word(after: $0, in: sentence)) }) { return gap }
+        return pieces(of: words, startingAt: starts(in: best))
+    }
+
+    private static func starts(in best: [(cost: Int, start: Int)]) -> [Int] {
+        var starts: [Int] = []
+        var end = best.count - 1
+        while end > 0 {
+            end = best[end].start
+            starts = [end] + starts
         }
-        return nil
+        return starts
     }
 
-    private static func word(after gap: String.Index, in sentence: String) -> String {
-        sentence[sentence.index(after: gap)...].prefix { !$0.isWhitespace }.lowercased()
+    private static func pieces(of words: [String], startingAt starts: [Int]) -> [String] {
+        zip(starts, starts.dropFirst() + [words.count]).map { start, end in
+            let piece = words[start..<end].joined(separator: " ")
+            let isOpen = end < words.count && (piece.last?.isLetter == true || piece.last?.isNumber == true)
+            return isOpen ? piece + "," : piece
+        }
     }
-}
 
-private extension Substring {
-    var trimmed: String {
-        guard let first = firstIndex(where: { !$0.isWhitespace }), let last = lastIndex(where: { !$0.isWhitespace }) else { return "" }
-        return String(self[first...last])
+    private static func cutCost(before index: Int, in words: [String]) -> Int {
+        guard index > 0 else { return 0 }
+        if let last = words[index - 1].last, ",;:\u{2014}\u{2013}".contains(last) { return Cost.mark }
+        let word = words[index].lowercased()
+        if newThought.contains(word) { return Cost.newThought }
+        return addition.contains(word) ? Cost.addition : Cost.anywhere
+    }
+
+    private static func lengthCost(_ length: Int, longest: Int) -> Int {
+        length > longest ? Cost.tooLong + length : max(0, comfortable - length) * Cost.short
+    }
+
+    private static func spokenLength(of word: String) -> Int {
+        word.reduce(0) { length, letter in
+            if letter.isNumber { return length + digitLength }
+            return length + (letter.isMathSymbol || letter.isCurrencySymbol || "%/^&@#*".contains(letter) ? symbolLength : 1)
+        }
     }
 }

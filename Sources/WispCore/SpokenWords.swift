@@ -2,7 +2,7 @@
 /// dictionary has one way for each, so sentences are given the spelling of the right one from `SpokenNames`.
 enum SpokenWords {
     /// What starts with a vowel when it is said, numbers and letters by name included.
-    private static let vowel = #"(?=["'\u201C(]?(?:(?!(?:uni|use|usu|uti|eu|one\b|once\b|ubu)\w*)[aeiouAEIOU]|8|1[18]\b|hour|honest|heir|[AEFHILMNORSX](?:[A-Z\d]|\b)))"#
+    private static let vowel = #"(?=["'\u201C(]?(?:(?!(?:[Uu]ni|[Uu]se|[Uu]su|[Uu]ti|[Ee]u|[Oo]ne\b|[Oo]nce\b|[Uu]bu|U[A-HJ-Z\d]|U\b)\w*)[aeiouAEIOU]|8|1[18]\b|hour|honest|heir|[AEFHILMNORSX](?:[A-Z\d]|\b)))"#
 
     static let rules = variables + [
         SpokenRule(#"\b[Tt]he\s"# + vowel, "thee "),

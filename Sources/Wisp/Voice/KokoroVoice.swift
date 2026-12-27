@@ -17,9 +17,9 @@ struct KokoroVoice: SentenceVoice {
 
     private let manager: KokoroAneManager
 
-    init(folder: URL, units: KokoroAneComputeUnits = .default) {
+    init(folder: URL, route: KokoroRoute = .forThisMac) {
         Self.keepQuiet()
-        manager = KokoroAneManager(variant: .english, directory: folder, computeUnits: units, version: .v3)
+        manager = KokoroAneManager(variant: .english, directory: folder, computeUnits: route.units, version: .v3)
     }
 
     func load() async throws {
@@ -28,12 +28,21 @@ struct KokoroVoice: SentenceVoice {
     }
 
     func samples(for text: String, name: VoiceName, speed: Double) async throws -> [Float] {
-        let result = try await manager.synthesizeDetailed(text: SpokenText.reading(of: text), voice: name.rawValue, speed: Float(speed))
-        guard result.samples.allSatisfy(\.isFinite) else { throw KokoroVoiceError.noise }
-        return result.samples
+        // Sentences are cut before they get here. This is for one that became much longer when it was written out.
+        let parts = BreathGroups.split(try await phonemes(for: text), longest: Self.longestPart(at: speed))
+        var samples: [Float] = []
+        for part in parts {
+            let made = try await manager.synthesizeFromPhonemesDetailed(part, voice: name.rawValue, speed: Float(speed)).samples
+            guard made.allSatisfy(\.isFinite) else { throw KokoroVoiceError.noise }
+            samples += parts.count == 1 ? made : SpeechTrim.trimmed(made, sampleRate: Self.sampleRate, pause: SpeechTrim.pause(after: part))
+        }
+        return samples
     }
 
-    /// What the model is given, for tests that check how things are read.
+    /// The largest fast model holds 240 frames. A sound takes 2.3 of them, and a sentence 20 more.
+    private static func longestPart(at speed: Double) -> Int { min(120, Int(90 * speed)) }
+
+    /// What the model is given to say.
     func phonemes(for text: String) async throws -> String { try await manager.phonemes(for: SpokenText.reading(of: text)) }
 
     /// FluidAudio's warnings can quote words of an answer, and without its files it would fetch them on its own.
@@ -45,28 +54,3 @@ struct KokoroVoice: SentenceVoice {
 }
 
 enum KokoroVoiceError: Error { case noise }
-
-/// Which Macs can run the natural voice. A crash inside Core ML takes all of Wisp with it, so a system that is known for it
-/// is left out.
-enum VoiceSupport {
-    /// Nil when it can run here, otherwise the reason to show.
-    static func problem(
-        on system: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion, isAppleSilicon: Bool = isAppleSilicon
-    ) -> String? {
-        guard isAppleSilicon else { return "The natural voice needs a Mac with Apple silicon." }
-        guard system.majorVersion >= 15 else { return "The natural voice needs macOS 15 or later." }
-        // An error in Apple's BNNS can end the app there. macOS 26.6 fixed it (FluidAudio issues 817 and 844).
-        if system.majorVersion == 26, (4...5).contains(system.minorVersion) {
-            return "This version of macOS can crash with the natural voice. Update to macOS 26.6 to use it."
-        }
-        return nil
-    }
-
-    static var isAppleSilicon: Bool {
-        #if arch(arm64)
-        return true
-        #else
-        return false
-        #endif
-    }
-}

@@ -166,9 +166,9 @@ final class NaturalVoice: ObservableObject {
     }
 
     func speak(_ sentence: String) {
-        // A long sentence takes longer to make. Only the first one has nobody talking meanwhile.
-        let texts = isSpeaking ? [sentence] : BreathGroups.split(sentence)
-        waiting += texts.map { text in
+        // Slower speech needs more time for the same words.
+        let longest = Int(Double(BreathGroups.longest) * min(1, style.speed))
+        waiting += BreathGroups.split(sentence, longest: longest).map { text in
             lastNumber += 1
             return Piece(number: lastNumber, text: text)
         }

@@ -86,7 +86,9 @@ enum SpokenMath {
     private static let operations = [
         SpokenRule(#"(?<=[\d)]|\b[A-Za-z]|\d[A-Za-z]|squared|cubed|pi|theta)\s{1,2}-\s(?=[\d(]|[A-Za-z]\b|the square root|pi\b)"#, " minus "),
         SpokenRule(#"(?<=\b[a-z])-(?=\d)"#, " minus "),
-        SpokenRule(#"(?<=equals|to|of|is|than|plus|minus|times|over|most|least) -(?=[\da-z])"#, " minus "),
+        SpokenRule(#"(?<=equals|to|of|is|than|plus|minus|times|over|most|least|and) (\(?)-(?=[\da-z√(])"#, " $1minus "),
+        SpokenRule(#"^(\(?)-(?=[\da-z√(])"#, "$1minus "),
+        SpokenRule(#"\s?\)\s?/\s?(?=[\w(])"#, "), all over "),
         SpokenRule(#"(?<=\w|\))\s{0,2}\+\s?(?=[\w(])"#, " plus "),
         SpokenRule(#"\s*÷\s*"#, " divided by "),
         SpokenRule(#"(?<=[\w)])\s?[×·⋅]\s?(?=[\w(])"#, " times "),

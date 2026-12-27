@@ -30,6 +30,7 @@ public enum SpokenNames {
         "iPhone": "ˈIfˌOn",
         "iPad": "ˈIpˌæd",
         "iOS": "ˌI ˌO ˈɛs",
+        "IOS": "ˌI ˌO ˈɛs",
         "macOS": "mˈæk ˌO ˈɛs",
         "Wisp": "wˈɪsp",
         "GIF": "ɡˈɪf",
@@ -37,6 +38,6 @@ public enum SpokenNames {
         "iCloud": "ˈIklˌWd",
         "AirPods": "ˈɛɹpˌɑdz",
         "WiFi": "wˈIfˌI",
-        "Wi-Fi": "wˈIfˌI",
+        "wifi": "wˈIfˌI",
     ]
 }

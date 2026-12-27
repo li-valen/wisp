@@ -17,17 +17,17 @@ final class RealVoiceTests: XCTestCase {
         root = URL(filePath: path, directoryHint: .isDirectory)
     }
 
-    private var units: KokoroAneComputeUnits {
-        ProcessInfo.processInfo.environment["WISP_VOICE_ROUTE"] == "ane" ? .aneTailCpu : .aneTailGpu
+    private var route: KokoroRoute {
+        ProcessInfo.processInfo.environment["WISP_VOICE_ROUTE"] == "ane" ? .neuralEngine : .graphics
     }
 
     func testRoute() async throws {
         let clock = ContinuousClock()
-        let store = VoiceStore(folder: root.appending(path: "voice"), files: VoiceFileList.files)
+        let store = VoiceStore(folder: root.appending(path: "voice"), files: VoiceFileList.files.filter(route.needs))
         let fetching = try await clock.measure { try await store.complete(from: HuggingFace(isUserWaiting: true)) { _ in } }
         print("BENCH fetch", fetching)
         print("BENCH memory before", Self.footprint(), "MB")
-        let voice = KokoroVoice(folder: root.appending(path: "voice"), units: units)
+        let voice = KokoroVoice(folder: root.appending(path: "voice"), route: route)
         print("BENCH load", try await clock.measure { try await voice.load() })
         print("BENCH memory loaded", Self.footprint(), "MB")
         for text in Self.sentences {
@@ -44,12 +44,43 @@ final class RealVoiceTests: XCTestCase {
     }
 
     func testReading() async throws {
-        let voice = KokoroVoice(folder: root.appending(path: "voice"), units: units)
+        let voice = KokoroVoice(folder: root.appending(path: "voice"), route: route)
         try await voice.load()
         let file = root.appending(path: "reading.txt")
         for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") {
             print("READ \(line)\n  ->  \(SpokenText.reading(of: String(line)))\n  ->  \(try await voice.phonemes(for: String(line)))")
         }
+    }
+
+    /// Every line of sentences.txt as a recording, the way an answer sounds: cut into breaths, trimmed and joined.
+    func testRecording() async throws {
+        let voice = KokoroVoice(folder: root.appending(path: "voice"), route: route)
+        try await voice.load()
+        for name in VoiceName.allCases {
+            let lines = try String(contentsOf: root.appending(path: "sentences.txt"), encoding: .utf8).split(separator: "\n")
+            for (number, line) in lines.enumerated() where name == .heart || number < 3 {
+                var sound: [Float] = []
+                for piece in BreathGroups.split(String(line)) {
+                    let raw = try await voice.samples(for: piece, name: name, speed: 1)
+                    sound += SpeechTrim.trimmed(raw, sampleRate: KokoroVoice.sampleRate, pause: SpeechTrim.pause(after: piece))
+                }
+                let url = root.appending(path: "recordings/\(name.rawValue)-\(String(format: "%02d", number)).wav")
+                try Self.write(sound, to: url)
+            }
+        }
+    }
+
+    private static func write(_ samples: [Float], to url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: KokoroVoice.sampleRate, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)))
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        try XCTUnwrap(buffer.floatChannelData)[0].update(from: samples, count: samples.count)
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: KokoroVoice.sampleRate, AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
+        ]
+        try AVAudioFile(forWriting: url, settings: settings).write(from: buffer)
     }
 
     static func footprint() -> Int {

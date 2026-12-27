@@ -1,4 +1,3 @@
-import FluidAudio
 import Foundation
 
 /// What the natural voice is built from. Tests put stand-ins here.
@@ -14,7 +13,7 @@ struct VoiceParts {
     let makeOutput: () -> any SpeechOutput
 
     static func standard() -> VoiceParts {
-        let store = VoiceStore(files: VoiceFileList.files)
+        let store = VoiceStore(files: VoiceFileList.files.filter(KokoroRoute.forThisMac.needs))
         return VoiceParts(
             store: store,
             loadGuard: LoadGuard(folder: store.folder),
