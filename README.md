@@ -108,6 +108,8 @@ the panel:
   the screen, put the pointer on it and ask "give me the LaTeX for this". Wisp shows what it read on a board, so you can spot a
   wrong sign, and copies it. Lines need `amsmath` and `amssymb`, a diagram also needs `tikz-cd`. Wisp says so when a line cannot be
   read, got lost, or needs another package. For a solution in LaTeX, ask for the solution first, then copy it.
+- **Matrices:** ask what a 2 by 2 matrix does, and the plane moves with it. Click the paper or say "play it again" to see it once
+  more.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel.

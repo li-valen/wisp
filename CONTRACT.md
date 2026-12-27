@@ -32,6 +32,9 @@ A feature brings files of its own and joins at these places. Later ones go into 
   sentences only, at once, and nil for everything else: the time from letting go of the keys to the first spoken word must not grow.
 - Something Claude has to know about a question: a line in the list of `AppState.prompt(for:board:)`, in the same file.
 - Something to do with a board: a button in `BoardButtons`, the one row above it.
+- A new kind of board: `ShelfFixture` in the tests has one of each, and the compiler names every `switch`. It needs its draw lines for
+  the shelf (`BoardLines`), its ink for files (`SheetDrawing`), its word in `ShelfPhrase`, and LaTeX or words that say it has none.
+- Whatever Wisp newly shows, points at or does by itself calls `drawings.lookAway()`, or "play it again" would still mean a plane.
 - A setting: a case of `Switch` gets its line in the panel by itself. What takes more than a switch goes into `MoreSection`, behind
   the row More. What goes on or went wrong is shown outside of it, or opens it, but never makes the panel longer for good.
 - What a test has to replace: `Senses`. Its defaults must never reach the user's files or keys, and `Senses.live` is what the app uses.
@@ -159,13 +162,15 @@ finished sheet with its paper on any thread, for pictures and PDFs.
 
 ## WispMath, WispCanvas/Math (math on boards and in every label) and MathShots (its pictures, not in the app)
 A copy of a third project, together with Tests/WispMathTests, Tests/MathBoardTests and MATH.md, its contract. Never edit these files
-here either. WispMath typesets LaTeX with SwiftMath and knows nothing of boards. Math adds two kinds of board, and is the only part
+here either. WispMath typesets LaTeX with SwiftMath and knows nothing of boards. Math adds three kinds of board, and is the only part
 of WispCanvas that uses WispMath. scripts/build.sh copies the math font into the app, and the self-test looks for it: without it,
 math is shown as plain text. THIRD_PARTY.md has the licenses.
 Wisp's own files among them, to keep when a newer copy goes in: WispMath/PaperLaTeX.swift, PaperWriter.swift and PaperSigns.swift
 (a formula as LaTeX that needs only amsmath and amssymb, and what gets lost), WispCanvas/Math/Stream/MathBoardLaTeX.swift
 (`LiveBoard.latex`, a whole board as `align*` or `tikzcd`, and what on it could not be read) and TikzGrid.swift beside it (the bends of
 arrows that have an object in their way), Tests/WispMathTests/PaperLaTeXTests.swift and Tests/MathBoardTests/LaTeX.
+WispCanvas/Math/Plane (what a 2 by 2 matrix does to the plane), MathShots/PlaneShots.swift and the plane's tests came later than that
+copy. A newer one without them needs them again, with the cases for `plane` in Math/Stream, SheetLayout and SheetView.
 
 ## Wisp (app, @MainActor unless noted)
 KeychainStore.swift   enum KeychainStore { static func readKey() throws -> String?; static func saveKey(_:) throws; static func deleteKey() throws }  // service "com.valen.wisp", account "anthropic-api-key", login Keychain, not synced to iCloud
@@ -229,7 +234,7 @@ Overlay.swift, CompanionView.swift   final class Overlay { init(state: AppState)
 VoicePrompt.swift     enum VoicePrompt { static func system(isDrawing: Bool) -> String }  // WispPrompt.system plus when and how to draw, or only how to point. Draw first, then talk while it appears. CanvasPrompt.instructions is not sent, because it asks for few drawings
 AnswerSplitter.swift  struct AnswerSplitter { mutating func feed(_:) -> [ReplyPiece]; mutating func finish() -> [ReplyPiece]; lines(in:), lastLines() -> [AnswerLine]; static let commands }  // ReplySplitter, plus draw lines that start behind a sentence, a bullet or another draw line
 CommandName.swift     struct CommandName  // AnswerSplitter.lines(in:) uses it to notice a line of math that the math package drops: OpenBoard.lostLines
-Drawings.swift, Drawings+Answer.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), close(_:), open(_:id:isPinned:lostLines:) -> Bool, discard(_:); closedIDs, newBoard, boardAtPointer; onKeep, onExport, closesShelf, room; isPanelTyping; desktopChanged(), displaysChanged() }  // no windows, so tests can use it
+Drawings.swift, Drawings+Answer.swift, DrawnScreen.swift   final class Drawings: ObservableObject { @Published private(set) var screens: [DrawnScreen]; @Published private(set) var boards: [OpenBoard]; onPoint, onMark, panelFrame; begin(question:on:isDrawing:) -> String?, words(in:) -> String, finish() -> String, voiceEnded(), stop(), withdraw(), forget(); move(_:to:), togglePin(_:), close(_:), open(_:id:isPinned:lostLines:) -> Bool, discard(_:); closedIDs, newBoard, boardAtPointer, shownPlane; onKeep, onExport, closesShelf, room; isPanelTyping; desktopChanged(), displaysChanged() }  // no windows, so tests can use it
   // Draw lines take effect as they arrive, and only the words come back. An answer that only draws says wordsForSilence, never a
   // label. Marks stay 20 s after the voice, and go at once with a new question, another desktop or a changed display. Related boards
   // stay open side by side, and Claude sends @clear when the subject changes, which spares pinned ones. The app itself only closes
@@ -242,6 +247,9 @@ Drawings.swift, Drawings+Answer.swift, DrawnScreen.swift   final class Drawings:
   // closedIDs has the ids of all boards that left the screen, the last one at the end, until Wisp quits.
 BoardRoom.swift       struct BoardRoom: Equatable { usual, most; init(on:), fitted(to:), paper(for:) }  // the sizes a board is laid out for. It keeps them from when it opened, so another display or a later question does not arrange it anew
 BoardText.swift       enum BoardText { note(for:besides:), lines(of:) }; enum BoardQuestion { subject(of:among:underPointer:) -> Int? }  // Pictures never show Wisp's windows. The draw lines of one open board go in front of the question, so Claude can change it by id: the board that the question names, by its title or else by what is on it, or the one under the pointer, or the newest. The titles of the others follow. @board with the title of an open board draws that one again
+PlayAgain.swift       enum PlayAgain { isAsked(in:) }; extension AppState { replayAnswer(to:) }; extension Drawings { lookAway(), look(at:), playAgain(_:) }
+  // A plane moves once when its matrix arrives or when it comes back from the shelf. "Play it again" moves the one that Wisp showed last
+  // once more, as a click on its paper does, without asking Claude. Once Wisp pointed, marked or only talked, the same words are a question.
 BoardPlacement.swift  struct Display; struct BoardPlacement { opening(for:upTo:), clearOpening(for:upTo:), resized(_:to:isHandPlaced:mayLeave:) }  // clear of marks, the pointer, Wisp's panel and other boards, on the display with the pointer if there is a place; growing never moves the top left corner without need
 BoardSizing.swift     enum BoardSizing { sheet(of:in:from:isDone:) -> (laidOut, paper), laptop }  // lays a board out for a BoardRoom: one rule for the screen, the shelf and files
 BoardShelf.swift, ShelfBoards.swift   final class BoardShelf: ObservableObject { init(folder: URL?); entries, unreadable, problem, isLoaded; onShow; keep(_:), notePin(of:_:), restore(_:), hold(_:), remove(_:), removeAll(); forgettable, forgetConversation(), forgotten, undoForgetting(), endUndo(); settle() async; static let mostBoards = 500, standardFolder }
@@ -260,7 +268,7 @@ AppState+LaTeX.swift, LaTeXNote.swift, Clipboard.swift   extension AppState { la
 ShelfWindow.swift, ShelfModel.swift, ShelfView.swift, ShelfRow.swift   The shelf: a key panel that never makes Wisp the active app, and closes for an opened board, a question, Escape or a click elsewhere. The model has the keys and the days, without a window
 PanelBoards.swift     the panel's row for boards, and the one for the folder of pictures, under More. ShelfCheck.swift: the shelf's part of the self-test
 BoardButtons.swift, ExportButtons.swift   the one row of buttons above a board: TeX if there is math on it, copy, save, pin, close. Copy and save are on the shelf, too. What went wrong or is missing stands on a slip beside the row
-DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final class DrawingWindows { init(_: Drawings) }  // one click-through window per screen with marks, one window per board: drag the paper, or use its buttons. None ever takes the keyboard. Marks are above menus and below the companion, boards below menus
+DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final class DrawingWindows { init(_: Drawings) }  // one click-through window per screen with marks, one window per board: drag the paper, click it to play a plane again, or use its buttons. None ever takes the keyboard. Marks are above menus and below the companion, boards below menus
   // Escape is a registered hotkey for that one key, so no typing is seen. It is only taken while an unpinned board is open or the
   // pointer is on a pinned one, because the app in front does not get it meanwhile, and never while the panel takes the typing.
 Switch.swift, SoundCues.swift   enum Switch: String { case sounds, drawings, boards; func isOn(in:) }  // UserDefaults keys, on by default, in the order of the panel
