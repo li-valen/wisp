@@ -7,7 +7,7 @@ extension AppState {
         gate.hotkey.onTap = { [weak self] in self?.noteTap(from: $0.lowerBound, to: $0.upperBound) }
         gate.onLock = { [weak self] in
             self?.shortcuts.cancel()
-            self?.cancel()
+            self?.macWasLocked()
         }
         shortcuts.onChange = { [weak self] in self?.shortcutChanged() }
         permissions.isAccessibilityNeeded = shortcuts.shortcut.key == nil

@@ -14,10 +14,11 @@ extension AppState {
 
     var isTutoring: Bool { Switch.hintsFirst.isOn(in: defaults) }
 
-    /// Hints are for problems to solve. Whoever wants a proof checked or the LaTeX of a formula gets just that, also with the mode on.
+    /// Hints are for problems to solve. Whoever wants a proof checked, the LaTeX of a formula or something done gets just that, also with
+    /// the mode on.
     /// - Parameter check: What `proofs` says about the question, or nil when it asks for no check.
-    func wantsHints(for question: String, check: String?) -> Bool {
-        isTutoring && check == nil && LaTeXNote.text(for: question) == nil
+    func wantsHints(for question: String, check: String?, marked: Traced = .nothing) -> Bool {
+        isTutoring && check == nil && LaTeXNote.text(for: question) == nil && !isHandover(question, marked: marked, check: check)
     }
 
     /// Tells more of the last answer, or switches the mode. Returns nil for a question to Claude.

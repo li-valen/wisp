@@ -121,6 +121,7 @@ final class AppState: ObservableObject {
         hands.connect(to: self)
         early.state = self
         connectShelf()
+        connectHandover()
     }
 
     // MARK: - Lifecycle

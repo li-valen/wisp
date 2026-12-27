@@ -64,9 +64,10 @@ extension AppState {
         let notes = [
             board, marked.reading,  // the boards it is about, as draw lines
             marked.note(on: screens),  // what was circled, on them and on the screens
-            tutor.note(isOn: wantsHints(for: question, check: check), for: question),  // how much was heard of the last answer
+            tutor.note(isOn: wantsHints(for: question, check: check, marked: marked), for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it
             LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty),
+            isHandover(question, marked: marked, check: check) ? drawings.handover.note(for: question) : nil,  // what "it" is in "do it for me"
         ]
         return (notes.compactMap { $0 } + [question]).joined(separator: "\n\n")
     }

@@ -16,14 +16,25 @@ final class Hands {
     /// Made at launch, because the keyboard layout is read then. If macOS refuses that, questions are answered all the same, and the
     /// first step says why it cannot be done.
     private lazy var loop = makeLoop()
+    private var hasTools = false
+    /// Whether macOS gave Wisp what it needs to click and type. The permission is another matter.
+    var canWork: Bool {
+        _ = loop
+        return hasTools
+    }
 
     init(_ makeTools: @escaping @MainActor () throws -> HandsTools, camera: Camera) {
         (self.makeTools, makeFeed) = (makeTools, camera.feed)
         link = HandsLink(camera: TaskCamera(camera: camera))
     }
 
+    /// Whether a step was really carried out is noted here, and not believed from what Claude says.
     private func tools() -> HandsTools {
-        do { return try makeTools() } catch { return .refusing(error) }
+        do {
+            let tools = try makeTools().noting { [link] in link.state?.drawings.handover.tried(hasWorked: $0) }
+            hasTools = true
+            return tools
+        } catch { return .refusing(error) }
     }
 
     private func makeLoop() -> HandsLoop {
@@ -97,6 +108,14 @@ final class Hands {
 
     /// The screens that a turn is about, with the pictures that came with it.
     func screens(of look: ScreenLook) -> [CapturedScreen] { link.camera.screens(with: look.pictures) }
+
+    /// The smallest control at a place on the desktop, in the list that Claude got last. Both in AppKit global coordinates.
+    func control(at place: CGPoint) -> CGRect? {
+        let height = TaskCamera.mainHeight
+        let spot = QuartzSpace.flipped(place, mainHeight: height)
+        let smallest = link.controls.filter { $0.contains(spot) }.min { $0.area < $1.area }
+        return smallest.map { QuartzSpace.flipped($0, mainHeight: height) }
+    }
 }
 
 /// Claude on one side, the voice, the companion and the question to the user on the other. The loop holds on to it, so it must not hold
@@ -105,17 +124,27 @@ final class Hands {
 final class HandsLink: HandsBrain, HandsStage {
     let camera: TaskCamera
     weak var state: AppState?
+    /// Where the controls of the newest list are, and nothing else of it.
+    private(set) var controls: [CGRect] = []
 
     init(camera: TaskCamera) { self.camera = camera }
 
     func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
         guard let state else { throw CancellationError() }
+        controls = turn.look.list.elements.map(\.frame)
         return try await state.reply(to: turn)
     }
 
     var isHoldingBack: Bool { state?.answering?.isHoldingBack ?? false }
-    func hear(_ text: String) { state?.play(text) }
-    func replyEnded() { state?.replyEnded() }
+    func hear(_ text: String) {
+        // The success of something that was handed over, although nothing of it was carried out.
+        guard let state, !state.drawings.handover.isOnlyClaim else { return }
+        state.play(text)
+    }
+    func replyEnded() {
+        state?.replyEnded()
+        state?.drawings.handover.replyEnded()
+    }
     func willAct() { state?.willAct() }
     func approach(_ aim: Aim, for command: HandCommand) async { await state?.approach(aim, for: command) }
     func confirm(_ question: RiskQuestion) async -> Bool { await state?.confirm(question) ?? false }

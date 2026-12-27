@@ -23,7 +23,8 @@ extension AppState {
         if !isFirst { lookAgain(at: turn.look) }
         let reply = try await arrivingReply(to: screenQuestion(for: turn, answering), early: isFirst ? answering.early : nil)
         if isFirst { mark(.asked) }
-        return AsyncThrowingStream(unfolding: { [weak self] in try await self?.nextPiece(of: reply) })
+        let pieces = AsyncThrowingStream(unfolding: { [weak self] in try await self?.nextPiece(of: reply) })
+        return drawings.handover.reading(pieces, before: StepMark.ofThisLaunch.text)
     }
 
     /// The whole request for one turn. An early question is made here as well, so that the two can be compared.
@@ -62,6 +63,7 @@ extension AppState {
             guard tutor.isHolding else { return words }
             reply.isOver = true
             answering?.isHoldingBack = true
+            drawings.handover.holdsBack()
             return words + restForNow(readingOn: reply.pieces)
         } catch {
             let failure = connector.failure(from: error) as? ClaudeError
@@ -110,6 +112,7 @@ extension AppState {
     func willAct() {
         guard !isHeld else { return takeOver() }  // the keys went down a moment ago
         isActing = true
+        drawings.handover.willAct()
         drawings.arrive()
         trail.fade()
         onAct?()
@@ -144,10 +147,11 @@ extension AppState {
 
     // MARK: - The end
 
-    /// What Wisp says when an answer did not end by itself.
+    /// What Wisp says when an answer did not end by itself, or when something was handed over and nothing came of it.
     func lastWords(for end: HandsOutcome) -> String? {
         switch end {
-        case .answered, .done, .stopped: end == .stopped(.declined) ? "Okay, I left it." : nil
+        case .answered, .done: drawings.handover.ending(after: draft?.interrupted?.assistant ?? "")
+        case .stopped: end == .stopped(.declined) ? "Okay, I left it." : nil
         case .gaveUp(.failures): "That did not work, so I stopped here."
         case .gaveUp: "This is taking too long, so I stopped here."
         }

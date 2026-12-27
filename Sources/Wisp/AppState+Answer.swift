@@ -34,7 +34,7 @@ extension AppState {
         shelf.endUndoDeleting()
         speaker.expectAnswer(to: question)
         aimDrawings(at: screens)
-        let isHinting = wantsHints(for: question, check: check), latex = LaTeXWords.wish(in: question)
+        let isHinting = wantsHints(for: question, check: check, marked: marked), latex = LaTeXWords.wish(in: question)
         let board = drawings.begin(
             question: question, on: screens, isDrawing: isDrawing, circled: marked.boards.map(\.id), marksStay: check != nil,
             isGrowing: isHinting, isReading: latex.map { !$0.mayBeNew } ?? false
@@ -42,10 +42,15 @@ extension AppState {
         tutor.begin(isOn: isHinting, for: question)
         let extras = marked.closeUps + pictures(of: covered, for: question)
         (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: system, early: early))
+        let mayAct = !isForMore && mayAct(on: question, check: check, latex: latex)
+        let request = prompt(for: question, board: board, marked: marked, check: check, on: screens)
+        // Only now, because this uses up what was shown before.
+        drawings.handover.begin(
+            question, isHandover: isHandover(question, marked: marked, check: check), counts: mayAct && marked.boards.isEmpty
+        )
         // Talks, draws and acts while the answer arrives, see AppState+Hands.swift.
         let end = try await hands.run(
-            prompt(for: question, board: board, marked: marked, check: check, on: screens), on: screens,
-            asksBeforeRisky: asksBeforeRisky, canAct: !isForMore && mayAct(on: question, check: check, latex: latex), looksAhead: isHeadStartOn,
+            request, on: screens, asksBeforeRisky: asksBeforeRisky, canAct: mayAct, looksAhead: isHeadStartOn,
             remembersTurns: connection.kind == .plan
         )
         try Task.checkCancellation()
@@ -86,7 +91,7 @@ extension AppState {
         drawings.voiceEnded()
         guard target != nil || drawings.hasPointed || hasActed else { return }
         try await pause(for: Timing.pointLinger)
-        overlay?.returnHome()
+        leaveThePoint()
     }
 
     /// Whether a question about a proof is about one that Wisp drew. No picture shows that one, and Claude gets its lines anyway.
@@ -115,6 +120,7 @@ extension AppState {
         if !tutor.isTakenBack { conversation = conversation.adding(exchange) }
         shelf.answerEnded()
         proofs.answered(exchange.assistant)
+        drawings.handover.answered(exchange.assistant)
     }
 
     /// Keeps the part of a cut-off answer that was spoken, so that "what do you mean by that?" still makes sense. A hint that was being
