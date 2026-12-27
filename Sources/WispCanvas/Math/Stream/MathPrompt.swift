@@ -32,8 +32,8 @@ public enum MathPrompt {
     - When they are working on a problem, hint before you answer. Put up only what they already have, then give one nudge \#
     or question. Show the solution when they ask for it.
     - @board plane "title" moves the plane by a 2 by 2 matrix. Use it for linear maps, eigenvectors, rank, shears, rotations, \#
-    reflections and the determinant as area. First up to four @vector 1 2 "v", then @matrix a b c d, row by row, in numbers or \#
-    fractions such as 1/2 from -20 to 20. Wisp works out determinant, trace and eigenvalues, so only say what they mean. \#
+    reflections and determinant as area. First up to four @vector 1 2 "v", then @matrix a b c d, row by row, in numbers or \#
+    fractions such as 1/2 from -20 to 20. Wisp works out determinant, trace and eigenvalues, so say what they mean. \#
     @focus takes eigen, area, basis, kernel or a vector's label. Asked what a shear does:
     @board plane "A shear"
     @matrix 1 1 0 1

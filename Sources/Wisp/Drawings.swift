@@ -318,6 +318,12 @@ extension Drawings {
         replace(board.pinned(!board.isPinned))
     }
 
+    /// Moves the plane on a board once more. Nothing else on the paper changes.
+    func playAgain(_ id: OpenBoard.ID) {
+        guard let board = boards.first(where: { $0.id == id }), let plane = board.laidOut.replayed else { return }
+        replace(board.showing(board.board, plane, paper: board.paper, in: board.frame))
+    }
+
     func close(_ id: OpenBoard.ID) {
         if id == answer.boardID { (answer.isBoardClosed, answer.hasUnsettledBoard) = (true, false) }
         boards = boards.filter { $0.id != id }

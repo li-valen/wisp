@@ -146,6 +146,6 @@ final class AnswerSplitterTests: XCTestCase {
     }
 
     func testThePromptStaysShort() {
-        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1511)
+        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1509)
     }
 }

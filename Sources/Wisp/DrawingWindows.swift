@@ -116,6 +116,7 @@ private final class BoardWindow {
         panel.setFrame(board.frame, display: false)
         stage.onHover = onHover
         stage.onMove = { drawings.move(board.id, to: $0) }
+        stage.onClick = { drawings.playAgain(board.id) }
         panel.orderFrontRegardless()
         renewShadow()
     }
@@ -157,10 +158,16 @@ final class BoardStage: NSView {
     let host: NSHostingView<BoardCard>
     var onHover: ((Bool) -> Void)?
     var onMove: ((CGPoint) -> Void)?
+    /// The paper was clicked and not dragged.
+    var onClick: (() -> Void)?
     /// On the desktop. The place in the event is no use, because the window it is measured in moves.
     var pointer: () -> CGPoint = { NSEvent.mouseLocation }
     /// From the corner of the window to the pointer, while the paper is held.
     private var grip: CGVector?
+    /// Where the button went down. Nil once the paper was dragged.
+    private var pressedAt: CGPoint?
+    /// A hand is never quite still during a click.
+    private static let clickRoom: CGFloat = 3
 
     init(_ card: BoardCard) {
         host = FirstClickHost(rootView: card)
@@ -191,15 +198,22 @@ final class BoardStage: NSView {
         guard let corner = window?.frame.origin else { return }
         let pointer = pointer()
         grip = CGVector(dx: pointer.x - corner.x, dy: pointer.y - corner.y)
+        pressedAt = pointer
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let grip else { return }
         let pointer = pointer()
+        if let start = pressedAt, hypot(pointer.x - start.x, pointer.y - start.y) < Self.clickRoom { return }
+        pressedAt = nil
         onMove?(CGPoint(x: pointer.x - grip.dx, y: pointer.y - grip.dy))
     }
 
-    override func mouseUp(with event: NSEvent) { grip = nil }
+    override func mouseUp(with event: NSEvent) {
+        if pressedAt != nil { onClick?() }
+        (grip, pressedAt) = (nil, nil)
+    }
+
     override func mouseEntered(with event: NSEvent) { onHover?(true) }
     override func mouseExited(with event: NSEvent) { onHover?(false) }
 }

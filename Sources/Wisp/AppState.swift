@@ -140,7 +140,7 @@ final class AppState: ObservableObject {
     /// Asks a typed question about what is on screen.
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !isShutDown else { return }
+        guard !question.isEmpty, !isShutDown, !playAgain(question) else { return }
         stopEverything()
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
@@ -219,6 +219,7 @@ final class AppState: ObservableObject {
             guard !question.isEmpty else {
                 return fail("Wisp did not hear any words. Keep both keys down while you talk.")
             }
+            if playAgain(question) { return }
             try await respond(to: question, on: try await screens)
         }
     }

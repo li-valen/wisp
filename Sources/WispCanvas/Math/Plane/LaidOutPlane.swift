@@ -87,7 +87,7 @@ public struct LaidOutPlane: Equatable, Sendable {
     }
 
     /// The same plane, to be moved once more.
-    public func replayed() -> LaidOutPlane {
+    func replayed() -> LaidOutPlane {
         LaidOutPlane(
             board: board, size: size, room: room, plane: plane, matrix: matrix, facts: facts, labels: labels, lines: lines, plays: plays + 1
         )
@@ -105,6 +105,11 @@ public struct LaidOutPlane: Equatable, Sendable {
         let said = [MathText.spoken(title)] + columns + [values.map { "\($0) \(name($1.latex))" }.joined(separator: ", ")] + vectors + [facts.note]
         return said.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
     }
+}
+
+public extension LaidOutSheet {
+    /// A plane to be moved once more, or nil for a board on which nothing moves.
+    var replayed: LaidOutSheet? { if case let .plane(plane) = self { .plane(plane.replayed()) } else { nil } }
 }
 
 /// What the voice is at. An unknown name highlights nothing.
