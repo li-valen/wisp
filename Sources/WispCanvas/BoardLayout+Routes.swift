@@ -163,8 +163,10 @@ private extension FlowRouter {
         let reach = node.shape.reach(half: graph.axis.main(node.size) / 2, across: graph.axis.cross(node.size) / 2, offset: offset)
         let cross = places[item] + offset
         let side: CGFloat = offset > 0 ? 1 : -1
-        // A neighbor on that side would be in the way.
-        let isOpen = graph.layers[graph.items[item].layer].allSatisfy { $0 == item || (places[$0] - places[item]) * side < 0 }
+        // Another node on that side would be in the way.
+        let isOpen = graph.layers[graph.items[item].layer].allSatisfy {
+            $0 == item || graph.items[$0].role != .node || (places[$0] - places[item]) * side < 0
+        }
         let lean = node.shape == .diamond && abs(offset) > 1 && isOpen ? Self.steepness * side : 0
         return isLower ? Run(start: band.middle + reach, end: band.end, cross: cross, lean: lean)
             : Run(start: band.start, end: band.middle - reach, cross: cross, lean: lean)

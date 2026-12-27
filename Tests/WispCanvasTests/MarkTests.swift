@@ -47,7 +47,7 @@ final class MarkTests: XCTestCase {
             for command in [DrawCommand.step(number: 1, at: spot, label: "Pick this one"), .underline(at: CGPoint(x: 280, y: row(index).maxY), width: 80, label: "This one")] {
                 let sheet = MarkSheet(marks: [command], size: screen, screenshot: screen, screen: 1, texture: texture)
                 let tag = try XCTUnwrap(MarkLabels(bounds: CGRect(origin: .zero, size: screen), texture: texture).placed(sheet.shapes).first)
-                XCTAssertLessThan(texture.edges(in: tag.frame), 40, "the label of row \(index) covers words")
+                XCTAssertLessThan(texture.edges(in: tag.frame), 10, "the label of row \(index) covers words")
                 XCTAssertTrue(CGRect(origin: .zero, size: screen).contains(tag.frame))
                 guard case .pin = sheet.shapes[0].kind else { continue }
                 XCTAssertLessThan(texture.edges(in: sheet.shapes[0].anchor.insetBy(dx: 3, dy: 3)), 30, "pin \(index) covers words")

@@ -19,13 +19,15 @@ struct MarkLabels {
     /// How far away a quiet place may be, and how closely the search looks.
     private static let reach = CGSize(width: 250, height: 130)
     private static let step = CGSize(width: 8, height: 3)
-    /// What it costs to be a point further away, in letters covered.
+    /// What each edge below a label costs. A letter has about ten.
+    private static let edgeCost: CGFloat = 4
+    /// What it costs to be a point further away.
     private static let distanceCost: CGFloat = 2.6
     /// A label this near needs no line to its mark.
     private static let shortestLeader: CGFloat = 9
     private static let leaderCost: CGFloat = 40
-    /// What it costs to sit off a corner, where a label belongs to nothing in particular.
-    private static let cornerCost: CGFloat = 70
+    /// How wide a leader is with its rim, and a little air.
+    private static let leaderWidth: CGFloat = 9
 
     let bounds: CGRect
     var texture: ScreenTexture?
@@ -84,13 +86,12 @@ struct MarkLabels {
         for (rank, option) in options.enumerated() {
             let frame = option.pushed(into: room)
             var cost = max(0, frame.distance(to: shape.anchor) - Self.gap) * Self.distanceCost + CGFloat(min(rank, 24))
-            let isFar = frame.distance(to: shape.anchor) > Self.shortestLeader
-            if texture != nil, isFar || frame.isOffCorner(of: shape.anchor) { cost += isFar ? Self.leaderCost : Self.cornerCost }
+            if texture != nil, needsLeader(frame, to: shape) { cost += Self.leaderCost }
             guard cost < best.cost else { continue }
             for zone in zones { cost += frame.overlap(with: zone) * 4 }
             for tag in tags { cost += frame.overlap(with: tag) * 32 }
             guard cost < best.cost else { continue }
-            if let texture { cost += texture.edges(in: frame.insetBy(dx: -1, dy: -1)) }
+            if let texture { cost += texture.edges(in: frame.insetBy(dx: -1, dy: -1)) * Self.edgeCost }
             guard cost < best.cost else { continue }
             if let texture { cost += hidden(by: leader(from: shape, to: frame), texture, tags) }
             if cost < best.cost { best = (frame, cost) }
@@ -100,9 +101,14 @@ struct MarkLabels {
 
     // MARK: Leaders
 
-    /// The shortest way from a mark to a label that is some way off.
+    /// A label that is some way off, or off a corner, seems to belong to nothing in particular.
+    private func needsLeader(_ frame: CGRect, to shape: MarkShape) -> Bool {
+        frame.distance(to: shape.anchor) > Self.shortestLeader || frame.isOffCorner(of: shape.anchor)
+    }
+
+    /// The shortest way from a mark to a label.
     private func leader(from shape: MarkShape, to frame: CGRect) -> (from: CGPoint, to: CGPoint)? {
-        guard frame.distance(to: shape.anchor) > Self.shortestLeader else { return nil }
+        guard needsLeader(frame, to: shape) else { return nil }
         let points = shape.routes.flatMap { $0 }
         guard let near = points.min(by: { frame.distance(to: $0) < frame.distance(to: $1) }) else { return nil }
         let end = frame.nearestPoint(to: near, inset: 8)
@@ -116,8 +122,8 @@ struct MarkLabels {
         let count = max(1, Int(leader.from.distance(to: leader.to) / 6))
         return (0 ... count).reduce(0) { sum, step in
             let point = leader.from.moved(toward: leader.to, by: CGFloat(step) / CGFloat(count))
-            let spot = CGRect(center: point, size: CGSize(width: 6, height: 6))
-            return sum + texture.edges(in: spot) * 3 + (tags.contains { $0.intersects(spot) } ? 60 : 0)
+            let spot = CGRect(center: point, size: CGSize(width: Self.leaderWidth, height: Self.leaderWidth))
+            return sum + texture.edges(in: spot) * Self.edgeCost + (tags.contains { $0.intersects(spot) } ? 60 : 0)
         }
     }
 }
