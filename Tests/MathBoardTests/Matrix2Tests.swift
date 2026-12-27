@@ -18,11 +18,11 @@ final class Matrix2Tests: XCTestCase {
         Case(entries: "1 0 0 1", determinant: "= 1", trace: "= 2", eigenvalues: #"= 1\text{, twice}"#, lines: nil),
         Case(entries: "1 1 0 1", determinant: "= 1", trace: "= 2", eigenvalues: #"= 1\text{, twice}"#, lines: [([1, 0], "1")]),
         Case(entries: "0 -1 1 0", determinant: "= 1", trace: "= 0", eigenvalues: #"= \pm i"#),
-        Case(entries: "0 1 1 0", determinant: "= -1", trace: "= 0", eigenvalues: #"= -1,\ 1"#, lines: [([1, -1], "-1"), ([1, 1], "1")]),
-        Case(entries: "1 0 0 0", determinant: "= 0", trace: "= 1", eigenvalues: #"= 0,\ 1"#, lines: [([0, 1], "0"), ([1, 0], "1")], rank: 1),
+        Case(entries: "0 1 1 0", determinant: "= -1", trace: "= 0", eigenvalues: #"= -1, 1"#, lines: [([1, -1], "-1"), ([1, 1], "1")]),
+        Case(entries: "1 0 0 0", determinant: "= 0", trace: "= 1", eigenvalues: #"= 0, 1"#, lines: [([0, 1], "0"), ([1, 0], "1")], rank: 1),
         Case(entries: "0 1 0 0", determinant: "= 0", trace: "= 0", eigenvalues: #"= 0\text{, twice}"#, lines: [([1, 0], "0")], rank: 1),
         Case(entries: "0 0 0 0", determinant: "= 0", trace: "= 0", eigenvalues: #"= 0\text{, twice}"#, lines: nil, rank: 0),
-        Case(entries: "2 0 0 3", determinant: "= 6", trace: "= 5", eigenvalues: #"= 2,\ 3"#, lines: [([1, 0], "2"), ([0, 1], "3")]),
+        Case(entries: "2 0 0 3", determinant: "= 6", trace: "= 5", eigenvalues: #"= 2, 3"#, lines: [([1, 0], "2"), ([0, 1], "3")]),
         Case(
             entries: "2 1 1 3", determinant: "= 5", trace: "= 5", eigenvalues: #"= \frac{5 \pm \sqrt{5}}{2}"#,
             lines: [([2, 1 - sqrt(5)], #"\frac{5 - \sqrt{5}}{2}"#), ([2, 1 + sqrt(5)], #"\frac{5 + \sqrt{5}}{2}"#)]
@@ -35,8 +35,8 @@ final class Matrix2Tests: XCTestCase {
             entries: "20 20 20 -20", determinant: "= -800", trace: "= 0", eigenvalues: #"= \pm 20\sqrt{2}"#,
             lines: [([1, -1 - sqrt(2)], #"-20\sqrt{2}"#), ([1, sqrt(2) - 1], #"20\sqrt{2}"#)]
         ),
-        Case(entries: "20 20 20 20", determinant: "= 0", trace: "= 40", eigenvalues: #"= 0,\ 40"#, lines: [([1, -1], "0"), ([1, 1], "40")], rank: 1),
-        Case(entries: "1 2 2 4", determinant: "= 0", trace: "= 5", eigenvalues: #"= 0,\ 5"#, lines: [([2, -1], "0"), ([1, 2], "5")], rank: 1),
+        Case(entries: "20 20 20 20", determinant: "= 0", trace: "= 40", eigenvalues: #"= 0, 40"#, lines: [([1, -1], "0"), ([1, 1], "40")], rank: 1),
+        Case(entries: "1 2 2 4", determinant: "= 0", trace: "= 5", eigenvalues: #"= 0, 5"#, lines: [([2, -1], "0"), ([1, 2], "5")], rank: 1),
         Case(entries: "3 1 0 3", determinant: "= 9", trace: "= 6", eigenvalues: #"= 3\text{, twice}"#, lines: [([1, 0], "3")]),
         Case(entries: "-1 0 0 -1", determinant: "= 1", trace: "= -2", eigenvalues: #"= -1\text{, twice}"#, lines: nil),
         Case(entries: "1 1 -1 1", determinant: "= 2", trace: "= 2", eigenvalues: #"= 1 \pm i"#),
@@ -46,17 +46,17 @@ final class Matrix2Tests: XCTestCase {
             entries: "0 1/2 1 0", determinant: #"= -\frac{1}{2}"#, trace: "= 0", eigenvalues: #"= \pm\frac{\sqrt{2}}{2}"#,
             lines: [([1, -sqrt(2)], #"-\frac{\sqrt{2}}{2}"#), ([1, sqrt(2)], #"\frac{\sqrt{2}}{2}"#)]
         ),
-        Case(entries: "4 1 2 3", determinant: "= 10", trace: "= 7", eigenvalues: #"= 2,\ 5"#, lines: [([1, -2], "2"), ([1, 1], "5")]),
+        Case(entries: "4 1 2 3", determinant: "= 10", trace: "= 7", eigenvalues: #"= 2, 5"#, lines: [([1, -2], "2"), ([1, 1], "5")]),
         Case(
             entries: "1 2 1 1", determinant: "= -1", trace: "= 2", eigenvalues: #"= 1 \pm \sqrt{2}"#,
             lines: [([sqrt(2), -1], #"1 - \sqrt{2}"#), ([sqrt(2), 1], #"1 + \sqrt{2}"#)]
         ),
         // Decimals that end are exact, too. Others are rounded, and say so.
-        Case(entries: "0.5 0 0 0.25", determinant: "= 0.125", trace: "= 0.75", eigenvalues: #"= 0.25,\ 0.5"#, lines: [([0, 1], "0.25"), ([1, 0], "0.5")]),
+        Case(entries: "0.5 0 0 0.25", determinant: "= 0.125", trace: "= 0.75", eigenvalues: #"= 0.25, 0.5"#, lines: [([0, 1], "0.25"), ([1, 0], "0.5")]),
         Case(entries: "0.6 -0.8 0.8 0.6", determinant: "= 1", trace: "= 1.2", eigenvalues: #"= 0.6 \pm 0.8i"#),
         Case(entries: "0.7071 -0.7071 0.7071 0.7071", determinant: #"\approx 1"#, trace: #"\approx 1.41"#, eigenvalues: #"\approx 0.71 \pm 0.71i"#),
         Case(
-            entries: "2.5 1 1 3", determinant: "= 6.5", trace: "= 5.5", eigenvalues: #"\approx 1.72,\ 3.78"#,
+            entries: "2.5 1 1 3", determinant: "= 6.5", trace: "= 5.5", eigenvalues: #"\approx 1.72, 3.78"#,
             lines: [([1, 0.25 - sqrt(1.0625)], "1.72"), ([1, 0.25 + sqrt(1.0625)], "3.78")]
         ),
     ]

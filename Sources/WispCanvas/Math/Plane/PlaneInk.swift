@@ -4,14 +4,11 @@ import simd
 /// A plane as ink, at any moment of its motion. Everything that stays as it is, and every stroke that moves, is made once.
 struct PlaneInk {
     private enum Weight {
-        static let start: CGFloat = 0.9
         static let grid: CGFloat = 1.15
         static let axis: CGFloat = 1.7
         static let square: CGFloat = 1.5
-        static let line: CGFloat = 2.3
         static let arrow: CGFloat = 3.1
         static let vector: CGFloat = 2.5
-        static let quiet: CGFloat = 1.5
     }
 
     private enum Shape {
@@ -19,14 +16,6 @@ struct PlaneInk {
         /// A short arrow has a head of this part of its length.
         static let headShare: CGFloat = 0.45
         static let origin: CGFloat = 3.4
-        /// The dots of the line that goes to zero.
-        static let dot: CGFloat = 2.1
-        static let dotGap: CGFloat = 9.5
-        /// How wide the highlighter is on a line that the voice is at.
-        static let wash: CGFloat = 17
-        /// How far the marker of the unit square lies off its true place, as if it was put down first.
-        static let slip = CGPoint(x: 1.1, y: 1.4)
-        static let halo: CGFloat = 5
     }
 
     /// Something at one moment, and how much of it is there.
@@ -45,7 +34,7 @@ struct PlaneInk {
     private let under: [InkElement]
     private let lines: [InkElement]
     private let numbers: [InkElement]
-    private let labels: [(label: LaidOutPlane.Label, element: InkElement)]
+    private let labels: [(shown: LaidOutPlane.Shown, scrap: InkElement, words: InkElement)]
 
     init(_ plane: LaidOutPlane, _ theme: CanvasTheme) {
         (self.plane, self.theme, motion) = (plane, theme, PlaneMotion(plane.matrix))
@@ -54,28 +43,26 @@ struct PlaneInk {
         grid = [true, false].flatMap { isUpright in
             (-plane.plane.lines ... plane.plane.lines).map { index in
                 let weight = index == 0 ? Weight.axis : Weight.grid
-                return (Double(index) * plane.plane.step, isUpright, PlaneStroke(length: extent, weight: weight, seed: "\(isUpright)\(index)"))
+                return (Double(index) * plane.plane.step, isUpright, PlaneStroke(line: extent, weight: weight, seed: "\(isUpright)\(index)"))
             }
         }
         let reach = plane.plane.frame.width / 3
-        arrows = [Weight.arrow, Weight.arrow].enumerated().map { PlaneStroke(length: reach, weight: $1, isTapered: true, seed: "basis\($0)") }
-            + plane.board.plane.vectors.map { PlaneStroke(length: reach, weight: Weight.vector, isTapered: true, seed: $0.id) }
-        edges = ["far", "near"].map { PlaneStroke(length: reach, weight: Weight.square, seed: $0) }
+        arrows = ["basis0", "basis1"].map { PlaneStroke(arrow: reach, weight: Weight.arrow, seed: $0) }
+            + plane.board.plane.vectors.map { PlaneStroke(arrow: reach, weight: Weight.vector, seed: $0.id) }
+        edges = ["far", "near"].map { PlaneStroke(arrow: reach, weight: Weight.square, seed: $0) }
         under = paper.under(Self.gridPaths(grid, matrix_identity_double2x2, plane.plane))
         lines = paper.lines
         numbers = paper.numbers
-        labels = plane.labels.map { ($0, paper.label($0)) }
+        labels = plane.labels.map { ($0.shown, paper.scrap($0), paper.words($0)) }
     }
 
     /// Everything from the paper up. `moment` runs from 0 to 1 at an even pace.
     func moments(at moment: Double) -> [Moment] {
         let map = motion.map(at: PlaneMotion.eased(moment))
         let still = { (element: InkElement) -> Moment in (element, 1) }
-        let words = labels.compactMap { label, element -> Moment? in
-            let opacity = Self.opacity(of: label.shown, at: moment)
-            return opacity > 0 ? (element, opacity) : nil
-        }
-        return under.map(still) + moving(map).map(still) + lines.map(still) + pointers(map).map(still) + words + numbers.map(still)
+        let seen = labels.map { (label: $0, opacity: Self.opacity(of: $0.shown, at: moment)) }.filter { $0.opacity > 0 }
+        return under.map(still) + moving(map).map(still) + seen.map { ($0.label.scrap, $0.opacity) } + lines.map(still) + pointers(map).map(still)
+            + seen.map { ($0.label.words, $0.opacity) } + numbers.map(still)
     }
 
     func draw(in context: CGContext, at moment: Double) {
@@ -139,9 +126,11 @@ struct PlaneInk {
     private func pointers(_ map: simd_double2x2) -> [InkElement] {
         let vectors = plane.board.plane.vectors
         let basis = zip(arrows, [(map.columns.0, theme.coral.tint), (map.columns.1, theme.sage.ink)]).map { arrow($0, to: $1.0, $1.1, Weight.arrow, plane.focus == .basis) }
+        // Where both point the same way in the end, the shorter one has to lie on top.
+        let isFirstOnTop = simd_length_squared(plane.matrix.map.columns.0) < simd_length_squared(plane.matrix.map.columns.1)
         let images = zip(arrows.dropFirst(2), vectors).map { arrow($0, to: map * $1.point, theme.ink, Weight.vector, plane.focus == .vector($1.id)) }
         let origin = CGPath(ellipseIn: CGRect(center: plane.plane.place(.zero), size: CGSize(width: Shape.origin * 2, height: Shape.origin * 2)), transform: nil)
-        return images + basis + [element([.fill(origin, theme.ink)])]
+        return images + (isFirstOnTop ? basis.reversed() : basis) + [element([.fill(origin, theme.ink)])]
     }
 
     private func arrow(_ stroke: PlaneStroke, to tip: SIMD2<Double>, _ color: InkColor, _ weight: CGFloat, _ isHighlighted: Bool) -> InkElement {

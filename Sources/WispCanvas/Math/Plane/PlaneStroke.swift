@@ -21,15 +21,36 @@ struct PlaneStroke {
 
     private let points: [Point]
 
-    /// `length` is how long it is when it is made. `isTapered` thins its ends, as the end of an arrow.
-    init(length: CGFloat, weight: CGFloat, wobble: CGFloat = 0.7, isTapered: Bool = false, seed: String) {
+    /// An arrow or an edge, thinner where it starts. `length` is how long it is when it is made.
+    init(arrow length: CGFloat, weight: CGFloat, seed: String) {
         let length = max(length, Self.spacing)
-        let pen = InkPen(weight: weight, wobble: wobble, entry: isTapered ? 0.8 : 1, exit: 1)
-        let stroke = InkStroke.line([.zero, CGPoint(x: length, y: 0)], pen: pen, seed: inkSeed(seed))
+        points = Self.points(length: length, pen: InkPen(weight: weight, wobble: 0.4, entry: 0.8), seed: inkSeed(seed))
+            .map { Point(along: $0.along / length, sway: $0.sway, half: $0.half) }
+    }
+
+    /// A long line of the grid. The hand sets the pen down anew every now and then, at another place for every line.
+    init(line length: CGFloat, weight: CGFloat, wobble: CGFloat = 1.1, seed: String) {
+        let (length, mixed) = (max(length, Self.spacing), inkSeed(seed))
+        let pen = InkPen(weight: weight, wobble: wobble)
+        let first = -Self.reach * CGFloat(mixed % 89) / 89
+        let count = Int(((length - first) / Self.reach).rounded(.up))
+        points = (0 ..< count).flatMap { index -> [Point] in
+            let start = first + Self.reach * CGFloat(index)
+            let part = Self.points(length: Self.reach, pen: pen, seed: mixed &+ UInt64(index) &* 7_919)
+            return part.dropLast().map { Point(along: ($0.along + start) / length, sway: $0.sway, half: $0.half) }
+        }
+    }
+
+    /// How far a hand draws without lifting the pen.
+    private static let reach: CGFloat = 260
+
+    /// One stroke of the engine's pen, with `along` still in points.
+    private static func points(length: CGFloat, pen: InkPen, seed: UInt64) -> [Point] {
+        let stroke = InkStroke.line([.zero, CGPoint(x: length, y: 0)], pen: pen, seed: seed)
         let last = stroke.points.count - 1
-        let stride = max(1, Int((Self.spacing * CGFloat(last) / length).rounded()))
-        points = stroke.points.indices.filter { $0.isMultiple(of: stride) || $0 == last }.map { index in
-            Point(along: stroke.points[index].x / length, sway: -stroke.points[index].y, half: stroke.halfWidths[index])
+        let stride = max(1, Int((spacing * CGFloat(last) / length).rounded()))
+        return stroke.points.indices.filter { $0.isMultiple(of: stride) || $0 == last }.map { index in
+            Point(along: stroke.points[index].x, sway: -stroke.points[index].y, half: stroke.halfWidths[index])
         }
     }
 

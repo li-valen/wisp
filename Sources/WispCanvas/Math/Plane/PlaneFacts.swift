@@ -87,14 +87,14 @@ struct PlaneFacts {
     /// its entries, and each column is laid into them.
     private func matrixRow(_ scale: CGFloat) -> Row {
         let em = Metrics.matrixSize * scale
-        func gap(_ entry: PlaneNumber) -> String { #"\phantom{\#(entry.latex)}"# }
+        func gap(_ entry: PlaneNumber) -> String { #"\phantom{\#(entry.row)}"# }
         func grid(_ a: String, _ b: String, _ c: String, _ d: String, _ name: String) -> String {
             #"\begin{\#(name)} \#(a) & \#(b) \\ \#(c) & \#(d) \end{\#(name)}"#
         }
         let (a, b, c, d) = (matrix.a, matrix.b, matrix.c, matrix.d)
         let brackets = grid(gap(a), gap(b), gap(c), gap(d), "pmatrix")
         let whole = MathRenderer.formula("A = " + brackets)
-        let columns = [(grid(a.latex, gap(b), c.latex, gap(d), "matrix"), LaidOutPlane.Tint.first), (grid(gap(a), b.latex, gap(c), d.latex, "matrix"), .second)]
+        let columns = [(grid(a.row, gap(b), c.row, gap(d), "matrix"), LaidOutPlane.Tint.first), (grid(gap(a), b.row, gap(c), d.row, "matrix"), .second)]
         let text = LabelText(whole.whole, em: em)
         let bracketed = MathRenderer.formula(brackets).whole.width
         let layers = columns.map { latex, tint in

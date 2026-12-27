@@ -25,6 +25,9 @@ public enum PlaneLayout {
         /// The least distance between two lines of the grid at the start, in points.
         static let leastCell = 20.0
         static let mostLines = 16
+        /// When the lines come closer together than this, only those are drawn that were in sight at the start. More of them
+        /// would be a gray smear.
+        static let densest = 6.0
     }
 
     public static func layout(_ board: MathBoard, in size: CGSize) -> LaidOutPlane {
@@ -39,9 +42,10 @@ public enum PlaneLayout {
         let plane = frame(square, for: matrix, board.plane.vectors)
         let room = isBeside
             ? CGRect(x: square.maxX + Metrics.gap, y: square.minY, width: area.maxX - square.maxX - Metrics.gap, height: side)
-            : CGRect(x: area.minX, y: square.maxY + Metrics.gap, width: area.width, height: area.maxY - square.maxY - Metrics.gap)
+            : CGRect(x: area.minX, y: square.maxY + Metrics.gap, width: area.width, height: Metrics.band)
         let isEmpty = side < 1 || board.plane.matrix == nil
-        let sheet = CGSize(width: size.width, height: isBeside ? min(size.height, square.maxY + Page.margin(for: size)) : size.height)
+        let bottom = square.maxY + (isBeside ? 0 : Metrics.gap + Metrics.band) + Page.margin(for: size)
+        let sheet = CGSize(width: size.width, height: min(size.height, bottom.rounded(.up)))
         return LaidOutPlane(
             board: board, size: isEmpty ? size : sheet, room: size, plane: plane, matrix: matrix, facts: facts,
             labels: isEmpty ? [] : PlaneLabels(plane: plane, matrix: matrix, facts: facts, vectors: board.plane.vectors).all,
@@ -61,7 +65,10 @@ public enum PlaneLayout {
         let step = [1.0, 2, 5, 10, 20, 50].first { half / wanted * $0 >= Metrics.leastCell } ?? 100
         let reach = clear(wanted, step: step)
         // A plane that shrinks still has to fill the square, as far as that takes no more lines than one can tell apart.
-        let needed = reach * 2.0.squareRoot() / max(shrinking(map), 0.01) / step
+        let widest = max(simd_length(map.columns.0), simd_length(map.columns.1), 0.01)
+        let distance = abs(map.determinant) / widest * step * half / reach
+        let isDense = matrix.facts.rank == 2 && distance < Metrics.densest
+        let needed = isDense ? 0 : reach * 2.0.squareRoot() / max(shrinking(map), 0.01) / step
         let lines = min(max(needed, reach / step) + 1, Double(Metrics.mostLines))
         return PlaneFrame(frame: square, reach: reach, step: step, lines: max(Int(lines), Int(reach / step) + 1))
     }

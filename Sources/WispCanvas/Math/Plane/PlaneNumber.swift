@@ -66,6 +66,15 @@ public struct PlaneNumber: Hashable, Sendable {
 
     var latex: String { isDecimal || bottom == 1 ? text : (top < 0 ? "-" : "") + #"\frac{\#(abs(top))}{\#(bottom)}"# }
 
+    /// For the paper, in one row. A decimal keeps at most three places.
+    var row: String {
+        guard isDecimal, Self.decimalText(top, bottom, places: Self.shownPlaces) == nil else { return text }
+        let power = Self.power(Self.shownPlaces)
+        return Self.decimalText(Int((value * Double(power)).rounded()), power, places: Self.shownPlaces) ?? text
+    }
+
+    private static let shownPlaces = 3
+
     /// All digits of a decimal that ends within so many places, or nil for any other.
     static func decimalText(_ top: Int, _ bottom: Int, places: Int) -> String? {
         let power = power(places)

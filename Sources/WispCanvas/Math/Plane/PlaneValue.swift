@@ -30,9 +30,9 @@ struct PlaneValue: Hashable, Sendable {
     /// Any number, to two places behind the point, or to two digits when it is small.
     init(rounding value: Double) { self.init(value: value, latex: Self.short(value), isRounded: true) }
 
-    /// Several in one line, such as "2,\ 3".
+    /// Several in one line, such as "2, 3".
     init(listing values: [PlaneValue]) {
-        self.init(value: values.first?.value ?? 0, latex: values.map(\.latex).joined(separator: #",\ "#), isRounded: values.contains(where: \.isRounded))
+        self.init(value: values.first?.value ?? 0, latex: values.map(\.latex).joined(separator: ", "), isRounded: values.contains(where: \.isRounded))
     }
 
     /// Without its sign.
@@ -53,24 +53,24 @@ struct PlaneValue: Hashable, Sendable {
         var isImaginary = false
     }
 
-    enum Sign: String { case plus = "+", minus = "-", both = #"\pm "# }
+    enum Sign: String { case plus = "+", minus = "-", both = #"\pm"# }
 
     init(_ number: Root, _ sign: Sign) {
         let common = max(commonDivisor(commonDivisor(number.whole, number.part), number.under), 1)
         let (whole, part, under) = (number.whole / common, number.part / common, number.under / common)
         let factor = (part == 1 && (number.root > 1 || number.isImaginary) ? "" : String(part)) + (number.isImaginary ? "i" : "")
         let root = factor + (number.root > 1 ? #"\sqrt{\#(number.root)}"# : "")
-        // Without a whole part the sign goes in front of the fraction, and a plus is left out.
-        let lead = sign == .plus ? "" : sign.rawValue.trimmingCharacters(in: .whitespaces)
-        let spaced = sign == .minus ? "-" : lead + (lead.isEmpty || under > 1 ? "" : " ")
-        let latex = switch (whole == 0, under == 1) {
-        case (true, true): spaced + root
-        case (true, false): lead + #"\frac{\#(root)}{\#(under)}"#
-        case (false, true): "\(whole) \(sign.rawValue.trimmingCharacters(in: .whitespaces)) \(root)"
-        case (false, false): #"\frac{\#(whole) \#(sign.rawValue.trimmingCharacters(in: .whitespaces)) \#(root)}{\#(under)}"#
-        }
         let swing = number.isImaginary || sign == .both ? 0 : Double(part) * Double(number.root).squareRoot() * (sign == .minus ? -1 : 1)
-        self.init(value: (Double(whole) + swing) / Double(under), latex: latex)
+        let value = (Double(whole) + swing) / Double(under)
+        guard whole != 0 else {
+            // The sign goes in front of the fraction, and a plus is left out.
+            let lead = switch sign { case .plus: ""; case .minus: "-"; case .both: #"\pm "# }
+            let latex = lead + (under == 1 ? root : #"\frac{\#(root)}{\#(under)}"#)
+            self.init(value: value, latex: latex, row: lead + root + (under == 1 ? "" : "/\(under)"))
+            return
+        }
+        let sum = "\(whole) \(sign.rawValue) \(root)"
+        self.init(value: value, latex: under == 1 ? sum : #"\frac{\#(sum)}{\#(under)}"#, row: under == 1 ? sum : "(\(sum))/\(under)")
     }
 
     /// Two complex numbers as decimals, such as "0.6 \pm 0.8i".

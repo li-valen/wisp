@@ -112,13 +112,16 @@ struct PlaneLabels {
             [(ends.0, ends.1), (ends.1, ends.0)].flatMap { end, other -> [CGPoint] in
                 let back = (other - end) * (1 / max(end.distance(to: other), 1))
                 let side = CGPoint(x: back.y, y: -back.x)
-                let start = end + back * (Self.support(size, back) + inset)
-                return [1, -1].map { start + side * ($0 * (Self.support(size, side) + Metrics.besideLine)) }
+                let start = end + back * (Self.halfLength(size, along: back) + inset)
+                return [1, -1].map { start + side * ($0 * (Self.halfLength(size, along: side) + Metrics.besideLine)) }
             }
         }
     }
 
-    /// How far a box reaches from its middle in a direction.
+    /// Half of the shadow that a box casts on a line, so that no corner of it reaches over one.
+    private static func halfLength(_ size: CGSize, along way: CGPoint) -> CGFloat { (abs(way.x) * size.width + abs(way.y) * size.height) / 2 }
+
+    /// From the middle of a box to its edge.
     private static func support(_ size: CGSize, _ way: CGPoint) -> CGFloat { min(size.width / 2 / max(abs(way.x), 0.001), size.height / 2 / max(abs(way.y), 0.001)) }
 
     private static func turned(_ way: CGPoint, by angle: CGFloat) -> CGPoint {
@@ -133,7 +136,7 @@ struct PlaneLabels {
             let text = text(label)
             return Wish(id: id, text: text, tint: .line, shown: .always, places: places(along: direction, size: text.size))
         }
-        func factor(_ line: MatrixFacts.Eigenline) -> String { "$\\times \(line.factor.latex)$" }
+        func factor(_ line: MatrixFacts.Eigenline) -> String { "$\\times {\(line.factor.row)}$" }
         guard facts.rank == 1, let image = facts.image, let kernel = facts.kernel else {
             return facts.eigenlines.enumerated().map { wish("line\($0)", factor($1), $1.direction) }
         }
@@ -145,7 +148,7 @@ struct PlaneLabels {
 
     private func basisWishes(_ shown: LaidOutPlane.Shown) -> [Wish] {
         let map = shown == .after ? matrix.map : matrix_identity_double2x2
-        let ends = shown == .after ? [(matrix.a.text, matrix.c.text), (matrix.b.text, matrix.d.text)] : [("1", "0"), ("0", "1")]
+        let ends = shown == .after ? [(matrix.a.row, matrix.c.row), (matrix.b.row, matrix.d.row)] : [("1", "0"), ("0", "1")]
         return [(map.columns.0, SIMD2(1.0, -1), LaidOutPlane.Tint.first), (map.columns.1, [-1, 1], .second)].enumerated().map { index, arrow in
             let text = text("$(\(ends[index].0), \(ends[index].1))$")
             let id = "basis\(index)" + (shown == .after ? "" : "-start")
@@ -155,7 +158,7 @@ struct PlaneLabels {
 
     private var vectorWishes: [Wish] {
         vectors.filter { !$0.label.isEmpty }.map { vector in
-            let text = text(vector.label)
+            let text = text(vector.name)
             return Wish(id: "vector " + vector.id, text: text, tint: .soft, shown: .always, places: places(around: vector.point, size: text.size, fallback: [1, 1]))
         }
     }
@@ -190,6 +193,14 @@ struct PlaneLabels {
             let places = [side, side * -1].map { spot + $0 * (Self.support(text.size, $0) + 6) }
             return Wish(id: "tick " + name, text: text, tint: .soft, shown: .always, places: places)
         }
+    }
+}
+
+private extension PlaneVector {
+    /// How its label is set. A name such as v or w1 looks as it does in a formula.
+    var name: String {
+        guard let letter = label.first, letter.isLetter, letter.isASCII, label.dropFirst().allSatisfy({ $0.isASCII && $0.isNumber }) else { return label }
+        return label.count == 1 ? "$\(label)$" : "$\(letter)_{\(label.dropFirst())}$"
     }
 }
 

@@ -63,7 +63,7 @@ struct PlanePaper {
 
     private func across(_ direction: SIMD2<Double>, seed: String) -> CGPath {
         let (path, ends) = (CGMutablePath(), frame.ends(of: direction))
-        PlaneStroke(length: ends.0.distance(to: ends.1), weight: Metrics.line, seed: seed).add(to: path, from: ends.0, to: ends.1, within: frame.frame)
+        PlaneStroke(line: ends.0.distance(to: ends.1), weight: Metrics.line, wobble: 0.8, seed: seed).add(to: path, from: ends.0, to: ends.1, within: frame.frame)
         return path
     }
 
@@ -84,7 +84,7 @@ struct PlanePaper {
     private func before(_ vector: PlaneVector) -> InkElement {
         let (path, start, end) = (CGMutablePath(), frame.place(.zero), frame.place(vector.point))
         let length = start.distance(to: end)
-        PlaneStroke(length: length, weight: Metrics.quiet, isTapered: true, seed: "before" + vector.id).add(to: path, from: start, to: end, within: frame.frame)
+        PlaneStroke(arrow: length, weight: Metrics.quiet, seed: "before" + vector.id).add(to: path, from: start, to: end, within: frame.frame)
         guard length > 1, frame.frame.contains(end) else { return element([.fill(path, theme.softInk)]) }
         let head = MathPen(scale: 0.8).head(at: end, from: end.moved(toward: start, by: 0.5), length: min(Metrics.quietHead, length * 0.45))
         return element([.fill(path, theme.softInk)] + head.map { .pen($0, theme.softInk) })
@@ -111,13 +111,15 @@ struct PlanePaper {
         }
     }
 
-    /// Letters on a scrap of paper, so that no line of the grid runs through them.
-    func label(_ label: LaidOutPlane.Label) -> InkElement {
+    func words(_ label: LaidOutPlane.Label) -> InkElement {
         let corner = CGPoint(x: label.frame.midX - label.text.size.width / 2, y: label.frame.midY - label.text.size.height / 2)
-        let halo = CGPath(roundedRect: label.frame, cornerWidth: Metrics.haloRadius, cornerHeight: Metrics.haloRadius, transform: nil)
-        return InkElement(key: .plot, frame: label.frame, parts: [
-            .fill(halo, theme.paper.opacity(Metrics.halo)), .text(label.text, at: corner, scale: 1, color(label.tint)),
-        ])
+        return InkElement(key: .plot, frame: label.frame, parts: [.text(label.text, at: corner, scale: 1, color(label.tint))])
+    }
+
+    /// The scrap of paper under a label, which keeps the grid off the letters. Arrows and other lines run over it.
+    func scrap(_ label: LaidOutPlane.Label) -> InkElement {
+        let scrap = CGPath(roundedRect: label.frame, cornerWidth: Metrics.haloRadius, cornerHeight: Metrics.haloRadius, transform: nil)
+        return InkElement(key: .plot, frame: label.frame, parts: [.fill(scrap, theme.paper.opacity(Metrics.halo))])
     }
 
     /// What Wisp worked out. The line that belongs to what the voice is at has the ring of a focused line of math.
