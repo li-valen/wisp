@@ -157,6 +157,109 @@ final class TracedTests: XCTestCase {
         }
     }
 
+    // MARK: Underlines
+
+    private static let proof = """
+    @board math "Sums stay in the kernel"
+    @math "T(u + v) = T(u) + T(v)" "$T$ is linear"
+    @math "= \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\\\ 5 & 6 \\end{pmatrix} v" "by hand"
+    @math "= 0 + 0" "both in the kernel"
+    @math "= 0"
+    """
+
+    /// The hand seldom touches the words, and the next line is not much farther away.
+    func testAScrubNamesTheLineAboveItAndNotTheWholeBoard() throws {
+        let board = try TraceTestCase.draw(Self.proof)
+        for id in ["1", "2", "3", "4"] {
+            let row = try board.area(of: id)
+            for below in stride(from: CGFloat(-6), through: 14, by: 2) {
+                let scrub = PointerMark.scrub(from: row.minX, to: max(row.maxX, row.minX + 62), y: row.minY - below)
+                XCTAssertEqual(names(board, scrub), [id], "\(below) points below")
+            }
+        }
+    }
+
+    /// Two or three ways of an open scrub make a flat loop.
+    func testAFlatLoopBelowALineUnderlinesIt() throws {
+        let board = try TraceTestCase.draw(Self.proof)
+        for id in ["1", "2", "3", "4"] {
+            let row = try board.area(of: id)
+            for height in [CGFloat(14), 18] {
+                let flat = loop(CGRect(x: row.minX, y: row.minY - 4 - height, width: max(row.width, 62), height: height))
+                XCTAssertEqual(names(board, flat), [id], "\(height) points high")
+            }
+            XCTAssertNotEqual(names(board, loop(CGRect(x: row.maxX + 20, y: row.minY - 22, width: 70, height: 18))), [id], "Beside it, not below")
+        }
+        let last = try board.area(of: "4")
+        XCTAssertEqual(names(board, .scrub(from: last.minX, to: last.minX + 70, y: last.minY - 40)), [], "Too far down")
+        XCTAssertEqual(names(board, loop(CGRect(x: last.minX, y: last.minY - 44, width: 70, height: 40))), [], "A round loop underlines nothing")
+    }
+
+    // MARK: Whole boards
+
+    func testALoopAroundAWholeBoardMeansThatBoardAndNoPlaceBelowIt() throws {
+        for lines in [Self.flow, Self.proof, "@board flow \"One\"\n@node a \"Alone\" start"] {
+            let board = try TraceTestCase.draw(lines)
+            for times in [1.05, 1.2, 1.45, 1.6, 1.9] as [CGFloat] {
+                let traced = Traced([loop(board.ring(times))], on: [board])
+                XCTAssertEqual(traced.boards.map(\.id), [board.id], "\(times)")
+                XCTAssertEqual(traced.places.count, 0, "No close-up of the app below")
+                let note = try XCTUnwrap(traced.note(on: TwoDisplays.pictures()))
+                XCTAssertTrue(note.contains("1. all of the board \"\(board.board.title)\"\n"), note)
+                XCTAssertFalse(note.contains("screen"), note)
+            }
+        }
+    }
+
+    /// Two boards that Wisp put beside each other.
+    private func pair() throws -> (first: OpenBoard, second: OpenBoard) {
+        let drawings = TraceTestCase.drawings()
+        try TraceTestCase.draw(Self.flow, on: drawings)
+        try TraceTestCase.draw(Self.proof, on: drawings)
+        XCTAssertEqual(drawings.boards.count, 2)
+        return (drawings.boards[0], drawings.boards[1])
+    }
+
+    func testOneLoopAroundTwoBoardsNamesBoth() throws {
+        let (first, second) = try pair()
+        XCTAssertEqual(first.paperFrame.intersection(second.paperFrame).area, 0)
+        let both = first.paperFrame.union(second.paperFrame)
+        for times in [1.1, 1.45, 1.6] as [CGFloat] {
+            let box = both.insetBy(dx: -both.width * (times - 1) / 2, dy: -both.height * (times - 1) / 2)
+            let traced = Traced([loop(box)], on: [first, second])
+            XCTAssertEqual(traced.places.count, 0, "\(times)")
+            let note = try XCTUnwrap(traced.note(on: TwoDisplays.pictures()))
+            XCTAssertTrue(note.contains("\n1. all of the board \"Logging in\" and all of the board \"Sums stay in the kernel\"\n"), note)
+        }
+        XCTAssertEqual(Traced([loop(first.ring(1.2))], on: [first, second]).boards.map(\.id), [first.id], "Only the one inside")
+    }
+
+    func testABoardUnderAnotherOneOrInACornerOfALargePlaceIsNotMeant() throws {
+        let (below, above) = try pair()
+        let hidden = below.at(above.frame.insetBy(dx: 20, dy: 0), byHand: true)
+        XCTAssertEqual(Traced([loop(above.ring(1.3))], on: [hidden, above]).boards.map(\.id), [above.id])
+        let line = loop(try above.loop(around: "3"))
+        XCTAssertEqual(Traced([line], on: [hidden, above]).boards.map(\.id), [above.id])
+        let screenful = Traced([loop(CGRect(x: above.paperFrame.maxX - 2400, y: -200, width: 2400, height: 1300))], on: [above])
+        XCTAssertEqual(screenful.boards, [])
+        XCTAssertEqual(screenful.places.map(\.number), [1])
+    }
+
+    func testTheOtherCircledBoardsAreOnlyForReading() throws {
+        let (first, second) = try pair()
+        let (step, node) = (loop(try second.loop(around: "3")), loop(try first.loop(around: "b")))
+        let traced = Traced([step, node], on: [first, second])
+        XCTAssertEqual(traced.boards.map(\.id), [second.id, first.id], "The last one circled is the one to change, not the newest")
+        let reading = try XCTUnwrap(traced.reading)
+        XCTAssertTrue(reading.hasPrefix("This board was circled as well. Its draw lines are only for reading"), reading)
+        XCTAssertTrue(reading.hasSuffix(BoardText.lines(of: second.board).joined(separator: "\n")), reading)
+        XCTAssertFalse(reading.contains("Logging in"), reading)
+        let back = Traced([node, step, loop(try first.loop(around: "c"))], on: [first, second])
+        XCTAssertEqual(back.boards.map(\.id), [second.id, first.id], "Each one once")
+        XCTAssertNil(Traced([node], on: [first, second]).reading)
+        XCTAssertNil(Traced.nothing.reading)
+    }
+
     func testABoardAndAPlaceInOneQuestionKeepTheirNumbers() throws {
         let board = try TraceTestCase.draw(Self.flow)
         let traced = Traced([loop(CGRect(x: 3000, y: 100, width: 160, height: 80)), loop(try board.loop(around: "b"))], on: [board])

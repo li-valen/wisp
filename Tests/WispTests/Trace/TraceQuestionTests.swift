@@ -74,8 +74,9 @@ final class TraceQuestionTests: TraceTestCase {
             let numbers = line.dropFirst(3).split(separator: " ").prefix(4).compactMap { Double($0) }
             let scale = 1600 / monitor.width
             let expected = [area.minX - monitor.minX, monitor.maxY - area.maxY, area.width, area.height].map { Double($0 * scale) }
-            // The pointer is read 60 times a second, so the outermost point of a loop can be a little off.
-            for (number, right) in zip(numbers, expected) { XCTAssertEqual(number, right, accuracy: 1.5, line) }
+            // The pointer is read 60 times a second, so the outermost point of a loop can be a little off, and the first step out of
+            // it can still count as its end.
+            for (number, right) in zip(numbers, expected) { XCTAssertEqual(number, right, accuracy: 4, line) }
         }
         XCTAssertTrue(lines[3].contains("\"This\", \"that\" and \"here\" probably mean these places, if that fits the question."), lines[3])
 
@@ -131,6 +132,7 @@ final class TraceQuestionTests: TraceTestCase {
             (Self.flow, { try $0.loop(around: "b") }, "on the board \"Logging in\": node b \"Hash matches?\""),
             (Self.math, { try $0.loop(around: "3") }, "on the board \"Sums stay in the kernel\": line 3 \"= 0\""),
             (Self.diagram, { try $0.loop(around: "g", "q") }, "on the board \"Isomorphism\": object g \"G\" and object q \"G/K\""),
+            (Self.math, { $0.ring(1.45) }, "all of the board \"Sums stay in the kernel\""),
         ]
         for (lines, circled, words) in cases {
             let pointer = ScriptedPointer([.around(try circled(Self.draw(lines)))])
@@ -163,6 +165,81 @@ final class TraceQuestionTests: TraceTestCase {
         XCTAssertTrue(prompt.hasPrefix("The board that is open now, as draw lines:\n@board flow \"Old one\""), prompt)
         XCTAssertTrue(prompt.contains("1. all of the board \"Old one\""), prompt)
         XCTAssertEqual(app.drawings.boards.map(\.board.ink.nodes.count), [2, 1], "The answer changes the board that was circled")
+        await app.shutdown()
+    }
+
+    /// Claude cannot see boards, so it needs the lines of every one that was circled.
+    func testMarksOnTwoBoardsSendBothBoards() async throws {
+        for isDrawing in [true, false] {
+            let drawings = Self.drawings()
+            try Self.draw(Self.math, on: drawings)
+            try Self.draw(Self.flow, on: drawings)
+            let (line, node) = (try drawings.boards[0].loop(around: "3"), try drawings.boards[1].loop(around: "b"))
+            let between = CGPoint(x: line.midX, y: line.maxY)
+            let pointer = ScriptedPointer([
+                .around(line), .rest(at: between, seconds: 0.35), .to(CGPoint(x: node.midX, y: node.maxY), from: between),
+                .rest(at: CGPoint(x: node.midX, y: node.maxY), seconds: 0.35), .around(node),
+            ])
+            let app = try app(pointer)
+            app.defaults.set(isDrawing, forKey: Switch.drawings.rawValue)
+            try Self.draw(Self.math, on: app.drawings)
+            try Self.draw(Self.flow, on: app.drawings)
+            let (math, flow) = (app.drawings.boards[0], app.drawings.boards[1])
+            try await askAloud(app, pointer)
+            let parts = try XCTUnwrap(texts().last).components(separatedBy: "\n\n")
+            XCTAssertEqual(parts.count, 4)
+            XCTAssertTrue(parts[0].hasPrefix(BoardText.note(for: flow.board)), "The last one circled is the one that is open: \(parts[0])")
+            XCTAssertTrue(parts[1].contains("only for reading"), parts[1])
+            XCTAssertTrue(parts[1].hasSuffix(BoardText.lines(of: math.board).joined(separator: "\n")), parts[1])
+            XCTAssertTrue(parts[2].contains("\n1. on the board \"Sums stay in the kernel\": line 3 \"= 0\"\n2. on the board \"Logging in\": node b "), parts[2])
+            XCTAssertEqual(app.drawings.boards.map(\.id), [math.id, flow.id], "Neither goes, also with drawing off")
+            await app.shutdown()
+        }
+    }
+
+    // MARK: While an answer is on its way
+
+    /// Circles something, asks, and lets nothing come back yet.
+    private func askSlowly() async throws -> AppState {
+        let pointer = ScriptedPointer([.around(CGRect(x: 600, y: 400, width: 90, height: 80))])
+        let app = try app(pointer)
+        StubAPI.answer = Array(repeating: "and ", count: 400)
+        StubAPI.pace = 0.05
+        pointer.start()
+        app.beginListening()
+        try await Task.sleep(for: .seconds(1))
+        app.finishListening()
+        try await eventually("it was asked") { StubAPI.questions.count == 1 }
+        XCTAssertEqual(app.phase, .thinking)
+        XCTAssertEqual(app.trail.marks.count, 1)
+        return app
+    }
+
+    func testATypedQuestionDoesNotKeepTheCircleOfTheLastOne() async throws {
+        let app = try await askSlowly()
+        app.ask("What time is it in Tokyo?")
+        XCTAssertEqual(app.phase, .thinking)
+        XCTAssertEqual(app.trail.marks, [])
+        app.cancel()
+        await app.shutdown()
+    }
+
+    func testAQuickTapLeavesTheCircleOfTheQuestionThatGoesOn() async throws {
+        let app = try await askSlowly()
+        let marks = app.trail.marks
+        for letGo in [{ app.finishListening() }, { app.abandonListening() }] {
+            app.beginListening()
+            try await Task.sleep(for: .milliseconds(60))
+            XCTAssertEqual(app.trail.marks, marks)
+            letGo()
+            XCTAssertEqual(app.phase, .thinking)
+            XCTAssertEqual(app.trail.marks, marks)
+        }
+        // A real hold ends that question, and its circle goes with it.
+        app.beginListening()
+        try await eventually("the hold took over") { app.phase == .listening }
+        XCTAssertEqual(app.trail.marks, [])
+        app.cancel()
         await app.shutdown()
     }
 

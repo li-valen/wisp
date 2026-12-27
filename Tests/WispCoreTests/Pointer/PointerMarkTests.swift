@@ -15,6 +15,8 @@ final class PointerMarkTests: XCTestCase {
     private static let icon = CGRect(x: 300, y: 400, width: 32, height: 30), photo = CGRect(x: 300, y: 300, width: 260, height: 220)
     private static let words = CGRect(x: 300, y: 400, width: 340, height: 34), column = CGRect(x: 300, y: 200, width: 60, height: 380)
 
+    private static let symbol = CGRect(x: 300, y: 400, width: 44, height: 36), term = CGRect(x: 300, y: 400, width: 60, height: 60)
+
     private static func hand(_ line: [CGPoint], _ seconds: Double) -> [PointerSample] { HandPath.along(line, seconds: seconds) }
 
     private static func path(_ places: (CGFloat, CGFloat)...) -> [CGPoint] { places.map { CGPoint(x: $0.0, y: $0.1) } }
@@ -33,6 +35,9 @@ final class PointerMarkTests: XCTestCase {
         Way(name: "a small circle", samples: hand(HandPath.oval(icon), 0.5), loop: icon),
         Way(name: "a hasty circle", samples: hand(HandPath.oval(photo, sweep: 340, clockwise: true, off: 0.12, lumps: 0.06), 0.4), loop: photo),
         Way(name: "a careful circle", samples: hand(HandPath.oval(photo, off: 0, lumps: 0.02), 3.6), loop: photo),
+        Way(name: "a slow circle around a symbol", samples: hand(HandPath.oval(icon), 2.2), loop: icon),
+        Way(name: "a slow circle around a word", samples: hand(HandPath.oval(symbol, clockwise: true), 2.6), loop: symbol),
+        Way(name: "a very slow circle around a term", samples: hand(HandPath.oval(term, from: 0), 3), loop: term),
         Way(name: "an oval around words", samples: hand(HandPath.oval(words, from: 180, clockwise: true), 1.4), loop: words),
         Way(name: "a tall oval", samples: hand(HandPath.oval(column), 1.5), loop: column),
         Way(name: "a rounded box", samples: hand(HandPath.roundedBox(photo, radius: 30), 1.8), loop: photo),
@@ -43,6 +48,8 @@ final class PointerMarkTests: XCTestCase {
         Way(name: "a scrub under a line", samples: hand(HandPath.scrub(from: CGPoint(x: 300, y: 400), width: 220, passes: 4, rise: -1), 1.4), line: 300 ... 520),
         Way(name: "a long scrub", samples: hand(HandPath.scrub(from: CGPoint(x: 300, y: 400), width: 420, passes: 6), 2.4), line: 300 ... 720),
         Way(name: "a short scrub", samples: hand(HandPath.scrub(from: CGPoint(x: 300, y: 400), width: 72, passes: 5), 1), line: 300 ... 372),
+        Way(name: "a scrub that opens", samples: hand(HandPath.openScrub(from: CGPoint(x: 300, y: 400), width: 300, opening: 14, passes: 5), 1.8), line: 300 ... 600),
+        Way(name: "a wide open scrub", samples: hand(HandPath.openScrub(from: CGPoint(x: 300, y: 400), width: 300, opening: 20, passes: 6), 2), line: 300 ... 600),
     ]
 
     private static let meaningless: [Way] = [
@@ -123,6 +130,33 @@ final class PointerMarkTests: XCTestCase {
         }
     }
 
+    /// A hand that goes to and fro runs a flat oval. Its first two ways are a closed loop, and it must not end there.
+    func testAScrubMayOpenAndIsStillALineOfText() throws {
+        for opening in stride(from: CGFloat(0), through: 20, by: 2) {
+            for (width, passes) in [(150, 5), (300, 4), (300, 5), (300, 6), (420, 5)] as [(CGFloat, Int)] {
+                let path = HandPath.openScrub(from: CGPoint(x: 450, y: 500), width: width, opening: opening, passes: passes)
+                for seed in 1 ... 5 as ClosedRange<UInt64> {
+                    let marks = PointerMarkFinder.marks(in: HandPath.along(path, seconds: 0.35 * Double(passes) + 0.2, seed: seed))
+                    let name = "\(opening) open, \(width) wide, \(passes) ways"
+                    XCTAssertEqual(marks.map(\.shape), [.line], name)
+                    XCTAssertEqual(try XCTUnwrap(marks.first).frame.midY, 507, accuracy: 4, "The words stand on it: \(name)")
+                }
+            }
+        }
+    }
+
+    func testAFlatLoopCountsOnceThePointerRestsLeavesOrIsLetGo() {
+        let flat = HandPath.along(HandPath.openScrub(from: CGPoint(x: 450, y: 500), width: 300, opening: 18, passes: 2), seconds: 0.9)
+        let (place, time) = (flat[flat.count - 1].place, flat[flat.count - 1].time)
+        let resting = (1 ... 30).map { PointerSample(place, at: time + Double($0) / HandPath.rate) }
+        let leaving = HandPath.along([place, CGPoint(x: place.x + 40, y: place.y + 260)], seconds: 0.4, from: time)
+        for (name, rest) in [("let go", []), ("resting", resting), ("leaving", leaving)] {
+            XCTAssertEqual(PointerMarkFinder.marks(in: flat + rest).map(\.shape), [.loop], name)
+        }
+        var finder = PointerMarkFinder()
+        XCTAssertEqual((flat + resting).compactMap { finder.feed($0) }.count, 1, "It need not wait for the release")
+    }
+
     // MARK: Several marks
 
     private func loops(_ count: Int) -> [PointerSample] {
@@ -144,13 +178,35 @@ final class PointerMarkTests: XCTestCase {
 
     // MARK: Chance
 
-    /// Half of these hands move without a rest, some of them briskly for the whole time.
-    func testAThousandRandomWalksMarkNextToNothing() {
-        let kinds = RandomWalk.allCases
-        let marks = (0 ..< 1000).flatMap { number -> [PointerMark] in
-            PointerMarkFinder.marks(in: kinds[number % kinds.count].samples(seconds: 5, seed: UInt64(number)))
+    /// Half of these hands move without a rest, some of them briskly for the whole time. One thousand has anything from 2 to 8 false
+    /// marks, so only the average of many says something.
+    func testRandomWalksMarkNextToNothing() async {
+        let marked = await withTaskGroup(of: Int.self) { group in
+            for thousand in 0 ..< 8 {
+                group.addTask { (thousand * 1000 ..< (thousand + 1) * 1000).filter(Self.isMarked).count }
+            }
+            return await group.reduce(into: []) { $0.append($1) }
         }
-        XCTAssertLessThanOrEqual(marks.count, 5)
+        XCTAssertEqual(marked.count, 8)
+        XCTAssertLessThanOrEqual(marked.reduce(0, +), 5 * marked.count, "\(marked)")
+    }
+
+    private static func isMarked(walk number: Int) -> Bool {
+        let kind = RandomWalk.allCases[number % RandomWalk.allCases.count]
+        return !PointerMarkFinder.marks(in: kind.samples(seconds: 5, seed: UInt64(number))).isEmpty
+    }
+
+    func testCarefulSmallCirclesAreUnderstood() {
+        let sizes = [CGSize(width: 30, height: 26), CGSize(width: 44, height: 36), CGSize(width: 60, height: 60), CGSize(width: 100, height: 60)]
+        for size in sizes {
+            for seconds in [1.4, 2, 2.5, 3] {
+                let understood = (1 ... 50 as ClosedRange<UInt64>).filter { seed in
+                    let line = HandPath.oval(CGRect(origin: CGPoint(x: 400, y: 400), size: size), from: CGFloat(seed * 37 % 360), clockwise: seed % 2 == 0)
+                    return PointerMarkFinder.marks(in: HandPath.along(line, seconds: seconds, seed: seed)).count == 1
+                }
+                XCTAssertGreaterThanOrEqual(understood.count, 46, "\(size) in \(seconds) s")
+            }
+        }
     }
 
     func testCarelessHandsAreUnderstood() {

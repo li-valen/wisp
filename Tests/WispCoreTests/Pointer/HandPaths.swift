@@ -84,6 +84,14 @@ enum HandPath {
         CGPoint(x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part)
     }
 
+    /// Goes to and fro in a flat oval this many points high, as a hand does that is not quite steady.
+    static func openScrub(from left: CGPoint, width: CGFloat, opening: CGFloat, passes: Int) -> [CGPoint] {
+        (0 ... passes * 40).map { step in
+            let turn = .pi + CGFloat(step) / 40 * .pi
+            return CGPoint(x: left.x + width / 2 + cos(turn) * width / 2, y: left.y + sin(turn) * opening / 2)
+        }
+    }
+
     /// Goes to and fro along a line of text.
     static func scrub(from left: CGPoint, width: CGFloat, passes: Int, rise: CGFloat = 0) -> [CGPoint] {
         (0 ... passes).map { CGPoint(x: left.x + ($0 % 2 == 0 ? 0 : width), y: left.y + CGFloat($0) * rise) }
