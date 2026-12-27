@@ -95,6 +95,9 @@ A feature brings files of its own and joins at these places. Later ones go into 
   without a head start: nothing is sent, looked at or opened before the release. A made-up `Camera` has no `feed`, so nothing can be watched
   either; `WatchTestCase` gives it a `FakeFeed`.
 - Everything that is copied goes through `Clipboard`, which can only write.
+- Something that fails gives its error along, `Problem(_:cause:)`. "Copy a report" names it from that (`Trouble`) and never copies a message, because messages from Anthropic, macOS or another app can quote. Without a cause it only says
+  that there was one. `ReportTests` puts a sentence in every place and looks for it.
+- Whoever asks Claude leaves `ScreenQuestion.meter` as it is: it counts the tokens. A new way to ask that makes a question of its own calls `record.asked` with it, or the line under the last answer is wrong.
 
 - What handing over must keep: Claude always gets new pictures, and no place from before is in the note. Handing over is no yes to a risky step: that is asked
   about as ever. Whether anything was carried out is counted from the hands (`NotingHands`) and never taken from Claude's words.
@@ -113,6 +116,10 @@ Two ways to reach Claude, one on at a time: the owner's Claude plan, through the
   `result` holds only the last block of text, so it is only ever compared with the end or the start of what was streamed.
 - An answer that acts asks several times, once for each look at the screen. `ScreenQuestion.isFollowUp` says so. All of it stays with one
   process, model and system prompt, and counts as one question.
+- **Too busy.** If Claude is overloaded after two tries, Fast answers and says so (`AppState.standsIn`): only with a key, only for the first look of an answer, only before its first word, and once. All looks after that stay with Fast, and
+  the model that was chosen stays chosen for the next question. Never for another failure, and never with the plan.
+- A key is checked when it is saved, never before a question: one request for a list of models, to `api.anthropic.com`, which costs nothing. Only 401 and 403 keep it from being saved. Whatever else happens, it is saved, and if nobody answered, Wisp says that it is unchecked.
+  Whether there is credit only shows with the first question, so nothing is claimed about that.
 - An early question never settles which connection is used, and with the plan it never goes to the process that has the conversation:
   that one would remember a wrong one with its pictures, and has to wind it down first. A second process, the scout, gets it, with the conversation as text. It
   takes over if the question was the right one, and quits otherwise. It is started once the keys have been down for 350 ms.
@@ -142,10 +149,11 @@ ClaudeRequest.swift
   // output_config.effort "low". No thinking, temperature or prefill fields. If supportsFallbacks: fallbacks "default" plus
   // header anthropic-beta: server-side-fallback-2026-07-01. Image block, then its text label, then the prompt last.
   // The image label states the pixel size. system is one block with cache_control ephemeral: it is the same for every question, and early ones and the
-  // looks of a task send it many times. Whatever changes from question to question must stay out of it. Never seen with a real key: look at usage.cache_read_input_tokens once.
+  // looks of a task send it many times. Whatever changes from question to question must stay out of it. Never seen with a real key: rest the pointer on the line under the last answer once, "kept from before" should be more than zero from the second question on.
+  static func keyCheck(apiKey:) throws -> URLRequest  // KeyCheckRequest.swift: GET /v1/models?limit=1, 5 s
 ClaudeStream.swift
   enum StreamEvent: Equatable { case text(String), stop(reason: String), error(type: String, message: String), ignored }
-  enum ClaudeStreamParser { static func parse(line: String) -> StreamEvent }   // SSE "data:" lines; unknown fields tolerated
+  enum ClaudeStreamParser { static func parse(line: String) -> StreamEvent; read(line:) -> (event:, tokens: TokenNews?) }   // SSE "data:" lines; unknown fields tolerated
   enum ClaudeError: Error, LocalizedError, Equatable { case missingKey, badKey, lowCredit, rateLimited, overloaded, refused, emptyReply, cutOff, http(Int, String), stream(String), plan(PlanError) ; static func from(status: Int, body: Data) -> ClaudeError; static func from(plan: PlanError) -> ClaudeError }
   // The one kind of failure the app shows. from(plan:) uses the shared cases where there is one, and .plan(_) for the rest. cutOff is the
   // end of an answer that got as long as it may be: the words count, but the last line may be half a step, which must not run.
@@ -153,9 +161,13 @@ PlanProtocol.swift
   enum PlanCommand { static func arguments(model: ClaudeModel, system: String) -> [String]; static let statusArguments }  // never --bare, which turns off the plan sign-in; always --permission-mode default, because auto mode adds the home folder's path and agent instructions to every question
   enum PlanInput { static func turn(images:, prompt:, history:) throws -> Data; static func interrupt(id:) throws -> Data }  // one JSON line each
   struct PlanLineBuffer { func appending(_: Data) throws -> (PlanLineBuffer, [Data]) }
-  enum PlanEvent, PlanTurnEnd; enum PlanOutput { static func parse(_ line: Data) -> PlanEvent }  // unknown events and fields tolerated
+  enum PlanEvent, PlanTurnEnd; enum PlanOutput { static func parse(_ line: Data) -> PlanEvent; read(_:) -> (event:, tokens: TokenNews?) }  // unknown events and fields tolerated
   enum PlanStatus: Equatable { case missingCLI, signedOut, ready, unknown(String); static func from(output: Data) -> PlanStatus }
   enum PlanError: Error, LocalizedError, Equatable { case missingCLI, signedOut, billsAPIKey, usageLimit(resetsAt: Date?), overloaded, refused, emptyReply, cutOff, timedOut, stopped, other(String) }
+TokenCount.swift, AnswerCost.swift
+  struct TokenCount { fresh, stored, kept, written, isWhole; read, total }; struct TokenNews; struct TokenTally { count, hearing(_:) }; struct AnswerCost { looks, standIn; words(in:), details(in:) }
+  // As Claude counts, never an estimate. A second message_start adds to the first: both were paid for. isWhole is false until the last event, which an answer that was stopped, or a task that ended with "done", mostly never
+  // gets. With fallbacks the API's counts are only those of the model that answered.
 SpeechChunker.swift
   struct SpeechChunker { init(); func appending(_ text: String) -> (SpeechChunker, [String]); func finish() -> [String] }
   // Emits whole sentences from streamed text, so speech starts early. Only the very first piece may end at a comma, semicolon or
@@ -181,7 +193,7 @@ TalkShortcut.swift, ShortcutKeys.swift, ShortcutRecorder.swift
   struct ShortcutRecorder { init(takenByMac:); held; func updated(with: Event, keyPresses: UInt32) -> (state:, outcome: .chosen | .refused | .cancelled | nil) }  // decides when all keys are up again. A key that macOS or another app takes never arrives, so the system's count has to agree with the keys that did
   // Fn stays in the name of F5 when it really was down, because that key needs it on Apple's keyboards. macOS gets the same key either way.
 Transcript.swift, ChannelPicker.swift, RetryPolicy.swift, SpokenLanguage.swift
-  // Joining recognized stretches, which audio input has the voice, which failures to retry (at most twice), which language to
+  // Joining recognized stretches, which audio input has the voice, which failures to retry (at most twice, and once for an overload when another model can answer), which language to
   // listen for and speak (NaturalLanguage, on this Mac). An answer that does not say clearly which language it is, such as its first
   // words, is spoken in the language of the question.
 DoublePress.swift
@@ -497,6 +509,13 @@ AppState.swift, AppState+Setup.swift, AppState+Timing.swift, Press.swift   final
   // cancels an answer in progress. hasMemory: something was asked since then, even if no answer came. After shutdown() nothing can
   // be asked any more. Escape hatch for typed questions: ask(_:). A connection that is not set up -> friendly failure, no capture.
 StatusItem.swift, PanelPlace.swift, PanelStack.swift   final class StatusItem { init(state: AppState) }; struct PanelPlace: Equatable { area, icon; mostHeight, frame(for:left:), leftEdge(for:beside:), static isCovering(_:by:) }; struct PanelStack: Layout  // menu bar icon + keyable panel; opens itself until typing works or the user closes it, once the first plan check is through; makes way when something behind it is pointed at or marked, by moving aside while something is typed in it and by closing otherwise; closes when the keys are held, not at a tap, and when Wisp begins to act; never higher than the screen, because the part between the status and the footer scrolls; a double press of the shortcut opens it, because the icon can be hidden behind the notch
+Cost/ (what an answer cost, a connection that helps itself, and the report)
+  TokenMeter.swift   final class TokenMeter: Equatable { count, isEarly, hear(_:), reads(from:), whenWhole(_:) }  // goes along with a ScreenQuestion and is no part of it: any two are equal, or an early question would never be the same as the real one
+  AnswerRecord.swift, StepTimes.swift, CostLine.swift   final class AnswerRecord: ObservableObject { shown, looks, times, trouble, end, cost; begin(), mark(_:), asked(_:insteadOf:), settle(), ended(_:), failed(_:) }  // AppState.record. Numbers and names only, in memory. `settle` when lastReply is set: until then the panel shows the answer before, with its cost
+  StandIn.swift   extension AppState { standsIn(for:) }; extension ScreenQuestion { hasStandIn }
+  KeyCheck.swift   enum KeyVerdict { accepted, refused, unknown }; extension AppState { checkAndSaveKey(_:) async -> Bool }; Connector.verdict(on:)
+  Permissions.screenHint   an entry of an older build is on in System Settings and does not count: only for whoever was asked before
+  Report.swift, AppState+Report.swift, Trouble.swift, ReportRow.swift   struct Report { text }; extension AppState { report(), copyReport() }; struct Trouble { static name(of: Error) }; the row under More
 PanelInk.swift, InkGlyph.swift, PanelControls.swift, InkTextField.swift   the panel's paper, lines, marks, icons, segments, switches, model menu and text field. AppKit does not report an undo in a field, so it is watched for: only what can be seen is sent. PaperSlip and MarkInk.tag in the engine draw the same label: change both together
 SetupStep.swift       enum SetupStep { next(permissions:isShortcutBroken:connection:) }  // only the next step has a coral button, and the status line agrees with it; enum IdleMessage { text(permissions:shortcut:connection:shortcutName:) }; enum StatusMark
 PanelView.swift, PanelReply.swift, PanelSetup.swift, PanelConnection.swift, PanelSwitches.swift, PanelMore.swift, PanelPieces.swift, Problem.swift   SwiftUI: phase, permissions rows with buttons, connection picker with its state, sign-in command with Copy and Check again, a line that plan questions count toward the plan's limits and that paid extra usage can still be charged, SecureField for the key with Save/Remove and a line that it is kept in the Keychain, model picker with a line while a proof is checked with Fast, typed question field, the buttons for hints while some wait, one line for each Switch, the row for boards, More (the shortcut, a few sentences that Wisp knows, the folder for pictures, the voice; opens by itself while the shortcut does not work, has a dot when another app uses the same keys, and is closed again whenever the panel opens), last reply with Forget conversation (offered as long as hasMemory), Quit
@@ -509,7 +528,7 @@ WispCoreTests: the logic. WispCanvasTests: the drawing engine's own. WispMathTes
 displays. `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders them over a made-up app, without a window. WispTests/Shelf: the
 shelf in the test's own folder with a clipboard of its own, and `ShelfShots` with its pictures, the panel's and those of the buttons above a board. WispTests/LaTeX: whole
 questions about LaTeX. `LATEX_SHOTS=<folder> swift test --filter LaTeXShots` sets each kind of board with tectonic, if that is there. WispTests/Shortcut: a made-up keyboard. WispTests/Trace: whole questions asked while a scripted
-pointer circles something; `--filter TraceShots` renders that. WispTests/Proof: checks of a proof, and Trials/proofs with six proofs whose requests
+pointer circles something; `--filter TraceShots` renders that. WispTests/Cost: an API that counts and fails as told; `--filter CostShots` renders the line, the row and the key. WispTests/Proof: checks of a proof, and Trials/proofs with six proofs whose requests
 scripts/proof-trials.sh prints. WispTests/Tutor: hints that wait. `--filter ProofShots` and `--filter TutorShots` render both. How the features get
 along with each other is in OwnAnswerTests and in the SeamTests of each: Trace, Plane, Proof, Tutor and Hands. WispHandsCoreTests and WispHandsTests: the hands' own, with
 whole tasks on a made-up Mac. LiveWatchCoreTests and LiveWatchTests: the live view's own, with the real reader and loop, a made-up Mac that can be seen as pixels, a camera and a clock that is moved by hand;

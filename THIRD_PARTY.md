@@ -96,6 +96,10 @@ apps' controls are adapted from it, reduced and changed:
 | `WispHands/StopWatcher.swift` | `FreefallClient/InputTap.swift` (starting and keeping the tap) |
 | `WispHands/AppFinder.swift` | `FreefallClient/ApplicationNames.swift` (which names count) |
 | `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
+| `Wisp/Cost/KeyCheck.swift`, `WispCore/KeyCheckRequest.swift` | `FreefallCore/KeyCheck.swift` (a free request before a key is saved, and which status says what) |
+| `Wisp/Cost/Report.swift`, `Trouble.swift` | `FreefallCore/DiagnosticReport.swift` (what a report has, and what never) |
+| `Wisp/Permissions.swift` (`screenHint`) | `FreefallCore/InputReadiness.swift` (an entry of an older copy) |
+| `WispCore/TokenCount.swift`, `AnswerCost.swift` | `src/freefall/activity.py` (counts only, as reported and never estimated) |
 
 The head start follows its approach, written anew in Swift:
 

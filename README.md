@@ -41,7 +41,7 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
 
    After you turn on Screen Recording, macOS may ask you to quit and reopen Wisp. From macOS 15 on, it also asks once more
    before the first picture. Click Continue in the panel to answer that during setup. macOS may repeat the question from
-   time to time. On macOS 27.3 or later, allow Accessibility for all apps, or the shortcut cannot work.
+   time to time. On macOS 27.3 or later, allow Accessibility for all apps, or the shortcut cannot work. If a switch is on and Wisp still does not get the permission, the entry is mostly one of an older build: remove Wisp there with − and add it again with +.
 
 4. Choose the connection in the panel:
 
@@ -50,6 +50,9 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
    - **API key:** create one in the [Claude Console](https://platform.claude.com/keys/api-keys), paste it into the panel
      and click Save. The key has to belong to a single workspace. One that covers the whole organization does not work in
      Wisp.
+
+     Wisp asks Anthropic whether it knows the key before it saves it. One that is refused stays in the field. Without a connection the key is saved all the same,
+     and Wisp says that it is unchecked. Whether there is credit only shows with your first question.
 
    Until you choose, Wisp uses the API key if you saved one, and otherwise the plan. Your first question settles it.
 
@@ -75,9 +78,12 @@ takes a new picture after each round of steps, and each of those costs about as 
 sharper picture of the screen with the pointer, which counts up to a bit more than twice as much. With an API key, Wisp's own instructions, which
 are the same every time, are kept by Anthropic for five minutes, so questions that come soon after each other cost a little less. You can switch models in the panel:
 
-- **Fast** is Claude Haiku 5.5, the quickest and cheapest.
+- **Fast** is Claude Haiku 5.5, the quickest and cheapest. With an API key, it also answers when the model you chose is too busy after two tries, and says so. A task that Fast began stays with Fast. Your next question goes to the model you chose.
 - **Balanced** is Claude Sonnet 5.6, the default.
 - **Deep** is Claude Opus 5.6, for harder questions.
+
+Under the last answer, the panel says what it took: "3 looks, 21,000 tokens". These are Claude's own counts, rounded, and a look is each time that Claude got the screens. Rest the pointer on the line for the exact
+numbers, and for how much was kept from before, which costs less. An answer that you stopped, and mostly also the last look of a task, ends before Claude says how much it wrote, so there it is "at least". What an early question cost in vain is under "Head start".
 
 ## Use it
 
@@ -162,6 +168,8 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
 - **Type instead:** use the question field in the panel. This needs only Screen Recording and
   a connection. To do things for you, Wisp also needs Accessibility. If you are typing the next question when Wisp begins to act, it waits until you pause, and what you wrote stays there. If the question fails, it is in the field again. The panel also shows what Wisp says by itself, such as what came of a
   copy, for when the sound is off.
+- **Something not working?** Open More in the panel and click "Copy a report". It has the versions, the permissions, the switches, the connection, the last problem and how long each step of the last question took, as text that you can paste
+  anywhere. There is nothing in it of what you said, what was on the screen or what Wisp answered, and no key.
 - **Follow up:** Wisp remembers your last 10 questions and answers until you quit it or click Forget conversation. When you
   interrupt an answer, it remembers the part it had started to say.
 
@@ -212,9 +220,10 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
 | The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, which is the last 10 answers, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are, and pinned ones stay open. The panel says beforehand how many boards that is, and has an Undo until you close it. A board that you delete on the shelf is gone from the disk at once, and stays in memory for Undo until your next question. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Text you selected in the app in front | Only when you ask for a check and call it a proof, as in "check my proof", and with what you say to go on with that check, such as "next gap" or "I fixed it": to Anthropic with that question, up to 6,000 characters, including what is scrolled out of view, and with "Head start" on also before you let go. Not with "check my work" or "check this solution". Never from a password field, and Wisp never reads the clipboard. With the Claude plan, Claude Code keeps it in memory as long as the pictures. |
 | Hints that you have not asked for yet | In memory on this Mac only, until you ask for them, ask something else or click Forget conversation. They are not on the shelf, in the panel or in anything you copy. "Another hint" sends nothing, unless the connection was lost before all hints were here: the pictures taken when the keys went up are dropped. With the Claude plan, Claude Code remembers the whole answer that it wrote. |
+| What an answer cost, how long it took, and what went wrong last | Numbers and names in memory on this Mac, gone when you quit Wisp. They leave it only if you copy a report and paste it somewhere. A message from Anthropic or macOS is never in the report, because it could quote. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
-| Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
+| Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question and once when you save it. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
 
 - The natural voice comes from its official place, the repository `FluidInference/kokoro-82m-coreml` on huggingface.co, at fixed
   versions. Wisp checks the size and SHA-256 of every file. Hugging Face sees your IP address during that one download, and
