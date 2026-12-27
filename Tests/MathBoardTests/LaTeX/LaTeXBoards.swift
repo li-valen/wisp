@@ -15,7 +15,7 @@ enum LaTeXBoards {
     @board math "Commutators"
     @math "[x, y] = xyx^{-1}y^{-1}" "a definition"
     @math "[xy, z] = x[y, z]x^{-1}[x, z]" "expand both sides, 100%"
-    @math "\implies [G, G] \trianglelefteq G" "since $g[x, y]g^{-1} = [gxg^{-1}, gyg^{-1}]$"
+    @math "\implies [G, G] \subseteq \ker f" "for every $f \colon G \to A$ with $A$ abelian"
     @math "G/[G, G] \cong \Hom(\mathbb{Z}, A) \text{ if } A = G^{\text{ab}}"
     """#
 
@@ -76,6 +76,9 @@ enum LaTeXBoards {
     @map v w "T"
     @map w w "\phi"
     """#
+
+    /// As someone pastes it: a formula goes between dollar signs, and a block stands on its own.
+    static func pasted(_ source: String) -> String { source.hasPrefix(#"\begin{align*}"#) ? source : "$\(source)$" }
 
     /// The lines of what was copied, without the alignment and the reasons.
     static func readBack(_ source: String) -> [String] {
