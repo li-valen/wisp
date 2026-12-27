@@ -49,7 +49,8 @@ struct BoardPlacement {
         return other
     }
 
-    private func room(around frame: CGRect) -> CGRect? {
+    /// The room that holds most of a frame.
+    func room(around frame: CGRect) -> CGRect? {
         rooms.max { $0.intersection(frame).area < $1.intersection(frame).area }
     }
 
