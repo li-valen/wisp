@@ -271,7 +271,7 @@ extension Drawings {
         case .flow, .timeline: return 360
         case .tree, .compare: return 420
         case .chart: return 440
-        case .cycle: return 500
+        case .cycle: return Layout.largestBoard.height  // even three things in a ring are this high
         }
     }
 
