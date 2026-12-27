@@ -39,7 +39,11 @@ final class Permissions: ObservableObject {
     /// True for a while after a request, when the user is probably answering macOS or looking at System Settings.
     private(set) var isWaitingForUser = false
 
-    var allGranted: Bool { Kind.allCases.allSatisfy(isGranted) }
+    /// Off while the shortcut has an ordinary key, which macOS hands to Wisp without this permission.
+    @Published var isAccessibilityNeeded = true
+    /// What Wisp asks for, in the order the panel shows it.
+    var needed: [Kind] { Kind.allCases.filter { $0 != .accessibility || isAccessibilityNeeded } }
+    var allGranted: Bool { needed.allSatisfy(isGranted) }
 
     private static let watchSeconds = 120
     private static let screenAskedKey = "permissionAsked.screen"

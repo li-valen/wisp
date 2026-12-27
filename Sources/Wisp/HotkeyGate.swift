@@ -1,23 +1,33 @@
 import AppKit
 import Combine
+import WispCore
 
 /// Runs the hotkey only while that is allowed and safe.
 ///
-/// It is off while VoiceOver runs, because every VoiceOver command starts with the same two keys, and while the Mac is
-/// locked, when whoever is at the keyboard may not be the person whose conversation this is.
+/// It is off while VoiceOver runs if the shortcut has Control and Option, because every VoiceOver command starts with those
+/// two, and while the Mac is locked, when whoever is at the keyboard may not be the person whose conversation this is.
 @MainActor
 final class HotkeyGate: NSObject, ObservableObject {
-    enum Status: Equatable { case ready, notAllowed, voiceOver, locked }
+    /// `refused` is for an ordinary key that macOS does not hand over.
+    enum Status: Equatable { case ready, notAllowed, voiceOver, locked, refused }
 
     @Published private(set) var status: Status = .notAllowed
 
-    let hotkey = Hotkey()
+    let hotkey: Hotkey
     /// Called when the Mac is locked or another user takes over the screen.
     var onLock: (() -> Void)?
 
     private var isOpen = false
     private var isLocked = false
+    /// While a new shortcut is recorded. The status stays what it was.
+    private var isPaused = false
+    private let keyboard: Keyboard
     private var subscriptions: Set<AnyCancellable> = []
+
+    init(_ shortcut: TalkShortcut, keyboard: Keyboard) {
+        self.keyboard = keyboard
+        hotkey = Hotkey(shortcut, keyboard: keyboard)
+    }
 
     /// Starts watching for VoiceOver and the lock screen, and turns the hotkey on if it may be.
     func open() {
@@ -52,10 +62,33 @@ final class HotkeyGate: NSObject, ObservableObject {
         hotkey.stop()
     }
 
+    /// Stops listening until `resume()` or `use(_:)`. A hold in progress ends in an interrupt.
+    func pause() {
+        isPaused = true
+        hotkey.stop()
+    }
+
+    func resume() {
+        isPaused = false
+        refresh()
+    }
+
+    /// Changes the keys at once. Returns false when macOS does not hand over the key, and then everything stays as it was.
+    func use(_ shortcut: TalkShortcut) -> Bool {
+        let (old, wasPaused) = (hotkey.shortcut, isPaused)
+        hotkey.use(shortcut)
+        resume()
+        guard status == .refused else { return true }
+        hotkey.use(old)
+        resume()
+        if wasPaused { pause() }
+        return false
+    }
+
     /// Turns the hotkey on or off to match the current state. Never prompts, so a permission poll can call it. Does nothing
     /// before `open()` or after `close()`.
     func refresh() {
-        guard isOpen else { return }
+        guard isOpen, !isPaused else { return }
         let next = currentStatus()
         if next == .voiceOver || next == .locked { hotkey.stop() }
         if status != next { status = next }
@@ -63,8 +96,9 @@ final class HotkeyGate: NSObject, ObservableObject {
 
     private func currentStatus() -> Status {
         if isLocked { return .locked }
-        if NSWorkspace.shared.isVoiceOverEnabled { return .voiceOver }
-        return hotkey.start() ? .ready : .notAllowed
+        if hotkey.shortcut.clashesWithVoiceOver, keyboard.isVoiceOverOn() { return .voiceOver }
+        if hotkey.start() { return .ready }
+        return hotkey.shortcut.key == nil ? .notAllowed : .refused
     }
 
     @objc private func lock() {

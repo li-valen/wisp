@@ -53,6 +53,7 @@ struct PanelView: View {
         .font(Theme.bodyFont)
         .foregroundStyle(Theme.ink.ink.color)
         .tint(Theme.coral)
+        .environment(\.shortcutName, state.shortcutName)
         .background { PaperSheet() }
         .onGeometryChange(for: CGSize.self, of: \.size, action: onSizeChange)
         // Holds the top edge still while the window catches up with a new height.
@@ -68,8 +69,9 @@ struct PanelView: View {
             ConnectionSection(state: state, isNext: next == .connect)
             PanelDivider(seed: "connection")
             AskSection(state: state, isEnabled: state.canAsk)
+            ShortcutSection(shortcuts: state.shortcuts)
             if let voice = state.speaker.natural { VoiceSection(voice: voice) }
-            SwitchesSection(defaults: state.defaults, isShortcutOn: state.shortcut == .ready)
+            SwitchesSection(defaults: state.defaults, isShortcutOn: state.shortcut == .ready, shortcut: state.shortcuts.shortcut)
             if state.hasMemory { ConversationSection(state: state) }
         }
     }
@@ -127,7 +129,10 @@ private struct StatusSection: View {
 
     private var message: String {
         switch state.phase {
-        case .idle: return IdleMessage.text(permissions: permissions, shortcut: state.shortcut, connection: state.connection)
+        case .idle:
+            return IdleMessage.text(
+                permissions: permissions, shortcut: state.shortcut, connection: state.connection, shortcutName: state.shortcutName
+            )
         case .listening: return "Listening"
         case .thinking: return "Looking at your screen"
         case .speaking: return "Answering"

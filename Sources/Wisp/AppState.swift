@@ -19,8 +19,10 @@ final class AppState: ObservableObject {
     /// Whether Claude was asked anything since the last `clearHistory()`. A question that was stopped before its first word
     /// leaves no answer, but Claude Code still remembers it with its pictures.
     @Published private(set) var hasMemory = false
-    /// Whether Control+Option is being watched, and if not, why.
+    /// Whether the shortcut is being watched, and if not, why.
     @Published private(set) var shortcut: HotkeyGate.Status = .notAllowed
+    /// The keys to hold, for the middle of a sentence: "Control and Option".
+    @Published private(set) var shortcutName = ""
 
     let permissions: Permissions
     let dictation: Dictation
@@ -30,22 +32,23 @@ final class AppState: ObservableObject {
 
     /// Called with a place on the desktop that is about to be pointed at or marked.
     var onPoint: ((CGPoint) -> Void)?
-    /// Called when Control+Option was tapped twice.
+    /// Called when the shortcut was tapped twice.
     var onDoublePress: (() -> Void)?
-    /// Called when Control+Option has been down for long enough to be a question.
+    /// Called when the shortcut has been down for long enough to be a question.
     var onHold: (() -> Void)?
     /// Called at each step of a question, for the speed bench.
     var onMilestone: ((Milestone) -> Void)?
     /// Setup is only watched while the panel shows it.
     var isPanelOpen = false {
-        didSet { refreshSetup() }
+        didSet { shortcuts.panelChanged(isOpen: isPanelOpen); refreshSetup() }
     }
 
     private static let modelDefaultsKey = "model"
 
     private let camera: Camera
     let defaults: UserDefaults
-    private let gate = HotkeyGate()
+    /// The keys to hold, and listening for them.
+    let shortcuts: ShortcutStore
     private var overlay: Overlay?
     private var drawingWindows: DrawingWindows?
     private var conversation = Conversation()
@@ -53,7 +56,6 @@ final class AppState: ObservableObject {
     private var draft: ReplyDraft?
     private let cues: any CuePlaying
     private var press: Press?
-    private var taps = DoublePress()
     private var isShutDown = false
     private var shownProblem: Problem?
     private var replyTask: Task<Void, Never>?
@@ -68,19 +70,17 @@ final class AppState: ObservableObject {
         self.defaults = defaults
         connection = connector.state
         model = ClaudeModel(saved: defaults.string(forKey: Self.modelDefaultsKey))
+        shortcuts = ShortcutStore(defaults: defaults, keyboard: senses.keyboard)
         connector.$state.assign(to: &$connection)
+        shortcuts.gate.$status.assign(to: &$shortcut)
+        shortcuts.$shortcut.map(\.name).assign(to: &$shortcutName)
     }
 
     // MARK: - Lifecycle
 
     func start() {
         guard overlay == nil else { return }
-        gate.hotkey.onPress = { [weak self] in self?.beginListening() }
-        gate.hotkey.onRelease = { [weak self] in self?.finishListening() }
-        gate.hotkey.onInterrupt = { [weak self] in self?.abandonListening() }
-        gate.onLock = { [weak self] in self?.cancel() }
-        gate.$status.assign(to: &$shortcut)
-        gate.open()
+        connectShortcut()
         // The shortcut starts working together with its permission. The rest needs the new value, which is stored later.
         setupChanges = permissions.objectWillChange.merge(with: connector.objectWillChange).sink { [weak self] in
             self?.gate.refresh()
@@ -214,7 +214,7 @@ final class AppState: ObservableObject {
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !question.isEmpty else {
-                return fail("Wisp did not hear any words. Keep both keys down while you talk.")
+                return fail("Wisp did not hear any words. Keep \(shortcutName) down while you talk.")
             }
             try await respond(to: question, on: try await screens)
         }
@@ -222,13 +222,11 @@ final class AppState: ObservableObject {
 
     private func finishTap(_ tap: Press) {
         abandonListening()
-        let (next, isDouble) = taps.tapped(from: tap.startedAt, to: .now)
-        taps = next
-        if isDouble { onDoublePress?() }
+        noteTap(from: tap.startedAt, to: .now)
     }
 
     /// The keys were not held for a question after all. What was heard is thrown away, and a paused answer goes on.
-    private func abandonListening() {
+    func abandonListening() {
         guard press != nil else { return }
         endPress()
         dictation.cancel()

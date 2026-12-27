@@ -15,7 +15,7 @@ struct PermissionsSection: View {
             if permissions.allGranted, !isShortcutBroken {
                 MarkRow(text: "Permissions are on")
             } else {
-                ForEach(Permissions.Kind.allCases, id: \.self, content: row)
+                ForEach(permissions.needed, id: \.self, content: row)
             }
             if !permissions.screen {
                 Text("For Screen Recording, macOS may reopen Wisp.").panelCaption()
@@ -48,13 +48,14 @@ private struct PermissionRow: View {
     let isGranted: Bool
     let isNext: Bool
     let onRequest: () -> Void
+    @Environment(\.shortcutName) private var shortcutName
 
     var body: some View {
         HStack(spacing: MarkColumn.gap) {
             KindMark(kind: kind).markColumn().accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(kind.title)
-                Text(kind.reason).panelCaption()
+                Text(kind.reason(for: shortcutName)).panelCaption()
             }
             Spacer(minLength: 0)
             if isGranted {
@@ -102,12 +103,12 @@ private extension Permissions.Kind {
         }
     }
 
-    var reason: String {
+    func reason(for shortcut: String) -> String {
         switch self {
         case .screen: return "To see what you ask about"
-        case .microphone: return "To hear you while the keys are down"
+        case .microphone: return "To hear you while you hold the shortcut"
         case .speech: return "To turn your question into text"
-        case .accessibility: return "To notice Control and Option"
+        case .accessibility: return "To notice \(shortcut)"
         }
     }
 

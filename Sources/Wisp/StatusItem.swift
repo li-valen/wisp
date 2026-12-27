@@ -101,7 +101,7 @@ final class StatusItem: NSObject {
     private func watchOutsideClicks() {
         guard outsideClicks == nil else { return }
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            guard let self, self.state.canAsk, !self.state.permissions.isWaitingForUser else { return }
+            guard let self, self.state.canAsk, !self.state.isWaitingForUser else { return }
             // A click on the icon belongs to togglePanel, which would open the panel again if it closed here.
             if let icon = self.iconFrame, icon.contains(NSEvent.mouseLocation) { return }
             self.dismissPanel()
