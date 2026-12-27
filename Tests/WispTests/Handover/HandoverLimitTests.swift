@@ -53,6 +53,22 @@ final class HandoverLimitTests: HandoverTestCase {
         XCTAssertFalse(slip.intersects(board.frame))
     }
 
+    /// The slip is a window of Wisp's like any other, so a board from the shelf goes beside it.
+    func testABoardThatOpensLeavesTheSlipInView() throws {
+        answer("What happens at a login?", "@board flow \"Login\"\n@node a \"Sign in\"\nThis.\n")
+        let board = try XCTUnwrap(drawings.boards.first)
+        let usual = board.frame
+        drawings.close(board.id)
+        // The companion points right where the board opened.
+        let x = Int(usual.midX * 1600 / 1512), y = Int((982 - usual.midY) * 1039 / 982)
+        answer(Self.howTo, "@point \(x) \(y) \"Share\"\nHere.\n")
+        let slip = try XCTUnwrap(handover.slip)
+        XCTAssertTrue(slip.intersects(usual))
+        XCTAssertTrue(drawings.open(board.board, id: board.id, isPinned: false))
+        XCTAssertFalse(try XCTUnwrap(drawings.boards.first).frame.intersects(slip))
+        XCTAssertEqual(handover.slip, slip)
+    }
+
     // MARK: The window has gone
 
     func testTheSlipStaysForItsOwnAppAndGoesWithAnother() {

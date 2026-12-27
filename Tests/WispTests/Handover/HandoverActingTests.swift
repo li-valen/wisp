@@ -228,6 +228,23 @@ final class HandoverActingTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// It is about something that Wisp drew, and there is nothing to click on a board.
+    func testAQuestionAboutACircledBoardOffersNothing() async throws {
+        answer("@board flow \"Login\"\n@node a \"Sign in\"\nThis.", Self.shown)
+        let app = try app(NotedHands())
+        try await ask(app, "What happens at a login?")
+        let paper = try XCTUnwrap(app.drawings.boards.first).paperFrame.insetBy(dx: -10, dy: -10)
+        let corners = [(paper.minX, paper.minY), (paper.maxX, paper.minY), (paper.maxX, paper.maxY), (paper.minX, paper.maxY)]
+        let circle = Traced([.loop(corners.map { CGPoint(x: $0.0, y: $0.1) })], on: app.drawings.boards)
+        XCTAssertEqual(circle.boards.count, 1)
+        app.phase = .thinking
+        app.run { try await app.respond(to: Self.howTo, on: TwoDisplays.pictures(), marked: circle) }
+        try await finish(app)
+        XCTAssertNil(app.drawings.handover.slip)
+        XCTAssertNil(app.drawings.handover.takes("Do it for me"))
+        await app.shutdown()
+    }
+
     // MARK: - The control
 
     /// Its place comes from the list that Claude got, so that the slip stays off all of it.
