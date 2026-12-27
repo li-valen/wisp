@@ -30,6 +30,13 @@ public struct LaidOutDiagram: Equatable, Sendable {
         public let center: CGPoint
         /// The direction of the arrow beside it, with length 1.
         public let direction: CGPoint
+
+        /// Around it at scale 1.
+        var frame: CGRect {
+            let (long, short) = (DiagramMetrics.tildeLength, 2 * DiagramMetrics.tildeHalfHeight)
+            let (x, y) = (abs(direction.x), abs(direction.y))
+            return CGRect(middle: center, size: CGSize(width: x * long + y * short, height: y * long + x * short))
+        }
     }
 
     public struct Arrow: Equatable, Sendable, Identifiable {
@@ -126,10 +133,11 @@ extension LaidOutDiagram {
         let area = Page(size: room, title: title).area
         let content = contentBounds
         guard !area.isEmpty, !content.isNull, content.width > 0, content.height > 0 else { return self }
-        let fit = min(area.width / content.width, area.height / content.height)
+        let fit = min(area.width / content.width, (area.height - DiagramMetrics.headroom) / content.height)
         let zoom = min(fit, max(1, DiagramMetrics.largestScale / max(scale, 0.01)))
         let zoomed = moved(zoom: zoom, by: .zero)
-        return onSheet(around: zoomed.contentBounds, of: zoomed, isCentered: true)
+        let bounds = zoomed.contentBounds
+        return onSheet(around: bounds.union(bounds.offsetBy(dx: 0, dy: -DiagramMetrics.headroom)), of: zoomed, isCentered: true)
     }
 
     private func onSheet(around content: CGRect, of diagram: LaidOutDiagram, isCentered: Bool) -> LaidOutDiagram {

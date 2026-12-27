@@ -72,13 +72,8 @@ struct DiagramLabeler {
             let center = route.point(at: spot.at * route.length) + direction.turnedLeft * (reach * side * spot.side)
             return LaidOutDiagram.Tilde(center: center, direction: direction)
         }
-        let (long, short) = (DiagramMetrics.tildeLength, 2 * DiagramMetrics.tildeHalfHeight)
         // The box around a slanted sign meets its own arrow although the sign does not.
-        let found = best(Self.spots(isAsked: false), for: index, isBesideLine: false, avoiding: taken) { spot in
-            let tilde = sign(spot)
-            let (x, y) = (abs(tilde.direction.x), abs(tilde.direction.y))
-            return CGRect(middle: tilde.center, size: CGSize(width: x * long + y * short, height: y * long + x * short))
-        }
+        let found = best(Self.spots(isAsked: false), for: index, isBesideLine: false, avoiding: taken) { sign($0).frame }
         return (sign(found.spot), found.frame, found.clash)
     }
 

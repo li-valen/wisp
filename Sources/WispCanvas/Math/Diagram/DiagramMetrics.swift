@@ -37,15 +37,17 @@ enum DiagramMetrics {
     static let crossingGap: CGFloat = 3.4
 
     /// From the middle of a column or row to the next. Ordinary labels fit between, so they never move the grid.
-    static let columnPitch: CGFloat = 94
-    static let rowPitch: CGFloat = 76
+    static let columnPitch: CGFloat = 112
+    static let rowPitch: CGFloat = 86
     /// Wide labels push their neighbors away once the gap is down to this.
-    static let columnGap: CGFloat = 52
-    static let rowGap: CGFloat = 46
+    static let columnGap: CGFloat = 58
+    static let rowGap: CGFloat = 52
     static let shortestArrow: CGFloat = 30
     /// Room to the left of and above the middle of the first object, kept free from the start for what may go there.
     static let leadingRoom: CGFloat = 38
     static let topRoom: CGFloat = 37
+    /// Between the title and the top of a diagram that has stopped growing.
+    static let headroom: CGFloat = 8
 
     static let laneGap: CGFloat = 14
     static let bendRise: CGFloat = 16

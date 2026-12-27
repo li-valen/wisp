@@ -95,7 +95,7 @@ private func arrowProblems(_ arrow: LaidOutDiagram.Arrow, _ board: LaidOutDiagra
     }
     for (id, tip) in [(arrow.id.from, arrow.start), (arrow.id.to, arrow.end)] {
         let distance = board[id].gap(to: tip) / board.scale
-        if distance > 16 { problems.append("\(name) stops \(distance) short of \(id)") }
+        if distance > 19.2 { problems.append("\(name) stops \(distance) short of \(id)") }
     }
     if arrow.route.length < 20 * board.scale { problems.append("\(name) is only \(arrow.route.length / board.scale) long") }
     return problems

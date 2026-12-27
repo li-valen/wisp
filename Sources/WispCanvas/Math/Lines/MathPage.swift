@@ -10,7 +10,7 @@ struct MathPage {
         static let narrow: CGFloat = 430
         static let notesShare: CGFloat = 0.34
         /// Where the reasons start at least while a board grows, so that they rarely have to move for a longer line.
-        static let notesStart: CGFloat = 0.42
+        static let notesStart: CGFloat = 0.3
         /// Between the longest line and the margin, and between the margin and the reasons.
         static let besideMargin: CGFloat = 26
         /// Above and below a line, in em. The ring around the line that the voice is on fits in.
@@ -18,8 +18,8 @@ struct MathPage {
         /// Short lines keep an even rhythm, as if each had a capital.
         static let lowestRow: CGFloat = 0.9
         static let betweenParts: CGFloat = 0.4
-        /// The size of a line that is shown as words, next to that of a step in a flow.
-        static let plainScale: CGFloat = 1 / 21
+        /// The size of a line that is shown as words, where 1 is that of a note. Goes with the size of the formulas.
+        static let plainScale: CGFloat = 1 / 18
         /// A very long left side must not push everything else off the board.
         static let widestLead: CGFloat = 0.55
     }
@@ -157,7 +157,7 @@ struct MathPage {
     /// LaTeX that cannot be read is set as words, which wrap.
     private func plain(_ line: MathBoardLine, _ attempt: MathAttempt, width: CGFloat) -> RowBox {
         let scale = attempt.em * Metrics.plainScale
-        let text = LabelText(MathRenderer.readable(line.line.latex).replacing("$", with: ""), type: .node(.step), width: width / scale, isCentered: false)
+        let text = LabelText(MathRenderer.readable(line.line.latex).replacing("$", with: ""), type: .node(.note), width: width / scale, isCentered: false)
         let words = LaidOutMathBoard.Words(text: text, corner: .zero, scale: scale)
         return RowBox(words: words, contentHeight: words.frame.height)
     }

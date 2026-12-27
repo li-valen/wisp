@@ -108,7 +108,7 @@ public struct MathLayout: Sendable {
             case let .ink(ink): ink.draw(in: cg, tint, weight: weight)
             case let .rule(rect):
                 cg.setFillColor(tint.cgColor)
-                cg.fill(rect.insetBy(dx: -weight / 2, dy: -weight / 2))
+                cg.fill(rect.insetBy(dx: -weight / 2, dy: 0))
             case let .line(points, thickness):
                 cg.setStrokeColor(tint.cgColor)
                 cg.setLineWidth(thickness + weight)
@@ -118,9 +118,9 @@ public struct MathLayout: Sendable {
             case let .words(words): words.draw(in: cg, tint)
             case let .path(path):
                 cg.setFillColor(tint.cgColor)
-                for offset in weight > 0 ? MathInk.offsets : [.zero] {
+                for offset in weight > 0 ? MathInk.offsets : [0] {
                     cg.saveGState()
-                    cg.translateBy(x: offset.width * weight / 2, y: offset.height * weight / 2)
+                    cg.translateBy(x: offset * weight, y: 0)
                     cg.addPath(path)
                     cg.fillPath()
                     cg.restoreGState()
@@ -134,13 +134,16 @@ public struct MathLayout: Sendable {
 /// One line of ordinary type, for formulas that could not be read.
 final class PlainLine: @unchecked Sendable {
     private static let em: CGFloat = 100
+    /// A little smaller than math, whose letters are smaller for their size.
+    private static let size: CGFloat = 0.85
     let width: CGFloat
     let ascent: CGFloat
     let descent: CGFloat
     private let line: CTLine
 
     init(_ text: String) {
-        let font = NSFont.systemFont(ofSize: Self.em, weight: .medium)
+        let base = NSFont.systemFont(ofSize: Self.em * Self.size, weight: .medium)
+        let font = base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 0) } ?? base
         line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: MathTypeface.attributes(font)))
         width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) / Self.em
         ascent = font.ascender / Self.em

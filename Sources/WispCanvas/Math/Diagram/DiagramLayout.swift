@@ -9,7 +9,7 @@ public enum DiagramLayout {
     private static let attempts = 14
     /// After these, the whole grid gets wider. Room in one place can keep two arrows at the same narrow angle.
     private static let localAttempts = 7
-    private static let firstExtra: CGFloat = 14
+    private static let firstExtra: CGFloat = 8.4
     private static let extraGrowth: CGFloat = 1.3
 
     public static func layout(_ diagram: MathBoard, in size: CGSize) -> LaidOutDiagram { layout(diagram, in: size, typesetter: MathTypesetter()) }
@@ -106,7 +106,7 @@ struct DiagramDraft {
         let cuts = DiagramCrossings(routed: routed, cells: input.grid.cells).cuts()
         let faces = DiagramFacer(
             faces: input.diagram.drawableFaces, objects: input.diagram.objects, routed: routed, middles: middles, obstacles: obstacles,
-            boxes: boxes + labels.compactMap(\.label)
+            boxes: boxes + labels.compactMap(\.label) + labels.compactMap(\.tilde).map(\.frame)
         ).laidOut()
         return LaidOutDiagram(
             title: input.diagram.title, size: size, room: size, scale: 1,

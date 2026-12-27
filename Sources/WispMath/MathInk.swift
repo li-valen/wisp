@@ -10,9 +10,9 @@ final class MathInk: @unchecked Sendable {
     /// serif of the engine's titles and notes.
     static let font = MathFont.kpMathLightFont
     private static let em: CGFloat = 1000
-    /// Extra weight is ink in the middle and all around it. Outlining the type would be the obvious way, but the context of a
-    /// SwiftUI canvas gets the width of such outlines wrong, and bars that are not type would stay thin.
-    static let offsets = [CGSize(width: -1, height: 0), CGSize(width: 1, height: 0)]
+    /// Extra weight is the same ink put down twice, half the weight to either side. Outlining the type would be the obvious
+    /// way, but the context of a SwiftUI canvas gets the width of such outlines wrong. More copies would harden the edges.
+    static let offsets: [CGFloat] = [-0.5, 0.5]
     private static let typesetter = NSLock()
     static func exclusively<T>(_ body: () throws -> T) rethrows -> T { try typesetter.withLock(body) }
     /// Fractions and limits as in TeX. Must be set before anything is typeset.
@@ -61,9 +61,9 @@ final class MathInk: @unchecked Sendable {
         // Type at exact places, so that the copies below line up smoothly.
         cg.setAllowsFontSubpixelQuantization(false)
         let box = NSRect(x: 0, y: 0, width: width * Self.em, height: said.ascent + said.descent)
-        for offset in weight > 0 ? Self.offsets : [.zero] {
+        for offset in weight > 0 ? Self.offsets : [0] {
             cg.saveGState()
-            cg.translateBy(x: offset.width * weight / 2 * Self.em, y: offset.height * weight / 2 * Self.em)
+            cg.translateBy(x: offset * weight * Self.em, y: 0)
             cg.textMatrix = .identity
             _ = drawer(box)
             cg.restoreGState()

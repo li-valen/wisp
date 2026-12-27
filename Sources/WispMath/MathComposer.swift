@@ -15,10 +15,10 @@ struct MathComposer {
         static let edge: CGFloat = 0.22
         static let rule: CGFloat = 0.05
         static let bar: CGFloat = 0.05
-        /// Beside a bar that is drawn here.
-        static let besideBar: CGFloat = 0.13
         /// The font has brackets up to this height. Larger ones are put together here.
         static let tallestBracket: CGFloat = 2.65
+        /// Between a large bracket and what it holds.
+        static let insideTall: CGFloat = 0.12
         /// Above and below a line between rows, to the letters.
         static let aroundRule: CGFloat = 0.27
         static let capHeight: CGFloat = 0.67
@@ -117,7 +117,9 @@ struct MathComposer {
     /// One delimiter, as tall as SwiftMath makes it around something of this size.
     private func delimiter(_ name: String, _ ascent: CGFloat, _ descent: CGFloat, isRight: Bool = false) throws -> MathLayout {
         guard name != "." else { return .empty }
-        if let tall = tallDelimiter(name, ascent, descent) { return tall }
+        if let tall = tallDelimiter(name, ascent, descent) {
+            return tall.moved(x: isRight ? Metrics.insideTall : 0).widened(by: Metrics.insideTall)
+        }
         if LaTeXFence.angles.contains(name) { return try angle(isLeft: name == #"\langle"# || name == "<", ascent, descent) }
         func em(_ value: CGFloat) -> String { "\((Double(value) * 1000).rounded() / 1000)em" }
         let content = "\\rule[\(em(-descent))]{0em}{\(em(ascent + descent))}"
@@ -139,8 +141,7 @@ struct MathComposer {
         if name == "|" || name == #"\|"# {
             let bar = Self.bar(ascent, descent)
             let bars = name == "|" ? [bar] : [bar, bar.moved(x: Metrics.doubleRule)]
-            let width = Metrics.bar + (name == "|" ? 0 : Metrics.doubleRule)
-            return MathLayout(bars, width: width).moved(x: Metrics.besideBar).widened(by: Metrics.besideBar * 2)
+            return MathLayout(bars, width: Metrics.bar + (name == "|" ? 0 : Metrics.doubleRule))
         }
         return TallBracket(name)?.layout(half: half, axis: Metrics.axis)
     }

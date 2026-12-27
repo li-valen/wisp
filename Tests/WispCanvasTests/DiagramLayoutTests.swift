@@ -3,7 +3,7 @@ import XCTest
 @testable import WispCanvas
 
 final class DiagramLayoutTests: XCTestCase {
-    private let wide = CGSize(width: 640, height: 400)
+    private let wide = CGSize(width: 800, height: 520)
 
     private func layout(_ diagram: MathBoard, in size: CGSize? = nil) -> LaidOutDiagram {
         DiagramLayout.layout(diagram, in: size ?? wide, typesetter: BoxTypesetter())
