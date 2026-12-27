@@ -65,7 +65,7 @@ struct Fixture {
 
     static let dense = Fixture("dense", "Order of a product", [
         (#"\lvert HK \rvert = \sum_{hK} \lvert K \rvert"#, "cosets are disjoint"), (#"hK = h'K \iff h^{-1}h' \in K"#, ""), (#"\iff h^{-1}h' \in H \cap K"#, "both are in $H$"),
-        (#"\#\{hK\} = [H : H \cap K]"#, ""), (#"= \frac{\lvert H \rvert}{\lvert H \cap K \rvert}"#, "Lagrange"), (#"\lvert HK \rvert = \frac{\lvert H \rvert\,\lvert K \rvert}{\lvert H \cap K \rvert}"#, "count again"),
+        ("\\#\\{hK\\} = [H : H \\cap K]", ""), (#"= \frac{\lvert H \rvert}{\lvert H \cap K \rvert}"#, "Lagrange"), (#"\lvert HK \rvert = \frac{\lvert H \rvert\,\lvert K \rvert}{\lvert H \cap K \rvert}"#, "count again"),
         (#"H \cap K = \{e\} \implies \lvert HK \rvert = \lvert H \rvert \lvert K \rvert"#, ""),
     ])
 
