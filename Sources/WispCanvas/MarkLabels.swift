@@ -5,16 +5,27 @@ struct MarkTag {
     let index: Int
     let text: InkText
     let frame: CGRect
+    /// The two ends of the thin line to its mark, when the nearest quiet place is some way off.
+    let leader: (from: CGPoint, to: CGPoint)?
 }
 
-/// Finds room for every label: on the screen, off the things that are marked, and off each other.
+/// Finds room for every label: on the screen, off the things that are marked, off each other, and off whatever can be read
+/// on the screen below.
 struct MarkLabels {
-    static let padding = CGSize(width: 11, height: 6)
+    static let padding = CGSize(width: 10, height: 4.5)
     private static let widest: CGFloat = 230
     private static let gap: CGFloat = 6
     private static let edge: CGFloat = 10
+    /// How far away a quiet place may be, and how closely the search looks.
+    private static let reach = CGSize(width: 250, height: 130)
+    private static let step: CGFloat = 6
+    /// What it costs to be a point further away, in letters covered.
+    private static let distanceCost: CGFloat = 2.6
+    /// A label this near needs no line to its mark.
+    private static let shortestLeader: CGFloat = 16
 
     let bounds: CGRect
+    var texture: ScreenTexture?
 
     /// In order of arrival, so that a new label works around the ones that are there.
     func placed(_ shapes: [MarkShape]) -> [MarkTag] {
@@ -23,12 +34,13 @@ struct MarkLabels {
             let width = min(Self.widest, max(bounds.width - (Self.edge + Self.padding.width) * 2, 40))
             let text = InkText(shape.label, type: .mark, width: width, isCentered: true)
             let size = CGSize(width: text.size.width + Self.padding.width * 2, height: text.size.height + Self.padding.height * 2)
-            let frame = best(options(around: shape, size: size), avoiding: zones, tags.map { $0.frame.insetBy(dx: -4, dy: -4) })
-            tags.append(MarkTag(index: shape.index, text: text, frame: frame))
+            let taken = tags.map { $0.frame.insetBy(dx: -4, dy: -4) }
+            let frame = best(options(around: shape, size: size) + wideOptions(around: shape, size: size), for: shape, avoiding: zones, taken)
+            tags.append(MarkTag(index: shape.index, text: text, frame: frame, leader: leader(from: shape, to: frame)))
         }
     }
 
-    /// Places around the mark, best first.
+    /// Places right beside the mark, best first.
     private func options(around shape: MarkShape, size: CGSize) -> [CGRect] {
         let (box, gap) = (shape.anchor, Self.gap)
         func at(_ x: CGFloat, _ y: CGFloat) -> CGRect { CGRect(origin: CGPoint(x: x, y: y), size: size) }
@@ -52,20 +64,57 @@ struct MarkLabels {
         }
     }
 
-    /// The first place that is free, or the one that covers the least.
-    private func best(_ options: [CGRect], avoiding zones: [CGRect], _ tags: [CGRect]) -> CGRect {
-        let room = bounds.insetBy(dx: Self.edge, dy: Self.edge)
-        let scored = options.enumerated().map { rank, option -> (frame: CGRect, cost: CGFloat) in
-            let frame = option.pushed(into: room)
-            let covered = (zones.map { frame.overlap(with: $0) } + tags.map { frame.overlap(with: $0) * 8 }).reduce(0, +)
-            let moved = abs(frame.minX - option.minX) + abs(frame.minY - option.minY)
-            return (frame, covered * 4 + moved * 0.5 + CGFloat(rank))
+    /// Places all around the mark. Only a picture of the screen can tell which of them are worth it.
+    private func wideOptions(around shape: MarkShape, size: CGSize) -> [CGRect] {
+        guard texture != nil else { return [] }
+        let area = shape.anchor.insetBy(dx: -Self.reach.width, dy: -Self.reach.height)
+        return stride(from: area.minY - size.height, through: area.maxY, by: Self.step).flatMap { y in
+            stride(from: area.minX - size.width, through: area.maxX, by: Self.step).map { CGRect(origin: CGPoint(x: $0, y: y), size: size) }
         }
-        return scored.min { $0.cost < $1.cost }?.frame ?? .zero
+    }
+
+    /// The place that covers least and is near.
+    private func best(_ options: [CGRect], for shape: MarkShape, avoiding zones: [CGRect], _ tags: [CGRect]) -> CGRect {
+        let room = bounds.insetBy(dx: Self.edge, dy: Self.edge)
+        var best: (frame: CGRect, cost: CGFloat) = (options.first ?? .zero, .infinity)
+        for (rank, option) in options.enumerated() {
+            let frame = option.pushed(into: room)
+            var cost = max(0, frame.distance(to: shape.anchor) - Self.gap) * Self.distanceCost + CGFloat(min(rank, 24))
+            guard cost < best.cost else { continue }
+            for zone in zones { cost += frame.overlap(with: zone) * 4 }
+            for tag in tags { cost += frame.overlap(with: tag) * 32 }
+            guard cost < best.cost else { continue }
+            if let texture { cost += texture.edges(in: frame.insetBy(dx: -2, dy: -2)) + hidden(by: leader(from: shape, to: frame), texture, tags) }
+            if cost < best.cost { best = (frame, cost) }
+        }
+        return best.frame
+    }
+
+    // MARK: Leaders
+
+    /// The shortest way from a mark to a label that is some way off.
+    private func leader(from shape: MarkShape, to frame: CGRect) -> (from: CGPoint, to: CGPoint)? {
+        guard frame.distance(to: shape.anchor) > Self.shortestLeader else { return nil }
+        let points = shape.routes.flatMap { $0 }
+        guard let near = points.min(by: { frame.distance(to: $0) < frame.distance(to: $1) }) else { return nil }
+        let end = frame.nearestPoint(to: near, inset: 8)
+        let length = max(near.distance(to: end), 0.001)
+        return (near.moved(toward: end, by: min(6 / length, 0.4)), end)
+    }
+
+    /// What a leader would run over.
+    private func hidden(by leader: (from: CGPoint, to: CGPoint)?, _ texture: ScreenTexture, _ tags: [CGRect]) -> CGFloat {
+        guard let leader else { return 0 }
+        let count = max(1, Int(leader.from.distance(to: leader.to) / 6))
+        return (0 ... count).reduce(0) { sum, step in
+            let point = leader.from.moved(toward: leader.to, by: CGFloat(step) / CGFloat(count))
+            let spot = CGRect(center: point, size: CGSize(width: 6, height: 6))
+            return sum + texture.edges(in: spot) + (tags.contains { $0.intersects(spot) } ? 60 : 0)
+        }
     }
 }
 
-private extension CGRect {
+extension CGRect {
     func pushed(into room: CGRect) -> CGRect {
         CGRect(
             x: Swift.max(room.minX, Swift.min(minX, room.maxX - width)), y: Swift.max(room.minY, Swift.min(minY, room.maxY - height)),
@@ -74,7 +123,24 @@ private extension CGRect {
     }
 
     func overlap(with other: CGRect) -> CGFloat {
-        let shared = intersection(other)
-        return shared.isNull ? 0 : shared.width * shared.height
+        let (width, height) = (Swift.min(maxX, other.maxX) - Swift.max(minX, other.minX), Swift.min(maxY, other.maxY) - Swift.max(minY, other.minY))
+        return width > 0 && height > 0 ? width * height : 0
+    }
+
+    /// The gap between two rectangles, and 0 when they touch.
+    func distance(to other: CGRect) -> CGFloat {
+        hypot(Swift.max(0, other.minX - maxX, minX - other.maxX), Swift.max(0, other.minY - maxY, minY - other.maxY))
+    }
+
+    func distance(to point: CGPoint) -> CGFloat { distance(to: CGRect(origin: point, size: .zero)) }
+
+    /// The point on or in the rectangle that is nearest to another, away from the corners.
+    func nearestPoint(to point: CGPoint, inset: CGFloat) -> CGPoint {
+        let (dx, dy) = (Swift.min(inset, width / 2), Swift.min(inset, height / 2))
+        let isBeside = point.x < minX || point.x > maxX
+        return CGPoint(
+            x: point.x <= minX ? minX : point.x >= maxX ? maxX : Swift.max(minX + dx, Swift.min(maxX - dx, point.x)),
+            y: isBeside ? Swift.max(minY + dy, Swift.min(maxY - dy, point.y)) : point.y < minY ? minY : maxY
+        )
     }
 }

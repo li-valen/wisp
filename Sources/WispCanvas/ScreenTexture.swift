@@ -1,0 +1,96 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+
+/// Where a picture of the screen has something to read and where it is empty, so that labels can stay off the words.
+///
+/// It is made from the screenshot that the question was asked with. It keeps no picture, only a count of the edges in it,
+/// and never leaves the process. Making one takes a few milliseconds, so do it off the main thread, once per screenshot.
+public struct ScreenTexture: Equatable, Sendable {
+    /// Compared by identity: the same picture gives the same labels.
+    private final class Grid: Sendable {
+        let columns: Int
+        let rows: Int
+        /// The number of edges above and to the left of each point, with a row and a column of zeros first.
+        let sums: [Int32]
+
+        init(columns: Int, rows: Int, sums: [Int32]) {
+            self.columns = columns
+            self.rows = rows
+            self.sums = sums
+        }
+    }
+
+    /// Fine enough to see the gap between two lines of text.
+    private static let longestSide: CGFloat = 1800
+    /// How much two neighbors differ, of 255, when there is an edge between them. Low enough for gray text.
+    private static let threshold: Int32 = 20
+
+    private let grid: Grid
+    /// Points to cells.
+    private let scale: CGFloat
+
+    /// - Parameter size: The size of the screen in points.
+    public init?(_ image: CGImage, size: CGSize) {
+        guard size.width >= 1, size.height >= 1, size.width.isFinite, size.height.isFinite else { return nil }
+        scale = min(1, Self.longestSide / max(size.width, size.height))
+        let (columns, rows) = (Int((size.width * scale).rounded(.up)), Int((size.height * scale).rounded(.up)))
+        guard let gray = Self.grayPixels(of: image, columns: columns, rows: rows) else { return nil }
+        grid = Grid(columns: columns, rows: rows, sums: Self.sums(gray, columns: columns, rows: rows))
+    }
+
+    /// From the bytes of a picture file, such as the JPEG that goes to Claude.
+    public init?(data: Data, size: CGSize) {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        self.init(image, size: size)
+    }
+
+    public static func == (first: ScreenTexture, second: ScreenTexture) -> Bool { first.grid === second.grid }
+
+    /// How many edges a rectangle covers, about one for each point along the strokes of a letter.
+    func edges(in rect: CGRect) -> CGFloat {
+        func cell(_ value: CGFloat, _ limit: Int) -> Int { max(0, min(limit, Int((value * scale).rounded()))) }
+        let (left, right) = (cell(rect.minX, grid.columns), cell(rect.maxX, grid.columns))
+        let (top, bottom) = (cell(rect.minY, grid.rows), cell(rect.maxY, grid.rows))
+        guard right > left, bottom > top else { return 0 }
+        let width = grid.columns + 1
+        let count = grid.sums[bottom * width + right] - grid.sums[top * width + right] - grid.sums[bottom * width + left] + grid.sums[top * width + left]
+        return CGFloat(count) / (scale * scale)
+    }
+
+    private static func grayPixels(of image: CGImage, columns: Int, rows: Int) -> [UInt8]? {
+        var pixels = [UInt8](repeating: 0, count: columns * rows)
+        let isDrawn = pixels.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(
+                data: bytes.baseAddress, width: columns, height: rows, bitsPerComponent: 8, bytesPerRow: columns,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+            ) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: columns, height: rows))
+            return true
+        }
+        return isDrawn ? pixels : nil
+    }
+
+    private static func sums(_ pixels: [UInt8], columns: Int, rows: Int) -> [Int32] {
+        let width = columns + 1
+        var sums = [Int32](repeating: 0, count: width * (rows + 1))
+        pixels.withUnsafeBufferPointer { pixels in
+            sums.withUnsafeMutableBufferPointer { sums in
+                for row in 0 ..< rows {
+                    var line: Int32 = 0
+                    let (here, below) = (row * columns, min(row + 1, rows - 1) * columns)
+                    for column in 0 ..< columns {
+                        let pixel = Int32(pixels[here + column])
+                        let across = abs(pixel - Int32(pixels[here + min(column + 1, columns - 1)]))
+                        let down = abs(pixel - Int32(pixels[below + column]))
+                        line += max(across, down) > threshold ? 1 : 0
+                        sums[(row + 1) * width + column + 1] = sums[row * width + column + 1] + line
+                    }
+                }
+            }
+        }
+        return sums
+    }
+}

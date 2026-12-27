@@ -1,0 +1,67 @@
+import CoreGraphics
+
+/// What marks are drawn on. It moves each a little, or turns it, so that its ink falls between the words and not on them.
+struct MarkGround {
+    let bounds: CGRect
+    var texture: ScreenTexture?
+    /// Where other marks are.
+    var taken: [CGRect] = []
+
+    /// How far outside an element its box runs, when nothing speaks against it.
+    private static let boxAir: CGFloat = 5
+    /// How wide a line is with its rim.
+    private static let lineWidth: CGFloat = 8
+    private static let pinGap: CGFloat = 8
+
+    // MARK: Boxes and lines
+
+    /// The box around an element, with each side in the emptiest place near it.
+    func fitted(_ rect: CGRect) -> CGRect {
+        let half = Self.lineWidth / 2
+        func air(_ band: (CGFloat) -> CGRect) -> CGFloat { quietest(-3 ... 9, near: Self.boxAir, band) }
+        let left = air { CGRect(x: rect.minX - $0 - half, y: rect.minY, width: half * 2, height: rect.height) }
+        let right = air { CGRect(x: rect.maxX + $0 - half, y: rect.minY, width: half * 2, height: rect.height) }
+        let top = air { CGRect(x: rect.minX, y: rect.minY - $0 - half, width: rect.width, height: half * 2) }
+        let bottom = air { CGRect(x: rect.minX, y: rect.maxY + $0 - half, width: rect.width, height: half * 2) }
+        return CGRect(x: rect.minX - left, y: rect.minY - top, width: rect.width + left + right, height: rect.height + top + bottom)
+    }
+
+    /// Where a line under some words starts, between them and whatever comes below.
+    func underline(_ at: CGPoint, width: CGFloat) -> CGPoint {
+        let drop = quietest(1 ... 8, near: 4) { CGRect(x: at.x, y: at.y + $0 - 3.5, width: width, height: 7) }
+        return CGPoint(x: at.x, y: at.y + drop)
+    }
+
+    private func quietest(_ range: ClosedRange<CGFloat>, near usual: CGFloat, _ band: (CGFloat) -> CGRect) -> CGFloat {
+        guard let texture else { return usual }
+        let offsets = stride(from: range.lowerBound, through: range.upperBound, by: 1)
+        return offsets.map { (offset: $0, cost: texture.edges(in: band($0)) + abs($0 - usual) * 2) }.min { $0.cost < $1.cost }?.offset ?? usual
+    }
+
+    // MARK: Pins
+
+    /// The middle of a pin and its tip. It comes from above where it can, and stays further off where there are words.
+    func pin(at spot: CGPoint) -> (center: CGPoint, tip: CGPoint) {
+        let ways = [CGVector(dx: 0, dy: -1), CGVector(dx: 0, dy: 1), CGVector(dx: 1, dy: 0), CGVector(dx: -1, dy: 0)]
+        let gaps = texture == nil ? [Self.pinGap] : Array(stride(from: Self.pinGap, through: 60, by: 3))
+        let options = ways.enumerated().flatMap { rank, way in
+            gaps.map { gap -> (center: CGPoint, tip: CGPoint, cost: CGFloat) in
+                func at(_ distance: CGFloat) -> CGPoint { CGPoint(x: spot.x + way.dx * distance, y: spot.y + way.dy * distance) }
+                let (tip, center) = (at(gap), at(gap + MarkShape.pinReach))
+                let cost = CGFloat(rank == 0 ? 0 : 12) + (gap - Self.pinGap) * 2.4 + cost(center: center, tip: tip)
+                return (center, tip, cost)
+            }
+        }
+        let best = options.min { $0.cost < $1.cost } ?? (spot, spot, 0)
+        return (best.center, best.tip)
+    }
+
+    private func cost(center: CGPoint, tip: CGPoint) -> CGFloat {
+        let side = MarkShape.pinRadius * 2 + 5
+        let disc = CGRect(center: center, size: CGSize(width: side, height: side))
+        let point = CGRect(center: center.moved(toward: tip, by: 0.75), size: CGSize(width: 9, height: 9))
+        let hidden = texture.map { $0.edges(in: disc) + $0.edges(in: point) } ?? 0
+        let outside = bounds.insetBy(dx: 1, dy: 1).contains(disc) ? 0 : CGFloat(10_000)
+        return hidden + outside + taken.reduce(0) { $0 + disc.overlap(with: $1) * 2 }
+    }
+}

@@ -20,19 +20,19 @@ struct MarkShape {
 
     static let pinRadius: CGFloat = 12.5
     static let pinReach: CGFloat = 23
-    private static let pinGap: CGFloat = 8
 
-    init?(_ command: DrawCommand, index: Int, scale: CGSize, bounds: CGRect) {
+    /// `ground` is what is already on the screen, for marks that can choose where to sit.
+    init?(_ command: DrawCommand, index: Int, scale: CGSize, ground: MarkGround) {
         func point(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x * scale.width, y: point.y * scale.height) }
         func rect(_ rect: CGRect) -> CGRect {
             CGRect(origin: point(rect.origin), size: CGSize(width: rect.width * scale.width, height: rect.height * scale.height)).standardized
         }
         switch command {
         case let .circle(around, label, _): self = Self.ring(rect(around), index, label)
-        case let .box(around, label, _): self = Self.box(rect(around), index, label)
+        case let .box(around, label, _): self = Self.box(ground.fitted(rect(around)), index, label)
         case let .arrow(from, to, label, _): self = Self.arrow(point(from), point(to), index, label)
-        case let .underline(at, width, label, _): self = Self.underline(point(at), width * scale.width, index, label)
-        case let .step(number, at, label, _): self = Self.pin(number, point(at), index, label, bounds)
+        case let .underline(at, width, label, _): self = Self.underline(ground.underline(point(at), width: width * scale.width), width * scale.width, index, label)
+        case let .step(number, at, label, _): self = Self.pin(number, point(at), index, label, ground)
         case let .point(at, label, _): self = Self.sparks(point(at), index, label)
         case .board, .node, .edge, .group, .bar, .dot, .col, .item, .focus, .clear: return nil
         }
@@ -67,8 +67,8 @@ struct MarkShape {
         return MarkShape(.loop, index, label, routes: [route], anchor: outer, zones: [outer])
     }
 
-    private static func box(_ rect: CGRect, _ index: Int, _ label: String) -> MarkShape {
-        let frame = rect.insetBy(dx: -5, dy: -5)
+    /// `frame` is where the line runs.
+    private static func box(_ frame: CGRect, _ index: Int, _ label: String) -> MarkShape {
         let route = NodeShape.rounded(radius: 9).path(in: frame).corners
         let outer = frame.insetBy(dx: -4, dy: -4)
         return MarkShape(.loop, index, label, routes: [route], anchor: outer, zones: [outer])
@@ -96,21 +96,19 @@ struct MarkShape {
     private static func underline(_ at: CGPoint, _ width: CGFloat, _ index: Int, _ label: String) -> MarkShape {
         let route = (0 ... 12).map { step -> CGPoint in
             let part = CGFloat(step) / 12
-            return CGPoint(x: at.x - 2 + (width + 4) * part, y: at.y + 5 - sin(part * .pi) * 1.6 - part * 1.2)
+            return CGPoint(x: at.x - 2 + (width + 4) * part, y: at.y + 1 - sin(part * .pi) * 1.4 - part)
         }
-        let words = CGRect(x: at.x - 4, y: at.y - 20, width: width + 8, height: 31)
+        let words = CGRect(x: at.x - 4, y: at.y - 24, width: width + 8, height: 30)
         return MarkShape(.line, index, label, routes: [route], anchor: words, zones: [words])
     }
 
-    /// A numbered pin that points at a spot from above, or from below when there is no room. It stops just short, since the
-    /// spot is the middle of a button or a word that should stay in view.
-    private static func pin(_ number: Int, _ spot: CGPoint, _ index: Int, _ label: String, _ bounds: CGRect) -> MarkShape {
-        let isAbove = spot.y - pinGap - pinReach - pinRadius - 4 > bounds.minY
-        let tip = CGPoint(x: spot.x, y: spot.y + (isAbove ? -pinGap : pinGap))
-        let center = CGPoint(x: tip.x, y: tip.y + (isAbove ? -pinReach : pinReach))
+    /// A numbered pin that points at a spot from the side that hides least. It stops short of the spot, since that is the
+    /// middle of a button or a word that should stay in view.
+    private static func pin(_ number: Int, _ spot: CGPoint, _ index: Int, _ label: String, _ ground: MarkGround) -> MarkShape {
+        let (center, tip) = ground.pin(at: spot)
         // The sides of the tip touch the circle.
         let open = acos(pinRadius / pinReach)
-        let toTip: CGFloat = isAbove ? .pi / 2 : -.pi / 2
+        let toTip = atan2(tip.y - center.y, tip.x - center.x)
         let round = (0 ... 40).map { step -> CGPoint in
             let angle = toTip + open + (2 * .pi - open * 2) * CGFloat(step) / 40
             return CGPoint(x: center.x + cos(angle) * pinRadius, y: center.y + sin(angle) * pinRadius)

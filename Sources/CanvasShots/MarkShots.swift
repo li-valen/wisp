@@ -10,7 +10,7 @@ extension Shots {
             let picture = try Self.image(of: window, name)
             try save(ZStack {
                 Image(decorative: picture, scale: 2)
-                MarksView(marks: marks, size: MarkFixture.size, progress: 1)
+                MarksView(marks: marks, size: MarkFixture.size, texture: ScreenTexture(picture, size: MarkFixture.size), progress: 1)
             }, as: name)
         }
     }

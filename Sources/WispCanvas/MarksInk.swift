@@ -7,26 +7,32 @@ struct MarkSheet: InkSource {
     /// The size of the screenshot that the marks are measured in.
     let screenshot: CGSize
     let screen: Int
+    var texture: ScreenTexture?
 
+    private var bounds: CGRect { CGRect(origin: .zero, size: size) }
+
+    /// In order of arrival, so that a new mark works around the ones that are there.
     var shapes: [MarkShape] {
         let scale = CGSize(width: size.width / max(screenshot.width, 1), height: size.height / max(screenshot.height, 1))
-        return marks.enumerated().compactMap { index, command in
-            command.screen == screen ? MarkShape(command, index: index, scale: scale, bounds: CGRect(origin: .zero, size: size)) : nil
+        return marks.enumerated().reduce(into: []) { shapes, mark in
+            guard mark.element.screen == screen else { return }
+            let ground = MarkGround(bounds: bounds, texture: texture, taken: shapes.flatMap(\.zones))
+            if let shape = MarkShape(mark.element, index: mark.offset, scale: scale, ground: ground) { shapes.append(shape) }
         }
     }
 
     func elements(_: CanvasTheme) -> [InkElement] {
         let shapes = shapes
         let ink = MarkInk()
-        return shapes.map(ink.mark) + MarkLabels(bounds: CGRect(origin: .zero, size: size)).placed(shapes).map(ink.tag)
+        return shapes.map(ink.mark) + MarkLabels(bounds: bounds, texture: texture).placed(shapes).map(ink.tag)
     }
 }
 
 /// Coral ink with a plum edge and a cream rim. One of the three stands out on any background, light, dark or busy.
 private struct MarkInk {
-    private static let weight: CGFloat = 4
-    private static let edge: CGFloat = 2.6
-    private static let rim: CGFloat = 5.6
+    private static let weight: CGFloat = 3.8
+    private static let edge: CGFloat = 2.4
+    private static let rim: CGFloat = 5
     private let core = CanvasTheme.brandCoral
     private let plum = CanvasTheme.brandPlum
     private let cream = CanvasTheme.brandCream
@@ -39,7 +45,7 @@ private struct MarkInk {
             let pen = InkPen(weight: Self.weight, wobble: 1.5, entry: 0.4, exit: 0.3, taper: 26)
             parts = cased([(.loop(shape.routes[0], pen: pen, overshoot: 26, drift: 4, seed: seed), 0 ... 1)])
         case .line:
-            let pen = InkPen(weight: Self.weight + 0.4, wobble: 0.8, entry: 0.6, exit: 0.35, taper: 22)
+            let pen = InkPen(weight: Self.weight, wobble: 0.6, entry: 0.6, exit: 0.35, taper: 22)
             parts = cased([(.line(shape.routes[0], pen: pen, seed: seed), 0 ... 1)])
         case .sparks:
             let pen = InkPen(weight: Self.weight, wobble: 0, entry: 0.7, exit: 0.8, taper: 6)
@@ -57,7 +63,10 @@ private struct MarkInk {
         let pen = InkPen(weight: 1.6, wobble: 0.7, entry: 0.6, exit: 0.4)
         let outline = InkStroke.loop(path.corners, pen: pen, seed: inkSeed("tag\(tag.index)"))
         let origin = CGPoint(x: tag.frame.minX + MarkLabels.padding.width, y: tag.frame.minY + MarkLabels.padding.height)
-        return InkElement(key: .tag(tag.index), frame: tag.frame, settles: true, parts: [
+        let leader = tag.leader.map { leader in
+            cased([(.line([leader.from, leader.to], pen: InkPen(weight: 1.8, wobble: 0.8, entry: 0.7, exit: 0.9), seed: inkSeed("leader\(tag.index)")), 0 ... 0.7)])
+        }
+        return InkElement(key: .tag(tag.index), frame: tag.frame, settles: true, parts: (leader ?? []) + [
             .fill(path.copy(using: &down) ?? path, plum.opacity(0.5)), .fill(path, cream), .pen(outline, plum),
             .text(tag.text, at: origin, scale: 1, plum),
         ])
