@@ -34,18 +34,19 @@ enum ProofNote {
         implication or a misused definition.
         Then stop. No list, no rewriting, no corrected line. One nudge or question is fine.
         If you aren't sure, make the label "check this" and say why. If every step follows, say so and name the step you are least sure \
-        of. Never invent a gap. If the proof runs off the screen or a line can't be read, say which part you judged. Leave out style \
-        and typing errors unless they change the meaning.
+        of. Never invent a gap. If the proof runs off the screen or a line can't be read, say which part you judged. Ignore style, and \
+        typing errors that keep the meaning.
         """
     }
 
     private static let changed = """
-    The person says they changed the proof. First say whether the last gap you named is closed. Then find the first step that still \
-    does not follow.
+    The person says they changed the proof. Say whether the last gap you named is closed, then find the first step that still does not \
+    follow.
     """
+    /// Said of "look again" and "is that right?", which leave open what the person thinks.
     private static let again = """
-    Look at it anew. The proof may have changed, or the person may doubt the last gap you named. Say whether it is still there, and \
-    take it back if it was none. Then find the first step that does not follow.
+    The proof may have changed, or the person doubts the last gap. Say whether it still stands, then find the first step that does not \
+    follow.
     """
 
     private static func reason(_ mark: String) -> String {
