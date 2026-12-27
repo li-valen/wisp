@@ -1,7 +1,7 @@
 import XCTest
 @testable import WispCore
 
-/// Which questions bring the page along, and which ones want nothing but an answer.
+/// Which questions bring the page along.
 final class PageWordsTests: XCTestCase {
     func testQuestionsAboutAWholePageBringItAlong() {
         for question in [
@@ -9,10 +9,11 @@ final class PageWordsTests: XCTestCase {
             "Give me a quick summary of this page.", "Give me the key points of the article", "What's this article about?", "What is this page about",
             "What does this page say about refunds?", "What does the article say?", "Does this page mention a warranty?",
             "What are the main takeaways of this post?", "Is there anything about shipping on this page?", "Find the refund policy on this page",
-            "TLDR", "Summarize this", "Summarize it for me", "Read this article and tell me if it's any good",
+            "TLDR this", "Summarize this", "Sum this up for me", "Read this article and tell me if it's any good",
             "Summarize this article and put it into a new note", "Explain this article to me like I'm five", "List all the links on this page",
             "What's the conclusion of this article?", "What's the main argument in this essay?", "Um, could you please summarize this Wikipedia article",
             "Summarize the whole thread", "What do the comments on this page say",
+            "Summarize this paper and compare it with the last one",
         ] { XCTAssertTrue(PageWords.wantsPage(question), question) }
     }
 
@@ -23,27 +24,30 @@ final class PageWordsTests: XCTestCase {
             "Scroll down on this page", "Summarize the meeting in an email", "What's the capital of France?", "Write a summary of my day in Notes",
             "Check my proof", "Why is this button off center?", "Close this page", "Bookmark this article", "Send this article to Anna",
             "Summarize what we talked about", "Reply to this post", "Make this page bigger", "What's on my calendar", "Translate hello", "", "page",
-            "Summarize this board", "Read my last email", "Copy the link of this page",
+            "Summarize this board", "Read my last email", "Copy the link of this page", "Write a summary of my day into Notes",
         ] { XCTAssertFalse(PageWords.wantsPage(question), question) }
     }
 
-    func testWhatOnlyWantsAnAnswer() {
+    /// After an answer that is mostly the answer, and not whatever page happens to be in front.
+    func testThatAndItAreNotThePage() {
         for question in [
-            "Summarize this page", "What does this page say about refunds?", "Can you summarize this article for me?", "How much is the pro plan?",
-            "Why is this button off center?", "What is this link's real address?", "Is there a free version?", "Who wrote this?", "TLDR",
-            "Tell me what this page says about shipping.", "Could you tell me how long shipping takes?", "Does it ship to Switzerland", "Where does it say that?",
-            "Find the refund policy on this page",
-        ] { XCTAssertTrue(PageWords.onlyAsks(question), question) }
+            "Recap that", "Summarize that", "Summarize it for me", "Sum it up", "Sum up", "Recap", "TLDR", "Explain the discussion",
+            "Summarize this paper I'm writing", "Explain that site",
+        ] { XCTAssertFalse(PageWords.wantsPage(question), question) }
     }
 
-    /// When in doubt something is wanted. Claude's instructions, the mark of the launch and the question before a risky step stay in any case.
-    func testWhatWantsSomethingDoneOrMightDoSo() {
+    /// A site has a search of its own, and that is what is meant.
+    func testASearchOnASiteDoesNot() {
+        for question in ["Search for running shoes on this site", "Look for flights to Lisbon on this site", "Find a cheap hotel on this website"] {
+            XCTAssertFalse(PageWords.wantsPage(question), question)
+        }
+    }
+
+    /// By then another app is in front, but it is still this page.
+    func testWhatIsToBeWrittenAboutItBringsItAlong() {
         for question in [
-            "Summarize this page and put it into Notes", "What's the price? Buy it.", "Buy the cheapest one on this page", "Open the refund policy",
-            "Can you click the sign up button?", "Find the cheapest lamp and add it to the cart", "What's the first link, open it",
-            "Summarize this article in an email to Anna", "Do it for me", "Read this page and fill in the form", "Go on", "Yes",
-            "Tell me what this says and then close it", "How about you order it", "What does it cost. Order two.", "",
-            "Why don't you just send it", "Can you book it?", "Would you reply to him?", "Who is this, write him back",
-        ] { XCTAssertFalse(PageWords.onlyAsks(question), question) }
+            "Open Notes and write a summary of this page", "Open Notes and write down what this page says", "Write a summary of this page into Notes",
+            "Make a new note with the key points of this article",
+        ] { XCTAssertTrue(PageWords.wantsPage(question), question) }
     }
 }
