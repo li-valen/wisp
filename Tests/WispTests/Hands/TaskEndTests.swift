@@ -207,4 +207,19 @@ final class TaskEndTests: HandsTestCase {
         XCTAssertEqual(cues.played, [.ask])
         await app.shutdown()
     }
+
+    // MARK: - The connection
+
+    /// The process of the plan has the pictures of the task. Between two steps it must not be replaced.
+    func testNothingWarmsThePlanInTheMiddleOfATask() async throws {
+        let app = try app(NotedHands())
+        app.use(.plan)
+        try setMode("say", to: "Yes.")
+        try await eventually("the sign-in was checked") { try !launches().isEmpty && !app.connection.isCheckingPlan }
+        let before = try launches().count
+        app.openConnection()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(try launches().count, before, "a process was started for nothing")
+        await app.shutdown()
+    }
 }

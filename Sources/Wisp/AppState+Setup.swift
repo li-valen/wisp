@@ -37,8 +37,11 @@ extension AppState {
         hands.getReady()
     }
 
-    /// Opens the connection again when Claude was not needed for a while. Sends neither the key nor any content.
-    func openConnection() { connector.warm(model: model, system: system) }
+    /// Opens the connection again in the middle of a task, when Claude was not needed for a while. Sends neither the key nor any content. The
+    /// plan has a process and no connection: that one stays as it is until the task is over, or it would lose the pictures.
+    func openConnection() {
+        if connection.kind == .apiKey { connector.warm(model: model, system: system) }
+    }
 
     /// Forgets every question and answer. An answer that is still coming was built on them, so it is stopped too.
     func clearHistory() {
