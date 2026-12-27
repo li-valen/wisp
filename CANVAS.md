@@ -19,6 +19,7 @@ On a board (no coordinates):
   @edge a b "label"
   @group id "title" a b c
   @bar "label" value            chart rows, also @dot "label" x y
+  @axis "x name" "y name"       names of the two axes of a chart of dots
   @col "title" / @item "text"   compare columns
   @focus id                     highlight as the voice reaches it
   @clear

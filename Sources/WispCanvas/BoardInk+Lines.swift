@@ -2,7 +2,9 @@ import CoreGraphics
 
 /// The lines of a board.
 extension BoardInk {
+    /// Half of the gap in a line where another one crosses it, and how far it runs straight from there on both sides.
     private static let gapAtCrossing: CGFloat = 5.5
+    private static let straightAtGap: CGFloat = 12
     private static let dash: CGFloat = 5
     private static let airAtHalo: CGFloat = 1.8
     /// From the border of a node to a line that leaves it, so that its round end lies on the outline and not inside.
@@ -18,21 +20,23 @@ extension BoardInk {
     /// The way of every line, in the order of the edges.
     var routes: [[CGPoint]] { board.edges.map { isOnAxis($0) ? [] : route(of: $0) } }
 
-    /// Where each line has a gap, so that another one can pass. Of two lines that cross, the one that runs straight for longer
-    /// has the gap, because the eye finds its other half. Right at a bend a line would seem to end.
+    /// Where each line has a gap, so that another one can pass.
     func cuts(in routes: [[CGPoint]]) -> [[CGFloat]] {
-        let least = Self.gapAtCrossing * board.scale * 3
-        var cuts = [[CGFloat]](repeating: [], count: routes.count)
-        for first in routes.indices {
-            for second in routes.indices.dropFirst(first + 1) {
-                for crossing in routes[first].crossings(with: routes[second]) {
-                    let (here, there) = (routes[first].straightReach(around: crossing.here), routes[second].straightReach(around: crossing.there))
-                    let (index, place) = there > here + 1 ? (second, crossing.there) : (first, crossing.here)
-                    if place > least, place < routes[index].length - least { cuts[index].append(place) }
-                }
-            }
+        let gaps = routes.indices.flatMap { first in
+            routes.indices.dropFirst(first + 1).flatMap { gaps(between: first, and: $0, in: routes) }
         }
-        return cuts.map { $0.sorted() }
+        return routes.indices.map { line in gaps.filter { $0.line == line }.map(\.place).sorted() }
+    }
+
+    /// Of two lines that cross, the one that runs straight for longer has the gap, because the eye finds its other half. Right at
+    /// a bend a line would seem to end, so where both of them bend neither has one.
+    private func gaps(between first: Int, and second: Int, in routes: [[CGPoint]]) -> [(line: Int, place: CGFloat)] {
+        let least = (Self.gapAtCrossing + Self.straightAtGap) * board.scale
+        return routes[first].crossings(with: routes[second]).compactMap { crossing in
+            let (here, there) = (routes[first].straightReach(around: crossing.here), routes[second].straightReach(around: crossing.there))
+            guard max(here, there) >= least else { return nil }
+            return there > here + 1 ? (second, crossing.there) : (first, crossing.here)
+        }
     }
 
     /// Lines between neighbors on a timeline are the axis itself, so only their label is drawn.
