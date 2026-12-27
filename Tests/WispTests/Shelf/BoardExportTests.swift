@@ -123,7 +123,7 @@ final class BoardExportTests: XCTestCase {
         let clipboard = NSPasteboard.withUniqueName()
         defer { clipboard.releaseGlobally() }
         let sheet = ShelfFixture.sheet(ShelfFixture.math)
-        try BoardExport.copy(png: try BoardExport.png(sheet), pdf: try BoardExport.pdf(sheet), to: clipboard)
+        XCTAssertTrue(Clipboard(clipboard).write(png: try BoardExport.png(sheet), pdf: try BoardExport.pdf(sheet)))
         XCTAssertEqual(clipboard.pasteboardItems?.count, 1, "One thing, not two")
         XCTAssertNotNil(clipboard.data(forType: .png).flatMap(NSBitmapImageRep.init(data:)))
         XCTAssertNotNil(clipboard.data(forType: .pdf).flatMap(PDFDocument.init(data:)))

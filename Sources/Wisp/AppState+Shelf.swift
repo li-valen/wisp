@@ -120,7 +120,7 @@ extension AppState {
             // Drawing and packing takes a tenth of a second, which would stop everything that moves.
             if way == .copy {
                 let (png, pdf) = try await Task.detached(priority: .userInitiated) { (try BoardExport.png(sheet), try BoardExport.pdf(sheet)) }.value
-                try BoardExport.copy(png: png, pdf: pdf, to: shelf.clipboard)
+                guard clipboard.write(png: png, pdf: pdf) else { throw BoardExport.Failure.noClipboard }
             } else {
                 try await Task.detached(priority: .userInitiated) { _ = try BoardExport.save(sheet, as: way, in: folder) }.value
             }

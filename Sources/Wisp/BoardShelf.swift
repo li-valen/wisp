@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import WispCore
 
 /// Keeps the boards that Wisp drew: in memory to be found at once, and one small file for each in a folder.
@@ -22,8 +22,6 @@ final class BoardShelf: ObservableObject {
 
     /// Opens the shelf with something in its search field.
     var onShow: ((String) -> Void)?
-    /// What Copy writes to. Tests have one of their own.
-    var clipboard = NSPasteboard.general
 
     private let files: ShelfFiles?
     /// The boards that were made in this conversation, and those that were copied or saved in it.

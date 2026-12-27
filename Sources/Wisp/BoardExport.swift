@@ -1,4 +1,4 @@
-import AppKit
+import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 import WispCanvas
@@ -15,8 +15,8 @@ struct BoardSheet: Sendable {
 
 /// Boards as pictures for other apps: the whole sheet on light paper, without buttons or a shadow. Works on any thread.
 enum BoardExport {
-    /// What the buttons above a board do.
-    enum Way: Equatable, Sendable { case copy, png, pdf }
+    /// The forms in which a board can leave Wisp. A copy is a picture for other apps, and LaTeX is text for a paper.
+    enum Way: Equatable, Sendable { case copy, latex, png, pdf }
 
     enum Failure: LocalizedError {
         case noPicture, noClipboard, noFolder(String), notSaved(String)
@@ -80,14 +80,6 @@ enum BoardExport {
     }
 
     // MARK: - Where they go
-
-    /// One thing in two forms. Apps take the first that they know, and the picture is what all of them know.
-    static func copy(png: Data, pdf: Data, to clipboard: NSPasteboard) throws {
-        let item = NSPasteboardItem()
-        guard item.setData(png, forType: .png), item.setData(pdf, forType: .pdf) else { throw Failure.noClipboard }
-        clipboard.clearContents()
-        guard clipboard.writeObjects([item]) else { throw Failure.noClipboard }
-    }
 
     /// Writes a new file and never replaces one: the second of a name gets a number.
     @discardableResult

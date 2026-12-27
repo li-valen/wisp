@@ -94,8 +94,8 @@ final class ShelfQuestionTests: ShelfTestCase {
             if title == "Saved" { let problem = await app.drawings.export(board.id, .png); XCTAssertNil(problem) }
         }
         XCTAssertEqual(app.shelf.entries.count, 4)
-        XCTAssertNotNil(app.shelf.clipboard.data(forType: .png))
-        XCTAssertNotNil(app.shelf.clipboard.data(forType: .pdf))
+        XCTAssertNotNil(clipboard.data(forType: .png))
+        XCTAssertNotNil(clipboard.data(forType: .pdf))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: picturesFolder.path).count, 1)
         app.clearHistory()
         XCTAssertEqual(app.drawings.boards, [])

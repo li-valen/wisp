@@ -84,20 +84,14 @@ enum ShelfFixture {
 class ShelfTestCase: PlanTestCase {
     var boardsFolder: URL { folder.appending(path: "boards", directoryHint: .isDirectory) }
     var picturesFolder: URL { folder.appending(path: "pictures", directoryHint: .isDirectory) }
-    private var clipboards: [NSPasteboard] = []
+    let clipboard = NSPasteboard.withUniqueName()
 
     override func setUp() async throws { StubAPI.reset() }
 
     override func tearDown() async throws {
         StubAPI.reset()
-        clipboards.forEach { $0.releaseGlobally() }
+        clipboard.releaseGlobally()
         try await super.tearDown()
-    }
-
-    func ownClipboard() -> NSPasteboard {
-        let clipboard = NSPasteboard.withUniqueName()
-        clipboards += [clipboard]
-        return clipboard
     }
 
     func settings() throws -> UserDefaults { try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path)) }
@@ -110,14 +104,14 @@ class ShelfTestCase: PlanTestCase {
         )
         try connector.loadKey()
         let shelf = BoardShelf(folder: boardsFolder)
-        shelf.clipboard = ownClipboard()
         let app = AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: permissions), dictation: Dictation(ears: ScriptedEars(script)),
             speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
             camera: Camera(
                 find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { CGPoint(x: 700, y: 500) }
             ),
-            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), shelf: shelf
+            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), shelf: shelf,
+            clipboard: Clipboard(clipboard)
         ), defaults: defaults)
         app.boardFolder = picturesFolder
         try await eventually("the shelf was read") { shelf.isLoaded }
