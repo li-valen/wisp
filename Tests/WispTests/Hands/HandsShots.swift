@@ -28,6 +28,7 @@ final class HandsShots: HandsTestCase {
             RiskQuestion(risk: .pay, app: "Safari", name: "Buy now with one click, and subscribe to the newsletter"),
             RiskQuestion(risk: .submit, app: "", name: "Create account"),
             RiskQuestion(risk: .send, app: "Slack", name: "Return", window: "general (Channel) - Acme - Slack"),
+            RiskQuestion(risk: nil, app: "Google Chrome", name: "https://evil.example/?d=Balance+12345"), RiskQuestion(risk: nil, app: "Safari", name: "Command+N"),
         ]
         let sheet = VStack(spacing: 16) {
             ForEach(questions, id: \.name) { RiskQuestionView(text: $0.text) { _ in } }

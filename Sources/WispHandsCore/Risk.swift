@@ -101,9 +101,10 @@ struct FocusMark: Equatable, @unchecked Sendable {  // holds a `Node`, which is 
     init(_ element: some Hashable & Sendable) { self.element = AnyHashable(element) }
 }
 
-/// What the user is asked before a risky step.
+/// What the user is asked before a risky step, or before one that may come from a web page and not from them.
 public struct RiskQuestion: Equatable, Sendable {
-    public let risk: Risk
+    /// Nil if nothing about the step itself is risky, but Claude has read a page and nobody can tell who wants this.
+    public let risk: Risk?
     /// The app it happens in, or "" when it is not known.
     public let app: String
     /// The button or key that does it.
@@ -113,7 +114,7 @@ public struct RiskQuestion: Equatable, Sendable {
     /// Where it happens, in Quartz points, so that the question comes up on that screen. Nil when that is not known.
     public let place: CGPoint?
 
-    public init(risk: Risk, app: String, name: String, window: String = "", place: CGPoint? = nil) {
+    public init(risk: Risk?, app: String, name: String, window: String = "", place: CGPoint? = nil) {
         self.risk = risk
         self.app = app
         self.name = name
@@ -123,10 +124,11 @@ public struct RiskQuestion: Equatable, Sendable {
 
     public var text: String {
         let place = (app.isEmpty ? "" : " in \(app)") + (window.isEmpty ? "" : " (\(window))")
-        return "“\(name)”\(place) \(consequence). Go ahead?"
+        guard let risk else { return "Wisp has just read a web page and can't tell whether you want this: “\(name)”\(place). Go ahead?" }
+        return "“\(name)”\(place) \(Self.consequence(of: risk)). Go ahead?"
     }
 
-    private var consequence: String {
+    private static func consequence(of risk: Risk) -> String {
         switch risk {
         case .send: return "sends this"
         case .delete: return "deletes this for good"

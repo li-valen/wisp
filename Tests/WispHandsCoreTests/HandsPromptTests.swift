@@ -3,7 +3,7 @@ import XCTest
 @testable import WispHandsCore
 
 final class HandsPromptTests: XCTestCase {
-    private let longest = 2_350
+    private let longest = 2_650
 
     // MARK: - The system prompt
 
@@ -172,7 +172,7 @@ final class HandsPromptTests: XCTestCase {
 
     /// Every "@do" line of the prompt, with an element for the letter that stands for one.
     private func taught(_ instructions: String) -> [HandStep?] {
-        instructions.split(separator: "\n").filter { $0.hasPrefix("@do ") }.map { line in
+        instructions.split(separator: "\n").filter { $0.hasPrefix("@do ") && !$0.hasPrefix("@do read") }.map { line in
             HandLine.step(in: line.split(separator: " ").map { $0 == "T" ? "e12" : String($0) }.joined(separator: " "))
         }
     }

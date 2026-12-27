@@ -95,17 +95,18 @@ final class StepRunner {
 
     /// Returns once the step is carried out. The caller settles afterwards, so that trouble there does not count as a
     /// failed step: Claude would do it a second time.
-    func run(_ step: HandStep) async throws {
+    /// - Parameter isDoubted: Whether it may come from a page that Claude has read, so that the person has to say yes to it.
+    func run(_ step: HandStep, isDoubted: Bool = false) async throws {
         isStepping = true
         defer { isStepping = false }
         if let heldStop { stop.halt(heldStop) }
         try checkGate()
-        do { try await carryOut(step) } catch HandsFailure.gone {
+        do { try await carryOut(step, isDoubted: isDoubted) } catch HandsFailure.gone {
             throw await parts.listing.sight() == .closed ? HandsFailure.windowClosed : .gone
         }
     }
 
-    private func carryOut(_ step: HandStep) async throws {
+    private func carryOut(_ step: HandStep, isDoubted: Bool) async throws {
         lastPlace = nil
         memory.stepBegins()
         try await startActing()
@@ -113,7 +114,7 @@ final class StepRunner {
 
         var cutter = StepParts()
         var left: HandStep? = step
-        var isAllowed = !settings.askBeforeRisky
+        var isAllowed = !settings.askBeforeRisky, isDoubted = isDoubted && !isAllowed
         while let all = left {
             let first = try await aim(all.command)
             let (part, rest) = isAllowed ? (all, nil) : cutter.next(of: all, in: first.context)
@@ -121,7 +122,9 @@ final class StepRunner {
             let risk = isAllowed ? nil : risk(of: part, in: first.context)
             // One yes is for the whole step.
             isAllowed = isAllowed || risk != nil
-            let last = try await ready(part, first, risk: risk, isFirst: all == step)
+            let question = risk != nil || isDoubted ? RiskQuestion(risk: risk, command: risk == nil ? step.command : part.command, aim: first) : nil
+            isDoubted = false
+            let last = try await ready(part, first, question, isFirst: all == step)
             await noteBegun(before: part.command)
             try await act(part.command, at: last)
             if let risk { memory.allowed(risk, in: last.context) }
@@ -222,17 +225,17 @@ final class StepRunner {
 
     /// Asks and shows. While the user thinks and the companion flies, things move, vanish or turn into something else, so it
     /// aims again right before acting. Looking is quick and safe to repeat. Acting is never repeated.
-    private func ready(_ step: HandStep, _ first: Aim, risk: Risk?, isFirst: Bool) async throws -> Aim {
-        if let risk { try await ask(RiskQuestion(risk: risk, command: step.command, aim: first)) }
+    private func ready(_ step: HandStep, _ first: Aim, _ question: RiskQuestion?, isFirst: Bool) async throws -> Aim {
+        if let question { try await ask(question) }
         if isFirst {
             // The title in the menu bar says nothing about where the app is.
             if case .menu = step.command {} else { lastPlace = first.end ?? first.point }
             await show(first, for: step.command)
         }
-        guard risk != nil || step.command.hasTarget else { return first }
+        guard question != nil || step.command.hasTarget else { return first }
 
         let last = try await aim(step.command)
-        guard isStillRight(step, first.context, last.context, risk) else { throw HandsFailure.gone }
+        guard isStillRight(step, first.context, last.context, question?.risk) else { throw HandsFailure.gone }
         lastPlace = last.end ?? last.point ?? lastPlace
         return last
     }
@@ -316,7 +319,7 @@ private extension HandsFailure {
         switch self {
         case .gone, .dimmed: return true
         // Listing asks a busy app again by itself, and the others stay as they are.
-        case .unreadable, .covered, .offScreen, .noPicture, .noName, .unknownLine, .passwordField, .noFocus, .focusLeft, .noSuchApp,
+        case .unreadable, .covered, .offScreen, .noPicture, .noName, .unknownLine, .passwordField, .onlyAsked, .noFocus, .focusLeft, .noSuchApp,
              .noSuchMenu, .refusedAddress, .notAnswering, .windowClosed, .onlyInFront,
              .opensMenu, .system: return false
         }

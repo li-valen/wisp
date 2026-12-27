@@ -7,6 +7,8 @@ public final class HandsLoop {
     public var settings: HandsSettings
     /// Opens Wisp's connection again when Claude was not needed for a while. Sends nothing of the user's.
     public var openConnection: @MainActor () -> Void = {}
+    /// What reads web pages, when Claude asks for one.
+    public var pages: any PageReading = NoPages()
     private let limits: HandsLimits
     private let mark: StepMark
     private let prepare: @Sendable () -> Void
@@ -47,6 +49,9 @@ public final class HandsLoop {
     /// Whether a task has begun to act on the Mac, and not only to talk.
     public var isActing: Bool { current?.isActing ?? false }
 
+    /// The app and window in front now. Nil when that is not known.
+    public func inFront() async -> FrontApp? { await parts.listing.inFront() }
+
     /// Reads the list of the front window ahead of time. Call it when the user finishes asking, together with taking the
     /// pictures: both then show the same moment. The question never waits for it. If it is not here by then, Claude does without, and
     /// gets one with the next turn. Stops a task that is still running. Nothing has to be undone if no question comes of it.
@@ -86,11 +91,16 @@ public final class HandsLoop {
     /// was cancelled. Everything is let go of and switched off by the time it returns.
     ///
     /// Without `canAct` it is an answer that must only talk and draw. Claude then gets no list, and a step that it writes all the same
-    /// is left out without a word.
-    public func run(_ request: String, pictures: [HandsPicture], canAct: Bool = true) async throws -> HandsOutcome {
+    /// is left out without a word. `page` says what the question has to do with web pages.
+    public func run(
+        _ request: String, pictures: [HandsPicture], canAct: Bool = true, page: PageStart = PageStart()
+    ) async throws -> HandsOutcome {
         let earlier = current
         earlier?.stop.halt(.app)
-        let task = HandsTask(parts: parts, settings: settings, limits: limits, mark: mark, canAct: canAct, openConnection: openConnection)
+        let task = HandsTask(
+            parts: parts, settings: settings, limits: limits, mark: mark, canAct: canAct, reading: TaskReading(pages, page),
+            openConnection: openConnection
+        )
         current = task
         defer { if current === task { current = nil } }
         let work = task.begin(request, pictures: pictures, list: takeAhead(), after: earlier)

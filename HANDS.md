@@ -31,7 +31,10 @@ draw line. The prompt and `HandsLoop` have to use the same mark; both take `Step
     @do menu "File > Save"
     @do focus "Notes"      an app that is already running
     @do done "result"      one sentence; it is spoken, so it is not said twice
+    @do read page          the text of the web page in front. page "words": the parts about them
+    @do read html T        code and layout of one element. html "name", or html alone for the outline
 
+- `read` is no step: PAGES.md.
 - `T` is an element, `e12`, or a pixel of the picture, `640 312` or `640,312` as the list writes it, on another screen
   `640 312 s2`. An `s2` at the end of a drag counts for both ends unless the first has its own.
 - The line may end with one word that says what the step does: `sends`, `deletes`, `pays` or `submits` (section 5), or `safe` for none of these,
@@ -54,6 +57,8 @@ ending counts there, too, and a line break goes in front of it, so that the sent
 mark. Without its ending, `@do` in the middle of a line is a word.
 
 ## 2. What Claude gets each turn
+
+After a turn that only read, it gets what was read in place of the `Steps` line, and the pictures and the list of the turn before.
 
 The pictures, then this text (`HandsPrompt.message(for:)`):
 
@@ -89,7 +94,7 @@ The pictures, then this text (`HandsPrompt.message(for:)`):
   if there is one (WATCH.md), and otherwise from the camera, too.
 - `HandsTurn.earlier` is for the API key, which remembers nothing: the messages without lists, and the replies in full.
 
-**The system prompt** `HandsPrompt.instructions(asksBeforeRisky:)` is added after Wisp's and the canvas's. At most 2,350
+**The system prompt** `HandsPrompt.instructions(asksBeforeRisky:)` is added after Wisp's and the canvas's. At most 2,650
 characters. It has to say: the verbs above in the short form above; act when asked to do something, and when asked how, where or why,
 explain and point and send no step; say one short sentence first, then act, do not describe the steps, and do not mark what is used; prefer ids to pixels and keys and menus to clicks; send as
 many steps in one reply as can be written without seeing the result, one long text as several `type` lines, one per
@@ -249,7 +254,7 @@ which puts text and frames right in about 10 ms (`refresh`). In front none of th
 ## 5. Asking
 
 Wisp acts without asking. There is no list of allowed apps and nothing to allow. One switch, `Switch.askBeforeRisky`, on at first,
-covers four things: sending, deleting for good, paying, handing in personal details. Off means it never asks. A step is risky if
+covers four things: sending, deleting for good, paying, handing in personal details. Off means it never asks. (Once a web page was read there is one more question, about who wants a step: PAGES.md, `StepRule`.) A step is risky if
 Claude marked it or `RiskJudge` finds it; each such step is one question, asked right before what is risky about it, so the text is
 there to be read. The question names the window when something is sent, because "Send" stands in every chat, and comes up on the screen of the step. No ends the task as `.stopped(.declined)`, and no answer in two minutes as `.stopped(.unanswered)`,
 because nobody said no. Wisp says that it stopped there, and the next question tells Claude (`TaskTrace`).
@@ -329,6 +334,7 @@ quietly, never prompt.
 | ElementReader, ElementReader+Place, ElementWalk, ElementAim, ElementMenu, ElementContext, ElementMemory | reading the list, which window it is about, finding a target again, what is around it, which number is which element |
 | NodeLooks, NearbyText, ScreenLayers, PersonalField | names and states, texts beside a control and in a box, what lies on top, which fields ask for personal details |
 | InputEvent, InputGate, InputPlanner, InputRunner | events as data, the only way to the poster, a command as events, posting them with their pauses |
+| Pages | reading web pages: PAGES.md |
 | MenuPath, PasteItem, OpenRequest, QuietRule, StopRule | titles of menu items, which of them pastes, what `open` may open, when it is quiet, when the user wants to stop |
 
 | WispHands | Holds |
@@ -341,6 +347,7 @@ quietly, never prompt.
 | Typist, KeyWay, ScreenProbe | typing with an eye on the focus, how letters and keys get to the app, looking right before acting |
 | EventPoster, KeyboardLayout, InputMethod | real events, the user's layout, turning off an input method while typing |
 | AppFinder, AppLauncher, Workspace, FrontSwitch | names of apps, bringing one to the front, what macOS does for that, giving the front back |
+| Pages | reading web pages: PAGES.md |
 | ScreenSettler, ScreenEvents, StopWatcher, MouseRest, PersonWatch | hearing when the screen has reacted; Esc and the mouse; how long that has been still; whose input it was |
 
 Whole tasks are tested in `WholeTaskTests`, `WholeTaskSafetyTests`, `WholeTaskChangeTests`, and with somebody who does something else meanwhile in `WholeTaskWorkplaceTests` and `ChromiumBehindTests`; single steps behind in `BehindHandsTests`. All of them run on `FakeMac`: apps that react to what is
@@ -357,6 +364,7 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 | Drawings+Hands.swift | marks go with the first step after them, boards stay, new pictures for the next reply |
 | RiskPanel.swift | the question before a risky step |
 | NotingHands.swift, TaskLog.swift | whether a command was really carried out; what Wisp says about how a task ended, and what Claude hears about it with the next question |
+| PageAhead.swift | the page that comes along with a question about all of it: PAGES.md |
 | Handover.swift, AppState+Handover.swift | "do it for me": what was shown before goes in front of the request. CONTRACT.md says how |
 
 The order of a reply: `Tutor` takes out what is held back (`@hold`), then `HandsSplitter` the steps, then `AnswerSplitter` the draw lines. So
@@ -409,6 +417,7 @@ Tests cannot tell these. In this order, because each needs the one before:
 18. The click on "Go ahead", and moving the hand away right after it. Then a no, and "did it go out?".
 19. With an API key: whether `usage.cache_read_input_tokens` is more than 0 from the second question on.
 20. "Open Notes and write a list with milk and eggs", then cmd+tab to another app and go on typing there. Does the text get into Notes, and does nothing of it land in your app? The same with a form in Chrome behind another window.
+21. Reading pages: the list at the end of PAGES.md.
 
 
 ## 9. Speed
@@ -429,7 +438,7 @@ load, median:
     swift test -c release -Xswiftc -enable-testing --filter OverheadTests
 
 A simple task is one reply, and it is worked off while Claude is still writing, so the pauses mostly cost nothing. **Not measured:
-real apps.** Targets there: 10 ms to aim, 20 to 60 to settle, 150 at most for a list. Input: 2,350 characters of prompt, a list of
+real apps.** Targets there: 10 ms to aim, 20 to 60 to settle, 150 at most for a list. Input: 2,650 characters of prompt, a list of
 4,000 at most, one picture. In the whole app, `scripts/bench.sh` has a list of 80 controls that takes 60 ms to read: a question without
 steps goes out as soon after its words as it did before there were hands.
 

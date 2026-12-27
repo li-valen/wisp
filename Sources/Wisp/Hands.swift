@@ -13,6 +13,7 @@ final class Hands {
     /// Watches the screens while a task acts. Nil if there is nothing to watch them with, as in most tests.
     private var watch: TaskWatch?
     private let makeFeed: (() -> any LiveFeed)?
+    private let pages: any PageReading
     /// Made at launch, because the keyboard layout is read then. If macOS refuses that, questions are answered all the same, and the
     /// first step says why it cannot be done.
     private lazy var loop = makeLoop()
@@ -25,8 +26,8 @@ final class Hands {
         return hasTools
     }
 
-    init(_ makeTools: @escaping @MainActor () throws -> HandsTools, camera: Camera) {
-        (self.makeTools, makeFeed) = (makeTools, camera.feed)
+    init(_ makeTools: @escaping @MainActor () throws -> HandsTools, camera: Camera, pages: any PageReading = NoPages()) {
+        (self.makeTools, makeFeed, self.pages) = (makeTools, camera.feed, pages)
         link = HandsLink(camera: TaskCamera(camera: camera))
     }
 
@@ -53,6 +54,7 @@ final class Hands {
     func connect(to state: AppState) {
         link.state = state
         state.drawings.parts = { [weak self] in self?.watch?.eyes.parts.origins ?? [:] }
+        loop.pages = pages
         loop.openConnection = { [weak state] in state?.openConnection() }
     }
 
@@ -66,6 +68,30 @@ final class Hands {
     /// The same for a question that may never be asked. Nothing changes for an answer that is still going on. `use` makes it count.
     func peek() -> EarlyList { loop.peek() }
     func use(_ list: EarlyList) { loop.use(list) }
+
+    /// The page of the app in front now, for a question that may be about it. Nothing is read until somebody asks for it.
+    /// - Parameter list: The list of the same moment, which says what the window is called.
+    func pageAhead(seenIn list: EarlyList) -> PageAhead {
+        let patience: Duration = .milliseconds(400)
+        return pageAhead { await list.app(within: patience) }
+    }
+
+    /// The same before another app comes to the front. Returns once it is known which window it is.
+    func pageInFront() async -> PageAhead {
+        let app = await loop.inFront()
+        return pageAhead { app }
+    }
+
+    private func pageAhead(seenAs app: @escaping @MainActor () async -> WispHandsCore.FrontApp?) -> PageAhead {
+        PageAhead(pages, of: FrontApp.process().map(PageOwner.process) ?? .front, seenAs: app)
+    }
+
+    /// A question goes to Claude, or all of its answer was heard.
+    func answerBegins() {
+        log.begin()
+        pages.answerBegins()
+    }
+    func answerWasHeard() { pages.answerWasHeard() }
 
     /// What `run` would ask first, if it were called now.
     static func firstTurn(_ request: String, on screens: [CapturedScreen], list: EarlyList?) -> HandsTurn {
@@ -86,16 +112,17 @@ final class Hands {
     ///   - canAct: Whether steps count. Without it the answer only talks and draws.
     ///   - looksAhead: Whether the next look of a task is taken while the screen still settles after the last step.
     ///   - remembersTurns: Whether the connection still has the pictures of the turns before.
+    ///   - page: What the question has to do with web pages.
     func run(
         _ request: String, on screens: [CapturedScreen], asksBeforeRisky: Bool, canAct: Bool, looksAhead: Bool = false,
-        remembersTurns: Bool = false
+        remembersTurns: Bool = false, page: PageStart = PageStart()
     ) async throws -> HandsOutcome {
         loop.settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
         loop.settings.looksAhead = looksAhead
         let answer = watch?.begin(remembersTurns: remembersTurns)
         // However it ends. What was known of the screens goes with it, and nothing is watched while the voice still talks.
         defer { if let answer { watch?.eyes.end(answer) } }
-        return try await loop.run(request, pictures: link.camera.begin(with: screens), canAct: canAct)
+        return try await loop.run(request, pictures: link.camera.begin(with: screens), canAct: canAct, page: page)
     }
 
     /// Call it before the first step of an answer: something begins to change on the screens, and there may be a next picture. From here on

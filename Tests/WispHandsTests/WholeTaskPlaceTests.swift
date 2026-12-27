@@ -134,7 +134,7 @@ final class WholeTaskPlaceTests: XCTestCase {
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.06) { mac.openOwnPanel(false) }
             write("@do key return\n@do done \"Sent.\"\n")
         })
-        var asked: [Risk] = []
+        var asked: [Risk?] = []
         kit.stage.onConfirm = { asked.append($0.risk); return true }
         let outcome = try await kit.run("Send it")
         XCTAssertEqual(outcome, .done("Sent."))

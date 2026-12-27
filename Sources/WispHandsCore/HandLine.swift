@@ -2,21 +2,35 @@
 public enum HandLine {
     /// Nil when any part of the line is wrong, missing or left over: a step that was half understood must not run.
     public static func step(in line: String, mark: StepMark = .plain) -> HandStep? {
-        let steps = steps(in: line, mark: mark)
-        return steps.count == 1 ? steps[0] : nil
+        let pieces = pieces(in: line, mark: mark)
+        guard pieces.count == 1, case let .step(step) = pieces[0] else { return nil }
+        return step
     }
 
-    /// The steps of one line. Claude sometimes puts the next one right behind the first, each with its mark. Ends with nil at the first
-    /// one that makes no sense.
-    public static func steps(in line: String, mark: StepMark) -> [HandStep?] {
+    /// The steps of one line and what Claude wants to read. Sometimes the next one comes right behind the first, each with its mark. Ends with
+    /// `.unreadable` at the first one that makes no sense.
+    static func pieces(in line: String, mark: StepMark) -> [HandsPiece] {
         guard line.utf8.count <= LineLimits.bytes, let tokens = HandToken.tokens(in: line),
-              tokens.first == .word(mark.text) else { return [nil] }
-        var steps: [HandStep?] = []
+              tokens.first == .word(mark.text) else { return [.unreadable] }
+        var pieces: [HandsPiece] = []
         for part in tokens.dropFirst().split(separator: .word(mark.text), omittingEmptySubsequences: false) {
-            steps.append(step(of: part))
-            if steps.last == .some(nil) { break }
+            pieces.append(wish(of: part).map(HandsPiece.read) ?? step(of: part).map(HandsPiece.step) ?? .unreadable)
+            if pieces.last == .unreadable { break }
         }
-        return steps
+        return pieces
+    }
+
+    /// "read page", "read page "words"", "read html", "read html T" or "read html "name"".
+    private static func wish(of tokens: ArraySlice<HandToken>) -> PageWish? {
+        var fields = HandFields(rest: tokens)
+        guard fields.word() == "read", let what = fields.word() else { return nil }
+        let wish: PageWish?
+        switch what {
+        case "page": wish = fields.isEmpty ? .text : fields.name().map(PageWish.passages)
+        case "html": wish = fields.isEmpty ? .code : fields.target().map(PageWish.element) ?? fields.name().map(PageWish.named)
+        default: wish = nil
+        }
+        return fields.isEmpty ? wish : nil
     }
 
     private static func step(of tokens: ArraySlice<HandToken>) -> HandStep? {

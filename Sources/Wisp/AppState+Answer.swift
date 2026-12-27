@@ -22,15 +22,17 @@ extension AppState {
     ///   - isForMore: It asks for more of the last answer, which is something to say and never something to do.
     ///   - covered: What was on the screen before an app came forward for this question.
     ///   - early: What Claude has written already, if it was asked before the keys went up.
+    ///   - page: The page that was in front with the pictures.
     func respond(
         to question: String, on screens: [CapturedScreen], marked: Traced = .nothing, pointingAt pointedAt: OpenBoard? = nil,
-        isForMore: Bool = false, covered: CoveredScreen? = nil, early: EarlyReply? = nil
+        isForMore: Bool = false, covered: CoveredScreen? = nil, early: EarlyReply? = nil, page: PageAhead? = nil
     ) async throws {
         // From here on only these screens count: one of them is sharper when a proof is checked, and marks are measured in its pixels.
         let (check, screens) = try await proofs.prepare(
             question, on: screens, via: connection.kind, model: model, isDrawing: isDrawing,
             isAboutBoard: isAboutBoard(question, marked: marked, pointingAt: pointedAt)
         )
+        let pageNote = try await pageNote(for: question, in: page, covered: covered, marked: marked, pointingAt: pointedAt, check: check)
         hasMemory = true
         shelf.endUndoDeleting()
         speaker.expectAnswer(to: question)
@@ -44,18 +46,18 @@ extension AppState {
         let extras = marked.closeUps + pictures(of: covered, for: question)
         (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: system, early: early))
         let mayAct = !isForMore && mayAct(on: question, check: check, latex: latex)
-        let request = prompt(for: question, board: board, marked: marked, check: check, on: screens)
+        let request = prompt(for: question, board: board, marked: marked, check: check, page: pageNote?.text, on: screens)
         // Only now, because this uses up what was shown and done before.
         drawings.handover.begin(
             question, isHandover: isHandover(question, marked: marked, check: check),
             counts: mayAct && check == nil && marked.boards.isEmpty
         )
-        hands.log.begin()
+        hands.answerBegins()
         // Talks, draws and acts while the answer arrives, see AppState+Hands.swift.
         let end = try await noting {
             try await hands.run(
                 request, on: screens, asksBeforeRisky: asksBeforeRisky, canAct: mayAct, looksAhead: isHeadStartOn,
-                remembersTurns: connection.kind == .plan
+                remembersTurns: connection.kind == .plan, page: PageStart(question, given: pageNote, behind: covered?.page, inFront: page)
             )
         }
         try Task.checkCancellation()
@@ -97,6 +99,7 @@ extension AppState {
         remember(Exchange(user: question, assistant: answer))
         if let target, !drawings.hasPointed, !hasActed { point(at: target, on: screens) }
         try await waitForSpeechToEnd()
+        hands.answerWasHeard()
         phase = .idle
         drawings.voiceEnded()
         guard target != nil || drawings.hasPointed || hasActed else { return }

@@ -91,7 +91,7 @@ private extension HandsFailure {
         case .onlyInFront: "it needed its window in front"
         case .opensMenu: "somebody has to choose from a menu"
         case .system: "macOS did not let me"
-        case .unreadable, .offScreen, .noPicture, .noName, .unknownLine: nil
+        case .unreadable, .offScreen, .noPicture, .noName, .unknownLine, .onlyAsked: nil
         }
     }
 }

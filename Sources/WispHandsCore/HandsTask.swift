@@ -10,6 +10,8 @@ final class HandsTask {
     private let mark: StepMark
     private let canAct: Bool
     private let looksAhead: Bool
+    /// The pages that Claude reads for this answer.
+    private let reading: TaskReading
     private let openConnection: @MainActor () -> Void
     private let clock: TaskClock
     private let runner: StepRunner
@@ -18,11 +20,12 @@ final class HandsTask {
     private var opening: Task<Void, Never>?
 
     init(
-        parts: HandsParts, settings: HandsSettings, limits: HandsLimits, mark: StepMark, canAct: Bool,
+        parts: HandsParts, settings: HandsSettings, limits: HandsLimits, mark: StepMark, canAct: Bool, reading: TaskReading,
         openConnection: @escaping @MainActor () -> Void = {}
     ) {
         (looksAhead, self.openConnection) = (settings.looksAhead, openConnection)
         self.parts = parts
+        self.reading = reading
         self.limits = limits
         self.mark = mark
         self.canAct = canAct
@@ -95,9 +98,10 @@ final class HandsTask {
             defer { overlap.stop() }
             let player = ReplyPlayer(
                 brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark, canAct: canAct,
-                overlap: overlap
+                reading: reading, overlap: overlap
             )
             runner.begin(on: look)
+            reading.saw(look)
             if let outcome = try await player.play(turn) { return outcome }
 
             failedInARow = player.hasFailed ? failedInARow + 1 : 0
@@ -105,7 +109,9 @@ final class HandsTask {
             if number >= limits.turns { break }
             results = player.results
             earlier += [HandsPrompt.record(of: turn, reply: player.text)]
-            look = try await overlap.nextLook()
+            // Reading changes nothing, so the pictures and the numbers in the list are still right.
+            if !player.hasOnlyRead { look = try await overlap.nextLook() }
+            if let wish = player.wish { results = results.bringing(await reading.answer(to: wish, on: look, isActing: runner.isActing)) }
         }
         return .gaveUp(.turns)
     }

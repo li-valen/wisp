@@ -165,7 +165,7 @@ final class RiskReadingTests: XCTestCase {
         return Desk(app: shell, window: window, focus: area)
     }
 
-    private func run(_ steps: String, in desk: Desk) async throws -> (questions: [Risk], statuses: [StepResult.Status]) {
+    private func run(_ steps: String, in desk: Desk) async throws -> (questions: [Risk?], statuses: [StepResult.Status]) {
         let kit = LoopKit()
         let brain = ScriptedBrain([steps, "I see."])
         _ = try await kit.loop(brain, listing: ElementReader(desktop: desk)).run()

@@ -170,6 +170,14 @@ final class PlanConversationTests: PlanTestCase {
         await client.shutdown()
     }
 
+    /// Claude Code keeps every page that was read, and would otherwise run out of room after a few of them.
+    func testLongPagesMakeAProcessFullSooner() async throws {
+        let client = PlanClient(setup: try setup { ($0.questionsPerProcess, $0.turnsPerProcess, $0.promptBytesPerTurn) = (9, 3, 2) })
+        for _ in 0..<2 { _ = await ask(client, "hello") }
+        XCTAssertEqual(try launches().count, 2, "\"hello\" counts as three")
+        await client.shutdown()
+    }
+
     func testTheKeysGoingDownGetsANewProcessReadyWhenTheOldOneIsFull() async throws {
         let client = PlanClient(setup: try setup { $0.questionsPerProcess = 1 })
         _ = await ask(client, "hello")

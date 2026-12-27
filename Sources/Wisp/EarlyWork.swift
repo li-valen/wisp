@@ -87,12 +87,14 @@ final class EarlyWork: HeadStartWork {
     func bringForward(_ app: AppName) async throws {
         guard let mac else { return }
         let front = mac.mark().front
+        async let page = isOpen ? state?.hands.pageInFront() : nil
         // Without a picture the app still comes. What went wrong comes up again with the pictures of the question, which reports it.
         let before = isOpen ? try? await camera.capture(found: displays) : nil
+        let covers = await page
         try Task.checkCancellation()
         try await mac.bringForward(app)
         guard isOpen, mac.mark().front != front, let screen = before?.first else { return }
-        covered = CoveredScreen(screen, behind: app.name)
+        covered = CoveredScreen(screen, with: covers, behind: app.name)
     }
 
     // MARK: - Asking
@@ -101,7 +103,7 @@ final class EarlyWork: HeadStartWork {
         guard let state else { throw CancellationError() }
         await now.list.isRead(within: now.list === look.list ? ListWait.early : ListWait.atTheEnd)
         try Task.checkCancellation()
-        return try await state.wouldAsk(words, on: look.screens, asOf: now)
+        return try await state.wouldAsk(words, on: look.screens, page: look.page, asOf: now)
     }
 
     func ask(_ request: ScreenQuestion, hear: @escaping @MainActor (ReplyNews) -> Void) async throws {

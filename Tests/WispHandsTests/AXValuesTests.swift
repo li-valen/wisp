@@ -31,6 +31,18 @@ final class AXValuesTests: XCTestCase {
         XCTAssertNil(AXValues.text([1] as NSArray))
     }
 
+    /// Seen in Chrome 159: a page with six children said that it had no visible rows, and so did everything in it. Whoever looks for a page
+    /// has to see them. The list of controls must not: it would go through all of the page and lose the tabs, which come after it.
+    func testOnlyWhoeverLooksForAPageGoesIntoAnElementThatNamesNoRows() {
+        let (one, two) = (AXUIElementCreateApplication(1), AXUIElementCreateApplication(2)), none = [AXUIElement]() as CFArray
+        XCTAssertEqual(AXValues.pageChildren(visibleRows: none, all: [one, two] as CFArray), [one, two])
+        XCTAssertEqual(AXValues.children(visibleRows: none, all: [one, two] as CFArray), [])
+        for children in [AXValues.pageChildren, AXValues.children] {
+            XCTAssertEqual(children(nil, [one] as CFArray), [one])
+            XCTAssertEqual(children([two] as CFArray, [one, two] as CFArray), [two])
+        }
+    }
+
     func testAFrameNeedsAPlaceAndASize() throws {
         let origin = try wrapped(.cgPoint, CGPoint(x: -5, y: 7))
         let size = try wrapped(.cgSize, CGSize(width: 30, height: 40))

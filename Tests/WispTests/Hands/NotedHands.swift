@@ -17,6 +17,8 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
     /// How long one of them takes on top of that, and why it does not work. Set them before anything is asked.
     var slows: @Sendable (HandCommand) -> Duration = { _ in .zero }
     var fails: @Sendable (HandCommand) -> HandsFailure? = { _ in nil }
+    /// What is in front. Mail for the list of controls, if nobody says.
+    var front: @Sendable () -> WispHandsCore.FrontApp? = { nil }
     @MainActor let watcher = NotedWatcher()
 
     init(
@@ -45,8 +47,10 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
                 frame: CGRect(x: 10, y: number * 10, width: 60, height: 8)
             )
         }
-        return ElementList(app: Self.mail, elements: buttons)
+        return ElementList(app: front() ?? Self.mail, elements: buttons)
     }
+
+    func inFront() -> WispHandsCore.FrontApp? { front() }
 
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
         Aim(point: CGPoint(x: 40, y: 20), label: "Send", context: ActionContext(app: Self.mail, kind: .button, name: "Send"))

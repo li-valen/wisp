@@ -9,7 +9,7 @@ enum ElementListText {
     /// Room for emoji and marks made of several scalars, but not for a pile of marks on one letter.
     private static let scalarsPerCharacter = 4
     /// Invisible, but emoji and several scripts need them inside a word.
-    private static let joiners: [Unicode.Scalar] = ["\u{200C}", "\u{200D}", "\u{FE0F}"]
+    static let joiners: [Unicode.Scalar] = ["\u{200C}", "\u{200D}", "\u{FE0F}"]
 
     /// "" when nothing is known about the screen.
     static func text(of list: ElementList, on screens: [ScreenFrame]) -> String {
@@ -127,7 +127,7 @@ enum ElementListText {
 
     /// Leaves out control characters, the signs of icon fonts, and everything that is made to be invisible, such as tag
     /// characters that spell out hidden orders.
-    private static func isVisible(_ scalar: Unicode.Scalar) -> Bool {
+    static func isVisible(_ scalar: Unicode.Scalar) -> Bool {
         !scalar.properties.isDefaultIgnorableCodePoint
             && ![.control, .format, .privateUse].contains(scalar.properties.generalCategory)
     }

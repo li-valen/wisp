@@ -29,6 +29,12 @@ public final class EarlyList {
         done.cancel()
     }
 
+    /// The app and window that it is about. Nil if it is not here by then.
+    public func app(within limit: Duration) async -> FrontApp? {
+        await isRead(within: limit)
+        return list?.app
+    }
+
     /// The first look of a question with these pictures, as far as the list is here.
     func look(with pictures: [HandsPicture]) -> ScreenLook {
         let screens = pictures.map(\.screen)

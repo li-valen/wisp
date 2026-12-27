@@ -33,15 +33,20 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
 
     // MARK: - AccessNode
 
-    public func outline() throws -> NodeOutline<AXHandle> {
+    public func outline() throws -> NodeOutline<AXHandle> { try outline { AXValues.children(visibleRows: $0, all: $1) } }
+
+    /// The same for whoever looks for a page or into one, see `AXValues.pageChildren`. The list of controls does without: the browser names those
+    /// of a page itself, and going through all of it would use up the time for what lies around the page.
+    func pageOutline() throws -> NodeOutline<AXHandle> { try outline { AXValues.pageChildren(visibleRows: $0, all: $1) } }
+
+    private func outline(_ children: (CFTypeRef?, CFTypeRef?) -> [AXUIElement]) throws -> NodeOutline<AXHandle> {
         let values = try values(of: [
             kAXRoleAttribute, kAXSubroleAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXVisibleRowsAttribute,
             kAXChildrenAttribute,
         ])
         return NodeOutline(
             role: AXValues.text(values[0]) ?? "", subrole: AXValues.text(values[1]) ?? "",
-            frame: AXValues.frame(position: values[2], size: values[3]),
-            children: (values[4] as? [AXUIElement] ?? values[5] as? [AXUIElement] ?? []).map(AXHandle.init)
+            frame: AXValues.frame(position: values[2], size: values[3]), children: children(values[4], values[5]).map(AXHandle.init)
         )
     }
 
@@ -169,6 +174,18 @@ enum AXValues {
         guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var range = CFRange()
         return AXValueGetValue(value as! AXValue, .cfRange, &range) ? range : nil
+    }
+
+    /// The rows of a table that can be seen, or else everything.
+    static func children(visibleRows: CFTypeRef?, all: CFTypeRef?) -> [AXUIElement] {
+        visibleRows as? [AXUIElement] ?? all as? [AXUIElement] ?? []
+    }
+
+    /// Chromium says of each element of a page that it has no visible rows, also of one with children. So nothing in there counts as empty
+    /// because of that.
+    static func pageChildren(visibleRows: CFTypeRef?, all: CFTypeRef?) -> [AXUIElement] {
+        let rows = children(visibleRows: visibleRows, all: nil)
+        return rows.isEmpty ? all as? [AXUIElement] ?? [] : rows
     }
 
     static func frame(position: CFTypeRef?, size: CFTypeRef?) -> CGRect? {

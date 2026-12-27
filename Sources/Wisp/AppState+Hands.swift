@@ -21,7 +21,7 @@ extension AppState {
         try Task.checkCancellation()  // a newer answer may be on its way
         guard let answering else { throw CancellationError() }
         let isFirst = turn.number == 1
-        if !isFirst { lookAgain(at: turn.look) }
+        if !isFirst { lookAgain(at: turn.look, isNew: !turn.hasOnlyRead) }
         let reply = try await arrivingReply(to: screenQuestion(for: turn, answering), early: isFirst ? answering.early : nil)
         try Task.checkCancellation()  // or this would count for the newer one
         if isFirst { mark(.asked) }
@@ -34,15 +34,17 @@ extension AppState {
         let isFirst = turn.number == 1
         return ScreenQuestion(
             prompt: HandsPrompt.message(for: turn),
-            images: turn.look.pictures.map(ScreenImage.init) + (isFirst ? answering.closeUps : []),
+            images: turn.look.pictures.map(ScreenImage.init) + (isFirst || turn.hasOnlyRead ? answering.closeUps : []),
             history: conversation.exchanges + turn.earlier.map { Exchange(user: $0.message, assistant: $0.reply) },
             model: answering.model, isFollowUp: !isFirst, system: answering.system
         )
     }
 
-    /// What is marked and pointed at from here on is measured in the new pictures.
-    private func lookAgain(at look: ScreenLook) {
+    /// What is marked and pointed at from here on is measured in the new pictures. If Claude has only read a page, there are none, and
+    /// everything stays where it is.
+    private func lookAgain(at look: ScreenLook, isNew: Bool) {
         if !speaker.isSpeaking { phase = .thinking }
+        guard isNew else { return }
         let screens = hands.screens(of: look)
         drawings.lookAnew(at: screens)
         aimDrawings(at: screens)

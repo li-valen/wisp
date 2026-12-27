@@ -1,0 +1,78 @@
+import Foundation
+import WispCore
+
+/// What a question has to do with web pages at the moment when it goes out.
+public struct PageStart: Sendable {
+    /// The person's own words, without anything that Wisp puts in front of them.
+    public let words: String
+    /// The page that goes along with them.
+    public let given: PageNote?
+    /// The pages that were in front when they asked, for when the app in front now has none. What they mean the most comes first.
+    public let owners: @MainActor @Sendable () async -> [PageOwner]
+
+    public init(_ words: String = "", given: PageNote? = nil, owners: @escaping @MainActor @Sendable () async -> [PageOwner] = { [] }) {
+        (self.words, self.given, self.owners) = (words, given, owners)
+    }
+}
+
+/// Whether a step may still be done, now that Claude may have read what others wrote.
+enum StepLeave: Equatable {
+    case free
+    /// Only if the person says so.
+    case doubted
+    case refused
+}
+
+/// What a page can do to an answer: once Claude has read one, a step may come from the page and not from the person.
+struct StepRule {
+    private let words: String
+    private let purpose: QuestionPurpose
+    /// What Claude has read.
+    var pages: [PageNote]
+    /// Whether the person has said yes to a step since.
+    var isAllowed = false
+
+    init(_ start: PageStart) { (words, purpose, pages) = (start.words, QuestionPurpose(of: start.words), start.given.map { [$0] } ?? []) }
+
+    /// Somebody who only asks wants nothing done. If that is not plain, they are asked before the first step. And an address that comes neither
+    /// from them nor from a link can carry away what Claude has seen, so they are asked about each.
+    func leave(for command: HandCommand) -> StepLeave {
+        guard !pages.isEmpty else { return .free }
+        if purpose == .answer { return .refused }
+        if purpose == .unclear, !isAllowed, !command.changesNothing { return .doubted }
+        guard let address = command.address else { return .free }
+        return hasSaid(address) || pages.contains { $0.hasLink(to: address) } ? .free : .doubted
+    }
+
+    /// Whether they have named the site, as in "go to wikipedia.org".
+    private func hasSaid(_ address: String) -> Bool {
+        guard let host = URL(string: address)?.host()?.lowercased() else { return false }
+        let bare = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        let named = words.lowercased().split { !$0.isLetter && !$0.isNumber && !".-".contains($0) }
+        return named.contains { [bare, "www." + bare].contains($0.trimmingCharacters(in: ["."])) }
+    }
+}
+
+extension HandCommand {
+    fileprivate var changesNothing: Bool {
+        switch self {
+        case .wait, .scroll: return true
+        default: return false
+        }
+    }
+
+    /// The web or mail address that it leads to. Typing one is as good as opening it, because it may go to where a browser has its address.
+    var address: String? {
+        let text: String
+        switch self {
+        case let .open(name): text = name
+        case let .type(typed, _): text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        default: return nil
+        }
+        if ["http:", "https:", "mailto:"].contains(where: text.lowercased().hasPrefix) { return text }
+        return text.range(of: Self.bareAddress, options: .regularExpression) == nil ? nil : "https://" + text
+    }
+
+    /// "evil.example/?d=1", which a browser opens as well. "Milk" and "3.14" are none.
+    private static let bareAddress = #"^(?:(?:[\w-]+\.)+\p{L}{2,}|(?:\d+\.){3}\d+)(?::\d+)?(?:$|[/?#\s])"#
+}

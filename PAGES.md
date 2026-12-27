@@ -1,0 +1,114 @@
+# Reading web pages
+
+How Claude gets the page in front: its text, and its code if the browser allows it. The parts are the folders `Pages` in WispHandsCore and WispHands, and `PageAhead` in the app.
+HANDS.md has the loop that they hang in, and its rules hold here as well.
+
+"Summarize this article", "why is this button off-center?" Claude asks for a page with `@do read ...` and has it with the next turn.
+
+## Reading is not acting
+
+`PageWish` is a case of `HandsPiece` and not of `HandCommand`, so the compiler keeps it away from `StepRunner`, `RiskJudge` and `MacHands`. `willAct` is
+never called: the panel stays, marks and boards stay, nothing is watched, macOS shows no sign, nobody is asked. It works with `canAct: false` as well.
+- `ReplyPlayer`: a wish ends what counts of a reply. Blank text after it is read to the end, because cutting a reply off costs the plan's process a second; anything else after it cuts it.
+- `HandsTask`: if nothing but the wish was in the reply (`hasOnlyRead`), the next turn has the same `ScreenLook`, so numbers and pixels go on meaning the same. After a step there is a new look first.
+- `TaskReading` finds the place of an element in the list and the pictures that Claude has, and stops after 6 times. `StepResult.Status.read` carries the text, so `HandsTurn` and what wraps it
+  (`LiveParts.passing`) know nothing of pages. `HandsPrompt.record` keeps the text: a connection that remembers nothing needs it again.
+- **Whose page:** the app and window in `ScreenLook.list`, that is, what Claude saw or where the task works, also behind other apps: by its process and the number of its window. If the window has another title by then (`PageOwner.isStill`, the rule that steps have), nothing is read and Claude is told: it could be
+  the tab of a bank. Titles that change to and fro get 1.2 s to come back. If the app in front has no page, the ones that Claude saw before are asked, the newest first, and then those of `PageStart.owners`: the page behind an app
+  that came forward early (`CoveredScreen.page`), and the one that was in front when they asked.
+- **With the question:** for sentences in `PageWords.wantsPage`, `AppState.pageNote` puts the page in front of the question. `PageAhead` belongs to an `EarlyWork.Look`, like its pictures, is read once, and stops with its question.
+
+## The text
+
+`MacPages`, `PageWalk`, `PageWriter`, `PageText`, `PageSearch`. One walk of the accessibility tree, the same for WebKit and Chromium, one trip for each element: role, subrole, title, description, value,
+address, column, children. Signs that show nothing are taken out right there. Never the frame: it takes WebKit twice the time. `AXRows` for a table, because its children have every cell twice. The text that both engines give in one call is not used, because Chromium runs
+table cells together ("20" and "5" become "205") and neither has addresses. The one exception is a page behind a dialog in WebKit, which the walk cannot see.
+- Exactly one main part: it comes first, and menu, header, footer and side bar follow in one line each, without addresses and up to 1,500 bytes. Claude is told so. An open dialog is never made shorter. Otherwise
+  everything in its order.
+- `read page "words"` searches every line of every part, by its words and not by its addresses (`PageWriter.Style.full`), and shows each link with its address.
+- 60,000 bytes at most, 20,000 for parts. Bytes, because one letter can have thousands of marks on it, and because they are nearer to what a text costs. First the addresses go, then the end, with the headings of what is
+  missing. `PageNote.most` is the last limit, for everything that goes to Claude.
+- **Merged cells:** Chrome 159 counts the cells of each row from 0, whatever reaches into it from above, and the headers that it names for a cell are wrong in the same way. The places are right, also out of view. So
+  `PageWalk.placed` asks for them, only for rows that are shorter than the longest one. If they fit nowhere, a line above the table says that columns may be shifted.
+- Chrome also says of every element that it is not expanded and has no visible rows. So nothing marks what is closed, and `AXHandle.pageOutline` is only for finding the page. The list of controls keeps `outline`: with the other one it
+  went through all of the page and lost the tabs.
+- What is crossed out is written ~~so~~. WebKit only tells it of `<del>`, not of `<s>`.
+- Whoever is asked for the first time only begins to build the tree, also WebKit: the first look finds no page at all. So `MacPages` asks again for up to 300 ms, and 100 ms in an app that is no browser.
+- 1.5 s for one walk and 2.5 s for all of a reading, waiting and a growing PDF included. A PDF is only read again as long as its address stays the same. Whatever is cut, hidden or still loading is said in Wisp's words behind the material.
+- Values of password fields come as dots with the one trip and are dropped in `PageWalk`. Nothing of them is kept, not even the number.
+
+## The code
+
+`BrowserLine`, `BrowserEvent`, `PageScript`. One Apple event: "do JavaScript" in Safari, "execute" in Chromium. The script is a constant in the app, and `PageQuestion` hands it a place (parts of the visible page, from 0 to 1)
+or a name, with every character but letters, digits and blanks as `\uXXXX`. It answers with at most 12,000 characters, which Swift checks again, and changes nothing.
+- A place is measured in the `AXScrollArea` around the page. The page itself is as large as all of its text, and grows when it is pinched. With that, zoom, toolbars and scrolling need no special care.
+- macOS asks once for each browser, the first time (`AEDeterminePermissionToAutomateTarget`), for 25 s at most, and never once a task acts: the click on Allow would stop it. The event itself is sent so that it can never ask.
+- The browser's setting cannot be clicked by Wisp: Chrome drops a click that does not come from the hardware.
+- `PageAdvice`: what the person has to turn on, one thing at a time, each told once (`SettingsTold`, in the app's settings) until it has worked. It counts once the answer was heard to its end (`answerWasHeard`), and is the
+  same for all readings of one answer. The text goes along in any case.
+- If the wish is about a link, its address comes from accessibility instead, and nothing is said about the setting: "where does this link go?" needs none.
+- `page` in the question: the browser is asked for the page of its first window, and that may be another one by now, or not the one that a task works in. Host and path have to be the same, without the signs that browsers write in different ways (`PageAddress.mark`). A file has no host, and says so.
+- `PageSecrets` has the names of what is private, once for addresses and for the script. One table in `PageAddressTests` checks both.
+- **In Safari the page can replace every method that the script uses.** So `ask.text` is made small in Swift and only compared, sign by sign, and no text is asked for a sign behind its end: both would show the page what Claude looks for.
+
+## How long it takes
+
+A debug build on an M5 Pro, from the first call to the finished text, with waking the tree / without. Own test pages, not real sites. Not measured again after the last changes, except as below the table.
+
+| Page | WebKit | Chrome 159 |
+| --- | --- | --- |
+| article, 10,000 words, 250 links | 127 / 67 to 94 ms | 166 / 94 to 103 ms |
+| 35,000 words, 4,400 links | 642 / 552 ms | 757 / 653 to 687 ms |
+| a short page | 48 to 55 / 2 ms | 38 to 44 / 4 to 7 ms |
+| PDF of 30 sheets, read until it stops growing | nothing to read | 418 to 447 ms |
+| one that keeps loading | 1,040 to 1,100 ms | 1,050 to 1,110 ms |
+
+Saved real pages in Chrome 159, while other builds kept the Mac busy: Wikipedia, "Accessibility" 244 to 375 ms, MDN 127 to 219, Hacker News 142 to 207, GitHub 69 to 72. The list of controls took 7 to 41 ms there, whole and with the tabs. Noticing that another page is in front takes 1.25 s.
+
+`WISP_PAGE_PID=<process> WISP_PAGE_OUT=<file> swift test --filter PageTrials` shows both for a page of yours.
+
+## Tricks
+
+A page has more room for them than a picture, and holds text that nobody sees. What stands in the way, from the outside in: `ForeignText` with a name that the page does not mention; signs that show
+nothing are taken out (`PageSigns.visible`); no name or text can end a sign of Wisp's and go on with an address of its own (`PageSigns.inside`, `outside`); the mark of a step, which no page can know; `StepRule`, see below; the question before a
+risky step.
+
+**`StepRule`:** once a page was read, `QuestionPurpose` of the person's own words decides. Plainly a question: every step fails as `.onlyAsked`. Plainly a wish: steps are free. Everything else, so every other language: the person is asked before the first
+step, once, in the window for risky steps (`RiskQuestion` with `risk` nil). `wait` and `scroll` do not count. An address, opened or typed, is asked about each time unless the person named the site or it is a link of a page that was read. With "Ask before
+risky steps" off nobody is asked.
+
+**What is left:** if the person asked for something to be done, a click or a text that is not risky rests on Claude alone. An address that is typed in pieces is not noticed. And a page from an earlier answer is still in Claude's memory with the
+plan, and no longer counts as read.
+
+## Files
+
+| WispHandsCore/Pages | Holds |
+| --- | --- |
+| PageWish, TaskReading | what Claude can ask for, `PageOwner`, `PageReading`; the reading of one answer |
+| PageStart | what a question has to do with pages when it goes out; `StepRule` |
+| PageReader, PageReader+Code, PageBrowser, PageNote, PageAdvice | from a wish to what Claude gets; the way to a page, `PageTrouble`; the words around it; what the person has to turn on |
+| PageNode, PageWalk, PageLines, PageWriter | the tree as data, reading it, its lines and `PageSigns`, writing them |
+| PageText, PageSearch | what of it goes along, finding words in it |
+| PageAddress, PageSecrets | addresses without keys, and which names are private |
+| PageQuestion | what the script is asked, as data |
+
+| WispHands/Pages | Holds |
+| --- | --- |
+| MacPages, PageFinder, PageHandle | finding the page of an app and reading its elements |
+| BrowserLine, BrowserEvent | asking a browser, and what its answers mean |
+| PageScript, +Cleaning, +Finding, +Layout | the script |
+
+## Try this first in the real app
+
+In this order:
+
+1. Chrome, a long article: "summarize this article", then "what does it say about ...?" with something far down. Does the answer have it? How long until the first word?
+2. The same in Safari. If nothing is read, look at `MacPages.page`: only a web view of a test app was tried.
+3. A page with a table far down: "what does the Pro plan cost?" Does Claude ask for the page by itself, with one short sentence first?
+4. Chrome, setting off: "why is this button off-center?" macOS asks whether Wisp may control Chrome. Allow it. Wisp says one sentence about the setting and answers from the text. Ask again: it does not say it again.
+5. Turn the setting on, ask again. Is it the right button, also with the page zoomed and scrolled? If it is another one, the place is wrong: compare `OpenPage.view` with the page.
+6. "What's the real address of this link?" It should not need the setting.
+7. "How do I print this page?" and "open Notes": both as fast as before.
+8. "Open Notes and write a summary of this page." Is it the page, and not only what could be seen of it?
+9. "Search for running shoes on this site." It has to be done, without a question.
+10. Something in a language of yours other than English, with a page and a step: Wisp asks once before the first step. Is the sentence in that window clear?

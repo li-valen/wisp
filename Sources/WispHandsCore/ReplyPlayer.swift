@@ -11,6 +11,8 @@ final class ReplyPlayer {
     private let mark: StepMark
     /// Without it, steps are left out: this answer must only talk and draw.
     private let canAct: Bool
+    /// Knows whether a step may come from a page that Claude has read. Nil without any pages.
+    private let reading: TaskReading?
     /// Looks for the next turn while this one ends.
     private let overlap: TurnOverlap<ScreenLook>?
     /// The reply as far as it was read.
@@ -21,11 +23,15 @@ final class ReplyPlayer {
     /// Whether more of the reply counts. Once it does not, nothing more of it is spoken.
     private var isOpen = true
     private var isBroken = false
+    /// What Claude wants to read. The next turn brings it.
+    private(set) var wish: PageWish?
+    private var hasAskedToRead = false
 
     init(
         brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark, canAct: Bool = true,
-        overlap: TurnOverlap<ScreenLook>? = nil
+        reading: TaskReading? = nil, overlap: TurnOverlap<ScreenLook>? = nil
     ) {
+        self.reading = reading
         self.overlap = overlap
         self.brain = brain
         self.mark = mark
@@ -36,6 +42,8 @@ final class ReplyPlayer {
     }
 
     var hasFailed: Bool { failure != nil }
+    /// Whether nothing at all was done on the Mac.
+    var hasOnlyRead: Bool { wish != nil && stepsDone == 1 }
 
     /// How each step went, for the next turn.
     var results: [StepResult] {
@@ -83,11 +91,18 @@ final class ReplyPlayer {
     /// False once nothing more of the reply counts.
     private func take(_ pieces: [HandsPiece], into queue: AsyncStream<HandsPiece>.Continuation) -> Bool {
         for piece in pieces {
+            // Claude has not seen what it asked for, so nothing that it goes on to say or do counts.
+            if hasAskedToRead {
+                if piece.isBlank { continue }
+                close()
+                return false
+            }
             if case let .text(words) = piece {
                 stage.hear(words)
                 continue
             }
-            guard canAct else { continue }
+            hasAskedToRead = piece.isReading
+            guard canAct || hasAskedToRead else { continue }
             stepsRead += 1
             // "done" does nothing on the Mac, and refusing it would only cost another turn.
             let isWithinLimit = stepsRead <= stepLimit || piece.isDone
@@ -113,16 +128,23 @@ final class ReplyPlayer {
         for await piece in steps {
             // The connection failed halfway, so it is not known what the steps still waiting would have been part of.
             if isBroken { return nil }
-            guard case let .step(step) = piece else { return fail(.unreadable) }
-            if case let .done(sentence) = step.command { return try finish(saying: sentence) }
             // What was opened is not there yet, so this step would hit what was there before.
-            if runner.needsLook, !step.command.standsAlone {
+            if runner.needsLook, !piece.standsAlone {
                 close()
                 return nil
             }
+            if case let .read(wish) = piece {
+                self.wish = wish
+                stepsDone += 1
+                continue  // the last one that counts, but the reply still has to end
+            }
+            guard case let .step(step) = piece else { return fail(.unreadable) }
+            if case let .done(sentence) = step.command { return try finish(saying: sentence) }
+            let leave = reading?.leave(for: step.command) ?? .free
+            guard leave != .refused else { return fail(.onlyAsked) }
             overlap?.stepBegins()
             do {
-                try await runner.run(step)
+                try await runner.run(step, isDoubted: leave == .doubted)
             } catch let refusal as StepRunner.CannotStart {
                 throw refusal.reason
             } catch {
@@ -130,6 +152,7 @@ final class ReplyPlayer {
                 return fail(failure)
             }
             stepsDone += 1
+            if leave == .doubted { reading?.wasAllowed() }
             try await runner.settle(.after(step.command))
             overlap?.stepLanded(isLast: stepsDone == stepsRead)
         }
@@ -156,9 +179,25 @@ private extension HandsPiece {
     /// Whatever comes after "done" is ignored, and after a line that makes no sense nothing runs anyway.
     var endsReply: Bool {
         switch self {
-        case .text: return false
+        case .text, .read: return false
         case .unreadable: return true
         case .step: return isDone
+        }
+    }
+
+    var isReading: Bool { if case .read = self { true } else { false } }
+
+    var isBlank: Bool {
+        if case let .text(words) = self { return words.allSatisfy(\.isWhitespace) }
+        return false
+    }
+
+    /// Whether it makes no difference to it what is on the screen.
+    var standsAlone: Bool {
+        switch self {
+        case .text, .read: return false
+        case .unreadable: return true
+        case let .step(step): return step.command.standsAlone
         }
     }
 

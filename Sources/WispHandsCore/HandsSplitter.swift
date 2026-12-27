@@ -182,7 +182,7 @@ public struct HandsSplitter: Sendable {
     }
 
     private mutating func endStep(into output: inout PieceList) {
-        HandLine.steps(in: held, mark: mark).forEach { output.append($0.map(HandsPiece.step) ?? .unreadable) }
+        HandLine.pieces(in: held, mark: mark).forEach { output.append($0) }
         held = ""
     }
 }
