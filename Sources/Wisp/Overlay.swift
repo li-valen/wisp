@@ -184,7 +184,7 @@ final class Overlay {
         let pose = CompanionModel.Pose(rotation: motion.rotation)
         if model.pose != pose { model.pose = pose }
         if let bubble = model.bubble, let placement = bubblePlacement(), placement != bubble.placement {
-            model.bubble = CompanionModel.Bubble(text: bubble.text, placement: placement)
+            model.bubble = bubble.moved(to: placement)
         }
     }
 

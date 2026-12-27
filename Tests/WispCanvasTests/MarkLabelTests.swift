@@ -78,6 +78,19 @@ final class MarkLabelTests: XCTestCase {
         XCTAssertEqual(texture.edges(in: tags[0].frame), 0)
     }
 
+    /// A list at the edge of the screen: left of a word there is room for the pin, but not for its label.
+    func testAPinGoesWhereItsLabelHasRoomBesideIt() throws {
+        for label in ["Open Reports", "Open the reports", "Then pick this list"] {
+            for spot in [80, 85, 89] as [CGFloat] {
+                let words = (1 ..< 12).map { CGRect(x: 64, y: CGFloat($0) * 34, width: 50, height: 10) }
+                let (shapes, tags) = tags([.step(number: 1, at: CGPoint(x: spot, y: 3 * 34 + 5), label: label)], try texture(words))
+                XCTAssertNil(tags[0].leader, "\(label), \(spot)")
+                XCTAssertEqual(tags[0].frame.midY, shapes[0].anchor.midY, accuracy: 4, "\(label), \(spot)")
+                for word in words { XCTAssertGreaterThan(tags[0].frame.distance(to: word), 3, "\(label), \(spot)") }
+            }
+        }
+    }
+
     func testALabelKeepsAwayFromTheWordsOfAnotherRow() throws {
         // Something to read right of the marked words and all around. Only the far left of the next row looks free.
         let words = [CGRect(x: 300, y: 200, width: 100, height: 10), CGRect(x: 40, y: 224, width: 70, height: 10)]

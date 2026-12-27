@@ -108,21 +108,16 @@ extension InkElement {
             context.endTransparencyLayer()
             return
         }
-        place(in: context, progress: stage.hostProgress ?? progress, pose: stage.pose)
+        place(in: context, pose: stage.pose)
         drawParts(in: context, progress: progress, opacity: stage.opacity, pose: stage.pose)
     }
 
-    /// Moves the element to its pose, and lets a new one swell into place.
-    private func place(in context: CGContext, progress: CGFloat, pose: InkPose?) {
-        let target = pose?.frame ?? frame
-        let swell: CGFloat = 1  // new elements appear in their own size
-        guard target != frame || swell < 1 else { return }
-        context.translateBy(x: target.midX, y: target.midY)
-        if isLine { return context.translateBy(x: -frame.midX, y: -frame.midY) }
-        context.scaleBy(
-            x: swell * (frame.width > 0.5 ? target.width / frame.width : 1), y: swell * (frame.height > 0.5 ? target.height / frame.height : 1)
-        )
-        context.translateBy(x: -frame.midX, y: -frame.midY)
+    /// Moves the element to its pose. It is never scaled, or its letters would be squashed on the way: a card, a bar and the
+    /// line of a title take a new size at once, and glide by their top left corner, where their words are.
+    private func place(in context: CGContext, pose: InkPose?) {
+        guard let target = pose?.frame else { return }
+        if isLine { return context.translateBy(x: target.midX - frame.midX, y: target.midY - frame.midY) }
+        context.translateBy(x: target.minX - frame.minX, y: target.minY - frame.minY)
     }
 
     private func drawParts(in context: CGContext, progress: CGFloat, opacity: CGFloat, pose: InkPose?) {

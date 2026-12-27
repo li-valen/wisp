@@ -54,8 +54,9 @@ struct Perch: Equatable {
     let placement: BubblePlacement
     let label: String
 
-    /// Leaves a few points between the tip and the target.
-    private static let offset = 12.0
+    /// From the target to the companion's center, across and down. The target is the middle of a control, so the tip stops
+    /// right below a line of text there and hides no letter of its name.
+    static let offset = 20.0
 
     /// Lower right of the target, unless the screen ends there.
     init(target: CGPoint, label: String, screen: CGRect) {
@@ -234,8 +235,13 @@ extension CompanionMotion {
 @MainActor
 final class CompanionModel: ObservableObject {
     struct Bubble: Equatable {
+        /// Each slip of paper is a thing of its own. A new one takes the place of the old one and never grows out of it.
+        var id = UUID()
         let text: String
         let placement: BubblePlacement
+
+        /// The same slip on another side of the companion.
+        func moved(to placement: BubblePlacement) -> Bubble { Bubble(id: id, text: text, placement: placement) }
     }
 
     struct Pose: Equatable {
@@ -301,11 +307,12 @@ struct CompanionView: View {
     private var bubble: some View {
         ZStack {
             if let bubble = model.bubble {
-                // It fades in at its own size. Like the labels of the marks, it never grows into place.
-                LabelBubble(bubble: bubble).transition(.opacity)
+                // It fades in at its own size. Like the labels of the marks, it never grows into place. Without its identity,
+                // SwiftUI would stretch a label into the message that follows it.
+                LabelBubble(bubble: bubble).id(bubble.id).transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.15), value: model.bubble?.text)
+        .animation(.easeOut(duration: 0.15), value: model.bubble?.id)
     }
 }
 

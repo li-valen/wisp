@@ -37,19 +37,39 @@ final class BoardTests: XCTestCase {
         XCTAssertTrue(board.hasContent)
         XCTAssertEqual(BoardText.lines(of: board), lines)
         for question in ["Why is the second line true?", "What does linear mean here and why does it matter for this"] {
-            XCTAssertTrue(BoardQuestion.isAbout(board, question), question)
+            XCTAssertTrue(isAbout(board, question), question)
         }
-        XCTAssertFalse(BoardQuestion.isAbout(board, "Who won the match yesterday?"))
+        XCTAssertFalse(isAbout(board, "Who won the match yesterday?"))
     }
 
     func testAQuestionAboutTheBoardIsRecognized() {
         for question in [
             "Add a step after this", "What does the second one mean?", "Why does the server do that?", "Explain the decision box again",
             "Can you make it simpler", "Was passiert auf der Server Seite genau und warum dauert das lange",
-        ] { XCTAssertTrue(BoardQuestion.isAbout(LiveBoard(ink: login), question), question) }
+        ] { XCTAssertTrue(isAbout(LiveBoard(ink: login), question), question) }
         for question in [
             "Who won the match yesterday?", "Where is the Safari download folder?", "How do I print a page on my Mac in black and white?",
-        ] { XCTAssertFalse(BoardQuestion.isAbout(LiveBoard(ink: login), question), question) }
+        ] { XCTAssertFalse(isAbout(LiveBoard(ink: login), question), question) }
+    }
+
+    private func isAbout(_ board: LiveBoard, _ question: String) -> Bool { BoardQuestion.subject(of: question, among: [board]) != nil }
+
+    func testTheTitleCountsMoreThanWhatIsOnABoard() {
+        let token = LiveBoard(ink: board(["@board flow \"Token\"", "@node a \"After the login\"", "@node b \"What does it hold?\""]))
+        let signIn = LiveBoard(ink: board(["@board flow \"Login\"", "@node a \"Token is made\""]))
+        for boards in [[token, signIn], [signIn, token]] {
+            func title(_ question: String) -> String? { BoardQuestion.subject(of: question, among: boards).map { boards[$0].title } }
+            XCTAssertEqual(title("Change the first step of the login"), "Login")
+            XCTAssertEqual(title("Where does the token go?"), "Token")
+            XCTAssertEqual(title("What does this step do?"), boards[1].title, "Words that are everywhere name nothing")
+            XCTAssertNil(title("Who won the match yesterday?"))
+        }
+    }
+
+    func testClaudeHearsOfTheOtherBoards() {
+        let note = BoardText.note(for: LiveBoard(ink: login), besides: ["Say \"hi\"", "", "Token"])
+        XCTAssertTrue(note.hasPrefix(BoardText.note(for: LiveBoard(ink: login)) + "\nAlso open: \"Say \\\"hi\\\"\", \"Token\"."), note)
+        XCTAssertFalse(BoardText.note(for: LiveBoard(ink: login)).contains("Also open"))
     }
 
     // MARK: Placement
