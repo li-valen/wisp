@@ -164,7 +164,8 @@ final class SendGateTests: XCTestCase {
         XCTAssertEqual(pictures.map(\.screen.number), [3])
     }
 
-    func testAnUnpluggedDisplayIsLeftOutUnlessItIsTheOneAskedFor() async throws {
+    /// The hands go on asking for the number they know, and drop whatever has another one.
+    func testInPlaceOfAnUnpluggedDisplayTheOthersAreShown() async throws {
         let second = SendGateScene.large(id: 2, x: 1920)
         let feed = FakeFeed(displays: [display, second])
         let gate = gate(feed)
@@ -174,8 +175,15 @@ final class SendGateTests: XCTestCase {
         feed.show(.plain(width: 640, height: 400, shade: 10), on: display, at: clock.now)
         let left = try await gate.turn(of: nil)
         XCTAssertEqual(left.map(\.label), ["Screen 1 of 2, with the mouse pointer on it"])
-        await expect(.noSuchDisplay) { _ = try await gate.turn(of: 2) }
+        let none = try await gate.turn(of: 2)
+        XCTAssertTrue(none.isEmpty, "Claude has just got it")
+        feed.show(blank, on: display, at: clock.now)
+        let handedOut = try await gate.pictures(of: 2)
+        XCTAssertEqual(handedOut.map(\.screen), [display.numbered(2)])
+        let sent = await gate.send(handedOut)
+        XCTAssertEqual(sent.map(\.screen), [display.numbered(1)])
         feed.unplug(1)
+        await expect(.noSuchDisplay) { _ = try await gate.turn(of: 2) }
         await expect(.noSuchDisplay) { _ = try await gate.turn(of: nil) }
     }
 

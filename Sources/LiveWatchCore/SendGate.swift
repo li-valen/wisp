@@ -13,7 +13,7 @@ public actor SendGate: PictureTaking, SentPictures {
     /// A picture that was decided on but is not made yet.
     private struct Order: Sendable {
         let screen: ScreenFrame
-        /// The whole screen it belongs to.
+        /// The whole screen it belongs to, under the number that was asked for.
         let owner: ScreenFrame
         /// What Claude has once it gets it. Nil for an overview, whose pixels lead nowhere exactly.
         let content: SentPicture?
@@ -98,13 +98,15 @@ public actor SendGate: PictureTaking, SentPictures {
 
     // MARK: - The turns after the first
 
-    /// Also takes the number of a part and then means its screen. A display that is gone is an error: the task cannot go on there.
+    /// Also takes the number of a part and then means its screen. If that screen has been unplugged, it shows the ones that are
+    /// left, where its windows are now.
     public func pictures(of screen: Int?) async throws -> [HandsPicture] {
         let (task, pointer) = (task, pointer())
         let fresh = try await freshFrames(for: screen, seenAfter: clock.now - oldest, pointer: pointer)
         guard task == self.task else { throw CancellationError() }
+        let asked = screen.flatMap { record.display(of: $0) }.flatMap { record.number(of: $0) }
         let (taken, orders) = fresh.reduce((record, [Order]())) { sofar, frame in
-            let (next, orders) = look(at: frame, having: sofar.0, pointer: pointer)
+            let (next, orders) = look(at: frame, for: asked, having: sofar.0, pointer: pointer)
             return (next, sofar.1 + orders)
         }
         let new = zip(try Self.developed(orders), orders).map { picture, order in
@@ -128,7 +130,9 @@ public actor SendGate: PictureTaking, SentPictures {
         }
         if let screen {
             guard let display = record.display(of: screen) else { throw LiveFeedError.noSuchDisplay }
-            return [try await frames.frame(of: display, seenAfter: moment)]
+            do { return [try await frames.frame(of: display, seenAfter: moment)] } catch LiveFeedError.noSuchDisplay {
+                record = record.numbering(frames.displays.map(\.id))
+            }
         }
         let displays = record.displays
         guard !displays.isEmpty else { throw LiveFeedError.off }
@@ -160,17 +164,21 @@ public actor SendGate: PictureTaking, SentPictures {
 
     // MARK: - What to send
 
-    /// Takes the numbers that the pictures need. What they show only counts once they are sent.
-    private func look(at frame: LiveFrame, having record: SentRecord, pointer: CGPoint) -> (SentRecord, [Order]) {
+    /// Takes the numbers that the pictures need. What they show only counts once they are sent. `asked` is the screen that the
+    /// hands want to see, or nil for all.
+    private func look(
+        at frame: LiveFrame, for asked: Int?, having record: SentRecord, pointer: CGPoint
+    ) -> (SentRecord, [Order]) {
         let record = record.numbering([frame.display.id])
         guard let number = record.number(of: frame.display.id) else { return (record, []) }
+        let owner = frame.display.numbered(asked ?? number)
         switch need(for: frame, having: record) {
         case .nothing: return (record, [])
         case let .part(area):
-            if let part = part(area, of: frame, number: number, having: record, pointer: pointer) { return part }
+            if let part = part(area, of: frame, number: number, owner: owner, having: record, pointer: pointer) { return part }
         case .whole: break
         }
-        return (record, [Self.whole(frame, number: number, of: record.displays.count, pointer: pointer)])
+        return (record, [Self.whole(frame, number: number, of: record.displays.count, owner: owner, pointer: pointer)])
     }
 
     private func need(for frame: LiveFrame, having record: SentRecord) -> PictureNeed {
@@ -183,7 +191,7 @@ public actor SendGate: PictureTaking, SentPictures {
 
     /// Nil when it does not lie in the frame. `number` is that of the whole screen.
     private func part(
-        _ area: PixelRect, of frame: LiveFrame, number: Int, having record: SentRecord, pointer: CGPoint
+        _ area: PixelRect, of frame: LiveFrame, number: Int, owner: ScreenFrame, having record: SentRecord, pointer: CGPoint
     ) -> (SentRecord, [Order])? {
         let display = frame.display
         guard frame.gray.bounds == display.bounds, let gray = frame.gray.cropped(to: area),
@@ -191,7 +199,7 @@ public actor SendGate: PictureTaking, SentPictures {
         let (next, own) = record.takingNumber(for: display.id)
         let (screen, tip) = (display.numbered(own, showing: area), Self.tip(of: pointer, on: display))
         let order = Order(
-            screen: screen, owner: display.numbered(number),
+            screen: screen, owner: owner,
             content: SentPicture(screen: screen, display: display.id, part: area, gray: gray),
             label: PicturePrompt.label(part: own, of: number)
         ) {
@@ -200,7 +208,7 @@ public actor SendGate: PictureTaking, SentPictures {
         guard hasOverview else { return (next, [order]) }
         let (last, small) = next.takingNumber(for: display.id)
         let overview = Order(
-            screen: SmallOverview.screen(number: small, of: display), owner: display.numbered(number), content: nil,
+            screen: SmallOverview.screen(number: small, of: display), owner: owner, content: nil,
             label: PicturePrompt.label(overview: small, of: number)
         ) { [gray = frame.gray] in
             try SmallOverview.jpeg(of: gray)
@@ -208,11 +216,13 @@ public actor SendGate: PictureTaking, SentPictures {
         return (last, [order, overview])
     }
 
-    private static func whole(_ frame: LiveFrame, number: Int, of count: Int, pointer: CGPoint) -> Order {
+    private static func whole(
+        _ frame: LiveFrame, number: Int, of count: Int, owner: ScreenFrame? = nil, pointer: CGPoint
+    ) -> Order {
         let tip = tip(of: pointer, on: frame.display)
         let (screen, content) = (frame.display.numbered(number), content(of: frame, number: number))
         let label = PicturePrompt.label(number: number, of: count, hasPointer: tip != nil)
-        return Order(screen: screen, owner: screen, content: content, label: label) {
+        return Order(screen: screen, owner: owner ?? screen, content: content, label: label) {
             try frame.picture.jpeg(of: frame.display.bounds, pointer: tip)
         }
     }

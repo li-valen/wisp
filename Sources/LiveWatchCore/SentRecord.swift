@@ -101,7 +101,8 @@ private extension GrayImage {
         var mixed = bytes
         for row in 0..<area.height {
             let start = (area.y + row) * width + area.x
-            mixed.replaceSubrange(start..<(start + area.width), with: other.bytes[(row * area.width)..<((row + 1) * area.width)])
+            let line = (row * area.width)..<((row + 1) * area.width)
+            mixed.replaceSubrange(start..<(start + area.width), with: other.bytes[line])
         }
         return GrayImage(width: width, height: height, bytes: mixed)
     }
