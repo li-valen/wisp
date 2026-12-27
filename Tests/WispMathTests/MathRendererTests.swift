@@ -1,0 +1,193 @@
+import SwiftMath
+import XCTest
+@testable import WispMath
+
+final class MathRendererTests: XCTestCase {
+    private let ink = MathTint(0x2A1A2E)
+
+    override func setUp() async throws { await MathRenderer.warmUp() }
+
+    // MARK: Coverage
+
+    func testEveryLineOfTheCourseIsSetAsMath() {
+        for line in Course.lines {
+            let drawing = MathRenderer.drawing(line, size: 30, color: ink)
+            XCTAssertFalse(drawing.isPlain, "\(line)\n\(MathRenderer.reason(for: line) ?? "")")
+            XCTAssertGreaterThan(drawing.size.width, 5, line)
+        }
+    }
+
+    func testTheFontHasEverySymbol() {
+        let font = MathInk.font.ctFont(withSize: 100)
+        let own = MathSymbols.table.values.map(\.character) + MathSymbols.negated.values
+        let known = MTMathAtomFactory.textToLatexSymbolName.keys.filter { $0.count == 1 && $0.unicodeScalars.first!.value > 0x250 }
+        let missing = (own + known).filter { text in
+            var units = Array(text.utf16)
+            var glyphs = [CGGlyph](repeating: 0, count: units.count)
+            return !CTFontGetGlyphsForCharacters(font, &units, &glyphs, units.count)
+        }
+        XCTAssertEqual(missing, [])
+    }
+
+    // MARK: Size and baseline
+
+    func testSizeIsExactAndGrowsInProportion() {
+        for line in [#"T v = \lambda v"#, #"\frac{a}{b}"#, #"\left[\begin{array}{c|c} 1 & 2 \\ \hline 3 & 4 \end{array}\right]"#] {
+            let (small, large) = (MathRenderer.drawing(line, size: 20, color: ink), MathRenderer.drawing(line, size: 60, color: ink))
+            XCTAssertEqual(large.size.width, small.size.width * 3, accuracy: 0.01)
+            XCTAssertEqual(large.size.height, small.size.height * 3, accuracy: 0.01)
+            XCTAssertEqual(large.baseline, small.baseline * 3, accuracy: 0.01)
+        }
+    }
+
+    func testLettersStandOnTheBaseline() throws {
+        let drawing = MathRenderer.drawing("H", size: 200, color: ink)
+        let ink = try XCTUnwrap(Pixels.ink(of: drawing))
+        XCTAssertEqual(ink.maxY, drawing.baseline, accuracy: 6, "the weight adds a little below")
+        XCTAssertEqual(ink.minY, 0, accuracy: 3)
+    }
+
+    /// Whatever lays out around a formula can trust its box.
+    func testNoInkLeavesTheBox() throws {
+        for line in Course.lines {
+            let drawing = MathRenderer.drawing(line, size: 40, color: ink)
+            let ink = try XCTUnwrap(Pixels.ink(of: drawing), line)
+            let box = CGRect(origin: .zero, size: drawing.size).insetBy(dx: -1.5, dy: -1.5)
+            XCTAssertTrue(box.contains(ink), "\(line): \(ink) is not in \(box)")
+        }
+    }
+
+    func testTheRelationIsWhereLinesCanMeet() throws {
+        let drawing = MathRenderer.drawing("Tv = 0", size: 40, color: ink)
+        let lead = MathRenderer.drawing("Tv", size: 40, color: ink)
+        XCTAssertGreaterThan(try XCTUnwrap(drawing.relation), lead.size.width)
+        XCTAssertNil(MathRenderer.drawing("Tv", size: 40, color: ink).relation)
+    }
+
+    /// A line that is split at its relation must look like one that is not.
+    func testSplittingAtTheRelationKeepsTheSpacing() {
+        for line in ["Tv = 0", #"a + b \cong c"#, #"V^* \in X"#, #"f(x) = -1"#] {
+            let nodes = try? LaTeXParser.parse(line)
+            let whole = try? MathInk(LaTeXWriter().write(nodes ?? []), isDisplay: true)
+            let width = MathRenderer.drawing(line, size: 1000, color: ink, weight: 0).size.width
+            XCTAssertEqual(width, (whole?.width ?? 0) * 1000, accuracy: 65, "SwiftMath leaves 0.06 em after a script, which a split line does without")
+        }
+    }
+
+    // MARK: Color
+
+    func testColorIsTheOneAskedFor() {
+        let drawing = MathRenderer.drawing(#"\frac{\blacksquare\blacksquare}{\blacksquare}"#, size: 100, color: MathTint(0xFF6B4A))
+        let pixels = Pixels(Int(drawing.size.width), Int(drawing.size.height)) { drawing.draw(in: $0, at: .zero) }
+        let solid = (0..<pixels.height).flatMap { y in (0..<pixels.width).map { pixels[$0, y] } }.filter { $0.alpha == 255 }
+        XCTAssertGreaterThan(solid.count, 500)
+        XCTAssertTrue(solid.allSatisfy { abs($0.red - 0xFF) < 3 && abs($0.green - 0x6B) < 3 && abs($0.blue - 0x4A) < 3 })
+    }
+
+    func testDrawingLeavesTheContextAsItWas() {
+        let drawing = MathRenderer.drawing(#"\sqrt{\frac{a}{b}}"#, size: 40, color: ink)
+        _ = Pixels(200, 200) { context in
+            let before = context.ctm
+            drawing.draw(in: context, at: .zero)
+            XCTAssertEqual(context.ctm, before)
+        }
+    }
+
+    // MARK: Broken input
+
+    func testBrokenLaTeXIsReadableText() throws {
+        for line in Course.broken {
+            let drawing = MathRenderer.drawing(line, size: 30, color: ink)
+            XCTAssertTrue(drawing.isPlain, line)
+            if !PlainMath.text(line).isEmpty { XCTAssertNotNil(Pixels.ink(of: drawing), line) }
+        }
+        XCTAssertEqual(MathRenderer.drawing("", size: 30, color: ink).size.width, 0, accuracy: 3)
+    }
+
+    /// Seeded, so a failure can be repeated. Runs with the typesetter's assertions on.
+    func testNothingCrashes() {
+        let words = [
+            "x", "2", "+", "=", "-", ",", "(", ")", "[", "]", "|", "'", " ", "{", "}", "{", "}", "^", "_", "&", #"\\"#, #"\frac"#, #"\sqrt"#, #"\left("#, #"\right)"#, #"\left\{"#,
+            #"\middle|"#, #"\right."#, #"\begin{pmatrix}"#, #"\end{pmatrix}"#, #"\begin{array}{c|c}"#, #"\end{array}"#, #"\begin{cases}"#, #"\end{cases}"#, #"\hline"#, #"\sum"#, #"\limits"#,
+            #"\hat"#, #"\text{a b}"#, #"\operatorname"#, #"\mathbb"#, #"\underbrace"#, #"\overset"#, #"\xrightarrow"#, #"\not"#, #"\in"#, #"\big("#, "é", "中", "👋", "\u{301}", "$", "~", "%", "#",
+            #"\,"#, #"\quad"#, #"\displaystyle"#, #"\mathrel"#, #"\phantom"#, #"\substack"#, #"\over"#, #"\bf"#, #"\prime"#, #"\cancel"#, #"\boxed"#, #"\pmod"#, #"\ker"#, #"\lim"#, #"\"#,
+        ]
+        var random = SplitMix(state: 55)
+        var set = 0
+        for _ in 0..<4_000 {
+            let line = (0..<Int.random(in: 1...14, using: &random)).map { _ in words.randomElement(using: &random)! }.joined()
+            if !MathRenderer.drawing(line, size: 20, color: ink).isPlain { set += 1 }
+        }
+        XCTAssertGreaterThan(set, 400, "too few lines got as far as the typesetter to mean anything")
+    }
+
+    /// Balanced nesting gets much further than random words.
+    func testNestedConstructionsDoNotCrash() {
+        var random = SplitMix(state: 7)
+        func make(_ depth: Int) -> String {
+            guard depth > 0 else { return ["x", "", "a+b", #"\lambda"#, "=", ",", #"\text{ok}"#, "1", "'", "V"].randomElement(using: &random)! }
+            func part() -> String { make(Int.random(in: 0..<depth, using: &random)) }
+            switch Int.random(in: 0..<14, using: &random) {
+            case 0: return #"\frac{\#(part())}{\#(part())}"#
+            case 1: return #"\left(\#(part())\right]"#
+            case 2: return #"\left\{\#(part())\middle|\#(part())\right."#
+            case 3: return #"\begin{pmatrix}\#(part())&\#(part())\\\#(part())\end{pmatrix}"#
+            case 4: return #"\begin{array}{r|c}\#(part())&\#(part())\\\hline\#(part())\end{array}"#
+            case 5: return #"{\#(part())}_{\#(part())}^{\#(part())}"#
+            case 6: return #"\sum_{\#(part())}^{\#(part())}\#(part())"#
+            case 7: return #"\underbrace{\#(part())}_{\#(part())}"#
+            case 8: return #"\sqrt[\#(part())]{\#(part())}"#
+            case 9: return #"\overset{\#(part())}{\#(part())}"#
+            case 10: return #"\begin{cases}\#(part())&\#(part())\\\#(part())\end{cases}"#
+            case 11: return #"\operatorname{\#(part())}\#(part())"#
+            case 12: return #"\hat{\#(part())}\widehat{\#(part())}"#
+            default: return part() + part()
+            }
+        }
+        for _ in 0..<1_500 {
+            let line = make(5)
+            let drawing = MathRenderer.drawing(line, size: 20, color: ink)
+            XCTAssertTrue(drawing.size.width.isFinite && drawing.size.height.isFinite && drawing.size.height < 20_000, line)
+        }
+    }
+
+    // MARK: Speed and threads
+
+    func testANormalLineIsFast() {
+        let clock = ContinuousClock()
+        let slowest = (0..<40).map { index in
+            clock.measure { _ = MathRenderer.drawing(#"(T - \lambda_{\#(index)} I)^{k} v = \sum_{j=0}^{k} \binom{k}{j} T^{j} v"#, size: 30, color: ink) }
+        }.sorted()[36]
+        #if DEBUG
+        XCTAssertLessThan(slowest, .milliseconds(25))
+        #else
+        XCTAssertLessThan(slowest, .milliseconds(5))
+        #endif
+        let cached = clock.measure { for _ in 0..<1_000 { _ = MathRenderer.drawing("T v = 0", size: 30, color: ink) } }
+        XCTAssertLessThan(cached, .milliseconds(100))
+    }
+
+    func testAnyThreadMayAskAndDraw() async {
+        await withTaskGroup(of: Bool.self) { group in
+            for index in 0..<64 {
+                group.addTask {
+                    let drawing = MathRenderer.drawing(Course.lines[index % Course.lines.count] + (index % 3 == 0 ? "" : #"\;"#), size: 24, color: MathTint(0x2A1A2E))
+                    return Pixels.ink(of: drawing) != nil
+                }
+            }
+            for await isDrawn in group { XCTAssertTrue(isDrawn) }
+        }
+    }
+}
+
+/// A small random number generator that starts where it is told to.
+struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
