@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "Wisp",
+    name: "WispDiagram",
     platforms: [.macOS("14.2")],
     targets: [
     ]
