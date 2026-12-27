@@ -80,8 +80,8 @@ public final class LiveQuestion {
     }
 
     /// Every screen as it is at that moment or later, once the feed is on. For the first turn, and for a head start as often as
-    /// it likes. A display that is unplugged just then is left out. Throws `LiveFeedError`, also when the feed would not go on:
-    /// then take the pictures in another way.
+    /// it likes. A display that is unplugged just then is left out, but never one that is only slow. Throws `LiveFeedError`, also
+    /// when the feed would not go on: then take the pictures in another way, unless it is `.endedByUser`.
     public func look(seenAfter moment: ContinuousClock.Instant, pointer: CGPoint) async throws -> FirstLook {
         _ = try await start.value
         return try await Self.look(at: parts.feed, seenAfter: moment, pointer: pointer)
@@ -103,9 +103,9 @@ public final class LiveQuestion {
     }
 
     private nonisolated static func look(
-        at feed: any LiveFrames, seenAfter moment: ContinuousClock.Instant, pointer: CGPoint
+        at feed: any LiveFeed, seenAfter moment: ContinuousClock.Instant, pointer: CGPoint
     ) async throws -> FirstLook {
-        let displays = feed.displays
+        let displays = try feed.allDisplays()
         guard !displays.isEmpty else { throw LiveFeedError.off }
         let frames = try await withThrowingTaskGroup(of: (Int, LiveFrame?).self) { group in
             for (index, display) in displays.enumerated() {

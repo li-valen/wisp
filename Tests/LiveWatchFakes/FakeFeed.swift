@@ -19,6 +19,8 @@ public final class FakeFeed: LiveFeed, @unchecked Sendable {
     private var holds: Set<FeedHold> = []
     private var lastNumber = 0
     private var failure: LiveFeedError?
+    /// How often a frame still fails. Nil until told otherwise.
+    private var failuresLeft: Int?
 
     public init(displays: [LiveDisplay] = [.madeUp()]) {
         watched = displays
@@ -45,9 +47,9 @@ public final class FakeFeed: LiveFeed, @unchecked Sendable {
         lock.withLock { frames = frames.mapValues { $0.seen(at: moment) } }
     }
 
-    /// From now on `frame` and `hold` throw this.
-    public func fail(_ error: LiveFeedError?) {
-        lock.withLock { failure = error }
+    /// From now on `frame` and `hold` throw this, or only the next frames that somebody asks for.
+    public func fail(_ error: LiveFeedError?, frames count: Int? = nil) {
+        lock.withLock { (failure, failuresLeft) = (error, count) }
     }
 
     public func unplug(_ display: CGDirectDisplayID) {
@@ -83,7 +85,7 @@ public final class FakeFeed: LiveFeed, @unchecked Sendable {
     ) async throws -> LiveFrame {
         try Task.checkCancellation()
         return try lock.withLock {
-            if let failure { throw failure }
+            if let error = nextFailure() { throw error }
             guard watched.contains(where: { $0.id == display }) else { throw LiveFeedError.noSuchDisplay }
             guard let frame = frames[display], frame.seenAt >= moment else {
                 throw LiveFeedError.failed("the test has not shown a frame this new")
@@ -103,13 +105,31 @@ public final class FakeFeed: LiveFeed, @unchecked Sendable {
         return stream
     }
 
+    /// Only with the lock.
+    private func nextFailure() -> LiveFeedError? {
+        guard let failure else { return nil }
+        if let left = failuresLeft {
+            failuresLeft = left - 1
+            if left <= 1 { self.failure = nil }
+        }
+        return failure
+    }
+
     public func hold() async throws -> FeedHold {
         try lock.withLock {
-            if let failure { throw failure }
+            if let failure, failuresLeft == nil { throw failure }
             lastNumber += 1
             let hold = FeedHold(number: lastNumber)
             holds.insert(hold)
             return hold
+        }
+    }
+
+    public func allDisplays() throws -> [LiveDisplay] {
+        try lock.withLock {
+            // One picture that fails does not end the feed.
+            if let failure, [.endedByUser, .notAllowed, .off].contains(failure) { throw failure }
+            return watched
         }
     }
 

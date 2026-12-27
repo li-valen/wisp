@@ -103,6 +103,14 @@ public final class FrameStore: @unchecked Sendable {
         lock.withLock { (watched ?? []).filter(\.hasShown).map(\.display) }
     }
 
+    /// See `LiveFeed`.
+    public func allDisplays() throws -> [LiveDisplay] {
+        try lock.withLock {
+            if let problem { throw problem }
+            return (watched ?? []).map(\.display)
+        }
+    }
+
     public func newest(of display: CGDirectDisplayID) -> LiveFrame? {
         lock.withLock { find(display)?.newest }
     }

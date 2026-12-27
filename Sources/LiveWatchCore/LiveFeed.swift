@@ -25,6 +25,9 @@ public protocol LiveFeed: LiveFrames {
     /// as there is at least one hold, so an old question that ends late cannot switch off a new one. Throws `LiveFeedError`;
     /// there is no hold then.
     func hold() async throws -> FeedHold
+    /// Every display that is captured, the main one first, also one that has not shown a picture yet: `displays` leaves that
+    /// out. Throws the reason when nothing is captured, such as `.endedByUser`.
+    func allDisplays() throws -> [LiveDisplay]
     /// More than once does no harm. After the last one nothing is captured, and no frame is kept.
     func release(_ hold: FeedHold) async
 }

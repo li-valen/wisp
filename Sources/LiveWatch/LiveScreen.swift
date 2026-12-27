@@ -72,6 +72,8 @@ public final class LiveScreen: LiveFeed {
         Task { await old.end() }
     }
 
+    public func allDisplays() throws -> [LiveDisplay] { try store.allDisplays() }
+
     // MARK: - LiveFrames
 
     public var displays: [LiveDisplay] { store.displays }

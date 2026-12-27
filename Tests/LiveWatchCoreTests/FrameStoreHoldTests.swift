@@ -148,8 +148,11 @@ final class FrameStoreHoldTests: FrameStoreTestCase {
 
     func testALaterHoldDoesNotWaitForADisplayThatNeverHadAFrame() async throws {
         let run = store.take(at: clock.now).run
+        XCTAssertThrowsError(try store.allDisplays()) { XCTAssertEqual($0 as? LiveFeedError, .off) }
         store.watch([main, side], run: run)
         show(1, at: 0, run: run)
+        XCTAssertEqual(try store.allDisplays(), [main, side], "the late one as well")
+        XCTAssertEqual(store.displays, [main])
         await clock.advance(by: .seconds(5))
         _ = store.take(at: clock.now)
         try await store.started(clock: clock)
@@ -173,6 +176,7 @@ final class FrameStoreHoldTests: FrameStoreTestCase {
         XCTAssertThrowsError(try store.frame(of: 1, seenAfter: clock.start)) {
             XCTAssertEqual($0 as? LiveFeedError, .endedByUser)
         }
+        XCTAssertThrowsError(try store.allDisplays()) { XCTAssertEqual($0 as? LiveFeedError, .endedByUser) }
 
         let new = store.take(at: clock.now)
         XCTAssertNotEqual(new.run, old.run)
