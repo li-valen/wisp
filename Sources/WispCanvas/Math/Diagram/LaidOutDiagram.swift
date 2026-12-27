@@ -20,7 +20,7 @@ public struct LaidOutDiagram: Equatable, Sendable {
         public let at: CGFloat
         /// Half the length of the gap, in points.
         public let reach: CGFloat
-        public let over: Diagram.Map.ID
+        public let over: Board.Map.ID
         /// The same place as a part of the length of the arrow above.
         public let overAt: CGFloat
     }
@@ -33,7 +33,7 @@ public struct LaidOutDiagram: Equatable, Sendable {
     }
 
     public struct Arrow: Equatable, Sendable, Identifiable {
-        public let id: Diagram.Map.ID
+        public let id: Board.Map.ID
         public let kind: MapKind
         /// From the edge of one label to the edge of the other.
         public let route: DiagramRoute
@@ -59,10 +59,13 @@ public struct LaidOutDiagram: Equatable, Sendable {
         public let badge: Badge?
     }
 
+    public let title: String
+    /// The sheet of paper.
     public let size: CGSize
+    /// The room that the layout was given.
+    let room: CGSize
     /// The size of labels, lines and heads, where 1 is their natural size.
     public let scale: CGFloat
-    public let title: Label?
     public let objects: [Object]
     public let arrows: [Arrow]
     public let faces: [Face]
@@ -85,13 +88,13 @@ public struct LaidOutDiagram: Equatable, Sendable {
 
 extension LaidOutDiagram {
     /// Everything but the title, scaled by `zoom` around the origin and then moved.
-    func moved(zoom: CGFloat, by offset: CGPoint) -> LaidOutDiagram {
+    func moved(zoom: CGFloat, by offset: CGPoint, onto sheet: CGSize? = nil) -> LaidOutDiagram {
         func place(_ point: CGPoint) -> CGPoint { point * zoom + offset }
         func place(_ frame: CGRect) -> CGRect {
             CGRect(origin: place(frame.origin), size: CGSize(width: frame.width * zoom, height: frame.height * zoom))
         }
         return LaidOutDiagram(
-            size: size, scale: scale * zoom, title: title,
+            title: title, size: sheet ?? size, room: room, scale: scale * zoom,
             objects: objects.map { Object(id: $0.id, latex: $0.latex, frame: place($0.frame)) },
             arrows: arrows.map { arrow in
                 Arrow(
@@ -111,41 +114,26 @@ extension LaidOutDiagram {
         )
     }
 
-    /// The diagram as it should rest once it has stopped growing: in the middle, and as large as its area allows. While it
-    /// streams in, use the layout as it is, which keeps the objects in place.
+    /// The diagram while it streams in, on a sheet that hugs it. It grows to the right and down, and objects stay put.
+    public func growing() -> LaidOutDiagram {
+        let corner = Page(size: room, title: title).area.origin
+        return onSheet(around: contentBounds.union(CGRect(origin: corner, size: .zero)), of: self, isCentered: false)
+    }
+
+    /// The diagram as it should rest once it has stopped growing: as large as its room allows, on a sheet that is then cut
+    /// down to it.
     public func settled() -> LaidOutDiagram {
-        let area = DiagramPage(size: size, title: title?.latex ?? "").area
+        let area = Page(size: room, title: title).area
         let content = contentBounds
         guard !area.isEmpty, !content.isNull, content.width > 0, content.height > 0 else { return self }
-        let room = min(area.width / content.width, area.height / content.height)
-        let zoom = min(room, max(1, DiagramMetrics.largestScale / max(scale, 0.01)))
-        let middle = CGPoint(x: content.midX, y: content.midY)
-        return moved(zoom: zoom, by: CGPoint(x: area.midX, y: area.midY) - middle * zoom)
+        let fit = min(area.width / content.width, area.height / content.height)
+        let zoom = min(fit, max(1, DiagramMetrics.largestScale / max(scale, 0.01)))
+        let zoomed = moved(zoom: zoom, by: .zero)
+        return onSheet(around: zoomed.contentBounds, of: zoomed, isCentered: true)
     }
-}
 
-/// The parts of the board's area, divided as on every other board: a line for the title, and the rest.
-struct DiagramPage {
-    static let titleHeight: CGFloat = 48
-    let title: LaidOutDiagram.Label?
-    let area: CGRect
-
-    init(size: CGSize, title text: String) {
-        guard size.width.isFinite, size.height.isFinite, size.width >= 1, size.height >= 1 else {
-            title = nil
-            area = .zero
-            return
-        }
-        let margin = min(24, min(size.width, size.height) * 0.06)
-        let inner = CGRect(origin: .zero, size: size).insetBy(dx: margin, dy: margin)
-        guard !text.isEmpty else {
-            title = nil
-            area = inner
-            return
-        }
-        let height = min(Self.titleHeight, inner.height * 0.2)
-        let bands = inner.divided(atDistance: height, from: .minYEdge)
-        title = LaidOutDiagram.Label(latex: text, frame: bands.slice)
-        area = bands.remainder.divided(atDistance: height * 0.5, from: .minYEdge).remainder
+    private func onSheet(around content: CGRect, of diagram: LaidOutDiagram, isCentered: Bool) -> LaidOutDiagram {
+        guard let sheet = MathSheet(content: content, title: title, room: room) else { return self }
+        return diagram.moved(zoom: 1, by: isCentered ? sheet.centered : sheet.leading, onto: sheet.size)
     }
 }

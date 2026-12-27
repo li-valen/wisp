@@ -84,7 +84,7 @@ public extension LaidOutMathBoard {
 
     private func onSheet(isCentered: Bool) -> LaidOutMathBoard {
         let content = rows.reduce(CGRect.null) { $0.union($1.frame) }
-        guard let sheet = SheetSize(content: content, title: board.title, room: room) else { return self }
+        guard let sheet = MathSheet(content: content, title: board.title, room: room) else { return self }
         let offset = CGPoint(x: isCentered ? sheet.centered.x : sheet.leading.x, y: sheet.leading.y)
         return LaidOutMathBoard(
             board: board, size: sheet.size, room: room, rows: rows.map { $0.moved(by: offset) }, margin: margin.map { $0 + offset.x }, em: em

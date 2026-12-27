@@ -16,7 +16,7 @@ struct DiagramCells {
 
     /// Two objects in one cell sit side by side, the later one in the next free cell of the row. A run of rows or columns
     /// without objects counts as one, whose room is kept because something may still arrive there.
-    init(_ objects: [Diagram.Object]) {
+    init(_ objects: [Board.Object]) {
         let free = objects.reduce(into: [Cell]()) { taken, object in
             var col = object.col
             while taken.contains(Cell(row: object.row, col: col)) { col += 1 }

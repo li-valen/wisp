@@ -1,74 +1,77 @@
 import CoreGraphics
 
-/// Weights, sizes and distances at scale 1.
+/// Sizes and distances at scale 1. `MathPen` has the weights.
 enum DiagramMetrics {
-    static let line: CGFloat = 4
-    /// Below this, lines look like hairlines next to the labels.
-    static let thinnestLine: CGFloat = 1.8
+    /// The sizes of the math, in points.
+    static let objectType: CGFloat = 24
+    static let mapType: CGFloat = 16
 
-    static let headLength: CGFloat = 15
-    static let headHalfWidth: CGFloat = 9
-    /// The part of a head that the line runs into, so that no seam shows.
-    static let headOverlap: CGFloat = 3
+    /// The room that a line takes, which is a little more than its ink because the hand strays.
+    static let line: CGFloat = 2.4
+    static let headLength: CGFloat = 9
+    static let headHalfWidth: CGFloat = 5.4
     /// From the tip of the first head of an epi to the tip of the second.
-    static let secondHead: CGFloat = 13.5
-    static let tailLength: CGFloat = 10
-    static let tailHalfWidth: CGFloat = 8
-    static let dash: CGFloat = 12
-    static let dashGap: CGFloat = 8
-    static let crumb: CGFloat = 4
-    static let equalLine: CGFloat = 3.2
+    static let secondHead: CGFloat = 6.5
+    static let tailLength: CGFloat = 7
+    static let tailHalfWidth: CGFloat = 4.8
+    static let dash: CGFloat = 7
+    static let dashGap: CGFloat = 4.8
+    static let crumb: CGFloat = 2.4
+    static let equalLine: CGFloat = 1.9
     /// From the middle of an equal sign to the middle of each of its lines.
-    static let equalOffset: CGFloat = 4.4
-    static let tildeLength: CGFloat = 25
-    static let tildeHalfHeight: CGFloat = 5.5
-    static let tildeGap: CGFloat = 5
+    static let equalOffset: CGFloat = 2.6
+    static let tildeLength: CGFloat = 15
+    static let tildeHalfHeight: CGFloat = 3.3
+    static let tildeGap: CGFloat = 3
 
-    /// From a label to the tip of its arrows. The block of a focused object fills exactly this ring.
-    static let objectRoom: CGFloat = 10
+    /// From a label to the tip of its arrows. The ring around a focused object fits in between.
+    static let objectRoom: CGFloat = 8
     /// From an arrow to its own label.
-    static let labelGap: CGFloat = 6
+    static let labelGap: CGFloat = 4
     /// From a label to anything else, and what is tried first so that labels do not crowd a crossing.
-    static let clearance: CGFloat = 6
-    static let comfort: CGFloat = 15
+    static let clearance: CGFloat = 3.6
+    static let comfort: CGFloat = 9
     /// From an arrow to an object that is not one of its ends.
-    static let bypass: CGFloat = 9
+    static let bypass: CGFloat = 5.4
     /// The gap on either side of an arrow that passes over another one.
-    static let crossingGap: CGFloat = 5.5
+    static let crossingGap: CGFloat = 3.4
 
     /// From the middle of a column or row to the next. Ordinary labels fit between, so they never move the grid.
-    static let columnPitch: CGFloat = 150
-    static let rowPitch: CGFloat = 122
+    static let columnPitch: CGFloat = 94
+    static let rowPitch: CGFloat = 76
     /// Wide labels push their neighbors away once the gap is down to this.
-    static let columnGap: CGFloat = 84
-    static let rowGap: CGFloat = 76
-    static let shortestArrow: CGFloat = 46
+    static let columnGap: CGFloat = 52
+    static let rowGap: CGFloat = 46
+    static let shortestArrow: CGFloat = 30
     /// Room to the left of and above the middle of the first object, kept free from the start for what may go there.
-    static let leadingRoom: CGFloat = 64
-    static let topRoom: CGFloat = 62
+    static let leadingRoom: CGFloat = 38
+    static let topRoom: CGFloat = 37
 
-    static let laneGap: CGFloat = 23
-    static let bendRise: CGFloat = 27
+    static let laneGap: CGFloat = 14
+    static let bendRise: CGFloat = 16
     static let bendRisePart: CGFloat = 0.15
     /// How far a bent arrow starts beside the middle of its object, for each step of bend.
-    static let bendShift: CGFloat = 8
+    static let bendShift: CGFloat = 4.8
 
-    static let loopReach: CGFloat = 50
-    static let loopFoot: CGFloat = 11
-    static let loopWidth: CGFloat = 42
+    static let loopReach: CGFloat = 30
+    static let loopFoot: CGFloat = 6.6
+    static let loopWidth: CGFloat = 25
 
     /// How far a connecting map swings out past the rows. More on the left, where its head needs a straight end.
-    static let connectingRight: CGFloat = 42
-    static let connectingLeft: CGFloat = 58
-    static let connectingRadius: CGFloat = 26
+    static let connectingRight: CGFloat = 25
+    static let connectingLeft: CGFloat = 35
+    static let connectingRadius: CGFloat = 16
 
-    static let badge: CGFloat = 16
-    static let smallestBadge: CGFloat = 9
-    /// The tile behind the sign of a commuting face.
-    static let tileCorner: CGFloat = 14
-    static let tileGap: CGFloat = 10
+    static let badge: CGFloat = 10.5
+    static let smallestBadge: CGFloat = 6
+    /// The wash of color in a commuting face.
+    static let tileCorner: CGFloat = 9
+    static let tileGap: CGFloat = 6
     /// A finished diagram grows to fill its area, up to this size of type.
-    static let largestScale: CGFloat = 1.8
+    static let largestScale: CGFloat = 1.35
+
+    /// Below this, a diagram asks for more room. Its labels would be under 12 points.
+    static let readableScale: CGFloat = 0.75
 
     /// From the middle of an arrow to the edge of its line, or of the outer one of two.
     static func halfWidth(_ kind: MapKind) -> CGFloat { kind == .equal ? equalOffset + equalLine / 2 : line / 2 }

@@ -33,7 +33,8 @@ struct LabelText: Sendable {
     /// make it wider than `width`.
     init(_ text: String, type: InkType, width: CGFloat, height: CGFloat = .infinity, isCentered: Bool? = nil) {
         guard MathText.hasMath(text) else {
-            self.init(EngineText(text, type: type, width: width, height: height, isCentered: isCentered))
+            let words = EngineText(text, type: type, width: width, height: height, isCentered: isCentered)
+            (content, size) = (.words(words), words.size)
             return
         }
         let isCentered = isCentered ?? type.isCentered

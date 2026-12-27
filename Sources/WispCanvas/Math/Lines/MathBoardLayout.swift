@@ -16,6 +16,9 @@ public enum MathBoardLayout {
         static let smallest: CGFloat = 9
     }
 
+    /// Smaller formulas are hard to read, so a board that has only those asks for more room.
+    static let readableSize = Size.readable
+
     public static func layout(_ board: Board, in size: CGSize) -> LaidOutMathBoard { layout(board, in: size, isSettled: false) }
 
     static func layout(_ board: Board, in size: CGSize, isSettled: Bool) -> LaidOutMathBoard {

@@ -12,13 +12,17 @@ public enum DiagramLayout {
     private static let firstExtra: CGFloat = 14
     private static let extraGrowth: CGFloat = 1.3
 
-    public static func layout(_ diagram: Diagram, in size: CGSize, typesetter: any DiagramTypesetter) -> LaidOutDiagram {
-        let page = DiagramPage(size: size, title: diagram.title)
+    public static func layout(_ diagram: Board, in size: CGSize) -> LaidOutDiagram { layout(diagram, in: size, typesetter: MathTypesetter()) }
+
+    static func layout(_ diagram: Board, in size: CGSize, typesetter: any DiagramTypesetter) -> LaidOutDiagram {
+        let page = Page(size: size, title: diagram.title)
         guard !page.area.isEmpty, !diagram.objects.isEmpty else {
-            return LaidOutDiagram(size: size, scale: 1, title: page.title, objects: [], arrows: [], faces: [], focusedID: diagram.focusedID)
+            return LaidOutDiagram(
+                title: diagram.title, size: size, room: size, scale: 1, objects: [], arrows: [], faces: [], focusedID: diagram.focusedID
+            )
         }
         let draft = best(of: DiagramDraft.Input(diagram, typesetter))
-        let content = draft.laidOut(size: size, title: page.title)
+        let content = draft.laidOut(size: size)
         let kept = CGRect(origin: .zero, size: .zero).insetBy(dx: -DiagramMetrics.leadingRoom, dy: -DiagramMetrics.topRoom)
         let bounds = content.contentBounds.union(kept)
         let zoom = min(1, page.area.width / bounds.width, page.area.height / bounds.height)
@@ -63,12 +67,12 @@ public enum DiagramLayout {
 struct DiagramDraft {
     /// What stays the same between attempts.
     struct Input {
-        let diagram: Diagram
+        let diagram: Board
         let grid: DiagramCells
         let sizes: [DiagramLabelSize]
         let links: [DiagramLink]
 
-        init(_ diagram: Diagram, _ typesetter: any DiagramTypesetter) {
+        init(_ diagram: Board, _ typesetter: any DiagramTypesetter) {
             self.diagram = diagram
             grid = DiagramCells(diagram.objects)
             sizes = diagram.objects.map { typesetter.safeSize($0.latex, as: .object) }
@@ -98,14 +102,14 @@ struct DiagramDraft {
     /// The links whose arrow or label has no clear place.
     var crowded: [DiagramLink] { zip(routed, labels).filter { !$0.isClear || !$1.isClear }.map(\.0.link) }
 
-    func laidOut(size: CGSize, title: LaidOutDiagram.Label?) -> LaidOutDiagram {
+    func laidOut(size: CGSize) -> LaidOutDiagram {
         let cuts = DiagramCrossings(routed: routed, cells: input.grid.cells).cuts()
         let faces = DiagramFacer(
             faces: input.diagram.drawableFaces, objects: input.diagram.objects, routed: routed, middles: middles, obstacles: obstacles,
             boxes: boxes + labels.compactMap(\.label)
         ).laidOut()
         return LaidOutDiagram(
-            size: size, scale: 1, title: title,
+            title: input.diagram.title, size: size, room: size, scale: 1,
             objects: zip(input.diagram.objects, boxes).map { LaidOutDiagram.Object(id: $0.id, latex: $0.latex, frame: $1) },
             arrows: routed.indices.map { index in
                 let map = routed[index].link.map
