@@ -96,6 +96,8 @@ apps' controls are adapted from it, reduced and changed:
 | `WispHands/StopWatcher.swift` | `FreefallClient/InputTap.swift` (starting and keeping the tap) |
 | `WispHands/AppFinder.swift` | `FreefallClient/ApplicationNames.swift` (which names count) |
 | `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
+| `Wisp/WrittenVoice.swift` | `FreefallClient/UI/BuddyViews.swift`, `BuddyModel.swift` (words beside the companion, four lines at most, how long they stay after the last one) |
+| `Wisp/AppState+Writing.swift`, `SilencingEsc.swift` | `FreefallClient/ClientSession.swift` (one Esc silences and wipes), `FreefallApp/SettingsView.swift` (one line in a voice that was just chosen) |
 
 The head start follows its approach, written anew in Swift:
 
