@@ -27,7 +27,8 @@ extension AppState {
     }
 
     /// Says something that Wisp knows by itself.
-    func tell(_ words: String) async throws {
+    func tell(_ words: String, answering question: String) async throws {
+        speaker.expectAnswer(to: question)
         say(words)
         try await waitForSpeechToEnd()
         phase = .idle

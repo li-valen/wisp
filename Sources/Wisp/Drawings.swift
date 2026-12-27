@@ -25,8 +25,8 @@ final class Drawings: ObservableObject {
 
     var hasPointed: Bool { answer.hasPointed }
     var hasDrawn: Bool { answer.hasDrawn }
-    /// The board that this answer started, unless the user closed it.
-    var newBoard: LiveBoard? { answer.hasNewBoard ? openBoard?.board : nil }
+    /// The board that this answer started, unless the user closed it. One with the title of an open board takes its place and its id.
+    var newBoard: LiveBoard? { answer.hasNewBoard || answer.boardID != answer.original?.id ? openBoard?.board : nil }
 
     private enum Layout {
         /// How long marks stay after the voice is done.

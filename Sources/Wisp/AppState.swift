@@ -143,7 +143,7 @@ final class AppState: ObservableObject {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
         stopEverything()
-        if let words = answerAboutLaTeX(to: question) { return run { [self] in try await tell(words) } }
+        if let words = answerAboutLaTeX(to: question) { return run { [self] in try await tell(words, answering: question) } }
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
         phase = .thinking
@@ -219,7 +219,7 @@ final class AppState: ObservableObject {
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !question.isEmpty else { return fail("Wisp did not hear any words. Keep both keys down while you talk.") }
-            if let words = answerAboutLaTeX(to: question) { return try await tell(words) }
+            if let words = answerAboutLaTeX(to: question) { return try await tell(words, answering: question) }
             try await respond(to: question, on: try await screens)
         }
     }
