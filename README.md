@@ -35,7 +35,7 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
    | Screen Recording | taking the picture that goes with each question |
    | Microphone | hearing you while you hold the keys |
    | Speech Recognition | turning what you said into text |
-   | Accessibility | noticing Control+Option while you are in another app |
+   | Accessibility | noticing Control+Option while you are in another app, and reading the text you selected when you ask for a check of a proof |
 
    After you turn on Screen Recording, macOS may ask you to quit and reopen Wisp. From macOS 15 on, it also asks once more
    before the first picture. Click Continue in the panel to answer that during setup. macOS may repeat the question from
@@ -64,8 +64,8 @@ Wisp is free, but Claude's answers are not. The connection decides who pays:
 After your first question, only you change the connection. When the plan is signed out, at its limit or failing, Wisp says so
 and stops there. It does not turn to a saved API key, because that would bill a different account.
 
-Each question sends one picture per display, so a second monitor makes every question cost more. You can switch models in
-the panel:
+Each question sends one picture per display, so a second monitor makes every question cost more. A check of a proof sends a
+sharper picture of the screen with the pointer, which counts a bit more than twice as much. You can switch models in the panel:
 
 - **Fast** is Claude Haiku 5.5, the quickest and cheapest.
 - **Balanced** is Claude Sonnet 5.6, the default.
@@ -79,6 +79,9 @@ the panel:
   key joins in, and asks nothing. A quick tap asks nothing either.
 - **Interrupt:** hold Control+Option again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
+- **Check a proof:** put it on the screen and say "check my proof". Wisp marks the first step that does not follow and says what is
+  missing, but does not write the proof. Then say "next gap", "I fixed it" or "how do I fix it". The mark stays until your next
+  question or until you press Esc, and until then the first Esc goes to Wisp.
 - **Boards:** a board opens beside what you asked about. Drag it by its paper. It stays until you ask about something else, close
   it with its button, or press Esc. Pin it to keep it through other questions; then Esc closes it only while the pointer is on
   it. To change a board, just ask, for example "add a step after this". While a board is open, Esc goes to Wisp and not to the
@@ -109,6 +112,7 @@ hears no question, it drops them and sends nothing.
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. If you ask about a board that is open, its text goes along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
+| Text you selected in the app in front | Only when you ask for a check of a proof: to Anthropic with that question, up to 6,000 characters. Never from a password field, and Wisp never reads the clipboard. With the Claude plan, Claude Code keeps it in memory as long as the pictures. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
@@ -125,7 +129,7 @@ hears no question, it drops them and sends nothing.
   sends anything you say or see. With each question, Claude Code also sends your account's email address.
 - The keyboard shortcut watches modifier keys such as Control and Option. While you hold them, Wisp also checks whether
   the Mac's count of key presses went up, to notice other apps' shortcuts. That is only a number: it never sees what you
-  type. While a board is open, macOS also tells Wisp when you press Esc, and no other key.
+  type. While a board or the mark of a proof check is open, macOS also tells Wisp when you press Esc, and no other key.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
 - With an API key, Anthropic keeps data under its API terms. Deep (Claude Opus 5.6) needs 30-day data retention to
@@ -141,7 +145,8 @@ build/Wisp.app/Contents/MacOS/Wisp --self-test
 ```
 
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
-without opening Wisp. The tests stay offline, too: a small script stands in for Claude Code, and the API answers from
+without opening Wisp. `scripts/proof-trials.sh` prints what Wisp would send to have each proof in
+[Trials/proofs](Trials/proofs/EXPECTED.md) checked, without sending it. The tests stay offline, too: a small script stands in for Claude Code, and the API answers from
 inside the test. The self-test checks the bundle and how requests are built. It opens no windows and asks for no
 permissions.
 

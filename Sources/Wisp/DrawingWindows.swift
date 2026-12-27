@@ -84,7 +84,7 @@ final class DrawingWindows {
     }
 
     /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
-    /// pointer is on it.
+    /// pointer is on it. The marks of a proof check give the key back once it was pressed.
     private func takeEscape(for open: [OpenBoard], on screens: [DrawnScreen]) {
         escape.set(isOn: hovered != nil || open.contains { !$0.isPinned } || drawings.hasLastingMarks(on: screens))
     }
