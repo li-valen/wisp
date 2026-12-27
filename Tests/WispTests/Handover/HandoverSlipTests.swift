@@ -50,7 +50,7 @@ final class HandoverSlipTests: XCTestCase {
     /// The next click is meant for the app, wherever the pointer rests. That includes the companion beside it.
     func testItIsNeverUnderThePointerNorUnderTheCompanionBesideIt() throws {
         let display = TwoDisplays.laptop
-        var (asked, missing) = (0, 0)
+        var (asked, missing, covering) = (0, 0, 0)
         for x in stride(from: display.frame.minX + 1, to: display.frame.maxX, by: 97) {
             for y in stride(from: display.frame.minY + 1, to: display.frame.maxY, by: 83) {
                 let circle = ShownMark(label: "", area: CGRect(x: x - 60, y: y - 50, width: 120, height: 100), kind: .mark)
@@ -70,11 +70,15 @@ final class HandoverSlipTests: XCTestCase {
                         )
                         XCTAssertFalse(slip.intersects(ember), "\(pointer)")
                         XCTAssertTrue(display.visibleFrame.contains(slip))
+                        guard mark.kind == .point else { continue }
+                        let button = CGRect(x: x - 40, y: y - 13, width: 80, height: 26)
+                        if slip.intersects(button) { covering += 1 }
                     }
                 }
             }
         }
         XCTAssertLessThan(Double(missing), Double(asked) * 0.02, "\(missing) of \(asked) have no slip at all")
+        XCTAssertEqual(covering, 0, "The slip covers what it is about")
     }
 
     func testTheOutermostPixelsBelongToTheirDisplay() throws {

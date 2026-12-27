@@ -6,8 +6,9 @@ enum SlipPlacement {
     /// Between two windows. Around the paper there is some more.
     private static let gap: CGFloat = 3
     private static let margin: CGFloat = 8
-    /// The companion, and the very spot it points at.
-    private static let ember: CGFloat = 32, spot: CGFloat = 20
+    private static let ember: CGFloat = 32
+    /// What the companion points at is mostly not larger, such as a button. The user may still click it.
+    private static let control = CGSize(width: 90, height: 30)
     /// Around the pointer, with the companion that rests beside it. A click that was meant for the app must not hit the slip.
     private static let handRoom: CGFloat = 90
     /// How far from a mark, nearest first. The label of the mark can be on any side of it.
@@ -61,9 +62,19 @@ enum SlipPlacement {
         let wishes = [
             CGPoint(x: left, y: label.minY - gap - size.height), CGPoint(x: left, y: label.maxY + gap),
             CGPoint(x: isRight ? label.maxX + gap : label.minX - gap - size.width, y: label.midY - size.height / 2),
-            CGPoint(x: isRight ? target.x - ember - size.width : target.x + ember, y: target.y - size.height / 2),
-        ]
-        return (wishes, [label, square(ember, around: perch.center), square(spot, around: target)])
+        ] + underAndAbove(target, awayFrom: isRight)
+        let aimedAt = CGRect(center: CGRect(origin: target, size: .zero), size: control)
+        return (wishes, [label, square(ember, around: perch.center), aimedAt])
+    }
+
+    /// On the side where the label is not.
+    private static func underAndAbove(_ target: CGPoint, awayFrom isRight: Bool) -> [CGPoint] {
+        let (size, near) = (HandoverSlip.size, ember / 2)
+        let left = isRight ? target.x + near - size.width : target.x - near
+        return distances.flatMap { distance in [
+            CGPoint(x: left, y: target.y - control.height / 2 - distance - size.height),
+            CGPoint(x: left, y: target.y + control.height / 2 + distance),
+        ] }
     }
 
     private static func beside(_ place: CGRect) -> [CGPoint] {
