@@ -51,7 +51,7 @@ public enum TutorWords {
     /// Whether a sentence that is still being said can only become a question for Claude. It is when it began like a question, or when it
     /// has more words than any wish. When in doubt it is not: "what is the exact" may go on with "LaTeX for this board".
     public static func isSomethingElse(_ soFar: String) -> Bool {
-        let words = core(of: soFar)
+        let words = core(of: soFar).filter { !politeness.contains($0) }
         guard let first = words.first, words.allSatisfy({ !forWisp.contains($0) }) else { return false }
         return words.count > longestWish || (words.count >= clearQuestion && questions.contains(first))
     }

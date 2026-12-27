@@ -81,7 +81,10 @@ public enum LaTeXWords {
 
     /// Neither a question about LaTeX nor something to leave alone.
     private static func isMeantForWisp(_ all: [String]) -> Bool {
-        refusals.isDisjoint(with: all) && !(all.first { !fillers.contains($0) }.map(questions.contains) ?? false)
+        guard refusals.isDisjoint(with: all) else { return false }
+        guard let start = all.firstIndex(where: { !fillers.contains($0) }), questions.contains(all[start]) else { return true }
+        // "Do this problem" asks for work, and "do I need" wants to know something.
+        return all[start] == "do" && !["i", "you", "we", "they"].contains(all[(start + 1)...].first)
     }
 
     /// Whether Wisp is asked to copy something, at the start of the sentence or as the next thing. "When I copy" and "a button to copy"
@@ -101,7 +104,7 @@ public enum LaTeXWords {
         if last == "and" || last == "then" { return true }
         let wanting = rest.dropFirst().drop { $0 == "you" }.first
         if last == "to" { return wanting.map(wishes.contains) ?? false }
-        return last == "a" && (rest.dropFirst().first.map(openers.contains) ?? false)
+        return last == "a" && (rest.dropFirst().first { !softeners.contains($0) }.map(openers.contains) ?? false)
     }
 
     /// Said between "and" or "I want to" and the verb.
