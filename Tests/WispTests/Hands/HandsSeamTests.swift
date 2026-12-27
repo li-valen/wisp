@@ -167,6 +167,19 @@ final class HandsSeamTests: HandsTestCase {
         XCTAssertFalse(app.mayAct(on: "Open Notes", check: "Check the proof."))
     }
 
+    /// Wisp says when it did not understand which board to copy. Here it did what was wanted, in another app.
+    func testCopyingLaTeXInAnotherAppIsNoCopyOfABoard() async throws {
+        let question = "Copy the LaTeX of the second line into my notes and make the title bold"
+        XCTAssertNil(LaTeXWords.wish(in: question))
+        XCTAssertTrue(LaTeXWords.isUnclearCopy(question) || LaTeXWords.wantsNewWork(question))
+        answer("Sure.\n@do key cmd+c\n@do done \"It is in your notes.\"")
+        let app = try app(NotedHands())
+        try await ask(app, question)
+        XCTAssertEqual(heard.all, ["Sure.", "It is in your notes."])
+        XCTAssertNil(app.notice)
+        await app.shutdown()
+    }
+
     // MARK: - Hints first
 
     /// The mode is for problems. A task is done at once.

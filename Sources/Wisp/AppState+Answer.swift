@@ -70,7 +70,8 @@ extension AppState {
         let answer = words.isEmpty ? silent : hasDrawn || hasActed ? AnswerSplitter.joined(words) : words
         guard !answer.isEmpty else { throw ClaudeError.emptyReply }
         if words.isEmpty { say(answer) }
-        if let words = copyAnswer(to: question) { note(words) }  // not remembered, or Claude would learn to say it
+        // Not remembered, or Claude would learn to say it. What Wisp did in another app is no copy of its own.
+        if !hasActed, let words = copyAnswer(to: question) { note(words) }
 
         (draft, answering) = (nil, nil)
         remember(Exchange(user: question, assistant: answer))
