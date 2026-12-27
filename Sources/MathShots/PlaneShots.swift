@@ -22,6 +22,13 @@ extension MathShots {
         ("decimals", "@board plane \"An eighth of a turn\"\n@matrix 0.70710678 -0.70710678 0.70710678 0.70710678"),
         ("crowded", "@board plane \"Four vectors at once\"\n@vector 1 2 \"v\"\n@vector -2 1 \"w\"\n@vector 2 -1 \"$u_1$\"\n@vector -1 -2 \"rain today\"\n@matrix 2 1 -1 1/2\n@focus v"),
         ("stretch", "@board plane \"Two factors\"\n@matrix 2 0 0 1/2"),
+        ("steep", "@board plane \"Thin, and still all of it\"\n@matrix 2 5 1 3"),
+        ("lean", "@board plane \"A steep shear\"\n@matrix 1 5 0 1"),
+        ("tiny", "@board plane \"Twenty times smaller\"\n@matrix 1/20 0 0 1/20"),
+        ("roots", "@board plane \"Two factors with roots\"\n@vector 1 0 \"e1\"\n@matrix 5 2 2 1\n@focus e1"),
+        ("half-turn", "@board plane \"Half a turn\"\n@vector 2 1 \"v\"\n@matrix -1 0 0 -1"),
+        ("together", "@board plane \"Both on one point\"\n@matrix 1 1 1 1"),
+        ("rounded", "@board plane \"Rounded, and it says so\"\n@vector 1/3 2 \"v\"\n@matrix 0.5 0.3 0.2 0.1"),
     ]
 
     func planes() throws {
