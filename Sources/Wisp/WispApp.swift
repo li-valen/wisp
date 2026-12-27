@@ -1,6 +1,7 @@
 import AppKit
 import WispCanvas
 import WispCore
+import WispHandsCore
 import WispMath
 
 @main
@@ -67,7 +68,7 @@ enum SelfTest {
     static func run() -> Bool {
         let problems = bundleProblems(.main) + resourceProblems(.main) + voiceProblems()
             + ClaudeModel.allCases.flatMap(requestProblems) + planProblems() + replyProblems() + drawingProblems()
-            + ShelfCheck.problems()
+            + stepProblems() + ShelfCheck.problems()
         guard problems.isEmpty else {
             let report = problems.map { "self-test: \($0)\n" }.joined()
             FileHandle.standardError.write(Data(report.utf8))
@@ -92,7 +93,7 @@ enum SelfTest {
 
     private static func resourceProblems(_ bundle: Bundle) -> [String] {
         let icon = bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String ?? "AppIcon"
-        let files = [(icon, "icns"), ("LICENSE", nil), ("VOICE-LICENSES", "txt")] as [(String, String?)] + Cue.allCases.map { ($0.rawValue, "wav") }
+        let files = [(icon, "icns"), ("LICENSE", nil), ("VOICE-LICENSES", "txt"), ("THIRD_PARTY", "md")] as [(String, String?)] + Cue.allCases.map { ($0.rawValue, "wav") }
         return files
             .filter { bundle.url(forResource: $0.0, withExtension: $0.1) == nil }
             .map { "the resource \($0.0) is missing" }
@@ -152,6 +153,15 @@ enum SelfTest {
         let isRight = reply.spoken == "It is up here." && reply.target?.label == "Save"
             && abs(center.x - 400) < 1 && abs(center.y - 250) < 1
         return isRight ? [] : ["a sample reply was not split into speech and a place on the screen"]
+    }
+
+    /// Reads the example that Claude is given back into steps. Nothing is done.
+    private static func stepProblems() -> [String] {
+        var splitter = HandsSplitter()
+        let pieces = splitter.feed(HandsPrompt.instructions(asksBeforeRisky: true) + "\n") + splitter.finish()
+        let isDone = pieces.contains { if case let .step(step) = $0, case .done = step.command { true } else { false } }
+        let words = pieces.compactMap { if case let .text(text) = $0 { text } else { nil } }.joined()
+        return isDone && words.contains("Sure, one shopping list.") ? [] : ["the steps that Claude is taught cannot be read"]
     }
 
     /// Splits a small answer and lays its board out, without a window.
