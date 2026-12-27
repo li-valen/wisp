@@ -12,6 +12,8 @@ struct PlaneShow: @unchecked Sendable {
     let ink: PlaneInk
     /// Counts changes, to tell one from the next.
     let version: Int
+    /// What does not move, under what does.
+    let background: InkPicture?
     /// What was there before, under what fades in.
     let old: InkPicture?
     private let since: Date
@@ -24,6 +26,7 @@ struct PlaneShow: @unchecked Sendable {
     ) {
         self.plane = plane
         ink = PlaneInk(plane, theme)
+        background = ink.background(displayScale: displayScale)
         version = (last?.version ?? 0) + 1
         let isNew = last.map { $0.plane.matrix != plane.matrix || $0.plane.plane != plane.plane || plane.plays > $0.plane.plays } ?? true
         // A vector or a highlight that comes while the plane moves joins in. After that, it fades in like anything new.

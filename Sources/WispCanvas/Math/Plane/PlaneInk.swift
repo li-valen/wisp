@@ -31,9 +31,9 @@ struct PlaneInk {
     private let grid: [(offset: Double, isUpright: Bool, stroke: PlaneStroke)]
     private let arrows: [PlaneStroke]
     private let edges: [PlaneStroke]
-    private let under: [InkElement]
+    /// The grid of the start and the numbers. Nothing that moves is ever under them.
+    private let still: [InkElement]
     private let lines: [InkElement]
-    private let numbers: [InkElement]
     private let labels: [(shown: LaidOutPlane.Shown, scrap: InkElement, words: InkElement)]
 
     init(_ plane: LaidOutPlane, _ theme: CanvasTheme) {
@@ -50,28 +50,33 @@ struct PlaneInk {
         arrows = ["basis0", "basis1"].map { PlaneStroke(arrow: reach, weight: Weight.arrow, seed: $0) }
             + plane.board.plane.vectors.map { PlaneStroke(arrow: reach, weight: Weight.vector, seed: $0.id) }
         edges = ["far", "near"].map { PlaneStroke(arrow: reach, weight: Weight.square, seed: $0) }
-        under = paper.under(Self.gridPaths(grid, matrix_identity_double2x2, plane.plane))
+        still = paper.under(Self.gridPaths(grid, matrix_identity_double2x2, plane.plane)) + paper.numbers
         lines = paper.lines
-        numbers = paper.numbers
         labels = plane.labels.map { ($0.shown, paper.scrap($0), paper.words($0)) }
     }
 
     /// Everything from the paper up. `moment` runs from 0 to 1 at an even pace.
-    func moments(at moment: Double) -> [Moment] {
+    func all(at moment: Double) -> [Moment] { still.map { ($0, 1) } + above(at: moment) }
+
+    /// Everything that moves, and what lies over it.
+    private func above(at moment: Double) -> [Moment] {
         let map = motion.map(at: PlaneMotion.eased(moment))
-        let still = { (element: InkElement) -> Moment in (element, 1) }
+        let whole = { (element: InkElement) -> Moment in (element, 1) }
         let seen = labels.map { (label: $0, opacity: Self.opacity(of: $0.shown, at: moment)) }.filter { $0.opacity > 0 }
-        return under.map(still) + moving(map).map(still) + seen.map { ($0.label.scrap, $0.opacity) } + lines.map(still) + pointers(map).map(still)
-            + seen.map { ($0.label.words, $0.opacity) } + numbers.map(still)
+        return moving(map).map(whole) + seen.map { ($0.label.scrap, $0.opacity) } + lines.map(whole) + pointers(map).map(whole)
+            + seen.map { ($0.label.words, $0.opacity) }
     }
 
+    /// One frame. It goes on top of `background`, which stays the same while the plane moves.
     func draw(in context: CGContext, at moment: Double) {
-        for item in moments(at: moment) { item.element.draw(in: context, .init(opacity: item.opacity)) }
+        for item in above(at: moment) { item.element.draw(in: context, .init(opacity: item.opacity)) }
     }
+
+    func background(displayScale: CGFloat) -> InkPicture? { InkPicture(of: still, in: plane.size, displayScale: displayScale) }
 
     /// The drawing at rest, or at a fixed moment.
     func picture(at moment: Double, displayScale: CGFloat) -> InkPicture? {
-        InkPicture(of: moments(at: moment).filter { $0.opacity > 0.5 }.map(\.element), in: plane.size, displayScale: displayScale)
+        InkPicture(of: all(at: moment).filter { $0.opacity > 0.5 }.map(\.element), in: plane.size, displayScale: displayScale)
     }
 
     static func opacity(of shown: LaidOutPlane.Shown, at moment: Double) -> CGFloat {

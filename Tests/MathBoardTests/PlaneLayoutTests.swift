@@ -79,7 +79,7 @@ final class PlaneLayoutTests: XCTestCase {
         XCTAssertGreaterThan(small.size.width, 900)
         for size in [CGSize.zero, CGSize(width: 1, height: 1), CGSize(width: 90, height: 3_000), CGSize(width: 3_000, height: 60), CGSize(width: -5, height: 10)] {
             let laidOut = plane(Self.eight[0], in: size)
-            _ = PlaneInk(laidOut, .light).moments(at: 0.3)
+            _ = PlaneInk(laidOut, .light).all(at: 0.3)
         }
     }
 
@@ -127,7 +127,7 @@ final class PlaneLayoutTests: XCTestCase {
             let plane = plane(lines)
             let ink = PlaneInk(plane, .light)
             for moment in [0, 0.2, 0.5, 0.8, 1] {
-                for (element, _) in ink.moments(at: moment) where element.frame == plane.plane.frame {
+                for (element, _) in ink.all(at: moment) where element.frame == plane.plane.frame {
                     for part in element.parts {
                         guard case let .fill(path, _) = part, !path.isEmpty else { continue }
                         XCTAssertTrue(plane.plane.frame.insetBy(dx: -6, dy: -6).contains(path.boundingBoxOfPath), "\(lines) at \(moment): \(path.boundingBoxOfPath)")
@@ -153,24 +153,44 @@ final class PlaneLayoutTests: XCTestCase {
         XCTAssertEqual(PlaneStroke.part(from: CGPoint(x: -100, y: 50), to: CGPoint(x: 100, y: 50), within: frame), 0.5 ... 1)
     }
 
-    /// The number is of a release build: `swift test -c release -Xswiftc -enable-testing --filter PlaneLayoutTests`.
+    /// The limit is for a release build: `swift test -c release -Xswiftc -enable-testing --filter PlaneLayoutTests`. Counted in time
+    /// of the processor, because the clock on the wall also counts what else the Mac is busy with.
     func testAFrameTakesUnderFourMilliseconds() throws {
-        let scale = 2
+        let scale: CGFloat = 2
         for lines in Self.eight + ["@vector 1 2 \"v\"\n@vector -2 1 \"w\"\n@vector 2 -1 \"x\"\n@vector -1 -2 \"y\"\n@matrix 1/4 0 0 1/4"] {
             let plane = plane(lines)
             let ink = PlaneInk(plane, .light)
+            let background = try XCTUnwrap(ink.background(displayScale: scale))
             let context = try XCTUnwrap(CGContext(
-                data: nil, width: Int(plane.size.width) * scale, height: Int(plane.size.height) * scale, bitsPerComponent: 8, bytesPerRow: 0,
+                data: nil, width: Int(plane.size.width * scale), height: Int(plane.size.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
             ))
-            context.concatenate(CGAffineTransform(a: CGFloat(scale), b: 0, c: 0, d: -CGFloat(scale), tx: 0, ty: plane.size.height * CGFloat(scale)))
-            ink.draw(in: context, at: 0.1)
-            let frames = 48
-            let time = ContinuousClock().measure { for frame in 0 ..< frames { ink.draw(in: context, at: Double(frame) / Double(frames)) } } / frames
-            print("a frame of \(lines.replacingOccurrences(of: "\n", with: " ")): \(time)")
+            let times = (0 ..< 48).map { frame in
+                Self.processorTime {
+                    context.draw(background.image, in: CGRect(origin: .zero, size: CGSize(width: background.image.width, height: background.image.height)))
+                    context.saveGState()
+                    context.concatenate(CGAffineTransform(a: scale, b: 0, c: 0, d: -scale, tx: 0, ty: plane.size.height * scale))
+                    ink.draw(in: context, at: Double(frame) / 47)
+                    context.restoreGState()
+                }
+            }
+            let usual = times.sorted()[times.count / 2]
+            print(String(format: "a frame takes %.2f ms: ", usual) + lines.replacingOccurrences(of: "\n", with: " "))
             #if !DEBUG
-            XCTAssertLessThan(time, .milliseconds(4), lines)
+            XCTAssertLessThan(usual, 4, lines)
             #endif
         }
+    }
+
+    /// In milliseconds, of this thread alone.
+    private static func processorTime(_ work: () -> Void) -> Double {
+        func now() -> Double {
+            var time = timespec()
+            clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time)
+            return Double(time.tv_sec) * 1_000 + Double(time.tv_nsec) / 1_000_000
+        }
+        let start = now()
+        work()
+        return now() - start
     }
 }

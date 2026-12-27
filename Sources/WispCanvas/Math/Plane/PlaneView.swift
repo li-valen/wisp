@@ -69,11 +69,12 @@ struct PlaneStage: View {
         TimelineView(.animation) { timeline in
             let arrival = show.arrival(at: timeline.date)
             if let old = show.old { PlanePicture(picture: old).opacity(arrival.old) }
+            PlanePicture(picture: show.background).opacity(arrival.new)
             Canvas { context, _ in
                 onFrame()
-                context.opacity = arrival.new
-                context.drawLayer { layer in layer.withCGContext { show.ink.draw(in: $0, at: show.moment(at: timeline.date)) } }
+                context.withCGContext { show.ink.draw(in: $0, at: show.moment(at: timeline.date)) }
             }
+            .opacity(arrival.new)
         }
     }
 
