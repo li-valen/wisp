@@ -4,7 +4,8 @@ Wisp is a macOS menu bar companion that can see your screen. Hold Control+Option
 You can choose other keys.
 Wisp takes a picture of your screens, sends it to Claude with your question, and reads the answer aloud. While it talks
 it draws: a small ember flies to things on your screen, rings and numbers mark them, and a board explains how something
-works.
+works. Ask it to do something, such as "open Notes and write a shopping list", and it does it: it clicks, types, scrolls and opens
+apps and pages.
 
 This is a personal project for its owner's own Mac and own Claude account. **Do not hand it out to other people with the
 Claude plan sign-in in it.** Anyone else should use an API key of their own.
@@ -36,7 +37,7 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
    | Screen Recording | taking the picture that goes with each question |
    | Microphone | hearing you while you hold the keys |
    | Speech Recognition | turning what you said into text |
-   | Accessibility | noticing your shortcut while you are in another app, and reading the text you selected while Wisp checks a proof. Not needed for a shortcut with an ordinary key, such as Control+Space: Wisp then reads a proof from the picture alone |
+   | Accessibility | noticing your shortcut while you are in another app, clicking and typing for you, and reading the text you selected while Wisp checks a proof. A shortcut with an ordinary key, such as Control+Space, works without it: Wisp then cannot do things for you, and reads a proof from the picture alone |
 
    After you turn on Screen Recording, macOS may ask you to quit and reopen Wisp. From macOS 15 on, it also asks once more
    before the first picture. Click Continue in the panel to answer that during setup. macOS may repeat the question from
@@ -65,7 +66,8 @@ Wisp is free, but Claude's answers are not. The connection decides who pays:
 After your first question, only you change the connection. When the plan is signed out, at its limit or failing, Wisp says so
 and stops there. It does not turn to a saved API key, because that would bill a different account.
 
-Each question sends one picture per display, so a second monitor makes every question cost more. A check of a proof sends a
+Each question sends one picture per display, so a second monitor makes every question cost more. While Wisp does something for you, it
+takes a new picture after each round of steps, and each of those costs about as much as a question. A check of a proof sends a
 sharper picture of the screen with the pointer, which counts up to a bit more than twice as much. You can switch models in the panel:
 
 - **Fast** is Claude Haiku 5.5, the quickest and cheapest.
@@ -92,6 +94,14 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
   as right Option or Command+Shift, clicks and drags count like another key. Volume and brightness keys and scrolling do not
   count. More has an orange dot when Rectangle, Magnet or a similar app uses the same keys. It opens by itself when the shortcut
   does not work, or when the Globe key does something of its own.
+- **Let it do things:** say what you want done, such as "open Notes and write a list with milk and eggs" or "reply that I'm coming".
+  Wisp says one sentence, does it, looks again when it has to, and says when it is done. Ask *how* to do something, and it shows
+  and explains instead of doing it. There are no apps to allow.
+- **Stop it:** press Esc twice, move or click the mouse, scroll, or press your shortcut. Wisp lets go of every key and button at once.
+  It works with your mouse and keyboard, so keep your hands off them until it is done.
+- **Risky steps:** Wisp asks before it sends, pays, deletes for good or hands in your personal details, and does everything else without
+  asking. Return means yes and Esc means no. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into
+  a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
 - **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that
@@ -146,18 +156,23 @@ in the panel. With "macOS voice", nothing is fetched. No voice can be copied or 
 another one, such as right Option, or type your questions instead. Wisp still speaks the answers, and VoiceOver reads out anything
 that goes wrong.
 
-Claude can misread a screen, a formula included, or point at the wrong thing, so check before you click something you can't undo.
+Claude can misread a screen, a formula included, or point at or click the wrong thing, so check before you click something you can't undo,
+and watch while it works on something that matters. Wisp cannot always tell that a step is risky, above all on web pages in other languages than
+English, German, French, Spanish and Chinese.
 
 ## Privacy
 
 Wisp captures your screens only when you ask something, but it captures **every display in full**, whatever is on it.
 Close or hide anything you would not want to send. The pictures are taken the moment you let go of the keys. If Wisp then
-hears no question, it drops them and sends nothing.
+hears no question, it drops them and sends nothing. While it does something for you, it takes another one of the screens it works on
+after each round of steps, until it is done or you stop it. These are single pictures, so macOS shows no sign that the screen is shared.
 
 | What | Where it goes |
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
 | What you circle while you ask | To Anthropic with that question: where it is, and one sharp picture of each place with a little around it. On a board, the names of what you circled and the text of that board. With the Claude plan, Claude Code keeps the sharp pictures and the places and sends them again for as long as it does the pictures of your screens. Wisp itself follows the pointer only while you hold the keys, and forgets its way with the answer. |
+| The names of the buttons, links, rows and fields in the front window, its title, and the first 40 characters in each field | To Anthropic with each question and each new picture, as text, so that Wisp can use them. Up to 80 of them. Nothing for a check of a proof, LaTeX and hints, and never what is in a password field. Wisp itself forgets them with the next question. With the Claude plan, Claude Code keeps them as long as the pictures. |
+| What Wisp typed and clicked for you | Claude writes it, so Anthropic has it like every answer. Wisp keeps it only while it works on it, and remembers just what it said. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. While boards are open, the text of one of them and the titles of the others go along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, which is the last 10 answers, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are, and pinned ones stay open. The panel says beforehand how many boards that is, and has an Undo until you close it. A board that you delete on the shelf is gone from the disk at once, and stays in memory for Undo until your next question. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Text you selected in the app in front | Only when you ask for a check and call it a proof, as in "check my proof", and with what you say to go on with that check, such as "next gap" or "I fixed it": to Anthropic with that question, up to 6,000 characters, including what is scrolled out of view. Not with "check my work" or "check this solution". Never from a password field, and Wisp never reads the clipboard. With the Claude plan, Claude Code keeps it in memory as long as the pictures. |
@@ -187,6 +202,8 @@ hears no question, it drops them and sends nothing.
   scrolled and which app comes to the front, so that the mark can go. With hints first on, Wisp looks up the number of the window in
   front, to notice that you went on to something else. The number is not sent or stored. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
   its hints it looks at which apps are running, by their ids only.
+- While Wisp does something for you, and only then, it also notices Esc, clicks, scrolling and mouse movement, so that you can stop it. It
+  looks at no other key. What it reads of an app through Accessibility is the front window when you ask, and what it is about to use.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
 - Wisp writes to your clipboard only when you ask for LaTeX or click a copy button. It never reads the clipboard.
@@ -204,7 +221,7 @@ build/Wisp.app/Contents/MacOS/Wisp --self-test
 
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
 without opening Wisp. `ShortcutShots` does the same for the shortcut's row, and `ShelfShots` and `BoardExportTests` for the shelf, the
-buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints.
+buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints, and `HandsShots` the question before a risky step.
 `scripts/proof-trials.sh` prints what Wisp would send to have each proof in [Trials/proofs](Trials/proofs/EXPECTED.md) checked, without
 sending it. The tests stay offline, too: a small script stands in for Claude Code, and the API
 answers from inside the test. The self-test checks the bundle and how requests are built. It opens no windows and asks for no
@@ -217,6 +234,7 @@ macOS then treats each build as a new app and asks for every permission again.
 [CANVAS.md](CANVAS.md) describes it.
 `Sources/WispMath` and `Sources/WispCanvas/Math` put math on its boards; [MATH.md](MATH.md) describes them. They use one
 package, SwiftMath, whose license and fonts are in [THIRD_PARTY.md](THIRD_PARTY.md).
+`Sources/WispHandsCore` and `Sources/WispHands` click, type and read the controls of other apps; [HANDS.md](HANDS.md) describes them.
 `Sources/WispCore` holds the parts that need no Mac interface: building requests, reading replies, finding the point
 tag, mapping coordinates, and telling a question from another app's shortcut. `Sources/Wisp` is the app. The icon is
 drawn by `scripts/make-icon.swift`.
@@ -249,5 +267,7 @@ defaults delete com.valen.wisp
 
 Wisp's logic is adapted from [Clicky](https://github.com/farzaa/clicky) by Farza, under the MIT license. That notice is in
 [LICENSE](LICENSE) and inside the built app. The natural voice is Kokoro-82M, run by FluidAudio, both under the Apache License 2.0;
-their notices are in [Resources/VOICE-LICENSES.txt](Resources/VOICE-LICENSES.txt) and inside the app, too. The name, design and text here are Wisp's own. Wisp is not affiliated with
+their notices are in [Resources/VOICE-LICENSES.txt](Resources/VOICE-LICENSES.txt) and inside the app, too. How Wisp clicks and types is adapted
+from [Freefall](https://github.com/walidboulanouar/freefall), under the MIT license, with its notice in [THIRD_PARTY.md](THIRD_PARTY.md) and
+inside the app. The name, design and text here are Wisp's own. Wisp is not affiliated with
 Clicky, HeyClicky or Anthropic.
