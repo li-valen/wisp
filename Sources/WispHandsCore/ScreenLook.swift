@@ -74,12 +74,12 @@ public struct ScreenLook: Sendable {
     public let pictures: [HandsPicture]
     /// Every screen of the task, also those without a picture this time.
     public let screens: [ScreenFrame]
-    public let reading: ElementReading
+    public let list: ElementList
 
-    public init(pictures: [HandsPicture], screens: [ScreenFrame], reading: ElementReading) {
+    public init(pictures: [HandsPicture], screens: [ScreenFrame], list: ElementList) {
         self.pictures = pictures
         self.screens = screens
-        self.reading = reading
+        self.list = list
     }
 }
 

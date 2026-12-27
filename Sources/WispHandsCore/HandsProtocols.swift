@@ -20,15 +20,16 @@ public protocol ElementListing: Sendable {
     /// Forgets the elements of the last task and starts numbering at 1 again.
     func begin() async
     /// The front window, within `ListLimits`. An app that cannot be read gives an empty list, not an error.
-    func read() async throws -> ElementReading
+    func read() async throws -> ElementList
     /// Finds where the command acts and what is there now. Throws `HandsFailure` when it must not or cannot run.
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim
 }
 
 /// Carries out one command. Posts only through the gate, and checks it before everything else it does.
 public protocol HandsActing: Sendable {
-    /// Returns once the command is carried out, not once the screen has reacted. Throws `HandsFailure`, `HandsStopped` or
-    /// `CancellationError`. Never gets `wait` or `done`: those are the loop's.
+    /// Returns once the command is carried out, not once the screen has reacted. For `open` and `focus` that is when the
+    /// app is in front. Throws `HandsFailure`, `HandsStopped` or `CancellationError`. Never gets `wait` or `done`: those are
+    /// the loop's.
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws
 }
 
@@ -76,17 +77,24 @@ public enum HandsTiming {
     public static let flight: Duration = .milliseconds(160)
     /// No answer to `confirm` by then is a no.
     public static let confirm: Duration = .seconds(30)
+    /// How long an app may take to come to the front.
+    public static let launch: Duration = .seconds(8)
     /// One call to an app through accessibility.
     public static let accessCall: Duration = .milliseconds(250)
 
     /// How long it has to be quiet to count as settled, and when to go on regardless.
     public static func settle(_ moment: SettleMoment) -> (quiet: Duration, limit: Duration) {
         switch moment {
-        case .after(.type), .after(.scroll), .after(.done), .after(.wait(.some)): return (.milliseconds(20), .milliseconds(200))
-        case .after(.open), .after(.focus): return (.milliseconds(120), .seconds(8))
-        case .after(.click), .after(.key), .after(.drag), .after(.menu): return (.milliseconds(60), .milliseconds(600))
-        case .after(.wait(.none)): return (.milliseconds(300), .seconds(10))
-        case .endOfTurn: return (.milliseconds(120), .milliseconds(1500))
+        case .after(.type), .after(.scroll), .after(.done), .after(.wait(.some)):
+            return (.milliseconds(20), .milliseconds(200))
+        case .after(.open), .after(.focus):
+            return (.milliseconds(120), .seconds(3))
+        case .after(.click), .after(.key), .after(.drag), .after(.menu):
+            return (.milliseconds(60), .milliseconds(600))
+        case .after(.wait(.none)):
+            return (.milliseconds(300), .seconds(10))
+        case .endOfTurn:
+            return (.milliseconds(120), .milliseconds(1500))
         }
     }
 }
