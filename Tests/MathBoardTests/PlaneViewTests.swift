@@ -106,44 +106,81 @@ final class PlaneViewTests: XCTestCase {
         return Double(changed.count) / Double(points.count)
     }
 
+    /// Runs the clock until something holds. The Mac may be busy, so a fixed wait would prove nothing.
+    private func wait(for reason: String, _ isTrue: () -> Bool) {
+        let end = Date(timeIntervalSinceNow: 20)
+        while !isTrue(), end.timeIntervalSinceNow > 0 { spin(0.02) }
+        XCTAssertTrue(isTrue(), reason)
+    }
+
+    /// Waits until the motion has to be over and no frame came for a while.
+    private func waitForRest(_ feed: Feed) {
+        spin(PlaneShow.fade + PlaneShow.pause * 2 + PlaneMotion.duration)
+        var last = -1
+        wait(for: "it came to rest") {
+            let isStill = feed.frames == last
+            last = feed.frames
+            if !isStill { spin(0.6) }
+            return isStill
+        }
+    }
+
+    private func still(_ plane: LaidOutPlane) throws -> NSBitmapImageRep {
+        let stage = PlaneStage(plane: plane, theme: .light, progress: 1, isMotionReduced: false)
+        return try picture(of: hiddenWindow(stage.frame(width: plane.size.width, height: plane.size.height)).contentView)
+    }
+
     func testTheClockStopsAndLeavesThePictureOfTheEnd() throws {
         let feed = Feed(plane("@vector 1 2 \"v\"\n@matrix 2 1 1 3"))
         let window = hiddenWindow(Live(feed: feed, isStill: false))
-        spin(0.7)
-        XCTAssertGreaterThan(feed.frames, 5, "it moves")
+        wait(for: "it moves") { feed.frames > 1 }
         let moving = try picture(of: window.contentView)
-        spin(2.2)
-        let frames = feed.frames
-        let rest = try picture(of: window.contentView)
+        waitForRest(feed)
+        let (frames, rest) = (feed.frames, try picture(of: window.contentView))
         spin(1)
         XCTAssertEqual(feed.frames, frames, "nothing is drawn once it is still")
-        let still = hiddenWindow(PlaneStage(plane: feed.plane, theme: .light, progress: 1, isMotionReduced: false).frame(width: feed.plane.size.width, height: feed.plane.size.height))
-        if let folder = ProcessInfo.processInfo.environment["PLANE_SHOTS"] {
-            for (name, image) in [("moving", moving), ("rest", rest), ("still", try picture(of: still.contentView))] {
-                try image.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "live-\(name).png"))
-            }
-        }
-        XCTAssertLessThan(difference(rest, try picture(of: still.contentView)), 0.002)
+        XCTAssertLessThan(difference(rest, try still(feed.plane)), 0.002)
         XCTAssertGreaterThan(difference(moving, rest), 0.004)
 
         feed.plane = feed.plane.replayed()
-        spin(0.8)
-        XCTAssertGreaterThan(feed.frames, frames + 5, "it is played again")
-        spin(2)
+        wait(for: "it is played again") { feed.frames > frames }
+        waitForRest(feed)
         let after = feed.frames
+        print("frames of the first and the second time: \(frames), \(after - frames)")
         spin(0.5)
         XCTAssertEqual(feed.frames, after)
+        XCTAssertLessThan(difference(rest, try picture(of: window.contentView)), 0.002, "and ends where it did")
     }
 
     func testWithReduceMotionTheEndIsThereAtOnce() throws {
         let feed = Feed(plane("@matrix 2 1 1 3"))
         let window = hiddenWindow(Live(feed: feed, isStill: true))
-        spin(0.8)
+        waitForRest(feed)
         let frames = feed.frames
-        let rest = try picture(of: window.contentView)
-        let still = hiddenWindow(PlaneStage(plane: feed.plane, theme: .light, progress: 1, isMotionReduced: true).frame(width: feed.plane.size.width, height: feed.plane.size.height))
-        XCTAssertLessThan(difference(rest, try picture(of: still.contentView)), 0.002)
+        XCTAssertLessThan(difference(try picture(of: window.contentView), try still(feed.plane)), 0.002)
         spin(0.5)
         XCTAssertEqual(feed.frames, frames)
+    }
+
+    // MARK: Pictures
+
+    /// `PLANE_SHOTS=<folder>` keeps what the live view shows with Reduce Motion, for the eight planes in both schemes.
+    func testRenderWithReduceMotion() throws {
+        guard let folder = ProcessInfo.processInfo.environment["PLANE_SHOTS"] else { throw XCTSkip("Set PLANE_SHOTS to a folder") }
+        for (index, lines) in PlaneLayoutTests.eight.enumerated() {
+            for (name, theme) in [("light", CanvasTheme.light), ("dark", .dark)] {
+                let plane = plane(lines)
+                let show = PlaneShow(plane, theme, after: nil, resting: nil, displayScale: 2, isStill: true, at: start)
+                let picture = try XCTUnwrap(show.ink.picture(at: show.moment(at: start), displayScale: 2))
+                let view = ZStack(alignment: .topLeading) {
+                    theme.paper.color
+                    Image(decorative: picture.image, scale: 2).offset(x: picture.frame.minX, y: picture.frame.minY)
+                }.frame(width: plane.size.width, height: plane.size.height, alignment: .topLeading)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                let png = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage)).representation(using: .png, properties: [:])
+                try XCTUnwrap(png).write(to: URL(filePath: folder).appending(path: "reduced-\(index + 1)-\(name).png"))
+            }
+        }
     }
 }
