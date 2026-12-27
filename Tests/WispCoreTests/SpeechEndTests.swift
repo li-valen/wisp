@@ -16,6 +16,22 @@ final class SpeechEndTests: XCTestCase {
         }
     }
 
+    // MARK: Only the room
+
+    /// While it may be the voice, nothing is said about a pause.
+    func testAPauseIsCountedFromTheEndOfTheVoice() {
+        XCTAssertNil(SpeechEnd().quiet(at: at(0)))
+        XCTAssertNil(heard(voiceUntil: 1000, upTo: 1000).quiet(at: at(1000)))
+        XCTAssertEqual(heard(voiceUntil: 1000, upTo: 1500).quiet(at: at(1500)), .milliseconds(500))
+        let again = heard(voiceUntil: 1000, upTo: 1500).hearing(.init(level: 0.7, until: at(1600)), at: at(1600))
+        XCTAssertNil(again.quiet(at: at(1600)))
+    }
+
+    /// In a loud room or with a soft voice nobody can tell, and then the words alone decide.
+    func testWithoutAClearDifferenceThereIsNoPause() {
+        XCTAssertNil(heard(voiceUntil: 1000, upTo: 2000, voice: 0.4, room: 0.3).quiet(at: at(2000)))
+    }
+
     // MARK: Closing the microphone
 
     func testAfterAPauseTheMicrophoneClosesOnceTheSoundUpToTheReleaseIsHere() {

@@ -25,6 +25,28 @@ final class DictationTests: XCTestCase {
         XCTAssertNotNil(ears.microphones.first?.stoppedAt)
     }
 
+    /// The words that come after the release belong to that question, and the pause is only told while the person talks.
+    func testWhatIsHeardIsToldAsItComes() async throws {
+        let ears = ScriptedEars(SpokenScript(voiceEnds: .milliseconds(500), finalLag: .milliseconds(100)))
+        let dictation = Dictation(ears: ears)
+        var texts: [(text: String, isReleased: Bool)] = [], voice: [Bool] = []
+        dictation.onText = { texts += [($0, $1)] }
+        dictation.onVoice = { voice += [$0 == nil] }
+        try dictation.start()
+        try await Task.sleep(for: .milliseconds(560))
+        let before = texts.count
+        let final = try await dictation.finish()
+        XCTAssertGreaterThan(before, 0)
+        XCTAssertGreaterThan(texts.count, before)
+        XCTAssertFalse(texts[..<before].contains(where: \.isReleased))
+        XCTAssertTrue(texts[before...].allSatisfy(\.isReleased))
+        XCTAssertEqual(texts.last?.text, final)
+        XCTAssertEqual(voice.first, true)
+        let told = voice.count
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(voice.count, told)
+    }
+
     func testTheFinalTextWinsWhenItComesFirst() async throws {
         let script = SpokenScript(voiceEnds: .milliseconds(500), finalLag: .milliseconds(20), finalText: "The final text.")
         let (text, wait) = try await listen(ScriptedEars(script), hold: .milliseconds(480))
