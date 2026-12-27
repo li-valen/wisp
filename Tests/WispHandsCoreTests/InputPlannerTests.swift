@@ -70,7 +70,9 @@ final class InputPlannerTests: XCTestCase {
 
     func testOnlyAOneLineFieldThatWasNamedIsReplaced() {
         let selectAll = KeyChord(.character("a"), .command)
-        XCTAssertEqual(events(for: .type(text: "x", into: target), kind: .field), [.keyDown(selectAll), .keyUp(selectAll), .text("x")])
+        XCTAssertEqual(events(for: .type(text: "x", into: target), kind: .field), [
+            .keyDown(selectAll), .keyUp(selectAll), .text("x"),
+        ])
         XCTAssertEqual(events(for: .type(text: "x", into: target), kind: .area), [.text("x")])
         XCTAssertEqual(events(for: .type(text: "x"), kind: .field), [.text("x")])
         XCTAssertEqual(events(for: .type(text: "x", into: target)), [.text("x")], "unknown, so nothing may be wiped")
@@ -87,9 +89,13 @@ final class InputPlannerTests: XCTestCase {
     }
 
     func testScrollingGoesTheWayItSays() {
-        let directions: [(ScrollDirection, Double, Double)] = [(.down, 100, 0), (.up, -100, 0), (.right, 0, 100), (.left, 0, -100)]
+        let directions: [(ScrollDirection, Double, Double)] = [
+            (.down, 100, 0), (.up, -100, 0), (.right, 0, 100), (.left, 0, -100),
+        ]
         for (direction, down, right) in directions {
-            XCTAssertEqual(events(for: .scroll(direction, steps: 1)), [.move(to: here), .scroll(down: down, right: right, at: here)])
+            XCTAssertEqual(events(for: .scroll(direction, steps: 1)), [
+                .move(to: here), .scroll(down: down, right: right, at: here),
+            ])
         }
         XCTAssertEqual(events(for: .scroll(.down, steps: 5)).count, 6)
     }

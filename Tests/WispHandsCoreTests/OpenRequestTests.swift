@@ -5,7 +5,9 @@ final class OpenRequestTests: XCTestCase {
     private func link(_ text: String) throws -> OpenRequest { .link(try XCTUnwrap(URL(string: text))) }
 
     func testReadsWebAndMailAddresses() throws {
-        for address in ["https://example.com/a?b=c#d", "HTTP://example.com:8080", "mailto:ann@example.com?subject=Hi&body=There"] {
+        for address in [
+            "https://example.com/a?b=c#d", "HTTP://example.com:8080", "mailto:ann@example.com?subject=Hi&body=There",
+        ] {
             XCTAssertEqual(try OpenRequest.reading(" \(address) "), try link(address))
         }
         XCTAssertNoThrow(try OpenRequest.reading("https://example.com/search?q=müsli mit milch"))

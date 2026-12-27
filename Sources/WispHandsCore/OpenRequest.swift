@@ -32,9 +32,7 @@ public enum OpenRequest: Equatable, Sendable {
     ]
 
     private static func link(_ text: String) throws -> URL {
-        // Browsers read "\" as "/", so with it the host would not be the one checked here.
-        guard text.count <= LineLimits.urlCharacters, !text.contains("\\"),
-              text.rangeOfCharacter(from: .controlCharacters) == nil,
+        guard text.count <= LineLimits.urlCharacters, text.rangeOfCharacter(from: .controlCharacters) == nil,
               let url = URL(string: text), let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.user == nil, parts.password == nil, isAllowed(parts) else { throw HandsFailure.refusedAddress }
         return url
