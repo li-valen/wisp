@@ -23,9 +23,11 @@ struct DrawnScreen: Equatable, Identifiable {
     /// Where the marks are on the desktop, each with some room for its label.
     var markedAreas: [CGRect] { marks.compactMap(area) }
 
+    static let labelRoom: CGFloat = 36
+
     /// Nil for a command that draws nothing on a screen.
     func area(of mark: DrawCommand) -> CGRect? {
-        let labelRoom: CGFloat = 36
+        let labelRoom = Self.labelRoom
         return pixels(of: mark).map { pixels in
             let corners = [pixels.origin, CGPoint(x: pixels.maxX, y: pixels.maxY)].map { corner in
                 CoordinateMapper.globalPoint(x: corner.x, y: corner.y, image: picture, displayFrame: displayFrame)

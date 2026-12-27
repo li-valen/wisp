@@ -1,25 +1,31 @@
 import AppKit
 
-/// Finds the place of the slip: under the companion's label, or beside the last mark if the companion went nowhere. Everything is
-/// in AppKit global coordinates.
+/// Finds the place of the slip: under the companion's label, or beside the last mark if the companion went nowhere. Never on
+/// something that is shown. Everything is in AppKit global coordinates.
 enum SlipPlacement {
     private static let gap: CGFloat = 6
     private static let margin: CGFloat = 8
     /// The companion, and the very spot it points at.
     private static let ember: CGFloat = 32, spot: CGFloat = 20
+    /// How far from a mark, nearest first. The label of the mark can be on any side of it.
+    private static let distances: [CGFloat] = [14, 48, 82]
 
     /// Always inside the part of the display that has no menu bar and no Dock. Nil when the display is gone.
-    static func frame(for marks: [ShownMark], on displays: [Display], clearOf others: [CGRect]) -> CGRect? {
-        guard let mark = marks.last(where: { $0.kind == .point }) ?? marks.last,
+    /// - Parameter ink: How much of an area is covered by what is drawn.
+    static func frame(
+        for marks: [ShownMark], on displays: [Display], clearOf others: [CGRect], ink: (CGRect) -> CGFloat = { _ in 0 }
+    ) -> CGRect? {
+        guard let mark = marks.last(where: { $0.kind == .point }) ?? marks.last(where: { $0.kind == .mark }) ?? marks.last,
               let display = displays.first(where: { NSMouseInRect(CGPoint(x: mark.area.midX, y: mark.area.midY), $0.frame, false) })
         else { return nil }
-        let (wishes, own) = mark.kind == .point ? underLabel(of: mark, on: display) : beside(mark.area)
+        let (wishes, companion) = mark.kind == .point ? underLabel(of: mark, on: display) : (beside(mark.place), [])
         let room = display.visibleFrame.insetBy(dx: margin, dy: margin)
         let places = wishes.map { CGRect(origin: $0, size: HandoverSlip.size).moved(inside: room) }
-        let rest = marks.filter { $0 != mark }.map(\.area) + others
-        // What it belongs to comes first: it must not hide that, even if there is no place without anything else.
-        return places.first { covered(by: $0, own + rest) == 0 }
-            ?? places.min { (covered(by: $0, own), covered(by: $0, rest)) < (covered(by: $1, own), covered(by: $1, rest)) }
+        let shown = companion + marks.map(\.place)
+        // What is shown comes first: the slip must not hide that, even if there is only a place on a board.
+        let costs = places.map { (covered(by: $0, shown) + ink($0), covered(by: $0, others)) }
+        let best = costs.firstIndex { $0 == (0, 0) } ?? costs.indices.min { costs[$0] < costs[$1] }
+        return best.map { places[$0] }
     }
 
     /// The companion's label bubble, as `CompanionView` draws it.
@@ -36,9 +42,10 @@ enum SlipPlacement {
         return CGRect(origin: CGPoint(x: left, y: bottom), size: size)
     }
 
-    // MARK: - Wishes, best first, with what they belong to
+    // MARK: - Wishes, best first
 
-    private static func underLabel(of mark: ShownMark, on display: Display) -> ([CGPoint], own: [CGRect]) {
+    /// With what the companion covers there.
+    private static func underLabel(of mark: ShownMark, on display: Display) -> ([CGPoint], [CGRect]) {
         let target = CGPoint(x: mark.area.midX, y: mark.area.midY)
         let perch = Perch(target: target, label: mark.label, screen: display.frame)
         let label = label(of: perch), size = HandoverSlip.size
@@ -49,19 +56,16 @@ enum SlipPlacement {
             CGPoint(x: isRight ? label.maxX + gap : label.minX - gap - size.width, y: label.midY - size.height / 2),
             CGPoint(x: isRight ? target.x - ember - size.width : target.x + ember, y: target.y - size.height / 2),
         ]
-        let own = [label, square(ember, around: perch.center), square(spot, around: target)]
-        return (wishes, own)
+        return (wishes, [label, square(ember, around: perch.center), square(spot, around: target)])
     }
 
-    private static func beside(_ area: CGRect) -> ([CGPoint], own: [CGRect]) {
+    private static func beside(_ mark: CGRect) -> [CGPoint] {
         let size = HandoverSlip.size
-        let (across, up) = (area.midX - size.width / 2, area.midY - size.height / 2)
-        // The area has room for a label around the mark already.
-        let wishes = [
-            CGPoint(x: across, y: area.minY - size.height), CGPoint(x: across, y: area.maxY), CGPoint(x: area.maxX, y: up),
-            CGPoint(x: area.minX - size.width, y: up),
-        ]
-        return (wishes, [area])
+        let (across, up) = (mark.midX - size.width / 2, mark.midY - size.height / 2)
+        return distances.flatMap { distance in [
+            CGPoint(x: across, y: mark.minY - distance - size.height), CGPoint(x: mark.maxX + distance, y: up),
+            CGPoint(x: across, y: mark.maxY + distance), CGPoint(x: mark.minX - distance - size.width, y: up),
+        ] }
     }
 
     // MARK: - Measures

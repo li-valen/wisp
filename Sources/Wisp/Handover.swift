@@ -8,10 +8,13 @@ struct ShownMark: Equatable {
     enum Kind { case point, mark, text }
 
     let label: String
-    /// On the desktop, with some room around it.
+    /// On the desktop, with the room that `DrawnScreen.area(of:)` leaves around it.
     let area: CGRect
     /// The companion only flies to a point. An underlined text is there to be read, and nothing that could be done.
     let kind: Kind
+
+    /// Without that room.
+    var place: CGRect { area.insetBy(dx: DrawnScreen.labelRoom, dy: DrawnScreen.labelRoom) }
 }
 
 /// "Do it for me", right after Wisp showed how: remembers what was shown, hangs up the slip, and writes the note that goes to
@@ -99,13 +102,16 @@ final class Handover: ObservableObject {
         shown = ShownHow(question: question.words, answer: answer, labels: question.marks.map(\.label), app: question.app, at: now())
     }
 
-    /// Call it when the voice is done. Offers the slip, clear of the marks and of these frames.
-    func voiceEnded(on displays: [Display], clearOf others: [CGRect]) {
+    /// Call it when the voice is done. Offers the slip, clear of everything drawn on these screens and of these frames.
+    func voiceEnded(on displays: [Display], with screens: [DrawnScreen], clearOf others: [CGRect]) {
         // After one step the next one can follow. All of it is only handed over once.
         if question.scope == .all, !question.hasShown { shown = nil }
         guard canAct(), question.scope == nil, question.hasShown, question.marks.contains(where: { $0.kind != .text }),
               HowTo.isAsked(in: question.words) else { return }
-        slip = SlipPlacement.frame(for: question.marks, on: displays, clearOf: others)
+        let inks = screens.compactMap(MarkInk.init)
+        slip = SlipPlacement.frame(for: question.marks, on: displays, clearOf: others) { place in
+            inks.reduce(0) { $0 + $1.covered(in: place) }
+        }
         hiding = Task { [weak self, linger] in
             // Sleeping only fails when the slip was taken away before.
             do { try await Task.sleep(for: linger) } catch { return }

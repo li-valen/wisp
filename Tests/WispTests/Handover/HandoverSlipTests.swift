@@ -47,8 +47,30 @@ final class HandoverSlipTests: XCTestCase {
         let free = try place([point(700, 500)])
         let board = free.insetBy(dx: -20, dy: -4)
         XCTAssertFalse(try place([point(700, 500)], clearOf: [board]).intersects(board))
-        let other = ShownMark(label: "", area: free, kind: .mark)
+        let other = ShownMark(label: "", area: free.insetBy(dx: -36, dy: -36), kind: .mark)
         XCTAssertFalse(try place([other, point(700, 500)]).intersects(free))
+    }
+
+    /// The canvas puts a label on any side of its mark, wherever the screen is quiet.
+    func testItNeverHidesInk() throws {
+        let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) })
+        drawings.handover.canAct = { true }
+        let marks = [
+            "@circle 1475 20 90 30 \"Export\" s2", "@circle 800 450 90 30 \"Export as a PDF file with all pages\"",
+            "@box 20 900 300 80 \"Tools\"", "@step 1 700 500 \"File\"\n@step 2 720 540 \"Share\"\n@step 3 740 580 \"Export\"",
+            "@arrow 300 300 500 500 \"From here to there\"", "@point 640 312 \"Share\"\n@circle 660 330 200 50 \"Or here\"",
+            "@circle 800 860 90 30 \"Low\" s2", "@circle 2 2 60 30 \"Menu\"",
+        ]
+        for mark in marks {
+            _ = drawings.begin(question: "How do I export this?", on: TwoDisplays.pictures(), isDrawing: true)
+            _ = drawings.words(in: mark + "\nSo.\n") + drawings.finish()
+            drawings.handover.answered("So.")
+            drawings.voiceEnded()
+            let slip = try XCTUnwrap(drawings.handover.slip, mark)
+            let ink = drawings.screens.compactMap(MarkInk.init).map { $0.covered(in: slip) }.reduce(0, +)
+            XCTAssertEqual(ink, 0, "\(mark): \(slip)")
+            XCTAssertTrue(TwoDisplays.all.contains { $0.visibleFrame.contains(slip) }, mark)
+        }
     }
 
     func testItHangsAtTheLastPlaceThatWasPointedAtOrElseAtTheLastMark() throws {
