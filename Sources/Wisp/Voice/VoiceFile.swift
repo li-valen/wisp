@@ -25,7 +25,7 @@ struct VoiceFile: Equatable, Sendable {
         case "ANE-v3": return "\(VoiceFileList.modelFolder)/\(parts[1])"
         case "voices": return "\(VoiceFileList.modelFolder)/\(path)"
         case "ANE" where parts[1] == "vocab.json": return "\(VoiceFileList.modelFolder)/\(parts[1])"
-        case "ANE" where parts[1].hasSuffix(".bin"): return "\(VoiceFileList.modelFolder)/voices/\(parts[1])"
+        case "ANE" where parts[1].hasSuffix(".bin") && !parts[1].contains("/"): return "\(VoiceFileList.modelFolder)/voices/\(parts[1])"
         case "ANE": return "\(VoiceFileList.modelFolder)/base/\(parts[1])"
         default: return "kokoro/\(path)"
         }
