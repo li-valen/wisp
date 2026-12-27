@@ -1,0 +1,88 @@
+import SwiftUI
+import WispCanvas
+import XCTest
+@testable import WispVisuals
+
+final class StageSceneTests: XCTestCase {
+    private func scene(_ answer: String) throws -> StageScene { StageScene(try reel(answer), theme: .light, painters: []) }
+
+    private let moving = """
+    @board plane "Shear" -3..3 -2..2
+    @put q polygon -2,-1 -1,-1 -1,0 coral
+    @put s polygon 0,0 1,0 1,1 0,1 "area 1"
+    @put u arrow 1,0 "u"
+    @put T matrix 1,1 0,1
+    @put h 2 "h"
+    @put w arrow T(u)+0,1 "w"
+    @do apply T
+    @do run h 1
+    """
+
+    func testThePlayEndsOnTheStillInk() throws {
+        let answer = moving.replacingOccurrences(of: "@put w arrow T(u)+0,1 \"w\"\n", with: "")
+        let scene = try scene(answer)
+        let still = scene.still.flatMap(\.marks).map(\.bounds)
+        let end = scene.moving(at: scene.reel.length).map(\.bounds)
+        XCTAssertTrue(end.allSatisfy { mark in still.contains { abs($0.minX - mark.minX) < 1e-6 && abs($0.maxY - mark.maxY) < 1e-6 } })
+    }
+
+    func testNamesKeepTheirSideWhileTheirThingMoves() throws {
+        let scene = try scene("@board sketch \"A\" -3..3 -2..2\n@put P 1,1 \"$P$\"\n@do slide P -2,-1")
+        let ways = [0.0, 0.5, 1].map { part -> CGVector in
+            let marks = scene.moving(at: part * scene.reel.length)
+            return CGVector(dx: marks[1].bounds.midX - marks[0].bounds.midX, dy: marks[1].bounds.midY - marks[0].bounds.midY)
+        }
+        XCTAssertEqual(ways[0].dx, ways[2].dx, accuracy: 0.01)
+        XCTAssertEqual(ways[1].dy, ways[2].dy, accuracy: 0.01)
+    }
+
+    func testNothingIsDrawnOffThePaper() throws {
+        let scene = try scene("@board plot \"Far\" -1..1 -1..1\n@put f 1/x\n@put c circle 0,0 5\n@put l line -9,-9 9,8\n@put P 7,7 \"P\"\n@put v arrow 0,0 50,1\n@put a area f 0.01..1")
+        let room = scene.room.reach.insetBy(dx: -14, dy: -14)
+        for mark in scene.still.flatMap(\.marks) where !mark.bounds.isNull { XCTAssertTrue(room.contains(mark.bounds), "\(mark.bounds) is not in \(room)") }
+    }
+
+    func testCirclesAreRoundWhereTheyShouldBe() throws {
+        for kind in [StageKind.plane, .sketch] {
+            let room = StageRoom(Stage(kind: kind), view: StageView(x: 0 ... 10, y: 0 ... 1), paper: StageRoom.paper(for: kind))
+            XCTAssertEqual(room.scale.width, room.scale.height)
+            XCTAssertTrue(room.x.contains(0) && room.x.contains(10) && room.y.contains(0) && room.y.contains(1))
+        }
+        let plot = StageRoom(Stage(kind: .plot), view: StageView(x: 0 ... 10, y: 0 ... 1), paper: StageRoom.paper(for: .plot))
+        XCTAssertEqual(plot.point(Spot(10, 1)).x, plot.area.maxX, accuracy: 1e-9)
+        let spot = plot.spot(plot.point(Spot(3, 0.4)))
+        XCTAssertEqual(spot.y, 0.4, accuracy: 1e-12)
+    }
+
+    func testAPenStrokeDoesNotTremble() {
+        // The same part of the line strays by the same amount, however long the line is just now.
+        func strays(_ length: CGFloat) -> [CGFloat] {
+            let course = StageStroke.line([.zero, CGPoint(x: length, y: 0)], StageStroke.Grip(wobble: 0.8), seed: "a").course
+            return stride(from: 0.02, to: 1, by: 0.02).compactMap { part in
+                guard let after = course.firstIndex(where: { $0.x >= length * part }), after > 0 else { return nil }
+                let (from, to) = (course[after - 1], course[after])
+                return from.y + (to.y - from.y) * (length * part - from.x) / (to.x - from.x)
+            }
+        }
+        for (first, second) in [(400.0, 400.5), (100, 101), (900, 903)] {
+            for (a, b) in zip(strays(first), strays(second)) { XCTAssertEqual(a, b, accuracy: 0.02) }
+        }
+    }
+
+    /// The engine's own stage hand shows the still picture, and at rest it is one picture.
+    @MainActor
+    func testTheEngineShowsTheStillPicture() throws {
+        let still = StageStill(try reel(moving), painters: [])
+        let renderer = ImageRenderer(content: InkSceneView(still, size: still.paper, progress: 1))
+        XCTAssertEqual(renderer.cgImage?.width, Int(still.paper.width))
+        XCTAssertFalse(StageScene(still.reel, theme: .dark, painters: []).highlight("u").isEmpty)
+    }
+
+    func testFilesAndColorsWorkOnBothPapers() throws {
+        let reel = try reel(moving.replacingOccurrences(of: "T(u)+0,1", with: "T(u)"))
+        for theme in [CanvasTheme.light, .dark] {
+            let marks = StageScene(reel, theme: theme, painters: []).still.flatMap(\.marks)
+            XCTAssertNotNil(InkStill(of: marks, in: StageRoom.paper(for: .plane), displayScale: 2))
+        }
+    }
+}
