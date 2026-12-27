@@ -13,6 +13,24 @@ public struct Matrix2: Hashable, Sendable {
     var map: simd_double2x2 { simd_double2x2(columns: ([a.value, c.value], [b.value, d.value])) }
 
     var facts: MatrixFacts { MatrixFacts(self) }
+
+    /// Where a vector goes, both coordinates as exact as the facts.
+    func image(of vector: PlaneVector) -> [PlaneValue] {
+        [(a, b), (c, d)].map { Self.sum($0.0, vector.x, $0.1, vector.y) }
+    }
+
+    /// `a * x + b * y`.
+    private static func sum(_ a: PlaneNumber, _ x: PlaneNumber, _ b: PlaneNumber, _ y: PlaneNumber) -> PlaneValue {
+        let isDecimal = [a, x, b, y].contains(where: \.isDecimal)
+        let (first, second) = (PlaneNumber(a.top * x.top, a.bottom * x.bottom), PlaneNumber(b.top * y.top, b.bottom * y.bottom))
+        let under = first.bottom / commonDivisor(first.bottom, second.bottom)
+        guard !under.multipliedReportingOverflow(by: second.bottom).overflow else { return PlaneValue(rounding: first.value + second.value) }
+        let bottom = under * second.bottom
+        let tops = [first, second].map { $0.top.multipliedReportingOverflow(by: bottom / $0.bottom) }
+        let (top, isTooLarge) = tops[0].partialValue.addingReportingOverflow(tops[1].partialValue)
+        guard !isTooLarge, !tops.contains(where: \.overflow) else { return PlaneValue(rounding: first.value + second.value) }
+        return PlaneValue(top, over: bottom, isDecimal: isDecimal)
+    }
 }
 
 /// What there is to say about a matrix. Exact, unless an entry is a decimal or its fractions are too fine for whole numbers.

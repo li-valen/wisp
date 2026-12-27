@@ -4,15 +4,18 @@ import Foundation
 struct PlaneValue: Hashable, Sendable {
     let value: Double
     let latex: String
+    /// The same in one row for a label on the plane, such as "1/2".
+    let row: String
     /// True when digits were left out.
     let isRounded: Bool
 
     /// What stands to the right of its name: "= 5", or "\approx 0.71" for one that is rounded.
     var claim: String { (isRounded ? #"\approx "# : "= ") + latex }
 
-    private init(value: Double, latex: String, isRounded: Bool = false) {
+    private init(value: Double, latex: String, row: String? = nil, isRounded: Bool = false) {
         self.value = value
         self.latex = latex
+        self.row = row ?? latex
         self.isRounded = isRounded
     }
 
@@ -21,7 +24,7 @@ struct PlaneValue: Hashable, Sendable {
         let number = PlaneNumber(top, bottom, isDecimal: isDecimal)
         let ending = PlaneNumber.decimalText(number.top, number.bottom, places: Self.exactPlaces)
         if isDecimal, ending == nil { self.init(rounding: number.value); return }
-        self.init(value: number.value, latex: isDecimal ? ending ?? number.latex : number.latex)
+        self.init(value: number.value, latex: isDecimal ? ending ?? number.latex : number.latex, row: isDecimal ? ending : number.text)
     }
 
     /// Any number, to two places behind the point, or to two digits when it is small.
@@ -31,6 +34,10 @@ struct PlaneValue: Hashable, Sendable {
     init(listing values: [PlaneValue]) {
         self.init(value: values.first?.value ?? 0, latex: values.map(\.latex).joined(separator: #",\ "#), isRounded: values.contains(where: \.isRounded))
     }
+
+    /// Without its sign.
+    var size: PlaneValue { PlaneValue(value: abs(value), latex: Self.unsigned(latex), row: Self.unsigned(row), isRounded: isRounded) }
+    private static func unsigned(_ text: String) -> String { text.hasPrefix("-") ? String(text.dropFirst()) : text }
 
     func twice() -> PlaneValue { PlaneValue(value: value, latex: latex + #"\text{, twice}"#, isRounded: isRounded) }
 
