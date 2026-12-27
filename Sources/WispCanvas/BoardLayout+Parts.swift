@@ -40,7 +40,7 @@ extension BoardLayout {
         let nodes = sizedNodes(board, isCompact: isCompact, measure: measure)
         let lines = links(of: board, measure: measure)
         let links = lines.filter { $0.from != $0.to }
-        let all = links + standIns(for: board.nodes.map(\.id), links: links, isTree: isTree)
+        let all = links + standIns(for: board.nodes, links: links, isTree: isTree)
         let groups = board.groups.filter { group in nodes.contains { $0.groupID == group.id } }.map {
             FlowGroup(id: $0.id, title: smallText($0.title, width: 220, measure: measure))
         }
@@ -62,14 +62,15 @@ extension BoardLayout {
     }
 
     /// A node that arrives before its line is placed where that line usually puts it, so it need not move later:
-    /// after the previous node in a flow, beside it in a tree. Long runs of loose nodes break into rows.
+    /// after the previous node in a flow, beside it in a tree or when that one is an end. Long runs of loose nodes break
+    /// into rows.
     ///
     /// The newest node of a flow also shows the line it waits for, so that it never looks lost.
-    private static func standIns(for ids: [String], links: [FlowLink], isTree: Bool) -> [FlowLink] {
+    private static func standIns(for nodes: [Board.Node], links: [FlowLink], isTree: Bool) -> [FlowLink] {
         let joined = Set(links.flatMap { [$0.from, $0.to] })
         var parents = Dictionary(links.map { ($0.to, $0.from) }, uniquingKeysWith: { first, _ in first })
         var wait = 0
-        return ids.indices.dropFirst().compactMap { node in
+        return nodes.indices.dropFirst().compactMap { node in
             guard !joined.contains(node) else {
                 wait = 0
                 return nil
@@ -77,10 +78,11 @@ extension BoardLayout {
             wait += 1
             let isRowFull = wait % longestWait == 0
             if isRowFull, !isTree { return nil }
-            let parent = isTree && !isRowFull ? parents[node - 1] ?? node - 1 : node - 1
+            let isBeside = (isTree && !isRowFull) || nodes[node - 1].kind == .result || nodes[node - 1].kind == .note
+            let parent = isBeside ? parents[node - 1] ?? node - 1 : node - 1
             parents[node] = parent
-            let isAwaited = !isTree && node == ids.count - 1
-            let id = isAwaited ? Board.Edge.ID(from: ids[parent], to: ids[node]) : nil
+            let isAwaited = !isTree && node == nodes.count - 1
+            let id = isAwaited ? Board.Edge.ID(from: nodes[parent].id, to: nodes[node].id) : nil
             return FlowLink(from: parent, to: node, id: id, label: nil, isExpected: isAwaited)
         }
     }

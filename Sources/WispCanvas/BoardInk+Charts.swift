@@ -59,7 +59,7 @@ extension BoardInk {
         let y = isBroad ? frame.midY : frame.maxY - 6 * scale
         let swash = InkStroke.line(
             [CGPoint(x: frame.minX - (isBroad ? 1 : 5) * scale, y: y + 0.8), CGPoint(x: frame.maxX + (isBroad ? 1 : 7) * scale, y: y - 0.8)],
-            pen: InkPen(weight: isBroad ? frame.height + 3 * scale : 10 * scale, wobble: 0.7, entry: 0.8, exit: 0.75, taper: 8), seed: inkSeed(title.text)
+            pen: InkPen(weight: isBroad ? frame.height + 2 * scale : 10 * scale, wobble: 0.8, entry: 0.94, exit: 0.86, taper: 34), seed: inkSeed(title.text)
         )
         return [
             .pen(swash, marker.tint, during: 0 ... 0.7), .label(title, .heading, scale: scale, color: isBroad ? theme.onTint : theme.ink),
@@ -98,7 +98,7 @@ extension BoardInk {
         let marker = isNegative ? theme.lilac : isLoud ? theme.coral : theme.apricot
         let tint = isLoud ? marker.tint : theme.paper.mixed(with: marker.tint, by: theme.quietBarStrength)
         let outline = InkStroke.line(outer, pen: pen(isLoud ? 1.9 : 1.2, wobble: 0.35), seed: inkSeed(bar.id))
-        let marks: [InkElement.Part] = frame.width > 0.5 ? [.fill(shape, tint), .pen(outline, isLoud ? theme.ink : theme.softInk)] : []
+        let marks: [InkElement.Part] = frame.width > 0.5 ? [.fill(shape, tint), .pen(outline, isLoud ? theme.ink : marker.ink)] : []
         return InkElement(key: .bar(bar.id), frame: frame.union(bar.label.frame), parts: marks + [
             .label(bar.label, .node(.note), scale: scale, color: theme.ink),
             .label(bar.valueLabel, isLoud ? .heading : .node(.note), scale: scale, color: theme.ink),

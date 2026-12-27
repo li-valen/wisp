@@ -12,17 +12,18 @@ struct MarkTag {
 /// Finds room for every label: on the screen, off the things that are marked, off each other, and off whatever can be read
 /// on the screen below.
 struct MarkLabels {
-    static let padding = CGSize(width: 10, height: 4.5)
+    static let padding = CGSize(width: 10, height: 4)
     private static let widest: CGFloat = 230
     private static let gap: CGFloat = 6
     private static let edge: CGFloat = 10
     /// How far away a quiet place may be, and how closely the search looks.
     private static let reach = CGSize(width: 250, height: 130)
-    private static let step: CGFloat = 6
+    private static let step = CGSize(width: 8, height: 3)
     /// What it costs to be a point further away, in letters covered.
     private static let distanceCost: CGFloat = 2.6
     /// A label this near needs no line to its mark.
     private static let shortestLeader: CGFloat = 9
+    private static let leaderCost: CGFloat = 40
     /// What it costs to sit off a corner, where a label belongs to nothing in particular.
     private static let cornerCost: CGFloat = 70
 
@@ -70,8 +71,8 @@ struct MarkLabels {
     private func wideOptions(around shape: MarkShape, size: CGSize) -> [CGRect] {
         guard texture != nil else { return [] }
         let area = shape.anchor.insetBy(dx: -Self.reach.width, dy: -Self.reach.height)
-        return stride(from: area.minY - size.height, through: area.maxY, by: Self.step).flatMap { y in
-            stride(from: area.minX - size.width, through: area.maxX, by: Self.step).map { CGRect(origin: CGPoint(x: $0, y: y), size: size) }
+        return stride(from: area.minY - size.height, through: area.maxY, by: Self.step.height).flatMap { y in
+            stride(from: area.minX - size.width, through: area.maxX, by: Self.step.width).map { CGRect(origin: CGPoint(x: $0, y: y), size: size) }
         }
     }
 
@@ -82,12 +83,13 @@ struct MarkLabels {
         for (rank, option) in options.enumerated() {
             let frame = option.pushed(into: room)
             var cost = max(0, frame.distance(to: shape.anchor) - Self.gap) * Self.distanceCost + CGFloat(min(rank, 24))
-            if texture != nil, frame.isOffCorner(of: shape.anchor) { cost += Self.cornerCost }
+            let isFar = frame.distance(to: shape.anchor) > Self.shortestLeader
+            if texture != nil, isFar || frame.isOffCorner(of: shape.anchor) { cost += isFar ? Self.leaderCost : Self.cornerCost }
             guard cost < best.cost else { continue }
             for zone in zones { cost += frame.overlap(with: zone) * 4 }
             for tag in tags { cost += frame.overlap(with: tag) * 32 }
             guard cost < best.cost else { continue }
-            if let texture { cost += texture.edges(in: frame.insetBy(dx: -2, dy: -2)) + hidden(by: leader(from: shape, to: frame), texture, tags) }
+            if let texture { cost += texture.edges(in: frame.insetBy(dx: -1, dy: -1)) + hidden(by: leader(from: shape, to: frame), texture, tags) }
             if cost < best.cost { best = (frame, cost) }
         }
         return best.frame

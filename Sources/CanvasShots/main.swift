@@ -58,7 +58,7 @@ struct Shots {
             let window = Image(decorative: try Self.image(of: app, name), scale: 2).resizable().frame(width: screen.width, height: screen.width * 760 / 1200)
             try save(ZStack {
                 window.frame(width: screen.width, height: screen.height, alignment: .top).background(Color(white: scheme == .dark ? 0.06 : 0.8)).clipped()
-                BoardView(laidOut: laidOut, progress: 1).shadow(color: .black.opacity(0.3), radius: 24, y: 10)
+                BoardView(laidOut: laidOut, progress: 1).compositingGroup().shadow(color: .black.opacity(0.3), radius: 24, y: 10)
             }.environment(\.colorScheme, scheme), as: "laptop-13-\(name)")
         }
     }

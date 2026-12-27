@@ -115,7 +115,7 @@ extension InkStroke {
     private func cap(at end: CGPoint, from before: CGPoint, half: CGFloat) -> [CGPoint] {
         guard !isFlat, half > 0.2 else { return [] }
         let angle = atan2(end.y - before.y, end.x - before.x)
-        let count = half > 3 ? 8 : 4
+        let count = max(4, min(20, Int(half * 1.8)))
         return (1 ..< count).map { step in
             let turn = angle - .pi / 2 + .pi * CGFloat(step) / CGFloat(count)
             return CGPoint(x: end.x + cos(turn) * half, y: end.y + sin(turn) * half)
