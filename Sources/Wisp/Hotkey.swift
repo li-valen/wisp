@@ -75,7 +75,7 @@ final class Hotkey {
 
     private func apply(_ flags: CGEventFlags) {
         let clicks = shortcut.changesClicks ? keyboard.mouseUse() : 0
-        let (next, change) = chord.updated(with: flags, keyPresses: keyboard.keyPresses() &+ clicks, at: keyboard.now())
+        let (next, change) = chord.updated(with: flags, keyPresses: keyboard.keyPressesByHand() &+ clicks, at: keyboard.now())
         chord = next
         planCheck()
         switch change {

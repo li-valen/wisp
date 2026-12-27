@@ -44,6 +44,17 @@ final class HotkeyTests: XCTestCase {
         }
     }
 
+    /// Whoever holds the keys to stop Wisp in the middle of a text wants to say something.
+    func testWhatWispTypesIsNoOtherKey() {
+        let shortcuts: [(TalkShortcut, CGEventFlags)] = [(.standard, [.control, .option]), (.rightOption, .rightOption)]
+        for (shortcut, keys) in shortcuts {
+            let fake = FakeKeyboard()
+            let moves: [Move] = [.typedByApp, .hold(keys), .typedByApp, .wait(90), .typedByApp, .wait(90), .wait(900), .hold([])]
+            fake.play(moves, on: hotkey(shortcut, fake))
+            XCTAssertEqual(reports, [.press, .release], shortcut.name)
+        }
+    }
+
     // MARK: A single modifier
 
     func testTypingWithRightOptionDoesNothingAtAll() {

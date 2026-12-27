@@ -8,6 +8,8 @@ final class FakeKeyboard {
     var time = ContinuousClock.now
     var flags: CGEventFlags = []
     var keyPresses: UInt32 = 0
+    /// How many of them an app made.
+    var typedByApps: UInt32 = 0
     var mouseUse: UInt32 = 0
     var isKeyDown = false
     var isListeningAllowed = true
@@ -45,6 +47,7 @@ final class FakeKeyboard {
                 return made
             },
             keyPresses: { [unowned self] in keyPresses },
+            keyPressesByHand: { [unowned self] in keyPresses - typedByApps },
             mouseUse: { [unowned self] in mouseUse },
             // The system leaves out the sides here.
             sessionFlags: { [unowned self] in Self.withoutSides(flags) },
@@ -67,6 +70,8 @@ final class FakeKeyboard {
         case hold(CGEventFlags)
         /// Another key, which the tap does not report.
         case type
+        /// Wisp or another app types.
+        case typedByApp
         /// A mouse button goes down, or the mouse moves while one is.
         case click
         /// The registered key.
@@ -80,6 +85,7 @@ final class FakeKeyboard {
             switch move {
             case .hold(let next): flags = next; tap?.report(next)
             case .type: keyPresses += 1
+            case .typedByApp: (keyPresses, typedByApps) = (keyPresses + 1, typedByApps + 1)
             case .click: mouseUse += 1
             case .keyDown: keyPresses += 1; isKeyDown = true; key?.report(true)
             case .keyUp: isKeyDown = false; key?.report(false)

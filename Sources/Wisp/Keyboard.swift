@@ -21,6 +21,9 @@ struct Keyboard {
     var register: RegisteredKey.Registering
     /// How many keys have been pressed since the Mac started, modifiers not included. Reading it needs no permission.
     var keyPresses: () -> UInt32
+    /// The same without what apps type, Wisp included. Otherwise the keys that are held to stop Wisp while it types would count as another
+    /// app's shortcut, and what was said would be thrown away.
+    var keyPressesByHand: () -> UInt32
     /// How many times the mouse was clicked and how far it was dragged, as one number that only ever goes up. Scrolling is not
     /// in it, because a page rolls on by itself after a flick, and then the shortcut would not work for a while.
     var mouseUse: () -> UInt32
@@ -46,6 +49,7 @@ struct Keyboard {
         watchModifiers: { ModifierTap(onChange: $0) },
         register: { try CarbonKey($0, onChange: $1) },
         keyPresses: { CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown) },
+        keyPressesByHand: { CGEventSource.counterForEventType(.hidSystemState, eventType: .keyDown) },
         // The hardware's own count, so that a click which an app makes does not look like one of the user.
         mouseUse: { mouseEvents.reduce(0) { $0 &+ CGEventSource.counterForEventType(.hidSystemState, eventType: $1) } },
         sessionFlags: { CGEventSource.flagsState(.combinedSessionState) },
