@@ -13,6 +13,9 @@ struct PlanePaper {
         static let haloRadius: CGFloat = 5
         static let halo = 0.84
         static let quietHead: CGFloat = 9
+        /// How much ink there is in the hairlines of the start.
+        static let startInk = 0.15
+        static let startAxisInk = 0.27
     }
 
     let plane: LaidOutPlane
@@ -22,18 +25,18 @@ struct PlanePaper {
 
     private func element(_ parts: [InkElement.Part]) -> InkElement { InkElement(key: .axis, frame: frame.frame, parts: parts) }
 
-    /// How strong the marker is on the unit square before and after, and the ink of the grid that moves.
-    static func wash(_ theme: CanvasTheme) -> (start: Double, image: Double, grid: Double) {
-        theme.isHighlightBroad ? (0.13, 0.26, 0.4) : (0.22, 0.44, 0.36)
-    }
+    /// The marker on the image of the unit square, and half as strong on the square itself.
+    static func wash(_ theme: CanvasTheme) -> InkColor { theme.apricot.tint.opacity(theme.washStrength * 1.7) }
+    private var quietWash: InkColor { theme.apricot.tint.opacity(theme.washStrength * 0.85) }
 
     // MARK: The start
 
     /// The grid with nothing done to it, as hairlines that stay behind.
     func under(_ grid: (cells: CGPath, axes: CGPath)) -> [InkElement] {
         [element([
-            .fill(Self.square(matrix_identity_double2x2, frame), theme.apricot.tint.opacity(Self.wash(theme).start)),
-            .fill(grid.cells, theme.paper.mixed(with: theme.ink, by: 0.15)), .fill(grid.axes, theme.paper.mixed(with: theme.ink, by: 0.27)),
+            .fill(Self.square(matrix_identity_double2x2, frame), quietWash),
+            .fill(grid.cells, theme.paper.mixed(with: theme.ink, by: Metrics.startInk)),
+            .fill(grid.axes, theme.paper.mixed(with: theme.ink, by: Metrics.startAxisInk)),
         ])]
     }
 

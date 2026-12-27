@@ -18,6 +18,9 @@ struct PlaneInk {
         static let origin: CGFloat = 3.4
     }
 
+    /// How much ink there is in the lines that move, next to the bare paper.
+    private enum Shade { static let grid = 0.37, axis = 0.62 }
+
     /// Something at one moment, and how much of it is there.
     typealias Moment = (element: InkElement, opacity: CGFloat)
 
@@ -96,11 +99,10 @@ struct PlaneInk {
     private func moving(_ map: simd_double2x2) -> [InkElement] {
         let paths = Self.gridPaths(grid, map, plane.plane)
         let square = PlanePaper.square(map, plane.plane)
-        let isHighlighted = plane.focus == .area
-        let wash = isHighlighted ? theme.accent.opacity(0.34) : theme.apricot.tint.opacity(PlanePaper.wash(theme).image)
-        let line = theme.paper.mixed(with: theme.ink, by: PlanePaper.wash(theme).grid)
+        let wash = plane.focus == .area ? theme.accent.opacity(0.34) : PlanePaper.wash(theme)
         return [element([
-            .fill(square, wash), .fill(paths.cells, line), .fill(paths.axes, theme.paper.mixed(with: theme.ink, by: 0.62)),
+            .fill(square, wash), .fill(paths.cells, theme.paper.mixed(with: theme.ink, by: Shade.grid)),
+            .fill(paths.axes, theme.paper.mixed(with: theme.ink, by: Shade.axis)),
             .fill(farEdges(map), theme.apricot.ink),
         ])]
     }
