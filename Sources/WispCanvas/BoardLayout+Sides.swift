@@ -29,7 +29,7 @@ extension FlowPart {
         let all = links + standIns
         return FlowPart(
             nodes: nodes + fillers, links: all, loops: loops, groups: groups, groupOf: groupOf + fillers.map { _ in nil },
-            sideOrder: Self.places(count: nodes.count + fillers.count, links: all, sides: sides + standInSides)
+            sideOrder: Self.places(count: nodes.count + fillers.count, links: all, sides: sides + standInSides), density: density
         )
     }
 

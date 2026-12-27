@@ -107,8 +107,8 @@ private extension FlowRouter {
                 return
             }
             let hasLabel = graph.isLabelLayer[layer] || graph.isLabelLayer[layer - 1]
-            let base: CGFloat = graph.axis == .right ? (hasLabel ? 27 : 50) : (hasLabel ? 24 : 46)
-            let stretch = min(36, reach[layer] * 0.14)
+            let base = (graph.axis == .right ? (hasLabel ? 27 : 50) : (hasLabel ? 24 : 46)) * graph.part.density.gap
+            let stretch = min(36, reach[layer] * 0.14) * graph.part.density.gap
             let isEdgeOfGroup = spans.contains { $0.lowerBound == layer || $0.upperBound == layer - 1 }
             let frameRoom = isEdgeOfGroup ? GroupRoom.padding + titleRooms[layer] : 0
             bands.append(Band(start: last.end + base + stretch + frameRoom, length: length))

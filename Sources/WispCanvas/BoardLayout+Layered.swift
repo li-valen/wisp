@@ -9,25 +9,23 @@ extension BoardLayout {
     private static let sizeStep: CGFloat = 0.05
     private static let partGap: CGFloat = 40
 
-    /// Flows run along the longer side of the area and trees run down. One that is too long folds into rows, then breaks
-    /// its text into narrower nodes, and is turned the other way last.
+    /// Flows run along the longer side of the area and trees run down. One that is too long folds into rows. If its type
+    /// would still be too small, its nodes get narrower, then it is turned the other way, and last its gaps close up.
     static func layeredDrawing(of board: Board, isTree: Bool, area: CGSize, measure: Measure) -> Drawing {
         let axis: FlowAxis = isTree || area.height > area.width ? .down : .right
         let parts = parts(of: board, isTree: isTree, measure: measure)
         let solved = parts.map { flow(of: $0, order: nil, axis: axis) }
-        // The order within layers is the slow part, and it is the same for every shape of the nodes and both ways.
-        func attempt(_ parts: [FlowPart], _ axis: FlowAxis) -> (drawing: Drawing, scale: CGFloat) {
-            let flows = zip(parts, solved).map { flow(of: $0, order: $1.order, axis: axis).flow }
-            return scaled(drawing(of: flows, axis: axis, area: area), in: area)
+        var best = scaled(drawing(of: solved.map(\.flow), axis: axis, area: area), in: area)
+        let turned: FlowAxis = axis == .right ? .down : .right
+        for (density, axis) in [(Density.compact, axis), (.compact, turned), (.tight, axis), (.tight, turned)] where best.scale < readableScale {
+            // The order within layers is the slow part, and it is the same for every shape of the nodes and both ways.
+            let flows = zip(self.parts(of: board, isTree: isTree, density: density, measure: measure), solved).map {
+                flow(of: $0, order: $1.order, axis: axis).flow
+            }
+            let next = scaled(drawing(of: flows, axis: axis, area: area), in: area)
+            if next.scale > best.scale * (axis == turned ? turnGain : 1) { best = next }
         }
-        let first = scaled(drawing(of: solved.map(\.flow), axis: axis, area: area), in: area)
-        guard first.scale < readableScale else { return first.drawing.inOrder(of: board) }
-        let compactParts = self.parts(of: board, isTree: isTree, isCompact: true, measure: measure)
-        let compact = attempt(compactParts, axis)
-        let upright = compact.scale > first.scale ? compact : first
-        guard upright.scale < readableScale else { return upright.drawing.inOrder(of: board) }
-        let turned = attempt(compactParts, axis == .right ? .down : .right)
-        return (turned.scale > upright.scale * turnGain ? turned : upright).drawing.inOrder(of: board)
+        return best.drawing.inOrder(of: board)
     }
 
     private static func scaled(_ drawing: Drawing, in area: CGSize) -> (drawing: Drawing, scale: CGFloat) {

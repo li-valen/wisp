@@ -29,6 +29,7 @@ struct FlowPart {
     let groupOf: [Int?]
     /// The place of each node from left to right, where that has a meaning, as in a search tree.
     var sideOrder: [Int]?
+    var density = Density.airy
 }
 
 extension BoardLayout {
@@ -36,8 +37,8 @@ extension BoardLayout {
     private static let longestWait = 5
 
     /// The connected parts of a board, in the order of their first nodes.
-    static func parts(of board: Board, isTree: Bool, isCompact: Bool = false, measure: Measure) -> [FlowPart] {
-        let nodes = sizedNodes(board, isCompact: isCompact, measure: measure)
+    static func parts(of board: Board, isTree: Bool, density: Density = .airy, measure: Measure) -> [FlowPart] {
+        let nodes = sizedNodes(board, density: density, measure: measure)
         let lines = links(of: board, measure: measure)
         let links = lines.filter { $0.from != $0.to }
         let all = links + standIns(for: board.nodes, links: links, isTree: isTree)
@@ -47,7 +48,7 @@ extension BoardLayout {
         let loops = lines.filter { $0.from == $0.to }
         let owners = partOfEachNode(nodes, links: all)
         return Array(Set(owners)).sorted().map { owner in
-            let part = part(nodes.indices.filter { owners[$0] == owner }, nodes: nodes, links: all, loops: loops, groups: groups)
+            let part = part(nodes.indices.filter { owners[$0] == owner }, nodes: nodes, links: all, loops: loops, groups: groups, density: density)
             return isTree ? part.withSides() : part
         }
     }
@@ -105,7 +106,7 @@ extension BoardLayout {
     }
 
     private static func part(
-        _ members: [Int], nodes: [SizedNode], links: [FlowLink], loops: [FlowLink], groups: [FlowGroup]
+        _ members: [Int], nodes: [SizedNode], links: [FlowLink], loops: [FlowLink], groups: [FlowGroup], density: Density
     ) -> FlowPart {
         let local = Dictionary(uniqueKeysWithValues: members.enumerated().map { ($1, $0) })
         func localized(_ links: [FlowLink]) -> [FlowLink] {
@@ -119,7 +120,7 @@ extension BoardLayout {
         return FlowPart(
             nodes: own, links: localized(links),
             loops: Dictionary(localized(loops).map { ($0.from, $0) }, uniquingKeysWith: { first, _ in first }),
-            groups: ownGroups, groupOf: own.map { node in ownGroups.firstIndex { $0.id == node.groupID } }
+            groups: ownGroups, groupOf: own.map { node in ownGroups.firstIndex { $0.id == node.groupID } }, density: density
         )
     }
 }

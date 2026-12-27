@@ -105,12 +105,12 @@ extension BoardLayout {
     }
 
     /// Compact nodes break their text sooner, which makes a long flow shorter without making it smaller.
-    static func sizedNodes(_ board: Board, isCompact: Bool = false, measure: Measure) -> [SizedNode] {
+    static func sizedNodes(_ board: Board, density: Density = .airy, measure: Measure) -> [SizedNode] {
         let groupIDs = board.groups.reduce(into: [String: String]()) { found, group in
             for member in group.members where found[member] == nil { found[member] = group.id }
         }
         return board.nodes.map { node in
-            let style = NodeStyle(node.kind, isCompact: isCompact)
+            let style = NodeStyle(node.kind, density: density)
             let label = text(node.text, node.kind, width: style.textWidth, measure: measure)
             let size = style.size(around: label.size, atLeast: smallestNode)
             return SizedNode(
@@ -120,14 +120,26 @@ extension BoardLayout {
     }
 }
 
+/// How closely a board is packed. A board that is too large gives up air first, and the size of its type last.
+enum Density {
+    case airy
+    /// Text breaks sooner, which makes nodes narrower.
+    case compact
+    /// Nodes also stand closer together.
+    case tight
+
+    /// Scales the gaps between nodes.
+    var gap: CGFloat { self == .tight ? 0.66 : 1 }
+}
+
 /// The room around the text of each kind of node.
 struct NodeStyle {
     let kind: NodeKind
     let isCompact: Bool
 
-    init(_ kind: NodeKind, isCompact: Bool = false) {
+    init(_ kind: NodeKind, density: Density = .airy) {
         self.kind = kind
-        self.isCompact = isCompact
+        isCompact = density != .airy
     }
 
     var textWidth: CGFloat { isCompact ? (kind == .decision ? 84 : 92) : (kind == .decision ? 122 : 164) }

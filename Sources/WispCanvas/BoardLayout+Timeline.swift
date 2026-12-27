@@ -4,7 +4,7 @@ extension BoardLayout {
     /// Nodes along an axis in order of arrival, evenly spaced when it runs across. Lines between neighbors lie on the
     /// axis, and others arch over it from tick to tick. A line from a node to itself has no meaning here and is left out.
     static func timelineDrawing(of board: Board, area: CGSize, isCompact: Bool, measure: Measure) -> Drawing {
-        let nodes = sizedNodes(board, isCompact: isCompact, measure: measure)
+        let nodes = sizedNodes(board, density: isCompact ? .compact : .airy, measure: measure)
         let links = links(of: board, labelWidth: TimelineLayout.labelWidth, measure: measure).filter { $0.from != $0.to }
         let axis: FlowAxis = area.height > area.width ? .down : .right
         return TimelineLayout(nodes: nodes, links: links, axis: axis, isCompact: isCompact).drawing()

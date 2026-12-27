@@ -149,7 +149,7 @@ extension LayerGraph {
         let (a, b) = (items[first], items[second])
         let gap: CGFloat
         switch (a.role, b.role) {
-        case (.node, .node): gap = axis == .right ? 22 : 28
+        case (.node, .node): gap = (axis == .right ? 22 : 28) * part.density.gap
         case (.node, _), (_, .node): gap = 14
         default: gap = 10
         }
