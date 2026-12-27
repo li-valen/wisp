@@ -59,8 +59,9 @@ final class TextStreamTests: XCTestCase {
     func testALineBreakStaysInAParagraphAndAListComesApart() {
         XCTAssertEqual(page(#"@text "Best,\nRobin""#), [TextLine(.paragraph, "Best,\nRobin")])
         XCTAssertEqual(page(#"@text "You need:\n- milk\n- eggs\n\n1. Mix them\nwell""#), [
-            TextLine(.paragraph, "You need:"), TextLine(.point, "milk"), TextLine(.point, "eggs\n"), TextLine(.step(1), "Mix them\nwell"),
+            TextLine(.paragraph, "You need:"), TextLine(.point, "milk"), TextLine(.point, "eggs"), TextLine(.step(1), "Mix them\nwell"),
         ])
+        XCTAssertEqual(page(#"@text "Hi Anna,\n\nFriday works.\n\n\nBest,\nRobin""#).map(\.text), ["Hi Anna,", "Friday works.", "Best,\nRobin"], "three paragraphs")
         XCTAssertEqual(page(#"@text "$\nabla f$ and `a\nb`""#), [TextLine(.paragraph, #"$\nabla f$ and `a\nb`"#)], "neither a formula nor code")
     }
 

@@ -45,9 +45,12 @@ enum TextReader {
         return Array(lines.drop(while: \.isEmpty).reversed().drop(while: \.isEmpty).reversed())
     }
 
-    /// Lines with a break between them stay one paragraph, such as an address. But a whole list in one string is a list.
-    private static func lines(of text: String) -> [TextLine] {
-        text.split(separator: "\n", omittingEmptySubsequences: false).map { TextLine(reading: String($0)) }.reduce(into: []) { lines, line in
+    /// Lines with a break between them stay one paragraph, such as an address. But a whole list in one string is a list, and an empty line
+    /// ends a paragraph.
+    private static func lines(of text: String) -> [TextLine] { text.components(separatedBy: "\n\n").flatMap(linesOfPart) }
+
+    private static func linesOfPart(_ text: String) -> [TextLine] {
+        text.split(separator: "\n").map { TextLine(reading: String($0)) }.reduce(into: []) { lines, line in
             guard line.kind == .paragraph, let last = lines.last, last.kind != .heading else { return lines.append(line) }
             lines[lines.count - 1] = TextLine(last.kind, last.text + "\n" + line.text)
         }
