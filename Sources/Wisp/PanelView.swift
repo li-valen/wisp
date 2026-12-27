@@ -101,6 +101,9 @@ private struct StatusSection: View {
 
     private var idleMessage: String {
         guard state.canAsk else { return "Finish the setup below, and Wisp is ready." }
+        if case .unreadable = state.keyStatus {
+            return "Wisp could not read your API key. It tries again when you ask something."
+        }
         if state.shortcut == .voiceOver {
             return "The shortcut is off while VoiceOver is on, because both use Control and Option. Type your question."
         }

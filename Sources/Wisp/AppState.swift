@@ -40,7 +40,7 @@ final class AppState: ObservableObject {
     var hasKey: Bool { keyStatus != .missing }
     /// Typing a question needs less than speaking one.
     var canAsk: Bool { hasKey && permissions.screen }
-    var isSetUp: Bool { hasKey && permissions.allGranted }
+    var isSetUp: Bool { keyStatus == .saved && permissions.allGranted }
 
     private static let modelDefaultsKey = "model"
 
