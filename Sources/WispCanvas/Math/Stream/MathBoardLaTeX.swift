@@ -1,3 +1,4 @@
+import Foundation
 import WispMath
 
 /// A board of math as LaTeX to paste into a problem set. Lines need amsmath and amssymb, a diagram also needs tikz-cd.
@@ -14,19 +15,31 @@ public struct MathBoardLaTeX: Equatable, Sendable {
     public let source: String?
     /// Never silent: whoever copies `source` has to name these.
     public let flaws: [Flaw]
+    /// What `source` cannot show of the lines and labels in it.
+    public let losses: [PaperLoss]
 
-    public init(source: String?, flaws: [Flaw]) {
-        self.source = source
-        self.flaws = flaws
+    public init(source: String?, flaws: [Flaw], losses: [PaperLoss] = []) {
+        (self.source, self.flaws, self.losses) = (source, flaws, losses)
     }
 }
 
 extension LiveBoard {
-    /// Nil for a board that shows no lines of math and no diagram.
-    public var latex: MathBoardLaTeX? {
+    /// Which kind of math the board shows. Nil for a board that shows none, and `latex` is nil for the same boards.
+    public var latexKind: MathBoardKind? {
         switch content {
         case .ink: return nil
-        case .lines: return LinesLaTeX(math.lines).written()
+        case .lines: return .math
+        case .diagram: return .diagram
+        }
+    }
+
+    public var latex: MathBoardLaTeX? { latex(hasReasons: true) }
+
+    /// Without the reasons, only the formulas of the lines are written.
+    public func latex(hasReasons: Bool) -> MathBoardLaTeX? {
+        switch content {
+        case .ink: return nil
+        case .lines: return LinesLaTeX(math.lines, hasReasons: hasReasons).written()
         case .diagram: return DiagramLaTeX(math).written()
         }
     }
@@ -38,10 +51,13 @@ private struct LinesLaTeX {
         let number: Int
         let paper: PaperLaTeX
         let reason: String
+        let losses: [PaperLoss]
 
-        init?(_ line: MathBoard.Line) {
-            guard let paper = PaperLaTeX(line.latex), let reason = PaperLaTeX.words(line.note) else { return nil }
+        init?(_ line: MathBoard.Line, hasReason: Bool) {
+            let note = hasReason ? line.note : ""
+            guard let paper = PaperLaTeX(line.latex), let reason = PaperLaTeX.words(note) else { return nil }
             (number, self.paper, self.reason) = (line.number, paper, reason)
+            losses = PaperLaTeX.losses(in: line.latex) + PaperLaTeX.losses(inLabel: note)
         }
 
         /// A line without a relation starts where the others have theirs.
@@ -54,9 +70,9 @@ private struct LinesLaTeX {
     private let lines: [MathBoard.Line]
     private let papers: [Line?]
 
-    init(_ lines: [MathBoard.Line]) {
+    init(_ lines: [MathBoard.Line], hasReasons: Bool) {
         self.lines = lines
-        papers = lines.map(Line.init)
+        papers = lines.map { Line($0, hasReason: hasReasons) }
     }
 
     func written() -> MathBoardLaTeX {
@@ -65,13 +81,17 @@ private struct LinesLaTeX {
         let flaws = wrong.map { MathBoardLaTeX.Flaw.line(lines[$0].number) }
         guard !good.isEmpty, !wrong.contains(where: isInDerivation) else { return MathBoardLaTeX(source: nil, flaws: flaws) }
         let block = [#"\begin{align*}"#, good.map(\.row).joined(separator: " \\\\\n"), #"\end{align*}"#].joined(separator: "\n")
-        return MathBoardLaTeX(source: good.count == 1 ? good[0].paper.formula : block, flaws: flaws)
+        return MathBoardLaTeX(source: good.count == 1 ? good[0].paper.formula : block, flaws: flaws, losses: .each(of: good.flatMap(\.losses)))
     }
 
     /// Whether a line carries on the one above it, or the one below carries on this one.
     private func isInDerivation(_ index: Int) -> Bool { (index > 0 && continues(index)) || (index + 1 < lines.count && continues(index + 1)) }
 
     private func continues(_ index: Int) -> Bool { papers[index]?.paper.continues ?? PaperLaTeX.seemsToContinue(lines[index].latex) }
+}
+
+private extension [PaperLoss] {
+    static func each(of all: [PaperLoss]) -> [PaperLoss] { PaperLoss.allCases.filter(all.contains) }
 }
 
 /// A diagram as a `tikzcd` block. It says what the board shows, with the places of labels and loops that its layout chose.
@@ -84,14 +104,19 @@ private struct DiagramLaTeX {
     private let places: [Place]
     private let rows: Int
     private let cols: Int
+    /// Of each link, how it gets around the objects in its way.
+    private let bends: [TikzGrid.Bend]
 
     init(_ board: MathBoard) {
         let layout = DiagramDraft.Input(board, MathTypesetter())
         let (usedRows, usedCols) = (Set(layout.grid.cells.map(\.row)).sorted(), Set(layout.grid.cells.map(\.col)).sorted())
         self.board = board
         links = layout.links
-        places = layout.grid.cells.map { Place(row: usedRows.firstIndex(of: $0.row) ?? 0, col: usedCols.firstIndex(of: $0.col) ?? 0) }
+        let places = layout.grid.cells.map { Place(row: usedRows.firstIndex(of: $0.row) ?? 0, col: usedCols.firstIndex(of: $0.col) ?? 0) }
+        self.places = places
         (rows, cols) = (usedRows.count, usedCols.count)
+        let grid = TikzGrid(rows: places.map(\.row), cols: places.map(\.col), sizes: layout.sizes, em: DiagramMetrics.objectType)
+        bends = Self.bends(of: layout.links, on: board, grid)
     }
 
     func written() -> MathBoardLaTeX {
@@ -105,7 +130,7 @@ private struct DiagramLaTeX {
         let next = hasMatrix ? #"\&"# : "&"
         let cells = zip(places, objects).enumerated().reduce(into: [Place: String]()) { cells, item in
             let (index, (place, object)) = item
-            let arrows = zip(links, labels).filter { $0.0.from == index }.map { arrow($0.0, label: $0.1 ?? "") }
+            let arrows = links.indices.filter { links[$0].from == index }.map { arrow(links[$0], label: labels[$0] ?? "", bend: bends[$0]) }
             cells[place] = ([Self.cell(object ?? "")] + arrows).joined(separator: " ")
         }
         let grid = (0 ..< rows).map { row in "  " + Self.joined((0 ..< cols).map { cells[Place(row: row, col: $0)] ?? "" }, by: next) }
@@ -113,7 +138,8 @@ private struct DiagramLaTeX {
             #"% Needs \usepackage{tikz-cd}"#, #"\begin{tikzcd}"# + (hasMatrix ? #"[ampersand replacement=\&]"# : ""),
             grid.joined(separator: " \\\\\n"), #"\end{tikzcd}"#,
         ]
-        return MathBoardLaTeX(source: lines.joined(separator: "\n"), flaws: [])
+        let losses = (board.objects.map(\.latex) + links.map(\.map.latex)).flatMap(PaperLaTeX.losses)
+        return MathBoardLaTeX(source: lines.joined(separator: "\n"), flaws: [], losses: .each(of: losses))
     }
 
     private func flaw(on link: DiagramLink) -> MathBoardLaTeX.Flaw {
@@ -128,14 +154,43 @@ private struct DiagramLaTeX {
     /// A bracket at the start of a row would be read as the distance to it.
     private static func cell(_ formula: String) -> String { formula.hasPrefix("[") ? "{}" + formula : formula }
 
+    // MARK: Bends
+
+    /// In degrees, close to what the board draws, and more where an object is in the way.
+    private static func bends(of links: [DiagramLink], on board: MathBoard, _ grid: TikzGrid) -> [TikzGrid.Bend] {
+        let leans = leans(of: links, on: board)
+        return links.indices.map { index in
+            let link = links[index]
+            let asked = TikzGrid.Bend(degrees: link.map.bend.signum() * [0, 30, 45, 60][min(abs(link.map.bend), 3)])
+            guard link.path == .direct else { return asked }
+            // Maps that share a path go to the same side of it.
+            let lean = links.indices.filter { links[$0].pair == link.pair && links[$0].path == .direct }.map { leans[$0] * links[$0].way }.reduce(0, +)
+            let side = asked.degrees != 0 ? CGFloat(asked.degrees) : lean == 0 ? link.side : lean * link.way
+            return grid.bend(from: link.from, to: link.to, asked: asked, isLeft: side > 0)
+        }
+    }
+
+    /// To which side of its straight line the board leads each arrow: more than 0 is left, and 0 is straight.
+    private static func leans(of links: [DiagramLink], on board: MathBoard) -> [CGFloat] {
+        let arrows = DiagramLayout.layout(board, in: CGSize(width: 900, height: 560)).arrows
+        guard arrows.count == links.count else { return links.map { _ in 0 } }
+        return arrows.map { arrow in
+            guard let start = arrow.route.points.first, let end = arrow.route.points.last else { return 0 }
+            let lean = (arrow.route.point(at: arrow.route.length / 2) - start).dot((end - start).unit.turnedLeft)
+            return abs(lean) > DiagramMetrics.labelGap * 0.5 ? lean : 0
+        }
+    }
+
     // MARK: Arrows
 
-    private func arrow(_ link: DiagramLink, label: String) -> String {
+    private func arrow(_ link: DiagramLink, label: String, bend: TikzGrid.Bend) -> String {
         let hasLabel = link.label != nil
-        let options = [direction(of: link)] + Self.style(of: link.map.kind) + Self.path(of: link)
+        // "\cong" as a label looks like the wave on the board, and is what Claude read all the same.
+        let sign = hasLabel || label.trimmingPrefix(" ").isEmpty ? DiagramLinker.sign : label
+        let options = [direction(of: link)] + Self.style(of: link.map.kind) + Self.path(of: link, bend: bend)
             + (hasLabel ? [Self.quoted(label, isLeft: link.side > 0)] : [])
             // The wave of an isomorphism goes on the side that the label leaves free.
-            + (link.sign != nil ? [Self.quoted(DiagramLinker.sign, isLeft: (link.side > 0) != hasLabel)] : [])
+            + (link.sign != nil ? [Self.quoted(sign, isLeft: (link.side > 0) != hasLabel)] : [])
         return #"\arrow[\#(options.filter { !$0.isEmpty }.joined(separator: ", "))]"#
     }
 
@@ -155,21 +210,22 @@ private struct DiagramLaTeX {
         }
     }
 
-    private static func path(of link: DiagramLink) -> [String] {
+    private static func path(of link: DiagramLink, bend: TikzGrid.Bend) -> [String] {
         switch link.path {
         case let .loop(side, level):
             let name = [LoopSide.top: "above", .bottom: "below", .left: "left", .right: "right"][side] ?? "above"
             return ["loop \(name)"] + (level > 0 ? ["looseness=\(8 + 4 * level)"] : [])
         // Out to the right, back between the rows, and in from the left.
         case .connecting: return ["out=0", "in=180", "looseness=2"]
-        case .direct: return bend(link.map.bend) + shift(link)
+        case .direct: return written(bend) + shift(link)
         }
     }
 
-    /// In degrees, close to what the board draws. TikZ bends by 30 when it gets no number.
-    private static func bend(_ amount: Int) -> [String] {
-        guard amount != 0 else { return [] }
-        return ["bend " + (amount > 0 ? "left" : "right") + (abs(amount) == 1 ? "" : "=\(abs(amount) == 2 ? 45 : 60)")]
+    /// TikZ bends by 30 degrees when it gets no number.
+    private static func written(_ bend: TikzGrid.Bend) -> [String] {
+        guard bend.degrees != 0 else { return [] }
+        let turn = "bend " + (bend.degrees > 0 ? "left" : "right") + (abs(bend.degrees) == 30 ? "" : "=\(abs(bend.degrees))")
+        return [turn] + (bend.looseness == 1 ? [] : ["looseness=" + String(format: "%g", bend.looseness)])
     }
 
     /// Maps that share a path run side by side.
