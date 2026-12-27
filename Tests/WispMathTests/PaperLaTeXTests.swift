@@ -105,7 +105,7 @@ final class PaperLaTeXTests: XCTestCase {
 
     /// Lines of the course that no plain LaTeX can say in the way the typesetter sets them.
     private static let restated = [
-        #"\mathbb{1}_V"#, #"\xhookrightarrow"#, #"\begin{rcases}"#, #"\cancel{x}"#, #"\begin{pmatrix*}"#, #"\begin{eqnarray}"#,
+        #"\mathbb{1}_V"#, #"\mathscr"#, #"\xhookrightarrow"#, #"\begin{rcases}"#, #"\cancel{x}"#, #"\begin{pmatrix*}"#, #"\begin{eqnarray}"#,
     ]
 
     func testWhatWasWrittenIsSetLikeTheOriginal() throws {
