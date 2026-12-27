@@ -21,7 +21,8 @@ final class LaTeXShots: XCTestCase {
             try Data(source.utf8).write(to: folder.appending(path: "\(name).tex"))
             try save(beside(live(stream), Image(nsImage: try picture(of: pdf))), folder.appending(path: "\(name).png"))
         }
-        for (name, stream) in [("isomorphism", LaTeXBoards.isomorphism), ("square", LaTeXBoards.square), ("parallel", LaTeXBoards.parallel)] {
+        let diagrams = [("isomorphism", LaTeXBoards.isomorphism), ("square", LaTeXBoards.square), ("parallel", LaTeXBoards.parallel)]
+        for (name, stream) in diagrams + LaTeXBoards.detours {
             let source = try XCTUnwrap(live(stream).latex?.source)
             try Data(source.utf8).write(to: folder.appending(path: "\(name).tex"))
             try save(beside(live(stream), Text(source).font(.system(size: 13, design: .monospaced)).padding(24)), folder.appending(path: "\(name).png"))

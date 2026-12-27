@@ -18,13 +18,20 @@ final class PanelLaTeXShots: PlanTestCase {
         app.ask("Why?")
         try await eventually("it was answered", within: 20) { app.phase == .idle && !app.lastReply.isEmpty }
         try save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), CGSize(width: PanelView.width, height: 780), folder.appending(path: "panel.png"))
-        let states: [LaTeXCopy?] = [nil, LaTeXCopy(isDone: true, words: LaTeXCopy.copied), LaTeXCopy(isDone: false, words: "Line 2 looks wrong, so nothing was copied."),
-                                    LaTeXCopy(isDone: true, words: "Line 2 looks wrong, so I left it out. The rest is copied.")]
+        let partial = LaTeXCopy(isDone: true, words: "Line 2 looks wrong, so I left it out. The rest is copied.")
+        // Before a click, right after one, and what stays of it.
+        let states: [(copy: LaTeXCopy?, isChecked: Bool)] = [
+            (nil, false), (LaTeXCopy(isDone: true, isWhole: true, words: LaTeXCopy.copied), true),
+            (LaTeXCopy(isDone: true, isWhole: true, words: "Copied “Sums stay in the kernel”."), true), (partial, true), (partial, false),
+            (LaTeXCopy(isDone: false, words: "Line 2 looks wrong, so nothing was copied."), false),
+        ]
         let rows = VStack(alignment: .leading, spacing: 18) {
-            ForEach(states.indices, id: \.self) { LaTeXRow(state: app, drawings: app.drawings, copy: states[$0]) }
+            ForEach(states.indices, id: \.self) { index in
+                LaTeXRow(state: app, drawings: app.drawings, copy: states[index].copy, isChecked: states[index].isChecked)
+            }
         }
         .frame(width: 288, alignment: .leading).padding(16).font(Theme.bodyFont).foregroundStyle(Theme.ink.ink.color).background(Theme.ink.paper.color)
-        try save(rows, CGSize(width: 320, height: 230), folder.appending(path: "panel-button.png"))
+        try save(rows, CGSize(width: 320, height: 430), folder.appending(path: "panel-button.png"))
         app.drawings.forget()
         try save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), CGSize(width: PanelView.width, height: 780), folder.appending(path: "panel-without.png"))
         StubAPI.reset()
