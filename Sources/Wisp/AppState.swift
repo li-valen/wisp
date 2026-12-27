@@ -45,6 +45,7 @@ final class AppState: ObservableObject {
     let tutor: Tutor
     let shelf: BoardShelf
     let clipboard: Clipboard
+    let loginItem: LoginItem
     /// Looks and asks while the person is still talking, see AppState+HeadStart.swift.
     let headStart: HeadStart<EarlyWork>
     let early: EarlyWork
@@ -105,7 +106,7 @@ final class AppState: ObservableObject {
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
         (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
         (proofs, tutor) = (senses.proofs, senses.tutor)
-        (shelf, clipboard) = (senses.shelf, senses.clipboard)
+        (shelf, clipboard, loginItem) = (senses.shelf, senses.clipboard, senses.loginItem)
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera), senses.confirmRisk)
         self.connector = connector
         self.defaults = defaults
