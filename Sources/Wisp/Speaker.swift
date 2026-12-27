@@ -16,6 +16,7 @@ final class Speaker: NSObject, ObservableObject {
 
     /// Any voice can say it, whatever its language.
     private static let rehearsal = "1"
+    private static let listenPause: Duration = .milliseconds(150)
 
     let natural: NaturalVoice?
     /// Has the sentences instead when nobody could hear them.
@@ -26,6 +27,8 @@ final class Speaker: NSObject, ObservableObject {
     /// One line in a new voice is being said, or waits to be.
     private(set) var isSampling = false
     var sampling: Task<Void, Never>?
+    /// Looks whether the Mac is still heard, while something is being said.
+    private var listening: Task<Void, Never>?
     private let makeSynthesizer: () -> AVSpeechSynthesizer
     private var synthesizer: AVSpeechSynthesizer?
     /// What the macOS voice has to say. The natural voice keeps its own list.
@@ -96,6 +99,7 @@ final class Speaker: NSObject, ObservableObject {
         if isWriting != true, !isSampling, !isSpeaking { isWriting = !hearing.isPossible }
         isSpeaking = true
         if isWriting == true { return paper.add(text) }
+        keepListening()
         let language = SpokenLanguage.locale(ofAnswer: answer, to: question, user: user)
         if let natural, !staysWithMac, natural.canSpeak(text, in: language) {
             natural.speak(text)
@@ -127,11 +131,17 @@ final class Speaker: NSObject, ObservableObject {
     /// Stops at once and forgets everything queued. The next sentence gets a new synthesizer, because one that is still
     /// stopping can swallow what it is given next. It is made ready right away.
     func stop() {
+        sampling?.cancel()
+        reset()
+    }
+
+    private func reset() {
+        listening?.cancel()
+        listening = nil
         isPaused = false
         staysWithMac = false
         (question, answer, isHeard) = ("", "", false)
         (isWriting, isSampling) = (nil, false)
-        sampling?.cancel()
         paper.stop()
         if isSpeaking { isSpeaking = false }
         silence()
@@ -156,10 +166,27 @@ final class Speaker: NSObject, ObservableObject {
 
     // MARK: - Paper instead of the voice
 
-    /// Somebody may mute the Mac while Wisp talks. What nobody has heard to its end then goes on paper, and the voice stops.
+    private var isTalking: Bool { isWriting == false && isSpeaking && !isSampling }
+
+    /// Somebody may mute the Mac while Wisp talks, also long before all of the answer is here. It looks at once, because it may have
+    /// happened since the sentence before.
+    private func keepListening() {
+        guard listening == nil else { return }
+        listening = Task { [weak self] in
+            while let self, isTalking {
+                await listenAgain()
+                do {
+                    try await Task.sleep(for: Self.listenPause)
+                    try Task.checkCancellation()
+                } catch { return }  // Stopped, and there may be another one by now.
+            }
+            self?.listening = nil
+        }
+    }
+
+    /// What nobody has heard to its end goes on paper if the Mac was muted, and the voice stops.
     func listenAgain() async {
-        func isTalking() -> Bool { isWriting == false && isSpeaking && !isPaused && !isSampling }
-        guard isTalking(), await !hearing.isStillPossible(), isTalking() else { return }
+        guard isTalking, !isPaused, await !hearing.isStillPossible(), isTalking, !isPaused else { return }
         // The natural voice takes breaths, so its pieces are not the sentences any more. But they have the same words.
         let unheard = (natural?.unheard ?? []) + queue.map(\.speechString)
         let count = unheard.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count }
@@ -173,7 +200,7 @@ final class Speaker: NSObject, ObservableObject {
 
     /// Says one line aloud, also while answers are written.
     func sample(_ line: String) {
-        stop()
+        reset()
         isSampling = true
         natural?.expectSpeech()
         enqueue(line)

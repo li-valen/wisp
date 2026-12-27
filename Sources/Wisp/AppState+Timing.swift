@@ -27,7 +27,6 @@ extension AppState {
         var quiet = 0
         while quiet < Timing.quietPolls {
             try await pause(for: Timing.speechPoll)
-            await speaker.listenAgain()
             quiet = speaker.isSpeaking ? 0 : quiet + 1
         }
     }
