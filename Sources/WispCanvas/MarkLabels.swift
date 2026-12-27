@@ -37,13 +37,18 @@ struct MarkLabels {
         let left = at(box.minX - gap - size.width, centerY)
         let below = [at(centerX, box.maxY + gap), at(box.minX, box.maxY + gap), at(box.maxX - size.width, box.maxY + gap)]
         let above = [at(centerX, box.minY - gap - size.height), at(box.minX, box.minY - gap - size.height), at(box.maxX - size.width, box.minY - gap - size.height)]
+        // For when marks crowd together.
+        let step = size.height + gap
+        let further = [2, 3].flatMap { times in
+            [right, left, below[0], above[0]].flatMap { [$0.offsetBy(dx: 0, dy: step * (times - 1)), $0.offsetBy(dx: 0, dy: -step * (times - 1))] }
+        }
         switch shape.kind {
-        case .pin: return [right, left] + below + above
-        case .loop, .line, .sparks: return below + above + [right, left]
+        case .pin: return [right, left] + below + above + further
+        case .loop, .line, .sparks: return below + above + [right, left] + further
         case .arrow:
             let away = shape.away ?? CGVector(dx: 0, dy: 1)
             let sides = [(right, away.dx), (left, -away.dx), (below[0], away.dy), (above[0], -away.dy)]
-            return sides.sorted { $0.1 > $1.1 }.map(\.0) + below + above
+            return sides.sorted { $0.1 > $1.1 }.map(\.0) + below + above + further
         }
     }
 
@@ -52,7 +57,7 @@ struct MarkLabels {
         let room = bounds.insetBy(dx: Self.edge, dy: Self.edge)
         let scored = options.enumerated().map { rank, option -> (frame: CGRect, cost: CGFloat) in
             let frame = option.pushed(into: room)
-            let covered = (zones.map { frame.overlap(with: $0) } + tags.map { frame.overlap(with: $0) * 2 }).reduce(0, +)
+            let covered = (zones.map { frame.overlap(with: $0) } + tags.map { frame.overlap(with: $0) * 8 }).reduce(0, +)
             let moved = abs(frame.minX - option.minX) + abs(frame.minY - option.minY)
             return (frame, covered * 4 + moved * 0.5 + CGFloat(rank))
         }

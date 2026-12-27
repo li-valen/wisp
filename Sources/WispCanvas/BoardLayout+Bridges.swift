@@ -75,6 +75,19 @@ struct Bridge {
         return LaidOutBoard.Edge(id: id, curve: graph.isReversed[link] ? curve.reversed : curve, label: label)
     }
 
+    /// Places along the lane of a bridge, from the end where its label is now to the other one.
+    static func places(for label: LaidOutBoard.Label, along curve: EdgeCurve, axis: FlowAxis) -> [LaidOutBoard.Label] {
+        let ends = [curve.start, curve.end].map { axis == .right ? $0.x : $0.y }
+        let (first, length) = (axis == .right ? label.frame.minX : label.frame.minY, axis.main(label.frame.size))
+        let (low, high) = (min(ends[0], ends[1]) + corner, max(ends[0], ends[1]) - corner - length)
+        let steps = high > low ? stride(from: low, through: high, by: 12).sorted { abs($0 - first) < abs($1 - first) } : []
+        return ([first] + steps).map { main in
+            LaidOutBoard.Label(text: label.text, frame: CGRect(
+                origin: axis == .right ? CGPoint(x: main, y: label.frame.minY) : CGPoint(x: label.frame.minX, y: main), size: label.frame.size
+            ))
+        }
+    }
+
     private func main(_ node: Int) -> CGFloat { axis == .right ? nodes[node].frame.midX : nodes[node].frame.midY }
 
     /// The place on the border of a node that faces the gap.

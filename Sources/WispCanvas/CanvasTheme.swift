@@ -63,7 +63,7 @@ public extension CanvasTheme {
         paper: brandCream, paperShade: InkColor(0xFDEBDA), paperEdge: InkColor(0x2A1A2E, alpha: 0.14), card: InkColor(0xFFFCF7),
         ink: brandPlum, softInk: InkColor(0x6A5168), hairline: InkColor(0x2A1A2E, alpha: 0.15).over(brandCream),
         accent: brandCoral, onTint: brandPlum,
-        coral: Marker(tint: brandCoral, ink: InkColor(0xB23A1C)), sage: Marker(tint: brandSage, ink: InkColor(0x2C6246)),
+        coral: Marker(tint: brandCoral, ink: InkColor(0xA4310F)), sage: Marker(tint: brandSage, ink: InkColor(0x2C6246)),
         lilac: Marker(tint: InkColor(0xCDB7EA), ink: InkColor(0x6A47A0)), apricot: Marker(tint: InkColor(0xFFC58A), ink: InkColor(0x8F4E0C)),
         washStrength: 0.26, highlightStrength: 1,
         nodes: [
@@ -82,7 +82,7 @@ public extension CanvasTheme {
         accent: brandCoral, onTint: brandPlum,
         coral: Marker(tint: brandCoral, ink: InkColor(0xFFA68F)), sage: Marker(tint: brandSage, ink: InkColor(0xA6D3B5)),
         lilac: Marker(tint: InkColor(0xBDA3E2), ink: InkColor(0xD5C2F2)), apricot: Marker(tint: InkColor(0xFFBE7D), ink: InkColor(0xFFCB95)),
-        washStrength: 0.17, highlightStrength: 0.45,
+        washStrength: 0.17, highlightStrength: 0.42,
         nodes: [
             .start: NodeInk(fill: brandCoral, outline: brandCream, text: brandPlum, weight: 1.9),
             .step: NodeInk(fill: InkColor(0x3E2A44), outline: brandCream, text: brandCream, weight: 1.7),

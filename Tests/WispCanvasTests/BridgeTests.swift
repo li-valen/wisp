@@ -12,7 +12,7 @@ final class BridgeTests: XCTestCase {
         let lines = "a>b b>c c>d d>ok? ok?>e:yes ok?>note:no e>f f>g g>h h>i h>note"
         let board = layout(Board(.flow, lines, title: "Long"), in: CGSize(width: 760, height: 560))
         XCTAssertGreaterThan(board.scale, 0.8)
-        XCTAssertGreaterThan(board["note"].minY, board["ok?"].maxY)
+        XCTAssertGreaterThan(board["i"].minY, board["a"].maxY)
         XCTAssertEqual(problems(board), [])
     }
 

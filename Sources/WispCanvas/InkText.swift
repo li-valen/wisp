@@ -178,7 +178,7 @@ private extension InkText {
         let rest = (last.text as NSString).substring(from: last.start)
         let line = CTLineCreateWithAttributedString(attributed(rest, last.font))
         let dots = CTLineCreateWithAttributedString(attributed("\u{2026}", last.font))
-        let short = CTLineCreateTruncatedLine(line, max(Double(width), 1), .end, dots) ?? last.line
+        let short = CTLineCreateTruncatedLine(line, max(Double(width) - 4, 1), .end, dots) ?? last.line
         return lines.prefix(room - 1) + [Piece(line: short, font: last.font, text: last.text, start: last.start)]
     }
 }

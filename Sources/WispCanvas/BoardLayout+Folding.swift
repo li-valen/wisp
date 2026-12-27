@@ -91,18 +91,41 @@ struct FoldableFlow {
             let row = rows[rowOfLayer[graph.items[index].layer]]
             return graph.part.nodes[index].placed(at: moved(flat.nodes[index].frame.center, row))
         }
-        let used = Dictionary(uniqueKeysWithValues: folds.filter { rowOfLayer[$0.end] != rowOfLayer[$0.start] }.map { ($0.link, $0) })
+        let used = folds.filter { rowOfLayer[$0.end] != rowOfLayer[$0.start] }
         let edges = lines.map { line -> LaidOutBoard.Edge in
-            if let link = line.link, let fold = used[link] { return connector(fold, line.edge, nodes) }
-            guard let link = line.link, let fold = used.values.first(where: { $0.bridges.contains(link) }) else {
+            if let fold = used.first(where: { $0.link == line.link }) {
+                return connector(fold, line.edge, nodes, direction: rows[rowOfLayer[fold.end]].direction)
+            }
+            guard let link = line.link, let fold = used.first(where: { $0.bridges.contains(link) }) else {
                 return moved(line.edge, rows[rowOfLayer[line.layer]])
             }
             return Bridge(graph: graph, fold: fold, nodes: nodes, gapStart: rows[rowOfLayer[fold.start]].gapStart).edge(link, id: line.edge.id)
         }
+        guard let clear = clearLabels(edges, used: used, nodes: nodes) else { return nil }
         let root = nodes[0].frame.center
         return Drawing(
-            nodes: nodes, edges: edges, pinX: graph.axis == .right ? .start : .at(root.x), pinY: graph.axis == .right ? .at(root.y) : .start
+            nodes: nodes, edges: clear, pinX: graph.axis == .right ? .start : .at(root.x), pinY: graph.axis == .right ? .at(root.y) : .start
         )
+    }
+
+    /// Finds a free place for the labels of all lines between rows. Nil when there is none.
+    private func clearLabels(_ edges: [LaidOutBoard.Edge], used: [Fold], nodes: [LaidOutBoard.Node]) -> [LaidOutBoard.Edge]? {
+        guard used.contains(where: { !$0.bridges.isEmpty }) else { return edges }
+        let traces = edges.map { $0.curve.points(perSegment: 16) }
+        return edges.indices.reduce(edges) { result, index -> [LaidOutBoard.Edge]? in
+            guard let result, let link = lines[index].link, let label = result[index].label else { return result }
+            let isBridge = used.contains { $0.bridges.contains(link) }
+            guard isBridge || used.contains(where: { $0.link == link }) else { return result }
+            let options = isBridge ? Bridge.places(for: label, along: result[index].curve, axis: graph.axis) : [label]
+            let others = result.indices.filter { $0 != index }.compactMap { result[$0].label?.frame } + nodes.map(\.frame)
+            let free = options.first { option in
+                let room = option.frame.insetBy(dx: -2, dy: -2)
+                return !others.contains(where: room.intersects) && !traces.contains { zip($0, $0.dropFirst()).contains { room.isTouched(from: $0, to: $1) } }
+            }
+            guard let free else { return nil }
+            let edge = LaidOutBoard.Edge(id: result[index].id, curve: result[index].curve, label: free)
+            return Array(result[..<index]) + [edge] + Array(result[(index + 1)...])
+        }
     }
 
     // MARK: Rows
@@ -190,16 +213,23 @@ struct FoldableFlow {
         return .init(id: edge.id, curve: curve, label: label)
     }
 
-    /// The line from the end of one row to the start of the next, with its label halfway.
-    private func connector(_ fold: Fold, _ edge: LaidOutBoard.Edge, _ nodes: [LaidOutBoard.Node]) -> LaidOutBoard.Edge {
+    /// The line from the end of one row to the start of the next, with its label halfway. The label goes to the outer
+    /// side when bridges run on the inner one.
+    private func connector(
+        _ fold: Fold, _ edge: LaidOutBoard.Edge, _ nodes: [LaidOutBoard.Node], direction: CGFloat
+    ) -> LaidOutBoard.Edge {
         let (from, to, axis) = (nodes[fold.from].frame, nodes[fold.to].frame, graph.axis)
         let start = axis == .right ? CGPoint(x: from.midX, y: from.maxY) : CGPoint(x: from.maxX, y: from.midY)
         let end = axis == .right ? CGPoint(x: from.midX, y: to.minY) : CGPoint(x: to.minX, y: from.midY)
         let label = graph.part.links[fold.link].label.map { label -> LaidOutBoard.Label in
-            let middle = start.moved(toward: end, by: 0.45)
-            return axis == .right
-                ? label.label(at: CGPoint(x: middle.x + LayerGraph.labelGap + 2, y: middle.y - label.size.height / 2))
-                : label.label(at: CGPoint(x: middle.x - label.size.width / 2, y: middle.y - LayerGraph.labelGap - label.size.height))
+            let (middle, gap) = (start.moved(toward: end, by: 0.45), LayerGraph.labelGap)
+            let hasBridges = !fold.bridges.isEmpty
+            guard axis == .right else {
+                let y = hasBridges && direction > 0 ? middle.y + gap : middle.y - gap - label.size.height
+                return label.label(at: CGPoint(x: middle.x - label.size.width / 2, y: y))
+            }
+            let x = hasBridges && direction < 0 ? middle.x - gap - 2 - label.size.width : middle.x + gap + 2
+            return label.label(at: CGPoint(x: x, y: middle.y - label.size.height / 2))
         }
         return .init(id: edge.id, curve: EdgeCurve(start: start, segments: [.line(from: start, to: end)]), label: label)
     }
