@@ -7,11 +7,9 @@ public struct MathLayout: Sendable {
     enum Shape: @unchecked Sendable {
         case ink(MathInk)
         case rule(CGRect)
-        /// A line through points, with its thickness.
-        case line([CGPoint], CGFloat)
         case words(PlainLine)
-        /// A filled shape.
-        case path(CGPath)
+        /// A filled shape, and which part of the extra weight of the type it gets.
+        case path(CGPath, boldness: CGFloat)
     }
 
     struct Piece: Sendable {
@@ -40,6 +38,10 @@ public struct MathLayout: Sendable {
 
     init(_ words: PlainLine) {
         self.init(width: words.width, ascent: words.ascent, descent: words.descent, pieces: [Piece(shape: .words(words), origin: .zero, scale: 1)])
+    }
+
+    init(_ outline: CGPath, width: CGFloat, ascent: CGFloat, descent: CGFloat, boldness: CGFloat = 1) {
+        self.init(width: width, ascent: ascent, descent: descent, pieces: [Piece(shape: .path(outline, boldness: boldness), origin: .zero, scale: 1)])
     }
 
     /// Around what `others` say, with all their pieces. They must already be in place.
@@ -104,23 +106,19 @@ public struct MathLayout: Sendable {
             cg.saveGState()
             cg.translateBy(x: piece.origin.x, y: piece.origin.y)
             cg.scaleBy(x: piece.scale, y: piece.scale)
+            // Small letters need their extra weight more than large ones, so it is not made smaller with them.
+            let weight = weight / piece.scale
             switch piece.shape {
             case let .ink(ink): ink.draw(in: cg, tint, weight: weight)
             case let .rule(rect):
                 cg.setFillColor(tint.cgColor)
                 cg.fill(rect)
-            case let .line(points, thickness):
-                cg.setStrokeColor(tint.cgColor)
-                cg.setLineWidth(thickness + weight)
-                cg.setLineJoin(.miter)
-                cg.addLines(between: points)
-                cg.strokePath()
             case let .words(words): words.draw(in: cg, tint)
-            case let .path(path):
+            case let .path(path, boldness):
                 cg.setFillColor(tint.cgColor)
-                for offset in weight > 0 ? MathInk.offsets : [0] {
+                for offset in MathInk.offsets(weight * boldness) {
                     cg.saveGState()
-                    cg.translateBy(x: offset * weight, y: 0)
+                    cg.translateBy(x: offset, y: 0)
                     cg.addPath(path)
                     cg.fillPath()
                     cg.restoreGState()

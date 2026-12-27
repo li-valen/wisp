@@ -42,13 +42,13 @@ struct LaTeXTable: Hashable, Sendable {
 // MARK: - What the typesetter cannot do itself
 
 extension LaTeXTable {
+    /// SwiftMath fits the brackets of a matrix to its letters, so that two with as many rows come out in different heights.
     func needsComposer(isTall: Bool) -> Bool {
-        // SwiftMath spaces the rows of a small matrix like those of a large one.
-        name == "smallmatrix" || !bars.isEmpty || !rules.isEmpty || !alignments.isEmpty || (isTall && Self.fenced.contains(name))
+        Self.boxed.contains(name) || !bars.isEmpty || !rules.isEmpty || !alignments.isEmpty
             || rows.contains { $0.contains { $0.needsComposer(isTall: isTall) } }
     }
 
-    private static let fenced: Set<String> = ["pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix", "cases", "dcases", "rcases"]
+    private static let boxed = MathVocabulary.matrices.union(["array", "cases", "dcases", "rcases"])
 }
 
 extension LaTeXFence {
@@ -61,16 +61,19 @@ extension LaTeXFence {
 }
 
 extension LaTeXNode {
-    /// True for lines in arrays, `\middle`, and anything around them. In a formula that is tall, also for every pair of
-    /// brackets, because SwiftMath puts together the largest ones out of place.
+    /// True for tables, `\middle`, the signs in `MathSigns`, and anything around them. In a formula that is tall, also for every
+    /// pair of brackets, because SwiftMath puts together the largest ones out of place.
     func needsComposer(isTall: Bool) -> Bool {
         switch self {
         case let .table(table): return table.needsComposer(isTall: isTall)
         case let .fence(fence): return fence.needsComposer(isTall: isTall)
         // SwiftMath puts a power of something in brackets half way down.
-        case let .scripts(base, _, _): return base.map { $0.isBracketed || $0.needsComposer(isTall: isTall) } ?? false
+        case let .scripts(base, sub, sup):
+            return base.map { $0.isBracketed || $0.needsComposer(isTall: isTall) } ?? false || [sub, sup].contains { $0?.needsComposer(isTall: false) ?? false }
         case let .group(nodes): return nodes.needsComposer(isTall: isTall)
-        case .symbol, .command, .text, .mark: return false
+        case let .symbol(symbol): return MathSigns.struckTriangle(symbol) != nil
+        case let .command(name, _, arguments): return MathSigns.isArrow(name) || MathSigns.isCalligraphic(name, arguments)
+        case .text, .mark: return false
         }
     }
 }

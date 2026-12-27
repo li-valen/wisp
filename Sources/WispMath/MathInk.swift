@@ -11,9 +11,16 @@ final class MathInk: @unchecked Sendable {
     static let font = MathFont.kpMathLightFont
     private static let em: CGFloat = 1000
     /// Extra weight is the same ink put down twice, half the weight to either side. Outlining the type would be the obvious
-    /// way, but the context of a SwiftUI canvas gets the width of such outlines wrong. More copies would harden the edges.
-    static let offsets: [CGFloat] = [-0.5, 0.5]
+    /// way, but the context of a SwiftUI canvas gets the width of such outlines wrong. More copies would harden the edges, so
+    /// there is a third one only where two would leave a gap between them.
+    static func offsets(_ weight: CGFloat) -> [CGFloat] {
+        weight <= 0 ? [0] : weight < widestPair ? [-weight / 2, weight / 2] : [-weight / 2, 0, weight / 2]
+    }
+
+    /// A little less than the thinnest stem of the font.
+    private static let widestPair: CGFloat = 0.055
     private static let typesetter = NSLock()
+    private static let known = MathInkCache()
     static func exclusively<T>(_ body: () throws -> T) rethrows -> T { try typesetter.withLock(body) }
     /// Fractions and limits as in TeX. Must be set before anything is typeset.
     private static let conventions: Void = { MTLayoutConventions.current = .tex }()
@@ -31,6 +38,11 @@ final class MathInk: @unchecked Sendable {
     private let lock = NSLock()
     /// Colors are part of what SwiftMath sets, so there is one drawer for each.
     private var drawers: [MathTint: Drawer]
+
+    /// The same piece of LaTeX is typeset once. Matrices are made of the same few digits and letters over and over.
+    static func set(_ latex: String, isDisplay: Bool) throws -> MathInk {
+        try known.ink(MathInkCache.Key(latex: latex, isDisplay: isDisplay)) { try MathInk(latex, isDisplay: isDisplay) }
+    }
 
     /// `latex` must come from `LaTeXWriter`. Takes about a millisecond, once the font is loaded.
     init(_ latex: String, isDisplay: Bool, tint: MathTint = MathTint(0x2A1A2E)) throws {
@@ -61,9 +73,9 @@ final class MathInk: @unchecked Sendable {
         // Type at exact places, so that the copies below line up smoothly.
         cg.setAllowsFontSubpixelQuantization(false)
         let box = NSRect(x: 0, y: 0, width: width * Self.em, height: said.ascent + said.descent)
-        for offset in weight > 0 ? Self.offsets : [0] {
+        for offset in Self.offsets(weight) {
             cg.saveGState()
-            cg.translateBy(x: offset * weight * Self.em, y: 0)
+            cg.translateBy(x: offset * Self.em, y: 0)
             cg.textMatrix = .identity
             _ = drawer(box)
             cg.restoreGState()
@@ -130,6 +142,28 @@ final class MathInk: @unchecked Sendable {
             }
             return (drawer, info, picture.size.width)
         }
+    }
+}
+
+/// Pieces that were typeset before, for any thread.
+private final class MathInkCache: @unchecked Sendable {
+    struct Key: Hashable {
+        let latex: String
+        let isDisplay: Bool
+    }
+
+    private static let limit = 2_000
+    private let lock = NSLock()
+    private var inks: [Key: MathInk] = [:]
+
+    func ink(_ key: Key, _ make: () throws -> MathInk) throws -> MathInk {
+        if let known = lock.withLock({ inks[key] }) { return known }
+        let ink = try make()
+        lock.withLock {
+            if inks.count >= Self.limit { inks = [:] }
+            inks[key] = ink
+        }
+        return ink
     }
 }
 

@@ -21,9 +21,9 @@ public enum MathRenderer {
     public static func warmUp() async { await MathEngine.shared.warmUp() }
 
     /// A formula in display style, or in the smaller text style for use among words. LaTeX that cannot be read becomes
-    /// readable plain text.
-    public static func formula(_ latex: String, isDisplay: Bool = true) -> MathFormula {
-        MathEngine.shared.formula(latex, isDisplay: isDisplay)
+    /// readable plain text. `arrowWidth` makes an arrow with a label that a part starts with at least that long, in em.
+    public static func formula(_ latex: String, isDisplay: Bool = true, arrowWidth: CGFloat = 0) -> MathFormula {
+        MathEngine.shared.formula(latex, isDisplay: isDisplay, arrowWidth: arrowWidth)
     }
 
     /// The same, ready to draw.

@@ -33,7 +33,7 @@ enum MathVocabulary {
     ]
     static let fonts = [
         "mathrm": "mathrm", "mathbf": "mathbf", "mathit": "mathit", "mathsf": "mathsf", "mathtt": "mathtt", "mathcal": "mathcal",
-        "mathscr": "mathcal", "mathfrak": "mathfrak", "mathbb": "mathbb", "mathds": "mathbb", "mathbbm": "mathbb",
+        "mathscr": "mathscr", "mathfrak": "mathfrak", "mathbb": "mathbb", "mathds": "mathbb", "mathbbm": "mathbb",
         "boldsymbol": "boldsymbol", "bm": "boldsymbol", "pmb": "boldsymbol", "mathbfit": "boldsymbol", "mathnormal": "mathnormal",
     ]
     /// Old switches, which last to the end of their group.
