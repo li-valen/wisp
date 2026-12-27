@@ -152,7 +152,7 @@ final class MacHandsTypingTests: XCTestCase {
     }
 
     func testATabThatLeadsIntoAPasswordFieldEndsTheTyping() async {
-        for role in ["AXTextField", "AXTextArea", "AXButton"] {
+        for role in ["AXTextField", "AXTextArea", "AXComboBox"] {
             let bench = HandsTestBench()
             bench.desktop.focus = HandsTestNode(role)
             var looks = 0

@@ -31,8 +31,7 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
     /// Whether this is still the app in front. Never true while Wisp is.
     func isInFront(_ app: FrontApp?) async throws -> Bool {
         guard let front = try await answer(desktop.frontApp) else { return false }
-        guard let app else { return true }
-        return app.bundleID == front.bundleID && app.name == front.name
+        return app?.isSame(as: front) ?? true
     }
 
     /// Where the keyboard focus is. Nil when the app does not say.
@@ -60,11 +59,25 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
         return false
     }
 
-    /// Whether something else is on top of it there. A text inside a button or the window around it is not something else.
     func isCovered(_ node: Node, at point: CGPoint) async throws -> Bool {
-        guard let top = try await answer({ try desktop.node(at: point) }) else { return false }
-        if try await isInside(top, node) { return false }
-        return try await !isInside(node, top)
+        try await cover(of: node, at: point) != nil
+    }
+
+    /// Something else that is on top of it there. A text inside a button or the window around it is not something else.
+    func cover(of node: Node, at point: CGPoint) async throws -> Node? {
+        guard let top = try await answer({ try desktop.node(at: point) }) else { return nil }
+        if try await isInside(top, node) { return nil }
+        return try await isInside(node, top) ? nil : top
+    }
+
+    /// The outermost thing around it that the app names.
+    func root(of node: Node) async throws -> Node {
+        var root = node
+        for _ in 0..<Self.ancestors {
+            guard let next = try await answer(root.parent) else { return root }
+            root = next
+        }
+        return root
     }
 
     /// Looks every 10 ms. False when it did not happen within `limit`.

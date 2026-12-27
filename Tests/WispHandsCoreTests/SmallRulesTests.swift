@@ -28,6 +28,16 @@ final class SmallRulesTests: XCTestCase {
         XCTAssertFalse(held.isYes)
     }
 
+    // MARK: - Pasting
+
+    func testWhatPastes() {
+        for title in ["Paste", "Paste and Match Style", "Einsetzen", "Einfügen", "Coller", "Pegar", "粘贴", "貼上"] {
+            XCTAssertTrue(PasteItem.isPaste(title: title, letter: nil), title)
+        }
+        XCTAssertTrue(PasteItem.isPaste(title: "Lim inn", letter: "V"), "any language, by its shortcut")
+        for title in ["Copy", "Clear Pasteboard", ""] { XCTAssertFalse(PasteItem.isPaste(title: title, letter: "C"), title) }
+    }
+
     // MARK: - Sites
 
     func testANameLikeASiteIsOne() throws {
@@ -63,5 +73,17 @@ final class SmallRulesTests: XCTestCase {
             XCTAssertTrue(text.hasSuffix("” in Saf'ari spends money. Go ahead?"), text)
             XCTAssertFalse(text.unicodeScalars.contains("\u{202E}"))
         }
+    }
+
+    // MARK: - The last look before the end
+
+    func testAPlanThatIsStoppedBeforeItsLastStepIsTakenBack() async throws {
+        let poster = RecordingPoster()
+        let runner = InputRunner(gate: InputGate(poster: poster), sleep: { _ in })
+        let (start, end) = (CGPoint(x: 1, y: 1), CGPoint(x: 9, y: 9))
+        let plan = InputPlanner.steps(for: .drag(from: .element(ElementID(1)), to: .element(ElementID(2))), aim: Aim(point: start, end: end))
+        await assertThrows(HandsFailure.covered) { try await runner.run(plan) { throw HandsFailure.covered } }
+        XCTAssertEqual(poster.events.suffix(2), [.drag(.left, to: start), .buttonUp(.left, at: start)])
+        XCTAssertFalse(poster.events.contains(.buttonUp(.left, at: end)))
     }
 }

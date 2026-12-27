@@ -198,7 +198,7 @@ final class MacHandsTests: XCTestCase {
         for element in list.elements {
             let command = HandCommand.click(.element(element.id))
             let aim = try await reader.aim(command, on: [screen])
-            try await hands.perform(command, aim: aim, through: bench.gate)
+            _ = try await hands.perform(command, aim: aim, through: bench.gate)
         }
         XCTAssertEqual(button.presses, 1)
         XCTAssertEqual(bench.poster.events.first, .move(to: CGPoint(x: 50, y: 60)))

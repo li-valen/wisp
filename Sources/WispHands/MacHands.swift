@@ -49,13 +49,12 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         case let .focus(name): return try await apps.focus(name, through: gate)
         case let .click(target, kind): try await click(target, kind, aim: aim, gate: gate)
         case let .type(text, target): try await type(text, into: target, aim: aim, gate: gate)
-        case let .key(chord, _):
-            try await checkKey(chord, aim: aim, gate: gate)
+        case let .key(chord, _): try await press(chord, command, aim: aim, gate: gate)
+        case let .scroll(_, _, target):
+            // Without a target it is meant for the window that was in front.
+            if target == nil, try await !probe.isInFront(aim.context.app) { throw HandsFailure.gone }
             try await run(command, aim: aim, gate: gate)
-        case .scroll: try await run(command, aim: aim, gate: gate)
-        case let .drag(from, _):
-            if case let .element(id) = from { try await checkInSight(try await node(id), aim: aim) }
-            try await run(command, aim: aim, gate: gate)
+        case let .drag(from, to): try await drag(from, to, aim: aim, gate: gate)
         case let .menu(titles): try await choose(titles, aim: aim, gate: gate)
         case .wait, .done: break
         }
@@ -63,10 +62,12 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     }
 
     /// Posts what `InputPlanner` makes of it. It makes nothing of a command that lacks its place.
-    private func run(_ command: HandCommand, aim: Aim, gate: InputGate) async throws {
+    private func run(
+        _ command: HandCommand, aim: Aim, gate: InputGate, beforeLast: () async throws -> Void = {}
+    ) async throws {
         let steps = InputPlanner.steps(for: command, aim: aim)
         guard !steps.isEmpty else { throw HandsFailure.offScreen }
-        try await InputRunner(gate: gate, sleep: probe.sleep).run(steps)
+        try await InputRunner(gate: gate, sleep: probe.sleep).run(steps, beforeLast: beforeLast)
     }
 
     private func node(_ id: ElementID) async throws -> Desktop.Node {
@@ -77,9 +78,16 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     // MARK: - Click
 
     private func click(_ target: HandTarget, _ kind: ClickKind, aim: Aim, gate: InputGate) async throws {
-        guard case let .element(id) = target else { return try await run(.click(target, kind), aim: aim, gate: gate) }
+        guard case let .element(id) = target else {
+            if aim.context.kind == .item { try await checkPaste(aim.context.name, letter: nil, aim: aim, gate: gate) }
+            return try await run(.click(target, kind), aim: aim, gate: gate)
+        }
         let node = try await node(id)
         let outline = try await usable(node)
+        if outline.kind == .item {
+            let letter = try await probe.answer(node.shortcutLetter)
+            try await checkPaste(aim.context.name, letter: letter, aim: aim, gate: gate)
+        }
         if kind == .single {
             if outline.kind?.canBePressed == true, try press(node, gate: gate) { return }
             // Something is in front of it, so a click would hit that. A press still gets there, if it takes one.
@@ -88,7 +96,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
                 return
             }
         } else {
-            try await checkInSight(node, aim: aim)
+            try await checkInSight(node, at: aim.point)
         }
         try await run(.click(target, kind), aim: aim, gate: gate)
     }
@@ -115,9 +123,31 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         return outline
     }
 
-    private func checkInSight(_ node: Desktop.Node, aim: Aim) async throws {
-        guard let point = aim.point else { throw HandsFailure.offScreen }
+    private func checkInSight(_ node: Desktop.Node, at point: CGPoint?) async throws {
+        guard let point else { throw HandsFailure.offScreen }
         if try await probe.isCovered(node, at: point) { throw HandsFailure.covered }
+    }
+
+    // MARK: - Drag
+
+    /// Both ends have to be free: what lies on top of the second one would get what is dropped. Looks once more before letting
+    /// go, and then only for another app's window. The picture of the thing that is dragged lies there as well.
+    private func drag(_ from: HandTarget, _ to: HandTarget, aim: Aim, gate: InputGate) async throws {
+        if case let .element(id) = from { try await checkInSight(try await node(id), at: aim.point) }
+        guard case let .element(id) = to, let end = aim.end else {
+            return try await run(.drag(from: from, to: to), aim: aim, gate: gate)
+        }
+        let target = try await node(id)
+        try await checkInSight(target, at: end)
+        var known = [try await probe.root(of: target)]
+        if let start = aim.point, let thing = try await probe.answer({ try probe.desktop.node(at: start) }) {
+            known.append(try await probe.root(of: thing))
+        }
+        try await run(.drag(from: from, to: to), aim: aim, gate: gate) {
+            guard let cover = try await probe.cover(of: target, at: end) else { return }
+            let root = try await probe.root(of: cover)
+            if !known.contains(root) { throw HandsFailure.covered }
+        }
     }
 
     // MARK: - Keyboard
@@ -131,18 +161,21 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             let outline = try await usable(node)
             if outline.isPassword { throw HandsFailure.passwordField }
             if try await !takesFocus(node, gate: gate) {
-                try await checkInSight(node, aim: aim)
+                try await checkInSight(node, at: aim.point)
                 try await run(.click(.element(id)), aim: aim, gate: gate)
                 guard try await getsFocus(node) else { throw HandsFailure.noFocus }
             }
             try await typist.type(text, in: node, replacing: outline.kind?.isOneLine == true)
         case let .pixel(pixel):
             if aim.context.kind == .password { throw HandsFailure.passwordField }
+            // A click on a button or a link does something, but it does not put the cursor into a text.
+            if aim.context.kind?.mayHoldText == false { throw HandsFailure.noFocus }
             try await run(.click(.pixel(pixel)), aim: aim, gate: gate)
-            let field = try await focusedField(at: aim.point)
+            let focus = try await focus(at: aim.point)
+            let isField = focus?.outline.kind?.isText == true
             // An app that does not say where the focus is gets the text all the same, but nothing there is replaced.
-            if field == nil, aim.context.kind?.isText == true { throw HandsFailure.noFocus }
-            try await typist.type(text, in: field?.node, replacing: field?.outline.kind?.isOneLine == true)
+            if !isField, aim.context.kind?.isText == true { throw HandsFailure.noFocus }
+            try await typist.type(text, in: isField ? focus?.node : nil, replacing: focus?.outline.kind?.isOneLine == true)
         }
     }
 
@@ -176,24 +209,37 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         return try await probe.isInside(focus.node, node)
     }
 
-    /// The text field at that place, once it has the focus.
-    private func focusedField(at point: CGPoint?) async throws -> ScreenProbe<Desktop>.Focus? {
-        var field: ScreenProbe<Desktop>.Focus?
+    /// What has the focus once the click has been taken in: the text field at that place, if there is one. Nil when the app
+    /// does not say. Throws when the focus is known to be somewhere else, because the text would go there.
+    private func focus(at point: CGPoint?) async throws -> ScreenProbe<Desktop>.Focus? {
+        var focus: ScreenProbe<Desktop>.Focus?
         _ = try await probe.waits(Self.focusTime) {
-            let focus = try await probe.focus()
-            let isThere = point.flatMap { focus?.outline.frame?.contains($0) } ?? false
-            field = isThere && focus?.outline.kind?.isText == true ? focus : nil
-            return field != nil || focus?.outline.isPassword == true
+            focus = try await probe.focus()
+            if focus?.outline.isPassword == true { return true }
+            return focus?.outline.kind?.isText == true && Self.isThere(focus, point) == true
         }
-        return field
+        if focus?.outline.isPassword == true { throw HandsFailure.passwordField }
+        guard Self.isThere(focus, point) != false else { throw HandsFailure.noFocus }
+        return focus
     }
 
-    private func checkKey(_ chord: KeyChord, aim: Aim, gate: InputGate) async throws {
-        if chord.putsInText {
-            _ = try await typist(for: aim, gate: gate).place()
-        } else if try await !probe.isInFront(aim.context.app) {
-            throw HandsFailure.noFocus
+    /// Nil when the app does not say.
+    private static func isThere(_ focus: ScreenProbe<Desktop>.Focus?, _ point: CGPoint?) -> Bool? {
+        guard let frame = focus?.outline.frame, let point else { return nil }
+        return frame.contains(point)
+    }
+
+    private func press(_ chord: KeyChord, _ command: HandCommand, aim: Aim, gate: InputGate) async throws {
+        guard chord.putsInText else {
+            guard try await probe.isInFront(aim.context.app) else { throw HandsFailure.noFocus }
+            return try await run(command, aim: aim, gate: gate)
         }
+        let typist = typist(for: aim, gate: gate)
+        _ = try await typist.place()
+        guard chord.modifiers.isDisjoint(with: [.command, .control]) else {
+            return try await run(command, aim: aim, gate: gate)
+        }
+        try await typist.withoutInputMethod { try await run(command, aim: aim, gate: gate) }
     }
 
     // MARK: - Menus
@@ -204,7 +250,15 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         for title in titles {
             parent = try await item(title, in: parent)
         }
+        let letter = try await probe.answer(parent.shortcutLetter)
+        try await checkPaste(aim.context.name, letter: letter, aim: aim, gate: gate)
         guard try press(parent, gate: gate) else { throw HandsFailure.noSuchMenu }
+    }
+
+    /// Pasting is typing: not into a password field.
+    private func checkPaste(_ title: String, letter: String?, aim: Aim, gate: InputGate) async throws {
+        guard PasteItem.isPaste(title: title, letter: letter) else { return }
+        _ = try await typist(for: aim, gate: gate).place()
     }
 
     /// `parent` is the menu bar, or an item that has its own menu as its only child.
