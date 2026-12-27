@@ -22,7 +22,7 @@ enum WispApp {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let state = AppState(connector: Connector())
+    private let state = AppState(connector: Connector(), senses: .live)
     private var statusItem: StatusItem?
     private var isQuitting = false
 
@@ -62,7 +62,7 @@ enum SelfTest {
 
     /// Prints OK, or every problem found, and returns whether the app passed.
     static func run() -> Bool {
-        let problems = bundleProblems(.main) + resourceProblems(.main)
+        let problems = bundleProblems(.main) + resourceProblems(.main) + voiceProblems()
             + ClaudeModel.allCases.flatMap(requestProblems) + planProblems() + replyProblems() + drawingProblems()
         guard problems.isEmpty else {
             let report = problems.map { "self-test: \($0)\n" }.joined()
@@ -88,10 +88,20 @@ enum SelfTest {
 
     private static func resourceProblems(_ bundle: Bundle) -> [String] {
         let icon = bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String ?? "AppIcon"
-        let files = [(icon, "icns"), ("LICENSE", nil)] as [(String, String?)] + Cue.allCases.map { ($0.rawValue, "wav") }
+        let files = [(icon, "icns"), ("LICENSE", nil), ("VOICE-LICENSES", "txt")] as [(String, String?)] + Cue.allCases.map { ($0.rawValue, "wav") }
         return files
             .filter { bundle.url(forResource: $0.0, withExtension: $0.1) == nil }
             .map { "the resource \($0.0) is missing" }
+    }
+
+    /// The list of voice files is long and written by a script, so it is read here before anybody needs it.
+    private static func voiceProblems() -> [String] {
+        do {
+            let count = try VoiceFileList.parse(VoiceFileList.text).count
+            return count > 0 ? [] : ["the list of voice files is empty"]
+        } catch {
+            return [error.localizedDescription]
+        }
     }
 
     private static func requestProblems(_ model: ClaudeModel) -> [String] {
