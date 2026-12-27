@@ -67,6 +67,8 @@ final class ScreenChangeTests: HeadStartTestCase {
             work.screen = work.screen.with(pointer: CGPoint(x: step * 40, y: 0))
         }
         XCTAssertTrue(work.asked.isEmpty)
+        let looks = work.log.filter { if case .look = $0.entry { return $0.at > .milliseconds(last + 100) } else { return false } }
+        XCTAssertTrue(looks.isEmpty, "a picture would be out of date at once")
         let settled = try await finish(at: last + 3000, with: words)
         assertEarly(settled, words: words)
         let sentAt = try XCTUnwrap(asked(words))

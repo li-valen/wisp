@@ -79,16 +79,16 @@ final class TurnOverlapTests: XCTestCase {
 
     /// A page, a canvas or a game often reports nothing, so nobody knows whether the step has shown its result yet.
     func testAnAppThatReportsNothingIsLookedAtWhenTheReplyHasEnded() async throws {
-        for lastChange in [Moment?.none, .milliseconds(-100)] {
+        for (lastChange, end) in [(Moment?.none, 450), (.milliseconds(-100), 450), (.milliseconds(-100), 1200)] {
             let overlap = overlap()
             let begin = clock.now
             turn.lastChange = lastChange
             await step(overlap, isReported: false)
-            await clock.run(until: begin + .milliseconds(1200))
+            await clock.run(until: begin + .milliseconds(end))
             overlap.replyEnded()
             let next = try await nextLook(overlap)
-            XCTAssertEqual(turn.looks.last, begin + .milliseconds(1200))
-            XCTAssertEqual(next.at, begin + .milliseconds(1350), "as without looking ahead")
+            XCTAssertEqual(turn.looks.last, begin + .milliseconds(end))
+            XCTAssertEqual(next.at, begin + .milliseconds(end + 150), "as without looking ahead")
             XCTAssertEqual(turn.adopted, [next.number])
         }
     }
@@ -143,7 +143,8 @@ final class TurnOverlapTests: XCTestCase {
                     for ends in [0, 40, 250, 700] {
                         let early = try await time(look: look, settling: settling, change: change, ends: ends, isOn: true)
                         let plain = try await time(look: look, settling: settling, change: change, ends: ends, isOn: false)
-                        XCTAssertLessThanOrEqual(early, plain, "look \(look), settling \(settling), change \(change ?? -1), ends \(ends)")
+                        let times = "look \(look), settling \(settling), change \(change ?? -1), ends \(ends)"
+                        XCTAssertLessThanOrEqual(early, plain, times)
                     }
                 }
             }
@@ -173,7 +174,11 @@ final class TurnOverlapTests: XCTestCase {
     func testStepsThatAreWaitingAreNotHeldUpByALook() async throws {
         let overlap = overlap()
         overlap.replyEnded()
-        for number in 1...8 { await step(overlap, isLast: number == 8) }
+        for number in 1...8 {
+            await step(overlap, isLast: number == 8)
+            // It takes a moment until the next one is on its way.
+            await clock.settle()
+        }
         _ = try await nextLook(overlap)
         XCTAssertEqual(turn.looks.count, 1)
     }

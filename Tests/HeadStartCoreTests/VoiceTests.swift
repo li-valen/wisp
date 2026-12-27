@@ -64,7 +64,7 @@ final class VoiceTests: HeadStartTestCase {
         await run(last + 240)
         headStart.voice(quietFor: .milliseconds(300))
         await run(last + 1000)
-        XCTAssertEqual(asked(question), .milliseconds(last + 250))
+        XCTAssertEqual(asked(question), .milliseconds(last + 250 + 150), "at once, but for the picture")
     }
 
     func testAWordThatNeverComesDoesNotHoldItUpForLong() async {
@@ -108,12 +108,15 @@ final class VoiceTests: HeadStartTestCase {
     func testNoiseThatComesAndGoesDoesNotPutTheGuessOffForever() async {
         start()
         headStart.pressed()
+        headStart.voice(quietFor: nil)
         let last = await say(question, from: 300)
-        for step in 1...40 {
-            await run(last + step * 45)
-            headStart.voice(quietFor: step.isMultiple(of: 2) ? nil : .zero)
+        for step in 1...10 {
+            await run(last + step * 300)
+            headStart.voice(quietFor: nil)
+            headStart.voice(quietFor: .zero)
         }
-        XCTAssertLessThanOrEqual(asked(question) ?? .seconds(99), .milliseconds(last + 1000))
+        XCTAssertGreaterThanOrEqual(asked(question) ?? .zero, .milliseconds(last + 900))
+        XCTAssertLessThanOrEqual(asked(question) ?? .seconds(99), .milliseconds(last + 1100))
     }
 
     /// "Open mail from Anna": the first two words are recognized, and a consonant sounds like the end.
