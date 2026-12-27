@@ -65,11 +65,7 @@ final class WebTree: @unchecked Sendable {
     }
 
     static func isBrowser(_ bundleID: String?) -> Bool {
-        let browsers = [
-            "com.google.Chrome", "org.chromium.Chromium", "com.microsoft.edgemac", "com.brave.Browser",
-            "company.thebrowser.", "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "ai.perplexity.comet",
-        ]
-        return bundleID.map { id in browsers.contains { id.hasPrefix($0) } } ?? false
+        bundleID.map { BrowserKind(bundleID: $0) == .chromium } ?? false
     }
 
     /// Whether there is a page with content within the first nodes.

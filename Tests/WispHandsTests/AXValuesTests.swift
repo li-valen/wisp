@@ -31,6 +31,16 @@ final class AXValuesTests: XCTestCase {
         XCTAssertNil(AXValues.text([1] as NSArray))
     }
 
+    /// Seen in Chrome 159: a page with six children said that it had no visible rows, and so did everything in it.
+    func testAnElementWithoutRowsHasItsChildren() {
+        let (one, two) = (AXUIElementCreateApplication(1), AXUIElementCreateApplication(2))
+        XCTAssertEqual(AXValues.children(of: "AXWebArea", visibleRows: [AXUIElement]() as CFArray, all: [one, two] as CFArray), [one, two])
+        XCTAssertEqual(AXValues.children(of: "AXGroup", visibleRows: nil, all: [one] as CFArray), [one])
+        XCTAssertEqual(AXValues.children(of: "AXTable", visibleRows: [two] as CFArray, all: [one, two] as CFArray), [two])
+        XCTAssertEqual(AXValues.children(of: "AXTable", visibleRows: [AXUIElement]() as CFArray, all: [one] as CFArray), [], "none can be seen")
+        XCTAssertEqual(AXValues.children(of: "AXTable", visibleRows: nil, all: [one] as CFArray), [one])
+    }
+
     func testAFrameNeedsAPlaceAndASize() throws {
         let origin = try wrapped(.cgPoint, CGPoint(x: -5, y: 7))
         let size = try wrapped(.cgSize, CGSize(width: 30, height: 40))

@@ -38,10 +38,10 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
             kAXRoleAttribute, kAXSubroleAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXVisibleRowsAttribute,
             kAXChildrenAttribute,
         ])
+        let role = AXValues.text(values[0]) ?? ""
         return NodeOutline(
-            role: AXValues.text(values[0]) ?? "", subrole: AXValues.text(values[1]) ?? "",
-            frame: AXValues.frame(position: values[2], size: values[3]),
-            children: (values[4] as? [AXUIElement] ?? values[5] as? [AXUIElement] ?? []).map(AXHandle.init)
+            role: role, subrole: AXValues.text(values[1]) ?? "", frame: AXValues.frame(position: values[2], size: values[3]),
+            children: AXValues.children(of: role, visibleRows: values[4], all: values[5]).map(AXHandle.init)
         )
     }
 
@@ -138,6 +138,14 @@ enum AXValues {
         case let url as URL: return url.absoluteString
         default: return nil
         }
+    }
+
+    /// The rows of a table that can be seen, or else everything. Chromium says of each element of a page that it has no visible rows, also of
+    /// one with children, so an empty list only counts for something that has rows.
+    static func children(of role: String, visibleRows: CFTypeRef?, all: CFTypeRef?) -> [AXUIElement] {
+        let rows = visibleRows as? [AXUIElement] ?? [], all = all as? [AXUIElement] ?? []
+        let hasRows = visibleRows != nil && ["AXTable", "AXOutline"].contains(role)
+        return rows.isEmpty && !hasRows ? all : rows
     }
 
     static func frame(position: CFTypeRef?, size: CFTypeRef?) -> CGRect? {
