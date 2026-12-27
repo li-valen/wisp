@@ -17,9 +17,8 @@ public enum DiagramLayout {
         }
         let draft = best(of: DiagramDraft.Input(diagram, typesetter))
         let content = draft.laidOut(size: size, title: page.title)
-        let bounds = content.contentBounds.union(CGRect(
-            x: -DiagramMetrics.leadingRoom, y: -DiagramMetrics.topRoom, width: DiagramMetrics.leadingRoom, height: DiagramMetrics.topRoom
-        ))
+        let kept = CGRect(origin: .zero, size: .zero).insetBy(dx: -DiagramMetrics.leadingRoom, dy: -DiagramMetrics.topRoom)
+        let bounds = content.contentBounds.union(kept)
         let zoom = min(1, page.area.width / bounds.width, page.area.height / bounds.height)
         return content.moved(zoom: zoom, by: page.area.origin - bounds.origin * zoom)
     }
@@ -56,7 +55,7 @@ public enum DiagramLayout {
     }
 }
 
-/// One attempt at a layout, at scale 1 with the left edge of the first column and the top of the first row at zero.
+/// One attempt at a layout, at scale 1 with the middle of the first column and row at zero.
 struct DiagramDraft {
     /// What stays the same between attempts.
     struct Input {

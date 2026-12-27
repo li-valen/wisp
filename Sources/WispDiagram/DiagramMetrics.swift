@@ -33,15 +33,16 @@ enum DiagramMetrics {
     /// The gap on either side of an arrow that passes over another one.
     static let crossingGap: CGFloat = 5.5
 
-    /// Tracks and gaps are at least this large, so ordinary labels never move the grid.
-    static let smallestColumn: CGFloat = 34
-    static let smallestHalfRow: CGFloat = 19
-    static let columnGap: CGFloat = 112
-    static let rowGap: CGFloat = 84
+    /// From the middle of a column or row to the next. Ordinary labels fit between, so they never move the grid.
+    static let columnPitch: CGFloat = 150
+    static let rowPitch: CGFloat = 122
+    /// Wide labels push their neighbors away once the gap is down to this.
+    static let columnGap: CGFloat = 84
+    static let rowGap: CGFloat = 76
     static let shortestArrow: CGFloat = 46
-    /// Room beside and above the grid for the labels outside of it, kept free from the start.
-    static let leadingRoom: CGFloat = 52
-    static let topRoom: CGFloat = 44
+    /// Room to the left of and above the middle of the first object, kept free from the start for what may go there.
+    static let leadingRoom: CGFloat = 64
+    static let topRoom: CGFloat = 62
 
     static let laneGap: CGFloat = 23
     static let bendRise: CGFloat = 27

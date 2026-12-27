@@ -31,44 +31,41 @@ struct DiagramSpacing {
     let links: [DiagramLink]
     let extra: Extra
 
-    /// The middle of each object, on its math axis. The first row and column are always at the same place.
+    /// The middle of each object, on its math axis. The middle of the first row and column is always zero.
     func middles() -> [CGPoint] {
-        let cols = positions(columnTracks, gap: DiagramMetrics.columnGap, extra: extra.cols, needs: columnNeeds())
-        let rows = positions(rowTracks, gap: DiagramMetrics.rowGap, extra: extra.rows, needs: rowNeeds())
+        let (pitch, gap) = (CGSize(width: DiagramMetrics.columnPitch, height: DiagramMetrics.rowPitch), DiagramMetrics.columnGap)
+        let cols = positions(columnTracks, pitch: pitch.width, gap: gap, extra: extra.cols, needs: columnNeeds())
+        let rows = positions(rowTracks, pitch: pitch.height, gap: DiagramMetrics.rowGap, extra: extra.rows, needs: rowNeeds())
         return grid.cells.map { CGPoint(x: cols[$0.col], y: rows[$0.row]) }
     }
 
     private var columnTracks: [Track] {
         (0 ..< grid.cols).map { col in
             let widest = zip(grid.cells, sizes).filter { $0.0.col == col }.map(\.1.width).max() ?? 0
-            let half = max(widest, DiagramMetrics.smallestColumn) / 2
-            return Track(before: half, after: half)
+            return Track(before: widest / 2, after: widest / 2)
         }
     }
 
     private var rowTracks: [Track] {
         (0 ..< grid.rows).map { row in
             let own = zip(grid.cells, sizes).filter { $0.0.row == row }.map(\.1)
-            let least = DiagramMetrics.smallestHalfRow
-            return Track(before: max(own.map(\.ascent).max() ?? 0, least), after: max(own.map(\.descent).max() ?? 0, least))
+            return Track(before: own.map(\.ascent).max() ?? 0, after: own.map(\.descent).max() ?? 0)
         }
     }
 
-    private func positions(_ tracks: [Track], gap: CGFloat, extra: [CGFloat], needs: [Need]) -> [CGFloat] {
-        guard let first = tracks.first else { return [] }
-        func spread(_ gaps: [CGFloat]) -> [CGFloat] {
-            gaps.indices.reduce([first.before]) { $0 + [$0[$1] + tracks[$1].after + gaps[$1] + tracks[$1 + 1].before] }
+    private func positions(_ tracks: [Track], pitch: CGFloat, gap: CGFloat, extra: [CGFloat], needs: [Need]) -> [CGFloat] {
+        guard !tracks.isEmpty else { return [] }
+        let start = (0 ..< tracks.count - 1).map { index in
+            max(pitch, tracks[index].after + gap + tracks[index + 1].before) + (index < extra.count ? extra[index] : 0)
         }
-        let start = (0 ..< tracks.count - 1).map { gap + ($0 < extra.count ? extra[$0] : 0) }
-        // Neighbors first. A map over several tracks then shares what is still missing evenly between their gaps.
-        let gaps = needs.sorted { $0.to - $0.from < $1.to - $1.from }.reduce(start) { gaps, need in
-            let now = spread(gaps)
-            let missing = need.length - (now[need.to] - now[need.from])
-            guard missing > 0, need.to > need.from else { return gaps }
+        // Neighbors first. A map over several tracks then shares what is still missing evenly between their steps.
+        let steps = needs.sorted { $0.to - $0.from < $1.to - $1.from }.reduce(start) { steps, need in
+            let missing = need.length - steps[need.from ..< need.to].reduce(0, +)
+            guard missing > 0, need.to > need.from else { return steps }
             let share = missing / CGFloat(need.to - need.from)
-            return gaps.indices.map { (need.from ..< need.to).contains($0) ? gaps[$0] + share : gaps[$0] }
+            return steps.indices.map { (need.from ..< need.to).contains($0) ? steps[$0] + share : steps[$0] }
         }
-        return spread(gaps)
+        return steps.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1) }
     }
 
     // MARK: Needs

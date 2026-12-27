@@ -62,7 +62,7 @@ final class DiagramLayoutTests: XCTestCase {
 
     func testAWideObjectWidensItsOwnColumnOnly() {
         let row = #"@obj b 0 1 "B"\#n@obj c 0 2 "C"\#n@obj d 0 3 "D"\#n"#
-        let (narrow, broad) = (layout("@obj a 0 0 \"A\"\n" + row), layout("@obj a 0 0 \"AAAAAAAA\"\n" + row))
+        let (narrow, broad) = (layout("@obj a 0 0 \"A\"\n" + row), layout("@obj a 0 0 \"AAAAAAAAAAAA\"\n" + row))
         XCTAssertGreaterThan(broad["b"].midX - broad["a"].midX, narrow["b"].midX - narrow["a"].midX + 40)
         XCTAssertEqual(broad["d"].midX - broad["c"].midX, narrow["d"].midX - narrow["c"].midX, accuracy: 0.01)
     }
@@ -119,7 +119,7 @@ final class DiagramLayoutTests: XCTestCase {
     func testBendGoesToTheLeftOfTheArrowAndFurtherWithTheNumber() throws {
         func rise(_ bend: Int) throws -> CGFloat {
             let laidOut = layout("@obj a 0 0 \"A\"\n@obj b 0 1 \"B\"\n@map a b \"f\" bend \(bend)")
-            return try laidOut["a"].midY - laidOut.arrow("a", "b").middle.y
+            return try laidOut.axis("a") - laidOut.arrow("a", "b").middle.y
         }
         XCTAssertEqual(try rise(0), 0, accuracy: 0.01)
         XCTAssertGreaterThan(try rise(1), 15)
@@ -132,7 +132,7 @@ final class DiagramLayoutTests: XCTestCase {
         let (f, g) = (try laidOut.arrow("a", "b", "f"), try laidOut.arrow("a", "b", "g"))
         XCTAssertEqual(f.start.y, f.end.y, accuracy: 0.01)
         XCTAssertGreaterThan(g.start.y - f.start.y, 18 * laidOut.scale)
-        XCTAssertEqual((f.start.y + g.start.y) / 2, laidOut["a"].midY, accuracy: 3)
+        XCTAssertEqual((f.start.y + g.start.y) / 2, laidOut.axis("a"), accuracy: 0.1)
         XCTAssertLessThan(try XCTUnwrap(f.label).frame.maxY, f.start.y)
         XCTAssertGreaterThan(try XCTUnwrap(g.label).frame.minY, g.start.y)
     }
@@ -194,7 +194,7 @@ final class DiagramLayoutTests: XCTestCase {
     func testTheSnakeTurnsBetweenTheRowsAndCrossesNoRow() throws {
         let laidOut = layout(DiagramFixture.snake.diagram)
         let snake = try laidOut.arrow("kc", "qa")
-        XCTAssertEqual(snake.start.y, laidOut["kc"].midY, accuracy: 0.5)
+        XCTAssertEqual(snake.start.y, laidOut.axis("kc"), accuracy: 0.5)
         XCTAssertGreaterThan(snake.start.x, laidOut["kc"].maxX)
         XCTAssertLessThan(snake.end.x, laidOut["qa"].minX)
         XCTAssertGreaterThan(snake.middle.y, laidOut["b"].maxY)
@@ -225,7 +225,7 @@ final class DiagramLayoutTests: XCTestCase {
     // MARK: Streaming
 
     func testWhatIsDrawnStaysWhereItIsAsTheDiagramGrows() {
-        for fixture in [DiagramFixture.square, .triangle, .exact, .cube, .product, .pullback] {
+        for fixture in [DiagramFixture.square, .triangle, .exact, .cube, .parallel, .kinds, .connecting] {
             let moments = fixture.prefixes.map { layout($0) }
             for (now, next) in zip(moments, moments.dropFirst()) {
                 for object in now.objects {

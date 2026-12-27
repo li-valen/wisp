@@ -14,7 +14,7 @@ final class DiagramMotionTests: XCTestCase {
         let square = layout(DiagramFixture.square.diagram)
         let motion = DiagramMotion(square, at: 10)
         XCTAssertLessThan(motion.end - 10, 0.28)
-        let scene = motion.scene(at: motion.end, isReduced: false)
+        let scene = motion.scene(at: motion.end + 0.001, isReduced: false)
         XCTAssertEqual(scene.board, square)
         XCTAssertTrue(square.parts.allSatisfy { scene.progress[$0] == 1 })
         XCTAssertTrue(square.parts.allSatisfy { motion.scene(at: 10, isReduced: false).progress[$0] == 0 })

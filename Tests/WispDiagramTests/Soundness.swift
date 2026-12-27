@@ -10,7 +10,7 @@ struct BoxTypesetter: DiagramTypesetter {
     func measure(_ latex: String, as role: DiagramTextRole) -> DiagramLabelSize {
         let zoom: CGFloat = role == .object ? 1 : 0.65
         return DiagramLabelSize(
-            width: CGFloat(latex.count) * letter * zoom, ascent: height * zoom * 0.55, descent: height * zoom * 0.45
+            width: CGFloat(PlainLatex.readable(latex).count) * letter * zoom, ascent: height * zoom * 0.55, descent: height * zoom * 0.45
         )
     }
 
@@ -41,6 +41,9 @@ extension CGRect {
 
 extension LaidOutDiagram {
     subscript(id: String) -> CGRect { objects.first { $0.id == id }?.frame ?? .null }
+
+    /// The math axis of an object that `BoxTypesetter` measured.
+    func axis(_ id: String) -> CGFloat { self[id].minY + self[id].height * 0.55 }
 
     func arrow(_ from: String, _ to: String, _ latex: String? = nil) throws -> Arrow {
         try XCTUnwrap(arrows.first { $0.id.from == from && $0.id.to == to && (latex == nil || $0.id.latex == latex) })

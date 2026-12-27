@@ -64,25 +64,23 @@ struct DiagramRouter {
         let rise = bend * max(DiagramMetrics.bendRise, length * DiagramMetrics.bendRisePart)
         let aside = (end - start).unit.turnedLeft * (shift + DiagramMetrics.bendShift * max(-2, min(2, bend)))
         let whole = DiagramRoute(from: start + aside, to: end + aside, rise: rise)
-        let middle = DiagramRoute(from: start, to: end, rise: rise)
-        let first = exit(of: whole, from: boxes[link.from], or: middle)
-        let last = exit(of: whole.reversed, from: boxes[link.to], or: middle.reversed)
+        let (first, last) = (Self.exit(of: whole, from: boxes[link.from]), Self.exit(of: whole.reversed, from: boxes[link.to]))
         guard whole.length - last - first > 1 else { return whole.trimmed(from: whole.length * 0.3, to: whole.length * 0.7) }
         return whole.trimmed(from: first, to: whole.length - last)
     }
 
-    /// How far along `route` the room around `box` ends. A lane that passes beside the box ends where `middle` would.
-    private func exit(of route: DiagramRoute, from box: CGRect, or middle: DiagramRoute) -> CGFloat {
-        let room = DiagramMetrics.objectRoom
-        guard let start = route.points.first, box.distance(to: start) < room else {
-            return route == middle ? 0 : exit(of: middle, from: box, or: middle)
-        }
-        guard let next = route.points.indices.first(where: { box.distance(to: route.points[$0]) >= room }), next > 0 else {
-            return route.length * 0.3
-        }
-        let before = DiagramRoute(Array(route.points.prefix(next))).length
-        var (low, high) = (before, before + (route.points[next] - route.points[next - 1]).norm)
-        for _ in 0 ..< 24 {
+    /// How far along `route` the room around `box` ends.
+    ///
+    /// A lane may pass beside the box instead of through it. It then ends as far past the edge of the box as the others do,
+    /// which keeps the tips of parallel arrows in line.
+    private static func exit(of route: DiagramRoute, from box: CGRect) -> CGFloat {
+        let step = route.length / 32
+        let distances = (0 ... 20).map { box.distance(to: route.point(at: CGFloat($0) * step)) }
+        guard let least = distances.min(), let nearest = distances.lastIndex(where: { $0 <= least + 0.001 }) else { return 0 }
+        let room = hypot(least, DiagramMetrics.objectRoom)
+        guard let outside = distances.indices.first(where: { $0 > nearest && distances[$0] >= room }) else { return route.length * 0.3 }
+        var (low, high) = (CGFloat(outside - 1) * step, CGFloat(outside) * step)
+        for _ in 0 ..< 20 {
             let half = (low + high) / 2
             if box.distance(to: route.point(at: half)) < room { low = half } else { high = half }
         }
