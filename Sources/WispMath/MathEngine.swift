@@ -75,6 +75,8 @@ final class MathEngine: @unchecked Sendable {
             if let warming { return warming }
             let task = Task.detached(priority: .userInitiated) { [self] in
                 _ = formula(Self.sample, isDisplay: true)
+                // The faces of the words, which take as long the first time.
+                for weight in [MathTypeface.Weight.semibold, .bold, .heavy, .black] { _ = PlainLine("Ag", weight: weight) }
                 lock.withLock { isReady = true }
             }
             warming = task

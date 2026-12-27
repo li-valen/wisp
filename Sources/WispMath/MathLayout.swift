@@ -109,8 +109,8 @@ final class PlainLine: @unchecked Sendable {
     let descent: CGFloat
     private let line: CTLine
 
-    init(_ text: String) {
-        let font = MathTypeface(size: Self.em, weight: .bold).font
+    init(_ text: String, weight: MathTypeface.Weight = .bold) {
+        let font = MathTypeface(size: Self.em, weight: weight).font
         line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: MathTypeface.attributes(font)))
         width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) / Self.em
         ascent = font.ascender / Self.em

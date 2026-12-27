@@ -25,7 +25,7 @@ struct MathBoardScene {
 /// Carries a board from one layout to the next. Immutable: every change makes a new one, which starts from what is on the
 /// screen at that moment. So a fast stream never waits for an animation, and nothing jumps.
 struct MathBoardMotion {
-    static let entrance: TimeInterval = 0.2
+    static let entrance: TimeInterval = 0.19
     static let move: TimeInterval = 0.24
     /// Between two lines that arrive together, and at most in all, so that everything is there within 280 ms.
     private static let stagger: TimeInterval = 0.035
