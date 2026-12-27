@@ -124,16 +124,21 @@ final class SpeedBench: PlanTestCase {
     private func camera() -> Camera {
         let picture = SyntheticScreen.picture()
         let capture = Duration.milliseconds(plan.capture)
-        let shots = (0..<Int(plan.screens)).map { number in
-            Shot(displayFrame: CGRect(x: number * 1512, y: 0, width: 1512, height: 982), hasCursor: number == 0) {
+        let frames = (0..<Int(plan.screens)).map { CGRect(x: $0 * 1512, y: 0, width: 1512, height: 982) }
+        let shots = frames.map { frame in
+            Shot(displayFrame: frame, hidesWisp: true) {
                 try await Task.sleep(for: capture)
                 return picture
             }
         }
-        return Camera(find: { [plan] in
-            try await Task.sleep(for: .milliseconds(plan.lookup))
-            return shots
-        })
+        let lookup = Duration.milliseconds(plan.lookup)
+        return Camera(
+            find: {
+                try await Task.sleep(for: lookup)
+                return shots
+            },
+            displayFrames: { frames }, pointer: { CGPoint(x: 10, y: 10) }
+        )
     }
 
     private func append(_ lines: [String], to path: String) throws {

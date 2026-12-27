@@ -57,15 +57,6 @@ final class AppState: ObservableObject {
         static let setupPoll: Duration = .seconds(2)
     }
 
-    /// Control+Option being held. The microphone is open for exactly as long as this exists.
-    private struct Press {
-        let startedAt: ContinuousClock.Instant
-        /// Reported when the keys are let go, because until then this may be another app's shortcut.
-        let problem: Problem?
-        /// Ends the answer that was still running when the keys went down, once the hold is long enough for a question.
-        let takeover: Task<Void, Never>?
-    }
-
     private let camera: Camera
     private let defaults: UserDefaults
     private let gate = HotkeyGate()
@@ -113,6 +104,12 @@ final class AppState: ObservableObject {
         // With the plan on, a key that cannot be read is only mentioned next to the key itself.
         do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(error.localizedDescription) } }
         refreshSetup()
+        Task { getReady() }  // once the menu bar icon is there
+    }
+
+    /// Does ahead of time what would hold up the first answer.
+    func getReady() {
+        speaker.prepare()
     }
 
     /// Stops everything, including what runs outside Wisp. Call it before quitting.
@@ -184,7 +181,8 @@ final class AppState: ObservableObject {
             do { try await pause(for: Timing.shortestQuestion) } catch { return }  // let go, or interrupted
             takeOver()
         } : nil
-        press = Press(startedAt: .now, problem: problem, takeover: takeover)
+        let displays = problem == nil ? Task { try await camera.find() } : nil
+        press = Press(startedAt: .now, problem: problem, takeover: takeover, displays: displays)
         guard problem == nil else { return }
         connector.warm(model: model)
         if !isAnswering { phase = .listening }
@@ -216,7 +214,7 @@ final class AppState: ObservableObject {
         run { [self] in
             // The pictures are taken now, not when the words are ready: by then the user may be somewhere else. They
             // are dropped if there turns out to be no question.
-            async let screens = captureScreens()
+            async let screens = captureScreens(found: press.displays)
             let transcript = try await dictation.finish()
             try Task.checkCancellation()
             isTranscribing = false
@@ -267,9 +265,9 @@ final class AppState: ObservableObject {
         fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil))
     }
 
-    private func captureScreens() async throws -> [CapturedScreen] {
+    private func captureScreens(found displays: Task<[Shot], Error>? = nil) async throws -> [CapturedScreen] {
         do {
-            let screens = try await camera.capture()
+            let screens = try await camera.capture(found: displays)
             mark(.pictures)
             permissions.pictureAttempted(isAllowed: true)
             return screens

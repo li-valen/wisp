@@ -29,6 +29,9 @@ enum SyntheticScreen {
     }
 
     @MainActor
+    static func blank(_ size: PixelSize) -> CGImage { drawing(size) { _ in } }
+
+    @MainActor
     private static func drawing(_ size: PixelSize, _ draw: (CGContext) -> Void) -> CGImage {
         let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         let context = CGContext(

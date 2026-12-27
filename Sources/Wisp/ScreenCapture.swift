@@ -32,20 +32,37 @@ extension [CapturedScreen] {
 /// One display that a picture can be taken of.
 struct Shot: Sendable {
     let displayFrame: CGRect
-    let hasCursor: Bool
+    /// Whether Wisp's own windows are left out of the picture.
+    let hidesWisp: Bool
     let take: @Sendable () async throws -> CGImage
 }
 
 /// Takes the pictures that go with a question. Tests and the speed bench put stand-ins here.
 @MainActor
 struct Camera {
-    /// Every display, in the order the pictures are numbered.
+    /// Finds every display, in the order macOS lists them.
     let find: () async throws -> [Shot]
+    var displayFrames: () -> [CGRect] = { NSScreen.screens.map(\.frame) }
+    var pointer: () -> CGPoint = { NSEvent.mouseLocation }
 
     static let screens = Camera(find: ScreenCapture.shots)
 
-    func capture() async throws -> [CapturedScreen] {
-        try await ScreenCapture.develop(try await find())
+    /// Captures every display now, the one under the pointer first. `earlier` is a search that was started ahead of time. It
+    /// saves the wait, but only counts if the displays are still where they were.
+    func capture(found earlier: Task<[Shot], Error>? = nil) async throws -> [CapturedScreen] {
+        let pointer = pointer()  // before anything that takes time, while it is still where the user meant
+        let shots = try await usableShots(from: earlier)
+        // At the very top of a screen the pointer's y equals maxY, which CGRect.contains would call outside.
+        let hasCursor = { (shot: Shot) in NSMouseInRect(pointer, shot.displayFrame, false) }
+        return try await ScreenCapture.develop(shots.filter(hasCursor), shots.filter { !hasCursor($0) })
+    }
+
+    private func usableShots(from earlier: Task<[Shot], Error>?) async throws -> [Shot] {
+        guard let earlier else { return try await find() }
+        // A failure is not lost: the search is repeated, and reports it.
+        guard let shots = try? await earlier.value, shots.allSatisfy(\.hidesWisp),
+              Set(shots.map(\.displayFrame)) == Set(displayFrames()) else { return try await find() }
+        return shots
     }
 }
 
@@ -73,7 +90,8 @@ enum ScreenCaptureError: LocalizedError, Equatable {
 enum ScreenCapture {
     nonisolated private static let maxEdge = 1600
     private static let rehearsalEdge = 16
-    nonisolated private static let jpegQuality = 0.8
+    /// Text down to 9 points reads as well as at 0.8, in a third less data. At 0.4 colored text starts to suffer.
+    nonisolated private static let jpegQuality = 0.6
 
     /// Takes one tiny picture and throws it away, only to have macOS ask what it asks before a first picture.
     static func rehearse() async throws {
@@ -101,27 +119,22 @@ enum ScreenCapture {
         }
     }
 
-    /// Every display, the one under the pointer first. Displays without an NSScreen, such as the copies in a mirrored set,
-    /// are left out: nothing could be drawn on them.
+    /// Displays without an NSScreen, such as the copies in a mirrored set, are left out: nothing could be drawn on them.
     static func shots() async throws -> [Shot] {
         try await readingErrors(findShots)
     }
 
     private static func findShots() async throws -> [Shot] {
-        let pointer = NSEvent.mouseLocation  // before anything that takes time, while it is still where the user meant
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let ownProcess = ProcessInfo.processInfo.processIdentifier
         let ownApps = content.applications.filter { $0.processID == ownProcess }
-        let all = NSScreen.screens.compactMap { screen -> Shot? in
+        return NSScreen.screens.compactMap { screen in
             guard let display = content.displays.first(where: { $0.displayID == screen.wispDisplayID }) else { return nil }
-            // At the very top of a screen the pointer's y equals maxY, which CGRect.contains would call outside.
-            let hasCursor = NSMouseInRect(pointer, screen.frame, false)
             let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
-            return Shot(displayFrame: screen.frame, hasCursor: hasCursor) {
+            return Shot(displayFrame: screen.frame, hidesWisp: !ownApps.isEmpty) {
                 try await readingErrors { try await picture(of: filter) }
             }
         }
-        return all.filter(\.hasCursor) + all.filter { !$0.hasCursor }
     }
 
     private nonisolated static func picture(of filter: SCContentFilter) async throws -> CGImage {
@@ -143,26 +156,27 @@ enum ScreenCapture {
         ImageSizing.claudeSize(for: native, maxEdge: maxEdge)
     }
 
-    /// Takes and encodes the pictures. A picture's place in the result, counted from 1, is the screen number in its label, so
-    /// one failed display fails the whole call instead of shifting the numbers.
-    static func develop(_ shots: [Shot]) async throws -> [CapturedScreen] {
+    /// Takes and encodes all pictures at the same time. A picture's place in the result, counted from 1, is the screen number
+    /// in its label, so one failed display fails the whole call instead of shifting the numbers.
+    nonisolated static func develop(_ underPointer: [Shot], _ others: [Shot]) async throws -> [CapturedScreen] {
+        let shots = underPointer + others
         guard !shots.isEmpty else { throw ScreenCaptureError.noDisplay }
-        var captured: [CapturedScreen] = []
-        for (index, shot) in shots.enumerated() {
-            try Task.checkCancellation()
-            captured.append(try await develop(shot, number: index + 1, of: shots.count))
+        return try await withThrowingTaskGroup(of: (Int, CapturedScreen).self) { group in
+            for (index, shot) in shots.enumerated() {
+                let hasCursor = index < underPointer.count
+                let label = label(number: index + 1, of: shots.count, hasCursor: hasCursor)
+                group.addTask { (index, try await develop(shot, label: label, hasCursor: hasCursor)) }
+            }
+            let screens = try await group.reduce(into: [Int: CapturedScreen]()) { $0[$1.0] = $1.1 }
+            return shots.indices.compactMap { screens[$0] }
         }
-        return captured
     }
 
-    private static func develop(_ shot: Shot, number: Int, of count: Int) async throws -> CapturedScreen {
+    private nonisolated static func develop(_ shot: Shot, label: String, hasCursor: Bool) async throws -> CapturedScreen {
         let picture = try await shot.take()
-        let image = ScreenImage(
-            jpeg: try await jpeg(from: picture),
-            label: label(number: number, of: count, hasCursor: shot.hasCursor),
-            size: PixelSize(width: picture.width, height: picture.height)
-        )
-        return CapturedScreen(image: image, displayFrame: shot.displayFrame, hasCursor: shot.hasCursor)
+        let size = PixelSize(width: picture.width, height: picture.height)
+        let image = ScreenImage(jpeg: try jpeg(from: picture), label: label, size: size)
+        return CapturedScreen(image: image, displayFrame: shot.displayFrame, hasCursor: hasCursor)
     }
 
     /// The pixel size is not repeated here: `ClaudeRequestBuilder` adds it from `ScreenImage.size`.
@@ -171,8 +185,7 @@ enum ScreenCapture {
         return hasCursor ? "\(position), with the mouse pointer on it" : position
     }
 
-    /// Runs off the main actor, so encoding never holds up the animation.
-    nonisolated static func jpeg(from picture: CGImage) async throws -> Data {
+    nonisolated static func jpeg(from picture: CGImage) throws -> Data {
         let data = NSMutableData()
         let type = UTType.jpeg.identifier as CFString
         guard let destination = CGImageDestinationCreateWithData(data, type, 1, nil) else {
