@@ -72,7 +72,7 @@ final class PointerTrail {
     // MARK: - One hold
 
     func begin() {
-        end()
+        stop()
         hold = Hold()
         read(at: ProcessInfo.processInfo.systemUptime)
         let timer = Timer(timeInterval: Limits.interval, repeats: true) { [weak self] _ in
@@ -86,14 +86,16 @@ final class PointerTrail {
     func finish() -> [PointerMark] {
         guard var last = hold else { return [] }
         let marks = last.finder.finish().map(last.marks.adding) ?? last.marks
-        end()
+        stop()
         show(TrailScene(marks: marks))
         return marks
     }
 
     /// The hold was no question after all. Does nothing after `finish()`.
     func drop() {
-        if hold != nil { end() }
+        guard hold != nil else { return }
+        stop()
+        show(TrailScene())
     }
 
     /// The answer begins, or there will be none. Never touches a new hold.
@@ -101,10 +103,9 @@ final class PointerTrail {
         if hold == nil { show(TrailScene()) }
     }
 
-    private func end() {
+    private func stop() {
         timer?.invalidate()
         (timer, hold) = (nil, nil)
-        show(TrailScene())
     }
 
     /// Looks where the pointer is. The time is in seconds from any start.
