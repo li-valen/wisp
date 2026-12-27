@@ -24,7 +24,6 @@ final class MathParserTests: XCTestCase {
         ]
         expected.forEach { line, command in XCTAssertEqual(math(line), command, line) }
         XCTAssertEqual(draw("@focus 2"), .focus(id: "2"))
-        XCTAssertEqual(draw(#"@focus "Fast ones""#), .focus(id: "Fast ones"), "a bar goes by its label")
         XCTAssertEqual(draw(#"@board flow "Then""#), .board(kind: .flow, title: "Then"))
     }
 

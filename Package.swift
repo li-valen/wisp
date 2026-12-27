@@ -14,6 +14,8 @@ let package = Package(
         .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas"]),
         .testTarget(name: "WispMathTests", dependencies: ["WispMath"]),
-        .testTarget(name: "WispCanvasTests", dependencies: ["WispCanvas", "WispMath"]),
+        .testTarget(name: "MathBoardTests", dependencies: ["WispCanvas", "WispMath"]),
+        // The engine's own.
+        .testTarget(name: "WispCanvasTests", dependencies: ["WispCanvas"]),
     ]
 )

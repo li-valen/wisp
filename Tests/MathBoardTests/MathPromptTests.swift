@@ -31,7 +31,7 @@ final class MathPromptTests: XCTestCase {
 
     /// The engine's part may change, and all of it has to come along, in its place.
     func testKeepsAllOfTheEnginesPrompt() throws {
-        for line in CanvasPrompt.instructions.components(separatedBy: "\n") { XCTAssertTrue(MathPrompt.instructions.contains(line), line) }
+        for line in CanvasPrompt.instructions.components(separatedBy: "\n") where !line.isEmpty { XCTAssertTrue(MathPrompt.instructions.contains(line), line) }
         let rules = try XCTUnwrap(MathPrompt.instructions.range(of: "## Math"))
         let examples = try XCTUnwrap(MathPrompt.instructions.range(of: "# Examples\n"))
         XCTAssertLessThan(rules.lowerBound, examples.lowerBound)
