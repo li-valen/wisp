@@ -24,6 +24,9 @@ final class AppState: ObservableObject {
     /// How Wisp reaches Claude, and whether that works.
     @Published private(set) var connection: ConnectionState
     @Published private(set) var lastReply = ""
+    /// Whether Claude was asked anything since the last `clearHistory()`. A question that was stopped before its first word
+    /// leaves no answer, but Claude Code still remembers it with its pictures.
+    @Published private(set) var hasMemory = false
     /// Whether Control+Option is being watched, and if not, why.
     @Published private(set) var shortcut: HotkeyGate.Status = .notAllowed
 
@@ -40,10 +43,6 @@ final class AppState: ObservableObject {
     var isPanelOpen = false {
         didSet { refreshSetup() }
     }
-
-    /// Typing a question needs less than speaking one.
-    var canAsk: Bool { connection.missing == nil && permissions.screen }
-    var isSetUp: Bool { connection.isReady && permissions.allGranted }
 
     private static let modelDefaultsKey = "model"
 
@@ -65,7 +64,7 @@ final class AppState: ObservableObject {
     /// The answer that is arriving now.
     private var draft: ReplyDraft?
     private var press: Press?
-    private var isTranscribing = false
+    private var isShutDown = false
     private var shownProblem: Problem?
     private var replyTask: Task<Void, Never>?
     private var setupTask: Task<Void, Never>?
@@ -107,13 +106,10 @@ final class AppState: ObservableObject {
         Task { getReady() }  // once the menu bar icon is there
     }
 
-    /// Does ahead of time what would hold up the first answer.
-    func getReady() {
-        speaker.prepare()
-    }
-
-    /// Stops everything, including what runs outside Wisp. Call it before quitting.
+    /// Stops everything, including what runs outside Wisp. Call it before quitting: nothing can be asked from then on.
     func shutdown() async {
+        isShutDown = true
+        gate.close()
         cancel()
         await connector.shutdown()
     }
@@ -121,6 +117,7 @@ final class AppState: ObservableObject {
     /// Re-reads the permissions, never prompting. While the panel is open it keeps checking until setup is complete, so
     /// the shortcut starts working as soon as the user turns the last switch on in System Settings.
     func refreshSetup() {
+        guard !isShutDown else { return }
         checkSetup()
         connector.refreshPlan()
         guard isPanelOpen, setupTask == nil, !isShortcutUsable else { return }
@@ -148,7 +145,7 @@ final class AppState: ObservableObject {
     /// Asks a typed question about what is on screen.
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty else { return }
+        guard !question.isEmpty, !isShutDown else { return }
         stopEverything()
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
@@ -167,13 +164,16 @@ final class AppState: ObservableObject {
         if phase == .thinking || phase == .speaking { cancel() }
         conversation = Conversation()
         lastReply = ""
+        hasMemory = false
         connector.resetConversation()
     }
 
     /// Opens the microphone at once, so that no word is lost. An answer that is still running only pauses, because until
-    /// the keys have been down for a moment this may be a shortcut for another app.
+    /// the keys have been down for a moment this may be a shortcut for another app. That includes a question that was asked
+    /// just now and is still being turned into text.
     func beginListening() {
-        let isAnswering = (phase == .thinking || phase == .speaking) && !isTranscribing
+        guard !isShutDown else { return }
+        let isAnswering = phase == .thinking || phase == .speaking
         if isAnswering { speaker.pause() } else { cancel() }
         refreshSetup()
         let problem = setupProblem(for: .speaking) ?? openMicrophone()
@@ -210,14 +210,12 @@ final class AppState: ObservableObject {
         stopReply()
         if let problem = press.problem { return fail(problem) }
         phase = .thinking
-        isTranscribing = true
         run { [self] in
             // The pictures are taken now, not when the words are ready: by then the user may be somewhere else. They
             // are dropped if there turns out to be no question.
             async let screens = captureScreens(found: press.displays)
             let transcript = try await dictation.finish()
             try Task.checkCancellation()
-            isTranscribing = false
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !question.isEmpty else {
@@ -279,6 +277,7 @@ final class AppState: ObservableObject {
 
     private func respond(to question: String, on screens: [CapturedScreen]) async throws {
         try Task.checkCancellation()
+        hasMemory = true
         let pieces = try await connector.ask(ScreenQuestion(
             prompt: question, images: screens.map(\.image), history: conversation.exchanges, model: model
         ))
@@ -369,7 +368,6 @@ final class AppState: ObservableObject {
     private func stopReply() {
         replyTask?.cancel()
         replyTask = nil
-        isTranscribing = false
         keepInterruptedReply()
         speaker.stop()
         overlay?.returnHome()

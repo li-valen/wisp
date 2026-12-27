@@ -28,7 +28,7 @@ struct PanelView: View {
             ConnectionSection(state: state)
             PanelDivider()
             AskSection(state: state, isEnabled: state.canAsk)
-            if !state.lastReply.isEmpty { ReplySection(state: state) }
+            if state.hasMemory { ConversationSection(state: state) }
             PanelDivider()
             PanelFooter(state: state)
         }
@@ -162,7 +162,8 @@ private struct AskSection: View {
     }
 }
 
-private struct ReplySection: View {
+/// The last answer, if there was one, and a way to forget everything that was asked.
+private struct ConversationSection: View {
     private static let maxHeight: CGFloat = 160
 
     @ObservedObject var state: AppState
@@ -171,23 +172,27 @@ private struct ReplySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Last answer").panelCaption()
+                Text(state.lastReply.isEmpty ? "No answer yet" : "Last answer").panelCaption()
                 Spacer()
                 Button("Forget conversation", action: state.clearHistory)
                     .buttonStyle(.plain)
                     .font(Theme.captionFont)
                     .underline()
             }
-            ScrollView {
-                Text(state.lastReply)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { textHeight = $0 }
-            }
-            // A scroll view has no height of its own, so it follows the text up to a limit.
-            .frame(height: min(textHeight, Self.maxHeight))
+            if !state.lastReply.isEmpty { answer }
         }
+    }
+
+    private var answer: some View {
+        ScrollView {
+            Text(state.lastReply)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { textHeight = $0 }
+        }
+        // A scroll view has no height of its own, so it follows the text up to a limit.
+        .frame(height: min(textHeight, Self.maxHeight))
     }
 }
 
