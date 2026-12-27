@@ -20,7 +20,7 @@
 set -euo pipefail
 
 readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-readonly BUILD=(--scratch-path "$ROOT/.build/bench" -c release -Xswiftc -enable-testing)
+readonly BUILD=(--scratch-path "$ROOT/.build/bench" -c release -j 6 -Xswiftc -enable-testing)
 
 fail() { printf 'bench.sh: %s\n' "$*" >&2; exit 1; }
 
