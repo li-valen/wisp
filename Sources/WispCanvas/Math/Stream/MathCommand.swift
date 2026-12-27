@@ -17,6 +17,8 @@ public enum MathCommand: Equatable, Sendable {
     /// What a plane shows. A second one takes the place of the first.
     case matrix(Matrix2)
     case vector(PlaneVector)
+    /// `@text` or `@code`: more lines, or with a number the one that takes the place of that line. None takes it away.
+    case text([TextLine], number: Int? = nil)
 }
 
 /// The boards that hold math and nothing else. Raw values are the words used in the stream, next to those of `BoardKind`.
@@ -27,6 +29,8 @@ public enum MathBoardKind: String, CaseIterable, Sendable {
     case diagram
     /// What a 2 by 2 matrix does to the plane.
     case plane
+    /// Headings, steps, lists, paragraphs and code, to read and to copy.
+    case text
 }
 
 /// How the arrow of a map is drawn. Raw values are the words used in the stream.

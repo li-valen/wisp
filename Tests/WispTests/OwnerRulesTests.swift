@@ -8,7 +8,7 @@ import XCTest
 /// also on a Mac in dark mode, and nothing changes its shape by accident.
 @MainActor
 final class OwnerRulesTests: XCTestCase {
-    /// One board of each kind, the three with math included.
+    /// One board of each kind, those with math and text included.
     private static let boards = [
         "@board flow \"Flow\"\n@node a \"One\" start\n@node b \"Two?\" decision\n@edge a b\n@node c \"Three\" result\n@edge b c \"yes\"\n@group g \"Both\" a b\n@focus b",
         "@board tree \"Tree\"\n@node a \"Top\" start\n@node b \"Left\"\n@node c \"Right\" data\n@edge a b\n@edge a c",
@@ -19,6 +19,7 @@ final class OwnerRulesTests: XCTestCase {
         "@board math \"Lines\"\n@math \"T(u + v) = T(u) + T(v)\" \"$T$ is linear\"\n@math \"T(0) = 0\" \"so\"",
         "@board math \"Maps\"\n@obj a 1 1 \"V\"\n@obj b 1 2 \"W\"\n@map a b \"T\"",
         "@board plane \"Plane\"\n@vector 1 2 \"v\"\n@matrix 2 1 1 3\n@focus eigen",
+        "@board text \"Text\"\n@text \"## First\"\n@text \"1. Open **Terminal**\"\n@text \"- and `cd` there\"\n@code \"swift test\"\n@code \"  --filter A\"\n@text \"$T$ is linear.\"\n@focus 2",
     ]
 
     private func pieces(_ stream: String) -> [ReplyPiece] {
@@ -202,6 +203,8 @@ final class OwnerRulesTests: XCTestCase {
             return MathSheet.paper(title: board.title, size: board.size, room: board.room).elements(.light) + board.elements(.light)
         case let .plane(board):  // only its title is drawn this way, and the plane itself never glides
             return MathSheet.paper(title: board.title, size: board.size, room: board.room).elements(.light)
+        case let .text(board):
+            return MathSheet.paper(title: board.title, size: board.size, room: board.room).elements(.light) + board.elements(.light)
         }
     }
 

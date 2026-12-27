@@ -9,11 +9,12 @@ enum MathLine {
     static func isMath(_ line: String) -> Bool {
         let words = line.split(maxSplits: 2) { $0 == " " || $0 == "\t" || $0 == "\r" }
         guard let name = words.first.map(String.init) else { return false }
-        return names.contains(name) || (name == "@board" && words.count > 1 && MathBoardKind(rawValue: String(words[1])) != nil)
+        return names.contains(name) || TextReader.isText(name) || (name == "@board" && words.count > 1 && MathBoardKind(rawValue: String(words[1])) != nil)
     }
 
     /// The command in a whole line, or nil when any part of it is wrong or left over.
     static func command(in line: String) -> MathCommand? {
+        if TextReader.reads(line) { return TextReader.command(in: line) }
         do {
             var fields = MathFields(rest: try MathToken.tokens(in: line)[...])
             let command = try command(named: try fields.word(), &fields)

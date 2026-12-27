@@ -143,6 +143,7 @@ private struct MathLimiter {
     private var maps: Set<MathBoard.Map.ID> = []
     private var faces: Set<MathBoard.Face.ID> = []
     private var vectors: Set<PlaneVector.ID> = []
+    private var texts = 0
 
     /// A new board of the engine's starts the count again.
     mutating func note(_ command: DrawCommand) {
@@ -171,6 +172,9 @@ private struct MathLimiter {
             return true
         case let .vector(vector):
             return Self.insert(vector.id, into: &vectors, limit: MathLimits.vectors)
+        case let .text(lines, _):
+            texts += lines.count
+            return texts <= TextLimits.linesOfAnswer
         }
     }
 

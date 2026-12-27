@@ -88,7 +88,7 @@ enum LiteralText {
     }
 
     /// One space for each run of blanks and control characters, none at the start, and no marks that reorder text.
-    private static func clean(_ raw: String) -> String {
+    static func clean(_ raw: String) -> String {
         var text = String.UnicodeScalarView()
         for scalar in raw.unicodeScalars where !isReordering(scalar) {
             let isSpace = scalar.properties.isWhitespace || scalar.properties.generalCategory == .control
@@ -98,7 +98,7 @@ enum LiteralText {
         return String(text)
     }
 
-    private static func isReordering(_ scalar: Unicode.Scalar) -> Bool {
+    static func isReordering(_ scalar: Unicode.Scalar) -> Bool {
         (0x202A...0x202E).contains(scalar.value) || (0x2066...0x2069).contains(scalar.value)
     }
 }
