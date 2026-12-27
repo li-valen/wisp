@@ -75,6 +75,25 @@ final class EventPosterTests: XCTestCase {
         XCTAssertEqual(codes, [5, 5, 9])
     }
 
+    /// With a Russian layout the key for "c" types a Cyrillic letter, which is no shortcut on a web page.
+    func testALetterThatTheLayoutLacksGoesAlongWithItsKey() throws {
+        func typed(_ chord: KeyChord) throws -> (code: Int64, text: String) {
+            var made: [CGEvent] = []
+            let layout = KeyboardLayout()
+            layout.use(LayoutKeys(probes: [{ code, _ in code == 8 ? "с" : nil }, { code, _ in code == 8 ? "c" : nil }]))
+            try EventPoster(layout: layout) { made.append($0) }.post(.keyDown(chord))
+            let event = try XCTUnwrap(made.first)
+            var length = 0
+            var units = [UniChar](repeating: 0, count: 8)
+            event.keyboardGetUnicodeString(maxStringLength: 8, actualStringLength: &length, unicodeString: &units)
+            return (event.getIntegerValueField(.keyboardEventKeycode), String(utf16CodeUnits: units, count: length))
+        }
+        let (code, text) = try typed(KeyChord(.character("c")))
+        XCTAssertEqual(code, 8)
+        XCTAssertEqual(text, "c", "the Latin letter")
+        XCTAssertEqual(try typed(KeyChord(.character("c"), .shift)).text, "C")
+    }
+
     func testACharacterNoKeyTypesIsAnErrorThatDoesNotNameIt() throws {
         XCTAssertThrowsError(try made(.keyDown(KeyChord(.character("🍓"))))) {
             XCTAssertEqual($0 as? HandsFailure, .system("this keyboard layout has no such key"))

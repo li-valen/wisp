@@ -64,8 +64,15 @@ public final class EventPoster: EventPosting, @unchecked Sendable {
     }
 
     private func key(_ stroke: KeyStroke, _ chord: KeyChord, isDown: Bool) throws -> CGEvent {
-        let event = CGEvent(keyboardEventSource: source, virtualKey: stroke.code, keyDown: isDown)
-        return try made(event, chord.modifiers.union(stroke.modifiers))
+        let event = try made(
+            CGEvent(keyboardEventSource: source, virtualKey: stroke.code, keyDown: isDown),
+            chord.modifiers.union(stroke.modifiers)
+        )
+        // With a Russian layout the key for "c" would type a Cyrillic letter. Shortcuts go by the key and need no help.
+        if case let .character(character) = chord.key, stroke.isFromOtherLayout, chord.modifiers.isSubset(of: .shift) {
+            set(chord.modifiers.contains(.shift) ? character.uppercased() : String(character), on: event)
+        }
+        return event
     }
 
     private func stroke(for chord: KeyChord) throws -> KeyStroke {
@@ -81,11 +88,15 @@ public final class EventPoster: EventPosting, @unchecked Sendable {
 
     /// The text goes along with the event, so the layout does not matter.
     private func typed(_ text: String, isDown: Bool) throws -> CGEvent {
-        let units = Array(text.utf16)
-        guard units.count <= InputEvent.maxTextUnits else { throw Self.refused }
+        guard text.utf16.count <= InputEvent.maxTextUnits else { throw Self.refused }
         let event = try made(CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: isDown))
-        event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+        set(text, on: event)
         return event
+    }
+
+    private func set(_ text: String, on event: CGEvent) {
+        let units = Array(text.utf16)
+        event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
     }
 
     private func scroll(down: Double, right: Double, at point: CGPoint) throws -> CGEvent {

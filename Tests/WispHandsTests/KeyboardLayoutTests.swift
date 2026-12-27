@@ -38,7 +38,8 @@ final class KeyboardLayoutTests: XCTestCase {
     func testShortcutsWorkInALayoutWithoutLatinLetters() throws {
         let russian = try keys("Russian", "ABC")
         XCTAssertEqual(russian.withCommand["s"], KeyStroke(code: UInt16(kVK_ANSI_S), modifiers: []))
-        XCTAssertEqual(russian.plain["c"], KeyStroke(code: UInt16(kVK_ANSI_C), modifiers: []), "for ctrl+c")
+        let latin = KeyStroke(code: UInt16(kVK_ANSI_C), modifiers: [], isFromOtherLayout: true)
+        XCTAssertEqual(russian.plain["c"], latin, "for ctrl+c")
         XCTAssertEqual(russian.plain["ы"], KeyStroke(code: UInt16(kVK_ANSI_S), modifiers: []))
     }
 

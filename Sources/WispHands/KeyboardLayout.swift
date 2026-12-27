@@ -7,6 +7,8 @@ import WispHandsCore
 struct KeyStroke: Equatable, Sendable {
     let code: UInt16
     let modifiers: KeyModifiers
+    /// Whether only another layout has the character there. The user's own types something else with this key.
+    var isFromOtherLayout = false
 }
 
 /// Finds the key for a character on the user's keyboard layout. Key codes are places on the keyboard, not letters: the key
@@ -72,13 +74,15 @@ struct LayoutKeys: Equatable, Sendable {
     /// The first key found wins: earlier layouts before later ones, and few modifiers before many.
     private static func table(_ layers: [KeyModifiers], _ probes: [Probe]) -> [Character: KeyStroke] {
         var table: [Character: KeyStroke] = [:]
-        for probe in probes {
+        for (index, probe) in probes.enumerated() {
             for layer in layers {
                 for code in codes {
                     guard let text = probe(code, layer)?.lowercased(), text.count == 1, let character = text.first,
                           character.unicodeScalars.first?.properties.generalCategory != .control,
                           table[character] == nil else { continue }
-                    table[character] = KeyStroke(code: code, modifiers: layer.subtracting(.command))
+                    table[character] = KeyStroke(
+                        code: code, modifiers: layer.subtracting(.command), isFromOtherLayout: index > 0
+                    )
                 }
             }
         }
