@@ -46,13 +46,11 @@ struct PlaneFacts {
 
     /// All lines under each other. One that is too wide is set smaller, and the others keep their size.
     private func column(scale: CGFloat, width: CGFloat) -> (lines: [LaidOutPlane.Fact], size: CGSize) {
-        let anchor = numbers(scale).map(\.left).max() ?? 0
         let rows = ([matrixRow] + numberRows).map { row in
             let natural = row(scale)
-            let right = natural.size.width - natural.left
-            return right > width - anchor ? row(scale * (width - anchor) / right) : natural
+            return natural.size.width > width ? row(scale * width / natural.size.width) : natural
         }
-        return Self.stacked(rows + [noteRow(width: width)].compactMap { $0 }, gap: Metrics.gap * scale)
+        return Self.stacked(rows + [noteRow(width: width)].compactMap { $0 }, gap: Metrics.gap * scale, width: width)
     }
 
     /// The matrix, and everything else to its right.
@@ -65,11 +63,11 @@ struct PlaneFacts {
         return (lines, CGSize(width: left + rest.size.width, height: height))
     }
 
-    /// From the top down, with the equals signs under each other.
-    private static func stacked(_ rows: [Row], gap: CGFloat) -> (lines: [LaidOutPlane.Fact], size: CGSize) {
+    /// From the top down, with the equals signs under each other, except for a row that would then be too wide.
+    private static func stacked(_ rows: [Row], gap: CGFloat, width: CGFloat = .infinity) -> (lines: [LaidOutPlane.Fact], size: CGSize) {
         let anchor = rows.map(\.left).max() ?? 0
         let tops = rows.reduce(into: [CGFloat(0)]) { $0.append($0[$0.count - 1] + $1.size.height + gap) }
-        let lines = zip(rows, tops).map { row, top in row.placed(at: CGPoint(x: row.left > 0 ? anchor - row.left : 0, y: top)) }
+        let lines = zip(rows, tops).map { row, top in row.placed(at: CGPoint(x: row.left > 0 ? max(0, min(anchor - row.left, width - row.size.width)) : 0, y: top)) }
         return (lines, CGSize(width: lines.map(\.frame.maxX).max() ?? 0, height: max(tops[rows.count] - gap, 0)))
     }
 

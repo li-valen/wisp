@@ -63,7 +63,7 @@ struct PlanePaper {
 
     private func across(_ direction: SIMD2<Double>, seed: String) -> CGPath {
         let (path, ends) = (CGMutablePath(), frame.ends(of: direction))
-        PlaneStroke(line: ends.0.distance(to: ends.1), weight: Metrics.line, wobble: 0.8, seed: seed).add(to: path, from: ends.0, to: ends.1, within: frame.frame)
+        PlaneStroke(line: ends.0.distance(to: ends.1), weight: Metrics.line, wobble: 0.5, seed: seed).add(to: path, from: ends.0, to: ends.1, within: frame.frame)
         return path
     }
 

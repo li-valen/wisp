@@ -46,6 +46,6 @@ struct PlaneShow: @unchecked Sendable {
     /// so what they share never gets paler.
     func arrival(at now: Date) -> (new: Double, old: Double) {
         let part = max(0, min(1, now.timeIntervalSince(since) / Self.fade))
-        return (min(1, part / 0.7), 1 - max(0, (part - 0.7) / 0.3))
+        return (min(1, part / 0.7), max(0, min(1, (1 - part) / 0.3)))
     }
 }
