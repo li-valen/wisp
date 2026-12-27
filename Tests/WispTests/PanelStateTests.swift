@@ -9,14 +9,16 @@ import XCTest
 @MainActor
 final class PanelStateTests: XCTestCase {
     private var defaults = UserDefaults.standard
-    private let suite = "PanelStateTests"
+    /// A path as the name keeps the settings out of the user's preferences.
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "PanelStateTests-\(UUID().uuidString)")
 
     override func setUp() async throws {
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defaults = try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path))
         defaults.set(true, forKey: "hasTakenPicture")
     }
 
-    override func tearDown() async throws { defaults.removePersistentDomain(forName: suite) }
+    override func tearDown() async throws { try FileManager.default.removeItem(at: folder) }
 
     private func permissions(_ granted: Set<Permissions.Kind>) -> Permissions {
         Permissions(defaults: defaults, reader: PermissionReader(
@@ -96,12 +98,37 @@ final class PanelStateTests: XCTestCase {
         let scene = try TypingScene()
         try scene.type("why")
         XCTAssertEqual(scene.model.text, "why")
-        scene.editor?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
-        scene.settle()
+        scene.pressReturn()
         XCTAssertEqual(scene.model.submitted, ["why"])
         XCTAssertEqual(scene.field.stringValue, "", "the app empties the field")
         try scene.type("and then")
         XCTAssertEqual(scene.model.text, "and then", "typing goes on after a question")
+    }
+
+    /// AppKit does not tell the field about an undo, and Return must not send what is no longer there.
+    func testOnlyWhatIsInTheFieldIsSent() throws {
+        let scene = try TypingScene()
+        try scene.type("Delete my draft to Anna?")
+        let undo = try XCTUnwrap(scene.editor?.undoManager)
+        XCTAssertTrue(undo.canUndo)
+        undo.undo()
+        scene.settle()
+        XCTAssertEqual(scene.field.stringValue, "")
+        XCTAssertEqual(scene.model.text, "", "the button goes grey, too")
+        scene.pressReturn()
+        XCTAssertEqual(scene.model.submitted, [""], "the app gets what is in the field, and asks nothing")
+        undo.redo()
+        scene.settle()
+        XCTAssertEqual(scene.model.text, scene.field.stringValue)
+    }
+
+    func testUndoAfterAQuestionLeavesTheFieldAndTheAppInStep() throws {
+        let scene = try TypingScene()
+        try scene.type("why")
+        scene.pressReturn()
+        scene.editor?.undoManager?.undo()
+        scene.settle()
+        XCTAssertEqual(scene.model.text, scene.field.stringValue)
     }
 
     /// Pinyin and the like: the letters are in the field before they are final, and the hint must not cover them.
@@ -193,6 +220,11 @@ private final class TypingScene {
     }
 
     var editor: NSTextView? { field.currentEditor() as? NSTextView }
+
+    func pressReturn() {
+        editor?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        settle()
+    }
 
     func settle() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
 
