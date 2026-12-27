@@ -135,6 +135,19 @@ struct GroupRoom {
     }
 }
 
+extension FlowGroup {
+    /// The frame with its title at the top, wherever no line runs through it.
+    func placed(in frame: CGRect, axis: FlowAxis, lines: [[CGPoint]]) -> LaidOutBoard.Group {
+        let inset = axis == .right ? GroupRoom.entryPadding : GroupRoom.padding
+        let title = title.map { title in
+            BoardLayout.groupTitle(title, in: CGRect(
+                x: frame.minX + inset, y: frame.minY + GroupRoom.padding * 0.75, width: frame.width - inset - GroupRoom.padding, height: title.size.height
+            ), lines: lines)
+        }
+        return LaidOutBoard.Group(id: id, title: title, frame: frame)
+    }
+}
+
 extension BoardLayout {
     /// The first free stretch of the strip that holds the title, or the longest one, clear of every line.
     static func groupTitle(_ title: SizedLabel, in strip: CGRect, lines: [[CGPoint]]) -> LaidOutBoard.Label {
