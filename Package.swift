@@ -13,13 +13,19 @@ let package = Package(
         .target(name: "WispCore"),
         .target(name: "WispMath", dependencies: [.product(name: "SwiftMath", package: "SwiftMath")]),
         .target(name: "WispCanvas", dependencies: ["WispMath"]),
-        .executableTarget(name: "Wisp", dependencies: [.product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispCanvas", "WispMath"]),
+        .target(name: "WispHandsCore", dependencies: ["WispCore"]),
+        .target(name: "WispHands", dependencies: ["WispHandsCore"]),
+        .executableTarget(name: "Wisp", dependencies: [
+            .product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispCanvas", "WispMath", "WispHandsCore", "WispHands",
+        ]),
         .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas", "WispMath"]),
         .testTarget(name: "WispCoreTests", dependencies: ["WispCore"]),
         .testTarget(name: "WispCanvasTests", dependencies: ["WispCanvas"]),
         .testTarget(name: "WispMathTests", dependencies: ["WispMath"]),
         .testTarget(name: "MathBoardTests", dependencies: ["WispCanvas", "WispMath"]),
-        .testTarget(name: "WispTests", dependencies: ["Wisp", "WispCore", "WispCanvas"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "WispHandsCoreTests", dependencies: ["WispHandsCore"]),
+        .testTarget(name: "WispHandsTests", dependencies: ["WispHands", "WispHandsCore"]),
+        .testTarget(name: "WispTests", dependencies: ["Wisp", "WispCore", "WispCanvas", "WispHandsCore"], resources: [.copy("Fixtures")]),
     ]
 )
