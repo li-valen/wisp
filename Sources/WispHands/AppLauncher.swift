@@ -52,15 +52,16 @@ struct AppLauncher: AppOpening {
     ) async throws -> HandsEffect {
         let opener = await workspace.opener(item)
         let before = opener.flatMap(workspace.view)
-        guard let app = try await openAndWait(item, through: gate) else { return .notInSight }
+        // Until an app in the menu bar shows something, the task stays where it is: everything else on the screen can still be used.
+        guard let app = try await openAndWait(item, through: gate) else { return .notInSight(nil) }
         // An app that was there already still shows what it showed before, and the next step would hit that.
-        guard app == opener, let before, before.title != title else { return .done }
+        guard app == opener, let before, before.title != title else { return .opened(app) }
         for _ in 0..<Self.looksAtPage {
             try gate.check()
-            if let now = workspace.view(app), now != before { return .done }
+            if let now = workspace.view(app), now != before { return .opened(app) }
             try await sleep(Self.lookAtPage)
         }
-        return .notInSight
+        return .notInSight(app)
     }
 
     /// The process that has opened it, once that has the keyboard. Nil for an app that stays in the menu bar.

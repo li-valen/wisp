@@ -21,6 +21,7 @@ final class RecordingPoster: EventPosting, @unchecked Sendable {
 
     private let lock = NSLock()
     private var log: [InputEvent] = []
+    private var places: [EventTarget] = []
     private let refuses: @Sendable (InputEvent) -> Bool
 
     init(refusing refuses: @escaping @Sendable (InputEvent) -> Bool = { _ in false }) {
@@ -28,10 +29,16 @@ final class RecordingPoster: EventPosting, @unchecked Sendable {
     }
 
     var events: [InputEvent] { lock.withLock { log } }
+    var targets: [EventTarget] { lock.withLock { places } }
 
-    func post(_ event: InputEvent) throws {
+    func post(_ event: InputEvent) throws { try post(event, to: .screen) }
+
+    func post(_ event: InputEvent, to target: EventTarget) throws {
         if refuses(event) { throw Refused() }
-        lock.withLock { log.append(event) }
+        lock.withLock {
+            log.append(event)
+            places.append(target)
+        }
     }
 }
 

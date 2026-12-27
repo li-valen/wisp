@@ -13,7 +13,7 @@ never called: the panel stays, marks and boards stay, nothing is watched, macOS 
 - `HandsTask`: if nothing but the wish was in the reply (`hasOnlyRead`), the next turn has the same `ScreenLook`, so numbers and pixels go on meaning the same. After a step there is a new look first.
 - `TaskReading` finds the place of an element in the list and the pictures that Claude has, and stops after 6 times. `StepResult.Status.read` carries the text, so `HandsTurn` and what wraps it
   (`LiveParts.passing`) know nothing of pages. `HandsPrompt.record` keeps the text: a connection that remembers nothing needs it again.
-- **Whose page:** the app and window in `ScreenLook.list`, that is, what Claude saw. If the window has another title by then (`PageOwner.isStill`, the rule that steps have), nothing is read and Claude is told: it could be
+- **Whose page:** the app and window in `ScreenLook.list`, that is, what Claude saw or where the task works, also behind other apps: by its process and the number of its window. If the window has another title by then (`PageOwner.isStill`, the rule that steps have), nothing is read and Claude is told: it could be
   the tab of a bank. Titles that change to and fro get 1.2 s to come back. If the app in front has no page, the ones that Claude saw before are asked, the newest first, and then those of `PageStart.owners`: the page behind an app
   that came forward early (`CoveredScreen.page`), and the one that was in front when they asked.
 - **With the question:** for sentences in `PageWords.wantsPage`, `AppState.pageNote` puts the page in front of the question. `PageAhead` belongs to an `EarlyWork.Look`, like its pictures, is read once, and stops with its question.
@@ -47,7 +47,7 @@ or a name, with every character but letters, digits and blanks as `\uXXXX`. It a
 - `PageAdvice`: what the person has to turn on, one thing at a time, each told once (`SettingsTold`, in the app's settings) until it has worked. It counts once the answer was heard to its end (`answerWasHeard`), and is the
   same for all readings of one answer. The text goes along in any case.
 - If the wish is about a link, its address comes from accessibility instead, and nothing is said about the setting: "where does this link go?" needs none.
-- `page` in the question: "window 1" may be another one by now. Host and path have to be the same, without the signs that browsers write in different ways (`PageAddress.mark`). A file has no host, and says so.
+- `page` in the question: the browser is asked for the page of its first window, and that may be another one by now, or not the one that a task works in. Host and path have to be the same, without the signs that browsers write in different ways (`PageAddress.mark`). A file has no host, and says so.
 - `PageSecrets` has the names of what is private, once for addresses and for the script. One table in `PageAddressTests` checks both.
 - **In Safari the page can replace every method that the script uses.** So `ask.text` is made small in Swift and only compared, sign by sign, and no text is asked for a sign behind its end: both would show the page what Claude looks for.
 
@@ -63,7 +63,7 @@ A debug build on an M5 Pro, from the first call to the finished text, with wakin
 | PDF of 30 sheets, read until it stops growing | nothing to read | 418 to 447 ms |
 | one that keeps loading | 1,040 to 1,100 ms | 1,050 to 1,110 ms |
 
-Saved real pages in Chrome 159, while other builds kept the Mac busy: Wikipedia, "Accessibility" 312 to 375 ms, MDN 156 to 219, Hacker News 142 to 207, GitHub 69 to 72. The list of controls took 8 to 41 ms there, whole and with the tabs.
+Saved real pages in Chrome 159, while other builds kept the Mac busy: Wikipedia, "Accessibility" 244 to 375 ms, MDN 127 to 219, Hacker News 142 to 207, GitHub 69 to 72. The list of controls took 7 to 41 ms there, whole and with the tabs. Noticing that another page is in front takes 1.25 s.
 
 `WISP_PAGE_PID=<process> WISP_PAGE_OUT=<file> swift test --filter PageTrials` shows both for a page of yours.
 

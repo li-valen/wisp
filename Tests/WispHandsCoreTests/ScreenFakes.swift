@@ -117,14 +117,21 @@ struct TreeDesktop: AccessDesktop {
     var screenFrames: [CGRect] = []
     var controlsInPage: @Sendable (TreeNode) throws -> [TreeNode] = { _ in [] }
     var labelOf: @Sendable (TreeNode) throws -> TreeNode? = { _ in nil }
+    /// Whose window is on top everywhere.
+    var topWindow: @Sendable () -> Int32? = { nil }
+    var whereabouts: @Sendable () -> Sight = { .inFront }
 
-    func frontApp() -> FrontApp? { app }
+    func frontApp() -> FrontApp? {
+        app.map { FrontApp(name: $0.name, bundleID: $0.bundleID, window: $0.window, frame: $0.frame, pid: $0.pid, sight: whereabouts()) }
+    }
     func frontWindow() throws -> TreeNode? { if let windowError { throw windowError } else { return window } }
     func openMenus() throws -> [TreeNode] { if let menusError { throw menusError } else { return menus } }
     func menuBar() -> TreeNode? { bar }
     func focusedNode() -> TreeNode? { focus }
     func node(at point: CGPoint) throws -> TreeNode? { if let topError { throw topError } else { return top } }
     func screens() -> [CGRect] { screenFrames }
+    func sight() -> Sight { whereabouts() }
+    func windowOwners() -> WindowOwners? { topWindow().map { owner in WindowOwners { _ in owner } } }
     func controls(in page: TreeNode) throws -> [TreeNode] { try controlsInPage(page) }
     func label(of node: TreeNode) throws -> TreeNode? { try labelOf(node) }
 }

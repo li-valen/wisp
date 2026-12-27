@@ -49,6 +49,18 @@ final class ElementReaderTests: XCTestCase {
         XCTAssertEqual(lines(third), ["e1 button New", "e2 button Save"])
     }
 
+    /// None so far. One function says which, for lists and pictures alike.
+    func testAnAppThatIsLeftOutIsNamedAndNothingInItIsRead() async throws {
+        let window = tree.window()
+        let button = tree.add("AXButton", "Show password", at: row(50), in: window)
+        let reader = ElementReader(desktop: TreeDesktop(window: window), leavesOut: { $0 == "com.apple.Notes" })
+        let list = try await reader.read()
+        XCTAssertEqual(list.app?.name, "Notes")
+        XCTAssertEqual([list.elements.count, list.isCut ? 1 : 0], [0, 1])
+        XCTAssertFalse(tree.wasAsked(button) || tree.wasAsked(window))
+        XCTAssertFalse(LeftOutApps.contains("com.apple.Notes"))
+    }
+
     func testNothingButThePlaceOfAPasswordFieldIsRead() async throws {
         let window = tree.window()
         let table = tree.add("AXTable", at: row(10), in: window)

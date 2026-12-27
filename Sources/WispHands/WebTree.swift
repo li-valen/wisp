@@ -25,6 +25,7 @@ final class WebTree: @unchecked Sendable {
     /// When each process was asked for its tree.
     private var asked: [Process: ContinuousClock.Instant] = [:]
     private var built: Set<Process> = []
+    private var chromium: [pid_t: Bool] = [:]
 
     /// Asks the app to build the tree. Returns at once, and does nothing for apps without web pages.
     func wake(_ app: NSRunningApplication, isForTask: Bool = false) throws {
@@ -56,6 +57,15 @@ final class WebTree: @unchecked Sendable {
 
     /// Built on Chromium without Electron's framework. Not tried in the real app.
     private static let others: Set<String> = ["com.microsoft.teams2"]
+
+    /// The same for a running process, looked up once.
+    func showsPages(_ pid: pid_t) -> Bool {
+        if let known = lock.withLock({ chromium[pid] }) { return known }
+        let app = NSRunningApplication(processIdentifier: pid)
+        let isOne = app?.bundleURL.map { Self.showsPages(bundleID: app?.bundleIdentifier, bundle: $0) } ?? false
+        lock.withLock { chromium[pid] = isOne }
+        return isOne
+    }
 
     /// Browsers by the beginning of their bundle id, which covers beta versions and web apps, and Electron by its framework.
     static func showsPages(bundleID: String?, bundle: URL) -> Bool {

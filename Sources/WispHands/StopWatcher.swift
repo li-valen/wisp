@@ -2,25 +2,24 @@
 import ApplicationServices
 import WispHandsCore
 
-/// Notices when the user wants Wisp to stop. It listens only while a task acts, changes nothing, and looks at no key but Esc.
+/// Notices when the user wants Wisp to stop, and tells `PersonWatch` when they did something. It listens only while a task acts, changes
+/// nothing, and compares keys only with Esc, Return and Command.
 /// Moving the mouse is no reason to stop, except while Wisp drags something: they go on with their own work meanwhile.
 /// While macOS protects typing, as in a password field, it does not get to see Esc either; the mouse works always.
 @MainActor
 public final class StopWatcher: StopWatching {
     private let isAllowed: () -> Bool
+    private let person: PersonWatch?
     private var tap: CFMachPort?
     private var rule = StopRule()
     /// Whether Wisp holds a mouse button, as in a drag. Only then does the user's moving pointer get in its way.
     private var isHoldingButton = false
     private var onStop: ((StopReason) -> Void)?
 
-    public convenience init() {
-        self.init(isAllowed: AXIsProcessTrusted)
-    }
-
     /// `isAllowed` must not make macOS ask the user.
-    init(isAllowed: @escaping () -> Bool) {
+    init(isAllowed: @escaping () -> Bool, person: PersonWatch? = nil) {
         self.isAllowed = isAllowed
+        self.person = person
     }
 
     /// Throws `AccessError.notAllowed` when macOS does not let Wisp listen.
@@ -83,6 +82,7 @@ public final class StopWatcher: StopWatching {
     /// The part of `receive` that tests can feed.
     func handle(_ type: CGEventType, _ event: CGEvent, at time: Double) {
         guard event.getIntegerValueField(.eventSourceUserData) != HandsEventTag.value else { return noteOwn(type) }
+        notePerson(type, event)
         guard let kind = Self.kind(of: type, event) else { return }
         if case .moved = kind, !isHoldingButton { return }
         let (next, reason) = rule.seeing(SeenInput(kind, at: time))
@@ -98,13 +98,27 @@ public final class StopWatcher: StopWatching {
         }
     }
 
+    /// Only when, and whether it can have changed the app in front: a click, Return, or a key with Command. cmd+tab ends when Command comes up.
+    private func notePerson(_ type: CGEventType, _ event: CGEvent) {
+        let code = event.getIntegerValueField(.keyboardEventKeycode)
+        switch type {
+        case .keyDown: person?.hears(.key, maySwitch: event.flags.contains(.maskCommand) || Self.returnKeys.contains(code))
+        case .flagsChanged: person?.hears(.key, maySwitch: Self.commandKeys.contains(code))
+        case .leftMouseDown, .rightMouseDown, .otherMouseDown: person?.hears(.click, maySwitch: true)
+        case .scrollWheel: if Self.isScroll(event) { person?.hears(.scroll) }
+        default: break
+        }
+    }
+
+    private static let returnKeys: Set<Int64> = [36, 76], commandKeys: Set<Int64> = [54, 55]
+
     /// For tests: listens to `handle` without a tap.
     func listen(_ onStop: @escaping (StopReason) -> Void) {
         self.onStop = onStop
     }
 
     private static let mask: CGEventMask = [
-        CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseUp, .rightMouseUp, .mouseMoved,
+        CGEventType.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseUp, .rightMouseUp, .mouseMoved,
         .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .scrollWheel,
     ].reduce(0) { $0 | 1 << $1.rawValue }
 

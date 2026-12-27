@@ -29,9 +29,18 @@ public protocol ElementListing: Sendable {
     func adopt(_ list: ElementList) async
     /// Finds where the command acts and what is there now. Throws `HandsFailure` when it must not or cannot run.
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim
-    /// The app and window in front now. Nil when that is not known, and then steps still go to the app that Claude saw. A listing that
-    /// wraps another one passes this, `judges`, `taskBegins`, `preview` and `adopt` on.
+    /// The app that the person has in front: its name, bundle id and process. Asks that app for nothing. Nil when it is not known, as while
+    /// an app quits. A listing that wraps another one passes this and everything below on, also what has a default.
     func inFront() async -> FrontApp?
+    /// The app and window that the task works in, with title and frame. Without a task it is what is in front.
+    func workplace() async -> FrontApp?
+    /// From now on the list, aims, keys and text are about this app, whatever comes to the front. Without a window number about the window
+    /// that it names as focused now. Nil ends it.
+    func work(in app: FrontApp?) async
+    /// How the window that the task works in can be reached. Cheap enough for every step.
+    func sight() async -> Sight
+    /// Whether the person was in the app that the task works in since then.
+    func hasVisited(since moment: ContinuousClock.Instant) async -> Bool
     /// Whether the user is asked before risky steps. If not, `aim` leaves out what only that question needs.
     func judges(_ asksBeforeRisky: Bool) async
     /// The first step is about to be aimed. Some apps only show then what is in their windows.
@@ -40,6 +49,10 @@ public protocol ElementListing: Sendable {
 
 extension ElementListing {
     public func inFront() async -> FrontApp? { nil }
+    public func workplace() async -> FrontApp? { await inFront() }
+    public func work(in app: FrontApp?) async {}
+    public func sight() async -> Sight { .inFront }
+    public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { false }
     public func judges(_ asksBeforeRisky: Bool) async {}
     public func taskBegins() async {}
     // For stand-ins whose numbers never change.
@@ -56,15 +69,53 @@ public protocol HandsActing: Sendable {
     /// app is in front. Throws `HandsFailure`, `HandsStopped` or `CancellationError`. Never gets `wait` or `done`: those are
     /// the loop's.
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect
+    /// The same for somebody who may be busy with something else. Whoever wraps other hands passes this on, or nobody is asked any more.
+    /// - Parameter mayTakeFront: For `open` and `focus`, whether the app may come forward and stay there. For all others, whether the person's
+    ///   hands are at rest, so that their mouse, keyboard and front may be borrowed for a moment. Without that it throws `NeedsHands` where it
+    ///   needs them.
+    func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect
+    /// A step has brought an app forward, and the person was in this one: they get it back.
+    func giveFront(to app: FrontApp) async
+}
+
+extension HandsActing {
+    public func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
+        try await perform(command, aim: aim, through: gate)
+    }
+
+    public func giveFront(to app: FrontApp) async {}
+}
+
+/// The step needs the person's mouse, keyboard or front, and nothing of it has arrived anywhere yet. So it may be done another way, or later.
+public struct NeedsHands: Error, Equatable, Sendable {
+    public init() {}
+}
+
+/// Keeps the window of a task painting while others cover it. macOS lets an app sleep once nobody can see its window: a browser then neither
+/// scrolls nor paints, and what it says about its page stays as it was.
+public protocol WindowWaking: Sendable {
+    /// By the window server's number. Returns once the app is awake, at once if it was. False if it may go on sleeping.
+    func wake(_ window: Int) async -> Bool
+    /// Nothing has to be kept awake any more.
+    func rest() async
+}
+
+/// For tests, and where nothing may be captured.
+public struct NoWaking: WindowWaking {
+    public init() {}
+    public func wake(_ window: Int) async -> Bool { false }
+    public func rest() async {}
 }
 
 /// What is known about the screen once a command is carried out.
 public enum HandsEffect: Equatable, Sendable {
     /// The next step can go on from here.
     case done
-    /// Something was opened, but nothing of it is in front yet: an app that lives in the menu bar, or a page the server has not
-    /// sent. The next step would hit what was there before, so Claude looks first.
-    case notInSight
+    /// This process has opened it, and the next step can go on there.
+    case opened(Int32)
+    /// Something was opened, but nothing of it is there yet: an app that lives in the menu bar, or a page the server has not
+    /// sent. The next step would hit what was there before, so Claude looks first. With the process that will show it, if that is known.
+    case notInSight(Int32?)
 }
 
 /// Knows when the screen has reacted, from the events macOS sends, not by comparing pictures.
@@ -137,9 +188,9 @@ extension HandsStage {
 public enum HandsTiming {
     /// The longest flight to a target while acting. It mostly hides behind Claude writing the next line.
     public static let flight: Duration = .milliseconds(160)
-    /// Without an answer to `confirm` by then the step is left out, and the task ends.
-    public static let confirm: Duration = .seconds(30)
-    /// After a yes: the question has to go away, and the app gets the keyboard back. Then `RestingHand` waits for the mouse.
+    /// Without an answer to `confirm` by then the step is left out, and the task ends. Long, because they may be busy somewhere else.
+    public static let confirm: Duration = .seconds(120)
+    /// After a yes: the question has to go away. Then `RestingHand` waits for the mouse.
     public static let afterAnswer: Duration = .milliseconds(250)
     /// How long an app may take to come to the front.
     public static let launch: Duration = .seconds(8)
@@ -148,6 +199,8 @@ public enum HandsTiming {
     /// How long a field may take to get the focus after a click on something like "Reply". Waiting for it is much quicker than
     /// another turn.
     public static let field: Duration = .milliseconds(1500)
+    /// How long before a step something that the person did can still be what brings another app up.
+    public static let before: Duration = .milliseconds(500)
     /// One call to an app through accessibility.
     public static let accessCall: Duration = .milliseconds(250)
 

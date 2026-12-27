@@ -15,13 +15,21 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     /// What the last aim went through on its way up, for the one right after it.
     var parents: (parents: [Node: Node?], at: ContinuousClock.Instant)?
     let now: @Sendable () -> ContinuousClock.Instant
+    private let leavesOut: @Sendable (_ bundleID: String) -> Bool
+    let waking: any WindowWaking
+    var isAwake = false
     /// Every call to an app blocks until it answers. Here that holds up neither the main thread nor Swift's few shared ones.
     private let queue = DispatchSerialQueue(label: "wisp.hands.reader", qos: .userInitiated)
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-    public init(desktop: Desktop, now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }) {
+    public init(
+        desktop: Desktop, waking: any WindowWaking = NoWaking(), leavesOut: @escaping @Sendable (_ bundleID: String) -> Bool = { LeftOutApps.contains($0) },
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
+    ) {
         self.desktop = desktop
+        self.waking = waking
+        self.leavesOut = leavesOut
         self.now = now
     }
 
@@ -47,11 +55,6 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         }
     }
 
-    /// Nil when there is nothing in front, and when the app does not answer: the next step then finds out for itself.
-    public func inFront() async -> FrontApp? {
-        do { return try desktop.frontApp() } catch { return nil }
-    }
-
     /// The element with that number, or nil if this task never listed it. It may be gone by now.
     public func node(for id: ElementID) -> Node? {
         memory.listed[id]?.node
@@ -69,11 +72,15 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     public func preview(isNew: Bool) async throws -> ElementList {
         // Every call below can wait for the app, and the next step would wait behind them.
         try Task.checkCancellation()
+        // A new question is about what is in front, also while a task that was stopped for it still ends.
+        if isNew { desktop.work(in: nil, window: nil) } else { await wake() }
         let before = isNew ? ElementMemory<Node>() : memory
         var app: FrontApp?
         do {
             app = try desktop.frontApp()
             guard let app else { return ElementList(app: nil, elements: []).remembering(before) }
+            if app.sight == .closed { return ElementList(app: app, elements: []).remembering(before) }
+            if leavesOut(app.bundleID) { return ElementList(app: app, elements: [], isCut: true).remembering(before) }
             return try await list(app, isNew: isNew, after: before)
         } catch is AccessError {
             return ElementList(app: app, elements: [], isCut: true).remembering(before)
@@ -106,7 +113,8 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         let kept = ElementWalk.listed(walk.found)
         var next = before
         let isFilledIn = next.notePersonalFields(in: walk.found, app: app.bundleID)
-        next.windows = desktop.windowOwners()
+        next.windows = app.sight == .inFront ? desktop.windowOwners() : nil
+        next.window = window.flatMap { node in app.windowNumber.map { (node, $0) } }
         let beside = try textsBeside(kept, looks)
         let elements = kept.map { next.number($0, beside: beside[$0.node], in: app) }
         var list = ElementList(app: app, elements: elements, isCut: walk.isCut || kept.count < walk.found.count)
@@ -172,13 +180,14 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         var layer: Node?
         var next = try desktop.focusedNode()
         for _ in 0..<40 {
-            guard let node = next else { return layer }
+            guard let node = next else { break }
             let outline = try looks.outline(of: node)
             if outline.isPage { return nil }
             if layer == nil, outline.isOnTop { layer = node }
-            if outline.role == "AXWindow" { return layer }
+            if outline.role == "AXWindow" { break }
             next = try node.parent()
         }
-        return layer
+        // The person may have a sheet open in another window of the same app.
+        return try layer.flatMap { try desktop.isInWorkplace($0) ? $0 : nil }
     }
 }

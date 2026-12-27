@@ -69,11 +69,12 @@ A feature brings files of its own and joins at these places. Later ones go into 
   screen (`ProofWords.mayMeanSomethingElse`), so there steps count, and the note says that a proof only gets words. Nobody may hear "sure" and then see nothing happen. Sentences that Wisp answers by itself never
   get as far as the hands.
 - Whatever watches the screens continuously begins in `AppState.willAct` and ends when `isActing` goes back. That is every way in which a task
-  ends: done, stopped, failed, a locked screen, a new question, quitting. Only `Camera.feed` can capture continuously, and only `Camera.screens` has one.
+  ends: done, stopped, failed, a locked screen, a new question, quitting. Only `Camera.feed` can capture continuously, and only `Camera.screens` has one. The one other stream is `WindowStream`, which
+  only `Senses.live` has: four by four pixels of the window that a task works in, while others cover it, to keep its app awake. The hands turn it on and off with that task.
 - A window of Wisp's that can take clicks or keys stands back while `AppState.isActing`: it goes, or lets clicks through, and it does not take
   Escape. Otherwise it would get what is meant for the app behind it. The one exception is the question before a risky step. The mouse is free while that is
   open, so other windows can come back meanwhile: `onAct` is called once more after a yes, and the shelf does not open. A window that opens by itself takes no click as a yes in its first
-  moment (`AnswerKeys`, `SlipWindow`), because nobody clicks something on purpose that has only just come.
+  moment (`AnswerClick`, `SlipWindow`), because nobody clicks something on purpose that has only just come.
 - **Who wants a step.** `QuestionPurpose` tells from the person's own words whether they plainly want an answer, plainly want something done, or neither. Once a page was read, `StepRule` refuses every step for the first
   (`HandsFailure.onlyAsked`), and for the last the person is asked before the first one, in the window for risky steps (`RiskQuestion` without a risk). An address that they did not name and that is no link of the page is asked about each time.
   `HandsLoop.run` gets the words and the page that came along as `PageStart`. Whoever brings in other text that strangers wrote, such as a file or a mail, hands it over as `given` as well.
@@ -260,6 +261,8 @@ complete, then looks again. `lookAhead()` reads the controls of the front window
 question waits for either. `peek()` does the same for a question that may never be asked, and `use(_:)` makes a list count: what `e7` means only
 changes with the list that Claude gets (`ElementListing.preview` and `adopt`).
 `HandsLoop.pages` reads web pages when Claude asks for one: a `PageReading`, in the app `PageReader(MacPages(), told:)`. PAGES.md is their contract. Tests get `NoPages` unless they bring their own.
+A task works in one app and window, the workplace, whatever comes to the front (`ElementListing.work(in:)`). While that is behind, `BehindHands` presses, types and scrolls there without the
+person's mouse and keyboard, and `NeedsHands` says that a step cannot do without them. `LeftOutApps` is the one place that says which apps no list and no picture may show; it is empty so far, and pictures do not ask it yet.
 `InputGate` is the only way to the mouse and keyboard, and `stop` lets go of everything before it returns. Adapted from Freefall (MIT, see THIRD_PARTY.md).
 
 ## HeadStartCore (pure) and HeadStartMac (macOS): starting before the person has finished talking
@@ -465,7 +468,7 @@ Handover.swift, ShownMark.swift, AppState+Handover.swift   final class Handover:
   // words as well, and until the next question. A click on an older slip asks with new pictures and without the note, and when another window is in front, the note says so.
   // All of it is handed over once, one step as often as it is said, and what was stopped can be said again. `leaveThePoint`: the companion stays as long as
   // the slip hangs under its label, and nobody waits for that with the pictures of the answer in hand.
-HandoverSlip.swift, SlipPlacement.swift, MarkInk.swift, NotingHands.swift   struct HandoverSlip: View; final class SlipWindow { init(_: Handover); static panel(at:calm:onClick:) }; enum SlipPlacement { frame(for:on:clearOf:pointer:ink:) -> CGRect? }; struct MarkInk { init?(on: DrawnScreen), covered(in:) }; struct NotingHands: HandsActing; enum HandsNews { began, ended }
+HandoverSlip.swift, SlipPlacement.swift, MarkInk.swift, NotingHands.swift   struct HandoverSlip: View; final class SlipWindow { init(_: Handover); static panel(at:calm:onClick:) }; enum SlipPlacement { frame(for:on:clearOf:pointer:ink:) -> CGRect? }; struct MarkInk { init?(on: DrawnScreen), covered(in:) }; struct NotingHands: HandsActing; enum HandsNews { began, ended, postponed }
   // The slip is one of Wisp's own windows, so no picture shows it. It never takes the keyboard and has one size and shape: the pointer and a press only change its color. It is just below menus, and in its
   // first 0.4 s clicks go through it. Never on the control that it is about (its frame comes from the list of controls, `Hands.control(at:)`, or else 90 by 30 points count), a mark, a label, the companion or
   // within 45 points of the pointer. If that leaves no place, there is no slip. On a board only if there is nothing else. MarkInk draws the marks once more, small, because the canvas does not say where it put the labels.
@@ -499,7 +502,7 @@ TaskWatch.swift, PartMarks.swift   final class TaskWatch { init(feed:, tools:, c
   // The live view, only while a task is carried out: WATCH.md. It begins with the first step and never holds one up. The switch is asked again whenever a
   // setting changes. If the person ends the recording in the menu bar, the task stops. Any other trouble is logged, and TaskCamera goes on.
   // PartMarks is without effect as long as TaskWatch.sendsParts is false: Claude gets whole screens.
-RiskPanel.swift       final class RiskPanel { ask(_: RiskQuestion) async -> Bool }  // only in Senses.live. Return and a click are yes, but not in the first 0.7 s, when they were meant for something else. Escape is no. It opens on the screen of the step (RiskQuestion.place)
+RiskPanel.swift       final class RiskPanel { ask(_: RiskQuestion) async -> Bool }  // only in Senses.live. It never has the keyboard: yes and no are clicks, and a yes counts after one second. Escape twice stops the task. It opens on the screen of the step (RiskQuestion.place), beside the pointer and never under it, and can be dragged aside
 AppState.swift, AppState+Setup.swift, AppState+Timing.swift, Press.swift   final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published var phase, lastReply, hasMemory, notice (set only by AppState and its extensions); isShowingMore; @Published var model: ClaudeModel (UserDefaults); init(connector: Connector, senses: Senses?, defaults:); var onMilestone; func getReady(); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; let permissions, dictation, speaker, connector, drawings, proofs, tutor, shelf, clipboard, shortcuts, headStart, early; trail; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
   // onPoint is called with every place that is pointed at or marked, onDoublePress after two quick taps of the shortcut, onHold once
   // the keys were down for long enough to be a question, onAct before the first step of an answer and after a yes to a risky one. drawings is

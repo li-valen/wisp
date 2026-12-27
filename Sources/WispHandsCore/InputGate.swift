@@ -3,7 +3,14 @@ import Foundation
 
 /// Posts events to the system, or records them in tests. Knows nothing about stopping: only `InputGate` calls it.
 public protocol EventPosting: Sendable {
+    /// To the screen.
     func post(_ event: InputEvent) throws
+    func post(_ event: InputEvent, to target: EventTarget) throws
+}
+
+extension EventPosting {
+    /// For stand-ins that only note what is posted.
+    public func post(_ event: InputEvent, to target: EventTarget) throws { try post(event) }
 }
 
 /// Thrown by whatever tries to act after a stop.
@@ -40,12 +47,12 @@ public final class InputGate: @unchecked Sendable {
         if let reason = stopReason { throw HandsStopped(reason: reason) }
     }
 
-    public func post(_ event: InputEvent) throws {
+    public func post(_ event: InputEvent, to target: EventTarget = .screen) throws {
         try lock.withLock {
             if let reason { throw HandsStopped(reason: reason) }
             // Noted first: if posting fails, letting go of something that is not held does no harm.
-            held = held.after(event)
-            try poster.post(event)
+            held = held.after(event, to: target)
+            try poster.post(event, to: target)
         }
     }
 
@@ -56,8 +63,8 @@ public final class InputGate: @unchecked Sendable {
             reason = reason ?? newReason
             let releases = held.releases
             held = HeldInput()
-            let errors = releases.compactMap { event -> Error? in
-                do { try poster.post(event) } catch { return error }
+            let errors = releases.compactMap { event, target -> Error? in
+                do { try poster.post(event, to: target) } catch { return error }
                 return nil
             }
             if let first = errors.first { throw first }
@@ -65,38 +72,48 @@ public final class InputGate: @unchecked Sendable {
     }
 }
 
-/// The mouse button and keys that are down because of Wisp.
+/// The mouse button and keys that are down because of Wisp, and where: each has to come up where it went down.
 struct HeldInput: Equatable, Sendable {
     private struct Press: Equatable, Sendable {
         let button: MouseButton
         let origin: CGPoint
+        let target: EventTarget
+    }
+
+    private struct Key: Equatable, Sendable {
+        let chord: KeyChord
+        let target: EventTarget
     }
 
     private let press: Press?
-    private let keys: [KeyChord]
+    private let keys: [Key]
 
     init() {
         self.init(press: nil, keys: [])
     }
 
-    private init(press: Press?, keys: [KeyChord]) {
+    private init(press: Press?, keys: [Key]) {
         self.press = press
         self.keys = keys
     }
 
-    func after(_ event: InputEvent) -> HeldInput {
+    func after(_ event: InputEvent, to target: EventTarget) -> HeldInput {
         switch event {
-        case let .buttonDown(button, at, _): return HeldInput(press: Press(button: button, origin: at), keys: keys)
+        case let .buttonDown(button, at, _): return HeldInput(press: Press(button: button, origin: at, target: target), keys: keys)
         case .buttonUp: return HeldInput(press: nil, keys: keys)
-        case let .keyDown(chord): return HeldInput(press: press, keys: keys.filter { $0 != chord } + [chord])
-        case let .keyUp(chord): return HeldInput(press: press, keys: keys.filter { $0 != chord })
+        case let .keyDown(chord):
+            let key = Key(chord: chord, target: target)
+            return HeldInput(press: press, keys: keys.filter { $0 != key } + [key])
+        case let .keyUp(chord): return HeldInput(press: press, keys: keys.filter { $0 != Key(chord: chord, target: target) })
         case .move, .drag, .text, .scroll: return self
         }
     }
 
     /// A drag goes back to where it began before the button is let go, because letting go is what drops things.
-    var releases: [InputEvent] {
-        let button = press.map { [InputEvent.drag($0.button, to: $0.origin), .buttonUp($0.button, at: $0.origin)] } ?? []
-        return button + keys.reversed().map { .keyUp($0) }
+    var releases: [(InputEvent, EventTarget)] {
+        let button = press.map {
+            [(InputEvent.drag($0.button, to: $0.origin), $0.target), (.buttonUp($0.button, at: $0.origin), $0.target)]
+        } ?? []
+        return button + keys.reversed().map { (.keyUp($0.chord), $0.target) }
     }
 }

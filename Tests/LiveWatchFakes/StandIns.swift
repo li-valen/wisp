@@ -127,6 +127,10 @@ public struct FakeListing: ElementListing {
 
     public func begin() async { log.add("begin listing") }
     public func inFront() async -> FrontApp? { list.app }
+    public func workplace() async -> FrontApp? { FrontApp(name: "Workplace", bundleID: "") }
+    public func work(in app: FrontApp?) async { log.add("work in \(app?.name ?? "nothing")") }
+    public func sight() async -> Sight { .behind }
+    public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { true }
     public func judges(_ asksBeforeRisky: Bool) async { log.add("asks \(asksBeforeRisky)") }
     public func taskBegins() async { log.add("task begins") }
 

@@ -8,7 +8,7 @@ import XCTest
 final class EventPosterTests: XCTestCase {
     private func made(_ events: InputEvent...) throws -> [CGEvent] {
         var made: [CGEvent] = []
-        let poster = try EventPoster(layout: KeyboardLayout()) { made.append($0) }
+        let poster = try EventPoster(layout: KeyboardLayout()) { event, _ in made.append(event) }
         try events.forEach(poster.post)
         return made
     }
@@ -65,7 +65,7 @@ final class EventPosterTests: XCTestCase {
     func testTheKeyThatWentDownComesUpAlsoWhenTheLayoutHasChanged() throws {
         var codes: [Int64] = []
         let layout = KeyboardLayout(), chord = KeyChord(.character("a"), .command)
-        let poster = try EventPoster(layout: layout) { codes.append($0.getIntegerValueField(.keyboardEventKeycode)) }
+        let poster = try EventPoster(layout: layout) { event, _ in codes.append(event.getIntegerValueField(.keyboardEventKeycode)) }
         for code in [5, 9] as [UInt16] {
             layout.use(LayoutKeys(probes: [{ key, _ in key == code ? "a" : nil }]))
             if code == 5 { try poster.post(.keyDown(chord)) }
@@ -81,7 +81,7 @@ final class EventPosterTests: XCTestCase {
             var made: [CGEvent] = []
             let layout = KeyboardLayout()
             layout.use(LayoutKeys(probes: [{ code, _ in code == 8 ? "с" : nil }, { code, _ in code == 8 ? "c" : nil }]))
-            try EventPoster(layout: layout) { made.append($0) }.post(.keyDown(chord))
+            try EventPoster(layout: layout) { event, _ in made.append(event) }.post(.keyDown(chord))
             let event = try XCTUnwrap(made.first)
             var length = 0
             var units = [UniChar](repeating: 0, count: 8)
@@ -98,6 +98,73 @@ final class EventPosterTests: XCTestCase {
         XCTAssertThrowsError(try made(.keyDown(KeyChord(.character("🍓"))))) {
             XCTAssertEqual($0 as? HandsFailure, .system("this keyboard layout has no such key"))
         }
+    }
+
+    // MARK: - To one process
+
+    private func sent(_ event: InputEvent, singleLetters: Bool = false) throws -> [CGEvent] {
+        var made: [CGEvent] = []
+        let target = EventTarget.process(ProcessTarget(pid: 1, window: 77, corner: CGPoint(x: 100, y: 200), takesSingleLetters: singleLetters))
+        let poster = try EventPoster(layout: KeyboardLayout()) { event, to in
+            XCTAssertEqual(to, target)
+            made.append(event)
+        }
+        try poster.post(event, to: target)
+        return made
+    }
+
+    private func text(_ event: CGEvent) -> String {
+        var length = 0
+        var units = [UniChar](repeating: 0, count: 40)
+        event.keyboardGetUnicodeString(maxStringLength: 40, actualStringLength: &length, unicodeString: &units)
+        return String(utf16CodeUnits: units, count: length)
+    }
+
+    /// Without the number and the place in the window a click or the wheel is lost.
+    func testClicksAndTheWheelCarryTheWindowAndThePlaceInIt() throws {
+        let place = CGPoint(x: 150, y: 260), number = try XCTUnwrap(CGEventField(rawValue: 51))
+        let events = try [InputEvent.buttonDown(.left, at: place), .drag(.left, to: place), .scroll(down: 100, right: 0, at: place)].flatMap { try sent($0) }
+        XCTAssertEqual(events.map(\.type), [.leftMouseDown, .leftMouseDragged, .scrollWheel])
+        for event in events {
+            XCTAssertEqual(event.getIntegerValueField(number), 77)
+            XCTAssertEqual(event.location, place)
+            XCTAssertEqual(WindowCalls.place(of: event), CGPoint(x: 50, y: 60))
+            XCTAssertEqual(event.getIntegerValueField(.eventSourceUserData), HandsEventTag.value)
+        }
+        XCTAssertEqual(try made(.scroll(down: 100, right: 0, at: place)).first?.getIntegerValueField(number), 0, "macOS finds the window itself")
+    }
+
+    /// Firefox and Chromium look at the character of these two.
+    func testReturnAndTabCarryTheirCharacter() throws {
+        XCTAssertEqual(try sent(.keyDown(KeyChord(.named(.enter)))).map(text), ["\r"])
+        XCTAssertEqual(try sent(.keyDown(KeyChord(.named(.tab)))).map(text), ["\t"])
+        XCTAssertEqual(try sent(.keyDown(KeyChord(.named(.tab), .shift))).first?.flags, .maskShift)
+    }
+
+    /// Chromium drops an event with more than one letter in a window that somebody has used and left. An emoji goes as its two halves.
+    func testAPageOfChromiumGetsEachLetterByItself() throws {
+        XCTAssertEqual(try sent(.text("Milk")).map(text), ["Milk", "Milk"])
+        let events = try sent(.text("né👍"), singleLetters: true)
+        XCTAssertEqual(events.map(\.type), Array(repeating: [.keyDown, .keyUp], count: 4).flatMap { $0 })
+        var units: [UniChar] = []
+        for event in events where event.type == .keyDown {
+            var length = 0
+            var unit = [UniChar](repeating: 0, count: 4)
+            event.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &length, unicodeString: &unit)
+            XCTAssertEqual(length, 1)
+            units.append(unit[0])
+        }
+        XCTAssertEqual(String(utf16CodeUnits: units, count: units.count), "né👍")
+    }
+
+    /// The counters of macOS may count it, and it is not the person's.
+    func testOnlyWhatGoesToTheScreenIsNoted() throws {
+        var notes = 0
+        let poster = try EventPoster(layout: KeyboardLayout(), onPost: { notes += 1 }) { _, _ in }
+        try poster.post(.text("a"), to: .process(ProcessTarget(pid: 1)))
+        XCTAssertEqual(notes, 0)
+        try poster.post(.text("a"))
+        XCTAssertEqual(notes, 1)
     }
 
     func testScrollingDownMovesTheContentUpByPoints() throws {

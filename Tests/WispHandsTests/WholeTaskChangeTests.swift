@@ -15,7 +15,8 @@ final class WholeTaskChangeTests: XCTestCase {
 
     // MARK: - Another app in front
 
-    func testTextAndKeysDoNotGoToAnAppTheUserSwitchedTo() async throws {
+    /// The person goes on writing in Pages from the first word on, and Wisp in Notes. Neither gets anything of the other.
+    func testTheTaskGoesOnInNotesWhileThePersonWritesInPages() async throws {
         let mac = FakeMac()
         let closed = CallNotes()
         let place = CGRect(x: 100, y: 100, width: 800, height: 700)
@@ -23,21 +24,27 @@ final class WholeTaskChangeTests: XCTestCase {
         let pages = mac.addApp("Pages", "com.apple.iWork.Pages", window: "Letter", shortcuts: [
             KeyChord(.character("w"), .command): { _ in closed.all.append("closed") },
         ])
-        let letter = mac.add("AXTextArea", "Letter", at: place, in: pages) { $0.value = "Dear Ann," }
+        let letter = mac.add("AXTextArea", "Letter", at: place, in: pages) { $0.value = "Dear Ann" }
         mac.putFocus(on: note)
+        mac.putFocus(on: letter)
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
-            guard turn == 1 else { return write("You are in \(message.contains("App: Pages") ? "Pages" : "Notes") now.") }
-            XCTAssertTrue(message.contains("App: Notes"))
-            mac.switchTo("Pages")
-            mac.putFocus(on: letter)
-            write("@do type \"Milk\"\n@do key cmd+w\n@do done \"It is there.\"\n")
+            XCTAssertTrue(message.contains("App: Notes"), message)
+            guard turn == 1 else { return write("It is there.") }
+            mac.personGoes(to: "Pages")
+            mac.personTypes(",")
+            write("@do type \"Milk\\nEggs\"\n@do key cmd+w\n@do done \"It is there.\"\n")
         })
-        let outcome = try await kit.run("Add milk")
+        let outcome = try await kit.run("Add milk and eggs")
+        mac.personTypes(" how are you?")
         XCTAssertEqual(outcome, .answered)
-        XCTAssertEqual(mac.value(letter), "Dear Ann,")
-        XCTAssertEqual(closed.all, [])
-        XCTAssertEqual(mac.posted, [])
-        XCTAssertEqual(kit.stage.heard, "You are in Pages now.")
+        XCTAssertEqual(mac.value(note), "Milk\nEggs")
+        XCTAssertEqual(mac.value(letter), "Dear Ann, how are you?")
+        XCTAssertEqual(closed.all, [], "a shortcut would close their letter")
+        XCTAssertEqual(mac.postedToScreen, [], "their keyboard and mouse were left alone")
+        XCTAssertEqual([mac.frontName], ["Pages"])
+        XCTAssertTrue(
+            kit.model.messages[1].hasPrefix("Steps: 1 done, 2 failed (needs its window in front, and they are busy elsewhere"), kit.model.messages[1]
+        )
     }
 
     func testAPixelIsNotClickedInAnotherWindowThanTheOneInThePicture() async throws {

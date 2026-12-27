@@ -82,11 +82,32 @@ final class StandingBackTests: HandsTestCase {
 
     /// It opens where the pointer may be, right before a click that was meant for something else.
     func testAClickInTheFirstMomentIsNoYes() {
-        let keys = AnswerKeys(shownAt: 10, lastKeyAt: 0)
-        XCTAssertFalse(keys.takesClick(at: 10.3))
-        XCTAssertTrue(keys.takesClick(at: 10.75))
-        let (next, _) = keys.pressing(isReturn: false, isRepeat: false, at: 10.6)
-        XCTAssertTrue(next.takesClick(at: 10.8), "a key says nothing about the mouse")
+        let click = AnswerClick(shownAt: 10)
+        XCTAssertFalse(click.counts(at: 10.9))
+        XCTAssertTrue(click.counts(at: 11))
+    }
+
+    /// Whoever is about to click something else must not hit it. It keeps its usual place if that is free, and else moves no further than it has to.
+    func testItNeverComesUpUnderThePointer() {
+        let area = CGRect(x: 0, y: 0, width: 1500, height: 900), size = CGSize(width: 320, height: 120)
+        let usual = CGRect(origin: RiskWindow.origin(for: size, in: area, awayFrom: CGPoint(x: 20, y: 20)), size: size)
+        XCTAssertEqual(usual.origin, CGPoint(x: 590, y: 546))
+        for x in stride(from: 0.0, through: 1500, by: 50) {
+            for y in stride(from: 0.0, through: 900, by: 30) {
+                let pointer = CGPoint(x: x, y: y)
+                let frame = CGRect(origin: RiskWindow.origin(for: size, in: area, awayFrom: pointer), size: size)
+                XCTAssertFalse(frame.insetBy(dx: -20, dy: -20).contains(pointer), "\(pointer)")
+                XCTAssertTrue(area.contains(frame), "\(pointer)")
+                if !usual.insetBy(dx: -40, dy: -40).contains(pointer) { XCTAssertEqual(frame, usual, "\(pointer)") }
+            }
+        }
+    }
+
+    /// On a display that is hardly larger than the slip there is no place beside the pointer.
+    func testWithoutRoomBesideThePointerItKeepsItsPlace() {
+        let area = CGRect(x: 0, y: 0, width: 330, height: 130)
+        let origin = RiskWindow.origin(for: CGSize(width: 320, height: 120), in: area, awayFrom: CGPoint(x: 160, y: 60))
+        XCTAssertEqual(origin, CGPoint(x: 5, y: 7))
     }
 
     func testTheQuestionComesUpOnTheScreenOfTheStep() {

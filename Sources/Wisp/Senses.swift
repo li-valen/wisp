@@ -1,3 +1,4 @@
+import LiveWatch
 import WispHands
 import WispHandsCore
 
@@ -34,8 +35,11 @@ struct Senses {
     static var live: Senses {
         Senses(
             speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
-            early: .real(), hands: { try .mac(isAllowed: { AccessibilityAccess.isGranted }) },
-            pages: PageReader(MacPages(), told: .saved(in: .standard)), confirmRisk: RiskPanel().ask
+            early: .real(), hands: {
+                try .mac(
+                    isAllowed: { AccessibilityAccess.isGranted }, waking: WindowStream(isWanted: { Switch.watchTasks.isOn(in: .standard) })
+                )
+            }, pages: PageReader(MacPages(), told: .saved(in: .standard)), confirmRisk: RiskPanel().ask
         )
     }
 }

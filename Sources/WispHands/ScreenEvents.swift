@@ -9,15 +9,15 @@ protocol ScreenEvents: Sendable {
     func stop()
     /// When something last changed on the screen.
     var last: ContinuousClock.Instant? { get }
-    /// Whether the app in front reports its changes. An app that was not ready to be asked is asked again, so stay off the main
+    /// Whether the app of the task reports its changes. An app that was not ready to be asked is asked again, so stay off the main
     /// thread.
     func canHear() -> Bool
-    /// Whether the app in front has a window. Waits for the app, so stay off the main thread.
+    /// Whether the app of the task has a window. Waits for the app, so stay off the main thread.
     func hasWindow() -> Bool
 }
 
-/// The accessibility notifications of the app in front, and switches from one app to another. Only the time is noted, never
-/// what changed.
+/// The accessibility notifications of the app that the task works in, and switches from one app to another, unless the person made them. Only
+/// the time is noted, never what changed.
 final class FrontAppEvents: ScreenEvents, @unchecked Sendable {  // everything mutable is only touched on `queue`
     private static let names = [
         kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification,
@@ -28,19 +28,27 @@ final class FrontAppEvents: ScreenEvents, @unchecked Sendable {  // everything m
     /// The callback is a C function and cannot hold on to anything, so it needs a place that is always there.
     private static let latest = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
 
+    private let desktop: MacDesktop
+    private let person: Person
     private let queue = DispatchQueue(label: "wisp.hands.events", qos: .userInitiated)
     private var switches: (any NSObjectProtocol)?
     private var observer: AXObserver?
     /// The app the observer belongs to.
     private var root: AXHandle?
+    private var heard: pid_t?
     private var wishes = NameWishes()
+
+    /// The desktop has to be the one of the hands: it knows which app the task works in.
+    init(desktop: MacDesktop, person: Person) { (self.desktop, self.person) = (desktop, person) }
 
     var last: ContinuousClock.Instant? { Self.latest.withLock { $0 } }
 
     func canHear() -> Bool {
         queue.sync {
-            // Right after its launch an app does not answer yet. Without this, every wait would stay three times as long.
-            if switches != nil, !wishes.isOver { observer == nil ? follow() : askOn() }
+            guard switches != nil else { return wishes.isHeard }
+            // The task may work in another app by now. And right after its launch an app does not answer yet: without this, every wait would
+            // stay three times as long.
+            if observer == nil || heard != desktop.process()?.processIdentifier { follow() } else if !wishes.isOver { askOn() }
             return wishes.isHeard
         }
     }
@@ -66,7 +74,7 @@ final class FrontAppEvents: ScreenEvents, @unchecked Sendable {  // everything m
     }
 
     func hasWindow() -> Bool {
-        do { return try MacDesktop().frontWindow() != nil } catch {
+        do { return try desktop.frontWindow() != nil } catch {
             return false  // still starting; the settler asks again until its limit
         }
     }
@@ -75,22 +83,25 @@ final class FrontAppEvents: ScreenEvents, @unchecked Sendable {  // everything m
         latest.withLock { $0 = .now }
     }
 
-    private func appChanged() {
-        Self.note()
+    func appChanged() {
+        if person.sinceSwitch() > HandsTiming.before { Self.note() }
         queue.async { self.follow() }
     }
 
-    /// Moves on to the app that is in front now. If that fails, `canHear` tries again, and the settler waits longer meanwhile.
+    /// Moves on to the app that the task works in now. If that fails, `canHear` tries again, and the settler waits longer meanwhile.
     private func follow() {
+        let app = desktop.process()
+        // The person may change apps as they like, the task's own is listened to already.
+        if observer != nil, app?.processIdentifier == heard { return }
         letGo()
-        guard switches != nil, let app = MacDesktop.frontProcess() else { return }
+        guard switches != nil, let app else { return }
         let root: AXHandle
         do { root = try MacDesktop.root(of: app) } catch { return }
         var made: AXObserver?
         let error = AXObserverCreate(app.processIdentifier, { _, _, _, _ in FrontAppEvents.note() }, &made)
         guard error == .success, let made else { return }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(made), .commonModes)
-        (observer, self.root) = (made, root)
+        (observer, self.root, heard) = (made, root, app.processIdentifier)
         wishes = NameWishes(Self.names)
         askOn()
     }
@@ -104,7 +115,7 @@ final class FrontAppEvents: ScreenEvents, @unchecked Sendable {  // everything m
 
     private func letGo() {
         if let observer { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes) }
-        (observer, root) = (nil, nil)
+        (observer, root, heard) = (nil, nil, nil)
         wishes = NameWishes()
     }
 }

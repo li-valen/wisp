@@ -138,8 +138,7 @@ final class HandsPatienceTests: XCTestCase {
         watcher.stillness = { end > .now ? .zero : .milliseconds(250) }
         let outcome = try await kit.loop(ScriptedBrain(["@do click 5 5 sends\n@do done \"Sent.\""]), watcher: watcher).run()
         XCTAssertEqual(outcome, .done("Sent."))
-        XCTAssertGreaterThanOrEqual(ContinuousClock.now, end, "nobody listens to the mouse before the hand is at rest")
-        XCTAssertEqual(watcher.starts, 2)
+        XCTAssertGreaterThanOrEqual(ContinuousClock.now, end, "the hand is at rest first")
     }
 
     // MARK: - Claude

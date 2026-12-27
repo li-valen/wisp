@@ -1,0 +1,104 @@
+import AppKit
+import Carbon.HIToolbox
+import WispHandsCore
+
+/// Knows how long ago the person used the mouse and the keyboard, while Wisp uses them as well. Only times are kept, never what it was.
+///
+/// Two sources. The tap of `StopWatcher` sees the tag of each event, so it knows whose it is, but hears nothing before the first step and no key
+/// while typing is protected. The counters of macOS always work and do not say whose it was: one counts as the person's if it came clearly
+/// later than what Wisp has posted to the screen last. What Wisp sends to one app only reaches neither.
+final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded by `lock`
+    enum Kind: CaseIterable, Sendable { case key, click, scroll, move }
+
+    /// How much later than Wisp's own last event one has to be.
+    static let margin: Duration = .milliseconds(20)
+    private static let never: Duration = .seconds(1_000_000)
+
+    private let lock = NSLock()
+    private var heard: [Kind: ContinuousClock.Instant] = [:]
+    private var switched: ContinuousClock.Instant?
+    private var posted: ContinuousClock.Instant?
+    private let counted: @Sendable (Kind) -> Duration
+    private let isProtected: @Sendable () -> Bool
+    private let isHolding: @Sendable () -> Bool
+    private let now: @Sendable () -> ContinuousClock.Instant
+
+    /// - Parameters:
+    ///   - counted: How long ago macOS last saw something of the kind, whoever it came from.
+    ///   - isProtected: Whether an app protects typing, so that no tap hears a key.
+    ///   - isHolding: Whether a mouse button, Command, Option, Control or Shift is down.
+    init(
+        counted: @escaping @Sendable (Kind) -> Duration, isProtected: @escaping @Sendable () -> Bool, isHolding: @escaping @Sendable () -> Bool,
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
+    ) {
+        (self.counted, self.isProtected, self.isHolding, self.now) = (counted, isProtected, isHolding, now)
+    }
+
+    /// `maySwitch`: whether it can have changed the app in front.
+    func hears(_ kind: Kind, maySwitch: Bool = false) {
+        let now = now()
+        lock.withLock {
+            heard[kind] = now
+            if maySwitch { switched = now }
+        }
+    }
+
+    /// Wisp posts something to the screen.
+    func posts() {
+        let now = now()
+        lock.withLock { posted = now }
+    }
+
+    var person: Person {
+        Person(
+            quiet: { [self] in isHolding() ? .zero : Kind.allCases.map(since).min() ?? Self.never },
+            sinceInput: { [self] in min(since(.key), since(.click)) }, sinceScroll: { [self] in since(.scroll) },
+            sinceSwitch: { [self] in sinceSwitch() }, clipboard: { NSPasteboard.general.changeCount }
+        )
+    }
+
+    private func since(_ kind: Kind) -> Duration {
+        let (now, counted) = (now(), counted(kind))
+        return lock.withLock {
+            let own = posted?.duration(to: now) ?? Self.never, heard = heard[kind]?.duration(to: now) ?? Self.never
+            return counted + Self.margin < own ? min(counted, heard) : heard
+        }
+    }
+
+    /// While typing is protected no tap hears a key, so any that was counted may have been the one. If Wisp has typed since, nobody can tell.
+    private func sinceSwitch() -> Duration {
+        let now = now(), counted = counted(.key)
+        let key = lock.withLock {
+            guard isProtected() else { return switched?.duration(to: now) ?? Self.never }
+            let own = posted?.duration(to: now) ?? Self.never
+            return counted + Self.margin < own ? counted : .zero
+        }
+        return min(key, since(.click))
+    }
+}
+
+extension PersonWatch {
+    /// The Mac's own counters. Asking them needs no permission. Never for all kinds of events at once, which some states never answer.
+    static func live() -> PersonWatch {
+        PersonWatch(
+            counted: { kind in
+                kind.types.map { .seconds(CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0)) }.min() ?? never
+            }, isProtected: { IsSecureEventInputEnabled() }, isHolding: {
+                let modifiers: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
+                return !CGEventSource.flagsState(.hidSystemState).isDisjoint(with: modifiers)
+                    || [CGMouseButton.left, .right, .center].contains { CGEventSource.buttonState(.hidSystemState, button: $0) }
+            }
+        )
+    }
+}
+
+private extension PersonWatch.Kind {
+    var types: [CGEventType] {
+        switch self {
+        case .key: return [.keyDown, .flagsChanged]
+        case .click: return [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        case .scroll: return [.scrollWheel]
+        case .move: return [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+        }
+    }
+}

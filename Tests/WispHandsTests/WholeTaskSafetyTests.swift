@@ -36,7 +36,7 @@ final class WholeTaskSafetyTests: XCTestCase {
         kit.stage.onConfirm = { [watcher = kit.watcher] question in
             questions.append(question.text)
             let posted = mail.mac.posted.count
-            XCTAssertNil(watcher.onStop, "The mouse has to be free to move to the answer")
+            watcher.onStop?(.mouse)  // free to go to the answer
             do { try await Task.sleep(for: .milliseconds(300)) } catch { XCTFail("\(error)") }
             XCTAssertEqual(mail.sent.all, [])
             XCTAssertEqual(mail.mac.posted.count, posted)

@@ -51,7 +51,7 @@ public struct MacPages: PageBrowser {
         let isBrowser = BrowserKind(bundleID: app.bundleIdentifier ?? "") != nil, begun = ContinuousClock.now
         var found: PageFinder<AXHandle>.Found?, start = begun
         while true {
-            let view = try MacDesktop.view(of: app.processIdentifier)
+            let view = try view(of: app.processIdentifier, owner)
             guard owner.isStill(inWindow: view.title) else {
                 guard ContinuousClock.now < min(begun + blink, limit) else { throw OtherPageInFront() }
                 try await Task.sleep(for: .milliseconds(100))
@@ -66,6 +66,15 @@ public struct MacPages: PageBrowser {
             guard !(found?.isBuilt ?? false), ContinuousClock.now < end else { return found }
             try await Task.sleep(for: .milliseconds(20))
         }
+    }
+
+    /// The window that Claude saw, also if the person uses another one of the same app by now. One on another desktop is not named any more.
+    private static func view(of app: pid_t, _ owner: PageOwner) throws -> Workspace.View {
+        guard case let .app(seen) = owner, let number = seen.windowNumber,
+              let window = try MacDesktop.windows(MacDesktop.root(of: app)).first(where: { WindowCalls.number(of: $0.element) == number }) else {
+            return try MacDesktop.view(of: app)
+        }
+        return Workspace.View(window: window, title: AXValues.text(try window.value(of: kAXTitleAttribute)) ?? "")
     }
 
     private static func waitUntilLoaded(_ page: AXHandle, until limit: ContinuousClock.Instant) async throws -> Bool {
@@ -86,6 +95,7 @@ public struct MacPages: PageBrowser {
         case .front: return [front].compactMap { $0 }
         case let .process(pid): return [NSRunningApplication(processIdentifier: pid)].compactMap { $0 }
         case let .app(app):
+            if let pid = app.pid { return [NSRunningApplication(processIdentifier: pid)].compactMap { $0 } }
             let all = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID)
             return all.filter { $0 == front } + all.filter { $0 != front }
         }

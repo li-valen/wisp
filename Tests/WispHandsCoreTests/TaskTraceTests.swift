@@ -57,6 +57,18 @@ final class TaskTraceTests: XCTestCase {
         XCTAssertNil(done.ended(.finished).ended(.stopped(.app)).note, "only the first end counts")
     }
 
+    /// It had to wait for the person's hands, and nothing of it had arrived anywhere.
+    func testAStepThatWasPostponedCountsAsNeitherDoneNorFailed() throws {
+        let question = RiskQuestion(risk: .send, app: "Mail", name: "Send")
+        let waits = TaskTrace().answering(question, isYes: true).beginning(click, at: aim("Send")).postponing()
+        XCTAssertFalse(waits.hasDone)
+        XCTAssertNil(waits.postponing().ended(.stopped(.app)).note, "nothing had begun")
+        let done = waits.beginning(click, at: aim("Send")).ending(hasWorked: true)
+        XCTAssertEqual(done.doneRisk, .send, "the yes still counts")
+        let note = try XCTUnwrap(done.ended(.stopped(.app)).note)
+        XCTAssertTrue(note.contains("1. click \"Send\": done\n</"), note)
+    }
+
     func testATaskThatCameToNothing() {
         XCTAssertTrue(TaskTrace().ended(.nothingDone).note?.contains("None of its steps was carried out.") == true)
         let note = TaskTrace().failing(.dimmed).ended(.gaveUp(.failures)).note

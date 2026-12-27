@@ -13,11 +13,13 @@ final class HandsFrontTests: XCTestCase {
         FrontApp(name: "Slack", bundleID: "com.tinyspeck.slackmacgap", window: "\(channel) (\(unread)) - Slack", frame: Self.frame)
     }
 
-    /// The apps in front, which can change at any moment. An element always belongs to the app that was listed.
+    /// The apps in front, which can change at any moment. An element always belongs to the app that was listed, and keys and text go to the
+    /// app of the task, wherever it is.
     private final class Desk: ElementListing, @unchecked Sendable {
         private let lock = NSLock()
         private let listed: FrontApp
         private var front: FrontApp
+        private var place: FrontApp?
         private var fields = 0
         /// Whether the field for the message is the very same one in every chat.
         private let hasOneField: Bool
@@ -31,13 +33,17 @@ final class HandsFrontTests: XCTestCase {
         func begin() {}
         func read() -> ElementList { ElementList(app: hasOneField ? lock.withLock { front } : listed, elements: []) }
         func inFront() -> FrontApp? { lock.withLock { isSilent ? nil : front } }
+        func work(in app: FrontApp?) { lock.withLock { place = app } }
+        /// Another chat or window of the app is not another app.
+        func workplace() -> FrontApp? { lock.withLock { now } }
+        private var now: FrontApp { place.map { front.isSame(as: $0) ? front : $0 } ?? front }
 
         func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
             lock.withLock {
                 if case .click(.element, _) = command {
                     return Aim(point: CGPoint(x: 5, y: 5), context: ActionContext(app: listed, kind: .button, name: "Reply"))
                 }
-                var context = ActionContext(app: front, kind: .area, name: "Message to the team")
+                var context = ActionContext(app: now, kind: .area, name: "Message to the team")
                 context.focus = FocusMark(hasOneField ? 0 : fields)
                 return Aim(point: command.hasPixel ? CGPoint(x: 5, y: 5) : nil, context: context)
             }
@@ -61,26 +67,31 @@ final class HandsFrontTests: XCTestCase {
 
     // MARK: - Another app
 
-    /// "Reply that I'm coming": the button in Mail can be pressed behind the terminal, and the text must not run there.
-    func testTextAfterAPressBehindAnotherAppGoesNowhere() async throws {
+    /// "Reply that I'm coming": the button in Mail can be pressed behind the terminal, and the text belongs to Mail as well.
+    func testTextAfterAPressBehindAnotherAppGoesOnThere() async throws {
         let (desk, shell) = (Desk(mail), shell)
         let steps = "@do click e1\n@do type \"Hi Anna,\\nI'm coming.\\n\"\n"
-        let result = try await statuses(steps, on: desk, before: { desk.bring(shell) })
-        XCTAssertEqual(result, [.ok, .failed(.gone)])
+        let apps = Apps()
+        let result = try await statuses(steps, on: desk, before: { desk.bring(shell) }, doing: { _ in apps.add(desk.workplace()) })
+        XCTAssertEqual(result, [.ok, .ok])
+        XCTAssertEqual(apps.names, ["Mail", "Mail"])
         let undisturbed = try await statuses(steps, on: Desk(mail))
         XCTAssertEqual(undisturbed, [.ok, .ok])
     }
 
-    /// macOS cannot name the app in front at that moment, as while one of them quits. What Claude saw still counts.
-    func testNotKnowingWhatIsInFrontDoesNotOpenTheWay() async throws {
-        let (desk, shell) = (Desk(mail), shell)
-        let steps = "@do click e1\n@do type \"Hi Anna,\"\n"
-        let result = try await statuses(steps, on: desk, before: { desk.bring(shell) }, doing: { _ in desk.fallSilent() })
-        XCTAssertEqual(result, [.ok, .failed(.gone)])
-        // Their app quits, and another one comes up.
-        let last = Desk(mail)
-        let quit = try await statuses("@do key cmd+q\n@do type \"Hi\"\n", on: last, doing: { _ in last.fallSilent(); last.bring(shell) })
-        XCTAssertEqual(quit, [.ok, .failed(.gone)])
+    private final class Apps: @unchecked Sendable {
+        private let lock = NSLock()
+        private var all: [String] = []
+        var names: [String] { lock.withLock { all } }
+        func add(_ app: FrontApp?) { lock.withLock { all += [app?.name ?? "nobody"] } }
+    }
+
+    /// macOS cannot name the app in front at that moment, as while one of them quits. The task stays with its own.
+    func testNotKnowingWhatIsInFrontChangesNothing() async throws {
+        let (desk, shell, apps) = (Desk(mail), shell, Apps())
+        let steps = "@do key cmd+q\n@do type \"Hi\"\n"
+        _ = try await statuses(steps, on: desk, doing: { _ in desk.fallSilent(); desk.bring(shell); apps.add(desk.workplace()) })
+        XCTAssertEqual(apps.names, ["Mail", "Mail"])
         let stays = Desk(mail)
         let same = try await statuses("@do key cmd+n\n@do type \"Hi\"\n", on: stays, doing: { _ in stays.fallSilent() })
         XCTAssertEqual(same, [.ok, .ok])

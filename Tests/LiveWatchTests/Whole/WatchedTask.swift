@@ -183,7 +183,11 @@ private struct CountedListing: ElementListing {
     let work: WorkCount
 
     func begin() async { await listing.begin() }
-    func inFront() async -> FrontApp? { await listing.inFront() }
+    func inFront() async -> FrontApp? { await work.during { await listing.inFront() } }
+    func workplace() async -> FrontApp? { await work.during { await listing.workplace() } }
+    func work(in app: FrontApp?) async { await work.during { await listing.work(in: app) } }
+    func sight() async -> Sight { await work.during { await listing.sight() } }
+    func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { await work.during { await listing.hasVisited(since: moment) } }
     func judges(_ asksBeforeRisky: Bool) async { await listing.judges(asksBeforeRisky) }
     func read() async throws -> ElementList { try await work.during { try await listing.read() } }
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {

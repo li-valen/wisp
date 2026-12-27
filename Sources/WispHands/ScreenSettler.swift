@@ -1,7 +1,7 @@
 import Dispatch
 import WispHandsCore
 
-/// Waits until the app in front has reacted, by the events it sends.
+/// Waits until the app that the task works in has reacted, by the events it sends.
 public actor ScreenSettler: ScreenSettling {
     private let events: any ScreenEvents
     private var step = ContinuousClock.now
@@ -9,10 +9,6 @@ public actor ScreenSettler: ScreenSettling {
     private let queue = DispatchSerialQueue(label: "wisp.hands.settler", qos: .userInitiated)
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
-
-    public init() {
-        self.init(events: FrontAppEvents())
-    }
 
     init(events: any ScreenEvents) {
         self.events = events

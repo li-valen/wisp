@@ -10,28 +10,28 @@ final class WholeTaskPlaceTests: XCTestCase {
 
     // MARK: - Another app
 
-    /// "Reply that I'm coming." Claude thinks, and the person goes to the terminal. The button in Mail can be pressed from there.
+    /// "Reply that I'm coming." Claude thinks, and the person goes to the terminal. The mail is written in Mail all the same.
     func testAMailIsNotTypedIntoTheTerminal() async throws {
         let mac = FakeMac()
         let run = CallNotes()
         let mail = mac.addApp("Mail", "com.apple.mail", window: "Inbox")
-        let replied = CallNotes()
-        mac.add("AXButton", "Reply", at: CGRect(x: 100, y: 20, width: 80, height: 24), in: mail) { $0.act = { _ in replied.all.append("reply") } }
+        let body = mac.add("AXTextArea", "Message", at: area, in: mail)
+        mac.add("AXButton", "Reply", at: CGRect(x: 100, y: 20, width: 80, height: 24), in: mail) { $0.act = { $0.putFocus(on: body) } }
         let shell = mac.addApp("Terminal", "com.apple.Terminal", window: "zsh")
         let prompt = mac.add("AXTextArea", at: area, in: shell)
         mac.reacts { mac in if mac.value(prompt).contains("\n") { run.all.append(mac.value(prompt)) } }
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
-            guard turn == 1 else { return write("You are in the terminal now.") }
-            mac.switchTo("Terminal")
+            guard turn == 1 else { return write("It is written.") }
+            mac.personGoes(to: "Terminal")
             mac.putFocus(on: prompt)
             write("@do click \(message.id(of: "button \"Reply\""))\n@do type \"Hi Anna,\\nI'm coming.\\n\"\n@do done \"Sent.\"\n")
         })
         let outcome = try await kit.run("Reply that I'm coming")
-        XCTAssertEqual(outcome, .answered)
-        XCTAssertEqual(replied.all, ["reply"])
+        XCTAssertEqual(outcome, .done("Sent."))
+        XCTAssertEqual(mac.value(body), "Hi Anna,\nI'm coming.\n")
         XCTAssertEqual(mac.value(prompt), "")
         XCTAssertEqual(run.all, [])
-        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 done, 2 failed (no longer there), 3 not run."), kit.model.messages[1])
+        XCTAssertEqual(mac.frontName, "Terminal")
     }
 
     // MARK: - Letters as shortcuts
@@ -100,9 +100,10 @@ final class WholeTaskPlaceTests: XCTestCase {
 
     // MARK: - Wisp's own panel
 
-    /// Somebody has opened the panel while Wisp asked. Mail is still in front, and the keys would go to the panel.
+    /// Somebody has opened the panel while Wisp asked. Mail is still in front, and keys to the screen would go to the panel. What is sent to Mail
+    /// arrives there, and a shortcut has to wait.
     func testNothingIsPressedOrTypedIntoWispsOwnPanel() async throws {
-        for step in ["key cmd+shift+d", "key return", "type \"Hi\""] {
+        for (step, arrives) in [("key cmd+shift+d", false), ("key return", true), ("type \"Hi\"", true)] {
             let mac = FakeMac()
             let mail = mac.addApp("Mail", "com.apple.mail", window: "New Message")
             let body = mac.add("AXTextArea", "Message", at: area, in: mail)
@@ -114,8 +115,9 @@ final class WholeTaskPlaceTests: XCTestCase {
             })
             kit.stage.onConfirm = { _ in true }
             let outcome = try await kit.run("Send it")
-            XCTAssertEqual(outcome, .answered, step)
-            XCTAssertEqual(mac.posted, [], step)
+            XCTAssertEqual(outcome, arrives ? .done("Sent.") : .answered, step)
+            XCTAssertEqual(mac.postedToScreen, [], step)
+            XCTAssertEqual(mac.value(body), step == "key return" ? "\n" : arrives ? "Hi" : "", step)
         }
     }
 

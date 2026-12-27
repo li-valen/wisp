@@ -82,16 +82,18 @@ apps' controls are adapted from it, reduced and changed:
 
 | Here | From `app/Sources` |
 | --- | --- |
-| `WispHandsCore/KeyChord.swift` | `FreefallCore/Keys.swift` (key names, codes, other spellings) |
+| `WispHandsCore/KeyChord.swift` | `FreefallCore/Keys.swift` (key names, codes, other spellings), `FreefallClient/Executor.swift` (shortcuts that are never sent) |
 | `WispHandsCore/InputEvent.swift` | `FreefallCore/EventPlan.swift` (events as plain data) |
 | `WispHands/AXHandle.swift` | `FreefallClient/AX.swift` (batched reads) |
 | `WispHandsCore/ScreenLayers.swift`, `ElementContext.swift` | `FreefallCore/ElementContext.swift` (what lies on top, text of a dialog) |
 | `WispHandsCore/ElementWalk.swift` | `FreefallClient/LiveSupport.swift` (order of the walk) |
 | `WispHands/MacDesktop.swift` | `FreefallClient/LiveSupport.swift` (open menus), `SecureFieldMask.swift` (focus in a page), `Executor.swift` (what is behind its own overlay) |
+| `WispHands/MacDesktop+Place.swift` | `FreefallClient/AX.swift` (hits outside of the frame that was asked about) |
+| `WispHands/WindowOrder.swift` | `FreefallClient/Executor.swift` (Open and Save panels belong to a process of macOS) |
 | `WispHands/WebTree.swift` | `FreefallClient/SecureFieldMask.swift` (Chromium browsers, waking the tree) |
 | `WispHandsCore/InputPlanner.swift` | `FreefallCore/EventPlan.swift` (pieces of text, parts and pauses of a drag) |
 | `WispHandsCore/OpenRequest.swift` | `FreefallCore/OpenTarget.swift` (which addresses and folders open) |
-| `WispHands/EventPoster.swift` | `FreefallClient/EventPoster.swift` (events with a tag and their own source) |
+| `WispHands/EventPoster.swift` | `FreefallClient/EventPoster.swift` (events with a tag and their own source, the character of Return and Tab for one process) |
 | `WispHands/KeyboardLayout.swift` | `FreefallClient/KeyboardLayout.swift` (which key types a character) |
 | `WispHands/StopWatcher.swift` | `FreefallClient/InputTap.swift` (starting and keeping the tap) |
 | `WispHands/AppFinder.swift` | `FreefallClient/ApplicationNames.swift` (which names count) |

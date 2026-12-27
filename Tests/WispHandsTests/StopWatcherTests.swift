@@ -66,6 +66,26 @@ final class StopWatcherTests: XCTestCase {
         XCTAssertEqual(reasons, [.mouse, .mouse])
     }
 
+    /// When, and never which key: only those that can change apps are told apart.
+    func testItNotesWhenThePersonDidSomething() throws {
+        func times(_ type: CGEventType, _ event: CGEvent) -> (input: Bool, scroll: Bool, change: Bool) {
+            let person = PersonWatch(counted: { _ in .seconds(1_000) }, isProtected: { false }, isHolding: { false })
+            StopWatcher(isAllowed: { false }, person: person).handle(type, event, at: 0)
+            let isNow = { (time: Duration) in time < .seconds(100) }
+            return (isNow(person.person.sinceInput()), isNow(person.person.sinceScroll()), isNow(person.person.sinceSwitch()))
+        }
+        XCTAssertTrue(times(.keyDown, try key(0)) == (true, false, false))
+        XCTAssertTrue(times(.keyDown, try key(36)) == (true, false, true), "Return opens things")
+        let shortcut = try key(48)
+        shortcut.flags = .maskCommand
+        XCTAssertTrue(times(.keyDown, shortcut) == (true, false, true))
+        XCTAssertTrue(times(.flagsChanged, try key(55)) == (true, false, true), "cmd+tab ends when Command comes up")
+        XCTAssertTrue(times(.flagsChanged, try key(56)) == (true, false, false))
+        XCTAssertTrue(times(.leftMouseDown, try mouse(.leftMouseDown)) == (true, false, true))
+        XCTAssertTrue(times(.scrollWheel, try scroll(by: 3)) == (false, true, false))
+        XCTAssertTrue(times(.leftMouseDown, tagged(try mouse(.leftMouseDown))) == (false, false, false), "Wisp's own")
+    }
+
     func testTheGlideAfterAScrollAndRestingFingersDoNot() throws {
         let watcher = watcher()
         let glide = try scroll(by: 30)

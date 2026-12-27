@@ -93,7 +93,7 @@ final class HandsViewTests: XCTestCase {
 
     func testNothingActsOnWhatWasThereBeforeAPageHasOpened() async throws {
         let kit = LoopKit()
-        let hands = ScriptedHands(log: kit.log, effect: { if case .open = $0 { return .notInSight } else { return .done } }) { _, _, _ in }
+        let hands = ScriptedHands(log: kit.log, effect: { if case .open = $0 { return .notInSight(nil) } else { return .done } }) { _, _, _ in }
         let brain = ScriptedBrain(["@do open \"https://example.com\"\n@do key tab\n@do type \"Ann\"\n", "There it is."])
         let outcome = try await kit.loop(brain, hands: hands).run()
         XCTAssertEqual(outcome, .answered)
@@ -104,7 +104,7 @@ final class HandsViewTests: XCTestCase {
 
     func testDoneAndOtherAppsNeedNotWaitForIt() async throws {
         let kit = LoopKit()
-        let hands = ScriptedHands(log: kit.log, effect: { _ in .notInSight }) { _, _, _ in }
+        let hands = ScriptedHands(log: kit.log, effect: { _ in .notInSight(nil) }) { _, _, _ in }
         let brain = ScriptedBrain(["@do open \"Dash\"\n@do open \"Notes\"\n@do done \"Both are open.\"\n"])
         let outcome = try await kit.loop(brain, hands: hands).run()
         XCTAssertEqual(outcome, .done("Both are open."))

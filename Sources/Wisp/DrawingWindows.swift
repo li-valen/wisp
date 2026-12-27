@@ -207,7 +207,7 @@ private final class BoardWindow {
 /// Holds a board and moves its window when the paper is dragged. The buttons work without a first click to wake the window.
 @MainActor
 final class BoardStage: NSView {
-    let host: NSHostingView<BoardCard>
+    let host: FirstClickHost<BoardCard>
     var onHover: ((Bool) -> Void)?
     var onMove: ((CGPoint) -> Void)?
     /// The paper was clicked and not dragged.
@@ -276,6 +276,7 @@ final class BoardStage: NSView {
     override func mouseExited(with event: NSEvent) { onHover?(false) }
 }
 
-private final class FirstClickHost: NSHostingView<BoardCard> {
+/// Its buttons work with the first click, although another app is in front.
+final class FirstClickHost<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

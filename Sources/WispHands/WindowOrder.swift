@@ -1,8 +1,9 @@
+// That Open and Save panels belong to a process of macOS comes from Freefall's Executor.swift (MIT, see THIRD_PARTY.md).
 import CoreGraphics
 import Foundation
 
-/// Which app's window is on top at a place, by what the window server says. That needs no permission: only the owner, the layer
-/// and the frame of a window are read, never its title or picture.
+/// Which app's window is on top at a place, by what the window server says. That needs no permission: only the owner, the number, the
+/// layer and the frame of a window are read, never its title or picture.
 enum WindowOrder {
     struct Window: Equatable, Sendable {
         let app: pid_t
@@ -10,6 +11,8 @@ enum WindowOrder {
         let layer: Int
         let frame: CGRect
         var opacity = 1.0
+        /// The window server's own.
+        var number = 0
     }
 
     /// From front to back.
@@ -20,10 +23,24 @@ enum WindowOrder {
             guard let app = info[kCGWindowOwnerPID] as? pid_t, let bounds = info[kCGWindowBounds] as? [String: Any],
                   let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
             return Window(
-                app: app, layer: info[kCGWindowLayer] as? Int ?? 0, frame: frame, opacity: info[kCGWindowAlpha] as? Double ?? 1
+                app: app, layer: info[kCGWindowLayer] as? Int ?? 0, frame: frame, opacity: info[kCGWindowAlpha] as? Double ?? 1,
+                number: info[kCGWindowNumber] as? Int ?? 0
             )
         }
     }
+
+    /// Whether an Open or Save panel lies over a window of the app: the next ordinary window below the panel is one of its own. The person may
+    /// be saving something in another app meanwhile.
+    static func hasFilePanel(over app: pid_t, in windows: [Window], isPanel: (pid_t) -> Bool) -> Bool {
+        let shown = windows.filter { $0.opacity > 0 }
+        return shown.indices.contains { index in
+            guard isPanel(shown[index].app) else { return false }
+            return shown[(index + 1)...].first { $0.layer == 0 && !isPanel($0.app) }?.app == app
+        }
+    }
+
+    /// The process that shows them for all apps. Its windows belong to no app that accessibility could be asked about.
+    static let filePanels = "com.apple.appkit.xpc.openAndSavePanelService"
 
     /// The owners of the windows there, from the top down to the first ordinary one. Without those that only look like a cover:
     /// invisible ones, and floating ones as large as a screen, as the Dock and drawing tools have them, which let clicks through.

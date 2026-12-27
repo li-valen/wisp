@@ -15,6 +15,10 @@ public protocol AccessNode: Hashable, Sendable {
     func press() throws
     /// Asks for the keyboard focus. Check that it came before typing.
     func takeFocus() throws
+    /// Selects it, as a row of a table. Read back whether it did.
+    func select() throws
+    /// Selects all of its text. True if it was all selected already, so ask again until it is.
+    func selectAll() throws -> Bool
     /// Whether text can be typed into it although it is no field: a web page itself, as in some editors, or a box on one.
     func isEditable() throws -> Bool
     /// The letter of a menu item's keyboard shortcut, such as "V", or nil.
@@ -22,16 +26,18 @@ public protocol AccessNode: Hashable, Sendable {
 }
 
 extension AccessNode {
+    public func select() throws { throw AccessError.unsupported }
+    public func selectAll() throws -> Bool { throw AccessError.unsupported }
     public func isEditable() throws -> Bool { false }
     public func shortcutLetter() throws -> String? { nil }
 }
 
-/// Where the tree is entered.
+/// Where the tree is entered. Whatever says "front" here means the app and window of `work(in:window:)`, from that call on.
 public protocol AccessDesktop: Sendable {
     associatedtype Node: AccessNode
-    /// Nil when there is none, or when it is Wisp itself.
+    /// Nil when there is none, or when it is Wisp itself. For a task its app and window, wherever they are, also once they are gone.
     func frontApp() throws -> FrontApp?
-    /// The front window or sheet of the front app.
+    /// The front window of the front app, or the sheet on it.
     func frontWindow() throws -> Node?
     /// Open menus and popovers that are not inside that window.
     func openMenus() throws -> [Node]
@@ -39,8 +45,41 @@ public protocol AccessDesktop: Sendable {
     func focusedNode() throws -> Node?
     /// The topmost element at a place in Quartz global points, whichever app it belongs to.
     func node(at point: CGPoint) throws -> Node?
-    /// Whether macOS protects typing right now, as it does in password fields. Some apps leave this on by mistake.
+    /// Whether macOS protects typing right now, as it does in password fields. Some apps leave this on by mistake. False while the task works in
+    /// an app that is not in front: then it is about something else.
     var isTypingProtected: Bool { get }
+
+    // The workplace of a task. Without these it is whatever is in front.
+
+    /// From now on it is this app, and of its windows the one of `window`, else the one with the number, else the one that it names as focused
+    /// now. Nil ends it.
+    func work(in app: FrontApp?, window: Node?)
+    func sight() throws -> Sight
+    /// Whether it belongs to the window of the task, or to a sheet on it.
+    func isInWorkplace(_ node: Node) throws -> Bool
+    /// The app that the person has in front, by name, bundle id and process. Asks that app for nothing.
+    func personsApp() throws -> FrontApp?
+    /// When the person was in the app of the task last. Now, if they are.
+    func lastVisit() -> ContinuousClock.Instant?
+
+    // For steps in it while it is not in front.
+
+    /// Where keys, and if the window is on the screen clicks and the wheel, are sent to. Nil without a task.
+    func eventTarget() throws -> ProcessTarget?
+    /// Whether its pages take clicks that are sent to the app, as in Chromium. There a press does nothing.
+    var pagesTakeClicks: Bool { get }
+    /// Whether keys that are sent to the app land in the window of the task or a sheet on it.
+    func hasKeys() throws -> Bool
+    /// Has them land there from now on. The app stays behind, but the window comes to lie over all but those of the app in front.
+    func takeKeys() throws
+    /// What Esc presses in it.
+    func cancelButton() throws -> Node?
+    /// Whether an Open or Save panel lies over it. Those belong to a process of macOS: neither a press nor a key gets there, and nobody says so.
+    func hasFilePanel() -> Bool
+    /// The number of its window, if others may cover it. Nil in front, and when it is hidden or gone.
+    func coveredWindow() throws -> Int?
+    /// Brings up to date what the app says about a page that is not in front. Afterwards its frames are right, also after it has scrolled.
+    func refresh() throws
 
     /// What Return presses in the front window or sheet. Nil when it says nothing about that, as pages do.
     func defaultButton() throws -> Node?
@@ -65,6 +104,19 @@ public protocol AccessDesktop: Sendable {
 }
 
 extension AccessDesktop {
+    public func work(in app: FrontApp?, window: Node?) {}
+    public func sight() throws -> Sight { .inFront }
+    public func isInWorkplace(_ node: Node) throws -> Bool { true }
+    public func personsApp() throws -> FrontApp? { try frontApp() }
+    public func lastVisit() -> ContinuousClock.Instant? { nil }
+    public func eventTarget() throws -> ProcessTarget? { nil }
+    public var pagesTakeClicks: Bool { false }
+    public func hasKeys() throws -> Bool { true }
+    public func takeKeys() throws {}
+    public func cancelButton() throws -> Node? { nil }
+    public func hasFilePanel() -> Bool { false }
+    public func coveredWindow() throws -> Int? { nil }
+    public func refresh() throws {}
     public func defaultButton() throws -> Node? { nil }
     public func isKeyboardTaken() throws -> Bool { false }
     public func windowOwners() -> WindowOwners? { nil }

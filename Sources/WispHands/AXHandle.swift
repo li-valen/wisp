@@ -67,8 +67,28 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
         try handle(kAXParentAttribute)
     }
 
+    /// Chromium answers "ok" to a press in a page and does nothing. It only says so by not listing the action.
     public func press() throws {
+        if try WebTree.shared.showsPages(pid()), try !actions().contains(kAXPressAction) { throw AccessError.unsupported }
         try Self.check(AXUIElementPerformAction(element, kAXPressAction as CFString))
+    }
+
+    public func select() throws { try set(kAXSelectedAttribute, to: kCFBooleanTrue) }
+
+    /// Not with cmd+a: an app that is not in front does nothing with that.
+    public func selectAll() throws -> Bool {
+        let values = try values(of: [kAXValueAttribute, kAXSelectedTextRangeAttribute])
+        var whole = CFRange(location: 0, length: (AXValues.text(values[0]) ?? "").utf16.count)
+        if AXValues.range(values[1]).map({ $0.location == 0 && $0.length == whole.length }) == true { return true }
+        guard let range = AXValueCreate(.cfRange, &whole) else { throw AccessError.unsupported }
+        try set(kAXSelectedTextRangeAttribute, to: range)
+        return false
+    }
+
+    private func actions() throws -> [String] {
+        var names: CFArray?
+        try Self.check(AXUIElementCopyActionNames(element, &names))
+        return names as? [String] ?? []
     }
 
     public func takeFocus() throws {
@@ -97,7 +117,12 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
 
     /// An attribute that holds another element, such as `kAXFocusedUIElementAttribute` of an app.
     public func handle(_ attribute: String) throws -> AXHandle? {
-        guard let value = try value(of: attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        Self.element(try value(of: attribute))
+    }
+
+    /// Nil if the value is no element.
+    static func element(_ value: CFTypeRef?) -> AXHandle? {
+        guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return AXHandle(value as! AXUIElement)  // the type was just checked; `as?` always succeeds for CF types
     }
 
@@ -143,6 +168,12 @@ enum AXValues {
         case let url as URL: return url.absoluteString
         default: return nil
         }
+    }
+
+    static func range(_ value: CFTypeRef?) -> CFRange? {
+        guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var range = CFRange()
+        return AXValueGetValue(value as! AXValue, .cfRange, &range) ? range : nil
     }
 
     /// The rows of a table that can be seen, or else everything.

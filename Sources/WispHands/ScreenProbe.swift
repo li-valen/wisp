@@ -11,6 +11,8 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
         let outline: NodeOutline<Node>
     }
 
+    /// How long a field may take to get the focus. Web pages answer from another process.
+    static var focusTime: Duration { .milliseconds(200) }
     private static var questions: Int { 8 }
     private static var betweenQuestions: Duration { .milliseconds(50) }
     private static var betweenLooks: Duration { .milliseconds(10) }
@@ -30,17 +32,51 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
         throw HandsFailure.notAnswering
     }
 
-    /// Whether this is still the app in front. Never true while Wisp is.
+    /// Whether this is still the app of the task, and its window the one in front. Never true while Wisp is.
     func isInFront(_ app: FrontApp?) async throws -> Bool {
-        guard let front = try await answer(desktop.frontApp) else { return false }
+        guard let front = try await answer(desktop.frontApp), front.sight == .inFront else { return false }
         return app?.isSame(as: front) ?? true
     }
 
-    /// Waits a moment until no window of Wisp's own has the keyboard, as its panel does. Throws if one keeps it: a key would do something
-    /// there, and count as done.
+    /// Waits a moment until no window of Wisp's own has the keyboard, as its panel does. False if one keeps it.
+    func isKeyboardFree() async throws -> Bool {
+        try await waits(Self.keyboardTime) { try await !answer(desktop.isKeyboardTaken) }
+    }
+
+    /// Throws if a window of Wisp's own keeps the keyboard: a key would do something there, and count as done.
     func getsKeyboard() async throws {
-        let isFree = try await waits(Self.keyboardTime) { try await !answer(desktop.isKeyboardTaken) }
-        if !isFree { throw HandsFailure.noFocus }
+        if try await !isKeyboardFree() { throw HandsFailure.noFocus }
+    }
+
+    /// Its outline, if it is not dimmed. A password field is not asked.
+    func usable(_ node: Node) async throws -> NodeOutline<Node> {
+        let outline = try await answer(node.outline)
+        if outline.isPassword { return outline }
+        guard try await answer(node.details).isEnabled else { throw HandsFailure.dimmed }
+        return outline
+    }
+
+    /// Gives it the focus without the mouse, because a click also moves the cursor in the text. False if it did not come.
+    func takesFocus(_ node: Node, through gate: InputGate) async throws -> Bool {
+        if try await hasFocus(node) { return true }
+        try gate.check()
+        do {
+            try node.takeFocus()
+        } catch AccessError.busy {
+            // It may come all the same, so look.
+        } catch AccessError.unsupported, AccessError.other {
+            return false
+        }
+        return try await getsFocus(node)
+    }
+
+    func getsFocus(_ node: Node) async throws -> Bool {
+        try await waits(Self.focusTime) { try await hasFocus(node) }
+    }
+
+    private func hasFocus(_ node: Node) async throws -> Bool {
+        guard let focus = try await focus() else { return false }
+        return try await isInside(focus.node, node)
     }
 
     /// Where the keyboard focus is. Nil when the app does not say.

@@ -37,6 +37,18 @@ final class KeyChordTests: XCTestCase {
         XCTAssertTrue(NamedKey.otherNames.keys.allSatisfy { NamedKey(rawValue: $0) == nil })
     }
 
+    /// Locking, logging out and Force Quit act on the whole Mac, also when they are sent to one app. The others never reach an app.
+    func testShortcutsThatOnlyMacOSGetsAreNeverSent() throws {
+        let refused = [
+            "ctrl+cmd+q", "cmd+shift+q", "cmd+option+shift+q", "cmd+option+esc", "cmd+option+shift+esc", "cmd+space", "cmd+tab",
+            "cmd+shift+tab", "cmd+shift+3", "cmd+shift+4", "cmd+shift+5", "ctrl+cmd+shift+4", "fn+cmd+space",
+        ]
+        for name in refused { XCTAssertTrue(try XCTUnwrap(KeyChord(parsing: name)).isForMacOSOnly, name) }
+        for name in ["cmd+q", "cmd+shift+p", "ctrl+tab", "tab", "space", "cmd+3", "esc", "shift+tab", "cmd+option+left"] {
+            XCTAssertFalse(try XCTUnwrap(KeyChord(parsing: name)).isForMacOSOnly, name)
+        }
+    }
+
     func testModifiersCarryTheSystemsFlags() {
         XCTAssertEqual(KeyModifiers([.command, .shift]).eventFlags, [.maskCommand, .maskShift])
     }

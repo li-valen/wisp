@@ -3,6 +3,8 @@ import WispHandsCore
 enum HandsNews: Sendable {
     case began(HandCommand, Aim)
     case ended(hasWorked: Bool)
+    /// Nothing of it was done yet: it needs the mouse and keyboard, which the person is using.
+    case postponed
 }
 
 /// Reports each command and how it went, so that Wisp knows by itself whether anything was done and does not have to believe Claude.
@@ -11,24 +13,33 @@ struct NotingHands: HandsActing {
     let note: @MainActor @Sendable (HandsNews) -> Void
 
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
+        try await perform(command, aim: aim, mayTakeFront: true, through: gate)
+    }
+
+    func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
         await note(.began(command, aim))
         do {
-            let effect = try await hands.perform(command, aim: aim, through: gate)
+            let effect = try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: gate)
             await note(.ended(hasWorked: true))
             return effect
+        } catch let error as NeedsHands {
+            await note(.postponed)
+            throw error
         } catch {
             // Half of a text may have been typed.
             await note(.ended(hasWorked: false))
             throw error
         }
     }
+
+    func giveFront(to app: WispHandsCore.FrontApp) async { await hands.giveFront(to: app) }
 }
 
 extension HandsTools {
     func noting(_ note: @escaping @MainActor @Sendable (HandsNews) -> Void) -> HandsTools {
         HandsTools(
             listing: listing, hands: NotingHands(hands: hands, note: note), settling: settling, watcher: watcher, poster: poster,
-            prepare: prepare
+            person: person, prepare: prepare
         )
     }
 }

@@ -11,7 +11,8 @@ public enum InputPlanner {
     static let beforeDragging: Duration = .milliseconds(50)
     static let betweenDragMoves: Duration = .milliseconds(12)
     static let dragMoves = 8
-    /// How much text goes out between two looks at the focus: 200 characters.
+    /// How much text goes out between two looks at the focus.
+    public static let charactersPerStretch = piecesPerStretch * InputEvent.maxTextUnits
     static let piecesPerStretch = 10
 
     /// Empty for a command that is not carried out with events, and for one that needs a place when `aim` has none.
@@ -29,6 +30,15 @@ public enum InputPlanner {
             return (isReplacing ? replacing(with: text) : []) + stretches(of: text).flatMap(\.steps)
         case .open, .focus, .menu, .wait, .done: return []
         }
+    }
+
+    /// The same for one process. Nothing takes the pointer anywhere: that is the person's.
+    public static func stepsForProcess(for command: HandCommand, aim: Aim) -> [InputStep] { withoutMoves(steps(for: command, aim: aim)) }
+
+    public static func clicksForProcess(_ kind: ClickKind = .single, at point: CGPoint) -> [InputStep] { withoutMoves(click(kind, at: point)) }
+
+    private static func withoutMoves(_ steps: [InputStep]) -> [InputStep] {
+        steps.filter { if case .post(.move) = $0 { return false } else { return true } }
     }
 
     // MARK: - Typing

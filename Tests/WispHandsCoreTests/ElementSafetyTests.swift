@@ -164,6 +164,34 @@ final class ElementSafetyTests: XCTestCase {
         XCTAssertEqual(context.name, "Delete")
     }
 
+    // MARK: - What lies on top
+
+    /// A window that has come up over the place would get the click. Behind another window there is always one, and nothing is clicked there.
+    func testAWindowThatHasComeUpOverAPixelCountsOnlyInFront() async throws {
+        let state = Whereabouts(), window = tree.window()
+        var desktop = TreeDesktop(window: window)
+        desktop.top = tree.add("AXButton", "Play", at: row(100), in: window)
+        desktop.topWindow = { state.owner }
+        desktop.whereabouts = { state.sight }
+        let reader = try await reader(desktop), pixel = HandCommand.click(.pixel(PicturePixel(x: 20, y: 105)))
+        state.owner = 2
+        let covered = await failure(pixel, reader)
+        XCTAssertEqual(covered, .gone)
+        state.sight = .behind
+        let behind = try await reader.aim(pixel, on: screens)
+        XCTAssertEqual(behind.context.name, "Play")
+
+        // A list from behind says nothing about what was on top.
+        _ = try await reader.read()
+        (state.owner, state.sight) = (3, .inFront)
+        _ = try await reader.aim(pixel, on: screens)
+    }
+
+    private final class Whereabouts: @unchecked Sendable {
+        var owner: Int32 = 1
+        var sight = Sight.inFront
+    }
+
     // MARK: - What that costs
 
     /// A page that is 30 levels deep, with ten filled-in fields. It took 302 calls before.

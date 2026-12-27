@@ -1,4 +1,5 @@
-// The key names, codes and other spellings come from Freefall's Keys.swift (MIT, see THIRD_PARTY.md).
+// The key names, codes and other spellings come from Freefall's Keys.swift, and what is never sent from its Executor.swift (MIT, see
+// THIRD_PARTY.md).
 import CoreGraphics
 
 /// A key with the modifiers held down with it, such as cmd+s.
@@ -23,6 +24,17 @@ public struct KeyChord: Hashable, Sendable {
         guard !modifiers.contains(nil) else { return nil }
         self.init(key, KeyModifiers(modifiers.compactMap { $0 }))
     }
+
+    /// Whether it is never sent, whatever is in front. The first ones lock the Mac, log out or open Force Quit, and Freefall saw a Mac lock
+    /// although the keys went to one app only. The others open Spotlight, change apps or take a picture of the screen, so no app gets them.
+    public var isForMacOSOnly: Bool { Self.forMacOSOnly.contains(KeyChord(key, modifiers.subtracting(.fn))) }
+
+    private static let forMacOSOnly = Set([
+        KeyChord(.character("q"), [.control, .command]), KeyChord(.character("q"), [.command, .shift]),
+        KeyChord(.character("q"), [.command, .option, .shift]), KeyChord(.named(.escape), [.command, .option]),
+        KeyChord(.named(.escape), [.command, .option, .shift]), KeyChord(.named(.space), .command), KeyChord(.named(.tab), .command),
+        KeyChord(.named(.tab), [.command, .shift]),
+    ] + "345".flatMap { [KeyChord(.character($0), [.command, .shift]), KeyChord(.character($0), [.command, .shift, .control])] })
 }
 
 public enum ChordKey: Hashable, Sendable {

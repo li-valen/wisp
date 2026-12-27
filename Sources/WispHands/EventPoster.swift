@@ -3,33 +3,65 @@ import CoreGraphics
 import Foundation
 import WispHandsCore
 
-/// Posts events as if they came from the mouse and keyboard, each with Wisp's tag. They are dropped without a word when
-/// Wisp has no Accessibility permission, which is why `StopWatcher` checks it before a task acts.
+/// Posts events as if they came from the mouse and keyboard, or to one app only, each with Wisp's tag. They are dropped without a word
+/// when Wisp has no Accessibility permission, which is why `StopWatcher` checks it before a task acts.
 public final class EventPoster: EventPosting, @unchecked Sendable {
     /// Keys the user holds down must not mix in, so this is a source of its own.
     private let source: CGEventSource
     private let layout: KeyboardLayout
-    private let deliver: (CGEvent) -> Void
+    private let onPost: () -> Void
+    private let deliver: (CGEvent, EventTarget) -> Void
     /// Held while posting. Guards `strokes`, and keeps the events of a task and of the one after it apart.
     private let lock = NSLock()
     /// The keys that are down. The layout may change before they come up, and then the character would be another key.
     private var strokes: [KeyChord: KeyStroke] = [:]
 
-    public convenience init(layout: KeyboardLayout) throws {
-        try self.init(layout: layout) { $0.post(tap: .cghidEventTap) }
+    convenience init(layout: KeyboardLayout, person: PersonWatch) throws {
+        try self.init(layout: layout, onPost: person.posts) { event, target in
+            switch target {
+            case .screen: event.post(tap: .cghidEventTap)
+            case let .process(app): event.postToPid(app.pid)
+            }
+        }
     }
 
-    init(layout: KeyboardLayout, deliver: @escaping (CGEvent) -> Void) throws {
+    /// `onPost` hears of everything that goes to the screen: the counters of macOS may take that for the person's.
+    init(layout: KeyboardLayout, onPost: @escaping () -> Void = {}, deliver: @escaping (CGEvent, EventTarget) -> Void) throws {
         guard let source = CGEventSource(stateID: .privateState) else { throw Self.refused }
         // Otherwise macOS ignores the user's own mouse for a moment after each event, and they could not stop Wisp.
         source.localEventsSuppressionInterval = 0
         self.source = source
         self.layout = layout
+        self.onPost = onPost
         self.deliver = deliver
     }
 
-    public func post(_ event: InputEvent) throws {
-        try lock.withLock { try events(for: event).forEach(deliver) }
+    public func post(_ event: InputEvent) throws { try post(event, to: .screen) }
+
+    public func post(_ event: InputEvent, to target: EventTarget) throws {
+        try lock.withLock {
+            let made = try events(for: event, target)
+            if target == .screen { onPost() }
+            made.forEach { deliver($0, target) }
+        }
+    }
+
+    private func events(for event: InputEvent, _ target: EventTarget) throws -> [CGEvent] {
+        guard case let .process(app) = target else { return try events(for: event) }
+        switch event {
+        case let .text(text) where app.takesSingleLetters:
+            // The two halves of an emoji go one after the other, and arrive as one.
+            return try text.utf16.flatMap { unit in try [true, false].map { try typed([unit], isDown: $0) } }
+        case let .keyDown(chord), let .keyUp(chord):
+            let made = try events(for: event)
+            if let character = chord.ownCharacter { made.forEach { set(Array(character.utf16), on: $0) } }
+            return made
+        case let .buttonDown(_, point, _), let .buttonUp(_, point, _), let .drag(_, point), let .scroll(_, _, point), let .move(point):
+            let made = try events(for: event), place = CGPoint(x: point.x - app.corner.x, y: point.y - app.corner.y)
+            if let window = app.window { made.forEach { WindowCalls.address($0, to: window, at: place) } }
+            return made
+        case .text: return try events(for: event)
+        }
     }
 
     private static let refused = HandsFailure.system("macOS could not make the event")
@@ -50,7 +82,7 @@ public final class EventPoster: EventPosting, @unchecked Sendable {
         case let .keyUp(chord):
             let stroke = try strokes.removeValue(forKey: chord) ?? stroke(for: chord)
             return [try key(stroke, chord, isDown: false)]
-        case let .text(text): return try [true, false].map { try typed(text, isDown: $0) }
+        case let .text(text): return try [true, false].map { try typed(Array(text.utf16), isDown: $0) }
         case let .scroll(down, right, point): return [try scroll(down: down, right: right, at: point)]
         }
     }
@@ -70,7 +102,7 @@ public final class EventPoster: EventPosting, @unchecked Sendable {
         )
         // With a Russian layout the key for "c" would type a Cyrillic letter. Shortcuts go by the key and need no help.
         if case let .character(character) = chord.key, stroke.isFromOtherLayout, chord.modifiers.isSubset(of: .shift) {
-            set(chord.modifiers.contains(.shift) ? character.uppercased() : String(character), on: event)
+            set(Array((chord.modifiers.contains(.shift) ? character.uppercased() : String(character)).utf16), on: event)
         }
         return event
     }
@@ -87,15 +119,14 @@ public final class EventPoster: EventPosting, @unchecked Sendable {
     }
 
     /// The text goes along with the event, so the layout does not matter.
-    private func typed(_ text: String, isDown: Bool) throws -> CGEvent {
-        guard text.utf16.count <= InputEvent.maxTextUnits else { throw Self.refused }
+    private func typed(_ units: [UniChar], isDown: Bool) throws -> CGEvent {
+        guard units.count <= InputEvent.maxTextUnits else { throw Self.refused }
         let event = try made(CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: isDown))
-        set(text, on: event)
+        set(units, on: event)
         return event
     }
 
-    private func set(_ text: String, on event: CGEvent) {
-        let units = Array(text.utf16)
+    private func set(_ units: [UniChar], on event: CGEvent) {
         event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
     }
 
@@ -115,5 +146,17 @@ public final class EventPoster: EventPosting, @unchecked Sendable {
         event.flags = event.flags.intersection([.maskSecondaryFn, .maskNumericPad]).union(modifiers.eventFlags)
         event.setIntegerValueField(.eventSourceUserData, value: HandsEventTag.value)
         return event
+    }
+}
+
+private extension KeyChord {
+    /// What the key types by itself. macOS fills that in only for events on their way through the screen, and Firefox and Chromium look at it.
+    var ownCharacter: String? {
+        guard modifiers.isSubset(of: .shift) else { return nil }
+        switch key {
+        case .named(.enter): return "\r"
+        case .named(.tab): return "\t"
+        default: return nil
+        }
     }
 }
