@@ -1,89 +1,153 @@
 import AVFoundation
-import FluidAudio
+import WispCore
 import XCTest
 @testable import Wisp
-import WispCore
 
-/// The real voice, written into files and never played. Skipped unless WISP_REAL_VOICE names a folder, which gets the model
-/// files (about 360 MB, fetched once) and the recordings.
+/// The real voice with the real player, written into files and never played. Skipped unless WISP_REAL_VOICE names a folder.
+/// It gets the model files (about 360 MB, fetched once) in `voice`, and recordings of what was said.
+///
+///     WISP_REAL_VOICE=/some/folder swift test -c release -Xswiftc -enable-testing --filter RealVoiceTests
 @MainActor
 final class RealVoiceTests: XCTestCase {
     private var root: URL!
+    private var booth: Booth!
+    private let clock = ContinuousClock()
 
     override func setUp() async throws {
         guard let path = ProcessInfo.processInfo.environment["WISP_REAL_VOICE"] else {
             throw XCTSkip("Set WISP_REAL_VOICE to a folder to run the real voice")
         }
         root = URL(filePath: path, directoryHint: .isDirectory)
+        booth = Booth()
     }
 
-    private var route: KokoroRoute {
-        ProcessInfo.processInfo.environment["WISP_VOICE_ROUTE"] == "ane" ? .neuralEngine : .graphics
+    private func newVoice(style: VoiceStyle = VoiceStyle()) throws -> NaturalVoice {
+        let folder = root.appending(path: "voice", directoryHint: .isDirectory)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: root.appending(path: "settings").path))
+        style.save(to: defaults)
+        let booth = try XCTUnwrap(booth)
+        return NaturalVoice(parts: VoiceParts(
+            store: VoiceStore(folder: folder, files: VoiceFileList.files.filter(KokoroRoute.forThisMac.needs)),
+            loadGuard: LoadGuard(folder: folder), problem: { VoiceSupport.problem() },
+            makeSource: { _ in HuggingFace(isUserWaiting: true) }, makeVoice: { KokoroVoice(folder: $0) },
+            makeOutput: { SpeechPlayer(sampleRate: KokoroVoice.sampleRate) { try booth.engine() } }
+        ), defaults: defaults)
     }
 
-    func testRoute() async throws {
-        let clock = ContinuousClock()
-        let store = VoiceStore(folder: root.appending(path: "voice"), files: VoiceFileList.files.filter(route.needs))
-        let fetching = try await clock.measure { try await store.complete(from: HuggingFace(isUserWaiting: true)) { _ in } }
-        print("BENCH fetch", fetching)
-        print("BENCH memory before", Self.footprint(), "MB")
-        let voice = KokoroVoice(folder: root.appending(path: "voice"), route: route)
-        print("BENCH load", try await clock.measure { try await voice.load() })
-        print("BENCH memory loaded", Self.footprint(), "MB")
-        for text in Self.sentences {
-            var times: [Duration] = []
-            var samples: [Float] = []
-            for _ in 0..<5 {
-                times += [try await clock.measure { samples = try await voice.samples(for: text, name: .heart, speed: 1) }]
-            }
-            let trimmed = SpeechTrim.trimmed(samples, sampleRate: 24_000, pause: SpeechTrim.pause(after: text))
-            let ms = times.map { Int($0 / .milliseconds(1)) }
-            print("BENCH", ms, "ms;", String(format: "%.2f s raw, %.2f s kept;", Double(samples.count) / 24_000, Double(trimmed.count) / 24_000), text)
-        }
-        print("BENCH memory after", Self.footprint(), "MB")
-    }
-
-    func testReading() async throws {
-        let voice = KokoroVoice(folder: root.appending(path: "voice"), route: route)
-        try await voice.load()
-        let file = root.appending(path: "reading.txt")
-        for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") {
-            print("READ \(line)\n  ->  \(SpokenText.reading(of: String(line)))\n  ->  \(try await voice.phonemes(for: String(line)))")
-        }
-    }
-
-    /// Every line of sentences.txt as a recording, the way an answer sounds: cut into breaths, trimmed and joined.
-    func testRecording() async throws {
-        let voice = KokoroVoice(folder: root.appending(path: "voice"), route: route)
-        try await voice.load()
-        for name in VoiceName.allCases {
-            let lines = try String(contentsOf: root.appending(path: "sentences.txt"), encoding: .utf8).split(separator: "\n")
-            for (number, line) in lines.enumerated() where name == .heart || number < 3 {
-                var sound: [Float] = []
-                for piece in BreathGroups.split(String(line)) {
-                    let raw = try await voice.samples(for: piece, name: name, speed: 1)
-                    sound += SpeechTrim.trimmed(raw, sampleRate: KokoroVoice.sampleRate, pause: SpeechTrim.pause(after: piece))
-                }
-                let url = root.appending(path: "recordings/\(name.rawValue)-\(String(format: "%02d", number)).wav")
-                try Self.write(sound, to: url)
+    /// How long everything takes until the first answer: with an empty folder that is the cold start.
+    private func ready(_ voice: NaturalVoice) async throws {
+        let start = clock.now
+        var steps: [String] = []
+        let watching = voice.$status.sink { status in
+            switch status {
+            case .downloading(let share) where share > 0: return
+            case .downloading: steps += ["download at \(Self.ms(start.duration(to: .now)))"]
+            default: steps += ["\(status) at \(Self.ms(start.duration(to: .now)))"]
             }
         }
+        voice.getReady()
+        while voice.status != .ready {
+            if case .failed(let reason) = voice.status { return XCTFail(reason) }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        watching.cancel()
+        print("REAL start:", steps.joined(separator: ", "), "| memory \(Self.footprint()) MB")
     }
 
-    private static func write(_ samples: [Float], to url: URL) throws {
+    /// The time from a sentence to its first sound, for sentences of every length, one answer after the other.
+    func testFirstSound() async throws {
+        let voice = try newVoice()
+        try await ready(voice)
+        let sentences = try lines("sentences.txt")
+        voice.speak("Warm.")
+        try await silence(of: voice)
+        for (number, sentence) in sentences.enumerated() {
+            voice.expectSpeech()
+            try await Task.sleep(for: .milliseconds(100))
+            booth.startRecording()
+            let start = clock.now
+            voice.speak(sentence)
+            try await silence(of: voice)
+            let sound = booth.stopRecording()
+            let first = try XCTUnwrap(booth.firstSound).duration(to: start)
+            print("REAL first sound", Self.ms(.zero - first), "after:", sentence.prefix(60))
+            try write(sound, "answer-\(String(format: "%02d", number)).wav")
+        }
+        print("REAL memory after", sentences.count, "answers:", Self.footprint(), "MB")
+    }
+
+    /// A whole answer, sentence by sentence, joined by the player. Then one that is stopped in the middle.
+    func testAnswerAndInterruption() async throws {
+        let voice = try newVoice()
+        try await ready(voice)
+        booth.startRecording()
+        try lines("sentences.txt").forEach(voice.speak)
+        try await silence(of: voice)
+        let answer = booth.stopRecording()
+        try write(answer, "whole-answer.wav")
+        print("REAL answer:", String(format: "%.1f s, largest step between two samples %.3f", Double(answer.count) / Booth.rate, Self.largestStep(answer)))
+        booth.startRecording()
+        try lines("sentences.txt").forEach(voice.speak)
+        try await Task.sleep(for: .milliseconds(2_500))
+        let cut = clock.now
+        voice.stop()
+        XCTAssertFalse(voice.isSpeaking)
+        try await Task.sleep(for: .milliseconds(300))
+        let sound = booth.stopRecording()
+        print("REAL silent", Self.ms(cut.duration(to: try XCTUnwrap(booth.lastSound))), "after stop")
+        try write(sound, "interrupted.wav")
+    }
+
+    /// Hundreds of sentences in a row, for crashes, failures and memory that grows. Nothing is played or recorded.
+    func testEndurance() async throws {
+        let voice = KokoroVoice(folder: root.appending(path: "voice"))
+        try await voice.load()
+        let sentences = try lines("sentences.txt").flatMap { BreathGroups.split($0) }
+        var slowest = Duration.zero
+        let count = 1_000
+        for number in 1...count {
+            let words = sentences[number % sentences.count].split(separator: " ")
+            let text = words.prefix(1 + number % words.count).joined(separator: " ") + "."
+            let name = VoiceName.allCases[number % VoiceName.allCases.count]
+            let took = try await clock.measure {
+                let speed = 0.8 + Double(number % 11) * 0.05
+                let samples = try await voice.samples(for: text, name: name, speed: speed)
+                XCTAssertGreaterThan(samples.count, 2_400)
+            }
+            slowest = max(slowest, took)
+            if number % 250 == 0 { print("REAL endurance:", number, "sentences, slowest", Self.ms(slowest), "| memory", Self.footprint(), "MB") }
+        }
+    }
+
+    // MARK: - Helpers
+
+    private func lines(_ name: String) throws -> [String] {
+        let file = root.appending(path: name)
+        guard FileManager.default.fileExists(atPath: file.path) else {
+            return ["Select the cells you want, then choose Chart in the toolbar.", "It is near the middle, next to the search field."]
+        }
+        return try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
+    }
+
+    private func silence(of voice: NaturalVoice) async throws {
+        while voice.isSpeaking { try await Task.sleep(for: .milliseconds(2)) }
+        try await Task.sleep(for: .milliseconds(30))
+    }
+
+    private func write(_ samples: [Float], _ name: String) throws {
+        let url = root.appending(path: "recordings/\(name)")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: KokoroVoice.sampleRate, channels: 1))
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: Booth.rate, channels: 1))
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)))
         buffer.frameLength = AVAudioFrameCount(samples.count)
         try XCTUnwrap(buffer.floatChannelData)[0].update(from: samples, count: samples.count)
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: KokoroVoice.sampleRate, AVNumberOfChannelsKey: 1,
-            AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
-        ]
-        try AVAudioFile(forWriting: url, settings: settings).write(from: buffer)
+        try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
     }
 
-    static func footprint() -> Int {
+    private static func ms(_ duration: Duration) -> String { "\(Int((duration / .milliseconds(1)).rounded())) ms" }
+    private static func largestStep(_ sound: [Float]) -> Float { zip(sound, sound.dropFirst()).map { abs($1 - $0) }.max() ?? 0 }
+
+    private static func footprint() -> Int {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let result = withUnsafeMutablePointer(to: &info) { pointer in
@@ -93,15 +157,59 @@ final class RealVoiceTests: XCTestCase {
         }
         return result == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
     }
+}
 
-    static let sentences = [
-        "Yes.",
-        "Click the Export button.",
-        "Select the cells you want, then choose Chart in the toolbar.",
-        "Your next meeting is the design review at four.",
-        "The river was quiet that morning, and nobody spoke until the boats came in.",
-        "You can change the size of the picture in the inspector on the right side of the window.",
-        "Air scatters blue light much more than red, so blue reaches your eyes from every part of the sky at once.",
-        "Although the storm had passed by midnight, the river kept rising for two more days, and the town council finally ordered everyone living near the old mill to move to higher ground.",
-    ]
+/// Stands in for the loudspeaker: takes 10 ms of sound from the engine every 10 ms, like a device does.
+private final class Booth: @unchecked Sendable {
+    static let rate = 48_000.0
+    private static let frames: AVAudioFrameCount = 480
+
+    private let lock = NSLock()
+    private let queue = DispatchQueue(label: "booth", qos: .userInteractive)
+    private var current: AVAudioEngine?
+    private var timer: DispatchSourceTimer?
+    private var recording: [Float] = []
+    private var isRecording = false
+    private var first: ContinuousClock.Instant?
+    private var last: ContinuousClock.Instant?
+
+    var firstSound: ContinuousClock.Instant? { lock.withLock { first } }
+    var lastSound: ContinuousClock.Instant? { lock.withLock { last } }
+
+    func engine() throws -> AVAudioEngine {
+        let engine = AVAudioEngine()
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: Self.rate, channels: 2),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: Self.frames) else { throw SpeechEngineError.noOutput }
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: Self.frames)
+        nonisolated(unsafe) let shared = (engine, buffer)
+        let timer = DispatchSource.makeTimerSource(flags: .strict, queue: queue)
+        timer.schedule(deadline: .now(), repeating: .milliseconds(10), leeway: .nanoseconds(0))
+        timer.setEventHandler { [weak self] in self?.pull(from: shared.0, into: shared.1) }
+        lock.withLock {
+            self.timer?.cancel()
+            (self.current, self.timer) = (engine, timer)
+        }
+        timer.activate()
+        return engine
+    }
+
+    func startRecording() { lock.withLock { (recording, isRecording, first, last) = ([], true, nil, nil) } }
+
+    func stopRecording() -> [Float] {
+        lock.withLock {
+            isRecording = false
+            return recording
+        }
+    }
+
+    private func pull(from engine: AVAudioEngine, into buffer: AVAudioPCMBuffer) {
+        guard engine.isRunning, (try? engine.renderOffline(Self.frames, to: buffer)) == .success, let data = buffer.floatChannelData else { return }
+        let sound = Array(UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)))
+        let isLoud = sound.contains { abs($0) > 0.002 }
+        lock.withLock {
+            guard isRecording else { return }
+            recording += sound
+            if isLoud { (first, last) = (first ?? .now, .now) }
+        }
+    }
 }
