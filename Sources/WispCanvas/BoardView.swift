@@ -23,13 +23,16 @@ public struct BoardView: View {
         _inkSize = State(initialValue: laidOut.size)
     }
 
+    /// Paper that is needed for something new is there right away. It only takes its time to shrink.
+    private var isGrowing: Bool { laidOut.size.width >= inkSize.width && laidOut.size.height >= inkSize.height }
+
     public var body: some View {
         let theme = CanvasTheme.resolved(for: colorScheme)
         ZStack(alignment: .topLeading) {
             if showsPaper {
                 Paper(theme: theme)
                     .frame(width: laidOut.size.width, height: laidOut.size.height)
-                    .animation(isMotionReduced ? nil : .easeOut(duration: InkMotion.glide), value: laidOut.size)
+                    .animation(isMotionReduced ? nil : .easeOut(duration: isGrowing ? InkMotion.unroll : InkMotion.glide), value: laidOut.size)
             }
             InkStage(source: laidOut, theme: theme, progress: progress)
                 .frame(width: inkSize.width, height: inkSize.height)

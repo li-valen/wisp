@@ -1,7 +1,7 @@
 import CoreGraphics
 
 extension BoardLayout {
-    private static let rowHeights: ClosedRange<CGFloat> = 24 ... 44
+    private static let rowHeights: ClosedRange<CGFloat> = 28 ... 46
     private static let smallestPlot = CGSize(width: 280, height: 200)
     private static let chartGap: CGFloat = 28
 
@@ -22,7 +22,8 @@ extension BoardLayout {
 
     private static func placedBars(_ bars: [Board.Bar], width: CGFloat, rowHeight: CGFloat, measure: Measure) -> [LaidOutBoard.Bar] {
         let names = bars.map { text($0.label, .note, width: width * 0.3, measure: measure) }
-        let values = bars.map { text(ChartNumber.text($0.value), .note, width: width * 0.3, measure: measure) }
+        // The value that counts most is set in the type of a heading.
+        let values = bars.map { text(ChartNumber.text($0.value), .start, width: width * 0.3, measure: measure) }
         let valueRoom = (values.map(\.size.width).max() ?? 0) + 8
         let nameRoom = names.map(\.size.width).max().map { $0 > 0 ? $0 + 12 : 0 } ?? 0
         let lengths = bars.map { CGFloat(ChartNumber.limited($0.value)) }

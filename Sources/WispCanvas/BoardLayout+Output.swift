@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// A board with a place for everything on it. All geometry is in points inside `size`, with a top-left origin.
 ///
@@ -80,6 +81,9 @@ public struct LaidOutBoard: Equatable, Sendable {
         /// Starts at the zero line, which is its right side when `value` is negative.
         public let frame: CGRect
         public var id: String { label.text }
+
+        /// Whether `@focus` means this bar. Bars have no id, so it is their label, in any case.
+        func isNamed(_ name: String?) -> Bool { name.map { label.text.caseInsensitiveCompare($0) == .orderedSame } ?? false }
     }
 
     /// A chart of dots.

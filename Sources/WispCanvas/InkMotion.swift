@@ -11,6 +11,8 @@ struct InkMotion: Sendable {
     }
 
     static let glide: TimeInterval = 0.24
+    /// How long the paper takes to reach under something new.
+    static let unroll: TimeInterval = 0.09
     static let exit: TimeInterval = 0.14
     private static let waitStep: TimeInterval = 0.014
     /// After this long nothing moves, so the clock can stop.
@@ -44,7 +46,7 @@ struct InkMotion: Sendable {
     func receiving(_ next: [InkElement], at now: Date) -> InkMotion {
         let known = Dictionary(elements.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         let kept = Set(next.map(\.key))
-        var wait: TimeInterval = 0
+        let waits = waits(for: next.map(\.key).filter { known[$0] == nil })
         var births: [InkElement.Key: Date] = [:]
         var origins: [InkElement.Key: InkPose] = [:]
         for element in next {
@@ -52,9 +54,8 @@ struct InkMotion: Sendable {
                 births[element.key] = self.births[element.key]
                 origins[element.key] = pose(of: old, at: now) ?? old.pose
             } else {
-                births[element.key] = now.addingTimeInterval(min(wait, CanvasTheme.longestWait))
+                births[element.key] = now.addingTimeInterval(waits[element.key] ?? 0)
                 origins[element.key] = element.host.flatMap { known[$0] }.map { pose(of: $0, at: now) ?? $0.pose }
-                wait += Self.waitStep
             }
         }
         let gone = elements.filter { !kept.contains($0.key) }.map { Leaving(element: $0, pose: pose(of: $0, at: now) ?? $0.pose, since: now) }
@@ -62,6 +63,16 @@ struct InkMotion: Sendable {
         return InkMotion(
             elements: next, version: version + 1, isSettled: false, births: births, origins: origins, movedAt: now, leaving: going + gone
         )
+    }
+
+    /// When several things arrive together, the ones with words go first and lines follow. An arrowhead goes with its line.
+    private func waits(for keys: [InkElement.Key]) -> [InkElement.Key: TimeInterval] {
+        let ordered = keys.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element)
+        let waits = ordered.enumerated().map { (key: $1, wait: min(TimeInterval($0) * Self.waitStep, CanvasTheme.longestWait)) }
+        let found = Dictionary(waits.map { ($0.key, $0.wait) }, uniquingKeysWith: { first, _ in first })
+        return found.reduce(into: found) { result, item in
+            if case let .head(id) = item.key { result[item.key] = found[.edge(id)] ?? item.value }
+        }
     }
 
     /// The same drawing at rest.
@@ -97,5 +108,16 @@ struct InkMotion: Sendable {
         guard part < 1 else { return nil }
         let isStill = !element.isLine && origin.frame == element.frame
         return isStill ? nil : element.pose.mixed(from: origin, by: InkElement.eased(part))
+    }
+}
+
+private extension InkElement.Key {
+    /// Its turn when several elements arrive at once.
+    var rank: Int {
+        switch self {
+        case .title: return 0
+        case .edge, .head: return 2
+        default: return 1
+        }
     }
 }

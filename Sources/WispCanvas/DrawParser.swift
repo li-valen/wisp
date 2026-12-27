@@ -235,7 +235,7 @@ private enum DrawLine {
         case "@dot": return .dot(label: try fields.text(), x: try fields.number(), y: try fields.number())
         case "@col": return .col(title: try fields.text())
         case "@item": return .item(text: try fields.visibleText())
-        case "@focus": return .focus(id: try fields.word())
+        case "@focus": return .focus(id: try fields.name())
         case "@clear": return .clear
         default: throw MalformedLine()
         }
@@ -263,6 +263,12 @@ private struct DrawFields {
     mutating func word() throws -> String {
         guard case let .word(word)? = rest.popFirst() else { throw MalformedLine() }
         return word
+    }
+
+    /// An id, or the label of a bar in quotes.
+    mutating func name() throws -> String {
+        if case .text = rest.first { return try visibleText() }
+        return try word()
     }
 
     /// All the words that are left, at least one.

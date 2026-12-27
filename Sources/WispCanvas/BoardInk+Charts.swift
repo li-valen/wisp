@@ -22,7 +22,7 @@ extension BoardInk {
         guard let timeline = board.timeline else { return [] }
         return timeline.ticks.map { tick in
             let stem = InkStroke.line(
-                [tick.center, tick.stemEnd], pen: pen(1.5, wobble: 0.5, entry: 1, exit: 0.8), seed: inkSeed("stem" + tick.id)
+                [tick.center, tick.stemEnd].droppingEnd(clearance(at: tick.id)), pen: pen(1.8, wobble: 0.5, entry: 1, exit: 0.8), seed: inkSeed("stem" + tick.id)
             )
             let frame = CGRect(origin: tick.center, size: .zero).including(tick.stemEnd)
             return InkElement(
@@ -45,29 +45,32 @@ extension BoardInk {
         let (marker, scale) = (theme.columnMarker(index), board.scale)
         let path = NodeShape.rounded(radius: 14 * scale).path(in: column.frame)
         let outline = InkStroke.loop(path.corners, pen: pen(1.6, wobble: 1.1, entry: 0.5, exit: 0.35), overshoot: 14, seed: inkSeed("column\(index)"))
-        let heading = column.title.map { title -> [InkElement.Part] in
-            let y = title.frame.maxY - 5 * scale
-            let swash = InkStroke.line(
-                [CGPoint(x: title.frame.minX - 5 * scale, y: y + 0.8), CGPoint(x: title.frame.maxX + 7 * scale, y: y - 0.8)],
-                pen: InkPen(weight: 9 * scale, wobble: 0.7, entry: 0.8, exit: 0.7, taper: 8), seed: inkSeed(title.text)
-            )
-            return [
-                .pen(swash, theme.card.mixed(with: marker.tint, by: theme.highlightStrength), during: 0.2 ... 1),
-                .label(title, .heading, scale: scale, color: theme.ink),
-            ]
-        }
+        let heading = column.title.map { highlighted($0, marker) } ?? []
         let card = InkElement(
             key: .column(index), frame: column.frame, settles: true,
-            parts: [.fill(path, theme.card), .pen(outline, theme.ink)] + (heading ?? [])
+            parts: [.fill(path, theme.card), .pen(outline, theme.ink)] + heading
         )
         return [card] + column.items.enumerated().map { row, item in self.item(item, key: .item(index, row), isFirst: row == 0) }
+    }
+
+    /// The title of a column over a stroke of its marker.
+    private func highlighted(_ title: LaidOutBoard.Label, _ marker: CanvasTheme.Marker) -> [InkElement.Part] {
+        let (scale, frame, isBroad) = (board.scale, title.frame, theme.isHighlightBroad)
+        let y = isBroad ? frame.midY : frame.maxY - 6 * scale
+        let swash = InkStroke.line(
+            [CGPoint(x: frame.minX - (isBroad ? 1 : 5) * scale, y: y + 0.8), CGPoint(x: frame.maxX + (isBroad ? 1 : 7) * scale, y: y - 0.8)],
+            pen: InkPen(weight: isBroad ? frame.height + 3 * scale : 10 * scale, wobble: 0.7, entry: 0.8, exit: 0.75, taper: 8), seed: inkSeed(title.text)
+        )
+        return [
+            .pen(swash, marker.tint, during: 0 ... 0.7), .label(title, .heading, scale: scale, color: isBroad ? theme.onTint : theme.ink),
+        ]
     }
 
     private func item(_ item: LaidOutBoard.Column.Item, key: InkElement.Key, isFirst: Bool) -> InkElement {
         let y = item.frame.minY - 4 * board.scale
         let rule = InkStroke.line(
             [CGPoint(x: item.label.frame.minX, y: y), CGPoint(x: item.frame.maxX - 12 * board.scale, y: y)],
-            pen: pen(1.1, wobble: 0.6, entry: 0.5, exit: 0.4), seed: inkSeed(item.label.text)
+            pen: pen(1.2, wobble: 0.6, entry: 0.5, exit: 0.4), seed: inkSeed(item.label.text)
         )
         let text = InkElement.Part.label(item.label, .node(.step), scale: board.scale, color: theme.ink)
         return InkElement(key: key, frame: item.frame, parts: (isFirst ? [] : [.pen(rule, theme.hairline)]) + [text])
@@ -79,23 +82,35 @@ extension BoardInk {
         board.bars.map(bar) + baseline + (board.plot.map { [grid($0)] + dots($0) } ?? [])
     }
 
-    /// A bar is one stroke of a broad marker from the zero line to its value, with an inked edge around it.
+    /// The bar that the voice is at, or else the longest one. All others step back, so that the eye has a place to start.
+    private func isEmphasized(_ bar: LaidOutBoard.Bar) -> Bool {
+        if let focused = board.bars.first(where: { $0.isNamed(board.focusedID) }) { return bar.id == focused.id }
+        return abs(bar.value) == board.bars.map { abs($0.value) }.max()
+    }
+
+    /// A bar ends exactly at its value: the marker fills its outline and does not slip, as it may elsewhere.
     private func bar(_ bar: LaidOutBoard.Bar) -> InkElement {
-        let (frame, isNegative, scale) = (bar.frame, bar.value < 0, board.scale)
-        let isDimmed = board.bars.contains { $0.id == board.focusedID } && bar.id != board.focusedID
-        let tint = isDimmed ? theme.apricot.tint : (isNegative ? theme.lilac : theme.coral).tint
-        let (zero, end) = isNegative ? (frame.maxX, frame.minX) : (frame.minX, frame.maxX)
-        let middle = frame.midY + 1.2 * scale
-        var fill = InkStroke.line(
-            [CGPoint(x: zero, y: middle), CGPoint(x: end + (isNegative ? 1 : -1) * scale, y: middle)], pen: InkPen(weight: frame.height - scale, wobble: 0), seed: 1
-        )
-        fill.isFlat = true
-        let corners = [(zero, frame.minY), (end, frame.minY), (end, frame.maxY), (zero, frame.maxY)].map { CGPoint(x: $0.0, y: $0.1) }
-        let outline = InkStroke.line(corners, pen: pen(1.6, wobble: 0.9), seed: inkSeed(bar.id))
-        let marks: [InkElement.Part] = frame.width > 0.5 ? [.pen(fill, tint), .pen(outline, theme.ink)] : []
+        let (frame, isNegative, scale, isLoud) = (bar.frame, bar.value < 0, board.scale, isEmphasized(bar))
+        let outer = barOutline(frame, isNegative: isNegative)
+        let shape = CGMutablePath()
+        shape.addLines(between: outer)
+        shape.closeSubpath()
+        let marker = isNegative ? theme.lilac : isLoud ? theme.coral : theme.apricot
+        let tint = isLoud ? marker.tint : theme.paper.mixed(with: marker.tint, by: theme.quietBarStrength)
+        let outline = InkStroke.line(outer, pen: pen(isLoud ? 1.9 : 1.2, wobble: 0.35), seed: inkSeed(bar.id))
+        let marks: [InkElement.Part] = frame.width > 0.5 ? [.fill(shape, tint), .pen(outline, isLoud ? theme.ink : theme.softInk)] : []
         return InkElement(key: .bar(bar.id), frame: frame.union(bar.label.frame), parts: marks + [
-            .label(bar.label, .node(.note), scale: scale, color: theme.ink), .label(bar.valueLabel, .node(.note), scale: scale, color: theme.ink),
+            .label(bar.label, .node(.note), scale: scale, color: theme.ink),
+            .label(bar.valueLabel, isLoud ? .heading : .node(.note), scale: scale, color: theme.ink),
         ])
+    }
+
+    /// From the zero line out to the value and back, with round corners at the value.
+    private func barOutline(_ frame: CGRect, isNegative: Bool) -> [CGPoint] {
+        let (zero, end) = isNegative ? (frame.maxX, frame.minX) : (frame.minX, frame.maxX)
+        let radius = min(5 * board.scale, frame.width / 2, frame.height / 2)
+        let corners = [(zero, frame.minY), (end, frame.minY), (end, frame.maxY), (zero, frame.maxY)].map { CGPoint(x: $0.0, y: $0.1) }
+        return EdgeCurve.rounded(through: corners, corner: radius).evenPoints(spacing: 1.5)
     }
 
     private var baseline: [InkElement] {
@@ -117,7 +132,10 @@ extension BoardInk {
             stretches(frame.minY ... frame.maxY, without: names.filter { $0.minX < tick.position.x && $0.maxX > tick.position.x }.map { $0.minY ... $0.maxY })
                 .map { [CGPoint(x: tick.position.x, y: $0.lowerBound), CGPoint(x: tick.position.x, y: $0.upperBound)] }
         }
-        let lines = (rows + columns).map { InkElement.Part.pen(.line($0, pen: InkPen(weight: 1, wobble: 0), seed: 3), theme.hairline) }
+        // The same pen as the axes, only lighter.
+        let lines = (rows + columns).enumerated().map { index, line in
+            InkElement.Part.pen(.line(line, pen: pen(1.1, wobble: 0.7, entry: 0.7, exit: 0.6), seed: inkSeed("grid\(index)")), theme.hairline)
+        }
         let labels = (plot.xTicks + plot.yTicks).map { InkElement.Part.label($0.label, .node(.note), scale: scale, color: theme.softInk) }
         let corner = CGPoint(x: frame.minX, y: frame.maxY)
         let axes = [CGPoint(x: frame.minX, y: frame.minY - 6 * scale), CGPoint(x: frame.maxX + 6 * scale, y: frame.maxY)].map { end in
@@ -136,7 +154,7 @@ extension BoardInk {
 
     private func dots(_ plot: LaidOutBoard.Plot) -> [InkElement] {
         plot.dots.enumerated().map { index, dot in
-            let radius = plot.dotRadius * 1.1
+            let radius = plot.dotRadius * 1.15
             let label = dot.label.map { InkElement.Part.label($0, .node(.note), scale: board.scale, color: theme.ink) }
             return InkElement(
                 key: .dot(index), frame: CGRect(center: dot.center, size: CGSize(width: radius * 2, height: radius * 2)), settles: true,

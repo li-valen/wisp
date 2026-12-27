@@ -41,6 +41,8 @@ public struct CanvasTheme: Equatable, Sendable {
     /// True when the highlighter covers the whole title of a column, with dark words on it. On dark paper a half-height
     /// stroke behind light words would have to be dimmed until the columns look alike.
     public let isHighlightBroad: Bool
+    /// Strength of the marker on bars that are not the one to look at.
+    public let quietBarStrength: Double
     private let nodes: [NodeKind: NodeInk]
 
     public func node(_ kind: NodeKind) -> NodeInk { nodes[kind] ?? NodeInk(fill: card, outline: ink, text: ink, weight: 1.7) }
@@ -66,7 +68,7 @@ public extension CanvasTheme {
         accent: brandCoral, onTint: brandPlum,
         coral: Marker(tint: brandCoral, ink: InkColor(0xA4310F)), sage: Marker(tint: brandSage, ink: InkColor(0x2C6246)),
         lilac: Marker(tint: InkColor(0xCDB7EA), ink: InkColor(0x6A47A0)), apricot: Marker(tint: InkColor(0xFFC58A), ink: InkColor(0x8F4E0C)),
-        washStrength: 0.26, isHighlightBroad: false,
+        washStrength: 0.26, isHighlightBroad: false, quietBarStrength: 0.62,
         nodes: [
             .start: NodeInk(fill: brandCoral, outline: brandPlum, text: brandPlum, weight: 1.9),
             .step: NodeInk(fill: InkColor(0xFFFCF7), outline: brandPlum, text: brandPlum, weight: 1.7),
@@ -83,7 +85,7 @@ public extension CanvasTheme {
         accent: brandCoral, onTint: brandPlum,
         coral: Marker(tint: brandCoral, ink: InkColor(0xFFA68F)), sage: Marker(tint: brandSage, ink: InkColor(0xA6D3B5)),
         lilac: Marker(tint: InkColor(0xBDA3E2), ink: InkColor(0xD5C2F2)), apricot: Marker(tint: InkColor(0xFFBE7D), ink: InkColor(0xFFCB95)),
-        washStrength: 0.17, isHighlightBroad: true,
+        washStrength: 0.17, isHighlightBroad: true, quietBarStrength: 0.34,
         nodes: [
             .start: NodeInk(fill: brandCoral, outline: brandCream, text: brandPlum, weight: 1.9),
             .step: NodeInk(fill: InkColor(0x3E2A44), outline: brandCream, text: brandCream, weight: 1.7),

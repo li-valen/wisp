@@ -34,6 +34,10 @@ struct InkElement: Sendable {
         }
     }
 
+    /// Words and the color under them come in together, at once, while the pen still draws the outline around them. So
+    /// the words are never later than their shape, and there is no moment with empty boxes.
+    static let wordsWindow: ClosedRange<CGFloat> = 0 ... 0.22
+
     let key: Key
     /// Where it is. When this changes, the element glides there.
     let frame: CGRect
@@ -116,7 +120,7 @@ extension InkElement {
         for part in parts {
             switch part {
             case let .fill(path, color):
-                context.setAlpha(opacity * Self.ramp(progress, 0 ... 0.55))
+                context.setAlpha(opacity * Self.ramp(progress, Self.wordsWindow))
                 Self.fill(path, color, in: context)
             case let .stroke(stroke, path, color, window):
                 context.setAlpha(opacity)
@@ -126,7 +130,7 @@ extension InkElement {
                 Self.fill(current?.path(upTo: reach) ?? (reach >= 1 ? path : stroke.path(upTo: reach)), color, in: context)
                 context.translateBy(x: -(back?.x ?? 0), y: -(back?.y ?? 0))
             case let .text(text, origin, scale, color):
-                context.setAlpha(opacity * Self.ramp(progress, 0.25 ... 0.8))
+                context.setAlpha(opacity * Self.ramp(progress, Self.wordsWindow))
                 text.draw(in: context, at: origin, scale: scale, color: color.cgColor)
             }
         }
