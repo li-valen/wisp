@@ -20,8 +20,9 @@ struct FlowRouter {
     }
 
     /// Straight line behind an arrowhead.
-    private static let headRun: CGFloat = 9
+    private static let headRun: CGFloat = 11
     private static let snap: CGFloat = 5
+    private static let corner: CGFloat = 14
 
     let graph: LayerGraph
     let places: [CGFloat]
@@ -100,7 +101,7 @@ private extension FlowRouter {
                 return
             }
             let hasLabel = graph.isLabelLayer[layer] || graph.isLabelLayer[layer - 1]
-            let base: CGFloat = graph.axis == .right ? (hasLabel ? 28 : 56) : (hasLabel ? 22 : 44)
+            let base: CGFloat = graph.axis == .right ? (hasLabel ? 27 : 50) : (hasLabel ? 24 : 46)
             let stretch = min(36, reach[layer] * 0.14)
             let isEdgeOfGroup = spans.contains { $0.lowerBound == layer || $0.upperBound == layer - 1 }
             let frameRoom = isEdgeOfGroup ? GroupRoom.padding + titleRooms[layer] : 0
@@ -133,21 +134,25 @@ private extension FlowRouter {
         guard let id = graph.part.links[link].id else { return nil }
         let chain = graph.chains[link]
         let isReversed = graph.isReversed[link]
-        let runs = chain.indices.map { run(at: $0, of: chain, isReversed: isReversed) }
-        let layers = chain.map { graph.items[$0].layer }
-        let curve = graph.returnsFromBelow(link, places: places) ? returning(through: runs, layers: layers, to: chain[0])
-            : curve(through: runs, layers: layers, isReversed: isReversed)
+        let curve: EdgeCurve
+        if let side = graph.turnSide(ofLink: link, places: places) {
+            curve = turning(chain, side: side)
+        } else {
+            let runs = chain.indices.map { run(at: $0, of: chain, link: link) }
+            curve = self.curve(through: runs, layers: chain.map { graph.items[$0].layer }, isReversed: isReversed)
+        }
         let label = chain.first { graph.items[$0].role == .label }.flatMap { label(of: link, at: $0) }
-        return LaidOutBoard.Edge(id: id, curve: isReversed ? curve.reversed : curve, label: label)
+        return LaidOutBoard.Edge(
+            id: id, curve: isReversed ? curve.reversed : curve, label: label, isExpected: graph.part.links[link].isExpected
+        )
     }
 
-    private func run(at index: Int, of chain: [Int], isReversed: Bool) -> Run {
+    private func run(at index: Int, of chain: [Int], link: Int) -> Run {
         let item = chain[index]
         let band = bands[graph.items[item].layer]
         guard index == 0 || index == chain.count - 1 else { return Run(start: band.start, end: band.end, cross: places[item]) }
         let isLower = index == 0
-        let port = ports.offset(of: item, isAfter: isLower, isArriving: isLower == isReversed)
-        let offset = port + straightening(chain, isLower: isLower, isReversed: isReversed)
+        let offset = ports.offset(ofLink: link, isLower: isLower) + straightening(chain, link: link, isLower: isLower)
         let node = graph.part.nodes[item]
         let reach = node.shape.reach(half: graph.axis.main(node.size) / 2, across: graph.axis.cross(node.size) / 2, offset: offset)
         let cross = places[item] + offset
@@ -156,12 +161,24 @@ private extension FlowRouter {
     }
 
     /// Two ends that are only just out of line meet halfway, which makes the line straight.
-    private func straightening(_ chain: [Int], isLower: Bool, isReversed: Bool) -> CGFloat {
+    private func straightening(_ chain: [Int], link: Int, isLower: Bool) -> CGFloat {
         guard chain.count == 2 else { return 0 }
-        let low = places[chain[0]] + ports.offset(of: chain[0], isAfter: true, isArriving: isReversed)
-        let high = places[chain[1]] + ports.offset(of: chain[1], isAfter: false, isArriving: !isReversed)
+        let low = places[chain[0]] + ports.offset(ofLink: link, isLower: true)
+        let high = places[chain[1]] + ports.offset(ofLink: link, isLower: false)
         guard abs(high - low) <= Self.snap else { return 0 }
         return (isLower ? high - low : low - high) / 2
+    }
+
+    /// Around the nodes in between: out of one node across the flow, along a lane and into the other.
+    private func turning(_ chain: [Int], side: CGFloat) -> EdgeCurve {
+        let (first, last, lane) = (chain[0], chain[chain.count - 1], places[chain[1]])
+        func end(_ node: Int) -> (border: CGPoint, corner: CGPoint) {
+            let main = bands[graph.items[node].layer].middle
+            let half = graph.axis.cross(graph.part.nodes[node].size) / 2
+            return (graph.axis.point(main, places[node] + side * half), graph.axis.point(main, lane))
+        }
+        let (start, finish) = (end(first), end(last))
+        return .rounded(through: [start.border, start.corner, finish.corner, finish.border], corner: Self.corner)
     }
 
     private func curve(through runs: [Run], layers: [Int], isReversed: Bool) -> EdgeCurve {
@@ -187,22 +204,6 @@ private extension FlowRouter {
         return EdgeCurve(start: start, segments: segments)
     }
 
-    /// Keeps its lane until it is under its target, and turns up into it. That keeps the end of a loop apart from the
-    /// lines that leave the same node. Runs from the target, like all lines before they are reversed.
-    private func returning(through runs: [Run], layers: [Int], to node: Int) -> EdgeCurve {
-        let (axis, size, lane) = (graph.axis, graph.part.nodes[node].size, runs[1].cross)
-        let (middle, border) = (bands[graph.items[node].layer].middle, places[node] + graph.axis.cross(size) / 2)
-        let round = min(12, lane - border)
-        let bend = round * 0.4477
-        let start = axis.point(middle, border)
-        let turn = axis.point(middle, lane - round)
-        let corner = EdgeCurve.Segment(
-            control1: axis.point(middle, lane - bend), control2: axis.point(middle + bend, lane), end: axis.point(middle + round, lane)
-        )
-        let rest = curve(through: [Run(start: middle + round, end: runs[0].end, cross: lane)] + runs.dropFirst(), layers: layers, isReversed: false)
-        return EdgeCurve(start: start, segments: (start.distance(to: turn) > 0.01 ? [.line(from: start, to: turn)] : []) + [corner] + rest.segments)
-    }
-
     func label(of link: Int, at item: Int) -> LaidOutBoard.Label? {
         guard let label = graph.part.links[link].label else { return nil }
         let axis = graph.axis
@@ -215,52 +216,7 @@ private extension FlowRouter {
         guard let id = link.id else { return nil }
         let shaped = graph.part.nodes[node]
         let loop = LoopCurve(axis: graph.axis, sign: 1, center: center(of: node), size: shaped.size, shape: shaped.shape)
-        return LaidOutBoard.Edge(id: id, curve: loop.curve, label: link.label.map(loop.label))
-    }
-}
-
-extension LayerGraph {
-    /// Whether the line of a link that runs back has a lane well below its target, with nothing in between.
-    func returnsFromBelow(_ link: Int, places: [CGFloat]) -> Bool {
-        let (target, next) = (chains[link][0], chains[link][1])
-        guard isReversed[link], part.links[link].id != nil, part.loops[target] == nil else { return false }
-        let isLast = layers[items[target].layer].allSatisfy { items[$0].role != .node || places[$0] <= places[target] }
-        return isLast && places[next] > places[target] + items[target].after + 16
-    }
-}
-
-/// Lines share one point where they leave a side of a node, and another where they arrive.
-/// The flow keeps the middle of the side, so that it runs straight, and lines against it go beside.
-struct PortOffsets {
-    private static let spread: CGFloat = 12
-    private let offsets: [CGFloat]
-
-    init(graph: LayerGraph, places: [CGFloat]) {
-        let nodes = graph.part.nodes
-        var sums = [(place: CGFloat, count: CGFloat)](repeating: (0, 0), count: nodes.count * 4)
-        for (link, chain) in graph.chains.enumerated() where graph.part.links[link].id != nil {
-            let (first, last) = (chain[0], chain[chain.count - 1])
-            let ends = [
-                (Self.slot(first, isAfter: true, isArriving: graph.isReversed[link]), chain[1]),
-                (Self.slot(last, isAfter: false, isArriving: !graph.isReversed[link]), chain[chain.count - 2]),
-            ]
-            for (slot, neighbor) in ends { sums[slot] = (sums[slot].place + places[neighbor], sums[slot].count + 1) }
-        }
-        offsets = sums.indices.map { slot in
-            let (own, other) = (sums[slot], sums[slot ^ 1])
-            let isAgainstFlow = slot & 3 == 0 || slot & 3 == 3
-            guard isAgainstFlow, own.count > 0, other.count > 0 else { return 0 }
-            let spread = min(Self.spread, graph.axis.cross(nodes[slot / 4].size) * 0.3)
-            return own.place / own.count < other.place / other.count ? -spread : spread
-        }
-    }
-
-    func offset(of node: Int, isAfter: Bool, isArriving: Bool) -> CGFloat {
-        offsets[Self.slot(node, isAfter: isAfter, isArriving: isArriving)]
-    }
-
-    private static func slot(_ node: Int, isAfter: Bool, isArriving: Bool) -> Int {
-        node * 4 + (isAfter ? 2 : 0) + (isArriving ? 1 : 0)
+        return LaidOutBoard.Edge(id: id, curve: loop.curve, label: link.label.map(loop.label), isExpected: false)
     }
 }
 
