@@ -34,6 +34,8 @@ final class StatusItem: NSObject {
 
         // The panel would cover part of the screen the user is about to ask about. A quick tap of the keys asks nothing.
         state.onHold = { [weak self] in self?.hidePanel() }
+        // The panel has the keyboard while it is open, so what Wisp types would land in it. A question without steps leaves it open.
+        state.onAct = { [weak self] in self?.hidePanel() }
         state.onPoint = { [weak self] place in self?.uncover(place) }
         // The icon can be hidden, for example behind the notch when the menu bar is full.
         state.onDoublePress = { [weak self] in self?.showPanel() }

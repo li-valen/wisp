@@ -13,7 +13,7 @@ final class ShelfWindow {
     private var panel: ShelfPanel?
     private var pictures: ShelfPictures?
     private var outsideClicks: Any?
-    private var phaseWatch: AnyCancellable?
+    private var watches: Set<AnyCancellable> = []
 
     init(state: AppState, willShow: @escaping () -> Void) {
         self.state = state
@@ -21,9 +21,9 @@ final class ShelfWindow {
         state.shelf.onShow = { [weak self] in self?.show(search: $0) }
         // While a board is open, macOS hands Escape to the boards and not to this window, so they ask here first.
         state.drawings.closesShelf = { [weak self] in self?.panel?.model.handle(.close) ?? false }
-        phaseWatch = state.$phase.sink { [weak self] phase in
-            if phase == .listening { self?.hide() }
-        }
+        state.$phase.sink { [weak self] in if $0 == .listening { self?.hide() } }.store(in: &watches)
+        // It has the keyboard, so what Wisp types would land in its search field.
+        state.$isActing.sink { [weak self] in if $0 { self?.hide() } }.store(in: &watches)
     }
 
     func show(search: String) {
