@@ -47,3 +47,18 @@ struct DiaryRow: View {
         .buttonStyle(PillStyle(isProminent: true, seed: "Delete"))
     }
 }
+
+/// Stands under the question field while a question from the list is in it instead of what the person was writing.
+struct PutAsideRow: View {
+    @ObservedObject var typed: TypedQuestion
+
+    var body: some View {
+        if let last = typed.aside.last {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Put aside: \(last)").panelCaption().lineLimit(1).truncationMode(.tail)
+                Spacer()
+                Button("Undo", action: typed.takeBack).buttonStyle(PillStyle(seed: "Undo")).accessibilityLabel("Put your text back into the field")
+            }
+        }
+    }
+}

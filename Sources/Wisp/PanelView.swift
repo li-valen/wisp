@@ -179,6 +179,7 @@ private struct AskSection: View {
                     .disabled(typed.isBlank)
             }
             .disabled(!isEnabled)
+            PutAsideRow(typed: typed)
             ModelMenu(model: $state.model)
             ProofTip(proofs: state.proofs, model: state.model)
         }
