@@ -1,0 +1,204 @@
+import AppKit
+import SwiftUI
+import WispCanvas
+import WispCore
+import XCTest
+@testable import Wisp
+
+/// What the panel points the user to, and where it cuts a long answer.
+@MainActor
+final class PanelStateTests: XCTestCase {
+    private var defaults = UserDefaults.standard
+    private let suite = "PanelStateTests"
+
+    override func setUp() async throws {
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(true, forKey: "hasTakenPicture")
+    }
+
+    override func tearDown() async throws { defaults.removePersistentDomain(forName: suite) }
+
+    private func permissions(_ granted: Set<Permissions.Kind>) -> Permissions {
+        Permissions(defaults: defaults, reader: PermissionReader(
+            screen: { granted.contains(.screen) }, microphone: { granted.contains(.microphone) },
+            speech: { granted.contains(.speech) }, accessibility: { granted.contains(.accessibility) }
+        ))
+    }
+
+    private func next(_ granted: Set<Permissions.Kind>, isShortcutBroken: Bool = false, plan: PlanStatus? = .ready) -> SetupStep? {
+        SetupStep.next(
+            permissions: permissions(granted), isShortcutBroken: isShortcutBroken, connection: ConnectionState(choice: .plan, plan: plan)
+        )
+    }
+
+    // MARK: - The next step
+
+    func testFirstOpenPermissionIsNext() {
+        XCTAssertEqual(next([], plan: .signedOut), .allow(.screen))
+        XCTAssertEqual(next([.screen, .accessibility], plan: .signedOut), .allow(.microphone))
+    }
+
+    func testBrokenShortcutIsNextAlthoughItsSwitchIsOn() {
+        XCTAssertEqual(next(Set(Permissions.Kind.allCases), isShortcutBroken: true, plan: .signedOut), .allow(.accessibility))
+    }
+
+    func testConnectionIsNextAfterThePermissions() {
+        XCTAssertEqual(next(Set(Permissions.Kind.allCases), plan: .signedOut), .connect)
+        XCTAssertEqual(next(Set(Permissions.Kind.allCases), plan: .missingCLI), .connect)
+    }
+
+    func testNothingIsNextOnceEverythingWorks() {
+        XCTAssertNil(next(Set(Permissions.Kind.allCases)))
+        XCTAssertNil(next(Set(Permissions.Kind.allCases), plan: nil), "the first check is still running")
+    }
+
+    // MARK: - Cutting a long answer
+
+    func testCutGoesThroughTheMiddleOfALine() {
+        let lines = ConversationSection.Cut.height / ConversationSection.Cut.lineHeight
+        XCTAssertEqual(lines - lines.rounded(.down), 0.5, accuracy: 0.01)
+    }
+
+    func testLineHeightIsThatOfTheBodyFont() {
+        let one = NSHostingView(rootView: Text("Ag").font(Theme.bodyFont)).fittingSize.height
+        let two = NSHostingView(rootView: Text("Ag\nAg").font(Theme.bodyFont)).fittingSize.height
+        XCTAssertEqual(two - one, ConversationSection.Cut.lineHeight, accuracy: 0.01)
+    }
+
+    func testShortAnswerIsNotCut() {
+        XCTAssertEqual(ConversationSection.Cut.height(for: 48), 48)
+        XCTAssertEqual(ConversationSection.Cut.height(for: 176), 176)
+        XCTAssertEqual(ConversationSection.Cut.height(for: 192), ConversationSection.Cut.height)
+    }
+
+    func testArrowAlwaysMovesOn() {
+        for offset in stride(from: CGFloat(-20), through: 600, by: 7) {
+            let page = CGFloat(ConversationSection.Cut.nextPage(after: offset)) * ConversationSection.Cut.page
+            XCTAssertGreaterThanOrEqual(page - offset, ConversationSection.Cut.lineHeight)
+            XCTAssertLessThanOrEqual(page - offset, ConversationSection.Cut.page + 20)
+        }
+    }
+
+    // MARK: - Typing
+
+    func testHintHasTheColorOfTheThemeAlsoInDarkMode() throws {
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let field = try TypingScene(appearance: appearance).field
+            let hint = try XCTUnwrap(field.placeholderAttributedString)
+            let color = try XCTUnwrap(hint.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor)
+            XCTAssertEqual(hint.string, "Ask")
+            XCTAssertEqual(color.usingColorSpace(.sRGB)?.redComponent ?? 0, Theme.ink.softInk.red, accuracy: 0.01)
+            XCTAssertEqual(field.accessibilityLabel(), "Ask")
+        }
+    }
+
+    func testTypingReachesTheAppAndReturnSubmits() throws {
+        let scene = try TypingScene()
+        try scene.type("why")
+        XCTAssertEqual(scene.model.text, "why")
+        scene.editor?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        scene.settle()
+        XCTAssertEqual(scene.model.submitted, ["why"])
+        XCTAssertEqual(scene.field.stringValue, "", "the app empties the field")
+        try scene.type("and then")
+        XCTAssertEqual(scene.model.text, "and then", "typing goes on after a question")
+    }
+
+    /// Pinyin and the like: the letters are in the field before they are final, and the hint must not cover them.
+    func testComposingIsNotDisturbed() throws {
+        let scene = try TypingScene()
+        try scene.type("")
+        let everywhere = NSRange(location: NSNotFound, length: 0)
+        scene.editor?.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0), replacementRange: everywhere)
+        scene.settle()
+        XCTAssertEqual(scene.editor?.hasMarkedText(), true)
+        scene.model.objectWillChange.send()
+        scene.settle()
+        XCTAssertEqual(scene.editor?.string, "ni", "an update from the app leaves it alone")
+        scene.editor?.insertText("\u{4F60}", replacementRange: everywhere)
+        scene.settle()
+        XCTAssertEqual(scene.model.text, "\u{4F60}")
+    }
+
+    func testEscapeStillReachesThePanel() throws {
+        let scene = try TypingScene()
+        try scene.type("a")
+        scene.editor?.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        XCTAssertEqual(scene.window.cancels, 1)
+    }
+
+    func testFocusShowsAndGoes() throws {
+        let scene = try TypingScene()
+        let box = try XCTUnwrap(scene.field.superview as? FieldBox)
+        var reports: [Bool] = []
+        box.onFocusChange = { reports.append($0) }
+        scene.window.makeFirstResponder(scene.field)
+        scene.settle()
+        scene.window.makeFirstResponder(nil)
+        scene.settle()
+        XCTAssertEqual(reports, [true, false])
+    }
+
+    func testFieldThatIsOffTakesNoTyping() throws {
+        let scene = try TypingScene()
+        try scene.type("a")
+        scene.model.isEnabled = false
+        scene.settle()
+        XCTAssertFalse(scene.field.isEnabled)
+        XCTAssertNil(scene.field.currentEditor())
+    }
+}
+
+/// The field in a window that is never shown.
+@MainActor
+private final class TypingScene {
+    final class Model: ObservableObject {
+        @Published var text = ""
+        @Published var isEnabled = true
+        var submitted: [String] = []
+    }
+
+    final class Window: NSPanel {
+        var cancels = 0
+        override var canBecomeKey: Bool { true }
+        override func cancelOperation(_ sender: Any?) { cancels += 1 }
+    }
+
+    struct Content: View {
+        @ObservedObject var model: Model
+
+        var body: some View {
+            InkTextField(hint: "Ask", text: $model.text, seed: "test") {
+                model.submitted.append(model.text)
+                model.text = ""
+            }
+            .disabled(!model.isEnabled)
+            .frame(width: 200)
+        }
+    }
+
+    let model = Model()
+    let window = Window(contentRect: CGRect(x: 0, y: 0, width: 200, height: 40), styleMask: [.borderless], backing: .buffered, defer: true)
+    let field: NSTextField
+
+    init(appearance: NSAppearance.Name = .aqua) throws {
+        func find(_ view: NSView) -> NSTextField? { view as? NSTextField ?? view.subviews.lazy.compactMap(find).first }
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: appearance)
+        let content = NSHostingView(rootView: Content(model: model))
+        window.contentView = content
+        content.layoutSubtreeIfNeeded()
+        field = try XCTUnwrap(find(content))
+        settle()
+    }
+
+    var editor: NSTextView? { field.currentEditor() as? NSTextView }
+
+    func settle() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
+
+    func type(_ text: String) throws {
+        if editor == nil { XCTAssertTrue(window.makeFirstResponder(field)) }
+        try XCTUnwrap(editor).insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        settle()
+    }
+}
