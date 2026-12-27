@@ -43,6 +43,7 @@ struct MarkShape {
             self = Self.underline(ground.underline(point(at), width: width), width, index, label)
         case let .step(number, at, label, _): self = Self.pin(number, point(at), index, label, ground)
         case let .point(at, label, _): self = Self.sparks(point(at), index, label)
+        case let .pen(places, _, _) where places.count < 2: return nil
         case let .pen(places, label, _): self = Self.pen(places.map(point), index, label)
         case let .marker(over, label, _): self = Self.marker(ground.bands(over: rect(over)), index, label)
         case .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear: return nil

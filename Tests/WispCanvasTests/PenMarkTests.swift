@@ -167,10 +167,15 @@ final class PenMarkTests: XCTestCase {
         let ring = DrawCommand.circle(around: CGRect(x: 300, y: 200, width: 60, height: 30), label: "Kept")
         let taken = MarksView.room(of: [ring], size: screen)
         XCTAssertEqual(taken.count, 2, "The ring and its label")
-        let next = DrawCommand.underline(at: CGPoint(x: 310, y: 290), width: 40, label: "New")
-        let free = MarkSheet(marks: [next], size: screen, screenshot: screen, screen: 1, taken: taken)
-        let tag = try XCTUnwrap(MarkLabels(bounds: bounds).placed(free.shapes, avoiding: taken).first)
-        for area in taken { XCTAssertFalse(tag.frame.intersects(area)) }
+        // Its label would stand right where the one of the ring is.
+        let next = DrawCommand.box(around: CGRect(x: 305, y: 140, width: 50, height: 40), label: "New")
+        func label(avoiding taken: [CGRect]) throws -> CGRect {
+            let elements = MarkSheet(marks: [next], size: screen, screenshot: screen, screen: 1, taken: taken).elements(.light)
+            return try XCTUnwrap(elements.first { $0.key == .tag(0) }).frame
+        }
+        XCTAssertTrue(try taken.contains(where: label(avoiding: []).intersects), "or this proves nothing")
+        let free = try label(avoiding: taken)
+        for area in taken { XCTAssertFalse(free.intersects(area)) }
         XCTAssertEqual(MarksView.room(of: [], size: screen), [])
     }
 }

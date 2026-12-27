@@ -26,12 +26,13 @@ extension MarkGround {
         guard let nearest = lines.max(by: { shared($0) < shared($1) }), shared(nearest) > 0 else { return [rect] }
         let isOne = rect.height < nearest.length * 2
         let meant = isOne ? [nearest] : lines.filter { shared($0) >= $0.length / 2 }
-        return meant.compactMap { line in
+        let bands = meant.compactMap { line -> CGRect? in
             guard let words = words(on: line, from: rect.minX, to: rect.maxX, texture) else { return nil }
             let height = Self.height(of: line, among: meant)
             let margin = max(Self.leastMargin, (height * Self.markerMargin).rounded())
             return CGRect(x: words.lowerBound, y: line.lowerBound - margin, width: words.length, height: height + margin * 2)
         }
+        return bands.isEmpty ? [rect] : bands
     }
 
     /// The strokes over a paragraph are all as high as the one over its highest line. Whether a letter hangs down does not show.
