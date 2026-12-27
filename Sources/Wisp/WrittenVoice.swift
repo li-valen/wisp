@@ -35,7 +35,7 @@ final class WrittenVoice: ObservableObject {
     var onRead: (() -> Void)?
     /// Called with each sentence, for VoiceOver.
     var onWrite: ((String) -> Void)?
-    var clock: any Clock<Duration> = ContinuousClock()
+    var clock: any Clock<Duration> = ContinuousClock() { didSet { time = clock.stopwatch() } }
     /// Ends when the slip "Do it for me" hangs there, see `AppState.connectVoice`.
     var makingWay: AnyCancellable?
 
@@ -43,8 +43,12 @@ final class WrittenVoice: ObservableObject {
     private var row: [SlipText] = []
     private var words: [Substring] = []
     private var isPaused = false
-    /// Nobody reads well while the slip flies along with the ember, so this comes on top for one sentence.
-    private var flight: Duration = .zero
+    /// All times are on this one.
+    private lazy var time = clock.stopwatch()
+    /// When the ember is there. Nobody reads well while the slip flies along with it, so that time does not count.
+    private var landing: Duration = .zero
+    /// When the slip has stood there for long enough.
+    private var due: Duration = .zero
     private var waiting: Task<Void, Never>?
 
     var isReading: Bool { if case .reading = stage { true } else { false } }
@@ -87,10 +91,12 @@ final class WrittenVoice: ObservableObject {
         if case .read = stage { clear() }
     }
 
-    /// The ember flies off, and the slip with it.
+    /// The ember flies off, and the slip with it. A flight that is not over yet ends here, and only what was flown of it counts.
     func flies(for seconds: Double) {
         guard seconds > 0 else { return }
-        flight = .seconds(seconds)
+        let (now, last) = (time(), landing)
+        landing = now + .seconds(seconds)
+        due += landing - max(now, last)
         if isReading { wait() }
     }
 
@@ -102,11 +108,12 @@ final class WrittenVoice: ObservableObject {
     func resume() {
         guard isPaused else { return }
         isPaused = false
-        if !isReading, !row.isEmpty { turn() } else { wait() }
+        // Whoever pressed a key looked elsewhere, so the slip gets all of its time once more.
+        if case let .reading(text) = stage { begin(text) } else if !row.isEmpty { turn() } else { wait() }
     }
 
     func stop() {
-        (row, words, isPaused, flight) = ([], [], false, .zero)
+        (row, words, isPaused, landing) = ([], [], false, .zero)
         clear()
     }
 
@@ -120,7 +127,12 @@ final class WrittenVoice: ObservableObject {
         }
         row.removeFirst()
         slip = Slip(text: next)
-        stage = .reading(next)
+        begin(next)
+    }
+
+    private func begin(_ text: SlipText) {
+        due = max(time(), landing) + text.readingTime
+        stage = .reading(text)
     }
 
     private func clear() {
@@ -134,9 +146,7 @@ final class WrittenVoice: ObservableObject {
         switch stage {
         case .empty, .question: return
         case let .heard(question): after(Pace.question) { $0.putUp(question) }
-        case let .reading(text):
-            after(text.readingTime + flight) { $0.turn() }
-            flight = .zero
+        case .reading: after(due - time()) { $0.turn() }
         case .read: after(Pace.last) { $0.clear() }
         }
     }
@@ -152,5 +162,13 @@ final class WrittenVoice: ObservableObject {
             do { try await clock.sleep(for: time) } catch { return }
             if !Task.isCancelled, let self { act(self) }
         }
+    }
+}
+
+private extension Clock where Duration == Swift.Duration {
+    /// The time since now, on a clock whose own instants nobody else can read.
+    func stopwatch() -> () -> Duration {
+        let start = now
+        return { start.duration(to: now) }
     }
 }

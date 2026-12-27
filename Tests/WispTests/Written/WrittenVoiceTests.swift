@@ -76,6 +76,43 @@ final class WrittenVoiceTests: XCTestCase {
         XCTAssertEqual(ends, 1)
     }
 
+    /// Draw lines run the moment they arrive, so with several `@point` lines all flights are over while the first sentence still stands.
+    func testAFlightInTheMiddleOnlyAddsItsOwnTime() async throws {
+        paper.add("It is up here, in the second group from the left, right beside the button for printing.")
+        let first = try XCTUnwrap(paper.slip)
+        XCTAssertEqual(first.text.readingTime, .milliseconds(4350))
+        for _ in 0 ..< 3 {
+            try await pass(1000)
+            paper.flies(for: 0.5)
+        }
+        try await pass(2800)  // 5.8 s so far
+        XCTAssertEqual(ends, 0)
+        try await pass(100)
+        XCTAssertEqual(ends, 1, "4.35 s to read and 1.5 s of flying")
+    }
+
+    /// Three at once are one flight, to the last of them.
+    func testANewFlightTakesThePlaceOfTheOneBefore() async throws {
+        paper.add("Up here.")
+        for seconds in [0.9, 0.7, 0.5] { paper.flies(for: seconds) }
+        try await pass(1650)
+        XCTAssertEqual(ends, 0)
+        try await pass(100)
+        XCTAssertEqual(ends, 1)
+    }
+
+    func testAFlightDuringAPauseTakesNothingAway() async throws {
+        paper.add("Up here.")
+        paper.pause()
+        paper.flies(for: 0.5)
+        XCTAssertEqual(clock.sleeping, 0)
+        paper.resume()
+        try await pass(1650)
+        XCTAssertEqual(ends, 0)
+        try await pass(100)
+        XCTAssertEqual(ends, 1)
+    }
+
     // MARK: Holding the keys
 
     /// Until the hold is a question, what Wisp says only waits.

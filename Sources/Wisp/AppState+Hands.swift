@@ -164,6 +164,7 @@ extension AppState {
         let target = QuartzSpace.flipped(place, mainHeight: TaskCamera.mainHeight)
         let flight = overlay.fly(to: target, label: aim.label, within: HandsTiming.flight / .seconds(1))
         guard flight > 0 else { return }
+        speaker.paper.flies(for: flight)
         // Being cancelled is no error here: the loop notices it by itself.
         try? await Task.sleep(for: .seconds(flight))
     }
