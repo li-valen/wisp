@@ -9,6 +9,7 @@ final class PlanProcess: @unchecked Sendable {
     let lines: AsyncStream<Data>
 
     private static let maxWaitingLines = 4096
+    private static let maxWaitingBytes = 16 * 1024 * 1024
     private static let chunkBytes = 64 * 1024
     /// Output can still be in the pipe when the exit is noticed.
     private static let lastOutputGrace: DispatchTimeInterval = .milliseconds(300)
@@ -21,13 +22,18 @@ final class PlanProcess: @unchecked Sendable {
     private let sink: AsyncStream<Data>.Continuation
 
     private var buffer = PlanLineBuffer()
+    private var waitingBytes = 0
     private var hasExited = false
     private var isStopping = false
     private var exitWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(setup: PlanSetup, arguments: [String]) throws {
         guard let command = setup.command else { throw PlanError.missingCLI }
-        try setup.createFolders()
+        do {
+            try setup.createFolders()
+        } catch {
+            throw PlanError.other("Wisp could not create its folder for Claude Code. \(error.localizedDescription)")
+        }
 
         let inputPipe = Pipe()
         let outputPipe = Pipe()
@@ -54,7 +60,7 @@ final class PlanProcess: @unchecked Sendable {
         } catch {
             input.close(flags: .stop)
             output.close(flags: .stop)
-            throw error
+            throw PlanError.other("Claude Code could not be started. \(error.localizedDescription)")
         }
         output.setLimit(lowWater: 1)
         output.setLimit(highWater: Self.chunkBytes)
@@ -71,6 +77,11 @@ final class PlanProcess: @unchecked Sendable {
     func send(_ line: Data) {
         let data = line.withUnsafeBytes { DispatchData(bytes: $0) }
         input.write(offset: 0, data: data, queue: queue) { _, _, _ in }
+    }
+
+    /// Call for each line taken from `lines`. Unread lines count against a limit, so output nobody reads cannot pile up.
+    func noteRead(_ line: Data) {
+        queue.async { [self] in waitingBytes -= line.count }
     }
 
     /// Asks the command to quit, then forces it. Safe to call more than once.
@@ -103,8 +114,9 @@ final class PlanProcess: @unchecked Sendable {
             let (rest, complete) = try buffer.appending(chunk)
             buffer = rest
             for line in complete {
-                guard case .dropped = sink.yield(line) else { continue }
-                return giveUp()
+                waitingBytes += line.count
+                guard waitingBytes <= Self.maxWaitingBytes else { return giveUp() }
+                if case .dropped = sink.yield(line) { return giveUp() }
             }
         } catch {
             giveUp()
