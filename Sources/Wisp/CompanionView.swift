@@ -1,4 +1,5 @@
 import SwiftUI
+import WispCanvas
 import WispCore
 
 // MARK: - Layout
@@ -7,9 +8,9 @@ import WispCore
 enum CompanionMetrics {
     static let emberSize = CGSize(width: 18, height: 24)
     /// Everything the companion draws except the bubble stays this close to its center.
-    static let auraRadius = 30.0
+    static let auraRadius = 33.0
     /// From the companion's center to the near edge of the bubble.
-    static let bubbleGap = 30.0
+    static let bubbleGap = 33.0
     static let bubbleMaxWidth = 240.0
     static let bubbleMaxLines = 4
     /// Half the height of a bubble with the most lines.
@@ -303,7 +304,10 @@ struct CompanionView: View {
         case .thinking:
             ThinkingOrbit(isMotionReduced: model.isMotionReduced).transition(.opacity)
         case .speaking:
-            SpeakingPulse(isMotionReduced: model.isMotionReduced).transition(.opacity)
+            // The strokes leave from the flanks, so the tip keeps a clear view of what it points at.
+            SpeakingPulse(isMotionReduced: model.isMotionReduced)
+                .rotationEffect(.radians(model.pose.rotation))
+                .transition(.opacity)
         }
     }
 
@@ -328,24 +332,22 @@ struct CompanionView: View {
 
 // MARK: - Bubble
 
-/// A short text beside the companion: the label of the element it points at, or what went wrong.
+/// A short text on a slip of paper beside the companion: the label of the element it points at, or what went wrong.
 private struct LabelBubble: View {
     let bubble: CompanionModel.Bubble
+    @Environment(\.ink) private var ink
 
     var body: some View {
         Text(verbatim: bubble.text)
             .font(Theme.labelFont)
-            .foregroundStyle(Theme.plum)
+            .foregroundStyle(ink.ink.color)
             .lineLimit(CompanionMetrics.bubbleMaxLines)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 11)
             .padding(.vertical, 6)
-            .background { shape.fill(Theme.cream).shadow(color: Theme.plum.opacity(0.28), radius: 6, y: 2) }
-            .overlay(shape.strokeBorder(Theme.coral.opacity(0.55), lineWidth: 1))
+            .background { PaperSlip() }
             .frame(width: CompanionMetrics.bubbleMaxWidth, height: regionHeight, alignment: alignment)
             .offset(x: horizontalOffset, y: verticalOffset)
     }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 11, style: .continuous) }
 
     private var horizontalOffset: Double {
         let distance = CompanionMetrics.bubbleGap + CompanionMetrics.bubbleMaxWidth / 2

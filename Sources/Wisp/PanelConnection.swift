@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import WispCanvas
 import WispCore
 
 /// Which connection is on, and what it needs.
@@ -8,10 +9,10 @@ struct ConnectionSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Connection", selection: Binding(get: { state.connection.kind }, set: { state.use($0) })) {
-                ForEach(ConnectionKind.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            InkSegments(
+                title: "Connection", choices: ConnectionKind.allCases.map { ($0, $0.title) },
+                selection: Binding(get: { state.connection.kind }, set: { state.use($0) })
+            )
             switch state.connection.kind {
             case .plan: PlanSection(state: state)
             case .apiKey: KeySection(state: state)
@@ -23,6 +24,7 @@ struct ConnectionSection: View {
 private struct PlanSection: View {
     @ObservedObject var state: AppState
     @State private var hasCopied = false
+    @Environment(\.ink) private var ink
 
     private static let cost = "Every question counts toward your Claude plan's limits. If you turned on paid extra usage, "
         + "it can still be charged."
@@ -52,10 +54,13 @@ private struct PlanSection: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.plum.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background {
+                InkPatch(radius: 8).fill(ink.card.color)
+                InkFrame(radius: 8, pen: Pen(weight: 1, entry: 0.4, exit: 0.3), seed: "command").fill(ink.softInk.color)
+            }
         HStack(spacing: 8) {
             Button(hasCopied ? "Copied" : "Copy", action: copyCommand)
-                .buttonStyle(PillStyle(isProminent: true))
+                .buttonStyle(PillStyle(isProminent: true, seed: "Copy"))
                 .accessibilityLabel(hasCopied ? "Copied" : "Copy the sign-in command")
             checkAgain
         }
@@ -73,7 +78,7 @@ private struct PlanSection: View {
 
     private var checkAgain: some View {
         Button(state.connection.isCheckingPlan ? "Checking\u{2026}" : "Check again", action: state.connector.checkPlan)
-            .buttonStyle(PillStyle())
+            .buttonStyle(PillStyle(seed: "Check"))
             .disabled(state.connection.isCheckingPlan)
     }
 

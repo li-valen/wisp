@@ -1,15 +1,20 @@
 import AppKit
 import SwiftUI
+import WispCanvas
 import WispCore
 
 /// The contents of the menu bar panel: what Wisp is doing, setup, a typed question and the last answer.
+///
+/// It is a sheet of the paper that the boards are drawn on, cream or plum, whichever the system appearance asks for.
 struct PanelView: View {
     static let width: CGFloat = 320
+    private static let margin: CGFloat = 18
 
     @ObservedObject private var state: AppState
     @ObservedObject private var permissions: Permissions
     private let onClose: () -> Void
     private let onSizeChange: (CGSize) -> Void
+    @Environment(\.ink) private var ink
 
     init(state: AppState, onClose: @escaping () -> Void, onSizeChange: @escaping (CGSize) -> Void) {
         self.state = state
@@ -22,27 +27,26 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 14) {
             PanelHeader(onClose: onClose)
             StatusSection(state: state, permissions: permissions)
-            PanelDivider()
+            PanelDivider(seed: "status")
             PermissionsSection(permissions: permissions, isShortcutBroken: state.shortcut == .notAllowed)
-            PanelDivider()
+            PanelDivider(seed: "permissions")
             ConnectionSection(state: state)
-            PanelDivider()
+            PanelDivider(seed: "connection")
             AskSection(state: state, isEnabled: state.canAsk)
             if !state.lastReply.isEmpty { ReplySection(state: state) }
-            PanelDivider()
+            PanelDivider(seed: "ask")
             PanelFooter(state: state)
         }
-        .padding(16)
+        .padding(Self.margin)
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
         .font(Theme.bodyFont)
-        .foregroundStyle(Theme.plum)
+        .foregroundStyle(ink.ink.color)
         .tint(Theme.coral)
-        .background(Theme.cream, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background { PaperSheet() }
         .onGeometryChange(for: CGSize.self, of: \.size, action: onSizeChange)
         // Holds the top edge still while the window catches up with a new height.
         .frame(maxHeight: .infinity, alignment: .top)
-        .environment(\.colorScheme, .light)
     }
 }
 
@@ -50,22 +54,21 @@ struct PanelView: View {
 
 private struct PanelHeader: View {
     let onClose: () -> Void
+    @Environment(\.ink) private var ink
+
+    private static let ember = EmberDrawing(size: CGSize(width: 21, height: 28), weight: 1.8)
 
     var body: some View {
-        HStack(spacing: 8) {
-            ZStack {
-                EmberShape().fill(Theme.coral)
-                EmberShape().fill(Theme.cream).frame(width: 7, height: 9).offset(y: 3)
-            }
-            .frame(width: 17, height: 21)
-            .accessibilityHidden(true)
-            Text("Wisp").font(Theme.titleFont)
+        HStack(alignment: .top, spacing: 10) {
+            EmberArt(drawing: Self.ember, ink: ink.ink.color).accessibilityHidden(true)
+            Text("Wisp")
+                .font(Theme.titleFont)
+                .overlay(alignment: .bottomLeading) {
+                    InkSwash().fill(ink.accent.color).frame(width: 34, height: 5).offset(y: 4).accessibilityHidden(true)
+                }
             Spacer()
             Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
+                InkGlyphView(glyph: .cross, side: 17).frame(width: 24, height: 24).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
@@ -78,15 +81,13 @@ private struct StatusSection: View {
     @ObservedObject var permissions: Permissions
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Circle()
-                .fill(dotColor)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
+        HStack(alignment: .firstTextBaseline, spacing: 9) {
+            // Its middle goes where the middle of a lowercase letter is.
+            InkDot(color: dotColor).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             Text(message)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let action { Button(action, action: state.cancel).buttonStyle(PillStyle()) }
+            if let action { Button(action, action: state.cancel).buttonStyle(PillStyle(seed: action)) }
         }
     }
 
@@ -134,22 +135,20 @@ private struct AskSection: View {
     @ObservedObject var state: AppState
     let isEnabled: Bool
     @State private var question = ""
+    @Environment(\.ink) private var ink
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                TextField("Type a question instead", text: $question)
-                    .textFieldStyle(.roundedBorder)
+                TextField("Type a question instead", text: $question, prompt: ink.hint("Type a question instead"))
+                    .inkField(seed: "question")
                     .onSubmit(ask)
                 Button("Ask", action: ask)
-                    .buttonStyle(PillStyle(isProminent: true))
+                    .buttonStyle(PillStyle(isProminent: true, seed: "Ask"))
                     .disabled(isBlank)
             }
             .disabled(!isEnabled)
-            Picker("Model", selection: $state.model) {
-                ForEach(ClaudeModel.allCases, id: \.self) { Text($0.displayName).tag($0) }
-            }
-            .pickerStyle(.menu)
+            ModelMenu(model: $state.model)
         }
     }
 
@@ -198,7 +197,7 @@ private struct PanelFooter: View {
         HStack {
             Text("Wisp looks at your screen only when you ask.").panelCaption()
             Spacer()
-            Button("Quit") { NSApp.terminate(nil) }.buttonStyle(PillStyle())
+            Button("Quit") { NSApp.terminate(nil) }.buttonStyle(PillStyle(seed: "Quit"))
         }
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import WispCanvas
 
 // MARK: - Permissions
 
@@ -34,7 +35,8 @@ struct PermissionsSection: View {
             Text("macOS asks once more before the first picture. Answer it now, so it does not interrupt a question.")
                 .panelCaption()
             Spacer(minLength: 0)
-            Button("Continue", action: permissions.takeFirstPicture).buttonStyle(PillStyle(isProminent: true))
+            Button("Continue", action: permissions.takeFirstPicture)
+                .buttonStyle(PillStyle(isProminent: true, seed: "Continue"))
         }
     }
 }
@@ -46,21 +48,44 @@ private struct PermissionRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: kind.symbol).frame(width: 20).accessibilityHidden(true)
+            KindMark(kind: kind).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(kind.title)
                 Text(kind.reason).panelCaption()
             }
             Spacer(minLength: 0)
             if isGranted {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Theme.plum, Theme.sage)
+                DoneMark()
+                    .accessibilityElement()
                     .accessibilityLabel("On")
             } else {
                 Button("Allow", action: onRequest)
-                    .buttonStyle(PillStyle(isProminent: true))
+                    .buttonStyle(PillStyle(isProminent: true, seed: kind.title))
                     .accessibilityLabel("Allow \(kind.title)")
             }
+        }
+    }
+}
+
+/// What the permission is about, in ink over a dab of marker.
+private struct KindMark: View {
+    let kind: Permissions.Kind
+    @Environment(\.ink) private var ink
+
+    var body: some View {
+        ZStack {
+            InkPatch(radius: 5).fill(marker.tint.opacity(ink.washStrength * 2).color).frame(width: 18, height: 14).offset(x: 2, y: 3)
+            InkGlyphView(glyph: kind.glyph)
+        }
+        .frame(width: 24, height: 22)
+    }
+
+    private var marker: CanvasTheme.Marker {
+        switch kind {
+        case .screen: return ink.lilac
+        case .microphone: return ink.coral
+        case .speech: return ink.apricot
+        case .accessibility: return ink.sage
         }
     }
 }
@@ -84,12 +109,12 @@ private extension Permissions.Kind {
         }
     }
 
-    var symbol: String {
+    var glyph: InkGlyph {
         switch self {
-        case .screen: return "display"
-        case .microphone: return "mic"
-        case .speech: return "waveform"
-        case .accessibility: return "keyboard"
+        case .screen: return .screen
+        case .microphone: return .microphone
+        case .speech: return .voice
+        case .accessibility: return .keyboard
         }
     }
 }
@@ -100,6 +125,7 @@ struct KeySection: View {
     @ObservedObject var state: AppState
     @State private var draft = ""
     @State private var isConfirmingRemoval = false
+    @Environment(\.ink) private var ink
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -126,11 +152,11 @@ struct KeySection: View {
 
     private var entryRow: some View {
         HStack(spacing: 8) {
-            SecureField("Anthropic API key", text: $draft)
-                .textFieldStyle(.roundedBorder)
+            SecureField("Anthropic API key", text: $draft, prompt: ink.hint("Anthropic API key"))
+                .inkField(seed: "key")
                 .onSubmit(save)
             Button("Save", action: save)
-                .buttonStyle(PillStyle(isProminent: true))
+                .buttonStyle(PillStyle(isProminent: true, seed: "Save"))
                 .disabled(draft.isEmpty)
         }
     }
@@ -139,13 +165,13 @@ struct KeySection: View {
         if isConfirmingRemoval {
             HStack(spacing: 8) {
                 Text("Remove the API key?").frame(maxWidth: .infinity, alignment: .leading)
-                Button("Keep") { isConfirmingRemoval = false }.buttonStyle(PillStyle())
-                Button("Remove", action: remove).buttonStyle(PillStyle(isProminent: true))
+                Button("Keep") { isConfirmingRemoval = false }.buttonStyle(PillStyle(seed: "Keep"))
+                Button("Remove", action: remove).buttonStyle(PillStyle(isProminent: true, seed: "Remove"))
             }
         } else {
             HStack(spacing: 8) {
                 if isUsable { DoneRow(text: text) } else { Text(text).frame(maxWidth: .infinity, alignment: .leading) }
-                Button("Remove") { isConfirmingRemoval = true }.buttonStyle(PillStyle())
+                Button("Remove") { isConfirmingRemoval = true }.buttonStyle(PillStyle(seed: "Remove"))
             }
         }
     }
