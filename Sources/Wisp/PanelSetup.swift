@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 // MARK: - Permissions
@@ -102,11 +101,9 @@ struct KeySection: View {
     @State private var draft = ""
     @State private var isConfirmingRemoval = false
 
-    private static let console = URL(string: "https://platform.claude.com/keys/api-keys")
-
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            switch state.keyStatus {
+            switch state.connection.key {
             case .saved:
                 savedRow("API key is saved")
                 Text(Self.storage).panelCaption()
@@ -118,7 +115,9 @@ struct KeySection: View {
                 entryRow
                 Text("Use a key that belongs to one workspace. It is billed separately from any claude.ai plan. "
                     + Self.storage).panelCaption()
-                Button("Open the Claude Console", action: openConsole).buttonStyle(PillStyle())
+                LinkPill(
+                    title: "Open the Claude Console", address: "https://platform.claude.com/keys/api-keys", onFailure: state.fail
+                )
             }
         }
     }
@@ -154,13 +153,7 @@ struct KeySection: View {
     private func save() {
         guard !draft.isEmpty else { return }
         state.saveKey(draft)
-        if state.keyStatus == .saved { draft = "" }
-    }
-
-    private func openConsole() {
-        guard let console = Self.console, NSWorkspace.shared.open(console) else {
-            return state.fail("The browser did not open. Go to platform.claude.com to make a key.")
-        }
+        if state.connection.key == .saved { draft = "" }
     }
 
     private func remove() {

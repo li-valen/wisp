@@ -15,8 +15,8 @@ struct Problem {
 
     /// What the user still has to set up for a question, or nil when nothing is missing.
     @MainActor
-    static func missingSetup(for purpose: Purpose, hasKey: Bool, permissions: Permissions) -> Problem? {
-        guard hasKey else { return Problem(ClaudeError.missingKey.localizedDescription, blocks: purpose) }
+    static func missingSetup(for purpose: Purpose, connection: ConnectionState, permissions: Permissions) -> Problem? {
+        if let missing = connection.missing { return Problem(missing.localizedDescription, blocks: purpose) }
         guard permissions.screen else {
             return Problem("Wisp cannot see your screen yet. Allow Screen Recording in the Wisp panel.", blocks: purpose)
         }

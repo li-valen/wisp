@@ -20,8 +20,9 @@ enum WispApp {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let state = AppState()
+    private let state = AppState(connector: Connector())
     private var statusItem: StatusItem?
+    private var isQuitting = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         state.start()
@@ -34,8 +35,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
-        state.cancel()
+    /// Claude Code runs as a process of its own, so quitting waits until it is gone. That takes a second at most.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !isQuitting else { return .terminateLater }
+        isQuitting = true
+        Task {
+            await state.shutdown()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 }
 
@@ -49,7 +57,7 @@ enum SelfTest {
     /// Prints OK, or every problem found, and returns whether the app passed.
     static func run() -> Bool {
         let problems = bundleProblems(.main) + resourceProblems(.main)
-            + ClaudeModel.allCases.flatMap(requestProblems) + replyProblems()
+            + ClaudeModel.allCases.flatMap(requestProblems) + planProblems() + replyProblems()
         guard problems.isEmpty else {
             let report = problems.map { "self-test: \($0)\n" }.joined()
             FileHandle.standardError.write(Data(report.utf8))
@@ -97,6 +105,21 @@ enum SelfTest {
             return isValid ? [] : ["the request for \(model.rawValue) is not what the API expects"]
         } catch {
             return ["the request for \(model.rawValue) could not be built: \(error.localizedDescription)"]
+        }
+    }
+
+    /// Builds what Claude Code would be given, without starting it.
+    private static func planProblems() -> [String] {
+        let screen = ScreenImage(jpeg: Data([0xFF, 0xD8]), label: "Self-test", size: PixelSize(width: 1600, height: 1000))
+        do {
+            let line = try PlanInput.turn(images: [screen], prompt: "Where is Save?")
+            let turn = try JSONSerialization.jsonObject(with: line) as? [String: Any]
+            let content = (turn?["message"] as? [String: Any])?["content"] as? [Any]
+            let environment = PlanSetup.standard.environment(inheriting: ["ANTHROPIC_API_KEY": placeholderKey])
+            let isValid = content?.count == 3 && environment["ANTHROPIC_API_KEY"] == nil
+            return isValid ? [] : ["the question for the Claude plan is not what Claude Code expects"]
+        } catch {
+            return ["the question for the Claude plan could not be built: \(error.localizedDescription)"]
         }
     }
 

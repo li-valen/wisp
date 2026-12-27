@@ -10,18 +10,34 @@ enum KeyStatus: Equatable {
     case unreadable(String)
 }
 
+/// Where the key is kept. Tests keep it in memory, so they never touch the Keychain.
+struct KeyStore {
+    let read: () throws -> String?
+    let save: (String) throws -> Void
+    let delete: () throws -> Void
+
+    static let keychain = KeyStore(
+        read: KeychainStore.readKey, save: KeychainStore.saveKey, delete: KeychainStore.deleteKey
+    )
+}
+
 /// The user's API key and whether it can be used. The key itself is never kept in memory here.
 @MainActor
 final class SavedKey: ObservableObject {
     @Published private(set) var status: KeyStatus = .missing
 
     private static let prefix = "sk-ant-"
+    private let store: KeyStore
+
+    init(store: KeyStore) {
+        self.store = store
+    }
 
     /// Goes to the Keychain every time, so a Keychain that was locked or refused once is simply asked again. That can show
     /// a system dialog, so it must only follow something the user did, or launching.
     func read() throws -> String {
         do {
-            let key = try KeychainStore.readKey()
+            let key = try store.read()
             update(to: key == nil ? .missing : .saved)
             guard let key else { throw ClaudeError.missingKey }
             return key
@@ -35,12 +51,12 @@ final class SavedKey: ObservableObject {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         // Catches a mistaken paste before some other secret is stored and sent to Anthropic.
         guard trimmed.hasPrefix(Self.prefix) else { throw KeychainError.otherSecret(expectedPrefix: Self.prefix) }
-        try KeychainStore.saveKey(trimmed)
+        try store.save(trimmed)
         update(to: .saved)
     }
 
     func remove() throws {
-        try KeychainStore.deleteKey()
+        try store.delete()
         update(to: .missing)
     }
 

@@ -45,10 +45,16 @@ final class StatusItem: NSObject {
     /// the panel does not want the rest of the setup, so it does not come back by itself.
     private func openIfSetupIsNeeded() {
         DispatchQueue.main.asyncAfter(deadline: .now() + Layout.launchDelay) { [weak self] in
-            guard let self, !self.state.isSetUp else { return }
-            let isSettled = self.state.canAsk && UserDefaults.standard.bool(forKey: Self.setupClosedKey)
-            if !isSettled { self.showPanel() }
+            Task { await self?.openUnlessSettled() }
         }
+    }
+
+    private func openUnlessSettled() async {
+        // Whether the plan is signed in takes a moment to find out.
+        await state.connector.finishPlanCheck()
+        guard !state.isSetUp, !panel.isVisible else { return }
+        let isSettled = state.canAsk && UserDefaults.standard.bool(forKey: Self.setupClosedKey)
+        if !isSettled { showPanel() }
     }
 
     // MARK: - Showing and hiding

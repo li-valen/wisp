@@ -1,0 +1,161 @@
+import Combine
+import Foundation
+import WispCore
+
+/// Holds both ways to reach Claude and uses the one that is on.
+///
+/// It never moves from the plan to the key by itself, whatever goes wrong with the plan: that would send the bill to
+/// another account.
+@MainActor
+final class Connector: ObservableObject {
+    @Published private(set) var state: ConnectionState
+
+    /// What the user runs once in Terminal to use the plan.
+    var signInCommand: String { setup.signInCommand }
+
+    private static let choiceKey = "connection"
+
+    private let setup: PlanSetup
+    private let defaults: UserDefaults
+    private let savedKey: SavedKey
+    private let plan: PlanClient
+    private let key: KeyConnection
+    private var keyChanges: AnyCancellable?
+    private var planCheck: Task<Void, Never>?
+    /// Warming, forgetting and stopping, one after the other. A question waits for them, so that forgetting can never hit
+    /// a question that was asked after it.
+    private var errands: Task<Void, Never>?
+
+    init(
+        setup: PlanSetup = .standard,
+        keyStore: KeyStore = .keychain,
+        client: ClaudeClient = ClaudeClient(),
+        defaults: UserDefaults = .standard
+    ) {
+        let savedKey = SavedKey(store: keyStore)
+        self.setup = setup
+        self.defaults = defaults
+        self.savedKey = savedKey
+        plan = PlanClient(setup: setup)
+        key = KeyConnection(savedKey: savedKey, client: client)
+        let choice = defaults.string(forKey: Self.choiceKey).flatMap(ConnectionKind.init(rawValue:))
+        state = ConnectionState(choice: choice)
+        keyChanges = savedKey.$status.sink { [weak self] in self?.state.key = $0 }
+    }
+
+    private var current: any Connection {
+        switch state.kind {
+        case .plan: return plan
+        case .apiKey: return key
+        }
+    }
+
+    // MARK: - Questions
+
+    /// Waits for the choice to be settled, so nothing is started that turns out not to be used.
+    func warm(model: ClaudeModel) {
+        guard state.choice != nil else { return }
+        let connection = current
+        addErrand { [weak self] in
+            // The question tries again and reports it. Only what it says about the setup is worth knowing now.
+            do { try await connection.warm(model: model) } catch { _ = self?.failure(from: error) }
+        }
+    }
+
+    func ask(_ question: ScreenQuestion) async throws -> AsyncThrowingStream<String, Error> {
+        if state.choice == nil { await finishPlanCheck() }
+        await errands?.value
+        try Task.checkCancellation()
+        if state.choice == nil { settle(on: state.kind) }
+        return try await current.ask(question)
+    }
+
+    func resetConversation() {
+        let connection = current
+        addErrand { await connection.resetConversation() }
+    }
+
+    func shutdown() async {
+        let connections: [any Connection] = [plan, key]
+        addErrand { for connection in connections { await connection.shutdown() } }
+        await errands?.value
+    }
+
+    /// Turns whatever went wrong into the failures the app knows, and takes note if the plan turned out not to be ready.
+    func failure(from error: Error) -> Error {
+        guard let error = error as? PlanError else { return error }
+        switch error {
+        case .missingCLI: state.plan = .missingCLI
+        case .signedOut, .billsAPIKey: state.plan = .signedOut
+        case .usageLimit, .overloaded, .refused, .emptyReply, .timedOut, .stopped, .other: break
+        }
+        return ClaudeError.from(plan: error)
+    }
+
+    private func addErrand(_ work: @escaping @MainActor () async -> Void) {
+        let earlier = errands
+        errands = Task {
+            await earlier?.value
+            await work()
+        }
+    }
+
+    // MARK: - Choosing
+
+    /// Switches connections. The one that was on is stopped, so no process stays behind.
+    func choose(_ kind: ConnectionKind) {
+        let (old, isChange) = (current, state.kind != kind)
+        settle(on: kind)
+        guard isChange else { return }
+        addErrand { await old.shutdown() }
+        refreshPlan()
+    }
+
+    private func settle(on kind: ConnectionKind) {
+        state.choice = kind
+        defaults.set(kind.rawValue, forKey: Self.choiceKey)
+    }
+
+    // MARK: - Claude plan
+
+    /// Checks the sign-in again if the plan may be used but is not known to be ready.
+    func refreshPlan() {
+        guard state.choice != .apiKey, state.plan != .ready else { return }
+        checkPlan()
+    }
+
+    /// Asks Claude Code whether it is signed in. A check that is already running is enough.
+    func checkPlan() {
+        guard planCheck == nil else { return }
+        state.isCheckingPlan = true
+        planCheck = Task {
+            let status = await PlanClient.status(setup)
+            planCheck = nil
+            state = noting(status)
+            if state.choice == nil, status == .ready { settle(on: .plan) }
+        }
+    }
+
+    private func noting(_ status: PlanStatus) -> ConnectionState {
+        ConnectionState(choice: state.choice, plan: status, isCheckingPlan: false, key: state.key)
+    }
+
+    func finishPlanCheck() async {
+        await planCheck?.value
+    }
+
+    // MARK: - API key
+
+    /// Finds out whether a key is saved, without keeping it.
+    func loadKey() throws {
+        do { _ = try savedKey.read() } catch ClaudeError.missingKey { return }
+    }
+
+    func saveKey(_ key: String) throws {
+        try savedKey.save(key)
+    }
+
+    func removeKey() throws {
+        try savedKey.remove()
+    }
+}

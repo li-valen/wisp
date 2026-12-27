@@ -21,7 +21,8 @@ final class AppState: ObservableObject {
     @Published var model: ClaudeModel {
         didSet { UserDefaults.standard.set(model.rawValue, forKey: Self.modelDefaultsKey) }
     }
-    @Published private(set) var keyStatus: KeyStatus = .missing
+    /// How Wisp reaches Claude, and whether that works.
+    @Published private(set) var connection: ConnectionState
     @Published private(set) var lastReply = ""
     /// Whether Control+Option is being watched, and if not, why.
     @Published private(set) var shortcut: HotkeyGate.Status = .notAllowed
@@ -29,6 +30,7 @@ final class AppState: ObservableObject {
     let permissions = Permissions()
     let dictation = Dictation()
     let speaker = Speaker()
+    let connector: Connector
 
     /// Called with the place on the desktop that the companion is about to point at.
     var onPoint: ((CGPoint) -> Void)?
@@ -37,10 +39,9 @@ final class AppState: ObservableObject {
         didSet { refreshSetup() }
     }
 
-    var hasKey: Bool { keyStatus != .missing }
     /// Typing a question needs less than speaking one.
-    var canAsk: Bool { hasKey && permissions.screen }
-    var isSetUp: Bool { keyStatus == .saved && permissions.allGranted }
+    var canAsk: Bool { connection.missing == nil && permissions.screen }
+    var isSetUp: Bool { connection.isReady && permissions.allGranted }
 
     private static let modelDefaultsKey = "model"
 
@@ -63,9 +64,7 @@ final class AppState: ObservableObject {
         let takeover: Task<Void, Never>?
     }
 
-    private let savedKey = SavedKey()
     private let gate = HotkeyGate()
-    private let client = ClaudeClient()
     private var overlay: Overlay?
     private var conversation = Conversation()
     /// The answer that is arriving now.
@@ -75,11 +74,14 @@ final class AppState: ObservableObject {
     private var shownProblem: Problem?
     private var replyTask: Task<Void, Never>?
     private var setupTask: Task<Void, Never>?
-    private var permissionChanges: AnyCancellable?
+    private var setupChanges: AnyCancellable?
 
-    init() {
+    init(connector: Connector) {
+        self.connector = connector
+        connection = connector.state
         let saved = UserDefaults.standard.string(forKey: Self.modelDefaultsKey)
         model = saved.flatMap(ClaudeModel.init(rawValue:)) ?? .opus
+        connector.$state.assign(to: &$connection)
     }
 
     // MARK: - Lifecycle
@@ -90,11 +92,10 @@ final class AppState: ObservableObject {
         gate.hotkey.onRelease = { [weak self] in self?.finishListening() }
         gate.hotkey.onInterrupt = { [weak self] in self?.abandonListening() }
         gate.onLock = { [weak self] in self?.cancel() }
-        savedKey.$status.assign(to: &$keyStatus)
         gate.$status.assign(to: &$shortcut)
         gate.open()
         // The shortcut starts working together with its permission. The rest needs the new value, which is stored later.
-        permissionChanges = permissions.objectWillChange.sink { [weak self] in
+        setupChanges = permissions.objectWillChange.merge(with: connector.objectWillChange).sink { [weak self] in
             self?.gate.refresh()
             DispatchQueue.main.async { self?.checkSetup() }
         }
@@ -102,14 +103,22 @@ final class AppState: ObservableObject {
         let overlay = Overlay(state: self)
         self.overlay = overlay
         overlay.show()
-        loadKeyStatus()
+        // With the plan on, a key that cannot be read is only mentioned next to the key itself.
+        do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(error.localizedDescription) } }
         refreshSetup()
+    }
+
+    /// Stops everything, including what runs outside Wisp. Call it before quitting.
+    func shutdown() async {
+        cancel()
+        await connector.shutdown()
     }
 
     /// Re-reads the permissions, never prompting. While the panel is open it keeps checking until setup is complete, so
     /// the shortcut starts working as soon as the user turns the last switch on in System Settings.
     func refreshSetup() {
         checkSetup()
+        connector.refreshPlan()
         guard isPanelOpen, setupTask == nil, !isShortcutUsable else { return }
         setupTask = Task {
             while isPanelOpen, !isShortcutUsable {
@@ -154,6 +163,7 @@ final class AppState: ObservableObject {
         if phase == .thinking || phase == .speaking { cancel() }
         conversation = Conversation()
         lastReply = ""
+        connector.resetConversation()
     }
 
     /// Opens the microphone at once, so that no word is lost. An answer that is still running only pauses, because until
@@ -168,7 +178,9 @@ final class AppState: ObservableObject {
             takeOver()
         } : nil
         press = Press(startedAt: .now, problem: problem, takeover: takeover)
-        if problem == nil, !isAnswering { phase = .listening }
+        guard problem == nil else { return }
+        connector.warm(model: model)
+        if !isAnswering { phase = .listening }
     }
 
     private func openMicrophone() -> Problem? {
@@ -234,12 +246,16 @@ final class AppState: ObservableObject {
                 // A cancelled task no longer owns the phase: whatever cancelled it has already set a new one.
                 guard !Task.isCancelled else { return }
                 if error is CancellationError { return cancel() }
-                if error as? ClaudeError == .refused { draft = nil }  // what was said until then is withdrawn
-                keepInterruptedReply()
-                let isUnseen = error as? ScreenCaptureError == .permissionNeeded
-                fail(Problem(error.localizedDescription, blocks: isUnseen ? .typing : nil))
+                report(connector.failure(from: error))
             }
         }
+    }
+
+    private func report(_ error: Error) {
+        if error as? ClaudeError == .refused { draft = nil }  // what was said until then is withdrawn
+        keepInterruptedReply()
+        let isSetupGap = error as? ScreenCaptureError == .permissionNeeded || connection.missing != nil
+        fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil))
     }
 
     private func captureScreens() async throws -> [CapturedScreen] {
@@ -255,11 +271,10 @@ final class AppState: ObservableObject {
 
     private func respond(to question: String, on screens: [CapturedScreen]) async throws {
         try Task.checkCancellation()
-        let request = try ClaudeRequestBuilder.urlRequest(
-            apiKey: try savedKey.read(), model: model, system: WispPrompt.system, history: conversation.exchanges,
-            images: screens.map(\.image), prompt: question
-        )
-        let reply = PointTagParser.parse(try await streamAndSpeak(request, answering: question))
+        let pieces = try await connector.ask(ScreenQuestion(
+            prompt: question, images: screens.map(\.image), history: conversation.exchanges, model: model
+        ))
+        let reply = PointTagParser.parse(try await speak(pieces, answering: question))
         let answer = reply.spoken.isEmpty ? (reply.target?.label ?? "") : reply.spoken
         guard !answer.isEmpty else { throw ClaudeError.emptyReply }
         if reply.spoken.isEmpty { say(answer) }
@@ -275,9 +290,9 @@ final class AppState: ObservableObject {
     }
 
     /// Speaks each sentence as soon as it is complete and returns the whole reply, tag included.
-    private func streamAndSpeak(_ request: URLRequest, answering question: String) async throws -> String {
+    private func speak(_ pieces: AsyncThrowingStream<String, Error>, answering question: String) async throws -> String {
         var reply = ReplyDraft(question: question)
-        for try await delta in client.stream(request) {
+        for try await delta in pieces {
             try Task.checkCancellation()
             let (next, sentences) = reply.appending(delta)
             reply = next
@@ -320,21 +335,10 @@ final class AppState: ObservableObject {
         draft = nil
     }
 
-    /// Uses the screen Claude named, or the one with the pointer when it named none. A screen that does not exist, or
-    /// that was unplugged or moved since the picture, gets no pointing at all: a guess would label the wrong thing.
     private func point(at target: PointTarget, on screens: [CapturedScreen]) {
-        guard let screen = screen(for: target, in: screens),
-              NSScreen.screens.contains(where: { $0.frame == screen.displayFrame }) else { return }
-        let destination = CoordinateMapper.globalPoint(
-            x: target.x, y: target.y, image: screen.image.size, displayFrame: screen.displayFrame
-        )
+        guard let destination = screens.place(of: target) else { return }
         onPoint?(destination)
         overlay?.fly(to: destination, label: target.label)
-    }
-
-    private func screen(for target: PointTarget, in screens: [CapturedScreen]) -> CapturedScreen? {
-        guard let number = target.screen else { return screens.first(where: \.hasCursor) ?? screens.first }
-        return screens.indices.contains(number - 1) ? screens[number - 1] : nil
     }
 
     // MARK: - Stopping and failing
@@ -367,15 +371,21 @@ final class AppState: ObservableObject {
     }
 
     private func setupProblem(for purpose: Problem.Purpose) -> Problem? {
-        Problem.missingSetup(for: purpose, hasKey: hasKey, permissions: permissions)
+        Problem.missingSetup(for: purpose, connection: connection, permissions: permissions)
     }
 
-    // MARK: - API key
+    // MARK: - Connection
 
-    /// Stores the key in the Keychain. `keyStatus` tells whether it worked, and `phase` carries the reason if not.
+    /// Switches between the Claude plan and the API key.
+    func use(_ kind: ConnectionKind) {
+        cancel()
+        connector.choose(kind)
+    }
+
+    /// Stores the key in the Keychain. `connection` tells whether it worked, and `phase` carries the reason if not.
     func saveKey(_ key: String) {
         do {
-            try savedKey.save(key)
+            try connector.saveKey(key)
             if case .failed = phase { phase = .idle }
         } catch {
             fail(error.localizedDescription)
@@ -384,14 +394,6 @@ final class AppState: ObservableObject {
 
     func removeKey() {
         cancel()
-        do { try savedKey.remove() } catch { fail(error.localizedDescription) }
-    }
-
-    private func loadKeyStatus() {
-        do {
-            _ = try savedKey.read()
-        } catch {
-            if error as? ClaudeError != .missingKey { fail(error.localizedDescription) }
-        }
+        do { try connector.removeKey() } catch { fail(error.localizedDescription) }
     }
 }

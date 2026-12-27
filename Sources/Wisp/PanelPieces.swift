@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct DoneRow: View {
@@ -11,6 +12,22 @@ struct DoneRow: View {
             Text(text)
             Spacer(minLength: 0)
         }
+    }
+}
+
+/// Opens a web page, or says where to go when that does not work.
+struct LinkPill: View {
+    let title: String
+    let address: String
+    let onFailure: (String) -> Void
+
+    var body: some View {
+        Button(title) {
+            guard let page = URL(string: address), NSWorkspace.shared.open(page) else {
+                return onFailure("The browser did not open. Go to \(address)")
+            }
+        }
+        .buttonStyle(PillStyle())
     }
 }
 

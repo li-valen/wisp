@@ -24,7 +24,8 @@ struct PanelView: View {
             StatusSection(state: state, permissions: permissions)
             PanelDivider()
             PermissionsSection(permissions: permissions, isShortcutBroken: state.shortcut == .notAllowed)
-            KeySection(state: state)
+            PanelDivider()
+            ConnectionSection(state: state)
             PanelDivider()
             AskSection(state: state, isEnabled: state.canAsk)
             if !state.lastReply.isEmpty { ReplySection(state: state) }
@@ -101,13 +102,13 @@ private struct StatusSection: View {
 
     private var idleMessage: String {
         guard state.canAsk else { return "Finish the setup below, and Wisp is ready." }
-        if case .unreadable = state.keyStatus {
+        if state.connection.kind == .apiKey, case .unreadable = state.connection.key {
             return "Wisp could not read your API key. It tries again when you ask something."
         }
         if state.shortcut == .voiceOver {
             return "The shortcut is off while VoiceOver is on, because both use Control and Option. Type your question."
         }
-        guard state.isSetUp else { return "You can type a question. Turn on the rest to ask out loud." }
+        guard permissions.allGranted else { return "You can type a question. Turn on the rest to ask out loud." }
         guard state.shortcut == .ready else {
             return "The shortcut is not working. Turn Wisp off and on again under Accessibility, or type your question."
         }
