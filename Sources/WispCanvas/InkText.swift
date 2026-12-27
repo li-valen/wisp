@@ -6,10 +6,15 @@ import os
 enum InkType: Hashable, Sendable {
     case title, heading
     case node(NodeKind)
+    /// The value of a bar, and the value and the name of the one that counts most.
+    case figure, loudFigure, loudName
     case mark
     case number
 
     var font: CTFont { InkFonts.font(for: self) }
+
+    /// Extra room after each character. Digits get some, or the point in "9.9" is lost between them.
+    var tracking: CGFloat { self == .figure || self == .loudFigure ? 0.3 : 0 }
 
     /// For the date in "1969: people walk on the Moon", which gets a line of its own.
     var leadFont: CTFont { InkFonts.lead }
@@ -26,6 +31,9 @@ private enum InkFonts {
     static let lead = serif(CanvasTheme.headingType, .bold)
     static let mark = NSFont.systemFont(ofSize: 14, weight: .semibold) as CTFont
     static let number = serif(15, .heavy)
+    static let figure = evenDigits(serif(CanvasTheme.smallestType, .medium))
+    static let loudFigure = evenDigits(serif(CanvasTheme.headingType, .bold))
+    static let loudName = serif(CanvasTheme.smallestType, .bold)
     static let nodes: [NodeKind: CTFont] = [
         .start: sans(.semibold), .result: sans(.semibold), .step: sans(.medium), .decision: sans(.semibold), .data: sans(.medium),
         .note: serif(CanvasTheme.smallestType, .medium),
@@ -38,6 +46,9 @@ private enum InkFonts {
         case let .node(kind): return nodes[kind] ?? mark
         case .mark: return mark
         case .number: return number
+        case .figure: return figure
+        case .loudFigure: return loudFigure
+        case .loudName: return loudName
         }
     }
 
@@ -46,6 +57,13 @@ private enum InkFonts {
     private static func serif(_ size: CGFloat, _ weight: NSFont.Weight) -> CTFont {
         let base = NSFont.systemFont(ofSize: size, weight: weight)
         return base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+    }
+
+    /// The same font with digits of one width, so that numbers can be compared by their shape.
+    private static func evenDigits(_ font: CTFont) -> CTFont {
+        let feature = [kCTFontFeatureTypeIdentifierKey: kNumberSpacingType, kCTFontFeatureSelectorIdentifierKey: kMonospacedNumbersSelector]
+        let descriptor = CTFontDescriptorCreateWithAttributes([kCTFontFeatureSettingsAttribute: [feature]] as CFDictionary)
+        return CTFontCreateCopyWithAttributes(font, 0, nil, descriptor)
     }
 }
 
@@ -69,7 +87,7 @@ struct InkText: @unchecked Sendable {
     init(_ text: String, type: InkType, width: CGFloat, height: CGFloat = .infinity, isCentered: Bool? = nil) {
         let isCentered = isCentered ?? type.isCentered
         let paragraphs = Self.paragraphs(of: text, type: type)
-        let all = paragraphs.flatMap { Self.lines(of: $0.text, font: $0.font, width: width, isBalanced: isCentered) }
+        let all = paragraphs.flatMap { Self.lines(of: $0.text, font: $0.font, tracking: type.tracking, width: width, isBalanced: isCentered) }
         let kept = Self.cut(all, to: height, width: width)
         self.isCentered = isCentered
         lines = kept.reduce(into: []) { placed, item in
@@ -122,17 +140,18 @@ private extension InkText {
         return [(lead, type.leadFont), (rest, type.font)]
     }
 
-    static func attributed(_ text: String, _ font: CTFont) -> CFAttributedString {
+    static func attributed(_ text: String, _ font: CTFont, tracking: CGFloat = 0) -> CFAttributedString {
         NSAttributedString(string: text, attributes: [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTTrackingAttributeName as String): tracking,
             NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
         ])
     }
 
     static func rowHeight(_ font: CTFont) -> CGFloat { ((CTFontGetAscent(font) + CTFontGetDescent(font)) * leading).rounded(.up) }
 
-    static func lines(of text: String, font: CTFont, width: CGFloat, isBalanced: Bool) -> [Piece] {
-        let typesetter = CTTypesetterCreateWithAttributedString(attributed(text, font))
+    static func lines(of text: String, font: CTFont, tracking: CGFloat, width: CGFloat, isBalanced: Bool) -> [Piece] {
+        let typesetter = CTTypesetterCreateWithAttributedString(attributed(text, font, tracking: tracking))
         let length = (text as NSString).length
         let limit = max(Double(width), 1) + 0.01
         let ranges = breaks(typesetter, length: length, width: limit)

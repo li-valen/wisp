@@ -4,6 +4,8 @@ extension BoardLayout {
     private static let rowHeights: ClosedRange<CGFloat> = 28 ... 46
     private static let smallestPlot = CGSize(width: 280, height: 200)
     private static let chartGap: CGFloat = 28
+    /// How much wider bold words are.
+    private static let boldness: CGFloat = 1.08
 
     /// Bars in rows, dots on two axes, or bars above dots when a board has both.
     static func chartDrawing(of board: Board, area: CGSize, measure: Measure) -> Drawing {
@@ -20,10 +22,22 @@ extension BoardLayout {
         return Drawing(bars: bars, plot: PlotLayout(dots: board.dots, area: frame, measure: measure).plot)
     }
 
+    /// With room to set it in bold, since the bar that counts most can be any of them.
+    private static func name(_ label: String, width: CGFloat, measure: Measure) -> SizedLabel {
+        let name = text(label, .note, width: width, measure: measure)
+        return SizedLabel(text: label, size: CGSize(width: name.size.width * boldness, height: name.size.height))
+    }
+
+    /// The value that counts most is set as large as a heading. Digits are all as wide as a zero.
+    private static func figure(_ number: String, width: CGFloat, measure: Measure) -> SizedLabel {
+        let zeros = String(number.map { $0.isNumber ? "0" : $0 })
+        let size = heading(zeros, width: width, measure: measure).size
+        return SizedLabel(text: number, size: CGSize(width: size.width + CGFloat(number.count) * InkType.loudFigure.tracking, height: size.height))
+    }
+
     private static func placedBars(_ bars: [Board.Bar], width: CGFloat, rowHeight: CGFloat, measure: Measure) -> [LaidOutBoard.Bar] {
-        let names = bars.map { text($0.label, .note, width: width * 0.3, measure: measure) }
-        // The value that counts most is set in the type of a heading.
-        let values = bars.map { heading(ChartNumber.text($0.value), width: width * 0.3, measure: measure) }
+        let names = bars.map { name($0.label, width: width * 0.3, measure: measure) }
+        let values = ChartNumber.series(bars.map(\.value)).map { figure($0, width: width * 0.3, measure: measure) }
         let valueRoom = (values.map(\.size.width).max() ?? 0) + 8
         let nameRoom = names.map(\.size.width).max().map { $0 > 0 ? $0 + 12 : 0 } ?? 0
         let lengths = bars.map { CGFloat(ChartNumber.limited($0.value)) }

@@ -33,6 +33,21 @@ enum ChartNumber {
         return isTiny ? "\(value)" : plain(value, decimals: decimals)
     }
 
+    /// The numbers of one series. All of a unit get as many decimals as the longest of them, so "12" is "12.0" next to "9.9".
+    static func series(_ values: [Double]) -> [String] {
+        let texts = values.map { text($0) }
+        let units = texts.map { String($0.reversed().prefix { !$0.isNumber }.reversed()) }
+        let bodies = zip(texts, units).map { String($0.dropLast($1.count)) }
+        let decimals = bodies.map { $0.split(separator: ".").dropFirst().first?.count ?? 0 }
+        // Numbers that need more than usual are written out as they are.
+        guard !texts.contains(where: { $0.contains("e") }), decimals.allSatisfy({ $0 <= 2 }) else { return texts }
+        return bodies.indices.map { index in
+            let most = zip(units, decimals).filter { $0.0 == units[index] }.map(\.1).max() ?? 0
+            let zeros = String(repeating: "0", count: most - decimals[index])
+            return bodies[index] + (decimals[index] == 0 && most > 0 ? "." : "") + zeros + units[index]
+        }
+    }
+
     /// Groups thousands and drops zeros at the end of the fraction.
     private static func plain(_ value: Double, decimals: Int) -> String {
         let factor = pow(10, Double(decimals))

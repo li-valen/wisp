@@ -101,9 +101,16 @@ extension BoardInk {
         let outline = InkStroke.line(outer, pen: pen(isLoud ? 1.9 : 1.2, wobble: 0.35), seed: inkSeed(bar.id))
         let marks: [InkElement.Part] = frame.width > 0.5 ? [.fill(shape, tint), .pen(outline, isLoud ? theme.ink : marker.ink)] : []
         return InkElement(key: .bar(bar.id), frame: frame.union(bar.label.frame), parts: marks + [
-            .label(bar.label, .node(.note), scale: scale, color: theme.ink),
-            .label(bar.valueLabel, isLoud ? .heading : .node(.note), scale: scale, color: theme.ink),
+            .label(bar.label, isLoud ? .loudName : .node(.note), scale: scale, color: theme.ink), value(of: bar, isLoud: isLoud),
         ])
+    }
+
+    /// Next to the end of the bar, on whichever side that is.
+    private func value(of bar: LaidOutBoard.Bar, isLoud: Bool) -> InkElement.Part {
+        let (frame, scale) = (bar.valueLabel.frame, board.scale)
+        let text = InkText(bar.valueLabel.text, type: isLoud ? .loudFigure : .figure, width: .greatestFiniteMagnitude)
+        let x = bar.value < 0 ? frame.maxX - text.size.width * scale : frame.minX
+        return .text(text, at: CGPoint(x: x, y: frame.midY - text.size.height * scale / 2), scale: scale, theme.ink)
     }
 
     /// From the zero line out to the value and back, with round corners at the value.
@@ -117,7 +124,8 @@ extension BoardInk {
     private var baseline: [InkElement] {
         guard let first = board.bars.first, let last = board.bars.last else { return [] }
         let x = first.value < 0 ? first.frame.maxX : first.frame.minX
-        let (top, bottom) = (first.frame.minY - 7 * board.scale, last.frame.maxY + 7 * board.scale)
+        // Level with the first bar, since the underline of the title is right above.
+        let (top, bottom) = (first.frame.minY, last.frame.maxY + 7 * board.scale)
         let line = InkStroke.line([CGPoint(x: x, y: top), CGPoint(x: x, y: bottom)], pen: pen(1.8, wobble: 0.5, entry: 0.6, exit: 0.4), seed: 5)
         return [InkElement(key: .axis, frame: CGRect(x: x, y: top, width: 0, height: bottom - top), isLine: true, parts: [.pen(line, theme.ink)])]
     }
