@@ -12,11 +12,26 @@ final class ShelfPhraseTests: XCTestCase {
 
     func testAskingForOneBoard() {
         let phrases = [
-            "Bring back the rank nullity board": "rank nullity", "bring back rank nullity": "rank nullity",
-            "Bring the rank-nullity board back, please.": "rank nullity", "Could you reopen the snake lemma diagram?": "snake lemma",
+            "Bring back the rank nullity board": "rank nullity", "Bring the rank-nullity board back, please.": "rank nullity",
+            "Could you reopen the snake lemma diagram?": "snake lemma",
             "Hey Wisp, bring back my board about eigenvalues": "eigenvalues", "Bring back that chart of sales in March": "sales in march",
         ]
         for (text, subject) in phrases { XCTAssertEqual(ShelfPhrase(text), .bringBack(subject), text) }
+    }
+
+    /// Nothing says that it is a board, so whole words of it have to be on one.
+    func testBringingBackSomethingThatIsNotCalledABoard() {
+        let phrases = [
+            "bring back rank nullity": "rank nullity", "Reopen the tab": "tab", "Bring back the app": "app", "Get back the eigenvalues, please": "eigenvalues",
+        ]
+        for (text, subject) in phrases { XCTAssertEqual(ShelfPhrase(text), .bringBackAnything(subject), text) }
+    }
+
+    /// Said right after a board was closed by accident. "It" is no word to look for.
+    func testReopeningItMeansWhatWasClosed() {
+        for text in ["Reopen it", "reopen it, please", "Reopen that", "Reopen that one", "Can you reopen this one?", "Bring back that one"] {
+            XCTAssertEqual(ShelfPhrase(text), .bringBackClosed, text)
+        }
     }
 
     /// These can be about something on the screen as well, so a board needs the title.

@@ -5,10 +5,14 @@ public enum ShelfPhrase: Equatable, Sendable {
     case showAll
     /// The words that name a board, in small letters.
     case bringBack(String)
+    /// The same, from a sentence that does not say that it is a board, such as "bring back rank nullity" or "reopen the tab".
+    case bringBackAnything(String)
     /// The same, from a sentence that can just as well be about something on the screen, such as "open the project timeline".
     case open(String)
     /// The one that was closed last. The kind is what the sentence calls it, if that leaves no doubt, as `ShelfEntry` has it.
     case bringBackLast(kind: String?)
+    /// "Reopen it": the board that was closed last, if one was closed at all.
+    case bringBackClosed
 
     private static let openers: Set<String> = ["hey", "ok", "okay", "wisp", "please", "can", "could", "would", "will", "you", "now"]
     private static let closers: Set<String> = ["please", "thanks", "wisp", "now"]
@@ -23,6 +27,7 @@ public enum ShelfPhrase: Equatable, Sendable {
         "math": "math", "plane": "plane",
     ]
     private static let last: Set<String> = ["last", "latest", "previous", "last one"]
+    private static let pointers: Set<String> = ["it", "that", "this", "that one", "this one"]
     private static let allBoards: Set<String> = [
         "show boards", "show all boards", "open boards", "open all boards", "where are boards", "see boards", "show board shelf", "open board shelf",
         "show shelf", "open shelf", "show shelf of boards",
@@ -35,9 +40,8 @@ public enum ShelfPhrase: Equatable, Sendable {
         if Self.isForAll(words) {
             self = .showAll
         } else if let words = Self.wordsAfterBringBack(in: words) {
-            guard let (name, noun) = Self.subject(of: words, mustSayBoard: false) else { return nil }
-            let kind = Self.kinds[name.isEmpty || Self.last.contains(name) ? noun ?? "" : name]
-            self = name.isEmpty || Self.last.contains(name) || kind != nil ? .bringBackLast(kind: kind) : .bringBack(name)
+            guard let request = Self.request(toBringBack: words) else { return nil }
+            self = request
         } else {
             let isAgain = words.last == "again"
             guard let rest = Self.wordsAfterOpen(in: isAgain ? words.dropLast() : words, isAgain: isAgain),
@@ -46,6 +50,15 @@ public enum ShelfPhrase: Equatable, Sendable {
             guard !Self.last.contains(name) || noun == "board" || isAgain else { return nil }
             self = Self.last.contains(name) ? .bringBackLast(kind: Self.kinds[noun ?? ""]) : .open(name)
         }
+    }
+
+    private static func request(toBringBack words: [String]) -> ShelfPhrase? {
+        if pointers.contains(words.joined(separator: " ")) { return .bringBackClosed }
+        guard let (name, noun) = subject(of: words, mustSayBoard: false) else { return nil }
+        let isLast = name.isEmpty || last.contains(name)
+        let kind = kinds[isLast ? noun ?? "" : name]
+        if isLast || kind != nil { return .bringBackLast(kind: kind) }
+        return noun == nil ? .bringBackAnything(name) : .bringBack(name)
     }
 
     private static func trimmed(_ words: [String]) -> [String] {

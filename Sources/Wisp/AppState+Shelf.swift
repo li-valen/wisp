@@ -54,11 +54,17 @@ extension AppState {
         switch request {
         case .showAll: return ([], "")
         case let .bringBack(name): return (ShelfSearch.best(for: name, in: shelf.entries), name)
+        case let .bringBackAnything(name): return (ShelfSearch.worded(name, in: shelf.entries), name)
         case let .open(name): return (ShelfSearch.titled(name, in: shelf.entries), name)
-        case let .bringBackLast(kind):
-            let last = ShelfSearch.last(kind: kind, in: shelf.entries, open: drawings.boards.map(\.id), closed: drawings.closedIDs)
-            return ([last].compactMap { $0 }, "")
+        case let .bringBackLast(kind): return (lastBoard(kind: kind, in: shelf.entries), "")
+        // "It" may be a window that was closed. Only a board that was closed, too, can be meant.
+        case .bringBackClosed: return (lastBoard(in: shelf.entries.filter { drawings.closedIDs.contains($0.id) }), "")
         }
+    }
+
+    private func lastBoard(kind: String? = nil, in entries: [ShelfEntry]) -> [ShelfEntry] {
+        let last = ShelfSearch.last(kind: kind, in: entries, open: drawings.boards.map(\.id), closed: drawings.closedIDs)
+        return [last].compactMap { $0 }
     }
 
     /// Puts a board back on the screen, or shows where it is. False when its file holds nothing that can be drawn.

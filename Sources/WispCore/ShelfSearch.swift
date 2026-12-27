@@ -74,6 +74,11 @@ public enum ShelfSearch {
         best(for: request, in: entries, by: [.sameTitle, .titleWords])
     }
 
+    /// The boards with these words on them, as whole words. "The tab" is not a board about tables.
+    public static func worded(_ request: String, in entries: [ShelfEntry]) -> [ShelfEntry] {
+        best(for: request, in: entries, by: [.sameTitle, .titleWords, .words])
+    }
+
     private static func best(for request: String, in entries: [ShelfEntry], by fits: [ShelfIndex.Fit]) -> [ShelfEntry] {
         let search = ShelfIndex.withoutFillers(ShelfIndex.words(in: request))
         guard !search.isEmpty else { return [] }
