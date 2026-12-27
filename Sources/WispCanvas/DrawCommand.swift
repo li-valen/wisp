@@ -12,6 +12,10 @@ public enum DrawCommand: Equatable, Sendable {
     case arrow(from: CGPoint, to: CGPoint, label: String = "", screen: Int = 1)
     case underline(at: CGPoint, width: CGFloat, label: String = "", screen: Int = 1)
     case step(number: Int, at: CGPoint, label: String = "", screen: Int = 1)
+    /// A line drawn by hand: straight for two places, and a curve through more.
+    case pen(through: [CGPoint], label: String = "", screen: Int = 1)
+    /// A wide, clear stroke over some words.
+    case marker(over: CGRect, label: String = "", screen: Int = 1)
 
     // On a board
     case board(kind: BoardKind, title: String = "")
@@ -31,7 +35,8 @@ public enum DrawCommand: Equatable, Sendable {
     public var screen: Int? {
         switch self {
         case let .point(_, _, screen), let .circle(_, _, screen), let .box(_, _, screen),
-             let .arrow(_, _, _, screen), let .underline(_, _, _, screen), let .step(_, _, _, screen):
+             let .arrow(_, _, _, screen), let .underline(_, _, _, screen), let .step(_, _, _, screen),
+             let .pen(_, _, screen), let .marker(_, _, screen):
             return screen
         case .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear:
             return nil
@@ -56,6 +61,8 @@ public enum CanvasLimits {
     public static let edges = 120
     /// Marks on the screen. Chart bars and chart dots have the same cap.
     public static let marks = 200
+    /// Places that one stroke of the pen goes through.
+    public static let places = 48
     /// Characters in any quoted string. The parser cuts longer text; `Board` does not check it.
     public static let labelLength = 120
 }

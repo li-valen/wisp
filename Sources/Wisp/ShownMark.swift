@@ -40,7 +40,8 @@ extension DrawCommand {
         switch self {
         case let .point(_, label, _): return (label, .point)
         case let .circle(_, label, _), let .box(_, label, _), let .arrow(_, _, label, _), let .step(_, _, label, _): return (label, .mark)
-        case let .underline(_, _, label, _): return (label, .text)
+        // A curve on a graph is to be looked at, too.
+        case let .underline(_, _, label, _), let .pen(_, label, _), let .marker(_, label, _): return (label, .text)
         case .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear: return nil
         }
     }

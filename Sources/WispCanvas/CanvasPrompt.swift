@@ -29,6 +29,8 @@ public enum CanvasPrompt {
     - Mark words: @underline x y w "label"
     - Go from one place to another, such as a drag: @arrow x1 y1 x2 y2 "label"
     - Number several places in order: @step n x y "label"
+    - Draw a line or curve through up to 12 places, such as a tangent on a graph: @pen x1 y1 x2 y2 "label"
+    - Highlight a line of text: @marker x y w h "label"
 
     ## On a board
     The app does the layout, so never give positions. One board per reply, with up to 12 nodes.

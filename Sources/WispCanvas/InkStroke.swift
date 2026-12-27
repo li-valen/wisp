@@ -61,6 +61,9 @@ struct InkStroke: Sendable {
         return InkStroke(points: points, halfWidths: stroke.halfWidths)
     }
 
+    /// The same stroke with straight ends, as a wide pen leaves them.
+    var flat: InkStroke { InkStroke(points: points, halfWidths: halfWidths, isFlat: true) }
+
     /// The same center line drawn thicker, for the casing under it.
     func widened(by extra: CGFloat) -> InkStroke {
         InkStroke(points: points, halfWidths: halfWidths.map { $0 + extra / 2 }, isFlat: isFlat)

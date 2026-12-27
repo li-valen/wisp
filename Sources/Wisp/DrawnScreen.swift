@@ -40,7 +40,8 @@ struct DrawnScreen: Equatable, Identifiable {
 
     private func pixels(of mark: DrawCommand) -> CGRect? {
         switch mark {
-        case let .circle(around, _, _), let .box(around, _, _): return around
+        case let .circle(around, _, _), let .box(around, _, _), let .marker(around, _, _): return around
+        case let .pen(places, _, _): return places.map { CGRect(origin: $0, size: .zero) }.reduce(.null) { $0.union($1) }
         case let .underline(at, width, _, _): return CGRect(x: at.x, y: at.y, width: width, height: 0)
         case let .point(at, _, _), let .step(_, at, _, _): return CGRect(origin: at, size: .zero)
         case let .arrow(from, to, _, _):

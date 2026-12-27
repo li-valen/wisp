@@ -140,6 +140,8 @@ final class OwnerRulesTests: XCTestCase {
         .underline(at: CGPoint(x: 240, y: 118), width: 140, label: "Then read this"),
         .box(around: CGRect(x: 60, y: 190, width: 200, height: 60), label: "And that"),
         .arrow(from: CGPoint(x: 420, y: 300), to: CGPoint(x: 300, y: 130), label: "Over here"),
+        .pen(through: [CGPoint(x: 480, y: 420), CGPoint(x: 560, y: 330), CGPoint(x: 700, y: 300)], label: "This curve"),
+        .marker(over: CGRect(x: 60, y: 330, width: 240, height: 18), label: "And these words"),
     ]
 
     func testMarksAndLabelsStayAsTheyAreWhenMoreCome() {

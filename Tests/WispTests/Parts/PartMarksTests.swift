@@ -18,6 +18,8 @@ final class PartMarksTests: XCTestCase {
             (.arrow(from: at, to: .zero, label: "a", screen: 3), .arrow(from: there, to: CGPoint(x: 100, y: 40), label: "a", screen: 1)),
             (.underline(at: at, width: 9, label: "a", screen: 3), .underline(at: there, width: 9, label: "a", screen: 1)),
             (.step(number: 2, at: at, label: "a", screen: 3), .step(number: 2, at: there, label: "a", screen: 1)),
+            (.pen(through: [at, .zero], label: "a", screen: 3), .pen(through: [there, CGPoint(x: 100, y: 40)], label: "a", screen: 1)),
+            (.marker(over: area, label: "a", screen: 3), .marker(over: areaThere, label: "a", screen: 1)),
         ] { XCTAssertEqual(mark.onWholeScreen(parts), moved) }
     }
 
