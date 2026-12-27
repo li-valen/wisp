@@ -36,7 +36,7 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
    | Screen Recording | taking the picture that goes with each question |
    | Microphone | hearing you while you hold the keys |
    | Speech Recognition | turning what you said into text |
-   | Accessibility | noticing your shortcut while you are in another app |
+   | Accessibility | noticing your shortcut while you are in another app. Not needed for one with an ordinary key, such as Control+Space |
 
    After you turn on Screen Recording, macOS may ask you to quit and reopen Wisp. From macOS 15 on, it also asks once more
    before the first picture. Click Continue in the panel to answer that during setup. macOS may repeat the question from
@@ -79,18 +79,22 @@ the panel:
   you let go.
 - **Your own shortcut:** click Change next to Shortcut in the panel. Take Control+Option, right Option or Fn, or press your own:
   two to four of Control, Option, Shift, Command and Fn; right Option, right Command, right Control or Fn alone; F1 to F20; or
-  another key together with Control, Option or Command. The new keys work at once. While an ordinary key such as F5 is your
-  shortcut, the app in front does not get it.
+  another key together with Control, Option or Command, such as Control+Space. The new keys work at once. While Wisp runs, no
+  other app gets a shortcut with such an ordinary key: with Option+E you could not type é any more. On a MacBook, F1 to F12
+  change the brightness and the like, so hold Fn as well, when you choose one and when you ask. The panel then says "Fn and F5".
+  Wisp turns down keys that macOS or another app takes first.
 - **Other shortcuts:** many apps use Control+Option together with another key. Wisp drops the recording as soon as another
   key joins in, and asks nothing. A quick tap asks nothing either. A single key such as right Option has to be down by itself
-  for a moment before Wisp listens, so you can still type accented letters with it. The panel tells you when Rectangle, Magnet or
-  a similar app uses the same keys, or when the Globe key does something of its own.
+  for a moment before Wisp listens, so you can still type accented letters with it. With keys that change what a click does, such
+  as right Option or Command+Shift, clicks and drags count like another key. Volume and brightness keys and scrolling do not
+  count. The panel tells you when Rectangle, Magnet or a similar app uses the same keys, or when the Globe key does something of
+  its own.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
 - **Boards:** a board opens beside what you asked about. Drag it by its paper. It stays until you ask about something else, close
   it with its button, or press Esc. Pin it to keep it through other questions; then Esc closes it only while the pointer is on
   it. To change a board, just ask, for example "add a step after this". While a board is open, Esc goes to Wisp and not to the
-  app in front.
+  app in front. While you press a new shortcut in the panel, Esc cancels that and leaves the boards alone.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel.
@@ -132,8 +136,9 @@ hears no question, it drops them and sends nothing.
   So even a quick tap of the shortcut can cause such a request, and so does Wisp's check whether you are signed in. Neither
   sends anything you say or see. With each question, Claude Code also sends your account's email address.
 - The keyboard shortcut watches modifier keys such as Control and Option. While you hold them, Wisp also checks whether
-  the Mac's count of key presses went up, to notice other apps' shortcuts. That is only a number: it never sees what you
-  type. If you choose an ordinary key such as F5, macOS tells Wisp when that one key goes down and up. While a board is open,
+  the Mac's count of key presses went up, to notice other apps' shortcuts. With some shortcuts it also looks at the count of
+  clicks and drags. Those are only numbers: Wisp never sees what you
+  type or click. If you choose an ordinary key such as F5, macOS tells Wisp when that one key goes down and up. While a board is open,
   macOS also tells Wisp when you press Esc, and no other key. While you press a new shortcut in the panel, Wisp sees the keys you
   press there, and nothing you type elsewhere. For its hints it looks at which apps are running, by their ids only.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it.
