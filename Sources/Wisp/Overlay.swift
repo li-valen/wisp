@@ -29,6 +29,8 @@ final class Overlay {
     private static let visitLength: Duration = .seconds(4)
     /// What the person circled, which the companion must not hide.
     private var circled: [CGRect] = []
+    /// What else is there while it writes.
+    private var ground = WrittenGround()
     private lazy var ticker = FrameTicker { [weak self] elapsed in self?.advance(by: elapsed) ?? false }
 
     init(state: AppState) {
@@ -106,8 +108,12 @@ final class Overlay {
             // What stands on a written slip already is not shown twice.
             .sink { [weak self, paper = state.speaker.paper] words in self?.noticeChanged(to: words.flatMap { paper.hasSaid($0) ? nil : $0 }) }
             .store(in: &subscriptions)
-        state.speaker.paper.$slip
-            .sink { [weak self] slip in self?.write(slip) }
+        state.drawings.ground(under: state.speaker.paper.$slip)
+            .sink { [weak self] slip, ground in
+                self?.ground = ground
+                self?.write(slip)
+                self?.wake()
+            }
             .store(in: &subscriptions)
         state.$isActing
             .sink { [weak self] isActing in self?.isActing = isActing }
@@ -196,11 +202,10 @@ final class Overlay {
 
     /// Puts a written slip where it hides nothing that is shown, or takes it away.
     private func write(_ slip: WrittenVoice.Slip?) {
-        let look = slip.flatMap { slip in
-            screenFrame(near: motion.goal).map { screen in
-                let place = motion.placeForWords(saying: model.bubble?.text, in: screen, sparing: circled, keeping: model.written?.spot.side)
-                return WrittenSlip.Look(slip: slip, spot: place.spot(for: slip.text.size))
-            }
+        var look: WrittenSlip.Look?
+        if let slip, let home = home(), let screen = screenFrame(near: motion.goal(home: home)) {
+            let ground = ground.with(circled: circled)
+            look = motion.look(of: slip, saying: model.bubble?.text, home: home, in: screen, on: ground, after: model.written)
         }
         if model.written != look { model.written = look }
     }
@@ -261,7 +266,7 @@ final class Overlay {
 
     private func home() -> CGPoint? {
         let pointer = NSEvent.mouseLocation
-        return screenFrame(near: pointer).map { CompanionMotion.home(beside: pointer, in: $0, clearOf: circled) }
+        return screenFrame(near: pointer).map { ground.home(beside: pointer, in: $0, clearOf: circled) }
     }
 
     // MARK: - Screens

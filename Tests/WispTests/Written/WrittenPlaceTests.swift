@@ -76,7 +76,7 @@ final class WrittenPlaceTests: XCTestCase {
     func testItKeepsOffWhatWasCircledIfThereIsAnotherPlace() {
         let (home, size) = (CGPoint(x: 700, y: 500), Self.sizes[1])
         let circled = CGRect(x: 740, y: 440, width: 200, height: 60)
-        let place = WrittenPlace(following: home, saying: nil, pointer: CGPoint(x: 674, y: 526), in: TwoDisplays.laptop.frame, sparing: [circled])
+        let place = WrittenPlace(following: home, saying: nil, pointer: CGPoint(x: 674, y: 526), in: TwoDisplays.laptop.frame, on: WrittenGround(marks: [circled]))
         XCTAssertFalse(frame(place, size, around: home).intersects(circled))
     }
 
@@ -87,11 +87,22 @@ final class WrittenPlaceTests: XCTestCase {
         for x in (0 ..< 40).map({ 1180.0 + Double($0) }) + (0 ..< 40).map({ 1220.0 - Double($0) }) {
             let pointer = CGPoint(x: x, y: 500)
             let home = CompanionMotion.home(beside: pointer, in: display.frame)
-            let spot = WrittenPlace(following: home, saying: nil, pointer: pointer, in: display.frame, keeping: last?.side).spot(for: size)
+            let spot = WrittenPlace(following: home, saying: nil, pointer: pointer, in: display.frame, keeping: last).spot(for: size)
             if let last, last.side != spot.side { changes += 1 }
             last = spot
         }
         XCTAssertLessThanOrEqual(changes, 1)
+    }
+
+    /// A sentence of one line lies level with the ember. The long one after it hangs down as ever, and not up over the line of the pointer.
+    func testALongSentenceAfterAShortOneLiesWhereItAlwaysDoes() {
+        forEveryTarget { pointer, display in
+            let home = CompanionMotion.home(beside: pointer, in: display.frame)
+            func spot(_ size: CGSize, after last: WrittenPlace.Spot?) -> WrittenPlace.Spot {
+                WrittenPlace(following: home, saying: nil, pointer: pointer, in: display.frame, keeping: last).spot(for: size)
+            }
+            XCTAssertEqual(spot(Self.sizes[2], after: spot(Self.sizes[0], after: nil)), spot(Self.sizes[2], after: nil), "\(pointer)")
+        }
     }
 
     /// The view that the companion is drawn in has an end, and nothing beyond it can be seen.

@@ -1,14 +1,17 @@
 import AppKit
 
-/// Finds the place of a written slip beside the ember: on the screen, off every label, and not on what is pointed at, the pointer or what
-/// was circled if there is any other place. Everything is in AppKit global coordinates.
+/// Finds the place of a written slip beside the ember: on the screen, off every label, and where it hides least of what is pointed at, the
+/// pointer, marks, boards and the panel. Everything is in AppKit global coordinates.
 struct WrittenPlace {
-    enum Side: CaseIterable { case right, left }
+    enum Side { case right, left, middle }
 
     /// Where the slip goes, and by how much its middle is right of the ember's and below it.
     struct Spot: Equatable {
         let side: Side
         let offset: CGSize
+
+        /// On the same side, and up or down as well. One line beside the ember is neither.
+        func isLike(_ other: Spot) -> Bool { side == other.side && offset.height * other.offset.height >= 0 }
     }
 
     private enum Layout {
@@ -32,43 +35,59 @@ struct WrittenPlace {
     private let labels: [CGRect]
     /// Where they are, or nil if there is none.
     private let labelSide: Side?
-    /// What should stay in sight.
+    /// What should stay in sight most of all, and then the rest.
     private let spared: [CGRect]
+    private let papers: [CGRect]
     /// Whether the slip hangs down from the ember, away from what that is about.
     private let hangs: Bool
     private let isPointing: Bool
-    private let last: Side?
+    private let last: Spot?
 
     /// Beside a thing that the ember points at, or is flying to.
     /// - Parameters:
     ///   - words: A notice that stands there instead of the name.
-    ///   - last: The side of the slip that is there. It stays there as long as that is no worse.
-    init(beside perch: Perch, saying words: String?, pointer: CGPoint, in screen: CGRect, sparing others: [CGRect] = [], keeping last: Side? = nil) {
+    ///   - last: The place of the slip that is there. It stays there as long as that is not much worse.
+    init(beside perch: Perch, saying words: String?, pointer: CGPoint, in screen: CGRect, on ground: WrittenGround = WrittenGround(), keeping last: Spot? = nil) {
         (center, self.screen, self.last, isPointing) = (perch.center, screen, last, true)
         let texts = [perch.label, words].compactMap { $0 }.filter { !$0.isEmpty }
         labels = texts.map { SlipPlacement.label($0, at: perch.placement, beside: perch.center) }
         labelSide = texts.isEmpty ? nil : perch.placement.side == .right ? .right : .left
-        spared = [Self.box(Layout.target, around: perch.target), Self.box(Layout.pointer, around: pointer)] + others
+        spared = [Self.box(Layout.target, around: perch.target), Self.box(Layout.pointer, around: pointer)] + ground.marks
+        papers = ground.papers
         hangs = perch.target.y >= perch.center.y
     }
 
     /// Beside an ember that keeps up with the pointer.
     init(
-        following center: CGPoint, saying words: String?, pointer: CGPoint, in screen: CGRect, sparing others: [CGRect] = [], keeping last: Side? = nil
+        following center: CGPoint, saying words: String?, pointer: CGPoint, in screen: CGRect, on ground: WrittenGround = WrittenGround(), keeping last: Spot? = nil
     ) {
         (self.center, self.screen, self.last, isPointing) = (center, screen, last, false)
         let placement = BubblePlacement(beside: center, in: screen)
         labels = [words].compactMap { $0 }.map { SlipPlacement.label($0, at: placement, beside: center) }
         labelSide = labels.isEmpty ? nil : placement.side == .right ? .right : .left
-        spared = [Self.box(Layout.pointer, around: pointer)] + others
+        spared = [Self.box(Layout.pointer, around: pointer)] + ground.marks
+        papers = ground.papers
         hangs = pointer.y >= center.y
     }
 
     func spot(for size: CGSize) -> Spot {
         let places = places(for: size)
         let best = places.min { cost(of: $0) < cost(of: $1) } ?? places[0]  // the first one of several that are equally good
-        let middle = CGPoint(x: best.frame.midX - center.x, y: center.y - best.frame.midY)
-        return Spot(side: best.side, offset: CGSize(width: middle.x.rounded(), height: middle.y.rounded()))
+        let kept = places.first { last?.isLike(spot(at: $0)) == true }
+        return spot(at: kept.flatMap { mayStay(at: $0, insteadOf: best) ? $0 : nil } ?? best)
+    }
+
+    /// Or it would hop to and fro while the pointer moves along a mark. An edge of a mark or a board is no reason to go, and neither is a place
+    /// that is only a little better.
+    private func mayStay(at kept: Place, insteadOf best: Place) -> Bool {
+        let (now, then) = (cost(of: kept), cost(of: best))
+        guard now.outside == then.outside, now.onLabel == then.onLabel else { return false }
+        return now.area <= kept.frame.area * Self.edge || then.weight >= now.weight / 2
+    }
+
+    private func spot(at place: Place) -> Spot {
+        let middle = CGPoint(x: place.frame.midX - center.x, y: center.y - place.frame.midY)
+        return Spot(side: place.side, offset: CGSize(width: middle.x.rounded(), height: middle.y.rounded()))
     }
 
     // MARK: - Places, best first
@@ -76,14 +95,14 @@ struct WrittenPlace {
     private typealias Place = (side: Side, frame: CGRect)
 
     private func places(for size: CGSize) -> [Place] {
-        let sides = Side.allCases.sorted { rank($0) < rank($1) }
+        let sides = [Side.right, .left].sorted { rank($0) < rank($1) }
         let beside = [hangs, !hangs].flatMap { down in sides.map { place($0, size, down: down) } }
         let atLabels = labelSide.map { side in [hangs, !hangs].map { past(labels, on: side, size, down: $0) } } ?? []
-        return beside + atLabels
+        return beside + atLabels + [hangs, !hangs].map { straight(size, down: $0) }
     }
 
     /// Not where a label is, then where the last slip was, then to the right.
-    private func rank(_ side: Side) -> Int { side == labelSide ? 2 : side == last ? 0 : 1 }
+    private func rank(_ side: Side) -> Int { side == labelSide ? 2 : side == last?.side ? 0 : 1 }
 
     private func place(_ side: Side, _ size: CGSize, down: Bool) -> Place {
         // What is pointed at goes on to that side, so the slip keeps off its line of text.
@@ -99,20 +118,31 @@ struct WrittenPlace {
         return (side, CGRect(origin: CGPoint(x: left(side, size, CompanionMetrics.bubbleGap), y: y), size: size))
     }
 
+    /// Right under the ember or above it, such as between a board and a mark.
+    private func straight(_ size: CGSize, down: Bool) -> Place {
+        let y = down ? center.y - Layout.reach - size.height : center.y + Layout.reach
+        return (.middle, CGRect(origin: CGPoint(x: center.x - size.width / 2, y: y), size: size))
+    }
+
     private func left(_ side: Side, _ size: CGSize, _ gap: CGFloat) -> CGFloat { side == .right ? center.x + gap : center.x - gap - size.width }
 
     // MARK: - Measures
 
-    private enum Cost {
-        static let beyondScreen: CGFloat = 1_000_000_000
-        static let onLabel: CGFloat = 1_000_000
-    }
+    /// The first one counts before the second, and so on. `area` is how much of all of it is hidden.
+    private typealias Cost = (outside: Int, onLabel: Int, weight: CGFloat, area: CGFloat)
 
-    private func cost(of place: Place) -> CGFloat {
+    /// A mark is small beside a board, but a slip on it hides what the sentence is about.
+    private static let weightOfMarks: CGFloat = 20
+    /// This much of a slip may lie on something before it goes elsewhere.
+    private static let edge: CGFloat = 0.1
+
+    private func cost(of place: Place) -> Cost {
         let frame = place.frame
+        func hidden(_ areas: [CGRect]) -> CGFloat { areas.reduce(0) { $0 + $1.intersection(frame).area } }
         let isInside = screen.insetBy(dx: Layout.margin, dy: Layout.margin).contains(frame)
-        let hidden = spared.reduce(0) { $0 + $1.intersection(frame).size.area }
-        return (isInside ? 0 : Cost.beyondScreen) + (labels.contains { $0.intersects(frame) } ? Cost.onLabel : 0) + hidden
+        let isOnLabel = labels.contains { $0.intersects(frame) }
+        let (marks, papers) = (hidden(spared), hidden(papers))
+        return (isInside ? 0 : 1, isOnLabel ? 1 : 0, marks * Self.weightOfMarks + papers, marks + papers)
     }
 
     private static func box(_ size: CGSize, around middle: CGPoint) -> CGRect {
@@ -120,30 +150,31 @@ struct WrittenPlace {
     }
 }
 
-private extension CGSize {
-    var area: CGFloat { width * height }
-}
-
 extension CompanionMotion {
-    /// Where it is, or will be at the end of its flight.
-    var goal: CGPoint {
+    /// Where it is going, or is.
+    /// - Parameter home: Its place beside the pointer.
+    func goal(home: CGPoint) -> CGPoint {
         switch mode {
         case let .flying(_, perch, _), let .perched(perch): perch.center
-        case .following, .returning: position
+        case .following, .returning: home
         }
     }
 
-    /// On a flight it is the place at its end, so that the slip does not change sides when the name appears there.
-    /// - Parameter words: What the label beside the ember says now.
-    func placeForWords(
-        saying words: String?, in screen: CGRect, sparing others: [CGRect], keeping last: WrittenPlace.Side?, pointer: CGPoint = NSEvent.mouseLocation
-    ) -> WrittenPlace {
-        switch mode {
+    /// A slip beside it, in the place that is right where it comes to rest, so that it does not change sides on the way.
+    /// - Parameters:
+    ///   - words: What the label beside the ember says now.
+    ///   - last: The slip that is there.
+    func look(
+        of slip: WrittenVoice.Slip, saying words: String?, home: CGPoint, in screen: CGRect, on ground: WrittenGround, after last: WrittenSlip.Look?,
+        pointer: CGPoint = NSEvent.mouseLocation
+    ) -> WrittenSlip.Look {
+        let place = switch mode {
         case let .flying(_, perch, _), let .perched(perch):
-            WrittenPlace(beside: perch, saying: words, pointer: pointer, in: screen, sparing: others, keeping: last)
+            WrittenPlace(beside: perch, saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
         case .following, .returning:
-            WrittenPlace(following: position, saying: words, pointer: pointer, in: screen, sparing: others, keeping: last)
+            WrittenPlace(following: home, saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
         }
+        return WrittenSlip.Look(slip: slip, spot: place.spot(for: slip.text.size))
     }
 }
 

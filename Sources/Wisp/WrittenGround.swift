@@ -1,0 +1,34 @@
+import Combine
+import CoreGraphics
+
+/// What else of Wisp's is on the screens while a slip stands beside the ember. Everything is in AppKit global coordinates.
+struct WrittenGround: Equatable {
+    /// What was circled, and what the answer marks. With the sound off, the person has to look at that and at the slip.
+    var marks: [CGRect] = []
+    /// Boards and the panel. They are large, and the corner of one may have to do.
+    var papers: [CGRect] = []
+    /// What the ember steps off as well while it writes. A slip is not wide enough to reach out of a board or the panel by itself.
+    var cleared: [CGRect] = []
+
+    func with(circled: [CGRect]) -> WrittenGround { WrittenGround(marks: marks + circled, papers: papers, cleared: cleared) }
+
+    /// Where the ember stands beside the pointer. Off a board or the panel it goes to a side where the largest slip has room as well.
+    func home(beside pointer: CGPoint, in screen: CGRect, clearOf circled: [CGRect]) -> CGPoint {
+        let slip = CGSize(width: CompanionMetrics.stageSize.width / 2, height: CompanionMetrics.bubbleHalfHeight * 2)
+        return CompanionMotion.home(beside: pointer, in: screen, clearOf: circled + cleared, leavingRoomFor: cleared.isEmpty ? .zero : slip)
+    }
+}
+
+extension Drawings {
+    /// Each slip with what is there when it comes, and once more when that changes. Nothing is looked up while there is no slip.
+    func ground(under slips: some Publisher<WrittenVoice.Slip?, Never>) -> some Publisher<(slip: WrittenVoice.Slip?, ground: WrittenGround), Never> {
+        slips.combineLatest($screens, $boards)
+            .map { [weak self] slip, screens, boards in
+                guard let slip else { return (nil, WrittenGround()) }
+                let papers = boards.map(\.frame) + [self?.panelFrame()].compactMap { $0 }
+                // The person's own words only stand there for a moment, and the ember is to stay where they ask.
+                return (slip, WrittenGround(marks: screens.flatMap(\.markedAreas), papers: papers, cleared: slip.isQuestion ? [] : papers))
+            }
+            .removeDuplicates { $0 == $1 }
+    }
+}

@@ -103,8 +103,10 @@ final class WrittenShots: ShortcutAppCase {
         if case let .perched(perch) = motion.mode { model.bubble = .init(text: perch.label, placement: perch.placement) }
         if let notice = scene.notice { model.bubble = .init(text: notice, placement: BubblePlacement(beside: motion.position, in: frame)) }
         let text = try XCTUnwrap(scene.isQuestion ? SlipText.question(scene.words) : SlipText.pieces(of: scene.words).first)
-        let place = motion.placeForWords(saying: model.bubble?.text, in: frame, sparing: scene.circled, keeping: nil, pointer: scene.pointer)
-        model.written = .init(slip: .init(text: text, isQuestion: scene.isQuestion), spot: place.spot(for: text.size))
+        model.written = motion.look(
+            of: .init(text: text, isQuestion: scene.isQuestion), saying: model.bubble?.text, home: motion.position, in: frame,
+            on: WrittenGround(marks: scene.circled), after: nil, pointer: scene.pointer
+        )
         let focus = scene.target ?? scene.pointer
         let crop = CGSize(width: 760, height: 420)
         let left = min(max(focus.x - crop.width / 2, 0), frame.width - crop.width)

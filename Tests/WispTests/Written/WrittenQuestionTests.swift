@@ -62,6 +62,39 @@ final class WrittenQuestionTests: WrittenTestCase {
         await app.shutdown()
     }
 
+    /// An answer with a board or a proof streams for many seconds, and that is what is asked in a lecture. Nothing may be lost until Claude is done.
+    func testNothingIsLostWhenItIsMutedWhileClaudeStillWrites() async throws {
+        let app = try app(voice: patientVoice(0.5))
+        (StubAPI.answer, StubAPI.pace) = (Self.longAnswer, 0.7)
+        app.ask("Explain this")
+        try await eventually("it talks", within: 10) { !spoken.isEmpty }
+        isMuted.withLock { $0 = true }
+        try await eventually("it writes") { !written.isEmpty }
+        XCTAssertNotNil(app.draft, "long before all of the answer is here")
+        try await finish(app)
+        XCTAssertEqual(written, Self.longSentences, "The one that was being said comes once more, whole")
+        XCTAssertEqual(spoken, [Self.longSentences[0]])
+        await app.shutdown()
+    }
+
+    /// Between two sentences nobody talks and nobody looks. The next one was given to a voice that nobody heard.
+    func testNothingIsLostWhenItIsMutedBetweenTwoSentences() async throws {
+        let app = try app(voice: patientVoice(0.2))
+        (StubAPI.answer, StubAPI.pace) = (Self.longAnswer, 0.7)
+        app.ask("Explain this")
+        try await eventually("the first one was said", within: 10) { !spoken.isEmpty && !app.speaker.isSpeaking }
+        isMuted.withLock { $0 = true }
+        try await finish(app)
+        XCTAssertEqual(written, Array(Self.longSentences.dropFirst()))
+        await app.shutdown()
+    }
+
+    private static let longSentences = ["First", "Second", "Third", "Fourth"].map { "\($0) you put the two of them side by side." }
+    /// The board makes the first piece long. The URL loading system holds back a short one.
+    private static let longAnswer = [
+        "@board flow \"Login\"\n" + (1 ... 12).map { "@node n\($0) \"A step with some words\"\n" }.joined() + longSentences[0] + " ",
+    ] + longSentences.dropFirst().map { $0 + " " }
+
     /// The first step comes while the first sentence is still being read, and how the task ended stands there once.
     func testATaskWaitsForNoReader() async throws {
         let hands = NotedHands()
@@ -130,5 +163,4 @@ final class WrittenQuestionTests: WrittenTestCase {
         try await finish(app)
         await app.shutdown()
     }
-
 }
