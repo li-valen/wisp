@@ -74,7 +74,7 @@ final class InkShellTests: XCTestCase {
     /// `@point` names the middle of a control. A line of its text is about 16 points high there.
     func testTheEmberHidesNoLetterOfWhatItPointsAt() {
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
-        let ember = EmberDrawing(size: CompanionMetrics.emberSize, weight: 1.5, rimWidth: 2)
+        let ember = EmberDrawing(size: CompanionMetrics.emberSize, weight: 1.7, rimWidth: 1.5)
         for target in [CGPoint(x: 600, y: 500), CGPoint(x: 1500, y: 500), CGPoint(x: 600, y: 8), CGPoint(x: 1500, y: 8)] {
             let perch = Perch(target: target, label: "Save", screen: screen)
             // Down is up in the drawing.
