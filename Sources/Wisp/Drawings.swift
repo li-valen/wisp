@@ -5,8 +5,9 @@ import WispCore
 /// Draws while Wisp talks. It takes the draw lines out of an answer as it streams in, hands back the words, and keeps the marks
 /// and boards that are on the screens. `DrawingWindows` shows them.
 ///
-/// Marks belong to the picture they were measured in, so they go soon after the voice. A board stays until the next question
-/// that is not about it, or until it is closed. A pinned board stays until it is closed.
+/// Marks belong to the picture they were measured in, so they go soon after the voice. Boards stay while the conversation is
+/// about the same thing: a new one opens beside them. Claude, who knows what the question is about, clears them when it has
+/// moved on. A pinned board stays until it is closed.
 @MainActor
 final class Drawings: ObservableObject {
     /// Said for an answer that only draws. Nothing of a draw line is ever spoken, its labels included.
@@ -30,6 +31,8 @@ final class Drawings: ObservableObject {
         static let linger: Duration = .seconds(20)
         static let largestBoard = CGSize(width: 900, height: 560)
         static let narrowestBoard: CGFloat = 560
+        /// More would leave no room for the work. The oldest one goes first.
+        static let mostBoards = 3
         /// The part of a screen's width that a board starts out with. The rest shows what the user was looking at.
         static let share: CGFloat = 0.45
         /// What the user asks about is around the pointer.
@@ -52,6 +55,8 @@ final class Drawings: ObservableObject {
         var boardID: OpenBoard.ID?
         /// The board as it was before this answer changed it.
         var original: OpenBoard?
+        /// The boards that this answer cleared.
+        var cleared: [OpenBoard] = []
         /// The user closed the board, so the rest of the answer must not bring it back.
         var isBoardClosed = false
         var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false
@@ -72,13 +77,15 @@ final class Drawings: ObservableObject {
 
     // MARK: - One answer
 
-    /// Starts the answer to a question about these pictures. Returns the open board as text if the question is about it;
-    /// if not, the board closes, unless it is pinned.
+    /// Starts the answer to a question about these pictures. Returns the board that the question is most likely about as text,
+    /// so that Claude can change it, add another one, or clear it. With drawing off nobody could clear a board, so then only
+    /// those stay that are pinned or that the question names.
     func begin(question: String, on pictures: [CapturedScreen], isDrawing: Bool) -> String? {
         hiding?.cancel()
-        let subject = boards.last { BoardQuestion.isAbout($0.board, question) }
-        let staying = boards.filter { $0.isPinned || $0.id == subject?.id }
+        let named = boards.last { BoardQuestion.isAbout($0.board, question) }
+        let staying = isDrawing ? boards : boards.filter { $0.isPinned || $0.id == named?.id }
         if staying != boards { boards = staying }
+        let subject = named ?? staying.last
         screens = pictures.enumerated().map { index, picture in
             DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
         }
@@ -86,6 +93,7 @@ final class Drawings: ObservableObject {
             isDrawing: isDrawing, pictures: pictures, pointer: pointer(), board: subject?.board ?? Board(),
             boardID: subject?.id, original: subject
         )
+        if isDrawing { screens.forEach(readPicture) }
         return subject.map { BoardText.note(for: $0.board) }
     }
 
@@ -125,6 +133,7 @@ final class Drawings: ObservableObject {
             let original = answer.original.flatMap { $0.id == changed ? $0 : nil }
             boards = boards.compactMap { $0.id == changed ? original : $0 }
         }
+        boards = answer.cleared + boards
         answer.hasUnsettledBoard = false
         stop()
     }
@@ -167,29 +176,30 @@ final class Drawings: ObservableObject {
     private func mark(_ command: DrawCommand, onScreen number: Int) {
         guard let screen = screens.first(where: { $0.id == number }),
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command) else { return }
-        if screen.marks.isEmpty { readPicture(of: screen) }
         screens = screens.map { $0.id == number ? $0.adding(command) : $0 }
         answer.hasDrawn = true
         makeWay()
         onMark?(CGPoint(x: area.midX, y: area.midY))
     }
 
-    /// Takes some 20 ms, so it does not happen on the main thread.
+    /// Finds out where there is something to read. That takes some 20 ms, so it happens off the main thread and before Claude
+    /// answers. Marks that are there already keep the shape they have.
     private func readPicture(of screen: DrawnScreen) {
         guard screen.texture == nil, answer.pictures.indices.contains(screen.id - 1) else { return }
         let (jpeg, size, owner) = (answer.pictures[screen.id - 1].image.jpeg, screen.displayFrame.size, answer.id)
         Task { [weak self] in
             let texture = await Task.detached(priority: .userInitiated) { ScreenTexture(data: jpeg, size: size) }.value
             guard let self, self.answer.id == owner else { return }
-            self.screens = self.screens.map { $0.id == screen.id ? $0.with(texture: texture) : $0 }
+            self.screens = self.screens.map { $0.id == screen.id && $0.marks.isEmpty ? $0.with(texture: texture) : $0 }
         }
     }
 
     private func drawOnBoard(_ command: DrawCommand) {
         guard !answer.isBoardClosed else { return }
         if command == .clear { return wipe() }
-        if case let .board(_, title) = command, let open = openBoard, open.isPinned, open.board.title != title {
-            answer.boardID = nil  // a pinned board is kept, so another one opens
+        if case let .board(_, title) = command, let open = openBoard, open.board.title != title {
+            settleBoard()
+            (answer.board, answer.boardID) = (Board(), nil)  // the open one stays, and this one goes beside it
         }
         answer.board = answer.board.applying(command)
         if answer.board.hasContent { show(answer.board, isDone: false) }
@@ -197,7 +207,8 @@ final class Drawings: ObservableObject {
 
     private func wipe() {
         removeMarks()
-        if let open = openBoard, !open.isPinned { boards = boards.filter { $0.id != open.id } }
+        answer.cleared += boards.filter { !$0.isPinned }.map { $0.id == answer.original?.id ? answer.original ?? $0 : $0 }
+        boards = boards.filter(\.isPinned)
         (answer.board, answer.boardID, answer.hasUnsettledBoard) = (Board(), nil, false)
     }
 
@@ -228,32 +239,52 @@ extension Drawings {
             height: min(Layout.largestBoard.height, most.height)
         )
         let laidOut = BoardLayout.layout(board, preferring: usual, upTo: most)
-        let sheet = isDone ? laidOut.settled() : laidOut.growing()
-        let size = BoardCard.size(for: sheet)
+        let sheet = isDone ? laidOut.finished() : laidOut.growing()
+        let start = open?.paper ?? CGSize(width: usual.width, height: min(Self.openingHeight(of: board.kind), usual.height))
+        let paper = CGSize(width: max(start.width, sheet.size.width), height: max(start.height, sheet.size.height))
+        let size = BoardCard.size(for: paper)
         if let open {
             let frame = placement.resized(open.frame, to: size, isHandPlaced: open.isHandPlaced || open.isPinned)
-            replace(open.showing(board, sheet, in: frame))
+            replace(open.showing(board, sheet, paper: paper, in: frame))
         } else if let frame = placement.opening(for: size, upTo: BoardCard.size(for: usual)) {
-            let new = OpenBoard(id: UUID(), board: board, laidOut: sheet, frame: frame)
+            let new = OpenBoard(id: UUID(), board: board, laidOut: sheet, paper: paper, frame: frame)
             answer.boardID = new.id
-            boards += [new]
+            boards = Self.thinned(boards + [new])
         }
         (answer.hasDrawn, answer.hasUnsettledBoard) = (true, !isDone)
     }
 
-    /// Moves the board aside when something new on the screen turns out to be under it.
-    private func makeWay() {
-        guard let open = openBoard, !open.isHandPlaced, !open.isPinned else { return }
-        let frame = placement().resized(open.frame, to: open.frame.size, isHandPlaced: false, mayLeave: true)
-        if frame != open.frame { replace(open.at(frame, byHand: false)) }
+    /// Enough for a usual board of its kind, so that the sheet keeps its size while the board fills.
+    private static func openingHeight(of kind: BoardKind) -> CGFloat {
+        switch kind {
+        case .flow, .timeline: return 360
+        case .tree, .compare: return 420
+        case .chart: return 440
+        case .cycle: return 500
+        }
     }
 
-    private func placement() -> BoardPlacement {
+    private static func thinned(_ boards: [OpenBoard]) -> [OpenBoard] {
+        let excess = boards.filter { !$0.isPinned }.dropLast(Layout.mostBoards).map(\.id)
+        return boards.filter { !excess.contains($0.id) }
+    }
+
+    /// Moves boards aside when something new on the screen turns out to be under them.
+    private func makeWay() {
+        for board in boards where !board.isHandPlaced && !board.isPinned {
+            let frame = placement(for: board.id).resized(board.frame, to: board.frame.size, isHandPlaced: false, mayLeave: true)
+            if frame != board.frame { replace(board.at(frame, byHand: false)) }
+        }
+    }
+
+    private func placement() -> BoardPlacement { placement(for: answer.boardID) }
+
+    private func placement(for id: OpenBoard.ID?) -> BoardPlacement {
         let pointer = answer.pointer
         let all = displays()
         let home = all.filter { NSMouseInRect(pointer, $0.frame, false) }
         let aroundPointer = CGRect(center: CGRect(origin: pointer, size: .zero), size: Layout.pointerArea)
-        let others = boards.filter { $0.id != answer.boardID }.map(\.frame)
+        let others = boards.filter { $0.id != id }.map(\.frame)
         return BoardPlacement(
             displays: home + all.filter { !home.contains($0) },
             keepClear: screens.flatMap(\.markedAreas) + answer.pointedAt + others + [aroundPointer] + [panelFrame()].compactMap { $0 }

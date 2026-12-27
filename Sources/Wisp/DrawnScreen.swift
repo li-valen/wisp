@@ -53,25 +53,27 @@ struct OpenBoard: Equatable, Identifiable {
     let id: UUID
     let board: Board
     let laidOut: LaidOutBoard
+    /// The size of its sheet. It only ever grows, and only when something new has no room.
+    let paper: CGSize
     /// Its window, in AppKit global coordinates.
     let frame: CGRect
-    /// A pinned board stays when the next question comes.
+    /// A pinned board stays until it is closed.
     var isPinned = false
     /// The user moved it, so it is not moved out of the way any more.
     var isHandPlaced = false
 
-    func showing(_ board: Board, _ laidOut: LaidOutBoard, in frame: CGRect) -> OpenBoard {
-        OpenBoard(id: id, board: board, laidOut: laidOut, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced)
+    func showing(_ board: Board, _ laidOut: LaidOutBoard, paper: CGSize, in frame: CGRect) -> OpenBoard {
+        OpenBoard(id: id, board: board, laidOut: laidOut, paper: paper, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced)
     }
 
     func at(_ frame: CGRect, byHand: Bool) -> OpenBoard {
         OpenBoard(
-            id: id, board: board, laidOut: laidOut, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced || byHand
+            id: id, board: board, laidOut: laidOut, paper: paper, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced || byHand
         )
     }
 
     func pinned(_ isPinned: Bool) -> OpenBoard {
-        OpenBoard(id: id, board: board, laidOut: laidOut, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced)
+        OpenBoard(id: id, board: board, laidOut: laidOut, paper: paper, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced)
     }
 }
 

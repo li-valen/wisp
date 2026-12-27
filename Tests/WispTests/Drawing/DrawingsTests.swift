@@ -205,7 +205,7 @@ final class DrawingsTests: XCTestCase {
     func testDraggingThePaperMovesTheBoardAndTheButtonsStayButtons() throws {
         answer("How?", Self.steps)
         let board = try XCTUnwrap(drawings.boards.first)
-        let stage = BoardStage(BoardCard(laidOut: board.laidOut, isPinned: false))
+        let stage = BoardStage(BoardCard(laidOut: board.laidOut, paper: board.paper, isPinned: false))
         let panel = NSPanel.clear(frame: board.frame, level: .board, isClickThrough: false)
         panel.contentView = stage
         XCTAssertFalse(panel.canBecomeKey, "Typing must stay with the app in front")

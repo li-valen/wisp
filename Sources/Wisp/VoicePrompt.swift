@@ -47,10 +47,12 @@ enum VoicePrompt {
     @focus id highlights a node as you reach it
     @col "title" and then its @item "text" lines, for compare
     @bar "label" 42 for a chart of amounts, or @axis "Weight, kg" "Price, $" and then @dot "label" 3 7
-    @clear wipes everything
+    @clear closes every board and wipes all marks
     A cycle ends with the edge back to its first node. A timeline has no edges.
-    A question can come with the board that is open. To change that board, send only the new and changed lines, without \
-    @board; a node that is sent again is replaced.
+    A question can come with a board that is open. To change that board, send only the new and changed lines, without \
+    @board; a node that is sent again is replaced. For another drawing on the same subject, start with @board and a new \
+    title: it opens beside the old one, which stays. Only if the question has moved on to something else, send @clear first, \
+    also when you draw nothing.
 
     Examples
     Asked how to export a page:

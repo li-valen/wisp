@@ -104,7 +104,7 @@ final class DrawingShots: XCTestCase {
         ZStack(alignment: .topLeading) {
             back
             ForEach(drawings.boards.filter { $0.frame.intersects(frame) }) { board in
-                BoardCard(laidOut: board.laidOut, isPinned: board.isPinned, progress: 1)
+                BoardCard(laidOut: board.laidOut, paper: board.paper, isPinned: board.isPinned, progress: 1)
                     .frame(width: board.frame.width, height: board.frame.height)
                     .compositingGroup()
                     .shadow(color: .black.opacity(0.3), radius: 18, y: 8)

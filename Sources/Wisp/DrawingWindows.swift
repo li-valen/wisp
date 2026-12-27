@@ -145,7 +145,7 @@ private final class BoardWindow {
 
     private static func card(for board: OpenBoard, in drawings: Drawings) -> BoardCard {
         BoardCard(
-            laidOut: board.laidOut, isPinned: board.isPinned, onPin: { drawings.togglePin(board.id) },
+            laidOut: board.laidOut, paper: board.paper, isPinned: board.isPinned, onPin: { drawings.togglePin(board.id) },
             onClose: { drawings.close(board.id) }
         )
     }

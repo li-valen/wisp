@@ -4,6 +4,8 @@ import WispCanvas
 /// A board as it is on the screen: the sheet of paper, with two small buttons above its corner.
 struct BoardCard: View {
     let laidOut: LaidOutBoard
+    /// The sheet, which can be larger than what is on it so far. It does not change while the board fills.
+    let paper: CGSize
     let isPinned: Bool
     var onPin: () -> Void = {}
     var onClose: () -> Void = {}
@@ -15,7 +17,6 @@ struct BoardCard: View {
     static let buttons = CGSize(width: 62, height: 28)
 
     /// The window for a sheet.
-    static func size(for laidOut: LaidOutBoard) -> CGSize { size(for: laidOut.size) }
     static func size(for paper: CGSize) -> CGSize {
         CGSize(width: max(paper.width, buttons.width), height: paper.height + strip)
     }
@@ -28,9 +29,25 @@ struct BoardCard: View {
             BoardButtons(isPinned: isPinned, onPin: onPin, onClose: onClose)
                 .frame(width: Self.buttons.width, height: Self.buttons.height)
                 .frame(height: Self.strip, alignment: .top)
-            BoardView(laidOut: laidOut, progress: progress)
+            ZStack(alignment: .topLeading) {
+                BoardPaper()
+                BoardView(laidOut: laidOut, progress: progress, showsPaper: false)
+            }
+            .frame(width: paper.width, height: paper.height, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+    }
+}
+
+private struct BoardPaper: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let theme = CanvasTheme.resolved(for: colorScheme)
+        let sheet = RoundedRectangle(cornerRadius: CanvasTheme.cornerRadius, style: .continuous)
+        sheet
+            .fill(LinearGradient(colors: [theme.paper.color, theme.paperShade.color], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay(sheet.strokeBorder(theme.paperEdge.color, lineWidth: 1))
     }
 }
 
