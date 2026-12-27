@@ -64,6 +64,7 @@ extension AppState {
         let notes = [
             board, marked.reading,  // the boards it is about, as draw lines
             marked.note(on: screens),  // what was circled, on them and on the screens
+            hands.log.note,  // what became of the last task, if it did not end by itself
             tutor.note(isOn: wantsHints(for: question, check: check, marked: marked), for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it
             LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty),

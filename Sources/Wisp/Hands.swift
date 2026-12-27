@@ -17,6 +17,8 @@ final class Hands {
     /// first step says why it cannot be done.
     private lazy var loop = makeLoop()
     private var hasTools = false
+    /// What was done for the last answer, and how it ended.
+    var log: TaskLog { link.log }
     /// Whether macOS gave Wisp what it needs to click and type. The permission is another matter.
     var canWork: Bool {
         _ = loop
@@ -31,7 +33,7 @@ final class Hands {
     /// Whether a step was really carried out is noted here, and not believed from what Claude says.
     private func tools() -> HandsTools {
         do {
-            let tools = try makeTools().noting { [link] in link.state?.drawings.handover.tried(hasWorked: $0) }
+            let tools = try makeTools().noting { [link] in link.note($0) }
             hasTools = true
             return tools
         } catch { return .refusing(error) }
@@ -123,6 +125,7 @@ final class Hands {
 @MainActor
 final class HandsLink: HandsBrain, HandsStage {
     let camera: TaskCamera
+    let log = TaskLog()
     weak var state: AppState?
     /// Where the controls of the newest list are, and nothing else of it.
     private(set) var controls: [CGRect] = []
@@ -145,6 +148,11 @@ final class HandsLink: HandsBrain, HandsStage {
         state?.replyEnded()
         state?.drawings.handover.replyEnded()
     }
+    func note(_ news: HandsNews) {
+        log.note(news)
+        if case let .ended(hasWorked) = news { state?.drawings.handover.tried(hasWorked: hasWorked) }
+    }
+    func stepFailed(_ failure: HandsFailure) { log.failed(failure) }
     func willAct() { state?.willAct() }
     func approach(_ aim: Aim, for command: HandCommand) async { await state?.approach(aim, for: command) }
     func confirm(_ question: RiskQuestion) async -> Bool { await state?.confirm(question) ?? false }

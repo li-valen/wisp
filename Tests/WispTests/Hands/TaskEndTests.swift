@@ -1,0 +1,146 @@
+import WispCore
+import WispHandsCore
+import XCTest
+@testable import Wisp
+
+/// How a task ends: what the person hears and sees, and what Claude is told with the next question.
+@MainActor
+final class TaskEndTests: HandsTestCase {
+    private var step: String { StepMark.ofThisLaunch.text }
+
+    private func isStopped(_ app: AppState, _ what: String = "it stopped") async throws {
+        try await eventually(what) { app.phase == .idle && !app.isActing }
+    }
+
+    // MARK: - What Claude is told
+
+    /// "Open Notes and write a list", and in the middle of it "also add bread". Claude remembers only that it said "sure".
+    func testTheNextQuestionSaysWhereTheTaskWasStopped() async throws {
+        answer("Sure, one shopping list.\n@do open \"Notes\"\n@do type \"Shopping list\\nMilk\"\n", "Which list?", "The blue one.")
+        let hands = NotedHands()
+        hands.slows = { if case .type = $0 { .seconds(30) } else { .zero } }
+        let app = try app(hands)
+        app.ask("Open Notes and write a list with milk and eggs")
+        try await eventually("it types") { hands.performed.count == 2 }
+        try await ask(app, "Also add bread")
+        let prompt = try sent(1).prompt
+        XCTAssertTrue(prompt.contains("It was not finished: they stopped it."), prompt)
+        XCTAssertTrue(prompt.contains("1. open \"Notes\": done\n2. type 13 characters"), prompt)  // the first line of the text, up to its Return
+        XCTAssertTrue(prompt.contains("cut off, part of it may be done"), prompt)
+        XCTAssertFalse(prompt.contains("Milk"), prompt)
+        XCTAssertTrue(prompt.hasSuffix("\n\nAlso add bread"), prompt)
+        XCTAssertFalse(app.conversation.exchanges.contains { $0.user.contains("not finished") }, "the note is no part of the conversation")
+        try await ask(app, "Which one is new?")
+        XCTAssertFalse(try sent(2).prompt.contains("not finished"), "it was told once")
+        await app.shutdown()
+    }
+
+    func testANoIsTold() async throws {
+        answer(Self.answerToSend, "No, it did not.")
+        let app = try app(NotedHands())
+        try await ask(app, "Send this to Anna")
+        XCTAssertEqual(app.lastReply, "Okay, I left it and stopped there.")
+        try await ask(app, "Did it go out?")
+        let prompt = try sent(1).prompt
+        XCTAssertTrue(prompt.contains("they said no to a step"), prompt)
+        XCTAssertTrue(prompt.contains("1. \"Send\": not done, they said no"), prompt)
+        await app.shutdown()
+    }
+
+    func testATaskThatWentWellNeedsNoNote() async throws {
+        answer("@do key cmd+n\n@do done \"It is there.\"", "The blue one.")
+        let app = try app(NotedHands())
+        try await ask(app, "Make a new message")
+        try await ask(app, "Which one is new?")
+        XCTAssertFalse(try sent(1).prompt.contains("A note from Wisp"))
+        await app.shutdown()
+    }
+
+    /// Whoever unlocks the Mac may be somebody else, and a forgotten conversation is forgotten.
+    func testALockAndForgettingTakeTheNoteAway() async throws {
+        for forget in [{ (app: AppState) in app.macWasLocked() }, { $0.clearHistory() }] {
+            let hands = NotedHands(commandTime: .seconds(30))
+            let app = try app(hands)
+            answer("@do key a\n")
+            app.ask("Type")
+            try await eventually("it acts") { !hands.performed.isEmpty }
+            app.cancel()
+            XCTAssertNotNil(app.hands.log.note)
+            forget(app)
+            XCTAssertNil(app.hands.log.note)
+            await app.shutdown()
+            StubAPI.reset()
+        }
+    }
+
+    func testWithoutThePermissionClaudeHearsThatNothingWasDone() async throws {
+        answer("Sure.\n@do key cmd+n\n", "Nothing yet.")
+        let app = try app(NotedHands(), tools: { throw AccessError.notAllowed })
+        app.ask("Make a new message")
+        try await eventually("it failed") { if case .failed = app.phase { true } else { false } }
+        try await ask(app, "Is it there?")
+        let prompt = try sent(1).prompt
+        XCTAssertTrue(prompt.contains("None of its steps was carried out."), prompt)
+        await app.shutdown()
+    }
+
+    // MARK: - What the person is told
+
+    /// The mail is gone, and the hand goes to the mouse. "Stopped" alone would make them send it twice.
+    func testAStopAfterSomethingWasSentSaysSo() async throws {
+        answer("@do click e1\n@do key a\n")
+        saysYes = true
+        let hands = NotedHands()
+        hands.slows = { if case .key = $0 { .seconds(30) } else { .zero } }
+        let app = try app(hands)
+        app.ask("Send it, and then type")
+        try await eventually("it types") { hands.performed.count == 2 }
+        hands.watcher.onStop?(.mouse)
+        try await isStopped(app)
+        XCTAssertEqual(app.notice, "Stopped, because you used the mouse. It was already sent.")
+        await app.shutdown()
+    }
+
+    func testAStopInTheMiddleSaysThatPartOfItIsDone() async throws {
+        answer("@do key cmd+n\n@do key a\n")
+        let hands = NotedHands()
+        hands.slows = { $0 == .key(KeyChord(.character("a"))) ? .seconds(30) : .zero }
+        let app = try app(hands)
+        app.ask("Make a new message and type")
+        try await eventually("it types") { hands.performed.count == 2 }
+        hands.watcher.onStop?(.escape)
+        try await isStopped(app)
+        XCTAssertEqual(app.notice, "Stopped. Part of it is done.")
+        await app.shutdown()
+    }
+
+    func testGivingUpSaysWhyAndHowFarItGot() {
+        let log = TaskLog()
+        func gaveUp(_ failure: HandsFailure, afterDoing isDone: Bool, _ limit: HandsLimit = .failures) -> String {
+            log.begin()
+            if isDone {
+                log.note(.began(.open("Notes"), Aim()))
+                log.note(.ended(hasWorked: true))
+            }
+            log.failed(failure)
+            return log.words(forGivingUp: limit)
+        }
+        XCTAssertEqual(gaveUp(.unreadable, afterDoing: false), "That did not work, so I stopped here.")
+        XCTAssertEqual(gaveUp(.noSuchApp, afterDoing: false), "That did not work: I could not find the app, so I stopped here.")
+        XCTAssertEqual(gaveUp(.dimmed, afterDoing: true), "I did part of it, but then a button I needed was dimmed, so I stopped here.")
+        XCTAssertEqual(gaveUp(.unreadable, afterDoing: true), "I did part of it, but then it did not work, so I stopped here.")
+        XCTAssertEqual(gaveUp(.gone, afterDoing: false, .time), "This is taking too long, so I stopped here.")
+        XCTAssertEqual(gaveUp(.gone, afterDoing: true, .turns), "This is taking too long, so I stopped here. Part of it is done.")
+    }
+
+    func testAFailedStepReachesTheWordsAtTheEnd() async throws {
+        let hands = NotedHands()
+        hands.fails = { _ in .dimmed }
+        let app = try app(hands)
+        answer("@do key a\n", "@do key b\n", "@do key c\n")
+        try await ask(app, "Type")
+        XCTAssertEqual(app.lastReply, "That did not work: a button I needed was dimmed, so I stopped here.")
+        XCTAssertEqual(app.notice, app.lastReply)
+        await app.shutdown()
+    }
+}

@@ -14,6 +14,9 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
     private let controls: Int
     /// Called on any thread right before a command is done.
     private let onPerform: @Sendable (HandCommand) -> Void
+    /// How long one of them takes on top of that, and why it does not work. Set them before anything is asked.
+    var slows: @Sendable (HandCommand) -> Duration = { _ in .zero }
+    var fails: @Sendable (HandCommand) -> HandsFailure? = { _ in nil }
     @MainActor let watcher = NotedWatcher()
 
     init(
@@ -53,7 +56,8 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
         try gate.check()
         onPerform(command)
         lock.withLock { notes.append("\(command)") }
-        try await Task.sleep(for: commandTime)
+        try await Task.sleep(for: commandTime + slows(command))
+        if let failure = fails(command) { throw failure }
         return .done
     }
 

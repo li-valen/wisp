@@ -1,25 +1,31 @@
 import WispHandsCore
 
-/// Reports how each command went, so that Wisp knows by itself whether anything was done and does not have to believe Claude.
+enum HandsNews: Sendable {
+    case began(HandCommand, Aim)
+    case ended(hasWorked: Bool)
+}
+
+/// Reports each command and how it went, so that Wisp knows by itself whether anything was done and does not have to believe Claude.
 struct NotingHands: HandsActing {
     let hands: any HandsActing
-    let note: @MainActor @Sendable (_ hasWorked: Bool) -> Void
+    let note: @MainActor @Sendable (HandsNews) -> Void
 
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
+        await note(.began(command, aim))
         do {
             let effect = try await hands.perform(command, aim: aim, through: gate)
-            await note(true)
+            await note(.ended(hasWorked: true))
             return effect
         } catch {
             // Half of a text may have been typed.
-            await note(false)
+            await note(.ended(hasWorked: false))
             throw error
         }
     }
 }
 
 extension HandsTools {
-    func noting(_ note: @escaping @MainActor @Sendable (_ hasWorked: Bool) -> Void) -> HandsTools {
+    func noting(_ note: @escaping @MainActor @Sendable (HandsNews) -> Void) -> HandsTools {
         HandsTools(
             listing: listing, hands: NotingHands(hands: hands, note: note), settling: settling, watcher: watcher, poster: poster,
             prepare: prepare

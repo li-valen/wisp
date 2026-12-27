@@ -59,7 +59,7 @@ final class HandoverActingTests: HandsTestCase {
             try await clickTheSlip(of: app)
             XCTAssertEqual(questions.count, 1)
             XCTAssertEqual(hands.performed.count, says ? 1 : 0)
-            XCTAssertEqual(app.lastReply, says ? "It is sent." : "Okay, I left it.")
+            XCTAssertEqual(app.lastReply, says ? "It is sent." : "Okay, I left it and stopped there.")
             await app.shutdown()
         }
     }
@@ -127,7 +127,7 @@ final class HandoverActingTests: HandsTestCase {
         try await assertReply("Which folder should it go in?", after: ["Which folder should it go in?"])
         try await assertReply("That didn't work.", after: ["@do type \"Report\"\n", claim], hands: FailingHands(failures: 9))
         try await assertReply("The PDF is on your desktop.", after: ["@do type \"Report\"\n", "@do type \"Report\"\n" + claim], hands: FailingHands(failures: 1))
-        let end = "That did not work, so I stopped here."
+        let end = "That did not work: no text field took what I typed, so I stopped here."
         try await assertReply(end, after: Array(repeating: "@do type \"Report\"\n", count: 3), hands: FailingHands(failures: 9))
     }
 

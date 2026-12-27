@@ -211,18 +211,6 @@ final class AppState: ObservableObject {
         phase = .idle
     }
 
-    /// Forgets every question and answer. An answer that is still coming was built on them, so it is stopped too.
-    func clearHistory() {
-        if phase == .thinking || phase == .speaking { cancel() }
-        conversation = Conversation()
-        lastReply = ""
-        hasMemory = false
-        proofs.close()
-        tutor.close()
-        forgetBoards()
-        connector.resetConversation()
-    }
-
     /// Opens the microphone at once, so that no word is lost. What Wisp says or shows only pauses or stays, because until the keys have
     /// been down for a moment this may be a shortcut for another app, or the first of two taps. That includes a question that was asked
     /// just now and is still being turned into text, and the reason why one failed. The marks of a proof check stay until the keys go up.

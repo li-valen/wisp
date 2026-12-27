@@ -44,18 +44,23 @@ extension AppState {
         (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: system, early: early))
         let mayAct = !isForMore && mayAct(on: question, check: check, latex: latex)
         let request = prompt(for: question, board: board, marked: marked, check: check, on: screens)
-        // Only now, because this uses up what was shown before.
+        // Only now, because this uses up what was shown and done before.
         drawings.handover.begin(
             question, isHandover: isHandover(question, marked: marked, check: check), counts: mayAct && marked.boards.isEmpty
         )
+        hands.log.begin()
         // Talks, draws and acts while the answer arrives, see AppState+Hands.swift.
-        let end = try await hands.run(
-            request, on: screens, asksBeforeRisky: asksBeforeRisky, canAct: mayAct, looksAhead: isHeadStartOn,
-            remembersTurns: connection.kind == .plan
-        )
+        let end = try await noting {
+            try await hands.run(
+                request, on: screens, asksBeforeRisky: asksBeforeRisky, canAct: mayAct, looksAhead: isHeadStartOn,
+                remembersTurns: connection.kind == .plan
+            )
+        }
         try Task.checkCancellation()
-        if case let .stopped(reason) = end, reason != .declined { return stopped(by: reason) }
-        if let words = lastWords(for: end) { play(words + "\n") }
+        let words = lastWords(for: end)
+        noteEnd(end, saying: words)
+        if case let .stopped(reason) = end, words == nil { return stopped(by: reason) }
+        if let words { play(words + "\n") }
         try await complete(question, on: screens)
     }
 

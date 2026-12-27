@@ -1,3 +1,4 @@
+import WispCore
 import WispHandsCore
 
 extension AppState {
@@ -38,6 +39,19 @@ extension AppState {
 
     /// Opens the connection again when Claude was not needed for a while. Sends neither the key nor any content.
     func openConnection() { connector.warm(model: model, system: system) }
+
+    /// Forgets every question and answer. An answer that is still coming was built on them, so it is stopped too.
+    func clearHistory() {
+        if phase == .thinking || phase == .speaking { cancel() }
+        conversation = Conversation()
+        lastReply = ""
+        hasMemory = false
+        proofs.close()
+        tutor.close()
+        forgetBoards()
+        hands.log.forget()
+        connector.resetConversation()
+    }
 
     /// Switches between the Claude plan and the API key.
     func use(_ kind: ConnectionKind) {

@@ -149,7 +149,8 @@ final class HandoverQuestionTests: PlanTestCase {
         let texts = try request().texts
         XCTAssertTrue(texts.contains("Do it for me"), "\(texts)")
         XCTAssertTrue(texts.contains("It is on your desktop.\nI didn't change anything."), "\(texts)")
-        XCTAssertFalse(texts.contains { $0.contains("A note from Wisp") }, "\(texts)")
+        XCTAssertFalse(texts.contains { $0.contains("Now they want you to do it") }, "\(texts)")
+        XCTAssertTrue(texts.last?.contains("None of its steps was carried out.") == true, "Claude said so, and must not go on believing it: \(texts)")
         await app.shutdown()
     }
 

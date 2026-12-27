@@ -1,0 +1,86 @@
+import WispHandsCore
+
+/// Keeps what the hands did for the last answer, so that the person hears how far it got and Claude hears with the next question what is true.
+/// `HandsLink` owns it. In memory only.
+@MainActor
+final class TaskLog {
+    private(set) var trace = TaskTrace()
+    /// What the person was asked last.
+    private(set) var lastQuestion: RiskQuestion?
+
+    /// What Claude has to know about the task before. Looking it up changes nothing: the question may never go out.
+    var note: String? { trace.note }
+
+    /// A question goes to Claude. What came before was told with it.
+    func begin() { trace = TaskTrace() }
+    func forget() { trace = TaskTrace() }
+
+    func note(_ news: HandsNews) {
+        switch news {
+        case let .began(command, aim): trace = trace.beginning(command, at: aim)
+        case let .ended(hasWorked): trace = trace.ending(hasWorked: hasWorked)
+        }
+    }
+
+    func answered(_ question: RiskQuestion, isYes: Bool) { trace = trace.answering(question, isYes: isYes) }
+    func asked(_ question: RiskQuestion) { lastQuestion = question }
+    func failed(_ failure: HandsFailure) { trace = trace.failing(failure) }
+    func end(_ end: TaskTrace.End) { trace = trace.ended(end) }
+
+    // MARK: - What Wisp says
+
+    /// The person stopped it. Whatever cannot be taken back is said, or somebody would do it a second time.
+    func words(forStopBy reason: StopReason) -> String {
+        [reason == .mouse ? "Stopped, because you used the mouse." : "Stopped.", whatIsDone].compactMap { $0 }.joined(separator: " ")
+    }
+
+    private var whatIsDone: String? {
+        switch trace.doneRisk {
+        case .send: "It was already sent."
+        case .delete: "It was already deleted."
+        case .pay: "It was already paid."
+        case .submit: "It was already handed in."
+        case nil: trace.hasDone ? "Part of it is done." : nil
+        }
+    }
+
+    /// Nobody said yes in time, which is no no.
+    func words(forNoAnswerTo question: RiskQuestion?) -> String {
+        let step = switch question?.risk {
+        case .send: "send it"
+        case .delete: "delete it"
+        case .pay: "pay"
+        case .submit: "hand it in"
+        case nil: "do it"
+        }
+        return "I didn't \(step), because you didn't answer."
+    }
+
+    func words(forGivingUp limit: HandsLimit) -> String {
+        guard limit == .failures else {
+            return "This is taking too long, so I stopped here." + (trace.hasDone ? " Part of it is done." : "")
+        }
+        let reason = trace.failure?.inWords
+        if trace.hasDone { return "I did part of it, but then \(reason ?? "it did not work"), so I stopped here." }
+        return "That did not work\(reason.map { ": \($0)" } ?? ""), so I stopped here."
+    }
+}
+
+private extension HandsFailure {
+    /// Why it did not work, for somebody who only listens. No name from the screen. Nil when only Claude can make something of it.
+    var inWords: String? {
+        switch self {
+        case .gone: "something I needed was no longer there"
+        case .covered: "something else was in front of it"
+        case .dimmed: "a button I needed was dimmed"
+        case .passwordField: "it needs your password"
+        case .noFocus, .focusLeft: "no text field took what I typed"
+        case .noSuchApp: "I could not find the app"
+        case .noSuchMenu: "I could not find the menu item"
+        case .refusedAddress: "I can't open an address of that kind"
+        case .notAnswering: "the app did not answer"
+        case .system: "macOS did not let me"
+        case .unreadable, .offScreen, .noPicture, .noName, .unknownLine: nil
+        }
+    }
+}

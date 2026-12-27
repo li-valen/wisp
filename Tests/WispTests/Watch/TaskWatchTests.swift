@@ -200,7 +200,7 @@ final class TaskWatchTests: WatchTestCase {
         let before = picturesTaken
         feed.fail(.endedByUser)
         try await eventually("it stopped") { app.phase == .idle }
-        XCTAssertEqual(app.notice, "Stopped.")
+        XCTAssertEqual(app.notice, "Stopped. Part of it is done.")
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual([hands.performed.count, StubAPI.questions.count, picturesTaken], [1, 1, before])
         XCTAssertEqual(app.phase, .idle)

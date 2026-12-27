@@ -139,6 +139,7 @@ final class ReplyPlayer {
 
     private func fail(_ reason: HandsFailure) -> HandsOutcome? {
         failure = reason
+        stage.stepFailed(reason)
         close()
         return nil
     }

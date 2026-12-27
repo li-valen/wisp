@@ -59,6 +59,16 @@ final class EarlySameQuestionTests: EarlyTestCase {
         try await assertSameQuestion("how do I do exercise seven", says: "Tutor mode is on.") { $0.defaults.set(true, forKey: Switch.hintsFirst.rawValue) }
     }
 
+    /// The last task was stopped, and the early question has to say so in the same words.
+    func testAQuestionAfterATaskThatWasStopped() async throws {
+        try await assertSameQuestion("go on with that please now", says: "It was not finished: they stopped it.", Self.stopATask)
+    }
+
+    private static func stopATask(_ app: AppState) {
+        app.hands.log.note(.began(.open("Notes"), Aim()))
+        app.hands.log.end(.stopped(.app))
+    }
+
     func testARequestForLaTeX() async throws {
         try await assertSameQuestion("give me the latex for this", says: "This asks for the LaTeX")
     }
@@ -149,6 +159,21 @@ final class EarlySameQuestionTests: EarlyTestCase {
     func testAnotherSelectionInAProof() async throws {
         let mac = mac
         try await assertAskedAnew("please check my proof on the screen", because: "something else is selected") { _ in mac.selection = "Let v be zero." }
+    }
+
+    func testATaskThatWasForgotten() async throws {
+        forgetQuestions()
+        let app = try app("go on with that please now")
+        Self.stopATask(app)
+        answer("Too early.", "Just right.")
+        try await hold(app) {
+            XCTAssertEqual(StubAPI.questions.count, 1)
+            app.hands.log.forget()
+        }
+        XCTAssertEqual(StubAPI.questions.count, 2)
+        XCTAssertEqual(heard.all, ["Just right."])
+        XCTAssertFalse(try sent(1).prompt.contains("not finished"))
+        await app.shutdown()
     }
 
     func testAConversationThatWasForgotten() async throws {

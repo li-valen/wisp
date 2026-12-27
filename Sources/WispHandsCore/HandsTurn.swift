@@ -106,6 +106,8 @@ public enum StopReason: Equatable, Sendable {
     case mouse
     /// The user said no to a risky step.
     case declined
+    /// The user did not answer the question before a risky step in time.
+    case unanswered
     /// A Stop button, a new question, a locked screen or quitting.
     case app
 }

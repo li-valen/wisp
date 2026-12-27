@@ -123,7 +123,9 @@ extension AppState {
     /// Whatever has ended a task, the screens are not watched for a moment longer.
     func actingChanged() {
         drawings.isActing = isActing
-        if !isActing { hands.stopWatching() }
+        guard !isActing else { return }
+        hands.log.end(.stopped(.app))
+        hands.stopWatching()
     }
 
     /// Flies the companion to the place of a step. A step waits for it only if it really has to fly.
@@ -142,8 +144,11 @@ extension AppState {
         drawings.lookAway()
         speaker.pause()
         defer { speaker.resume() }
+        hands.log.asked(question)
         Announcer.announce(question.text)
-        return await confirmRisk(question)
+        let isYes = await confirmRisk(question)
+        hands.log.answered(question, isYes: isYes)
+        return isYes
     }
 
     // MARK: - The end
@@ -152,19 +157,36 @@ extension AppState {
     func lastWords(for end: HandsOutcome) -> String? {
         switch end {
         case .answered, .done: drawings.handover.ending(after: draft?.interrupted?.assistant ?? "")
-        case .stopped: end == .stopped(.declined) ? "Okay, I left it." : nil
-        case .gaveUp(.failures): "That did not work, so I stopped here."
-        case .gaveUp: "This is taking too long, so I stopped here."
+        // There may have been more to do, and none of that was done either.
+        case .stopped(.declined): "Okay, I left it and stopped there."
+        case .stopped(.unanswered): hands.log.words(forNoAnswerTo: hands.log.lastQuestion)
+        case .stopped: nil
+        case let .gaveUp(limit): hands.log.words(forGivingUp: limit)
+        }
+    }
+
+    /// Notes what broke off as well. Without the permission nothing was begun, although Claude may have said "sure".
+    func noting(_ work: () async throws -> HandsOutcome) async throws -> HandsOutcome {
+        do { return try await work() } catch {
+            if !Task.isCancelled { hands.log.end(error is AccessError ? .nothingDone : .broke) }
+            throw error
+        }
+    }
+
+    /// Notes how the task ended, for the next question. Call it before anything else is done about it.
+    /// - Parameter words: What Wisp says about it by itself.
+    func noteEnd(_ end: HandsOutcome, saying words: String?) {
+        switch end {
+        case .answered, .done: hands.log.end(words == nil ? .finished : .nothingDone)
+        case let .stopped(reason): hands.log.end(.stopped(reason))
+        case let .gaveUp(limit): hands.log.end(.gaveUp(limit))
         }
     }
 
     /// The person stopped it. Wisp falls silent, and only shows why: whoever brushed the mouse would wonder otherwise.
     func stopped(by reason: StopReason) {
         cancel()
-        switch reason {
-        case .mouse: notice = "Stopped, because you used the mouse."
-        case .escape, .talkShortcut, .declined, .app: notice = "Stopped."
-        }
+        notice = hands.log.words(forStopBy: reason)
     }
 }
 
