@@ -16,22 +16,32 @@ final class SimulatedGainTests: XCTestCase {
     }
 
     func testTheGainOfARightGuessGrowsWithTheTimeBetweenTheLastWordAndTheRelease() async throws {
-        for (linger, expected) in [(200, 1060), (400, 610), (600, 410), (800, 300), (1500, 300)] {
+        // Up to 250 ms the question only goes out after the release, but still before the transcript is final.
+        for (linger, expected) in [(0, 1010), (100, 910), (200, 810), (400, 610), (600, 410), (800, 300), (1500, 300)] {
             let result = try await Scene.question(linger: .milliseconds(linger)).play(isOn: true)
             try assertClose(result.firstText, .milliseconds(expected), "\(linger)")
-            XCTAssertEqual(result.usedGuess, linger > 250)
+            XCTAssertTrue(result.usedGuess)
+            XCTAssertEqual(result.requests.count, 1)
             XCTAssertEqual(result.record.wasted, .none)
         }
     }
 
     func testAWrongGuessCostsTokensButNoTime() async throws {
-        for scene in [Scene.importantWord, .correction, .lostConnection] {
+        for scene in [Scene.importantWord, .lostConnection] {
             let (with, without) = (try await scene.play(isOn: true), try await scene.play(isOn: false))
             XCTAssertFalse(with.usedGuess, scene.name)
             XCTAssertEqual(with.requests.count, 2, scene.name)
             try assertClose(with.firstText, try XCTUnwrap(without.firstText), scene.name)
             XCTAssertEqual(with.spoken, without.spoken, scene.name)
         }
+    }
+
+    func testACorrectionIsAskedAsAWholeEvenRightAfterTheRelease() async throws {
+        let result = try await Scene.correction.play(isOn: true)
+        XCTAssertEqual(result.requests, ["delete the draft in Mail", "delete the draft in Mail no wait keep it"])
+        XCTAssertTrue(result.usedGuess)
+        XCTAssertEqual([result.record.right, result.record.wordsChanged], [1, 1])
+        try assertClose(result.firstText, .milliseconds(810))
     }
 
     func testWithoutTheSoundASlowSpeakerUsesUpBothGuessesInMidSentence() async throws {

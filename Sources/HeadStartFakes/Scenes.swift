@@ -11,7 +11,7 @@ extension Scene {
 
     """
 
-    public static let lingers: [Duration] = [200, 300, 400, 600, 800, 1100, 1500].map { .milliseconds($0) }
+    public static let lingers: [Duration] = [100, 200, 300, 400, 600, 800, 1100, 1500].map { .milliseconds($0) }
 
     /// The same question, let go of sooner or later after the last word.
     public static func question(linger: Duration) -> Scene {

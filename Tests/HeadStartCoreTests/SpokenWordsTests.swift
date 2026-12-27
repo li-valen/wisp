@@ -38,6 +38,15 @@ final class SpokenWordsTests: XCTestCase {
         assertDifferent("what is 20% of 50", "what is 20 of 50")
         assertDifferent("set it to -5", "set it to 5")
         assertDifferent("open a.txt", "open a txt")
+        for minus in ["-", "\u{2013}", "\u{2212}"] {
+            for amount in ["5", "$5", "\u{20AC}5", ".5", "$.5"] {
+                assertDifferent("set it to \(minus)\(amount)", "set it to \(amount)")
+                assertSame("set it to \(minus)\(amount)", "set it to -\(amount)")
+            }
+        }
+        assertDifferent("set it to $-5", "set it to $5")
+        assertSame("no - $5", "no $5")
+        assertSame("no \u{2013} wait", "no wait")
     }
 
     func testWordsThatOnlySoundLikeFillerCount() {
@@ -61,12 +70,5 @@ final class SpokenWordsTests: XCTestCase {
     func testCountsWords() {
         XCTAssertEqual(SpokenWords("").count, 0)
         XCTAssertEqual(SpokenWords("Um, what is this?").count, 3)
-    }
-
-    func testKnowsWhenThePointerMatters() {
-        XCTAssertTrue(SpokenWords("what does this do").mayMeanPointer)
-        XCTAssertTrue(SpokenWords("What\u{2019}s wrong").mayMeanPointer)
-        XCTAssertFalse(SpokenWords("open notes and write a list").mayMeanPointer)
-        XCTAssertTrue(SpokenWords("öffne Notizen", language: "de").mayMeanPointer, "not known, so it may")
     }
 }

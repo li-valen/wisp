@@ -2,12 +2,13 @@ import AppKit
 import HeadStartCore
 
 public enum MacAppError: LocalizedError, Equatable {
-    case notFound, notAnswering
+    case notFound, notAnswering, keysDown
 
     public var errorDescription: String? {
         switch self {
         case .notFound: "There is no such app on this Mac."
         case .notAnswering: "The app did not come to the front."
+        case .keysDown: "The app was not started, because Control and Option were still down."
         }
     }
 }
@@ -98,13 +99,15 @@ public final class MacApps {
     }
 
     /// Returns once the app is in front and shows a window. An app that is not running is started when Control and Option are
-    /// up: some offer to repair themselves or to choose another library when Option is down.
+    /// up: some offer to repair themselves or to choose another library when Option is down. Nothing is opened any more once
+    /// the task is cancelled.
     public func bringForward(_ app: AppName) async throws {
         let isRunning = desk.running().contains { $0.name == app.name }
         guard let place = desk.running().first(where: { $0.name == app.name })?.place ?? installed[app.name] else {
             throw MacAppError.notFound
         }
-        if !isRunning { _ = try await waits(Times.keysUp) { self.desk.areKeysUp() } }
+        if !isRunning, try await !waits(Times.keysUp, until: { self.desk.areKeysUp() }) { throw MacAppError.keysDown }
+        try Task.checkCancellation()
         try await desk.open(place)
         guard try await waits(Times.front, until: { self.frontRunning(at: place) != nil }) else {
             throw MacAppError.notAnswering

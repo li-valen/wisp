@@ -65,16 +65,19 @@ final class GuessingTests: HeadStartTestCase {
     }
 
     func testACorrectionInMidSentenceIsNeverActedOn() async throws {
-        start(reply: { _ in ScriptedWork.Reply("Deleting it.\n@do click e4 deletes\n", firstText: .seconds(2)) })
+        start(reply: { words in
+            let isCorrected = words.hasSuffix("keep it")
+            return ScriptedWork.Reply(isCorrected ? "It stays.\n" : "Deleting it.\n@do click e4 deletes\n", firstText: .seconds(2))
+        })
         headStart.pressed()
         let last = await say("delete the draft in Mail", from: 300)
         await run(last + 900)
         XCTAssertEqual(work.asked, ["delete the draft in Mail"])
         headStart.heard("delete the draft in Mail no wait keep it")
         let settled = try await finish(at: last + 1000, with: "Delete the draft in Mail... no, wait, keep it.")
-        assertFresh(settled)
+        assertEarly(settled, words: "delete the draft in Mail no wait keep it")
         await run(last + 6000)
-        XCTAssertTrue(heard.isEmpty)
+        XCTAssertEqual(heardText, "It stays.\n")
         XCTAssertNotNil(work.moment(of: .cancelled("delete the draft in Mail")))
     }
 
@@ -132,34 +135,12 @@ final class GuessingTests: HeadStartTestCase {
         XCTAssertEqual(work.moment(of: .cancelled("open notes and write")), .milliseconds(last + 400 + 400))
     }
 
-    func testAGuessAboutAnotherScreenIsWrong() async throws {
-        start()
-        headStart.pressed()
-        let last = await say(question, from: 300)
-        await run(last + 600)
-        work.screen = work.screen.with(front: "2/7")
-        assertFresh(try await finish(at: last + 700, with: question))
-        XCTAssertEqual(headStart.record.screenChanged, 1)
-    }
-
-    func testThePointerOnlyCountsWhenTheWordsMayMeanIt() async throws {
-        for (words, isRight) in [("what does this button do", false), (question, true)] {
-            start()
-            let begin = Int(clock.now / .milliseconds(1))
-            headStart.pressed()
-            let last = await say(words, from: begin + 300)
-            await run(last + 600)
-            work.screen = work.screen.with(pointer: CGPoint(x: 300, y: 300))
-            _ = try await finish(at: last + 700, with: words)
-            XCTAssertEqual(headStart.record.right, isRight ? 1 : 0, words)
-        }
-    }
-
     func testAnOldGuessIsNotUsed() async throws {
         start()
         headStart.pressed()
         let last = await say(question, from: 300)
-        assertFresh(try await finish(at: last + 12_000, with: question))
+        let settled = try await finish(at: last + 12_000, with: question)
         XCTAssertEqual(headStart.record.screenChanged, 1)
+        XCTAssertEqual(look(of: settled).takenAt, .milliseconds(last + 12_000), "asked again with the look of the release")
     }
 }

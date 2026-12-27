@@ -27,6 +27,7 @@ struct Hold: Equatable, Sendable {
     struct Guess: Equatable, Sendable {
         let number: Int
         let words: SpokenWords
+        /// Of the screen it is about.
         let mark: ScreenMark
         let sentAt: Moment
         /// Since when the live words have been different.
@@ -40,31 +41,31 @@ struct Hold: Equatable, Sendable {
         let isFollowed: Bool
     }
 
-    struct Release: Equatable, Sendable {
-        let at: Moment
-        let mark: ScreenMark
-    }
-
     /// Unknown until somebody says so. Then only the transcript counts.
     enum Voice: Equatable, Sendable { case unknown, talking, quiet(since: Moment) }
-    enum Opening: Equatable, Sendable { case notYet, underWay, over }
+    enum Opening: Equatable, Sendable { case notYet, underWay(Int), over }
 
     let start: HoldStart
     let startedAt: Moment
+    let language: String
     var text = ""
     var words: SpokenWords
     var changedAt: Moment
     var voice = Voice.unknown
     var look: Look?
+    /// The screen when it was last checked, to tell whether it has come to rest.
+    var lastMark: ScreenMark?
     var guess: Guess?
     var guessesSent = 0
-    var hasGuessFailed = false
+    /// Whether this hold is done with guessing, because one failed or it was switched off.
+    var isDoneGuessing = false
     var named: NamedApp?
     var opening = Opening.notYet
-    var release: Release?
+    var isReleased = false
 
     init(_ start: HoldStart, at now: Moment, language: String) {
         self.start = start
+        self.language = language
         startedAt = now
         words = SpokenWords("", language: language)
         changedAt = now
@@ -72,39 +73,47 @@ struct Hold: Equatable, Sendable {
 
     /// Whether the words as they are now are worth an early request.
     var wantsGuess: Bool {
-        start.mayGuess && release == nil && !hasGuessFailed && opening != .underWay
-            && guessesSent < HeadStartSettings.guessesPerHold && words.count >= HeadStartSettings.leastWords
-            && guess?.words != words
+        if case .underWay = opening { return false }
+        return start.mayGuess && !isDoneGuessing && guessesSent < HeadStartSettings.guessesPerHold
+            && words.count >= HeadStartSettings.leastWords && guess?.words != words
     }
 
-    /// When the words will have rested, or nil while the user can be heard talking. A transcript also rests between two words.
-    var guessIsDue: Moment? {
-        let rested = max(changedAt + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)
+    /// When the words will have rested.
+    var guessIsDue: Moment { complete(max(changedAt + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)) }
+
+    /// When the app that was named may be opened, or nil if there is none left to open. A name at the end can still get
+    /// longer, as in "open mail from Anna", so it has to wait like a guess.
+    var openingIsDue: Moment? {
+        guard opening == .notYet, let named else { return nil }
+        let rested = max(named.since + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)
+        return named.isFollowed ? rested : complete(rested)
+    }
+
+    /// When nothing more is on its way, for a text that has rested by then. A transcript also rests between two words, and it
+    /// lags behind the voice.
+    private func complete(_ rested: Moment) -> Moment {
+        let atTheLatest = changedAt + HeadStartSettings.restWhileHeard
         switch voice {
         case .unknown: return rested
-        case .talking: return nil
+        case .talking: return max(rested, atTheLatest)
         // Text that came after the last sound is most likely the end of it.
-        case .quiet(let since): return changedAt >= since ? rested : max(rested, since + HeadStartSettings.recognizerLag)
+        case .quiet(let since):
+            return changedAt >= since ? rested : max(rested, min(since + HeadStartSettings.recognizerLag, atTheLatest))
         }
     }
 
-    /// When the app that was named may be opened, or nil if there is none left to open.
-    var openingIsDue: Moment? {
-        guard opening == .notYet, let named, named.isFollowed || voice != .talking else { return nil }
-        return max(named.since + HeadStartSettings.steady, startedAt + HeadStartSettings.shortestHold)
-    }
-
-    /// Whether the latest look still shows the screen as it is, and will at `moment`.
+    /// Whether the latest look shows what the question is about, and will at `moment`.
     func isLookFresh(for mark: ScreenMark, at moment: Moment) -> Bool {
-        guard let look, look.mark.isSame(as: mark, pointerMatters: words.mayMeanPointer) else { return false }
-        switch look.state {
-        case .taking: return true
-        case .ready(let since): return moment - since <= HeadStartSettings.lookLife
-        case .failed: return false
-        }
+        guard let look, look.state != .failed else { return false }
+        // From the release on, that is the screen as it was then, however old the look gets.
+        if isReleased { return true }
+        guard look.mark.isSame(as: mark) else { return false }
+        guard case .ready(let since) = look.state else { return true }
+        return moment - since <= HeadStartSettings.lookLife
     }
 
-    func hearing(_ text: String, words: SpokenWords, at now: Moment) -> Hold {
+    func hearing(_ text: String, at now: Moment) -> Hold {
+        let words = SpokenWords(text, language: language)
         var next = self
         next.text = text
         if words != self.words { (next.words, next.changedAt) = (words, now) }

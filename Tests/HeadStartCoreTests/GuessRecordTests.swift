@@ -6,8 +6,9 @@ import XCTest
 final class GuessRecordTests: HeadStartTestCase {
     private let cost = TokenCount(input: 4000, output: 50)
 
+    /// One hold for each.
     private func record(_ outcomes: [GuessOutcome]) -> GuessRecord {
-        outcomes.reduce(GuessRecord()) { $0.adding($1, spent: cost) }
+        outcomes.reduce(GuessRecord()) { $0.hold([$1], cost) }
     }
 
     func testCountsWhatWasRightAndWhatTheRestCost() {
@@ -34,12 +35,40 @@ final class GuessRecordTests: HeadStartTestCase {
                 record = record.afterQuestionWithoutGuess()
             }
             XCTAssertTrue(record.mayGuess)
-            record = record.adding(.wordsChanged, spent: cost)
+            record = record.hold([.wordsChanged], cost)
         }
         XCTAssertFalse(record.mayGuess)
-        record = record.adding(.right, spent: cost)
+        record = record.hold([.right], cost)
         XCTAssertTrue(record.mayGuess, "a right guess ends the rest")
-        XCTAssertTrue(record.adding(.wordsChanged, spent: cost).mayGuess, "and starts the count anew")
+        XCTAssertTrue(record.hold([.wordsChanged], cost).mayGuess, "and starts the count anew")
+    }
+
+    func testTwoGuessesInOneHoldAreOneTry() {
+        let five = record(Array(repeating: .wordsChanged, count: 5))
+        let resting = five.hold([.wordsChanged, .screenChanged], cost)
+        XCTAssertEqual([resting.sent, resting.rest], [7, 10], "both are counted, but they start one rest")
+
+        var trial = resting
+        for _ in 0..<10 { trial = trial.afterQuestionWithoutGuess() }
+        XCTAssertEqual(trial.hold([.wordsChanged, .wordsChanged], cost).rest, 20, "one miss, not two")
+        XCTAssertTrue(trial.hold([.wordsChanged, .right], cost).mayGuess, "the last one was right")
+    }
+
+    func testAHoldThatStartsARestIsJudgedOnceInTheWholeFlow() async throws {
+        start(record: record(Array(repeating: .wordsChanged, count: 5)))
+        headStart.pressed()
+        await say("open notes and write", from: 300)
+        await run(1400)
+        headStart.heard("open notes and write a list")
+        assertFresh(try await finish(at: 2400, with: "never mind"))
+        XCTAssertEqual(headStart.record.wordsChanged, 7)
+        XCTAssertEqual(headStart.record.rest, 10)
+    }
+
+    func testAnAPIThatIsFullStartsARestWithoutBeingAWrongGuess() {
+        let full = record([.right, .turnedAway])
+        XCTAssertEqual([full.rest, full.failed, full.sent], [10, 1, 2])
+        XCTAssertEqual(full.shareRight, 1)
     }
 
     func testARestingRecordKeepsTheHoldFromGuessing() async throws {
@@ -96,5 +125,12 @@ final class GuessRecordTests: HeadStartTestCase {
         XCTAssertEqual(TokenEstimate.picture(width: 0, height: 10), 0)
         XCTAssertEqual(TokenEstimate.text(""), 0)
         XCTAssertEqual(TokenEstimate.text("12345678"), 3)
+    }
+}
+
+private extension GuessRecord {
+    /// A whole hold with these guesses.
+    func hold(_ outcomes: [GuessOutcome], _ cost: TokenCount) -> GuessRecord {
+        outcomes.reduce(self) { $0.adding($1, spent: cost) }.judging(outcomes)
     }
 }

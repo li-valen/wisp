@@ -11,6 +11,11 @@ public struct HeadStartSettings: Equatable, Sendable {
     static let steady: Duration = .milliseconds(250)
     /// So long after the last sound the recognizer may still come up with another word.
     static let recognizerLag: Duration = .milliseconds(600)
+    /// Words that have rested this long count although something can still be heard. In a noisy room, or next to a soft voice,
+    /// everything sounds like a voice, so the sound may only ever delay things.
+    static let restWhileHeard: Duration = .milliseconds(900)
+    /// How often to look whether the pointer or the screen has moved while a guess depends on it.
+    static let check: Duration = .milliseconds(250)
     /// How long before a guess a new picture is taken if one is needed, so that it is there when the guess goes out.
     static let lookAhead: Duration = .milliseconds(160)
     static let leastWords = 4
@@ -19,7 +24,7 @@ public struct HeadStartSettings: Equatable, Sendable {
     static let shortestHold: Duration = .milliseconds(350)
     /// A picture older than this may miss something that changed by itself.
     static let lookLife: Duration = .milliseconds(500)
-    /// An answer to a picture that old, counted at the release, is not used, even if nothing is known to have changed.
+    /// An answer that old at the release is not used, even if the screen looks the same: a small change may have been missed.
     static let guessLife: Duration = .seconds(8)
     /// How long the words may differ from the guess before it is given up. The recognizer often takes a word back.
     static let doubt: Duration = .milliseconds(400)

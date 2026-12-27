@@ -28,7 +28,7 @@ final class EndingTests: HeadStartTestCase {
         headStart.drop()
         headStart.heard("one two three four five")
         await run(5000)
-        XCTAssertEqual(work.entries, [.connect, .voice, .look(1)])
+        XCTAssertEqual(work.entries, [.connect, .displays, .voice, .look(1)])
         XCTAssertEqual(headStart.record, GuessRecord())
     }
 
@@ -40,11 +40,11 @@ final class EndingTests: HeadStartTestCase {
         headStart.released()
         await run(last + 700)
         headStart.drop()
+        let settling = Task { try await headStart.settle(on: question) }
+        settling.cancel()
         await run(last + 900)
-        do {
-            _ = try await headStart.settle(on: question)
-            XCTFail("it was cancelled")
-        } catch { XCTAssertTrue(error is CancellationError) }
+        let result = await settling.result
+        XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError) }
         XCTAssertNotNil(work.moment(of: .cancelled(question)))
         XCTAssertTrue(heard.isEmpty)
         XCTAssertEqual([headStart.record.right, headStart.record.abandoned], [0, 1])
@@ -58,10 +58,62 @@ final class EndingTests: HeadStartTestCase {
         headStart.released()
         let settling = Task { try await headStart.settle(on: "hi") }
         await run(2300)
-        headStart.drop()
+        settling.cancel()
         await run(2301)
         let result = await settling.result
         XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError) }
+        XCTAssertFalse(work.entries.contains(.adopted(2)))
+    }
+
+    /// The guess is no longer in any list by then, so nothing else would stop it.
+    func testCancellingWhileARightGuessWaitsForTheLookStopsTheRequest() async throws {
+        start(reply: { _ in ScriptedWork.Reply(String(repeating: "word ", count: 2000)) })
+        headStart.pressed()
+        let last = await say(question, from: 300)
+        await run(last + 1500)
+        headStart.released()
+        let settling = Task { try await headStart.settle(on: question) }
+        await run(last + 1550)
+        settling.cancel()
+        await run(last + 1560)
+        let result = await settling.result
+        XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError) }
+        XCTAssertNotNil(work.moment(of: .cancelled(question)))
+        XCTAssertEqual(headStart.record.abandoned, 1)
+    }
+
+    /// Something else has dropped the hold, but the user did ask. That must never end without an answer.
+    func testAQuestionWithoutAHoldIsStillAnswered() async throws {
+        start()
+        headStart.pressed()
+        let last = await say(question, from: 300)
+        await run(last + 600)
+        headStart.drop()
+        let settled = try await finish(at: last + 700, with: question)
+        assertFresh(settled)
+        XCTAssertEqual(look(of: settled).takenAt, .milliseconds(last + 1000))
+    }
+
+    /// The keys are down for something else, such as another app's shortcut, while the last question waits for its picture.
+    func testANewHoldLeavesTheQuestionBeforeItAlone() async throws {
+        for wasGuessed in [false, true] {
+            start()
+            let begin = Int(clock.now / .milliseconds(1))
+            headStart.pressed()
+            let last = await say(wasGuessed ? question : "what is this", from: begin + 300)
+            await run(last + 1500)
+            headStart.released()
+            let settling = Task { try await headStart.settle(on: wasGuessed ? question : "what is this") }
+            await run(last + 1550)
+            headStart.pressed()
+            await run(last + 1600)
+            headStart.drop()
+            await run(last + 1700)
+            let settled = try await settling.value
+            if wasGuessed { assertEarly(settled, words: question) } else { assertFresh(settled) }
+            XCTAssertEqual(headStart.record.abandoned, 0)
+            XCTAssertEqual(headStart.looksInMemory, 0)
+        }
     }
 
     func testCancellingAReleasedAnswerStopsTheRequest() async throws {
@@ -71,7 +123,7 @@ final class EndingTests: HeadStartTestCase {
         await run(last + 1500)
         headStart.released()
         await run(last + 1800)
-        guard case let .early(answer) = try await headStart.answer(to: question) else { return XCTFail("asked anew") }
+        guard case let .early(answer) = try await answer(to: question) else { return XCTFail("asked anew") }
         let reader = Task { @MainActor in
             for try await _ in answer.pieces {}
         }
@@ -86,7 +138,7 @@ final class EndingTests: HeadStartTestCase {
         let last = await say(question, from: 300)
         await run(last + 1500)
         headStart.released()
-        _ = try await headStart.answer(to: question)
+        _ = try await answer(to: question)
         try await waitUntil { self.work.moment(of: .cancelled(self.question)) != nil }
     }
 
@@ -130,6 +182,49 @@ final class EndingTests: HeadStartTestCase {
         XCTAssertTrue(error is Lost)
     }
 
+    /// It breaks off while the picture of the release is still being taken, so nobody has seen anything of it yet.
+    func testAGuessThatFailsRightBeforeItIsHandedOverIsAskedAnew() async throws {
+        start(reply: { _ in .failing(Lost(), after: .milliseconds(1350)) })
+        headStart.pressed()
+        let last = await say(question, from: 300)
+        await run(last + 1500)
+        headStart.released()
+        assertFresh(try await settle(on: question))
+        XCTAssertEqual([headStart.record.failed, headStart.record.right], [1, 0])
+    }
+
+    /// Claude has declined, and would again.
+    func testARefusalIsHandedOverAsTheAnswer() async throws {
+        start(reply: { _ in .failing(Lost(), after: .milliseconds(400)) })
+        work.meaning = .answer
+        headStart.pressed()
+        let last = await say(question, from: 300)
+        await run(last + 1000)
+        headStart.released()
+        guard case let .early(answer) = try await answer(to: question) else { return XCTFail("asked anew") }
+        do {
+            for try await _ in answer.pieces {}
+            XCTFail("the refusal got lost")
+        } catch { XCTAssertTrue(error is Lost) }
+        XCTAssertEqual(work.asked.count, 1)
+        XCTAssertTrue(troubles.isEmpty)
+    }
+
+    func testAnAPIThatIsFullIsLeftAloneForAWhile() async throws {
+        start(reply: { _ in .failing(Lost(), after: .milliseconds(50)) })
+        work.meaning = .turnedAway
+        headStart.pressed()
+        let last = await say(question, from: 300)
+        assertFresh(try await finish(at: last + 1000, with: question))
+        XCTAssertFalse(headStart.record.mayGuess)
+        XCTAssertEqual([headStart.record.failed, headStart.record.rest], [1, 10])
+        headStart.pressed()
+        let again = await say(question, from: last + 2000)
+        assertFresh(try await finish(at: again + 1000, with: question))
+        XCTAssertEqual(work.asked.count, 1)
+        XCTAssertEqual(headStart.record.rest, 9)
+    }
+
     func testAFailureAfterTheReleaseReachesTheReader() async throws {
         start(reply: { _ in
             ScriptedWork.Reply(pieces: [.init(at: .milliseconds(760), text: "It is "), .init(at: .seconds(3), text: "")], failure: Lost())
@@ -138,7 +233,7 @@ final class EndingTests: HeadStartTestCase {
         let last = await say(question, from: 300)
         await run(last + 1200)
         headStart.released()
-        guard case let .early(answer) = try await headStart.answer(to: question) else { return XCTFail("asked anew") }
+        guard case let .early(answer) = try await answer(to: question) else { return XCTFail("asked anew") }
         await run(last + 5000)
         var text = ""
         do {
@@ -154,7 +249,7 @@ final class EndingTests: HeadStartTestCase {
         let last = await say(question, from: 300)
         await run(last + 1060)
         headStart.released()
-        guard case let .early(answer) = try await headStart.answer(to: question) else { return XCTFail("asked anew") }
+        guard case let .early(answer) = try await answer(to: question) else { return XCTFail("asked anew") }
         XCTAssertEqual(answer.words, question)
         await run(last + 4000)
         var text = ""

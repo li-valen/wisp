@@ -52,6 +52,67 @@ final class OpeningAppsTests: HeadStartTestCase {
         XCTAssertNil(work.moment(of: .opened("Notes")))
     }
 
+    /// The last words were said, but not yet recognized when the keys went up.
+    func testAtTheReleaseTheFinalWordsDecideAboutANameAtTheEnd() async throws {
+        for (final, opens) in [("Open Notes... no, don't.", false), ("Open Notes.", true)] {
+            startWithNotes(isRunning: false)
+            let begin = Int(clock.now / .milliseconds(1))
+            headStart.pressed()
+            headStart.voice(isTalking: true)
+            let last = await say("open notes", from: begin + 300)
+            await run(last + 100)
+            headStart.voice(isTalking: false)
+            _ = try await finish(at: last + 150, with: final)
+            XCTAssertNil(work.moment(of: .opened("Notes")), "not before the final words")
+            await run(last + 3000)
+            XCTAssertEqual(work.moment(of: .opened("Notes")), opens ? .milliseconds(last + 450 + 200) : nil, final)
+        }
+    }
+
+    func testAnAppIsNotOpenedAnyMoreOnceTheHoldIsOver() async {
+        startWithNotes(isRunning: false)
+        headStart.pressed()
+        let last = await say("open notes", from: 300)
+        await run(last + 800)
+        headStart.released()
+        await run(last + 850)
+        headStart.drop()
+        await run(last + 4000)
+        XCTAssertNil(work.moment(of: .opened("Notes")))
+    }
+
+    func testSwitchingItOffStopsAnAppOnItsWay() async {
+        startWithNotes(isRunning: true)
+        headStart.pressed()
+        let last = await say("open notes", from: 300)
+        await run(last + 300)
+        headStart.isOn = false
+        await run(last + 4000)
+        XCTAssertNil(work.moment(of: .opened("Notes")))
+    }
+
+    /// The app of the last hold is not the one this hold waits for.
+    func testNewsOfAnotherHoldsAppIsNotTakenForThisOnes() {
+        let apps = [AppName(name: "Notes", isRunning: true)]
+        var machine = HeadStartMachine(settings: .standard)
+        var openings: [Int] = []
+        func handle(_ event: HeadStartMachine.Event, _ milliseconds: Int) -> [HeadStartMachine.Effect] {
+            let next = machine.handling(event, at: .milliseconds(milliseconds))
+            machine = next.machine
+            openings += next.effects.compactMap { if case .bringForward(let number, _) = $0 { return number } else { return nil } }
+            return next.effects
+        }
+        let mark = ScreenMark(front: "1", displays: [], pointer: .zero, inputs: 0)
+        for start in [0, 5000] {
+            _ = handle(.pressed(HoldStart(mark: mark, mayGuess: true, apps: apps)), start)
+            _ = handle(.heard("open notes and write a list"), start + 300)
+            _ = handle(.woke(mark), start + 600)
+        }
+        XCTAssertEqual(openings.count, 2)
+        XCTAssertEqual(handle(.appIsFront(openings[0], mark), 5700), [], "that was the app of the first hold")
+        XCTAssertFalse(handle(.appIsFront(openings[1], mark.with(front: "2")), 5800).isEmpty)
+    }
+
     func testOnlyOneAppIsOpenedInOneHold() async throws {
         startWithNotes(isRunning: true)
         headStart.pressed()

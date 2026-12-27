@@ -9,7 +9,7 @@ final class PreparingTests: HeadStartTestCase {
         start()
         headStart.pressed()
         await run(100)
-        XCTAssertEqual(work.entries, [.connect, .voice, .look(1)])
+        XCTAssertEqual(work.entries, [.connect, .displays, .voice, .look(1)])
     }
 
     func testAFastReleaseSendsNothingEarlyAndUsesTheLookThatIsReady() async throws {
@@ -20,15 +20,6 @@ final class PreparingTests: HeadStartTestCase {
         let settled = try await finish(at: 760, with: "What is this?")
         assertFresh(settled)
         XCTAssertTrue(work.asked.isEmpty)
-    }
-
-    func testFourWordsAndAFastReleaseSendNothingEarly() async throws {
-        start()
-        headStart.pressed()
-        let last = await say("open notes and write", from: 300)
-        assertFresh(try await finish(at: last + 200, with: "Open notes and write."))
-        XCTAssertTrue(work.asked.isEmpty)
-        XCTAssertEqual(headStart.record.sent, 0)
     }
 
     func testALookThatWentStaleIsTakenAgainAtRelease() async throws {
@@ -99,19 +90,43 @@ final class PreparingTests: HeadStartTestCase {
         headStart.pressed()
         await run(1400)
         XCTAssertEqual(headStart.looksInMemory, 1)
-        let result = await old.result
-        XCTAssertThrowsError(try result.get())
+        let settled = try await old.value
+        XCTAssertEqual(look(of: settled).takenAt, .milliseconds(1000))
     }
 
-    func testSwitchedOffItOnlyLooksAtRelease() async throws {
+    /// Element numbers in an answer are those of the look it is about, and no other look may change what they mean.
+    func testOnlyTheLookThatGoesWithTheAnswerIsAdopted() async throws {
+        for (words, asked) in [("what is this", 2), ("what is the capital of France", 2)] {
+            start()
+            let begin = Int(clock.now / .milliseconds(1))
+            headStart.pressed()
+            let last = await say(words, from: begin + 300)
+            let settled = try await finish(at: last + 1500, with: words)
+            let adopted = work.entries.filter { if case .adopted = $0 { return true } else { return false } }
+            XCTAssertEqual(adopted, [.adopted(look(of: settled).number)], words)
+            XCTAssertEqual(look(of: settled).number, asked, words)
+            XCTAssertGreaterThanOrEqual(work.entries.filter { if case .look = $0 { return true } else { return false } }.count, asked)
+        }
+    }
+
+    func testATypedQuestionFindsTheDisplaysAnew() async throws {
+        start()
+        let looking = Task { try await headStart.lookNow() }
+        await run(200)
+        let look = try await looking.value
+        XCTAssertEqual(work.entries, [.displays, .look(1), .adopted(1)])
+        XCTAssertEqual(look.number, 1)
+    }
+
+    func testSwitchedOffItOnlyOpensTheConnectionAndFindsTheDisplays() async throws {
         start(settings: HeadStartSettings(isOn: false))
         work.apps = [AppName(name: "Notes", isRunning: true)]
         headStart.pressed()
         await say("open notes and write a list", from: 300)
         await run(2900)
-        XCTAssertTrue(work.entries.isEmpty)
+        XCTAssertEqual(work.entries, [.connect, .displays], "what Wisp does without a head start")
         assertFresh(try await finish(at: 3000, with: "Open notes and write a list."))
-        XCTAssertEqual(work.entries, [.look(1)])
+        XCTAssertEqual(work.entries, [.connect, .displays, .look(1), .adopted(1)])
     }
 
     func testSwitchingItOffDuringAHoldTakesBackTheGuess() async throws {

@@ -75,8 +75,51 @@ final class VoiceTests: HeadStartTestCase {
         headStart.heard(question + ".")
         await run(last + 200)
         headStart.voice(isTalking: true)
-        await run(last + 3000)
+        await run(last + 800)
         XCTAssertTrue(work.asked.isEmpty)
+        headStart.heard(question + " and of Spain")
+        await run(last + 1600)
+        XCTAssertTrue(work.asked.isEmpty)
+    }
+
+    /// Next to a soft voice, or in a noisy room, the meter calls everything a voice. The words are complete all the same.
+    func testASoundThatNeverEndsOnlyDelaysTheGuess() async throws {
+        start()
+        headStart.pressed()
+        headStart.voice(isTalking: true)
+        let last = await say(question, from: 300)
+        assertEarly(try await finish(at: last + 2500, with: question), words: question)
+        XCTAssertEqual(asked(question), .milliseconds(last + 900))
+    }
+
+    /// Noise around the threshold sounds like a voice that has only just ended, again and again.
+    func testNoiseThatComesAndGoesDoesNotPutTheGuessOffForever() async {
+        start()
+        headStart.pressed()
+        let last = await say(question, from: 300)
+        for step in 1...40 {
+            await run(last + step * 45)
+            headStart.voice(isTalking: step.isMultiple(of: 2))
+        }
+        XCTAssertLessThanOrEqual(asked(question) ?? .seconds(99), .milliseconds(last + 1000))
+    }
+
+    /// "Open mail from Anna": the first two words are recognized, and a consonant sounds like the end.
+    func testAnAppIsNotOpenedInTheMiddleOfASentence() async {
+        start()
+        work.apps = [AppName(name: "Mail", isRunning: true)]
+        headStart.pressed()
+        headStart.voice(isTalking: true)
+        await say("open mail", from: 300)
+        await run(800)
+        headStart.voice(isTalking: false)
+        await run(843)
+        headStart.voice(isTalking: true)
+        await run(900)
+        headStart.heard("open mail from Anna")
+        headStart.voice(isTalking: false)
+        await run(4000)
+        XCTAssertNil(work.moment(of: .opened("Mail")))
     }
 
     func testAnAppAtTheEndWaitsForThePauseAndOneBeforeAnAndDoesNot() async {

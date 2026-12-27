@@ -76,8 +76,8 @@ struct Simulation {
         print("\nBetween two turns: seconds from the last step landing to the next request")
         let cases: [(String, replyEnds: Int, changes: Int?)] = [
             ("reply ends at once, screen quiet", 0, nil), ("reply ends 0.04 later", 40, nil),
-            ("Claude writes 0.50 more", 500, nil), ("screen still moves for 0.10", 0, 100),
-            ("moves for 0.10, writes 0.50 more", 500, 100),
+            ("Claude writes 0.30 more", 300, nil), ("Claude writes 0.50 more", 500, nil),
+            ("screen still moves for 0.10", 0, 100), ("moves for 0.10, writes 0.50 more", 500, 100),
         ]
         for (name, replyEnds, changes) in cases {
             let before = try await nextTurn(replyEnds: replyEnds, changes: changes, isOn: false)
@@ -100,17 +100,17 @@ struct Simulation {
         await clock.run(until: start)
         overlap.stepLanded(isLast: true)
         if let changes, changes <= replyEnds {
-            await clock.run(until: .milliseconds(changes))
-            turn.lastChange = .milliseconds(changes)
+            await clock.run(until: start + .milliseconds(changes))
+            turn.lastChange = clock.now
         }
-        await clock.run(until: .milliseconds(replyEnds))
+        await clock.run(until: start + .milliseconds(replyEnds))
         overlap.replyEnded()
         let looking = Task { (try await overlap.nextLook(), clock.now) }
         if let changes, changes > replyEnds {
-            await clock.run(until: .milliseconds(changes))
-            turn.lastChange = .milliseconds(changes)
+            await clock.run(until: start + .milliseconds(changes))
+            turn.lastChange = clock.now
         }
         await clock.run(until: .seconds(10))
-        return try await looking.value.1
+        return try await looking.value.1 - start
     }
 }

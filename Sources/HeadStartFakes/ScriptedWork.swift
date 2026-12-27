@@ -8,6 +8,8 @@ public final class ScriptedWork: HeadStartWork {
         public let number: Int
         /// When it was begun, which is what it shows.
         public let takenAt: Moment
+        /// What was in the windows then.
+        public let content: String
     }
 
     /// What Claude writes, and when. The times count from the request.
@@ -51,12 +53,14 @@ public final class ScriptedWork: HeadStartWork {
     }
 
     public enum Entry: Equatable, Sendable {
-        case connect, voice
+        case connect, displays, voice
         case look(Int)
         case asked(String, look: Int)
         case cancelled(String)
         case finished(String)
         case opened(String)
+        /// The answer is about this look.
+        case adopted(Int)
     }
 
     public struct NotAllowed: Error, Equatable { public init() {} }
@@ -64,6 +68,11 @@ public final class ScriptedWork: HeadStartWork {
     public var canGuess = true
     public var apps: [AppName] = []
     public var screen = ScreenMark(front: "1/1", displays: [CGRect(x: 0, y: 0, width: 1600, height: 1000)], pointer: .zero, inputs: 0)
+    /// Changes by itself, without a trace in `screen`.
+    public var content = "a page"
+    public var keyPresses: UInt32 = 0
+    /// What an error of `reply` stands for.
+    public var meaning = AskFailure.connection
     public var lookTime: Duration = .milliseconds(150)
     public var openTime: Duration = .milliseconds(200)
     public var lookFailure: (any Error & Sendable)?
@@ -91,16 +100,21 @@ public final class ScriptedWork: HeadStartWork {
 
     public func mark() -> ScreenMark { screen }
     public func openConnection() { note(.connect) }
+    public func findDisplays() { note(.displays) }
     public func warmVoice() { note(.voice) }
 
     public func look(isFirst: Bool) async throws -> Look {
         looks += 1
-        let look = Look(number: looks, takenAt: clock.now)
+        let look = Look(number: looks, takenAt: clock.now, content: content)
         note(.look(look.number))
         try await clock.sleep(until: clock.now + lookTime)
         if let lookFailure { throw lookFailure }
         return look
     }
+
+    public func showsSame(_ earlier: Look, _ later: Look) async -> Bool { earlier.content == later.content }
+    public func adopt(_ look: Look) async { note(.adopted(look.number)) }
+    public func meaning(of error: any Error) -> AskFailure { meaning }
 
     public func ask(
         _ words: String, with look: Look, hear: @escaping @MainActor (ReplyNews) -> Void

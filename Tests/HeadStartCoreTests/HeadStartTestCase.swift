@@ -67,6 +67,26 @@ class HeadStartTestCase: XCTestCase {
         return settled
     }
 
+    /// The answer as the app gets it, letting the clock go on for as long as a look takes.
+    func answer(to final: String) async throws -> HeadStartAnswer<ScriptedWork.Look> {
+        let answering = Task { try await headStart.answer(to: final) }
+        await clock.run(until: clock.now + work.lookTime)
+        return try await answering.value
+    }
+
+    /// When a request with these words went out.
+    func asked(_ words: String) -> Moment? {
+        work.moment { if case .asked(words, _) = $0 { return true } else { return false } }
+    }
+
+    /// The look that the question or the right guess was asked with.
+    func look(of settled: Settled<ScriptedWork.Look>) -> ScriptedWork.Look {
+        switch settled {
+        case .early(let guess): return guess.look
+        case .fresh(let look): return look
+        }
+    }
+
     var heardText: String { heard.map(\.text).joined() }
 
     func assertEarly(

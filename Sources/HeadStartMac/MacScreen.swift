@@ -34,7 +34,10 @@ public enum MacScreen {
         window[kCGWindowOwnerPID as String] as? pid_t == app && window[kCGWindowLayer as String] as? Int == 0
     }
 
-    /// Only how many there were. Keys are left out: another key ends the hold anyway.
+    /// How many keys were pressed since the Mac started, modifiers not included. Only a number, and it needs no permission.
+    public static var keyPresses: UInt32 { CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown) }
+
+    /// Only how many there were. Keys are counted on their own: another key ends the hold.
     private static var inputs: UInt32 {
         [CGEventType.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel].reduce(0) { sum, type in
             sum &+ CGEventSource.counterForEventType(.combinedSessionState, eventType: type)

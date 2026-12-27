@@ -64,6 +64,36 @@ final class MacAdaptersTests: XCTestCase {
         try await opening.value
     }
 
+    /// With Option down some apps would offer to repair themselves instead.
+    func testAnAppIsNotStartedWhileTheKeysStayDown() async {
+        let apps = apps { $0.start($1, as: 9) }
+        await apps.refresh()
+        areKeysUp = false
+        let opening = Task { try await apps.bringForward(AppName(name: "Notes", isRunning: false)) }
+        await clock.run(until: .seconds(3))
+        let result = await opening.result
+        XCTAssertThrowsError(try result.get()) { XCTAssertEqual($0 as? MacAppError, .keysDown) }
+        XCTAssertTrue(log.isEmpty)
+    }
+
+    func testAnAppIsNotOpenedAnyMoreOnceItIsCancelled() async {
+        let apps = apps { $0.start($1, as: 9) }
+        await apps.refresh()
+        areKeysUp = false
+        let waiting = Task { try await apps.bringForward(AppName(name: "Notes", isRunning: false)) }
+        await clock.run(until: .milliseconds(45))
+        waiting.cancel()
+        areKeysUp = true
+        await clock.run(until: .seconds(3))
+        let late = Task { try await apps.bringForward(AppName(name: "Notes", isRunning: false)) }
+        late.cancel()
+        for opening in [waiting, late] {
+            let result = await opening.result
+            XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError) }
+        }
+        XCTAssertTrue(log.isEmpty)
+    }
+
     func testARunningAppIsBroughtForwardWithTheKeysDown() async throws {
         let place = folder.appending(path: "Notes.app")
         running = [AppDesk.Running(name: "Notes", place: place, process: 7)]

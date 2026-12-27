@@ -18,6 +18,12 @@ package final class HeldReply {
     private var counted: TokenCount?
     private var length = 0
 
+    /// Why it broke off, as long as nobody has it.
+    var failure: (any Error)? {
+        guard case .held(let news) = state, case .end(let error)? = news.last else { return nil }
+        return error
+    }
+
     /// What the reply has cost so far, as far as that is known.
     func spent(estimatedInput: Int) -> TokenCount {
         let written = TokenEstimate.text(String(repeating: "x", count: length))
@@ -60,6 +66,7 @@ package struct RunningGuess<Look: Sendable> {
     /// The words as they were sent. The final ones may have other punctuation.
     package let words: String
     package let look: Look
+    let lookNumber: Int
     package let reply: HeldReply
     let task: Task<Void, Never>
 
