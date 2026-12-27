@@ -15,6 +15,8 @@ final class Drawings: ObservableObject {
 
     @Published private(set) var screens: [DrawnScreen] = []
     @Published private(set) var boards: [OpenBoard] = []
+    /// Whether Escape removes marks that stay. A while after the voice the app in front gets its key back, and the marks stay on.
+    @Published private(set) var marksTakeEscape = false
 
     /// Sends the companion to a spot that the answer talks about.
     var onPoint: ((PointTarget) -> Void)?
@@ -23,6 +25,7 @@ final class Drawings: ObservableObject {
     /// Wisp's own panel while it is open, which a board should not cover.
     var panelFrame: () -> CGRect? = { nil }
     var clock: any Clock<Duration> = ContinuousClock()
+    var frontApp: () -> pid_t? = { FrontApp.process() }
 
     var hasPointed: Bool { answer.hasPointed }
     var hasDrawn: Bool { answer.hasDrawn }
@@ -30,6 +33,8 @@ final class Drawings: ObservableObject {
     private enum Layout {
         /// How long marks stay after the voice is done.
         static let linger: Duration = .seconds(20)
+        /// How much longer the marks of a proof check stay. Wisp cannot see what is typed, and that moves what they mark, too.
+        static let thinkingTime: Duration = .seconds(280)
         static let largestBoard = CGSize(width: 900, height: 560)
         static let narrowestBoard: CGFloat = 560
         /// More would leave no room for the work. The oldest one goes first.
@@ -47,8 +52,10 @@ final class Drawings: ObservableObject {
         var splitter = AnswerSplitter()
         /// False when the user turned drawing off, and once the answer was stopped.
         var isDrawing = false
-        /// Whether its marks stay until the next question.
+        /// Whether its marks stay while the person thinks.
         var marksStay = false
+        /// The app in front when it began, or nil while that is not known.
+        var app: pid_t?
         /// What the marks are measured in. Dropped as soon as the answer is complete.
         var pictures: [CapturedScreen] = []
         var pointer = CGPoint.zero
@@ -93,9 +100,10 @@ final class Drawings: ObservableObject {
             DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
         }
         answer = Answer(
-            isDrawing: isDrawing, marksStay: marksStay, pictures: pictures, pointer: pointer(), board: subject?.board ?? LiveBoard(),
-            boardID: subject?.id, original: subject
+            isDrawing: isDrawing, marksStay: marksStay, app: marksStay ? frontApp() : nil, pictures: pictures, pointer: pointer(),
+            board: subject?.board ?? LiveBoard(), boardID: subject?.id, original: subject
         )
+        marksTakeEscape = marksStay
         if isDrawing { screens.forEach(readPicture) }
         return subject.map { BoardText.note(for: $0.board) }
     }
@@ -114,10 +122,16 @@ final class Drawings: ObservableObject {
     /// Call this when the voice is done, which can be long after the answer arrived.
     func voiceEnded() {
         hiding?.cancel()
-        guard !answer.marksStay, screens.contains(where: { !$0.marks.isEmpty }) else { return }
-        hiding = Task { [weak self, clock] in
+        guard screens.contains(where: { !$0.marks.isEmpty }) else { return }
+        hiding = Task { [weak self, clock, marksStay = answer.marksStay] in
             // Sleeping only fails when it was cancelled, because a new answer draws now.
-            do { try await clock.sleep(for: Layout.linger) } catch { return }
+            do {
+                try await clock.sleep(for: Layout.linger)
+                if marksStay {
+                    self?.marksTakeEscape = false
+                    try await clock.sleep(for: Layout.thinkingTime)
+                }
+            } catch { return }
             self?.removeMarks()
         }
     }
@@ -327,11 +341,27 @@ extension Drawings {
         boards = boards.filter { $0.id != id }
     }
 
-    /// Marks that stay until the next question can be sent away before that.
+    /// The marks of a proof check can be sent away before they go by themselves.
     func dismissMarks() { removeMarks() }
 
     var hasLastingMarks: Bool { hasLastingMarks(on: screens) }
     func hasLastingMarks(on screens: [DrawnScreen]) -> Bool { answer.marksStay && screens.contains { !$0.marks.isEmpty } }
+
+    /// The text has moved from under the marks that stay on this screen, and a gap must not be shown at another line.
+    func scrolled(at place: CGPoint) {
+        guard answer.marksStay else { return }
+        let isMoved = { (screen: DrawnScreen) in !screen.marks.isEmpty && NSMouseInRect(place, screen.displayFrame, false) }
+        if screens.contains(where: isMoved) { screens = screens.map { isMoved($0) ? $0.cleared() : $0 } }
+    }
+
+    /// Another app probably covers what is marked. What the answer still marks from here on stays no longer than usual.
+    func appActivated(_ app: pid_t) {
+        guard answer.marksStay else { return }
+        guard let marked = answer.app else { return answer.app = app }
+        guard app != marked else { return }
+        removeMarks()
+        answer.marksStay = false
+    }
 
     // MARK: What the Mac does with them
 

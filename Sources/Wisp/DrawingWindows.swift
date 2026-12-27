@@ -9,6 +9,7 @@ import SwiftUI
 final class DrawingWindows {
     private let drawings: Drawings
     private let escape = EscapeKey()
+    private let scrolling = ScrollWatch()
     private var marks: [DrawnScreen.ID: (frame: CGRect, panel: NSPanel)] = [:]
     private var boards: [OpenBoard.ID: BoardWindow] = [:]
     /// The board under the pointer, which is the one that Escape closes.
@@ -18,13 +19,18 @@ final class DrawingWindows {
     init(_ drawings: Drawings) {
         self.drawings = drawings
         escape.onPress = { [weak self] in self?.closeOne() }
+        scrolling.onScroll = { [weak self] in self?.drawings.scrolled(at: $0) }
         // @Published announces a value before storing it, so only the value passed in is current.
         drawings.$screens.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
         drawings.$boards.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
+        drawings.$marksTakeEscape.sink { [weak self] in self?.takeEscape(forMarks: $0) }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.drawings.displaysChanged() }.store(in: &subscriptions)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
             .sink { [weak self] _ in self?.drawings.desktopChanged() }.store(in: &subscriptions)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .compactMap { $0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication }
+            .sink { [weak self] in if let app = FrontApp.process(of: $0) { self?.drawings.appActivated(app) } }.store(in: &subscriptions)
     }
 
     // MARK: - Marks
@@ -42,7 +48,8 @@ final class DrawingWindows {
                 marks[screen.id] = (screen.displayFrame, Self.window(for: screen))
             }
         }
-        takeEscape(for: drawings.boards, on: screens)
+        takeEscape(on: screens)
+        scrolling.set(isOn: drawings.hasLastingMarks(on: screens))
     }
 
     private static func window(for screen: DrawnScreen) -> NSPanel {
@@ -74,19 +81,21 @@ final class DrawingWindows {
                 }
             }
         }
-        takeEscape(for: open, on: drawings.screens)
+        takeEscape(for: open)
     }
 
     private func pointerMoved(over id: OpenBoard.ID?, from old: OpenBoard.ID) {
         guard id != nil || hovered == old else { return }
         hovered = id
-        takeEscape(for: drawings.boards, on: drawings.screens)
+        takeEscape()
     }
 
     /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
-    /// pointer is on it. The marks of a proof check give the key back once it was pressed.
-    private func takeEscape(for open: [OpenBoard], on screens: [DrawnScreen]) {
-        escape.set(isOn: hovered != nil || open.contains { !$0.isPinned } || drawings.hasLastingMarks(on: screens))
+    /// pointer is on it. The marks of a proof check stay for minutes, and take it for a while only. Pass what is about to be stored.
+    private func takeEscape(for open: [OpenBoard]? = nil, on screens: [DrawnScreen]? = nil, forMarks: Bool? = nil) {
+        let isForMarks = forMarks ?? drawings.marksTakeEscape
+        escape.set(isOn: hovered != nil || (open ?? drawings.boards).contains { !$0.isPinned }
+            || isForMarks && drawings.hasLastingMarks(on: screens ?? drawings.screens))
     }
 
     private func closeOne() {
