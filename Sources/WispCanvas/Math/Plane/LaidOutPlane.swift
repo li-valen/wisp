@@ -93,13 +93,14 @@ public struct LaidOutPlane: Equatable, Sendable {
     /// What VoiceOver says for the whole plane.
     var spokenSummary: String {
         let name = MathRenderer.readable
+        func about(_ values: PlaneValue...) -> String { values.contains(where: \.isRounded) ? "about " : "" }
         let columns = [("One across", matrix.a, matrix.c), ("One up", matrix.b, matrix.d)].map { "\($0) goes to \($1.text), \($2.text)" }
         let values = [("Determinant", facts.determinant), ("trace", facts.trace), ("eigenvalues", facts.eigenvalues)]
         let vectors = board.plane.vectors.map { vector in
             let image = matrix.image(of: vector)
-            return "\(MathText.spoken(vector.label.isEmpty ? "The vector \(vector.id)" : vector.label)) goes to \(name(image.map(\.latex).joined(separator: ", ")))"
+            return "\(MathText.spoken(vector.label.isEmpty ? "The vector \(vector.id)" : vector.label)) goes to \(about(image[0], image[1]))\(name(image.map(\.latex).joined(separator: ", ")))"
         }
-        let said = [MathText.spoken(title)] + columns + [values.map { "\($0) \(name($1.latex))" }.joined(separator: ", ")] + vectors + [facts.note]
+        let said = [MathText.spoken(title)] + columns + [values.map { "\($0) \(about($1))\(name($1.latex))" }.joined(separator: ", ")] + vectors + [facts.note]
         return said.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
     }
 }
@@ -138,14 +139,14 @@ enum PlaneFocus: Equatable, Sendable {
 }
 
 extension MatrixFacts {
-    /// A few words for what the numbers alone do not say.
+    /// A few words for what the numbers alone do not say. Short enough for one line beside the plane.
     var note: String? {
         switch eigen {
-        case .none: "No direction stays put."
+        case .none: "No line stays put."
         case .lines: nil
         case let .every(factor) where factor.value == 1: "Nothing moves."
         case .every where rank == 0: "Everything lands on 0."
-        case .every: "Every direction stays put."
+        case .every: "Lines through 0 stay."
         }
     }
 }
