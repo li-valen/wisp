@@ -15,7 +15,9 @@ final class Drawings: ObservableObject {
     static let wordsForSilence = "Here, take a look."
 
     // These are set only here and in extensions of this class, and so is `answer`.
-    @Published var screens: [DrawnScreen] = []
+    @Published var screens: [DrawnScreen] = [] {
+        didSet { if oldValue.hasMarks, !screens.hasMarks { keeper.gone() } }
+    }
     /// Whether Escape removes marks that stay. A while after the voice the app in front gets its key back, and the marks stay on.
     @Published var marksTakeEscape = false
     @Published var boards: [OpenBoard] = [] {
@@ -64,6 +66,8 @@ final class Drawings: ObservableObject {
 
     /// What was shown can be handed over. Its slip comes and goes with the marks.
     let handover = Handover()
+    /// Marks that stay, and what becomes of all others.
+    let keeper = MarkKeeper()
     let displays: @MainActor () -> [Display]
     let pointer: () -> CGPoint
     var answer = Answer()
@@ -139,14 +143,14 @@ final class Drawings: ObservableObject {
     }
 
     /// The answer was stopped. What is on a board stays, because it was said until then.
-    /// - Parameter keepsLastingMarks: The person may be about to ask about the gap that is marked, so it stays in view until the keys go up,
-    ///   and as long as ever if this was no question.
-    func stop(keepsLastingMarks: Bool = false) {
+    /// - Parameter keepsMarks: The person may be about to say "keep that there" or to ask about a mark, so marks stay in view until the words are
+    ///   known, and as long as ever if this was no question.
+    func stop(keepsMarks: Bool = false) {
         hiding?.cancel()
         settleBoard()
         answer.isRunning = false
-        let staying = keepsLastingMarks && hasLastingMarks ? answer : nil
-        if staying == nil { removeMarks() }
+        let staying = keepsMarks && screens.hasMarks ? answer : nil
+        if staying == nil { removeMarks() } else { handover.takeAway() }
         dropTextures()
         keep()
         answer = (earlier ?? answer).stopped
@@ -184,6 +188,7 @@ final class Drawings: ObservableObject {
         let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
         (answer.hasUnsettledBoard, answer.changed) = (false, restored)
         stop()
+        keeper.forget()
         if !isUnanswered { answer = Answer() }  // nobody can ask for more of it
     }
 
@@ -193,6 +198,7 @@ final class Drawings: ObservableObject {
         stop()
         lookAway()
         handover.forget()
+        keeper.forget()
         (screens, boards, answer) = ([], boards.filter(\.isPinned), Answer())
     }
 
@@ -202,7 +208,7 @@ final class Drawings: ObservableObject {
             for piece in line.pieces {
                 switch piece {
                 case let .speech(text): words += text
-                case let .draw(command): draw(command.onWholeScreen(parts()))
+                case let .draw(command): draw(command.onWholeScreen(parts()).fitted(to: keeper.fit(), on: screens))
                 case .math: drawOnBoard(piece)
                 }
             }

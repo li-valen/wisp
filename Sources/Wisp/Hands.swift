@@ -53,6 +53,7 @@ final class Hands {
     func connect(to state: AppState) {
         link.state = state
         state.drawings.parts = { [weak self] in self?.watch?.eyes.parts.origins ?? [:] }
+        state.drawings.keeper.fit = { [weak self] in self?.fit ?? .nothing }
         loop.openConnection = { [weak state] in state?.openConnection() }
     }
 
@@ -118,6 +119,14 @@ final class Hands {
         let smallest = link.controls.filter { $0.contains(spot) }.min { $0.area < $1.area }
         return smallest.map { QuartzSpace.flipped($0, mainHeight: height) }
     }
+
+    /// What a mark can sit on: the controls of that list, in AppKit global coordinates. Nothing for an answer that got none.
+    var fit: MarkFit {
+        let height = TaskCamera.mainHeight
+        return MarkFit(
+            controls: link.controls.map { QuartzSpace.flipped($0, mainHeight: height) }, window: link.window.map { QuartzSpace.flipped($0, mainHeight: height) }
+        )
+    }
 }
 
 /// Claude on one side, the voice, the companion and the question to the user on the other. The loop holds on to it, so it must not hold
@@ -129,12 +138,14 @@ final class HandsLink: HandsBrain, HandsStage {
     weak var state: AppState?
     /// Where the controls of the newest list are, and nothing else of it.
     private(set) var controls: [CGRect] = []
+    /// And the window they are in.
+    private(set) var window: CGRect?
 
     init(camera: TaskCamera) { self.camera = camera }
 
     func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
         guard let state else { throw CancellationError() }
-        controls = turn.look.list.elements.map(\.frame)
+        (controls, window) = (turn.look.list.elements.map(\.frame), turn.look.list.app?.frame)
         return try await state.reply(to: turn)
     }
 

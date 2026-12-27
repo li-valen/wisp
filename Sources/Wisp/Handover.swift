@@ -220,6 +220,6 @@ extension Drawings {
     /// The voice is done, so the slip may come.
     func offerToDoIt() {
         let others = boards.map(\.frame) + [panelFrame()].compactMap { $0 }
-        handover.voiceEnded(on: displays(), with: screens, clearOf: others, pointer: pointer(), hasBoard: answer.drawnID != nil)
+        handover.voiceEnded(on: displays(), with: allMarked, clearOf: others, pointer: pointer(), hasBoard: answer.drawnID != nil)
     }
 }

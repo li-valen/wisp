@@ -102,7 +102,7 @@ final class AfterwardsTests: PlanTestCase {
         await app.shutdown()
     }
 
-    /// Marks go when the keys are held for a question, and not because they were brushed.
+    /// Marks go once the words of a question are known, and not because the keys were brushed or held.
     func testAQuickTapLeavesTheMarks() async throws {
         let app = try app()
         StubAPI.answer = ["@circle 800 450 100 50 \"Here\"\nIt is up here."]
@@ -115,8 +115,9 @@ final class AfterwardsTests: PlanTestCase {
         XCTAssertEqual(app.phase, .idle)
         app.beginListening()
         try await Task.sleep(for: .milliseconds(500))
-        XCTAssertFalse(app.drawings.screens.hasMarks)
+        XCTAssertTrue(app.drawings.screens.hasMarks, "It could be about them")
         app.cancel()
+        XCTAssertFalse(app.drawings.screens.hasMarks)
         await app.shutdown()
     }
 

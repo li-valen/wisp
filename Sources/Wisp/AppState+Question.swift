@@ -39,6 +39,8 @@ extension AppState {
             KnownSentences(answer: latexAnswer) { [self] in mayCopyLaTeX && LaTeXWords.mayBecomeWish($0) },
             // "Another hint", "show me", "hints first".
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
+            // "Keep that there", "clear that", while something is marked.
+            KnownSentences(answer: marksAnswer) { [drawings] in drawings.hasAnyMarks && MarkWords.mayBecomeWish($0) },
             // "Play it again", while a plane was the last thing that Wisp showed.
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
         ]
@@ -46,6 +48,7 @@ extension AppState {
 
     /// Nil for a question to Claude. Every feature is asked once at most, because taking a sentence already does something.
     func ownAnswer(to sentence: Sentence) -> OwnAnswer? {
+        defer { drawings.removeMarks() }  // the words are known now, and nobody wanted to keep them
         for feature in knownSentences {
             if let own = feature.answer(sentence) { return own }
         }
@@ -64,6 +67,7 @@ extension AppState {
         let notes = [
             board, marked.reading,  // the boards it is about, as draw lines
             marked.note(on: screens),  // what was circled, on them and on the screens
+            marksNote(for: question, check: check, on: screens),  // what Wisp marked last, and what is kept
             hands.log.note,  // what became of the last task, if it did not end by itself
             tutor.note(isOn: wantsHints(for: question, check: check, marked: marked), for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it

@@ -190,7 +190,7 @@ final class AppState: ObservableObject {
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
-        stopEverything()
+        stopEverything(keepsMarks: true)
         let pointedAt = drawings.boardAtPointer
         switch ownAnswer(to: Sentence(text: question, board: pointedAt)) {
         case .done: return
@@ -213,7 +213,7 @@ final class AppState: ObservableObject {
 
     /// Opens the microphone at once, so that no word is lost. What Wisp says or shows only pauses or stays, because until the keys have
     /// been down for a moment this may be a shortcut for another app, or the first of two taps. That includes a question that was asked
-    /// just now and is still being turned into text, and the reason why one failed. The marks of a proof check stay until the keys go up.
+    /// just now and is still being turned into text, and the reason why one failed. Marks stay until the words are known.
     /// Only what Wisp does on the Mac ends at once, whatever the keys turn out to be for.
     func beginListening() {
         guard !isShutDown else { return }
@@ -246,7 +246,7 @@ final class AppState: ObservableObject {
     var isHeld: Bool { press != nil }
 
     func takeOver() {
-        stopReply(keepsLastingMarks: true)
+        stopReply(keepsMarks: true)
         phase = .listening
     }
 
@@ -261,7 +261,7 @@ final class AppState: ObservableObject {
         guard let press else { return }  // stopped while the keys were down
         mark(.released)
         guard press.startedAt.duration(to: .now) >= Timing.shortestQuestion else { return finishTap(press) }
-        stopReply()  // the circle of the last question fades, and this one's stays until the answer begins
+        stopReply(keepsMarks: true)  // the circle of the last question fades, and this one's stays until the answer begins
         typed.answered()
         let marks = trail.finish()
         endPress()
@@ -346,14 +346,14 @@ final class AppState: ObservableObject {
 
     // MARK: - Stopping and failing
 
-    private func stopEverything() {
+    private func stopEverything(keepsMarks: Bool = false) {
         endPress()
         dropHeadStart()
         dictation.cancel()
-        stopReply()
+        stopReply(keepsMarks: keepsMarks)
     }
 
-    private func stopReply(keepsLastingMarks: Bool = false) {
+    private func stopReply(keepsMarks: Bool = false) {
         replyTask?.cancel()  // which lets go of every key and button before it returns
         replyTask = nil
         headStart.stopAnswer()
@@ -361,7 +361,7 @@ final class AppState: ObservableObject {
         if notice != nil { notice = nil }
         keepInterruptedReply()
         speaker.stop()
-        drawings.stop(keepsLastingMarks: keepsLastingMarks)
+        drawings.stop(keepsMarks: keepsMarks)
         trail.fade()
         overlay?.returnHome()
     }

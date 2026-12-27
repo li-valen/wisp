@@ -7,8 +7,12 @@ extension Drawings {
     /// Nothing is drawn on a screen that does not exist, or that was unplugged or moved since the picture.
     func mark(_ command: DrawCommand, onScreen number: Int) {
         guard let screen = screens.first(where: { $0.id == number }),
-              displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command) else { return }
-        screens = screens.map { $0.id == number ? $0.adding(command) : $0 }
+              displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command),
+              !screen.lostGround.contains(where: { $0.contains(CGPoint(x: area.midX, y: area.midY)) }) else { return }
+        let taken = screen.marks.isEmpty ? keeper.room(on: screen.displayFrame) : screen.taken
+        screens = screens.map { $0.id == number ? $0.adding(command).avoiding(taken) : $0 }
+        // A check of a proof remembers its gaps itself, and the next question may have nothing to do with them.
+        if answer.marksStay { keeper.forget() } else { keeper.drew(on: screens) }
         answer.hasDrawn = true
         handover.show(command, at: area)
         lookAway()
@@ -72,6 +76,7 @@ extension Drawings {
 
     /// The text has moved from under the marks that stay on this screen, and a gap must not be shown at another line.
     func scrolled(at place: CGPoint) {
+        keeper.scrolled(at: place)
         let left = screens.cleared(at: place)
         if answer.marksStay, left != screens { screens = left }
     }

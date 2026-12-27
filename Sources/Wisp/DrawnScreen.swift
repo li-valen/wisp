@@ -11,13 +11,37 @@ struct DrawnScreen: Equatable, Identifiable {
     var marks: [DrawCommand] = []
     /// Where there is something to read, so that labels stay off it. Nil until the picture was looked at.
     var texture: ScreenTexture?
+    /// The marks of one answer on this screen, whoever holds them and for however long.
+    var layer = UUID()
+    /// What was there before the first of them, in points from the top left corner. It never changes, or their labels would move.
+    var taken: [CGRect] = []
+    /// Where windows were that have moved away since the picture was taken. Nothing more is marked there.
+    var lostGround: [CGRect] = []
 
     func adding(_ mark: DrawCommand) -> DrawnScreen { with(marks: marks + [mark], texture: texture) }
+    func avoiding(_ taken: [CGRect]) -> DrawnScreen {
+        var next = self
+        next.taken = taken
+        return next
+    }
+    func without(_ ground: [CGRect]) -> DrawnScreen {
+        var next = cleared()
+        next.lostGround += ground
+        return next
+    }
     func with(texture: ScreenTexture?) -> DrawnScreen { with(marks: marks, texture: texture) }
-    func cleared() -> DrawnScreen { with(marks: [], texture: texture) }
+    /// What is marked on it from then on is a layer of its own.
+    func cleared() -> DrawnScreen {
+        guard !marks.isEmpty else { return self }
+        var next = with(marks: [], texture: texture)
+        (next.layer, next.taken) = (UUID(), [])
+        return next
+    }
 
     private func with(marks: [DrawCommand], texture: ScreenTexture?) -> DrawnScreen {
-        DrawnScreen(id: id, displayFrame: displayFrame, picture: picture, marks: marks, texture: texture)
+        var next = self
+        (next.marks, next.texture) = (marks, texture)
+        return next
     }
 
     /// Where the marks are on the desktop, each with some room for its label.

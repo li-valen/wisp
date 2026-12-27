@@ -172,10 +172,11 @@ final class TutorSeamTests: TutorTestCase {
         let step = Traced([loop(CGRect(x: 1200, y: 100, width: 160, height: 60))], on: [])
         let prompt = app.prompt(for: "I'm stuck", board: "The open board", marked: step, on: TwoDisplays.pictures())
         let parts = prompt.components(separatedBy: "\n\n")
-        XCTAssertEqual(parts.count, 4)
+        XCTAssertEqual(parts.count, 5)
         XCTAssertTrue(parts[1].hasPrefix("While asking, the person marked"), parts[1])
-        XCTAssertTrue(parts[2].hasPrefix("Tutor mode is on.") && parts[2].contains("They heard 1 part"), parts[2])
-        XCTAssertEqual(parts[3], "I'm stuck")
+        XCTAssertTrue(parts[2].hasPrefix("What you marked last."), parts[2])
+        XCTAssertTrue(parts[3].hasPrefix("Tutor mode is on.") && parts[3].contains("They heard 1 part"), parts[3])
+        XCTAssertEqual(parts[4], "I'm stuck")
         await app.shutdown()
     }
 

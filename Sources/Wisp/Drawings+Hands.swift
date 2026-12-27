@@ -22,6 +22,7 @@ extension Drawings {
     func screenChanges() {
         lookAway()
         removeMarks()
+        keeper.forget()
         (screens, answer.pictures, onPoint, onMark) = ([], [], nil, nil)
     }
 }

@@ -101,6 +101,14 @@ final class EarlySameQuestionTests: EarlyTestCase {
         await app.shutdown()
     }
 
+    private static let marked = "@circle 100 100 60 30 \"Save\"\n" + flow
+
+    /// The marks are still up when the early question goes out, and gone when the real one does.
+    func testAQuestionAboutWhatWasMarked() async throws {
+        try await assertSameQuestion("you marked the wrong one there", board: Self.marked, says: "@circle 100 100 60 30 \"Save\"")
+        try await assertSameQuestion("you marked the wrong one there", board: Self.marked, says: "The person keeps these marks") { XCTAssertTrue($0.drawings.keepMarks()) }
+    }
+
     // MARK: - Anything different
 
     /// Asks early, changes one thing, and expects a new question without any trace of the first answer.
@@ -145,6 +153,10 @@ final class EarlySameQuestionTests: EarlyTestCase {
         try await assertAskedAnew("add a second step after this", board: Self.flow, because: "the board was closed") {
             $0.drawings.close($0.drawings.boards[0].id)
         }
+    }
+
+    func testMarksThatWereTakenAway() async throws {
+        try await assertAskedAnew("you marked the wrong one there", board: Self.marked, because: "the marks were wiped") { $0.drawings.wipeMarks() }
     }
 
     func testASwitchThatChangesTheQuestion() async throws {

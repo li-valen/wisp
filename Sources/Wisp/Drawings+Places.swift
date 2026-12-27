@@ -32,7 +32,7 @@ extension Drawings {
         let others = boards.filter { $0.id != id }.map(\.frame)
         return BoardPlacement(
             displays: home + all.filter { !home.contains($0) },
-            keepClear: screens.flatMap(\.markedAreas) + answer.pointedAt + others + aroundPointer + [panelFrame(), handover.slip].compactMap { $0 }
+            keepClear: allMarked.flatMap(\.markedAreas) + answer.pointedAt + others + aroundPointer + [panelFrame(), handover.slip].compactMap { $0 }
         )
     }
 
@@ -43,6 +43,7 @@ extension Drawings {
         guard !all.isEmpty else { return }
         let frames = all.map(\.frame)
         screens = screens.map { frames.contains($0.displayFrame) ? $0 : $0.cleared() }
+        keeper.displaysChanged(to: frames)
         let placement = placement()
         func inView(_ board: OpenBoard) -> OpenBoard {
             let isInView = frames.contains { $0.intersection(board.frame).area > board.frame.area / 2 }

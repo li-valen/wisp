@@ -207,7 +207,9 @@ final class ProofQuestionTests: ProofTestCase {
         XCTAssertEqual(app.drawings.screens.map(\.marks.count), [1, 0], "The gap is in view while the person talks about it")
         try await Task.sleep(for: .milliseconds(600))
         app.finishListening()
-        XCTAssertEqual(app.drawings.screens.map(\.marks.count), [0, 0])
+        XCTAssertEqual(app.drawings.screens.map(\.marks.count), [1, 0], "until the words are known")
+        let old = app.drawings.screens[0].layer
+        try await eventually("they went") { app.drawings.screens[0].marks.isEmpty || app.drawings.screens[0].layer != old }
         app.cancel()
         try await ask(app, "Check my proof")
         try await ask(app, "Where is Save?")
@@ -242,9 +244,10 @@ final class ProofQuestionTests: ProofTestCase {
                 try await eventually("they go as they always do") { !app.drawings.hasLastingMarks }
                 break
             }
+            let old = app.drawings.screens[0].layer
             app.finishListening()
-            XCTAssertEqual(app.drawings.screens.map(\.marks.count), [0, 0])
             try await eventually("it was sent", within: 15) { StubAPI.questions.count == 2 }
+            XCTAssertFalse(app.drawings.screens.contains { $0.layer == old }, "The old mark went with the words")
             XCTAssertTrue(try sent().prompt.contains("why that step does not follow"))
             app.cancel()
         }
