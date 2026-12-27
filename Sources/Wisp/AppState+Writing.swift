@@ -32,7 +32,14 @@ extension AppState {
         // Escape belongs to the app in front for all the rest of the time, also while the marks are still there. It is taken a moment later,
         // because the first sentence shall not wait for that.
         $phase.map { $0 == .speaking }.removeDuplicates().receive(on: DispatchQueue.main).assign(to: &drawings.$isTalking)
-        drawings.onSilence = { [weak self] in self?.cancel() }
+        drawings.onSilence = { [weak self] in self?.silence() ?? false }
+    }
+
+    /// `phase` waits a moment longer than the voice, for a sentence that may still come. Nobody can hear that, so an Esc is for the boards then.
+    private func silence() -> Bool {
+        guard phase == .speaking, speaker.isSpeaking || draft != nil else { return false }
+        cancel()
+        return true
     }
 
     /// "Write your answers", "talk to me again". Returns nil for a question to Claude.

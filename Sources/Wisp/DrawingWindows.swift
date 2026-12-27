@@ -134,13 +134,9 @@ final class DrawingWindows {
 
     private func closeOne() {
         guard !drawings.closesShelf() else { return }
-        let press = esc.pressed(isTalking: drawings.isTalking)
+        let press = esc.pressed(hasSilenced: drawings.onSilence())
         esc = press.next
-        switch press.act {
-        case .silence: drawings.onSilence?()
-        case .nothing: return
-        case .closeSomething: closeBoardOrMarks()
-        }
+        if press.closes { closeBoardOrMarks() }
     }
 
     private func closeBoardOrMarks() {

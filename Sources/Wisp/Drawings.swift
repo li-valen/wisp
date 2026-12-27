@@ -41,7 +41,8 @@ final class Drawings: ObservableObject {
     @Published var isActing = false
     /// Whether Wisp talks, or writes because nobody can hear it. Escape then silences it.
     @Published var isTalking = false
-    var onSilence: (() -> Void)?
+    /// Silences it, and returns false if there was nothing more to silence.
+    var onSilence: () -> Bool = { false }
     /// Called with the boards that an answer drew or changed, once it is over, and with one that was pinned or unpinned.
     var onKeep: (([OpenBoard]) -> Void)?
     /// Copies or saves a board, and returns what went wrong.
