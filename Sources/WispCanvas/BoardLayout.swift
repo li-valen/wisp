@@ -46,11 +46,21 @@ public enum BoardLayout {
     private static func drawing(of board: Board, as kind: BoardKind, area: CGSize, measure: Measure) -> Drawing {
         switch kind {
         case .flow, .tree: return layeredDrawing(of: board, isTree: kind == .tree, area: area, measure: measure)
-        case .cycle: return readable(in: area) { ringDrawing(of: board, area: area, isCompact: $0, measure: measure) }
+        case .cycle: return cycleDrawing(of: board, area: area, measure: measure)
         case .timeline: return readable(in: area) { timelineDrawing(of: board, area: area, isCompact: $0, measure: measure) }
         case .compare: return columnsDrawing(of: board.columns, area: area, measure: measure)
         case .chart: return chartDrawing(of: board, area: area, measure: measure)
         }
+    }
+}
+
+private extension BoardLayout {
+    /// A ring, or a flow with a line back to its start when a ring of so many nodes would be too small to read.
+    static func cycleDrawing(of board: Board, area: CGSize, measure: Measure) -> Drawing {
+        let ring = readable(in: area) { ringDrawing(of: board, area: area, isCompact: $0, measure: measure) }
+        guard fit(ring, in: area) < readableScale else { return ring }
+        let flow = layeredDrawing(of: board, isTree: false, area: area, measure: measure)
+        return fit(flow, in: area) > fit(ring, in: area) ? flow : ring
     }
 }
 

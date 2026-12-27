@@ -71,12 +71,14 @@ public extension BoardLayout {
 
     /// Lays out with normal nodes, and again with compact ones when the first drawing is too large to be read.
     internal static func readable(in area: CGSize, _ draw: (_ isCompact: Bool) -> Drawing) -> Drawing {
-        func scale(_ drawing: Drawing) -> CGFloat {
-            min(area.width / max(drawing.bounds.width, 1), area.height / max(drawing.bounds.height, 1))
-        }
         let normal = draw(false)
-        guard scale(normal) < readableScale else { return normal }
+        guard fit(normal, in: area) < readableScale else { return normal }
         let compact = draw(true)
-        return scale(compact) > scale(normal) ? compact : normal
+        return fit(compact, in: area) > fit(normal, in: area) ? compact : normal
+    }
+
+    /// The scale at which a drawing fills the area.
+    internal static func fit(_ drawing: Drawing, in area: CGSize) -> CGFloat {
+        min(area.width / max(drawing.bounds.width, 1), area.height / max(drawing.bounds.height, 1))
     }
 }
