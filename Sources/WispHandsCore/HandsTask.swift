@@ -24,7 +24,7 @@ final class HandsTask {
 
     /// `list` is one that was read ahead of time.
     func begin(
-        _ request: String, pictures: [HandsPicture], list: Task<ElementList, Error>?, after earlier: HandsTask?
+        _ request: String, pictures: [HandsPicture], list: EarlyList?, after earlier: HandsTask?
     ) -> Task<HandsOutcome, Error> {
         let work = Task {
             // Both use the same watcher and listeners, so the earlier task has to be done with them.
@@ -41,9 +41,7 @@ final class HandsTask {
         _ = await work?.result
     }
 
-    private func run(
-        _ request: String, pictures: [HandsPicture], list: Task<ElementList, Error>?
-    ) async throws -> HandsOutcome {
+    private func run(_ request: String, pictures: [HandsPicture], list: EarlyList?) async throws -> HandsOutcome {
         clock.start()
         let result: Result<HandsOutcome, Error>
         do {
@@ -99,9 +97,12 @@ final class HandsTask {
 
     // MARK: - Looking
 
-    private func firstLook(_ pictures: [HandsPicture], _ list: Task<ElementList, Error>?) async throws -> ScreenLook {
+    private func firstLook(_ pictures: [HandsPicture], _ early: EarlyList?) async throws -> ScreenLook {
         let screens = pictures.map(\.screen)
-        if let list { return ScreenLook(pictures: pictures, screens: screens, list: try await list.value) }
+        if let early {
+            if early.list == nil { runner.expect(early) }
+            return ScreenLook(pictures: pictures, screens: screens, list: early.list ?? .nothing)
+        }
         await parts.listing.begin()
         return ScreenLook(pictures: pictures, screens: screens, list: try await parts.listing.read())
     }

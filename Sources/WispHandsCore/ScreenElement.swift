@@ -103,6 +103,9 @@ public struct FrontApp: Equatable, Sendable {
 
 /// What can be acted on in the front window, as read through accessibility.
 public struct ElementList: Equatable, Sendable {
+    /// Nothing is known about the screen.
+    static let nothing = ElementList(app: nil, elements: [])
+
     public let app: FrontApp?
     /// The order they are listed in: what an open menu, sheet or dialog holds first, then by position.
     public let elements: [ScreenElement]

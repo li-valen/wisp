@@ -24,6 +24,8 @@ final class StepRunner {
     /// Whether the last step that was no wait may have brought something to the front.
     private var mayHaveMoved = false
     private var isWatching = false
+    /// Says what `view` was, when Claude had to do without the list.
+    private var late: EarlyList?
 
     init(parts: HandsParts, settings: HandsSettings, stop: TaskStop, clock: TaskClock) {
         self.parts = parts
@@ -43,6 +45,9 @@ final class StepRunner {
         needsLook = false
         mayHaveMoved = false
     }
+
+    /// The list of the first turn is still being read.
+    func expect(_ list: EarlyList) { late = list }
 
     /// Returns once the step is carried out. The caller settles afterwards, so that trouble there does not count as a
     /// failed step: Claude would do it a second time.
@@ -96,6 +101,8 @@ final class StepRunner {
         parts.stage.willAct()
         await parts.listing.judges(settings.askBeforeRisky)
         await parts.settling.begin()
+        if view == nil, let late { view = await late.app() }
+        late = nil
     }
 
     private func startWatching() throws {

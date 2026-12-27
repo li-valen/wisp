@@ -1,0 +1,68 @@
+import XCTest
+@testable import WispHandsCore
+
+/// Answers that must not act, that keep something back, or that came to an end too early, and lists that are late.
+@MainActor
+final class HandsAnswerTests: XCTestCase {
+    private let kit = LoopKit()
+    private let mail = FrontApp(name: "Mail", bundleID: "com.apple.mail")
+
+    // MARK: - A list that is late
+
+    func testTheQuestionDoesNotWaitForTheList() async throws {
+        let listing = LateListing(app: mail)
+        let brain = ScriptedBrain(["The blue one."])
+        let loop = kit.loop(brain, listing: listing)
+        loop.lookAhead()
+        let outcome = try await loop.run()
+        XCTAssertEqual(outcome, .answered)
+        let turns = await brain.turns
+        XCTAssertNil(turns.first?.look.list.app, "it is not here yet")
+        listing.arrive()
+    }
+
+    /// Claude did not get the list, but a key is still only meant for the app that was in front.
+    func testAStepStillKnowsWhichAppWasInFront() async throws {
+        let listing = LateListing(app: mail)
+        listing.now = FrontApp(name: "Notes", bundleID: "com.apple.Notes")
+        let brain = StreamingBrain(log: kit.log) { turn, write in write(turn.number == 1 ? "@do key a\n" : "It went away.") }
+        let loop = kit.loop(brain, listing: listing)
+        loop.lookAhead()
+        let running = Task { try await loop.run() }
+        await waitUntil("the question") { !brain.turns.isEmpty }
+        listing.arrive()
+        _ = try await running.value
+        XCTAssertEqual(brain.turns.last?.results.map(\.status), [.failed(.gone)])
+        XCTAssertEqual(kit.performed, [])
+    }
+}
+
+@MainActor
+private final class HoldingStage: HandsStage {
+    let isHoldingBack = true
+
+    func hear(_ text: String) {}
+    func replyEnded() {}
+    func approach(_ aim: Aim, for command: HandCommand) async {}
+    func confirm(_ question: RiskQuestion) async -> Bool { false }
+}
+
+/// Takes as long to read the window as the test wants.
+private final class LateListing: ElementListing, @unchecked Sendable {
+    private let app: FrontApp
+    private let (arrival, signal) = AsyncStream.makeStream(of: Void.self)
+    /// The app that is in front when a step looks.
+    var now: FrontApp?
+
+    init(app: FrontApp) { self.app = app }
+
+    func arrive() { signal.finish() }
+    func begin() {}
+
+    func read() async -> ElementList {
+        for await _ in arrival {}
+        return ElementList(app: app, elements: [])
+    }
+
+    func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim { Aim(context: ActionContext(app: now ?? app)) }
+}

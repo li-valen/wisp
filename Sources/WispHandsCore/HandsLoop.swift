@@ -9,7 +9,7 @@ public final class HandsLoop {
     private let mark: StepMark
     private let prepare: @Sendable () -> Void
     private var current: HandsTask?
-    private var ahead: (start: ContinuousClock.Instant, list: Task<ElementList, Error>)?
+    private var ahead: EarlyList?
 
     public init(
         brain: any HandsBrain, pictures: any PictureTaking, listing: any ElementListing, hands: any HandsActing,
@@ -46,17 +46,17 @@ public final class HandsLoop {
     public var isActing: Bool { current?.isActing ?? false }
 
     /// Reads the list of the front window ahead of time. Call it when the user finishes asking, together with taking the
-    /// pictures: both then show the same moment, and Claude does not have to wait for the list once the words are there. Stops
-    /// a task that is still running. Nothing has to be undone if no question comes of it.
+    /// pictures: both then show the same moment. The question never waits for it. If it is not here by then, Claude does without, and
+    /// gets one with the next turn. Stops a task that is still running. Nothing has to be undone if no question comes of it.
     public func lookAhead() {
         let earlier = current
         earlier?.stop.halt(.app)
         let listing = parts.listing
-        ahead = (.now, Task {
+        ahead = EarlyList {
             await earlier?.isOver()
             await listing.begin()
             return try await listing.read()
-        })
+        }
     }
 
     /// `pictures` are of every screen, taken when the user finished asking. A task that is still running is stopped first.
@@ -81,10 +81,9 @@ public final class HandsLoop {
     }
 
     /// The list of `lookAhead`, once, and only if it belongs to this question.
-    private func takeAhead() -> Task<ElementList, Error>? {
+    private func takeAhead() -> EarlyList? {
         defer { ahead = nil }
-        guard let ahead, ahead.start.duration(to: .now) <= limits.lookAge else { return nil }
-        return ahead.list
+        return ahead.flatMap { $0.start.duration(to: .now) <= limits.lookAge ? $0 : nil }
     }
 
     /// Once this returns, nothing is held down and nothing more is posted. Without a task it does nothing.
