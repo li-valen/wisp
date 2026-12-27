@@ -6,9 +6,9 @@ import XCTest
 enum BenchMeter {
     static let switchName = "LIVEWATCH_BENCH"
 
-    /// The bench takes minutes and needs a release build, so only `scripts/bench.sh` runs it.
+    /// The bench takes minutes and needs a release build, so only `scripts/watch-bench.sh` runs it.
     static func skipUnlessAsked() throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment[switchName] == "1", "run scripts/bench.sh")
+        try XCTSkipUnless(ProcessInfo.processInfo.environment[switchName] == "1", "run scripts/watch-bench.sh")
     }
 
     /// Of all threads, since the start of the process.

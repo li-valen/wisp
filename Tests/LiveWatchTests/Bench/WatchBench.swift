@@ -2,7 +2,7 @@ import CoreVideo
 import LiveWatchCore
 import XCTest
 
-/// What watching the screen costs, and how soon Wisp knows of a change. Run it with `scripts/bench.sh`.
+/// What watching the screen costs, and how soon Wisp knows of a change. Run it with `scripts/watch-bench.sh`.
 ///
 /// Simulated: the pictures are drawn in memory. What macOS itself needs to capture and scale the screen, and how late it hands a
 /// picture over, is not in any of these numbers.

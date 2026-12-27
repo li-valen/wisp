@@ -348,7 +348,7 @@ In this order. No test can tell these.
 4. **A click that opens a slow page.** Claude should see the finished page. If it looks too early, raise `WatchTiming.still`: frames come later
    than thought. Then **a shortcut with text after it**, such as cmd+k in Slack: the text
    has to land in what comes up. If it does not, raise `WatchTiming.firstSign`.
-5. **A task beside a playing video.** Its first steps may take up to two seconds each.
+5. **A task beside a playing video.** In its first three seconds a click may take 0.6 seconds to count as settled, and the look after it 1.5.
 6. **`@do wait` in a window with a blinking cursor** (TextEdit, Notes). Longer than a second means that macOS fades the cursor so
    that it never stands still. Then `RestlessPlaces.swift` has to know it from the first blink on.
 7. **From the end of the reply to the next picture:** under 40 ms, or about 60 to 150? The second means that macOS sends no idle

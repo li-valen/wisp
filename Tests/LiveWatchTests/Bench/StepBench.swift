@@ -5,7 +5,7 @@ import LiveWatchFakes
 import WispHandsCore
 import XCTest
 
-/// What the parts add to one step of a task, at the size Claude gets. The JPEGs are real ones. Run it with `scripts/bench.sh`.
+/// What the parts add to one step of a task, at the size Claude gets. The JPEGs are real ones. Run it with `scripts/watch-bench.sh`.
 ///
 /// Simulated like `WatchBench`. Finding an element through accessibility is not in it: that is the hands'.
 final class StepBench: XCTestCase {
