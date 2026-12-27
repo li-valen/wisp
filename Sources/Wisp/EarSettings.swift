@@ -17,12 +17,19 @@ final class EarSettings: ObservableObject {
     @Published private(set) var problem: String?
     /// Called when something else was chosen.
     var onChoice: (() -> Void)?
+    /// True for a while after the person went to System Settings. The panel stays open, because it says what to do there.
+    private(set) var isWaitingForUser = false
 
     private let defaults: UserDefaults
     private let parts: EarParts
     private let dictation: Dictation
     private var looking: Task<Void, Never>?
+    private var waiting: Task<Void, Never>?
     private var arrivals: AnyCancellable?
+    private var closing: AnyCancellable?
+
+    private static let settingsPoll: Duration = .seconds(1)
+    private static let mostPolls = 120
 
     init(defaults: UserDefaults, parts: EarParts, dictation: Dictation) {
         (self.defaults, self.parts, self.dictation) = (defaults, parts, dictation)
@@ -72,14 +79,20 @@ final class EarSettings: ObservableObject {
     }
 
     func hidden() {
-        (arrivals, problem) = (nil, nil)
+        arrivals = nil
         looking?.cancel()
+        stopWaiting()
+    }
+
+    /// `hidden()` by itself once More is closed. A window that is gone may not tell its views so before it is shown again.
+    func follow(_ isShown: some Publisher<Bool, Never>) {
+        closing = isShown.removeDuplicates().sink { [weak self] in if !$0 { self?.hidden() } }
     }
 
     /// The person may come back from System Settings with another language. The lists come from the background, because the first look at
     /// the sound system takes 50 ms and the languages 300.
     func look() {
-        way = dictation.way()
+        lookAtWay()
         looking?.cancel()
         looking = Task { [parts] in
             let (all, standard) = await Self.inBackground { (parts.microphones.all(), parts.microphones.current().flatMap(parts.microphones.id)) }
@@ -97,10 +110,41 @@ final class EarSettings: ObservableObject {
         await Task.detached(priority: .userInitiated, operation: work).value
     }
 
-    func openSettings() {
-        problem = parts.openSettings() ? nil : "System Settings did not open. Go to Keyboard there, and then to Dictation."
+    private func lookAtWay() {
+        let next = dictation.way()
+        if way != next { way = next }
     }
 
     /// Does at launch what would hold up the first question.
-    func getReady() { way = dictation.way() }
+    func getReady() { lookAtWay() }
+
+    // MARK: - System Settings
+
+    /// Shows where languages are added, and watches for a while whether the chosen one was. The panel says so then by itself.
+    func openSettings() {
+        stopWaiting()
+        guard parts.openSettings() else {
+            problem = "System Settings did not open. Go to Keyboard there, and then to Dictation."
+            return
+        }
+        isWaitingForUser = true
+        waiting = Task { [weak self] in
+            for _ in 0 ..< Self.mostPolls {
+                do { try await Task.sleep(for: Self.settingsPoll) } catch { return }  // the panel was closed
+                guard !Task.isCancelled, let self else { return }
+                self.lookAtWay()
+                if case .onThisMac = self.way {
+                    self.look()
+                    break
+                }
+            }
+            self?.isWaitingForUser = false
+        }
+    }
+
+    private func stopWaiting() {
+        waiting?.cancel()
+        (waiting, isWaitingForUser) = (nil, false)
+        if problem != nil { problem = nil }
+    }
 }

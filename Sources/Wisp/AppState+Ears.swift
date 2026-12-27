@@ -4,6 +4,7 @@ extension AppState {
     /// The microphone and the language count from the next hold on, and the voice for short answers changes at once.
     func connectEars() {
         speaker.language = ears.chosenLanguage
+        ears.follow($isShowingMore)
         ears.onChoice = { [weak self] in
             guard let self, speaker.language != ears.chosenLanguage else { return }
             speaker.language = ears.chosenLanguage

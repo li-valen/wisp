@@ -35,6 +35,14 @@ struct EarParts: Sendable {
     )
 }
 
+extension Senses {
+    func with(_ earParts: EarParts) -> Senses {
+        var copy = self
+        copy.earParts = earParts
+        return copy
+    }
+}
+
 extension ListeningLanguage {
     static func offeredByMac() -> [ListeningLanguage] {
         all(offered: SFSpeechRecognizer.supportedLocales(), preferred: Locale.preferredLanguages, current: .current)

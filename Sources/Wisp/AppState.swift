@@ -123,9 +123,9 @@ final class AppState: ObservableObject {
         speaker.onFirstSound = { [weak self] in self?.mark(.firstSound) }
         hands.connect(to: self)
         early.state = self
+        connectEars()
         connectShelf()
         connectHandover()
-        connectEars()
     }
 
     // MARK: - Lifecycle

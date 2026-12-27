@@ -93,6 +93,62 @@ final class EarSettingsTests: EarsTestCase {
         await ears.settle()
     }
 
+    // MARK: - In System Settings
+
+    /// The first click there is one outside of the panel, which would take away what it says to do.
+    func testThePanelStaysOpenUntilTheLanguageIsOnThisMac() async throws {
+        let ears = try ears()
+        ears.listen(for: "da")
+        XCTAssertFalse(ears.isWaitingForUser)
+        ears.openSettings()
+        XCTAssertTrue(ears.isWaitingForUser)
+        try await Task.sleep(for: .milliseconds(1_200))
+        XCTAssertTrue(ears.isWaitingForUser, "nothing was added yet")
+        XCTAssertTrue(ears.languages.isEmpty, "and nobody looked for more than this one")
+        choosy.ways["da"] = .onThisMac(Locale(identifier: "da-DK"))
+        try await eventually("the panel says so by itself") { ears.way == .onThisMac(Locale(identifier: "da-DK")) && !ears.isWaitingForUser }
+        await ears.settle()
+        XCTAssertEqual(ears.languages, Self.languages, "it is in another part of the menu now")
+    }
+
+    func testSettingsThatDoNotOpenAreNotWaitedFor() throws {
+        let ears = try ears()
+        ears.listen(for: "da")
+        opensSettings = false
+        ears.openSettings()
+        XCTAssertFalse(ears.isWaitingForUser)
+        XCTAssertNotNil(ears.problem)
+        opensSettings = true
+        ears.openSettings()
+        XCTAssertTrue(ears.isWaitingForUser)
+        XCTAssertNil(ears.problem)
+        ears.hidden()
+        XCTAssertFalse(ears.isWaitingForUser)
+    }
+
+    /// A window that is gone may not tell its views so until it is shown again.
+    func testClosingThePanelEndsItAll() async throws {
+        let app = try listeningApp()
+        let window = panel(app)
+        for close in [{ $0.isPanelOpen = false }, { $0.isShowingMore = false }] as [(AppState) -> Void] {
+            app.isPanelOpen = true
+            app.isShowingMore = true
+            settle(window)
+            XCTAssertEqual(made.watcherCount, 1)
+            app.ears.listen(for: "da")
+            XCTAssertFalse(app.isWaitingForUser)
+            app.ears.openSettings()
+            XCTAssertTrue(app.isWaitingForUser)
+            close(app)
+            XCTAssertFalse(app.isWaitingForUser)
+            XCTAssertEqual(made.watcherCount, 0, "nobody looks")
+            settle(window)
+            XCTAssertEqual(made.watcherCount, 0)
+        }
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
     // MARK: - What follows
 
     /// "Um" is a sound in English and a word in German.
@@ -145,6 +201,16 @@ final class EarSettingsTests: EarsTestCase {
     }
 
     // MARK: - The Mac's own ears
+
+    /// Without this line everything compiles and works, and both menus offer nothing but Automatic. Making `Senses.live` here would touch
+    /// the person's boards.
+    func testTheAppHasTheMicrophonesAndLanguagesOfTheMac() throws {
+        let package = (0 ..< 4).reduce(URL(filePath: #filePath)) { file, _ in file.deletingLastPathComponent() }
+        let senses = try String(contentsOf: package.appending(path: "Sources/Wisp/Senses.swift"), encoding: .utf8)
+        XCTAssertTrue(senses.contains("static var live: Senses { liveWithoutEarParts.with(.mac) }"))
+        XCTAssertEqual(Senses().with(.mac).earParts.languages().isEmpty, SFSpeechRecognizer.supportedLocales().isEmpty)
+        XCTAssertTrue(Senses().earParts.languages().isEmpty, "a test never depends on the Mac that it runs on")
+    }
 
     /// Only asks macOS what it has. Listening begins with `check()`, which is not called.
     func testTheRecognizerIsThrownAwayWithTheLanguage() throws {
