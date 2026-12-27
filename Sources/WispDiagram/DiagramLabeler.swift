@@ -120,22 +120,22 @@ struct DiagramLabeler {
         let start = route.point(at: part * route.length) + out * (lines[index].radius + DiagramMetrics.labelGap + depth)
         // Inside a bend, the arrow comes back toward the label.
         return (0 ..< 14).lazy.map { CGRect(middle: start + out * (CGFloat($0) * 3), size: size) }.first {
-            route.points.count < 3 || lines[index].distance(to: $0, limit: DiagramMetrics.labelGap) > DiagramMetrics.labelGap - 0.4
+            route.points.count < 3 || lines[index].separation(from: $0, limit: DiagramMetrics.labelGap) > DiagramMetrics.labelGap - 0.4
         } ?? CGRect(middle: start, size: size)
     }
 
     /// How deep a box is in the room of other things. Zero when it is clear of all of them.
     private func clash(of box: CGRect, for index: Int, own: [DiagramObstacle], room: CGFloat, avoiding taken: [CGRect]) -> CGFloat {
-        let start = own.reduce(0) { $0 + max(0, 3 - $1.distance(to: box, limit: 3)) }
+        let start = own.reduce(0) { $0 + max(0, 3 - $1.separation(from: box, limit: 3)) }
         let others = routed.indices.reduce(start) { sum, other in
             guard other != index else { return sum }
-            return (ends[other] + [lines[other]]).reduce(sum) { $0 + max(0, room - $1.distance(to: box, limit: room)) }
+            return (ends[other] + [lines[other]]).reduce(sum) { $0 + max(0, room - $1.separation(from: box, limit: room)) }
         }
         return (boxes + taken).reduce(others) { sum, other in
             // Boxes that overlap count for more, the more they do.
             let overlap = other.intersection(box)
             let depth = overlap.isNull ? 0 : min(overlap.width, overlap.height)
-            return sum + max(0, DiagramMetrics.clearance - other.distance(to: box)) + depth
+            return sum + max(0, DiagramMetrics.clearance - other.separation(from: box)) + depth
         }
     }
 

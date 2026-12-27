@@ -50,12 +50,12 @@ final class DiagramLayoutTests: XCTestCase {
 
     // MARK: Grid
 
-    func testRowsShareAnAxisAndColumnsShareACenter() {
+    func testRowsShareAnAxisAndColumnsShareACenter() throws {
         let laidOut = layout(DiagramFixture.long.diagram)
         for (left, right) in [("a", "b"), ("c", "d")] { XCTAssertEqual(laidOut[left].midY, laidOut[right].midY, accuracy: 0.01) }
         for (top, bottom) in [("a", "c"), ("b", "d")] { XCTAssertEqual(laidOut[top].midX, laidOut[bottom].midX, accuracy: 0.01) }
         for ends in [("a", "b"), ("c", "d")] {
-            let arrow = try! laidOut.arrow(ends.0, ends.1)
+            let arrow = try laidOut.arrow(ends.0, ends.1)
             XCTAssertEqual(arrow.start.y, arrow.end.y, accuracy: 0.01)
         }
     }
@@ -308,11 +308,6 @@ final class DiagramLayoutTests: XCTestCase {
         _ = layout(diagram)
         let clock = ContinuousClock()
         let times = (0 ..< 20).map { _ in clock.measure { _ = layout(diagram) } }.sorted()
-        print("LAYOUT \(diagram.objects.count) objects, \(diagram.maps.count) maps: \(times[10])")
-        for fixture in DiagramFixture.all {
-            let one = (0 ..< 20).map { _ in clock.measure { _ = layout(fixture.diagram) } }.sorted()[10]
-            print("LAYOUT \(fixture.name): \(one)")
-        }
         XCTAssertLessThan(times[10], .milliseconds(4), "\(diagram.objects.count) objects, \(diagram.maps.count) maps")
         #endif
     }
@@ -327,7 +322,9 @@ extension Diagram {
         func word(_ longest: Int) -> String {
             String((0 ..< Int.random(in: 1 ... longest, using: &random)).map { _ in letters.randomElement(using: &random) ?? "a" })
         }
-        let start = cells.reduce(Diagram()) { $0.applying(.object(id: "\($1)", row: $1 / cols, col: $1 % cols, latex: word($1 % 4 == 0 ? 8 : 2))) }
+        let start = cells.reduce(Diagram()) { diagram, cell in
+            diagram.applying(.object(id: "\(cell)", row: cell / cols, col: cell % cols, latex: word(cell % 4 == 0 ? 8 : 2)))
+        }
         let ids = start.objects.map(\.id)
         return (0 ..< Int.random(in: 0 ... ids.count * 3 / 2, using: &random)).reduce(start) { diagram, _ in
             guard let from = ids.randomElement(using: &random), let to = ids.randomElement(using: &random) else { return diagram }

@@ -39,7 +39,7 @@ struct Shots {
                     ForEach(row, id: \.self) { moment in
                         DiagramView(
                             laidOut: laidOut, progress: DiagramProgress(entering: Dictionary(uniqueKeysWithValues: parts.map { ($0, moment) })),
-                            isDark: false
+                            theme: .light
                         )
                     }
                 }
@@ -55,7 +55,7 @@ struct Shots {
     private func settled(_ diagram: Diagram) -> LaidOutDiagram { layout(diagram).settled() }
 
     private func save(_ name: String, _ isDark: Bool, _ laidOut: LaidOutDiagram, _ progress: DiagramProgress = .complete) throws {
-        try write("\(name)-\(isDark ? "dark" : "light")", DiagramView(laidOut: laidOut, progress: progress, isDark: isDark), scale: 2)
+        try write("\(name)-\(isDark ? "dark" : "light")", DiagramView(laidOut: laidOut, progress: progress, theme: isDark ? .dark : .light), scale: 2)
     }
 
     private func write(_ name: String, _ view: some View, scale: CGFloat) throws {

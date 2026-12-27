@@ -14,21 +14,21 @@ public struct DiagramView: View {
     private let laidOut: LaidOutDiagram
     private let typesetter: any DiagramTypesetter
     private let progress: DiagramProgress?
-    private let isDark: Bool?
+    private let theme: DiagramTheme?
 
-    /// `typesetter` must be the one the layout was made with. Without `isDark`, the view follows the environment.
+    /// `typesetter` must be the one the layout was made with. Without a theme, the view follows light and dark mode.
     public init(
         laidOut: LaidOutDiagram, typesetter: any DiagramTypesetter = PlainTypesetter(), progress: DiagramProgress? = nil,
-        isDark: Bool? = nil
+        theme: DiagramTheme? = nil
     ) {
         self.laidOut = laidOut
         self.typesetter = typesetter
         self.progress = progress
-        self.isDark = isDark
+        self.theme = theme
     }
 
     public var body: some View {
-        let theme = isDark.map { $0 ? CanvasTheme.dark : .light } ?? .matching(colorScheme)
+        let theme = theme ?? (colorScheme == .dark ? .dark : .light)
         Group {
             if let progress {
                 DiagramCanvas(scene: .still(laidOut, progress), typesetter: typesetter, theme: theme)
@@ -47,7 +47,7 @@ public struct DiagramView: View {
 private struct MovingDiagram: View {
     let laidOut: LaidOutDiagram
     let typesetter: any DiagramTypesetter
-    let theme: CanvasTheme
+    let theme: DiagramTheme
     let isReduced: Bool
 
     @State private var motion: DiagramMotion?
@@ -59,7 +59,7 @@ private struct MovingDiagram: View {
                 let now = isMoving ? timeline.date.timeIntervalSinceReferenceDate : .infinity
                 DiagramCanvas(scene: motion.scene(at: now, isReduced: isReduced), typesetter: typesetter, theme: theme)
             } else {
-                theme.paper.color
+                Color(cgColor: theme.paper.cgColor)
             }
         }
         .onChange(of: laidOut, initial: true) { _, next in
@@ -78,7 +78,7 @@ private struct MovingDiagram: View {
 private struct DiagramCanvas: View {
     let scene: DiagramScene
     let typesetter: any DiagramTypesetter
-    let theme: CanvasTheme
+    let theme: DiagramTheme
 
     var body: some View {
         Canvas(opaque: true) { context, _ in

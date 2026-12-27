@@ -33,7 +33,8 @@ enum PlainLatex {
 
     private static func command(_ rest: inout Substring) -> String {
         let name = rest.prefix { $0.isASCII && $0.isLetter }
-        guard !name.isEmpty else { return rest.popFirst().map { $0 == "\\" ? " " : $0.isPunctuation && ",;:!".contains($0) ? " " : String($0) } ?? "" }
+        // A line break and the spacing commands are a space. Anything else, such as a brace, stands for itself.
+        guard !name.isEmpty else { return rest.popFirst().map { "\\,;:!".contains($0) ? " " : String($0) } ?? "" }
         rest = rest[name.endIndex...].drop { $0 == " " }
         if let accent = accents[String(name)] { return piece(&rest) + accent }
         if name == "mathbb" { return String(piece(&rest).map { doubled[$0] ?? $0 }) }

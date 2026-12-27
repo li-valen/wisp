@@ -75,18 +75,18 @@ struct DiagramFacer {
         return stride(from: gap, through: 60, by: 3).lazy.map { outline.inset(by: $0 + corner) }.first { tile in
             guard tile.count > 2 else { return true }
             let edge = DiagramObstacle(tile + tile.prefix(1), radius: corner)
-            return !boxes.contains { tile.encloses(CGPoint(x: $0.midX, y: $0.midY)) || edge.distance(to: $0, limit: gap) < gap }
+            return !boxes.contains { tile.encloses(CGPoint(x: $0.midX, y: $0.midY)) || edge.separation(from: $0, limit: gap) < gap }
                 && !obstacles.contains { line in line.points.contains(where: tile.encloses) || line.comesClose(to: edge, limit: gap * 0.8) }
         }.flatMap { tile in
             let isWide = tile.count > 2 && tile.encloses(badge.center)
-                && DiagramObstacle(tile + tile.prefix(1), radius: 0).distance(to: badge.center) >= border
+                && DiagramObstacle(tile + tile.prefix(1), radius: 0).separation(from: badge.center) >= border
             return isWide ? tile : nil
         } ?? []
     }
 
     private func room(around point: CGPoint) -> CGFloat {
-        let lines = obstacles.reduce(CGFloat.infinity) { min($0, $1.distance(to: point)) }
-        return boxes.reduce(lines) { min($0, $1.distance(to: point)) }
+        let lines = obstacles.reduce(CGFloat.infinity) { min($0, $1.separation(from: point)) }
+        return boxes.reduce(lines) { min($0, $1.separation(from: point)) }
     }
 
     private static func centroid(of outline: [CGPoint]) -> CGPoint {

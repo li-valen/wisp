@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// Paints one moment of a diagram. A plain function of its input: no state, no views, any thread.
 struct DiagramPainter {
-    let theme: CanvasTheme
+    let theme: DiagramTheme
     let scene: DiagramScene
     let typesetter: any DiagramTypesetter
     let cg: CGContext
@@ -30,7 +30,7 @@ struct DiagramPainter {
         let frame = CGRect(
             x: title.frame.minX, y: title.frame.midY - size.height * fit / 2, width: size.width * fit, height: size.height * fit
         )
-        clipped(frame, Ease.out(scene.progress[.title])) { text(title.latex, as: .title, in: frame, theme.ink) }
+        clipped(frame, DiagramEase.out(scene.progress[.title])) { text(title.latex, as: .title, in: frame, theme.ink) }
     }
 
     // MARK: Objects
@@ -42,12 +42,12 @@ struct DiagramPainter {
         let room = DiagramMetrics.objectRoom * scale
         let block = object.frame.insetBy(dx: -room, dy: -room)
         enteringBehindCoral(object.frame.insetBy(dx: -4 * scale, dy: -4 * scale), part) {
-            text(object.latex, as: .object, in: object.frame, quieted(theme.ink, DiagramShade.text, strength))
+            text(object.latex, as: .object, in: object.frame, quieted(theme.ink, DiagramTheme.quietText, strength))
         }
         guard strength > 0 else { return }
         clipped(block, strength) {
-            fill(CGPath(roundedRect: block, cornerWidth: room, cornerHeight: room, transform: nil), CanvasTheme.coral)
-            text(object.latex, as: .object, in: object.frame, CanvasTheme.text(on: CanvasTheme.coral))
+            fill(CGPath(roundedRect: block, cornerWidth: room, cornerHeight: room, transform: nil), theme.accent)
+            text(object.latex, as: .object, in: object.frame, theme.onAccent)
         }
     }
 
@@ -56,9 +56,9 @@ struct DiagramPainter {
     private func paint(_ arrow: LaidOutDiagram.Arrow, lengths: [Diagram.Map.ID: CGFloat]) {
         let part = scene.progress[.map(arrow.id)]
         guard part > 0 else { return }
-        let shape = ArrowShape(arrow, scale: scale, tip: scene.isReduced ? 1 : Ease.out(part)) { cut in
+        let shape = ArrowShape(arrow, scale: scale, tip: scene.isReduced ? 1 : DiagramEase.out(part)) { cut in
             let over = scene.progress[.map(cut.over)]
-            return cut.openness(overTip: scene.isReduced && over > 0 ? 1 : Ease.out(over), overLength: lengths[cut.over] ?? 0, scale: scale)
+            return cut.openness(overTip: scene.isReduced && over > 0 ? 1 : DiagramEase.out(over), overLength: lengths[cut.over] ?? 0, scale: scale)
         }
         let tint = tint(of: arrow, isText: false)
         fading(part) {
@@ -69,12 +69,13 @@ struct DiagramPainter {
     }
 
     private func paintLabel(of arrow: LaidOutDiagram.Arrow) {
-        let part = Ease.span(scene.progress[.map(arrow.id)], 0.3, 1)
+        let part = DiagramEase.span(scene.progress[.map(arrow.id)], 0.3, 1)
         if let tilde = arrow.tilde, part > 0 {
-            fading(part) { stroke(Self.wave(tilde, scale: scale * (scene.isReduced ? 1 : Ease.out(part))), tint(of: arrow, isText: false), width: ArrowShape.lineWidth(scale) * 0.85) }
+            let wave = Self.wave(tilde, scale: scale * (scene.isReduced ? 1 : DiagramEase.out(part)))
+            fading(part) { stroke(wave, tint(of: arrow, isText: false), width: ArrowShape.lineWidth(scale) * 0.85) }
         }
         guard let label = arrow.label else { return }
-        clipped(label.frame.insetBy(dx: -3 * scale, dy: -3 * scale), Ease.out(part)) {
+        clipped(label.frame.insetBy(dx: -3 * scale, dy: -3 * scale), DiagramEase.out(part)) {
             text(label.latex, as: .map, in: label.frame, tint(of: arrow, isText: true))
         }
     }
@@ -91,14 +92,14 @@ struct DiagramPainter {
     }
 
     /// The map that must exist is the point of its diagram, so it is coral until the voice is on something else.
-    private func tint(of arrow: LaidOutDiagram.Arrow, isText: Bool) -> Tint {
+    private func tint(of arrow: LaidOutDiagram.Arrow, isText: Bool) -> DiagramTint {
         let strength = max(scene.focus.strength(of: arrow.id.from), scene.focus.strength(of: arrow.id.to))
-        let accent = isText && !theme.isDark ? CanvasTheme.ember : CanvasTheme.coral
+        let accent = isText ? theme.accentText : theme.accent
         let own = arrow.kind == .dashed ? accent.mixed(with: theme.ink, scene.focus.quiet) : theme.ink
-        return quieted(own, isText ? DiagramShade.text : DiagramShade.line, strength)
+        return quieted(own, isText ? DiagramTheme.quietText : DiagramTheme.quietLine, strength)
     }
 
-    private func quieted(_ tint: Tint, _ shade: Double, _ strength: CGFloat) -> Tint {
+    private func quieted(_ tint: DiagramTint, _ shade: Double, _ strength: CGFloat) -> DiagramTint {
         tint.mixed(with: theme.paper, shade * scene.focus.quiet * (1 - strength))
     }
 
@@ -106,13 +107,12 @@ struct DiagramPainter {
 
     /// A flat tile between the arrows, with round corners.
     private func paintTile(of face: LaidOutDiagram.Face) {
-        let part = Ease.out(scene.progress[.face(face.id)])
+        let part = DiagramEase.out(scene.progress[.face(face.id)])
         guard part > 0, face.tile.count > 2 else { return }
         let path = CGMutablePath()
         path.addLines(between: face.tile)
         path.closeSubpath()
-        let own = theme.isDark ? DiagramShade.deepSage : theme.paper.mixed(with: CanvasTheme.sage, 0.34)
-        let tint = theme.paper.mixed(with: own, part * (1 - 0.5 * scene.focus.quiet))
+        let tint = theme.paper.mixed(with: theme.tile, part * (1 - 0.5 * scene.focus.quiet))
         fill(path, tint)
         cg.addPath(path)
         cg.setStrokeColor(tint.cgColor)
@@ -125,27 +125,19 @@ struct DiagramPainter {
     private func paintBadge(of face: LaidOutDiagram.Face) {
         let part = scene.progress[.face(face.id)]
         guard let badge = face.badge, part > 0 else { return }
-        let radius = badge.radius * (scene.isReduced ? 1 : Ease.overshoot(part))
+        let radius = badge.radius * (scene.isReduced ? 1 : DiagramEase.overshoot(part))
         let disc = CGRect(middle: badge.center, size: CGSize(width: 2 * radius, height: 2 * radius))
         fading(part) {
-            fill(CGPath(ellipseIn: disc, transform: nil), CanvasTheme.sage.mixed(with: theme.paper, 0.45 * scene.focus.quiet))
+            fill(CGPath(ellipseIn: disc, transform: nil), theme.sign.mixed(with: theme.paper, 0.45 * scene.focus.quiet))
             let ring = DiagramRoute((0 ... 30).map { step in
                 let angle = (-60 + CGFloat(step) * 9.6) * .pi / 180
                 return badge.center + CGPoint(x: cos(angle), y: sin(angle)) * (radius * 0.52)
             })
-            stroke(ring.points, CanvasTheme.plum, width: radius * 0.19)
+            stroke(ring.points, theme.onSign, width: radius * 0.19)
             let (tip, along) = (ring.point(at: ring.length), ring.direction(at: ring.length))
-            fill(ArrowShape.Head(tip: tip + along * (radius * 0.42), back: tip - along * (radius * 0.08)), CanvasTheme.plum)
+            fill(ArrowShape.Head(tip: tip + along * (radius * 0.42), back: tip - along * (radius * 0.08)), theme.onSign)
         }
     }
-}
-
-/// How far things step back while the voice is on something else. Text stays legible.
-enum DiagramShade {
-    static let text = 0.36
-    static let line = 0.62
-    /// The tile of a commuting face on plum, where a mix of plum and sage would be gray.
-    static let deepSage = Tint(0x34483F)
 }
 
 // MARK: - Motion and shapes
@@ -156,9 +148,9 @@ private extension DiagramPainter {
         guard part > 0 else { return }
         guard part < 1 else { return body() }
         guard !scene.isReduced else { return fading(part, body) }
-        let (front, back) = (Ease.out(Ease.span(part, 0, 0.7)), Ease.inOut(Ease.span(part, 0.25, 1)))
+        let (front, back) = (DiagramEase.out(DiagramEase.span(part, 0, 0.7)), DiagramEase.inOut(DiagramEase.span(part, 0.25, 1)))
         clipped(frame, back, body)
-        cg.setFillColor(CanvasTheme.coral.cgColor)
+        cg.setFillColor(theme.accent.cgColor)
         cg.fill(CGRect(x: frame.minX + frame.width * back, y: frame.minY, width: frame.width * max(0, front - back), height: frame.height))
     }
 
@@ -183,7 +175,7 @@ private extension DiagramPainter {
         cg.restoreGState()
     }
 
-    func text(_ latex: String, as role: DiagramTextRole, in frame: CGRect, _ tint: Tint) {
+    func text(_ latex: String, as role: DiagramTextRole, in frame: CGRect, _ tint: DiagramTint) {
         let size = typesetter.safeSize(latex, as: role)
         guard size.width > 0, frame.width > 0 else { return }
         cg.saveGState()
@@ -193,13 +185,13 @@ private extension DiagramPainter {
         cg.restoreGState()
     }
 
-    func fill(_ path: CGPath, _ tint: Tint) {
+    func fill(_ path: CGPath, _ tint: DiagramTint) {
         cg.setFillColor(tint.cgColor)
         cg.addPath(path)
         cg.fillPath()
     }
 
-    func fill(_ head: ArrowShape.Head, _ tint: Tint) {
+    func fill(_ head: ArrowShape.Head, _ tint: DiagramTint) {
         let along = head.tip - head.back
         let out = along.turnedLeft * (DiagramMetrics.headHalfWidth / DiagramMetrics.headLength)
         cg.setFillColor(tint.cgColor)
@@ -208,7 +200,7 @@ private extension DiagramPainter {
         cg.fillPath()
     }
 
-    func stroke(_ points: [CGPoint], _ tint: Tint, width: CGFloat) {
+    func stroke(_ points: [CGPoint], _ tint: DiagramTint, width: CGFloat) {
         guard points.count > 1 else { return }
         cg.setStrokeColor(tint.cgColor)
         cg.setLineWidth(width)

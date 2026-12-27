@@ -102,14 +102,14 @@ struct DiagramMotion {
             board: isReduced ? to : shown(at: now),
             progress: DiagramProgress(entering: births.mapValues { (now - $0) / Self.entrance }),
             focus: DiagramFocus(
-                id: to.focusTarget, previous: previousFocus, part: Ease.out(CGFloat((now - focusedAt) / Self.move))
+                id: to.focusTarget, previous: previousFocus, part: DiagramEase.out(CGFloat((now - focusedAt) / Self.move))
             ),
             isReduced: isReduced
         )
     }
 
     private func shown(at now: TimeInterval) -> LaidOutDiagram {
-        let part = Ease.inOut(CGFloat((now - changedAt) / Self.move))
+        let part = DiagramEase.inOut(CGFloat((now - changedAt) / Self.move))
         guard let from, part < 1 else { return to }
         return to.blended(from: from, part)
     }
@@ -163,4 +163,26 @@ private extension LaidOutDiagram.Face {
             id: id, ids: ids, outline: mix(old.outline, outline), tile: mix(old.tile, tile), badge: sign
         )
     }
+}
+
+/// Curves of motion. All take any number and clamp it to 0 ... 1.
+enum DiagramEase {
+    static func clamp(_ t: CGFloat) -> CGFloat { max(0, min(1, t)) }
+
+    /// Fast away, long settle.
+    static func out(_ t: CGFloat) -> CGFloat { 1 - pow(1 - clamp(t), 4) }
+
+    static func inOut(_ t: CGFloat) -> CGFloat {
+        let t = clamp(t)
+        return t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
+    }
+
+    /// Goes a little too far and comes back.
+    static func overshoot(_ t: CGFloat) -> CGFloat {
+        let u = clamp(t) - 1
+        return 1 + 2.4 * u * u * u + 1.4 * u * u
+    }
+
+    /// The part of `t` between two moments, as 0 ... 1.
+    static func span(_ t: CGFloat, _ start: CGFloat, _ end: CGFloat) -> CGFloat { clamp((t - start) / (end - start)) }
 }

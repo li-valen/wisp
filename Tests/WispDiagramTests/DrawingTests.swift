@@ -104,20 +104,22 @@ final class DrawingTests: XCTestCase {
 
     @MainActor
     func testTheViewDrawsOffScreenInBothSchemes() throws {
-        for isDark in [false, true] {
+        for theme in [DiagramTheme.light, .dark, nil] {
             let laidOut = DiagramLayout.layout(DiagramFixture.square.diagram, in: size, typesetter: PlainTypesetter()).settled()
-            let image = try XCTUnwrap(ImageRenderer(content: DiagramView(laidOut: laidOut, progress: .complete, isDark: isDark)).cgImage)
+            let image = try XCTUnwrap(ImageRenderer(content: DiagramView(laidOut: laidOut, progress: .complete, theme: theme)).cgImage)
             XCTAssertEqual(CGFloat(image.width), size.width)
         }
     }
 
     func testEveryTextIsLegibleEvenWhenItStepsBack() {
-        for theme in [CanvasTheme.light, .dark] {
-            XCTAssertGreaterThan(theme.ink.mixed(with: theme.paper, DiagramShade.text).contrast(with: theme.paper), 4.5)
-            XCTAssertGreaterThan((theme.isDark ? CanvasTheme.coral : CanvasTheme.ember).contrast(with: theme.paper), 4.5)
+        for theme in [DiagramTheme.light, .dark] {
+            let quiet = theme.ink.mixed(with: theme.paper, DiagramTheme.quietText)
+            let pairs = [
+                (theme.ink, theme.paper), (quiet, theme.paper), (theme.accentText, theme.paper), (theme.onAccent, theme.accent),
+                (theme.onSign, theme.sign), (theme.ink, theme.tile),
+            ]
+            for (text, ground) in pairs { XCTAssertGreaterThan(text.contrast(with: ground), 4.5) }
         }
-        XCTAssertGreaterThan(CanvasTheme.text(on: CanvasTheme.coral).contrast(with: CanvasTheme.coral), 4.5)
-        XCTAssertGreaterThan(CanvasTheme.cream.contrast(with: DiagramShade.deepSage), 4.5)
     }
 
     // MARK: Words

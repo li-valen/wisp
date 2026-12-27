@@ -26,7 +26,7 @@ final class LiveViewTests: XCTestCase {
         let moving = try XCTUnwrap(picture(of: window))
         spin(0.6)
         let live = try XCTUnwrap(picture(of: window))
-        let still = hiddenWindow(DiagramView(laidOut: feed.board, progress: .complete, isDark: false))
+        let still = hiddenWindow(DiagramView(laidOut: feed.board, progress: .complete, theme: .light))
         XCTAssertLessThan(difference(live, try XCTUnwrap(picture(of: still))), 0.002)
         XCTAssertGreaterThan(difference(moving, live), 0.002, "it glides to its final size")
     }
@@ -40,7 +40,7 @@ final class LiveViewTests: XCTestCase {
 
     private struct Live: View {
         @ObservedObject var feed: Feed
-        var body: some View { DiagramView(laidOut: feed.board, isDark: false) }
+        var body: some View { DiagramView(laidOut: feed.board, theme: .light) }
     }
 
     private func hiddenWindow(_ view: some View) -> NSWindow {

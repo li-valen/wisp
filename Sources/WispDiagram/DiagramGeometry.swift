@@ -33,17 +33,17 @@ extension CGRect {
         [CGPoint(x: minX, y: minY), CGPoint(x: maxX, y: minY), CGPoint(x: maxX, y: maxY), CGPoint(x: minX, y: maxY)]
     }
 
-    func distance(to point: CGPoint) -> CGFloat {
+    func separation(from point: CGPoint) -> CGFloat {
         hypot(max(minX - point.x, 0, point.x - maxX), max(minY - point.y, 0, point.y - maxY))
     }
 
-    func distance(to other: CGRect) -> CGFloat {
+    func separation(from other: CGRect) -> CGFloat {
         hypot(max(other.minX - maxX, 0, minX - other.maxX), max(other.minY - maxY, 0, minY - other.maxY))
     }
 
     /// Zero where the straight line between two points meets the rectangle.
-    func distance(toSegment a: CGPoint, _ b: CGPoint) -> CGFloat {
-        let ends = min(distance(to: a), distance(to: b))
+    func separation(fromSegment a: CGPoint, _ b: CGPoint) -> CGFloat {
+        let ends = min(separation(from: a), separation(from: b))
         guard ends > 0, !isCrossed(by: a, b) else { return 0 }
         return corners.reduce(ends) { min($0, $1.distance(fromSegment: a, b)) }
     }
@@ -127,19 +127,19 @@ struct DiagramObstacle {
     }
 
     /// How far the edge of the line is from `box`, or any number above `limit` when it is further than that.
-    func distance(to box: CGRect, limit: CGFloat) -> CGFloat {
-        guard bounds.distance(to: box) <= limit else { return limit + 1 }
-        guard points.count > 1 else { return points.first.map { box.distance(to: $0) - radius } ?? limit + 1 }
-        return zip(points, points.dropFirst()).reduce(limit + 1 + radius) { min($0, box.distance(toSegment: $1.0, $1.1)) } - radius
+    func separation(from box: CGRect, limit: CGFloat) -> CGFloat {
+        guard bounds.separation(from: box) <= limit else { return limit + 1 }
+        guard points.count > 1 else { return points.first.map { box.separation(from: $0) - radius } ?? limit + 1 }
+        return zip(points, points.dropFirst()).reduce(limit + 1 + radius) { min($0, box.separation(fromSegment: $1.0, $1.1)) } - radius
     }
 
     /// Whether the edges of two lines are closer than `limit`, judged by the points of each.
     func comesClose(to other: DiagramObstacle, limit: CGFloat) -> Bool {
-        guard bounds.distance(to: other.bounds) < limit else { return false }
-        return points.contains { other.distance(to: $0) - radius < limit } || other.points.contains { distance(to: $0) - other.radius < limit }
+        guard bounds.separation(from: other.bounds) < limit else { return false }
+        return points.contains { other.separation(from: $0) - radius < limit } || other.points.contains { separation(from: $0) - other.radius < limit }
     }
 
-    func distance(to point: CGPoint) -> CGFloat {
+    func separation(from point: CGPoint) -> CGFloat {
         guard points.count > 1 else { return (points.first.map { ($0 - point).norm } ?? .infinity) - radius }
         return zip(points, points.dropFirst()).reduce(.infinity) { min($0, point.distance(fromSegment: $1.0, $1.1)) } - radius
     }

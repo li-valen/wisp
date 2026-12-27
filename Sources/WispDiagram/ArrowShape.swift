@@ -74,6 +74,6 @@ extension LaidOutDiagram.Cut {
     func openness(overTip: CGFloat, overLength: CGFloat, scale: CGFloat) -> CGFloat {
         guard overTip > 0 else { return 0 }
         let lead = 2 * DiagramMetrics.crossingGap * scale
-        return Ease.clamp(((overTip - overAt) * overLength + lead) / lead)
+        return DiagramEase.clamp(((overTip - overAt) * overLength + lead) / lead)
     }
 }

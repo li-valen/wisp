@@ -76,14 +76,14 @@ struct DiagramRouter {
     /// which keeps the tips of parallel arrows in line.
     private static func exit(of route: DiagramRoute, from box: CGRect) -> CGFloat {
         let step = route.length / 32
-        let distances = (0 ... 20).map { box.distance(to: route.point(at: CGFloat($0) * step)) }
+        let distances = (0 ... 20).map { box.separation(from: route.point(at: CGFloat($0) * step)) }
         guard let least = distances.min(), let nearest = distances.lastIndex(where: { $0 <= least + 0.001 }) else { return 0 }
         let room = hypot(least, DiagramMetrics.objectRoom)
         guard let outside = distances.indices.first(where: { $0 > nearest && distances[$0] >= room }) else { return route.length * 0.3 }
         var (low, high) = (CGFloat(outside - 1) * step, CGFloat(outside) * step)
         for _ in 0 ..< 20 {
             let half = (low + high) / 2
-            if box.distance(to: route.point(at: half)) < room { low = half } else { high = half }
+            if box.separation(from: route.point(at: half)) < room { low = half } else { high = half }
         }
         return high
     }
@@ -92,7 +92,7 @@ struct DiagramRouter {
         let line = DiagramObstacle(route.points, radius: DiagramMetrics.line / 2)
         return boxes.indices.allSatisfy { index in
             guard index != link.from, index != link.to else { return true }
-            return line.distance(to: boxes[index], limit: DiagramMetrics.bypass) >= DiagramMetrics.bypass
+            return line.separation(from: boxes[index], limit: DiagramMetrics.bypass) >= DiagramMetrics.bypass
         }
     }
 
