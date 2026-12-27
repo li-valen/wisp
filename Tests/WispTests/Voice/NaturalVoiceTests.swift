@@ -178,8 +178,9 @@ final class NaturalVoiceTests: XCTestCase {
     func testSettingsStayWithinTheirLimits() {
         XCTAssertEqual(VoiceStyle(speed: 9).speed, VoiceStyle.speeds.upperBound)
         XCTAssertEqual(VoiceStyle(speed: 0).speed, VoiceStyle.speeds.lowerBound)
-        XCTAssertEqual(VoiceStyle(speed: .nan).speed, 1)
-        XCTAssertEqual(VoiceStyle().macRate, 0.5)
+        XCTAssertEqual(VoiceStyle(speed: .nan).speed, VoiceStyle.standardSpeed)
+        XCTAssertEqual(VoiceStyle(), VoiceStyle(name: .heart, speed: 1.15))
+        XCTAssertEqual(VoiceStyle(speed: 1).macRate, 0.5)
         XCTAssertGreaterThan(VoiceStyle(speed: 1.2).macRate, 0.5)
         XCTAssertLessThan(VoiceStyle(speed: 0.8).macRate, 0.5)
     }

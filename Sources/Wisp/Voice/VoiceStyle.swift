@@ -19,7 +19,8 @@ enum VoiceName: String, CaseIterable, Sendable {
 
 /// Who speaks, and how fast.
 struct VoiceStyle: Equatable, Sendable {
-    static let speeds = 0.8...1.3
+    static let speeds = 0.8...1.5
+    static let standardSpeed = 1.15
     static let speedStep = 0.05
 
     /// Nil stands for the voice that comes with macOS.
@@ -27,9 +28,9 @@ struct VoiceStyle: Equatable, Sendable {
     /// 1 is the voice's own pace.
     let speed: Double
 
-    init(name: VoiceName? = .heart, speed: Double = 1) {
+    init(name: VoiceName? = .heart, speed: Double = standardSpeed) {
         self.name = name
-        self.speed = speed.isFinite ? min(max(speed, Self.speeds.lowerBound), Self.speeds.upperBound) : 1
+        self.speed = speed.isFinite ? min(max(speed, Self.speeds.lowerBound), Self.speeds.upperBound) : Self.standardSpeed
     }
 }
 
@@ -45,7 +46,7 @@ extension VoiceStyle {
 
     init(from defaults: UserDefaults) {
         let saved = defaults.string(forKey: Self.nameKey)
-        let speed = defaults.object(forKey: Self.speedKey) as? Double ?? 1
+        let speed = defaults.object(forKey: Self.speedKey) as? Double ?? Self.standardSpeed
         self.init(name: saved == Self.macVoice ? nil : saved.flatMap(VoiceName.init) ?? .heart, speed: speed)
     }
 
