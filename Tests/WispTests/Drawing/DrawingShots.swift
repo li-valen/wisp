@@ -79,9 +79,10 @@ final class DrawingShots: XCTestCase {
         }
         (model.phase, model.isMotionReduced) = (.speaking, true)
         _ = drawings.begin(question: scene.question, on: screens, isDrawing: true)
+        // Claude takes longer than reading the pictures does, and a mark keeps the place it was first given.
+        try await Task.sleep(for: .milliseconds(300))
         _ = drawings.words(in: scene.answer) + drawings.finish()
         if scene.isPinned, let board = drawings.boards.first { drawings.togglePin(board.id) }
-        try await Task.sleep(for: .milliseconds(300))  // the texture of the pictures
         for (index, display) in displays.enumerated() {
             let view = desk(display.frame, AnyView(backs[index]), drawings, model, companion).environment(\.colorScheme, scheme)
             try save(view, folder.appending(path: "\(scene.name)-\(index + 1)-\(scheme == .dark ? "dark" : "light").png"))

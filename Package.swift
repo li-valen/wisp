@@ -4,13 +4,16 @@ import PackageDescription
 let package = Package(
     name: "Wisp",
     platforms: [.macOS("14.2")],
-    // The only package. Pinned, and reviewed at this version: see THIRD_PARTY.md.
-    dependencies: [.package(url: "https://github.com/mgriebling/SwiftMath", exact: "1.8.1")],
+    // Pinned, and reviewed at this version: see THIRD_PARTY.md.
+    dependencies: [
+        // Exact on purpose: Sources/Wisp/Voice/VoiceFileList.swift lists the model files that this version loads.
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.8"),
+        .package(url: "https://github.com/mgriebling/SwiftMath", exact: "1.8.1")],
     targets: [
         .target(name: "WispCore"),
         .target(name: "WispMath", dependencies: [.product(name: "SwiftMath", package: "SwiftMath")]),
         .target(name: "WispCanvas", dependencies: ["WispMath"]),
-        .executableTarget(name: "Wisp", dependencies: ["WispCore", "WispCanvas", "WispMath"]),
+        .executableTarget(name: "Wisp", dependencies: [.product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispCanvas", "WispMath"]),
         .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas", "WispMath"]),
         .testTarget(name: "WispCoreTests", dependencies: ["WispCore"]),

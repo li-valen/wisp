@@ -60,3 +60,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## The natural voice
+
+| Package | Version | Commit | License | Source |
+| --- | --- | --- | --- | --- |
+| FluidAudio | 0.18.8 | 7e73ea3099706a21cf06e478c4440d1e9cdd0830 | Apache 2.0 | https://github.com/FluidInference/FluidAudio |
+
+FluidAudio links NemoTextProcessing 0.3.4 (Apache 2.0), a finished library that SwiftPM fetches from its GitHub release and
+checks. The model, Kokoro-82M (Apache 2.0), is not in the app: Wisp fetches it. `Resources/VOICE-LICENSES.txt` has all their
+notices and goes into the app. FluidAudio also builds `FluidAudio_LuxTtsG2pResources.bundle`, whose data is partly under the
+GPL. Wisp does not use it, so it must never be copied into the app.

@@ -68,6 +68,22 @@ final class TutorWishTests: TutorTestCase {
         await app.shutdown()
     }
 
+    /// The nudge had no board, and the one that is closed belongs to the question before.
+    func testClosingABoardFromBeforeDoesNotHideTheNextHint() async throws {
+        let app = try app()
+        StubAPI.answer = ["@board math \"Rank nullity\"\n@math \"\\dim V = 5\"\nIt adds up."]
+        try await ask(app, "What is rank nullity?")
+        StubAPI.answer = ["Where does it go?\n@hold\n" + Self.rungs[0] + "@hold\n" + Self.rungs[1]]
+        try await ask(app, "How do I do exercise 7?")
+        app.drawings.close(try XCTUnwrap(app.drawings.boards.first).id)
+        try await say(app, "Another hint")
+        XCTAssertEqual(app.drawings.boards.map(\.board.title), ["The kernel"])
+        try await say(app, "I'm stuck")
+        XCTAssertEqual(app.drawings.boards.map(\.board.math.lines.count), [2])
+        XCTAssertEqual(StubAPI.questions.count, 2)
+        await app.shutdown()
+    }
+
     func testWithItsBoardClosedBeingStuckIsAboutSomethingNew() async throws {
         let app = try await ladder()
         app.drawings.close(try XCTUnwrap(app.drawings.boards.first).id)
