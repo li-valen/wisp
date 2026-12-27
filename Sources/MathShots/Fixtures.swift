@@ -48,7 +48,7 @@ extension MathFixture {
     @board math "Clearing a block"
     @math "\left[\begin{array}{c|c} A & B \\ \hline C & D \end{array}\right] \xrightarrow{R_2 - C A^{-1} R_1} \left[\begin{array}{c|c} A & B \\ \hline 0 & D - C A^{-1} B \end{array}\right]" "$A$ is invertible"
     @math "\begin{pmatrix} I & 0 \\ -C A^{-1} & I \end{pmatrix} \begin{pmatrix} A & B \\ C & D \end{pmatrix} = \begin{pmatrix} A & B \\ 0 & D - C A^{-1} B \end{pmatrix}" "the same step as a product"
-    @math "\det \begin{pmatrix} A & B \\ C & D \end{pmatrix} = \det(A) \, \det(D - C A^{-1} B)" "the first factor has $\det = 1$"
+    @math "\det \begin{pmatrix} A & B \\ C & D \end{pmatrix} = \det(A) \det(D - C A^{-1} B)" "the first factor has $\det = 1$"
     """#)
 
     static let augmented = MathFixture(name: "augmented", size: wide, reply: #"""
