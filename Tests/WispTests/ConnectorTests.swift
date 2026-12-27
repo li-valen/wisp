@@ -61,7 +61,23 @@ final class ConnectorTests: PlanTestCase {
         StubAPI.reset()
     }
 
+    override func tearDown() async throws {
+        UserDefaults.standard.removePersistentDomain(forName: Self.suite)
+    }
+
     // MARK: Choosing
+
+    func testOnlyTheUserOrACertainLackOfAPlanTurnsTheKeyOn() {
+        for plan in [nil, .ready, .unknown("x"), .signedOut, .missingCLI] as [PlanStatus?] {
+            for key in [KeyStatus.missing, .saved, .unreadable("x")] {
+                let state = ConnectionState(plan: plan, key: key)
+                let hasNoPlan = plan == .signedOut || plan == .missingCLI
+                XCTAssertEqual(state.kind, hasNoPlan && key != .missing ? .apiKey : .plan)
+                XCTAssertEqual(ConnectionState(choice: .plan, plan: plan, key: key).kind, .plan)
+                XCTAssertEqual(ConnectionState(choice: .apiKey, plan: plan, key: key).kind, .apiKey)
+            }
+        }
+    }
 
     func testTheUsersChoiceIsKept() throws {
         let defaults = try defaults()
@@ -230,6 +246,24 @@ final class ConnectorTests: PlanTestCase {
         _ = await ask(connector, "hello", history: Self.earlier)
         XCTAssertEqual(try questions().map(\.count), [1, 2])
         await connector.shutdown()
+    }
+
+    func testTheAppPassesForgettingSwitchingAndQuittingOn() async throws {
+        let connector = try connector(Vault(nil), defaults: try defaults())
+        let app = AppState(connector: connector)
+        app.use(.plan)
+        _ = await ask(connector, "hello")
+        app.clearHistory()
+        _ = await ask(connector, "hello")
+        XCTAssertEqual(try questions().map(\.count), [1, 1])
+        XCTAssertEqual(try launches().filter { ($0.entry["args"] as? [String])?.first == "-p" }.count, 2)
+
+        await app.shutdown()
+        XCTAssertEqual(try launches().filter { isAlive($0.pid) }.count, 0)
+        app.use(.apiKey)
+        XCTAssertEqual(app.connection.kind, .apiKey)
+        XCTAssertFalse(app.canAsk, "There is no key")
+        await app.shutdown()
     }
 
     func testQuittingLeavesNoProcessBehind() async throws {
