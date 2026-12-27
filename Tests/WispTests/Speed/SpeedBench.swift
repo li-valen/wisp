@@ -11,7 +11,7 @@ final class SpeedBench: PlanTestCase {
     private struct Plan {
         private static let environment = ProcessInfo.processInfo.environment
         let connection = environment["WISP_BENCH"].flatMap(ConnectionKind.init(rawValue:))
-        let samples = number("SAMPLES", 1)
+        let samples = number("SAMPLES", 1), firstReply = Int(number("FIRST_REPLY", 0))
         let roundTrip = number("RTT", 0), uplink = number("UPLINK", 0)
         let pause = number("PAUSE", 500), screens = number("SCREENS", 1), hold = number("HOLD", 900)
         /// Assumed: how long the recognizer takes for its final text.
@@ -44,8 +44,6 @@ final class SpeedBench: PlanTestCase {
         try await Task.sleep(for: .seconds(1.5))
         var lines: [String] = []
         for sample in 0..<Int(plan.samples) {
-            // The connection of an earlier question has usually been closed by the time of the next one.
-            await session?.flush()
             let line = try await ask(app, sample: sample)
             lines += [String(decoding: try JSONSerialization.data(withJSONObject: line, options: .sortedKeys), as: UTF8.self)]
         }
@@ -85,11 +83,13 @@ final class SpeedBench: PlanTestCase {
     // MARK: Stand-ins
 
     private func startMocks(for connection: ConnectionKind) throws -> URLSession? {
-        try setMode("bench")
+        try setMode("bench", to: "\(plan.firstReply)")
         try Data(#"{"loggedIn": true, "authMethod": "claude.ai"}"#.utf8).write(to: config.appending(path: "auth.json"))
         guard connection == .apiKey else { return nil }
         let fixtures = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
-        let api = try MockAPI(fixtures: fixtures, folder: folder, roundTrip: plan.roundTrip, uplink: plan.uplink)
+        let api = try MockAPI(
+            fixtures: fixtures, folder: folder, roundTrip: plan.roundTrip, uplink: plan.uplink, firstReply: plan.firstReply
+        )
         self.api = api
         return api.session()
     }

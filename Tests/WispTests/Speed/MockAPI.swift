@@ -15,13 +15,16 @@ final class MockAPI: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     var requests: [[String: Any]] { lines.withLockUnchecked { $0 } }
     var questions: [[String: Any]] { requests.filter { $0["method"] as? String == "POST" } }
 
-    /// `roundTrip` and `uplink` imitate a network: milliseconds, and megabits per second. 0 turns each off.
-    init(fixtures: URL, folder: URL, roundTrip: Double = 0, uplink: Double = 0) throws {
+    /// `roundTrip` and `uplink` imitate a network: milliseconds, and megabits per second. 0 turns each off. `firstReply` is
+    /// the place in the script to start from.
+    init(fixtures: URL, folder: URL, roundTrip: Double, uplink: Double, firstReply: Int) throws {
         let (certificate, key) = (folder.appending(path: "cert.pem").path, folder.appending(path: "key.pem").path)
         try Self.makeCertificate(certificate, key)
         let output = Pipe()
         process.executableURL = fixtures.appending(path: "mock-api")
-        process.arguments = [certificate, key, fixtures.appending(path: "bench.json").path, "\(roundTrip)", "\(uplink)"]
+        process.arguments = [
+            certificate, key, fixtures.appending(path: "bench.json").path, "\(roundTrip)", "\(uplink)", "\(firstReply)",
+        ]
         process.standardInput = input
         process.standardOutput = output
         try process.run()

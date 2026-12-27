@@ -33,7 +33,7 @@ main() {
   swift build "${BUILD[@]}" --build-tests 2>&1 | grep -E 'error|warning:' >&2 || true
   out="$(mktemp -d)/samples.jsonl"
   if [[ "$mode" == launch ]]; then
-    for ((n = 0; n < samples; n++)); do run_test "$out" 1; done
+    for ((n = 0; n < samples; n++)); do WISP_BENCH_FIRST_REPLY=$n run_test "$out" 1; done
   else
     run_test "$out" "$((samples + 1))"  # the first one is not counted
   fi

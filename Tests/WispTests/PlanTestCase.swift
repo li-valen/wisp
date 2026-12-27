@@ -49,7 +49,9 @@ class PlanTestCase: XCTestCase {
 
     // MARK: What the fake saw
 
-    func setMode(_ name: String) throws { try Data().write(to: config.appending(path: "mode-\(name)")) }
+    func setMode(_ name: String, to value: String = "") throws {
+        try Data(value.utf8).write(to: config.appending(path: "mode-\(name)"))
+    }
 
     private func log() throws -> [Launch] {
         let file = config.appending(path: "log.jsonl")
