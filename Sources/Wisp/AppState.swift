@@ -29,6 +29,7 @@ final class AppState: ObservableObject {
     let speaker: Speaker
     let connector: Connector
     let drawings: Drawings
+    let shelf: BoardShelf
 
     /// Called with a place on the desktop that is about to be pointed at or marked.
     var onPoint: ((CGPoint) -> Void)?
@@ -40,7 +41,11 @@ final class AppState: ObservableObject {
     var onMilestone: ((Milestone) -> Void)?
     /// Setup is only watched while the panel shows it.
     var isPanelOpen = false {
-        didSet { shortcuts.panelChanged(isOpen: isPanelOpen); refreshSetup() }
+        didSet {
+            shortcuts.panelChanged(isOpen: isPanelOpen)
+            refreshSetup()
+            if !isPanelOpen { shelf.endUndo() }
+        }
     }
 
     private static let modelDefaultsKey = "model"
@@ -49,7 +54,7 @@ final class AppState: ObservableObject {
     let defaults: UserDefaults
     /// The keys to hold, and listening for them.
     let shortcuts: ShortcutStore
-    private var overlay: Overlay?
+    private(set) var overlay: Overlay?
     private var drawingWindows: DrawingWindows?
     private var conversation = Conversation()
     /// The answer that is arriving now.
@@ -65,7 +70,7 @@ final class AppState: ObservableObject {
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
         let senses = senses ?? Senses()
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
-        (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
+        (camera, cues, drawings, shelf) = (senses.camera, senses.cues, senses.drawings, senses.shelf)
         self.connector = connector
         self.defaults = defaults
         connection = connector.state
@@ -74,6 +79,7 @@ final class AppState: ObservableObject {
         connector.$state.assign(to: &$connection)
         shortcuts.gate.$status.assign(to: &$shortcut)
         shortcuts.$shortcut.map(\.name).assign(to: &$shortcutName)
+        connectShelf()
     }
 
     // MARK: - Lifecycle
@@ -103,6 +109,7 @@ final class AppState: ObservableObject {
         gate.close()
         cancel()
         speaker.shutdown()
+        await shelf.settle()
         await connector.shutdown()
     }
 
@@ -136,6 +143,7 @@ final class AppState: ObservableObject {
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
+        if shelfAnswers(question) { return }
         stopEverything()
         refreshSetup()
         if let problem = setupProblem(for: .typing) { return fail(problem) }
@@ -155,7 +163,7 @@ final class AppState: ObservableObject {
         conversation = Conversation()
         lastReply = ""
         hasMemory = false
-        drawings.forget()
+        forgetBoards()
         connector.resetConversation()
     }
 
@@ -216,6 +224,7 @@ final class AppState: ObservableObject {
             guard !question.isEmpty else {
                 return fail("Wisp did not hear any words. Keep \(shortcutName) down while you talk.")
             }
+            if shelfAnswers(question) { return }
             try await respond(to: question, on: try await screens)
         }
     }

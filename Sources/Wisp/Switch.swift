@@ -4,11 +4,13 @@ import Foundation
 enum Switch: String, CaseIterable {
     case sounds
     case drawings
+    case boards = "keepBoards"
 
     var title: String {
         switch self {
         case .sounds: "Sounds"
         case .drawings: "Draw while talking"
+        case .boards: "Keep my boards"
         }
     }
 

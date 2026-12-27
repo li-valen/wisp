@@ -129,6 +129,7 @@ hears no question, it drops them and sends nothing.
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation or after 10 questions. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. While boards are open, the text of one of them and the titles of the others go along. Wisp keeps them in memory and forgets them when it quits. With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
+| The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. Your question, the answer, pictures and marks are never kept. At most 500 stay. Forget conversation also deletes the boards of that conversation, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are. The panel says beforehand how many boards that is, and has an Undo until you close it. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
 | Your API key, if you use one | Kept in your login Keychain, which is encrypted and not synced to iCloud, and sent only to `api.anthropic.com`, with each question. A backup of your home folder, or a move to a new Mac, takes the login Keychain along. |
@@ -197,7 +198,7 @@ To time real questions, ask some and then run this. It shows when each step was 
 ## Uninstall
 
 If you saved an API key, click Remove next to it in the panel. Quit Wisp, and delete it from Applications. To sign out of the
-Claude plan and clear Wisp's permissions and settings as well:
+Claude plan and clear Wisp's permissions, settings and boards as well (pictures you saved stay in `~/Pictures/Wisp`):
 
 ```sh
 CLAUDE_CONFIG_DIR="$HOME/Library/Application Support/Wisp/claude" claude auth logout

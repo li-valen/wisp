@@ -95,7 +95,7 @@ final class DrawingWindows {
     }
 
     private func closeOne() {
-        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return }
+        guard !drawings.closesShelf(), let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return }
         drawings.close(id)
     }
 }
@@ -152,7 +152,7 @@ private final class BoardWindow {
     private static func card(for board: OpenBoard, in drawings: Drawings) -> BoardCard {
         BoardCard(
             laidOut: board.laidOut, paper: board.paper, isPinned: board.isPinned, onPin: { drawings.togglePin(board.id) },
-            onClose: { drawings.close(board.id) }
+            onClose: { drawings.close(board.id) }, onExport: { await drawings.export(board.id, $0) }
         )
     }
 }

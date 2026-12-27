@@ -1,0 +1,95 @@
+import SwiftUI
+import WispCore
+import XCTest
+@testable import Wisp
+
+/// Pictures of the shelf, of the buttons above a board, and of the panel. Set WISP_SHOTS to a folder to get them.
+/// The views stand in a window that is never shown.
+@MainActor
+final class ShelfShots: ShelfTestCase {
+    private func shots() throws -> URL {
+        guard let folder = ProcessInfo.processInfo.environment["WISP_SHOTS"] else { throw XCTSkip("Set WISP_SHOTS to a folder") }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        return URL(filePath: folder)
+    }
+
+    private func save(_ view: some View, size: CGSize? = nil, _ name: String) async throws {
+        let host = NSHostingView(rootView: view)
+        if size != nil { host.sizingOptions = [] }
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size ?? host.fittingSize), styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .aqua)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(250))
+        host.layoutSubtreeIfNeeded()
+        let bounds = host.bounds
+        let picture = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * 2), pixelsHigh: Int(bounds.height * 2), bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        picture.size = bounds.size
+        host.cacheDisplay(in: bounds, to: picture)
+        try XCTUnwrap(picture.representation(using: .png, properties: [:])).write(to: try shots().appending(path: name + ".png"))
+        window.close()
+    }
+
+    private func filled() async throws -> AppState {
+        let app = try await app()
+        let noon = Calendar.current.startOfDay(for: .now).addingTimeInterval(12 * 3600)
+        let compare = "@board compare \"Rings and fields\"\n@col \"Ring\"\n@item \"Adds and multiplies\"\n@item \"May have zero divisors\"\n@col \"Field\"\n@item \"Divides, too\"\n@item \"Never\"\n"
+        let boards: [(Double, String, Bool)] = [
+            (0, ShelfFixture.math, true), (0.02, ShelfFixture.diagram, false), (0.05, ShelfFixture.flow, false), (0.1, ShelfFixture.chart, false),
+            (1, compare, false), (1.1, ShelfFixture.tree, true), (3, ShelfFixture.math, false),
+        ]
+        for (age, text, isPinned) in boards { app.shelf.restore(ShelfFixture.entry(text, isPinned: isPinned).dated(noon.addingTimeInterval(-86_400 * age))) }
+        return app
+    }
+
+    func testRenderTheShelf() async throws {
+        _ = try shots()
+        let app = try await filled()
+        let model = ShelfModel(state: app)
+        for entry in app.shelf.entries { _ = await model.pictures.picture(of: entry) }
+        try await save(ShelfView(model: model), size: ShelfView.size, "shelf")
+        for key in [ShelfModel.Key.down, .right] { _ = model.handle(key) }
+        model.delete(app.shelf.entries[3])
+        try await save(ShelfView(model: model), size: ShelfView.size, "shelf-selected")
+        model.isConfirming = true
+        model.search = "kernel"
+        try await save(ShelfView(model: model), size: ShelfView.size, "shelf-search")
+        model.isConfirming = false
+        model.search = "weather"
+        try await save(ShelfView(model: model), size: ShelfView.size, "shelf-nothing")
+        await app.shutdown()
+    }
+
+    func testRenderTheButtonsAboveABoard() async throws {
+        _ = try shots()
+        let sheet = ShelfFixture.sheet(ShelfFixture.math)
+        let states: [(String, ExportButtons.Outcome, Bool)] = [
+            ("idle", .none, false), ("copied", .done(.copy), false), ("saved", .done(.png), true),
+            ("failed", .failed("Not saved. You don’t have permission to save the file in the folder “Lectures”."), false),
+        ]
+        for (name, outcome, isPinned) in states {
+            let card = BoardCard(laidOut: sheet.laidOut, paper: sheet.paper, isPinned: isPinned, exported: outcome, progress: 1)
+            let size = BoardCard.size(for: sheet.paper)
+            try await save(card.frame(width: size.width, height: size.height).padding(20).background(Color(white: 0.75)), "board-\(name)")
+        }
+    }
+
+    func testRenderThePanel() async throws {
+        _ = try shots()
+        let app = try await filled()
+        app.defaults.removeObject(forKey: AppState.boardFolderKey)
+        try await save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), "panel")
+        XCTAssertTrue(app.reopen(app.shelf.entries[2]))
+        try await ask(app, "Add a step after this", answer: "@node f \"You read it\" result\n@edge e f\nThen you read it.")
+        try await ask(app, "And then?", answer: ShelfFixture.tree + "Subspaces hang below the whole space.")
+        app.defaults.removeObject(forKey: AppState.boardFolderKey)
+        try await save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), "panel-forget")
+        app.clearHistory()
+        try await save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), "panel-forgotten")
+        await app.shutdown()
+    }
+}

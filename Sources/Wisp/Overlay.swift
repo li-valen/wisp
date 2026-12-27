@@ -15,6 +15,9 @@ final class Overlay {
     private var mouseMonitors: [Any] = []
     private var subscriptions: Set<AnyCancellable> = []
     private var noteTimeout: Task<Void, Never>?
+    private var homeward: Task<Void, Never>?
+    /// The way there, and long enough to see where it is.
+    private static let visitLength: Duration = .seconds(4)
     private lazy var ticker = FrameTicker { [weak self] elapsed in self?.advance(by: elapsed) ?? false }
 
     init(state: AppState) {
@@ -39,6 +42,7 @@ final class Overlay {
         isShown = false
         ticker.stop()
         noteTimeout?.cancel()
+        homeward?.cancel()
         mouseMonitors.forEach(NSEvent.removeMonitor)
         mouseMonitors = []
         model.bubble = nil
@@ -48,6 +52,7 @@ final class Overlay {
     /// Sends the companion to a point on the desktop, in AppKit global coordinates, where it shows `label`.
     /// A point that is on no screen is moved to the edge of the closest one.
     func fly(to target: CGPoint, label: String) {
+        homeward?.cancel()
         guard isShown, target.x.isFinite, target.y.isFinite, let screen = screenFrame(near: target) else { return }
         clearBubble()
         let perch = Perch(target: screen.nearestPoint(to: target), label: label, screen: screen)
@@ -55,8 +60,19 @@ final class Overlay {
         wake()
     }
 
+    /// The same for a place that no answer is about: the companion comes back by itself, unless it is sent elsewhere before.
+    func visit(_ target: CGPoint, label: String) {
+        fly(to: target, label: label)
+        homeward = Task { [weak self] in
+            // Sleeping only fails when it was cancelled, and it can end normally although the cancellation came first.
+            do { try await Task.sleep(for: Self.visitLength) } catch { return }
+            if !Task.isCancelled { self?.returnHome() }
+        }
+    }
+
     /// Brings the companion back to the pointer and clears its label. Does nothing more when it is already there.
     func returnHome() {
+        homeward?.cancel()
         clearBubble()
         motion = motion.headingHome()
         wake()
