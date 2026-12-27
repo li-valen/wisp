@@ -85,6 +85,32 @@ final class TutorArrivalTests: TutorTestCase {
         }
     }
 
+    /// The same with the official command, whose process has to end one answer before it takes the next question.
+    func testAQuestionStopsTheReadingOnAPlanToo() async throws {
+        let client = PlanClient(setup: try setup())
+        let tutor = Tutor(window: { nil })
+        _ = tutor.begin(isOn: true, for: "slow")
+        let old = await client.ask(images: [], prompt: "slow", model: .opus, system: "S")
+        for try await piece in old {
+            XCTAssertEqual(tutor.words(in: "Look." + "\n@hold\n" + piece), "Look.\n\n")
+            if tutor.isHolding { break }
+        }
+        XCTAssertEqual(tutor.finish(readingOn: old) { XCTFail("It was not lost: \($0)") }, "")
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(tutor.ladder?.isArriving, true, "The process still writes")
+
+        XCTAssertEqual(tutor.stopped(), "")
+        XCTAssertEqual(tutor.ladder?.isArriving, true, "Stopping the voice does not stop that")
+        _ = tutor.begin(isOn: true, for: "hello")
+        XCTAssertEqual(tutor.ladder?.isCut, true)
+        var told = ""
+        for try await piece in await client.ask(images: [], prompt: "hello", model: .opus, system: "S") { told += tutor.words(in: piece) }
+        XCTAssertEqual(told, "Hello there.")
+        XCTAssertNil(tutor.ladder)
+        XCTAssertEqual(try launches().count, 1, "The process that knows the conversation stays")
+        await client.shutdown()
+    }
+
     // MARK: Lost on the way
 
     /// The connection is lost in the middle of the third rung.
