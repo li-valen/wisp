@@ -82,7 +82,7 @@ apps' controls are adapted from it, reduced and changed:
 
 | Here | From `app/Sources` |
 | --- | --- |
-| `WispHandsCore/KeyChord.swift` | `FreefallCore/Keys.swift` (key names, codes, other spellings) |
+| `WispHandsCore/KeyChord.swift` | `FreefallCore/Keys.swift` (key names, codes, other spellings), `FreefallClient/Executor.swift` (shortcuts that are never sent) |
 | `WispHandsCore/InputEvent.swift` | `FreefallCore/EventPlan.swift` (events as plain data) |
 | `WispHands/AXHandle.swift` | `FreefallClient/AX.swift` (batched reads) |
 | `WispHandsCore/ScreenLayers.swift`, `ElementContext.swift` | `FreefallCore/ElementContext.swift` (what lies on top, text of a dialog) |

@@ -205,6 +205,15 @@ final class HandsStepTests: XCTestCase {
         XCTAssertEqual(kit.performed, [])
     }
 
+    func testAShortcutForMacOSIsNeitherAskedAboutNorPressed() async throws {
+        let brain = ScriptedBrain(["@do key ctrl+cmd+q deletes\n", "I can't lock it."])
+        _ = try await kit.loop(brain).run()
+        let statuses = await results(brain)
+        XCTAssertEqual(statuses, [.failed(.system("only macOS gets that shortcut: use open, focus or a menu"))])
+        XCTAssertEqual(kit.performed, [])
+        XCTAssertEqual(kit.stage.questions, [])
+    }
+
     func testAStopWhileAskingIsNotANo() async throws {
         let (kit, stage) = (kit, ScriptedStage())
         stage.onConfirm = { _ in

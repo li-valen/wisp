@@ -258,6 +258,7 @@ final class StepRunner {
     // MARK: - Aiming
 
     private func aim(_ command: HandCommand) async throws -> Aim {
+        if case let .key(chord, _) = command, chord.isForMacOSOnly { throw HandsFailure.forMacOSOnly }
         // The same number would mean a place that Claude did not see this time.
         let unseen = Set(screens.map(\.number)).subtracting(pictured)
         guard pictured.isEmpty || unseen.isDisjoint(with: command.pixelScreens) else { throw HandsFailure.noPicture }
