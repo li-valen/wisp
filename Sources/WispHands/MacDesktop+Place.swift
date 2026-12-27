@@ -114,9 +114,13 @@ extension MacDesktop {
 
     /// Only the app of the task is asked: a window of the person's may lie over it, also one of the same app.
     func node(at point: CGPoint, in place: TaskWindow.Place) throws -> AXHandle? {
-        guard !place.hasQuit, let node = try Self.hit(point, in: Self.root(of: place.pid)),
-              try node.outline().frame?.contains(point) == true, try isInWorkplace(node) else { return nil }
-        return node
+        do {
+            guard !place.hasQuit, let node = try Self.hit(point, in: Self.root(of: place.pid)),
+                  try node.outline().frame?.contains(point) == true, try isInWorkplace(node) else { return nil }
+            return node
+        } catch AccessError.unsupported {
+            return nil  // it cannot say what lies in its window
+        }
     }
 
     /// Whose focus counts. Nil when Wisp itself has the keyboard and there is no task.
