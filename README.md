@@ -77,7 +77,7 @@ the panel:
 - **Ask:** hold Control+Option, or the keys you chose, wait for the ring around the ember to turn solid, speak, let go. The
   ring is dotted while the microphone starts, which can take a second with a Bluetooth headset. Wisp takes its pictures when
   you let go.
-- **Your own shortcut:** click Change next to Shortcut in the panel. Take Control+Option, right Option or Fn, or press your own:
+- **Your own shortcut:** open More in the panel and click Change next to Shortcut. Take Control+Option, right Option or Fn, or press your own:
   two to four of Control, Option, Shift, Command and Fn; right Option, right Command, right Control or Fn alone; F1 to F20; or
   another key together with Control, Option or Command, such as Control+Space. The new keys work at once. While Wisp runs, no
   other app gets a shortcut with such an ordinary key: with Option+E you could not type é any more. On a MacBook, F1 to F12
@@ -87,8 +87,8 @@ the panel:
   key joins in, and asks nothing. A quick tap asks nothing either. A single key such as right Option has to be down by itself
   for a moment before Wisp listens, so you can still type accented letters with it. With keys that change what a click does, such
   as right Option or Command+Shift, clicks and drags count like another key. Volume and brightness keys and scrolling do not
-  count. The panel tells you when Rectangle, Magnet or a similar app uses the same keys, or when the Globe key does something of
-  its own.
+  count. More has an orange dot when Rectangle, Magnet or a similar app uses the same keys. It opens by itself when the shortcut
+  does not work, or when the Globe key does something of its own.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
 - **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
@@ -97,6 +97,17 @@ the panel:
   while the pointer is on it. To change a board, just ask, for example "add a step after this". With several open, name the one you
   mean or put the pointer on it, or else it is the newest. While a board is open, Esc goes to Wisp and not to the app in front;
   if Wisp's panel is open and has your typing, Esc closes the panel first. While you press a new shortcut there, it only ends that.
+- **Boards in your notes:** the buttons above a board copy it, as a picture and a PDF, or save it as a picture in `~/Pictures/Wisp`.
+  Hold Option while you click Save to get a PDF. You can pick another folder under More in the panel.
+- **Boards from before:** Wisp keeps every board it drew. Click Boards in the panel, or say "show my boards", to see them all and
+  search the words on them. "Bring back the rank nullity board" opens one at once, without asking Claude, and "bring back the
+  board" the one that was closed last. If it is open already, the ember flies to it. A board that is open again can be changed by
+  asking, like any other.
+- **LaTeX:** say "copy that as LaTeX", or click TeX above a board of math, to get it on your clipboard. Say "without the reasons"
+  to leave those out. With several boards open, name one ("copy the diagram as LaTeX") or put the pointer on it. For a formula on
+  the screen, put the pointer on it and ask "give me the LaTeX for this". Wisp shows what it read on a board, so you can spot a
+  wrong sign, and copies it. Lines need `amsmath` and `amssymb`, a diagram also needs `tikz-cd`. Wisp says so when a line cannot be
+  read, got lost, or needs another package. For a solution in LaTeX, ask for the solution first, then copy it.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel.
@@ -110,8 +121,8 @@ question, with a voice for that language if one is installed.
 
 **Voice.** English answers are spoken by a natural voice that runs on this Mac. It needs Apple silicon and macOS 15 or later (but
 not macOS 26.4 or 26.5, which can crash with it). Wisp fetches it once, 361 MB, the first time it opens, and shows how far it is
-in the panel. Until then, for other languages and whenever it fails, you hear the macOS voice. Choose the voice and its speed in
-the panel. With "macOS voice", nothing is fetched. No voice can be copied or added.
+in the panel. Until then, for other languages and whenever it fails, you hear the macOS voice. Choose the voice and its speed under
+More in the panel. With "macOS voice", nothing is fetched. No voice can be copied or added.
 
 **VoiceOver** uses Control+Option for its own commands, so a shortcut with both of these keys is off while VoiceOver is on. Choose
 another one, such as right Option, or type your questions instead. Wisp still speaks the answers, and VoiceOver reads out anything
@@ -169,8 +180,9 @@ build/Wisp.app/Contents/MacOS/Wisp --self-test
 ```
 
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
-without opening Wisp, and `--filter ShortcutShots` renders the panel's shortcut row. The tests stay offline, too: a small script stands in for Claude Code, and the API answers from
-inside the test. The self-test checks the bundle and how requests are built. It opens no windows and asks for no
+without opening Wisp. `ShortcutShots` does the same for the shortcut's row, and `ShelfShots` and `BoardExportTests` for the shelf, the
+buttons above a board, the panel and saved boards. The tests stay offline, too: a small script stands in for Claude Code, and the API
+answers from inside the test. The self-test checks the bundle and how requests are built. It opens no windows and asks for no
 permissions.
 
 To sign with another certificate, set `WISP_SIGN_ID` to its name or SHA-1 hash. `WISP_SIGN_ID=-` signs without one, but
