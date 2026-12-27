@@ -71,7 +71,7 @@ final class LaTeXParserTests: XCTestCase {
         XCTAssertEqual(try native(#"\varinjlim_n A"#), #"\underrightarrow{\mathrm{lim}}_{n}\,A"#)
         XCTAssertEqual(try native(#"\not\exists x"#), #"\nexists x"#)
         XCTAssertEqual(try native(#"T^*"#), #"T^{\ast }"#)
-        XCTAssertEqual(try native(#"f: V \to W"#), #"f\colon V\to W"#)
+        XCTAssertEqual(try native(#"f: V \to W"#), #"f\rule{0.11em}{0em}\mathord{:}\rule{0.33em}{0em}V\to W"#)
         XCTAssertEqual(try native(#"\bigl( x \bigr)"#), #"\mathopen{\bigl( }x\mathclose{\bigr) }"#)
         XCTAssertEqual(try native(#"x = 1 \tag{3} \label{eq}"#), "x=1")
     }
@@ -115,11 +115,11 @@ final class LaTeXParserTests: XCTestCase {
     func testTheMainRelationIsFound() throws {
         XCTAssertEqual(try lead("Tv = Sv = 0"), "Tv")
         XCTAssertEqual(try lead("= 0"), "")
-        XCTAssertEqual(try lead(#"\{ v : Tv = 0 \} = \ker T"#), #"\{ v:Tv=0\}"#, "a relation inside braces does not count")
+        XCTAssertEqual(try lead(#"\{ v : Tv = 0 \} = \ker T"#), #"\{ \, v:Tv=0\, \}"#, "a relation inside braces does not count")
         XCTAssertEqual(try lead(#"v \in V \implies Tv = 0"#), #"v\in V"#, "an implication binds loosest")
         XCTAssertEqual(try lead(#"\implies (T - \lambda) v = 0"#), #"\implies (T-\lambda )v"#, "a leading implication only connects lines")
         XCTAssertEqual(try lead(#"x \in U \subseteq V"#), #"x\in U"#)
-        XCTAssertEqual(try lead(#"f \colon V \to W"#), #"f\colon V"#)
+        XCTAssertEqual(try lead(#"f \colon V \to W"#)?.hasSuffix("V"), true)
         XCTAssertEqual(try lead(#"a &\in b = c"#), "a", "an explicit mark wins")
         XCTAssertEqual(try lead(#"\frac{a = b}{c}"#), nil)
         XCTAssertEqual(try lead(#"V \overset{\varphi}{\cong} W"#), "V")

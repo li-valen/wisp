@@ -22,17 +22,19 @@ public enum DiagramLayout {
             )
         }
         let usual = zoomed(DiagramDraft.Input(diagram, typesetter), in: page.area, size: size)
-        guard usual.scale < DiagramMetrics.readableScale else { return usual }
+        guard usual.board.scale < DiagramMetrics.readableScale else { return usual.board }
         let tight = zoomed(DiagramDraft.Input(diagram, typesetter, pitch: DiagramMetrics.tightPitch), in: page.area, size: size)
-        return tight.scale > usual.scale ? tight : usual
+        return tight.board.scale > usual.board.scale && tight.crowded <= usual.crowded ? tight.board : usual.board
     }
 
-    private static func zoomed(_ input: DiagramDraft.Input, in area: CGRect, size: CGSize) -> LaidOutDiagram {
-        let content = best(of: input).laidOut(size: size)
+    /// The best layout, made to fit, and the number of its arrows that have no clear place.
+    private static func zoomed(_ input: DiagramDraft.Input, in area: CGRect, size: CGSize) -> (board: LaidOutDiagram, crowded: Int) {
+        let draft = best(of: input)
+        let content = draft.laidOut(size: size)
         let kept = CGRect(origin: .zero, size: .zero).insetBy(dx: -DiagramMetrics.leadingRoom, dy: -DiagramMetrics.topRoom)
         let bounds = content.contentBounds.union(kept)
         let zoom = min(1, area.width / bounds.width, area.height / bounds.height)
-        return content.moved(zoom: zoom, by: area.origin - bounds.origin * zoom)
+        return (content.moved(zoom: zoom, by: area.origin - bounds.origin * zoom), draft.crowded.count)
     }
 
     /// Lays out until everything is clear, with more room each time between the objects of the arrows that were not.

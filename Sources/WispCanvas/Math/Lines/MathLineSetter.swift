@@ -11,7 +11,7 @@ struct MathAttempt {
     var shrinksLines = false
 
     /// The size of the reasons, where 1 is that of any note. In few steps, so that text is measured once.
-    var noteScale: CGFloat { em >= 28 ? 1.2 : em >= 22 ? 1.1 : em >= 16 ? 1 : 0.8 }
+    var noteScale: CGFloat { em >= 28 ? 1.2 : em >= 22 ? 1.1 : em >= 16 ? 1 : em >= 9 ? 0.8 : em * 0.08 }
 }
 
 struct MathBoardLine {

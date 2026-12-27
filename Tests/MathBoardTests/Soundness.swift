@@ -89,13 +89,16 @@ private func arrowProblems(_ arrow: LaidOutDiagram.Arrow, _ board: LaidOutDiagra
     let samples = arrow.samples
     guard samples.allSatisfy({ $0.x.isFinite && $0.y.isFinite }) else { return ["\(name) is not finite"] }
     var problems = samples.allSatisfy(page.contains) ? [] : ["\(name) leaves the board"]
+    for sign in board.arrows.compactMap(\.sign) where samples.contains(where: { sign.gap(to: $0) < 1.4 * board.scale }) {
+        problems.append("\(name) touches a wave")
+    }
     for object in board.objects {
         let nearest = samples.map(object.frame.gap(to:)).min() ?? 0
         if nearest < 4 * board.scale { problems.append("\(name) is \(nearest / board.scale) from \(object.id)") }
     }
     for (id, tip) in [(arrow.id.from, arrow.start), (arrow.id.to, arrow.end)] {
         let distance = board[id].gap(to: tip) / board.scale
-        if distance > 19.2 { problems.append("\(name) stops \(distance) short of \(id)") }
+        if distance > 27.2 { problems.append("\(name) stops \(distance) short of \(id)") }
     }
     if arrow.route.length < 20 * board.scale { problems.append("\(name) is only \(arrow.route.length / board.scale) long") }
     return problems

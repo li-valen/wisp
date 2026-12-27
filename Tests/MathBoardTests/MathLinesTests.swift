@@ -144,7 +144,7 @@ final class MathLinesTests: XCTestCase {
     }
 
     func testVoiceOverReadsTheLines() {
-        XCTAssertTrue(MathBoardLayout.layout(proof, in: size).spokenSummary.hasPrefix("Eigenvalues of a projection. P² = P, a projection. Pv = λ v, with v ≠ 0"))
+        XCTAssertTrue(MathBoardLayout.layout(proof, in: size).spokenSummary.hasPrefix("Eigenvalues of a projection. P² = P, a projection. Pv = λv, with v ≠ 0"))
     }
 
     // MARK: Speed

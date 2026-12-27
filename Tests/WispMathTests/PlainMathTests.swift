@@ -4,7 +4,7 @@ import XCTest
 /// What people read when LaTeX is broken, and what VoiceOver says when it is not.
 final class PlainMathTests: XCTestCase {
     func testGoodLaTeXReadsNaturally() {
-        XCTAssertEqual(PlainMath.text(#"T^2 v = \lambda v"#), "T² v = λ v")
+        XCTAssertEqual(PlainMath.text(#"T^2 v = \lambda v"#), "T²v = λv")
         XCTAssertEqual(PlainMath.text(#"\frac{a+b}{c}"#), "(a+b)/c")
         XCTAssertEqual(PlainMath.text(#"x_{ij}^{n+1}"#), "x_ij^(n+1)")
         XCTAssertEqual(PlainMath.text(#"\operatorname{Hom}(V, W) \cong V^* \otimes W"#), "Hom(V, W) ≅ V* ⊗ W")

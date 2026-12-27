@@ -114,6 +114,35 @@ final class DiagramLayoutTests: XCTestCase {
         }
     }
 
+    /// The three maps between the middle rows of the snake are read as a row.
+    func testMapsSideBySideHaveTheirLabelsOnTheSameSide() throws {
+        let laidOut = layout(DiagramFixture.snake.diagram)
+        for (from, to) in [("a", "a2"), ("b", "b2"), ("c", "c2")] {
+            XCTAssertGreaterThan(try XCTUnwrap(laidOut.arrow(from, to).label).frame.minX, laidOut[from].midX, from)
+        }
+    }
+
+    /// The label of the connecting map must not seem to belong to a map that it crosses.
+    func testTheConnectingLabelIsInTheMiddleOfAFreeStretch() throws {
+        let laidOut = layout(DiagramFixture.snake.diagram)
+        let label = try XCTUnwrap(laidOut.arrow("kc", "qa").label).frame
+        let nearest = ["a", "b", "c"].map { abs(laidOut[$0].midX - label.midX) }.min() ?? 0
+        XCTAssertGreaterThan(nearest, 36 * laidOut.scale)
+        for name in ["a", "b", "c"] {
+            XCTAssertGreaterThan(try XCTUnwrap(laidOut.arrow(name, name + "2").label).frame.gap(to: label.midpoint), 24 * laidOut.scale, name)
+        }
+    }
+
+    func testAWaveAsALabelIsTheSignOfAnIsomorphism() throws {
+        for latex in [#"\sim"#, #"\cong"#, #"\simeq"#] {
+            let named = try layout("@obj a 0 0 \"A\"\n@obj b 0 1 \"B\"\n@map a b \"\(latex)\"").arrow("a", "b")
+            let kind = try layout("@obj a 0 0 \"A\"\n@obj b 0 1 \"B\"\n@map a b iso").arrow("a", "b")
+            XCTAssertNil(named.label, latex)
+            XCTAssertEqual(named.sign, kind.sign, latex)
+            XCTAssertNotNil(named.sign, latex)
+        }
+    }
+
     // MARK: Bends, parallel maps, loops
 
     func testBendGoesToTheLeftOfTheArrowAndFurtherWithTheNumber() throws {
@@ -295,6 +324,13 @@ final class DiagramLayoutTests: XCTestCase {
         XCTAssertGreaterThan(settled.scale, laidOut.scale)
         XCTAssertEqual(settled.contentBounds.midX, settled.size.width / 2, accuracy: 1)
         XCTAssertEqual(settled.settled().contentBounds.midX, settled.contentBounds.midX, accuracy: 0.5)
+    }
+
+    /// A window as narrow as a phone. Things move closer together before their labels get too small.
+    func testTheSnakeStaysReadableInANarrowWindow() {
+        let laidOut = DiagramLayout.layout(DiagramFixture.snake.diagram, in: CGSize(width: 380, height: 760))
+        XCTAssertGreaterThanOrEqual(laidOut.settled().scale * LaidOutDiagram.labelSize, 12)
+        assertSound(laidOut, "narrow snake")
     }
 
     func testOddInputNeverCrashes() {

@@ -34,7 +34,7 @@ struct MathPen {
     }
 
     /// From the ink of a line to the ring around it.
-    static func lineRoom(em: CGFloat) -> CGSize { CGSize(width: max(10, em * 0.38), height: max(6, em * 0.26)) }
+    static func lineRoom(em: CGFloat) -> CGSize { CGSize(width: max(10, em * 0.38), height: max(min(6, em * 0.4), em * 0.26)) }
     /// How far the ring and the highlight reach past that.
     static let ringReach: CGFloat = ringWeight / 2 + washSlip.y
 
