@@ -6,8 +6,6 @@ import XCTest
 ///
 /// Simulated: the pictures are drawn in memory. What macOS itself needs to capture and scale the screen, and how late it hands a
 /// picture over, is not in any of these numbers.
-///
-/// The script sets CHANGE_WATCH and TARGET_FOLLOWER for the parts that are there. Without them only the copying is measured.
 final class WatchBench: XCTestCase {
     private static let sizes = [BenchSize.native, .planned]
     private static let seconds = 3
@@ -24,13 +22,9 @@ final class WatchBench: XCTestCase {
                     let copying = BenchMeter.times(100) { _ = BenchPictures.gray(buffers[0]) }
                     BenchMeter.report("copy the brightness, \(size.width) x \(size.height)", copying.text("ms"))
                 }
-                #if CHANGE_WATCH
                 let comparing = PictureDiff()
                 let times = BenchMeter.times(100) { _ = comparing.areas(from: old, to: new) }
                 BenchMeter.report("compare, \(size.width) x \(size.height), \(scene.rawValue)", times.text("ms"))
-                #else
-                XCTAssertEqual(old.bounds, new.bounds)
-                #endif
             }
         }
     }
@@ -39,7 +33,7 @@ final class WatchBench: XCTestCase {
         for size in Self.sizes {
             for scene in BenchScene.allCases where scene != .still {
                 let pictures = try BenchPictures(scene, size: size)
-                for parts in BenchParts.available {
+                for parts in BenchParts.allCases {
                     let shares = try await rounds { try await self.run(parts, size, showing: pictures).share }
                     BenchMeter.report("\(parts.rawValue), \(size.name), \(scene.rawValue)", shares.text("% of a core", digits: 1))
                 }
@@ -55,7 +49,7 @@ final class WatchBench: XCTestCase {
         BenchMeter.report("the test itself, doing nothing", nothing.text("% of a core", digits: 2))
         for size in Self.sizes {
             let pictures = try BenchPictures(.still, size: size)
-            for parts in BenchParts.available {
+            for parts in BenchParts.allCases {
                 let shares = try await rounds { try await self.run(parts, size, showing: pictures, isStill: true).share }
                 BenchMeter.report("\(parts.rawValue), \(size.name), idle", shares.text("% of a core", digits: 2))
             }
@@ -67,7 +61,7 @@ final class WatchBench: XCTestCase {
     func testMemory() async throws {
         for size in Self.sizes {
             let pictures = try BenchPictures(.scrolling, size: size)
-                for parts in BenchParts.available {
+            for parts in BenchParts.allCases {
                 let before = BenchMeter.memoryInUse()
                 let held = try await rounds { try await self.run(parts, size, showing: pictures).mostMemory }
                 BenchMeter.report("\(parts.rawValue), \(size.name), memory", held.text("MB held", digits: 1))
@@ -77,7 +71,6 @@ final class WatchBench: XCTestCase {
         }
     }
 
-    #if CHANGE_WATCH
     /// From the moment a picture is handed over to the moment `appearance` answers, the copying included.
     func testTimeFromChangeToSignal() async throws {
         for size in Self.sizes {
@@ -112,7 +105,6 @@ final class WatchBench: XCTestCase {
         XCTAssertTrue(isSeen, "the change was missed")
         return time
     }
-    #endif
 
     // MARK: - Runs
 
@@ -157,38 +149,24 @@ final class WatchBench: XCTestCase {
 }
 
 /// What runs all the time while the feed is on. The other parts work only when they are asked.
-enum BenchParts: String {
+enum BenchParts: String, CaseIterable {
     case copying = "copying only"
     case watching = "with ChangeWatch"
     case following = "with ChangeWatch and a label that follows"
 
-    static var available: [BenchParts] {
-        #if CHANGE_WATCH && TARGET_FOLLOWER
-        return [.copying, .watching, .following]
-        #elseif CHANGE_WATCH
-        return [.copying, .watching]
-        #else
-        return [.copying]
-        #endif
-    }
-
     /// Keep what it returns until the run is over.
     func start(on feed: BenchFeed) async -> [any Sendable] {
         var work: [any Sendable] = []
-        #if CHANGE_WATCH
         if self != .copying {
             let changes = ChangeWatch(frames: feed, comparing: PictureDiff())
             await changes.begin()
             work.append(changes)
         }
-        #endif
-        #if TARGET_FOLLOWER
         if self == .following, let frame = feed.newest(of: 1) {
             let button = PixelRect(x: 600, y: 480, width: 120, height: 28)
             let places = TargetFollower(frames: feed).follow(button, from: frame)
             work.append(Task { for await _ in places {} })
         }
-        #endif
         return work
     }
 }

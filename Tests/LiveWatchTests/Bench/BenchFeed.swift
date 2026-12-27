@@ -38,11 +38,12 @@ final class BenchFeed: LiveFrames, @unchecked Sendable {
         return stream
     }
 
-    func show(_ gray: GrayImage, at moment: ContinuousClock.Instant) {
+    func show(_ gray: GrayImage, at moment: ContinuousClock.Instant, picture: (any FramePicture)? = nil) {
         lock.withLock {
             serial += 1
             let frame = LiveFrame(
-                display: display, serial: serial, capturedAt: moment, gray: gray, picture: MadeUpPicture(serial: serial)
+                display: display, serial: serial, capturedAt: moment, gray: gray,
+                picture: picture ?? MadeUpPicture(serial: serial)
             )
             latest = frame
             readers.forEach { $0.yield(frame) }

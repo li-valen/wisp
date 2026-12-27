@@ -87,7 +87,7 @@ struct BenchPictures {
         }
     }
 
-    private static func buffer(_ gray: GrayImage) throws -> CVPixelBuffer {
+    static func buffer(_ gray: GrayImage) throws -> CVPixelBuffer {
         var made: CVPixelBuffer?
         let code = CVPixelBufferCreate(
             nil, gray.width, gray.height, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,

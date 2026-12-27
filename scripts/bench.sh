@@ -9,21 +9,15 @@
 set -euo pipefail
 
 readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-readonly CORE="$ROOT/Sources/LiveWatchCore"
 readonly LOG="$ROOT/.build/bench.log"
 
 fail() { printf 'bench.sh: %s\n' "$*" >&2; exit 1; }
 
 main() {
-  # The bench of a part is only compiled once the part is there, so that the package always builds.
-  local flags=(-Xswiftc -enable-testing)
-  if [[ -f "$CORE/ChangeWatch.swift" ]]; then flags+=(-Xswiftc -DCHANGE_WATCH); fi
-  if [[ -f "$CORE/TargetFollower.swift" ]]; then flags+=(-Xswiftc -DTARGET_FOLLOWER); fi
-
   cd "$ROOT"
   mkdir -p .build
-  LIVEWATCH_BENCH=1 swift test -c release --scratch-path .build/bench -j 6 "${flags[@]}" \
-    --filter "WatchBench/.*${1:-}" > "$LOG" 2>&1 || { grep -E 'error|failed' "$LOG" >&2 || true; fail "see $LOG"; }
+  LIVEWATCH_BENCH=1 swift test -c release --scratch-path .build/bench -j 6 -Xswiftc -enable-testing \
+    --filter "(Watch|Step)Bench/.*${1:-}" > "$LOG" 2>&1 || { grep -E 'error|failed' "$LOG" >&2 || true; fail "see $LOG"; }
   uptime
   grep '^simulated' "$LOG" || fail "nothing was measured, see $LOG"
 }
