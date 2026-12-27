@@ -3,7 +3,7 @@ import Foundation
 import WispHandsCore
 
 /// A Mac with one Send button, and more if a test wants them. Notes what it was asked to do, and does nothing.
-final class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @unchecked Sendable {
+class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @unchecked Sendable {
     static let mail = WispHandsCore.FrontApp(name: "Mail", bundleID: "com.apple.mail", window: "Inbox")
 
     private let lock = NSLock()

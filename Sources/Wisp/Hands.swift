@@ -22,23 +22,45 @@ final class Hands {
         do { return try makeTools() } catch { return .refusing(error) }
     }
 
-    func connect(to state: AppState) { link.state = state }
+    func connect(to state: AppState) {
+        link.state = state
+        loop.openConnection = { [weak state] in state?.openConnection() }
+    }
 
     /// Call it when the person begins to ask: Chrome and some other apps need a moment before their window can be read.
     func getReady() { loop.getReady() }
 
     /// Call it when the pictures are taken. The list of what can be used is then of the same moment, and no question waits for it.
-    func lookAhead() { loop.lookAhead() }
+    @discardableResult
+    func lookAhead() -> EarlyList { loop.lookAhead() }
+
+    /// The same for a question that may never be asked. Nothing changes for an answer that is still going on. `use` makes it count.
+    func peek() -> EarlyList { loop.peek() }
+    func use(_ list: EarlyList) { loop.use(list) }
+
+    /// What `run` would ask first, if it were called now.
+    static func firstTurn(_ request: String, on screens: [CapturedScreen], list: EarlyList?) -> HandsTurn {
+        HandsLoop.firstTurn(request, pictures: TaskCamera.pictures(of: screens), list: list)
+    }
+
+    static func frames(of screens: [CapturedScreen]) -> [ScreenFrame] {
+        screens.enumerated().map { TaskCamera.frame(of: $1, number: $0 + 1) }
+    }
 
     /// Call it with the pictures as soon as they are there. The list is then ready to be sent when the words are.
     func pictured(_ screens: [CapturedScreen]) {
-        loop.expect(screens.enumerated().map { TaskCamera.frame(of: $1, number: $0 + 1) })
+        loop.expect(Self.frames(of: screens))
     }
 
     /// Asks Claude, and does what the answer does.
-    /// - Parameter canAct: Whether steps count. Without it the answer only talks and draws.
-    func run(_ request: String, on screens: [CapturedScreen], asksBeforeRisky: Bool, canAct: Bool) async throws -> HandsOutcome {
+    /// - Parameters:
+    ///   - canAct: Whether steps count. Without it the answer only talks and draws.
+    ///   - looksAhead: Whether the next look of a task is taken while the screen still settles after the last step.
+    func run(
+        _ request: String, on screens: [CapturedScreen], asksBeforeRisky: Bool, canAct: Bool, looksAhead: Bool = false
+    ) async throws -> HandsOutcome {
         loop.settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
+        loop.settings.looksAhead = looksAhead
         return try await loop.run(request, pictures: link.camera.begin(with: screens), canAct: canAct)
     }
 
@@ -88,8 +110,10 @@ final class TaskCamera: PictureTaking {
     func begin(with screens: [CapturedScreen]) -> [HandsPicture] {
         self.screens = screens.map(\.withoutPicture)
         displays = nil
-        return screens.enumerated().map { Self.picture(of: $1, number: $0 + 1) }
+        return Self.pictures(of: screens)
     }
+
+    static func pictures(of screens: [CapturedScreen]) -> [HandsPicture] { screens.enumerated().map { picture(of: $1, number: $0 + 1) } }
 
     func getReady() {
         guard displays == nil else { return }

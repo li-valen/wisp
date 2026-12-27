@@ -7,6 +7,7 @@ enum Switch: String, CaseIterable {
     case boards = "keepBoards"
     case hintsFirst
     case askBeforeRisky
+    case headStart
 
     var title: String {
         switch self {
@@ -15,13 +16,14 @@ enum Switch: String, CaseIterable {
         case .boards: "Keep my boards"
         case .hintsFirst: "Hints first"
         case .askBeforeRisky: "Ask before risky steps"
+        case .headStart: "Head start"
         }
     }
 
     /// What it is until the user chose. A new switch has to say so here.
     var isOnAtFirst: Bool {
         switch self {
-        case .sounds, .drawings, .boards, .askBeforeRisky: true
+        case .sounds, .drawings, .boards, .askBeforeRisky, .headStart: true
         case .hintsFirst: false
         }
     }

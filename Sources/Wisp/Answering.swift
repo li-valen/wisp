@@ -7,6 +7,8 @@ struct Answering {
     /// The same for every reply, whatever is switched in the panel meanwhile, or the `claude` process would be replaced in the middle.
     let model: ClaudeModel
     let system: String
+    /// What Claude has written already, if it was asked before the keys went up.
+    var early: EarlyReply?
     /// The rest waits until the person asks for it, see `Tutor`.
     var isHoldingBack = false
     /// All words of the replies that are over.
@@ -27,12 +29,24 @@ struct Answering {
 /// One reply as it streams in, for the loop that carries it out.
 @MainActor
 final class ArrivingReply {
-    let pieces: AsyncThrowingStream<String, Error>
+    private(set) var pieces: AsyncThrowingStream<String, Error>
+    /// Asks the question once more. Only for a reply that was begun early.
+    private var askAgain: (() async throws -> AsyncThrowingStream<String, Error>)?
     /// Whether nothing was read of it yet.
     var isNew = true
     var isOver = false
 
-    init(_ pieces: AsyncThrowingStream<String, Error>) { self.pieces = pieces }
+    init(_ pieces: AsyncThrowingStream<String, Error>, askAgain: (() async throws -> AsyncThrowingStream<String, Error>)? = nil) {
+        (self.pieces, self.askAgain) = (pieces, askAgain)
+    }
+
+    /// Whether the question was asked anew after its connection had failed, once and only before the first word.
+    func beginsAnew() async throws -> Bool {
+        guard isNew, let askAgain else { return false }
+        self.askAgain = nil
+        pieces = try await askAgain()
+        return true
+    }
 
     func next() async throws -> String? {
         var iterator = pieces.makeAsyncIterator()

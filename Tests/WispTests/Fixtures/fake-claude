@@ -95,6 +95,15 @@ def bench():
     for n in range(0, len(reply), 4):
         time.sleep(max(0, start + n / 4 * SCRIPT["token_ms"] / 1000 - time.time())); emit(delta(reply[n:n + 4]))
     result(reply)
+def say():
+    """Writes the text in the file mode-say, whatever was asked, a little at a time. For whole questions, which are too long to name a scenario."""
+    with open(os.path.join(HOME, "mode-say")) as f: text = f.read()
+    begin()
+    for n in range(0, len(text), 6):
+        emit(delta(text[n:n + 6]))
+        request = interrupted(0.005)
+        if request: receipt(request); emit(INTERRUPTED[-2]); return emit(INTERRUPTED[-1])
+    result(text)
 def noisy():
     sys.stderr.write("x" * 5_000_000); sys.stderr.flush(); answer("Still here.")
 def limit():
@@ -160,6 +169,7 @@ def main():
         log(turn=turn, received=message["received"], bytes=message["bytes"])
         if any(max(b["size"] or [0]) > LONGEST_SIDE for b in turn if isinstance(b, dict)): os._exit(3)
         if SCRIPT: bench()
+        elif mode("say"): say()
         else: SCENARIOS[content[-1]["text"]]()
         asked += 1
 

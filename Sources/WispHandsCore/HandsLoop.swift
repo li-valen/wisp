@@ -52,15 +52,17 @@ public final class HandsLoop {
     /// gets one with the next turn. Stops a task that is still running. Nothing has to be undone if no question comes of it.
     @discardableResult
     public func lookAhead() -> EarlyList {
-        let list = peek()
+        let earlier = current
+        earlier?.stop.halt(.app)
+        let list = readList(after: earlier)
         use(list)
         return list
     }
 
-    /// The same for a question that may never be asked. It counts once `use(_:)` gets it.
-    public func peek() -> EarlyList {
-        let earlier = current
-        earlier?.stop.halt(.app)
+    /// The same for a question that may never be asked. It stops nothing, and counts once `use(_:)` gets it.
+    public func peek() -> EarlyList { readList(after: nil) }
+
+    private func readList(after earlier: HandsTask?) -> EarlyList {
         let listing = parts.listing
         return EarlyList {
             await earlier?.isOver()

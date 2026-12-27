@@ -21,15 +21,20 @@ extension AppState {
         guard let answering else { throw CancellationError() }
         let isFirst = turn.number == 1
         if !isFirst { lookAgain(at: turn.look) }
-        let pieces = try await connector.ask(ScreenQuestion(
+        let reply = try await arrivingReply(to: screenQuestion(for: turn, answering), early: isFirst ? answering.early : nil)
+        if isFirst { mark(.asked) }
+        return AsyncThrowingStream(unfolding: { [weak self] in try await self?.nextPiece(of: reply) })
+    }
+
+    /// The whole request for one turn. An early question is made here as well, so that the two can be compared.
+    func screenQuestion(for turn: HandsTurn, _ answering: Answering) -> ScreenQuestion {
+        let isFirst = turn.number == 1
+        return ScreenQuestion(
             prompt: HandsPrompt.message(for: turn),
             images: turn.look.pictures.map(ScreenImage.init) + (isFirst ? answering.closeUps : []),
             history: conversation.exchanges + turn.earlier.map { Exchange(user: $0.message, assistant: $0.reply) },
             model: answering.model, isFollowUp: !isFirst, system: answering.system
-        ))
-        if isFirst { mark(.asked) }
-        let reply = ArrivingReply(pieces)
-        return AsyncThrowingStream(unfolding: { [weak self] in try await self?.nextPiece(of: reply) })
+        )
     }
 
     /// What is marked and pointed at from here on is measured in the new pictures.
@@ -59,7 +64,9 @@ extension AppState {
             answering?.isHoldingBack = true
             return words + restForNow(readingOn: reply.pieces)
         } catch {
-            switch connector.failure(from: error) as? ClaudeError {
+            let failure = connector.failure(from: error) as? ClaudeError
+            if failure != .refused, !(error is CancellationError), try await reply.beginsAnew() { return try await nextPiece(of: reply) }
+            switch failure {
             case .cutOff: throw ReplyCutOff()
             case .emptyReply where isActing: return nil  // the steps are done, and Claude has nothing to add
             default: throw error

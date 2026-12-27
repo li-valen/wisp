@@ -40,6 +40,12 @@ final class PointerTrail {
     /// Something counted in the hold that is going on, so the question will say so.
     var hasMarks: Bool { hold?.marks.isEmpty == false }
 
+    /// Whether something counted already, or would if the keys went up now. Looking changes nothing.
+    var isMarking: Bool {
+        guard var finder = hold?.finder else { return false }
+        return hasMarks || finder.finish() != nil
+    }
+
     // MARK: - One hold
 
     func begin() {

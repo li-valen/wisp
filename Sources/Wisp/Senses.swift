@@ -19,6 +19,8 @@ struct Senses {
     var shelf = BoardShelf()
     var clipboard = Clipboard.general
     var keyboard = Keyboard.mac
+    /// What has to be known of the Mac to start before the person has finished talking. Nil, so nothing is done early.
+    var early: EarlyMac?
     /// The mouse, the keyboard and the controls of other apps. Refuses, so that no test ever uses the real ones.
     var hands: @MainActor () throws -> HandsTools = { .refusing(HandsFailure.system("there are no hands")) }
     /// The question before a risky step. Says no, so that no test ever opens the window for it.
@@ -26,11 +28,11 @@ struct Senses {
 
     /// What the app uses. The default speaker, which tests get, has no natural voice, so that no test can ever fetch it. The default
     /// shelf has no folder, so that nothing else would keep boards, and the default desk for proofs never sees what the user selected.
-    /// Only here are there hands that really click and type.
+    /// Only here are there hands that really click and type, and only here an app is really opened early.
     static var live: Senses {
         Senses(
             speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
-            hands: { try .mac(isAllowed: { AccessibilityAccess.isGranted }) }, confirmRisk: RiskPanel().ask
+            early: .real(), hands: { try .mac(isAllowed: { AccessibilityAccess.isGranted }) }, confirmRisk: RiskPanel().ask
         )
     }
 }

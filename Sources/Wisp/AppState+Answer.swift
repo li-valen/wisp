@@ -19,9 +19,10 @@ extension AppState {
     /// - Parameters:
     ///   - pointedAt: The open board that the pointer was on.
     ///   - isForMore: It asks for more of the last answer, which is something to say and never something to do.
+    ///   - early: What Claude has written already, if it was asked before the keys went up.
     func respond(
         to question: String, on screens: [CapturedScreen], marked: Traced = .nothing, pointingAt pointedAt: OpenBoard? = nil,
-        isForMore: Bool = false
+        isForMore: Bool = false, early: EarlyReply? = nil
     ) async throws {
         // From here on only these screens count: one of them is sharper when a proof is checked, and marks are measured in its pixels.
         let (check, screens) = try await proofs.prepare(
@@ -38,11 +39,11 @@ extension AppState {
             isGrowing: isHinting, isReading: latex.map { !$0.mayBeNew } ?? false
         )
         tutor.begin(isOn: isHinting, for: question)
-        (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: marked.closeUps, model: model, system: system))
+        (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: marked.closeUps, model: model, system: system, early: early))
         // Talks, draws and acts while the answer arrives, see AppState+Hands.swift.
         let end = try await hands.run(
             prompt(for: question, board: board, marked: marked, check: check, on: screens), on: screens,
-            asksBeforeRisky: asksBeforeRisky, canAct: !isForMore && mayAct(on: question, check: check, latex: latex)
+            asksBeforeRisky: asksBeforeRisky, canAct: !isForMore && mayAct(on: question, check: check, latex: latex), looksAhead: isHeadStartOn
         )
         try Task.checkCancellation()
         if case let .stopped(reason) = end, reason != .declined { return stopped(by: reason) }
@@ -86,7 +87,7 @@ extension AppState {
     }
 
     /// Whether a question about a proof is about one that Wisp drew. No picture shows that one, and Claude gets its lines anyway.
-    private func isAboutBoard(_ question: String, marked: Traced, pointingAt pointedAt: OpenBoard?) -> Bool {
+    func isAboutBoard(_ question: String, marked: Traced, pointingAt pointedAt: OpenBoard?) -> Bool {
         guard marked.boards.isEmpty else { return true }
         guard !marked.isOnScreen, !drawings.boards.isEmpty else { return false }
         return ProofWords.meansBoard(question, isPointingAtOne: pointedAt != nil)

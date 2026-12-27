@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import HeadStartCore
 import WispCore
 import WispHandsCore
 
@@ -44,6 +45,9 @@ final class AppState: ObservableObject {
     let tutor: Tutor
     let shelf: BoardShelf
     let clipboard: Clipboard
+    /// Looks and asks while the person is still talking, see AppState+HeadStart.swift.
+    let headStart: HeadStart<EarlyWork>
+    let early: EarlyWork
     /// What clicks, types and opens things.
     let hands: Hands
     /// Asks the person before a risky step.
@@ -104,15 +108,18 @@ final class AppState: ObservableObject {
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera), senses.confirmRisk)
         self.connector = connector
         self.defaults = defaults
+        early = EarlyWork(mac: senses.early, camera: senses.camera, connector: connector)
+        headStart = HeadStart(work: early, defaults: defaults)
         connection = connector.state
         model = ClaudeModel(saved: defaults.string(forKey: Self.modelDefaultsKey))
         shortcuts = ShortcutStore(defaults: defaults, keyboard: senses.keyboard)
         connector.$state.assign(to: &$connection)
         shortcuts.gate.$status.assign(to: &$shortcut)
         shortcuts.$shortcut.map(\.name).assign(to: &$shortcutName)
-        dictation.onText = { [weak self] in self?.hear($0) }
+        dictation.onText = { [weak self] in self?.hear($0, isReleased: $1) }
         speaker.onFirstSound = { [weak self] in self?.mark(.firstSound) }
         hands.connect(to: self)
+        early.state = self
         connectShelf()
     }
 
@@ -135,7 +142,10 @@ final class AppState: ObservableObject {
         // With the plan on, a key that cannot be read is only mentioned next to the key itself.
         do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(error.localizedDescription) } }
         refreshSetup()
-        Task { getReady() }  // once the menu bar icon is there
+        Task {  // once the menu bar icon is there
+            getReady()
+            await early.mac?.findApps()
+        }
     }
 
     /// Stops everything, including what runs outside Wisp. Call it before quitting: nothing can be asked from then on.
@@ -227,6 +237,7 @@ final class AppState: ObservableObject {
             do { try await pause(for: Timing.shortestQuestion) } catch { return }  // let go, or interrupted
             takeOver()
             onHold?()
+            readyHeadStart()
         } : nil
         let displays = problem == nil ? Task { try await camera.find() } : nil
         press = Press(startedAt: .now, problem: problem, takeover: takeover, displays: displays, before: isAnswering ? .idle : phase)
@@ -236,15 +247,7 @@ final class AppState: ObservableObject {
         hands.getReady()
         cues.play(.listen)
         if !isAnswering { phase = .listening }
-    }
-
-    private func openMicrophone() -> Problem? {
-        do {
-            try dictation.start()
-            return nil
-        } catch {
-            return Problem(error.localizedDescription)
-        }
+        beginHeadStart(found: displays)
     }
 
     /// The keys are down, so an answer that begins to use the Mac now is not wanted any more.
@@ -257,8 +260,9 @@ final class AppState: ObservableObject {
 
     /// While the person still talks. The rest of the held hints only goes on arriving for somebody who may ask for it, and until it is
     /// stopped for good, Claude Code takes no other question.
-    private func hear(_ soFar: String) {
-        if press != nil, TutorWords.isSomethingElse(soFar) { tutor.cut() }
+    private func hear(_ soFar: String, isReleased: Bool) {
+        if press != nil, !isReleased, TutorWords.isSomethingElse(soFar) { tutor.cut() }
+        headStart.heard(soFar, afterRelease: isReleased)
     }
 
     func finishListening() {
@@ -275,12 +279,9 @@ final class AppState: ObservableObject {
         phase = .thinking
         let traced = Traced(marks, on: drawings.boards)
         let pointedAt = traced.boards.last ?? drawings.boardAtPointer  // now, like the pictures
-        hands.lookAhead()
+        let look = lookAtRelease(marked: traced, pointingAt: pointedAt, found: press.displays)
         run { [self] in
-            // The pictures are taken now, not when the words are ready: by then the user may be somewhere else. They
-            // are dropped if there turns out to be no question.
-            async let screens = captureScreens(found: press.displays)
-            async let marked = lookCloser(at: traced, found: press.displays)
+            defer { look.cancel() }  // the pictures are dropped if there turns out to be no question
             let transcript = try await dictation.finish()
             try Task.checkCancellation()
             mark(.transcript)
@@ -293,7 +294,7 @@ final class AppState: ObservableObject {
             case let .says(words): try await tell(words, answering: question)
             case nil:
                 tutor.cut()  // now, and not after the pictures: winding it down takes time
-                try await respond(to: question, on: try await screens, marked: await marked, pointingAt: pointedAt)
+                try await respond(to: try await opening(for: question, about: look))
             }
         }
     }
@@ -307,6 +308,7 @@ final class AppState: ObservableObject {
     func abandonListening() {
         guard let press else { return }
         endPress()
+        headStart.drop()
         dictation.cancel()
         speaker.resume()
         if phase == .listening { phase = press.before }
@@ -351,6 +353,7 @@ final class AppState: ObservableObject {
 
     private func stopEverything() {
         endPress()
+        headStart.drop()
         dictation.cancel()
         stopReply()
     }
@@ -358,6 +361,7 @@ final class AppState: ObservableObject {
     private func stopReply(keepsLastingMarks: Bool = false) {
         replyTask?.cancel()  // which lets go of every key and button before it returns
         replyTask = nil
+        headStart.stopAnswer()
         isActing = false
         if notice != nil { notice = nil }
         keepInterruptedReply()
@@ -376,6 +380,7 @@ final class AppState: ObservableObject {
     }
 
     private func fail(_ problem: Problem) {
+        headStart.stopAnswer()  // and not the hold: the keys may be down for the next question already
         speaker.stop()
         isActing = false
         drawings.stop()

@@ -1,0 +1,115 @@
+import HeadStartCore
+import WispCore
+import WispHandsCore
+
+/// Starting before the person has finished talking: the question goes out as soon as the words have rested, and its answer waits here,
+/// unread, until the keys are up and it is certain that it is the answer to the question as it is then. The rules are in
+/// HeadStartCore. Everything here can be left out, and Wisp works as before, a little slower.
+extension AppState {
+    // MARK: - While the keys are down
+
+    /// The switch in the panel. Without something that watches the Mac nothing is done early either.
+    var isHeadStartOn: Bool { early.mac != nil && Switch.headStart.isOn(in: defaults) }
+
+    /// Call it when everything else about a new hold is on its way.
+    func beginHeadStart(found displays: Task<[Shot], Error>?) {
+        early.displays = displays
+        headStart.isOn = isHeadStartOn
+        // Without it nobody has to work out where the voice ends.
+        dictation.onVoice = headStart.isOn ? { [weak self] in self?.headStart.voice(quietFor: $0) } : nil
+        headStart.pressed()
+    }
+
+    /// The hold is long enough for a question. Before that, not even a process is started for it.
+    func readyHeadStart() {
+        if headStart.mayGuess { connector.warmEarly(model: model, system: system) }
+    }
+
+    /// What may be done for the words so far. A sentence that Wisp answers by itself never goes out early, and as long as this can still
+    /// become one, it waits. Only for an answer that may act, an app is opened.
+    func earlyLeave(for soFar: String) -> EarlyLeave {
+        guard !mayAnswerItself(soFar) else { return .none }
+        let isCheck = proofs.following(soFar) != nil
+        return EarlyLeave(mayAsk: true, mayOpen: mayAct(on: soFar, check: isCheck ? "" : nil, latex: LaTeXWords.wish(in: soFar)))
+    }
+
+    // MARK: - The question without asking it
+
+    /// Just what `respond` would ask Claude about these pictures now, to the last word. It has to change nothing at all: the person may
+    /// not be finished, and then nothing of this was ever meant. Everything that a question is made of has a way to be looked up without
+    /// using it, and `respond` uses the same.
+    /// - Parameters:
+    ///   - screens: The pictures, which can be older than the rest.
+    ///   - now: Everything else about the question as it is at this moment.
+    func wouldAsk(_ question: String, on screens: [CapturedScreen], asOf now: EarlyWork.Look) async throws -> ScreenQuestion {
+        let marked = now.marked
+        let (check, screens) = try await proofs.preview(
+            question, on: screens, via: connection.kind, isDrawing: isDrawing,
+            isAboutBoard: isAboutBoard(question, marked: marked, pointingAt: now.pointedAt)
+        )
+        let subject = drawings.subject(of: question, isDrawing: isDrawing, circled: marked.boards.map(\.id))
+        let mayAct = mayAct(on: question, check: check, latex: LaTeXWords.wish(in: question))
+        let turn = Hands.firstTurn(
+            prompt(for: question, board: subject.note, marked: marked, check: check, on: screens), on: screens, list: mayAct ? now.list : nil
+        )
+        return screenQuestion(for: turn, Answering(closeUps: marked.closeUps, model: model, system: system))
+    }
+
+    // MARK: - After the release
+
+    /// What an answer starts from: the question, the look that it is about, and the answer itself if Claude has begun it already.
+    struct Opening {
+        let question: String
+        let look: EarlyWork.Look
+        var early: EarlyReply?
+    }
+
+    /// The look that the question is about. It is taken now, not when the words are ready: by then the person may be somewhere else.
+    func lookAtRelease(marked traced: Traced, pointingAt pointedAt: OpenBoard?, found displays: Task<[Shot], Error>?) -> Task<EarlyWork.Look, Error> {
+        let list = hands.lookAhead()
+        let look = Task {
+            async let screens = captureScreens(found: displays)
+            async let marked = lookCloser(at: traced, found: displays)
+            return EarlyWork.Look(screens: try await screens, list: list, marked: await marked, pointedAt: pointedAt)
+        }
+        // With a circle it is another question than any that went out early.
+        if traced.items.isEmpty { headStart.released { try await look.valueForCaller } } else { headStart.drop() }
+        return look
+    }
+
+    /// Finds out whether the question was asked early, now that all of it is known. If the words, the pictures or anything that goes with
+    /// them is different by now, the early answer is gone, and nobody has seen any of it.
+    func opening(for question: String, about look: Task<EarlyWork.Look, Error>) async throws -> Opening {
+        switch try await headStart.answer(to: question) {
+        case let .early(answer)?:
+            let now = try await look.valueForCaller
+            // The pictures and the list are those that Claude saw. The rest is the same by now.
+            let seen = EarlyWork.Look(screens: answer.look.screens, list: answer.look.list, marked: now.marked, pointedAt: now.pointedAt)
+            return Opening(question: answer.words, look: seen, early: EarlyReply(answer, connector: connector))
+        case let .fresh(look)?: return Opening(question: question, look: look)
+        case nil: return Opening(question: question, look: try await look.valueForCaller)
+        }
+    }
+
+    /// Answers a question that was spoken.
+    func respond(to opening: Opening) async throws {
+        defer { opening.early?.leave() }  // does nothing once it was read
+        let look = opening.look
+        try await respond(to: opening.question, on: look.screens, marked: look.marked, pointingAt: look.pointedAt, early: opening.early)
+    }
+
+    /// What Claude has written already if this is just what it was asked, or else the question.
+    func arrivingReply(to question: ScreenQuestion, early: EarlyReply?) async throws -> ArrivingReply {
+        let ask = { [connector] in try await connector.ask(question) }
+        // An early question is not tried again when the connection fails. If that happens before its first word, it is now.
+        if let pieces = early?.take(for: question) { return ArrivingReply(pieces, askAgain: ask) }
+        return ArrivingReply(try await ask())
+    }
+}
+
+extension Task where Failure == Error {
+    /// Waits for it, and cancels it together with whoever waits.
+    var valueForCaller: Success {
+        get async throws { try await withTaskCancellationHandler { try await value } onCancel: { cancel() } }
+    }
+}

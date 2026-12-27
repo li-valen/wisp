@@ -26,6 +26,11 @@ public struct ScreenMark: Equatable, Sendable {
         self.isCircled = isCircled
     }
 
+    /// The same, with what only the app knows.
+    public func with(isCircled: Bool) -> ScreenMark {
+        ScreenMark(front: front, displays: displays, pointer: pointer, inputs: inputs, isCircled: isCircled)
+    }
+
     func isSame(as other: ScreenMark) -> Bool {
         let distance = hypot(pointer.x - other.pointer.x, pointer.y - other.pointer.y)
         return front == other.front && displays == other.displays && inputs == other.inputs && display == other.display

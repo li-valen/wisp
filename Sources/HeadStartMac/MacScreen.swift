@@ -5,14 +5,13 @@ import HeadStartCore
 /// neither names nor titles.
 @MainActor
 public enum MacScreen {
-    /// - Parameter isCircled: Whether something was circled in this hold, which only the app knows.
-    public static func mark(isCircled: Bool = false) -> ScreenMark {
+    public static func mark() -> ScreenMark {
         let app = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
         return ScreenMark(
             front: front(app: app, windows: windows), displays: NSScreen.screens.map(\.frame), pointer: NSEvent.mouseLocation,
-            inputs: inputs, isCircled: isCircled
+            inputs: inputs
         )
     }
 

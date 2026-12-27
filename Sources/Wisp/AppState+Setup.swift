@@ -18,11 +18,24 @@ extension AppState {
         Problem.missingSetup(for: purpose, connection: connection, permissions: permissions)
     }
 
+    /// What keeps it closed, if anything.
+    func openMicrophone() -> Problem? {
+        do {
+            try dictation.start()
+            return nil
+        } catch {
+            return Problem(error.localizedDescription)
+        }
+    }
+
     /// Does ahead of time what would hold up the first answer.
     func getReady() {
         speaker.prepare()
         hands.getReady()
     }
+
+    /// Opens the connection again when Claude was not needed for a while. Sends neither the key nor any content.
+    func openConnection() { connector.warm(model: model, system: system) }
 
     /// Switches between the Claude plan and the API key.
     func use(_ kind: ConnectionKind) {
