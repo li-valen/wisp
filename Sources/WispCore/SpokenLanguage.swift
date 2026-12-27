@@ -38,6 +38,13 @@ public enum SpokenLanguage {
         return confidence >= clearEnough && !isSameLanguage(found, user) ? found : user
     }
 
+    /// The language to speak an answer in. Claude answers in the language of the question, so that one counts as long as the
+    /// answer does not say clearly, for example when only its first words are here.
+    public static func locale(ofAnswer text: String, to question: String, user: Locale) -> Locale {
+        let found = locale(of: text, user: locale(of: question, user: user))
+        return isSameLanguage(found, user) ? user : found
+    }
+
     /// Compares languages without region or script. Cantonese counts as Chinese, because macOS lists it both ways.
     public static func isSameLanguage(_ one: Locale, _ other: Locale) -> Bool {
         code(of: one) == code(of: other)

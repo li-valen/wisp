@@ -278,6 +278,7 @@ final class AppState: ObservableObject {
     private func respond(to question: String, on screens: [CapturedScreen]) async throws {
         try Task.checkCancellation()
         hasMemory = true
+        speaker.expectAnswer(to: question)
         let pieces = try await connector.ask(ScreenQuestion(
             prompt: question, images: screens.map(\.image), history: conversation.exchanges, model: model
         ))
