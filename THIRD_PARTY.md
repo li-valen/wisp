@@ -9,6 +9,10 @@ https://github.com/walidboulanouar/freefall, commit 58036f2a533b, MIT License. R
 | `WispHandsCore/KeyChord.swift` | `FreefallCore/Keys.swift` (key names, codes, other spellings) |
 | `WispHandsCore/InputEvent.swift` | `FreefallCore/EventPlan.swift` (events as plain data) |
 | `WispHands/AXHandle.swift` | `FreefallClient/AX.swift` (batched reads) |
+| `WispHandsCore/ScreenLayers.swift`, `ElementContext.swift` | `FreefallCore/ElementContext.swift` (what lies on top, text of a dialog) |
+| `WispHandsCore/ElementWalk.swift` | `FreefallClient/LiveSupport.swift` (order of the walk) |
+| `WispHands/MacDesktop.swift` | `FreefallClient/LiveSupport.swift` (open menus), `SecureFieldMask.swift` (focus in a page) |
+| `WispHands/WebTree.swift` | `FreefallClient/SecureFieldMask.swift` (Chromium browsers, waking the tree) |
 
 Add a line for every file that takes more from it.
 

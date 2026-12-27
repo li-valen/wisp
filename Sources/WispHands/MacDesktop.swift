@@ -1,0 +1,186 @@
+// Where open menus are found comes from Freefall's LiveSupport.swift, and the focus inside a page from its
+// SecureFieldMask.swift (MIT, see THIRD_PARTY.md).
+import AppKit
+import ApplicationServices
+import Carbon.HIToolbox
+import WispHandsCore
+
+/// The real screen. Stay off the main thread: every call waits for another app. Needs the Accessibility permission and never
+/// asks for it.
+public struct MacDesktop: AccessDesktop {
+    /// One call to the app in front. Shorter than for a single element: an app that hangs is found out with the first call.
+    private static let appCall: Float = 0.1
+    private static let callTime = Result { try AXHandle.limitCallTime() }
+
+    public init() {}
+
+    /// Lets Chrome and Electron apps begin with the accessibility tree of their page, which they only have once asked. Call it
+    /// when the user begins to speak, so that the first look does not have to wait. Does not block.
+    public static func prepare() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let app = frontProcess() else { return }
+            do { try WebTree.shared.wake(app) } catch {
+                // The first look asks again, and says so if the app does not answer.
+            }
+        }
+    }
+
+    // MARK: - AccessDesktop
+
+    public func frontApp() throws -> FrontApp? {
+        guard let app = Self.frontProcess() else { return nil }
+        let name = app.localizedName ?? ""
+        let title: String
+        do { title = try Self.windowTitle(Self.root(of: app)) } catch is AccessError {
+            title = ""  // the app is still worth naming
+        }
+        return FrontApp(name: name, bundleID: app.bundleIdentifier ?? "", window: title)
+    }
+
+    public func frontWindow() throws -> AXHandle? {
+        guard let app = Self.frontProcess() else { return nil }
+        try WebTree.shared.wake(app)
+        let window = try Self.window(Self.root(of: app))
+        if let window { try WebTree.shared.waitForPage(of: app, in: window) }
+        return window
+    }
+
+    public func openMenus() throws -> [AXHandle] {
+        guard let app = Self.frontProcess() else { return [] }
+        let root = try Self.root(of: app)
+        // Context menus hang from the app itself, next to its windows.
+        let own = try (root.value(of: kAXChildrenAttribute) as? [AXUIElement] ?? []).prefix(32).map(AXHandle.init)
+        let menus = try own.filter { try ["AXMenu", "AXPopover"].contains(Self.role($0)) }
+        guard menus.isEmpty else { return menus }
+        let bar = try root.handle(kAXMenuBarAttribute)
+        let titles = try bar?.value(of: kAXSelectedChildrenAttribute) as? [AXUIElement] ?? []
+        let pulledDown = try titles.flatMap { try AXHandle($0).outline().children }
+        guard pulledDown.isEmpty else { return pulledDown }
+        return try [Self.menuOverFocus(root)].compactMap { $0 }
+    }
+
+    public func menuBar() throws -> AXHandle? {
+        guard let app = Self.frontProcess() else { return nil }
+        return try Self.root(of: app).handle(kAXMenuBarAttribute)
+    }
+
+    /// Asks the app that really has the keyboard: a password panel can take it from the app in front.
+    public func focusedNode() throws -> AXHandle? {
+        _ = try Self.callTime.get()
+        let app = try Self.appWithKeyboard()
+        guard let app, try app.pid() != getpid() else { return nil }
+        guard var focus = try app.handle(kAXFocusedUIElementAttribute) else { return nil }
+        // Browsers may name the page. It knows more, and a page can hold another one.
+        for _ in 0..<4 {
+            guard try Self.role(focus) == "AXWebArea", let inner = try focus.handle(kAXFocusedUIElementAttribute),
+                  inner != focus else { break }
+            focus = inner
+        }
+        return focus
+    }
+
+    public func node(at point: CGPoint) throws -> AXHandle? {
+        _ = try Self.callTime.get()
+        return try Self.hit(point, in: AXHandle(AXUIElementCreateSystemWide()))
+    }
+
+    public var isTypingProtected: Bool { IsSecureEventInputEnabled() }
+
+    // MARK: - Pieces
+
+    /// Every screen in Quartz points.
+    static func screenFrames() -> [CGRect] {
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(LineLimits.screens.upperBound))
+        var count: UInt32 = 0
+        // An error leaves the count at 0. The reader then lists the window without cutting it to the screens.
+        CGGetActiveDisplayList(UInt32(ids.count), &ids, &count)
+        return ids.prefix(Int(count)).map(CGDisplayBounds)
+    }
+
+    /// The app in front, unless it is Wisp.
+    static func frontProcess() -> NSRunningApplication? {
+        guard let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != getpid() else { return nil }
+        return app
+    }
+
+    /// The top of the app's tree, with the time limit for calls to the app itself.
+    static func root(of app: NSRunningApplication) throws -> AXHandle {
+        _ = try callTime.get()
+        let root = AXHandle.application(app.processIdentifier)
+        try AXHandle.check(AXUIElementSetMessagingTimeout(root.element, appCall))
+        return root
+    }
+
+    private static func window(_ root: AXHandle) throws -> AXHandle? {
+        if let window = try root.handle(kAXFocusedWindowAttribute) ?? root.handle(kAXMainWindowAttribute) { return window }
+        return (try root.value(of: kAXWindowsAttribute) as? [AXUIElement])?.first.map(AXHandle.init)
+    }
+
+    private static func windowTitle(_ root: AXHandle) throws -> String {
+        guard let window = try window(root) else { return "" }
+        let title = AXValues.text(try window.value(of: kAXTitleAttribute)) ?? ""
+        // A sheet has no title of its own.
+        guard title.isEmpty, let main = try root.handle(kAXMainWindowAttribute) else { return title }
+        return AXValues.text(try main.value(of: kAXTitleAttribute)) ?? ""
+    }
+
+    private static func appWithKeyboard() throws -> AXHandle? {
+        do {
+            let system = AXHandle(AXUIElementCreateSystemWide())
+            if let app = try system.handle(kAXFocusedApplicationAttribute) { return app }
+        } catch let error as AccessError where error != .notAllowed {
+            // Some apps cannot be named this way. The keyboard is then taken to be with the app in front.
+        }
+        return try frontProcess().map(root)
+    }
+
+    private static func role(_ handle: AXHandle) throws -> String {
+        do { return AXValues.text(try handle.value(of: kAXRoleAttribute)) ?? "" } catch AccessError.gone { return "" }
+    }
+
+    private static func hit(_ point: CGPoint, in root: AXHandle) throws -> AXHandle? {
+        var found: AXUIElement?
+        let error = AXUIElementCopyElementAtPosition(root.element, Float(point.x), Float(point.y), &found)
+        if error == .noValue { return nil }
+        try AXHandle.check(error)
+        return found.map(AXHandle.init)
+    }
+
+    /// Safari's menu of a `<select>` hangs from nothing, but lies over the button that has the focus or right below it.
+    private static func menuOverFocus(_ root: AXHandle) throws -> AXHandle? {
+        guard let button = try root.handle(kAXFocusedUIElementAttribute),
+              try ["AXPopUpButton", "AXMenuButton", "AXComboBox"].contains(role(button)),
+              let frame = try button.outline().frame else { return nil }
+        for point in [CGPoint(x: frame.midX, y: frame.midY), CGPoint(x: frame.midX, y: frame.maxY + 8)] {
+            var next = try hit(point, in: root)
+            for _ in 0..<4 {
+                guard let node = next else { break }
+                if try role(node) == "AXMenu" { return node }
+                next = try node.parent()
+            }
+        }
+        return nil
+    }
+}
+
+extension AXHandle {
+    /// The process it belongs to.
+    func pid() throws -> pid_t {
+        var pid: pid_t = 0
+        try Self.check(AXUIElementGetPid(element, &pid))
+        return pid
+    }
+}
+
+extension ElementReader where Desktop == MacDesktop {
+    /// Knows the screens and the labels in forms, and asks browsers for the controls of a page.
+    public init(desktop: MacDesktop) {
+        self.init(
+            desktop: desktop,
+            help: DesktopHelp(
+                screens: { MacDesktop.screenFrames() }, controls: { try WebTree.controls(in: $0) },
+                label: { try $0.handle(kAXTitleUIElementAttribute) }
+            )
+        )
+    }
+}
