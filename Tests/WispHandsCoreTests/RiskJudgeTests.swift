@@ -168,6 +168,18 @@ final class RiskJudgeTests: XCTestCase {
         XCTAssertNil(judge(key("return"), ActionContext(app: app("Notes"), kind: .area)))
     }
 
+    /// Other people choose the names of channels, and an app names its message field after them.
+    func testAChannelCannotPassForASearchFieldOrATerminal() {
+        for name in ["Message to search-team", "Message to terminal-users", "Nachricht an #suche", "Message #terminal"] {
+            let context = ActionContext(app: app("Slack"), kind: .area, name: name)
+            XCTAssertEqual(judge(.type(text: "Hi all\n"), context), .send, name)
+            XCTAssertEqual(judge(key("cmd+return"), context), .send, name)
+        }
+        XCTAssertNil(judge(key("return"), ActionContext(app: app("Slack"), kind: .field, name: "搜索 Slack")))
+        let editor = ActionContext(app: app("Code"), kind: .area, name: "Notes about the terminal")
+        XCTAssertNil(judge(key("return"), editor, typed: "rm a"), "a text and no terminal")
+    }
+
     func testMailShortcuts() {
         for mail in [FrontApp(name: "邮件", bundleID: "com.apple.mail"), app("Microsoft Outlook"), app("Spark")] {
             let context = ActionContext(app: mail, kind: .area)

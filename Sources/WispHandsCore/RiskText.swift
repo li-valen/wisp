@@ -52,6 +52,12 @@ struct RiskText {
         }
     }
 
+    /// Whether the first word starts with one of these.
+    func starts(with starts: [RiskText]) -> Bool {
+        guard let first = firstWord else { return false }
+        return starts.contains { first.hasPrefix($0.words.joined()) }
+    }
+
     /// Without what only looks like a risk: "Send to Back", "Don't send", "Undo Send".
     func withoutHarmless() -> RiskText {
         let rest = RiskWords.harmless.reduce(line) { rest, phrase in

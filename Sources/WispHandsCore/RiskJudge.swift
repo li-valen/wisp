@@ -108,15 +108,24 @@ public enum RiskJudge {
         isApp(context, RiskWords.chats, orID: "com.apple.MobileSMS") && !isSearch(context)
     }
 
-    /// The window of a code editor counts too, while its built-in terminal has the focus.
-    private static func isTerminal(_ context: ActionContext) -> Bool {
-        isApp(context, RiskWords.terminals, orID: "com.apple.Terminal")
-            || (context.kind?.isText ?? true) && RiskText(context.name).hasWord(of: ["terminal"])
+    private static func isChatApp(_ context: ActionContext) -> Bool {
+        isApp(context, RiskWords.chats, orID: "com.apple.MobileSMS")
     }
 
-    /// The address bar of a browser is one as well.
+    /// The window of a code editor counts too, while its built-in terminal has the focus: that is called "Terminal 1, zsh".
+    /// In a chat other people choose the names, as in "Message to terminal-users".
+    private static func isTerminal(_ context: ActionContext) -> Bool {
+        if isApp(context, RiskWords.terminals, orID: "com.apple.Terminal") { return true }
+        guard !isChatApp(context), context.kind?.isText ?? true else { return false }
+        return RiskText(context.name).firstWord == "terminal"
+    }
+
+    /// The address bar of a browser is one as well. In a chat only a name that begins like one: "Message to search-team" is
+    /// no search field.
     private static func isSearch(_ context: ActionContext) -> Bool {
-        context.kind == .search || RiskText(context.name).hasWord(startingWith: RiskWords.search)
+        if context.kind == .search { return true }
+        let name = RiskText(context.name)
+        return isChatApp(context) ? name.starts(with: RiskWords.search) : name.hasWord(startingWith: RiskWords.search)
     }
 
     /// Apple's apps have another name in every language, so their bundle id is looked at as well.
