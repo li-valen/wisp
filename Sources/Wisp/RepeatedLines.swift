@@ -46,7 +46,7 @@ private extension Board {
 private extension MathBoard {
     func starts(with other: MathBoard) -> Bool {
         // Under the same title, lines and a plane are two boards.
-        kind == other.kind && lines.starts(with: other.lines) && plane.starts(with: other.plane) && other.objects.allSatisfy(objects.contains) && other.faces.allSatisfy { faces.map(\.id).contains($0.id) }
+        kind == other.kind && lines.starts(with: other.lines) && plane.starts(with: other.plane) && page.starts(with: other.page) && other.objects.allSatisfy(objects.contains) && other.faces.allSatisfy { faces.map(\.id).contains($0.id) }
             && other.maps.allSatisfy { map in maps.contains { $0.id == map.id && $0.kind == map.kind && $0.side == map.side } }
     }
 }

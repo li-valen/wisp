@@ -203,7 +203,7 @@ final class Drawings: ObservableObject {
                 switch piece {
                 case let .speech(text): words += text
                 case let .draw(command): draw(command.onWholeScreen(parts()))
-                case .math: drawOnBoard(piece)
+                case let .math(command): draw(command)
                 }
             }
             if line.isLostMath { answer.lostLines += 1 }
@@ -229,8 +229,8 @@ final class Drawings: ObservableObject {
         if let screen = command.screen { mark(command, onScreen: screen) } else { drawOnBoard(.draw(command)) }
     }
 
-    /// A line for a board, with or without math.
-    private func drawOnBoard(_ piece: ReplyPiece) {
+    /// A line for a board, with or without math. Text comes through `draw(_: MathCommand)`, because one board may not hold it.
+    func drawOnBoard(_ piece: ReplyPiece) {
         guard answer.isDrawing else { return }
         if piece == .draw(.clear) { return wipe() }
         let title = piece.newTitle

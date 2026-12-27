@@ -16,6 +16,7 @@ struct AnswerSplitter {
     static let commands: Set<String> = [
         "point", "circle", "box", "arrow", "underline", "step", "board", "node", "edge", "group", "focus", "clear",
         "col", "item", "bar", "dot", "axis", "math", "obj", "map", "commute", "matrix", "vector",
+        "text", "code",
     ]
 
     private var splitter = ReplySplitter()
@@ -110,6 +111,8 @@ struct AnswerSplitter {
         let letters = rest.prefix { $0.properties.isAlphabetic }
         let word = String(String.UnicodeScalarView(letters)).lowercased()
         if letters.count == rest.count { return commands.contains { $0.hasPrefix(word) } ? .unfinished : .words }
-        return commands.contains(word) ? .command : .words
+        guard commands.contains(word) else { return .words }
+        guard let isString = WrittenCommand.isFollowedByString(word, rest.dropFirst(letters.count)) else { return .unfinished }
+        return isString ? .command : .words
     }
 }

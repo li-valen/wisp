@@ -41,10 +41,12 @@ struct BoardRoom: Equatable {
 
     /// The sheet that a new board opens with: enough for a usual one of its kind, so that it keeps its size while it fills.
     func paper(for board: LiveBoard) -> CGSize {
-        CGSize(width: usual.width, height: min(Self.openingHeight(of: board), usual.height))
+        let width = board.page == nil ? usual.width : min(usual.width, TextPageLayout.widest)
+        return CGSize(width: width, height: min(Self.openingHeight(of: board), usual.height))
     }
 
     private static func openingHeight(of board: LiveBoard) -> CGFloat {
+        if let page = board.page { return TextPageLayout.openingHeight(of: page) }
         guard !board.hasMath else { return 360 }
         switch board.ink.kind {
         case .timeline: return 400

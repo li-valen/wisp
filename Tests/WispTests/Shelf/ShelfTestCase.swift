@@ -68,7 +68,21 @@ enum ShelfFixture {
     @focus eigen
 
     """
-    static let all = [("flow", flow), ("chart", chart), ("math", math), ("diagram", diagram), ("plane", plane)]
+    static let text = #"""
+    @board text "Reply to Anna"
+    @text "Hi Anna,"
+    @text "**Friday** at ten works for me. I will bring:"
+    @text "- the \"old\" drafts"
+    @text "- $5 for coffee"
+    @text "## Before that"
+    @text "1. Pull the branch"
+    @text "2. Run this, so that $T$ is up to date:"
+    @code "cd ~/work && \"
+    @code "  swift test --filter \"Anna\"  # costs $0"
+    @text "Best,\nRobin"
+
+    """#
+    static let all = [("flow", flow), ("chart", chart), ("math", math), ("diagram", diagram), ("plane", plane), ("text", text)]
 
     static func board(_ text: String) -> LiveBoard {
         var splitter = AnswerSplitter()

@@ -10,7 +10,9 @@ extension Drawings {
 
         /// The board as text, and the names of the others.
         var note: String? {
-            board.map { board in BoardText.note(for: board.board, besides: staying.filter { $0.id != board.id }.map(\.board.title)) }
+            board.map { board in
+                BoardText.note(for: board.board, besides: staying.filter { $0.id != board.id }.map(\.board.title)) + ContinuedTitle.note(besides: board, among: staying)
+            }
         }
     }
 

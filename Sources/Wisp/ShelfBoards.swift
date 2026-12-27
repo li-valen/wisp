@@ -51,6 +51,7 @@ enum BoardLines {
         if let kind = board.math.kind { return kind.rawValue }
         guard board.hasMath, !board.ink.hasContent else { return board.ink.kind.rawValue }
         if !board.math.lines.isEmpty { return MathBoardKind.math.rawValue }
+        if board.page != nil { return MathBoardKind.text.rawValue }
         return (board.math.plane.matrix == nil ? MathBoardKind.diagram : .plane).rawValue
     }
 
@@ -73,8 +74,8 @@ enum BoardLines {
             let woven = (0 ... objects.count).flatMap { count in
                 maps.filter { min($0.before, objects.count) == count }.map(\.line) + objects.dropFirst(count).prefix(1)
             }
-            let plane = take(board.plane.vectors.count + (board.plane.matrix == nil ? 0 : 1))
-            (body, focus) = (lines + woven + faces + plane, Array(rest))
+            let plane = take(board.plane.vectors.count + (board.plane.matrix == nil ? 0 : 1)), page = take(board.page.lines.count)
+            (body, focus) = (lines + woven + faces + plane + page, Array(rest))
         }
     }
 }

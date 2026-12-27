@@ -109,7 +109,8 @@ extension Board {
 }
 
 extension LiveBoard {
-    var hasMath: Bool { !(math.lines.isEmpty && math.objects.isEmpty && math.plane.matrix == nil) }
+    /// Whether there is something on it that a `MathBoard` holds, which can also be text.
+    var hasMath: Bool { !(math.lines.isEmpty && math.objects.isEmpty && math.plane.matrix == nil && math.page.isEmpty) }
     var hasContent: Bool { ink.hasContent || hasMath }
 }
 
