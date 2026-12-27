@@ -84,8 +84,22 @@ public final class LiveQuestion {
     /// it likes. A display that is unplugged just then is left out, but never one that is only slow. Throws `LiveFeedError`, also
     /// when the feed would not go on: then take the pictures in another way, unless it is `.endedByUser`.
     public func look(seenAfter moment: ContinuousClock.Instant, pointer: CGPoint) async throws -> FirstLook {
-        _ = try await start.value
+        try await waitForStart()
         return try await Self.look(at: parts.feed, seenAfter: moment, pointer: pointer)
+    }
+
+    /// Returns once the feed is on. Who is cancelled need not wait for that. The start goes on, as others may be waiting for it,
+    /// until `end`.
+    private func waitForStart() async throws {
+        let start = start
+        let (news, continuation) = AsyncStream.makeStream(of: Void.self)
+        Task {
+            _ = await start.result
+            continuation.finish()
+        }
+        for await _ in news {}
+        try Task.checkCancellation()
+        _ = try await start.value
     }
 
     /// The question is asked about this look, over a connection with that memory. From here on the parts work for it.
