@@ -1,0 +1,69 @@
+/// A formula as a tree. Only what the parser accepts can be in it, so everything built from it is balanced and known.
+indirect enum LaTeXNode: Equatable, Sendable {
+    /// One character, or one command without arguments, with its backslash.
+    case symbol(String)
+    case group([LaTeXNode])
+    case command(String, option: [LaTeXNode]?, arguments: [[LaTeXNode]])
+    /// Upright words. `command` is the text command that sets their style.
+    case text(command: String, words: String)
+    case scripts(base: LaTeXNode?, sub: [LaTeXNode]?, sup: [LaTeXNode]?)
+    case table(LaTeXTable)
+    case fence(LaTeXFence)
+    /// Where the writer asked for alignment with "&". Draws nothing.
+    case mark
+}
+
+/// `\left ... \middle ... \right`. Delimiters are written as the typesetter reads them.
+struct LaTeXFence: Equatable, Sendable {
+    let left: String
+    let right: String
+    let middles: [String]
+    /// One more than there are middles.
+    let parts: [[LaTeXNode]]
+}
+
+/// A matrix, array, or any other environment of rows and columns.
+struct LaTeXTable: Equatable, Sendable {
+    enum Alignment: Equatable, Sendable { case left, center, right }
+
+    /// The environment, without a star.
+    let name: String
+    /// Empty when the environment decides.
+    let alignments: [Alignment]
+    /// Vertical lines, by the number of columns to their left.
+    let bars: [Int: Int]
+    /// Horizontal lines, by the number of rows above them.
+    let rules: Set<Int>
+    let rows: [[[LaTeXNode]]]
+
+    var columnCount: Int { rows.map(\.count).max() ?? 0 }
+}
+
+// MARK: - What the typesetter cannot do itself
+
+extension LaTeXTable {
+    var needsComposer: Bool {
+        !bars.isEmpty || !rules.isEmpty || !alignments.isEmpty || rows.contains { $0.contains(where: \.needsComposer) }
+    }
+}
+
+extension LaTeXFence {
+    var needsComposer: Bool { !middles.isEmpty || parts.contains(where: \.needsComposer) }
+}
+
+extension LaTeXNode {
+    /// True for lines in arrays, `\middle`, and anything around them.
+    var needsComposer: Bool {
+        switch self {
+        case let .table(table): return table.needsComposer
+        case let .fence(fence): return fence.needsComposer
+        case let .scripts(base, _, _): return base?.needsComposer ?? false
+        case let .group(nodes): return nodes.needsComposer
+        case .symbol, .command, .text, .mark: return false
+        }
+    }
+}
+
+extension Array where Element == LaTeXNode {
+    var needsComposer: Bool { contains(where: \.needsComposer) }
+}
