@@ -21,11 +21,14 @@ class TraceTestCase: PlanTestCase {
     }
 
     let requested = Requested()
+    /// What was copied last. The user's clipboard is never touched.
+    private(set) var copied: String?
     private(set) var places: [CGPoint] = []
 
     override func setUp() async throws {
         StubAPI.reset()
         places = []
+        copied = nil
     }
 
     override func tearDown() async throws {
@@ -45,7 +48,7 @@ class TraceTestCase: PlanTestCase {
         }
     }
 
-    func app(_ pointer: ScriptedPointer, shots: (() -> [Shot])? = nil) throws -> AppState {
+    func app(_ pointer: ScriptedPointer, hearing script: SpokenScript = SpokenScript(), shots: (() -> [Shot])? = nil) throws -> AppState {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path))
         let connector = Connector(
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
@@ -53,12 +56,12 @@ class TraceTestCase: PlanTestCase {
         )
         try connector.loadKey()
         let app = AppState(connector: connector, senses: Senses(
-            permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ScriptedEars()),
+            permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ScriptedEars(script)),
             speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
             camera: Camera(
                 find: { [weak self] in shots?() ?? self?.shots() ?? [] }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: pointer.place
             ),
-            drawings: Self.drawings()
+            drawings: Self.drawings(), clipboard: Clipboard(write: { [weak self] in self?.copied = $0.string(forType: .string); return true })
         ), defaults: defaults)
         app.onPoint = { [weak self] in self?.places += [$0] }
         return app
@@ -67,14 +70,21 @@ class TraceTestCase: PlanTestCase {
     /// Holds the keys for as long as the pointer takes, and waits for the answer.
     func askAloud(_ app: AppState, _ pointer: ScriptedPointer, whileHeld check: () throws -> Void = {}) async throws {
         let before = StubAPI.questions.count
+        try await sayAloud(app, pointer, whileHeld: check)
+        XCTAssertGreaterThan(StubAPI.questions.count, before, "It went to Claude")
+    }
+
+    /// The same for a sentence that Wisp may answer by itself.
+    func sayAloud(_ app: AppState, _ pointer: ScriptedPointer, whileHeld check: () throws -> Void = {}) async throws {
         pointer.start()
         app.beginListening()
         try await Task.sleep(for: .seconds(max(pointer.seconds, 0.45) + 0.15))
         try check()
         app.finishListening()
+        XCTAssertEqual(app.phase, .thinking)
         try await eventually("it was answered", within: 15) {
             if case let .failed(reason) = app.phase { XCTFail(reason); return true }
-            return app.phase == .idle && StubAPI.questions.count > before
+            return app.phase == .idle
         }
     }
 
