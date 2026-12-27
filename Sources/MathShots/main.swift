@@ -29,10 +29,14 @@ struct MathShots {
             let laidOut = fixture.laidOut()
             let first = ContinuousClock.now - start
             let again = ContinuousClock().measure { for _ in 0 ..< 20 { _ = fixture.laidOut() } } / 20
+            var pictures: [Duration] = []
             for (name, scheme) in Self.schemes {
-                try save(SheetView(laidOut: laidOut, progress: 1).environment(\.colorScheme, scheme), as: "\(fixture.name)-\(name)")
+                let view = SheetView(laidOut: laidOut, progress: 1).environment(\.colorScheme, scheme)
+                pictures += try (0 ..< 2).map { _ in try ContinuousClock().measure { _ = try image(of: view, fixture.name) } }
+                try save(view, as: "\(fixture.name)-\(name)")
             }
-            print("\(fixture.name): \(Int(laidOut.size.width)) x \(Int(laidOut.size.height)), \(type(of: laidOut)), first layout \(Self.milliseconds(first)), again \(Self.milliseconds(again))")
+            print("\(fixture.name): \(Int(laidOut.size.width)) x \(Int(laidOut.size.height)), \(type(of: laidOut)), first layout \(Self.milliseconds(first)), again \(Self.milliseconds(again)); "
+                + "first picture \(Self.milliseconds(pictures[0])), again \(Self.milliseconds(pictures[1]))")
         }
     }
 
