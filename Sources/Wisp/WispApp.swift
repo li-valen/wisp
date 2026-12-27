@@ -67,6 +67,7 @@ enum SelfTest {
     static func run() -> Bool {
         let problems = bundleProblems(.main) + resourceProblems(.main)
             + ClaudeModel.allCases.flatMap(requestProblems) + planProblems() + replyProblems() + drawingProblems()
+            + ShelfCheck.problems()
         guard problems.isEmpty else {
             let report = problems.map { "self-test: \($0)\n" }.joined()
             FileHandle.standardError.write(Data(report.utf8))

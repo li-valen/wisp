@@ -145,14 +145,7 @@ final class ShelfFiles: Sendable {
 
     /// Reads everything there is. A file that cannot be read never keeps the others from loading.
     func load() throws -> Contents {
-        let files = try all()
-        let read = [ShelfEntry?](unsafeUninitializedCapacity: files.count) { buffer, count in
-            nonisolated(unsafe) let places = buffer.baseAddress
-            DispatchQueue.concurrentPerform(iterations: files.count) { index in
-                places?.advanced(by: index).initialize(to: Self.entry(in: files[index]))
-            }
-            count = files.count
-        }
+        let read = try all().map(Self.entry)
         return Contents(entries: read.compactMap { $0 }, unreadable: read.filter { $0 == nil }.count)
     }
 

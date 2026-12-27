@@ -15,6 +15,7 @@ final class ShelfShots: ShelfTestCase {
 
     private func save(_ view: some View, size: CGSize? = nil, _ name: String) async throws {
         let host = NSHostingView(rootView: view)
+        if size != nil { host.sizingOptions = [] }
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: size ?? host.fittingSize), styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .aqua)
