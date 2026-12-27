@@ -43,17 +43,27 @@ extension Drawings {
         var boardID: OpenBoard.ID?
         /// The board that it drew on last.
         var drawnID: OpenBoard.ID?
+        /// That board if the user closed it. `board` still has all that it held, and gets the rest of the answer.
+        var closedID: OpenBoard.ID?
         var closed: Closed?
         /// All boards as they were before this answer, for when it is taken back. Nil when there is no answer.
         var before: [OpenBoard]?
         /// The boards that the pointer was on when the question began.
         var underPointer: Set<OpenBoard.ID> = []
+        /// More will be added later to what this answer draws, so its boards leave room for that.
+        var isGrowing = false
+        /// The boards that were there before a held rung goes on, and what it repeats of them.
+        var kept: Set<OpenBoard.ID> = []
+        var repeated = RepeatedLines(isLookedFor: false)
         /// What it drew or changed, as it is now, also if that has left the screen.
         var changed: [OpenBoard] = []
         var isRunning = false
         var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false
         /// How many boards it started, and how many lines of math the last one lost.
         var newBoards = 0, lostLines = 0
+
+        /// What `resume(isDrawing:)` needs to go on with it.
+        var stopped: Answer { Answer(board: board, boardID: boardID, drawnID: drawnID, closedID: closedID, lostLines: lostLines) }
     }
 }
 

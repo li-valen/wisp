@@ -10,6 +10,8 @@ struct Senses {
     var drawings = Drawings()
     /// Checks of proofs. Reads no selection.
     var proofs = ProofDesk()
+    /// What is held back of an answer with "Hints first" on.
+    var tutor = Tutor()
     /// In memory only, so that no test ever reads or writes the user's boards.
     var shelf = BoardShelf()
     var clipboard = Clipboard.general

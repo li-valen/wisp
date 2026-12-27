@@ -33,6 +33,7 @@ final class AppState: ObservableObject {
     let connector: Connector
     let drawings: Drawings
     let proofs: ProofDesk
+    let tutor: Tutor
     let shelf: BoardShelf
     let clipboard: Clipboard
     /// What is circled while the keys are held.
@@ -78,7 +79,8 @@ final class AppState: ObservableObject {
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
         let senses = senses ?? Senses()
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
-        (camera, cues, drawings, proofs) = (senses.camera, senses.cues, senses.drawings, senses.proofs)
+        (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
+        (proofs, tutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard) = (senses.shelf, senses.clipboard)
         self.connector = connector
         self.defaults = defaults
@@ -118,6 +120,7 @@ final class AppState: ObservableObject {
         isShutDown = true
         gate.close()
         cancel()
+        tutor.close()
         speaker.shutdown()
         await shelf.settle()
         await connector.shutdown()
@@ -178,6 +181,7 @@ final class AppState: ObservableObject {
         lastReply = ""
         hasMemory = false
         proofs.close()
+        tutor.close()
         forgetBoards()
         connector.resetConversation()
     }
@@ -274,7 +278,7 @@ final class AppState: ObservableObject {
 
     // MARK: - Work in flight
 
-    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+    func run(_ work: @escaping @MainActor () async throws -> Void) {
         replyTask = Task {
             do {
                 // It may have been cancelled before it began, and what it would work on may belong to newer work by now.
@@ -293,13 +297,14 @@ final class AppState: ObservableObject {
         if error as? ClaudeError == .refused {  // what was said and drawn until then is withdrawn
             draft = nil
             drawings.withdraw()
+            tutor.withdraw()
         }
         keepInterruptedReply()
         let isSetupGap = error as? ScreenCaptureError == .permissionNeeded || connection.missing != nil
         fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil))
     }
 
-    private func captureScreens(found displays: Task<[Shot], Error>? = nil) async throws -> [CapturedScreen] {
+    func captureScreens(found displays: Task<[Shot], Error>? = nil) async throws -> [CapturedScreen] {
         do {
             let screens = try await camera.capture(found: displays)
             mark(.pictures)

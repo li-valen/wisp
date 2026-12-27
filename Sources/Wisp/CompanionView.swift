@@ -259,6 +259,8 @@ final class CompanionModel: ObservableObject {
     @Published var isPointing = false
     @Published var bubble: Bubble?
     @Published var isMotionReduced = false
+    /// How much help is still held back, see HintSparks.swift.
+    @Published var sparks = HintSparks.Look()
 }
 
 // MARK: - Companion
@@ -272,6 +274,7 @@ struct CompanionView: View {
     var body: some View {
         ZStack {
             aura
+            HintSparks(look: model.sparks, pose: model.pose)
             EmberView(pose: model.pose, isDimmed: hasFailed)
         }
         .animation(.easeOut(duration: 0.18), value: model.phase)

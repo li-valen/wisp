@@ -13,11 +13,11 @@ final class Drawings: ObservableObject {
     /// Said for an answer that only draws. Nothing of a draw line is ever spoken, its labels included.
     static let wordsForSilence = "Here, take a look."
 
-    /// Set only here and in Drawings+Marks.swift, like the other parts of this class that are not private.
+    // These are set only here and in extensions of this class, and so is `answer`.
     @Published var screens: [DrawnScreen] = []
     /// Whether Escape removes marks that stay. A while after the voice the app in front gets its key back, and the marks stay on.
     @Published var marksTakeEscape = false
-    @Published private(set) var boards: [OpenBoard] = [] {
+    @Published var boards: [OpenBoard] = [] {
         didSet {
             let gone = oldValue.map(\.id).filter { id in !boards.contains { $0.id == id } }
             if !gone.isEmpty { closedIDs = closedIDs.filter { !gone.contains($0) } + gone }
@@ -54,10 +54,14 @@ final class Drawings: ObservableObject {
     var newBoard: OpenBoard? { answer.newBoards > 0 || !(answer.before ?? []).contains { $0.id == answer.boardID } ? openBoard : nil }
     var hasSeveralNewBoards: Bool { answer.newBoards > 1 }
     var boardAtPointer: OpenBoard? { boards.last { $0.frame.contains(pointer()) } }
+    /// The board that the last answer drew is not open any more.
+    var hasLostBoard: Bool { (earlier ?? answer).drawnID.map { id in !boards.contains { $0.id == id } } ?? false }
 
     let displays: @MainActor () -> [Display]
     private let pointer: () -> CGPoint
     var answer = Answer()
+    /// The answer before, until something of the new one is here. A question that comes to nothing leaves it as it was.
+    private var earlier: Answer?
     /// Removes the marks after a while.
     var hiding: Task<Void, Never>?
 
@@ -75,11 +79,15 @@ final class Drawings: ObservableObject {
     /// and the names of the others, so that Claude can change it, add another one, or clear them. With drawing off nobody could
     /// clear a board, so then only those stay that are pinned, that were `circled` while asking or that the question is about.
     /// The last one that was circled is what it is about.
-    /// - Parameter marksStay: Whether the marks stay while the person thinks, see `hasLastingMarks`.
+    /// - Parameters:
+    ///   - marksStay: Whether the marks stay while the person thinks, see `hasLastingMarks`.
+    ///   - isGrowing: Whether more may be added to the answer later, see `resume(isDrawing:)`.
     func begin(
-        question: String, on pictures: [CapturedScreen], isDrawing: Bool, circled: [OpenBoard.ID] = [], marksStay: Bool = false
+        question: String, on pictures: [CapturedScreen], isDrawing: Bool, circled: [OpenBoard.ID] = [], marksStay: Bool = false,
+        isGrowing: Bool = false
     ) -> String? {
         hiding?.cancel()
+        earlier = earlier ?? answer
         lookAway()
         let pointer = pointer()
         let place = BoardQuestion.subject(
@@ -95,7 +103,7 @@ final class Drawings: ObservableObject {
         answer = Answer(
             isDrawing: isDrawing, marksStay: marksStay, app: marksStay ? frontApp() : nil, pictures: pictures, pointer: pointer,
             board: subject?.board ?? LiveBoard(), boardID: subject?.id, before: staying,
-            underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isRunning: true
+            underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isGrowing: isGrowing, isRunning: true
         )
         marksTakeEscape = marksStay
         if isDrawing { screens.forEach(readPicture) }
@@ -105,7 +113,10 @@ final class Drawings: ObservableObject {
     }
 
     /// Draws what this piece of the answer completes, and returns the part of it that is to be spoken.
-    func words(in piece: String) -> String { spoken(answer.splitter.lines(in: piece)) }
+    func words(in piece: String) -> String {
+        if !piece.isEmpty { earlier = nil }
+        return spoken(answer.splitter.lines(in: piece))
+    }
 
     /// The words that were held back at the end of the answer. The board then takes its final size.
     func finish() -> String {
@@ -124,16 +135,39 @@ final class Drawings: ObservableObject {
         removeMarks()
         answer.isRunning = false
         keep()
-        answer = Answer()
+        answer = (earlier ?? answer).stopped
+        earlier = nil
+    }
+
+    /// Goes on with the answer that was stopped, on the board that it drew on. What is there keeps its place wherever that is
+    /// possible. A board of this answer that was closed opens again with all that it held, because somebody asked to see more of it.
+    /// Nothing is marked or pointed at any more: the screen may have changed since the pictures.
+    func resume(isDrawing: Bool) {
+        hiding?.cancel()
+        lookAway()
+        (screens, onPoint, onMark) = ([], nil, nil)
+        let last = answer
+        let id = last.boardID ?? last.closedID
+        let open = boards.first { $0.id == id }
+        // The question was about a board that is gone now, and the answer never drew on it.
+        let isGone = open == nil && last.boardID != nil && last.boardID != last.drawnID
+        let board = (last.closedID == nil ? open?.board : nil) ?? (isGone ? LiveBoard() : last.board)
+        answer = Answer(
+            isDrawing: isDrawing, pointer: pointer(), board: board, boardID: isGone ? nil : id, drawnID: last.drawnID, before: boards,
+            isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines(isLookedFor: true), isRunning: true,
+            lostLines: open == nil ? last.lostLines : 0
+        )
     }
 
     /// The answer was taken back, and with it everything it drew, cleared or moved.
     func withdraw() {
+        let isUnanswered = earlier != nil
         if let before = answer.before { boards = before }
         // The shelf only has to hear of a pin that one of these got meanwhile.
         let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
         (answer.hasUnsettledBoard, answer.changed) = (false, restored)
         stop()
+        if !isUnanswered { answer = Answer() }  // nobody can ask for more of it
     }
 
     /// Closes everything, pinned boards included.
@@ -141,7 +175,7 @@ final class Drawings: ObservableObject {
         (answer.hasUnsettledBoard, answer.changed) = (false, [])
         stop()
         lookAway()
-        boards = []
+        (boards, answer) = ([], Answer())
     }
 
     private func spoken(_ lines: [AnswerLine]) -> String {
@@ -182,18 +216,27 @@ final class Drawings: ObservableObject {
         if piece == .draw(.clear) { return wipe() }
         let title = piece.newTitle
         if title != nil, answer.closed == .subject { answer.closed = nil }
+        guard answer.closed != .subject else { return answer.hasDrawn = true }
+        if let title, answer.board.isEmpty || answer.board.title != title { start(title) }
+        let known = answer.board
+        (answer.repeated, answer.board) = answer.repeated.adding(piece, to: known)
+        if title != nil, !answer.repeated.isRepeating { (answer.newBoards, answer.lostLines) = (answer.newBoards + 1, 0) }
+        // One that was closed is still kept up to date, because the user may ask to see more of it.
         guard answer.closed == nil else { return answer.hasDrawn = true }
-        if let title, openBoard?.board.title != title {
-            settleBoard()
-            // The open one stays. This one goes beside it, or takes the place of the one that has its title.
-            (answer.board, answer.boardID) = (LiveBoard(), boards.last { $0.board.title == title }?.id)
-        }
-        if title != nil { (answer.newBoards, answer.lostLines) = (answer.newBoards + 1, 0) }
-        answer.board = answer.board.applying(piece)
         guard answer.board.hasContent else { return }
         let wasOpen = openBoard != nil
-        show(answer.board, isDone: false)
-        if let id = answer.boardID { drew(piece, on: id, wasOpen: wasOpen) }
+        if !answer.repeated.isLookedFor || answer.board != known { show(answer.board, isDone: false) }
+        guard let id = answer.boardID, !answer.repeated.isRepeating else { return }
+        drew(piece, on: id, wasOpen: wasOpen)
+        if case .math(.matrix) = piece { answer.hasDrawn = true }  // the same one moves the plane once more
+    }
+
+    /// Another board begins. The open one stays. This one goes beside it, or takes the place of the one that has its title.
+    private func start(_ title: String) {
+        guard answer.closed == nil else { return answer.closedID = nil }  // it is not the board any more that was closed
+        settleBoard()
+        let same = boards.last { $0.board.title == title }
+        (answer.board, answer.boardID) = (answer.repeated.isLookedFor ? same?.board ?? LiveBoard() : LiveBoard(), same?.id)
     }
 
     private func wipe() {
@@ -214,26 +257,30 @@ extension Drawings {
     private var openBoard: OpenBoard? { answer.boardID.flatMap { id in boards.first { $0.id == id } } }
     /// The open board as it was before this answer.
     private var original: OpenBoard? { answer.before?.first { $0.id == answer.boardID } }
+    /// How many lines of math the open board lost in this answer and before.
+    private var lostLines: Int { answer.lostLines + (answer.newBoards == 0 ? original?.lostLines ?? 0 : 0) }
 
-    /// Lays the board out anew and puts it where it covers nothing that is being talked about.
+    /// Lays the board out anew and puts it where it covers nothing that is being talked about. A board from before a held rung only gets
+    /// longer, if there is room for that.
     private func show(_ board: LiveBoard, isDone: Bool, isPinned: Bool = false) {
         let open = openBoard
-        let lost = answer.lostLines + (answer.newBoards == 0 ? original?.lostLines ?? 0 : 0)
         let placement = placement()
         guard let display = open.map({ placement.room(around: $0.frame) }) ?? placement.rooms.first else { return }
-        let room = open?.room ?? BoardRoom(on: display.size)
+        let room = open?.room ?? BoardRoom(on: display.size, isGrowing: answer.isGrowing)
         let (sheet, paper) = BoardSizing.sheet(of: board, in: room.fitted(to: display.size), from: open?.paper, isDone: isDone)
         let size = BoardCard.size(for: paper)
         if let open {
             let frame = placement.resized(open.frame, to: size, isHandPlaced: open.isHandPlaced || open.isPinned)
-            let changed = open.showing(board, sheet.replaying(like: open.laidOut), paper: paper, in: frame).missing(lost)
+            let longer = answer.kept.contains(open.id) ? open.continued(with: board, as: sheet, in: display) : nil
+            let anew = open.showing(board, sheet.replaying(like: open.laidOut), paper: paper, in: frame)
+            let changed = (longer ?? anew).missing(lostLines)
             replace(changed)
             keep(changed)
         } else if let frame = opening(for: size, upTo: BoardCard.size(for: room.usual)) {
             // One from the shelf keeps its id, and so does one that had to make room while it was drawn.
             let new = OpenBoard(
                 id: answer.boardID ?? UUID(), board: board, laidOut: sheet, paper: paper, room: room, frame: frame, isPinned: isPinned,
-                lostLines: lost
+                lostLines: lostLines
             )
             answer.boardID = new.id
             boards += [new]
@@ -248,40 +295,6 @@ extension Drawings {
         guard !answer.isRunning, !answer.changed.isEmpty else { return }
         onKeep?(answer.changed)
         answer.changed = []
-    }
-
-    /// The place for a new board. Related boards stay open, so old ones only go when there are many and nothing else is free.
-    private func opening(for size: CGSize, upTo reserve: CGSize) -> CGRect? {
-        while placement().clearOpening(for: size, upTo: reserve) == nil {
-            let loose = boards.filter { !$0.isPinned }
-            guard loose.count >= Layout.boardsThatStay else { break }
-            boards = boards.filter { $0.id != loose[0].id }
-        }
-        return placement().opening(for: size, upTo: reserve)
-    }
-
-    /// Moves boards aside when something new on the screen turns out to be under them.
-    func makeWay() {
-        for board in boards where !board.isHandPlaced && !board.isPinned {
-            let frame = placement(for: board.id).resized(board.frame, to: board.frame.size, isHandPlaced: false, mayLeave: true)
-            if frame != board.frame { replace(board.at(frame, byHand: false)) }
-        }
-    }
-
-    private func placement() -> BoardPlacement { placement(for: answer.boardID) }
-
-    private func placement(for id: OpenBoard.ID?, at place: CGPoint? = nil) -> BoardPlacement {
-        let pointer = place ?? answer.pointer
-        let all = displays()
-        let home = all.filter { NSMouseInRect(pointer, $0.frame, false) }
-        // A board that the user points at to ask about it stays under the pointer.
-        let isPointedAt = id.map(answer.underPointer.contains) ?? false
-        let aroundPointer = isPointedAt ? [] : [CGRect(center: CGRect(origin: pointer, size: .zero), size: Layout.pointerArea)]
-        let others = boards.filter { $0.id != id }.map(\.frame)
-        return BoardPlacement(
-            displays: home + all.filter { !home.contains($0) },
-            keepClear: screens.flatMap(\.markedAreas) + answer.pointedAt + others + aroundPointer + [panelFrame()].compactMap { $0 }
-        )
     }
 
     func replace(_ board: OpenBoard) {
@@ -309,7 +322,8 @@ extension Drawings {
     func close(_ id: OpenBoard.ID) {
         if id == answer.boardID {
             answer.closed = id == answer.drawnID ? .own : .subject
-            (answer.board, answer.boardID, answer.hasUnsettledBoard) = (LiveBoard(), nil, false)
+            if answer.closed == .own { (answer.closedID, answer.lostLines) = (id, lostLines) } else { answer.board = LiveBoard() }
+            (answer.boardID, answer.hasUnsettledBoard) = (nil, false)
         }
         boards = boards.filter { $0.id != id }
         answer.before = answer.before?.filter { $0.id != id }
@@ -329,9 +343,11 @@ extension Drawings {
         return true
     }
 
-    /// Closes a board that was deleted from the shelf. The rest of an answer must not put it back there.
+    /// Closes a board that was deleted from the shelf. The rest of an answer must not put it back there. Whoever asks for more of it
+    /// gets a new one.
     func discard(_ id: OpenBoard.ID) {
         close(id)
+        if answer.closedID == id { answer.closedID = nil }
         answer.changed = answer.changed.filter { $0.id != id }
     }
 
@@ -339,21 +355,5 @@ extension Drawings {
     private func change(_ id: OpenBoard.ID, _ change: (OpenBoard) -> OpenBoard) {
         boards = boards.map { $0.id == id ? change($0) : $0 }
         answer.before = answer.before?.map { $0.id == id ? change($0) : $0 }
-    }
-
-    // MARK: What the Mac does with them
-
-    func displaysChanged() {
-        let all = displays()
-        guard !all.isEmpty else { return }
-        let frames = all.map(\.frame)
-        screens = screens.map { frames.contains($0.displayFrame) ? $0 : $0.cleared() }
-        let placement = placement()
-        func inView(_ board: OpenBoard) -> OpenBoard {
-            let isInView = frames.contains { $0.intersection(board.frame).area > board.frame.area / 2 }
-            return isInView ? board : board.at(placement.resized(board.frame, to: board.frame.size, isHandPlaced: true), byHand: false)
-        }
-        boards = boards.map(inView)
-        answer.before = answer.before?.map(inView)
     }
 }

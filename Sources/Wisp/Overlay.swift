@@ -99,6 +99,9 @@ final class Overlay {
                 self?.wake()
             }
             .store(in: &subscriptions)
+        HintSparks.looks(of: state)
+            .sink { [weak self] look in self?.model.sparks = look }
+            .store(in: &subscriptions)
     }
 
     private func observeSystem() {

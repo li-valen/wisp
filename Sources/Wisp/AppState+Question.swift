@@ -26,6 +26,7 @@ extension AppState {
         [
             shelfAnswer,  // "show my boards", "bring back the rank nullity board"
             latexAnswer,  // "copy that as LaTeX"
+            tutorAnswer,  // "another hint", "show me", "hints first"
             replayAnswer,  // "play it again", while a plane was the last thing that Wisp showed
         ]
     }
@@ -47,6 +48,7 @@ extension AppState {
         let notes = [
             board, marked.reading,  // the boards it is about, as draw lines
             marked.note(on: screens),  // what was circled, on them and on the screens
+            tutor.note(isOn: wantsHints(for: question, check: check), for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it
             LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty),
         ]

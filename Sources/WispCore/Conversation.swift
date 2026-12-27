@@ -15,6 +15,17 @@ public struct Conversation: Equatable, Sendable {
     public func adding(_ exchange: Exchange) -> Conversation {
         Conversation(exchanges: Array((exchanges + [exchange]).suffix(Self.limit)))
     }
+
+    /// More of the answer to the last question, told later. It takes no place of its own.
+    public func continuing(_ question: String, with words: String) -> Conversation {
+        guard let last = exchanges.last, last.user == question else { return adding(Exchange(user: question, assistant: words)) }
+        return Conversation(exchanges: exchanges.dropLast() + [Exchange(user: question, assistant: last.assistant + " " + words)])
+    }
+
+    /// Without the last answer, which was taken back.
+    public func withdrawing(_ question: String) -> Conversation {
+        exchanges.last?.user == question ? Conversation(exchanges: exchanges.dropLast()) : self
+    }
 }
 
 /// An answer that is still arriving. It hands out sentences to speak and remembers which ones it gave out, so an answer

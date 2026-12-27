@@ -11,9 +11,12 @@ extension AppState {
         speaker.expectAnswer(to: question)
         drawings.onPoint = { [weak self] in self?.point(at: $0, on: screens) }
         drawings.onMark = { [weak self] in self?.onPoint?($0) }
+        let isHinting = wantsHints(for: question, check: check)
         let board = drawings.begin(
-            question: question, on: screens, isDrawing: isDrawing, circled: marked.boards.map(\.id), marksStay: check != nil
+            question: question, on: screens, isDrawing: isDrawing, circled: marked.boards.map(\.id), marksStay: check != nil,
+            isGrowing: isHinting
         )
+        tutor.begin(isOn: isHinting, for: question)
         let pieces = try await connector.ask(ScreenQuestion(
             prompt: prompt(for: question, board: board, marked: marked, check: check, on: screens),
             images: screens.map(\.image) + marked.closeUps, history: conversation.exchanges, model: model, system: system
@@ -46,15 +49,16 @@ extension AppState {
             try Task.checkCancellation()
             if isFirst { mark(.firstText) }
             isFirst = false
-            let (next, sentences) = reply.appending(drawings.words(in: delta))
+            let (next, sentences) = reply.appending(drawings.words(in: tutor.words(in: delta)))
             reply = next
             draft = next
             if drawings.hasDrawn || drawings.hasPointed { trail.fade() }
             sentences.forEach(say)
+            if tutor.isHolding { break }  // the tutor reads on
         }
         // A cancelled AsyncThrowingStream ends quietly, so a cut-off reply would look complete without this check.
         try Task.checkCancellation()
-        let (whole, sentences) = reply.appending(drawings.finish())
+        let (whole, sentences) = reply.appending(lastWords(readingOn: pieces))
         (sentences + whole.finish()).forEach(say)
         return whole.text
     }
@@ -78,10 +82,12 @@ extension AppState {
         proofs.answered(exchange.assistant)
     }
 
-    /// Keeps the part of a cut-off answer that was spoken, so that "what do you mean by that?" still makes sense.
+    /// Keeps the part of a cut-off answer that was spoken, so that "what do you mean by that?" still makes sense. A hint that was being
+    /// told gets the rest of its lines on the board at once, so that there is no hole in it.
     func keepInterruptedReply() {
         if let heard = draft?.interrupted { remember(heard) }
         draft = nil
+        _ = drawings.words(in: tutor.stopped())
     }
 
     private func point(at target: PointTarget, on screens: [CapturedScreen]) {

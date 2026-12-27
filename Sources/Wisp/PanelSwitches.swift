@@ -17,7 +17,7 @@ private struct SwitchRow: View {
 
     init(_ name: Switch, defaults: UserDefaults) {
         title = name.title
-        _isOn = AppStorage(wrappedValue: Switch.isOnAtFirst, name.rawValue, store: defaults)
+        _isOn = AppStorage(wrappedValue: name.isOnAtFirst, name.rawValue, store: defaults)
     }
 
     var body: some View {
