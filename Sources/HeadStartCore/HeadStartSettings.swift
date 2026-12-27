@@ -1,0 +1,35 @@
+/// Time since some fixed start, the same for everything that goes by one clock.
+public typealias Moment = Duration
+
+/// Whether Wisp starts early, and the times that decide when.
+public struct HeadStartSettings: Equatable, Sendable {
+    /// Where the app keeps the switch in UserDefaults. A missing value means on.
+    public static let defaultsKey = "headStart"
+    public static let standard = HeadStartSettings()
+
+    /// How long the transcript has to rest before a guess, or an app's name before the app is opened.
+    static let steady: Duration = .milliseconds(250)
+    /// After this much rest a new picture is taken if one is needed, so that it is there when the guess goes out.
+    static let lookAhead: Duration = .milliseconds(130)
+    static let leastWords = 4
+    static let guessesPerHold = 2
+    /// Control and Option also start other apps' shortcuts. The same time as for a question in Wisp.
+    static let shortestHold: Duration = .milliseconds(350)
+    /// A picture older than this may miss something that changed by itself.
+    static let lookLife: Duration = .milliseconds(500)
+    /// An answer to a picture that old, counted at the release, is not used, even if nothing is known to have changed.
+    static let guessLife: Duration = .seconds(8)
+    /// How long the words may differ from the guess before it is given up. The recognizer often takes a word back.
+    static let doubt: Duration = .milliseconds(400)
+    /// After this long without use a connection may be closed.
+    static let connectionLife: Duration = .seconds(25)
+
+    public let isOn: Bool
+    /// The language that is listened for, such as "en".
+    public let language: String
+
+    public init(isOn: Bool = true, language: String = "en") {
+        self.isOn = isOn
+        self.language = language
+    }
+}
