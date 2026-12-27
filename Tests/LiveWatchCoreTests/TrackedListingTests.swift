@@ -1,0 +1,136 @@
+import CoreGraphics
+import LiveWatchCore
+import LiveWatchFakes
+import WispHandsCore
+import XCTest
+
+final class TrackedListingTests: XCTestCase {
+    private let start = ContinuousClock.now
+    private let display = LiveDisplay.madeUp(x: 100, y: 50)
+    private let log = CallLog()
+
+    private func page(scrolledBy rows: Int) -> GrayImage {
+        let page = GrayImage.speckled(height: 500)
+        return page.cropped(to: PixelRect(x: 0, y: rows, width: 320, height: 200)) ?? page
+    }
+
+    private func listing(sent: [SentPicture], showing gray: GrayImage?) -> TrackedListing {
+        let feed = FakeFeed(displays: [display])
+        if let gray { feed.show(gray, on: display, at: start) }
+        return TrackedListing(listing: FakeListing(log: log), sent: FakeSentPictures(sent), frames: feed)
+    }
+
+    private func whole(_ gray: GrayImage) -> SentPicture {
+        SentPicture(screen: display.numbered(1), display: display.id, part: display.bounds, gray: gray)
+    }
+
+    private func part(_ part: PixelRect, of gray: GrayImage, number: Int) throws -> SentPicture {
+        SentPicture(
+            screen: display.numbered(number, showing: part), display: display.id, part: part,
+            gray: try XCTUnwrap(gray.cropped(to: part))
+        )
+    }
+
+    private func pixel(_ x: Double, _ y: Double, _ screen: Int = 1) -> HandTarget {
+        .pixel(PicturePixel(x: x, y: y, screen: screen))
+    }
+
+    /// What reached the listing underneath.
+    private var asked: String? { log.all.last }
+
+    // MARK: - Pixels
+
+    func testAPixelGoesAlongWithWhatItShows() async throws {
+        let listing = listing(sent: [whole(page(scrolledBy: 0))], showing: page(scrolledBy: 40))
+        let aim = try await listing.aim(.click(pixel(120.7, 90)), on: [display.numbered(1)])
+        XCTAssertEqual(aim.point, CGPoint(x: 100 + 120.5 * 1.5, y: 50 + 50.5 * 1.5))
+    }
+
+    func testAPixelThatHasNotMovedIsLeftAsItIs() async throws {
+        let listing = listing(sent: [whole(page(scrolledBy: 0))], showing: page(scrolledBy: 0))
+        let click = HandCommand.click(pixel(120.7, 90), .right)
+        _ = try await listing.aim(click, on: [display.numbered(1)])
+        XCTAssertEqual(asked, "aim \(click)")
+    }
+
+    func testWhatIsLostIsClickedWhereClaudeSaid() async throws {
+        let click = HandCommand.click(pixel(120, 90))
+        let gone = listing(sent: [whole(page(scrolledBy: 0))], showing: .speckled(seed: 8))
+        _ = try await gone.aim(click, on: [display.numbered(1)])
+        XCTAssertEqual(asked, "aim \(click)")
+        let off = listing(sent: [whole(page(scrolledBy: 0))], showing: nil)
+        _ = try await off.aim(click, on: [display.numbered(1)])
+        XCTAssertEqual(asked, "aim \(click)", "no frames")
+        let unknown = listing(sent: [], showing: page(scrolledBy: 40))
+        _ = try await unknown.aim(click, on: [display.numbered(1)])
+        XCTAssertEqual(asked, "aim \(click)", "no such picture")
+    }
+
+    func testAPixelOfAPartIsAlwaysRewritten() async throws {
+        let area = PixelRect(x: 40, y: 60, width: 200, height: 120)
+        let sent = [whole(page(scrolledBy: 0)), try part(area, of: page(scrolledBy: 0), number: 3)]
+        for (scrolled, y) in [(0, 110.0), (30, 80), (600, 110)] {
+            let new = scrolled < 500 ? page(scrolledBy: scrolled) : .speckled(seed: 8)
+            let listing = listing(sent: sent, showing: new)
+            _ = try await listing.aim(.click(pixel(80, 50, 3)), on: [display.numbered(1)])
+            XCTAssertEqual(asked, "aim \(HandCommand.click(pixel(120, y)))", "scrolled by \(scrolled)")
+        }
+        // Moved out of the part, which does not matter.
+        let listing = listing(sent: sent, showing: page(scrolledBy: 90))
+        _ = try await listing.aim(.click(pixel(80, 50, 3)), on: [display.numbered(1)])
+        XCTAssertEqual(asked, "aim \(HandCommand.click(pixel(120, 20)))")
+        // Without a feed it is still the place Claude named.
+        let off = self.listing(sent: sent, showing: nil)
+        _ = try await off.aim(.click(pixel(80, 50, 3)), on: [display.numbered(1)])
+        XCTAssertEqual(asked, "aim \(HandCommand.click(pixel(120, 110)))")
+    }
+
+    func testAPixelOutsideThePictureStaysOutside() async throws {
+        let listing = listing(sent: [whole(page(scrolledBy: 0))], showing: page(scrolledBy: 40))
+        do {
+            _ = try await listing.aim(.click(pixel(900, 90)), on: [display.numbered(1)])
+            XCTFail("outside the picture")
+        } catch {
+            XCTAssertEqual(error as? HandsFailure, .offScreen)
+        }
+    }
+
+    func testBothEndsOfADragAndEveryOtherTargetAreFollowed() async throws {
+        let listing = listing(sent: [whole(page(scrolledBy: 0))], showing: page(scrolledBy: 40))
+        let screens = [display.numbered(1)]
+        let steps: [(HandCommand, HandCommand)] = [
+            (.drag(from: pixel(80, 90), to: pixel(200, 150)), .drag(from: pixel(80, 50), to: pixel(200, 110))),
+            (.type(text: "a\n", into: pixel(80, 90)), .type(text: "a\n", into: pixel(80, 50))),
+            (.scroll(.up, steps: 3, at: pixel(80, 90)), .scroll(.up, steps: 3, at: pixel(80, 50))),
+            (.scroll(.down, steps: 2), .scroll(.down, steps: 2)),
+            (.type(text: "b"), .type(text: "b")),
+            (.menu(["File", "Save"]), .menu(["File", "Save"])),
+        ]
+        for (step, expected) in steps {
+            _ = try await listing.aim(step, on: screens)
+            XCTAssertEqual(asked, "aim \(expected)")
+        }
+    }
+
+    func testADisplayThatLiesElsewhereNowIsNotSearched() async throws {
+        let feed = FakeFeed(displays: [display])
+        feed.show(page(scrolledBy: 40), on: .madeUp(x: 160, y: 50), at: start)
+        let listing = TrackedListing(
+            listing: FakeListing(log: log), sent: FakeSentPictures([whole(page(scrolledBy: 0))]), frames: feed
+        )
+        let click = HandCommand.click(pixel(120, 90))
+        _ = try await listing.aim(click, on: [display.numbered(1)])
+        XCTAssertEqual(asked, "aim \(click)")
+    }
+
+    func testTheRestIsPassedOn() async throws {
+        let list = ElementList(app: nil, elements: [], isCut: true)
+        let listing = TrackedListing(
+            listing: FakeListing(log: log, list: list), sent: FakeSentPictures([]), frames: FakeFeed()
+        )
+        await listing.begin()
+        let read = try await listing.read()
+        XCTAssertEqual(read, list)
+        XCTAssertEqual(log.all, ["begin listing", "read"])
+    }
+}
