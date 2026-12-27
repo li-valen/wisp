@@ -14,6 +14,11 @@ class ProofTestCase: PlanTestCase {
         func tookSharpPicture() { lock.withLock { count += 1 } }
     }
 
+    /// The size of the sharp picture of a display with this many pixels.
+    static func sharp(_ native: PixelSize, via connection: ConnectionKind = .apiKey) -> PixelSize {
+        ScreenCapture.pictureSize(for: native, maxEdge: ScreenCapture.sharpEdge(via: connection))
+    }
+
     struct Sent {
         let system: String
         /// The text of the last message: one label for each picture, then what was asked.
@@ -28,6 +33,8 @@ class ProofTestCase: PlanTestCase {
     var pointer = CGPoint(x: 700, y: 500)
     var selection: @MainActor () async -> SelectedText? = { nil }
     var selectionReads = 0
+    /// The process of the app in front.
+    var frontApp: pid_t? = 100
     var isSharpBroken = false
     var elapsed = Duration.zero
     var places: [CGPoint] = []
@@ -51,12 +58,11 @@ class ProofTestCase: PlanTestCase {
     func shots() -> [Shot] {
         [(TwoDisplays.laptop, Self.laptop), (TwoDisplays.monitor, Self.monitor)].map { display, native in
             let usual = SyntheticScreen.blank(ScreenCapture.pictureSize(for: native))
-            let sharp = SyntheticScreen.blank(ScreenCapture.pictureSize(for: native, maxEdge: ScreenCapture.sharpEdge))
             let (notes, isBroken) = (notes, isSharpBroken)
-            return Shot(displayFrame: display.frame, hidesWisp: true, take: { usual }, takeSharp: {
+            return Shot(displayFrame: display.frame, hidesWisp: true, take: { usual }, takeSharp: { edge in
                 notes.tookSharpPicture()
                 if isBroken { throw ScreenCaptureError.captureFailed("x") }
-                return sharp
+                return await SyntheticScreen.blank(ScreenCapture.pictureSize(for: native, maxEdge: edge))
             })
         }
     }
@@ -69,15 +75,18 @@ class ProofTestCase: PlanTestCase {
         )
         try connector.loadKey()
         connector.choose(kind)
+        let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { [unowned self] in pointer })
+        drawings.frontApp = { [unowned self] in frontApp }
         let app = AppState(connector: connector, senses: Senses(
             permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ScriptedEars(script)),
             speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }),
             camera: Camera(
                 find: { [unowned self] in shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { [unowned self] in pointer }
             ),
-            drawings: Drawings(displays: { TwoDisplays.all }, pointer: { [unowned self] in pointer }),
+            drawings: drawings,
             proofs: ProofDesk(
                 readSelection: { [unowned self] in selectionReads += 1; return await selection() },
+                frontApp: { [unowned self] in frontApp },
                 now: { [unowned self] in start + elapsed }
             )
         ), defaults: defaults)

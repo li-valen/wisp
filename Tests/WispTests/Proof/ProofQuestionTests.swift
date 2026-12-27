@@ -62,7 +62,7 @@ final class ProofQuestionTests: ProofTestCase {
 
     func testAMarkInTheSharpPictureLandsWhereItBelongs() async throws {
         let app = try app()
-        let sharp = ScreenCapture.pictureSize(for: Self.laptop, maxEdge: ScreenCapture.sharpEdge)
+        let sharp = Self.sharp(Self.laptop)
         // From a quarter to three quarters across, a third down.
         StubAPI.answer = ["You show it.\n@underline \(sharp.width / 4) \(sharp.height / 3) \(sharp.width / 2) \"gap\"\nZero is left out."]
         try await ask(app, "Check my proof")
@@ -97,7 +97,7 @@ final class ProofQuestionTests: ProofTestCase {
         try await Task.sleep(for: .milliseconds(50))
         pointer = CGPoint(x: 2600, y: 500)  // the hand moves on while the words are worked out
         try await eventually("it was answered") { app.phase == .idle && !app.lastReply.isEmpty }
-        let sharp = ScreenCapture.pictureSize(for: Self.laptop, maxEdge: ScreenCapture.sharpEdge)
+        let sharp = Self.sharp(Self.laptop)
         XCTAssertEqual(try sent().pictures.map(Self.size), [sharp, Self.usual[1]], "Of the screen that was meant")
         XCTAssertTrue(try sent().prompt.hasSuffix("\n\ncheck my proof?"))
         await app.shutdown()
@@ -143,7 +143,7 @@ final class ProofQuestionTests: ProofTestCase {
         try await ask(app, "I fixed it, check again")
         let again = try sent().prompt
         XCTAssertTrue(again.contains("Zero is left out.") && again.contains("The basis may be infinite."), again)
-        XCTAssertTrue(again.contains("is closed"), again)
+        XCTAssertTrue(again.contains("says they changed the proof"), again)
         XCTAssertEqual(notes.sharpPictures, 3, "The proof was changed, so there is a new picture")
 
         StubAPI.answer = ["They did."]
@@ -239,14 +239,35 @@ final class ProofQuestionTests: ProofTestCase {
         await app.shutdown()
     }
 
-    func testTheClaudePlanGetsTheSameCheck() async throws {
+    /// The stand-in for Claude Code gives up when a picture is one that the real command would shrink.
+    func testTheClaudePlanGetsTheSameCheckInPicturesThatStayAsTheyAre() async throws {
         selection = { SelectedText("Let T be linear.") }
-        let app = try app(via: .plan)
-        app.ask("Check my proof")
-        try await eventually("the question arrived") { try questions().count == 1 }
-        let texts = try XCTUnwrap(questions().first).compactMap { $0 as? String }
-        XCTAssertTrue(texts.contains { $0.contains("<selection-1>\nLet T be linear.") && $0.hasSuffix("\n\nCheck my proof") }, "\(texts)")
-        app.cancel()
-        await app.shutdown()
+        for (number, native) in [Self.laptop, Self.monitor].enumerated() {
+            pointer = CGPoint(x: native == Self.monitor ? 2600 : 700, y: 500)
+            let app = try app(via: .plan)
+            app.ask("Check my proof")
+            try await eventually("the question arrived") { try questions().count == number + 1 }
+            let question = try XCTUnwrap(questions().last)
+            let texts = question.compactMap { $0 as? String }
+            XCTAssertTrue(texts.contains { $0.contains("<selection-1>\nLet T be linear.") && $0.hasSuffix("\n\nCheck my proof") }, "\(texts)")
+            let sizes = question.compactMap { ($0 as? [String: Any])?["size"] as? [Int] }
+            let sharp = Self.sharp(native, via: .plan)
+            XCTAssertEqual(sizes.first, [sharp.width, sharp.height])
+            XCTAssertEqual(sizes.count, 2)
+            for (label, size) in zip(texts, sizes) { XCTAssertTrue(label.hasSuffix(": \(size[0]) x \(size[1]) pixels"), "\(label), \(size)") }
+            app.cancel()
+            await app.shutdown()
+        }
+    }
+
+    func testNoPictureForThePlanIsLargerThanClaudeCodeLetsThrough() {
+        let displays = [Self.laptop, Self.monitor, PixelSize(width: 6016, height: 3384), PixelSize(width: 1440, height: 2560),
+                        PixelSize(width: 2560, height: 2880), PixelSize(width: 5120, height: 1440), PixelSize(width: 1920, height: 1080)]
+        for display in displays {
+            let (plan, key) = (Self.sharp(display, via: .plan), Self.sharp(display))
+            XCTAssertLessThanOrEqual(max(plan.width, plan.height), 2000, "\(display)")
+            XCTAssertGreaterThanOrEqual(max(plan.width, plan.height), min(1900, max(display.width, display.height)), "Still sharper than usual")
+            XCTAssertLessThanOrEqual(plan.width, key.width)
+        }
     }
 }

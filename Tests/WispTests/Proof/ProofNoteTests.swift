@@ -8,11 +8,13 @@ final class ProofNoteTests: XCTestCase {
         let start = ContinuousClock.now
         let opened = try XCTUnwrap(ProofCheck.following(nil, question: "Check my proof", at: start))
         let open = named.reduce(opened) { $0.answered($1, at: start) }
-        let words: [ProofRequest: String] = [.start: "Check my proof", .next: "Next gap", .again: "Check again", .fix: "How do I fix it?"]
+        let words: [ProofRequest: String] = [
+            .start: "Check my proof", .next: "Next gap", .changed: "I fixed it", .again: "Look again", .why: "Why is that a gap?", .fix: "How do I fix it?",
+        ]
         return try XCTUnwrap(ProofCheck.following(open, question: try XCTUnwrap(words[request]), at: start))
     }
 
-    private static let all: [ProofRequest] = [.start, .next, .again, .fix]
+    private static let all: [ProofRequest] = [.start, .next, .changed, .again, .why, .fix]
 
     func testNoNoteIsLongerThanAHundredAndFiftyWords() throws {
         for request in Self.all {
@@ -24,11 +26,40 @@ final class ProofNoteTests: XCTestCase {
     }
 
     func testTheRulesNameTheMarksThatWork() {
-        for request in [ProofRequest.start, .next, .again] {
+        for request in [ProofRequest.start, .next, .changed, .again] {
             let drawn = ProofNote.rules(for: request, isDrawing: true), pointed = ProofNote.rules(for: request, isDrawing: false)
             XCTAssertTrue(drawn.contains("@underline") && drawn.contains("@box") && drawn.contains("\"gap\""), drawn)
             XCTAssertTrue(pointed.contains("@point") && !pointed.contains("@underline") && !pointed.contains("@box"), pointed)
             for rules in [drawn, pointed] { XCTAssertTrue(rules.contains("\"check this\"") && rules.contains("ever invent"), rules) }
+        }
+    }
+
+    /// "Look again" can come from a person who doubts the gap, so nothing may be claimed that they did not say.
+    func testOnlyAChangeThatWasMentionedIsMentioned() throws {
+        for request in Self.all {
+            let rules = ProofNote.rules(for: request, isDrawing: true)
+            XCTAssertEqual(rules.contains("says they changed the proof"), request == .changed, rules)
+        }
+        XCTAssertTrue(ProofNote.rules(for: .again, isDrawing: true).contains("doubts the last gap"))
+        let failed = try XCTUnwrap(ProofCheck.following(nil, question: "Check my proof", at: .now))
+        let retry = try XCTUnwrap(ProofCheck.following(failed, question: "Try again", at: .now))
+        XCTAssertEqual(
+            ProofNote.text(for: retry, selection: nil, isDrawing: true), ProofNote.text(for: try check(.start), selection: nil, isDrawing: true)
+        )
+    }
+
+    /// The words that go on with a check can be about something else on the screen after all.
+    func testEveryNoteHasAWayOut() {
+        for request in Self.all {
+            let rules = ProofNote.rules(for: request, isDrawing: true)
+            XCTAssertTrue(rules.contains("If they mean no proof") || rules.contains("If the question is about something else, just answer it"), rules)
+        }
+    }
+
+    func testAnExplanationLooksForNoOtherGaps() {
+        for (isDrawing, mark) in [(true, "@underline"), (false, "@point")] {
+            let rules = ProofNote.rules(for: .why, isDrawing: isDrawing)
+            XCTAssertTrue(rules.contains(mark) && rules.contains("no other gaps") && !rules.contains("Then find"), rules)
         }
     }
 

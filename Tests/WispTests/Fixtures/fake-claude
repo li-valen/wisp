@@ -3,7 +3,7 @@
 CLAUDE_CONFIG_DIR, and files there named mode-* change how it starts. Signed-out and interrupted events are recordings
 of the real command, and the overload and the lost connections follow what it did against a mock API; streamed text follows
 the published types."""
-import json, os, queue, signal, sys, threading, time
+import base64, json, os, queue, signal, struct, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 HOME = os.environ["CLAUDE_CONFIG_DIR"]
@@ -106,6 +106,15 @@ def strange():
     emit(stream({"type": "content_block_delta", "delta": {"type": "thinking_delta", "thinking": "SECRET"}}))
     emit({**delta("HELPER"), "parent_tool_use_id": "t1"}); emit(delta("Fine.")); result("Fine.")
 
+LONGEST_SIDE = 2000  # the real command shrinks a picture that is longer or higher, and leaves its label as it was
+def size(encoded):
+    """Width and height out of the header of a JPEG, or None for the made-up pictures that are none."""
+    data, at = base64.b64decode(encoded[:87_380]), 2
+    while data[:2] == b"\xff\xd8" and at + 9 <= len(data):
+        if data[at + 1] in (0xC0, 0xC1, 0xC2): return struct.unpack(">HH", data[at + 5:at + 9])[::-1]
+        at += 2 + struct.unpack(">H", data[at + 2:at + 4])[0]
+def picture(source): return {"image": len(source["data"]), "type": source["media_type"], "size": size(source["data"])}
+
 SCENARIOS = {
     "hello": lambda: answer("Hel", "lo ", "there.", pause=0.02), "slow": slow, "late": lambda: slow(late=5),
     "end-first": lambda: slow(end_first=True), "stubborn": stubborn, "hang": hang, "hard-hang": hard_hang,
@@ -147,7 +156,9 @@ def main():
         message = inbox.get()
         if message["type"] != "user": continue
         content = message["message"]["content"]
-        log(turn=[b["text"] if b["type"] == "text" else {"image": len(b["source"]["data"]), "type": b["source"]["media_type"]} for b in content], received=message["received"], bytes=message["bytes"])
+        turn = [b["text"] if b["type"] == "text" else picture(b["source"]) for b in content]
+        log(turn=turn, received=message["received"], bytes=message["bytes"])
+        if any(max(b["size"] or [0]) > LONGEST_SIDE for b in turn if isinstance(b, dict)): sys.exit("A picture is too large to stay as it is.")
         if SCRIPT: bench()
         else: SCENARIOS[content[-1]["text"]]()
         asked += 1

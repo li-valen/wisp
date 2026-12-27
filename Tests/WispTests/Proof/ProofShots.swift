@@ -24,13 +24,14 @@ final class ProofShots: ProofTestCase {
         for (name, answer) in answers {
             let screen = try XCTUnwrap(NSImage(contentsOf: trials.appending(path: name + ".png")))
             let native = try XCTUnwrap(screen.cgImage(forProposedRect: nil, context: nil, hints: nil))
-            let size = ScreenCapture.pictureSize(for: PixelSize(width: native.width, height: native.height), maxEdge: ScreenCapture.sharpEdge)
+            let edge = ScreenCapture.sharpEdge(via: .apiKey)
+            let size = ScreenCapture.pictureSize(for: PixelSize(width: native.width, height: native.height), maxEdge: edge)
             let sharp = SyntheticScreen.scaled(native, to: size), usual = SyntheticScreen.scaled(native, to: TwoDisplays.laptopPicture)
             let taken = try await ScreenCapture.develop(
-                [Shot(displayFrame: display.frame, hidesWisp: true, take: { usual }, takeSharp: { sharp })], []
+                [Shot(displayFrame: display.frame, hidesWisp: true, take: { usual }, takeSharp: { _ in sharp })], []
             )
             let drawings = Drawings(displays: { [display] }, pointer: { CGPoint(x: 300, y: 300) })
-            _ = drawings.begin(question: "Check my proof", on: await taken.sharpened(), isDrawing: true, marksStay: true)
+            _ = drawings.begin(question: "Check my proof", on: await taken.sharpened(upTo: edge), isDrawing: true, marksStay: true)
             try await eventually("the picture was read") { drawings.screens[0].texture != nil }
             _ = drawings.words(in: answer) + drawings.finish()
             try save(

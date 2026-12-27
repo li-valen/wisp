@@ -16,8 +16,9 @@ final class ProofTrials: ProofTestCase {
         guard let picture else { return [] }
         let native = PixelSize(width: picture.width, height: picture.height)
         let usual = SyntheticScreen.scaled(picture, to: ScreenCapture.pictureSize(for: native))
-        let sharp = SyntheticScreen.scaled(picture, to: ScreenCapture.pictureSize(for: native, maxEdge: ScreenCapture.sharpEdge))
-        return [Shot(displayFrame: TwoDisplays.laptop.frame, hidesWisp: true, take: { usual }, takeSharp: { sharp })]
+        return [Shot(displayFrame: TwoDisplays.laptop.frame, hidesWisp: true, take: { usual }, takeSharp: {
+            SyntheticScreen.scaled(picture, to: ScreenCapture.pictureSize(for: native, maxEdge: $0))
+        })]
     }
 
     func testEveryTrialMakesARequest() async throws {
@@ -54,7 +55,6 @@ final class ProofTrials: ProofTestCase {
 }
 
 extension SyntheticScreen {
-    @MainActor
     static func scaled(_ picture: CGImage, to size: PixelSize) -> CGImage {
         let info = CGImageAlphaInfo.noneSkipLast.rawValue
         let context = CGContext(
