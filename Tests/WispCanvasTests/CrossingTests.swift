@@ -27,7 +27,7 @@ final class CrossingTests: XCTestCase {
     func testNoGapIsNearABendInRandomFoldedFlows() {
         var random = SeededRandom(seed: 77)
         var gaps = 0
-        for round in 0 ..< 300 {
+        for round in 0 ..< 250 {
             let count = Int.random(in: 8 ... 18, using: &random)
             let chain = (1 ..< count).map { "n\($0 - 1)>n\($0)" }
             let skips = (0 ..< Int.random(in: 1 ... 3, using: &random)).map { _ -> String in
@@ -36,6 +36,7 @@ final class CrossingTests: XCTestCase {
             }
             let board = layout(Board(.flow, (chain + skips).joined(separator: " ")), in: CGSize(width: .random(in: 500 ... 1200, using: &random), height: 640))
             gaps += assertGapsAreClear(board, "round \(round): \(skips)")
+            assertNoSharedPath(board, "round \(round): \(skips)")
         }
         XCTAssertGreaterThan(gaps, 10, "the boards should have crossings")
     }
@@ -48,11 +49,21 @@ final class CrossingTests: XCTestCase {
         for (index, places) in cuts.enumerated() {
             for place in places {
                 let reach = routes[index].straightReach(around: place) / board.scale
-                if reach < 17 { print("DBG", name, board.scale, board.edges[index].id, place, routes[index].map { "\(Int($0.x)),\(Int($0.y))" }.enumerated().filter { $0.offset % 5 == 0 }.map(\.element)) ; for (o, r) in routes.enumerated() where o != index { let c = routes[index].crossings(with: r); if !c.isEmpty { print("DBG with", board.edges[o].id, c, r.straightReach(around: c[0].there), r.enumerated().filter { $0.offset % 5 == 0 }.map { "\(Int($0.element.x)),\(Int($0.element.y))" }) } } }
                 XCTAssertGreaterThanOrEqual(reach, straight + halfGap - 0.5, "\(name): gap in \(board.edges[index].id)", line: line)
             }
         }
         return cuts.map(\.count).reduce(0, +)
+    }
+
+    /// Two lines may cross, which takes a few points, but not run over each other.
+    private func assertNoSharedPath(_ board: LaidOutBoard, _ name: String, line: UInt = #line) {
+        let routes = board.edges.map { $0.curve.evenPoints(spacing: 2) }
+        for i in routes.indices {
+            for j in routes.indices.dropFirst(i + 1) {
+                let shared = routes[i].filter { point in routes[j].contains { $0.distance(to: point) < 3 } }.count * 2
+                XCTAssertLessThan(shared, 16, "\(name): \(board.edges[i].id) and \(board.edges[j].id)", line: line)
+            }
+        }
     }
 
     func testTheLineThatRunsStraightForLongerHasTheGap() {

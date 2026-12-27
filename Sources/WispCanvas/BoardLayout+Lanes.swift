@@ -26,6 +26,10 @@ struct BridgeLanes {
     private static let step: CGFloat = 14
     /// A row that starts nearly under the end of the last one is joined by a straight line. This is a part of the node.
     private static let nearlyUnder: CGFloat = 0.3
+    /// How far a line that comes down past the start of another one stays from it: on the side to which that one turns, where
+    /// it has to clear the bend, and on the other.
+    private static let besideBend: CGFloat = 14
+    private static let besideLine: CGFloat = 12
 
     let lanes: [Lane]
     /// How far apart the rows have to be.
@@ -34,7 +38,13 @@ struct BridgeLanes {
     /// `main` is the middle of a node along the flow, in its own row.
     init(of fold: FoldableFlow.Fold, in graph: LayerGraph, main: (Int) -> CGFloat) {
         let links = Self.links(of: fold, in: graph)
-        let ends = links.map { Self.ends(of: $0, among: links, fold: fold, graph: graph, main: main) }
+        let ends = Self.parted(
+            links.map { Self.ends(of: $0, among: links, fold: fold, graph: graph, main: main) },
+            nodes: links.map { link in
+                let last = graph.chains[link][graph.chains[link].count - 1]
+                return (main(last), graph.axis.main(graph.part.nodes[last].size) / 2)
+            }
+        )
         let labels = links.map { link in
             graph.part.links[link].label.map { graph.axis.cross($0.size) + LayerGraph.labelGap } ?? 0
         }
@@ -79,4 +89,28 @@ struct BridgeLanes {
         let isStraight = isAlone && abs(end - start) <= graph.axis.main(graph.part.nodes[from].size) * nearlyUnder
         return (isStraight ? end : start, end)
     }
+
+    /// Moves the end of a line to the side when it would come down right where a line of a later lane starts, since the two
+    /// would run over each other there. `nodes` has the middle and half the length of the node at each end.
+    private static func parted(
+        _ ends: [(start: CGFloat, end: CGFloat)], nodes: [(middle: CGFloat, half: CGFloat)]
+    ) -> [(start: CGFloat, end: CGFloat)] {
+        ends.indices.map { index in
+            let own = ends[index]
+            let blocker = ends[(index + 1)...].first { other in
+                let past = (own.end - other.start) * side(of: other)
+                return past > -besideBend && past < besideLine
+            }
+            guard let blocker else { return own }
+            let options = [-besideBend, besideLine].map { blocker.start + $0 * side(of: blocker) }.sorted { abs($0 - own.end) < abs($1 - own.end) }
+            let free = options.first { option in
+                let isOnNode = abs(option - nodes[index].middle) <= nodes[index].half * 0.8
+                return isOnNode && !ends.indices.contains { $0 != index && abs(ends[$0].end - option) < besideLine - 2 }
+            }
+            return (own.start, free ?? own.end)
+        }
+    }
+
+    /// 1 when a line turns back toward the start of the row, and -1 when it turns ahead.
+    private static func side(of line: (start: CGFloat, end: CGFloat)) -> CGFloat { line.end < line.start ? 1 : -1 }
 }
