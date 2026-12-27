@@ -1,5 +1,5 @@
 /// Which press of Return answers the question before a risky step. The question comes up without warning while the user may be
-/// typing somewhere else, and a Return that was meant for that text must not say yes. Esc and a click count at once.
+/// typing or clicking somewhere else, and what was meant for that must not say yes. A no counts at once.
 public struct AnswerKeys: Equatable, Sendable {
     /// How long the question has to be there, so that it can have been read.
     static let readingTime = 0.7
@@ -14,6 +14,9 @@ public struct AnswerKeys: Equatable, Sendable {
         self.shownAt = shownAt
         self.lastKeyAt = lastKeyAt
     }
+
+    /// Whether a click on the button for yes counts. The question opens where the pointer may be, right before a click.
+    public func takesClick(at time: Double) -> Bool { time - shownAt >= Self.readingTime }
 
     /// The state after a key press, and whether it is a yes.
     public func pressing(isReturn: Bool, isRepeat: Bool, at time: Double) -> (AnswerKeys, isYes: Bool) {

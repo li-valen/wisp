@@ -97,15 +97,21 @@ public struct RiskQuestion: Equatable, Sendable {
     public let app: String
     /// The button or key that does it.
     public let name: String
+    /// The title of the window, if a key sends what is written there: that says nothing about whom it goes to. Otherwise "".
+    public let window: String
+    /// Where it happens, in Quartz points, so that the question comes up on that screen. Nil when that is not known.
+    public let place: CGPoint?
 
-    public init(risk: Risk, app: String, name: String) {
+    public init(risk: Risk, app: String, name: String, window: String = "", place: CGPoint? = nil) {
         self.risk = risk
         self.app = app
         self.name = name
+        self.window = window
+        self.place = place
     }
 
     public var text: String {
-        let place = app.isEmpty ? "" : " in \(app)"
+        let place = (app.isEmpty ? "" : " in \(app)") + (window.isEmpty ? "" : " (\(window))")
         return "“\(name)”\(place) \(consequence). Go ahead?"
     }
 

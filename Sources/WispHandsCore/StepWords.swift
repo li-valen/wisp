@@ -1,4 +1,5 @@
 // What the loop has to know about a command: where it acts, what it types, and what to call it in a question.
+import CoreGraphics
 
 extension HandCommand {
     /// Whether it acts on something that can move away or change before the step runs.
@@ -106,7 +107,12 @@ extension HandCommand {
 
 extension RiskQuestion {
     init(risk: Risk, command: HandCommand, aim: Aim) {
-        self.init(risk: risk, app: Self.short(aim.context.app?.name ?? ""), name: Self.name(of: command, aim: aim))
+        let app = aim.context.app
+        self.init(
+            risk: risk, app: Self.short(app?.name ?? ""), name: Self.name(of: command, aim: aim),
+            window: risk == .send && command.isKeyboard ? Self.short(app?.window ?? "") : "",
+            place: aim.point ?? app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }
+        )
     }
 
     /// The button or key that does it. Typed text is not shown.
@@ -133,6 +139,16 @@ extension RiskQuestion {
     }
 
     private static let quotes = Set("\"“”„‟«»＂〝〞".unicodeScalars)
+}
+
+private extension HandCommand {
+    /// Whether it goes to what has the focus, so that nothing in the question says where that is.
+    var isKeyboard: Bool {
+        switch self {
+        case .key, .type: return true
+        default: return false
+        }
+    }
 }
 
 extension KeyChord {

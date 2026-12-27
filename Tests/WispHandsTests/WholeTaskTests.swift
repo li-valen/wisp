@@ -110,7 +110,7 @@ final class WholeTaskTests: XCTestCase {
             "Ada", "ada@example.com", "Norway", "1",
         ])
         XCTAssertEqual(form.sent.all, ["sent"])
-        XCTAssertEqual(questions, [RiskQuestion(risk: .submit, app: "Google Chrome", name: "Create account")])
+        XCTAssertEqual(questions, [RiskQuestion(risk: .submit, app: "Google Chrome", name: "Create account", place: CGPoint(x: 180, y: 455))])
         XCTAssertEqual(kit.model.messages.count, 2)
     }
 

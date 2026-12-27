@@ -4,7 +4,8 @@ import WispHandsCore
 
 /// Asks before a step that sends, deletes for good, pays or hands in personal details. It takes the keyboard without making Wisp the
 /// active app: Return is yes, Escape is no. It is gone before the answer goes back, so nothing is typed into it. A Return that was still
-/// meant for the text that the person is typing somewhere else does not count, see `AnswerKeys`.
+/// meant for the text that the person is typing somewhere else does not count, and neither does a click in the first moment: see `AnswerKeys`.
+/// It comes up on the screen on which the step would happen.
 ///
 /// Only `Senses.live` has it. No test may open it.
 @MainActor
@@ -27,13 +28,23 @@ final class RiskPanel {
     }
 
     private func show(_ question: RiskQuestion) {
-        let window = RiskWindow(RiskQuestionView(text: question.text) { [weak self] in self?.close(with: $0) })
+        let window = RiskWindow(RiskQuestionView(text: question.text) { [weak self] in self?.clicked(isYes: $0) })
         window.onAnswer = { [weak self] in self?.close(with: $0) }
         self.window = window
-        let pointer = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
+        let place = Self.place(of: question, pointer: NSEvent.mouseLocation, mainHeight: TaskCamera.mainHeight)
+        let screen = NSScreen.screens.first { NSMouseInRect(place, $0.frame, false) } ?? NSScreen.main
         if let screen { window.setFrameOrigin(RiskWindow.origin(for: window.frame.size, in: screen.visibleFrame)) }
         window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Where somebody looks who watches the step. A button is mostly pressed without the mouse, so that can be on another screen.
+    static func place(of question: RiskQuestion, pointer: CGPoint, mainHeight: CGFloat) -> CGPoint {
+        question.place.map { QuartzSpace.flipped($0, mainHeight: mainHeight) } ?? pointer
+    }
+
+    private func clicked(isYes: Bool) {
+        if isYes, window?.takesClick == false { return }
+        close(with: isYes)
     }
 
     private func close(with isYes: Bool) {
@@ -53,6 +64,7 @@ private final class RiskWindow: KeyablePanel {
 
     var onAnswer: ((Bool) -> Void)?
     private var keys: AnswerKeys
+    var takesClick: Bool { keys.takesClick(at: ProcessInfo.processInfo.systemUptime) }
 
     init(_ view: RiskQuestionView) {
         let now = ProcessInfo.processInfo.systemUptime

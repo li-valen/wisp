@@ -112,7 +112,7 @@ final class HandsStepTests: XCTestCase {
         let listing = FakeListing(log: kit.log, context: context("Send"))
         let outcome = try await kit.loop(ScriptedBrain(["@do click 5 5\n@do done \"Sent.\""]), listing: listing).run()
         XCTAssertEqual(outcome, .done("Sent."))
-        XCTAssertEqual(kit.stage.questions, [RiskQuestion(risk: .send, app: "Mail", name: "Send")])
+        XCTAssertEqual(kit.stage.questions, [RiskQuestion(risk: .send, app: "Mail", name: "Send", place: CGPoint(x: 5.5, y: 5.5))])
         XCTAssertEqual(kit.performed.count, 1)
     }
 
