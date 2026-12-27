@@ -1,4 +1,5 @@
 import SwiftUI
+import WispCanvas
 import WispCore
 
 /// The shelf: every board that Wisp drew, as small sheets of paper that stand in rows, newest first.
@@ -15,12 +16,11 @@ struct ShelfView: View {
             ShelfFooter(model: model)
         }
         .font(Theme.bodyFont)
-        .foregroundStyle(Theme.plum)
+        .foregroundStyle(Theme.ink.ink.color)
         .tint(Theme.coral)
         // A little darker than paper, so that the sheets stand out.
-        .background(Theme.plum.opacity(0.07))
-        .background(Theme.cream)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Theme.ink.ink.opacity(0.07).over(Theme.ink.paper).color)
+        .clipShape(RoundedRectangle(cornerRadius: CanvasTheme.cornerRadius, style: .continuous))
         .environment(\.colorScheme, .light)
     }
 
@@ -30,7 +30,7 @@ struct ShelfView: View {
                 LazyVStack(alignment: .leading, spacing: 26) {
                     ForEach(model.days) { day in
                         VStack(alignment: .leading, spacing: 14) {
-                            Text(day.title).font(Theme.titleFont).accessibilityAddTraits(.isHeader)
+                            Text(day.title).font(.system(size: 15, weight: .bold, design: .serif)).accessibilityAddTraits(.isHeader)
                             ForEach(day.rows, id: \.first?.id) { ShelfRow(model: model, sheets: $0) }
                         }
                     }
@@ -49,29 +49,21 @@ struct ShelfView: View {
 
 private struct ShelfHeader: View {
     @ObservedObject var model: ShelfModel
-    @FocusState private var isSearching: Bool
 
     var body: some View {
         HStack(spacing: 14) {
-            Text("Boards").font(.system(size: 19, weight: .bold, design: .serif))
-            HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .semibold)).opacity(0.6).accessibilityHidden(true)
-                TextField("Find a word on any board", text: $model.search).textFieldStyle(.plain).focused($isSearching)
-                if !model.search.isEmpty {
-                    Button { model.search = "" } label: { Image(systemName: "xmark.circle.fill").opacity(0.5) }
-                        .buttonStyle(.plain).accessibilityLabel("Clear the search")
+            Text("Boards")
+                .font(Theme.titleFont)
+                .overlay(alignment: .bottomLeading) {
+                    InkSwash().fill(Theme.ink.accent.color).frame(width: 38, height: 5).offset(y: 4).accessibilityHidden(true)
                 }
-            }
-            .padding(.horizontal, 12)
-            .frame(height: 30)
-            .background(Theme.cream, in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.plum.opacity(0.16), lineWidth: 1))
-            Button(action: model.onClose) { Image(systemName: "xmark").boardButton() }.buttonStyle(.plain).accessibilityLabel("Close")
+            InkTextField(hint: "Find a word on any board", text: $model.search, seed: "search") { _ = model.handle(.open) }
+            Button(action: model.onClose) { InkGlyphView(glyph: .cross, side: 17).frame(width: 24, height: 24).contentShape(Rectangle()) }
+                .buttonStyle(.plain).accessibilityLabel("Close")
         }
         .padding(.leading, ShelfView.margin)
-        .padding(.trailing, 16)
-        .frame(height: 58)
-        .onAppear { isSearching = true }
+        .padding(.trailing, 20)
+        .frame(height: 64)
     }
 }
 
@@ -84,7 +76,7 @@ private struct ShelfFooter: View {
         }
         .padding(.horizontal, ShelfView.margin)
         .frame(height: 44)
-        .background(alignment: .top) { PanelDivider() }
+        .background(alignment: .top) { PanelDivider(seed: "shelf") }
     }
 
     private var count: Int { model.shelf.entries.count }
@@ -93,7 +85,7 @@ private struct ShelfFooter: View {
         Text(notes.joined(separator: " ")).panelCaption()
         if let deleted = model.deleted {
             Text("Deleted “\(deleted.title)”.").panelCaption().lineLimit(1)
-            Button("Undo", action: model.undo).buttonStyle(PillStyle())
+            Button("Undo", action: model.undo).buttonStyle(PillStyle(seed: "Undo"))
         }
         Spacer(minLength: 0)
         if count + model.shelf.unreadable > 0 {
@@ -113,8 +105,8 @@ private struct ShelfFooter: View {
         let damaged = model.shelf.unreadable > 0 ? ", and the files that could not be read" : ""
         Text("Delete \(count == 1 ? "this board" : "all \(count) boards")\(damaged)? They cannot be brought back.").fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
-        Button("Keep them") { model.isConfirming = false }.buttonStyle(PillStyle())
-        Button("Delete all", action: model.deleteAll).buttonStyle(PillStyle(isProminent: true))
+        Button("Keep them") { model.isConfirming = false }.buttonStyle(PillStyle(seed: "Keep"))
+        Button("Delete all", action: model.deleteAll).buttonStyle(PillStyle(isProminent: true, seed: "Delete"))
     }
 }
 
@@ -123,7 +115,7 @@ private struct ShelfEmpty: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(model.search.isEmpty ? "No boards yet" : "No board has “\(model.search)” on it").font(Theme.titleFont)
+            Text(model.search.isEmpty ? "No boards yet" : "No board has “\(model.search)” on it").font(.system(size: 17, weight: .bold, design: .serif))
             Text(model.search.isEmpty ? "Ask Wisp to draw something, and it stands here when the answer is over." : "The search looks at titles and at every word on a board.")
                 .panelCaption()
         }

@@ -7,8 +7,7 @@ struct ShelfRow: View {
     @ObservedObject var model: ShelfModel
     let sheets: [ShelfEntry]
 
-    /// Coral that is dark enough for small text.
-    static let warning = CanvasTheme.light.coral.ink.color
+    private static let plank = Pen(weight: 2.6, wobble: 0.8, entry: 0.4, exit: 0.3, taper: 40)
     private static let gap: CGFloat = 24
 
     var body: some View {
@@ -17,23 +16,10 @@ struct ShelfRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .top) {
-            Plank().fill(Theme.plum.opacity(0.55)).frame(height: Plank.thickness).offset(y: ShelfPictures.largest.height)
-                .padding(.horizontal, -8)
+            // The line of a shelf, drawn by the same pen as everything on the sheets.
+            InkRule(pen: Self.plank, seed: sheets.first?.title ?? "").fill(Theme.ink.ink.opacity(0.6).color)
+                .frame(height: 4).offset(y: ShelfPictures.largest.height - 1).padding(.horizontal, -10)
         }
-    }
-}
-
-/// The line that the sheets stand on, thinner at its ends like a stroke of the pen.
-private struct Plank: Shape {
-    static let thickness: CGFloat = 3
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY + 1))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + 0.6), control: CGPoint(x: rect.midX * 0.8, y: rect.minY - 0.4))
-        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.minY + 1), control: CGPoint(x: rect.midX * 1.2, y: rect.maxY + 1.6))
-        path.closeSubpath()
-        return path
     }
 }
 
@@ -74,23 +60,26 @@ private struct ShelfSheet: View {
             if let picture {
                 Image(decorative: picture, scale: ShelfPictures.scale)
                     .shadow(color: Theme.plum.opacity(0.2), radius: 3, y: 1)
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).inset(by: -3)
-                        .stroke(Theme.coral, lineWidth: isSelected ? 3 : isHovered ? 1.5 : 0))
+                    .overlay { if isSelected || isHovered { ring.padding(-4) } }
             }
         }
         .frame(width: ShelfPictures.largest.width, height: ShelfPictures.largest.height)
         .contentShape(Rectangle())
     }
 
+    private var ring: some View {
+        InkFrame(radius: 11, pen: Pen(weight: isSelected ? 3 : 1.6), seed: "ring").fill(Theme.ink.accent.color)
+    }
+
     private var caption: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(entry.title.isEmpty ? "Untitled" : entry.title)
-                .font(.system(size: 12.5, weight: .semibold, design: .rounded)).lineLimit(1).truncationMode(.tail).help(entry.title)
+                .font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.tail).help(entry.title)
             HStack(spacing: 4) {
                 if case let .failed(reason) = outcome {
-                    Text(reason).font(Theme.captionFont).foregroundStyle(ShelfRow.warning).lineLimit(2).help(reason)
+                    Text(reason).font(Theme.captionFont).foregroundStyle(Theme.ink.coral.ink.color).lineLimit(2).help(reason)
                 } else {
-                    if entry.isPinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(ShelfRow.warning).accessibilityLabel("Pinned") }
+                    if entry.isPinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(Theme.ink.coral.ink.color).accessibilityLabel("Pinned") }
                     Text(entry.date.formatted(date: .omitted, time: .shortened)).panelCaption()
                 }
                 Spacer(minLength: 0)

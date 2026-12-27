@@ -33,24 +33,12 @@ struct BoardCard: View {
             BoardButtons(isPinned: isPinned, onPin: onPin, onClose: onClose, onExport: onExport, outcome: exported)
                 .frame(height: Self.strip, alignment: .top)
             ZStack(alignment: .topLeading) {
-                BoardPaper()
+                PaperSheet()
                 SheetView(laidOut: laidOut, progress: progress, showsPaper: false)
             }
             .frame(width: paper.width, height: paper.height, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-    }
-}
-
-private struct BoardPaper: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let theme = CanvasTheme.resolved(for: colorScheme)
-        let sheet = RoundedRectangle(cornerRadius: CanvasTheme.cornerRadius, style: .continuous)
-        sheet
-            .fill(LinearGradient(colors: [theme.paper.color, theme.paperShade.color], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(sheet.strokeBorder(theme.paperEdge.color, lineWidth: 1))
     }
 }
 
@@ -60,7 +48,6 @@ private struct BoardButtons: View {
     let onClose: () -> Void
     let onExport: (BoardExport.Way) async -> String?
     @State var outcome: ExportButtons.Outcome
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         HStack(spacing: 8) {
@@ -70,16 +57,15 @@ private struct BoardButtons: View {
     }
 
     private var capsule: some View {
-        let theme = CanvasTheme.resolved(for: colorScheme)
-        return HStack(spacing: 2) {
-            ExportButtons(outcome: $outcome, onExport: onExport).foregroundStyle(theme.ink.color)
+        HStack(spacing: 2) {
+            ExportButtons(outcome: $outcome, onExport: onExport).foregroundStyle(Theme.ink.ink.color)
             button(isPinned ? "pin.fill" : "pin", isPinned ? "Unpin this board" : "Keep this board open", action: onPin)
-                .foregroundStyle(isPinned ? theme.coral.ink.color : theme.ink.color)
-            button("xmark", "Close this board", action: onClose).foregroundStyle(theme.ink.color)
+                .foregroundStyle(isPinned ? Theme.ink.coral.ink.color : Theme.ink.ink.color)
+            button("xmark", "Close this board", action: onClose).foregroundStyle(Theme.ink.ink.color)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(theme.paper.color, in: Capsule())
-        .overlay(Capsule().strokeBorder(theme.paperEdge.color, lineWidth: 1))
+        .background(Theme.ink.paper.color, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.ink.paperEdge.color, lineWidth: 1))
     }
 
     private func button(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {

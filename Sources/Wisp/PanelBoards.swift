@@ -19,7 +19,7 @@ struct BoardsSection: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(count).frame(maxWidth: .infinity, alignment: .leading)
-                Button("Boards") { shelf.onShow?("") }.buttonStyle(PillStyle())
+                Button("Boards") { shelf.onShow?("") }.buttonStyle(PillStyle(seed: "Boards"))
             }
             Toggle(isOn: $isKeeping) { Text(Switch.boards.title).frame(maxWidth: .infinity, alignment: .leading) }
                 .toggleStyle(.switch)

@@ -137,6 +137,8 @@ final class ShelfModelTests: ShelfTestCase {
         let panel = ShelfPanel(model)
         XCTAssertTrue(panel.canBecomeKey)
         XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel), "The app in front stays in front")
+        panel.startSearching()
+        XCTAssertNotNil(panel.firstResponder as? NSTextView, "Typing goes to the search at once")
         panel.sendEvent(try key(125, "\u{F701}", [.function, .numericPad]))
         panel.sendEvent(try key(124, "\u{F703}", [.function, .numericPad]))
         XCTAssertEqual(place(model), 1)

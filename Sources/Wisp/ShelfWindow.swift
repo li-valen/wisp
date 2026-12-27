@@ -34,6 +34,7 @@ final class ShelfWindow {
         self.panel = panel
         panel.setFrame(Self.frame(), display: true)
         panel.makeKeyAndOrderFront(nil)
+        panel.startSearching()
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.hide() }
     }
 
@@ -77,6 +78,13 @@ final class ShelfPanel: KeyablePanel {
         animationBehavior = .none
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         onCancel = { [weak model] in _ = model?.handle(.close) }
+    }
+
+    /// Puts the cursor into the search field, so that typing a word is enough.
+    func startSearching() {
+        contentView?.layoutSubtreeIfNeeded()
+        func field(in view: NSView) -> NSTextField? { view as? NSTextField ?? view.subviews.lazy.compactMap(field).first }
+        makeFirstResponder(contentView.flatMap(field))
     }
 
     override func sendEvent(_ event: NSEvent) {

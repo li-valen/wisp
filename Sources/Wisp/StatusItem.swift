@@ -159,15 +159,15 @@ final class StatusItem: NSObject {
 
     // MARK: - Icon
 
-    /// The ember with its core cut out, as a template image so that macOS colors it for the menu bar.
-    private static let icon: NSImage = {
+    /// The ember in ink with its core, as a template image so that macOS colors it for the menu bar.
+    static let icon: NSImage = {
+        let ember = EmberDrawing(size: CGSize(width: 12, height: 15.5), weight: 1.55)
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { bounds in
-            let ember = bounds.insetBy(dx: 3, dy: 1.5)
-            let core = ember.insetBy(dx: ember.width * 0.3, dy: ember.height * 0.3).offsetBy(dx: 0, dy: ember.height * 0.14)
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            context.addPath(EmberShape().path(in: ember).cgPath)
-            context.addPath(EmberShape().path(in: core).cgPath)
-            context.fillPath(using: .evenOdd)
+            context.translateBy(x: (bounds.width - ember.size.width) / 2, y: (bounds.height - ember.size.height) / 2)
+            context.addPath(ember.outline.cgPath)
+            context.addPath(ember.core.cgPath)
+            context.fillPath()
             return true
         }
         image.isTemplate = true

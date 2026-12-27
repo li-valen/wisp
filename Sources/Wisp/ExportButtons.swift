@@ -1,5 +1,4 @@
 import SwiftUI
-import WispCanvas
 
 /// Copy and save, above a board and on the shelf. The symbol becomes a check mark for a moment when it worked.
 struct ExportButtons: View {
@@ -39,7 +38,7 @@ struct ExportButtons: View {
     private func button(_ symbol: String, _ name: String, isDone: Bool, way: @escaping () -> BoardExport.Way) -> some View {
         Button { export(way()) } label: {
             if isDone {
-                Image(systemName: "checkmark.circle.fill").boardButton().foregroundStyle(Theme.plum, Theme.sage)
+                InkDot(color: Theme.sage, side: 16, sign: .check).frame(width: 27, height: 26)
             } else {
                 Image(systemName: symbol).boardButton()
             }
@@ -62,19 +61,17 @@ struct ExportButtons: View {
 /// Why a board was not copied or saved, on a slip of paper.
 struct ExportProblem: View {
     let reason: String
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let theme = CanvasTheme.resolved(for: colorScheme)
         Text(reason)
             .font(Theme.captionFont)
-            .foregroundStyle(theme.coral.ink.color)
+            .foregroundStyle(Theme.ink.coral.ink.color)
             .lineLimit(1)
             .truncationMode(.middle)
             .padding(.horizontal, 10)
             .frame(height: BoardCard.buttons.height)
-            .background(theme.paper.color, in: Capsule())
-            .overlay(Capsule().strokeBorder(theme.paperEdge.color, lineWidth: 1))
+            .background(Theme.ink.paper.color, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.ink.paperEdge.color, lineWidth: 1))
             .help(reason)
     }
 }
