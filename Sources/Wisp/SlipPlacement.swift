@@ -19,8 +19,7 @@ enum SlipPlacement {
         for marks: [ShownMark], on displays: [Display], clearOf others: [CGRect], ink: (CGRect) -> CGFloat = { _ in 0 }
     ) -> CGRect? {
         guard let mark = marks.last(where: { $0.kind == .point }) ?? marks.last(where: { $0.kind == .mark }) ?? marks.last,
-              let display = displays.first(where: { NSMouseInRect(CGPoint(x: mark.area.midX, y: mark.area.midY), $0.frame, false) })
-        else { return nil }
+              let display = displays.first(where: { $0.holds(CGPoint(x: mark.area.midX, y: mark.area.midY)) }) else { return nil }
         let (wishes, companion) = mark.kind == .point ? underLabel(of: mark, on: display) : (beside(mark.place), [])
         let room = display.visibleFrame.insetBy(dx: margin, dy: margin)
         let places = wishes.map { CGRect(origin: $0, size: HandoverSlip.size).moved(inside: room) }
@@ -96,4 +95,9 @@ enum SlipPlacement {
     private static func covered(by frame: CGRect, _ areas: [CGRect]) -> CGFloat {
         areas.reduce(0) { $0 + $1.intersection(frame).area }
     }
+}
+
+private extension Display {
+    /// Also a spot on its outermost edge.
+    func holds(_ spot: CGPoint) -> Bool { frame.contains(spot) || NSMouseInRect(spot, frame, false) }
 }

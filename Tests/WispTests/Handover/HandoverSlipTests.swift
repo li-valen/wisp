@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import WispCore
 import XCTest
 @testable import Wisp
 
@@ -40,6 +41,14 @@ final class HandoverSlipTests: XCTestCase {
                     XCTAssertTrue(display.visibleFrame.contains(try place([circle])))
                 }
             }
+        }
+    }
+
+    func testTheOutermostPixelsBelongToTheirDisplay() throws {
+        let laptop = TwoDisplays.laptop
+        for corner in [CGPoint(x: 0, y: 0), CGPoint(x: 1600, y: 0), CGPoint(x: 0, y: 1039), CGPoint(x: 1600, y: 1039)] {
+            let spot = CoordinateMapper.globalPoint(x: corner.x, y: corner.y, image: TwoDisplays.laptopPicture, displayFrame: laptop.frame)
+            XCTAssertTrue(laptop.visibleFrame.contains(try place([point(spot.x, spot.y)])), "\(corner)")
         }
     }
 
