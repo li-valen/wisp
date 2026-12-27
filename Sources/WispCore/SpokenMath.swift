@@ -53,6 +53,10 @@ enum SpokenMath {
     ]
 
     private static let powers = [
+        // 2a and 4ac are products. The voice would say the small word "a" there.
+        SpokenRule(#"(\d)a\b"#, "$1 A"),
+        SpokenRule(#"(\d)a([bcdxyz])\b"#, "$1 A $2"),
+        SpokenRule(#"(\d)([bcxyz])([bcxyz])\b"#, "$1 $2 $3"),
         // mc² is two letters, not a word.
         SpokenRule(#"(?<![A-Za-z])([A-Za-z])([A-Za-z])(?=\^|[²³ⁿ⁴-⁹])"#, "$1 $2"),
         SpokenRule(#"\^\{([^{}]*)\}"#, "^($1)"),

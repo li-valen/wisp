@@ -26,8 +26,9 @@ final class NaturalVoice: ObservableObject {
     var onQuiet: (() -> Void)?
 
     private enum Limit {
-        /// Speech is made many times faster than it is spoken. This long means that Core ML hangs.
-        static let making: Duration = .seconds(3)
+        /// Speech is made many times faster than it is spoken. The slowest seen took 2.8 seconds, when Core ML had to load a
+        /// part that is hardly ever needed.
+        static let making: Duration = .seconds(4)
         static let failuresInARow = 3
         static let progressStep = 0.01
     }
@@ -192,7 +193,7 @@ final class NaturalVoice: ObservableObject {
         watchdog = Task {
             try await Task.sleep(for: makingLimit)
             try Task.checkCancellation()
-            giveUp("The natural voice stopped answering, so Wisp uses the macOS voice.")
+            makingFailed()
         }
         maker = Task {
             let made = await Self.make(next.text, with: voice, name: name, speed: speed)
@@ -215,13 +216,7 @@ final class NaturalVoice: ObservableObject {
     }
 
     private func finish(_ piece: Piece, with made: Result<[Float], Error>) {
-        guard case .success(let samples) = made, !samples.isEmpty else {
-            failures += 1
-            guard failures < Limit.failuresInARow else {
-                return giveUp("The natural voice kept failing, so Wisp uses the macOS voice.")
-            }
-            return handBack(waiting)
-        }
+        guard case .success(let samples) = made, !samples.isEmpty else { return makingFailed() }
         failures = 0
         waiting.removeFirst()
         playing += [piece]
@@ -243,10 +238,14 @@ final class NaturalVoice: ObservableObject {
         (maker, watchdog) = (nil, nil)
     }
 
-    /// Leaves this voice alone until the person tries again or Wisp starts anew.
-    private func giveUp(_ message: String) {
-        voice = nil
-        status = .failed(message)
+    /// The macOS voice finishes this answer. A voice that keeps failing is left alone until the person tries again or Wisp
+    /// starts anew.
+    private func makingFailed() {
+        failures += 1
+        if failures >= Limit.failuresInARow {
+            voice = nil
+            status = .failed("The natural voice kept failing, so Wisp uses the macOS voice.")
+        }
         handBack(waiting)
     }
 

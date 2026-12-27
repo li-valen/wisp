@@ -55,7 +55,7 @@ final class SpokenTextTests: XCTestCase {
             "E = mc^2": "E equals m c squared",
             "f'(x) = cos(x)": "f prime of x equals cosine of x",
             "P(A|B) = P(B|A) P(A) / P(B)": "P of A given B equals P of B given A times P of A over P of B",
-            "x = (-b ± √(b² - 4ac)) / 2a": "x equals (minus b plus or minus the square root of b squared minus 4ac), all over 2a",
+            "x = (-b ± √(b² - 4ac)) / 2a": "x equals (minus b plus or minus the square root of b squared minus 4 A c), all over 2 A",
             "√2 ≈ 1.414": "the square root of 2 is about 1.414",
             "If a ≤ b, then b > 0.": "If A is at most b, then b is greater than 0.",
             "O(n log n) beats O(n^2).": "O of n log n beats O of n squared.",

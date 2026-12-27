@@ -83,13 +83,16 @@ final class NaturalVoiceTests: XCTestCase {
         guard case .failed = rig.natural.status else { return XCTFail("It is \(rig.natural.status)") }
     }
 
-    func testAVoiceThatHangsIsGivenUpAndCanBeTriedAgain() async throws {
+    func testAVoiceThatKeepsHangingIsLeftAloneAndCanBeTriedAgain() async throws {
         let rig = try await readyRig(makingLimit: .milliseconds(50))
         var returned: [String] = []
         rig.natural.onHandedBack = { returned += $0 }
         rig.voice.when("One.", .hang)
-        rig.natural.speak("One.")
-        try await until("it gave up") { returned == ["One."] }
+        for count in 1...3 {
+            XCTAssertEqual(rig.natural.status, .ready)
+            rig.natural.speak("One.")
+            try await until("attempt \(count) was handed back") { returned.count == count }
+        }
         XCTAssertFalse(rig.natural.canSpeak(Locale(identifier: "en_US")))
         rig.natural.tryAgain()
         try await until("it is ready again") { rig.natural.status == .ready }
