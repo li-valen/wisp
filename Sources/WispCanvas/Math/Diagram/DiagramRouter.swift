@@ -107,8 +107,8 @@ struct DiagramRouter {
             let isLabelSide = (link.side * link.way > 0) == onTheLeft
             let label = isLabelSide ? link.label.map { abs(normal.x) * $0.width + abs(normal.y) * $0.height + DiagramMetrics.labelGap } : nil
             // The sign goes on the side that the label leaves free.
-            let hasSign = link.map.kind == .iso && (link.label == nil) == isLabelSide
-            return (label ?? 0) + (hasSign ? DiagramMetrics.tildeGap + 2 * DiagramMetrics.tildeHalfHeight : 0)
+            let sign = (link.label == nil) == isLabelSide ? link.sign.map { abs(normal.x) * $0.width + abs(normal.y) * $0.height + DiagramMetrics.labelGap } : nil
+            return (label ?? 0) + (sign ?? 0)
         }
         let gaps = zip(group, group.dropFirst()).map { left, right in
             let inner = room(for: left, onTheLeft: false) + room(for: right, onTheLeft: true)

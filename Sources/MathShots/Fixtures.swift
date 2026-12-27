@@ -27,7 +27,12 @@ struct MathFixture {
     static let all = [
         rankNullity, changeOfBasis, exactSequence, firstIsomorphism, brackets, universal, blockReduction, augmented, proofSteps, streaming,
         streamingDiagram, broken, brokenDiagram, symbols, labels, kinds, narrow, long, snake,
-    ]
+    ] + small
+
+    /// The densest boards in a window as narrow as a phone.
+    private static let small = [augmented, blockReduction, long, snake, proofSteps].map {
+        MathFixture(name: "small-" + $0.name, size: CGSize(width: 380, height: 760), reply: $0.reply)
+    }
 }
 
 // MARK: - Lines
@@ -46,16 +51,16 @@ extension MathFixture {
 
     static let blockReduction = MathFixture(name: "block-reduction", size: wide, reply: #"""
     @board math "Clearing a block"
-    @math "\left[\begin{array}{c|c} A & B \\ \hline C & D \end{array}\right] \xrightarrow{R_2 - C A^{-1} R_1} \left[\begin{array}{c|c} A & B \\ \hline 0 & D - C A^{-1} B \end{array}\right]" "$A$ is invertible"
+    @math "\left[\begin{array}{c|c} A & B \\ \hline C & D \end{array}\right] \xrightarrow{R_2 \to R_2 - C A^{-1} R_1} \left[\begin{array}{c|c} A & B \\ \hline 0 & D - C A^{-1} B \end{array}\right]" "$A$ is invertible"
     @math "\begin{pmatrix} I & 0 \\ -C A^{-1} & I \end{pmatrix} \begin{pmatrix} A & B \\ C & D \end{pmatrix} = \begin{pmatrix} A & B \\ 0 & D - C A^{-1} B \end{pmatrix}" "the same step as a product"
     @math "\det \begin{pmatrix} A & B \\ C & D \end{pmatrix} = \det(A) \det(D - C A^{-1} B)" "the first factor has $\det = 1$"
     """#)
 
     static let augmented = MathFixture(name: "augmented", size: wide, reply: #"""
     @board math "Solving $Ax = b$"
-    @math "\left[\begin{array}{cc|c} 1 & 2 & 5 \\ 3 & 4 & 11 \end{array}\right] \xrightarrow{R_2 - 3R_1} \left[\begin{array}{cc|c} 1 & 2 & 5 \\ 0 & -2 & -4 \end{array}\right]" "clear the first column"
-    @math "\xrightarrow{-\frac{1}{2} R_2} \left[\begin{array}{cc|c} 1 & 2 & 5 \\ 0 & 1 & 2 \end{array}\right]" "scale the pivot"
-    @math "\xrightarrow{R_1 - 2R_2} \left[\begin{array}{cc|c} 1 & 0 & 1 \\ 0 & 1 & 2 \end{array}\right]" "so $x_1 = 1$ and $x_2 = 2$"
+    @math "\left[\begin{array}{cc|c} 1 & 2 & 5 \\ 3 & 4 & 11 \end{array}\right] \xrightarrow{R_2 \to R_2 - 3R_1} \left[\begin{array}{cc|c} 1 & 2 & 5 \\ 0 & -2 & -4 \end{array}\right]" "clear the first column"
+    @math "\xrightarrow{R_2 \to -\frac{1}{2} R_2} \left[\begin{array}{cc|c} 1 & 2 & 5 \\ 0 & 1 & 2 \end{array}\right]" "scale the pivot"
+    @math "\xrightarrow{R_1 \to R_1 - 2R_2} \left[\begin{array}{cc|c} 1 & 0 & 1 \\ 0 & 1 & 2 \end{array}\right]" "so $x_1 = 1$ and $x_2 = 2$"
     @focus 3
     """#)
 
@@ -95,14 +100,18 @@ extension MathFixture {
 
     static let narrow = MathFixture(name: "narrow", size: CGSize(width: 400, height: 520), reply: #"""
     @board math "Why $\ker T$ is a subspace"
-    @math "T(u + v) = T(u) + T(v)" "$T$ is linear"
-    @math "= 0 + 0 = 0" "both are in $\ker T$"
-    @math "T(cu) = c \, T(u) = 0" "scaling works too"
+    @math "T(0) = 0" "so $0 \in \ker T$"
+    @math "T(u + v) = T(u) + T(v)" "for $u, v \in \ker T$"
+    @math "= 0 + 0 = 0" "so $u + v \in \ker T$"
+    @math "T(cu) = c \, T(u) = 0" "for any scalar $c$"
     """#)
 
-    static let long = MathFixture(name: "long", size: CGSize(width: 760, height: 560), reply: #"""
+    static let long = MathFixture(name: "long", size: CGSize(width: 900, height: 620), reply: #"""
     @board math "Determinants multiply"
-    @math "\det(AB) = \sum_{\sigma \in S_n} \operatorname{sgn}(\sigma) \prod_{i=1}^{n} (AB)_{i \sigma(i)} = \sum_{f} \Bigl( \prod_{i=1}^{n} a_{i f(i)} \Bigr) \det(B_f) = \sum_{\tau \in S_n} \Bigl( \prod_{i=1}^{n} a_{i \tau(i)} \Bigr) \operatorname{sgn}(\tau) \det(B) = \det(A) \det(B)" "$B_f$ has rows $f(1), \dots, f(n)$ of $B$"
+    @math "\det(AB) = \sum_{\sigma \in S_n} \operatorname{sgn}(\sigma) \prod_{i=1}^{n} (AB)_{i,\sigma(i)}" "the definition"
+    @math "= \sum_{f \colon [n] \to [n]} \Bigl( \prod_{i=1}^{n} a_{i,f(i)} \Bigr) \det(B_f)" "expand each entry; row $i$ of $B_f$ is row $f(i)$ of $B$"
+    @math "= \sum_{\tau \in S_n} \Bigl( \prod_{i=1}^{n} a_{i,\tau(i)} \Bigr) \operatorname{sgn}(\tau) \det(B)" "$\det B_f = 0$ if $f$ repeats a value, and $\det B_\tau = \operatorname{sgn}(\tau) \det B$"
+    @math "= \det(A) \det(B)" "the definition again"
     """#)
 }
 
@@ -110,14 +119,14 @@ extension MathFixture {
 
 extension MathFixture {
     static let changeOfBasis = MathFixture(name: "change-of-basis", size: wide, reply: #"""
-    @board diagram "Change of basis"
+    @board diagram "Change of basis, from $\mathcal{B}$ to $\mathcal{C}$"
     @obj a 1 1 "\mathbb{F}^n"
     @obj b 1 2 "\mathbb{F}^n"
     @obj c 2 1 "\mathbb{F}^n"
     @obj d 2 2 "\mathbb{F}^n"
     @map a b "[T]_{\mathcal{B}}"
-    @map a c "P" iso
-    @map b d "P" iso
+    @map a c "[I]_{\mathcal{B}}^{\mathcal{C}}" iso
+    @map b d "[I]_{\mathcal{B}}^{\mathcal{C}}" iso
     @map c d "[T]_{\mathcal{C}}"
     @commute a b d c
     """#)
@@ -173,9 +182,9 @@ extension MathFixture {
     """#, isDone: false)
 
     static let brokenDiagram = MathFixture(name: "broken-diagram", size: wide, reply: #"""
-    @board diagram "Broken labels stay readable"
+    @board diagram "Broken labels stay readable: a symmetric $B$"
     @obj a 1 1 "V^{\otimes 2"
-    @obj b 1 2 "\Sym{V"
+    @obj b 1 2 "\Sym^{2} {V"
     @obj c 2 2 "W"
     @map a b "\frac{\pi" epi
     @map b c "\bar{B}" dashed
@@ -194,7 +203,7 @@ extension MathFixture {
     @map a b "g" bend -1
     @map b c "i" mono
     @map a d "p" epi
-    @map d e "\sim" plain
+    @map d e "r" plain
     @map e f "h" dashed
     @map c f "" equal
     @map b e "s" iso
@@ -203,7 +212,7 @@ extension MathFixture {
     """#)
 
     static let snake = MathFixture(name: "snake", size: CGSize(width: 900, height: 680), reply: #"""
-    @board diagram "The snake lemma"
+    @board diagram "The snake lemma, with exact rows"
     @obj ka 1 2 "\ker a"
     @obj kb 1 3 "\ker b"
     @obj kc 1 4 "\ker c"
@@ -245,11 +254,11 @@ extension MathFixture {
 
 extension MathFixture {
     static let proofSteps = MathFixture(name: "proof-steps", size: CGSize(width: 900, height: 600), reply: #"""
-    @board flow "Every $T$ on $\mathbb{C}^n$ has an eigenvalue"
+    @board flow "Every $T$ on $\mathbb{C}^n$, $n \geq 1$, has an eigenvalue"
     @node a "Pick any $v \neq 0$" start
     @node b "$v, Tv, \dots, T^n v$ are dependent"
     @edge a b "$n + 1$ vectors"
-    @node c "$p(T) v = 0$ for some $p \neq 0$"
+    @node c "$p(T) v = 0$ for some nonconstant $p$"
     @edge b c
     @node d "$p(z) = c \prod_i (z - \lambda_i)$" data
     @edge c d "over $\mathbb{C}$"
@@ -263,7 +272,7 @@ extension MathFixture {
     """#)
 
     static let labels = MathFixture(name: "labels", size: wide, reply: #"""
-    @board compare "What $T \colon V \to W$ can miss"
+    @board compare "What $T \colon V \to W$ can miss, in finite dimensions"
     @col "Injective"
     @item "$\ker T = 0$"
     @item "$Tu = Tv$ forces $u = v$"
@@ -278,12 +287,13 @@ extension MathFixture {
 // MARK: - Everything else that has to look right
 
 extension MathFixture {
-    static let brackets = MathFixture(name: "brackets", size: CGSize(width: 1000, height: 900), reply: #"""
+    static let brackets = MathFixture(name: "brackets", size: CGSize(width: 1000, height: 1080), reply: #"""
     @board math "Tall brackets"
-    @math "\begin{pmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{pmatrix} \begin{bmatrix} x \\ y \\ z \end{bmatrix} = \begin{Bmatrix} x \\ y \\ z \end{Bmatrix}, \quad \begin{vmatrix} a & b & c \\ d & e & f \\ g & h & i \end{vmatrix}, \quad \begin{Vmatrix} u \\ v \\ w \end{Vmatrix}"
+    @math "\begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} x \\ y \\ z \end{bmatrix} = \begin{bmatrix} x \\ y \\ z \end{bmatrix}, \quad \begin{pmatrix} 1 \\ 0 \\ g \end{pmatrix}, \quad \begin{Bmatrix} u \\ v \\ w \end{Bmatrix}, \quad \begin{Vmatrix} a \\ b \\ c \end{Vmatrix}"
+    @math "\begin{vmatrix} a & b & c \\ 0 & e & f \\ 0 & 0 & i \end{vmatrix} = aei"
     @math "\operatorname{sgn}(\sigma) = \begin{cases} 1 & \text{if } \sigma \text{ is even} \\ -1 & \text{if } \sigma \text{ is odd} \end{cases}"
-    @math "\delta(x) = \begin{cases} 0 & x < 0 \\ 1 & x = 0 \\ 2 & 0 < x \le 1 \\ 3 & x > 1 \end{cases}"
-    @math "J = \begin{pmatrix} \lambda & 1 & & \\ & \lambda & \ddots & \\ & & \ddots & 1 \\ & & & \lambda \end{pmatrix}, \quad \left\lfloor \begin{matrix} a \\ b \\ c \end{matrix} \right\rceil"
-    @math "\left( \sum_{i=1}^{n} \frac{x_i^2}{2} \right)^{\frac{1}{2}} \le \left\langle \frac{u}{2} \,\middle|\, v \right\rangle"
+    @math "h(x) = \begin{cases} 0 & x < 0 \\ 1 & x = 0 \\ 2 & 0 < x \le 1 \\ 3 & x > 1 \end{cases}"
+    @math "J = \begin{pmatrix} \lambda & 1 & & \\ & \lambda & \ddots & \\ & & \ddots & 1 \\ & & & \lambda \end{pmatrix}, \quad \left\lfloor \frac{n}{2} \right\rfloor + \left\lceil \frac{n}{2} \right\rceil = n"
+    @math "\left| \left\langle \frac{u}{2} \,\middle|\, v \right\rangle \right| \le \frac{1}{2} \left( \sum_{i=1}^{n} |u_i|^2 \right)^{\frac{1}{2}} \left( \sum_{i=1}^{n} |v_i|^2 \right)^{\frac{1}{2}}"
     """#)
 }

@@ -216,20 +216,29 @@ final class DiagramLayoutTests: XCTestCase {
         XCTAssertNotNil(layout(square).faces.first?.badge)
     }
 
-    /// A tile has to be clean: nothing on it but the sign. A face with an object in the middle gets the sign alone.
-    func testATileHoldsItsSignAndNothingElse() throws {
-        let square = try XCTUnwrap(layout(DiagramFixture.square.diagram).faces.first)
-        XCTAssertEqual(square.tile.count, 4)
-        XCTAssertTrue(square.tile.encloses(try XCTUnwrap(square.badge).center))
-        let cube = layout(DiagramFixture.cube.diagram.applying(.commute(ids: ["a", "b", "c", "d"])))
-        XCTAssertEqual(cube.faces.first?.tile, [])
-        XCTAssertNotNil(cube.faces.first?.badge)
-        for fixture in DiagramFixture.all {
-            let laidOut = layout(fixture.diagram)
-            let boxes = laidOut.objects.map(\.frame) + laidOut.arrows.compactMap(\.label?.frame)
-            for tile in laidOut.faces.map(\.tile) where !tile.isEmpty {
-                XCTAssertTrue(boxes.allSatisfy { !$0.intersects(tile.bounds) || !tile.contains(where: $0.contains) }, fixture.name)
-            }
+    /// Two halves of a diagram that mirror each other have signs that do, too, even when a label is in the way in one of them.
+    func testFacesThatMatchHaveMatchingSigns() throws {
+        let pair = """
+        @obj t 1 2 "T"
+        @obj x 2 1 "X"
+        @obj p 2 2 "XxY"
+        @obj y 2 3 "Y"
+        @map p x "p"
+        @map p y "q"
+        @map t x "f"
+        @map t y "g"
+        @map t p "abc" dashed
+        @commute t x p
+        @commute t y p
+        """
+        for laidOut in [layout(pair), layout(pair).settled(), DiagramLayout.layout(MathBoard(stream: pair), in: wide)] {
+            let signs = try laidOut.faces.map { try XCTUnwrap($0.badge) }
+            XCTAssertEqual(signs.count, 2)
+            let axis = laidOut["t"].midX
+            XCTAssertEqual(signs[0].center.y, signs[1].center.y, accuracy: 0.01)
+            XCTAssertEqual(axis - signs[0].center.x, signs[1].center.x - axis, accuracy: 0.01)
+            XCTAssertEqual(signs[0].radius, signs[1].radius)
+            assertSound(laidOut, "a pair")
         }
     }
 

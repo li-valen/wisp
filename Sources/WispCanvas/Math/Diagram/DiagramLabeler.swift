@@ -4,7 +4,7 @@ import CoreGraphics
 struct DiagramLabeler {
     struct Placed {
         let label: CGRect?
-        let tilde: LaidOutDiagram.Tilde?
+        let sign: CGRect?
         /// False when the best place there was still touches something.
         let isClear: Bool
     }
@@ -47,46 +47,25 @@ struct DiagramLabeler {
             let taken = result.taken + (label.map { [$0.frame] } ?? [])
             // The sign of an isomorphism goes on the side that the label left free.
             let side = label.map { -link.side * $0.spot.side } ?? link.side
-            let tilde = link.map.kind == .iso ? self.tilde(for: index, side: side, avoiding: taken) : nil
-            result.places.append(Placed(label: label?.frame, tilde: tilde?.sign, isClear: (label?.clash ?? 0) + (tilde?.clash ?? 0) == 0))
-            result.taken = taken + (tilde.map { [$0.frame] } ?? [])
+            let sign = link.sign.map { find(CGSize(width: $0.width, height: $0.height), for: index, side: side, avoiding: taken) }
+            result.places.append(Placed(label: label?.frame, sign: sign?.frame, isClear: (label?.clash ?? 0) + (sign?.clash ?? 0) == 0))
+            result.taken = taken + (sign.map { [$0.frame] } ?? [])
         }.places
     }
 
     // MARK: Search
 
     private func find(_ size: CGSize, for index: Int, side: CGFloat, avoiding taken: [CGRect]) -> Found {
-        let isAsked = routed[index].link.map.side != nil
-        return best(Self.spots(isAsked: isAsked), for: index, avoiding: taken) { spot in
-            frame(of: size, for: index, at: spot.at, side: side * spot.side)
+        let (link, own) = (routed[index].link, ends[index] + [lines[index]])
+        let isConnecting = link.path == .connecting
+        let places = Self.spots(isAsked: link.map.side != nil, isDense: isConnecting).map { spot in
+            (spot: spot, frame: frame(of: size, for: index, at: spot.at, side: side * spot.side))
         }
-    }
-
-    private func tilde(
-        for index: Int, side: CGFloat, avoiding taken: [CGRect]
-    ) -> (sign: LaidOutDiagram.Tilde, frame: CGRect, clash: CGFloat) {
-        let route = routed[index].route
-        let reach = DiagramMetrics.halfWidth(.iso) + DiagramMetrics.tildeGap + DiagramMetrics.tildeHalfHeight
-        func sign(_ spot: Spot) -> LaidOutDiagram.Tilde {
-            let direction = route.direction(at: spot.at * route.length)
-            let center = route.point(at: spot.at * route.length) + direction.turnedLeft * (reach * side * spot.side)
-            return LaidOutDiagram.Tilde(center: center, direction: direction)
-        }
-        // The box around a slanted sign meets its own arrow although the sign does not.
-        let found = best(Self.spots(isAsked: false), for: index, isBesideLine: false, avoiding: taken) { sign($0).frame }
-        return (sign(found.spot), found.frame, found.clash)
-    }
-
-    private func best(
-        _ spots: [Spot], for index: Int, isBesideLine: Bool = true, avoiding taken: [CGRect], _ frame: (Spot) -> CGRect
-    ) -> Found {
-        let places = spots.map { (spot: $0, frame: frame($0)) }
-        let own = ends[index] + (isBesideLine ? [lines[index]] : [])
         // With ample room on the side it belongs to, or else with just enough on either.
-        for room in [DiagramMetrics.comfort, DiagramMetrics.clearance] {
+        for room in (isConnecting ? DiagramMetrics.connectingComfort : []) + [DiagramMetrics.comfort, DiagramMetrics.clearance] {
             let open = places.first { place in
                 (place.spot.side > 0 || room == DiagramMetrics.clearance)
-                    && clash(of: place.frame, for: index, own: own, room: room, avoiding: taken) == 0
+                    && clash(of: place.frame, for: index, own: own, room: room, fromBoxes: isConnecting ? room : nil, avoiding: taken) == 0
             }
             if let open { return Found(frame: open.frame, spot: open.spot, clash: 0) }
         }
@@ -98,8 +77,8 @@ struct DiagramLabeler {
     }
 
     /// The middle of the arrow first, then along it, then the other side. A side that was asked for is given up last.
-    private static func spots(isAsked: Bool) -> [Spot] {
-        let steps = (-7 ... 7).map { CGFloat($0) * 0.045 }
+    private static func spots(isAsked: Bool, isDense: Bool) -> [Spot] {
+        let steps = isDense ? (-21 ... 21).map { CGFloat($0) * 0.015 } : (-7 ... 7).map { CGFloat($0) * 0.045 }
         return [CGFloat(1), -1].flatMap { side in
             steps.map { Spot(at: 0.5 + $0, side: side, cost: abs($0) + (side < 0 ? (isAsked ? 0.9 : 0.19) : 0)) }
         }.sorted { $0.cost < $1.cost }
@@ -120,7 +99,9 @@ struct DiagramLabeler {
     }
 
     /// How deep a box is in the room of other things. Zero when it is clear of all of them.
-    private func clash(of box: CGRect, for index: Int, own: [DiagramObstacle], room: CGFloat, avoiding taken: [CGRect]) -> CGFloat {
+    private func clash(
+        of box: CGRect, for index: Int, own: [DiagramObstacle], room: CGFloat, fromBoxes boxRoom: CGFloat? = nil, avoiding taken: [CGRect]
+    ) -> CGFloat {
         let start = own.reduce(0) { $0 + max(0, 3 - $1.separation(from: box, limit: 3)) }
         let others = routed.indices.reduce(start) { sum, other in
             guard other != index else { return sum }
@@ -130,7 +111,7 @@ struct DiagramLabeler {
             // Boxes that overlap count for more, the more they do.
             let overlap = other.intersection(box)
             let depth = overlap.isNull ? 0 : min(overlap.width, overlap.height)
-            return sum + max(0, DiagramMetrics.clearance - other.separation(from: box)) + depth
+            return sum + max(0, (boxRoom ?? DiagramMetrics.clearance) - other.separation(from: box)) + depth
         }
     }
 

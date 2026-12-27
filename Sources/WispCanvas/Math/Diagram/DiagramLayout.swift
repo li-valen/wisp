@@ -21,12 +21,18 @@ public enum DiagramLayout {
                 title: diagram.title, size: size, room: size, scale: 1, objects: [], arrows: [], faces: [], focusedID: diagram.focusedID
             )
         }
-        let draft = best(of: DiagramDraft.Input(diagram, typesetter))
-        let content = draft.laidOut(size: size)
+        let usual = zoomed(DiagramDraft.Input(diagram, typesetter), in: page.area, size: size)
+        guard usual.scale < DiagramMetrics.readableScale else { return usual }
+        let tight = zoomed(DiagramDraft.Input(diagram, typesetter, pitch: DiagramMetrics.tightPitch), in: page.area, size: size)
+        return tight.scale > usual.scale ? tight : usual
+    }
+
+    private static func zoomed(_ input: DiagramDraft.Input, in area: CGRect, size: CGSize) -> LaidOutDiagram {
+        let content = best(of: input).laidOut(size: size)
         let kept = CGRect(origin: .zero, size: .zero).insetBy(dx: -DiagramMetrics.leadingRoom, dy: -DiagramMetrics.topRoom)
         let bounds = content.contentBounds.union(kept)
-        let zoom = min(1, page.area.width / bounds.width, page.area.height / bounds.height)
-        return content.moved(zoom: zoom, by: page.area.origin - bounds.origin * zoom)
+        let zoom = min(1, area.width / bounds.width, area.height / bounds.height)
+        return content.moved(zoom: zoom, by: area.origin - bounds.origin * zoom)
     }
 
     /// Lays out until everything is clear, with more room each time between the objects of the arrows that were not.
@@ -71,14 +77,19 @@ struct DiagramDraft {
         let grid: DiagramCells
         let sizes: [DiagramLabelSize]
         let links: [DiagramLink]
+        /// How far apart rows and columns are, where 1 is as usual.
+        let pitch: CGFloat
 
-        init(_ diagram: MathBoard, _ typesetter: any DiagramTypesetter) {
+        init(_ diagram: MathBoard, _ typesetter: any DiagramTypesetter, pitch: CGFloat = 1) {
             self.diagram = diagram
+            self.pitch = pitch
             grid = DiagramCells(diagram.objects)
             sizes = diagram.objects.map { typesetter.safeSize($0.latex, as: .object) }
             links = DiagramLinker(diagram: diagram, cells: grid.cells, typesetter: typesetter).links()
         }
     }
+
+    private static let besideSign = DiagramMetrics.clearance - DiagramMetrics.comfort
 
     private let input: Input
     private let boxes: [CGRect]
@@ -89,7 +100,7 @@ struct DiagramDraft {
 
     init(_ input: Input, extra: DiagramSpacing.Extra) {
         self.input = input
-        middles = DiagramSpacing(grid: input.grid, sizes: input.sizes, links: input.links, extra: extra).middles()
+        middles = DiagramSpacing(grid: input.grid, sizes: input.sizes, links: input.links, extra: extra, pitch: input.pitch).middles()
         boxes = zip(middles, input.sizes).map { middle, size in
             CGRect(x: middle.x - size.width / 2, y: middle.y - size.ascent, width: size.width, height: size.height)
         }
@@ -106,7 +117,8 @@ struct DiagramDraft {
         let cuts = DiagramCrossings(routed: routed, cells: input.grid.cells).cuts()
         let faces = DiagramFacer(
             faces: input.diagram.drawableFaces, objects: input.diagram.objects, routed: routed, middles: middles, obstacles: obstacles,
-            boxes: boxes + labels.compactMap(\.label) + labels.compactMap(\.tilde).map(\.frame)
+            // A thin wave close to the sign would look like a part of it.
+            boxes: boxes + labels.compactMap(\.label) + labels.compactMap(\.sign).map { $0.insetBy(dx: Self.besideSign, dy: Self.besideSign) }
         ).laidOut()
         return LaidOutDiagram(
             title: input.diagram.title, size: size, room: size, scale: 1,
@@ -116,7 +128,7 @@ struct DiagramDraft {
                 return LaidOutDiagram.Arrow(
                     id: map.id, kind: map.kind, route: routed[index].route,
                     label: labels[index].label.map { LaidOutDiagram.Label(latex: map.latex, frame: $0) },
-                    tilde: labels[index].tilde, cuts: cuts[index]
+                    sign: labels[index].sign, cuts: cuts[index]
                 )
             },
             faces: faces, focusedID: input.diagram.focusedID

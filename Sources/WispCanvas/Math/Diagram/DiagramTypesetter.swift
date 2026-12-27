@@ -6,6 +6,8 @@ enum DiagramTextRole: Hashable, Sendable {
     case object
     /// The label on a map.
     case map
+    /// The wave next to an isomorphism.
+    case sign
 }
 
 /// The size of a label at scale 1, measured from its math axis, the height at which a minus sign sits.
@@ -46,9 +48,17 @@ struct MathTypesetter: DiagramTypesetter {
 
     static func label(_ latex: String, as role: DiagramTextRole) -> LabelText { LabelText(layout(latex, role), em: em(role)) }
 
-    private static func em(_ role: DiagramTextRole) -> CGFloat { role == .object ? DiagramMetrics.objectType : DiagramMetrics.mapType }
+    /// Whether the LaTeX could not be read.
+    static func isPlain(_ latex: String, as role: DiagramTextRole) -> Bool { formula(latex, role).isPlain }
 
-    private static func layout(_ latex: String, _ role: DiagramTextRole) -> MathLayout {
-        MathRenderer.formula(latex, isDisplay: role == .object).whole
+    private static func em(_ role: DiagramTextRole) -> CGFloat {
+        switch role {
+        case .object: return DiagramMetrics.objectType
+        case .map: return DiagramMetrics.mapType
+        case .sign: return DiagramMetrics.signType
+        }
     }
+
+    private static func layout(_ latex: String, _ role: DiagramTextRole) -> MathLayout { formula(latex, role).whole }
+    private static func formula(_ latex: String, _ role: DiagramTextRole) -> MathFormula { MathRenderer.formula(latex, isDisplay: role == .object) }
 }

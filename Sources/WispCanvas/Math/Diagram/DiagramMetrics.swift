@@ -5,6 +5,8 @@ enum DiagramMetrics {
     /// The sizes of the math, in points.
     static let objectType: CGFloat = 24
     static let mapType: CGFloat = 16
+    /// The wave of an isomorphism, which is a small sign and has to be seen next to a label.
+    static let signType: CGFloat = 20
 
     /// The room that a line takes, which is a little more than its ink because the hand strays.
     static let line: CGFloat = 2.4
@@ -20,9 +22,8 @@ enum DiagramMetrics {
     static let equalLine: CGFloat = 1.9
     /// From the middle of an equal sign to the middle of each of its lines.
     static let equalOffset: CGFloat = 2.6
-    static let tildeLength: CGFloat = 15
-    static let tildeHalfHeight: CGFloat = 3.3
-    static let tildeGap: CGFloat = 3
+    /// How much longer or shorter than usual a dash may be.
+    static let dashPlay: CGFloat = 0.1
 
     /// From an object to the ring around it.
     static let ringRoom = CGSize(width: 8, height: 6)
@@ -34,6 +35,8 @@ enum DiagramMetrics {
     /// From a label to anything else, and what is tried first so that labels do not crowd a crossing.
     static let clearance: CGFloat = 3.6
     static let comfort: CGFloat = 9
+    /// The same for the label of a connecting map, which passes the labels of all maps that it crosses.
+    static let connectingComfort: [CGFloat] = [26, 18, 12]
     /// From an arrow to an object that is not one of its ends.
     static let bypass: CGFloat = 5.4
     /// The gap on either side of an arrow that passes over another one.
@@ -46,6 +49,8 @@ enum DiagramMetrics {
     static let columnGap: CGFloat = 58
     static let rowGap: CGFloat = 52
     static let shortestArrow: CGFloat = 30
+    /// How much closer together everything is on a board that would otherwise be too small to read.
+    static let tightPitch: CGFloat = 0.62
     /// Room to the left of and above the middle of the first object, kept free from the start for what may go there.
     static let leadingRoom: CGFloat = 38
     static let topRoom: CGFloat = 37
@@ -69,9 +74,6 @@ enum DiagramMetrics {
 
     static let badge: CGFloat = 10.5
     static let smallestBadge: CGFloat = 6
-    /// The wash of color in a commuting face.
-    static let tileCorner: CGFloat = 9
-    static let tileGap: CGFloat = 6
     /// A finished diagram grows to fill its area, up to this size of type.
     static let largestScale: CGFloat = 1.35
 

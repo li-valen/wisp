@@ -25,7 +25,7 @@ final class DiagramInkTests: XCTestCase {
             let shape = ArrowShape(arrow, scale: scale)
             XCTAssertEqual(shape.heads.count, kind == .epi ? 2 : kind == .equal ? 0 : 1, "\(kind)")
             XCTAssertEqual(shape.tail.isEmpty, kind != .mono, "\(kind)")
-            XCTAssertEqual(arrow.tilde != nil, kind == .iso, "\(kind)")
+            XCTAssertEqual(arrow.sign != nil, kind == .iso, "\(kind)")
             switch kind {
             case .equal: XCTAssertEqual(shape.lines.count, 2)
             case .dashed: XCTAssertGreaterThan(shape.lines.count, 3)

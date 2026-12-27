@@ -23,27 +23,14 @@ public struct LaidOutDiagram: Equatable, Sendable {
         public let over: MathBoard.Map.ID
     }
 
-    /// The sign for an isomorphism, which lies along its arrow.
-    public struct Tilde: Equatable, Sendable {
-        public let center: CGPoint
-        /// The direction of the arrow beside it, with length 1.
-        public let direction: CGPoint
-
-        /// Around it at scale 1.
-        var frame: CGRect {
-            let (long, short) = (DiagramMetrics.tildeLength, 2 * DiagramMetrics.tildeHalfHeight)
-            let (x, y) = (abs(direction.x), abs(direction.y))
-            return CGRect(middle: center, size: CGSize(width: x * long + y * short, height: y * long + x * short))
-        }
-    }
-
     public struct Arrow: Equatable, Sendable, Identifiable {
         public let id: MathBoard.Map.ID
         public let kind: MapKind
         /// From the edge of one label to the edge of the other.
         public let route: DiagramRoute
         public let label: Label?
-        public let tilde: Tilde?
+        /// Where the wave of an isomorphism is. It stands upright like any label, whichever way the arrow runs.
+        public let sign: CGRect?
         public let cuts: [Cut]
     }
 
@@ -57,9 +44,6 @@ public struct LaidOutDiagram: Equatable, Sendable {
         public let ids: [String]
         /// Runs through the middle of the objects and along the maps between them.
         public let outline: [CGPoint]
-        /// The corners of a flat tile inside the face, clear of lines and labels. Empty when it would be too small. Drawn
-        /// with a round line of `DiagramMetrics.tileCorner` around it.
-        let tile: [CGPoint]
         /// Where the sign goes, or nil when there is no room that is clear of lines and labels.
         public let badge: Badge?
     }
@@ -79,12 +63,9 @@ public struct LaidOutDiagram: Equatable, Sendable {
     /// The box around everything that is drawn, without the title. Null when that is nothing.
     public var contentBounds: CGRect {
         let reach = DiagramMetrics.headHalfWidth * scale
-        let frames = objects.map(\.frame) + arrows.compactMap(\.label?.frame)
+        let frames = objects.map(\.frame) + arrows.compactMap(\.label?.frame) + arrows.compactMap(\.sign)
         let routes = arrows.map { $0.route.points.bounds.insetBy(dx: -reach, dy: -reach) }
-        let tildes = arrows.compactMap(\.tilde).map {
-            CGRect(middle: $0.center, size: CGSize(width: DiagramMetrics.tildeLength * scale, height: DiagramMetrics.tildeLength * scale))
-        }
-        return (frames + routes + tildes).reduce(.null) { $0.union($1) }
+        return (frames + routes).reduce(.null) { $0.union($1) }
     }
 }
 
@@ -102,13 +83,13 @@ extension LaidOutDiagram {
                 Arrow(
                     id: arrow.id, kind: arrow.kind, route: arrow.route.mapped(place),
                     label: arrow.label.map { Label(latex: $0.latex, frame: place($0.frame)) },
-                    tilde: arrow.tilde.map { Tilde(center: place($0.center), direction: $0.direction) },
+                    sign: arrow.sign.map(place),
                     cuts: arrow.cuts.map { Cut(at: $0.at, reach: $0.reach * zoom, over: $0.over) }
                 )
             },
             faces: faces.map { face in
                 Face(
-                    id: face.id, ids: face.ids, outline: face.outline.map(place), tile: face.tile.map(place),
+                    id: face.id, ids: face.ids, outline: face.outline.map(place),
                     badge: face.badge.map { Face.Badge(center: place($0.center), radius: $0.radius * zoom) }
                 )
             },

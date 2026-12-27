@@ -30,12 +30,15 @@ struct DiagramSpacing {
     let sizes: [DiagramLabelSize]
     let links: [DiagramLink]
     let extra: Extra
+    /// How far apart rows and columns are, where 1 is as usual.
+    var pitch: CGFloat = 1
 
     /// The middle of each object, on its math axis. The middle of the first row and column is always zero.
     func middles() -> [CGPoint] {
-        let (pitch, gap) = (CGSize(width: DiagramMetrics.columnPitch, height: DiagramMetrics.rowPitch), DiagramMetrics.columnGap)
-        let cols = positions(columnTracks, pitch: pitch.width, gap: gap, extra: extra.cols, needs: columnNeeds())
-        let rows = positions(rowTracks, pitch: pitch.height, gap: DiagramMetrics.rowGap, extra: extra.rows, needs: rowNeeds())
+        let cols = positions(
+            columnTracks, pitch: DiagramMetrics.columnPitch * pitch, gap: DiagramMetrics.columnGap * pitch, extra: extra.cols, needs: columnNeeds()
+        )
+        let rows = positions(rowTracks, pitch: DiagramMetrics.rowPitch, gap: DiagramMetrics.rowGap, extra: extra.rows, needs: rowNeeds())
         return grid.cells.map { CGPoint(x: cols[$0.col], y: rows[$0.row]) }
     }
 
@@ -77,7 +80,7 @@ struct DiagramSpacing {
             guard a.row == b.row, a.col != b.col else { return nil }
             // Room for the head on both sides keeps the label over the middle of its arrow.
             let ends = 2 * max(DiagramMetrics.headsLength(link.map.kind), DiagramMetrics.tailLength) + 2 * DiagramMetrics.clearance
-            let shaft = max(DiagramMetrics.shortestArrow, link.label.map { $0.width + ends } ?? 0)
+            let shaft = max(DiagramMetrics.shortestArrow * pitch, link.label.map { $0.width + ends } ?? 0)
             return Need(a.col, b.col, (sizes[link.from].width + sizes[link.to].width) / 2 + room + shaft)
         }
         return across + besideNeeds() + loopNeeds(before: .left, after: .right)

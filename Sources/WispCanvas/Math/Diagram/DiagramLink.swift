@@ -15,6 +15,8 @@ struct DiagramLink {
     let from: Int
     let to: Int
     let label: DiagramLabelSize?
+    /// The wave of an isomorphism, or nil for any other map.
+    let sign: DiagramLabelSize?
     let path: Path
     /// 1 puts the label to the left of someone who walks along the arrow, -1 to the right.
     let side: CGFloat
@@ -68,6 +70,9 @@ struct DiagramLinker {
         var pair: DiagramPair { DiagramPair(from: from, to: to, bend: from <= to ? CGFloat(map.bend) : -CGFloat(map.bend)) }
     }
 
+    static let sign = #"\sim"#
+    private static let signs: Set<String> = [sign, #"\cong"#, #"\simeq"#, "∼", "~", "≅", "≃"]
+
     func links() -> [DiagramLink] {
         let places = Dictionary(diagram.objects.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         let ends = diagram.maps.compactMap { map -> Ends? in
@@ -81,10 +86,13 @@ struct DiagramLinker {
             let group = groups[end.pair] ?? [index]
             let isLoop = end.from == end.to
             let isConnecting = !isLoop && group.count == 1 && connects(end, among: ends)
+            // "\\sim" as a label says what the kind iso says, and looks the same.
+            let isSign = Self.signs.contains(end.map.latex) && end.map.kind != .equal
             let lane = isLoop ? 0 : group.firstIndex(of: index) ?? 0
             return DiagramLink(
                 map: end.map, from: end.from, to: end.to,
-                label: end.map.latex.isEmpty ? nil : typesetter.safeSize(end.map.latex, as: .map),
+                label: end.map.latex.isEmpty || isSign ? nil : typesetter.safeSize(end.map.latex, as: .map),
+                sign: isSign || end.map.kind == .iso ? typesetter.safeSize(Self.sign, as: .sign) : nil,
                 path: loops[index].map { .loop($0.side, level: $0.level) } ?? (isConnecting ? .connecting : .direct),
                 side: side(of: end, lane: lane, of: isLoop ? 1 : group.count, among: ends), lane: lane, lanes: isLoop ? 1 : group.count
             )
@@ -117,6 +125,7 @@ struct DiagramLinker {
     /// The side that faces away from the rest of the diagram, as far as it was known when the map arrived.
     private func outerSide(of ends: Ends) -> CGFloat {
         let known = max(ends.map.objectsBefore ?? cells.count, ends.from + 1, ends.to + 1)
+        if isOneOfManyUpright(ends, known: known) { return cells[ends.to].row > cells[ends.from].row ? 1 : -1 }
         let places = cells.prefix(known).map(\.place)
         let middle = places.reduce(.zero, +) * (1 / CGFloat(max(places.count, 1)))
         let (from, to) = (cells[ends.from].place, cells[ends.to].place)
@@ -127,6 +136,15 @@ struct DiagramLinker {
         guard abs(left.y) < 0.05 else { return left.y < 0 ? 1 : -1 }
         let isSingle = Set(cells.prefix(known).map(\.col)).count == 1
         return (left.x > 0) != isSingle ? 1 : -1
+    }
+
+    /// Whether the map is one of three or more that run side by side between two rows. All of these have their labels on the
+    /// same side, to the right, or the one on the left would break the pattern of the row.
+    private func isOneOfManyUpright(_ ends: Ends, known: Int) -> Bool {
+        let (from, to) = (cells[ends.from], cells[ends.to])
+        guard from.col == to.col, from.row != to.row else { return false }
+        let columns = [from.row, to.row].map { row in Set(cells.prefix(known).filter { $0.row == row }.map(\.col)) }
+        return columns[0].intersection(columns[1]).count > 2
     }
 
     // MARK: Loops

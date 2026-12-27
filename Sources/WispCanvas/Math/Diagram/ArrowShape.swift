@@ -19,8 +19,9 @@ struct ArrowShape: Equatable {
     /// The two barbs of a mono: an end, the point where they meet, and the other end. Else empty.
     let tail: [CGPoint]
 
-    init(_ arrow: LaidOutDiagram.Arrow, scale: CGFloat) {
-        let (route, kind) = (arrow.route, arrow.kind)
+    /// `seed` makes the dashes of a dashed arrow a little uneven, always in the same way. Without one they are all alike.
+    init(_ arrow: LaidOutDiagram.Arrow, along route: DiagramRoute? = nil, scale: CGFloat, seed: UInt64? = nil) {
+        let (route, kind) = (route ?? arrow.route, arrow.kind)
         guard route.length > 0.01 else {
             (lines, heads, tail) = ([], [], [])
             return
@@ -31,7 +32,7 @@ struct ArrowShape: Equatable {
         }
         tail = kind == .mono ? Self.barbs(of: route, scale: scale) : []
         let start = kind == .mono ? DiagramMetrics.tailLength * scale : 0
-        let whole = kind == .dashed ? Self.dashes(length: route.length, scale: scale) : [(start, route.length)]
+        let whole = kind == .dashed ? Self.dashes(length: route.length, scale: scale, seed: seed) : [(start, route.length)]
         // A gap may leave a crumb of a dash, which is better left out.
         let crumb = arrow.cuts.isEmpty ? 0 : DiagramMetrics.crumb * scale
         let ranges = arrow.cuts.reduce(whole) { ranges, cut in
@@ -51,14 +52,17 @@ struct ArrowShape: Equatable {
     private static func headCount(_ kind: MapKind) -> Int { kind == .equal ? 0 : kind == .epi ? 2 : 1 }
 
     /// Whole dashes only, so the line starts and ends with one. Dashes and gaps stretch a little to make that work.
-    private static func dashes(length: CGFloat, scale: CGFloat) -> [(CGFloat, CGFloat)] {
+    private static func dashes(length: CGFloat, scale: CGFloat, seed: UInt64?) -> [(CGFloat, CGFloat)] {
         let (dash, gap) = (DiagramMetrics.dash * scale, DiagramMetrics.dashGap * scale)
-        let count = max(2, ((length + gap) / (dash + gap)).rounded())
-        let stretch = length / (count * dash + (count - 1) * gap)
-        return (0 ..< Int(count)).map { index in
-            let start = CGFloat(index) * (dash + gap) * stretch
-            return (start, start + dash * stretch)
+        let count = max(2, Int(((length + gap) / (dash + gap)).rounded()))
+        /// A dash, a gap, a dash and so on, each a little longer or shorter than it should be.
+        let steps = (0 ..< count * 2 - 1).map { index -> CGFloat in
+            let play = seed.map { seed in 1 + DiagramMetrics.dashPlay * (CGFloat((seed >> 7 &+ UInt64(index)) &* 0x9E37_79B9_7F4A_7C15 >> 48) / 32_768 - 1) }
+            return (index.isMultiple(of: 2) ? dash : gap) * (play ?? 1)
         }
+        let stretch = length / steps.reduce(0, +)
+        let marks = steps.reduce(into: [CGFloat(0)]) { $0.append($0[$0.count - 1] + $1 * stretch) }
+        return (0 ..< count).map { (marks[$0 * 2], marks[$0 * 2 + 1]) }
     }
 
     private static func barbs(of route: DiagramRoute, scale: CGFloat) -> [CGPoint] {

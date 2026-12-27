@@ -5,7 +5,7 @@ struct MathPen {
     /// How much smaller or larger than natural the drawing is.
     let scale: CGFloat
 
-    private static let line: CGFloat = 1.9
+    static let line: CGFloat = 1.9
     private static let head: CGFloat = 2.1
     private static let headAngle: CGFloat = 0.47
     private static let ringWeight: CGFloat = 2.6
