@@ -14,7 +14,7 @@ enum DictationError: LocalizedError, Equatable {
         case .microphoneNotAllowed: "Wisp needs the microphone to hear you. Allow it from the Wisp menu."
         case .speechNotAllowed: "Wisp needs speech recognition to understand you. Allow it from the Wisp menu."
         case .noMicrophone: "No microphone found. Connect one, or choose it in System Settings under Sound."
-        case .microphoneStarting: "The microphone was still starting. Wait for the full ring, then talk."
+        case .microphoneStarting: "The microphone was still starting. Wait for the ring to turn solid, then talk."
         case .recognizerUnavailable: "Speech recognition is not available for your language right now."
         case .dictationDisabled: "Speech recognition is off. Turn on Dictation in System Settings under Keyboard."
         case .timedOut: "That took too long to understand. Please try again."
