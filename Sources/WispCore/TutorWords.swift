@@ -48,6 +48,25 @@ public enum TutorWords {
         return words.contains(where: goingOn.contains) || replies.contains(words.joined(separator: " "))
     }
 
+    /// Whether a sentence that is still being said can only become a question for Claude. It is when it began like a question, or when it
+    /// has more words than any wish. When in doubt it is not: "what is the exact" may go on with "LaTeX for this board".
+    public static func isSomethingElse(_ soFar: String) -> Bool {
+        let words = core(of: soFar)
+        guard let first = words.first, words.allSatisfy({ !forWisp.contains($0) }) else { return false }
+        return words.count > longestWish || (words.count >= clearQuestion && questions.contains(first))
+    }
+
+    private static let longestWish = known.keys.map { $0.split(separator: " ").count }.max() ?? 0
+    private static let clearQuestion = 4
+    private static let questions: Set<String> = [
+        "what", "what's", "whats", "why", "how", "when", "who", "which", "is", "are", "does", "do", "did", "should", "if",
+    ]
+    /// Words of the other sentences that Wisp answers by itself, and what is heard for "LaTeX".
+    private static let forWisp: Set<String> = [
+        "latex", "latek", "latech", "lateck", "la", "lay", "law", "tex", "tech", "tek", "copy", "clipboard", "board", "boards", "shelf", "bring",
+        "reopen", "open", "show", "exact", "correct", "raw",
+    ]
+
     private static func pairs(_ starts: [String], _ ends: [String]) -> [String] {
         starts.flatMap { start in ends.map { "\(start) \($0)" } }
     }
