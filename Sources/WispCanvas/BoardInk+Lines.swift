@@ -5,12 +5,34 @@ extension BoardInk {
     private static let gapAtCrossing: CGFloat = 5.5
     private static let dash: CGFloat = 5
     private static let airAtHalo: CGFloat = 1.8
+    /// From the border of a node to a line that leaves it, so that its round end lies on the outline and not inside.
+    private static let airAtStart: CGFloat = 1.1
+    /// The same for the tip of an arrow.
+    private static let airAtEnd: CGFloat = 2.2
 
     var lines: [InkElement] {
-        let routes = board.edges.map { isOnAxis($0) ? [] : route(of: $0) }
-        return board.edges.indices.compactMap { index in
-            element(for: board.edges[index], route: routes[index], crossedBy: Array(routes[(index + 1)...]))
+        let routes = routes
+        return zip(zip(board.edges, routes), cuts(in: routes)).compactMap { line, cuts in element(for: line.0, route: line.1, cuts: cuts) }
+    }
+
+    /// The way of every line, in the order of the edges.
+    var routes: [[CGPoint]] { board.edges.map { isOnAxis($0) ? [] : route(of: $0) } }
+
+    /// Where each line has a gap, so that another one can pass. Of two lines that cross, the one that runs straight for longer
+    /// has the gap, because the eye finds its other half. Right at a bend a line would seem to end.
+    func cuts(in routes: [[CGPoint]]) -> [[CGFloat]] {
+        let least = Self.gapAtCrossing * board.scale * 3
+        var cuts = [[CGFloat]](repeating: [], count: routes.count)
+        for first in routes.indices {
+            for second in routes.indices.dropFirst(first + 1) {
+                for crossing in routes[first].crossings(with: routes[second]) {
+                    let (here, there) = (routes[first].straightReach(around: crossing.here), routes[second].straightReach(around: crossing.there))
+                    let (index, place) = there > here + 1 ? (second, crossing.there) : (first, crossing.here)
+                    if place > least, place < routes[index].length - least { cuts[index].append(place) }
+                }
+            }
         }
+        return cuts.map { $0.sorted() }
     }
 
     /// Lines between neighbors on a timeline are the axis itself, so only their label is drawn.
@@ -18,7 +40,7 @@ extension BoardInk {
 
     /// From border to border, or to the edge of a highlight, so that a line never runs over one.
     private func route(of edge: LaidOutBoard.Edge) -> [CGPoint] {
-        let line = edge.curve.evenPoints(spacing: 3).droppingEnd(2.2 * board.scale)
+        let line = edge.curve.evenPoints(spacing: 3).trimmed(start: Self.airAtStart * board.scale, end: Self.airAtEnd * board.scale)
         return outsideHalo(of: edge.to, Array(outsideHalo(of: edge.from, line.reversed()).reversed()))
     }
 
@@ -29,21 +51,20 @@ extension BoardInk {
         return kept > 3 ? Array(line.prefix(kept)) : line
     }
 
-    private func element(for edge: LaidOutBoard.Edge, route: [CGPoint], crossedBy others: [[CGPoint]]) -> InkElement? {
+    private func element(for edge: LaidOutBoard.Edge, route: [CGPoint], cuts: [CGFloat]) -> InkElement? {
         let label = edge.label.map {
             InkElement.Part.label($0, .node(.note), scale: board.scale, color: theme.coral.ink, isCentered: true)
         }
         let frame = edge.label?.frame ?? CGRect(origin: edge.curve.start, size: .zero)
-        let strokes = route.isEmpty ? [] : edge.isExpected ? dashes(along: route) : shaft(edge, route, crossedBy: others)
+        let strokes = route.isEmpty ? [] : edge.isExpected ? dashes(along: route) : shaft(edge, route, cuts: cuts)
         let parts = strokes + (label.map { [$0] } ?? [])
         return parts.isEmpty ? nil : InkElement(key: edge.isExpected ? .guess(edge.id) : .edge(edge.id), frame: frame, isLine: true, parts: parts)
     }
 
-    /// The line, with a small gap wherever another one passes over it, so that each can be followed through.
-    private func shaft(_ edge: LaidOutBoard.Edge, _ route: [CGPoint], crossedBy others: [[CGPoint]]) -> [InkElement.Part] {
+    /// The line, with a small gap wherever another one passes, so that each can be followed through.
+    private func shaft(_ edge: LaidOutBoard.Edge, _ route: [CGPoint], cuts: [CGFloat]) -> [InkElement.Part] {
         let length = route.length
         let gap = Self.gapAtCrossing * board.scale
-        let cuts = others.flatMap(route.crossings).filter { $0 > gap * 3 && $0 < length - gap * 3 }.sorted()
         let ends = zip([0] + cuts.map { $0 + gap }, cuts.map { $0 - gap } + [length]).filter { $1 - $0 > gap }
         // A ring has to look round, and a hand that strays much gives it flat spots.
         let wobble: CGFloat = board.kind == .cycle ? 0.25 : 0.7
