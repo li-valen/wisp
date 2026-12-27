@@ -65,8 +65,10 @@ enum ProofStart {
         "\\b(?:is|are) \(proof) missing (?:an?|one|some|any|cases?|steps?|details?)",
         "\\bwhat(?:s| is| are) \(proof) missing\\b",
         "\\b(?:does|do) \(proof)(?: still)? have (?:an?|any|some)(?: \\w+)? \(flaw)\\b",
-        "\\b(?:find|spot|point out|wheres|where is) (?:the|a|any|my)(?: first)? (?:gaps?(?: here)?|(?:gap|hole)s? in (?:it|this|that|here))(?: [.,]|$)",
-        "\\bwhere (?:does|do|did|is) (?:it|this|that|i|we|\(proof))(?: all)? go(?:ing)? wrong(?: here| (?:in|with) (?:it|this|that|\(proof)))?(?: [.,]|$)",
+        "\\b(?:find|spot|point out|wheres|where is) (?:the|a|any|my)(?: first)? "
+            + "(?:gaps?(?: here)?|(?:gap|hole)s? in (?:it|this|that|here))(?: [.,]|$)",
+        "\\bwhere (?:does|do|did|is) (?:it|this|that|i|we|\(proof))(?: all)? go(?:ing)? wrong"
+            + "(?: here| (?:in|with) (?:it|this|that|\(proof)))?(?: [.,]|$)",
         "\\bwhere (?:does|do|did|is) \(proof) (?:break|fall|fail|stop)(?:ing|s)?\\b",
         "\\b(?:did|have) (?:i|we) (?:prove|proved|proven) (?:it|this|that)(?: [\\w,]+){0,4}? (?:correctly|properly|right)\\b",
     ].map(WordPattern.init)
@@ -74,7 +76,8 @@ enum ProofStart {
     /// "Proof of address" is a letter from the bank, and a proof that is attached or compiles is a file.
     private static let proofs = "proofs?(?! (?:of (?:concept|purchase|payment|address|insurance|identity|delivery|residence|income)"
         + "|(?:is|are|was|were|has been|got) (?:attached|uploaded|submitted|sent|saved|included)"
-        + "|compiles?|renders?|prints?|opens?|uploads?|loads?|assistants?|environments?|files?|folders?|sheets?|cop(?:y|ies)|reading|readers?)\\b)"
+        + "|compiles?|renders?|prints?|opens?|uploads?|loads?|assistants?|environments?|files?|folders?|sheets?|cop(?:y|ies)|reading"
+        + "|readers?)\\b)"
 
     private static let own = "(?:my|our|his|her|their)"
     private static let any = "(?:\(own)|this|that|these|those|the)"
@@ -83,8 +86,9 @@ enum ProofStart {
     /// Whatever follows, this is about a proof.
     private static let named = "\(any)\(kind) \(proofs)\\b"
     /// These can be many other things, such as a function's second argument, so the words around them must fit.
-    private static let vague = "(?:\(any)\(kind) solutions?|\(own)\(kind) (?:argument(?! to\\b)|work)|\(any)(?: whole| entire| written)? argument(?! to\\b)"
-        + "|(?:this|that)(?: whole| entire| written)? work)\\b"
+    private static let vague = "(?:\(any)\(kind) solutions?|\(own)\(kind) work|(?:this|that)\(whole) work"
+        + "|(?:\(own)\(kind)|\(any)\(whole)) argument(?! to\\b))\\b"
+    private static let whole = "(?: (?:whole|entire|written))?"
     private static let proof = "(?:\(named)|\(vague))"
     /// What may follow a vague one, because "check my work email" is about something else.
     private static let end = "(?= (?:[.,]|(?:again|and|as|at|because|before|below|above|by|carefully|from|here|i|in|it|its|now|of|please"
@@ -94,7 +98,8 @@ enum ProofStart {
     /// "of the spectral theorem"
     private static let detail = "(?: (?:of|for|to|that|by|in|on|from|about|using|here|above|below)\\b(?: [\\w,]+){0,12}?)?"
     private static let degree = "(?: (?:actually|really|still|even|now|all|totally|completely|fully|entirely|logically))?"
-    private static let looks = "(?: (?:is|are|looks?|sounds?|seems?))?\(degree)"
+    /// "In the right place" says nothing about the proof.
+    private static let looks = "(?: (?:is|are|looks?|sounds?|seems?))?\(degree)(?<! the| an| a)"
     private static let right = "(?:right|correct|valid|sound|complete|rigorous|airtight|okay|ok|good|wrong|fine)"
     private static let works = "(?:works?|holds?|makes? sense|checks? out)"
     /// Not "right for the deadline" or "works on Windows".

@@ -9,7 +9,8 @@ final class ProofNoteTests: XCTestCase {
         let opened = try XCTUnwrap(ProofCheck.following(nil, question: "Check my proof", at: start))
         let open = named.reduce(opened) { $0.answered($1, at: start) }
         let words: [ProofRequest: String] = [
-            .start: "Check my proof", .next: "Next gap", .changed: "I fixed it", .again: "Look again", .why: "Why is that a gap?", .fix: "How do I fix it?",
+            .start: "Check my proof", .next: "Next gap", .changed: "I fixed it", .again: "Look again", .why: "Why is that a gap?",
+            .fix: "How do I fix it?",
         ]
         return try XCTUnwrap(ProofCheck.following(open, question: try XCTUnwrap(words[request]), at: start))
     }
@@ -52,7 +53,8 @@ final class ProofNoteTests: XCTestCase {
     func testEveryNoteHasAWayOut() {
         for request in Self.all {
             let rules = ProofNote.rules(for: request, isDrawing: true)
-            XCTAssertTrue(rules.contains("If they mean no proof") || rules.contains("If the question is about something else, just answer it"), rules)
+            let ways = ["If they mean no proof or argument, just answer", "If the question is about something else, just answer it"]
+            XCTAssertTrue(ways.contains(where: rules.contains), rules)
         }
     }
 

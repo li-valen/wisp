@@ -17,7 +17,7 @@ enum ProofNote {
     static func rules(for request: ProofRequest, isDrawing: Bool) -> String {
         let mark = isDrawing ? "Mark it with @underline or @box, labeled \"gap\"" : "Point at it with @point, labeled \"gap\""
         switch request {
-        case .start: return search("First say in half a sentence what it sets out to show. Then find the first step that does not follow.", mark)
+        case .start: return search(start, mark)
         case .next: return search("Find the next step that does not follow, after the ones you named.", mark)
         case .changed: return search(changed, mark)
         case .again: return search(again, mark)
@@ -39,6 +39,7 @@ enum ProofNote {
         """
     }
 
+    private static let start = "First say in half a sentence what it sets out to show. Then find the first step that does not follow."
     private static let changed = """
     The person says they changed the proof. Say whether the last gap you named is closed, then find the first step that still does not \
     follow.
