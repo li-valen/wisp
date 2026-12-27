@@ -43,7 +43,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   the shelf (`BoardLines`), its ink for files (`SheetDrawing`), its `parts` for a circle, its word in `ShelfPhrase`, and LaTeX or words that say it has none.
   For held hints it also says whether it can go on in place (`ContinuedSheet`) and what is on it already (`RepeatedLines`).
 - Whatever Wisp newly shows, points at or does by itself calls `drawings.lookAway()`, or "play it again" would still mean a plane.
-- Whether an answer may act on the Mac: `AppState.mayAct(on:check:)`. A question that only wants something to look at, as a check of a proof,
+- Whether an answer may act on the Mac: `AppState.mayAct(on:check:latex:)`. A question that only wants something to look at, as a check of a proof,
   LaTeX and hints do, says no there, and steps that Claude writes all the same are left out. Sentences that Wisp answers by itself never
   get as far as the hands.
 - A window of Wisp's that can take clicks or keys stands back while `AppState.isActing`: it goes, or lets clicks through, and it does not take
@@ -191,7 +191,8 @@ Prompt.swift
 ## WispHandsCore (pure) and WispHands (macOS): clicking, typing, keys, scrolling, dragging, opening
 HANDS.md is their contract, with all files, the grammar of the `@do` lines, the loop, the risky steps, stopping, and what to try first in the
 real app. In short: `HandsLoop.run(_:pictures:canAct:)` asks Claude, hands words to the stage and carries out each step as soon as its line is
-complete, then looks again. `lookAhead()` reads the controls of the front window while the pictures are taken, and no question waits for that.
+complete, then looks again. `lookAhead()` reads the controls of the front window while the pictures are taken, the list is written as soon as those are there, and no
+question waits for either.
 `InputGate` is the only way to the mouse and keyboard, and `stop` lets go of everything before it returns. Adapted from Freefall (MIT, see THIRD_PARTY.md).
 
 ## WispCanvas (the drawing engine; no app code) and CanvasShots (its pictures and timing, not in the app)
@@ -364,7 +365,7 @@ DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final
 Switch.swift, SoundCues.swift   enum Switch: String { case sounds, drawings, boards, hintsFirst, askBeforeRisky; var isOnAtFirst; func isOn(in:) }  // UserDefaults keys, in the order of the panel. hintsFirst is off by default. askBeforeRisky covers four things: sending, paying, deleting for good, handing in personal details. Everything else is done without asking
 AppState+Question.swift   struct Sentence { text, board, isAboutScreen }; enum OwnAnswer { done, says(String) }; extension AppState { ownAnswer(to: Sentence) -> OwnAnswer?, prompt(for:board:marked:check:on:) -> String, tell(_:answering:) }  // what happens to every question before Claude gets it
 AppState+Answer.swift extension AppState { captureScreens(found:), respond(to:on:marked:pointingAt:isForMore:), aimDrawings(at:), say(_:), mark(_:), keepInterruptedReply() }  // an answer from the request to the last word
-Hands.swift, Answering.swift, AppState+Hands.swift   final class Hands { init(_ tools:, camera:); connect(to:), getReady(), lookAhead(), run(_:on:asksBeforeRisky:canAct:), expectPicture(), screens(of:) }; HandsLink, TaskCamera; struct Answering; extension AppState { mayAct(on:check:), reply(to:), play(_:), replyEnded(), willAct(), approach(_:for:), confirm(_:) }
+Hands.swift, Answering.swift, AppState+Hands.swift   final class Hands { init(_ tools:, camera:); connect(to:), getReady(), lookAhead(), pictured(_:), run(_:on:asksBeforeRisky:canAct:), expectPicture(), screens(of:) }; HandsLink, TaskCamera; struct Answering; extension AppState { mayAct(on:check:latex:), reply(to:), play(_:), replyEnded(), willAct(), approach(_:for:), confirm(_:) }
   // Every question goes through HandsLoop. What is held back is taken out first (Tutor), then the steps (HandsSplitter), then the draw lines
   // (AnswerSplitter), so help that waits never contains a step that runs. Model and system prompt stay the same for all replies of an answer.
   // A press of the shortcut ends a task at once, and an answer that begins to act while the keys are down ends as well. Between two looks

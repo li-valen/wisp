@@ -110,7 +110,8 @@ that word, and do not ask in words, because Wisp asks. One example:
 
 1. New `InputGate`, `listing.begin()`. The first pictures come from the caller, taken when the user let go of the keys. The
    list is of the same moment if the caller calls `lookAhead()` then; it is used once, within `HandsLimits.lookAge`, and as far as it is
-   here. Without that call it is read now, which can cost 150 ms. Later looks take picture and list side by side.
+   here. With `expect(_:)`, called with the frames of the pictures, it is also written ahead of time. Without `lookAhead()` it is read now,
+   which can cost 150 ms. Later looks take picture and list side by side.
 2. Read the reply. Text goes to `stage.hear` at once. Steps go into a queue that is worked off, in order, while the reply is
    still being written. `stage.replyEnded()` when it is complete.
 3. Before the first step of the task: `watcher.start`, `stage.willAct`, `settling.begin`. If the watcher throws, as without the
@@ -342,7 +343,8 @@ load, median:
 
 A simple task is one reply, and it is worked off while Claude is still writing, so the pauses mostly cost nothing. **Not measured:
 real apps.** Targets there: 10 ms to aim, 20 to 60 to settle, 150 at most for a list. Input: 1,800 characters of prompt, a list of
-4,000 at most, one picture.
+4,000 at most, one picture. In the whole app, `scripts/bench.sh` has a list of 80 controls that takes 60 ms to read: a question without
+steps goes out as soon after its words as it did before there were hands.
 
 ## 10. Known limits
 
