@@ -51,7 +51,7 @@ final class EarlyPartsTests: XCTestCase {
         let name = "early-parts-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
-        for other in Switch.allCases where ![.headStart, .watchTasks].contains(other) { XCTAssertNil(other.tip(in: defaults)) }
+        for other in Switch.allCases where ![.headStart, .watchTasks, .askBeforeRisky].contains(other) { XCTAssertNil(other.tip(in: defaults)) }
         XCTAssertEqual(Switch.headStart.tip(in: defaults)?.hasSuffix("until you let go."), true)
         let record = GuessRecord().adding(.right, spent: .none).adding(.wordsChanged, spent: TokenCount(input: 4000, output: 100))
         try record.save(in: defaults)

@@ -44,6 +44,27 @@ final class StandingBackTests: HandsTestCase {
         await app.shutdown()
     }
 
+    // MARK: - How to stop it
+
+    func testTheFirstTaskEverSaysHowToStopIt() async throws {
+        let hands = NotedHands(commandTime: .milliseconds(200))
+        let app = try app(hands)
+        answer("@do key a\n@do done \"Typed.\"", "@do key b\n@do done \"Typed.\"")
+        var notices: [String] = []
+        let watch = app.$notice.sink { if let words = $0 { notices += [words] } }
+        defer { watch.cancel() }
+        try await ask(app, "Type")
+        XCTAssertEqual(notices, ["Press Esc twice to stop me.", "Typed."])
+        try await ask(app, "Type again")
+        XCTAssertEqual(notices.count, 3, "once ever")
+        await app.shutdown()
+    }
+
+    func testTheSwitchSaysWhatItAsksAbout() throws {
+        let tip = try XCTUnwrap(Switch.askBeforeRisky.tip(in: try settings()))
+        for word in ["sends", "deletes", "pays", "your details", "Esc twice"] { XCTAssertTrue(tip.contains(word), word) }
+    }
+
     // MARK: - The question before a risky step
 
     /// It opens where the pointer may be, right before a click that was meant for something else.

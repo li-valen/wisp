@@ -115,6 +115,7 @@ extension AppState {
         guard !Task.isCancelled else { return }
         guard !isHeld else { return takeOver() }  // the keys went down a moment ago
         isActing = true
+        showHowToStop()
         drawings.handover.willAct()
         drawings.arrive()
         trail.fade()
@@ -136,7 +137,16 @@ extension AppState {
         }
     }
 
-    /// Whatever has ended a task, the screens are not watched for a moment longer.
+    /// Once ever, at the first task: nobody can know it, and the panel is closed then.
+    private func showHowToStop() {
+        guard !defaults.bool(forKey: Self.stopHintKey) else { return }
+        defaults.set(true, forKey: Self.stopHintKey)
+        notice = "Press Esc twice to stop me."
+    }
+
+    static let stopHintKey = "hasShownHowToStop"
+
+    /// Whatever has ended a task, the screens are not watched for a moment longer. If nobody said how it ended, it was stopped.
     func actingChanged() {
         drawings.isActing = isActing
         guard !isActing else { return }

@@ -19,6 +19,10 @@ final class Overlay {
     private var homeward: Task<Void, Never>?
     /// Whether the bubble has something that Wisp said by itself. It stays for as long as it takes to read, also when the voice is done.
     private var hasNotice = false
+    /// While Wisp acts, the companion flies from step to step, and what it has to say comes along. The names of the buttons wait until that was
+    /// read: nobody misses one, and "press Esc twice" would be gone at once.
+    private var isActing = false
+    private var isReading: Bool { isActing && hasNotice && noteTimeout != nil }
     /// In points. A flight this short is not worth waiting for.
     private static let nearby = 6.0
     /// The way there, and long enough to see where it is.
@@ -64,7 +68,7 @@ final class Overlay {
     func fly(to target: CGPoint, label: String, within limit: Double = .infinity) -> Double {
         homeward?.cancel()
         guard isShown, target.x.isFinite, target.y.isFinite, let screen = screenFrame(near: target) else { return 0 }
-        clearBubble()
+        if !isReading { clearBubble() }
         let perch = Perch(target: screen.nearestPoint(to: target), label: label, screen: screen)
         let way = hypot(perch.center.x - motion.position.x, perch.center.y - motion.position.y)
         let flight = FlightPath(from: motion.position, to: perch.center, within: limit)
@@ -100,6 +104,9 @@ final class Overlay {
             .store(in: &subscriptions)
         state.$notice
             .sink { [weak self] words in self?.noticeChanged(to: words) }
+            .store(in: &subscriptions)
+        state.$isActing
+            .sink { [weak self] isActing in self?.isActing = isActing }
             .store(in: &subscriptions)
         state.dictation.$level
             .sink { [weak self] level in self?.levelChanged(to: level) }
@@ -137,7 +144,7 @@ final class Overlay {
             hasNotice = false
             returnHome()
             showNote(message)
-        } else if !motion.isPerched, !(hasNotice && phase == .idle) {
+        } else if !motion.isPerched, !(hasNotice && (phase == .idle || isActing)) {
             clearBubble()
         }
     }
@@ -221,7 +228,7 @@ final class Overlay {
         let wasPerched = motion.isPerched
         motion = motion.advanced(by: elapsed, home: home, isMotionReduced: model.isMotionReduced)
         render()
-        if !wasPerched, case .perched(let perch) = motion.mode { setBubble(perch.label) }
+        if !wasPerched, !isReading, case .perched(let perch) = motion.mode { setBubble(perch.label) }
         return motion.isMoving(home: home)
     }
 
