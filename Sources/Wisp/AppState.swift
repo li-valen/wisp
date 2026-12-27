@@ -14,6 +14,7 @@ final class AppState: ObservableObject {
     // These three are set only here and in extensions of this class.
     @Published var phase: Phase = .idle
     @Published var lastReply = ""
+    @Published var lastQuestion = ""
     /// Whether Claude was asked anything since the last `clearHistory()`. A question that was stopped before its first word
     /// leaves no answer, but Claude Code still remembers it with its pictures.
     @Published var hasMemory = false
@@ -122,6 +123,7 @@ final class AppState: ObservableObject {
         early.state = self
         connectShelf()
         connectHandover()
+        connectVoice(senses.hearing)
     }
 
     // MARK: - Lifecycle
@@ -288,6 +290,7 @@ final class AppState: ObservableObject {
             case let .says(words): try await tell(words, answering: question)
             case nil:
                 tutor.cut()  // now, and not after the pictures: winding it down takes time
+                speaker.paper.show(heard: question)
                 try await respond(to: try await opening(for: question, about: look))
             }
         }

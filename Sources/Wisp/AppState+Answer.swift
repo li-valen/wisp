@@ -132,7 +132,7 @@ extension AppState {
     }
 
     private func remember(_ exchange: Exchange) {
-        lastReply = exchange.assistant
+        (lastQuestion, lastReply) = (exchange.user, exchange.assistant)
         // What is held back of it may have been refused just now, and then none of it is sent again.
         if !tutor.isTakenBack { conversation = conversation.adding(exchange) }
         shelf.answerEnded()
@@ -152,7 +152,7 @@ extension AppState {
         guard let destination = screens.place(of: target, on: camera.displayFrames()) else { return }
         drawings.lookAway()
         onPoint?(destination)
-        overlay?.fly(to: destination, label: target.label)
+        speaker.paper.flies(for: overlay?.fly(to: destination, label: target.label) ?? 0)
     }
 }
 

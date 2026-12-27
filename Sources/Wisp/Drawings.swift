@@ -39,6 +39,9 @@ final class Drawings: ObservableObject {
     @Published var isPanelTyping = false
     /// Whether Wisp uses the mouse and the keys itself. Boards then let clicks through, and Escape is left alone.
     @Published var isActing = false
+    /// Whether Wisp talks, or writes because nobody can hear it. Escape then silences it.
+    @Published var isTalking = false
+    var onSilence: (() -> Void)?
     /// Called with the boards that an answer drew or changed, once it is over, and with one that was pinned or unpinned.
     var onKeep: (([OpenBoard]) -> Void)?
     /// Copies or saves a board, and returns what went wrong.

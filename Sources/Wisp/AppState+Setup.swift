@@ -47,7 +47,7 @@ extension AppState {
     func clearHistory() {
         if phase == .thinking || phase == .speaking { cancel() }
         conversation = Conversation()
-        lastReply = ""
+        (lastQuestion, lastReply) = ("", "")
         hasMemory = false
         proofs.close()
         tutor.close()

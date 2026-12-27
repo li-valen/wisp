@@ -170,6 +170,8 @@ final class NaturalVoice: ObservableObject {
 
     /// Whether there is anything left to be heard.
     var isSpeaking: Bool { !waiting.isEmpty || !playing.isEmpty }
+    /// What was not heard to its end, in its order.
+    var unheard: [String] { (playing + waiting).map(\.text) }
 
     private var isResting: Bool { restsUntil.map { now() < $0 } ?? false }
 

@@ -103,7 +103,11 @@ final class Overlay {
             .sink { [weak self] phase in self?.phaseChanged(to: phase) }
             .store(in: &subscriptions)
         state.$notice
-            .sink { [weak self] words in self?.noticeChanged(to: words) }
+            // What stands on a written slip already is not shown twice.
+            .sink { [weak self, paper = state.speaker.paper] words in self?.noticeChanged(to: words.flatMap { paper.hasSaid($0) ? nil : $0 }) }
+            .store(in: &subscriptions)
+        state.speaker.paper.$slip
+            .sink { [weak self] slip in self?.write(slip) }
             .store(in: &subscriptions)
         state.$isActing
             .sink { [weak self] isActing in self?.isActing = isActing }
@@ -187,6 +191,18 @@ final class Overlay {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let placement = bubblePlacement() else { return }
         model.bubble = CompanionModel.Bubble(text: trimmed, placement: placement)
+        write(model.written?.slip)
+    }
+
+    /// Puts a written slip where it hides nothing that is shown, or takes it away.
+    private func write(_ slip: WrittenVoice.Slip?) {
+        let look = slip.flatMap { slip in
+            screenFrame(near: motion.goal).map { screen in
+                let place = motion.placeForWords(saying: model.bubble?.text, in: screen, sparing: circled, keeping: model.written?.spot.side)
+                return WrittenSlip.Look(slip: slip, spot: place.spot(for: slip.text.size))
+            }
+        }
+        if model.written != look { model.written = look }
     }
 
     private func clearBubble() {
@@ -240,6 +256,7 @@ final class Overlay {
         if let bubble = model.bubble, let placement = bubblePlacement(), placement != bubble.placement {
             model.bubble = bubble.moved(to: placement)
         }
+        if let written = model.written { write(written.slip) }
     }
 
     private func home() -> CGPoint? {

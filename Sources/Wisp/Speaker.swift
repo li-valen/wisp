@@ -18,6 +18,14 @@ final class Speaker: NSObject, ObservableObject {
     private static let rehearsal = "1"
 
     let natural: NaturalVoice?
+    /// Has the sentences instead when nobody could hear them.
+    let paper = WrittenVoice()
+    var hearing = Hearing { false }
+    /// Settled with the first sentence. An answer goes from the voice to paper once at most, and nil means that nothing was said yet.
+    private var isWriting: Bool?
+    /// One line in a new voice is being said, or waits to be.
+    private(set) var isSampling = false
+    var sampling: Task<Void, Never>?
     private let makeSynthesizer: () -> AVSpeechSynthesizer
     private var synthesizer: AVSpeechSynthesizer?
     /// What the macOS voice has to say. The natural voice keeps its own list.
@@ -44,6 +52,7 @@ final class Speaker: NSObject, ObservableObject {
         natural?.onHandedBack = { [weak self] in self?.takeOver($0) }
         natural?.onQuiet = { [weak self] in self?.naturalVoiceEnded() }
         natural?.onPlay = { [weak self] in self?.soundStarted() }
+        paper.onRead = { [weak self] in self?.isSpeaking = false }
         voiceChanges = NotificationCenter.default
             .publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
             .receive(on: DispatchQueue.main)
@@ -67,7 +76,14 @@ final class Speaker: NSObject, ObservableObject {
     /// What the next sentences answer, which tells their language where they do not. Lasts until `stop()`.
     func expectAnswer(to question: String) {
         self.question = question
-        natural?.expectSpeech()
+        hearing.lookAhead(isNew: true)
+        if hearing.isVoiceWanted() { natural?.expectSpeech() }
+    }
+
+    /// The first word of an answer is here, so its first sentence is not far.
+    func answerBegins() {
+        paper.answerBegins()
+        if isWriting != true { hearing.lookAhead(isNew: false) }
     }
 
     func enqueue(_ sentence: String) {
@@ -76,7 +92,10 @@ final class Speaker: NSObject, ObservableObject {
         guard text.contains(where: { $0.isLetter || $0.isNumber }) else { return }
 
         answer += text + " "
+        paper.answerBegins()
+        if isWriting != true, !isSampling, !isSpeaking { isWriting = !hearing.isPossible }
         isSpeaking = true
+        if isWriting == true { return paper.add(text) }
         let language = SpokenLanguage.locale(ofAnswer: answer, to: question, user: user)
         if let natural, !staysWithMac, natural.canSpeak(text, in: language) {
             natural.speak(text)
@@ -89,6 +108,7 @@ final class Speaker: NSObject, ObservableObject {
     func pause() {
         guard !isPaused else { return }
         isPaused = true
+        paper.pause()
         natural?.pause()
         // Pausing the silent word would keep the synthesizer from ever saying the next sentence.
         if queue.count > held.count { synthesizer?.pauseSpeaking(at: .immediate) }
@@ -98,6 +118,7 @@ final class Speaker: NSObject, ObservableObject {
     func resume() {
         guard isPaused else { return }
         isPaused = false
+        paper.resume()
         natural?.resume()
         synthesizer?.continueSpeaking()
         sayHeld()
@@ -109,9 +130,16 @@ final class Speaker: NSObject, ObservableObject {
         isPaused = false
         staysWithMac = false
         (question, answer, isHeard) = ("", "", false)
+        (isWriting, isSampling) = (nil, false)
+        sampling?.cancel()
+        paper.stop()
+        if isSpeaking { isSpeaking = false }
+        silence()
+    }
+
+    private func silence() {
         natural?.stop()
         held = []
-        if isSpeaking { isSpeaking = false }
         guard !queue.isEmpty else { return }
         synthesizer?.delegate = nil
         synthesizer?.stopSpeaking(at: .immediate)
@@ -124,6 +152,40 @@ final class Speaker: NSObject, ObservableObject {
     func shutdown() {
         stop()
         natural?.turnOff()
+    }
+
+    // MARK: - Paper instead of the voice
+
+    /// Somebody may mute the Mac while Wisp talks. What nobody has heard to its end then goes on paper, and the voice stops.
+    func listenAgain() async {
+        func isTalking() -> Bool { isWriting == false && isSpeaking && !isPaused && !isSampling }
+        guard isTalking(), await !hearing.isStillPossible(), isTalking() else { return }
+        // The natural voice takes breaths, so its pieces are not the sentences any more. But they have the same words.
+        let unheard = (natural?.unheard ?? []) + queue.map(\.speechString)
+        let count = unheard.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count }
+        let rest = answer.split(whereSeparator: \.isWhitespace).suffix(count).joined(separator: " ")
+        silence()
+        isWriting = true
+        let (chunker, sentences) = SpeechChunker().appending(rest)
+        (sentences + chunker.finish()).forEach(paper.add)
+        if !paper.isReading { isSpeaking = false }
+    }
+
+    /// Says one line aloud, also while answers are written.
+    func sample(_ line: String) {
+        stop()
+        isSampling = true
+        natural?.expectSpeech()
+        enqueue(line)
+    }
+
+    /// The natural voice was chosen, and it is not ready yet.
+    var isVoiceComing: Bool {
+        guard let natural, natural.style.name != nil else { return false }
+        switch natural.status {
+        case .off, .preparing, .downloading: return true
+        case .ready, .failed, .unsupported: return false
+        }
     }
 
     // MARK: - The macOS voice
