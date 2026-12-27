@@ -5,7 +5,6 @@ extension BoardLayout {
     private static let readableScale: CGFloat = 0.74
     /// Turning moves every node, so it has to pay.
     private static let turnGain: CGFloat = 1.15
-    private static let foldGain: CGFloat = 1.05
     private static let partGap: CGFloat = 40
 
     /// Flows run along the longer side of the area and trees run down. A flow that is too long folds into rows, and
@@ -25,9 +24,10 @@ extension BoardLayout {
         let flows = parts.map { flow(of: $0, axis: axis) }
         let flat = packed(flows.map(\.flat), axis: axis, area: area)
         let scale = exactScale(of: flat.bounds.size, area)
-        guard scale < 1, flows.contains(where: \.canFold) else { return flat }
+        // Rows that run back read well, but columns that run up do not, so those are kept for when nothing else fits.
+        guard scale < (axis == .right ? 1 : readableScale), flows.contains(where: \.canFold) else { return flat }
         // The first size at which the rows fit is the largest.
-        for size in stride(from: CGFloat(1), to: scale * foldGain, by: -0.06) {
+        for size in stride(from: CGFloat(1), to: scale, by: -0.06) {
             let folded = packed(flows.map { $0.folded(limit: axis.main(area) / size) }, axis: axis, area: area)
             if exactScale(of: folded.bounds.size, area) >= size - 0.001 { return folded }
         }

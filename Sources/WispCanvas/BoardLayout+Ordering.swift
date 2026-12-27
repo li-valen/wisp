@@ -130,7 +130,8 @@ private extension LayerOrder {
         }
     }
 
-    /// Swaps items that are next to each other wherever that alone removes crossings.
+    /// Swaps items that are next to each other wherever that alone removes crossings, or restores the order of arrival
+    /// at no cost.
     func swappingNeighbors(_ order: [[Int]]) -> [[Int]] {
         var result = order
         var place = places(order)
@@ -141,7 +142,7 @@ private extension LayerOrder {
                 let gain = [graph.up, graph.down].reduce(0) { sum, neighbors in
                     sum + Self.crossed(neighbors[first], neighbors[second], place) - Self.crossed(neighbors[second], neighbors[first], place)
                 }
-                guard gain > 0 else { continue }
+                guard gain > 0 || (gain == 0 && first > second) else { continue }
                 result[layer].swapAt(index, index + 1)
                 (place[first], place[second]) = (index + 1, index)
             }

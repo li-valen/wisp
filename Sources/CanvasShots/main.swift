@@ -241,3 +241,14 @@ sheet([(tree, m), (dense, m), (water, m), (habit, m)], columns: 2, to: out + "/b
 sheet([(space, m), (leaps, m), (rent, m), (sales, m), (dots, m)], columns: 2, to: out + "/c.png")
 let tall = CGSize(width: 400, height: 640)
 sheet([(signin, tall), (ship, tall), (service, tall), (space, tall), (leaps, tall), (water, tall), (tree, tall), (chain, tall)], columns: 4, to: out + "/d.png")
+func stream(_ b: Board) -> [Board] {
+    var steps = [Board(kind: b.kind, title: b.title, groups: b.groups)]
+    for (i, n) in b.nodes.enumerated() {
+        steps.append(steps.last!.applying(.node(id: n.id, text: n.text, kind: n.kind)))
+        let known = Set(b.nodes[...i].map(\.id))
+        for e in b.edges where known.contains(e.from) && known.contains(e.to) && (e.from == n.id || e.to == n.id) { steps.append(steps.last!.applying(.edge(from: e.from, to: e.to, label: e.label))) }
+    }
+    return steps
+}
+sheet(stream(service).suffix(9).map { ($0, m) }, columns: 3, to: out + "/s1.png")
+sheet(stream(dense).suffix(15).map { ($0, m) }, columns: 3, to: out + "/s2.png")

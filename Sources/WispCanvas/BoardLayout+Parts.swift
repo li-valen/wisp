@@ -137,14 +137,10 @@ struct Ranking {
     }
 
     /// Nodes in an order where every link points ahead, except those marked reversed.
-    /// Starts at nodes nothing points to, then goes by arrival, so the first node leads a loop.
+    /// Goes by arrival, so the node that was named first leads a loop, and keeps the lead when the loop closes.
     private static func sorted(count: Int, links: [FlowLink]) -> (order: [Int], isReversed: [Bool]) {
         var outgoing = [[Int]](repeating: [], count: count)
-        var hasParent = [Bool](repeating: false, count: count)
-        for (index, link) in links.enumerated() {
-            outgoing[link.from].append(index)
-            hasParent[link.to] = true
-        }
+        for (index, link) in links.enumerated() { outgoing[link.from].append(index) }
         var isReversed = [Bool](repeating: false, count: links.count)
         var isOpen = [Bool](repeating: false, count: count)
         var isSeen = isOpen
@@ -159,7 +155,7 @@ struct Ranking {
             isOpen[node] = false
             finished.append(node)
         }
-        for node in (0 ..< count).filter({ !hasParent[$0] }) + (0 ..< count) { visit(node) }
+        for node in 0 ..< count { visit(node) }
         return (finished.reversed(), isReversed)
     }
 }
