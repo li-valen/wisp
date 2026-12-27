@@ -109,6 +109,23 @@ final class HandsAnswerTests: XCTestCase {
         listing.arrive()
     }
 
+    /// Written ahead of time or not, Claude gets the same. A list for other pictures is written anew, because its places count in pixels.
+    func testAListThatWasWrittenAheadIsTheSame() async throws {
+        let button = ScreenElement(id: ElementID(1), kind: .button, name: "", frame: CGRect(x: 100, y: 50, width: 20, height: 20))
+        let list = ElementList(app: mail, elements: [button])
+        let half = ScreenFrame(number: 1, pixelWidth: 800, pixelHeight: 500, frame: FakePictures.screen.frame)
+        let early = EarlyList { list }
+        early.screens = [FakePictures.screen]
+        await waitUntil("it was written") { early.written(on: [FakePictures.screen]) != nil }
+        XCTAssertNil(early.written(on: [half]))
+        var look = ScreenLook(pictures: [], screens: [FakePictures.screen], list: list)
+        let anew = HandsPrompt.message(for: HandsTurn(number: 1, request: "Click it", look: look))
+        XCTAssertTrue(anew.contains("e1 button 110,60\n"), anew)
+        look.written = early.written(on: look.screens)
+        XCTAssertNotNil(look.written)
+        XCTAssertEqual(HandsPrompt.message(for: HandsTurn(number: 1, request: "Click it", look: look)), anew)
+    }
+
     /// Claude did not get the list, but a key is still only meant for the app that was in front.
     func testAStepStillKnowsWhichAppWasInFront() async throws {
         let listing = LateListing(app: mail)

@@ -7,8 +7,11 @@ extension AppState {
     static let wordsForSteps = "Done."
 
     /// A check of a proof, LaTeX and hints are answers to look at. Nothing is clicked or typed for them, whatever Claude writes.
-    func mayAct(on question: String, check: String?) -> Bool {
-        check == nil && LaTeXWords.wish(in: question) == nil && TutorWords.wish(in: question) == nil
+    /// - Parameters:
+    ///   - check: What `proofs` says about the question, or nil when it asks for no check.
+    ///   - latex: What it wants as LaTeX, if anything.
+    func mayAct(on question: String, check: String?, latex: LaTeXWish?) -> Bool {
+        check == nil && latex == nil && TutorWords.wish(in: question) == nil
     }
 
     // MARK: - Claude

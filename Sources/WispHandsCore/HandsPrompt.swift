@@ -6,6 +6,14 @@ public enum HandsPrompt {
     /// Added after Wisp's own prompt and the one about drawing. Sent with every question, so it is short, and the same for every question,
     /// because the process that is started ahead of time has it. No other prompt may name "@do". `mark` has to be the one of the `HandsLoop`.
     public static func instructions(asksBeforeRisky: Bool, mark: StepMark = .ofThisLaunch) -> String {
+        guard mark != .ofThisLaunch else { return asksBeforeRisky ? asking : justActing }
+        return made(asksBeforeRisky, mark)
+    }
+
+    // Kept, because every question needs them.
+    private static let asking = made(true, .ofThisLaunch), justActing = made(false, .ofThisLaunch)
+
+    private static func made(_ asksBeforeRisky: Bool, _ mark: StepMark) -> String {
         [verbs, asksBeforeRisky ? rules + "\n" + marking : rules, example].joined(separator: "\n\n")
             .replacingOccurrences(of: StepMark.start, with: mark.text)
     }
@@ -13,13 +21,14 @@ public enum HandsPrompt {
     /// The text that goes with the pictures of a turn: what the person asked for, or how the steps went, and what can be used on the
     /// screen, if that is known. The person's own words come last.
     public static func message(for turn: HandsTurn) -> String {
-        let (opening, controls) = (opening(of: turn), controls(in: turn.look))
+        let look = turn.look
+        let (opening, controls) = (opening(of: turn), look.written.map(\.text) ?? controls(look.list, on: look.screens))
         return (turn.number <= 1 ? [controls, opening] : [opening, controls]).compactMap { $0 }.joined(separator: "\n\n")
     }
 
     /// The list of controls, marked as material. Nil when nothing is known about the screen.
-    private static func controls(in look: ScreenLook) -> String? {
-        let list = ElementListText.text(of: look.list, on: look.screens)
+    static func controls(_ list: ElementList, on screens: [ScreenFrame]) -> String? {
+        let list = ElementListText.text(of: list, on: screens)
         return list.isEmpty ? nil : ForeignText.wrapped(list, as: "controls", note: controlsNote)
     }
 

@@ -30,6 +30,11 @@ final class Hands {
     /// Call it when the pictures are taken. The list of what can be used is then of the same moment, and no question waits for it.
     func lookAhead() { loop.lookAhead() }
 
+    /// Call it with the pictures as soon as they are there. The list is then ready to be sent when the words are.
+    func pictured(_ screens: [CapturedScreen]) {
+        loop.expect(screens.enumerated().map { TaskCamera.frame(of: $1, number: $0 + 1) })
+    }
+
     /// Asks Claude, and does what the answer does.
     /// - Parameter canAct: Whether steps count. Without it the answer only talks and draws.
     func run(_ request: String, on screens: [CapturedScreen], asksBeforeRisky: Bool, canAct: Bool) async throws -> HandsOutcome {
@@ -118,12 +123,12 @@ final class TaskCamera: PictureTaking {
     }
 
     private static func picture(of screen: CapturedScreen, number: Int) -> HandsPicture {
-        let size = screen.image.size
-        let frame = QuartzSpace.flipped(screen.displayFrame, mainHeight: mainHeight)
-        return HandsPicture(
-            jpeg: screen.image.jpeg, label: screen.image.label,
-            screen: ScreenFrame(number: number, pixelWidth: size.width, pixelHeight: size.height, frame: frame)
-        )
+        HandsPicture(jpeg: screen.image.jpeg, label: screen.image.label, screen: frame(of: screen, number: number))
+    }
+
+    static func frame(of screen: CapturedScreen, number: Int) -> ScreenFrame {
+        let (size, place) = (screen.image.size, QuartzSpace.flipped(screen.displayFrame, mainHeight: mainHeight))
+        return ScreenFrame(number: number, pixelWidth: size.width, pixelHeight: size.height, frame: place)
     }
 
     /// Of the screen whose AppKit frame starts at zero, which is always the first one.

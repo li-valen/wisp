@@ -59,6 +59,9 @@ public final class HandsLoop {
         }
     }
 
+    /// The pictures that go with the list of `lookAhead` are of these screens. Then it can be written for Claude ahead of time, too.
+    public func expect(_ screens: [ScreenFrame]) { ahead?.screens = screens }
+
     /// `pictures` are of every screen, taken when the user finished asking. A task that is still running is stopped first.
     /// Throws what went wrong with the connection, the pictures or the permissions, and `CancellationError` if the caller
     /// was cancelled. Everything is let go of and switched off by the time it returns.

@@ -75,6 +75,8 @@ public struct ScreenLook: Sendable {
     /// Every screen of the task, also those without a picture this time.
     public let screens: [ScreenFrame]
     public let list: ElementList
+    /// The list as text, if that was written ahead of time.
+    var written: WrittenList?
 
     public init(pictures: [HandsPicture], screens: [ScreenFrame], list: ElementList) {
         self.pictures = pictures

@@ -104,7 +104,9 @@ final class HandsTask {
         guard canAct else { return ScreenLook(pictures: pictures, screens: screens, list: .nothing) }
         if let early {
             if early.list == nil { runner.expect(early) }
-            return ScreenLook(pictures: pictures, screens: screens, list: early.list ?? .nothing)
+            var look = ScreenLook(pictures: pictures, screens: screens, list: early.list ?? .nothing)
+            look.written = early.written(on: screens)
+            return look
         }
         await parts.listing.begin()
         return ScreenLook(pictures: pictures, screens: screens, list: try await parts.listing.read())

@@ -162,9 +162,9 @@ final class HandsSeamTests: HandsTestCase {
     func testAnOrdinaryQuestionAboutLaTeXOrAProofMayAct() throws {
         let app = try app(NotedHands())
         for question in ["Open Overleaf and make a new project", "Open Notes and write a list", "Where is Save?", "Write a proof in the open document"] {
-            XCTAssertTrue(app.mayAct(on: question, check: nil), question)
+            XCTAssertTrue(app.mayAct(on: question, check: nil, latex: LaTeXWords.wish(in: question)), question)
         }
-        XCTAssertFalse(app.mayAct(on: "Open Notes", check: "Check the proof."))
+        XCTAssertFalse(app.mayAct(on: "Open Notes", check: "Check the proof.", latex: nil))
     }
 
     /// Wisp says when it did not understand which board to copy. Here it did what was wanted, in another app.

@@ -7,6 +7,7 @@ extension AppState {
         do {
             let screens = try await camera.capture(found: displays)
             mark(.pictures)
+            hands.pictured(screens)
             permissions.pictureAttempted(isAllowed: true)
             return screens
         } catch ScreenCaptureError.permissionNeeded {
@@ -31,17 +32,17 @@ extension AppState {
         shelf.endUndoDeleting()
         speaker.expectAnswer(to: question)
         aimDrawings(at: screens)
-        let isHinting = wantsHints(for: question, check: check)
+        let isHinting = wantsHints(for: question, check: check), latex = LaTeXWords.wish(in: question)
         let board = drawings.begin(
             question: question, on: screens, isDrawing: isDrawing, circled: marked.boards.map(\.id), marksStay: check != nil,
-            isGrowing: isHinting, isReading: LaTeXNote.text(for: question) != nil
+            isGrowing: isHinting, isReading: latex.map { !$0.mayBeNew } ?? false
         )
         tutor.begin(isOn: isHinting, for: question)
         (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: marked.closeUps, model: model, system: system))
         // Talks, draws and acts while the answer arrives, see AppState+Hands.swift.
         let end = try await hands.run(
             prompt(for: question, board: board, marked: marked, check: check, on: screens), on: screens,
-            asksBeforeRisky: asksBeforeRisky, canAct: !isForMore && mayAct(on: question, check: check)
+            asksBeforeRisky: asksBeforeRisky, canAct: !isForMore && mayAct(on: question, check: check, latex: latex)
         )
         try Task.checkCancellation()
         if case let .stopped(reason) = end, reason != .declined { return stopped(by: reason) }
