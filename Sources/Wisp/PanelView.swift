@@ -127,7 +127,7 @@ private struct StatusSection: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let action {
-                Button(action, action: isAway ? state.comeBack : state.cancel).buttonStyle(PillStyle(seed: action)).frame(height: SteadyStatus.line)
+                Button(action, action: isAway ? { state.showCompanion() } : state.cancel).buttonStyle(PillStyle(seed: action)).frame(height: SteadyStatus.line)
             }
         }
         .modifier(SteadyStatus(isTalking: state.isTalking))

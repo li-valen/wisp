@@ -1,4 +1,5 @@
 import WispCore
+import WispHandsCore
 
 /// "Hide yourself" and "come back". Only the companion goes, with its slips: marks, boards and the voice stay as they are. It is there
 /// again the next time Wisp starts.
@@ -23,10 +24,22 @@ extension AppState {
         }
     }
 
-    func comeBack() { isHidden = false }
+    /// The button in the panel, and the switch under More. What Wisp said when it went or came back is not true any more then.
+    func showCompanion(_ isShown: Bool = true) {
+        isHidden = !isShown
+        if notice == Reply.hidden || notice == Reply.back { notice = nil }
+    }
 
     /// What went wrong stands on a slip beside the companion, and nowhere else while the panel is closed.
     func sayIfHidden(_ message: String) {
         if isHidden { speaker.enqueue(message) }
     }
+
+    /// Why a task has stopped.
+    func showStop(by reason: StopReason) {
+        let words = hands.log.words(forStopBy: reason)
+        notice = words
+        sayIfHidden(words)
+    }
+
 }

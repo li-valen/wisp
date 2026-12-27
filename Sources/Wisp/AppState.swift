@@ -202,7 +202,7 @@ final class AppState: ObservableObject {
         let wasActing = isActing
         if wasActing { cancel() }
         let isAnswering = phase == .thinking || phase == .speaking
-        if isAnswering { speaker.pause() }
+        if isAnswering || speaker.isSpeaking { speaker.pause() }  // a failure can be read out, too, see `sayIfHidden`
         refreshSetup()
         let problem = setupProblem(for: .speaking) ?? openMicrophone()
         let takeover = problem == nil ? Task {

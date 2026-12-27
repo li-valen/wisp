@@ -138,9 +138,9 @@ extension AppState {
         }
     }
 
-    /// Once ever, at the first task: nobody can know it, and the panel is closed then.
+    /// Once ever, at the first task that can be seen: nobody can know it, and the panel is closed then.
     private func showHowToStop() {
-        guard !defaults.bool(forKey: Self.stopHintKey) else { return }
+        guard !isHidden, !defaults.bool(forKey: Self.stopHintKey) else { return }
         defaults.set(true, forKey: Self.stopHintKey)
         notice = "Press Esc twice to stop me."
     }
@@ -215,7 +215,7 @@ extension AppState {
     /// The person stopped it. Wisp falls silent, and only shows why: whoever brushed the mouse would wonder otherwise.
     func stopped(by reason: StopReason) {
         cancel()
-        notice = hands.log.words(forStopBy: reason)
+        showStop(by: reason)
     }
 }
 
