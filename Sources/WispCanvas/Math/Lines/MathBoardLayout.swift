@@ -19,9 +19,9 @@ public enum MathBoardLayout {
     /// Smaller formulas are hard to read, so a board that has only those asks for more room.
     static let readableSize = Size.readable
 
-    public static func layout(_ board: Board, in size: CGSize) -> LaidOutMathBoard { layout(board, in: size, isSettled: false) }
+    public static func layout(_ board: MathBoard, in size: CGSize) -> LaidOutMathBoard { layout(board, in: size, isSettled: false) }
 
-    static func layout(_ board: Board, in size: CGSize, isSettled: Bool) -> LaidOutMathBoard {
+    static func layout(_ board: MathBoard, in size: CGSize, isSettled: Bool) -> LaidOutMathBoard {
         let page = MathPage(area: Page(size: size, title: board.title).area, isSettled: isSettled)
         guard !page.area.isEmpty else { return LaidOutMathBoard(board: board, size: size, room: size, rows: [], margin: nil, em: 0) }
         let lines = board.lines.map { MathBoardLine($0) }
@@ -51,10 +51,10 @@ struct MathAttempt {
 }
 
 struct MathBoardLine {
-    let line: Board.MathLine
+    let line: MathBoard.Line
     let formula: MathFormula
 
-    init(_ line: Board.MathLine) {
+    init(_ line: MathBoard.Line) {
         self.line = line
         formula = MathRenderer.formula(line.latex)
     }

@@ -45,36 +45,26 @@ public enum LaidOutSheet: Equatable, Sendable {
 
 /// Lays out any board. A pure function of its input, so it can run off the main thread.
 public enum SheetLayout {
-    private enum Content { case ink, lines, diagram }
-
-    public static func layout(_ board: Board, in size: CGSize) -> LaidOutSheet { layout(board, preferring: size, upTo: size) }
+    public static func layout(_ board: LiveBoard, in size: CGSize) -> LaidOutSheet { layout(board, preferring: size, upTo: size) }
 
     /// `room` is what the screen can spare for a board that would be too small to read in the preferred size.
-    public static func layout(_ board: Board, preferring size: CGSize, upTo room: CGSize) -> LaidOutSheet {
+    public static func layout(_ board: LiveBoard, preferring size: CGSize, upTo room: CGSize) -> LaidOutSheet {
         let most = CGSize(width: max(size.width, room.width), height: max(size.height, room.height))
-        switch content(of: board) {
-        case .ink: return .ink(BoardLayout.layout(board, preferring: size, upTo: room))
-        case .lines: return .lines(roomiest(size, most, { MathBoardLayout.layout(board, in: $0) }, isReadable: { $0.em >= MathBoardLayout.readableSize }))
-        case .diagram: return .diagram(roomiest(size, most, { DiagramLayout.layout(board, in: $0) }, isReadable: { $0.scale >= DiagramMetrics.readableScale }))
+        switch board.content {
+        case .ink:
+            // The engine draws the title of a math board that has nothing on it yet.
+            let ink = board.math.kind == nil ? board.ink : Board(title: board.title)
+            return .ink(BoardLayout.layout(ink, preferring: size, upTo: room))
+        case .lines:
+            return .lines(roomiest(size, most, isReadable: { $0.em >= MathBoardLayout.readableSize }) { MathBoardLayout.layout(board.math, in: $0) })
+        case .diagram:
+            return .diagram(roomiest(size, most, isReadable: { $0.scale >= DiagramMetrics.readableScale }) { DiagramLayout.layout(board.math, in: $0) })
         }
     }
 
     /// The preferred size when that is enough, or else all the room there is.
-    private static func roomiest<Laid>(_ size: CGSize, _ most: CGSize, _ layout: (CGSize) -> Laid, isReadable: (Laid) -> Bool) -> Laid {
+    private static func roomiest<Laid>(_ size: CGSize, _ most: CGSize, isReadable: (Laid) -> Bool, _ layout: (CGSize) -> Laid) -> Laid {
         let first = layout(size)
         return isReadable(first) || size == most ? first : layout(most)
-    }
-
-    /// What the board says it is, or what it holds when that is something else.
-    private static func content(of board: Board) -> Content {
-        let hasInk = !(board.nodes.isEmpty && board.columns.isEmpty && board.bars.isEmpty && board.dots.isEmpty)
-        switch board.mathKind {
-        case .math where !board.lines.isEmpty: return .lines
-        case .diagram where !board.objects.isEmpty: return .diagram
-        default: break
-        }
-        if hasInk { return .ink }
-        if !board.lines.isEmpty { return .lines }
-        return board.objects.isEmpty && board.mathKind != .diagram ? (board.mathKind == nil ? .ink : .lines) : .diagram
     }
 }

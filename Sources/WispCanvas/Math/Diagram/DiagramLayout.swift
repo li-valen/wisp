@@ -12,9 +12,9 @@ public enum DiagramLayout {
     private static let firstExtra: CGFloat = 14
     private static let extraGrowth: CGFloat = 1.3
 
-    public static func layout(_ diagram: Board, in size: CGSize) -> LaidOutDiagram { layout(diagram, in: size, typesetter: MathTypesetter()) }
+    public static func layout(_ diagram: MathBoard, in size: CGSize) -> LaidOutDiagram { layout(diagram, in: size, typesetter: MathTypesetter()) }
 
-    static func layout(_ diagram: Board, in size: CGSize, typesetter: any DiagramTypesetter) -> LaidOutDiagram {
+    static func layout(_ diagram: MathBoard, in size: CGSize, typesetter: any DiagramTypesetter) -> LaidOutDiagram {
         let page = Page(size: size, title: diagram.title)
         guard !page.area.isEmpty, !diagram.objects.isEmpty else {
             return LaidOutDiagram(
@@ -67,12 +67,12 @@ public enum DiagramLayout {
 struct DiagramDraft {
     /// What stays the same between attempts.
     struct Input {
-        let diagram: Board
+        let diagram: MathBoard
         let grid: DiagramCells
         let sizes: [DiagramLabelSize]
         let links: [DiagramLink]
 
-        init(_ diagram: Board, _ typesetter: any DiagramTypesetter) {
+        init(_ diagram: MathBoard, _ typesetter: any DiagramTypesetter) {
             self.diagram = diagram
             grid = DiagramCells(diagram.objects)
             sizes = diagram.objects.map { typesetter.safeSize($0.latex, as: .object) }

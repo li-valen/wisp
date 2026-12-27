@@ -20,7 +20,7 @@ public struct LaidOutDiagram: Equatable, Sendable {
         public let at: CGFloat
         /// Half the length of the gap, in points.
         public let reach: CGFloat
-        public let over: Board.Map.ID
+        public let over: MathBoard.Map.ID
         /// The same place as a part of the length of the arrow above.
         public let overAt: CGFloat
     }
@@ -33,7 +33,7 @@ public struct LaidOutDiagram: Equatable, Sendable {
     }
 
     public struct Arrow: Equatable, Sendable, Identifiable {
-        public let id: Board.Map.ID
+        public let id: MathBoard.Map.ID
         public let kind: MapKind
         /// From the edge of one label to the edge of the other.
         public let route: DiagramRoute

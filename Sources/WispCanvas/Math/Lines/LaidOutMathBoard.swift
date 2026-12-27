@@ -53,7 +53,7 @@ public struct LaidOutMathBoard: Equatable, Sendable {
         }
     }
 
-    public let board: Board
+    public let board: MathBoard
     /// The sheet of paper.
     public let size: CGSize
     /// The room that the layout was given.

@@ -5,12 +5,13 @@ struct MalformedLine: Error {}
 
 enum DrawLine {
     /// The command in a whole line that starts with "@", or nil when any part of it is wrong or left over.
-    static func command(in line: String) -> DrawCommand? {
+    static func piece(in line: String) -> Piece? {
         do {
             var fields = DrawFields(rest: try DrawTokenizer.tokens(in: line)[...])
             let name = try fields.word()
-            let command = try screenCommand(name, &fields) ?? mathCommand(name, &fields) ?? boardCommand(name, &fields)
-            return fields.isEmpty ? command : nil
+            let piece = try mathCommand(name, &fields).map(Piece.math)
+                ?? .draw(try screenCommand(name, &fields) ?? boardCommand(name, &fields))
+            return fields.isEmpty ? piece : nil
         } catch {
             return nil // The protocol asks for a malformed line to be dropped.
         }
@@ -38,13 +39,15 @@ enum DrawLine {
         }
     }
 
-    private static func mathCommand(_ name: String, _ fields: inout DrawFields) throws -> DrawCommand? {
+    private static func mathCommand(_ name: String, _ fields: inout DrawFields) throws -> MathCommand? {
         switch name {
+        case "@board":
+            return try fields.mathKind().map { .board(kind: $0, title: fields.label()) }
         case "@math":
-            return .math(latex: try fields.latex(limit: CanvasLimits.mathLength), note: fields.label())
+            return .math(latex: try fields.latex(limit: MathLimits.lineLength), note: fields.label())
         case "@obj":
             let (id, row, col) = (try fields.word(), try fields.gridNumber(), try fields.gridNumber())
-            return .obj(id: id, row: row, col: col, latex: try fields.latex(limit: CanvasLimits.symbolLength))
+            return .obj(id: id, row: row, col: col, latex: try fields.latex(limit: MathLimits.symbolLength))
         case "@map":
             let (from, to, latex) = (try fields.word(), try fields.word(), try fields.optionalLatex())
             let style = try fields.mapStyle()
@@ -58,7 +61,7 @@ enum DrawLine {
 
     private static func boardCommand(_ name: String, _ fields: inout DrawFields) throws -> DrawCommand {
         switch name {
-        case "@board": return try board(&fields)
+        case "@board": return .board(kind: try fields.kind(), title: fields.label())
         case "@node":
             let (id, text) = (try fields.word(), try fields.visibleText())
             return .node(id: id, text: text, kind: try fields.isEmpty ? .step : fields.kind())
@@ -72,12 +75,5 @@ enum DrawLine {
         case "@clear": return .clear
         default: throw MalformedLine()
         }
-    }
-
-    private static func board(_ fields: inout DrawFields) throws -> DrawCommand {
-        let word = try fields.word()
-        if let kind = BoardKind(rawValue: word) { return .board(kind: kind, title: fields.label()) }
-        guard let kind = MathBoardKind(rawValue: word) else { throw MalformedLine() }
-        return .mathBoard(kind: kind, title: fields.label())
     }
 }

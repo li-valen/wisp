@@ -99,6 +99,13 @@ struct DrawFields {
 // MARK: - Math
 
 extension DrawFields {
+    /// The kind of a math board if that comes next, else nil, and the word stays for the engine's own kinds.
+    mutating func mathKind() -> MathBoardKind? {
+        guard case let .word(word)? = rest.first, let kind = MathBoardKind(rawValue: word) else { return nil }
+        rest = rest.dropFirst()
+        return kind
+    }
+
     typealias MapStyle = (kind: MapKind, side: LabelSide?, bend: Int)
 
     /// LaTeX with something in it.
@@ -112,11 +119,11 @@ extension DrawFields {
     /// The LaTeX if a string comes next, else "".
     mutating func optionalLatex() throws -> String {
         guard case .text? = rest.first else { return "" }
-        return try DrawText.latex(try rawText(), limit: CanvasLimits.symbolLength)
+        return try DrawText.latex(try rawText(), limit: MathLimits.symbolLength)
     }
 
     mutating func gridNumber() throws -> Int {
-        guard let number = Int(try word()), (0...CanvasLimits.grid).contains(number) else { throw MalformedLine() }
+        guard let number = Int(try word()), (0...MathLimits.grid).contains(number) else { throw MalformedLine() }
         return number
     }
 
@@ -141,7 +148,7 @@ extension DrawFields {
     /// Held to the range, because someone used to TikZ writes degrees.
     private mutating func bendAmount() throws -> Int {
         guard let bend = Int(try word()) else { throw MalformedLine() }
-        return min(max(bend, -CanvasLimits.bend), CanvasLimits.bend)
+        return min(max(bend, -MathLimits.bend), MathLimits.bend)
     }
 
     /// The objects around a face, each once. Fewer than three have nothing between them.

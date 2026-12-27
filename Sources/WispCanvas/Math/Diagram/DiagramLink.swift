@@ -10,7 +10,7 @@ struct DiagramLink {
         case connecting
     }
 
-    let map: Board.Map
+    let map: MathBoard.Map
     /// Positions of the ends among the objects.
     let from: Int
     let to: Int
@@ -57,12 +57,12 @@ enum LoopSide: CaseIterable {
 
 /// Works out the links of a diagram in the order of its maps.
 struct DiagramLinker {
-    let diagram: Board
+    let diagram: MathBoard
     let cells: [DiagramCells.Cell]
     let typesetter: any DiagramTypesetter
 
     private struct Ends {
-        let map: Board.Map
+        let map: MathBoard.Map
         let from: Int
         let to: Int
         var pair: DiagramPair { DiagramPair(from: from, to: to, bend: from <= to ? CGFloat(map.bend) : -CGFloat(map.bend)) }

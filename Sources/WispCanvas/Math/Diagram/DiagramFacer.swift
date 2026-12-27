@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// Finds the outline of every commuting face, and a clear place for its sign.
 struct DiagramFacer {
-    let faces: [Board.Face]
-    let objects: [Board.Object]
+    let faces: [MathBoard.Face]
+    let objects: [MathBoard.Object]
     let routed: [DiagramRouter.Routed]
     let middles: [CGPoint]
     let obstacles: [DiagramObstacle]

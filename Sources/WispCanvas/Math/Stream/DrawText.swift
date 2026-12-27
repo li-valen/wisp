@@ -11,7 +11,7 @@ enum DrawText {
         let label = cleaned.last == " " ? String(cleaned.dropLast()) : cleaned
         guard label.count > CanvasLimits.labelLength else { return label }
         let formulas = InlineMath.ranges(in: label)
-        let limit = formulas.isEmpty ? CanvasLimits.labelLength : CanvasLimits.symbolLength
+        let limit = formulas.isEmpty ? CanvasLimits.labelLength : MathLimits.symbolLength
         guard label.count > limit else { return label }
         let end = label.index(label.startIndex, offsetBy: limit - 1)
         // Half a formula could say something else, so the cut moves to its start.
