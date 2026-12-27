@@ -41,13 +41,14 @@ final class OwnStepsTests: XCTestCase {
     /// Whoever scrolls by a page has to know how high the window is.
     func testTheStepsAreMadeForTheAppInFront() async throws {
         var seen: FrontApp?
-        let listing = NamingListing(app: Self.notes, listing: listing())
+        let listing = NamingListing(app: Self.notes, listing: listing(), log: kit.log)
         _ = try await own(listing).run(on: [FakePictures.screen], asksBeforeRisky: true) { app in
             seen = app
             return [HandStep(.scroll(.down, steps: 3))]
         }
         XCTAssertEqual(seen, Self.notes)
         XCTAssertEqual(kit.performed.count, 1)
+        XCTAssertFalse(kit.log.all.contains("show the page"), "That can take 300 ms, and VS Code asks about it")
     }
 
     // MARK: - The same care
@@ -164,7 +165,9 @@ final class OwnStepsTests: XCTestCase {
 private struct NamingListing: ElementListing {
     let app: WispHandsCore.FrontApp
     let listing: any ElementListing
+    let log: CallLog
 
+    func taskBegins() async { log.add("show the page") }
     func begin() async { await listing.begin() }
     func read() async throws -> ElementList { try await listing.read() }
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim { try await listing.aim(command, on: screens) }

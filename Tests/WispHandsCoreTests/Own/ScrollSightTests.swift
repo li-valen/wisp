@@ -19,7 +19,7 @@ final class ScrollSightTests: XCTestCase {
     func testItReadsEveryScrollBarAroundThePlace() async throws {
         let outer = area(0.2, in: tree.window()), inner = area(0.7, height: 90, in: outer)
         let found = await sight(at: tree.add("AXStaticText", in: inner))
-        XCTAssertEqual(found, ScrollSight(positions: [0.7, 0.2], height: 500, isInPage: false, isWhole: true), "The page is the large one")
+        XCTAssertEqual(found, ScrollSight(positions: [0.7, 0.2], height: 500, isInPage: false, isWhole: true, hasArea: true), "The page is the large one")
     }
 
     func testWithoutAnythingThatScrollsNothingIsKnown() async throws {
@@ -28,6 +28,14 @@ final class ScrollSightTests: XCTestCase {
         XCTAssertNil(found?.stuck(going: .down, since: found!))
         let nothing = await sight(at: nil)
         XCTAssertEqual(nothing?.canScroll, false)
+    }
+
+    /// As in Chrome, whose page is all that a place names before somebody has asked for more.
+    func testAnAreaWithoutScrollBarsScrollsAllTheSame() async throws {
+        let found = await sight(at: area(nil, height: 700, in: tree.window()))
+        XCTAssertEqual(found?.canScroll, true)
+        XCTAssertEqual(found?.canTell, false)
+        XCTAssertEqual(found?.height, 700)
     }
 
     func testAnAppThatIsSlowIsNotWaitedFor() async throws {

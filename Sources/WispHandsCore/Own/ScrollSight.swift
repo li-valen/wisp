@@ -18,15 +18,16 @@ public struct ScrollSight: Equatable, Sendable {
     let isInPage: Bool
     /// Whether all of it was looked at, up to the window.
     let isWhole: Bool
+    /// Whether anything there can scroll. Chrome has the area for it, and no scroll bars.
+    public let canScroll: Bool
 
-    public init(positions: [Double], height: Double?, isInPage: Bool, isWhole: Bool) {
+    public init(positions: [Double], height: Double?, isInPage: Bool, isWhole: Bool, hasArea: Bool = false) {
         (self.positions, self.height, self.isInPage, self.isWhole) = (positions, height, isInPage, isWhole)
+        canScroll = hasArea || isInPage || !positions.isEmpty
     }
 
     /// Whether a second look can tell that nothing has moved.
     public var canTell: Bool { isWhole && !positions.isEmpty }
-    /// Pages that say nothing about scrolling count as well.
-    public var canScroll: Bool { !positions.isEmpty || isInPage }
 
     /// Nil when something has moved, and when nobody can tell.
     public func stuck(going direction: ScrollDirection, since before: ScrollSight) -> Stuck? {
@@ -55,22 +56,26 @@ extension ElementReader: ScrollReading {
 
     public func scrollSight(at point: CGPoint, going direction: ScrollDirection, within limit: Duration) async -> ScrollSight? {
         let isVertical = [.up, .down].contains(direction), end = now() + limit
-        var positions: [Double] = [], height: Double?, isInPage = false
+        var positions: [Double] = [], height: Double?, isInPage = false, hasArea = false, isWhole = true
         do {
             var next = try desktop.node(at: point)
             for _ in 0 ..< AimLimits.levels {
-                guard now() < end else { return ScrollSight(positions: positions, height: height, isInPage: isInPage, isWhole: false) }
                 guard let node = next else { break }
+                guard now() < end else {
+                    isWhole = false
+                    break
+                }
                 let outline = try node.outline()
                 if outline.role == "AXWindow" { break }
                 isInPage = isInPage || outline.isPage
                 if outline.role == "AXScrollArea" {
+                    hasArea = true
                     if let position = try (node as? any ScrollingNode)?.scrollPosition(isVertical: isVertical) { positions.append(position) }
                     if height == nil, let own = outline.frame?.height, own >= Self.smallestPage { height = own }
                 }
                 next = try node.parent()
             }
         } catch { return nil }
-        return ScrollSight(positions: positions, height: height, isInPage: isInPage, isWhole: true)
+        return ScrollSight(positions: positions, height: height, isInPage: isInPage, isWhole: isWhole, hasArea: hasArea)
     }
 }

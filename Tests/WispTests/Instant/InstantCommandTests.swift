@@ -178,6 +178,16 @@ final class InstantCommandTests: InstantTestCase {
         await app.shutdown()
     }
 
+    /// In a chat, Claude would have to say what something without a name does. Whoever points at it knows.
+    func testAThingWithoutANameIsClickedAllTheSame() async throws {
+        let app = try app()
+        window.app = .init(name: "Slack", bundleID: "com.tinyspeck.slackmacgap", window: "general", frame: CGRect(x: 0, y: 0, width: 1512, height: 1000))
+        try await say("click", to: app)
+        XCTAssertEqual(window.performed.count, 1)
+        XCTAssertNil(app.notice)
+        await app.shutdown()
+    }
+
     func testATypedClickHasNoPlace() async throws {
         let app = try app()
         app.ask("click")

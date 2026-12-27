@@ -441,9 +441,9 @@ watcher. The tools are those without `noting` (`Hands.plainTools`), so `TaskTrac
 - A scroll is for what the pointer is on, if that is in the window in front or scrolls by itself (`ScrollReading.scrollSight`), and else for the middle of the window in front.
 - Boards let the wheel and keys through (`Drawings.isActing`), but not a click: on a board that is meant for the board, and is posted without an aim, or the app behind it would be asked about.
 
-**Nothing moved.** `ScrollSight` compares the scroll bars before and 300 ms after. Tried with an app of my own on macOS 26.6: AppKit's scroll views report `AXValueChanged` for their scroll bar, but a WebKit page reports nothing when it scrolls, although
-it takes the wish to be told. So `lastChange` says nothing here. The value of the scroll bar was right in both. A part of a page that scrolls by itself has no scroll bar in the tree, so in a page Wisp only ever says "That's the end." An app without any, such as
-Chrome, is never said to be stuck. Looking for the bars took 0.1 to 1.4 ms there, and gives up after 15.
+**Nothing moved.** `ScrollSight` compares the scroll bars before and 300 ms after. Tried with a small app made for it on macOS 26.6: AppKit's scroll views report `AXValueChanged` for their scroll bar, but a WebKit page reports nothing when it scrolls, although
+it takes the wish to be told. So `lastChange` says nothing here. The value of the scroll bar was right in both. A part of a page that scrolls by itself has no scroll bar in the tree, so in a page Wisp only ever says "That's the end." Chrome 159 has
+the area and no bars (`bg/chrome-behind`), and is never said to be stuck. Looking for the bars took 0.1 to 1.4 ms in that app, and gives up after 15.
 
 **Try this first in the real app.** 1. "Scroll down", "a little more", "to the top" in Safari, Chrome, Finder and Notes, with the pointer on a sidebar and on the text. 2. "Next tab", "back", "press command T" in Chrome. 3. "Click" on a link, an icon and on Send. 4. "Scroll
 down to the comments", said quickly: **if it only scrolls**, `SpeechEnd.shortLag` is too short. 5. "Scroll down" at the end of a page: the slip has to say so, and nowhere else.
