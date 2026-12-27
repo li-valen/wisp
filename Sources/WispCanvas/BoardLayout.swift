@@ -12,7 +12,7 @@ public enum BoardLayout {
     public typealias Measure = (String, NodeKind, CGFloat) -> CGSize
 
     /// The board's title is not measured: it gets one line of this height, as wide as the board, before scaling.
-    public static let titleHeight: CGFloat = 30
+    public static let titleHeight: CGFloat = 34
 
     public static func layout(_ board: Board, in size: CGSize, measure: Measure) -> LaidOutBoard {
         let page = Page(size: size, title: board.title)
@@ -46,8 +46,8 @@ public enum BoardLayout {
     private static func drawing(of board: Board, as kind: BoardKind, area: CGSize, measure: Measure) -> Drawing {
         switch kind {
         case .flow, .tree: return layeredDrawing(of: board, isTree: kind == .tree, area: area, measure: measure)
-        case .cycle: return ringDrawing(of: board, area: area, measure: measure)
-        case .timeline: return timelineDrawing(of: board, area: area, measure: measure)
+        case .cycle: return readable(in: area) { ringDrawing(of: board, area: area, isCompact: $0, measure: measure) }
+        case .timeline: return readable(in: area) { timelineDrawing(of: board, area: area, isCompact: $0, measure: measure) }
         case .compare: return columnsDrawing(of: board.columns, area: area, measure: measure)
         case .chart: return chartDrawing(of: board, area: area, measure: measure)
         }
@@ -57,12 +57,13 @@ public enum BoardLayout {
 /// The parts of the board's area: a line for the title, and the rest for the content.
 struct Page {
     /// Room under the title for its underline and some air, as a part of its height.
-    static let titleGap: CGFloat = 0.8
+    static let titleGap: CGFloat = 0.72
 
     let title: LaidOutBoard.Label?
     let area: CGRect
 
-    static func margin(for size: CGSize) -> CGFloat { min(24, min(size.width, size.height) * 0.06) }
+    /// Enough for the highlight around a node at the edge, with air left over.
+    static func margin(for size: CGSize) -> CGFloat { min(28, min(size.width, size.height) * 0.06) }
 
     init(size: CGSize, title text: String) {
         guard size.width.isFinite, size.height.isFinite, size.width >= 1, size.height >= 1 else {

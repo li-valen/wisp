@@ -3,8 +3,8 @@ import CoreGraphics
 extension BoardLayout {
     /// Nodes along an axis in order of arrival, evenly spaced when it runs across. Lines between neighbors lie on the
     /// axis, and others arch over it from tick to tick. A line from a node to itself has no meaning here and is left out.
-    static func timelineDrawing(of board: Board, area: CGSize, measure: Measure) -> Drawing {
-        let nodes = sizedNodes(board, measure: measure)
+    static func timelineDrawing(of board: Board, area: CGSize, isCompact: Bool, measure: Measure) -> Drawing {
+        let nodes = sizedNodes(board, isCompact: isCompact, measure: measure)
         let links = links(of: board, labelWidth: TimelineLayout.labelWidth, measure: measure).filter { $0.from != $0.to }
         let axis: FlowAxis = area.height > area.width ? .down : .right
         return TimelineLayout(nodes: nodes, links: links, axis: axis).drawing()
@@ -49,7 +49,7 @@ private struct TimelineLayout {
     private static func ticks(_ nodes: [SizedNode], axis: FlowAxis, isOneSided: Bool, labels: [SizedLabel]) -> [CGFloat] {
         let labelRoom = (labels.map { axis.main($0.size) }.max() ?? 0) + (tickRadius + labelGap) * 2
         guard axis == .down else {
-            let widest = max(widestNode, nodes.map(\.size.width).max() ?? 0) + nodeGap
+            let widest = (nodes.map(\.size.width).max() ?? widestNode) + nodeGap
             let pitch = max(isOneSided ? widest : widest / 2, labelRoom)
             return nodes.indices.map { CGFloat($0) * pitch }
         }

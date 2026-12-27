@@ -31,6 +31,13 @@ public struct LaidOutBoard: Equatable, Sendable {
         public let isExpected: Bool
         public var from: String { id.from }
         public var to: String { id.to }
+
+        init(id: Board.Edge.ID, curve: EdgeCurve, label: Label?, isExpected: Bool = false) {
+            self.id = id
+            self.curve = curve
+            self.label = label
+            self.isExpected = isExpected
+        }
     }
 
     public struct Group: Equatable, Sendable, Identifiable {

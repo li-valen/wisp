@@ -6,8 +6,8 @@ extension BoardLayout {
 
     /// Nodes on a ring, clockwise from the top in the order the lines lead. The ring keeps its size while there is
     /// room and grows only when nodes, lines or labels would touch.
-    static func ringDrawing(of board: Board, area: CGSize, measure: Measure) -> Drawing {
-        let nodes = sizedNodes(board, measure: measure)
+    static func ringDrawing(of board: Board, area: CGSize, isCompact: Bool, measure: Measure) -> Drawing {
+        let nodes = sizedNodes(board, isCompact: isCompact, measure: measure)
         let links = links(of: board, measure: measure)
         let order = ringOrder(count: nodes.count, links: links)
         let widest = nodes.map(\.size.width).max() ?? 0
