@@ -134,7 +134,7 @@ final class TutorQuestionTests: TutorTestCase {
         let sent = try request().texts
         let last = try XCTUnwrap(sent.last)
         XCTAssertTrue(last.contains("They heard 2 parts of your last answer"), last)
-        XCTAssertTrue(last.contains("have not seen the rest. If this is an attempt at that problem, judge it first"), last)
+        XCTAssertTrue(last.contains("have not seen the rest. If this attempts that problem, judge it first"), last)
         XCTAssertTrue(last.hasSuffix("\n\nIs it because the kernel is zero?"), last)
         XCTAssertNil(app.tutor.ladder)
 

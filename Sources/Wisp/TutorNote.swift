@@ -5,14 +5,14 @@ import WispCore
 enum TutorNote {
     /// With tutor mode on. `@hold` is explained here and nowhere else.
     private static let mode = """
-    Tutor mode is on. It replaces the rule to hint before you answer. For a problem to solve (exercise, proof, calculation, their \
+    Tutor mode is on. It replaces the rule to hint before you answer. For a problem to solve (exercise, proof, calculation, \
     failing code), write all help now in 2 to 4 parts, with a line of only @hold between them: one question or nudge about where \
     to look, without naming the deciding idea; that idea; the next step, carried out; the rest. They hear each part on request, so \
-    don't mention parts. Later parts add to the same board and mark no screen. Answer everything else, and requests for the \
+    don't mention parts. Later parts add to that board and mark no screen. Answer everything else, and requests for the \
     answer, as usual.
     """
     /// The question can just as well be about something else.
-    private static let attempt = "If this is an attempt at that problem, judge it first and nudge at its first wrong point."
+    private static let attempt = "If this attempts that problem, judge it first and nudge at its first mistake."
 
     /// - Parameters:
     ///   - isOn: Whether hints are wanted for this question.

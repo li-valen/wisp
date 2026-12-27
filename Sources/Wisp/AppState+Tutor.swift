@@ -79,7 +79,8 @@ extension AppState {
             while all || (told.isEmpty && !drawings.hasDrawn), let rung = try await tutor.next() { told = try await tell(rung, after: told) }
             _ = drawings.finish()
             if told.isEmpty, drawings.hasDrawn { told = hear([Drawings.wordsForSilence], after: told) }
-            guard all ? tutor.ladder == nil : !told.isEmpty else { return try await askForMore(wish) }
+            let isMissing = told.isEmpty || (all && tutor.ladder != nil)
+            if isMissing { return try await askForMore(wish) }
             try await endTelling()
         }
     }
