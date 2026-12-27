@@ -56,15 +56,21 @@ extension AppState {
     // MARK: - A sample of the voice
 
     /// Says one line in the voice that was just chosen, also while answers are written: whoever picks a voice wants to hear it. Any
-    /// question comes first.
+    /// question comes first. It is no answer, so the marks of the last one, the ember and "Do it for me" stay as they are.
     func playSample() {
-        if speaker.isSampling { cancel() }
+        if speaker.isSampling { endSample() }
         speaker.sampling?.cancel()
         speaker.sampling = Task { [weak self] in
-            // This only fails when it was cancelled: another voice was chosen, or a question came.
-            do { try await self?.waitForSample() } catch { return }
-            await self?.sayTheSample()
+            do {
+                try await self?.waitForSample()
+                try await self?.sayTheSample()
+            } catch {}  // This only fails when it was cancelled: another voice was chosen, or a question came.
         }
+    }
+
+    private func endSample() {
+        speaker.stop()
+        phase = .idle
     }
 
     private func waitForSample() async throws {
@@ -73,17 +79,15 @@ extension AppState {
         while speaker.isVoiceComing, ContinuousClock.now < end { try await pause(for: Sample.poll) }
     }
 
-    private func sayTheSample() async {
+    private func sayTheSample() async throws {
         guard phase == .idle, !isHeld, !speaker.isVoiceComing else { return }
         let isHeard = await speaker.hearing.isSoundOn()
-        guard phase == .idle, !isHeld, !Task.isCancelled else { return }
+        try Task.checkCancellation()
+        guard phase == .idle, !isHeld else { return }
         guard isHeard else { return notice = Reply.silent }
-        run { [self] in
-            phase = .speaking
-            speaker.sample(Self.sampleLine)
-            try await waitForSpeechToEnd()
-            speaker.stop()
-            phase = .idle
-        }
+        phase = .speaking
+        speaker.sample(Self.sampleLine)
+        try await waitForSpeechToEnd()
+        endSample()
     }
 }
