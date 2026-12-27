@@ -43,6 +43,7 @@ struct MoreSection: View {
             Text(Self.wayBack(isShortcutOn: state.shortcut == .ready, shortcut: shortcuts.shortcut)).panelCaption()
         }
         Text(Self.sentences).panelCaption()
+        Text(Self.commands).panelCaption()
         PictureFolderRow(state: state)
         if let voice = state.speaker.natural { VoiceSection(voice: voice) }
     }
