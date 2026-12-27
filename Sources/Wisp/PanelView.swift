@@ -158,35 +158,6 @@ private struct AskSection: View {
     }
 }
 
-private struct ReplySection: View {
-    private static let maxHeight: CGFloat = 160
-
-    @ObservedObject var state: AppState
-    @State private var textHeight: CGFloat = 0
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Last answer").panelCaption()
-                Spacer()
-                Button("Forget conversation", action: state.clearHistory)
-                    .buttonStyle(.plain)
-                    .font(Theme.captionFont)
-                    .underline()
-            }
-            ScrollView {
-                Text(state.lastReply)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { textHeight = $0 }
-            }
-            // A scroll view has no height of its own, so it follows the text up to a limit.
-            .frame(height: min(textHeight, Self.maxHeight))
-        }
-    }
-}
-
 private struct PanelFooter: View {
     @ObservedObject var state: AppState
 
