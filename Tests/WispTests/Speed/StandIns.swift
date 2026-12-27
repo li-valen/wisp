@@ -46,10 +46,9 @@ final class ScriptedRecognition: Recognition, @unchecked Sendable {
 
     func append(_ buffer: AVAudioPCMBuffer) {
         received += .seconds(Double(buffer.frameLength) / format.sampleRate)
-        while known < script.spoken.count, script.spoken[known].end <= received {
-            known += 1
-            tell(Heard(text: text), after: script.wordLag)
-        }
+        let before = known
+        known = script.spoken.prefix { $0.end <= received }.count
+        if known > before { tell(Heard(text: text), after: script.wordLag) }
     }
 
     func endAudio() {

@@ -286,8 +286,10 @@ final class PlanClientTests: PlanTestCase {
         let setup = try setup { $0.status = .seconds(60) }
         let check = Task { await PlanClient.status(setup) }
         try await eventually("the command started") { try launches().count == 1 }
+        let cancelled = ContinuousClock.now
         check.cancel()
         _ = await check.value
+        XCTAssertLessThan(cancelled.duration(to: .now), .seconds(5))
         XCTAssertFalse(isAlive(try XCTUnwrap(try launches().first).pid))
     }
 
