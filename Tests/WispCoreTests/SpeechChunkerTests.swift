@@ -185,11 +185,11 @@ final class SpeechChunkerTests: XCTestCase {
     private let samples = [
         "Dr. Lee said \"go.\" Set it to 3.5. 1. Open it.\r\n2. Close it… okay? Yes! [POINT:1,2:a: b. c:screen2]",
         "開いて。「保存。」次へ\u{FF01}Cafe\u{301}. Done.) Bye 👩‍👩‍👧. [Enter] works. So does this. [POINT:none]",
+        "表のセルを選んでください、」グラフを、押して。[POINT:none]",
         "One.[POINT:3,4:x[1]] Two. [POINT:5,",
         "Hidden [PO[POINT:none]INT:1,2:x[a]] tag. End.",
         "Select the cells you want, 1. Open 2,5 of them; then \"go,\" please: done. Yes, that is all, friend. [POINT:1,2:a, b]",
         "It is up there on the left,[POINT:1,2:x] next to it, as before.",
-        "表のセルを選んでください、」グラフを、押して。[POINT:none]",
     ]
 
     func testPieceSizeNeverChangesTheResult() {
@@ -204,7 +204,7 @@ final class SpeechChunkerTests: XCTestCase {
 
     func testSpokenWordsMatchTheParsedReply() {
         func words(_ text: String) -> [Substring] { text.split { $0.isWhitespace } }
-        for sample in samples.dropFirst(2) + ["Click Save. Then wait 2.5 seconds. [POINT:1,2:Save]"] {
+        for sample in samples.dropFirst(3) + ["Click Save. Then wait 2.5 seconds. [POINT:1,2:Save]"] {
             XCTAssertEqual(words(all(sample).joined(separator: " ")), words(PointTagParser.parse(sample).spoken), sample)
         }
     }

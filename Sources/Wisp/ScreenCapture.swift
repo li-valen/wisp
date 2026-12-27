@@ -61,7 +61,7 @@ struct Camera {
         guard let earlier else { return try await find() }
         // A failure is not lost: the search is repeated, and reports it.
         guard let shots = try? await earlier.value, shots.allSatisfy(\.hidesWisp),
-              Set(shots.map(\.displayFrame)) == Set(displayFrames()) else { return try await find() }
+              shots.map(\.displayFrame) == displayFrames() else { return try await find() }
         return shots
     }
 }
