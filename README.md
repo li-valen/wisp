@@ -34,7 +34,7 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
 
    | Permission | What Wisp uses it for |
    | --- | --- |
-   | Screen Recording | taking the picture that goes with each question |
+   | Screen Recording | taking the picture that goes with each question, and following the screen while Wisp does something for you |
    | Microphone | hearing you while you hold the keys |
    | Speech Recognition | turning what you said into text |
    | Accessibility | noticing your shortcut while you are in another app, clicking and typing for you, and reading the text you selected while Wisp checks a proof. A shortcut with an ordinary key, such as Control+Space, works without it: Wisp then cannot do things for you, and reads a proof from the picture alone |
@@ -105,6 +105,10 @@ sharper picture of the screen with the pointer, which counts up to a bit more th
 - **Let it do things:** say what you want done, such as "open Notes and write a list with milk and eggs" or "reply that I'm coming".
   Wisp says one sentence, does it, looks again when it has to, and says when it is done. Ask *how* to do something, and it shows
   and explains instead of doing it. There are no apps to allow.
+- **The sharing sign:** from its first step until it is done, Wisp follows what happens on the screen. It then waits for a page that is still
+  loading, and clicks a thing where it is now, also if it has moved. For that time, and never for a mere question, macOS shows that your screen is being
+  shared. Nobody else sees it. Turn off "Watch the screen during tasks" in the panel if you don't want this: Wisp then does the same with single pictures. If you
+  end the sharing in the menu bar instead, Wisp stops what it is doing.
 - **Stop it:** press Esc twice, move or click the mouse, scroll, or press your shortcut. Wisp lets go of every key and button at once.
   It works with your mouse and keyboard, so keep your hands off them until it is done.
 - **Risky steps:** Wisp asks before it sends, pays, deletes for good or hands in your personal details, and does everything else without
@@ -181,8 +185,11 @@ pictures and everything else that goes with a question in the table below. So th
 hold the keys. A sentence that Wisp answers by itself, such as "show my boards", is not sent. **Turn "Head start" off in the panel, and nothing is sent and no picture is taken before
 you let go.** The pictures are then taken the moment you let go of the keys, and if Wisp hears no question, it drops them and sends nothing.
 
-With "Head start" on, one more picture is taken when you let go, to see whether the screen is still the same. While it does something for you, it takes another one of the screens it works on
-after each round of steps, until it is done or you stop it. These are single pictures, so macOS shows no sign that the screen is shared.
+With "Head start" on, one more picture is taken when you let go, to see whether the screen is still the same. All of these are single pictures, so macOS shows no sign that the screen is shared.
+
+While Wisp does something for you, it sends Anthropic another picture of the screens it works on after each round of steps, until it is done or you stop it. With "Watch the screen
+during tasks" on, which it is at first, Wisp also follows all your screens during that time, from the first step to the end, and macOS shows its sign for it. Apart from those pictures, that stays in the memory of this
+Mac: it is never sent, saved or logged, and it is gone when the task is over. An answer without steps never starts it, and neither does holding the keys.
 
 | What | Where it goes |
 | --- | --- |
@@ -258,6 +265,7 @@ macOS then treats each build as a new app and asks for every permission again.
 package, SwiftMath, whose license and fonts are in [THIRD_PARTY.md](THIRD_PARTY.md).
 `Sources/WispHandsCore` and `Sources/WispHands` click, type and read the controls of other apps; [HANDS.md](HANDS.md) describes them.
 `Sources/HeadStartCore` decides what may start before you let go, and `Sources/HeadStartMac` looks up what it needs to know of the Mac.
+`Sources/LiveWatchCore` and `Sources/LiveWatch` follow the screen while a task is carried out; [WATCH.md](WATCH.md) describes them.
 `Sources/WispCore` holds the parts that need no Mac interface: building requests, reading replies, finding the point
 tag, mapping coordinates, and telling a question from another app's shortcut. `Sources/Wisp` is the app. The icon is
 drawn by `scripts/make-icon.swift`.
@@ -269,7 +277,7 @@ microphone, the recognizer, the screen, Claude and the loudspeaker are stand-ins
 them is Wisp's own code. Run it without arguments to see the options, such as how loud the voice is and how late the microphone.
 With `WISP_BENCH_HEADSTART=0` it leaves out the head start. What that wins depends on how long you pause before you let go: in the bench, with Claude taking 0.4 s
 to its first word, the first sound comes 0.3 s sooner after a pause of half a second, and 0.65 s sooner after a full one. `swift run HeadStartSimulation`
-plays more kinds of questions with made-up times.
+plays more kinds of questions with made-up times. `scripts/watch-bench.sh` measures what following the screen during a task takes: about 2 to 4% of one processor core, without what macOS itself needs for it.
 
 To time real questions, ask some and then run this. It shows when each step was reached, and nothing about its content:
 

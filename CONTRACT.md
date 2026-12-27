@@ -18,6 +18,8 @@ cream paper, for boards, marks, companion, panel and icons. No triangle, no blue
    and when it is done, and only grows if something has no room.
 3. Related boards stay open side by side. Claude clears them when the subject changes.
 4. Math, the sounds and the double press for the panel stay.
+5. macOS's "currently sharing" sign stays away unless a task is being carried out. Pictures of a question are single ones, also those of the
+   head start: holding the keys, asking and an answer without steps never start a capture stream. `TaskWatchTests` checks it.
 
 ## Rules
 Swift 5.10 language mode, macOS 14.2+, no third-party packages but SwiftMath 1.8.1 for WispMath, and FluidAudio 0.18.8 for the natural voice, no telemetry, no auto-updater, no login item unless the
@@ -54,6 +56,8 @@ A feature brings files of its own and joins at these places. Later ones go into 
 - Whether an answer may act on the Mac: `AppState.mayAct(on:check:latex:)`. A question that only wants something to look at, as a check of a proof,
   LaTeX and hints do, says no there, and steps that Claude writes all the same are left out. Sentences that Wisp answers by itself never
   get as far as the hands.
+- Whatever watches the screens continuously begins in `AppState.willAct` and ends when `isActing` goes back. That is every way in which a task
+  ends: done, stopped, failed, a locked screen, a new question, quitting. Only `Camera.feed` can capture continuously, and only `Camera.screens` has one.
 - A window of Wisp's that can take clicks or keys stands back while `AppState.isActing`: it goes, or lets clicks through, and it does not take
   Escape. Otherwise it would get what is meant for the app behind it. The one exception is the question before a risky step.
 - No prompt but `HandsPrompt` may name `@do`, and no new draw command may be "do" with something after it.
@@ -61,13 +65,17 @@ A feature brings files of its own and joins at these places. Later ones go into 
   still arrive.
 - When the keys go down nothing is taken away yet, neither a message nor marks: that is `takeOver()`, once the hold is long enough for a question.
 - Nothing that outlives an answer may hold its pictures. `CapturedScreen.withoutPicture` is enough to find a place.
+- Every picture that Claude gets of a whole screen has to pass `LiveParts.brain`, which it does if it is in the look of a turn. A place that Claude
+  names is looked up in the picture that Claude has, whoever took it.
 - A picture for the plan is at most 2000 pixels wide or high, whichever feature takes it: `ScreenCapture.sharpEdge(via:)`.
+- `ScreenCapture.pictureSize` gives even numbers, and the live view has the same ones. If one of them gets another size, no task is watched any more.
 - A setting: a case of `Switch` gets its line in the panel by itself, and says in `isOnAtFirst` how it starts. What takes more than a switch goes into `MoreSection`, behind
   the row More. What goes on or went wrong is shown outside of it, or opens it, but never makes the panel longer for good.
 - What a test has to replace: `Senses`. Its defaults must never reach the user's files or keys, and `Senses.live` is what the app uses.
   Its hands refuse and its `confirmRisk` says no, so no test can click, type or open the question by mistake. Whoever tests a task puts
   `NotedHands` there and answers the question itself, as `HandsTestCase` does. `early` is nil, so without a made-up `EarlyMac` a test gets Wisp
-  without a head start: nothing is sent, looked at or opened before the release.
+  without a head start: nothing is sent, looked at or opened before the release. A made-up `Camera` has no `feed`, so nothing can be watched
+  either; `WatchTestCase` gives it a `FakeFeed`.
 - Everything that is copied goes through `Clipboard`, which can only write.
 
 ## Connections
@@ -228,8 +236,21 @@ simulated ones. Neither goes into the app. The rules, in `HeadStartMachine`, `Ho
   runs comes forward while the person talks, one that does not is started when the keys are up, because some start differently while Option is
   down. Not with a word in it that can take it back ("no", "don't", "wait"), and never for a mere mention. Stop and a new press take it back.
 - **Between two turns** of a task `TurnOverlap` looks while the screen settles, once the reply has ended and its last step has landed. It counts if the app in
-  front reports what changes and has reported nothing since. An app that reports nothing costs one picture more.
+  front reports what changes and has reported nothing since. An app that reports nothing costs one picture more, unless the live view is on and says it.
 Not noticed: a change on the screen that is smaller than about a word and in no control, title or value of the list.
+
+## LiveWatchCore (pure) and LiveWatch (macOS): watching the screen during a task
+WATCH.md is their contract, with all files, what Claude has and how that is known, when it begins and ends, and what to try first in the real app.
+Adopted from a part of its own, together with its tests, but in another order: that one watched from 350 ms into every hold until the answer was over. In short:
+- `LiveScreen` runs one capture stream per display as long as somebody holds it, and only a `LiveTask` does. `LiveEyes.watch()` takes the hold with the first step,
+  `stop()` gives it back.
+- `LiveParts` wraps the hands' tools: `TrackedListing` moves a pixel along with what Claude saw there and checks that a row is still the same one, `LiveSettler` waits until
+  the pictures are quiet, too, and `SendGate` knows what Claude has and takes the next picture. Until the first frame is there and after the end, all three do
+  just what the hands' own do.
+- What is known begins with the camera's pictures of the question, read from the JPEGs that Claude got. A place is never looked up in an older picture than the one
+  Claude has.
+- Any trouble ends it for the rest of the task, and the camera goes on with the same numbers for the same screens. The one exception is `.endedByUser`, a Stop.
+LiveWatchFakes has a made-up feed and clock and does not go into the app.
 
 ## WispCanvas (the drawing engine; no app code) and CanvasShots (its pictures and timing, not in the app)
 A copy of another project, together with Tests/WispCanvasTests and CANVAS.md, its contract. Never edit these files here: a newer
@@ -279,10 +300,10 @@ PlanClient.swift, PlanCheck.swift, PlanProcess.swift, PlanSetup.swift   actor Pl
   // A cancelled answer has to end for good before the next question is sent, or the process is replaced within a second.
   // PlanSetup: where `claude` may be, Wisp's own CLAUDE_CONFIG_DIR (~/Library/Application Support/Wisp/claude), an empty work folder,
   // an environment built from a short list so that no key, token or server address gets in, and the time limits.
-ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool; takeSharp? }; struct Shot { displayFrame, hidesWisp, take, takeSharp?, takePart? }; struct Camera { find: () async throws -> [Shot]; displayFrames; pointer; static let screens; func capture(found: Task<[Shot], Error>?) async throws -> [CapturedScreen] }; enum ScreenCapture { shots(), develop(_:_:), rehearse() }; extension [CapturedScreen] { func place(of: PointTarget, on displayFrames: [CGRect]) -> CGPoint? }
-  // Cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge, JPEG
+ScreenCapture.swift   struct CapturedScreen { image: ScreenImage; displayFrame: CGRect; hasCursor: Bool; takeSharp? }; struct Shot { displayFrame, hidesWisp, take, takeSharp?, takePart? }; struct Camera { find: () async throws -> [Shot]; displayFrames; pointer; feed; static let screens; func capture(found: Task<[Shot], Error>?) async throws -> [CapturedScreen] }; enum ScreenCapture { shots(), develop(_:_:), rehearse(), pictureSize(for:maxEdge:) }; extension [CapturedScreen] { func place(of: PointTarget, on displayFrames: [CGRect]) -> CGPoint? }
+  // Cursor screen first, excludes Wisp's windows, sends ImageSizing.claudeSize of the native size capped at 1600 long edge and rounded down to even numbers, JPEG
   // quality 0.6. All displays at once, off the main actor. The displays are looked up when the keys go down and looked up again if
-  // they changed by the release. The pictures of a question show the moment of the release, or an early one that looks the same. takeSharp takes the same display again,
+  // they changed by the release. The pictures of a question show the moment of the release, or an early one that looks the same, and are always single ones. `feed` is only for a task: see TaskWatch. takeSharp takes the same display again,
   // for a check of a proof. sharpEdge(via:) is its longest side: 2576 pixels (4784 tokens) with an API key, 2000 with the plan. Claude Code
   // 2.1.296 shrinks a picture that is over 2000 pixels wide or high and leaves Wisp's label with the old size, so marks would land on
   // other lines. Every picture for the plan has to stay within that, and fake-claude gives up on a larger one.
@@ -398,7 +419,7 @@ DrawingWindows.swift, BoardCard.swift, ClearPanel.swift, EscapeKey.swift   final
   // Escape is a registered hotkey for that one key, so no typing is seen. It is only taken while an unpinned board is open, until 20 s
   // after the voice while a mark of a check of a proof is on the screen, or while the pointer is on a pinned board, because the app in front does not get it meanwhile, and never while the panel takes the typing or
   // while Wisp acts. Boards let clicks through then.
-Switch.swift, SoundCues.swift   enum Switch: String { case sounds, drawings, boards, hintsFirst, askBeforeRisky, headStart; var isOnAtFirst; func isOn(in:) }  // UserDefaults keys, in the order of the panel. hintsFirst is off by default. askBeforeRisky covers four things: sending, paying, deleting for good, handing in personal details. Everything else is done without asking. headStart counts from the next hold on, and the line shows how often early questions were right when the pointer rests on it
+Switch.swift, SoundCues.swift   enum Switch: String { case sounds, drawings, boards, hintsFirst, askBeforeRisky, watchTasks, headStart; var isOnAtFirst; func isOn(in:) }  // UserDefaults keys, in the order of the panel. hintsFirst is off by default. askBeforeRisky covers four things: sending, paying, deleting for good, handing in personal details. Everything else is done without asking. watchTasks is the live view during a task, and counts at once, also in the middle of one. headStart counts from the next hold on, and the line shows how often early questions were right when the pointer rests on it
 AppState+Question.swift   struct Sentence { text, board, isAboutScreen }; enum OwnAnswer { done, says(String) }; struct KnownSentences { answer, mayTake }; extension AppState { ownAnswer(to: Sentence) -> OwnAnswer?, mayAnswerItself(_ soFar:) -> Bool, prompt(for:board:marked:check:on:) -> String, tell(_:answering:) }  // what happens to every question before Claude gets it
 AppState+HeadStart.swift   extension AppState { isHeadStartOn, beginHeadStart(found:), readyHeadStart(), dropHeadStart(), earlyLeave(for:), wouldAsk(_:on:asOf:) -> ScreenQuestion, lookAtRelease(marked:pointingAt:found:), opening(for:about:) -> Opening, respond(to: Opening), arrivingReply(to:early:) }
   // `wouldAsk` is the question that `respond` would ask, to the last word, without any effect. An early answer is compared twice: when the words are
@@ -409,11 +430,16 @@ CoveredScreen.swift   struct CoveredScreen { picture; static isMeant(in:language
   // The look of the release is AppState.lookAtRelease, which goes through captureScreens. A Look is made there, in `look()` and in `opening(for:about:)`, which takes the
   // pictures and the list from the early one and the rest from the release: a new field belongs to one of the two. EarlyMac needs no permission and knows no names or titles of windows.
 AppState+Answer.swift extension AppState { captureScreens(found:), respond(to:on:marked:pointingAt:isForMore:covered:early:), aimDrawings(at:), say(_:), mark(_:), keepInterruptedReply() }  // an answer from the request to the last word
-Hands.swift, Answering.swift, AppState+Hands.swift   final class Hands { init(_ tools:, camera:); connect(to:), getReady(), lookAhead(), peek(), use(_:), pictured(_:), firstTurn(_:on:list:), run(_:on:asksBeforeRisky:canAct:looksAhead:), expectPicture(), screens(of:) }; HandsLink, TaskCamera; struct Answering; extension AppState { mayAct(on:check:latex:), reply(to:), play(_:), replyEnded(), willAct(), approach(_:for:), confirm(_:) }
+Hands.swift, Answering.swift, AppState+Hands.swift   final class Hands { init(_ tools:, camera:); connect(to:), getReady(), lookAhead(), peek(), use(_:), pictured(_:), firstTurn(_:on:list:), run(_:on:asksBeforeRisky:canAct:looksAhead:remembersTurns:), expectPicture(watching:), stopWatching(), screens(of:) }; HandsLink, TaskCamera; struct Answering; extension AppState { mayAct(on:check:latex:), reply(to:), play(_:), replyEnded(), willAct(), actingChanged(), approach(_:for:), confirm(_:) }
   // Every question goes through HandsLoop. What is held back is taken out first (Tutor), then the steps (HandsSplitter), then the draw lines
   // (AnswerSplitter), so help that waits never contains a step that runs. Model and system prompt stay the same for all replies of an answer.
   // A press of the shortcut ends a task at once, and an answer that begins to act while the keys are down ends as well. Between two looks
-  // Wisp takes single pictures, of the screens in use only, and a screen keeps its number wherever the pointer goes.
+  // Wisp takes pictures of the screens in use only, and a screen keeps its number wherever the pointer goes. They come from the live view, or
+  // as single ones from TaskCamera as long as there is none.
+TaskWatch.swift, PartMarks.swift   final class TaskWatch { init(feed:, tools:, camera:); eyes: LiveEyes; onEnd; begin(remembersTurns:) -> Int, start(asLongAs:), stop(); static let instructions }; extension Camera { static func liveScreen() -> any LiveFeed }; extension DrawCommand { onWholeScreen(_:) }
+  // The live view, only while a task is carried out: WATCH.md. It begins with the first step and never holds one up. The switch is asked again whenever a
+  // setting changes. If the person ends the recording in the menu bar, the task stops. Any other trouble is logged, and TaskCamera goes on.
+  // PartMarks is without effect as long as TaskWatch.sendsParts is false: Claude gets whole screens.
 RiskPanel.swift       final class RiskPanel { ask(_: RiskQuestion) async -> Bool }  // only in Senses.live. Return is yes, but not one that was meant for another app, Escape is no
 AppState.swift, AppState+Setup.swift, AppState+Timing.swift, Press.swift   final class AppState: ObservableObject { enum Phase: Equatable { case idle, listening, thinking, speaking, failed(String) }; @Published var phase, lastReply, hasMemory, notice (set only by AppState and its extensions); isShowingMore; @Published var model: ClaudeModel (UserDefaults); init(connector: Connector, senses: Senses?, defaults:); var onMilestone; func getReady(); @Published private(set) var connection: ConnectionState; var canAsk, isSetUp: Bool; @Published private(set) var shortcut: HotkeyGate.Status; let permissions, dictation, speaker, connector, drawings, proofs, tutor, shelf, clipboard, shortcuts, headStart, early; trail; func start(); func shutdown() async; func ask(_ text: String); func use(_: ConnectionKind); func saveKey(_:); func removeKey(); func cancel(); func clearHistory() }
   // onPoint is called with every place that is pointed at or marked, onDoublePress after two quick taps of the shortcut, onHold once
@@ -442,7 +468,8 @@ questions about LaTeX. `LATEX_SHOTS=<folder> swift test --filter LaTeXShots` set
 pointer circles something; `--filter TraceShots` renders that. WispTests/Proof: checks of a proof, and Trials/proofs with six proofs whose requests
 scripts/proof-trials.sh prints. WispTests/Tutor: hints that wait. `--filter ProofShots` and `--filter TutorShots` render both. How the features get
 along with each other is in OwnAnswerTests and in the SeamTests of each: Trace, Plane, Proof, Tutor and Hands. WispHandsCoreTests and WispHandsTests: the hands' own, with
-whole tasks on a made-up Mac. HeadStartCoreTests and HeadStartMacTests: the head start's own, with a clock that is moved by hand. WispTests/HeadStart: whole spoken questions
+whole tasks on a made-up Mac. LiveWatchCoreTests and LiveWatchTests: the live view's own, with the real reader and loop, a made-up Mac that can be seen as pixels, a camera and a clock that is moved by hand;
+`scripts/watch-bench.sh` measures it. WispTests/Watch: whole questions and tasks on a screen that could be watched: when that begins, every way in which it ends, and that everything works without it. HeadStartCoreTests and HeadStartMacTests: the head start's own, with a clock that is moved by hand. WispTests/HeadStart: whole spoken questions
 on a made-up Mac: that an early answer has no effect before it counts, that the question is the same with a head start and without, what throws it away, sentences
 that Wisp answers itself, apps, and both connections. WispTests/Hands: whole questions that act, with `NotedHands`, which does nothing; `--filter HandsShots` renders the question before a risky step. A new feature gets one, too. WispCoreTests/Pointer: made-up hands, which have to be understood, and random walks, which must not be. WispTests: both connections, against Fixtures/fake-claude and a URLProtocol stub, each test in its own folder
 under .build/plan-tests; dictation, camera, voice and whole questions with the stand-ins in Speed/StandIns.swift and Speed/SpokenScript.swift, where sound

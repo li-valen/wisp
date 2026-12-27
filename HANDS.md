@@ -83,7 +83,8 @@ The pictures, then this text (`HandsPrompt.message(for:)`):
   and what has the focus stay longest, then buttons: the form is often at the bottom of a long page.
 - An element keeps its id for the whole task and no id is used twice, so an old id is never wrong, only gone.
 - Turn 1 has a picture of every screen, later turns only of the screen of the last step and the one of the front window. If the app
-  says nothing about its window, all of them.
+  says nothing about its window, all of them. Those of turn 1 are always single pictures of the camera. The later ones come from the live view
+  if there is one (WATCH.md), and otherwise from the camera, too.
 - `HandsTurn.earlier` is for the API key, which remembers nothing: the messages without lists, and the replies in full.
 
 **The system prompt** `HandsPrompt.instructions(asksBeforeRisky:)` is added after Wisp's and the canvas's. At most 1,800
@@ -119,7 +120,7 @@ that word, and do not ask in words, because Wisp asks. One example:
 2. Read the reply. Text goes to `stage.hear` at once. Steps go into a queue that is worked off, in order, while the reply is
    still being written. `stage.replyEnded()` when it is complete.
 3. Before the first step of the task: `watcher.start`, `stage.willAct`, `settling.begin`. If the watcher throws, as without the
-   permission, the task ends with that error and nothing is done.
+   permission, the task ends with that error and nothing is done. `willAct` is also what turns the live view on, and no step waits for that.
 4. Each step: aim, ask if risky, `stage.approach` (cut off after `HandsTiming.flight`), aim again if it has a target or was
    asked about, `gate.check`, perform, settle. Things move while the companion flies. After a yes the app, kind, name, dialog and
    risk have to be those asked about; the title of the window may change, and does when mail comes. A step that has only now become
@@ -293,6 +294,7 @@ calls to macOS itself are made up there.
 | File in Sources/Wisp | Holds |
 | --- | --- |
 | Hands.swift | `Hands`, which every question goes through, `HandsLink`, `TaskCamera` |
+| TaskWatch.swift | the live view while a task is carried out: WATCH.md |
 | AppState+Hands.swift | what the loop asks of the app: Claude, words and drawings, standing back, flying there, the question, the end |
 | Answering.swift | what stays the same for all replies of one answer |
 | Drawings+Hands.swift | marks go with the first step after them, boards stay, new pictures for the next reply |
