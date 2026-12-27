@@ -72,6 +72,8 @@ final class FakeMac: @unchecked Sendable {
     var awake: Set<Int> = []
     /// How often an input method would have been switched off, for the whole Mac.
     var inputMethodPauses = 0
+    /// How often an app behind was asked to say again what is in its page.
+    var refreshes = 0
     /// How far each app has scrolled, by name.
     var scrolled: [String: Double] = [:]
     /// The apps that were asked to show their page, by name.

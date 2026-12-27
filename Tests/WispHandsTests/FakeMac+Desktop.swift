@@ -153,6 +153,8 @@ extension FakeMac: AccessDesktop {
         lock.withLock { place.flatMap { $0.app.name != front && [.behind, .elsewhere].contains(whereabouts()) ? $0.window : nil } }
     }
 
+    func refresh() { lock.withLock { if place?.app.isChromium == true, coveredWindow() != nil { refreshes += 1 } } }
+
     func personsApp() -> FrontApp? {
         lock.withLock { front.flatMap { apps[$0] }.map { FrontApp(name: $0.name, bundleID: $0.bundleID, pid: $0.pid) } }
     }
