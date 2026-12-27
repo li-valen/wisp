@@ -13,6 +13,8 @@ struct PlaneLabels {
         let shown: LaidOutPlane.Shown
         /// The middle of the label.
         let places: [CGPoint]
+        /// Left out rather than put where a line runs through it.
+        var isOptional = false
     }
 
     private enum Metrics {
@@ -57,8 +59,9 @@ struct PlaneLabels {
 
     /// The most important ones first, because they get the best places.
     var all: [LaidOutPlane.Label] {
-        (lineWishes + vectorWishes + basisWishes(.after) + imageWishes + [areaWish(.after)] + basisWishes(.before) + [areaWish(.before)] + tickWishes)
-            .reduce(into: []) { placed, wish in placed += [place(wish, besides: placed)].compactMap { $0 } }
+        let wishes = lineWishes + vectorWishes + basisWishes(.after) + imageWishes + [areaWish(.after)] + basisWishes(.before) + [areaWish(.before)]
+        let named = wishes.reduce(into: []) { placed, wish in placed += [place(wish, besides: placed)].compactMap { $0 } }
+        return tickWishes.reduce(named) { placed, axis in placed + axis.lazy.compactMap { place($0, besides: placed) }.prefix(1) }
     }
 
     // MARK: Finding a place
@@ -71,7 +74,8 @@ struct PlaneLabels {
         let frames = wish.places.enumerated().compactMap { index, middle -> (frame: CGRect, cost: Double)? in
             let frame = CGRect(center: middle, size: size)
             guard room.contains(frame), !taken.contains(where: frame.intersects) else { return nil }
-            return (frame, Double(ink.reduce(0) { $0 + (frame.contains($1) ? 1 : 0) }) * Metrics.inkCost + Double(index))
+            let crossings = ink.reduce(0) { $0 + (frame.contains($1) ? 1 : 0) }
+            return wish.isOptional && crossings > 0 ? nil : (frame, Double(crossings) * Metrics.inkCost + Double(index))
         }
         return frames.min { $0.cost < $1.cost }.map {
             LaidOutPlane.Label(id: wish.id, text: wish.text, frame: $0.frame, tint: wish.tint, shown: wish.shown)
@@ -184,14 +188,16 @@ struct PlaneLabels {
         )
     }
 
-    /// How much a cell of the grid is, when that is not one.
-    private var tickWishes: [Wish] {
+    /// One number on each axis when a cell of the grid is more than one, at the first line where nothing is in the way.
+    private var tickWishes: [[Wish]] {
         guard plane.step > 1 else { return [] }
-        let text = text("$\(Int(plane.step))$")
-        return [("x", SIMD2(plane.step, 0), CGPoint(x: 0, y: 1)), ("y", SIMD2(0, plane.step), CGPoint(x: -1, y: 0))].map { name, point, side in
-            let spot = plane.place(point)
-            let places = [side, side * -1].map { spot + $0 * (Self.support(text.size, $0) + 6) }
-            return Wish(id: "tick " + name, text: text, tint: .soft, shown: .always, places: places)
+        return [(SIMD2(1.0, 0), CGPoint(x: 0, y: 1)), (SIMD2(0, 1), CGPoint(x: -1, y: 0))].map { axis, side in
+            (1 ... max(1, Int(plane.reach / plane.step))).map { line in
+                let value = Double(line) * plane.step
+                let text = text("$\(Int(value))$")
+                let places = [side, side * -1].map { plane.place(axis * value) + $0 * (Self.support(text.size, $0) + 6) }
+                return Wish(id: axis.x > 0 ? "tick x" : "tick y", text: text, tint: .soft, shown: .always, places: places, isOptional: true)
+            }
         }
     }
 }

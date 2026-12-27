@@ -68,6 +68,13 @@ final class PlaneLayoutTests: XCTestCase {
         }
     }
 
+    func testAxesAreNumberedWhenACellIsMoreThanOne() {
+        XCTAssertFalse(plane("@matrix 2 1 1 3").labels.contains { $0.id.hasPrefix("tick") })
+        let large = plane("@matrix 12 0 3 12")
+        XCTAssertGreaterThan(large.plane.step, 1)
+        XCTAssertEqual(large.labels.filter { $0.id.hasPrefix("tick") }.count, 2)
+    }
+
     // MARK: The sheet
 
     func testTheSheetIsTheSameForEveryMatrixAndNeverChanges() {
