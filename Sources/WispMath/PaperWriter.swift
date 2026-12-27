@@ -11,7 +11,7 @@ struct PaperWriter {
     var isTight = false
 
     func write(_ nodes: [LaTeXNode]) throws -> String {
-        let nodes = Self.pmods(in: Self.withScripts(Self.withoutSetSpaces(nodes)))
+        let nodes = Self.pmods(in: Self.withScripts(Self.withTypings(Self.withoutSetSpaces(nodes))))
         let pieces = try nodes.map { Piece(text: try write($0), role: Self.role(of: $0)) }.filter { !$0.text.isEmpty }
         return pieces.indices.map { index in
             guard index > 0 else { return pieces[index].text }
@@ -69,6 +69,8 @@ struct PaperWriter {
     private static func role(of symbol: String) -> Piece.Role {
         if symbol == "," || symbol == ";" { return .comma }
         if symbol == "+" || symbol == "-" { return .binary }
+        if symbol == #"\lvert"# || symbol == #"\lVert"# { return .open }
+        if symbol == #"\rvert"# || symbol == #"\rVert"# { return .close }
         let command = symbol.hasPrefix("\\") ? symbol : PaperSigns.character(symbol.first ?? " ") ?? symbol
         let name = command.split(separator: "\\").first.map(String.init) ?? ""
         if MathVocabulary.largeSymbol(name) != nil { return .sign }
@@ -98,6 +100,15 @@ struct PaperWriter {
             kept.append(node)
         }
         return kept
+    }
+
+    /// The parser makes the colon of `f: V \to W` punctuation, but not in front of a typed "→".
+    private static func withTypings(_ nodes: [LaTeXNode]) -> [LaTeXNode] {
+        guard nodes.contains(.symbol(":")), nodes.contains(.symbol("→")) else { return nodes }
+        return nodes.enumerated().map { index, node in
+            let next = nodes[(index + 1)...].first { MathRelations.kind(of: $0) == .relation(.equal) || MathRelations.isArrow($0) || $0 == .symbol("→") }
+            return node == .symbol(":") && next == .symbol("→") ? .symbol(#"\colon"#) : node
+        }
     }
 
     /// `x²` and `90\degree` with real superscripts.
@@ -191,9 +202,9 @@ extension PaperWriter {
             let word = try tight.write(arguments[0])
             return [#"inj\ lim"#: #"\injlim"#, #"proj\ lim"#: #"\projlim"#][word] ?? "\\\(name){\(word)}"
         case "cancel", "bcancel", "xcancel": return "{\(try write(arguments[0]))}"
-        case "bra": return #"\langle \#(try write(arguments[0])) \rvert"#
-        case "ket": return #"\lvert \#(try write(arguments[0])) \rangle"#
-        case "braket": return #"\langle \#(try write(arguments[0])) \vert \#(try write(arguments[1])) \rangle"#
+        case "bra": return try write([.symbol(#"\langle"#)] + arguments[0] + [.symbol(#"\rvert"#)])
+        case "ket": return try write([.symbol(#"\lvert"#)] + arguments[0] + [.symbol(#"\rangle"#)])
+        case "braket": return try write([.symbol(#"\langle"#)] + arguments[0] + [.symbol(#"\vert"#)] + arguments[1] + [.symbol(#"\rangle"#)])
         case "mathscr": return #"\mathcal{\#(try tight.write(arguments[0]))}"#
         // The letters of amssymb with a double stroke are capitals. Other characters would come out as arrows.
         case "mathbb" where !Self.isCapital(arguments[0]):

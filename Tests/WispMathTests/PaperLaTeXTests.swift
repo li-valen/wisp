@@ -41,7 +41,7 @@ final class PaperLaTeXTests: XCTestCase {
     func testTypedSignsBecomeCommands() throws {
         try check([
             ("⟨u, v⟩ · w", #"\langle u, v \rangle \cdot w"#), ("α ∘ β ≅ γ", #"\alpha \circ \beta \cong \gamma"#),
-            ("f: V → W", #"f : V \to W"#), ("x² + y₁", "x^2 + y_1"), ("A⁻¹", "A^{-1}"), ("v ∈ ℝ", #"v \in \mathbb{R}"#),
+            ("f: V → W", #"f \colon V \to W"#), ("x² + y₁", "x^2 + y_1"), ("A⁻¹", "A^{-1}"), ("v ∈ ℝ", #"v \in \mathbb{R}"#),
             ("T ∈ 𝔽", #"T \in \mathbb{F}"#), ("U⊥", #"U \perp"#), ("a − b ≤ c", #"a - b \leq c"#), ("90°", #"90^{\circ}"#),
         ])
     }
