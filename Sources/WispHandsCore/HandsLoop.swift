@@ -6,13 +6,14 @@ public final class HandsLoop {
     /// Counts from the next task on.
     public var settings: HandsSettings
     private let limits: HandsLimits
+    private let prepare: @Sendable () -> Void
     private var current: HandsTask?
     private var ahead: (start: ContinuousClock.Instant, list: Task<ElementList, Error>)?
 
     public init(
         brain: any HandsBrain, pictures: any PictureTaking, listing: any ElementListing, hands: any HandsActing,
         settling: any ScreenSettling, watcher: any StopWatching, stage: any HandsStage, poster: any EventPosting,
-        settings: HandsSettings, limits: HandsLimits = .standard
+        settings: HandsSettings, limits: HandsLimits = .standard, prepare: @escaping @Sendable () -> Void = {}
     ) {
         parts = HandsParts(
             brain: brain, pictures: pictures, listing: listing, hands: hands, settling: settling, watcher: watcher,
@@ -20,6 +21,7 @@ public final class HandsLoop {
         )
         self.settings = settings
         self.limits = limits
+        self.prepare = prepare
     }
 
     /// Without the brain, the pictures and the stage, which are Wisp's own.
@@ -29,9 +31,13 @@ public final class HandsLoop {
     ) {
         self.init(
             brain: brain, pictures: pictures, listing: tools.listing, hands: tools.hands, settling: tools.settling,
-            watcher: tools.watcher, stage: stage, poster: tools.poster, settings: settings, limits: limits
+            watcher: tools.watcher, stage: stage, poster: tools.poster, settings: settings, limits: limits,
+            prepare: tools.prepare
         )
     }
+
+    /// Call it when the user begins to ask: some apps need a moment before their window can be read. Returns at once.
+    public func getReady() { prepare() }
 
     /// Whether a task has begun to act on the Mac, and not only to talk.
     public var isActing: Bool { current?.isActing ?? false }
@@ -91,16 +97,19 @@ public struct HandsTools {
     public let settling: any ScreenSettling
     public let watcher: any StopWatching
     public let poster: any EventPosting
+    /// What `HandsLoop.getReady` does. Must not block.
+    public let prepare: @Sendable () -> Void
 
     public init(
         listing: any ElementListing, hands: any HandsActing, settling: any ScreenSettling, watcher: any StopWatching,
-        poster: any EventPosting
+        poster: any EventPosting, prepare: @escaping @Sendable () -> Void = {}
     ) {
         self.listing = listing
         self.hands = hands
         self.settling = settling
         self.watcher = watcher
         self.poster = poster
+        self.prepare = prepare
     }
 }
 

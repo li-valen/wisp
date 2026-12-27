@@ -10,7 +10,7 @@ extension HandsTools {
         let reader = ElementReader(desktop: desktop)
         return HandsTools(
             listing: reader, hands: MacHands(reader: reader, desktop: desktop), settling: ScreenSettler(),
-            watcher: StopWatcher(), poster: try EventPoster(layout: KeyboardLayout())
+            watcher: StopWatcher(), poster: try EventPoster(layout: KeyboardLayout()), prepare: { MacDesktop.prepare() }
         )
     }
 }
