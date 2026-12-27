@@ -1,7 +1,8 @@
 /// Looks at the screen for the next turn of a task while the last one is still winding down.
 ///
 /// Between two turns there are three waits: for Claude to end the reply, for the screen to settle after the last step, and for
-/// the new picture and element list. One after the other they add up. Here the look begins once the last step has landed. It
+/// the new picture and element list. One after the other they add up. Here the look begins once the reply has ended and its last step
+/// has landed, while the screen settles. Never before the reply has ended: reading the list would hold up a step that is still to come. It
 /// counts if the app in front reports what changes, and has reported nothing since the look began. If not, there is a new look
 /// once the screen is quiet and the reply has ended, which is when it would have been taken anyway. So the next look is never
 /// there later than without this, and nothing is sent any earlier.
@@ -21,9 +22,6 @@ public final class TurnOverlap<Look: Sendable> {
         init(begunAt: Moment) { self.begunAt = begunAt }
     }
 
-    /// So long after a step Claude may be in the middle of writing the next one. A look would only be in its way.
-    private static var nextStep: Duration { .milliseconds(100) }
-
     private let isOn: Bool
     private let clock: any HeadStartClock
     private let settle: @MainActor @Sendable () async throws -> Void
@@ -31,11 +29,11 @@ public final class TurnOverlap<Look: Sendable> {
     private let look: @MainActor @Sendable () async throws -> Look
     private let adopt: @MainActor @Sendable (Look) async -> Void
     private let openConnection: @MainActor () -> Void
-    /// Waits for `nextStep` before the attempt.
-    private var waiting: Task<Void, Never>?
     private var attempt: Attempt?
     /// When the last step of this turn began. Nil if there was none.
     private var stepBeganAt: Moment?
+    /// Whether the last step that was read has landed.
+    private var hasLanded = false
     private var replyEndedAt: Moment?
 
     /// - Parameters:
@@ -65,31 +63,28 @@ public final class TurnOverlap<Look: Sendable> {
     /// Call it before each step: the screen is about to change.
     public func stepBegins() {
         stop()
-        stepBeganAt = clock.now
+        (stepBeganAt, hasLanded) = (clock.now, false)
     }
 
     /// Call it when a step was carried out and has settled. `isLast`: no other step of this reply is waiting.
     public func stepLanded(isLast: Bool) {
         stop()
         if let replyEndedAt, clock.now - replyEndedAt > HeadStartSettings.connectionLife { openConnection() }
-        guard isOn, isLast else { return }
-        guard replyEndedAt == nil else { return begin() }
-        waiting = Task { [weak self, clock] in
-            // Cancelled means that the next step or the end of the turn came first.
-            do { try await clock.sleep(until: clock.now + Self.nextStep) } catch { return }
-            guard !Task.isCancelled else { return }
-            self?.begin()
-        }
+        hasLanded = isLast
+        beginIfDue()
     }
 
     /// Call it when the reply of this turn is complete.
-    public func replyEnded() { replyEndedAt = clock.now }
+    public func replyEnded() {
+        replyEndedAt = clock.now
+        beginIfDue()
+    }
 
     /// The look for the next turn. Call it when the reply has ended and its last step has landed.
     public func nextLook() async throws -> Look {
         defer {
             stop()
-            (stepBeganAt, replyEndedAt) = (nil, nil)
+            (stepBeganAt, hasLanded, replyEndedAt) = (nil, false, nil)
         }
         let early = try await earlyLook()
         let look = if let early { early } else { try await settledLook() }
@@ -101,12 +96,16 @@ public final class TurnOverlap<Look: Sendable> {
 
     /// Ends a look that is under way. Call it when the task ends.
     public func stop() {
-        waiting?.cancel()
         attempt?.task?.cancel()
-        (waiting, attempt) = (nil, nil)
+        attempt = nil
     }
 
     // MARK: - Looking
+
+    private func beginIfDue() {
+        guard isOn, hasLanded, replyEndedAt != nil, attempt == nil else { return }
+        begin()
+    }
 
     private func begin() {
         let next = Attempt(begunAt: clock.now)
@@ -151,8 +150,7 @@ public final class TurnOverlap<Look: Sendable> {
     /// Whether it shows the screen at least as it is now that the reply has ended. As long as the screen has not settled, the
     /// attempt finds that out itself. What changes from here on would have been missed without looking ahead as well.
     private func isUsable(_ attempt: Attempt) async -> Bool {
-        guard attempt.isSettled else { return true }
-        if attempt.isAfterSettling, let replyEndedAt, attempt.begunAt >= replyEndedAt { return true }
+        guard attempt.isSettled, !attempt.isAfterSettling else { return true }
         guard clock.now - attempt.begunAt <= HeadStartSettings.lookLife else { return false }
         return await showsEverything(since: attempt.begunAt)
     }

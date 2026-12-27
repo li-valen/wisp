@@ -1,3 +1,5 @@
+import HeadStartCore
+
 /// Plays one reply: its words go to the stage as they arrive, and its steps are carried out in order while Claude is still
 /// writing the next ones.
 @MainActor
@@ -9,6 +11,8 @@ final class ReplyPlayer {
     private let mark: StepMark
     /// Without it, steps are left out: this answer must only talk and draw.
     private let canAct: Bool
+    /// Looks for the next turn while this one ends.
+    private let overlap: TurnOverlap<ScreenLook>?
     /// The reply as far as it was read.
     private(set) var text = ""
     private var stepsRead = 0
@@ -18,7 +22,11 @@ final class ReplyPlayer {
     private var isOpen = true
     private var isBroken = false
 
-    init(brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark, canAct: Bool = true) {
+    init(
+        brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark, canAct: Bool = true,
+        overlap: TurnOverlap<ScreenLook>? = nil
+    ) {
+        self.overlap = overlap
         self.brain = brain
         self.mark = mark
         self.canAct = canAct
@@ -95,6 +103,7 @@ final class ReplyPlayer {
     private func close() {
         guard isOpen else { return }
         isOpen = false
+        overlap?.replyEnded()
         stage.replyEnded()
     }
 
@@ -111,6 +120,7 @@ final class ReplyPlayer {
                 close()
                 return nil
             }
+            overlap?.stepBegins()
             do {
                 try await runner.run(step)
             } catch let refusal as StepRunner.CannotStart {
@@ -121,6 +131,7 @@ final class ReplyPlayer {
             }
             stepsDone += 1
             try await runner.settle(.after(step.command))
+            overlap?.stepLanded(isLast: stepsDone == stepsRead)
         }
         try Task.checkCancellation()
         return stepsRead == 0 ? .answered : nil

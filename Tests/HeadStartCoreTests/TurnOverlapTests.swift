@@ -2,7 +2,7 @@ import HeadStartFakes
 import XCTest
 @testable import HeadStartCore
 
-/// Looking ahead between two turns of a task, while Claude may still be writing.
+/// Looking ahead between two turns of a task, while the screen still settles.
 @MainActor
 final class TurnOverlapTests: XCTestCase {
     private let clock = VirtualClock()
@@ -46,14 +46,16 @@ final class TurnOverlapTests: XCTestCase {
         XCTAssertEqual(turn.adopted, [1])
     }
 
-    func testTheLookIsReadyWhenClaudeWritesOnAfterTheLastStep() async throws {
+    /// The next step may be half written, and reading the list would hold it up.
+    func testWhileClaudeStillWritesNothingIsLookedAt() async throws {
         let overlap = overlap()
         await step(overlap)
         await run(400)
+        XCTAssertEqual(turn.looks, [])
         overlap.replyEnded()
         let next = try await nextLook(overlap)
-        XCTAssertEqual(next.at, .milliseconds(400))
-        XCTAssertEqual(turn.looks, [.milliseconds(160)])
+        XCTAssertEqual(next.at, .milliseconds(550), "as without looking ahead")
+        XCTAssertEqual(turn.looks, [.milliseconds(400)])
     }
 
     func testAReplyThatEndsWhileItStillWaitsForAStepLooksAtOnce() async throws {
@@ -117,10 +119,10 @@ final class TurnOverlapTests: XCTestCase {
     func testAFailedLookAheadIsTriedAgainAndThenThrown() async throws {
         let overlap = overlap()
         turn.failure = ScriptedTurn.Lost()
+        overlap.replyEnded()
         await step(overlap)
         await run(350)
         turn.failure = nil
-        overlap.replyEnded()
         let next = try await nextLook(overlap)
         XCTAssertEqual(next.number, 2)
 

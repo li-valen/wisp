@@ -13,6 +13,8 @@ public enum Risk: String, CaseIterable, Sendable {
 
 public struct HandsSettings: Equatable, Sendable {
     public let askBeforeRisky: Bool
+    /// The setting "Head start": look for the next turn while the screen still settles after the last one.
+    public var looksAhead = false
 
     public init(askBeforeRisky: Bool = true) {
         self.askBeforeRisky = askBeforeRisky

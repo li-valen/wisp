@@ -1,4 +1,5 @@
 import CoreGraphics
+import HeadStartCore
 
 /// One request from the first look to the outcome, turn by turn. What was typed and said is gone with it.
 @MainActor
@@ -8,11 +9,17 @@ final class HandsTask {
     private let limits: HandsLimits
     private let mark: StepMark
     private let canAct: Bool
+    private let looksAhead: Bool
+    private let openConnection: @MainActor () -> Void
     private let clock: TaskClock
     private let runner: StepRunner
     private var work: Task<HandsOutcome, Error>?
 
-    init(parts: HandsParts, settings: HandsSettings, limits: HandsLimits, mark: StepMark, canAct: Bool) {
+    init(
+        parts: HandsParts, settings: HandsSettings, limits: HandsLimits, mark: StepMark, canAct: Bool,
+        openConnection: @escaping @MainActor () -> Void = {}
+    ) {
+        (looksAhead, self.openConnection) = (settings.looksAhead, openConnection)
         self.parts = parts
         self.limits = limits
         self.mark = mark
@@ -80,8 +87,11 @@ final class HandsTask {
         for number in 1...max(limits.turns, 1) {
             try stop.gate.check()
             let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier)
+            let overlap = overlap(on: look.screens)
+            defer { overlap.stop() }
             let player = ReplyPlayer(
-                brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark, canAct: canAct
+                brain: parts.brain, stage: parts.stage, runner: runner, stepLimit: limits.stepsPerTurn, mark: mark, canAct: canAct,
+                overlap: overlap
             )
             runner.begin(on: look)
             if let outcome = try await player.play(turn) { return outcome }
@@ -91,8 +101,7 @@ final class HandsTask {
             if number >= limits.turns { break }
             results = player.results
             earlier += [HandsPrompt.record(of: turn, reply: player.text)]
-            try await runner.settle(.endOfTurn)
-            look = try await lookAgain(on: look.screens)
+            look = try await overlap.nextLook()
         }
         return .gaveUp(.turns)
     }
@@ -112,6 +121,18 @@ final class HandsTask {
         return ScreenLook(pictures: pictures, screens: pictures.map(\.screen), list: try await parts.listing.read())
     }
 
+    /// For the look after one turn: settles and looks, and with the setting both at once where that is safe.
+    private func overlap(on screens: [ScreenFrame]) -> TurnOverlap<ScreenLook> {
+        let clock = SystemClock()
+        let (settling, listing, runner) = (parts.settling, parts.listing, runner)
+        return TurnOverlap(
+            isOn: looksAhead, clock: clock, settle: { try await runner.settle(.endOfTurn) },
+            lastChange: { await settling.lastChange().map(clock.moment(of:)) },
+            look: { [self] in try await lookAgain(on: screens) },
+            adopt: { await listing.adopt($0.list) }, openConnection: openConnection
+        )
+    }
+
     /// Takes only the pictures of the screens in use: each one costs time and tokens. The first one is taken together with the
     /// list, before that can say where the front window is, because the guess is mostly right.
     private func lookAgain(on screens: [ScreenFrame]) async throws -> ScreenLook {
@@ -119,7 +140,7 @@ final class HandsTask {
         let (listing, camera) = (parts.listing, parts.pictures)
         let acted = screens.number(at: runner.lastPlace)
         let guess = acted ?? screens.number(at: runner.view?.frame?.middle) ?? screens.first?.number
-        async let reading = listing.read()
+        async let reading = listing.preview(isNew: false)
         async let taking = camera.pictures(of: guess)
         let (list, guessed) = try await (reading, taking)
 

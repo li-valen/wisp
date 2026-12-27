@@ -13,7 +13,7 @@ let package = Package(
         .target(name: "WispCore"),
         .target(name: "WispMath", dependencies: [.product(name: "SwiftMath", package: "SwiftMath")]),
         .target(name: "WispCanvas", dependencies: ["WispMath"]),
-        .target(name: "WispHandsCore", dependencies: ["WispCore"]),
+        .target(name: "WispHandsCore", dependencies: ["WispCore", "HeadStartCore"]),
         .target(name: "WispHands", dependencies: ["WispHandsCore"]),
         .target(name: "HeadStartCore"),
         .target(name: "HeadStartMac", dependencies: ["HeadStartCore"]),

@@ -5,6 +5,8 @@ public final class HandsLoop {
     private let parts: HandsParts
     /// Counts from the next task on.
     public var settings: HandsSettings
+    /// Opens Wisp's connection again when Claude was not needed for a while. Sends nothing of the user's.
+    public var openConnection: @MainActor () -> Void = {}
     private let limits: HandsLimits
     private let mark: StepMark
     private let prepare: @Sendable () -> Void
@@ -86,7 +88,7 @@ public final class HandsLoop {
     public func run(_ request: String, pictures: [HandsPicture], canAct: Bool = true) async throws -> HandsOutcome {
         let earlier = current
         earlier?.stop.halt(.app)
-        let task = HandsTask(parts: parts, settings: settings, limits: limits, mark: mark, canAct: canAct)
+        let task = HandsTask(parts: parts, settings: settings, limits: limits, mark: mark, canAct: canAct, openConnection: openConnection)
         current = task
         defer { if current === task { current = nil } }
         let work = task.begin(request, pictures: pictures, list: takeAhead(), after: earlier)
