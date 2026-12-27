@@ -64,10 +64,38 @@ final class ShelfShots: ShelfTestCase {
         await app.shutdown()
     }
 
+    /// The ring has to be in sight after walking down with the keys, although rows out of sight are not made.
+    func testRenderTheShelfAfterWalkingDown() async throws {
+        _ = try shots()
+        let app = try await app()
+        for index in 0 ..< 45 {
+            let entry = ShelfFixture.entry(ShelfFixture.all[index % ShelfFixture.all.count].1)
+            app.shelf.restore(entry.dated(.now.addingTimeInterval(-4 * 3600 * Double(index))))
+        }
+        let model = ShelfModel(state: app)
+        let host = NSHostingView(rootView: ShelfView(model: model))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: ShelfView.size), styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        for _ in 0 ..< 9 {
+            _ = model.handle(.down)
+            try await Task.sleep(for: .milliseconds(120))
+            host.layoutSubtreeIfNeeded()
+        }
+        try await Task.sleep(for: .milliseconds(600))
+        let picture = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: picture)
+        try XCTUnwrap(picture.representation(using: .png, properties: [:])).write(to: try shots().appending(path: "shelf-walked.png"))
+        window.close()
+        await app.shutdown()
+    }
+
     func testRenderTheButtonsAboveABoard() async throws {
         _ = try shots()
         let states: [(String, String, ExportButtons.Outcome, Bool)] = [
-            ("idle", ShelfFixture.flow, .none, false), ("math", ShelfFixture.math, .none, false), ("copied", ShelfFixture.math, .done(.copy), false),
+            ("idle", ShelfFixture.flow, .none, false), ("plane", ShelfFixture.plane, .none, false), ("math", ShelfFixture.math, .none, false), ("copied", ShelfFixture.math, .done(.copy), false),
             ("latex", ShelfFixture.math, .done(.latex), false), ("saved", ShelfFixture.math, .done(.png), true),
             ("partly", ShelfFixture.math, .failed("Line 2 looks wrong, so I left it out. The rest is copied."), false),
             ("failed", ShelfFixture.math, .failed("Not saved. You don’t have permission to save the file in the folder “Lectures”."), false),
