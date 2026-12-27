@@ -97,12 +97,19 @@ public struct Board: Equatable, Sendable {
     public let bars: [Bar]
     public let dots: [Dot]
     public let columns: [Column]
-    /// The last id sent with `@focus`. It may be unknown.
+    public let lines: [MathLine]
+    public let objects: [Object]
+    /// Every map received, including those whose objects have not arrived. Lay out `drawableMaps` instead.
+    public let maps: [Map]
+    /// Every face received. Lay out `drawableFaces` instead.
+    public let faces: [Face]
+    /// The last id sent with `@focus`: a node, an object or a math line. It may be unknown.
     public let focusedID: String?
 
     public init(
         kind: BoardKind = .flow, title: String = "", nodes: [Node] = [], edges: [Edge] = [], groups: [Group] = [],
-        bars: [Bar] = [], dots: [Dot] = [], columns: [Column] = [], focusedID: String? = nil
+        bars: [Bar] = [], dots: [Dot] = [], columns: [Column] = [], lines: [MathLine] = [], objects: [Object] = [],
+        maps: [Map] = [], faces: [Face] = [], focusedID: String? = nil
     ) {
         self.kind = kind
         self.title = title
@@ -112,12 +119,17 @@ public struct Board: Equatable, Sendable {
         self.bars = bars
         self.dots = dots
         self.columns = columns
+        self.lines = lines
+        self.objects = objects
+        self.maps = maps
+        self.faces = faces
         self.focusedID = focusedID
     }
 
     /// True when there is nothing to show, not even a title.
     public var isEmpty: Bool {
-        title.isEmpty && nodes.isEmpty && bars.isEmpty && dots.isEmpty && columns.isEmpty
+        title.isEmpty && nodes.isEmpty && bars.isEmpty && dots.isEmpty && columns.isEmpty && lines.isEmpty
+            && objects.isEmpty
     }
 
     /// The edges whose two ends are both on the board.
@@ -154,6 +166,8 @@ public extension Board {
             return with(columns: columns + [Column(title: title)])
         case let .item(text):
             return addingItem(text)
+        case .math, .obj, .map, .commute:
+            return applyingMath(command)
         case let .focus(id):
             return with(focusedID: id)
         case .clear:
@@ -176,14 +190,34 @@ private extension Board {
         return with(columns: columns.dropLast() + [Column(title: last.title, items: last.items + [text])])
     }
 
+    func applyingMath(_ command: DrawCommand) -> Board {
+        switch command {
+        case let .math(latex, note):
+            guard lines.count < CanvasLimits.mathLines else { return self }
+            return with(lines: lines + [MathLine(number: lines.count + 1, latex: latex, note: note)])
+        case let .obj(id, row, col, latex):
+            let object = Object(id: id, row: row, col: col, latex: latex)
+            return with(objects: objects.upserting(object, limit: CanvasLimits.objects))
+        case let .map(from, to, latex, kind, side, bend):
+            let map = Map(from: from, to: to, latex: latex, kind: kind, side: side, bend: bend)
+            return with(maps: maps.upserting(map, limit: CanvasLimits.maps))
+        case let .commute(ids):
+            return with(faces: faces.upserting(Face(ids: ids), limit: CanvasLimits.faces))
+        default:
+            return self
+        }
+    }
+
     func with(
         nodes: [Node]? = nil, edges: [Edge]? = nil, groups: [Group]? = nil, bars: [Bar]? = nil,
-        dots: [Dot]? = nil, columns: [Column]? = nil, focusedID: String? = nil
+        dots: [Dot]? = nil, columns: [Column]? = nil, lines: [MathLine]? = nil, objects: [Object]? = nil,
+        maps: [Map]? = nil, faces: [Face]? = nil, focusedID: String? = nil
     ) -> Board {
         Board(
             kind: kind, title: title, nodes: nodes ?? self.nodes, edges: edges ?? self.edges,
             groups: groups ?? self.groups, bars: bars ?? self.bars, dots: dots ?? self.dots,
-            columns: columns ?? self.columns, focusedID: focusedID ?? self.focusedID
+            columns: columns ?? self.columns, lines: lines ?? self.lines, objects: objects ?? self.objects,
+            maps: maps ?? self.maps, faces: faces ?? self.faces, focusedID: focusedID ?? self.focusedID
         )
     }
 }

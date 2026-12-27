@@ -22,6 +22,18 @@ public enum DrawCommand: Equatable, Sendable {
     case dot(label: String, x: Double, y: Double)
     case col(title: String)
     case item(text: String)
+    /// `latex` is one displayed line and `note` a short reason for it.
+    case math(latex: String, note: String = "")
+    /// Rows count down and columns to the right, from 0 or 1.
+    case obj(id: String, row: Int, col: Int, latex: String)
+    /// Sides are those of someone who walks from `from` to `to`. A positive `bend` curves to the left, a negative one
+    /// to the right. Without a `side`, the app picks one.
+    case map(
+        from: String, to: String, latex: String = "", kind: MapKind = .plain, side: MapSide? = nil, bend: Int = 0
+    )
+    /// At least three objects, each listed once, whose maps enclose a face that commutes.
+    case commute(ids: [String])
+    /// A node, an object, or the number of a math line, counted from 1.
     case focus(id: String)
     case clear
 
@@ -31,7 +43,8 @@ public enum DrawCommand: Equatable, Sendable {
         case let .point(_, _, screen), let .circle(_, _, screen), let .box(_, _, screen),
              let .arrow(_, _, _, screen), let .underline(_, _, _, screen), let .step(_, _, _, screen):
             return screen
-        case .board, .node, .edge, .group, .bar, .dot, .col, .item, .focus, .clear:
+        case .board, .node, .edge, .group, .bar, .dot, .col, .item, .math, .obj, .map, .commute, .focus,
+             .clear:
             return nil
         }
     }
@@ -39,12 +52,24 @@ public enum DrawCommand: Equatable, Sendable {
 
 /// Raw values are the words used in the stream.
 public enum BoardKind: String, CaseIterable, Sendable {
-    case flow, tree, cycle, timeline, compare, chart
+    case flow, tree, cycle, timeline, compare, chart, math, diagram
 }
 
 /// Raw values are the words used in the stream. A node line without a kind is a `step`.
 public enum NodeKind: String, CaseIterable, Sendable {
     case start, step, decision, data, result, note
+}
+
+/// How the arrow of a map is drawn. Raw values are the words used in the stream.
+public enum MapKind: String, CaseIterable, Sendable {
+    case plain, mono, epi, iso, dashed
+    /// Two lines without a head, for objects that are the same.
+    case equal
+}
+
+/// The side of its arrow that a map's label is on. Raw values are the words used in the stream.
+public enum MapSide: String, CaseIterable, Sendable {
+    case left, right
 }
 
 /// Caps that keep a runaway stream cheap to lay out and draw.
