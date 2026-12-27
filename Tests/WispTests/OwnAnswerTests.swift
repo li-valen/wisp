@@ -68,6 +68,26 @@ final class OwnAnswerTests: LaTeXTestCase {
         await app.shutdown()
     }
 
+    /// The same for all that is worked out about an ordinary question before it goes out, with hints on.
+    func testWhatIsWorkedOutAboutAQuestionTakesNoTime() async throws {
+        let app = try app()
+        app.defaults.set(true, forKey: Switch.hintsFirst.rawValue)
+        open(Self.derivation, on: app)
+        let question = "Can you explain the second line again, but slower and with an example from the lecture notes?"
+        func workOut() async throws {
+            let check = try await app.proofs.prepare(question, on: [], via: .plan, model: .sonnet, isDrawing: true).note
+            let isHinting = app.wantsHints(for: question, check: check)
+            app.tutor.begin(isOn: isHinting, for: question)
+            XCTAssertTrue(app.prompt(for: question, board: nil, check: check).hasPrefix("Tutor mode is on."))
+        }
+        try await workOut()  // the first time compiles the patterns, which takes 2 ms
+        let rounds = 20
+        let time = try await ContinuousClock().measure { for _ in 0 ..< rounds { try await workOut() } }
+        XCTAssertLessThan(time / rounds, .milliseconds(10))
+        print("Worked out in \(time / rounds)")
+        await app.shutdown()
+    }
+
     func testTheNotesComeBeforeTheQuestionInTheirOrder() async throws {
         let app = try app()
         let question = "Give me the LaTeX for this"
