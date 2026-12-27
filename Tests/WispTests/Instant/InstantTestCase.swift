@@ -1,5 +1,5 @@
 import CoreGraphics
-import WispHandsCore
+@testable import WispHandsCore
 import XCTest
 @testable import Wisp
 
@@ -32,7 +32,8 @@ final class MadeUpWindow: ElementListing, ScrollReading, HandsActing, EventPosti
 
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) throws -> Aim {
         if let failure { throw failure }
-        let context = ActionContext(app: app, kind: context.kind, name: context.name)
+        var context = ActionContext(app: app, kind: context.kind, name: context.name)
+        context.isUnnamed = self.context.isUnnamed
         switch command {
         case let .click(.pixel(pixel), _), let .scroll(_, _, .pixel(pixel)?):
             guard let point = screens.lazy.compactMap({ $0.point(of: pixel) }).first else { throw HandsFailure.offScreen }
@@ -74,7 +75,14 @@ class InstantTestCase: HandsTestCase {
         let (window, watcher) = (window, watcher)
         return try app(NotedHands(), tools: {
             HandsTools(listing: window, hands: window, settling: NoWait(), watcher: watcher, poster: window)
-        }, hearing: words.map(EarlyTestCase.script) ?? SpokenScript(), clipboard: clipboard)
+        }, hearing: words.map(Self.script) ?? SpokenScript(), clipboard: clipboard)
+    }
+
+    /// The stand-in ends every sentence with a question mark, and a command is none.
+    private static func script(_ words: String) -> SpokenScript {
+        var script = EarlyTestCase.script(words)
+        script.finalText = words
+        return script
     }
 
     /// The sentence with the pointer where it is, as if it had been said. Returns once something was done or told.
@@ -90,8 +98,9 @@ class InstantTestCase: HandsTestCase {
     /// The pointer as the hands know it.
     var place: CGPoint { QuartzSpace.flipped(pointer, mainHeight: TaskCamera.mainHeight) }
 
-    static func bars(_ positions: Double..., height: Double? = nil, isInPage: Bool = false) -> ScrollSight {
-        ScrollSight(positions: positions, height: height, isInPage: isInPage, isWhole: true)
+    /// - Parameter spot: Another one when something else lies under the pointer.
+    static func bars(_ positions: Double..., height: Double? = nil, isInPage: Bool = false, spot: Int = 0) -> ScrollSight {
+        ScrollSight(positions: positions, height: height, isInPage: isInPage, isWhole: true, spot: spot)
     }
 
     private struct NoWait: ScreenSettling {
@@ -116,4 +125,9 @@ extension HandCommand {
         default: nil
         }
     }
+}
+
+extension TwoDisplays {
+    /// The upper edge of the laptop's display, as the hands know it: its own height and that of the real main display differ in a test.
+    @MainActor static var top: CGFloat { QuartzSpace.flipped(laptop.frame, mainHeight: TaskCamera.mainHeight).minY }
 }

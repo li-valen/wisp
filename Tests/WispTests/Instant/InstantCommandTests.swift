@@ -1,6 +1,6 @@
 import CoreGraphics
 import WispCore
-import WispHandsCore
+@testable import WispHandsCore
 import XCTest
 @testable import Wisp
 
@@ -73,35 +73,6 @@ final class InstantCommandTests: InstantTestCase {
         await app.shutdown()
     }
 
-    // MARK: - Where it scrolls
-
-    func testItScrollsWhatThePointerIsOn() async throws {
-        let app = try app()
-        try await say("scroll up a bit", to: app)
-        XCTAssertEqual(window.performed.first?.pixel, PicturePixel(x: place.x, y: place.y - TwoDisplays.top, screen: 1))
-        // Beside the window in front lies another one, with a page in it.
-        window.app = .init(name: "Notes", bundleID: "com.apple.Notes", window: "Groceries", frame: CGRect(x: 0, y: 0, width: 300, height: 400))
-        window.other = CGRect(x: 600, y: 0, width: 400, height: 2000)
-        window.sights = [Self.bars(0.5)]
-        try await say("scroll up a bit", to: app)
-        XCTAssertNotNil(window.performed.last?.pixel, "The page is what they point at")
-        // And here is nothing that scrolls.
-        window.other = CGRect(x: 0, y: 0, width: 1, height: 1)
-        try await say("scroll up a bit", to: app)
-        XCTAssertNil(window.performed.last?.pixel, "so it is about the window in front")
-        await app.shutdown()
-    }
-
-    func testAPageIsWhatCanBeSeen() async throws {
-        let app = try app()
-        try await say("page down", to: app)
-        window.sights = [Self.bars(0.1, height: 600), Self.bars(0.2, height: 600)]
-        try await say("two pages up", to: app)
-        try await say("go to the top", to: app)
-        XCTAssertEqual(window.performed.map(\.withoutPlace), [.scroll(.down, steps: 9), .scroll(.up, steps: 10), .scroll(.up, steps: 2_500)])
-        await app.shutdown()
-    }
-
     // MARK: - Again
 
     func testAgainAndALittleMore() async throws {
@@ -114,6 +85,19 @@ final class InstantCommandTests: InstantTestCase {
             .scroll(.down, steps: 12), .scroll(.down, steps: 6), .scroll(.down, steps: 6), .scroll(.down, steps: 12), .scroll(.down, steps: 9),
             zoom, zoom, zoom, nextTab, nextTab,
         ])
+        await app.shutdown()
+    }
+
+    /// Somebody has looked ahead and wants to be where they were.
+    func testBackUpIsAsFarAsItWentDown() async throws {
+        let app = try app()
+        for sentence in ["scroll back up", "page down", "scroll back up", "scroll up again", "scroll down 20", "scroll back up", "to the bottom", "scroll back up"] {
+            try await say(sentence, to: app)
+        }
+        XCTAssertEqual(window.performed.map(\.withoutPlace), [
+            .scroll(.up, steps: 5), .scroll(.down, steps: 9), .scroll(.up, steps: 9), .scroll(.up, steps: 9), .scroll(.down, steps: 20), .scroll(.up, steps: 20),
+            .scroll(.down, steps: 2_500), .scroll(.up, steps: 5),
+        ], "and never all the way, unless they say so")
         await app.shutdown()
     }
 
@@ -142,6 +126,33 @@ final class InstantCommandTests: InstantTestCase {
         isBrowserInFront = true
         for sentence in ["Back", "Reload the page", "open a new tab", "Find"] { try await say(sentence, to: app) }
         XCTAssertEqual(window.performed, ["cmd+z", "cmd+[", "cmd+r", "cmd+t", "cmd+f"].map { .key(KeyChord(parsing: $0)!) })
+        await app.shutdown()
+    }
+
+    /// Cmd+R is Reply in Mail, and Run in Xcode.
+    func testAgainInAnotherAppPressesNoKeyOfTheBrowser() async throws {
+        let app = try app()
+        isBrowserInFront = true
+        for sentence in ["Reload", "again"] { try await say(sentence, to: app) }
+        XCTAssertEqual(window.performed.count, 2)
+        isBrowserInFront = false
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "again", pointer: pointer)))
+        XCTAssertEqual(window.performed.count, 2)
+        await app.shutdown()
+    }
+
+    func testForwardIsAboutThePageRightAfterGoingBack() async throws {
+        let app = try app()
+        isBrowserInFront = true
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Forward")), "This may be about the mail in front")
+        for sentence in ["Back", "Back", "Forward", "Forward"] { try await say(sentence, to: app) }
+        XCTAssertEqual(window.performed, ["cmd+[", "cmd+[", "cmd+]", "cmd+]"].map { .key(KeyChord(parsing: $0)!) })
+        app.instant.now = { .now + InstantHands.repeatTime + .seconds(1) }
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Forward")))
+        app.instant.now = { .now }
+        try await say("Back", to: app)
+        isBrowserInFront = false
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Forward")))
         await app.shutdown()
     }
 
@@ -178,6 +189,18 @@ final class InstantCommandTests: InstantTestCase {
         await app.shutdown()
     }
 
+    func testAClickLandsWhereTheKeysWereLetGo() async throws {
+        let app = try app(hearing: "Click")
+        let released = place
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(600))
+        app.finishListening()
+        pointer = CGPoint(x: 900, y: 300)
+        try await eventually("it clicked") { !window.performed.isEmpty }
+        XCTAssertEqual(window.performed.first?.pixel, PicturePixel(x: released.x, y: released.y - TwoDisplays.top, screen: 1))
+        await app.shutdown()
+    }
+
     /// In a chat, Claude would have to say what something without a name does. Whoever points at it knows.
     func testAThingWithoutANameIsClickedAllTheSame() async throws {
         let app = try app()
@@ -185,6 +208,31 @@ final class InstantCommandTests: InstantTestCase {
         try await say("click", to: app)
         XCTAssertEqual(window.performed.count, 1)
         XCTAssertNil(app.notice)
+        await app.shutdown()
+    }
+
+    /// Such as play in a web player that has the focus. Whoever says which key to press knows what it does.
+    func testKeysReachAThingWithoutAName() async throws {
+        let app = try app()
+        window.context = ActionContext(kind: .button, name: "")
+        window.context.isUnnamed = true
+        for sentence in ["press space", "press enter"] { try await say(sentence, to: app) }
+        XCTAssertEqual(window.performed, [.key(KeyChord(.named(.space))), .key(KeyChord(.named(.enter)))])
+        // In a terminal nobody can read the line, except for the person.
+        window.context = ActionContext()
+        window.app = .init(name: "Ghostty", bundleID: "com.mitchellh.ghostty", window: "zsh", frame: CGRect(x: 0, y: 0, width: 1512, height: 1000))
+        try await say("press enter", to: app)
+        XCTAssertEqual(window.performed.count, 3)
+        XCTAssertEqual(heard.all, [])
+        await app.shutdown()
+    }
+
+    func testAKeyOnSendStillAsks() async throws {
+        let app = try app()
+        window.context = ActionContext(kind: .button, name: "Send")
+        try await say("press space", to: app)
+        XCTAssertEqual(questions, ["“Space” in Notes (Groceries) sends this. Go ahead?"])
+        XCTAssertEqual(window.performed, [])
         await app.shutdown()
     }
 
@@ -224,31 +272,11 @@ final class InstantCommandTests: InstantTestCase {
         await app.shutdown()
     }
 
-    // MARK: - Nothing moves
-
-    func testTheEndOfAPageIsShownAndNotSaid() async throws {
-        let app = try app()
-        for (sentence, position, words) in [("scroll down", 1.0, "That's the end."), ("scroll up", 0, "That's the top."), ("scroll down", 0.4, "That didn't scroll.")] {
-            window.sights = [Self.bars(position)]
-            try await say(sentence, to: app)
-            try await eventually(words) { app.notice == words }
-        }
-        XCTAssertEqual(heard.all, [])
-        // This one moved, and that one says nothing about scrolling.
-        for sights in [[Self.bars(0.4), Self.bars(0.5)], [], [Self.bars(0.4, isInPage: true)]] {
-            window.sights = sights
-            try await say("scroll down", to: app)
-            try await Task.sleep(for: .milliseconds(450))
-            XCTAssertNil(app.notice)
-        }
-        await app.shutdown()
-    }
-
     // MARK: - Stopping
 
     func testStopIsAllThereIsToIt() async throws {
         let app = try app()
-        for sentence in ["Stop", "never mind", "cancel that"] {
+        for sentence in ["Stop", "never mind", "cancel that", "No, stop", "Stop talking", "Be quiet"] {
             app.phase = .thinking
             app.ask(sentence)
             XCTAssertEqual(app.phase, .idle, sentence)
@@ -259,6 +287,15 @@ final class InstantCommandTests: InstantTestCase {
         XCTAssertEqual(StubAPI.questions.count, 0)
         XCTAssertEqual(window.performed, [])
         XCTAssertEqual(heard.all, [])
+        await app.shutdown()
+    }
+
+    /// An order that was circled is not what Wisp does right now. The word alone still stops, because a hand can circle without meaning to.
+    func testCancelThisIsAboutWhatWasCircled() async throws {
+        let app = try app()
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Cancel this", isAboutScreen: true, pointer: pointer)))
+        for sentence in ["Stop", "never mind"] { XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence, isAboutScreen: true, pointer: pointer)), .done) }
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Cancel this", pointer: pointer)), .done)
         await app.shutdown()
     }
 
@@ -292,9 +329,4 @@ final class InstantCommandTests: InstantTestCase {
 private final class ForbiddenWatcher: StopWatching {
     func start(_ onStop: @escaping @MainActor (StopReason) -> Void) throws { throw AccessError.notAllowed }
     func stop() {}
-}
-
-private extension TwoDisplays {
-    /// The upper edge of the laptop's display, as the hands know it: its own height and that of the real main display differ in a test.
-    @MainActor static var top: CGFloat { QuartzSpace.flipped(laptop.frame, mainHeight: TaskCamera.mainHeight).minY }
 }

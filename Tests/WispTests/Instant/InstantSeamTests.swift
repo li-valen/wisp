@@ -124,7 +124,10 @@ final class InstantSeamTests: InstantTestCase {
     func testNoSentenceBelongsToTwo() async throws {
         let app = try app()
         isBrowserInFront = true
-        for sentence in ["scroll down a bit", "next tab", "zoom in", "Go back", "find", "undo", "press command T", "click", "click it", "stop", "cancel", "never mind", "a little more"] {
+        for sentence in [
+            "scroll down a bit", "next tab", "zoom in", "Go back", "find", "undo", "press command T", "click", "click it", "stop", "cancel", "never mind", "a little more",
+            "no, stop", "stop talking", "be quiet", "that's enough", "cancel this", "scroll back up", "scroll to the end", "scroll a bit", "once again",
+        ] {
             XCTAssertNotNil(app.instant.command(in: "scroll down").map(app.instant.remember))
             XCTAssertNotNil(app.instant.command(in: sentence), sentence)
             let others: [Any?] = [

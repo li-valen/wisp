@@ -18,20 +18,28 @@ public struct ScrollSight: Equatable, Sendable {
     let isInPage: Bool
     /// Whether all of it was looked at, up to the window.
     let isWhole: Bool
-    /// Whether anything there can scroll. Chrome has the area for it, and no scroll bars.
-    public let canScroll: Bool
+    /// How many areas around the place can scroll. Chrome has them, and no scroll bars.
+    let areas: Int
+    /// Stands for what lies at the place, and where: it is another number once that has moved. Nil if nobody looked.
+    let spot: Int?
 
-    public init(positions: [Double], height: Double?, isInPage: Bool, isWhole: Bool, hasArea: Bool = false) {
+    /// - Parameter areas: As many as there are positions, if nothing is said.
+    public init(positions: [Double], height: Double?, isInPage: Bool, isWhole: Bool, areas: Int? = nil, spot: Int? = nil) {
         (self.positions, self.height, self.isInPage, self.isWhole) = (positions, height, isInPage, isWhole)
-        canScroll = hasArea || isInPage || !positions.isEmpty
+        (self.areas, self.spot) = (areas ?? positions.count, spot)
     }
 
-    /// Whether a second look can tell that nothing has moved.
-    public var canTell: Bool { isWhole && !positions.isEmpty }
+    /// Whether anything there can scroll.
+    public var canScroll: Bool { areas > 0 || isInPage }
+    /// Whether it is certain that nothing there can.
+    public var isStill: Bool { isWhole && !canScroll }
+    /// Whether a second look can tell that nothing has moved. An area without a readable scroll bar may move while the ones around it stand still.
+    public var canTell: Bool { isWhole && areas > 0 && positions.count == areas && spot != nil }
 
-    /// Nil when something has moved, and when nobody can tell.
+    /// Nil when something has moved, and when nobody can tell. A part of a page can scroll by itself and names no area at all. Then what lies under the
+    /// pointer has moved or is something else.
     public func stuck(going direction: ScrollDirection, since before: ScrollSight) -> Stuck? {
-        guard canTell, before.isWhole, positions == before.positions else { return nil }
+        guard canTell, before.canTell, positions == before.positions, spot == before.spot else { return nil }
         let end = [.down, .right].contains(direction) ? 1.0 : 0
         if positions.allSatisfy({ abs($0 - end) < 0.0005 }) { return .atEnd }
         return isInPage ? nil : .notMoving
@@ -55,8 +63,9 @@ extension ElementReader: ScrollReading {
     private static var smallestPage: Double { 200 }
 
     public func scrollSight(at point: CGPoint, going direction: ScrollDirection, within limit: Duration) async -> ScrollSight? {
-        let isVertical = [.up, .down].contains(direction), end = now() + limit
-        var positions: [Double] = [], height: Double?, isInPage = false, hasArea = false, isWhole = true
+        let end = now() + limit
+        var positions: [Double] = [], height: Double?, isInPage = false, areas = 0, isWhole = true
+        var place: (node: Node, outline: NodeOutline<Node>)?
         do {
             var next = try desktop.node(at: point)
             for _ in 0 ..< AimLimits.levels {
@@ -66,16 +75,31 @@ extension ElementReader: ScrollReading {
                     break
                 }
                 let outline = try node.outline()
+                place = place ?? (node, outline)
                 if outline.role == "AXWindow" { break }
                 isInPage = isInPage || outline.isPage
                 if outline.role == "AXScrollArea" {
-                    hasArea = true
-                    if let position = try (node as? any ScrollingNode)?.scrollPosition(isVertical: isVertical) { positions.append(position) }
+                    areas += 1
+                    if let position = try (node as? any ScrollingNode)?.scrollPosition(isVertical: direction.isVertical) { positions.append(position) }
                     if height == nil, let own = outline.frame?.height, own >= Self.smallestPage { height = own }
                 }
                 next = try node.parent()
             }
+            // Only the end of a page and the like need it, and it costs another call.
+            let spot = isWhole && areas > 0 && positions.count == areas && now() < end ? try place.map(spot) : nil
+            return ScrollSight(positions: positions, height: height, isInPage: isInPage, isWhole: isWhole, areas: areas, spot: spot)
         } catch { return nil }
-        return ScrollSight(positions: positions, height: height, isInPage: isInPage, isWhole: isWhole, hasArea: hasArea)
+    }
+
+    /// The pointer can also lie between the lines of a list, on the list itself. That stays where it is, and what is in it moves.
+    private func spot(of node: Node, _ outline: NodeOutline<Node>) throws -> Int {
+        let content = outline.children.isEmpty ? nil : outline.children[outline.children.count / 2]
+        var hasher = Hasher()
+        hasher.combine(node)
+        hasher.combine(outline.children)
+        for frame in [outline.frame, try content?.outline().frame] {
+            for number in frame.map({ [$0.minX, $0.minY, $0.width, $0.height] }) ?? [] { hasher.combine(number) }
+        }
+        return hasher.finalize()
     }
 }

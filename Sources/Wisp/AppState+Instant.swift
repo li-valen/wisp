@@ -37,9 +37,13 @@ extension AppState {
     private func isAboutSomethingElse(_ wish: InstantWish, _ sentence: Sentence) -> Bool {
         // What Claude does goes on until they say stop.
         if isActing { return wish != .stop }
-        guard case let .click(_, mayMeanShown) = wish else { return false }
+        switch wish {
         // What was circled, or what Wisp has just pointed at.
-        return sentence.isAboutScreen || mayMeanShown && drawings.handover.takes(HandoverWords.onTheSlip) != nil
+        case let .click(_, mayMeanShown): return sentence.isAboutScreen || mayMeanShown && drawings.handover.takes(HandoverWords.onTheSlip) != nil
+        // "Cancel this", with a ring around an order.
+        case .stop: return sentence.isAboutScreen && InstantWords.pointsAtSomething(sentence.text)
+        case .scroll, .key, .browserKey, .again: return false
+        }
     }
 }
 

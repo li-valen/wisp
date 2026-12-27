@@ -19,12 +19,15 @@ final class ScrollSightTests: XCTestCase {
     func testItReadsEveryScrollBarAroundThePlace() async throws {
         let outer = area(0.2, in: tree.window()), inner = area(0.7, height: 90, in: outer)
         let found = await sight(at: tree.add("AXStaticText", in: inner))
-        XCTAssertEqual(found, ScrollSight(positions: [0.7, 0.2], height: 500, isInPage: false, isWhole: true, hasArea: true), "The page is the large one")
+        XCTAssertEqual(found?.positions, [0.7, 0.2])
+        XCTAssertEqual(found?.height, 500, "The page is the large one")
+        XCTAssertEqual(found?.canTell, true)
     }
 
     func testWithoutAnythingThatScrollsNothingIsKnown() async throws {
         let found = await sight(at: tree.add("AXButton", "Send", in: tree.window()))
         XCTAssertEqual(found?.canScroll, false)
+        XCTAssertEqual(found?.isStill, true)
         XCTAssertNil(found?.stuck(going: .down, since: found!))
         let nothing = await sight(at: nil)
         XCTAssertEqual(nothing?.canScroll, false)
@@ -45,6 +48,7 @@ final class ScrollSightTests: XCTestCase {
         let reader = ElementReader(desktop: TreeDesktop(top: node), now: { slow.now })
         let found = await reader.scrollSight(at: middle, going: .down, within: .milliseconds(20))
         XCTAssertEqual(found?.isWhole, false)
+        XCTAssertEqual(found?.isStill, false, "It may well have an area further up")
         XCTAssertLessThan(slow.calls, 6)
     }
 
@@ -56,9 +60,10 @@ final class ScrollSightTests: XCTestCase {
 
     // MARK: - Nothing moved
 
+    /// With the same thing under the pointer both times.
     private func stuck(_ before: [Double], _ after: [Double], _ direction: ScrollDirection = .down, isInPage: Bool = false, isWhole: Bool = true) -> ScrollSight.Stuck? {
-        ScrollSight(positions: after, height: nil, isInPage: isInPage, isWhole: isWhole)
-            .stuck(going: direction, since: ScrollSight(positions: before, height: nil, isInPage: isInPage, isWhole: true))
+        ScrollSight(positions: after, height: nil, isInPage: isInPage, isWhole: isWhole, spot: 1)
+            .stuck(going: direction, since: ScrollSight(positions: before, height: nil, isInPage: isInPage, isWhole: true, spot: 1))
     }
 
     func testTheEndIsToldFromSomethingThatMoved() {
@@ -72,10 +77,43 @@ final class ScrollSightTests: XCTestCase {
         XCTAssertEqual(stuck([1, 1], [1, 1]), .atEnd)
     }
 
-    /// A part of a page that scrolls by itself has no scroll bar that anybody could read. It may well have moved.
+    /// Something that takes the wheel for itself, such as a map, has no scroll bar that anybody could read.
     func testInAPageOnlyTheEndIsCertain() {
         XCTAssertNil(stuck([0.3], [0.3], isInPage: true))
         XCTAssertEqual(stuck([1], [1], isInPage: true), .atEnd)
+    }
+
+    /// The page is at its top and stays there. The list at its side scrolls by itself, and names no scroll bar.
+    func testAPartOfAPageThatHasMovedIsNoEnd() async throws {
+        let page = tree.add("AXWebArea", at: CGRect(x: 0, y: 50, width: 800, height: 500), in: area(0, in: tree.window()))
+        let list = tree.add("AXGroup", at: CGRect(x: 0, y: 50, width: 200, height: 500), in: page)
+        let links = [280, 320, 360].map { tree.add("AXLink", at: CGRect(x: 10, y: $0, width: 100, height: 20), in: list) }
+        /// Looks, scrolls the list, and looks again at what is under the pointer then.
+        func stuck(from first: TreeNode, by points: Double, to second: TreeNode) async throws -> ScrollSight.Stuck? {
+            let before = await sight(at: first, going: .up)
+            for link in links { tree.change(link) { $0.frame?.origin.y += points } }
+            let after = await sight(at: second, going: .up)
+            return try XCTUnwrap(after).stuck(going: .up, since: XCTUnwrap(before))
+        }
+        let moved = try await stuck(from: links[0], by: 500, to: links[0])
+        XCTAssertNil(moved)
+        let other = try await stuck(from: links[0], by: 0, to: links[1])
+        XCTAssertNil(other)
+        let between = try await stuck(from: list, by: 40, to: list)
+        XCTAssertNil(between, "The pointer is on the list, which stays where it is")
+        let still = try await stuck(from: links[0], by: 0, to: links[0])
+        XCTAssertEqual(still, .atEnd)
+        let stillBetween = try await stuck(from: list, by: 0, to: list)
+        XCTAssertEqual(stillBetween, .atEnd)
+    }
+
+    /// The bar of the area around it says nothing about the inner one.
+    func testAnAreaThatNamesNoScrollBarMayHaveMoved() async throws {
+        let text = tree.add("AXStaticText", in: area(nil, height: 200, in: area(0.4, in: tree.window())))
+        let (before, after) = (await sight(at: text), await sight(at: text))
+        XCTAssertEqual(before?.canTell, false)
+        XCTAssertEqual(before?.canScroll, true)
+        XCTAssertNil(try XCTUnwrap(after).stuck(going: .down, since: XCTUnwrap(before)))
     }
 
     func testWhenInDoubtNothingIsClaimed() {

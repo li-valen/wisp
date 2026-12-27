@@ -38,11 +38,16 @@ final class InstantHands {
     /// Nil if it is none, or none that means anything here and now. Changes nothing.
     func command(in sentence: String) -> Command? {
         guard let wish = InstantWords.wish(in: sentence) else { return nil }
-        switch wish {
-        case let .again(how): return repeating(how)
-        case let .browserKey(chord): return isBrowserInFront() ? Command(wish: .key(chord), again: .key(chord)) : nil
-        case .scroll, .key, .click, .stop: return Command(wish: wish, again: wish)
-        }
+        guard case let .again(how) = wish else { return command(for: wish, again: wish) }
+        let recent = last.flatMap { $0.at.duration(to: now()) <= Self.repeatTime ? $0.wish : nil }
+        guard let next = recent?.repeated(how) ?? how.alone else { return nil }
+        return command(for: next, again: how == .aLittle ? recent ?? next : next)
+    }
+
+    /// What is remembered stays the wish for a browser: by the time of "again", the same keys may do something else in another app.
+    private func command(for wish: InstantWish, again: InstantWish) -> Command? {
+        guard case let .browserKey(chord) = wish else { return Command(wish: wish, again: again) }
+        return isBrowserInFront() ? Command(wish: .key(chord), again: again) : nil
     }
 
     /// Whether these words need no more, so that nobody has to wait for them.
@@ -51,59 +56,46 @@ final class InstantHands {
     func remember(_ command: Command) { last = (command.again, now()) }
     func forget() { last = nil }
 
-    private func repeating(_ how: InstantRepeat) -> Command? {
-        let recent = last.flatMap { $0.at.duration(to: now()) <= Self.repeatTime ? $0.wish : nil }
-        let page = how == .page ? InstantWish.scroll(.down, .pages(1)) : nil
-        guard let wish = recent?.repeated(how) ?? page else { return nil }
-        return Command(wish: wish, again: how == .aLittle ? recent ?? wish : wish)
-    }
-
     // MARK: - Doing it
 
     /// Returns once it is done, and nil if there is nothing to tell. Throws when Wisp must not act at all.
-    /// - Parameter pointer: In AppKit global coordinates. Nil when the command was typed.
+    /// - Parameter pointer: Where it was when the keys were let go, in AppKit global coordinates. Nil when the command was typed.
     func carryOut(_ wish: InstantWish, at pointer: CGPoint?) async throws -> News? {
         guard let state, let steps else { return nil }
-        let place = pointer.map { QuartzSpace.flipped($0, mainHeight: TaskCamera.mainHeight) }
-        let isOnBoard = pointer.map { pointer in state.drawings.boards.contains { $0.frame.contains(pointer) } } ?? false
-        if isOnBoard, case let .click(kind, _) = wish, let place { return try await clickBoard(kind, at: place) }
-
-        let screens = state.camera.displayFrames().enumerated().map(Self.screen)
-        // One pixel is one point, so the place of the pointer is a pixel.
-        let target = place.flatMap { place in screens.lazy.compactMap { $0.pixel(of: place) }.first }.map(HandTarget.pixel)
-        if case .click = wish, target == nil { return .says(HandsFailure.offScreen.inFewWords(isScrolling: false)) }
+        let map = PointerMap(displays: state.camera.displayFrames())
+        if case let .click(kind, _) = wish, let pointer {
+            if state.drawings.boards.contains(where: { $0.frame.contains(pointer) }) { return try await clickBoard(kind, at: map.place(of: pointer)) }
+            if map.target(at: map.place(of: pointer)) == nil { return .says(HandsFailure.offScreen.inFewWords(isScrolling: false)) }
+        }
         stage.begin(wish)
         defer { stage.end() }
-        var scroll: ScrollCheck?
+        var scroll: InstantScroll?
         do {
-            let end = try await steps.run(on: screens, asksBeforeRisky: state.asksBeforeRisky, after: { await state.hands.isOver() }) { [self] app in
-                if case let .scroll(direction, _) = wish { scroll = await check(direction, from: place, in: app) }
-                return step(for: wish, at: target, scroll).map { [$0] } ?? []
+            let end = try await steps.run(on: map.screens, asksBeforeRisky: state.asksBeforeRisky, after: { await state.hands.isOver() }) { [self] app in
+                guard case let .scroll(direction, amount) = wish else { return step(for: wish, at: pointer.map(map.place).flatMap(map.target)).map { [$0] } ?? [] }
+                // The wheel turns where the pointer is by now, or it would be pulled back to where the keys were let go.
+                let now = pointer == nil ? nil : state.camera.pointer()
+                let found = await InstantScroll.find(direction, from: now.map(map.place), in: app, by: state.hands.plainTools.listing)
+                scroll = found
+                return [found.step(amount, on: map)]
             }
             stage.end()  // before the wait below
             guard end == .done("") else { return news(of: end) }
-            return try await scroll?.news { [self] in await sight(at: $0, $1) }
+            return try await scroll?.news()
         } catch let failure as HandsFailure {
             return .says(failure.inFewWords(isScrolling: scroll != nil))
         }
     }
 
-    private func step(for wish: InstantWish, at target: HandTarget?, _ scroll: ScrollCheck?) -> HandStep? {
+    /// Whoever points at something or names a key knows what it does. So nothing without a name has to be explained first, and what is known to be risky
+    /// asks as ever.
+    private func step(for wish: InstantWish, at target: HandTarget?) -> HandStep? {
         switch wish {
-        case let .key(chord, times): return HandStep(.key(chord, times: times))
-        case let .click(kind, _): return target.map { HandStep(.click($0, kind), isSafe: true) }
-        case let .scroll(direction, amount):
-            return HandStep(.scroll(direction, steps: amount.steps(inHeight: scroll?.height), at: scroll?.isAtPointer == true ? target : nil))
-        // `command(in:)` has made something else of these.
-        case .browserKey, .again, .stop: return nil
+        case let .key(chord, times): HandStep(.key(chord, times: times), isSafe: true)
+        case let .click(kind, _): target.map { HandStep(.click($0, kind), isSafe: true) }
+        // `carryOut` and `command(in:)` have made something else of these.
+        case .scroll, .browserKey, .again, .stop: nil
         }
-    }
-
-    private static func screen(_ index: Int, _ frame: CGRect) -> ScreenFrame {
-        ScreenFrame(
-            number: index + 1, pixelWidth: Int(frame.width), pixelHeight: Int(frame.height),
-            frame: QuartzSpace.flipped(frame, mainHeight: TaskCamera.mainHeight)
-        )
     }
 
     /// A board of Wisp's own takes the click like any window, and nothing behind it is asked about.
@@ -121,63 +113,6 @@ final class InstantHands {
         case .stopped(.escape), .stopped(.talkShortcut): .shows("Stopped.")
         // Such as their own hand on the mouse, which they know of.
         default: nil
-        }
-    }
-
-    // MARK: - Where to scroll
-
-    /// What the pointer is on, if that scrolls or belongs to the window in front, and otherwise the middle of that window.
-    private func check(_ direction: ScrollDirection, from pointer: CGPoint?, in app: WispHandsCore.FrontApp?) async -> ScrollCheck {
-        let window = app?.frame
-        if let pointer {
-            let sight = await sight(at: pointer, direction)
-            if window?.contains(pointer) ?? true || sight?.canScroll == true {
-                return ScrollCheck(direction: direction, place: pointer, isAtPointer: true, window: window, before: sight)
-            }
-        }
-        let middle = window.map { CGPoint(x: $0.midX, y: $0.midY) }
-        var before: ScrollSight?
-        if let middle { before = await sight(at: middle, direction) }
-        return ScrollCheck(direction: direction, place: middle, isAtPointer: false, window: window, before: before)
-    }
-
-    private func sight(at place: CGPoint, _ direction: ScrollDirection) async -> ScrollSight? {
-        await (state?.hands.plainTools.listing as? any ScrollReading)?.scrollSight(at: place, going: direction, within: ScrollCheck.sightTime)
-    }
-}
-
-/// Whether a scroll has moved anything. Only the scroll bars can say so for certain, and not every app has some.
-private struct ScrollCheck {
-    /// How long looking for them may hold up the scroll.
-    static let sightTime: Duration = .milliseconds(15)
-    /// When it has to be seen in them.
-    static let scrollTime: Duration = .milliseconds(300)
-
-    let direction: ScrollDirection
-    let place: CGPoint?
-    let isAtPointer: Bool
-    let window: CGRect?
-    let before: ScrollSight?
-
-    /// Of what is scrolled, or of the window.
-    var height: Double? { before?.height ?? window.map { Double($0.height) } }
-
-    func news(looking: (CGPoint, ScrollDirection) async -> ScrollSight?) async throws -> InstantHands.News? {
-        guard let place, let before, before.canTell else { return nil }
-        try await Task.sleep(for: Self.scrollTime)
-        try Task.checkCancellation()
-        switch await looking(place, direction)?.stuck(going: direction, since: before) {
-        case .atEnd: return .shows(end)
-        case .notMoving: return .shows("That didn't scroll.")
-        case nil: return nil
-        }
-    }
-
-    private var end: String {
-        switch direction {
-        case .up: "That's the top."
-        case .down: "That's the end."
-        case .left, .right: "That's as far as it goes."
         }
     }
 }

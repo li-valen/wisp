@@ -118,6 +118,17 @@ final class OwnStepsOnMacTests: XCTestCase {
         XCTAssertEqual(pressed, ["new tab"])
     }
 
+    /// Such as play in a web player. For Claude this is a step whose effect nobody knows.
+    func testSpaceAndReturnReachAButtonWithoutAName() async throws {
+        let window = mac.addApp("Music Player", "com.example.player", window: "Song")
+        mac.putFocus(on: mac.add("AXButton", "", at: CGRect(x: 100, y: 100, width: 40, height: 40), in: window))
+        for key in [NamedKey.space, .enter] {
+            let end = try await run(.key(KeyChord(.named(key))), isSafe: true)
+            XCTAssertEqual(end, .done(""))
+        }
+        XCTAssertEqual(mac.posted.count, 4)
+    }
+
     func testNoLetterGoesIntoAPasswordField() async throws {
         let window = mac.addApp("Safari", "com.apple.Safari", window: "Sign in")
         mac.putFocus(on: mac.add("AXTextField", at: CGRect(x: 100, y: 100, width: 200, height: 24), in: window) { $0.subrole = "AXSecureTextField" })
