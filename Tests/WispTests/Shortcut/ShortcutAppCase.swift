@@ -67,6 +67,13 @@ class ShortcutAppCase: PlanTestCase {
         }
     }
 
+    /// Also lets the main queue run, which an async test holds up otherwise.
+    func rest(_ window: NSWindow) async throws {
+        settle(window)
+        try await Task.sleep(for: .milliseconds(50))
+        settle(window)
+    }
+
     func bitmap(of window: NSWindow) throws -> NSBitmapImageRep {
         let content = try XCTUnwrap(window.contentView)
         let size = content.bounds.size

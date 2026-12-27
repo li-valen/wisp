@@ -56,9 +56,9 @@ final class StatusItem: NSObject {
     private func openUnlessSettled() async {
         // Whether the plan is signed in takes a moment to find out.
         await state.connector.finishPlanCheck()
-        guard !state.isSetUp, !panel.isVisible else { return }
-        let isSettled = state.canAsk && UserDefaults.standard.bool(forKey: Self.setupClosedKey)
-        if !isSettled { showPanel() }
+        guard !panel.isVisible else { return }
+        let isSettled = state.isSetUp || (state.canAsk && UserDefaults.standard.bool(forKey: Self.setupClosedKey))
+        if isSettled { PanelView.warmUp(for: state) } else { showPanel() }
     }
 
     // MARK: - Showing and hiding
@@ -102,7 +102,8 @@ final class StatusItem: NSObject {
         self.place(contentSize: panel.frame.size)
     }
 
-    /// Closes the panel on a click elsewhere, but not during setup, which sends the user to System Settings and back.
+    /// Closes the panel on a click elsewhere, but not while somebody talks who has clicked the microphone in it, and not during setup,
+    /// which sends the user to System Settings and back.
     private func watchOutsideClicks() {
         guard outsideClicks == nil else { return }
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
