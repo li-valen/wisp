@@ -46,6 +46,8 @@ public struct ActionContext: Equatable, Sendable {
     private(set) var hasTyped = false
     /// What has the focus, for typing and keys.
     var focus: FocusMark?
+    /// How the text begins that stands in it, or nil without one. Never logged, shown or told.
+    var draft: String?
 
     public init(
         app: FrontApp? = nil, kind: ElementKind? = nil, name: String = "", dialog: String = "",
@@ -62,6 +64,9 @@ public struct ActionContext: Equatable, Sendable {
     // one, where the field has the same name. What is not known on both sides says nothing.
 
     func hasSameFocus(as other: ActionContext) -> Bool { focus.flatMap { focus in other.focus.map { $0 == focus } } ?? true }
+    /// Some apps have one field and one title for all their chats, and only the text in it is another one. What has just been typed may
+    /// still have been on its way there.
+    func hasSameDraft(as other: ActionContext) -> Bool { other.draft.map { (draft ?? "").hasPrefix($0) } ?? true }
     func showsSame(as other: ActionContext) -> Bool { app.flatMap { app in other.app.map(app.showsSame) } ?? true }
 
     /// Whether a text goes to where the other one went. Not every app names what has the focus.

@@ -18,15 +18,19 @@ final class HandsFrontTests: XCTestCase {
         private let lock = NSLock()
         private let listed: FrontApp
         private var front: FrontApp
-        private var element: ActionContext?
         private var fields = 0
+        /// Whether the field for the message is the very same one in every chat.
+        private let hasOneField: Bool
+        private var isSilent = false
 
-        init(_ listed: FrontApp) { (self.listed, front) = (listed, listed) }
+        init(_ listed: FrontApp, hasOneField: Bool = false) { (self.listed, front, self.hasOneField) = (listed, listed, hasOneField) }
 
         func bring(_ app: FrontApp) { lock.withLock { (front, fields) = (app, fields + 1) } }
+        /// From now on nobody says what is in front.
+        func fallSilent() { lock.withLock { isSilent = true } }
         func begin() {}
-        func read() -> ElementList { ElementList(app: listed, elements: []) }
-        func inFront() -> FrontApp? { lock.withLock { front } }
+        func read() -> ElementList { ElementList(app: hasOneField ? lock.withLock { front } : listed, elements: []) }
+        func inFront() -> FrontApp? { lock.withLock { isSilent ? nil : front } }
 
         func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
             lock.withLock {
@@ -34,7 +38,7 @@ final class HandsFrontTests: XCTestCase {
                     return Aim(point: CGPoint(x: 5, y: 5), context: ActionContext(app: listed, kind: .button, name: "Reply"))
                 }
                 var context = ActionContext(app: front, kind: .area, name: "Message to the team")
-                context.focus = FocusMark(fields)
+                context.focus = FocusMark(hasOneField ? 0 : fields)
                 return Aim(point: command.hasPixel ? CGPoint(x: 5, y: 5) : nil, context: context)
             }
         }
@@ -65,6 +69,14 @@ final class HandsFrontTests: XCTestCase {
         XCTAssertEqual(result, [.ok, .failed(.gone)])
         let undisturbed = try await statuses(steps, on: Desk(mail))
         XCTAssertEqual(undisturbed, [.ok, .ok])
+    }
+
+    /// macOS cannot name the app in front at that moment, as while one of them quits. What Claude saw still counts.
+    func testNotKnowingWhatIsInFrontDoesNotOpenTheWay() async throws {
+        let (desk, shell) = (Desk(mail), shell)
+        let steps = "@do click e1\n@do type \"Hi Anna,\"\n"
+        let result = try await statuses(steps, on: desk, before: { desk.bring(shell) }, doing: { _ in desk.fallSilent() })
+        XCTAssertEqual(result, [.ok, .failed(.gone)])
     }
 
     /// Some apps come forward when one of their buttons is pressed.
@@ -124,6 +136,38 @@ final class HandsFrontTests: XCTestCase {
             XCTAssertEqual(result, [expected], other.window)
             XCTAssertEqual(asked, ["“Return” in Slack (general (0) - Slack) sends this. Go ahead?"], "it says where")
         }
+    }
+
+    /// The person went to another chat before the first step, which cost a look, and goes to a third one while the question is open. The
+    /// app has one field for all of them, so only the title tells.
+    func testAYesIsNotForAnotherChatAfterAnEarlierDoubt() async throws {
+        let (kit, stage) = (LoopKit(), ScriptedStage())
+        let desk = Desk(slack("general"), hasOneField: true), chats = [slack("random"), slack("secret")]
+        var questions = 0
+        stage.onConfirm = { _ in
+            questions += 1
+            if questions == 1 { desk.bring(chats[1]) }
+            return true
+        }
+        let brain = StreamingBrain(log: kit.log) { turn, write in
+            if turn.number == 1 { desk.bring(chats[0]) }
+            write("@do key return\n" + (turn.number == 3 ? "@do done \"Sent.\"\n" : ""))
+        }
+        let outcome = try await kit.loop(brain, listing: desk, stage: stage).run()
+        XCTAssertEqual(brain.turns.dropFirst().map { $0.results.map(\.status) }, [[.failed(.gone)], [.failed(.gone)]])
+        XCTAssertEqual(outcome, .done("Sent."), "in the chat that Claude has seen by then")
+        XCTAssertEqual([kit.performed.count, questions], [1, 2])
+    }
+
+    /// The list says "e1 field", and the app has one field for all chats. A field of an app behind this one is another matter.
+    func testTextForAListedFieldDoesNotGoToAnotherChatEither() async throws {
+        let steps = "@do type e1 \"I can make it\"\n"
+        let (desk, other, shell) = (Desk(slack("general"), hasOneField: true), slack("random"), shell)
+        let switched = try await statuses(steps, on: desk, before: { desk.bring(other) })
+        XCTAssertEqual(switched, [.failed(.gone)])
+        let behind = Desk(slack("general"), hasOneField: true)
+        let found = try await statuses(steps, on: behind, before: { behind.bring(shell) })
+        XCTAssertEqual(found, [.ok], "the app is found wherever it is")
     }
 
     /// "Messenger" and "Anna messaged you", in turns. A task must not end because of that.

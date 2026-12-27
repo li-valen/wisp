@@ -67,6 +67,19 @@ final class ScreenTypesTests: XCTestCase {
         XCTAssertEqual(NodeDetails().name, "")
     }
 
+    /// Titles count mail, so their numbers say nothing. But some chats are called by a number.
+    func testWhetherItIsTheSameChatGoesByTheLettersOfTheTitle() {
+        func shows(_ one: String, _ other: String) -> Bool {
+            FrontApp(name: "Messages", bundleID: "x", window: one).showsSame(as: FrontApp(name: "Messages", bundleID: "x", window: other))
+        }
+        XCTAssertTrue(shows("Inbox (3)", "Inbox (4)"))
+        XCTAssertTrue(shows("Anna", ""), "nothing is known about the other one")
+        XCTAssertTrue(shows("+1 (617) 555-0100", "+1 (617) 555-0100"))
+        XCTAssertFalse(shows("Anna", "Ben"))
+        XCTAssertFalse(shows("Anna", "+1 (617) 555-0100"))
+        XCTAssertFalse(shows("+1 (617) 555-0101", "+1 (617) 555-0100"))
+    }
+
     func testARiskQuestionNamesTheButtonAndTheApp() {
         let buying = RiskQuestion(risk: .pay, app: "Safari", name: "Buy")
         XCTAssertEqual(buying.text, "“Buy” in Safari spends money. Go ahead?")

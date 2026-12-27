@@ -101,10 +101,13 @@ public struct FrontApp: Equatable, Sendable {
     }
 
     /// Whether it shows the same chat, tab or document as well, as far as the title says. Only its letters count, because many titles
-    /// count unread mail or time. Without a title on either side nothing is known, and then the app decides.
+    /// count unread mail or time. A title without any may be the phone number of a chat, and then all of it counts. Without a title on
+    /// either side nothing is known, and the app decides.
     func showsSame(as other: FrontApp) -> Bool {
-        let (one, two) = (window.filter(\.isLetter), other.window.filter(\.isLetter))
-        return isSame(as: other) && (one.isEmpty || two.isEmpty || one == two)
+        guard isSame(as: other) else { return false }
+        if [window, other.window].contains(where: { $0.allSatisfy(\.isWhitespace) }) { return true }
+        let letters = window.filter(\.isLetter)
+        return letters == other.window.filter(\.isLetter) && (!letters.isEmpty || window == other.window)
     }
 }
 

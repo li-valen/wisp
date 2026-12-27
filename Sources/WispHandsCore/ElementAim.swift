@@ -181,6 +181,7 @@ extension ElementReader {
         var context = try context(for: command, kind: kind, name: name, around: node, looks)
         context.isUnnamed = facts != nil && !name.hasLetters
         context.focus = node.map { FocusMark($0) }
+        context.draft = kind?.isText == true ? facts?.value : nil
         return Aim(label: Self.label(name), context: context)
     }
 

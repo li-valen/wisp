@@ -198,6 +198,29 @@ final class WholeTaskChangeTests: XCTestCase {
         XCTAssertEqual(sent.all, ["Hi all", "See you"])
     }
 
+    /// While the question is open, the person looks at another chat. The app has one field for all of them and one title, so only what is
+    /// written there tells that Return would send something else.
+    func testAYesIsNotForTheDraftOfAnotherChat() async throws {
+        for (draft, expected) in [("Dear boss, I quit", false), ("", false), ("I'm late", true)] {
+            let mac = FakeMac()
+            let sent = CallNotes()
+            let window = mac.addApp("WhatsApp", "net.whatsapp.WhatsApp", window: "WhatsApp")
+            let field = mac.add("AXTextArea", "Message", at: row(700, width: 600), in: window)
+            mac.putFocus(on: field)
+            mac.reacts { mac in if mac.value(field).hasSuffix("\n") { sent.all.append(mac.value(field)) } }
+            let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+                write(turn == 1 ? "@do type \"I'm late\\n\"\n@do done \"Sent.\"\n" : "That is another chat.")
+            })
+            kit.stage.onConfirm = { _ in
+                mac.change(field) { $0.value = draft }
+                return true
+            }
+            let outcome = try await kit.run("Tell Anna I'm late")
+            XCTAssertEqual(outcome, expected ? .done("Sent.") : .answered, draft)
+            XCTAssertEqual(sent.all, expected ? ["I'm late\n"] : [], draft)
+        }
+    }
+
     // MARK: - A button drawn by hand
 
     func testAPixelOnASendButtonWithoutARoleAsks() async throws {

@@ -28,9 +28,11 @@ final class StepRunner {
     private var seen: FrontApp?
     /// Whether a step has done something since Claude looked. Titles may be different because of it.
     private var hasActed = false
-    /// Whether a step has failed because the window was called something else. Some pages change their title all the time, "Messenger" and "Anna
-    /// messaged you", so that counts once in a task. After that Claude has looked again, and the app decides.
-    private var hasDoubtedTitle = false
+    /// When a step has failed because the window was called something else. Some pages change their title all the time, "Messenger" and "Anna
+    /// messaged you", so that counts once in a task before the first step of a reply, and once after a yes. After that Claude has looked
+    /// again, and the app decides.
+    private var doubts: Set<Doubt> = []
+    private enum Doubt { case firstStep, yes }
     /// Whether what Claude saw was in front right before the step. A button can be pressed behind another app.
     private var wasInFront = true
     /// Whether the last step that was no wait may have brought something to the front.
@@ -139,12 +141,12 @@ final class StepRunner {
     // MARK: - What is in front
 
     /// What the step has brought up is where the next one belongs. Not if the person was in another app already: a button that was pressed
-    /// behind it changes nothing there. And not what comes up during a wait, which can take long: nobody knows who brought it, so Claude
-    /// looks first.
+    /// behind it changes nothing there, also if nobody can say now what is in front. And not what comes up during a wait, which can take
+    /// long: nobody knows who brought it, so Claude looks first.
     private func lookInFront(_ now: FrontApp?, afterWait: Bool) {
-        let isSame = now.flatMap { now in view.map(now.isSame) } ?? true
-        guard isSame || wasInFront else { return }
-        if afterWait, !isSame { needsLook = true }
+        let isSame = now.flatMap { now in view.map(now.isSame) }
+        guard isSame == true || wasInFront else { return }
+        if afterWait, isSame == false { needsLook = true }
         view = now
     }
 
@@ -161,16 +163,15 @@ final class StepRunner {
         if command.hasPixel, let seen {
             guard let app, app.isSame(as: seen), app.frame == nil || seen.frame == nil || app.frame == seen.frame else { return false }
         }
-        guard command.needsWhatClaudeSaw, let view else { return true }
-        guard let app, app.isSame(as: view) else { return false }
-        return hasActed || isSameByTitle(app.showsSame(as: view))
+        guard let view else { return true }
+        // An element is found wherever its app is.
+        guard let app, app.isSame(as: view) else { return !command.needsWhatClaudeSaw }
+        // But some apps have one field for the messages of all their chats, so for a text the title counts there as well.
+        guard command.needsWhatClaudeSaw || command.isTyping, !hasActed else { return true }
+        return isSameByTitle(app.showsSame(as: view), .firstStep)
     }
 
-    private func isSameByTitle(_ isSame: Bool) -> Bool {
-        if isSame || hasDoubtedTitle { return true }
-        hasDoubtedTitle = true
-        return false
-    }
+    private func isSameByTitle(_ isSame: Bool, _ doubt: Doubt) -> Bool { isSame || !doubts.insert(doubt).inserted }
 
     // MARK: - Watching for a stop
 
@@ -241,7 +242,10 @@ final class StepRunner {
     /// A yes is for what was asked about, and what has only now become risky was never asked about.
     private func isStillRight(_ step: HandStep, _ first: ActionContext, _ last: ActionContext, _ risk: Risk?) -> Bool {
         let now = settings.askBeforeRisky ? self.risk(of: step, in: last) : nil
-        if risk != nil { return now == risk && last.isSamePlace(as: first) && last.hasSameFocus(as: first) && isSameByTitle(last.showsSame(as: first)) }
+        if let risk {
+            guard now == risk, last.isSamePlace(as: first), last.hasSameFocus(as: first) else { return false }
+            return (risk != .send || last.hasSameDraft(as: first)) && isSameByTitle(last.showsSame(as: first), .yes)
+        }
         return now == nil && (!step.command.hasPixel || last.isSameThing(as: first))
     }
 
