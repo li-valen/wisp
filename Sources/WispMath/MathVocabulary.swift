@@ -101,10 +101,10 @@ enum MathVocabulary {
         symbol.hasPrefix("\\") && MTMathAtomFactory.atom(forLatexSymbol: String(symbol.dropFirst()))?.type == .largeOperator
     }
 
-    /// A sum, integral or the like, but not a name such as `\lim`.
-    static func isLargeSymbol(_ name: String) -> Bool {
-        guard let atom = MTMathAtomFactory.atom(forLatexSymbol: name), atom.type == .largeOperator else { return false }
-        return atom.nucleus.count == 1
+    /// The character of a sum, integral or the like. Nil for a name such as `\lim`.
+    static func largeSymbol(_ name: String) -> String? {
+        guard let atom = MTMathAtomFactory.atom(forLatexSymbol: name), atom.type == .largeOperator, atom.nucleus.count == 1 else { return nil }
+        return atom.nucleus
     }
 
     static func canNegate(_ name: String) -> Bool { MTMathListBuilder.notCombinations[name] != nil }

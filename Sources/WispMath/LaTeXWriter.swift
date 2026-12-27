@@ -17,9 +17,11 @@ struct LaTeXWriter {
 
     func write(_ nodes: [LaTeXNode]) -> String {
         var writer = self
-        return nodes.map { node in
+        return nodes.indices.map { index in
+            let node = nodes[index]
             writer.style = Self.styles[node] ?? writer.style
-            return writer.write(node) + (Self.isArrowLimit(node) ? #"\,"# : "")
+            let gap = index > 0 && writer.isInlineOperator(node) && Self.takesGap(after: nodes[index - 1]) ? #"\,"# : ""
+            return gap + writer.write(node) + (Self.isArrowLimit(node) ? #"\,"# : "")
         }.joined()
     }
 
@@ -71,11 +73,26 @@ struct LaTeXWriter {
 
     // MARK: Symbols
 
-    /// A sum in text style, at the size of a sum in text.
+    /// A sum in text style, at the size of a sum in text. SwiftMath takes the large one there too, so this is written as a
+    /// word of one character.
     private func inlineOperator(_ symbol: String, scripts: String) -> String? {
         let name = symbol.split(separator: "\\", omittingEmptySubsequences: true).first.map(String.init) ?? ""
-        guard style == .text, MathVocabulary.isLargeSymbol(name) else { return nil }
-        return #"\mathord{\Large \scriptstyle \\#(name) }\#(scripts)\,"#
+        guard style == .text, let character = MathVocabulary.largeSymbol(name) else { return nil }
+        return #"\text{\#(character)}\#(scripts)\,"#
+    }
+
+    /// Whether this is a sum or the like, which is written as a letter here and so loses the space before it.
+    private func isInlineOperator(_ node: LaTeXNode) -> Bool {
+        switch node {
+        case let .symbol(symbol): return inlineOperator(symbol, scripts: "") != nil
+        case let .scripts(base?, _, _): return isInlineOperator(base)
+        default: return false
+        }
+    }
+
+    private static func takesGap(after node: LaTeXNode) -> Bool {
+        if case let .symbol(symbol) = node, symbol.hasPrefix("\\"), symbol.dropFirst().first?.isLetter != true { return false }
+        return [.other, .close].contains(MathRelations.kind(of: node)) && node != .symbol("+") && node != .symbol("-") && node != .mark
     }
 
     private func write(symbol: String) -> String {
@@ -100,6 +117,13 @@ struct LaTeXWriter {
         switch name {
         case "operatorname" where arguments[0].count == 1: return #"\mathrm{\#(written[0])}"#
         case "phantom", "hphantom", "vphantom": return phantom(name, written[0])
+        // Small like any fraction in text. SwiftMath keeps the letters of this one large.
+        case "tfrac": return #"{\textstyle \frac{\#(written[0])}{\#(written[1])}}"#
+        // A little taller than its content, or the stroke through an x would hide in the x.
+        case "cancel", "bcancel", "xcancel": return #"\\#(name){\rule[-0.14em]{0em}{0.92em}\#(written[0])}"#
+        // Smaller than SwiftMath makes it, and with a little air, so that it stands over the hook and not on the stroke.
+        case "sqrt" where option != nil:
+            return #"\sqrt[\scriptscriptstyle \#(write(option ?? [], in: .script))\;]{\#(written[0])}"#
         case "varinjlim": return #"\underrightarrow{\mathrm{lim}}"#
         case "varprojlim": return #"\underleftarrow{\mathrm{lim}}"#
         // The font names the glyphs of wide accents in its own way. Its plain ones grow just as well.
@@ -123,7 +147,8 @@ struct LaTeXWriter {
         switch name {
         case "frac", "binom": return Array(repeating: style == .display ? .text : .script, count: 2)
         case "dfrac", "dbinom": return [.display, .display]
-        case "tfrac", "tbinom", "cfrac": return [.text, .text]
+        case "tfrac": return [.script, .script]
+        case "tbinom", "cfrac": return [.text, .text]
         case "overset", "underset", "stackrel": return [.script, style]
         case _ where MathVocabulary.growingArrows.keys.contains(name): return [.script, .script]
         default: return [style, style]

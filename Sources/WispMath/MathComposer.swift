@@ -13,8 +13,8 @@ struct MathComposer {
         static let columnGap: CGFloat = 1
         /// Between a table and its edge or fence, when lines run up to it.
         static let edge: CGFloat = 0.22
-        static let rule: CGFloat = 0.05
-        static let bar: CGFloat = 0.05
+        static let rule: CGFloat = 0.055
+        static let bar: CGFloat = 0.055
         /// The font has brackets up to this height. Larger ones are put together here.
         static let tallestBracket: CGFloat = 2.65
         /// Between a large bracket and what it holds.
@@ -73,6 +73,7 @@ struct MathComposer {
     }
 
     private func composed(_ node: LaTeXNode) throws -> MathLayout {
+        guard node.needsComposer(isTall: isTall) else { return try layout([node]) }
         switch node {
         case let .group(nodes): return try layout(nodes)
         case let .table(table): return try self.table(table)

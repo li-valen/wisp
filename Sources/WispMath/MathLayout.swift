@@ -108,7 +108,7 @@ public struct MathLayout: Sendable {
             case let .ink(ink): ink.draw(in: cg, tint, weight: weight)
             case let .rule(rect):
                 cg.setFillColor(tint.cgColor)
-                cg.fill(rect.insetBy(dx: -weight / 2, dy: 0))
+                cg.fill(rect)
             case let .line(points, thickness):
                 cg.setStrokeColor(tint.cgColor)
                 cg.setLineWidth(thickness + weight)

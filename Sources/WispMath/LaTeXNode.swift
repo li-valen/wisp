@@ -67,9 +67,19 @@ extension LaTeXNode {
         switch self {
         case let .table(table): return table.needsComposer(isTall: isTall)
         case let .fence(fence): return fence.needsComposer(isTall: isTall)
-        case let .scripts(base, _, _): return base?.needsComposer(isTall: isTall) ?? false
+        // SwiftMath puts a power of something in brackets half way down.
+        case let .scripts(base, _, _): return base.map { $0.isBracketed || $0.needsComposer(isTall: isTall) } ?? false
         case let .group(nodes): return nodes.needsComposer(isTall: isTall)
         case .symbol, .command, .text, .mark: return false
+        }
+    }
+}
+
+private extension LaTeXNode {
+    var isBracketed: Bool {
+        switch self {
+        case .fence, .table: return true
+        default: return false
         }
     }
 }
