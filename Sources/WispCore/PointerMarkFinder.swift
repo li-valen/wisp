@@ -32,12 +32,19 @@ public struct PointerMarkFinder: Sendable {
         let wait = sample.time - last.time
         if wait >= Self.rest { return begin(at: isStill ? last : sample, after: loop.closed) }
         guard !isStill else {
-            guard wait > Self.settling, let mark = loop.closed else { return nil }
+            guard wait > Self.settling, let mark = loop.closed, !Self.canBecomeLine(mark, at: sample.place) else { return nil }
             return begin(at: sample, after: mark)
         }
         self.last = sample
-        guard let mark = scrub.feed(sample) ?? loop.feed(sample) else { return nil }
+        if let line = scrub.feed(sample) { return begin(at: sample, after: line) }
+        guard let mark = loop.feed(sample), !Self.canBecomeLine(mark, at: sample.place) else { return nil }
         return begin(at: sample, after: mark)
+    }
+
+    /// A hand that goes to and fro seldom keeps to one line, and its first two ways can close a flat loop. As long as the pointer
+    /// is still there, that loop waits for what comes next.
+    private static func canBecomeLine(_ loop: PointerMark, at place: CGPoint) -> Bool {
+        ScrubFinder.canGoOn(along: loop.frame, to: place)
     }
 
     /// The loop that had closed when the keys were let go.

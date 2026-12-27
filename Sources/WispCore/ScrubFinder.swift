@@ -38,10 +38,19 @@ struct ScrubFinder: Sendable {
         advance(to: sample)
         guard passes.count == Limits.passes, let first = passes.first else { return nil }
         let box = passes.dropFirst().reduce(first.box) { $0.union($1.box) }
-        guard box.width >= Limits.width, box.height <= min(Limits.height, box.width * Limits.slope),
-              passes.allSatisfy({ $0.box.width >= box.width * Limits.share }),
+        guard Self.isFlat(box), passes.allSatisfy({ $0.box.width >= box.width * Limits.share }),
               sample.time - first.begin <= Limits.secondsPerPass * Double(Limits.passes) else { return nil }
         return .scrub(from: box.minX, to: box.maxX, y: box.midY)
+    }
+
+    /// Whether a pointer that went back and forth in this box, and is here now, can still be scrubbing along it.
+    static func canGoOn(along box: CGRect, to place: CGPoint) -> Bool {
+        let all = box.union(CGRect(origin: place, size: .zero))
+        return isFlat(all) && box.width >= all.width * Limits.share
+    }
+
+    private static func isFlat(_ box: CGRect) -> Bool {
+        box.width >= Limits.width && box.height <= min(Limits.height, box.width * Limits.slope)
     }
 
     private mutating func advance(to sample: PointerSample) {

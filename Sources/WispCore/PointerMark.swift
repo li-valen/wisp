@@ -9,8 +9,9 @@ public struct PointerMark: Equatable, Sendable {
     /// through them, so there is more above.
     static let above: CGFloat = 19
     static let below: CGFloat = 5
-    /// Two marks that share this much of their ground are one place, marked twice.
-    private static let sameness: CGFloat = 0.5
+    /// Two marks that share this much of their ground are one place, marked twice. A scrub that runs on can end as a flat loop.
+    /// That one stands lower than the place of the line, so it shares less.
+    private static let sameness: CGFloat = 0.5, samenessOfLineAndLoop: CGFloat = 0.3
     /// More than this is no longer pointing at something.
     public static let most = 3
 
@@ -47,7 +48,8 @@ public struct PointerMark: Equatable, Sendable {
 
     func isSamePlace(as other: PointerMark) -> Bool {
         let shared = frame.intersection(other.frame).ground
-        return shared > (frame.ground + other.frame.ground - shared) * Self.sameness
+        let needed = shape == other.shape ? Self.sameness : Self.samenessOfLineAndLoop
+        return shared > (frame.ground + other.frame.ground - shared) * needed
     }
 }
 

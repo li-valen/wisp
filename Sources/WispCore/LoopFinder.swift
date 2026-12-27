@@ -17,8 +17,9 @@ struct LoopFinder: Sendable {
         static let length: ClosedRange<CGFloat> = 0.6 ... 1.12
         /// The part of its box that a loop fills. A circle fills 0.79. The way between three things never fills more than half.
         static let fullness: CGFloat = 0.68
-        /// The seconds that a loop may take: some to think, and some for each point of its length.
-        static let thinking = 1.0, perPoint = 1.0 / 250, longest = 5.0
+        /// The seconds that a loop may take: some to think, and some for each point of its length. Whoever goes around one symbol of
+        /// a formula while talking is slow.
+        static let thinking = 2.5, perPoint = 1.0 / 250, longest = 5.0
         /// A loop is complete once the pointer has gone on by this part of its width, or this many points.
         static let goingOn: CGFloat = 0.12, leastGoingOn: CGFloat = 10
         /// What the pointer turns by in all, in degrees.
