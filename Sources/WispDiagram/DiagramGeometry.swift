@@ -89,7 +89,19 @@ extension Array where Element == CGPoint {
                 return (from >= 0) == (to >= 0) ? kept : kept + [a.blended(to: b, from / (from - to))]
             }
         }
-        return inner.indices.filter { (inner[$0] - inner[($0 + 1) % inner.count]).norm > 0.1 }.map { inner[$0] }
+        return inner.withoutRepeats.corners
+    }
+
+    private var withoutRepeats: [CGPoint] {
+        indices.filter { (self[$0] - self[($0 + 1) % count]).norm > 0.1 }.map { self[$0] }
+    }
+
+    /// The points at which the outline turns.
+    private var corners: [CGPoint] {
+        indices.filter { index in
+            let (before, after) = (self[(index + count - 1) % count], self[(index + 1) % count])
+            return abs((self[index] - before).unit.cross((after - self[index]).unit)) > 0.001
+        }.map { self[$0] }
     }
 
     /// Whether a point is inside the polygon with these corners.

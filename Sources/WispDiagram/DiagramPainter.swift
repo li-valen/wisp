@@ -111,7 +111,8 @@ struct DiagramPainter {
         let path = CGMutablePath()
         path.addLines(between: face.tile)
         path.closeSubpath()
-        let tint = theme.paper.mixed(with: CanvasTheme.sage, faceShade * part)
+        let own = theme.isDark ? DiagramShade.deepSage : theme.paper.mixed(with: CanvasTheme.sage, 0.34)
+        let tint = theme.paper.mixed(with: own, part * (1 - 0.5 * scene.focus.quiet))
         fill(path, tint)
         cg.addPath(path)
         cg.setStrokeColor(tint.cgColor)
@@ -137,14 +138,14 @@ struct DiagramPainter {
             fill(ArrowShape.Head(tip: tip + along * (radius * 0.42), back: tip - along * (radius * 0.08)), CanvasTheme.plum)
         }
     }
-
-    private var faceShade: Double { (theme.isDark ? 0.2 : 0.34) * (1 - 0.5 * scene.focus.quiet) }
 }
 
 /// How far things step back while the voice is on something else. Text stays legible.
-private enum DiagramShade {
-    static let text = 0.42
+enum DiagramShade {
+    static let text = 0.36
     static let line = 0.62
+    /// The tile of a commuting face on plum, where a mix of plum and sage would be gray.
+    static let deepSage = Tint(0x34483F)
 }
 
 // MARK: - Motion and shapes

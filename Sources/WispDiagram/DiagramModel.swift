@@ -24,6 +24,13 @@ public struct Diagram: Equatable, Sendable {
             public let to: String
             public let latex: String
             public let bend: Int
+
+            public init(from: String, to: String, latex: String = "", bend: Int = 0) {
+                self.from = from
+                self.to = to
+                self.latex = latex
+                self.bend = bend
+            }
         }
 
         public let from: String

@@ -75,8 +75,9 @@ struct DiagramSpacing {
         let across = links.compactMap { link -> Need? in
             let (a, b) = (grid.cells[link.from], grid.cells[link.to])
             guard a.row == b.row, a.col != b.col else { return nil }
-            let heads = DiagramMetrics.headsLength(link.map.kind) + (link.map.kind == .mono ? DiagramMetrics.tailLength : 0)
-            let shaft = max(DiagramMetrics.shortestArrow, (link.label?.width ?? 0) + heads + 12)
+            // Room for the head on both sides keeps the label over the middle of its arrow.
+            let ends = 2 * max(DiagramMetrics.headsLength(link.map.kind), DiagramMetrics.tailLength) + 2 * DiagramMetrics.clearance
+            let shaft = max(DiagramMetrics.shortestArrow, link.label.map { $0.width + ends } ?? 0)
             return Need(a.col, b.col, (sizes[link.from].width + sizes[link.to].width) / 2 + room + shaft)
         }
         return across + besideNeeds() + loopNeeds(before: .left, after: .right)

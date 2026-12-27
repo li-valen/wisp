@@ -91,6 +91,15 @@ final class DrawingTests: XCTestCase {
         }
     }
 
+    func testEveryTextIsLegibleEvenWhenItStepsBack() {
+        for theme in [CanvasTheme.light, .dark] {
+            XCTAssertGreaterThan(theme.ink.mixed(with: theme.paper, DiagramShade.text).contrast(with: theme.paper), 4.5)
+            XCTAssertGreaterThan((theme.isDark ? CanvasTheme.coral : CanvasTheme.ember).contrast(with: theme.paper), 4.5)
+        }
+        XCTAssertGreaterThan(CanvasTheme.text(on: CanvasTheme.coral).contrast(with: CanvasTheme.coral), 4.5)
+        XCTAssertGreaterThan(CanvasTheme.cream.contrast(with: DiagramShade.deepSage), 4.5)
+    }
+
     // MARK: Words
 
     func testPlainTextIsReadable() {
