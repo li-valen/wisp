@@ -127,9 +127,11 @@ final class ReelTests: XCTestCase {
     }
 
     func testVectorsAddUp() throws {
-        let reel = try reel("@board plane \"Sum\" -4..4 -4..4\n@put u arrow 2,1\n@put v arrow -1,2\n@put a 2\n@put w arrow a*u-v/2\n@put s u+v\n@put l len(u)\n@put d dot(u,v)\n@put e1 det(u,v)")
-        assertEqual(place(reel, "w"), Spot(4.5, 1))
-        assertEqual(place(reel, "s"), Spot(1, 3))
+        let reel = try reel("@board plane \"Sum\" -4..4 -4..4\n@put u arrow 2,1\n@put v arrow -1,2\n@put a 2\n@put w arrow a*u-v/2\n@put s u+v\n@put l len(u)\n@put d dot(u,v)\n@put e1 det(u,v)\n@put T matrix 0,-1 1,0\n@put p T(1,0)+(2,3)\n@put q T((0,a))")
+        assertEqual(place(reel, "p"), Spot(2, 4))
+        assertEqual(place(reel, "q"), Spot(-2, 0))
+        XCTAssertEqual(reel.still.figure("w")?.before, .arrow(from: .origin, to: Spot(4.5, 1)))
+        XCTAssertEqual(reel.still.figure("s")?.before, .dot(Spot(1, 3)))
         XCTAssertEqual(number(reel, "l") ?? 0, 5.0.squareRoot(), accuracy: 1e-12)
         XCTAssertEqual([number(reel, "d"), number(reel, "e1")], [0, 5])
     }

@@ -13,6 +13,7 @@ extension FormulaNode {
         case let .derivative(function, order, argument):
             return try .derivative(function, order: order + 1, argument) * argument.derivative(by: name)
         case .factorial: throw FormulaError.noDerivative("a factorial")
+        case .pair: throw FormulaError.noDerivative("a place")
         case let .sum(index, from, to, body):
             guard !from.freeNames.contains(name), !to.freeNames.contains(name) else { throw FormulaError.noDerivative(FormulaWords.sum) }
             return .sum(index, from: from, to: to, try body.derivative(by: name))

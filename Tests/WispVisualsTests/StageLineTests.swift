@@ -50,7 +50,7 @@ final class StageLineTests: XCTestCase {
     func testTheResultDoesNotDependOnWhereTheAnswerIsCut() {
         let answer = "Look here.\n  " + everything.replacingOccurrences(of: "\n@do", with: "\nWords, and more.\r\n@do") + "\n@node a \"x\"\n@math \"a = b\"\nThe end."
         let whole = visual(answer)
-        XCTAssertEqual(whole.unread, [])
+        XCTAssertEqual(whole.unread.count, 2, "a node and a line of math have no place on a stage")
         for size in [1, 2, 3, 7, 50] {
             var splitter = VisualSplitter()
             var live = LiveVisual()

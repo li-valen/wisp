@@ -17,7 +17,9 @@ final class StagePromptTests: XCTestCase {
         let rules = StagePrompt.rules(stamps: ["sun"])
         let words = ["arrow", "line", "path", "polygon", "blob", "circle", "angle", "area", "bars", "text", "matrix", "span", "stamp", "gone", "dashed", "faint", "slow", "fast", "with",
                      "trace", "show", "slide", "turn", "flip", "run", "apply", "morph", "play", "offer", "sum(", "dot(", "det("]
-        for word in words + StageKind.allCases.map(\.rawValue) + Tint.allCases.filter { $0 != .ink }.map(\.rawValue) { XCTAssertTrue(rules.contains(word), word) }
+        for word in words + StageKind.allCases.map(\.rawValue) + Tint.allCases.filter { $0 != .ink }.map(\.rawValue) {
+            XCTAssertTrue(rules.contains(word), word)
+        }
         let lines = rules.components(separatedBy: "\n").flatMap { $0.components(separatedBy: ". ") }
         for line in lines where line.hasPrefix("@do ") {
             let command = line.split(separator: " ").prefix(while: { !["moves", "lets", "turns", "comes", "draws", "grows"].contains($0) }).joined(separator: " ")

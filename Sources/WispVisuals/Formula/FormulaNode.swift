@@ -12,6 +12,8 @@ indirect enum FormulaNode: Equatable, Sendable {
     case negated(FormulaNode)
     case binary(Operation, FormulaNode, FormulaNode)
     case factorial(FormulaNode)
+    /// A place in brackets, as in `P+(0,1)`.
+    case pair(FormulaNode, FormulaNode)
     /// `sum(k,1,n,1/k^2)`
     case sum(String, from: FormulaNode, to: FormulaNode, FormulaNode)
 
@@ -24,7 +26,7 @@ indirect enum FormulaNode: Equatable, Sendable {
             return arguments.reduce(FormulaWords.isBuiltIn(name) ? [] : [name]) { $0.union($1.freeNames) }
         case let .derivative(name, _, argument): return argument.freeNames.union([name])
         case let .negated(node), let .factorial(node): return node.freeNames
-        case let .binary(_, left, right): return left.freeNames.union(right.freeNames)
+        case let .binary(_, left, right), let .pair(left, right): return left.freeNames.union(right.freeNames)
         case let .sum(index, from, to, body):
             return body.freeNames.subtracting([index]).union(from.freeNames).union(to.freeNames)
         }
@@ -35,7 +37,7 @@ indirect enum FormulaNode: Equatable, Sendable {
         case .number, .name: return 1
         case let .call(_, arguments): return arguments.reduce(1) { $0 + $1.size }
         case let .derivative(_, _, node), let .negated(node), let .factorial(node): return 1 + node.size
-        case let .binary(_, left, right): return 1 + left.size + right.size
+        case let .binary(_, left, right), let .pair(left, right): return 1 + left.size + right.size
         case let .sum(_, from, to, body): return 1 + from.size + to.size + body.size
         }
     }

@@ -13,13 +13,13 @@ final class StageSceneTests: XCTestCase {
     @put u arrow 1,0 "u"
     @put T matrix 1,1 0,1
     @put h 2 "h"
-    @put w arrow T(u)+0,1 "w"
+    @put w arrow T(u) "w"
     @do apply T
     @do run h 1
     """
 
     func testThePlayEndsOnTheStillInk() throws {
-        let answer = moving.replacingOccurrences(of: "@put w arrow T(u)+0,1 \"w\"\n", with: "")
+        let answer = moving.replacingOccurrences(of: "@put w arrow T(u) \"w\"\n", with: "")
         let scene = try scene(answer)
         let still = scene.still.flatMap(\.marks).map(\.bounds)
         let end = scene.moving(at: scene.reel.length).map(\.bounds)
@@ -79,7 +79,7 @@ final class StageSceneTests: XCTestCase {
     }
 
     func testFilesAndColorsWorkOnBothPapers() throws {
-        let reel = try reel(moving.replacingOccurrences(of: "T(u)+0,1", with: "T(u)"))
+        let reel = try reel(moving)
         for theme in [CanvasTheme.light, .dark] {
             let marks = StageScene(reel, theme: theme, painters: []).still.flatMap(\.marks)
             XCTAssertNotNil(InkStill(of: marks, in: StageRoom.paper(for: .plane), displayScale: 2))

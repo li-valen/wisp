@@ -106,8 +106,10 @@ struct FormulaParser {
         case let .name(name): return try named(name)
         case .sign("("):
             let node = try sum()
+            let isPlace = take(",")
+            let result = isPlace ? FormulaNode.pair(node, try sum()) : node
             try close()
-            return node
+            return result
         case let token?: throw FormulaError.unexpected(token.text)
         case nil: throw FormulaError.unclosed
         }

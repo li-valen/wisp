@@ -24,7 +24,7 @@ final class FormulaTests: XCTestCase {
     }
 
     func testRefusesWhatIsNoFormula() {
-        for source in ["", "1+", "(1", "1)", "sin", "sin()", "sin(1,2)", "atan2(1)", "2 3 4", "x=1", "1..2", "sin^-1(x)", "sum(k,1,2)", "sum(x,1,2,x)", "a;b", "\"a\"", "$x", "f'", "f''''(1)", "1,2", "system(1)", "x.y", "@put"] {
+        for source in ["", "1+", "(1", "1)", "sin", "sin()", "sin(1,2)", "atan2(1)", "2 3 4", "x=1", "1..2", "sin^-1(x)", "sum(k,1,2)", "sum(x,1,2,x)", "a;b", "\"a\"", "$x", "f'", "f''''(1)", "1,2", "(1,2)", "(1,2,3)", "system(1)", "x.y", "@put"] {
             XCTAssertThrowsError(try value(source), source)
         }
     }

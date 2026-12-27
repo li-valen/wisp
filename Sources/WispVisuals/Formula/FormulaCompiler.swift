@@ -67,6 +67,7 @@ struct FormulaCompiler {
     private func sort(of node: FormulaNode, _ names: Names) throws -> Sort {
         switch node {
         case .number, .factorial, .sum: return .number
+        case .pair: return .place
         case let .name(name):
             if names.locals[name] == nil, case .place? = scope.meanings[name] { return .place }
             return .number
@@ -128,6 +129,7 @@ struct FormulaCompiler {
             try emit(right, names)
             try add(Self.step(for: operation))
         case let .sum(index, from, to, body): try emitSum(index, from, to, body, names)
+        case .pair: throw FormulaError.notANumber("part of it")
         case let .call(name, arguments): try emitCall(name, arguments, names)
         case let .derivative(name, order, argument):
             guard case let .curve(body, variable)? = scope.meanings[name] else { throw FormulaError.noDerivative(name) }
@@ -240,12 +242,16 @@ struct FormulaCompiler {
             try add(Self.step(for: operation))
         case let .call(name, arguments): try emitPlace(name, arguments, part: part, order: 0, names)
         case let .derivative(name, order, argument): try emitPlace(name, [argument], part: part, order: order, names)
+        case let .pair(across, up): try emit(part == 0 ? across : up, names)
         case .number, .factorial, .sum: throw FormulaError.notAPlace("part of it")
         }
     }
 
     /// `T(u)`, or the place on a path, `c(1)`, or its velocity, `c'(1)`.
     private mutating func emitPlace(_ name: String, _ arguments: [FormulaNode], part: Int, order: Int, _ names: Names) throws {
+        if case .matrix? = scope.meanings[name], arguments.count == 2 { // `T(1,0)`
+            return try emitPlace(name, [.pair(arguments[0], arguments[1])], part: part, order: order, names)
+        }
         guard arguments.count == 1 else { throw FormulaError.wrongArguments(name) }
         switch scope.meanings[name] {
         case let .matrix(slot) where order == 0:
