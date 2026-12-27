@@ -45,6 +45,7 @@ assemble() {
   cp "$bin_dir/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
   cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
   cp "$BUILD_DIR/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+  cp "$ROOT"/Resources/Sounds/*.wav "$APP/Contents/Resources/"
   # The MIT license asks for its notice to travel with every copy.
   cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
   printf 'APPL????' > "$APP/Contents/PkgInfo"

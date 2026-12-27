@@ -5,4 +5,5 @@ struct Senses {
     var dictation = Dictation()
     var speaker = Speaker()
     var camera = Camera.screens
+    var cues: any CuePlaying = SoundCues()
 }

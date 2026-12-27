@@ -63,6 +63,7 @@ final class AppState: ObservableObject {
     private var conversation = Conversation()
     /// The answer that is arriving now.
     private var draft: ReplyDraft?
+    private let cues: any CuePlaying
     private var press: Press?
     private var isShutDown = false
     private var shownProblem: Problem?
@@ -73,7 +74,7 @@ final class AppState: ObservableObject {
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
         let senses = senses ?? Senses()
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
-        camera = senses.camera
+        (camera, cues) = (senses.camera, senses.cues)
         self.connector = connector
         self.defaults = defaults
         connection = connector.state
@@ -185,6 +186,7 @@ final class AppState: ObservableObject {
         press = Press(startedAt: .now, problem: problem, takeover: takeover, displays: displays)
         guard problem == nil else { return }
         connector.warm(model: model)
+        cues.play(.listen)
         if !isAnswering { phase = .listening }
     }
 
@@ -209,6 +211,7 @@ final class AppState: ObservableObject {
         endPress()
         stopReply()
         if let problem = press.problem { return fail(problem) }
+        cues.play(.heard)
         phase = .thinking
         run { [self] in
             // The pictures are taken now, not when the words are ready: by then the user may be somewhere else. They
