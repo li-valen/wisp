@@ -147,9 +147,40 @@ final class ConnectorTests: PlanTestCase {
         connector.resetConversation()
         await connector.shutdown()
         XCTAssertEqual(outcome.text, "From the API.")
-        XCTAssertEqual(StubAPI.requests.count, 1)
-        XCTAssertEqual(StubAPI.requests.first?.value(forHTTPHeaderField: "x-api-key"), Self.savedKey)
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        XCTAssertEqual(StubAPI.questions.first?.value(forHTTPHeaderField: "x-api-key"), Self.savedKey)
         XCTAssertEqual(try launches().count, 0)
+    }
+
+    func testHoldingTheKeysOpensTheConnectionWithoutTheKeyOrAnyContent() async throws {
+        let vault = Vault(Self.savedKey)
+        let connector = try connector(vault, defaults: try defaults())
+        connector.choose(.apiKey)
+        let readsBefore = vault.reads
+        connector.warm(model: .sonnet)
+        try await eventually("the connection was opened") { StubAPI.requests.count == 1 }
+        let request = try XCTUnwrap(StubAPI.requests.first)
+        XCTAssertEqual(request.httpMethod, "HEAD")
+        XCTAssertEqual(request.url?.absoluteString, "https://api.anthropic.com/")
+        XCTAssertNil(request.value(forHTTPHeaderField: "x-api-key"))
+        XCTAssertNil(request.httpBody ?? request.httpBodyStream.map { _ in Data() })
+        XCTAssertEqual(vault.reads, readsBefore)
+    }
+
+    func testOpeningTheConnectionNeverFollowsARedirect() async throws {
+        StubAPI.redirect = URL(string: "https://example.com/")
+        ClaudeClient(session: StubAPI.session()).openConnection()
+        try await eventually("the redirect came back") { StubAPI.requests.count == 1 }
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(StubAPI.requests.map { $0.url?.host() }, ["api.anthropic.com"])
+    }
+
+    func testHoldingTheKeysWithThePlanOnContactsNothing() async throws {
+        let connector = try connector(Vault(Self.savedKey), defaults: try defaults())
+        connector.choose(.plan)
+        connector.warm(model: .sonnet)
+        await connector.shutdown()
+        XCTAssertEqual(StubAPI.requests.count, 0)
     }
 
     func testAMissingKeyIsReportedOnlyWhileTheKeyIsOn() async throws {
@@ -272,38 +303,4 @@ final class ConnectorTests: PlanTestCase {
         XCTAssertEqual(try launches().filter { isAlive($0.pid) }.count, 0)
         _ = await hung.value
     }
-}
-
-/// Answers API requests inside the test process, so nothing touches the network.
-final class StubAPI: URLProtocol {
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var seen: [URLRequest] = []
-
-    static var requests: [URLRequest] { lock.withLock { seen } }
-    static func reset() { lock.withLock { seen = [] } }
-
-    static func session() -> URLSession {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [StubAPI.self]
-        return URLSession(configuration: configuration)
-    }
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-
-    override func startLoading() {
-        Self.lock.withLock { Self.seen.append(request) }
-        let events = [
-            #"data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"From the API."}}"#,
-            #"data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#,
-        ]
-        guard let url = request.url,
-              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
-        else { return }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data((events.joined(separator: "\n\n") + "\n\n").utf8))
-        client?.urlProtocolDidFinishLoading(self)
-    }
-
-    override func stopLoading() {}
 }

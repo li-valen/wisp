@@ -1,0 +1,86 @@
+import WispCore
+import XCTest
+@testable import Wisp
+
+/// Which displays are captured, in which order, and when an earlier search may be used.
+@MainActor
+final class CameraTests: XCTestCase {
+    private final class Counter { var searches = 0 }
+
+    private static let frames = [0, 1, 2].map { CGRect(x: $0 * 100, y: 0, width: 100, height: 80) }
+    private static let picture = SyntheticScreen.blank(PixelSize(width: 10, height: 8))
+
+    /// The picture of the first display takes longest, so an order by arrival would be noticed.
+    private static func shots(_ frames: [CGRect] = frames, hidesWisp: Bool = true) -> [Shot] {
+        frames.enumerated().map { index, frame in
+            Shot(displayFrame: frame, hidesWisp: hidesWisp) {
+                try await Task.sleep(for: .milliseconds(100 - index * 40))
+                return picture
+            }
+        }
+    }
+
+    private func camera(_ counter: Counter = Counter(), pointer: CGPoint = CGPoint(x: 150, y: 80)) -> Camera {
+        Camera(
+            find: { counter.searches += 1; return Self.shots() }, displayFrames: { Self.frames }, pointer: { pointer }
+        )
+    }
+
+    func testTheScreenWithThePointerIsNumberOne() async throws {
+        let screens = try await camera().capture()
+        XCTAssertEqual(screens.map(\.displayFrame), [1, 0, 2].map { Self.frames[$0] })
+        XCTAssertEqual(screens.map(\.hasCursor), [true, false, false])
+        XCTAssertEqual(
+            screens.map(\.image.label),
+            ["Screen 1 of 3, with the mouse pointer on it", "Screen 2 of 3", "Screen 3 of 3"]
+        )
+    }
+
+    func testPicturesAreTakenAtTheSameTime() async throws {
+        let started = ContinuousClock.now
+        _ = try await camera().capture()
+        XCTAssertLessThan(started.duration(to: .now), .milliseconds(170), "One after the other takes 180 ms")
+    }
+
+    func testAnEarlierSearchSavesTheSearch() async throws {
+        let counter = Counter()
+        let screens = try await camera(counter).capture(found: Task { Self.shots() })
+        XCTAssertEqual(screens.count, 3)
+        XCTAssertEqual(counter.searches, 0)
+    }
+
+    func testAnEarlierSearchIsRepeatedWhenItNoLongerFits() async throws {
+        let outdated: [Task<[Shot], Error>] = [
+            Task { Self.shots(Array(Self.frames.dropLast())) },
+            Task { Self.shots(Self.frames.map { $0.offsetBy(dx: 0, dy: 10) }) },
+            Task { Self.shots(hidesWisp: false) },
+            Task { throw ScreenCaptureError.permissionNeeded },
+        ]
+        for earlier in outdated {
+            let counter = Counter()
+            let screens = try await camera(counter).capture(found: earlier)
+            XCTAssertEqual(screens.count, 3)
+            XCTAssertEqual(counter.searches, 1)
+        }
+    }
+
+    func testOneFailedDisplayFailsTheCapture() async throws {
+        let broken = Shot(displayFrame: Self.frames[0], hidesWisp: true) { throw ScreenCaptureError.captureFailed("x") }
+        let camera = Camera(find: { [broken] + Self.shots().dropFirst() }, displayFrames: { Self.frames })
+        do {
+            _ = try await camera.capture()
+            XCTFail("The numbers of the other screens would be wrong")
+        } catch {
+            XCTAssertEqual(error as? ScreenCaptureError, .captureFailed("x"))
+        }
+    }
+
+    func testNoDisplayIsAnError() async throws {
+        do {
+            _ = try await Camera(find: { [] }).capture()
+            XCTFail("There is nothing to send")
+        } catch {
+            XCTAssertEqual(error as? ScreenCaptureError, .noDisplay)
+        }
+    }
+}
