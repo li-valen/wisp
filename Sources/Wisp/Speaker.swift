@@ -1,23 +1,30 @@
 import AVFoundation
 import Combine
+import WispCore
 
 /// Chooses the best installed voice for a locale: downloaded premium and enhanced voices first, then the matching
 /// region, then the voice macOS itself uses for that language.
 enum VoicePicker {
     private static let roboticPrefixes = ["com.apple.eloquence.", "com.apple.speech.synthesis.voice."]
 
-    static func best(for locale: Locale = .current) -> AVSpeechSynthesisVoice? {
+    /// Returns nil when no installed voice speaks the language.
+    static func best(for locale: Locale) -> AVSpeechSynthesisVoice? {
         let language = locale.language.languageCode?.identifier ?? "en"
         let region = locale.region?.identifier ?? ""
         let systemVoice = AVSpeechSynthesisVoice(language: "\(language)-\(region)")
+        // macOS can file a voice under another code: Hong Kong's is "yue-HK", although the locale is "zh_HK".
+        let spoken = systemVoice.map { code(of: $0) } ?? language
         let candidates = AVSpeechSynthesisVoice.speechVoices().filter { voice in
-            voice.language.split(separator: "-").first.map(String.init) == language
-                && voice.voiceTraits.isDisjoint(with: [.isNoveltyVoice, .isPersonalVoice])
+            code(of: voice) == spoken && voice.voiceTraits.isDisjoint(with: [.isNoveltyVoice, .isPersonalVoice])
         }
         func ranking(_ voice: AVSpeechSynthesisVoice) -> (Int, Int, Int, Int, String) {
             rank(voice, region: region, systemVoice: systemVoice)
         }
         return candidates.max { ranking($0) < ranking($1) } ?? systemVoice
+    }
+
+    private static func code(of voice: AVSpeechSynthesisVoice) -> String {
+        voice.language.split(separator: "-").first.map(String.init) ?? voice.language
     }
 
     private static func rank(
@@ -34,17 +41,23 @@ enum VoicePicker {
     }
 }
 
-/// Speaks sentences in the order they arrive, with a voice installed on this Mac.
+/// Speaks sentences in the order they arrive, with a voice installed on this Mac that fits the language of the answer.
 ///
-/// `isSpeaking` is true from the first `enqueue` until the queue is empty, so it can turn false between two sentences
-/// if the second one has not arrived yet.
+/// `isSpeaking` is true from the first `enqueue` until the queue is empty, paused or not, so it can turn false between
+/// two sentences if the second one has not arrived yet.
 @MainActor
 final class Speaker: NSObject, ObservableObject {
     @Published private(set) var isSpeaking = false
 
     private var synthesizer: AVSpeechSynthesizer?
     private var queue: [AVSpeechUtterance] = []
-    private var voice: AVSpeechSynthesisVoice?
+    /// Sentences that arrived during a pause. An idle synthesizer cannot be paused, so they are held back here.
+    private var held: [AVSpeechUtterance] = []
+    private var isPaused = false
+    /// Everything since the last `stop()`. A whole answer tells its language better than one short sentence.
+    private var answer = ""
+    /// One voice per locale. An entry without a voice means that none is installed.
+    private var voices: [String: AVSpeechSynthesisVoice?] = [:]
     private var voiceChanges: AnyCancellable?
 
     override init() {
@@ -52,7 +65,7 @@ final class Speaker: NSObject, ObservableObject {
         voiceChanges = NotificationCenter.default
             .publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.voice = nil }
+            .sink { [weak self] _ in self?.voices = [:] }
     }
 
     func enqueue(_ sentence: String) {
@@ -60,16 +73,36 @@ final class Speaker: NSObject, ObservableObject {
         // The synthesizer may never report the end of an utterance it has nothing to say for.
         guard text.contains(where: { $0.isLetter || $0.isNumber }) else { return }
 
+        answer += text + " "
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = currentVoice()
+        utterance.voice = voice(for: answer)
         queue += [utterance]
         isSpeaking = true
-        currentSynthesizer().speak(utterance)
+        if isPaused { held += [utterance] } else { currentSynthesizer().speak(utterance) }
+    }
+
+    /// Falls silent at once but keeps its place, for a key press that may turn out not to be a question.
+    func pause() {
+        guard !isPaused else { return }
+        isPaused = true
+        synthesizer?.pauseSpeaking(at: .immediate)
+    }
+
+    /// Continues after `pause()`. Does nothing when it was not paused, or was stopped since.
+    func resume() {
+        guard isPaused else { return }
+        isPaused = false
+        synthesizer?.continueSpeaking()
+        held.forEach { currentSynthesizer().speak($0) }
+        held = []
     }
 
     /// Stops at once and forgets everything queued. The next sentence gets a new synthesizer, because one that is still
     /// stopping can swallow what it is given next.
     func stop() {
+        isPaused = false
+        answer = ""
+        held = []
         guard !queue.isEmpty else { return }
         synthesizer?.delegate = nil
         synthesizer?.stopSpeaking(at: .immediate)
@@ -78,10 +111,15 @@ final class Speaker: NSObject, ObservableObject {
         isSpeaking = false
     }
 
-    private func currentVoice() -> AVSpeechSynthesisVoice? {
-        if let voice { return voice }
-        let best = VoicePicker.best()
-        voice = best
+    private func voice(for text: String) -> AVSpeechSynthesisVoice? {
+        let user = SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current)
+        return installedVoice(for: SpokenLanguage.locale(of: text, user: user)) ?? installedVoice(for: user)
+    }
+
+    private func installedVoice(for locale: Locale) -> AVSpeechSynthesisVoice? {
+        if let known = voices[locale.identifier] { return known }
+        let best = VoicePicker.best(for: locale)
+        voices = voices.merging([locale.identifier: best]) { _, new in new }
         return best
     }
 
