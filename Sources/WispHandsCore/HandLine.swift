@@ -20,10 +20,10 @@ public enum HandLine {
     }
 
     private static func step(of tokens: ArraySlice<HandToken>) -> HandStep? {
-        let risk = tokens.last.flatMap(\.risk)
-        var fields = HandFields(rest: tokens.dropLast(risk == nil ? 0 : 1))
+        let risk = tokens.last.flatMap(\.risk), isSafe = tokens.last == .word(LineLimits.safe)
+        var fields = HandFields(rest: tokens.dropLast(risk == nil && !isSafe ? 0 : 1))
         guard let verb = fields.word(), let command = command(verb, &fields), fields.isEmpty else { return nil }
-        return HandStep(command, risk: risk)
+        return HandStep(command, risk: risk, isSafe: isSafe)
     }
 
     private static func command(_ verb: String, _ fields: inout HandFields) -> HandCommand? {

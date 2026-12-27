@@ -138,6 +138,12 @@ final class HandLineTests: XCTestCase {
         XCTAssertNil(HandLine.step(in: "@do key down 99999999999999999999"), "no number at all")
     }
 
+    func testALineCanSayThatItIsSafe() {
+        XCTAssertEqual(HandLine.step(in: "@do click e12 safe"), HandStep(.click(element), isSafe: true))
+        XCTAssertEqual(HandLine.step(in: "@do type \"safe\""), HandStep(.type(text: "safe")))
+        for line in ["click e12 safe sends", "click e12 sends safe", "click safe e12", "safe"] { XCTAssertNil(HandLine.step(in: "@do \(line)"), line) }
+    }
+
     func testLimitsOnLength() {
         func text(_ count: Int) -> String { String(repeating: "x", count: count) }
         let limits: [(String, Int)] = [

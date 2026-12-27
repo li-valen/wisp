@@ -70,10 +70,13 @@ public struct HandStep: Equatable, Sendable {
     public let command: HandCommand
     /// What Claude says the step does, from the word at the end of the line. `RiskJudge` looks for itself as well.
     public let risk: Risk?
+    /// Claude says that it does none of these: the word "safe" at the end. It only counts for things that say nothing about themselves.
+    public let isSafe: Bool
 
-    public init(_ command: HandCommand, risk: Risk? = nil) {
+    public init(_ command: HandCommand, risk: Risk? = nil, isSafe: Bool = false) {
         self.command = command
         self.risk = risk
+        self.isSafe = isSafe
     }
 }
 
@@ -99,4 +102,6 @@ public enum LineLimits {
     public static let usualScroll = 5
     public static let waitSeconds = 0.0...10.0
     public static let screens = 1...16
+    /// Ends the line of a step that sends, deletes, pays and hands in nothing.
+    static let safe = "safe"
 }
