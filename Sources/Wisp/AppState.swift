@@ -99,10 +99,10 @@ final class AppState: ObservableObject {
     var answering: Answering?
     let cues: any CuePlaying
     var press: Press?
-    private var isShutDown = false
-    private var shownProblem: Problem?
+    var isShutDown = false
+    var shownProblem: Problem?
     private var replyTask: Task<Void, Never>?
-    private var setupTask: Task<Void, Never>?
+    var setupTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
@@ -164,30 +164,6 @@ final class AppState: ObservableObject {
         speaker.shutdown()
         await shelf.settle()
         await connector.shutdown()
-    }
-
-    /// Re-reads the permissions, never prompting. While the panel is open it keeps checking until setup is complete, so
-    /// the shortcut starts working as soon as the user turns the last switch on in System Settings.
-    func refreshSetup() {
-        guard !isShutDown else { return }
-        checkSetup()
-        connector.refreshPlan()
-        guard isPanelOpen, setupTask == nil, !isShortcutUsable else { return }
-        setupTask = Task {
-            while isPanelOpen, !isShortcutUsable {
-                do { try await Task.sleep(for: Timing.setupPoll) } catch { break }
-                checkSetup()
-            }
-            setupTask = nil
-        }
-    }
-
-    private func checkSetup() {
-        permissions.refresh()
-        gate.refresh()
-        // A message about a missing permission must not outlive the gap it describes.
-        guard case .failed = phase, let purpose = shownProblem?.blocks, setupProblem(for: purpose) == nil else { return }
-        phase = .idle
     }
 
     // MARK: - Asking
