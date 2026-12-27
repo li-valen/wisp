@@ -100,7 +100,7 @@ extension LiveFrame: CustomStringConvertible {
 /// The colors of a frame, for Claude.
 public protocol FramePicture: Sendable {
     /// That part as a JPEG, one pixel of the picture to one of the JPEG. `pointer` is the tip of the mouse pointer in pixels
-    /// of the whole picture; it is drawn in if it lies in the part. Takes some 20 ms for a whole screen, so not on the main
+    /// of the whole picture; it is drawn in if it lies in the part. Takes about 10 ms for a whole screen, so not on the main
     /// thread. Throws `LiveFeedError.failed`.
     func jpeg(of part: PixelRect, pointer: CGPoint?) throws -> Data
 }

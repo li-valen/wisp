@@ -37,18 +37,18 @@ public protocol PictureComparing: Sendable {
     func areas(from old: GrayImage, to new: GrayImage) -> [PixelRect]
 }
 
-/// Knows what happened on the displays. All of it leaves out what moves all the time anyway: an area that changed at least
-/// `WatchTiming.restlessChanges` times within `WatchTiming.restlessSpan` before `moment`, such as a video or a spinner.
+/// Knows what happened on the displays. Nothing here counts what moves by itself, such as a video, a spinner or a clock: an
+/// area that changed in each of the `WatchTiming.restlessStretches` seconds before `moment`.
 ///
-/// While it is not watching, nothing holds anybody up and nothing counts as unchanged.
+/// While it is not watching, it holds nobody up and calls nothing unchanged.
 public protocol ChangeWatching: Sendable {
     /// Everything that changed on that display after `moment`, also what has changed back since. Nil when nothing did. All
     /// of the picture if it was not watching at that moment, or no longer remembers.
     func change(on display: CGDirectDisplayID, since moment: ContinuousClock.Instant) async -> ScreenChange?
 
     /// Whether it is quiet: no display has changed for `duration`. Returns true at once if nothing has changed since
-    /// `moment` or the last change is that long ago; otherwise it waits for that, and returns false at `end`.
-    /// Throws `CancellationError`.
+    /// `moment`, or the last change is that long ago, or it is not watching. Otherwise it waits for that, and returns false
+    /// at `end`. Throws `CancellationError`.
     func quiet(
         for duration: Duration, since moment: ContinuousClock.Instant, until end: ContinuousClock.Instant
     ) async throws -> Bool
