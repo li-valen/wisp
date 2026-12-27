@@ -10,6 +10,13 @@ public enum StageText {
         return ["@board \(stage.kind.rawValue) \(quoted(stage.title))" + view + mark] + axes + stage.things.map(line) + stage.steps.map(line)
     }
 
+    /// What goes in front of a question about a stage. `position` is where the user left the movement, or nil at the end.
+    public static func note(for stage: Stage, unread: [LiveVisual.Unread] = [], problems: [StageProblem] = [], stoppedAt step: Int? = nil) -> String {
+        let place = step.map { ["The user has stopped the movement at step \($0 + 1)."] } ?? []
+        let missing = unread.map { "Not drawn, because \($0.reason): \($0.line)" } + problems.map { "Not drawn, because \($0.reason): \($0.id)" }
+        return (["The board that is open now, as draw lines:"] + lines(of: stage) + place + missing).joined(separator: "\n")
+    }
+
     /// Every name and word on the stage, to tell whether a question is about it.
     public static func names(on stage: Stage) -> [String] {
         [stage.title, stage.xName, stage.yName] + stage.things.flatMap { [$0.label, $0.id] } + stage.steps.map(\.caption)
