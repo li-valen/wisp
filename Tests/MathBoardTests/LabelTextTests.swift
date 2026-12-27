@@ -81,6 +81,11 @@ final class LabelTextTests: XCTestCase {
         let columns = LabelVoice.united(Board(kind: .compare, columns: [.init(title: "One", items: ["$x$", "a word"])]))
         XCTAssertEqual(columns.columns[0].items.map(LabelVoice.unmarked), ["$x$", "a word"])
         XCTAssertTrue(LabelVoice.isMarked(columns.columns[0].items[1]))
+        // A shape is as wide as its longest word, which the engine measures on its own and has to measure in the right type.
+        let parts = LabelVoice.united(Board(nodes: [.init(id: "a", text: "a nonconstant $p + q$ in $x$")])).nodes[0].text.split(separator: " ").map(String.init)
+        XCTAssertTrue(LabelVoice.isMarked(parts[1]))
+        XCTAssertEqual(LabelVoice.unmarked(parts.joined(separator: " ")), "a nonconstant $p + q$ in $x$")
+        XCTAssertTrue(parts.joined(separator: " ").contains("$p + q$"), "nothing is put inside a formula")
     }
 
     func testAFormulaOnItsOwnIsALittleLarger() {

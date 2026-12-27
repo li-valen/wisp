@@ -7,9 +7,10 @@ import os
 /// The engine sets what is in a shape in a sans. Next to the letters of a formula that reads as a second voice in one sentence,
 /// so labels with math are in the serif that the engine uses for titles and notes, at the size and weight they would have had.
 enum LabelVoice {
-    /// On a board where some shapes hold math, the words of all others end in this sign, which draws nothing. It tells
-    /// `LabelText` to set them in the same type. It travels as part of the text, so the engine needs no change for it.
-    private static let mark: Character = "\u{2060}"
+    /// On a board where some shapes hold math, all words in shapes end in this sign, which draws nothing. It tells `LabelText`
+    /// to set them in the same type. It travels as part of the text, so the engine needs no change for it.
+    private static let markScalar: Unicode.Scalar = "\u{2060}"
+    private static let mark = Character(markScalar)
     /// The engine's own rule for a lead such as "1843: ".
     private static let longestLead = 14
     /// Titles are bold, and thin math would be the weakest part of them.
@@ -19,24 +20,33 @@ enum LabelVoice {
     /// The engine sets rows this much taller than its font.
     private static let leading: CGFloat = 1.17
 
-    static func isMarked(_ text: String) -> Bool { text.last == mark }
-    static func unmarked(_ text: String) -> String { text.contains(mark) ? text.filter { $0 != mark } : text }
+    static func isMarked(_ text: String) -> Bool { text.unicodeScalars.last == markScalar }
+    /// Works on scalars, because the sign can join the letter before it.
+    static func unmarked(_ text: String) -> String {
+        guard text.unicodeScalars.contains(markScalar) else { return text }
+        return String(String.UnicodeScalarView(text.unicodeScalars.filter { $0 != markScalar }))
+    }
 
-    /// Marks every word, because the engine also measures them one by one.
+    /// Marks every word that is not in a formula, because the engine also measures words one by one, to make a shape as wide as
+    /// its longest one.
     private static func marked(_ text: String) -> String {
-        text.split(separator: " ").map { $0 + String(mark) }.joined(separator: " ")
+        let formulas = InlineMath.ranges(in: text)
+        let marked = text.indices.map { index -> String in
+            let isEnd = text[index] == " " && !formulas.contains { $0.contains(index) }
+            return isEnd ? String(mark) + " " : String(text[index])
+        }
+        return marked.joined() + String(mark)
     }
 
     /// The board with all of its shapes in one type.
     static func united(_ board: Board) -> Board {
         let texts = board.nodes.map(\.text) + board.columns.flatMap(\.items)
-        guard texts.contains(where: MathText.hasMath), texts.contains(where: { !MathText.hasMath($0) }) else { return board }
-        func voiced(_ text: String) -> String { MathText.hasMath(text) ? text : marked(text) }
-        let nodes = board.nodes.reduce(board) { $0.applying(.node(id: $1.id, text: voiced($1.text), kind: $1.kind)) }
+        guard texts.contains(where: MathText.hasMath) else { return board }
+        let nodes = board.nodes.reduce(board) { $0.applying(.node(id: $1.id, text: marked($1.text), kind: $1.kind)) }
         guard !board.columns.isEmpty else { return nodes }
         return Board(
             kind: board.kind, title: board.title, nodes: nodes.nodes, edges: board.edges, groups: board.groups, bars: board.bars, dots: board.dots,
-            columns: board.columns.map { Board.Column(title: $0.title, items: $0.items.map(voiced)) }, focusedID: board.focusedID
+            columns: board.columns.map { Board.Column(title: $0.title, items: $0.items.map(marked)) }, focusedID: board.focusedID
         )
     }
 

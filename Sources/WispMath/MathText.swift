@@ -19,7 +19,8 @@ public enum MathText {
         }
     }
 
-    /// How much wider than asked a block may get for a formula that does not fit, before the formula is made smaller.
+    /// How much wider than asked a block may get for a formula or a word that does not fit, before the formula is made smaller
+    /// and the word is broken.
     private static let widestStretch: CGFloat = 1.8
 
     public static func hasMath(_ text: String) -> Bool {
@@ -43,7 +44,7 @@ public enum MathText {
         }.joined()
     }
 
-    /// Broken into lines no wider than `width`. With `mayStretch` they get wider for a formula that needs more room.
+    /// Broken into lines no wider than `width`. With `mayStretch` they get wider for a formula or a word that needs more room.
     ///
     /// `isBalanced` finds the narrowest block with as many lines, which avoids a lone last word. A block that was measured
     /// that way breaks at the same places when it is made again at its own width.
@@ -56,7 +57,7 @@ public enum MathText {
         let key = MathTextCache.Key(paragraphs: paragraphs, width: (width * 2).rounded(.up) / 2, isBalanced: isBalanced, mayStretch: mayStretch)
         if let known = MathTextCache.shared[key] { return known }
         let parts = paragraphs.map { MathTextParts(runs(in: $0.text), $0.face) }
-        let widest = mayStretch ? parts.map(\.widestFormula).max() ?? 0 : 0
+        let widest = mayStretch ? parts.map(\.longest).max() ?? 0 : 0
         let room = max(key.width, min(widest, key.width * widestStretch))
         let block = MathTextBlock(parts.flatMap { MathTextSetter($0, width: room).lines(isBalanced: isBalanced) })
         MathTextCache.shared[key] = block

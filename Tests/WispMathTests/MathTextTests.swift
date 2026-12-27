@@ -80,6 +80,14 @@ final class MathTextTests: XCTestCase {
         XCTAssertEqual(again.size.width, block.size.width, accuracy: 1.5, "drawn as it was measured")
     }
 
+    /// Whoever measured the words may have done it in another type, and a word that is broken anywhere is hard to read.
+    func testAWordIsNotBrokenForAFewPoints() {
+        let word = MathText.block("nonconstant", face, width: 2_000).size.width
+        let block = MathText.block("for some nonconstant $p$", face, width: word - 9, mayStretch: true)
+        XCTAssertEqual(block.size.width, word, accuracy: 2)
+        XCTAssertEqual(MathText.block("for some nonconstant $p$", face, width: block.size.width).lineCount, block.lineCount)
+    }
+
     /// Mixed labels stand next to plain ones, so a line of theirs is just as tall.
     func testALineWithSmallMathIsAsTallAsOneWithout() {
         let face = MathTypeface(font: NSFont.systemFont(ofSize: 13.5, weight: .medium), rowHeight: 19)
