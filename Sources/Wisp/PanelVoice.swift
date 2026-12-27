@@ -3,6 +3,8 @@ import SwiftUI
 /// Who answers and how fast.
 struct VoiceSection: View {
     @ObservedObject var voice: NaturalVoice
+    /// Called when another voice or speed was chosen.
+    var onChoice: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -24,11 +26,17 @@ struct VoiceSection: View {
     }
 
     private var name: Binding<VoiceName?> {
-        Binding { voice.style.name } set: { voice.use(VoiceStyle(name: $0, speed: voice.style.speed)) }
+        Binding { voice.style.name } set: { choose(VoiceStyle(name: $0, speed: voice.style.speed)) }
     }
 
     private var speed: Binding<Double> {
-        Binding { voice.style.speed } set: { voice.use(VoiceStyle(name: voice.style.name, speed: $0)) }
+        Binding { voice.style.speed } set: { choose(VoiceStyle(name: voice.style.name, speed: $0)) }
+    }
+
+    private func choose(_ style: VoiceStyle) {
+        guard style != voice.style else { return }
+        voice.use(style)
+        onChoice()
     }
 
     private var pace: String { voice.style.speed.formatted(.number.precision(.fractionLength(2))) + "×" }
