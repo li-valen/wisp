@@ -111,7 +111,8 @@ public enum RiskJudge {
         case let .key(chord, _): guard chord.isReturn || chord == KeyChord(.named(.space)), context.kind != nil else { return false }
         default: return false
         }
-        guard pressable.contains(context.kind), RiskText(context.name).isBlank else { return false }
+        // A pop-up button only opens its menu, and in many forms nothing says what it is for.
+        guard pressable.contains(context.kind), context.kind != .popup, RiskText(context.name).isBlank else { return false }
         return context.isUnnamed || (context.kind == nil && isChatApp(context))
     }
 

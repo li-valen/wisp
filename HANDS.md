@@ -255,7 +255,7 @@ Chinese, and for the first three in Italian, Portuguese, Dutch, Japanese, Korean
   button (`kAXDefaultButtonAttribute`), and Space like Return.
 
 **Without a name** (`RiskJudge.isUnknown`), as an icon on a page: Wisp cannot tell what it does, and Claude sees it. If it did not end the line with one of the four words or `safe`, the step
-fails as `.noName`, and Claude sends it again with one. That costs a look and asks the person nothing. In a chat this goes for places about which the app says nothing, too.
+fails as `.noName`, and Claude sends it again with one. That costs a look and asks the person nothing. A pop-up button only opens its menu and needs no word. In a chat this goes for places about which the app says nothing, too.
 
 To ask less: only buttons, links, menu items, pop-ups and things without a kind are judged by name, not rows, tabs, checkboxes
 or fields. Many pages draw a button as a plain box, so a thing without a kind is called by its text, the text in it, or the nearest box

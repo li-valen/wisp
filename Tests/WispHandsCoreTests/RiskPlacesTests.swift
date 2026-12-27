@@ -278,6 +278,7 @@ final class RiskPlacesTests: XCTestCase {
         XCTAssertTrue(isUnknown(key("return"), .button))
         XCTAssertFalse(isUnknown(key("return"), nil))
         for kind in [ElementKind.field, .area, .row, .checkbox, .tab] { XCTAssertFalse(isUnknown(.click(target), kind), "\(kind)") }
+        XCTAssertFalse(isUnknown(.click(target), .popup), "many forms have some without a label, and a click only opens the menu")
         XCTAssertFalse(isUnknown(.click(target, .right), .button))
         XCTAssertFalse(isUnknown(.click(target), .button, "Save", isUnnamed: false))
     }
