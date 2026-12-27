@@ -23,10 +23,21 @@ actor ToldElements {
         let looks: [ScreenGlance]
     }
 
+    /// A list that Claude may still get.
+    private struct Kept {
+        let told: Told
+        let isNew: Bool
+    }
+
+    /// A head start looks when the keys go down, for a guess or two and at the release. Each has a picture of every display.
+    private static let mostKept = 4
+
     private enum Sight {
         case there, elsewhere, unclear
     }
 
+    /// The newest last.
+    private var kept: [Kept] = []
     /// The last list with each element.
     private var told: [ElementID: Told] = [:]
     /// Read since, without Claude knowing. The reader has taken its names for the right ones.
@@ -35,17 +46,23 @@ actor ToldElements {
     private var news = 0
 
     func forget() {
-        told = [:]
-        unseen = nil
+        (told, kept, unseen) = ([:], [], nil)
         news += 1
     }
 
-    func note(_ list: ElementList, looks: [ScreenGlance]) {
-        // Pictures are large, so only the last ones are kept.
-        let earlier = told.mapValues { Told(list: $0.list, looks: []) }
-        let new = Told(list: list, looks: looks)
+    /// A list was read. Whether Claude gets it is not known yet.
+    func keep(_ list: ElementList, looks: [ScreenGlance], isNew: Bool) {
+        kept = (kept + [Kept(told: Told(list: list, looks: looks), isNew: isNew)]).suffix(Self.mostKept)
+    }
+
+    /// Claude gets this list. Without having been kept, it counts without pictures.
+    func note(_ list: ElementList) {
+        let known = kept.last { $0.told.list == list }
+        let new = known?.told ?? Told(list: list, looks: [])
+        // In a new task the numbers start again. Else the earlier ones stay, but without their pictures, which are large.
+        let earlier = known?.isNew == true ? [:] : told.mapValues { Told(list: $0.list, looks: []) }
         told = earlier.merging(list.elements.map { ($0.id, new) }) { $1 }
-        unseen = nil
+        (kept, unseen) = ([], nil)
         news += 1
     }
 

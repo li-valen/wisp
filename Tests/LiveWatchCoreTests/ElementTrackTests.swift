@@ -144,10 +144,10 @@ final class ElementTrackTests: XCTestCase {
         let list = { (name: String) in
             ElementList(app: nil, elements: self.rows([(1, "Monday"), (2, "Monday"), (3, name)]))
         }
-        await told.note(list("Anna"), looks: [])
+        await told.note(list("Anna"))
         let (old, new) = (list("Anna"), list("Berlin"))
         _ = try await told.stillMeans(ElementID(1), at: .zero, frames: NoFrames()) {
-            await told.note(new, looks: [])
+            await told.note(new)
             return old
         }
         let wasRenamed = await told.wasRenamed(ElementID(3))
@@ -155,6 +155,35 @@ final class ElementTrackTests: XCTestCase {
         _ = try await told.stillMeans(ElementID(1), at: .zero, frames: NoFrames()) { old }
         let isRenamed = await told.wasRenamed(ElementID(3))
         XCTAssertTrue(isRenamed)
+    }
+
+    /// A head start reads lists that Claude may never get, also for the next question while this one still acts.
+    func testOnlyAListThatClaudeGotCounts() async throws {
+        let told = ToldElements()
+        let list = { (name: String) in ElementList(app: nil, elements: self.rows([(1, name), (2, "Monday"), (3, "Monday")])) }
+        let see = { (list: ElementList) in
+            _ = try await told.stillMeans(ElementID(2), at: .zero, frames: NoFrames()) { list }
+        }
+        await told.note(list("Anna"))
+        await told.keep(list("Berlin"), looks: [], isNew: false)
+        try await see(list("Berlin"))
+        let before = await told.wasRenamed(ElementID(1))
+        XCTAssertTrue(before, "Claude still thinks it is Anna")
+        await told.note(list("Berlin"))
+        try await see(list("Berlin"))
+        let after = await told.wasRenamed(ElementID(1))
+        XCTAssertFalse(after)
+        // In a new task the numbers start again.
+        let next = ElementList(app: nil, elements: rows([(2, "Rent"), (3, "Monday"), (4, "Monday")]))
+        await told.keep(next, looks: [], isNew: true)
+        await told.note(next)
+        _ = try await told.stillMeans(ElementID(3), at: .zero, frames: NoFrames()) { self.list(of: "Zoo") }
+        let old = await told.wasRenamed(ElementID(1))
+        XCTAssertFalse(old, "number 1 belonged to the last task")
+    }
+
+    private func list(of name: String) -> ElementList {
+        ElementList(app: nil, elements: rows([(1, name), (2, "Rent"), (3, "Monday"), (4, "Monday")]))
     }
 }
 

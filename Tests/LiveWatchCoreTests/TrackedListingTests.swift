@@ -112,25 +112,39 @@ final class TrackedListingTests: XCTestCase {
         }
     }
 
-    func testADisplayThatLiesElsewhereNowIsNotSearched() async throws {
-        let feed = FakeFeed(displays: [display])
-        feed.show(page(scrolledBy: 40), on: .madeUp(x: 160, y: 50), at: start)
-        let listing = TrackedListing(
-            listing: FakeListing(log: log), sent: FakeSentPictures([whole(page(scrolledBy: 0))]), frames: feed
-        )
-        let click = HandCommand.click(pixel(120, 90))
-        _ = try await listing.aim(click, on: [display.numbered(1)])
-        XCTAssertEqual(asked, "aim \(click)")
+    /// macOS moves a click that lies on no display to the nearest edge, where a hot corner or the Dock may be.
+    func testADisplayThatIsGoneOrLiesElsewhereNowIsNotClicked() async throws {
+        let area = PixelRect(x: 40, y: 60, width: 200, height: 120)
+        let sent = [whole(page(scrolledBy: 0)), try part(area, of: page(scrolledBy: 0), number: 3)]
+        let other = LiveDisplay.madeUp(id: 7)
+        let wider = LiveDisplay(id: display.id, pixelWidth: 400, pixelHeight: 200, frame: display.frame)
+        for now in [[other], [.madeUp(x: 160, y: 50)], [other, wider]] {
+            let feed = FakeFeed(displays: now)
+            let listing = TrackedListing(listing: FakeListing(log: log), sent: FakeSentPictures(sent), frames: feed)
+            for screen in [1, 3] {
+                do {
+                    _ = try await listing.aim(.click(pixel(80, 50, screen)), on: [display.numbered(1)])
+                    XCTFail("clicked on screen \(screen) with \(now)")
+                } catch {
+                    XCTAssertEqual(error as? HandsFailure, .gone)
+                }
+            }
+        }
+        XCTAssertEqual(log.all, [], "nothing got as far as the reader")
     }
 
     func testTheRestIsPassedOn() async throws {
-        let list = ElementList(app: nil, elements: [], isCut: true)
+        let list = ElementList(app: FrontApp(name: "Notes", bundleID: "com.apple.Notes"), elements: [], isCut: true)
         let listing = TrackedListing(
             listing: FakeListing(log: log, list: list), sent: FakeSentPictures([]), frames: FakeFeed()
         )
         await listing.begin()
         let read = try await listing.read()
         XCTAssertEqual(read, list)
-        XCTAssertEqual(log.all, ["begin listing", "read"])
+        // Left out, the hands would no longer notice that another app has come to the front.
+        await listing.judges(false)
+        let front = await listing.inFront()
+        XCTAssertEqual(front, list.app)
+        XCTAssertEqual(log.all, ["begin listing", "read", "asks false"])
     }
 }
