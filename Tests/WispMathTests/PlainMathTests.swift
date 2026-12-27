@@ -24,6 +24,20 @@ final class PlainMathTests: XCTestCase {
         }
     }
 
+    func testItIsStillMath() {
+        XCTAssertEqual(PlainMath.text(#"\det(A - \lambda I)"#), "det(A \u{2212} λI)")
+        XCTAssertEqual(PlainMath.text(#"\ker\varphi"#), "ker φ", "a name needs its blank")
+        XCTAssertEqual(PlainMath.text(#"\frac{\pi"#), "π", "half a fraction is no division")
+        XCTAssertEqual(PlainMath.text(#"\text{one-to-one}"#), "one-to-one", "a hyphen in words is no minus")
+    }
+
+    /// On the board, variables are slanted and names are not.
+    func testVariablesAreSlanted() {
+        XCTAssertEqual(PlainMath.styled(#"\det(A - \lambda I"#), "det(𝐴 \u{2212} 𝜆𝐼")
+        XCTAssertEqual(PlainMath.styled(#"\Hom(V, h) \in \mathbb{R}"#), "Hom(𝑉, ℎ) ∈ ℝ")
+        XCTAssertEqual(PlainMath.styled(#"\text{if } x"#), "if 𝑥")
+    }
+
     func testItNeverGivesUpOnDepthOrLength() {
         XCTAssertFalse(PlainMath.text(String(repeating: "{", count: 50_000) + "x").isEmpty)
         XCTAssertLessThanOrEqual(PlainMath.text(String(repeating: "x", count: 50_000)).count, 400)

@@ -65,6 +65,58 @@ final class MathLinesTests: XCTestCase {
         XCTAssertNil(MathBoardLayout.layout(board([("x = y", "")]), in: size).margin)
     }
 
+    /// A reason is read together with its line, so its small letters are level with the minus signs of the line.
+    func testReasonsAreLevelWithTheirLines() throws {
+        let sums = board([(#"\sum_{i=1}^{n} a_i = b"#, "the sum"), (#"x_{f_{g}} = 1"#, "deep below"), (#"A = \begin{pmatrix} 1 \\ 2 \end{pmatrix}"#, "tall")])
+        for board in [proof, sums] {
+            for laidOut in laidOut(board) {
+                for row in laidOut.rows {
+                    guard let note = row.note, let formula = row.formulas.first else { continue }
+                    let axis = formula.origin.y - MathRenderer.axis * formula.em
+                    XCTAssertEqual(note.corner.y + note.text.middle * note.scale, axis, accuracy: 0.6, "\(row.id)")
+                }
+            }
+        }
+    }
+
+    func testASingleReasonGoesUnderItsLine() throws {
+        let laidOut = MathBoardLayout.layout(board([("a = b", ""), ("= c", "why"), ("= d", "")]), in: size).settled()
+        XCTAssertNil(laidOut.margin)
+        XCTAssertGreaterThan(try XCTUnwrap(laidOut.rows[1].note).frame.minY, laidOut.rows[1].math.maxY)
+    }
+
+    /// One long line must not push the reasons of all others to the far side of the sheet.
+    func testALineMuchLongerThanTheOthersCarriesItsReasonUnderneath() throws {
+        let lines = [("a = b", "one"), ("a = c", "two"), (#"a = \{ x \in X \mid x + x + x + x + x + x + x + x + x + x + x = 0 \}"#, "three"), ("a = d", "four")]
+        let laidOut = MathBoardLayout.layout(board(lines), in: size).settled()
+        let margin = try XCTUnwrap(laidOut.margin)
+        XCTAssertGreaterThan(laidOut.rows[2].math.maxX, margin)
+        XCTAssertGreaterThan(try XCTUnwrap(laidOut.rows[2].note).frame.minY, laidOut.rows[2].math.maxY)
+        for index in [0, 1, 3] { XCTAssertLessThan(try XCTUnwrap(laidOut.rows[index].note).frame.minX - laidOut.rows[index].math.maxX, 160) }
+        // The margin line stops for it.
+        let line = try XCTUnwrap(laidOut.elements(.light).first { $0.key == .axis })
+        XCTAssertEqual(line.parts.count, 2)
+        for case let .stroke(_, path, _, _) in line.parts { XCTAssertFalse(path.boundingBoxOfPath.intersects(laidOut.rows[2].math)) }
+    }
+
+    func testStepsOfAReductionStartAtTheSamePlace() {
+        let steps = [(#"A \xrightarrow{R_2 \to R_2 - 3R_1} B"#, ""), (#"\xrightarrow{f} C"#, ""), (#"\xrightarrow{R_1} D"#, "")]
+        let laidOut = MathBoardLayout.layout(board(steps), in: size)
+        let ends = laidOut.rows.map(\.math.maxX)
+        XCTAssertLessThan((ends.max() ?? 0) - (ends.min() ?? 0), 4, "the arrows are as long, so the letters after them line up")
+    }
+
+    /// A phone's width: left sides go on their own lines before anything gets hard to read.
+    func testANarrowBoardStacksItsLinesBeforeItShrinks() throws {
+        let wide = #"\begin{pmatrix} I & 0 \\ -C A^{-1} & I \end{pmatrix} \begin{pmatrix} A & B \\ C & D \end{pmatrix} = \begin{pmatrix} A & B \\ 0 & D - C A^{-1} B \end{pmatrix}"#
+        let laidOut = MathBoardLayout.layout(board([(wide, "a product"), (#"\det M = \det(A) \det(D - C A^{-1} B)"#, "so")]), in: CGSize(width: 380, height: 700)).settled()
+        XCTAssertGreaterThanOrEqual(laidOut.em, MathBoardLayout.readableSize)
+        let formulas = laidOut.rows[0].formulas
+        XCTAssertGreaterThan(formulas[1].origin.y, formulas[0].frame.maxY, "the right side is under the left one")
+        XCTAssertEqual(Set(laidOut.rows.compactMap { $0.note?.frame.minX.rounded() }).count, 1, "all reasons start at one place")
+        XCTAssertTrue(laidOut.rows.allSatisfy { $0.math.maxX <= laidOut.size.width })
+    }
+
     func testALongLineBreaksAtItsRelations() {
         let long = #"\det(AB) = \sum_{\sigma \in S_n} \operatorname{sgn}(\sigma) \prod_{i} (AB)_{i\sigma(i)} = \sum_{f} \prod_i a_{i f(i)} \det(B_f) = \det(A) \sum_{\sigma} \operatorname{sgn}(\sigma) \prod_i b_{\sigma(i) i} = \det(A) \det(B)"#
         let laidOut = MathBoardLayout.layout(board([(long, "")]), in: CGSize(width: 480, height: 500))
@@ -122,8 +174,22 @@ final class MathLinesTests: XCTestCase {
         guard case let .stroke(_, path, color, _)? = ring.parts.first else { return XCTFail("no ring") }
         XCTAssertEqual(color, CanvasTheme.dark.accent)
         XCTAssertTrue(path.boundingBoxOfPath.contains(laidOut.rows[1].math))
+        let ink = laidOut.rows[1].ink
+        XCTAssertGreaterThan(ink.minX - path.boundingBoxOfPath.minX, laidOut.em * 0.35)
+        XCTAssertGreaterThan(path.boundingBoxOfPath.maxX - ink.maxX, laidOut.em * 0.35, "a slanted letter at the end has room too")
         for row in [laidOut.rows[0], laidOut.rows[2]] { XCTAssertFalse(path.boundingBoxOfPath.intersects(row.math), "it keeps off the lines next to it") }
         XCTAssertFalse(MathBoardLayout.layout(proof.focusing("nothing"), in: size).elements(.light).contains { $0.key == .focusRing("nothing") })
+    }
+
+    func testTheRingKeepsOffTheReasonUnderIt() throws {
+        for (index, size) in [CGSize(width: 400, height: 760), CGSize(width: 380, height: 420)].enumerated() {
+            let laidOut = MathBoardLayout.layout(proof.focusing("2"), in: size).settled()
+            let ring = try XCTUnwrap(laidOut.elements(.light).first { $0.key == .focusRing("2") })
+            guard case let .stroke(_, path, _, _)? = ring.parts.first else { return XCTFail("no ring") }
+            // The type of a row starts a little below its top.
+            let note = try XCTUnwrap(laidOut.rows[1].note).frame.insetBy(dx: 0, dy: 3)
+            XCTAssertFalse(path.boundingBoxOfPath.intersects(note), "\(index)")
+        }
     }
 
     func testEveryPartHasAKeyOfItsOwn() {

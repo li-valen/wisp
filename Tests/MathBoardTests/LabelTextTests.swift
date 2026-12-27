@@ -66,6 +66,30 @@ final class LabelTextTests: XCTestCase {
         for case let .text(text, _, scale, _) in laidOut.elements(.light).flatMap(\.parts) { XCTAssertLessThan(text.size.width * scale, limit) }
     }
 
+    /// Shapes with math in them and shapes without are in the same type, and a board without any stays in the engine's.
+    func testABoardHasOneVoice() {
+        let words = Board(nodes: [.init(id: "a", text: "Look it up"), .init(id: "b", text: "Done", kind: .result)])
+        XCTAssertEqual(LabelVoice.united(words), words)
+        let mixed = LabelVoice.united(Board(nodes: words.nodes + [.init(id: "c", text: "Is $x = 0$?", kind: .decision)], edges: [.init(from: "a", to: "b", label: "yes")]))
+        XCTAssertEqual(mixed.nodes.map(\.id), ["a", "b", "c"])
+        XCTAssertEqual(mixed.nodes.map { LabelVoice.unmarked($0.text) }, ["Look it up", "Done", "Is $x = 0$?"])
+        XCTAssertEqual(mixed.edges.map(\.label), ["yes"])
+        let (serif, sans) = (LabelText(mixed.nodes[0].text, type: .node(.step), width: 400), LabelText("Look it up", type: .node(.step), width: 400))
+        XCTAssertNotEqual(serif.size.width, sans.size.width)
+        XCTAssertEqual(serif.size.height, sans.size.height, accuracy: 0.5)
+        XCTAssertGreaterThan(serif.size.width, sans.size.width * 0.8, "the mark is no ink")
+        let columns = LabelVoice.united(Board(kind: .compare, columns: [.init(title: "One", items: ["$x$", "a word"])]))
+        XCTAssertEqual(columns.columns[0].items.map(LabelVoice.unmarked), ["$x$", "a word"])
+        XCTAssertTrue(LabelVoice.isMarked(columns.columns[0].items[1]))
+    }
+
+    func testAFormulaOnItsOwnIsALittleLarger() {
+        let type = InkType.node(.step)
+        XCTAssertGreaterThan(LabelText("$\\ker T = 0$", type: type, width: 400).size.width * 1.02, LabelText("$\\ker T = 0$", type: .mark, width: 400).size.width)
+        XCTAssertTrue(MathText.isLoneFormula("$x = 1$"))
+        XCTAssertFalse(MathText.isLoneFormula("so $x = 1$"))
+    }
+
     func testBrokenMathInALabelBecomesWords() {
         let label = LabelText(#"see $\frac{a}{$ here"#, type: .node(.step), width: 400)
         XCTAssertLessThan(label.size.width, InkText(#"see $\frac{a}{$ here"#, type: .node(.step), width: 400).size.width)
