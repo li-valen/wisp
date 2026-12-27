@@ -64,6 +64,13 @@ extension StepRunner {
         self.view = await parts.listing.workplace() ?? view
     }
 
+    /// Whether the task works in another window or app by now than it did.
+    func hasMovedOn() async -> Bool {
+        guard begun != nil, let before = view else { return false }
+        await follow()
+        return view.map { !$0.isSame(as: before) || $0.windowNumber != before.windowNumber } ?? false
+    }
+
     /// They were in another app right before the step, so they get that back at once, also while they type. The next look asks from here on, or
     /// the moment in which the app of the task was in front would count as a visit of theirs.
     private func giveBack(_ begun: Begun, now front: FrontApp?) async {

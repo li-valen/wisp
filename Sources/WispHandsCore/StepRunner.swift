@@ -254,7 +254,9 @@ final class StepRunner {
         // The same number would mean a place that Claude did not see this time.
         let unseen = Set(screens.map(\.number)).subtracting(pictured)
         guard pictured.isEmpty || unseen.isDisjoint(with: command.pixelScreens) else { throw HandsFailure.noPicture }
-        let aim = try await find(command)
+        var aim = try await find(command)
+        // What the step before has brought up may only be there now.
+        if let app = aim.context.app, app.sight != .inFront, await hasMovedOn() { aim = try await find(command) }
         guard isInView(command, aim.context.app) else { throw HandsFailure.gone }
         return Aim(point: aim.point, end: aim.end, label: aim.label, context: memory.adding(to: aim.context))
     }

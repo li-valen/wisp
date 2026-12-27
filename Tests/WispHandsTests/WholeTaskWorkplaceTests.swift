@@ -208,6 +208,30 @@ final class WholeTaskWorkplaceTests: XCTestCase {
         XCTAssertEqual(mac.frontName, "Pages")
     }
 
+    /// It is there long after the screen seemed quiet. The next step still goes to it, as it does where only the app in front counts.
+    func testANewWindowThatComesLateGetsTheNextStep() async throws {
+        let mac = FakeMac(), area = area
+        let notes = mac.addApp("Notes", "com.apple.Notes", window: "All Notes", shortcuts: [
+            KeyChord(.character("n"), .command): { mac in
+                DispatchQueue.global().asyncAfter(deadline: .now() + 0.25) {
+                    let window = mac.openWindow("New Note", in: "Notes")
+                    mac.putFocus(on: mac.add("AXTextArea", "Note", at: area, in: window))
+                }
+            },
+        ])
+        let list = mac.add("AXTextArea", "Search", at: area, in: notes)
+        mac.putFocus(on: list)
+        let kit = WholeTaskKit(mac, model: ScriptedModel { _, _, write in
+            write("@do key cmd+n\n")
+            try await Task.sleep(for: .milliseconds(500))
+            write("@do type \"Milk\"\n@do done \"Written.\"\n")
+        })
+        let outcome = try await kit.run("A new note")
+        XCTAssertEqual(outcome, .done("Written."))
+        XCTAssertEqual(mac.value(list), "")
+        XCTAssertEqual(mac.focus(of: "Notes").map { mac.value(MacNode(mac: mac, id: $0)) }, "Milk")
+    }
+
     /// They look something up in another mail while Claude writes.
     func testAWindowTheyUsedInBetweenIsNotTaken() async throws {
         let desk = desk(), mac = desk.mac
