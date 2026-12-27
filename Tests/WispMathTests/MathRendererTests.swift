@@ -66,6 +66,39 @@ final class MathRendererTests: XCTestCase {
         }
     }
 
+    /// Labels are set in text style, where SwiftMath gets the height of sums wrong.
+    func testNoInkLeavesTheBoxAmongWords() throws {
+        for line in Course.lines {
+            let drawing = MathRenderer.drawing(line, size: 40, color: ink, isDisplay: false)
+            let ink = try XCTUnwrap(Pixels.ink(of: drawing), line)
+            let box = CGRect(origin: .zero, size: drawing.size).insetBy(dx: -1.5, dy: -1.5)
+            XCTAssertTrue(box.contains(ink), "\(line): \(ink) is not in \(box)")
+        }
+    }
+
+    /// A box that is much too large would leave holes between lines.
+    func testBoxesFitTheirInk() throws {
+        for line in Course.lines where !line.contains("phantom") {
+            for isDisplay in [true, false] {
+                let drawing = MathRenderer.drawing(line, size: 100, color: ink, isDisplay: isDisplay)
+                let ink = try XCTUnwrap(Pixels.ink(of: drawing), line)
+                XCTAssertLessThan(drawing.size.height - ink.maxY, 25, "\(line) has air below")
+                XCTAssertLessThan(ink.minY, 25, "\(line) has air above")
+            }
+        }
+    }
+
+    func testASumStaysClearOfItsFractionBar() throws {
+        for line in [#"\frac{x}{\sum_i y_i}"#, #"\frac{x}{\prod_{i}^{n} y_i}"#] {
+            let drawing = MathRenderer.drawing(line, size: 100, color: ink)
+            let pixels = Pixels(Int(drawing.size.width), Int(drawing.size.height)) { drawing.draw(in: $0, at: .zero) }
+            func count(_ y: Int) -> Int { (0..<pixels.width).filter { pixels[$0, y].alpha > 127 }.count }
+            // The bar is the first row that is inked from side to side. Some rows below it must be empty.
+            let bar = try XCTUnwrap((0..<pixels.height).first { Double(count($0)) > Double(pixels.width) * 0.85 }, line)
+            XCTAssertTrue((bar..<bar + 25).contains { count($0) == 0 }, line)
+        }
+    }
+
     func testTheRelationIsWhereLinesCanMeet() throws {
         let drawing = MathRenderer.drawing("Tv = 0", size: 40, color: ink)
         let lead = MathRenderer.drawing("Tv", size: 40, color: ink)

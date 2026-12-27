@@ -101,6 +101,12 @@ enum MathVocabulary {
         symbol.hasPrefix("\\") && MTMathAtomFactory.atom(forLatexSymbol: String(symbol.dropFirst()))?.type == .largeOperator
     }
 
+    /// A sum, integral or the like, but not a name such as `\lim`.
+    static func isLargeSymbol(_ name: String) -> Bool {
+        guard let atom = MTMathAtomFactory.atom(forLatexSymbol: name), atom.type == .largeOperator else { return false }
+        return atom.nucleus.count == 1
+    }
+
     static func canNegate(_ name: String) -> Bool { MTMathListBuilder.notCombinations[name] != nil }
 
     /// What a symbol does in a line: `node` is written as in the tree, with its backslash.

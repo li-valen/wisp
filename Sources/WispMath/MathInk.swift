@@ -20,6 +20,9 @@ final class MathInk: @unchecked Sendable {
     let ascent: CGFloat
     let descent: CGFloat
 
+    /// What SwiftMath thinks, which decides where it puts the baseline.
+    private let said: (ascent: CGFloat, descent: CGFloat)
+
     private typealias Drawer = (NSRect) -> Bool
     private let latex: String
     private let isDisplay: Bool
@@ -34,7 +37,8 @@ final class MathInk: @unchecked Sendable {
         self.isDisplay = isDisplay
         self.width = width / Self.em
         ascent = info.ascent / Self.em
-        descent = info.descent / Self.em
+        descent = (Self.isTooDeep(latex) ? drawer.flatMap { Self.depth(of: $0, width: width, info) } : nil) ?? info.descent / Self.em
+        said = (info.ascent, info.descent)
         drawers = drawer.map { [tint: $0] } ?? [:]
     }
 
@@ -46,16 +50,15 @@ final class MathInk: @unchecked Sendable {
     /// `weight` is how much thicker than the font, in em.
     func draw(in cg: CGContext, _ tint: MathTint, weight: CGFloat) {
         guard let drawer = drawer(for: tint) else { return }
-        let height = (ascent + descent) * Self.em
-        // Where SwiftMath puts the baseline in its picture.
-        let baseline = (height.rounded(.up) - max(height, Self.em / 2)) / 2 + descent * Self.em
         cg.saveGState()
         cg.scaleBy(x: 1 / Self.em, y: 1 / Self.em)
-        cg.translateBy(x: 0, y: -baseline)
+        cg.translateBy(x: 0, y: -Self.baseline(said.ascent, said.descent))
         // Fraction bars go through AppKit, which draws into the current context of the thread.
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: false)
-        let box = NSRect(x: 0, y: 0, width: width * Self.em, height: height)
+        // Type at exact places, so that the copies below line up smoothly.
+        cg.setAllowsFontSubpixelQuantization(false)
+        let box = NSRect(x: 0, y: 0, width: width * Self.em, height: said.ascent + said.descent)
         for offset in weight > 0 ? Self.offsets : [.zero] {
             cg.saveGState()
             cg.translateBy(x: offset.width * weight / 2 * Self.em, y: offset.height * weight / 2 * Self.em)
@@ -65,6 +68,39 @@ final class MathInk: @unchecked Sendable {
         }
         NSGraphicsContext.restoreGraphicsState()
         cg.restoreGState()
+    }
+
+    /// Where SwiftMath puts the baseline in its picture, from the bottom.
+    private static func baseline(_ ascent: CGFloat, _ descent: CGFloat) -> CGFloat {
+        let height = ascent + descent
+        return (height.rounded(.up) - max(height, em / 2)) / 2 + descent
+    }
+
+    // MARK: Integrals
+
+    /// SwiftMath says that an integral with limits beside it hangs down half an em further than it does.
+    private static func isTooDeep(_ latex: String) -> Bool { latex.contains(#/\\[a-z]*int[a-z]* *[_^]/#) }
+
+    /// How far the ink really goes below the baseline, in em, from a small picture of it.
+    private static func depth(of drawer: Drawer, width: CGFloat, _ info: MathImage.LayoutInfo) -> CGFloat? {
+        let scale: CGFloat = 0.05
+        let below = Int((info.descent * scale).rounded(.up)) + 2
+        let (wide, tall) = (Int(width * scale) + 2, below + 1)
+        guard wide < 4_000, tall < 2_000, let cg = CGContext(
+            data: nil, width: wide, height: tall, bitsPerComponent: 8, bytesPerRow: wide, space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue
+        ), let data = cg.data else { return nil }
+        cg.translateBy(x: 0, y: CGFloat(below))
+        cg.scaleBy(x: scale, y: scale)
+        cg.translateBy(x: 0, y: -baseline(info.ascent, info.descent))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: false)
+        _ = drawer(NSRect(x: 0, y: 0, width: width, height: info.ascent + info.descent))
+        NSGraphicsContext.restoreGraphicsState()
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        // Rows are stored from the top down, and the baseline is on the first one.
+        let last = (0..<tall).last { row in (0..<wide).contains { bytes[row * wide + $0] > 20 } } ?? 0
+        return CGFloat(max(last, 0)) / scale / em
     }
 
     private func drawer(for tint: MathTint) -> Drawer? {

@@ -30,7 +30,7 @@ struct MathComposer {
     let isDisplay: Bool
 
     func layout(_ nodes: [LaTeXNode]) throws -> MathLayout {
-        guard nodes.needsComposer else { return try ink(Self.latex(nodes)) }
+        guard nodes.needsComposer else { return try ink(latex(nodes)) }
         var parts: [MathLayout] = []
         var run: [LaTeXNode] = []
         for node in nodes {
@@ -44,15 +44,15 @@ struct MathComposer {
         return .row(parts)
     }
 
-    static func latex(_ nodes: [LaTeXNode]) -> String {
-        LaTeXWriter { content in
+    private func latex(_ nodes: [LaTeXNode]) -> String {
+        LaTeXWriter(style: isDisplay ? .display : .text) { content in
             (try? MathInk(content, isDisplay: false)).map { (Double($0.width), Double($0.ascent), Double($0.descent)) }
         }.write(nodes)
     }
 
     private func run(_ nodes: [LaTeXNode], isAfter: Bool, isBefore: Bool) throws -> MathLayout {
         guard !nodes.isEmpty else { return .empty }
-        return try ink((isAfter ? LaTeXWriter.nothing : "") + Self.latex(nodes) + (isBefore ? LaTeXWriter.nothing : ""))
+        return try ink((isAfter ? LaTeXWriter.nothing : "") + latex(nodes) + (isBefore ? LaTeXWriter.nothing : ""))
     }
 
     private func ink(_ latex: String) throws -> MathLayout {

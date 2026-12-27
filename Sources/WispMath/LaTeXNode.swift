@@ -1,5 +1,5 @@
 /// A formula as a tree. Only what the parser accepts can be in it, so everything built from it is balanced and known.
-indirect enum LaTeXNode: Equatable, Sendable {
+indirect enum LaTeXNode: Hashable, Sendable {
     /// One character, or one command without arguments, with its backslash.
     case symbol(String)
     case group([LaTeXNode])
@@ -14,7 +14,7 @@ indirect enum LaTeXNode: Equatable, Sendable {
 }
 
 /// `\left ... \middle ... \right`. Delimiters are written as the typesetter reads them.
-struct LaTeXFence: Equatable, Sendable {
+struct LaTeXFence: Hashable, Sendable {
     let left: String
     let right: String
     let middles: [String]
@@ -23,8 +23,8 @@ struct LaTeXFence: Equatable, Sendable {
 }
 
 /// A matrix, array, or any other environment of rows and columns.
-struct LaTeXTable: Equatable, Sendable {
-    enum Alignment: Equatable, Sendable { case left, center, right }
+struct LaTeXTable: Hashable, Sendable {
+    enum Alignment: Hashable, Sendable { case left, center, right }
 
     /// The environment, without a star.
     let name: String

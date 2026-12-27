@@ -1,6 +1,11 @@
 /// Writes a tree as LaTeX that SwiftMath sets well. What SwiftMath lacks is written with what it has; lines in arrays and
 /// `\middle` are only approximated here, because the composer draws them wherever it can reach.
 struct LaTeXWriter {
+    /// TeX's styles. Needed because SwiftMath misjudges the height of a large operator with scripts beside it, so that
+    /// a sum below a fraction bar runs into the bar.
+    enum Style { case display, text, script }
+
+    var style = Style.display
     /// Width, ascent and descent in em. Needed for phantoms, which are left out without it.
     var measure: ((String) -> (width: Double, ascent: Double, descent: Double)?)?
 
@@ -8,8 +13,22 @@ struct LaTeXWriter {
     static let nothing = #"\rule{0em}{0em}"#
 
     func write(_ nodes: [LaTeXNode]) -> String {
-        nodes.map { write($0) + (Self.isArrowLimit($0) ? #"\,"# : "") }.joined()
+        var writer = self
+        return nodes.map { node in
+            writer.style = Self.styles[node] ?? writer.style
+            return writer.write(node) + (Self.isArrowLimit(node) ? #"\,"# : "")
+        }.joined()
     }
+
+    private func write(_ nodes: [LaTeXNode], in style: Style) -> String {
+        var writer = self
+        writer.style = style
+        return writer.write(nodes)
+    }
+
+    private static let styles: [LaTeXNode: Style] = [
+        .symbol(#"\displaystyle"#): .display, .symbol(#"\textstyle"#): .text, .symbol(#"\scriptstyle"#): .script, .symbol(#"\scriptscriptstyle"#): .script,
+    ]
 
     /// `\varinjlim`, which is an operator to people and an accent to the typesetter.
     private static func isArrowLimit(_ node: LaTeXNode) -> Bool {
@@ -23,15 +42,26 @@ struct LaTeXWriter {
     private func write(_ node: LaTeXNode) -> String {
         switch node {
         case .mark: return ""
-        case let .symbol(symbol): return write(symbol: symbol)
+        case let .symbol(symbol): return inlineOperator(symbol, scripts: "") ?? write(symbol: symbol)
         case let .group(nodes): return nodes.isEmpty ? Self.nothing : "{\(write(nodes))}"
         case let .command(name, option, arguments): return write(name, option, arguments)
         case let .text(command, words): return Self.write(words: words, command)
         case let .scripts(base, sub, sup):
-            return (base.map(write) ?? Self.nothing) + (sub.map { "_{\(write($0))}" } ?? "") + (sup.map { "^{\(write($0))}" } ?? "")
+            let scripts = (sub.map { "_{\(write($0, in: .script))}" } ?? "") + (sup.map { "^{\(write($0, in: .script))}" } ?? "")
+            if case let .symbol(symbol)? = base, let inline = inlineOperator(symbol, scripts: scripts) { return inline }
+            return (base.map(write) ?? Self.nothing) + scripts
         case let .fence(fence): return write(fence)
         case let .table(table): return write(table)
         }
+    }
+
+    // MARK: Symbols
+
+    /// A sum in text style, at the size of a sum in text.
+    private func inlineOperator(_ symbol: String, scripts: String) -> String? {
+        let name = symbol.split(separator: "\\", omittingEmptySubsequences: true).first.map(String.init) ?? ""
+        guard style == .text, MathVocabulary.isLargeSymbol(name) else { return nil }
+        return #"\mathord{\Large \scriptstyle \\#(name) }\#(scripts)\,"#
     }
 
     private func write(symbol: String) -> String {
@@ -43,8 +73,10 @@ struct LaTeXWriter {
         return extra.atomClass == "mathord" ? #"\text{\#(extra.character)}"# : #"\\#(extra.atomClass){\#(extra.character)}"#
     }
 
+    // MARK: Commands
+
     private func write(_ name: String, _ option: [LaTeXNode]?, _ arguments: [[LaTeXNode]]) -> String {
-        let written = arguments.map(write)
+        let written = zip(arguments, Self.styles(of: name, in: style)).map { write($0, in: $1) }
         switch name {
         case "operatorname" where arguments[0].count == 1: return #"\mathrm{\#(written[0])}"#
         case "phantom", "hphantom", "vphantom": return phantom(name, written[0])
@@ -61,9 +93,21 @@ struct LaTeXWriter {
         if let plain = MathVocabulary.growingArrows[name], let plain {
             let arrow = plain.count == 1 ? #"\mathrel{=}"# : "\\" + plain + " "
             let above = #"\overset{\#(written[0])}{\#(arrow)}"#
-            return option.map { #"\underset{\#(write($0))}{\#(above)}"# } ?? above
+            return option.map { #"\underset{\#(write($0, in: .script))}{\#(above)}"# } ?? above
         }
-        return "\\" + name + (option.map { "[\(write($0))]" } ?? "") + written.map { "{\($0)}" }.joined()
+        return "\\" + name + (option.map { "[\(write($0, in: .script))]" } ?? "") + written.map { "{\($0)}" }.joined()
+    }
+
+    /// The styles of two arguments. Unused ones are ignored.
+    private static func styles(of name: String, in style: Style) -> [Style] {
+        switch name {
+        case "frac", "binom": return Array(repeating: style == .display ? .text : .script, count: 2)
+        case "dfrac", "dbinom": return [.display, .display]
+        case "tfrac", "tbinom", "cfrac": return [.text, .text]
+        case "overset", "underset", "stackrel": return [.script, style]
+        case _ where MathVocabulary.growingArrows.keys.contains(name): return [.script, .script]
+        default: return [style, style]
+        }
     }
 
     private func phantom(_ name: String, _ content: String) -> String {
@@ -102,8 +146,9 @@ struct LaTeXWriter {
     private func write(_ table: LaTeXTable) -> String {
         // `\substack` sets its lines flush left. A small matrix of them is centered.
         let start = table.name == "substack" ? #"\scriptstyle "# : ""
-        let rows = table.rows.map { $0.map { start + write($0) }.joined(separator: "&") }.joined(separator: #"\\ "#)
         let name = Self.environment(for: table)
+        let cell: Style = ["substack", "smallmatrix"].contains(table.name) ? .script : name.contains("matrix") || name == "cases" || name == "rcases" ? .text : style
+        let rows = table.rows.map { $0.map { start + write($0, in: cell) }.joined(separator: "&") }.joined(separator: #"\\ "#)
         return #"\begin{\#(name)}\#(rows)\end{\#(name)}"#
     }
 
