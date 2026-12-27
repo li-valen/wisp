@@ -136,7 +136,9 @@ private extension LaidOutBoard.Column {
 }
 
 private extension LaidOutBoard.Plot {
-    var frames: [CGRect] { [frame] + (xTicks + yTicks).map(\.label.frame) + dots.compactMap(\.label?.frame) }
+    var frames: [CGRect] {
+        [frame] + (xTicks + yTicks).map(\.label.frame) + dots.compactMap(\.label?.frame) + [xName, yName].compactMap { $0?.frame }
+    }
 
     func placed(by place: Placement) -> Self {
         func ticks(_ ticks: [Tick]) -> [Tick] {
@@ -144,7 +146,8 @@ private extension LaidOutBoard.Plot {
         }
         return Self(
             frame: place.rect(frame), xTicks: ticks(xTicks), yTicks: ticks(yTicks), dotRadius: dotRadius * place.scale,
-            dots: dots.map { .init(center: place.point($0.center), label: $0.label.map(place.label)) }
+            dots: dots.map { .init(center: place.point($0.center), label: $0.label.map(place.label)) },
+            xName: xName.map(place.label), yName: yName.map(place.label)
         )
     }
 }

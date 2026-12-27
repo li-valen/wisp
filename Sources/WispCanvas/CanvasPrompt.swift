@@ -41,8 +41,8 @@ public enum CanvasPrompt {
     Send nodes in reading order, and each edge as soon as both its nodes are there. A cycle ends with the edge back to \
     its first node. A timeline is nodes in order, without edges.
     For compare, send @col "title", then its @item "text" lines, then the next @col.
-    For chart, send @bar "label" 42 for amounts, or @dot "label" 3 7 for x and y. Use plain numbers and put the unit in \
-    the title.
+    For chart, send @bar "label" 42 for amounts, or @dot "label" 3 7 for x and y. Use plain numbers. The unit of bars \
+    goes in the title. Before dots, name both axes with their units: @axis "Weight, kg" "Price, $".
 
     # Examples
     User: How do I export this?

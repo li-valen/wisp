@@ -145,7 +145,9 @@ extension BoardInk {
         let lines = (rows + columns).enumerated().map { index, line in
             InkElement.Part.pen(.line(line, pen: pen(1.1, wobble: 0.7, entry: 0.7, exit: 0.6), seed: inkSeed("grid\(index)")), theme.hairline)
         }
-        let labels = (plot.xTicks + plot.yTicks).map { InkElement.Part.label($0.label, .node(.note), scale: scale, color: theme.softInk) }
+        let labels = ((plot.xTicks + plot.yTicks).map(\.label) + [plot.xName, plot.yName].compactMap { $0 }).map {
+            InkElement.Part.label($0, .node(.note), scale: scale, color: theme.softInk)
+        }
         let corner = CGPoint(x: frame.minX, y: frame.maxY)
         let axes = [CGPoint(x: frame.minX, y: frame.minY - 6 * scale), CGPoint(x: frame.maxX + 6 * scale, y: frame.maxY)].map { end in
             InkElement.Part.pen(.line([corner, end], pen: pen(1.9, wobble: 0.9, exit: 0.4, taper: 18), seed: 9), theme.ink)

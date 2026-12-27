@@ -96,13 +96,16 @@ public struct Board: Equatable, Sendable {
     public let groups: [Group]
     public let bars: [Bar]
     public let dots: [Dot]
+    /// What the dots are measured by, such as "Weight, kg". Empty for an axis without a name.
+    public let xAxis: String
+    public let yAxis: String
     public let columns: [Column]
     /// The last id sent with `@focus`. It may be unknown.
     public let focusedID: String?
 
     public init(
         kind: BoardKind = .flow, title: String = "", nodes: [Node] = [], edges: [Edge] = [], groups: [Group] = [],
-        bars: [Bar] = [], dots: [Dot] = [], columns: [Column] = [], focusedID: String? = nil
+        bars: [Bar] = [], dots: [Dot] = [], xAxis: String = "", yAxis: String = "", columns: [Column] = [], focusedID: String? = nil
     ) {
         self.kind = kind
         self.title = title
@@ -111,6 +114,8 @@ public struct Board: Equatable, Sendable {
         self.groups = groups
         self.bars = bars
         self.dots = dots
+        self.xAxis = xAxis
+        self.yAxis = yAxis
         self.columns = columns
         self.focusedID = focusedID
     }
@@ -149,6 +154,8 @@ public extension Board {
         case let .dot(label, x, y):
             guard x.isFinite, y.isFinite, dots.count < CanvasLimits.marks else { return self }
             return with(dots: dots + [Dot(label: label, x: x, y: y)])
+        case let .axis(x, y):
+            return with(xAxis: x, yAxis: y)
         case let .col(title):
             guard hasColumnRoom else { return self }
             return with(columns: columns + [Column(title: title)])
@@ -178,12 +185,12 @@ private extension Board {
 
     func with(
         nodes: [Node]? = nil, edges: [Edge]? = nil, groups: [Group]? = nil, bars: [Bar]? = nil,
-        dots: [Dot]? = nil, columns: [Column]? = nil, focusedID: String? = nil
+        dots: [Dot]? = nil, xAxis: String? = nil, yAxis: String? = nil, columns: [Column]? = nil, focusedID: String? = nil
     ) -> Board {
         Board(
             kind: kind, title: title, nodes: nodes ?? self.nodes, edges: edges ?? self.edges,
             groups: groups ?? self.groups, bars: bars ?? self.bars, dots: dots ?? self.dots,
-            columns: columns ?? self.columns, focusedID: focusedID ?? self.focusedID
+            xAxis: xAxis ?? self.xAxis, yAxis: yAxis ?? self.yAxis, columns: columns ?? self.columns, focusedID: focusedID ?? self.focusedID
         )
     }
 }

@@ -20,6 +20,8 @@ public enum DrawCommand: Equatable, Sendable {
     case group(id: String, title: String, members: [String])
     case bar(label: String, value: Double)
     case dot(label: String, x: Double, y: Double)
+    /// The names of the two axes of a chart of dots.
+    case axis(x: String, y: String = "")
     case col(title: String)
     case item(text: String)
     case focus(id: String)
@@ -31,7 +33,7 @@ public enum DrawCommand: Equatable, Sendable {
         case let .point(_, _, screen), let .circle(_, _, screen), let .box(_, _, screen),
              let .arrow(_, _, _, screen), let .underline(_, _, _, screen), let .step(_, _, _, screen):
             return screen
-        case .board, .node, .edge, .group, .bar, .dot, .col, .item, .focus, .clear:
+        case .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear:
             return nil
         }
     }

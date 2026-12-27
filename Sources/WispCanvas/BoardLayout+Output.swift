@@ -105,6 +105,9 @@ public struct LaidOutBoard: Equatable, Sendable {
         public let yTicks: [Tick]
         public let dotRadius: CGFloat
         public let dots: [Dot]
+        /// What each axis measures. Nil when nobody said.
+        public let xName: Label?
+        public let yName: Label?
     }
 
     /// How the board was laid out. It differs from the board's own kind only when that kind had nothing to show.

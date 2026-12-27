@@ -70,6 +70,7 @@ extension LaidOutBoard {
         }
         let columns = columns.map { "\($0.title?.text ?? ""): \($0.items.map(\.label.text).joined(separator: ", "))" }
         let values = bars.map { "\($0.label.text) \($0.valueLabel.text)" } + (plot?.dots.compactMap(\.label?.text) ?? [])
-        return ([title?.text ?? ""] + steps + columns + values).filter { !$0.isEmpty }.joined(separator: ". ")
+        let axes = [("Across", plot?.xName), ("Up", plot?.yName)].compactMap { way, name in name.map { "\(way): \($0.text)" } }
+        return ([title?.text ?? ""] + steps + columns + axes + values).filter { !$0.isEmpty }.joined(separator: ". ")
     }
 }

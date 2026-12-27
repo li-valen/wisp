@@ -165,7 +165,7 @@ private struct DrawLimiter {
         case .item:
             // An item that comes first also opens an untitled column.
             return Self.add(board.columnRows == 0 ? 2 : 1, to: &board.columnRows, limit: CanvasLimits.nodes)
-        case .focus:
+        case .focus, .axis:
             return true
         }
     }
@@ -234,6 +234,7 @@ private enum DrawLine {
         case "@group": return .group(id: try fields.word(), title: try fields.text(), members: try fields.words())
         case "@bar": return .bar(label: try fields.visibleText(), value: try fields.number())
         case "@dot": return .dot(label: try fields.text(), x: try fields.number(), y: try fields.number())
+        case "@axis": return .axis(x: try fields.text(), y: fields.label())
         case "@col": return .col(title: try fields.text())
         case "@item": return .item(text: try fields.visibleText())
         case "@focus": return .focus(id: try fields.name())

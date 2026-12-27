@@ -19,7 +19,7 @@ extension BoardLayout {
         guard !board.dots.isEmpty else { return Drawing(bars: bars) }
         let top = rows > 0 ? rows * rowHeight + chartGap : 0
         let frame = CGRect(x: 0, y: top, width: min(room.width, (room.height - top) * 1.9), height: room.height - top)
-        return Drawing(bars: bars, plot: PlotLayout(dots: board.dots, area: frame, measure: measure).plot)
+        return Drawing(bars: bars, plot: PlotLayout(board, area: frame, measure: measure).plot)
     }
 
     /// With room to set it in bold, since the bar that counts most can be any of them.
@@ -64,41 +64,51 @@ extension BoardLayout {
 private struct PlotLayout {
     private static let dotRadius: CGFloat = 5
     private static let labelGap: CGFloat = 6
+    private static let tickGap: CGFloat = 8
+    private static let nameGap: CGFloat = 5
 
     let plot: LaidOutBoard.Plot
 
-    init(dots: [Board.Dot], area: CGRect, measure: BoardLayout.Measure) {
+    init(_ board: Board, area whole: CGRect, measure: BoardLayout.Measure) {
+        let dots = board.dots
+        let names = [board.xAxis, board.yAxis].map { BoardLayout.smallText($0, width: whole.width * 0.7, measure: measure) }
+        // The name of the upright axis goes above it, and that of the level one below its end.
+        let area = whole.inset(top: Self.room(for: names[1]), bottom: Self.room(for: names[0]))
         let (xScale, yScale) = (ChartScale(dots.map(\.x)), ChartScale(dots.map(\.y)))
         func sized(_ scale: ChartScale) -> [SizedLabel] {
             scale.ticks.map { BoardLayout.text(scale.text($0), .note, width: 90, measure: measure) }
         }
         let (xLabels, yLabels) = (sized(xScale), sized(yScale))
-        let left = (yLabels.map(\.size.width).max() ?? 0) + 8
+        let left = (yLabels.map(\.size.width).max() ?? 0) + Self.tickGap
         let right = (xLabels.last?.size.width ?? 0) / 2
-        let (top, bottom) = ((yLabels.last?.size.height ?? 0) / 2, (xLabels.map(\.size.height).max() ?? 0) + 8)
+        let (top, bottom) = ((yLabels.last?.size.height ?? 0) / 2, (xLabels.map(\.size.height).max() ?? 0) + Self.tickGap)
         let frame = CGRect(
             x: area.minX + left, y: area.minY + top, width: max(area.width - left - right, 20), height: max(area.height - top - bottom, 20)
         )
         func x(_ value: Double) -> CGFloat { frame.minX + frame.width * CGFloat(xScale.part(value)) }
         func y(_ value: Double) -> CGFloat { frame.maxY - frame.height * CGFloat(yScale.part(value)) }
         let centers = dots.map { CGPoint(x: x($0.x), y: y($0.y)) }
-        let names = dots.map { BoardLayout.smallText($0.label, width: 110, measure: measure) }
+        let dotNames = dots.map { BoardLayout.smallText($0.label, width: 110, measure: measure) }
         plot = LaidOutBoard.Plot(
             frame: frame,
             xTicks: zip(xScale.ticks, xLabels).map { value, label in
                 .init(position: CGPoint(x: x(value), y: frame.maxY), label: label.label(at: CGPoint(
-                    x: x(value) - label.size.width / 2, y: frame.maxY + 8
+                    x: x(value) - label.size.width / 2, y: frame.maxY + Self.tickGap
                 )))
             },
             yTicks: zip(yScale.ticks, yLabels).map { value, label in
                 .init(position: CGPoint(x: frame.minX, y: y(value)), label: label.label(at: CGPoint(
-                    x: frame.minX - 8 - label.size.width, y: y(value) - label.size.height / 2
+                    x: frame.minX - Self.tickGap - label.size.width, y: y(value) - label.size.height / 2
                 )))
             },
             dotRadius: Self.dotRadius,
-            dots: zip(centers, Self.labels(names, at: centers, in: frame)).map { .init(center: $0, label: $1) }
+            dots: zip(centers, Self.labels(dotNames, at: centers, in: frame)).map { .init(center: $0, label: $1) },
+            xName: names[0].map { $0.label(at: CGPoint(x: frame.maxX + right - $0.size.width, y: whole.maxY - $0.size.height)) },
+            yName: names[1].map { $0.label(at: whole.origin) }
         )
     }
+
+    private static func room(for name: SizedLabel?) -> CGFloat { name.map { $0.size.height + nameGap } ?? 0 }
 
     /// Puts each label on a free side of its dot: right, left, above, below. Without a free side it is left out.
     private static func labels(_ names: [SizedLabel?], at centers: [CGPoint], in frame: CGRect) -> [LaidOutBoard.Label?] {
@@ -116,5 +126,11 @@ private struct PlotLayout {
             if let free { taken.append(free.frame) }
             return free
         }
+    }
+}
+
+private extension CGRect {
+    func inset(top: CGFloat, bottom: CGFloat) -> CGRect {
+        CGRect(x: minX, y: minY + top, width: width, height: Swift.max(height - top - bottom, 0))
     }
 }

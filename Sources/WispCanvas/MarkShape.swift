@@ -36,7 +36,7 @@ struct MarkShape {
             self = Self.underline(ground.underline(point(at), width: width), width, index, label)
         case let .step(number, at, label, _): self = Self.pin(number, point(at), index, label, ground)
         case let .point(at, label, _): self = Self.sparks(point(at), index, label)
-        case .board, .node, .edge, .group, .bar, .dot, .col, .item, .focus, .clear: return nil
+        case .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear: return nil
         }
     }
 
