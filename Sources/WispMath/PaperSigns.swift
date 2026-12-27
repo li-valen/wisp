@@ -10,7 +10,8 @@ enum PaperSigns {
         "nequiv": #"\not\equiv"#, "nsubset": #"\not\subset"#, "nsupset": #"\not\supset"#, "nni": #"\not\ni"#, "notni": #"\not\ni"#,
         "nsqsubseteq": #"\not\sqsubseteq"#, "nsqsupseteq": #"\not\sqsupseteq"#,
         "longhookrightarrow": #"\hookrightarrow"#, "longtwoheadrightarrow": #"\twoheadrightarrow"#, "longrightarrowtail": #"\rightarrowtail"#,
-        "qed": #"\blacksquare"#, "QED": #"\blacksquare"#, "omicron": "o", "angstrom": #"\text{\AA}"#, "cc": #"\text{ç}"#, "CC": #"\text{Ç}"#, "iddots": risingDots, "adots": risingDots, "biconditional": #"\longleftrightarrow"#,
+        "qed": #"\blacksquare"#, "QED": #"\blacksquare"#, "omicron": "o", "angstrom": #"\text{\AA}"#,
+        "cc": #"\text{ç}"#, "CC": #"\text{Ç}"#, "iddots": risingDots, "adots": risingDots, "biconditional": #"\longleftrightarrow"#,
         "larr": #"\leftarrow"#, "rarr": #"\rightarrow"#, "lrarr": #"\leftrightarrow"#, "harr": #"\leftrightarrow"#,
         "Larr": #"\Leftarrow"#, "lArr": #"\Leftarrow"#, "Rarr": #"\Rightarrow"#, "rArr": #"\Rightarrow"#,
         "Lrarr": #"\Leftrightarrow"#, "lrArr": #"\Leftrightarrow"#, "Harr": #"\Leftrightarrow"#, "hArr": #"\Leftrightarrow"#,
@@ -66,8 +67,9 @@ enum PaperSigns {
 
     /// Signs that the typesetter finds under another name, or not at all.
     private static let characters: [Character: String] = [
-        "→": #"\to"#, "⊥": #"\perp"#, "ϵ": #"\epsilon"#, "ϕ": #"\phi"#, "ϑ": #"\vartheta"#, "ϱ": #"\varrho"#, "ϖ": #"\varpi"#, "∂": #"\partial"#,
-        "•": #"\bullet"#, "≔": ":=", "≢": #"\not\equiv"#, "⊄": #"\not\subset"#, "⊅": #"\not\supset"#, "∌": #"\not\ni"#, "∷": "::", "∎": #"\blacksquare"#,
+        "→": #"\to"#, "⊥": #"\perp"#, "ϵ": #"\epsilon"#, "ϕ": #"\phi"#, "ϑ": #"\vartheta"#, "ϱ": #"\varrho"#, "ϖ": #"\varpi"#,
+        "∂": #"\partial"#, "•": #"\bullet"#, "≔": ":=", "≢": #"\not\equiv"#, "⊄": #"\not\subset"#, "⊅": #"\not\supset"#, "∌": #"\not\ni"#,
+        "∷": "::", "∎": #"\blacksquare"#,
         "𝟙": #"\mathbf{1}"#, "ℂ": #"\mathbb{C}"#, "ℍ": #"\mathbb{H}"#, "ℕ": #"\mathbb{N}"#, "ℙ": #"\mathbb{P}"#, "ℚ": #"\mathbb{Q}"#,
         "ℝ": #"\mathbb{R}"#, "ℤ": #"\mathbb{Z}"#, "𝕜": #"\Bbbk"#,
     ]

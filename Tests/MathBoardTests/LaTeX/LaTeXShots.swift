@@ -30,7 +30,7 @@ final class LaTeXShots: XCTestCase {
 
     private func beside(_ board: LiveBoard, _ paper: some View) -> some View {
         VStack(alignment: .leading, spacing: 20) {
-            SheetView(laidOut: SheetLayout.layout(board, in: CGSize(width: 900, height: 420)).settled(), progress: 1)
+            SheetView(laidOut: SheetLayout.layout(board, in: CGSize(width: 900, height: 420)).growing(), progress: 1)
             paper.background(.white)
         }
         .padding(20)

@@ -49,8 +49,8 @@ public enum LaTeXWords {
     /// The rest of what a request for the board may say. One other word, such as "second", and Claude has to look.
     private static let plain: Set<String> = [
         latex, "copy", "clipboard", "give", "get", "grab", "put", "turn", "convert", "make", "show", "need", "want", "have", "export", "what",
-        "the", "its", "your", "all", "whole", "entire", "everything", "of", "from", "as", "in", "into", "on", "onto", "code", "version", "form", "format", "source",
-        "drew", "wrote", "made", "drawn",
+        "the", "its", "your", "all", "whole", "entire", "everything", "of", "from", "as", "in", "into", "on", "onto",
+        "code", "version", "form", "format", "source", "drew", "wrote", "made", "drawn",
     ]
     private static let kinds: Set<String> = ["code", "version", "form", "format", "source", "markup"]
 

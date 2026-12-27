@@ -78,7 +78,9 @@ struct PaperWriter {
         return MathVocabulary.isBinary(name) ? .binary : .ordinary
     }
 
-    static func isSpace(_ node: LaTeXNode) -> Bool { [#"\,"#, #"\:"#, #"\;"#, #"\!"#, #"\ "#, #"\>"#].map(LaTeXNode.symbol).contains(node) || isGap(node) }
+    static func isSpace(_ node: LaTeXNode) -> Bool {
+        [#"\,"#, #"\:"#, #"\;"#, #"\!"#, #"\ "#, #"\>"#].map(LaTeXNode.symbol).contains(node) || isGap(node)
+    }
 
     private static func isGap(_ node: LaTeXNode) -> Bool {
         [#"\quad"#, #"\qquad"#, #"\displaystyle"#, #"\textstyle"#].map(LaTeXNode.symbol).contains(node)
@@ -105,9 +107,12 @@ struct PaperWriter {
     /// The parser makes the colon of `f: V \to W` punctuation, but not in front of a typed "→".
     private static func withTypings(_ nodes: [LaTeXNode]) -> [LaTeXNode] {
         guard nodes.contains(.symbol(":")), nodes.contains(.symbol("→")) else { return nodes }
+        func decides(_ node: LaTeXNode) -> Bool {
+            MathRelations.kind(of: node) == .relation(.equal) || MathRelations.isArrow(node) || node == .symbol("→")
+        }
         return nodes.enumerated().map { index, node in
-            let next = nodes[(index + 1)...].first { MathRelations.kind(of: $0) == .relation(.equal) || MathRelations.isArrow($0) || $0 == .symbol("→") }
-            return node == .symbol(":") && next == .symbol("→") ? .symbol(#"\colon"#) : node
+            let isTyping = node == .symbol(":") && nodes[(index + 1)...].first(where: decides) == .symbol("→")
+            return isTyping ? .symbol(#"\colon"#) : node
         }
     }
 
@@ -173,7 +178,9 @@ extension PaperWriter {
             if let command = symbol.first.flatMap(PaperSigns.character) { return command }
             guard let character = symbol.first, !character.isASCII else { return symbol }
             // Only letters that every LaTeX has in its text font.
-            guard character.isLetter, let scalar = character.unicodeScalars.first, scalar.value < 0x250 else { throw LaTeXError("no LaTeX for a sign") }
+            guard character.isLetter, let scalar = character.unicodeScalars.first, scalar.value < 0x250 else {
+                throw LaTeXError("no LaTeX for a sign")
+            }
             return #"\text{\#(character)}"#
         }
         let name = String(symbol.dropFirst())

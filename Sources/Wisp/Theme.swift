@@ -1,22 +1,34 @@
 import SwiftUI
+import WispCanvas
 
-/// Wisp's colors and fonts. The palette is fixed on purpose: the companion floats over other apps, so it cannot rely on
-/// the system appearance to stand out.
+/// Wisp's colors and fonts: the same paper, pens and type as its drawings.
+///
+/// There is one look, cream paper with plum ink, also on a Mac in dark mode. The owner wants it that way, and the companion
+/// floats over other apps, so it could not rely on the system appearance to stand out anyway.
 enum Theme {
-    /// The ember itself, and the main accent.
-    static let coral = Color(red: 0xFF / 255, green: 0x6B / 255, blue: 0x4A / 255)
-    /// The ember's core, and surfaces that carry plum text.
-    static let cream = Color(red: 0xFF / 255, green: 0xF4 / 255, blue: 0xE8 / 255)
-    /// Text on cream, dark surfaces and shadows.
-    static let plum = Color(red: 0x2A / 255, green: 0x1A / 255, blue: 0x2E / 255)
-    /// "Ready": a granted permission, a saved key.
-    static let sage = Color(red: 0x8F / 255, green: 0xBF / 255, blue: 0x9F / 255)
+    /// Everything that lies on paper takes its colors from here.
+    static let ink = CanvasTheme.light
 
-    static let titleFont = Font.system(size: 15, weight: .semibold, design: .rounded)
-    static let bodyFont = Font.system(size: 13, design: .rounded)
-    static let captionFont = Font.system(size: 11, design: .rounded)
-    /// The companion's label bubble.
-    static let labelFont = Font.system(size: 13, weight: .medium, design: .rounded)
+    /// The ember itself, and the main accent.
+    static let coral = CanvasTheme.brandCoral.color
+    /// Paper, the ember's core, and the rim that keeps marks visible on dark backgrounds.
+    static let cream = CanvasTheme.brandCream.color
+    /// Ink on paper and on every marker color.
+    static let plum = CanvasTheme.brandPlum.color
+    /// "Ready": a granted permission, a saved key.
+    static let sage = CanvasTheme.brandSage.color
+    /// "This needs you": a step of the setup, or a question from macOS.
+    static let apricot = ink.apricot.tint.color
+    /// The flame of an ember that has gone out.
+    static let ash = InkColor(0xCDB6C4).color
+
+    /// Headings are in a serif and everything else in a sans, as on a board.
+    static let titleFont = Font.system(size: 20, weight: .bold, design: .serif)
+    static let bodyFont = Font.system(size: bodySize)
+    static let bodySize: CGFloat = 13
+    static let captionFont = Font.system(size: 12)
+    /// The companion's label bubble. The same as the labels of the marks.
+    static let labelFont = Font.system(size: 14, weight: .semibold)
 }
 
 // MARK: - Ember
@@ -42,152 +54,46 @@ struct EmberShape: Shape {
     }
 }
 
-/// The teardrop and its lighter core. The cream rim keeps it visible on red and orange backgrounds.
-struct EmberView: View {
-    let pose: CompanionModel.Pose
-    let isDimmed: Bool
+/// The ember as the pen draws it: a marker for the flame, put down a touch off the line, then ink around it.
+struct EmberDrawing: Sendable {
+    let size: CGSize
+    let body: Path
+    let core: Path
+    let outline: Path
+    let rim: Path
+    /// How far the marker is off the line.
+    let slip: CGSize
 
-    /// It turns to point, but it never stretches or swells: the owner wants one shape that stays as it is.
+    /// - Parameter rimWidth: How far the light edge reaches past the ink, for an ember that lies on no paper.
+    init(size: CGSize, weight: CGFloat, rimWidth: CGFloat = 0) {
+        let frame = CGRect(origin: .zero, size: size)
+        // The end lies on the start and lifts off once that has its full weight, so the overlap leaves no notch.
+        let pen = Pen(weight: weight, wobble: 0.3, entry: 0.5, exit: 0.3, taper: 5, overshoot: 10, drift: 0, detail: 5)
+        let line = PenStroke(around: EmberShape().path(in: frame).cgPath, pen: pen, seed: "ember")
+        self.size = size
+        body = EmberShape().path(in: frame)
+        core = EmberShape().path(in: frame.insetBy(dx: size.width * 0.29, dy: size.height * 0.29).offsetBy(dx: 0, dy: size.height * 0.15))
+        outline = Path(line.path)
+        rim = Path(line.widened(by: rimWidth * 2).path)
+        slip = CGSize(width: size.width * 0.045, height: size.height * 0.05)
+    }
+}
+
+/// Draws an ember. Nothing in it moves, so it costs nothing once it is on screen.
+struct EmberArt: View {
+    let drawing: EmberDrawing
+    var ink = Theme.plum
+    var flame = Theme.coral
+
     var body: some View {
-        ZStack {
-            // The shadow belongs to the bottom shape alone, or every layer would darken the ones below it.
-            EmberShape().fill(Theme.coral).shadow(color: Theme.plum.opacity(0.45), radius: 3)
-            EmberShape()
-                .fill(Theme.cream.opacity(0.9))
-                .frame(width: CompanionMetrics.emberSize.width * 0.42, height: CompanionMetrics.emberSize.height * 0.42)
-                .offset(y: CompanionMetrics.emberSize.height * 0.17)
-            EmberShape().stroke(Theme.cream, lineWidth: 1.25)
+        ZStack(alignment: .topLeading) {
+            // Under the marker too, or the screen would show through where the marker missed.
+            drawing.rim.fill(Theme.cream)
+            drawing.body.fill(Theme.cream)
+            drawing.body.fill(flame).offset(drawing.slip)
+            drawing.core.fill(Theme.cream)
+            drawing.outline.fill(ink)
         }
-        .frame(width: CompanionMetrics.emberSize.width, height: CompanionMetrics.emberSize.height)
-        .saturation(isDimmed ? 0.25 : 1)
-        .rotationEffect(.radians(pose.rotation))
-    }
-}
-
-// MARK: - Around the ember
-
-/// Turns the clock into a repeating 0..<1 progress.
-private enum Cycle {
-    static let frameInterval = 1.0 / 60
-
-    static func progress(at date: Date, period: Double) -> Double {
-        date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
-    }
-}
-
-/// A ring that grows and brightens with the voice. It redraws only when the level changes. Until the microphone is on it is
-/// a thin dotted circle, so nobody starts talking too early.
-struct ListeningRing: View {
-    let isReady: Bool
-    let level: Double
-    let isMotionReduced: Bool
-
-    private static let restingDiameter = 36.0
-    private static let growth = 18.0
-
-    var body: some View {
-        if isReady { ring } else { waitingRing }
-    }
-
-    private var waitingRing: some View {
-        let dots = StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [0.1, 7])
-        return Circle()
-            .stroke(Theme.plum.opacity(0.35), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: dots.dash))
-            .overlay(Circle().stroke(Theme.cream, style: dots))
-            .frame(width: Self.restingDiameter, height: Self.restingDiameter)
-    }
-
-    private var ring: some View {
-        let loudness = level.isFinite ? min(max(level, 0), 1) : 0
-        let diameter = Self.restingDiameter + (isMotionReduced ? 0 : loudness * Self.growth)
-        return Circle()
-            .fill(Theme.coral.opacity(0.10 + loudness * 0.18))
-            .overlay(Circle().strokeBorder(Theme.cream.opacity(0.8), lineWidth: 3.5))
-            .overlay(Circle().inset(by: 0.75).strokeBorder(Theme.coral.opacity(0.55 + loudness * 0.45), lineWidth: 2))
-            .frame(width: diameter, height: diameter)
-            .animation(.easeOut(duration: 0.1), value: loudness)
-    }
-}
-
-/// Three sparks chasing each other around the ember. With reduced motion they stay put and light up in turn.
-struct ThinkingOrbit: View {
-    let isMotionReduced: Bool
-
-    private static let sparks = 3
-    private static let radius = 21.0
-    private static let period = 1.3
-    private static let spacing = 0.085
-    private static let stepInterval = 0.5
-
-    var body: some View {
-        if isMotionReduced {
-            TimelineView(.periodic(from: .now, by: Self.stepInterval)) { context in
-                let step = Int(context.date.timeIntervalSinceReferenceDate / Self.stepInterval) % Self.sparks
-                ZStack {
-                    ForEach(0..<Self.sparks, id: \.self) { index in
-                        spark(size: 5, turn: Double(index) / Double(Self.sparks) - 0.25)
-                            .opacity(index == step ? 1 : 0.35)
-                    }
-                }
-                .animation(.easeInOut(duration: 0.3), value: step)
-            }
-        } else {
-            TimelineView(.animation(minimumInterval: Cycle.frameInterval)) { context in
-                let progress = Cycle.progress(at: context.date, period: Self.period)
-                ZStack {
-                    ForEach(0..<Self.sparks, id: \.self) { index in
-                        spark(size: 6 - Double(index) * 1.25, turn: progress - Double(index) * Self.spacing)
-                            .opacity(1 - Double(index) * 0.28)
-                    }
-                }
-            }
-        }
-    }
-
-    private func spark(size: Double, turn: Double) -> some View {
-        Circle()
-            .fill(Theme.coral)
-            .overlay(Circle().stroke(Theme.cream, lineWidth: 1))
-            .frame(width: size, height: size)
-            .offset(x: cos(turn * 2 * .pi) * Self.radius, y: sin(turn * 2 * .pi) * Self.radius)
-    }
-}
-
-/// Rings that spread out from the ember while it talks. With reduced motion it is one still ring.
-struct SpeakingPulse: View {
-    let isMotionReduced: Bool
-
-    private static let rings = 2
-    private static let period = 1.8
-    private static let radii = 12.0...28.0
-
-    var body: some View {
-        if isMotionReduced {
-            ring(radius: 20, opacity: 0.7)
-        } else {
-            TimelineView(.animation(minimumInterval: Cycle.frameInterval)) { context in
-                let progress = Cycle.progress(at: context.date, period: Self.period)
-                ZStack {
-                    ForEach(0..<Self.rings, id: \.self) { index in
-                        let delay = Double(index) / Double(Self.rings)
-                        spreadingRing((progress + delay).truncatingRemainder(dividingBy: 1))
-                    }
-                }
-            }
-        }
-    }
-
-    private func spreadingRing(_ progress: Double) -> some View {
-        let spread = 1 - (1 - progress) * (1 - progress)
-        let radius = Self.radii.lowerBound + (Self.radii.upperBound - Self.radii.lowerBound) * spread
-        return ring(radius: radius, opacity: (1 - progress) * 0.85)
-    }
-
-    private func ring(radius: Double, opacity: Double) -> some View {
-        Circle()
-            .stroke(Theme.coral, lineWidth: 2)
-            .overlay(Circle().inset(by: -1.5).stroke(Theme.cream.opacity(0.6), lineWidth: 1))
-            .frame(width: radius * 2, height: radius * 2)
-            .opacity(opacity)
+        .frame(width: drawing.size.width, height: drawing.size.height)
     }
 }

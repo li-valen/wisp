@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Copies the newest board while that is one with math.
 struct LaTeXRow: View {
+    private static let title = "Copy as LaTeX"
     private static let feedback: Duration = .seconds(2)
 
     @ObservedObject var state: AppState
@@ -13,14 +14,10 @@ struct LaTeXRow: View {
     var body: some View {
         if let newest = drawings.boards.last, newest.board.hasMath {
             VStack(alignment: .leading, spacing: 6) {
-                Button { click(on: newest) } label: {
-                    HStack(spacing: 5) {
-                        if isDone { Image(systemName: "checkmark").accessibilityHidden(true) }
-                        Text(isDone ? "Copied" : "Copy as LaTeX")
-                    }
-                }
-                .buttonStyle(PillStyle())
-                .accessibilityHint("Copies the newest board")
+                Button { click(on: newest) } label: { face }
+                    .buttonStyle(PillStyle(seed: Self.title))
+                    .accessibilityLabel(isDone ? "Copied" : Self.title)
+                    .accessibilityHint("Copies the newest board")
                 if let copy, copy.words != LaTeXCopy.copied { Text(copy.words).panelCaption() }
             }
             .task(id: clicks) { await forget() }
@@ -29,6 +26,18 @@ struct LaTeXRow: View {
     }
 
     private var isDone: Bool { copy?.isDone ?? false }
+
+    /// As wide with one text as with the other, so that the button keeps its shape.
+    private var face: some View {
+        Text(Self.title).opacity(isDone ? 0 : 1).overlay {
+            if isDone {
+                HStack(spacing: 4) {
+                    InkGlyphView(glyph: .check, side: 13)
+                    Text("Copied")
+                }
+            }
+        }
+    }
 
     private func click(on board: OpenBoard) {
         let result = state.copyLaTeX(of: board.board)

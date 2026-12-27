@@ -23,8 +23,8 @@ final class PanelLaTeXShots: PlanTestCase {
         let rows = VStack(alignment: .leading, spacing: 18) {
             ForEach(states.indices, id: \.self) { LaTeXRow(state: app, drawings: app.drawings, copy: states[$0]) }
         }
-        .frame(width: 288, alignment: .leading).padding(16).font(Theme.bodyFont).foregroundStyle(Theme.plum).background(Theme.cream)
-        try save(rows, CGSize(width: 320, height: 210), folder.appending(path: "panel-button.png"))
+        .frame(width: 288, alignment: .leading).padding(16).font(Theme.bodyFont).foregroundStyle(Theme.ink.ink.color).background(Theme.ink.paper.color)
+        try save(rows, CGSize(width: 320, height: 230), folder.appending(path: "panel-button.png"))
         app.drawings.forget()
         try save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), CGSize(width: PanelView.width, height: 780), folder.appending(path: "panel-without.png"))
         StubAPI.reset()

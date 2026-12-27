@@ -39,7 +39,7 @@ struct LaTeXCopy: Equatable {
     static func result(of latex: MathBoardLaTeX, done: String) -> LaTeXCopy {
         let isDone = latex.source != nil
         guard let wrong = wrong(latex.flaws) else { return LaTeXCopy(isDone: isDone, words: done) }
-        let end = !isDone ? ", so nothing was copied." : wrong.isSeveral ? ", so I left them out. The rest is copied." : ", so I left it out. The rest is copied."
+        let end = isDone ? ", so I left \(wrong.isSeveral ? "them" : "it") out. The rest is copied." : ", so nothing was copied."
         return LaTeXCopy(isDone: isDone, words: wrong.words + end)
     }
 
