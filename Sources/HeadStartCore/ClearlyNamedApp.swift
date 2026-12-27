@@ -12,8 +12,8 @@ public struct AppName: Hashable, Sendable {
 /// Finds the app in a request that starts with opening it: "open Notes", "please switch to Safari and scroll down".
 ///
 /// This is the only thing Wisp does before the user has finished talking, so it has to be plain. The request must begin with
-/// it, the name must be complete, and after the name there may only be the end or an "and". "Open mail from Anna" and "how do I
-/// open Notes" find nothing. The idea of plain rules instead of a model, and part of the wording, are from Freefall's
+/// it, the name must be complete, and after the name there may only be the end or an "and". "Open mail from Anna", "how do I
+/// open Notes" and "what is Notes" find nothing, and neither does a request with a word in it that can take it back. The idea of plain rules instead of a model, and part of the wording, are from Freefall's
 /// `instant.py`; see THIRD_PARTY.md.
 public enum ClearlyNamedApp {
     private static let courtesies = [
@@ -25,8 +25,17 @@ public enum ClearlyNamedApp {
     private static let connectors: Set<String> = [
         "and", "then", "please", "und", "dann", "bitte", "et", "puis", "y", "luego", "并", "然",
     ]
+    /// With one of these somewhere the user may not want it after all. Most of the time it is about something else, and then the app only
+    /// opens a little later, with the answer.
+    private static let refusals: Set<String> = [
+        "not", "no", "nope", "never", "cannot", "without", "stop", "wait", "cancel", "instead", "actually", "nevermind", "mind", "sorry",
+        "nicht", "nein", "kein", "keine", "doch", "pas", "non", "ne", "sin", "nunca", "不", "别",
+    ]
     /// People say "Chrome" and "Word".
     private static let makers: Set<String> = ["google", "microsoft", "adobe"]
+
+    /// Whether the words begin with opening something, whatever it is.
+    static func isAsked(in spoken: SpokenWords) -> Bool { afterVerb(spoken.words[...]) != nil }
 
     public static func find(in text: String, among apps: [AppName], language: String = "en") -> AppName? {
         find(in: SpokenWords(text, language: language), among: apps)?.app
@@ -39,11 +48,13 @@ public enum ClearlyNamedApp {
     }
 
     static func find(in spoken: SpokenWords, among apps: [AppName]) -> Match? {
-        guard !apps.isEmpty, let request = afterVerb(spoken.words[...]) else { return nil }
+        guard !apps.isEmpty, let request = afterVerb(spoken.words[...]), !spoken.words.contains(where: isRefusal) else { return nil }
         let rest = request.first.map(articles.contains) ?? false ? request.dropFirst() : request
         return match(rest, among: apps) { SpokenWords($0.name).words }
             ?? match(rest, among: apps) { withoutMaker(SpokenWords($0.name).words) }
     }
+
+    private static func isRefusal(_ word: String) -> Bool { refusals.contains(word) || word.hasSuffix("n't") || word == "dont" }
 
     private static func afterVerb(_ words: ArraySlice<String>) -> ArraySlice<String>? {
         if let courtesy = courtesies.first(where: words.starts(with:)) { return afterVerb(words.dropFirst(courtesy.count)) }

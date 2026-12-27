@@ -28,6 +28,27 @@ final class ClearlyNamedAppTests: XCTestCase {
         }
     }
 
+    /// Taking it back would be too late: the app is in front by then.
+    func testAnyWordThatCanTakeItBackIsEnough() {
+        for text in [
+            "open Notes and actually don't", "open Notes and no wait", "open Notes then stop", "please do not open Notes", "never open Notes",
+            "open Notes and never mind", "open Notes and don’t save anything", "open Notes and cancel that", "can you not open Notes",
+        ] {
+            XCTAssertNil(app(in: text), text)
+        }
+    }
+
+    func testAnAppThatIsOnlyMentionedIsNotOpened() {
+        for text in ["what is Notes", "what is Notes and how do I open it", "is Notes open", "Notes is open", "tell me how to open Notes", "I want to know what opening Notes does", "when I open Notes and type it crashes"] {
+            XCTAssertNil(app(in: text), text)
+        }
+    }
+
+    /// The name of WhatsApp starts with a mark that nobody sees.
+    func testCharactersThatNobodySeesDoNotCount() {
+        XCTAssertNotNil(ClearlyNamedApp.find(in: "open WhatsApp", among: [AppName(name: "\u{200E}WhatsApp", isRunning: true)]))
+    }
+
     func testDoesNotGuessBetweenTwoApps() {
         let twins = [AppName(name: "Google Docs", isRunning: true), AppName(name: "Microsoft Docs", isRunning: false)]
         XCTAssertNil(ClearlyNamedApp.find(in: "open docs", among: twins))
