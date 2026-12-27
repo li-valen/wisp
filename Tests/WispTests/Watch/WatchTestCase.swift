@@ -50,7 +50,9 @@ class WatchTestCase: PlanTestCase {
 
     func settings() throws -> UserDefaults { try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path)) }
 
-    func app(_ hands: NotedHands, listing: (any ElementListing)? = nil, hasFeed: Bool = true, hasHeadStart: Bool = false) throws -> AppState {
+    func app(
+        _ hands: NotedHands, listing: (any ElementListing)? = nil, hasFeed: Bool = true, hasHeadStart: Bool = false, pages: any PageReading = NoPages()
+    ) throws -> AppState {
         let defaults = try settings()
         let connector = Connector(
             setup: try setup(), keyStore: KeyStore(read: { "sk-ant-test" }, save: { _ in }, delete: {}),
@@ -67,7 +69,7 @@ class WatchTestCase: PlanTestCase {
             hands: {
                 HandsTools(listing: listing ?? tools.listing, hands: hands, settling: hands, watcher: tools.watcher, poster: hands)
             },
-            confirmRisk: { [weak self] _ in self?.saysYes ?? false }
+            pages: pages, confirmRisk: { [weak self] _ in self?.saysYes ?? false }
         ), defaults: defaults)
         app.permissions.pictureAttempted(isAllowed: true)
         app.connectShortcut()

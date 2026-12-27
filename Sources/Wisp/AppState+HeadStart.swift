@@ -52,17 +52,20 @@ extension AppState {
     /// using it, and `respond` uses the same.
     /// - Parameters:
     ///   - screens: The pictures, which can be older than the rest.
+    ///   - page: The page that goes with the pictures.
     ///   - now: Everything else about the question as it is at this moment.
-    func wouldAsk(_ question: String, on screens: [CapturedScreen], asOf now: EarlyWork.Look) async throws -> ScreenQuestion {
+    func wouldAsk(_ question: String, on screens: [CapturedScreen], page: PageAhead?, asOf now: EarlyWork.Look) async throws -> ScreenQuestion {
         let marked = now.marked
         let (check, screens) = try await proofs.preview(
             question, on: screens, via: connection.kind, isDrawing: isDrawing,
             isAboutBoard: isAboutBoard(question, marked: marked, pointingAt: now.pointedAt)
         )
+        let pageNote = try await pageNote(for: question, in: page, marked: marked, pointingAt: now.pointedAt, check: check)
         let subject = drawings.subject(of: question, isDrawing: isDrawing, circled: marked.boards.map(\.id))
         let mayAct = mayAct(on: question, check: check, latex: LaTeXWords.wish(in: question))
         let turn = Hands.firstTurn(
-            prompt(for: question, board: subject.note, marked: marked, check: check, on: screens), on: screens, list: mayAct ? now.list : nil
+            prompt(for: question, board: subject.note, marked: marked, check: check, page: pageNote, on: screens), on: screens,
+            list: mayAct ? now.list : nil
         )
         let extras = marked.closeUps + pictures(of: now.covered, for: question)
         return screenQuestion(for: turn, Answering(closeUps: extras, model: model, system: system))
@@ -85,12 +88,12 @@ extension AppState {
 
     /// The look that the question is about. It is taken now, not when the words are ready: by then the person may be somewhere else.
     func lookAtRelease(marked traced: Traced, pointingAt pointedAt: OpenBoard?, found displays: Task<[Shot], Error>?) -> Task<EarlyWork.Look, Error> {
-        let (list, covered) = (hands.lookAhead(), early.covered)
+        let (list, covered, page) = (hands.lookAhead(), early.covered, hands.pageAhead())
         early.released()
         let look = Task {
             async let screens = captureScreens(found: displays)
             async let marked = lookCloser(at: traced, found: displays)
-            return EarlyWork.Look(screens: try await screens, list: list, marked: await marked, pointedAt: pointedAt, covered: covered)
+            return EarlyWork.Look(screens: try await screens, list: list, marked: await marked, pointedAt: pointedAt, covered: covered, page: page)
         }
         // With a circle it is another question than any that went out early.
         if traced.items.isEmpty { headStart.released { try await look.valueForCaller } } else { headStart.drop() }
@@ -104,10 +107,10 @@ extension AppState {
         switch try await headStart.answer(to: question) {
         case let .early(answer)?:
             let now = try await look.valueForCaller
-            // The pictures and the list are those that Claude saw. The rest is the same by now.
+            // The pictures, the list and the page are those that Claude saw. The rest is the same by now.
             let (seen, rest) = (answer.look, now)
             let look = EarlyWork.Look(
-                screens: seen.screens, list: seen.list, marked: rest.marked, pointedAt: rest.pointedAt, covered: rest.covered
+                screens: seen.screens, list: seen.list, marked: rest.marked, pointedAt: rest.pointedAt, covered: rest.covered, page: seen.page
             )
             return Opening(question: answer.words, look: look, early: EarlyReply(answer, connector: connector))
         case let .fresh(look)?: return Opening(question: question, look: look)
@@ -120,7 +123,8 @@ extension AppState {
         defer { opening.early?.leave() }  // does nothing once it was read
         let look = opening.look
         try await respond(
-            to: opening.question, on: look.screens, marked: look.marked, pointingAt: look.pointedAt, covered: look.covered, early: opening.early
+            to: opening.question, on: look.screens, marked: look.marked, pointingAt: look.pointedAt, covered: look.covered, early: opening.early,
+            page: look.page
         )
     }
 

@@ -57,13 +57,16 @@ extension AppState {
 
     /// What Claude gets: the notes that go in front of the question, in this order, and then the question. What shows Claude something
     /// comes first, and what says how to answer comes last, right before the words that it is about.
-    /// - Parameter check: What `proofs` has to say about it, see `ProofDesk.prepare`.
+    /// - Parameters:
+    ///   - check: What `proofs` has to say about it, see `ProofDesk.prepare`.
+    ///   - page: The web page that it is about, see `pageNote`.
     func prompt(
-        for question: String, board: String?, marked: Traced = .nothing, check: String? = nil, on screens: [CapturedScreen] = []
+        for question: String, board: String?, marked: Traced = .nothing, check: String? = nil, page: String? = nil, on screens: [CapturedScreen] = []
     ) -> String {
         let notes = [
             board, marked.reading,  // the boards it is about, as draw lines
             marked.note(on: screens),  // what was circled, on them and on the screens
+            page,  // the whole web page, if it is about that
             hands.log.note,  // what became of the last task, if it did not end by itself
             tutor.note(isOn: wantsHints(for: question, check: check, marked: marked), for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it

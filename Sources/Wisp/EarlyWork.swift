@@ -101,7 +101,7 @@ final class EarlyWork: HeadStartWork {
         guard let state else { throw CancellationError() }
         await now.list.isRead(within: now.list === look.list ? ListWait.early : ListWait.atTheEnd)
         try Task.checkCancellation()
-        return try await state.wouldAsk(words, on: look.screens, asOf: now)
+        return try await state.wouldAsk(words, on: look.screens, page: look.page, asOf: now)
     }
 
     func ask(_ request: ScreenQuestion, hear: @escaping @MainActor (ReplyNews) -> Void) async throws {

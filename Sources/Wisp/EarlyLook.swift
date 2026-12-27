@@ -18,17 +18,18 @@ extension EarlyWork {
         var pointedAt: OpenBoard?
         /// What was there before an app came forward for this question.
         var covered: CoveredScreen?
+        /// The web page in front. Not read yet, unless the question is about all of it.
+        var page: PageAhead?
     }
-
 
     /// Takes single pictures, as for every question. They are only looked at here: macOS already has the permission, and if it does not,
     /// the question itself finds out and says so.
     func look() async throws -> Look {
         guard let state else { throw CancellationError() }
-        let list = state.hands.peek()
+        let (list, page) = (state.hands.peek(), state.hands.pageAhead())
         let screens = try await camera.capture(found: displays).map(\.withOneSharpPicture)
         list.screens = Hands.frames(of: screens)
-        return Look(screens: screens, list: list, pointedAt: state.drawings.boardAtPointer, covered: covered)
+        return Look(screens: screens, list: list, pointedAt: state.drawings.boardAtPointer, covered: covered, page: page)
     }
 
     /// Whether nothing has changed by itself, such as a page that finished loading. Anything smaller than about a word is missed here,

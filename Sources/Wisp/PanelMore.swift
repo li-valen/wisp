@@ -49,7 +49,7 @@ struct MoreSection: View {
 
     /// What Wisp understands by itself, which nobody would guess.
     static let sentences = """
-    You can say “check my proof”, “copy that as LaTeX”, “play it again” or “bring back the kernel board”. Go around something with the \
+    You can say “summarize this page”, “check my proof”, “copy that as LaTeX”, “play it again” or “bring back the kernel board”. Go around something with the \
     pointer while you talk, and “this” means that.
     """
 

@@ -13,6 +13,7 @@ final class Hands {
     /// Watches the screens while a task acts. Nil if there is nothing to watch them with, as in most tests.
     private var watch: TaskWatch?
     private let makeFeed: (() -> any LiveFeed)?
+    private let pages: any PageReading
     /// Made at launch, because the keyboard layout is read then. If macOS refuses that, questions are answered all the same, and the
     /// first step says why it cannot be done.
     private lazy var loop = makeLoop()
@@ -25,8 +26,8 @@ final class Hands {
         return hasTools
     }
 
-    init(_ makeTools: @escaping @MainActor () throws -> HandsTools, camera: Camera) {
-        (self.makeTools, makeFeed) = (makeTools, camera.feed)
+    init(_ makeTools: @escaping @MainActor () throws -> HandsTools, camera: Camera, pages: any PageReading = NoPages()) {
+        (self.makeTools, makeFeed, self.pages) = (makeTools, camera.feed, pages)
         link = HandsLink(camera: TaskCamera(camera: camera))
     }
 
@@ -53,6 +54,7 @@ final class Hands {
     func connect(to state: AppState) {
         link.state = state
         state.drawings.parts = { [weak self] in self?.watch?.eyes.parts.origins ?? [:] }
+        loop.pages = pages
         loop.openConnection = { [weak state] in state?.openConnection() }
     }
 
@@ -66,6 +68,9 @@ final class Hands {
     /// The same for a question that may never be asked. Nothing changes for an answer that is still going on. `use` makes it count.
     func peek() -> EarlyList { loop.peek() }
     func use(_ list: EarlyList) { loop.use(list) }
+
+    /// The page of the app in front now, for a question that is about all of it. Nothing is read until somebody asks for it.
+    func pageAhead() -> PageAhead { PageAhead(pages, of: FrontApp.process().map(PageOwner.process) ?? .front) }
 
     /// What `run` would ask first, if it were called now.
     static func firstTurn(_ request: String, on screens: [CapturedScreen], list: EarlyList?) -> HandsTurn {
@@ -86,12 +91,15 @@ final class Hands {
     ///   - canAct: Whether steps count. Without it the answer only talks and draws.
     ///   - looksAhead: Whether the next look of a task is taken while the screen still settles after the last step.
     ///   - remembersTurns: Whether the connection still has the pictures of the turns before.
+    ///   - isOnlyQuestion: Whether the person only wants to know something, so that no step counts once a page was read.
+    ///   - hasPage: Whether the request brings a page along.
     func run(
         _ request: String, on screens: [CapturedScreen], asksBeforeRisky: Bool, canAct: Bool, looksAhead: Bool = false,
-        remembersTurns: Bool = false
+        remembersTurns: Bool = false, isOnlyQuestion: Bool = false, hasPage: Bool = false
     ) async throws -> HandsOutcome {
         loop.settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
         loop.settings.looksAhead = looksAhead
+        (loop.settings.isOnlyQuestion, loop.settings.hasPage) = (isOnlyQuestion, hasPage)
         let answer = watch?.begin(remembersTurns: remembersTurns)
         // However it ends. What was known of the screens goes with it, and nothing is watched while the voice still talks.
         defer { if let answer { watch?.eyes.end(answer) } }

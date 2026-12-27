@@ -105,7 +105,7 @@ final class AppState: ObservableObject {
         (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
         (proofs, tutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard) = (senses.shelf, senses.clipboard)
-        (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera), senses.confirmRisk)
+        (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera, pages: senses.pages), senses.confirmRisk)
         self.connector = connector
         self.defaults = defaults
         early = EarlyWork(mac: senses.early, camera: senses.camera, connector: connector)
@@ -201,7 +201,9 @@ final class AppState: ObservableObject {
         if let problem = setupProblem(for: .typing) { return fail(problem) }
         phase = .thinking
         hands.lookAhead()
-        run { [self] in try await respond(to: question, on: try await captureScreens(), pointingAt: pointedAt) }
+        run { [self, page = hands.pageAhead()] in
+            try await respond(to: question, on: try await captureScreens(), pointingAt: pointedAt, page: page)
+        }
     }
 
     /// Stops listening, thinking, speaking and pointing.
