@@ -56,6 +56,12 @@ public struct TaskTrace: Equatable, Sendable {
         }
     }
 
+    /// Nothing of the step that has begun arrived anywhere, so it counts as neither done nor failed. It may be tried again.
+    public func postponing() -> TaskTrace {
+        guard steps.last?.state == .underWay else { return self }
+        return changed { $0.steps.removeLast() }
+    }
+
     /// The person was asked before a risky step.
     public func answering(_ question: RiskQuestion, isYes: Bool) -> TaskTrace {
         changed {

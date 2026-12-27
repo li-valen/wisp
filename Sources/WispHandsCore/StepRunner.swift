@@ -215,7 +215,7 @@ final class StepRunner {
         // Noted first, because it may fail with half of the text typed.
         hasActed = true
         memory.willDo(command, in: aim.context)
-        let effect = try await parts.hands.perform(command, aim: aim, through: stop.gate)
+        let effect = try await parts.hands.perform(command, aim: aim, mayTakeFront: true, through: stop.gate)
         memory.hasDone(command)
         await moveOn(to: effect, of: command)
     }
@@ -315,7 +315,8 @@ private extension HandsFailure {
         case .gone, .dimmed: return true
         // Listing asks a busy app again by itself, and the others stay as they are.
         case .unreadable, .covered, .offScreen, .noPicture, .noName, .unknownLine, .passwordField, .noFocus, .focusLeft, .noSuchApp,
-             .noSuchMenu, .refusedAddress, .notAnswering, .windowClosed, .system: return false
+             .noSuchMenu, .refusedAddress, .notAnswering, .windowClosed, .onlyInFront,
+             .opensMenu, .system: return false
         }
     }
 }

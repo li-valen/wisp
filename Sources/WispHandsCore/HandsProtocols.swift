@@ -69,12 +69,42 @@ public protocol HandsActing: Sendable {
     /// app is in front. Throws `HandsFailure`, `HandsStopped` or `CancellationError`. Never gets `wait` or `done`: those are
     /// the loop's.
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect
+    /// The same for somebody who may be busy with something else. Whoever wraps other hands passes this on, or nobody is asked any more.
+    /// - Parameter mayTakeFront: For `open` and `focus`, whether the app may come forward and stay there. For all others, whether the person's
+    ///   hands are at rest, so that their mouse, keyboard and front may be borrowed for a moment. Without that it throws `NeedsHands` where it
+    ///   needs them.
+    func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect
     /// A step has brought an app forward, and the person was in this one: they get it back.
     func giveFront(to app: FrontApp) async
 }
 
 extension HandsActing {
+    public func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
+        try await perform(command, aim: aim, through: gate)
+    }
+
     public func giveFront(to app: FrontApp) async {}
+}
+
+/// The step needs the person's mouse, keyboard or front, and nothing of it has arrived anywhere yet. So it may be done another way, or later.
+public struct NeedsHands: Error, Equatable, Sendable {
+    public init() {}
+}
+
+/// Keeps the window of a task painting while others cover it. macOS lets an app sleep once nobody can see its window: a browser then neither
+/// scrolls nor paints, and what it says about its page stays as it was.
+public protocol WindowWaking: Sendable {
+    /// By the window server's number. Returns once the app is awake, at once if it was. False if it may go on sleeping.
+    func wake(_ window: Int) async -> Bool
+    /// Nothing has to be kept awake any more.
+    func rest() async
+}
+
+/// For tests, and where nothing may be captured.
+public struct NoWaking: WindowWaking {
+    public init() {}
+    public func wake(_ window: Int) async -> Bool { false }
+    public func rest() async {}
 }
 
 /// What is known about the screen once a command is carried out.

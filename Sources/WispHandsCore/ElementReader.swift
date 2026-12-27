@@ -16,16 +16,19 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     var parents: (parents: [Node: Node?], at: ContinuousClock.Instant)?
     let now: @Sendable () -> ContinuousClock.Instant
     private let leavesOut: @Sendable (_ bundleID: String) -> Bool
+    let waking: any WindowWaking
+    var isAwake = false
     /// Every call to an app blocks until it answers. Here that holds up neither the main thread nor Swift's few shared ones.
     private let queue = DispatchSerialQueue(label: "wisp.hands.reader", qos: .userInitiated)
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     public init(
-        desktop: Desktop, leavesOut: @escaping @Sendable (_ bundleID: String) -> Bool = { LeftOutApps.contains($0) },
+        desktop: Desktop, waking: any WindowWaking = NoWaking(), leavesOut: @escaping @Sendable (_ bundleID: String) -> Bool = { LeftOutApps.contains($0) },
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.desktop = desktop
+        self.waking = waking
         self.leavesOut = leavesOut
         self.now = now
     }
@@ -70,7 +73,7 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         // Every call below can wait for the app, and the next step would wait behind them.
         try Task.checkCancellation()
         // A new question is about what is in front, also while a task that was stopped for it still ends.
-        if isNew { desktop.work(in: nil, window: nil) }
+        if isNew { desktop.work(in: nil, window: nil) } else { await wake() }
         let before = isNew ? ElementMemory<Node>() : memory
         var app: FrontApp?
         do {

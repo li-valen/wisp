@@ -173,6 +173,7 @@ extension HandsFailure {
     init?(stepError error: Error) {
         switch error {
         case let failure as HandsFailure: self = failure
+        case is NeedsHands: self = .onlyInFront
         case AccessError.gone: self = .gone
         case AccessError.busy: self = .notAnswering
         case AccessError.notAllowed: self = .system("macOS does not let Wisp control apps")

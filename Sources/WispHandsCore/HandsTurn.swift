@@ -74,6 +74,10 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case notAnswering
     /// The window that the task worked in is gone, and no step of the task has closed it.
     case windowClosed
+    /// It takes the real mouse or keyboard, and those are the person's while the window is not in front.
+    case onlyInFront
+    /// A pop-up menu would have the keyboard while Claude thinks.
+    case opensMenu
     /// macOS refused. The string is its reason, without anything from the screen.
     case system(String)
 
@@ -95,6 +99,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .refusedAddress: return "only http, https and mailto addresses open"
         case .notAnswering: return "the app is not answering"
         case .windowClosed: return "your window was closed, perhaps by them: don't go on in another one unless you open it"
+        case .onlyInFront: return "needs its window in front, and they are busy elsewhere: use ids and typing, or ask them"
+        case .opensMenu: return "its menu would take their keyboard: ask them to choose, or to bring the window to the front"
         case .system(let reason): return reason
         }
     }

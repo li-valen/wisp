@@ -23,6 +23,7 @@ final class TaskLog {
         switch news {
         case let .began(command, aim): trace = trace.beginning(command, at: aim)
         case let .ended(hasWorked): trace = trace.ending(hasWorked: hasWorked)
+        case .postponed: trace = trace.postponing()
         }
     }
 
@@ -87,6 +88,8 @@ private extension HandsFailure {
         case .refusedAddress: "I can't open an address of that kind"
         case .notAnswering: "the app did not answer"
         case .windowClosed: "the window I worked in was closed"
+        case .onlyInFront: "it needed its window in front"
+        case .opensMenu: "somebody has to choose from a menu"
         case .system: "macOS did not let me"
         case .unreadable, .offScreen, .noPicture, .noName, .unknownLine: nil
         }

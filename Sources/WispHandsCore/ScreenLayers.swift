@@ -8,7 +8,7 @@ extension NodeOutline {
     }
 
     /// Its words say what an OK button in it does.
-    var isDialog: Bool {
+    public var isDialog: Bool {
         ["AXSheet", "AXDialog"].contains(role)
             || ["AXDialog", "AXSystemDialog", "AXApplicationDialog", "AXApplicationAlertDialog"].contains(subrole)
     }

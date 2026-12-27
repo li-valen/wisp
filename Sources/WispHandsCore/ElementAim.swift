@@ -8,6 +8,7 @@ extension ElementReader {
     /// because apps without an accessibility tree can only be used that way. An app that is busy, as it often is after a
     /// click, is asked again a few times.
     public func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {
+        await wake()
         for _ in 1..<AimLimits.tries {
             do { return try aimed(command, on: screens, canAskAgain: true) } catch AccessError.busy {
                 try await Task.sleep(for: AimLimits.betweenTries)
@@ -104,9 +105,9 @@ extension ElementReader {
 
     /// A call or a notification can come up over what Claude saw, and would get the click.
     private func checkOwner(at point: CGPoint) throws {
+        guard let then = memory.windows, let now = desktop.windowOwners(), then.owner(point) != now.owner(point) else { return }
         // Behind, there is always something over it, and only the window of the task is asked.
-        guard let then = memory.windows, try desktop.sight() == .inFront, let now = desktop.windowOwners() else { return }
-        if then.owner(point) != now.owner(point) { throw HandsFailure.gone }
+        if try desktop.sight() == .inFront { throw HandsFailure.gone }
     }
 
     /// Whether the element is still the one that was listed, and not used again for something else.
