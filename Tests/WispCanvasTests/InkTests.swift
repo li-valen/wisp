@@ -18,7 +18,7 @@ final class InkTests: XCTestCase {
                 for wash in papers.map({ group.tint.opacity(theme.washStrength).over($0) }) {
                     pairs += [(group.ink, wash), (theme.coral.ink, wash)]
                 }
-                pairs.append((theme.ink, theme.card.mixed(with: column.tint, by: theme.highlightStrength)))
+                pairs.append((theme.isHighlightBroad ? theme.onTint : theme.ink, column.tint))
             }
             pairs += papers.map { (theme.coral.ink, $0) } + [(CanvasTheme.brandPlum, CanvasTheme.brandCream), (CanvasTheme.brandPlum, CanvasTheme.brandCoral)]
             for (text, surface) in pairs { XCTAssertGreaterThanOrEqual(text.contrast(with: surface), 4.5, "\(text) on \(surface)") }

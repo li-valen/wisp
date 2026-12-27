@@ -36,11 +36,12 @@ struct InkStroke: Sendable {
 
     /// An open stroke along a line.
     static func line(_ route: [CGPoint], pen: InkPen, seed: UInt64) -> InkStroke {
-        inked(resampled(route, spacing: 5), pen: pen, seed: seed)
+        inked(resampled(route, spacing: 4), pen: pen, seed: seed)
     }
 
-    /// A closed shape, drawn clockwise from the top left. The end runs a little past the start, as a hand does.
-    static func loop(_ outline: [CGPoint], pen: InkPen, overshoot: CGFloat = 8, drift: CGFloat = 1.1, seed: UInt64) -> InkStroke {
+    /// A closed shape, drawn clockwise from the top left. The end runs a little past the start, as a hand does, and on the
+    /// same line, so that the overlap never looks like a nick.
+    static func loop(_ outline: [CGPoint], pen: InkPen, overshoot: CGFloat = 8, drift: CGFloat = 0.45, seed: UInt64) -> InkStroke {
         let ring = clockwise(resampled(outline + outline.prefix(1), spacing: 4).dropLast())
         guard ring.count > 3 else { return line(outline, pen: pen, seed: seed) }
         let box = ring.reduce(CGRect(origin: ring[0], size: .zero)) { $0.including($1) }
@@ -49,7 +50,7 @@ struct InkStroke: Sendable {
         let first = ring.indices.min { ring[$0].distance(to: corner) < ring[$1].distance(to: corner) } ?? 0
         let extra = max(2, Int(overshoot / 4))
         let route = (0 ... ring.count + extra).map { ring[(first + $0) % ring.count] }
-        let stroke = inked(route, pen: pen, seed: seed)
+        let stroke = inked(route, pen: pen, seed: seed, lap: ring.count)
         let from = CGFloat(route.count - extra * 2)
         let points = stroke.points.indices.map { index -> CGPoint in
             let past = max(0, CGFloat(index) - from) / CGFloat(extra * 2)
@@ -127,7 +128,7 @@ extension InkStroke {
         let turns = side.indices.dropFirst().dropLast().flatMap { index -> [CGPoint] in
             let (before, point, after) = (side[index - 1], side[index], side[index + 1])
             let (start, end) = (before.moved(toward: point, by: 0.5), point.moved(toward: after, by: 0.5))
-            guard point.distance(toLineFrom: start, to: end) > straightness * 2 else { return [start, end] }
+            guard point.distance(toLineFrom: start, to: end) > straightness else { return [start, end] }
             return [0, 0.25, 0.5, 0.75, 1].map { part in
                 start.moved(toward: point, by: part).moved(toward: point.moved(toward: end, by: part), by: part)
             }
@@ -136,7 +137,7 @@ extension InkStroke {
     }
 
     /// How far an outline may be from its true curve, in points.
-    private static let straightness: CGFloat = 0.05
+    private static let straightness: CGFloat = 0.03
     private static let longestSkip = 24
 
     private static func thinned(_ line: [CGPoint]) -> [CGPoint] {
@@ -163,18 +164,20 @@ private extension CGPoint {
 // MARK: - The hand
 
 private extension InkStroke {
-    static let mostPoints = 260
+    static let mostPoints = 320
 
-    static func inked(_ route: [CGPoint], pen: InkPen, seed: UInt64) -> InkStroke {
+    /// `lap` is the number of points once around, for a closed shape. The hand then strays the same way on every lap.
+    static func inked(_ route: [CGPoint], pen: InkPen, seed: UInt64, lap: Int? = nil) -> InkStroke {
         guard route.count > 1 else { return InkStroke(points: route, halfWidths: route.map { _ in pen.weight / 2 }) }
         let steps = zip(route, route.dropFirst()).reduce(into: [CGFloat(0)]) { $0.append($0[$0.count - 1] + $1.0.distance(to: $1.1)) }
         let total = steps[steps.count - 1]
         // Long waves look sure of themselves, and short ones look nervous.
         let wave = max(140, min(460, total * 0.5))
-        let (sway, swell) = (InkNoise(seed: seed, wave: wave), InkNoise(seed: seed &* 31 &+ 7, wave: wave * 0.7))
+        let around = lap.map { steps[min($0, steps.count - 1)] }
+        let (sway, swell) = (InkNoise(seed: seed, wave: wave, around: around), InkNoise(seed: seed &* 31 &+ 7, wave: wave * 0.7, around: around))
         let swing = min(0.12, 0.7 / pen.weight)
         let points = route.indices.map { index -> CGPoint in
-            let hold = pen.isPinned ? smooth(min(steps[index], total - steps[index]) / 16) : 1
+            let hold = pen.isPinned && lap == nil ? smooth(min(steps[index], total - steps[index]) / 16) : 1
             let (normal, away) = (normal(of: route, at: index), sway.value(at: steps[index]) * pen.wobble * hold)
             return CGPoint(x: route[index].x + normal.dx * away, y: route[index].y + normal.dy * away)
         }
@@ -228,16 +231,20 @@ private struct InkNoise {
     let first: CGFloat
     let second: CGFloat
     let wave: CGFloat
+    let overtone: CGFloat
 
-    init(seed: UInt64, wave: CGFloat) {
+    /// `around` is the length of a closed line, which then holds a whole number of waves.
+    init(seed: UInt64, wave: CGFloat, around: CGFloat?) {
         let mixed = (seed ^ (seed >> 29)) &* 0x9E37_79B9_7F4A_7C15
         first = CGFloat(mixed % 6283) / 1000
         second = CGFloat((mixed >> 20) % 6283) / 1000
-        self.wave = wave * (0.85 + 0.3 * CGFloat((mixed >> 40) % 100) / 100)
+        let own = wave * (0.85 + 0.3 * CGFloat((mixed >> 40) % 100) / 100)
+        self.wave = around.map { $0 / max(1, ($0 / own).rounded()) } ?? own
+        overtone = around == nil ? 2.1 : 2
     }
 
     func value(at place: CGFloat) -> CGFloat {
-        0.84 * sin(place / wave * 2 * .pi + first) + 0.16 * sin(place / wave * 2 * .pi * 2.1 + second)
+        0.84 * sin(place / wave * 2 * .pi + first) + 0.16 * sin(place / wave * 2 * .pi * overtone + second)
     }
 }
 

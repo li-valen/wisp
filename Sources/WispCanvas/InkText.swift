@@ -21,15 +21,14 @@ enum InkType: Hashable, Sendable {
 }
 
 private enum InkFonts {
-    static let title = serif(22, .bold)
-    static let heading = serif(15.5, .bold)
-    static let lead = serif(15, .bold)
-    static let mark = NSFont.systemFont(ofSize: 13.5, weight: .semibold) as CTFont
+    static let title = serif(CanvasTheme.titleType, .bold)
+    static let heading = serif(CanvasTheme.headingType, .bold)
+    static let lead = serif(CanvasTheme.headingType, .bold)
+    static let mark = NSFont.systemFont(ofSize: 14, weight: .semibold) as CTFont
     static let number = serif(15, .heavy)
     static let nodes: [NodeKind: CTFont] = [
-        .start: NSFont.systemFont(ofSize: 13.5, weight: .semibold), .result: NSFont.systemFont(ofSize: 13.5, weight: .semibold),
-        .step: NSFont.systemFont(ofSize: 13.5, weight: .medium), .decision: NSFont.systemFont(ofSize: 13, weight: .medium),
-        .data: NSFont.systemFont(ofSize: 13.5, weight: .medium), .note: serif(12.5, .medium),
+        .start: sans(.semibold), .result: sans(.semibold), .step: sans(.medium), .decision: sans(.semibold), .data: sans(.medium),
+        .note: serif(CanvasTheme.smallestType, .medium),
     ]
 
     static func font(for type: InkType) -> CTFont {
@@ -41,6 +40,8 @@ private enum InkFonts {
         case .number: return number
         }
     }
+
+    private static func sans(_ weight: NSFont.Weight) -> CTFont { NSFont.systemFont(ofSize: CanvasTheme.nodeType, weight: weight) }
 
     private static func serif(_ size: CGFloat, _ weight: NSFont.Weight) -> CTFont {
         let base = NSFont.systemFont(ofSize: size, weight: weight)
