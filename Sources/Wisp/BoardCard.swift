@@ -30,7 +30,7 @@ struct BoardCard: View {
                 .frame(width: Self.buttons.width, height: Self.buttons.height)
                 .frame(height: Self.strip, alignment: .top)
             ZStack(alignment: .topLeading) {
-                BoardPaper()
+                PaperSheet()
                 SheetView(laidOut: laidOut, progress: progress, showsPaper: false)
             }
             .frame(width: paper.width, height: paper.height, alignment: .topLeading)
@@ -39,34 +39,20 @@ struct BoardCard: View {
     }
 }
 
-private struct BoardPaper: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let theme = CanvasTheme.resolved(for: colorScheme)
-        let sheet = RoundedRectangle(cornerRadius: CanvasTheme.cornerRadius, style: .continuous)
-        sheet
-            .fill(LinearGradient(colors: [theme.paper.color, theme.paperShade.color], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(sheet.strokeBorder(theme.paperEdge.color, lineWidth: 1))
-    }
-}
-
 private struct BoardButtons: View {
     let isPinned: Bool
     let onPin: () -> Void
     let onClose: () -> Void
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let theme = CanvasTheme.resolved(for: colorScheme)
         HStack(spacing: 2) {
             button(isPinned ? "pin.fill" : "pin", isPinned ? "Unpin this board" : "Keep this board open", action: onPin)
-                .foregroundStyle(isPinned ? theme.coral.ink.color : theme.ink.color)
-            button("xmark", "Close this board", action: onClose).foregroundStyle(theme.ink.color)
+                .foregroundStyle(isPinned ? Theme.ink.coral.ink.color : Theme.ink.ink.color)
+            button("xmark", "Close this board", action: onClose).foregroundStyle(Theme.ink.ink.color)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(theme.paper.color, in: Capsule())
-        .overlay(Capsule().strokeBorder(theme.paperEdge.color, lineWidth: 1))
+        .background(Theme.ink.paper.color, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.ink.paperEdge.color, lineWidth: 1))
     }
 
     private func button(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {

@@ -1,10 +1,10 @@
 import SwiftUI
-import WispCanvas
 import WispCore
 import XCTest
 @testable import Wisp
 
-/// Renders the shortcut's row in every state, on both papers, without a window on the screen. Set WISP_SHOTS to a folder.
+/// Renders the shortcut's row in every state, on a light and a dark Mac, without a window on the screen. Set WISP_SHOTS to a
+/// folder. Both have to look the same, because the owner wants cream paper everywhere.
 @MainActor
 final class ShortcutShots: ShortcutAppCase {
     private struct Scene {
@@ -38,15 +38,16 @@ final class ShortcutShots: ShortcutAppCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for scene in Self.scenes {
             let store = try store(for: scene)
-            for (look, name) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
+            let pictures = try [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")].map { look, name in
                 try save(window(Paper(shortcuts: store), look), folder.appending(path: "shortcut-\(scene.name)-\(name).png"))
             }
+            XCTAssertEqual(pictures[0], pictures[1], scene.name)
         }
         try settings().removeObject(forKey: ShortcutStore.defaultsKey)
         fake.runningApps = ["com.knollsoft.Rectangle"]
         let app = try app()
         for (look, name) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
-            try save(panel(app, look), folder.appending(path: "shortcut-panel-\(name).png"))
+            _ = try save(panel(app, look), folder.appending(path: "shortcut-panel-\(name).png"))
         }
         await app.shutdown()
     }
@@ -61,23 +62,23 @@ final class ShortcutShots: ShortcutAppCase {
         return store
     }
 
-    private func save(_ window: NSWindow, _ file: URL) throws {
-        try XCTUnwrap(try bitmap(of: window).representation(using: .png, properties: [:])).write(to: file)
+    private func save(_ window: NSWindow, _ file: URL) throws -> Data {
+        let png = try XCTUnwrap(try bitmap(of: window).representation(using: .png, properties: [:]))
+        try png.write(to: file)
+        return png
     }
 
     private struct Paper: View {
         let shortcuts: ShortcutStore
-        @Environment(\.colorScheme) private var scheme
 
         var body: some View {
-            let theme = CanvasTheme.resolved(for: scheme)
             ShortcutSection(shortcuts: shortcuts)
-                .padding(16)
+                .padding(18)
                 .frame(width: PanelView.width)
                 .fixedSize(horizontal: false, vertical: true)
                 .font(Theme.bodyFont)
-                .foregroundStyle(theme.ink.color)
-                .background(theme.paper.color)
+                .foregroundStyle(Theme.ink.ink.color)
+                .background { PaperSheet() }
         }
     }
 }

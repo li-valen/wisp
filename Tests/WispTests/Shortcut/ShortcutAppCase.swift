@@ -81,11 +81,15 @@ class ShortcutAppCase: PlanTestCase {
     /// Everything VoiceOver would read out in the panel: texts, labels, values and hints.
     func texts(in window: NSWindow) -> [String] {
         // SwiftUI makes these elements only once somebody asks for them. This is how VoiceOver does it.
-        let assistance = NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface")
-        NSApplication.shared.accessibilitySetValue(true, forAttribute: assistance)
-        defer { NSApplication.shared.accessibilitySetValue(false, forAttribute: assistance) }
+        Self.setAssistance(true)
+        defer { Self.setAssistance(false) }
         settle(window)
         return window.contentView.map { Self.texts(of: $0, depth: 0) } ?? []
+    }
+
+    private static func setAssistance(_ isOn: Bool) {
+        let set = NSSelectorFromString("accessibilitySetValue:forAttribute:")
+        NSApplication.shared.perform(set, with: isOn as NSNumber, with: "AXEnhancedUserInterface")
     }
 
     /// SwiftUI's elements answer the methods without naming the protocol, so they are asked by name.

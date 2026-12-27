@@ -23,9 +23,11 @@ struct ShortcutSection: View {
             keys.frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Shortcut").accessibilityValue(spokenKeys)
             if shortcuts.stage == .resting {
-                Button("Change", action: shortcuts.change).buttonStyle(PillStyle()).accessibilityLabel("Change the shortcut")
+                Button("Change", action: shortcuts.change)
+                    .buttonStyle(PillStyle(seed: "Change"))
+                    .accessibilityLabel("Change the shortcut")
             } else {
-                Button("Cancel", action: shortcuts.cancel).buttonStyle(PillStyle())
+                Button("Cancel", action: shortcuts.cancel).buttonStyle(PillStyle(seed: "Cancel"))
             }
         }
         // Behind the row, so that a click on Cancel is not one beside it.
@@ -50,12 +52,14 @@ struct ShortcutSection: View {
 
     @ViewBuilder private var resting: some View {
         if shortcuts.wasReset {
-            ShortcutNote(text: "The saved shortcut could not be read. It is \(shortcuts.shortcut.name) again.")
+            ShortcutNote(text: "The saved shortcut could not be read. It is \(shortcuts.shortcut.name) again.") { FailedMark() }
         }
         if let hint = shortcuts.hint {
-            ShortcutNote(text: hint.message)
+            ShortcutNote(text: hint.message) { InkDot(color: Theme.apricot) }
             if let remedy = hint.remedy {
-                Button("Use \(remedy.name)") { shortcuts.choose(remedy) }.buttonStyle(PillStyle(isProminent: true))
+                Button("Use \(remedy.name)") { shortcuts.choose(remedy) }
+                    .buttonStyle(PillStyle(seed: "remedy"))
+                    .padding(.leading, MarkColumn.width + MarkColumn.gap)
             }
         }
         Text("Tap \(shortcuts.shortcut.tapName) twice to open this panel.").panelCaption()
@@ -63,7 +67,7 @@ struct ShortcutSection: View {
 
     @ViewBuilder private var recording: some View {
         if let refusal = shortcuts.refusal {
-            ShortcutNote(text: refusal.reason)
+            ShortcutNote(text: refusal.reason) { FailedMark() }
         } else {
             Text("Hold the keys you want, then let go. Esc cancels.").panelCaption()
         }
@@ -77,24 +81,22 @@ private extension TalkShortcut {
 /// The ready choices, and a way to press any other keys.
 private struct ShortcutChoices: View {
     @ObservedObject var shortcuts: ShortcutStore
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(TalkShortcut.ready, id: \.name, content: choice)
-            Button("Press your own", action: shortcuts.record).buttonStyle(PillStyle()).padding(.top, 2)
+            Button("Press your own", action: shortcuts.record).buttonStyle(PillStyle(seed: "own")).padding(.top, 4)
         }
     }
 
     private func choice(_ shortcut: TalkShortcut) -> some View {
         let isChosen = shortcut == shortcuts.shortcut
         return Button { shortcuts.choose(shortcut) } label: {
-            HStack(spacing: 8) {
-                if isChosen {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.plum, Theme.sage)
-                } else {
-                    Image(systemName: "circle").foregroundStyle(CanvasTheme.resolved(for: scheme).softInk.color)
+            HStack(spacing: MarkColumn.gap) {
+                Group {
+                    if isChosen { DoneMark() } else { InkDot(color: Theme.ink.card.color, side: DoneMark.side) }
                 }
+                .markColumn()
                 KeyCaps(caps: shortcut.caps)
                 Spacer(minLength: 0)
             }
@@ -106,21 +108,20 @@ private struct ShortcutChoices: View {
     }
 }
 
-/// Something the user should know, on a slip of apricot marker.
-private struct ShortcutNote: View {
+/// Something the user should know about the keys, with a mark in front.
+private struct ShortcutNote<Mark: View>: View {
     let text: String
-    @Environment(\.colorScheme) private var scheme
+    @ViewBuilder let mark: Mark
 
     var body: some View {
-        let theme = CanvasTheme.resolved(for: scheme)
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
-            Text(text).fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: MarkColumn.gap) {
+            mark.markColumn().accessibilityHidden(true)
+            Text(text).font(Theme.captionFont).fixedSize(horizontal: false, vertical: true)
         }
-        .font(Theme.captionFont.weight(.medium))
-        .foregroundStyle(theme.apricot.ink.color)
     }
 }
+
+// MARK: - Texts elsewhere
 
 private struct ShortcutNameKey: EnvironmentKey {
     static let defaultValue = TalkShortcut.standard.name
