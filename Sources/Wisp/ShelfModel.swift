@@ -72,7 +72,7 @@ final class ShelfModel: ObservableObject {
         let row = rows.firstIndex { $0.contains { $0.id == selected } }
         switch key {
         case .close: if isConfirming { isConfirming = false } else { onClose() }
-        case .open: if let entry = chosen(in: rows) { open(entry) }
+        case .open: if !isConfirming, let entry = chosen(in: rows) { open(entry) }
         case .up: selected = row.flatMap { $0 > 0 ? neighbor(in: rows[$0 - 1], of: rows[$0]) : nil }
         case .down:
             guard let row else { selected = rows.first?.first?.id; break }

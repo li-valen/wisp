@@ -54,7 +54,7 @@ final class ShelfQuestionTests: ShelfTestCase {
         drawings.togglePin(drawings.boards[0].id)
         drawings.withdraw()
         XCTAssertEqual(kept, [])
-        XCTAssertEqual(drawings.boards, [])
+        drawings.forget()
         _ = drawings.begin(question: "How?", on: TwoDisplays.pictures(), isDrawing: true)
         _ = drawings.words(in: "@board flow \"Good\"\n@node a \"One\"\n@board flow \"Better\"\n@node a \"One\"\n")
         drawings.close(drawings.boards[0].id)

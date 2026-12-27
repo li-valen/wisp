@@ -78,7 +78,10 @@ final class ShelfModelTests: ShelfTestCase {
         model.onClose = { closed += 1 }
         press(model, .open)
         XCTAssertEqual(app.drawings.boards, [])
+        press(model, .down)
         model.isConfirming = true
+        press(model, .open)
+        XCTAssertEqual(app.drawings.boards, [], "Return is no answer to the question")
         press(model, .close)
         XCTAssertFalse(model.isConfirming)
         XCTAssertEqual(closed, 0, "First the question, then the window")

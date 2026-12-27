@@ -45,6 +45,10 @@ private struct ShelfSheet: View {
                 .accessibilityLabel("\(entry.title), \(entry.kind) board")
                 .accessibilityHint("Opens it again")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
+                // The buttons below only show under the pointer, and VoiceOver has none.
+                .accessibilityAction(named: "Copy") { export(.copy) }
+                .accessibilityAction(named: "Save as a picture") { export(.png) }
+                .accessibilityAction(named: "Delete") { model.delete(entry) }
             caption.padding(.top, 9)
         }
         .frame(width: ShelfPictures.largest.width, alignment: .leading)
@@ -52,6 +56,10 @@ private struct ShelfSheet: View {
         .onHover { isHovered = $0 }
         .task(id: entry) { picture = await model.pictures.picture(of: entry) }
         .onDisappear { picture = nil }  // hundreds of pictures would fill the memory
+    }
+
+    private func export(_ way: BoardExport.Way) {
+        Task { Announcer.announce(await model.export(entry, way) ?? (way == .copy ? "Copied" : "Saved")) }
     }
 
     private var paper: some View {
@@ -79,7 +87,9 @@ private struct ShelfSheet: View {
                 if case let .failed(reason) = outcome {
                     Text(reason).font(Theme.captionFont).foregroundStyle(Theme.ink.coral.ink.color).lineLimit(2).help(reason)
                 } else {
-                    if entry.isPinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(Theme.ink.coral.ink.color).accessibilityLabel("Pinned") }
+                    if entry.isPinned {
+                        Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(Theme.ink.coral.ink.color).accessibilityLabel("Pinned")
+                    }
                     Text(entry.date.formatted(date: .omitted, time: .shortened)).panelCaption()
                 }
                 Spacer(minLength: 0)
