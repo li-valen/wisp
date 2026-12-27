@@ -11,7 +11,8 @@ public enum MathPrompt {
         return parts[0] + "\n" + rules + "\n" + heading + parts[1] + "\n\n" + examples
     }
 
-    static let rules = #"""
+    /// The chapter on math, for an app that writes the rest of its prompt itself.
+    public static let rules = #"""
     ## Math
     Put math on a board when it is hard to hold by ear: a derivation, a matrix, an exact definition, or objects with maps \#
     between them. Two more kinds of board are for that, with up to 12 lines or objects.
@@ -32,7 +33,7 @@ public enum MathPrompt {
     or question. Show the solution when they ask for it.
     """#
 
-    static let examples = #"""
+    public static let examples = #"""
     User: Why can I add two vectors in the kernel and stay in it?
     Because a linear map lets you split the sum.
     @board math "Sums stay in the kernel"

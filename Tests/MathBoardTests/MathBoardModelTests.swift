@@ -104,4 +104,37 @@ final class MathBoardModelTests: XCTestCase {
         XCTAssertEqual(before.math.objects.count, 1)
         XCTAssertEqual(after.math.objects.count, 2)
     }
+
+    // MARK: As text
+
+    func testABoardAsTextMakesTheSameBoardAgain() {
+        let streams = [
+            "@board math \"Why $\\ker T$ is \\\"small\\\"\"\n@math \"\\begin{pmatrix} 1 & 2 \\\\ 0 & 1 \\end{pmatrix} v = w\" \"since $v \\ne 0$\"\n@math \"= 0\"\n@focus 2",
+            DiagramFixture.kinds.stream, DiagramFixture.snake.stream, DiagramFixture.triangle.stream + "\n@focus h", DiagramFixture.parallel.stream,
+        ]
+        for stream in streams {
+            let board = live(stream).math
+            XCTAssertFalse(board.lines.isEmpty && board.objects.isEmpty)
+            let again = live(board.drawLines.joined(separator: "\n")).math
+            // When a map arrived is not part of the text.
+            XCTAssertEqual(again.drawLines, board.drawLines)
+            XCTAssertEqual(again.lines, board.lines)
+            XCTAssertEqual(again.objects, board.objects)
+            XCTAssertEqual(again.maps.map(\.id), board.maps.map(\.id))
+            XCTAssertEqual(again.focusedID, board.focusedID)
+        }
+    }
+
+    func testAnyTextComesBackFromBetweenItsQuotes() {
+        for text in ["a \"b\" c", "\\frac{1}{2}", "x \\\\", "", "$x$ and \"y\""] {
+            let board = live("@board flow \"t\"\n@node a \(ReplySplitter.quoted(text + "."))").ink
+            XCTAssertEqual(board.nodes.first?.text, text + ".")
+        }
+        XCTAssertEqual(ReplySplitter.quoted("a\\"), "\"a\"")
+        XCTAssertEqual(ReplySplitter.quoted("\\\"a"), "\"\\\"a\"", "a backslash before a quote cannot be written")
+    }
+
+    func testNamesAreReadAloud() {
+        XCTAssertEqual(live(DiagramFixture.triangle.stream).math.spokenNames, ["Kill the kernel first", "G", "H", "G/K", "φ", "π", "φ\u{304}"])
+    }
 }
