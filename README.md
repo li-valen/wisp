@@ -142,7 +142,11 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   while the pointer is on it. To change a board, just ask, for example "add a step after this". With several open, name the one you
   mean or put the pointer on it, or else it is the newest. While a board is open, Esc goes to Wisp and not to the app in front;
   if Wisp's panel is open and has your typing, Esc closes the panel first. While you press a new shortcut there, it only ends that.
-- **Boards in your notes:** the buttons above a board copy it, as a picture and a PDF, or save it as a picture in `~/Pictures/Wisp`.
+- **In writing:** ask for steps, a list, a reply, a translation or a command, for example "write me a reply to this", and it stands on a sheet
+  of paper while Wisp says one sentence. Say "make it shorter" or "change Friday to Monday" to change it. "Copy that" puts the text on your
+  clipboard, and so does the copy button above it. "Copy the command" leaves out the words around it. "Type it here" lets Wisp
+  write it where your cursor is. A long text goes on on a second sheet, and "copy that" takes both.
+- **Boards in your notes:** say "copy that board", or use the buttons above it, which copy it, as a picture and a PDF, or save it as a picture in `~/Pictures/Wisp`.
   Hold Option while you click Save to get a PDF. You can pick another folder under More in the panel.
 - **Boards from before:** Wisp keeps every board it drew. Click Boards in the panel, or say "show my boards", to see them all
   and search the words on them. "Bring back the rank nullity board" opens one at once, without asking Claude, and "bring back
@@ -250,7 +254,7 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
   app, to take the slip away. It looks at nothing else of that click. It also compares the number of the window in front with the one from before.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it. What it had shown can no longer be handed over then.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
-- Wisp writes to your clipboard only when you ask for LaTeX or click a copy button. It never reads the clipboard.
+- Wisp writes to your clipboard only when you ask for LaTeX or to copy a board, or click a copy button. It never reads the clipboard.
 - With an API key, Anthropic keeps data under its API terms. Deep (Claude Opus 5.6) needs 30-day data retention to
   be on for your Console organization. If yours uses zero data retention, choose Balanced or Fast. If Opus or Sonnet
   declines a question, Anthropic may answer it with another Claude model instead.

@@ -20,6 +20,9 @@ cleanly typeset; the arrows, margins, rings and washes around them come from the
                                   -20 to 20
     @focus id                     also an object, a math line by its number from 1, or on a plane eigen, area, basis, kernel or
                                   the label of a vector
+    @board text "title"           something to read or copy, see "Text" below
+    @text [n] "1. Open Terminal"  a paragraph. "## " at its start makes a heading, "- " a point and "1. " a step
+    @code [n] "swift test"        one line of code
 In every other string of the protocol `$...$` is inline math: titles, nodes, lines between them, groups, columns, chart labels,
 notes and marks on the screen. Backslashes in quotes are LaTeX as written, and only \" is an escape. LaTeX that does not parse
 is shown as readable plain text, in gray. Limits: 30 lines, 30 objects, 60 maps, 30 faces, 1000 characters in a line, 240 on an
@@ -46,6 +49,7 @@ else. A note or a title of a math board with formulas in it may have 240 charact
 | `Sources/WispCanvas/Math/Lines` | layout and ink of math lines |
 | `Sources/WispCanvas/Math/Diagram` | layout and ink of diagrams |
 | `Sources/WispCanvas/Math/Plane` | what follows from a matrix (`Matrix2`), its motion (`PlaneMotion`), and the layout, ink and view of the plane |
+| `Sources/WispCanvas/Math/Text` | lines of text and code: how they are read, set, laid out and drawn |
 | `Sources/WispCanvas/Math/MathSeam.swift` | the seam: five lines that give the engine's labels `$...$` |
 
 ## What it does by itself
@@ -71,6 +75,18 @@ else. A note or a title of a math board with formulas in it may have 240 charact
   same point all show, because the lower one is wider there.
 - The sheet depends on its room alone. A frame draws what moves over a picture of what does not, in 1 to 3 ms. When nothing
   moves, no clock runs.
+
+## Text
+Wisp's own, in `Sources/WispCanvas/Math/Text`: words in the serif of titles, code in a type of one width on a white card.
+- Lines are counted from 1 as they arrive. One that is sent again with its number `n` is replaced, and `@text n ""` takes it away.
+- In `@text`, `**bold**`, `` `code` `` and `$math$` are read, and `\n` is a line break. In `@code` nothing has a meaning: blanks stay, `$` is a
+  dollar sign and a backslash at the end stays, because a command goes on after it.
+- The string goes from the first quotation mark to the last one, so a mark that lacks its backslash does no harm. Before a quotation
+  mark, two or three backslashes stand for one.
+- 60 lines on a board, 180 in an answer, 1,000 characters in a line. A longer line is cut with an ellipsis and not dropped.
+- The paper is 680 points wide at most and only gets longer. Type is 16 points, then 13.5, then 11, which moves all lines. After that
+  `isReadable` is false, and `Drawings+Text` of the app starts another board, "Title (2)", before that line. A heading never stays behind alone.
+- `LiveBoard.page` is what is written on it: `plainText` for the clipboard, and `code` for its code alone.
 
 ## Onto another engine
 `./add-math.sh <engine package> <new folder>` copies an engine, adds the math and leaves every file of the engine as it is.

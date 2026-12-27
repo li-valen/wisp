@@ -97,6 +97,12 @@ apps' controls are adapted from it, reduced and changed:
 | `WispHands/AppFinder.swift` | `FreefallClient/ApplicationNames.swift` (which names count) |
 | `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
 
+Boards of text take one thing from it:
+
+| Here | From `app/Sources` |
+| --- | --- |
+| `WispCanvas/Math/Text/TextLine.swift` | `FreefallCore/DrawGeometry.swift` (`AnswerBlock`: how a line becomes a heading, a step or a point) |
+
 The head start follows its approach, written anew in Swift:
 
 | Here | From `src/freefall` |
