@@ -36,8 +36,8 @@ struct Microphones: Sendable {
 /// one that was plugged in comes back by itself.
 struct MicrophonePick: Sendable {
     /// Nil to go by macOS.
-    var chosen: String?
-    var microphones = Microphones.mac
+    let chosen: String?
+    let microphones: Microphones
 
     struct Pick: Equatable {
         let device: AudioDeviceID

@@ -78,12 +78,14 @@ final class MadeUpSource: SoundSource, @unchecked Sendable {
         var refusals = 0
         /// The hardware has no format yet, as many times.
         var formatless = 0
+        /// As many that were asked for a microphone start, and stop by themselves a moment later.
+        var quitters = 0
         var sources: [MadeUpSource] { lock.withLock { made } }
 
         func make() -> any SoundSource {
             lock.withLock {
-                let source = MadeUpSource(isRefusing: refusals > 0, isFormatless: formatless > 0)
-                (refusals, formatless) = (max(refusals - 1, 0), max(formatless - 1, 0))
+                let source = MadeUpSource(isRefusing: refusals > 0, isFormatless: formatless > 0, isQuitter: quitters > 0)
+                (refusals, formatless, quitters) = (max(refusals - 1, 0), max(formatless - 1, 0), max(quitters - 1, 0))
                 made += [source]
                 return source
             }
@@ -93,13 +95,16 @@ final class MadeUpSource: SoundSource, @unchecked Sendable {
     static let hardware = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
     static let node = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
 
-    private let isRefusing: Bool, isFormatless: Bool
+    private let isRefusing: Bool, isFormatless: Bool, isQuitter: Bool
     private let lock = NSLock()
     private var steps: [String] = []
     private var onSound: AVAudioNodeTapBlock?
-    private var isOn = false
+    private var isOn = false, isAskedFor = false
+    private var onChange: (@Sendable () -> Void)?
 
-    init(isRefusing: Bool, isFormatless: Bool) { (self.isRefusing, self.isFormatless) = (isRefusing, isFormatless) }
+    init(isRefusing: Bool, isFormatless: Bool, isQuitter: Bool) {
+        (self.isRefusing, self.isFormatless, self.isQuitter) = (isRefusing, isFormatless, isQuitter)
+    }
 
     /// What was asked of it, in order.
     var log: [String] { lock.withLock { steps } }
@@ -114,9 +119,13 @@ final class MadeUpSource: SoundSource, @unchecked Sendable {
     func use(_ device: AudioDeviceID) throws {
         note("use \(device)")
         if isRefusing { throw Refusal() }
+        lock.withLock { isAskedFor = true }
     }
 
-    func watch(_ onChange: @escaping @Sendable () -> Void) -> AnyCancellable { AnyCancellable {} }
+    func watch(_ onChange: @escaping @Sendable () -> Void) -> AnyCancellable {
+        lock.withLock { self.onChange = onChange }
+        return AnyCancellable { [weak self] in self?.lock.withLock { self?.onChange = nil } }
+    }
 
     func tap(frames: AVAudioFrameCount, format: AVAudioFormat?, onSound: @escaping AVAudioNodeTapBlock) {
         note("tap \(format.map { "\(Int($0.sampleRate))" } ?? "as it is")")
@@ -125,7 +134,19 @@ final class MadeUpSource: SoundSource, @unchecked Sendable {
 
     func start() throws {
         note("start")
-        lock.withLock { isOn = true }
+        let quits = lock.withLock {
+            isOn = true
+            return isQuitter && isAskedFor
+        }
+        if quits { DispatchQueue.global().asyncAfter(deadline: .now() + 0.02) { self.quit() } }
+    }
+
+    /// As an audio engine does when its microphone gets another format.
+    func quit() {
+        lock.withLock {
+            isOn = false
+            return onChange
+        }?()
     }
 
     func stop() {

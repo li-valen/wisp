@@ -55,9 +55,13 @@ extension MicrophoneFeed: Microphone {}
 final class SystemEars: Ears {
     private var recognizer: SFSpeechRecognizer?
     private var choice = EarChoice()
-    private var pick: MicrophonePick { MicrophonePick(chosen: choice.microphone?.id) }
+    private let microphones: Microphones
+    private let makeSource: @Sendable () -> any SoundSource
+    private var pick: MicrophonePick { MicrophonePick(chosen: choice.microphone?.id, microphones: microphones) }
 
-    nonisolated init() {}
+    nonisolated init(microphones: Microphones = .mac, makeSource: @escaping @Sendable () -> any SoundSource = { EngineSource() }) {
+        (self.microphones, self.makeSource) = (microphones, makeSource)
+    }
 
     func use(_ choice: EarChoice) {
         if choice.language != self.choice.language { recognizer = nil }
@@ -97,7 +101,7 @@ final class SystemEars: Ears {
         format: AVAudioFormat, onAudio: @escaping MicrophoneFeed.AudioHandler,
         onSound: @escaping MicrophoneFeed.SoundHandler, onLive: @escaping MicrophoneFeed.LiveHandler
     ) -> any Microphone {
-        MicrophoneFeed(format: format, pick: pick, onAudio: onAudio, onSound: onSound, onLive: onLive)
+        MicrophoneFeed(format: format, pick: pick, makeSource: makeSource, onAudio: onAudio, onSound: onSound, onLive: onLive)
     }
 
     /// Takes the chosen language, or the first of the user's languages that macOS can recognize, on this Mac if possible. A recognizer for
