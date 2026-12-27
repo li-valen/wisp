@@ -79,39 +79,7 @@ public enum ElementKind: String, CaseIterable, Sendable {
     ]
 }
 
-/// The app in front and its front window.
-public struct FrontApp: Equatable, Sendable {
-    public let name: String
-    public let bundleID: String
-    /// The title of the front window, or "".
-    public let window: String
-    /// Where that window is, in Quartz global points. Nil when the app does not say.
-    public let frame: CGRect?
-
-    public init(name: String, bundleID: String, window: String = "", frame: CGRect? = nil) {
-        self.name = name
-        self.bundleID = bundleID
-        self.window = window
-        self.frame = frame
-    }
-
-    /// Whatever its window is called by now.
-    public func isSame(as other: FrontApp) -> Bool {
-        bundleID == other.bundleID && name == other.name
-    }
-
-    /// Whether it shows the same chat, tab or document as well, as far as the title says. Only its letters count, because many titles
-    /// count unread mail or time. A title without any may be the phone number of a chat, and then all of it counts. Without a title on
-    /// either side nothing is known, and the app decides.
-    func showsSame(as other: FrontApp) -> Bool {
-        guard isSame(as: other) else { return false }
-        if [window, other.window].contains(where: { $0.allSatisfy(\.isWhitespace) }) { return true }
-        let letters = window.filter(\.isLetter)
-        return letters == other.window.filter(\.isLetter) && (!letters.isEmpty || window == other.window)
-    }
-}
-
-/// What can be acted on in the front window, as read through accessibility.
+/// What can be acted on in the front window, or in the one that a task works in, as read through accessibility.
 public struct ElementList: Equatable, Sendable {
     /// Nothing is known about the screen.
     static let nothing = ElementList(app: nil, elements: [])
