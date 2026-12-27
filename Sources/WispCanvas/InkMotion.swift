@@ -116,7 +116,7 @@ private extension InkElement.Key {
     var rank: Int {
         switch self {
         case .title: return 0
-        case .edge, .head: return 2
+        case .edge, .head, .guess: return 2
         default: return 1
         }
     }

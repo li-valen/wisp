@@ -7,7 +7,8 @@ struct InkElement: Sendable {
         case title, axis, plot
         case group(String), column(Int), item(Int, Int)
         case focusWash(String), focusRing(String)
-        case edge(Board.Edge.ID), head(Board.Edge.ID), node(String), tick(String)
+        /// `guess` is the dotted line that stands in for an edge until it arrives.
+        case edge(Board.Edge.ID), head(Board.Edge.ID), guess(Board.Edge.ID), node(String), tick(String)
         case bar(String), dot(Int)
         case mark(Int), tag(Int)
     }

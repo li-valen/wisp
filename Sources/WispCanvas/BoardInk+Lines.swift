@@ -36,7 +36,7 @@ extension BoardInk {
         let frame = edge.label?.frame ?? CGRect(origin: edge.curve.start, size: .zero)
         let strokes = route.isEmpty ? [] : edge.isExpected ? dashes(along: route) : shaft(edge, route, crossedBy: others)
         let parts = strokes + (label.map { [$0] } ?? [])
-        return parts.isEmpty ? nil : InkElement(key: .edge(edge.id), frame: frame, isLine: true, parts: parts)
+        return parts.isEmpty ? nil : InkElement(key: edge.isExpected ? .guess(edge.id) : .edge(edge.id), frame: frame, isLine: true, parts: parts)
     }
 
     /// The line, with a small gap wherever another one passes over it, so that each can be followed through.
