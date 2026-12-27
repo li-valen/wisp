@@ -3,12 +3,15 @@ import ApplicationServices
 import WispHandsCore
 
 /// Notices when the user wants Wisp to stop. It listens only while a task acts, changes nothing, and looks at no key but Esc.
+/// Moving the mouse is no reason to stop, except while Wisp drags something: they go on with their own work meanwhile.
 /// While macOS protects typing, as in a password field, it does not get to see Esc either; the mouse works always.
 @MainActor
 public final class StopWatcher: StopWatching {
     private let isAllowed: () -> Bool
     private var tap: CFMachPort?
     private var rule = StopRule()
+    /// Whether Wisp holds a mouse button, as in a drag. Only then does the user's moving pointer get in its way.
+    private var isHoldingButton = false
     private var onStop: ((StopReason) -> Void)?
 
     public convenience init() {
@@ -42,6 +45,7 @@ public final class StopWatcher: StopWatching {
         self.tap = tap
         self.onStop = onStop
         rule = StopRule()
+        isHoldingButton = false
         // macOS may hand out a tap that stays off. It would hear nothing.
         guard let source = CFMachPortCreateRunLoopSource(nil, tap, 0) else {
             stop()
@@ -78,11 +82,20 @@ public final class StopWatcher: StopWatching {
 
     /// The part of `receive` that tests can feed.
     func handle(_ type: CGEventType, _ event: CGEvent, at time: Double) {
-        guard event.getIntegerValueField(.eventSourceUserData) != HandsEventTag.value,
-              let kind = Self.kind(of: type, event) else { return }
+        guard event.getIntegerValueField(.eventSourceUserData) != HandsEventTag.value else { return noteOwn(type) }
+        guard let kind = Self.kind(of: type, event) else { return }
+        if case .moved = kind, !isHoldingButton { return }
         let (next, reason) = rule.seeing(SeenInput(kind, at: time))
         rule = next
         if let reason { onStop?(reason) }
+    }
+
+    private func noteOwn(_ type: CGEventType) {
+        switch type {
+        case .leftMouseDown, .rightMouseDown: isHoldingButton = true
+        case .leftMouseUp, .rightMouseUp: isHoldingButton = false
+        default: break
+        }
     }
 
     /// For tests: listens to `handle` without a tap.
@@ -91,8 +104,8 @@ public final class StopWatcher: StopWatching {
     }
 
     private static let mask: CGEventMask = [
-        CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .mouseMoved, .leftMouseDragged,
-        .rightMouseDragged, .otherMouseDragged, .scrollWheel,
+        CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseUp, .rightMouseUp, .mouseMoved,
+        .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .scrollWheel,
     ].reduce(0) { $0 | 1 << $1.rawValue }
 
     static func kind(of type: CGEventType, _ event: CGEvent) -> SeenInput.Kind? {
