@@ -264,13 +264,11 @@ final class NaturalVoice: ObservableObject {
         handBack(waiting)
     }
 
-    /// Not even what was made already can be heard.
+    /// Not even what was made already can be heard. The next answer tries again: headphones may just have been connecting.
     private func cannotBeHeard() {
         let unheard = playing + waiting
         playing = []
         output.stop()
-        voice = nil
-        status = .failed("The natural voice found no way to play sound.")
         handBack(unheard)
     }
 

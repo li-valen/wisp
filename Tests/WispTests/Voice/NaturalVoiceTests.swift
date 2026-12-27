@@ -108,6 +108,7 @@ final class NaturalVoiceTests: XCTestCase {
         rig.output.onFailure?(FakeVoice.Failure())
         XCTAssertEqual(returned, ["One.", "Two."])
         XCTAssertFalse(rig.natural.isSpeaking)
+        XCTAssertEqual(rig.natural.status, .ready, "The next answer tries again")
     }
 
     func testAMacThatCannotRunItFetchesNothing() async throws {

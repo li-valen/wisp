@@ -130,6 +130,20 @@ final class SpeechPlayerTests: XCTestCase {
         try await until("its end is reported") { played == [1] }
     }
 
+    /// A running engine keeps the Mac awake.
+    func testTheEngineRestsAfterAnAnswer() async throws {
+        let player = player()
+        player.play(sentence(0.1), id: 1)
+        try await running()
+        _ = try studio.render(0.3)
+        try await until("its end is reported") { played == [1] }
+        XCTAssertEqual(studio.engines.last?.isRunning, true)
+        try await Task.sleep(for: .seconds(3.2))
+        XCTAssertEqual(studio.engines.last?.isRunning, false)
+        player.play(sentence(0.1), id: 2)
+        try await running(2)
+    }
+
     func testAFailureToStartIsReported() async throws {
         let player = SpeechPlayer(sampleRate: 24_000) { throw SpeechEngineError.noOutput }
         var isReported = false

@@ -55,6 +55,8 @@ enum VoiceProblem {
     static func message(for error: Error) -> String {
         switch error {
         case let error as VoiceFileError: return error.localizedDescription
+        case let error as URLError where [.expensive, .constrained].contains(error.networkUnavailableReason):
+            return "The natural voice was not fetched, because this connection is a hotspot or saves data."
         case let error as URLError where [.dataNotAllowed, .notConnectedToInternet].contains(error.code):
             return "The natural voice could not be fetched, because there is no connection for the download."
         case is URLError: return "The download of the natural voice was cut off."
