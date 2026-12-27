@@ -34,7 +34,8 @@ final class AppState: ObservableObject {
     let dictation: Dictation
     let speaker: Speaker
     let connector: Connector
-    let drawings: Drawings, tutor = Tutor()
+    let drawings: Drawings
+    let tutor = Tutor()
 
     /// Called with a place on the desktop that is about to be pointed at or marked.
     var onPoint: ((CGPoint) -> Void)?
@@ -385,9 +386,7 @@ final class AppState: ObservableObject {
 
     func fail(_ message: String) { fail(Problem(message)) }
 
-    func dismissFailure() {
-        if case .failed = phase { phase = .idle }
-    }
+    func dismissFailure() { if case .failed = phase { phase = .idle } }
 
     private func fail(_ problem: Problem) {
         speaker.stop()

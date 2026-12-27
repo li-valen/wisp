@@ -75,6 +75,9 @@ final class Overlay {
         state.dictation.$isReady
             .sink { [weak self] isReady in self?.model.isMicrophoneReady = isReady }
             .store(in: &subscriptions)
+        HintSparks.looks(of: state)
+            .sink { [weak self] look in self?.model.sparks = look }
+            .store(in: &subscriptions)
     }
 
     private func observeSystem() {
