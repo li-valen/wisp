@@ -116,8 +116,8 @@ public final class MacApps {
     }
 
     private func frontRunning(at place: URL) -> pid_t? {
-        let front = desk.frontProcess()
-        return desk.running().first { $0.process == front && $0.place.standardizedFileURL == place.standardizedFileURL }?.process
+        let (front, place) = (desk.frontProcess(), place.resolvingSymlinksInPath())
+        return desk.running().first { $0.process == front && $0.place.resolvingSymlinksInPath() == place }?.process
     }
 
     /// False if it did not happen in time.
@@ -139,12 +139,13 @@ public final class MacApps {
         func add(_ folder: URL, isInner: Bool) {
             do {
                 let items = try FileManager.default.contentsOfDirectory(
-                    at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
+                    // Hidden ones count, too: macOS hides the link to Safari, which really is somewhere else.
+                    at: folder, includingPropertiesForKeys: [.isDirectoryKey]
                 )
                 for item in items {
                     if item.pathExtension == "app" {
                         names(of: item).forEach { apps[$0] = apps[$0] ?? item }
-                    } else if !isInner, try item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
+                    } else if !isInner, !item.lastPathComponent.hasPrefix("."), try item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
                         add(item, isInner: true)
                     }
                 }

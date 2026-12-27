@@ -29,10 +29,12 @@ public struct SpokenWords: Equatable, Sendable {
 
     // MARK: - Splitting
 
-    /// Marks that mean the same are written the same way: apostrophes, and the three signs that stand for a minus.
+    /// Marks that mean the same are written the same way: apostrophes, and the three signs that stand for a minus. Characters that nobody
+    /// sees are left out: the name of WhatsApp starts with one.
     private static func unified(_ text: String) -> String {
-        [("\u{2019}", "'"), ("\u{2018}", "'"), ("\u{02BC}", "'"), ("\u{2013}", "-"), ("\u{2212}", "-")]
-            .reduce(text.precomposedStringWithCanonicalMapping.lowercased()) { text, mark in
+        let seen = String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.properties.generalCategory != .format }))
+        return [("\u{2019}", "'"), ("\u{2018}", "'"), ("\u{02BC}", "'"), ("\u{2013}", "-"), ("\u{2212}", "-")]
+            .reduce(seen.precomposedStringWithCanonicalMapping.lowercased()) { text, mark in
                 text.replacingOccurrences(of: mark.0, with: mark.1)
             }
     }
