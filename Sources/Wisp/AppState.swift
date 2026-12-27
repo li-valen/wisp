@@ -91,7 +91,7 @@ final class AppState: ObservableObject {
     let defaults: UserDefaults
     /// The keys to hold, and listening for them.
     let shortcuts: ShortcutStore
-    private(set) var overlay: Overlay?
+    var overlay: (any Companion)?
     private var drawingWindows: DrawingWindows?
     var conversation = Conversation()
     /// The answer that is arriving now, and what has to stay the same until it is over.

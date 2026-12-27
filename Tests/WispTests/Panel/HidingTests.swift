@@ -105,15 +105,17 @@ final class HidingPanelTests: ShortcutAppCase {
     }
 }
 
-/// Which display the panel opens on.
-final class PanelScreenTests: XCTestCase {
-    private let laptop = CGRect(x: 0, y: 0, width: 1512, height: 982), beside = CGRect(x: 1512, y: 200, width: 1920, height: 1080)
+/// Notes what it is told, and shows nothing.
+@MainActor
+final class NotedCompanion: Companion {
+    private(set) var calls: [String] = []
 
-    func testItIsTheOneWithThePointer() {
-        let screens = [laptop, beside]
-        XCTAssertEqual(PanelPlace.screen(at: CGPoint(x: 700, y: 500), among: screens), 0)
-        XCTAssertEqual(PanelPlace.screen(at: CGPoint(x: 1600, y: 700), among: screens), 1)
-        XCTAssertEqual(PanelPlace.screen(at: CGPoint(x: 700, y: 982), among: screens), 0, "The pointer is at the very top, where the menu bar is")
-        XCTAssertNil(PanelPlace.screen(at: CGPoint(x: 1600, y: 700), among: [laptop]), "That display is gone")
+    func show() { calls += ["show"] }
+    func hide() { calls += ["hide"] }
+    func fly(to target: CGPoint, label: String, within limit: Double) -> Double {
+        calls += ["fly to \(label)"]
+        return 0
     }
+    func visit(_ target: CGPoint, label: String) { calls += ["visit \(label)"] }
+    func returnHome() {}
 }

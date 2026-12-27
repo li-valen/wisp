@@ -68,12 +68,12 @@ final class StatusItem: NSObject {
     }
 
     func showPanel() {
-        state.isPanelOpen = true
-        (leftEdge, openedAt) = (nil, NSEvent.mouseLocation)
-        fitToScreen()
-        if let content = panel.contentView { place(contentSize: content.fittingSize) }
-        panel.makeKeyAndOrderFront(nil)
-        state.typed.callCursor()  // after AppKit, which may pick the first field it finds
+        state.openPanel {
+            (leftEdge, openedAt) = (nil, NSEvent.mouseLocation)
+            fitToScreen()
+            if let content = panel.contentView { place(contentSize: content.fittingSize) }
+            panel.makeKeyAndOrderFront(nil)
+        }
         watchOutsideClicks()
     }
 
@@ -102,14 +102,11 @@ final class StatusItem: NSObject {
         self.place(contentSize: panel.frame.size)
     }
 
-    /// Closes the panel on a click elsewhere, but not while somebody talks who has clicked the microphone in it, and not during setup,
-    /// which sends the user to System Settings and back.
+    /// Closes the panel on a click elsewhere, unless `closesPanel` knows better.
     private func watchOutsideClicks() {
         guard outsideClicks == nil else { return }
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            guard let self, self.state.canAsk, !self.state.isWaitingForUser, !self.state.isTalking else { return }
-            // A click on the icon belongs to togglePanel, which would open the panel again if it closed here.
-            if let icon = self.iconFrame, icon.contains(NSEvent.mouseLocation) { return }
+            guard let self, self.state.closesPanel(clickAt: NSEvent.mouseLocation, icon: self.iconFrame) else { return }
             self.dismissPanel()
         }
     }
@@ -131,7 +128,7 @@ final class StatusItem: NSObject {
         panel.hidesOnDeactivate = false
         panel.allowsToolTipsWhenApplicationIsInactive = true  // Wisp never is the active app
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.onCancel = { [weak self] in if self?.state.dropTalk() == false { self?.dismissPanel() } }
+        panel.onCancel = { [weak self] in self?.state.leavePanel { self?.dismissPanel() } }
         panel.onKeyChange = { [weak self] isKey in self?.state.drawings.isPanelTyping = isKey }
         return panel
     }
@@ -147,11 +144,7 @@ final class StatusItem: NSObject {
         )
     }
 
-    private var place: PanelPlace? {
-        let icon = iconFrame
-        let screen = icon == nil ? NSScreen.with(openedAt) : item.button?.window?.screen
-        return (screen ?? .main).map { PanelPlace(area: $0.visibleFrame, icon: icon) }
-    }
+    private var place: PanelPlace? { PanelPlace(on: Display.all(), icon: iconFrame, openedAt: openedAt) }
 
     /// Tells the panel how high it may be on the screen that it opens on.
     private func fitToScreen() {
