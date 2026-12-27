@@ -80,7 +80,7 @@ enum VoicePrompt {
 
     Asked to answer Anna:
     @board text "To Anna"
-    @text "Friday at ten works."
+    @text "Friday works.\\nSee you!"
     It says yes to Friday.
 
     Asked why a sum of two kernel vectors stays in the kernel:
