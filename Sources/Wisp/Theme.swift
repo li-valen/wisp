@@ -45,19 +45,10 @@ struct EmberShape: Shape {
 /// The teardrop and its lighter core. The cream rim keeps it visible on red and orange backgrounds.
 struct EmberView: View {
     let pose: CompanionModel.Pose
-    let isPulsing: Bool
     let isDimmed: Bool
 
-    private static let pulsePeriod = 0.9
-    private static let pulseDepth = 0.08
-
+    /// It turns to point, but it never stretches or swells: the owner wants one shape that stays as it is.
     var body: some View {
-        TimelineView(.animation(minimumInterval: Cycle.frameInterval, paused: !isPulsing)) { context in
-            ember.scaleEffect(isPulsing ? pulseScale(at: context.date) : 1)
-        }
-    }
-
-    private var ember: some View {
         ZStack {
             // The shadow belongs to the bottom shape alone, or every layer would darken the ones below it.
             EmberShape().fill(Theme.coral).shadow(color: Theme.plum.opacity(0.45), radius: 3)
@@ -69,12 +60,7 @@ struct EmberView: View {
         }
         .frame(width: CompanionMetrics.emberSize.width, height: CompanionMetrics.emberSize.height)
         .saturation(isDimmed ? 0.25 : 1)
-        .scaleEffect(x: 1 - pose.stretch / 2, y: 1 + pose.stretch)
         .rotationEffect(.radians(pose.rotation))
-    }
-
-    private func pulseScale(at date: Date) -> Double {
-        1 + Self.pulseDepth * sin(Cycle.progress(at: date, period: Self.pulsePeriod) * 2 * .pi)
     }
 }
 

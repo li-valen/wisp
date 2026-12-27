@@ -115,7 +115,7 @@ extension InkElement {
     /// Moves the element to its pose, and lets a new one swell into place.
     private func place(in context: CGContext, progress: CGFloat, pose: InkPose?) {
         let target = pose?.frame ?? frame
-        let swell = settles ? 0.955 + 0.045 * Self.eased(progress) : 1
+        let swell: CGFloat = 1  // new elements appear in their own size
         guard target != frame || swell < 1 else { return }
         context.translateBy(x: target.midX, y: target.midY)
         if isLine { return context.translateBy(x: -frame.midX, y: -frame.midY) }

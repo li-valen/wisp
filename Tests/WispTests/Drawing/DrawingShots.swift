@@ -74,7 +74,7 @@ final class DrawingShots: XCTestCase {
                   let display = displays.first(where: { $0.frame.contains(place) }) else { return XCTFail("nowhere") }
             let perch = Perch(target: place, label: target.label, screen: display.frame)
             companion = perch.center
-            model.pose = .init(rotation: perch.rotation, stretch: 0)
+            model.pose = .init(rotation: perch.rotation)
             model.bubble = .init(text: perch.label, placement: perch.placement)
         }
         (model.phase, model.isMotionReduced) = (.speaking, true)

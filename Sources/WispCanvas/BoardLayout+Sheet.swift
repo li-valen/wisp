@@ -11,6 +11,11 @@ public extension LaidOutBoard {
         onSheet(growth: 1, titleWidth: titleWidth, isCentered: false)
     }
 
+    /// The board when it has stopped growing, with everything where it was. Only lines that were still guesses go.
+    func finished(titleWidth: CGFloat = 0) -> LaidOutBoard {
+        onSheet(growth: 1, titleWidth: titleWidth, isCentered: false, keepsGuesses: false)
+    }
+
     /// The board when it has stopped growing: as large as its sheet allows, on a sheet that is then cut down to it.
     ///
     /// `titleWidth` is how wide the title is when it is drawn, so that the sheet keeps room for it.
@@ -21,7 +26,7 @@ public extension LaidOutBoard {
         return onSheet(growth: max(1, min(limit / scale, room)), titleWidth: titleWidth, isCentered: true)
     }
 
-    private func onSheet(growth: CGFloat, titleWidth: CGFloat, isCentered: Bool) -> LaidOutBoard {
+    private func onSheet(growth: CGFloat, titleWidth: CGFloat, isCentered: Bool, keepsGuesses: Bool? = nil) -> LaidOutBoard {
         let page = Page(size: size, title: title?.text ?? "")
         let margin = Page.margin(for: size)
         let content = CGSize(width: contentBounds.width * growth, height: contentBounds.height * growth)
@@ -39,7 +44,7 @@ public extension LaidOutBoard {
         ))) }
         return LaidOutBoard(
             kind: kind, size: sheet, scale: scale * growth, title: label,
-            drawing: drawing(edges: isCentered ? edges.filter { !$0.isExpected } : edges).placed(by: move), focusedID: focusedID
+            drawing: drawing(edges: keepsGuesses ?? !isCentered ? edges : edges.filter { !$0.isExpected }).placed(by: move), focusedID: focusedID
         )
     }
 

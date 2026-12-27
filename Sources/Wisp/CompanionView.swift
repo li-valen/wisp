@@ -110,14 +110,6 @@ extension CompanionMotion {
         return false
     }
 
-    /// How far speed draws the ember out. Only on long trips: next to the pointer it would just wobble.
-    var stretch: Double {
-        switch mode {
-        case .following, .perched: return 0
-        case .flying, .returning: return min(hypot(velocity.dx, velocity.dy) / 7000, 0.24)
-        }
-    }
-
     static func resting(at home: CGPoint) -> CompanionMotion {
         CompanionMotion(mode: .following, position: home, velocity: .zero, rotation: restingRotation, opacity: 1)
     }
@@ -249,8 +241,6 @@ final class CompanionModel: ObservableObject {
     struct Pose: Equatable {
         /// Clockwise turn of the ember's tip from straight up, in radians.
         let rotation: Double
-        /// How far speed draws the ember out along its axis: 0 at rest.
-        let stretch: Double
     }
 
     @Published var phase: AppState.Phase = .idle
@@ -258,7 +248,7 @@ final class CompanionModel: ObservableObject {
     @Published var level = 0.0
     /// Whether the microphone is on yet. Only matters while listening.
     @Published var isMicrophoneReady = false
-    @Published var pose = Pose(rotation: 0, stretch: 0)
+    @Published var pose = Pose(rotation: 0)
     @Published var bubble: Bubble?
     @Published var isMotionReduced = false
 }
@@ -274,11 +264,7 @@ struct CompanionView: View {
     var body: some View {
         ZStack {
             aura
-            EmberView(
-                pose: model.pose,
-                isPulsing: model.phase == .speaking && !model.isMotionReduced,
-                isDimmed: hasFailed
-            )
+            EmberView(pose: model.pose, isDimmed: hasFailed)
         }
         .animation(.easeOut(duration: 0.18), value: model.phase)
         .frame(width: CompanionMetrics.stageSize.width, height: CompanionMetrics.stageSize.height)

@@ -141,6 +141,9 @@ public extension LaidOutBoard {
     /// The board on a sheet that grows with it. Use this for every line of the stream.
     func growing() -> LaidOutBoard { growing(titleWidth: titleWidth) }
 
+    /// The whole board, with everything where it was while it grew.
+    func finished() -> LaidOutBoard { finished(titleWidth: titleWidth) }
+
     private var titleWidth: CGFloat {
         InkTextSizes.shared.size(of: title?.text ?? "", in: .title, width: .greatestFiniteMagnitude).width
     }

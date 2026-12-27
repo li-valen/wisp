@@ -61,8 +61,9 @@ struct MarkLabels {
 
     /// In order of arrival, so that a new label works around the ones that are there.
     func placed(_ shapes: [MarkShape]) -> [MarkTag] {
-        let zones = shapes.flatMap(\.zones)
-        return shapes.filter { !$0.label.isEmpty }.reduce(into: []) { tags, shape in
+        // Only what was there before counts, so a label never jumps when another mark comes.
+        shapes.enumerated().filter { !$0.element.label.isEmpty }.reduce(into: []) { tags, item in
+            let (shape, zones) = (item.element, shapes.prefix(item.offset + 1).flatMap(\.zones))
             let taken = tags.map { $0.frame.insetBy(dx: -4, dy: -4) }
             var best: (text: InkText, place: Place)?
             for slip in slips(for: shape.label) {
