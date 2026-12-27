@@ -73,7 +73,7 @@ final class TutorArrivalTests: TutorTestCase {
     }
 
     func testNothingMoreComesOverAConnectionThatIsOff() async throws {
-        for isSwitched in [true, false] {
+        for isSwitched in [false, true] {  // the choice is saved, so the switch comes last
             let app = try app()
             heard.forget()
             try await askSlowly(app, [Self.rungs[1] + "@hold\n"] + Array(repeating: "half ", count: 400))
