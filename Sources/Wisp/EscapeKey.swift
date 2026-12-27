@@ -10,7 +10,6 @@ import os
 final class EscapeKey {
     var onPress: (() -> Void)?
 
-    private static let signature = OSType(0x5749_5350)  // "WISP"
     private static let log = Logger(subsystem: "com.valen.wisp", category: "escape")
 
     private var key: EventHotKeyRef?
@@ -29,9 +28,8 @@ final class EscapeKey {
 
     private func register() {
         guard installHandler() else { return }
-        let id = EventHotKeyID(signature: Self.signature, id: 1)
         var made: EventHotKeyRef?
-        let status = RegisterEventHotKey(UInt32(kVK_Escape), 0, id, GetApplicationEventTarget(), 0, &made)
+        let status = RegisterEventHotKey(UInt32(kVK_Escape), 0, HotKeyNumber.escape.id, GetApplicationEventTarget(), 0, &made)
         guard status == noErr else { return Self.log.error("Escape could not be registered: \(status)") }
         key = made
     }
@@ -47,8 +45,8 @@ final class EscapeKey {
     private func installHandler() -> Bool {
         guard handler == nil else { return true }
         var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        let status = InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
-            guard let context else { return OSStatus(eventNotHandledErr) }
+        let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+            guard let context, HotKeyNumber.of(event) == .escape else { return OSStatus(eventNotHandledErr) }
             let escape = Unmanaged<EscapeKey>.fromOpaque(context).takeUnretainedValue()
             // Carbon events arrive on the main thread. The key is given back in here, so let this event end first.
             DispatchQueue.main.async { escape.onPress?() }
