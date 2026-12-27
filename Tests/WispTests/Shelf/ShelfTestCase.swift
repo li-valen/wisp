@@ -124,6 +124,14 @@ class ShelfTestCase: PlanTestCase {
         return app
     }
 
+    /// Boards from earlier days, the newest first, in a Wisp that was started just now.
+    func appWithBoards(_ texts: [String], permissions: PermissionReader = .allGranted) async throws -> AppState {
+        let earlier = BoardShelf(folder: boardsFolder)
+        texts.enumerated().forEach { earlier.keep(ShelfFixture.entry($1, age: 90_000 * Double($0 + 1))) }
+        await earlier.settle()
+        return try await app(permissions: permissions)
+    }
+
     func ask(_ app: AppState, _ question: String, answer: String) async throws {
         StubAPI.answer = [answer]
         let before = StubAPI.questions.count

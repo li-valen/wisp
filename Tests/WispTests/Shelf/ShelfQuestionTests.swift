@@ -122,14 +122,6 @@ final class ShelfQuestionTests: ShelfTestCase {
 
     // MARK: Asking the shelf
 
-    /// Boards from an earlier day, in a Wisp that was started just now.
-    private func appWithBoards(_ texts: [String], permissions: PermissionReader = .allGranted) async throws -> AppState {
-        let earlier = BoardShelf(folder: boardsFolder)
-        texts.enumerated().forEach { earlier.keep(ShelfFixture.entry($1, age: 90_000 * Double($0 + 1))) }
-        await earlier.settle()
-        return try await app(permissions: permissions)
-    }
-
     func testBringingABoardBackAsksNobody() async throws {
         let app = try await appWithBoards([ShelfFixture.flow, ShelfFixture.math, ShelfFixture.diagram])
         let time = ContinuousClock().measure { app.ask("Bring back the rank nullity board") }

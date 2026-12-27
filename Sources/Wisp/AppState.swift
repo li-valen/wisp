@@ -45,7 +45,7 @@ final class AppState: ObservableObject {
     var onMilestone: ((Milestone) -> Void)?
     /// Setup is only watched while the panel shows it.
     var isPanelOpen = false {
-        didSet { refreshSetup() }
+        didSet { refreshSetup(); if !isPanelOpen { shelf.endUndo() } }
     }
 
     private static let modelDefaultsKey = "model"
@@ -53,7 +53,7 @@ final class AppState: ObservableObject {
     private let camera: Camera
     let defaults: UserDefaults
     private let gate = HotkeyGate()
-    private var overlay: Overlay?
+    private(set) var overlay: Overlay?
     private var drawingWindows: DrawingWindows?
     private var conversation = Conversation()
     /// The answer that is arriving now.

@@ -124,6 +124,19 @@ final class ShelfModelTests: ShelfTestCase {
         await app.shutdown()
     }
 
+    func testTheQuestionBeforeDeletingFitsWhatThereIs() {
+        let questions = [
+            (1, 0, "Delete this board? It cannot be brought back."), (2, 0, "Delete both boards? They cannot be brought back."),
+            (12, 0, "Delete all 12 boards? They cannot be brought back."), (0, 1, "Delete the file that could not be read? It cannot be brought back."),
+            (0, 2, "Delete the 2 files that could not be read? They cannot be brought back."),
+            (1, 1, "Delete this board and the file that could not be read? They cannot be brought back."),
+            (12, 2, "Delete all 12 boards and the 2 files that could not be read? They cannot be brought back."),
+        ]
+        for (boards, unreadable, text) in questions { XCTAssertEqual(ShelfClearing(boards: boards, unreadable: unreadable).question, text) }
+        let offers = [(1, 0), (0, 1), (0, 2), (1, 1), (3, 0)].map { ShelfClearing(boards: $0.0, unreadable: $0.1).offer }
+        XCTAssertEqual(offers, ["Delete the board", "Delete the file", "Delete the files", "Delete all boards", "Delete all boards"])
+    }
+
     // MARK: The window
 
     private func key(_ code: UInt16, _ characters: String, _ modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {

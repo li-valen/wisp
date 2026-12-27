@@ -38,6 +38,7 @@ struct ConversationSection: View {
                     .font(Theme.captionFont)
                     .underline()
             }
+            ForgetWarning(shelf: state.shelf)
             if !state.lastReply.isEmpty { answer }
         }
     }

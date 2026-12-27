@@ -24,6 +24,10 @@ extension ShelfEntry {
     func dated(_ date: Date) -> ShelfEntry {
         ShelfEntry(id: id, title: title, kind: kind, date: date, isPinned: isPinned, lines: lines)
     }
+
+    func pinned(_ isPinned: Bool) -> ShelfEntry {
+        ShelfEntry(id: id, title: title, kind: kind, date: date, isPinned: isPinned, lines: lines)
+    }
 }
 
 /// A board as the draw lines that make exactly the same one again.

@@ -17,6 +17,8 @@ final class BoardShelf: ObservableObject {
     /// Why the last board could not be written or deleted, or nil when all is well.
     @Published private(set) var problem: String?
     @Published private(set) var isLoaded = false
+    /// What Forget conversation took away last, for as long as it can be put back.
+    @Published private(set) var forgotten: ForgottenBoards?
 
     /// Opens the shelf with something in its search field.
     var onShow: ((String) -> Void)?
@@ -26,7 +28,11 @@ final class BoardShelf: ObservableObject {
     private let files: ShelfFiles?
     /// The boards that were made in this conversation, and those that were copied or saved in it.
     private var made: Set<ShelfEntry.ID> = []
-    private var held: Set<ShelfEntry.ID> = []
+    @Published private var held: Set<ShelfEntry.ID> = []
+    /// Older boards that this conversation changed, as they were before it.
+    private var earlier: [ShelfEntry.ID: ShelfEntry] = [:]
+    /// Pinned or unpinned while nothing may be written, so that the file does not know.
+    private var unwritten: Set<ShelfEntry.ID> = []
     /// What was deleted before the files were read.
     private var deleted: Set<ShelfEntry.ID> = []
 
@@ -55,19 +61,32 @@ final class BoardShelf: ObservableObject {
     func keep(_ entry: ShelfEntry) {
         let old = entries.first { $0.id == entry.id }
         let new = old.map { entry.isSameDrawing(as: $0) ? entry.dated($0.date) : entry } ?? entry
-        guard new != old else { return }
-        if old == nil { made.insert(new.id) }
+        guard new != old || unwritten.contains(new.id) else { return }
+        if let old {
+            let isFirstChange = !made.contains(old.id) && earlier[old.id] == nil && !new.isSameDrawing(as: old)
+            if isFirstChange { earlier[old.id] = old }
+        } else {
+            made.insert(new.id)
+        }
         put(new)
     }
 
-    /// Puts back what was deleted a moment ago.
+    /// Remembers whether a board is pinned without writing it down.
+    func notePin(of id: ShelfEntry.ID, _ isPinned: Bool) {
+        guard entries.contains(where: { $0.id == id && $0.isPinned != isPinned }) else { return }
+        unwritten.insert(id)
+        entries = entries.map { $0.id == id ? $0.pinned(isPinned) : $0 }
+    }
+
+    /// Puts back what was deleted a moment ago. A board of this conversation then stays, also when that is forgotten.
     func restore(_ entry: ShelfEntry) {
-        hold(entry.id)
+        if made.contains(entry.id) { hold(entry.id) }
         put(entry)
     }
 
     private func put(_ entry: ShelfEntry) {
         deleted.remove(entry.id)
+        unwritten.remove(entry.id)
         entries = Self.sorted(entries.filter { $0.id != entry.id } + [entry])
         change("kept") { try $0.write(entry) }
         remove(ShelfEntry.excess(in: entries, over: Self.mostBoards, sparing: entry.id))
@@ -87,15 +106,36 @@ final class BoardShelf: ObservableObject {
         change("deleted") { files in try ids.forEach(files.delete) }
     }
 
-    /// Removes what the conversation drew, unless the user showed that a board is worth keeping.
+    /// What `forgetConversation()` would take away now: nothing that the user pinned, copied or saved.
+    var forgettable: ForgottenBoards {
+        let loose = entries.filter { !$0.isPinned && !held.contains($0.id) }
+        return ForgottenBoards(deleted: loose.filter { made.contains($0.id) }, reverted: loose.filter { earlier[$0.id] != nil })
+    }
+
+    /// Removes what the conversation drew, and what it added to older boards.
     func forgetConversation() {
-        remove(entries.filter { made.contains($0.id) && !held.contains($0.id) && !$0.isPinned }.map(\.id))
-        (made, held) = ([], [])
+        let boards = forgettable
+        remove(boards.deleted.map(\.id))
+        boards.reverted.compactMap { earlier[$0.id]?.pinned(false) }.forEach(put)
+        (made, held, earlier) = ([], [], [:])
+        forgotten = boards.isEmpty ? nil : boards
+    }
+
+    /// Puts all of that back. From then on it belongs to no conversation.
+    func undoForgetting() {
+        guard let boards = forgotten else { return }
+        (boards.deleted + boards.reverted).forEach(put)
+        forgotten = nil
+    }
+
+    /// Lets go of what was forgotten. After this it is gone from memory, too.
+    func endUndo() {
+        if forgotten != nil { forgotten = nil }
     }
 
     /// Removes every board, and the files that could not be read.
     func removeAll() {
-        (entries, unreadable, isLoaded) = ([], 0, true)
+        (entries, unreadable, isLoaded, forgotten) = ([], 0, true, nil)
         change("deleted") { try $0.deleteAll() }
     }
 

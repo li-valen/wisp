@@ -83,6 +83,14 @@ final class ShelfShots: ShelfTestCase {
         let app = try await filled()
         app.defaults.removeObject(forKey: AppState.boardFolderKey)
         try await save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), "panel")
+        app.boardFolder = picturesFolder
+        XCTAssertTrue(app.reopen(app.shelf.entries[2]))
+        try await ask(app, "Add a step after this", answer: "@node f \"You read it\" result\n@edge e f\nThen you read it.")
+        try await ask(app, "And then?", answer: ShelfFixture.tree + "Subspaces hang below the whole space.")
+        app.defaults.removeObject(forKey: AppState.boardFolderKey)
+        try await save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), "panel-forget")
+        app.clearHistory()
+        try await save(PanelView(state: app, onClose: {}, onSizeChange: { _ in }), "panel-forgotten")
         await app.shutdown()
     }
 }

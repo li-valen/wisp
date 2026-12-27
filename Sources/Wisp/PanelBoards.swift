@@ -29,6 +29,7 @@ struct BoardsSection: View {
                 Button("Change", action: chooseFolder).buttonStyle(.plain).font(Theme.captionFont).underline()
                     .accessibilityLabel("Change the folder for pictures")
             }
+            if let forgotten = shelf.forgotten { ForgottenRow(summary: forgotten.summary, onUndo: shelf.undoForgetting) }
         }
     }
 

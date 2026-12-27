@@ -14,7 +14,14 @@ final class Drawings: ObservableObject {
     static let wordsForSilence = "Here, take a look."
 
     @Published private(set) var screens: [DrawnScreen] = []
-    @Published private(set) var boards: [OpenBoard] = []
+    @Published private(set) var boards: [OpenBoard] = [] {
+        didSet {
+            let gone = oldValue.map(\.id).filter { id in !boards.contains { $0.id == id } }
+            if !gone.isEmpty { closed = closed.filter { !gone.contains($0) } + gone }
+        }
+    }
+    /// The boards that left the screen, whoever closed them, the last one at the end. Some may be open again.
+    private(set) var closed: [OpenBoard.ID] = []
 
     /// Sends the companion to a spot that the answer talks about.
     var onPoint: ((PointTarget) -> Void)?
@@ -350,13 +357,15 @@ extension Drawings {
     }
 
     /// Puts a board from the shelf back on the screen, in a free place. From then on it is like any other. An answer that is
-    /// being drawn goes on with its own board.
-    func open(_ board: LiveBoard, id: OpenBoard.ID, isPinned: Bool) {
-        guard !boards.contains(where: { $0.id == id }) else { return }
+    /// being drawn goes on with its own board. Returns false when that changes nothing, because the board is open already.
+    @discardableResult
+    func open(_ board: LiveBoard, id: OpenBoard.ID, isPinned: Bool) -> Bool {
+        guard !boards.contains(where: { $0.id == id }) else { return false }
         let running = answer
         answer = Answer(pointer: pointer(), boardID: id, isRunning: true)
         show(board, isDone: true, isPinned: isPinned)
         answer = running
+        return boards.contains { $0.id == id }
     }
 
     /// Closes a board that was deleted from the shelf. The rest of an answer must not put it back there.

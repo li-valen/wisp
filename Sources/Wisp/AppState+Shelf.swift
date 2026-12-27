@@ -19,16 +19,20 @@ extension AppState {
         drawings.onExport = { [weak self] in await self?.export($0, $1) }
     }
 
-    /// With the switch off nothing is written, not even a change of a board that is there already.
+    /// With the switch off nothing is written, not even a change of a board that is there already. Whether that one is pinned
+    /// still counts when the conversation is forgotten.
     private func keep(_ boards: [OpenBoard]) {
-        guard Switch.boards.isOn(in: defaults) else { return }
-        boards.forEach { shelf.keep(ShelfEntry($0)) }
+        let isKeeping = Switch.boards.isOn(in: defaults)
+        for board in boards {
+            if isKeeping { shelf.keep(ShelfEntry(board)) } else { shelf.notePin(of: board.id, board.isPinned) }
+        }
     }
 
     /// Forgets the boards of the conversation, but not those that the user pinned, copied or saved.
     func forgetBoards() {
         drawings.forget()
         shelf.forgetConversation()
+        if let forgotten = shelf.forgotten { Announcer.announce(forgotten.summary) }
     }
 
     // MARK: - Finding
@@ -36,27 +40,46 @@ extension AppState {
     /// Opens the shelf or a board on it when that is all the user asks for, and returns false for a question to Claude.
     func shelfAnswers(_ sentence: String) -> Bool {
         guard let request = ShelfPhrase(sentence) else { return false }
-        let found: [ShelfEntry]
-        switch request {
-        case .showAll: found = []
-        case .bringBackLast: found = Array(shelf.entries.filter { entry in !drawings.boards.contains { $0.id == entry.id } }.prefix(1))
-        case let .bringBack(name): found = ShelfSearch.best(for: name, in: shelf.entries)
-        }
+        let (found, search) = boards(for: request)
         guard request == .showAll || !found.isEmpty else { return false }
         cancel()
         if found.count == 1, reopen(found[0]) { return true }
-        if case let .bringBack(name) = request { shelf.onShow?(name) } else { shelf.onShow?("") }
+        shelf.onShow?(search)
         return true
     }
 
-    /// Puts a board back on the screen. False when its file holds nothing that can be drawn.
+    /// The boards that fit equally well, and what finds them on the shelf.
+    private func boards(for request: ShelfPhrase) -> (found: [ShelfEntry], search: String) {
+        switch request {
+        case .showAll: return ([], "")
+        case let .bringBack(name): return (ShelfSearch.best(for: name, in: shelf.entries), name)
+        case let .open(name): return (ShelfSearch.titled(name, in: shelf.entries), name)
+        case let .bringBackLast(kind):
+            let last = ShelfSearch.last(kind: kind, in: shelf.entries, open: drawings.boards.map(\.id), closed: drawings.closed)
+            return ([last].compactMap { $0 }, "")
+        }
+    }
+
+    /// Puts a board back on the screen, or shows where it is. False when its file holds nothing that can be drawn.
     @discardableResult
     func reopen(_ entry: ShelfEntry) -> Bool {
         let board = entry.board
         guard board.hasContent else { return false }
-        drawings.open(board, id: entry.id, isPinned: entry.isPinned)
-        Announcer.announce("Opened the board \(entry.title)")
+        if drawings.open(board, id: entry.id, isPinned: entry.isPinned) {
+            Announcer.announce("Opened the board \(entry.title)")
+        } else if let open = drawings.boards.first(where: { $0.id == entry.id }) {
+            pointOut(open)
+            Announcer.announce("The board \(entry.title) is open already")
+        }
         return true
+    }
+
+    /// Sends the companion to the lower edge of a board, where its label hides nothing. The board may be on another display, and it
+    /// stays where the user is used to seeing it.
+    private func pointOut(_ open: OpenBoard) {
+        let edge = CGPoint(x: open.frame.midX, y: open.frame.minY)
+        onPoint?(edge)
+        overlay?.visit(edge, label: "Here it is")
     }
 
     // MARK: - Deleting

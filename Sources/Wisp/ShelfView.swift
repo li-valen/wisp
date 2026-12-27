@@ -80,6 +80,7 @@ private struct ShelfFooter: View {
     }
 
     private var count: Int { model.shelf.entries.count }
+    private var everything: ShelfClearing { ShelfClearing(boards: count, unreadable: model.shelf.unreadable) }
 
     @ViewBuilder private var summary: some View {
         Text(notes.joined(separator: " ")).panelCaption()
@@ -88,8 +89,8 @@ private struct ShelfFooter: View {
             Button("Undo", action: model.undo).buttonStyle(PillStyle(seed: "Undo"))
         }
         Spacer(minLength: 0)
-        if count + model.shelf.unreadable > 0 {
-            Button("Delete all boards") { model.isConfirming = true }.buttonStyle(.plain).font(Theme.captionFont).underline()
+        if everything.count > 0 {
+            Button(everything.offer) { model.isConfirming = true }.buttonStyle(.plain).font(Theme.captionFont).underline()
         }
     }
 
@@ -102,11 +103,35 @@ private struct ShelfFooter: View {
     }
 
     @ViewBuilder private var confirmation: some View {
-        let damaged = model.shelf.unreadable > 0 ? ", and the files that could not be read" : ""
-        Text("Delete \(count == 1 ? "this board" : "all \(count) boards")\(damaged)? They cannot be brought back.").fixedSize(horizontal: false, vertical: true)
+        Text(everything.question).fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
-        Button("Keep them") { model.isConfirming = false }.buttonStyle(PillStyle(seed: "Keep"))
-        Button("Delete all", action: model.deleteAll).buttonStyle(PillStyle(isProminent: true, seed: "Delete"))
+        Button(everything.count == 1 ? "Keep it" : "Keep them") { model.isConfirming = false }.buttonStyle(PillStyle(seed: "Keep"))
+        Button(everything.count == 1 ? "Delete it" : "Delete all", action: model.deleteAll).buttonStyle(PillStyle(isProminent: true, seed: "Delete"))
+    }
+}
+
+/// The words around deleting everything, which depend on what there is.
+struct ShelfClearing: Equatable {
+    let boards: Int
+    let unreadable: Int
+
+    var count: Int { boards + unreadable }
+
+    /// On the button that asks the question.
+    var offer: String {
+        switch (boards, unreadable) {
+        case (0, 1): "Delete the file"
+        case (0, _): "Delete the files"
+        case (1, 0): "Delete the board"
+        default: "Delete all boards"
+        }
+    }
+
+    var question: String {
+        let sheets = boards == 1 ? "this board" : boards == 2 ? "both boards" : "all \(boards) boards"
+        let files = unreadable == 1 ? "the file that could not be read" : "the \(unreadable) files that could not be read"
+        let all = [boards > 0 ? sheets : nil, unreadable > 0 ? files : nil].compactMap { $0 }.joined(separator: " and ")
+        return "Delete \(all)? \(count == 1 ? "It" : "They") cannot be brought back."
     }
 }
 
