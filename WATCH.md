@@ -166,6 +166,10 @@ the real ones. So nothing in the hands has to change, but their loop must have `
 If the screen that is asked for has been unplugged, the others are shown in its place, under the number that was asked for: its
 windows are there now. Claude gets them under their own numbers. Without any display it is `.noSuchDisplay`, and the task ends.
 
+**In Wisp parts are off at first** (`LiveEyes.sendsParts`): every look is a whole picture, as with an API key. No real Claude was seen
+to write the number of a part after its pixels yet, and without it a click lands on another place of screen 1. That is worse than
+the tokens parts save.
+
 The first turn is always whole pictures, the pointer's screen first and as number 1: `FirstLook`. It holds on to no frame.
 
 `oldest` is how long ago a frame may last have been true, 100 ms at first. That is right after settling, which takes longer. For
@@ -245,18 +249,38 @@ Tests: `Tests/LiveWatchFakes` has `VirtualClock`, `FakeFeed`, made-up pictures a
 
 ## 11. Speed
 
-Measured on this Mac with made-up buffers of 1596 x 1036, release build: copying `gray` 0.03 ms, comparing the bytes of two
-equal pictures 0.04 ms, a JPEG 10 ms from either format; a picture in 420f is as close to the original as one in BGRA after
-the JPEG (mean error 4.4 and 3.9 of 255).
+Simulated: `scripts/bench.sh`, 27 December, release build, Apple M5 Pro shared with other work (load 7), made-up buffers of
+1596 x 1036, medians. What macOS needs to capture and scale the screen, and how late it hands a picture over, is in none of these.
 
-Targets, not measured, because nothing here may capture: a picture for Claude within 15 ms instead of a capture; 5% of one
-core while the screen moves and about nothing while it stands still; the first frame within 300 ms of `hold`. How often
-`.idle` really comes, and how late a frame arrives, has to be looked at in the app before `frameWait` and `still` are final.
+| | |
+| --- | --- |
+| Watching while somebody types, a video plays, a page scrolls | 0.8%, 1.5%, 2.2% of one core at 30 pictures a second (target 5%) |
+| Watching a screen that stands still | 0.2%, as much as without ChangeWatch |
+| A label that follows its thing, on top of that | 0.9 to 5% while the picture changes |
+| From a picture's arrival until ChangeWatch says so | 0.17 to 0.58 ms |
+| Taking the next look: nothing new, a part, a whole screen | 0.07 ms, 2.7 ms, 2.5 ms with the JPEG (target 15) |
+| What following adds to an aim at a pixel: nothing moved, the page has scrolled | 0.4 ms, 1.3 ms (limit 10) |
+| Memory while it is on, without the stream's own five buffers of 12 MB | 3.3 MB, and less than 1 MB after the end |
+
+Settling, on the made-up Mac: a click beside a video is settled, and the next look taken, within half a second, where the limits
+allow two. A page that loads for 1.1 seconds is looked at within 0.3 seconds of its end.
+
+Not measured, because nothing here may capture: the first frame within 300 ms of `hold`, how often `.idle` really comes, and how
+late a frame arrives. That has to be looked at in the app before `frameWait` and `still` are final.
 
 ## 12. Known limits
 
-Only what can be seen is watched: a change behind a window or on another Space is none. Neither is one between two colors of
-the same brightness, as only gray is compared. A click on something plain or repeated is not tracked. Video or a game next to
-the target makes the first three seconds slower, until it counts as moving by itself. Protected video is black in the
-pictures. A part shows Claude less around it than a whole picture. The guess of EarlyCheck compares words, so it only helps
-when the user says what the button says.
+- Only what can be seen is watched: a change behind a window or on another Space is none. Neither is one between two colors of the
+  same brightness, as only gray is compared. Protected video is black in the pictures.
+- Video or a game next to the target makes the first three seconds slower, until it counts as moving by itself.
+- Anything that keeps moving far from the work, such as a clock with seconds or a video, makes every look a whole picture.
+- A click on something plain or repeated is not tracked, unless the list says what is there. A thing close to the edge of what
+  scrolls is often lost, because what surrounded it is hidden now. After sorting, a label can stay on another row with the same name.
+- A pixel on something that is not in the list, such as a cell of a web page, is clicked where Claude said when it is lost, whatever
+  lies there now.
+- An element that a page has built anew counts as gone, even if ElementTrack finds it again: `Aim` can only return a place, and
+  the hands act on the number in Claude's command. MERGE.md, section 7.
+- A display that is plugged in during a task is not shown to Claude. One that is unplugged and comes back is watched again from the
+  next question or the next picture of another display on.
+- A display that never delivers a frame makes the start take its full second.
+- A part shows Claude less around it than a whole picture.
