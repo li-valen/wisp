@@ -111,7 +111,11 @@ that word, and do not ask in words, because Wisp asks. One example:
 1. New `InputGate`, `listing.begin()`. The first pictures come from the caller, taken when the user let go of the keys. The
    list is of the same moment if the caller calls `lookAhead()` then; it is used once, within `HandsLimits.lookAge`, and as far as it is
    here. With `expect(_:)`, called with the frames of the pictures, it is also written ahead of time. Without `lookAhead()` it is read now,
-   which can cost 150 ms. Later looks take picture and list side by side.
+   which can cost 150 ms. Later looks take picture and list side by side. `peek()` reads a list for a question that may never be asked. It
+   changes nothing for a task that is still going on, and counts once `use(_:)` gets it. `HandsLoop.firstTurn` says what Claude would get for it.
+   - **What a number means.** `ElementListing.preview(isNew:)` reads and numbers without changing anything, and the list knows what its numbers stand
+     for. `adopt(_:)` makes that list the one that counts, right before Claude gets it. A look that Claude has not seen must not do that, or
+     `e7` could click Tuesday for Monday. A listing that wraps another one has to pass both on.
 2. Read the reply. Text goes to `stage.hear` at once. Steps go into a queue that is worked off, in order, while the reply is
    still being written. `stage.replyEnded()` when it is complete.
 3. Before the first step of the task: `watcher.start`, `stage.willAct`, `settling.begin`. If the watcher throws, as without the
@@ -137,7 +141,9 @@ that word, and do not ask in words, because Wisp asks. One example:
    line break, after `replyEnded`, and still has to be spoken; the task ends with `.done`. What follows it is ignored.
 7. A reply without steps ends the task with `.answered`, and so does one after which `stage.isHoldingBack`: the rest is help that waits
    until the user asks for it. Otherwise settle `.endOfTurn`, look, next turn, within
-   `HandsLimits`. More than `stepsPerTurn` steps in a reply, `done` not counted: reading ends at the first one too many, and the
+   `HandsLimits`. With `HandsSettings.looksAhead` (the switch "Head start") `TurnOverlap` looks while the screen settles, once the reply has ended and
+   the last step has landed. That look counts if the app in front reports what changes (`ScreenSettling.lastChange`) and has reported nothing since. If not,
+   there is another one when it would have been taken anyway. More than `stepsPerTurn` steps in a reply, `done` not counted: reading ends at the first one too many, and the
    next turn says that it did not run.
 8. At the end, in every case, also when thrown or cancelled: watcher off, settling off, `gate.stop(.app)`. Work that is still
    under way can then do nothing more. Typed text and turns are forgotten.
@@ -260,7 +266,7 @@ quietly, never prompt.
 | HandsPrompt, ElementListText | the instructions, the text of a turn, the list |
 | HandsTurn, ScreenElement, ScreenLook | what goes to Claude and comes back: `HandsTurn`, `StepResult`, `HandsFailure`, `HandsOutcome`, `HandsLimits`; `ElementList`; `ScreenFrame`, `QuartzSpace`, `Aim` |
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
-| EarlyList, NoHands | the list that no question waits for; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
+| EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
 | HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; where a step is cut; what a step needs and is called |
 | TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
 | Risk, RiskJudge, RiskText, RiskWords, ShellLine, AnswerKeys | section 5 |

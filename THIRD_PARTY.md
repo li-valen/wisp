@@ -97,7 +97,14 @@ apps' controls are adapted from it, reduced and changed:
 | `WispHands/AppFinder.swift` | `FreefallClient/ApplicationNames.swift` (which names count) |
 | `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
 
-Add a line for every file that takes more from it.
+The head start follows its approach, written anew in Swift:
+
+| Here | From `src/freefall` |
+| --- | --- |
+| `HeadStartCore/ClearlyNamedApp.swift` | `instant.py` (plain rules for "open <app>", what may stand before and after the name) |
+| `HeadStartCore/HeadStartMachine.swift` | `audio/early.py` (start in the pause at the end of a request, drop it when the speaker goes on, count both) |
+
+Add a line for every file that takes more from it, to the table that fits.
 
 ### MIT license of Freefall
 
