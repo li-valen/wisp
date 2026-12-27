@@ -35,7 +35,7 @@ public struct SheetView: View {
         case let .ink(board): BoardView(laidOut: board, progress: progress, showsPaper: showsPaper)
         case let .lines(board): math(board, MathSheet.paper(title: board.board.title, size: board.size, room: board.room))
         case let .diagram(board): math(board, MathSheet.paper(title: board.title, size: board.size, room: board.room))
-        case let .plane(board): PlaneView(plane: board, paper: MathSheet.paper(title: board.title, size: board.size, room: board.room), progress: progress, showsPaper: showsPaper)
+        case let .plane(board): PlaneView(plane: board, progress: progress, showsPaper: showsPaper)
         }
     }
 }

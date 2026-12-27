@@ -132,9 +132,13 @@ final class PlaneViewTests: XCTestCase {
 
     func testTheClockStopsAndLeavesThePictureOfTheEnd() throws {
         let feed = Feed(plane("@vector 1 2 \"v\"\n@matrix 2 1 1 3"))
-        let window = hiddenWindow(Live(feed: feed, isStill: false))
+        let (start, window) = (Date.now, hiddenWindow(Live(feed: feed, isStill: false)))
         wait(for: "it moves") { feed.frames > 1 }
+        wait(for: "it is half way") { feed.frames > 100 || feed.frames > 1 && Date.now > start.addingTimeInterval(1.2) }
         let moving = try picture(of: window.contentView)
+        if let folder = ProcessInfo.processInfo.environment["PLANE_SHOTS"] {
+            try moving.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "live-moving.png"))
+        }
         waitForRest(feed)
         let (frames, rest) = (feed.frames, try picture(of: window.contentView))
         spin(1)
@@ -146,7 +150,6 @@ final class PlaneViewTests: XCTestCase {
         wait(for: "it is played again") { feed.frames > frames }
         waitForRest(feed)
         let after = feed.frames
-        print("frames of the first and the second time: \(frames), \(after - frames)")
         spin(0.5)
         XCTAssertEqual(feed.frames, after)
         XCTAssertLessThan(difference(rest, try picture(of: window.contentView)), 0.002, "and ends where it did")

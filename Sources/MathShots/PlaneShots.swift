@@ -26,7 +26,9 @@ extension MathShots {
 
     func planes() throws {
         for (name, reply) in Self.planes {
-            let laidOut = MathFixture(name: name, size: Self.size, reply: reply).laidOut()
+            let fixture = MathFixture(name: name, size: Self.size, reply: reply)
+            let laidOut = fixture.laidOut()
+            print("plane-\(name): again \(ContinuousClock().measure { for _ in 0 ..< 20 { _ = fixture.laidOut() } } / 20)")
             for (scheme, colors) in Self.schemes {
                 let frames = try Self.moments.map { moment in
                     Image(decorative: try image(of: SheetView(laidOut: laidOut, progress: moment).environment(\.colorScheme, colors), name), scale: 2)

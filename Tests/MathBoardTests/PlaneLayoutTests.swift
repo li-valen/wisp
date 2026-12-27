@@ -37,7 +37,9 @@ final class PlaneLayoutTests: XCTestCase {
         for (index, fact) in plane.lines.enumerated() {
             XCTAssertTrue(sheet.insetBy(dx: -0.5, dy: -0.5).contains(fact.frame), "\(name): \(fact.id) is outside: \(fact.frame)", file: file, line: line)
             XCTAssertFalse(fact.frame.intersects(plane.plane.frame), "\(name): \(fact.id) is on the plane", file: file, line: line)
-            for other in plane.lines.dropFirst(index + 1) { XCTAssertFalse(fact.frame.intersects(other.frame), "\(name): \(fact.id) is on \(other.id)", file: file, line: line) }
+            for other in plane.lines.dropFirst(index + 1) {
+                XCTAssertFalse(fact.frame.intersects(other.frame), "\(name): \(fact.id) is on \(other.id)", file: file, line: line)
+            }
         }
         XCTAssertTrue(sheet.contains(plane.plane.frame), name, file: file, line: line)
     }
@@ -45,7 +47,10 @@ final class PlaneLayoutTests: XCTestCase {
     func testNoLabelOverlapsAnotherOrLeavesThePlane() {
         for lines in Self.eight { for size in Self.sizes { check(plane(lines, in: size), "\(lines) in \(size)") } }
         var random = ParserTestRandom(state: 21)
-        func entry() -> String { ["\(Int.random(in: -20 ... 20, using: &random))", "\(Int.random(in: -9 ... 9, using: &random))/7", "0", "1", "-0.35"].randomElement(using: &random) ?? "1" }
+        func entry() -> String {
+            let (whole, part) = (Int.random(in: -20 ... 20, using: &random), Int.random(in: -9 ... 9, using: &random))
+            return ["\(whole)", "\(part)/7", "0", "1", "-0.35"].randomElement(using: &random) ?? "1"
+        }
         for _ in 0 ..< 150 {
             let vectors = (0 ..< Int.random(in: 0 ... 4, using: &random)).map { "@vector \(entry()) \(entry()) \"\(["v", "w", "$x_1$", "a long name"][$0])\"" }
             let lines = (vectors + ["@matrix \(entry()) \(entry()) \(entry()) \(entry())"]).joined(separator: "\n")
@@ -55,7 +60,8 @@ final class PlaneLayoutTests: XCTestCase {
 
     func testTheUsualPlanesHaveAllOfTheirLabels() {
         let always = ["basis0", "basis1", "basis0-start", "basis1-start", "area", "area-start"]
-        let more = [["line0", "line1", "vector v", "image v"], ["line0"], ["vector v", "image v"], ["line0", "line1"], ["image", "kernel", "vector v", "image v"], ["kernel"], [], ["line0", "line1", "vector v", "image v"]]
+        let vector = ["vector v", "image v"]
+        let more = [["line0", "line1"] + vector, ["line0"], vector, ["line0", "line1"], ["image", "kernel"] + vector, ["kernel"], [], ["line0", "line1"] + vector]
         for (lines, own) in zip(Self.eight, more) {
             let ids = Set(plane(lines).labels.map(\.id))
             XCTAssertTrue(ids.isSuperset(of: always + own), "\(lines) lacks \(Set(always + own).subtracting(ids))")
@@ -95,6 +101,7 @@ final class PlaneLayoutTests: XCTestCase {
         XCTAssertLessThan(far.plane.reach, 4, "one vector does not make everything else tiny")
         XCTAssertNotNil(text(far, "vector far"), "and still has its name at the edge")
         check(far, "far")
+        check(plane("@vector 1 1 \"\(String(repeating: "a very long name ", count: 7))\"\n@matrix 1 1 0 1"), "a long name")
     }
 
     func testAShearShowsOneLineAndARotationSaysThatThereIsNone() {
@@ -109,14 +116,19 @@ final class PlaneLayoutTests: XCTestCase {
     }
 
     func testTheAreaSaysWhatBecameOfTheSquare() {
-        for (entries, words) in [("2 1 1 3", "area $5$"), ("0 1 1 0", "area $1$, flipped"), ("1 2 2 4", "flat, area $0$"), ("1/2 0 0 -1/3", "area $1/6$, flipped"), ("0.7071 -0.7071 0.7071 0.7071", "area $\\approx 1$")] {
+        for (entries, words) in [
+            ("2 1 1 3", "area $5$"), ("0 1 1 0", "area $1$, flipped"), ("1 2 2 4", "flat, area $0$"), ("1/2 0 0 -1/3", "area $1/6$, flipped"),
+            ("0.7071 -0.7071 0.7071 0.7071", "area $\\approx 1$"),
+        ] {
             XCTAssertEqual(Matrix2(entries)?.facts.area, words)
         }
     }
 
     func testVoiceOverHearsNumbersAndNoLaTeX() {
         let summary = plane(Self.eight[0]).spokenSummary
-        for part in ["What it does", "One across goes to 2, 1", "One up goes to 1, 3", "Determinant 5", "trace 5", "v goes to 4, 7"] { XCTAssertTrue(summary.contains(part), summary) }
+        for part in ["What it does", "One across goes to 2, 1", "One up goes to 1, 3", "Determinant 5", "trace 5", "v goes to 4, 7"] {
+            XCTAssertTrue(summary.contains(part), summary)
+        }
         for lines in Self.eight { XCTAssertFalse(plane(lines).spokenSummary.contains { "$\\{}".contains($0) }, plane(lines).spokenSummary) }
     }
 

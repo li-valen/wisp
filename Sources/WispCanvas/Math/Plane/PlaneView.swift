@@ -3,7 +3,6 @@ import SwiftUI
 /// A plane on its sheet of paper. It moves once when its matrix arrives, and again when it is asked to.
 struct PlaneView: View {
     let plane: LaidOutPlane
-    let paper: LaidOutBoard
     /// A fixed moment of the motion, for a still picture. Nil for a live one.
     let progress: Double?
     let showsPaper: Bool
@@ -12,6 +11,7 @@ struct PlaneView: View {
     @Environment(\.accessibilityReduceMotion) private var isMotionReduced
 
     var body: some View {
+        let paper = MathSheet.paper(title: plane.title, size: plane.size, room: plane.room)
         ZStack(alignment: .topLeading) {
             BoardView(laidOut: paper, progress: progress.map { _ in 1 }, showsPaper: showsPaper)
             PlaneStage(plane: plane, theme: .resolved(for: colorScheme), progress: progress, isMotionReduced: isMotionReduced)
@@ -45,6 +45,8 @@ struct PlaneStage: View {
     @State private var show: PlaneShow?
     /// The drawing at rest. Nil while something moves.
     @State private var picture: InkPicture?
+    /// Stops the clock, also in the odd case that there is no picture to take over.
+    @State private var isResting = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -60,14 +62,14 @@ struct PlaneStage: View {
         .onChange(of: Scene(plane: plane, theme: theme), initial: true) { _, scene in
             guard progress == nil else { return }
             show = PlaneShow(scene.plane, scene.theme, after: show, resting: picture, displayScale: displayScale, isStill: isMotionReduced, at: .now)
-            picture = nil
+            (picture, isResting) = (nil, false)
         }
         .task(id: show.map { Rest(version: $0.version, displayScale: displayScale) }) { await rest() }
     }
 
     /// One canvas for everything, so that what fades and what moves are always of the same moment.
     private func moving(_ show: PlaneShow) -> some View {
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(paused: isResting)) { timeline in
             Canvas { context, _ in
                 onFrame()
                 let arrival = show.arrival(at: timeline.date)
@@ -96,7 +98,7 @@ struct PlaneStage: View {
         let displayScale = displayScale
         let resting = await Task.detached(priority: .userInitiated) { show.ink.picture(at: 1, displayScale: displayScale) }.value
         guard !Task.isCancelled else { return }
-        picture = resting
+        (picture, isResting) = (resting, true)
     }
 }
 

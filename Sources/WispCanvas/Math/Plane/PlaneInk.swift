@@ -130,7 +130,8 @@ struct PlaneInk {
     /// The images of the vectors and of the basis, which lies on top.
     private func pointers(_ map: simd_double2x2) -> [InkElement] {
         let vectors = plane.board.plane.vectors
-        let basis = zip(arrows, [(map.columns.0, theme.coral.tint), (map.columns.1, theme.sage.ink)]).map { arrow($0, to: $1.0, $1.1, Weight.arrow, plane.focus == .basis) }
+        let columns = [(map.columns.0, theme.coral.tint), (map.columns.1, theme.sage.ink)]
+        let basis = zip(arrows, columns).map { arrow($0, to: $1.0, $1.1, Weight.arrow, plane.focus == .basis) }
         // Where both point the same way in the end, the shorter one has to lie on top.
         let isFirstOnTop = simd_length_squared(plane.matrix.map.columns.0) < simd_length_squared(plane.matrix.map.columns.1)
         let images = zip(arrows.dropFirst(2), vectors).map { arrow($0, to: map * $1.point, theme.ink, Weight.vector, plane.focus == .vector($1.id)) }
