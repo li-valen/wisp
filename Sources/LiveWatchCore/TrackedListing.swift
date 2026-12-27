@@ -5,12 +5,15 @@ import WispHandsCore
 ///
 /// A pixel belongs to the picture Claude has. It is moved along with what it shows there, or left alone if that cannot be
 /// found: a canvas or a game looks different and still has to be clicked. It is refused in two cases: the whole display is gone
-/// or lies elsewhere now, or it was on a control of the list and there is another one in its place, such as a button of a dialog
-/// that has come up. An element goes by its number, which the listing looks up itself. Here it is only refused if the app has
-/// given the number to another thing with the same name since.
+/// or lies elsewhere now, or it was on a control of the list and another one is in its place, such as a button of a dialog that
+/// has come up. An element goes by its number, which the listing looks up itself. Here it is only refused if the app has given
+/// the number to another thing with the same name since.
 public struct TrackedListing: ElementListing {
     /// How much around a pixel has to look the same, in pixels of the picture. About a short word or a small button.
     private static let patch = (width: 48, height: 24)
+    /// A control of the list is looked for as a whole, because its middle is often plain. Not one larger than this, such as a
+    /// wide row with a picture: something in it may well have changed.
+    private static let largestControl = (width: 800, height: 80)
 
     let listing: any ElementListing
     let told = ToldElements()
@@ -95,7 +98,7 @@ public struct TrackedListing: ElementListing {
         // off, nothing is known about that.
         let displays = frames.displays
         guard displays.isEmpty || displays.contains(where: picture.isStillInPlace) else { throw HandsFailure.gone }
-        let sight = sight(of: pixel, in: picture)
+        let sight = sight(of: patch(around: pixel, of: await told.control(at: named), in: picture), pixel, in: picture)
         let (now, lost): (CGPoint, CGPoint?) = switch sight {
         case .unknown, .unmoved: (named, nil)
         case .lost: (named, named)
@@ -107,18 +110,27 @@ public struct TrackedListing: ElementListing {
         return Followed(target: .pixel(new), lost: lost)
     }
 
-    /// What has become of the thing under the pixel.
-    private func sight(of pixel: PicturePixel, in picture: SentPicture) -> Sight {
-        guard let now = frames.newest(of: picture.display) else { return .unknown }
+    /// What to look for, in pixels of the picture. `control` is what the list says is there.
+    private func patch(around pixel: PicturePixel, of control: ScreenElement?, in picture: SentPicture) -> PixelRect {
         let (x, y) = (Int(pixel.x.rounded(.down)), Int(pixel.y.rounded(.down)))
-        let patch = PixelRect(
+        let usual = PixelRect(
             x: x - Self.patch.width / 2, y: y - Self.patch.height / 2, width: Self.patch.width, height: Self.patch.height
         )
+        guard let control, let display = frames.displays.first(where: { $0.id == picture.display }),
+              let place = display.pixels(of: control.frame), place.width <= Self.largestControl.width,
+              place.height <= Self.largestControl.height, place.area > usual.area else { return usual }
+        return PixelRect(x: place.x - picture.part.x, y: place.y - picture.part.y, width: place.width, height: place.height)
+    }
+
+    /// What has become of that patch, and so of the pixel in it.
+    private func sight(of patch: PixelRect, _ pixel: PicturePixel, in picture: SentPicture) -> Sight {
+        guard let now = frames.newest(of: picture.display) else { return .unknown }
         let corner = PatchMove(right: picture.part.x, down: picture.part.y)
         guard let search = PatchSearch(for: patch, of: picture.gray, at: corner),
               case let .found(right, down) = search.place(in: now.gray) else { return .lost }
         if (right, down) == (0, 0) { return .unmoved }
-        let area = now.display.place(of: PixelRect(x: corner.right + x + right, y: corner.down + y + down, width: 1, height: 1))
+        let (x, y) = (Int(pixel.x.rounded(.down)) + corner.right + right, Int(pixel.y.rounded(.down)) + corner.down + down)
+        let area = now.display.place(of: PixelRect(x: x, y: y, width: 1, height: 1))
         return .moved(CGPoint(x: area.midX, y: area.midY))
     }
 }

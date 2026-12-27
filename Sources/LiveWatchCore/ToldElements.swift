@@ -74,13 +74,17 @@ actor ToldElements {
         return !ElementTrack.isLike(before, now)
     }
 
-    /// Whether there is another control now where Claude saw one of its list. No if either has no name or may change it. Numbers
-    /// do not count, because many names count something or show a time.
-    func isReplaced(at point: CGPoint, by now: ActionContext) -> Bool {
+    /// The control that Claude saw in the list at that place, if it says what it is. Not one whose words may change, as those
+    /// of a text field do.
+    func control(at point: CGPoint) -> ScreenElement? {
         let there = last?.elements.filter { $0.frame.contains(point) }.min { $0.frame.size.area < $1.frame.size.area }
-        guard let there, there.kind.isNamedForGood, !there.name.isEmpty, let kind = now.kind, !now.name.isEmpty else {
-            return false
-        }
+        return there.flatMap { $0.kind.isNamedForGood && !$0.name.isEmpty ? $0 : nil }
+    }
+
+    /// Whether there is another control there now. No if it has no name. Numbers do not count, because many names count
+    /// something or show a time.
+    func isReplaced(at point: CGPoint, by now: ActionContext) -> Bool {
+        guard let there = control(at: point), let kind = now.kind, !now.name.isEmpty else { return false }
         let words = { (name: String) in name.filter { !$0.isNumber } }
         return kind != there.kind || words(now.name) != words(there.name)
     }
