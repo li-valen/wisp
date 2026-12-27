@@ -174,8 +174,10 @@ struct MarkLabels {
         return far + askew + Self.leaderCost + max(0, Self.stub - distance) * Self.distanceCost
     }
 
-    /// What it costs to stand in a row with other words, which the label would then seem to be about.
+    /// What it costs to stand in a row with other words, which the label would then seem to be about. Right beside a pin it
+    /// belongs to the pin, whatever comes after it.
     private func words(beside frame: CGRect, of shape: MarkShape, _ texture: ScreenTexture) -> CGFloat {
+        if case .pin = shape.kind, !needsLeader(frame, to: shape) { return 0 }
         let (reach, y) = (Self.rowReach, frame.midY - Self.rowReach.height / 2)
         let strips = [frame.minX - reach.width, frame.maxX].map { CGRect(origin: CGPoint(x: $0, y: y), size: reach) }
         let foreign = strips.map { strip in
