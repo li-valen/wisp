@@ -30,7 +30,9 @@ enum RingSweep {
         return nodes.indices.map { index in
             let next = (index + 1) % nodes.count
             let options = Side.allCases.flatMap { from in
-                Side.allCases.map { to in (from: from, to: to, curve: Sweep(nodes[index].frame, from, nodes[next].frame, to, ideal: .pi / CGFloat(nodes.count))) }
+                Side.allCases.map { to in
+                    (from: from, to: to, curve: Sweep(nodes[index].frame, from, nodes[next].frame, to, ideal: .pi / CGFloat(nodes.count)))
+                }
             }
             let costs = options.map { option in
                 option.curve.cost + (taken[index].contains(option.from) ? penalty : 0) + (taken[next].contains(option.to) ? penalty : 0)

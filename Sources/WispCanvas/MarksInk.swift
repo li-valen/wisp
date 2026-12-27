@@ -63,8 +63,9 @@ private struct MarkInk {
         let pen = InkPen(weight: 1.6, wobble: 0.7, entry: 0.6, exit: 0.4)
         let outline = InkStroke.loop(path.corners, pen: pen, seed: inkSeed("tag\(tag.index)"))
         let origin = CGPoint(x: tag.frame.minX + MarkLabels.padding.width, y: tag.frame.minY + MarkLabels.padding.height)
-        let leader = tag.leader.map { leader in
-            cased([(.line([leader.from, leader.to], pen: InkPen(weight: 1.8, wobble: 0.8, entry: 0.7, exit: 0.9), seed: inkSeed("leader\(tag.index)")), 0 ... 0.7)])
+        let leader = tag.leader.map { leader -> [InkElement.Part] in
+            let pen = InkPen(weight: 1.8, wobble: 0.8, entry: 0.7, exit: 0.9)
+            return cased([(.line([leader.from, leader.to], pen: pen, seed: inkSeed("leader\(tag.index)")), 0 ... 0.7)])
         }
         return InkElement(key: .tag(tag.index), frame: tag.frame, settles: true, parts: (leader ?? []) + [
             .fill(path.copy(using: &down) ?? path, plum.opacity(0.5)), .fill(path, cream), .pen(outline, plum),

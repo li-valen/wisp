@@ -64,7 +64,9 @@ struct FoldableFlow {
         }
         let frames = zip(groupLayers, flat.groups).flatMap { layers, group in
             let (low, high) = graph.axis == .right ? (group.frame.minX, group.frame.maxX) : (group.frame.minY, group.frame.maxY)
-            return [(layers.lowerBound, low), (layers.upperBound, high)].map { (layer: $0.0, box: graph.axis.rect(main: $0.1, cross: 0, length: 0, breadth: 0)) }
+            return [(layers.lowerBound, low), (layers.upperBound, high)].map { layer, main in
+                (layer: layer, box: graph.axis.rect(main: main, cross: 0, length: 0, breadth: 0))
+            }
         }
         spans = Self.extents(of: nodes + frames, graph, isAcross: false).map { $0 ?? 0 ... 0 }
         extents = Self.extents(of: nodes + groups + fixed.flatMap { line in boxes(line.edge).map { (line.layer, $0) } }, graph, isAcross: true)

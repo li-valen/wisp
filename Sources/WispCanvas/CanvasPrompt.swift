@@ -36,7 +36,7 @@ public enum CanvasPrompt {
     - Add a node: @node id "text" kind. The kinds are start, step, decision, data, result and note. No kind means step.
     - Connect two nodes: @edge a b "label". Leave the label out unless it adds something, such as yes or no.
     - Frame nodes that belong together: @group id "title" a b c
-    - Highlight a node as you reach it: @focus id
+    - Highlight a node as you reach it: @focus id. For a bar, use its label: @focus "label"
     - Wipe the board: @clear
     Send nodes in reading order, and each edge as soon as both its nodes are there. A cycle ends with the edge back to \
     its first node. A timeline is nodes in order, without edges.

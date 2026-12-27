@@ -21,8 +21,9 @@ extension BoardInk {
     var ticks: [InkElement] {
         guard let timeline = board.timeline else { return [] }
         return timeline.ticks.map { tick in
+            let way = EdgeCurve(start: tick.center, segments: [.line(from: tick.center, to: tick.stemEnd)]).evenPoints(spacing: 1.5)
             let stem = InkStroke.line(
-                outsideHalo(of: tick.id, EdgeCurve(start: tick.center, segments: [.line(from: tick.center, to: tick.stemEnd)]).evenPoints(spacing: 1.5)), pen: pen(1.8, wobble: 0.5, entry: 1, exit: 0.8), seed: inkSeed("stem" + tick.id)
+                outsideHalo(of: tick.id, way), pen: pen(1.8, wobble: 0.5, entry: 1, exit: 0.8), seed: inkSeed("stem" + tick.id)
             )
             let frame = CGRect(origin: tick.center, size: .zero).including(tick.stemEnd)
             return InkElement(

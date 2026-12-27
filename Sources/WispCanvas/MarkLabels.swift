@@ -51,7 +51,8 @@ struct MarkLabels {
         let right = at(box.maxX + gap, centerY)
         let left = at(box.minX - gap - size.width, centerY)
         let below = [at(centerX, box.maxY + gap), at(box.minX, box.maxY + gap), at(box.maxX - size.width, box.maxY + gap)]
-        let above = [at(centerX, box.minY - gap - size.height), at(box.minX, box.minY - gap - size.height), at(box.maxX - size.width, box.minY - gap - size.height)]
+        let top = box.minY - gap - size.height
+        let above = [at(centerX, top), at(box.minX, top), at(box.maxX - size.width, top)]
         // For when marks crowd together.
         let step = size.height + gap
         let further = [2, 3].flatMap { times in
