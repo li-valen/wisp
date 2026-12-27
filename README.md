@@ -125,7 +125,9 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   a click counts as a yes, because it may have been meant for something else. A no ends the whole task, and so does no answer within 30 seconds: say what is left to do if you want the
   rest. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
-- **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
+- **Marks:** rings and frames sit exactly on their button. Wisp also draws freehand, such as a tangent on a graph, and goes over a line of text with a highlighter. Marks go about 20 seconds
+  after Wisp stops talking, with your next question, and when their window moves or closes. Say "keep that there", and they stay, also through more questions, until you press Esc or say "clear
+  that". They also go when you scroll there. If another app covers them, they are hidden and come back. "You marked the wrong one" works, too.
 - **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that
   does not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I
   fix it", "show me the gap again" or what you changed, such as "I added the base case". Any other question ends the check, and
@@ -240,7 +242,8 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
   clicks and drags. Those are only numbers: Wisp never sees what you type or click. If you choose an ordinary key such as F5,
   macOS tells Wisp when that one key goes down and up. While a board is open, and for a while after a proof check, macOS also tells
   Wisp when you press Esc, and no other key. While the mark of a proof check is on the screen, macOS tells Wisp when something is
-  scrolled and which app comes to the front, so that the mark can go. With hints first on, Wisp looks up the number of the window in
+  scrolled and which app comes to the front, so that the mark can go. The same goes for marks that you keep. While anything is marked, and never otherwise, Wisp looks twice a second where the
+  windows are and whose, without their titles, to notice one that moves or closes. With hints first on, Wisp looks up the number of the window in
   front, to notice that you went on to something else. The number is not sent or stored. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
   its hints it looks at which apps are running, by their ids only.
 - While Wisp does something for you, and only then, it also notices Esc, clicks, scrolling and mouse movement, so that you can stop it. It
