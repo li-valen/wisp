@@ -42,6 +42,12 @@ public enum TutorWords {
 
     public static func wish(in sentence: String) -> TutorWish? { known[core(of: sentence).joined(separator: " ")] }
 
+    /// Whether a sentence that is still being said is a wish, or can become one with more words.
+    public static func mayBecomeWish(_ soFar: String) -> Bool {
+        let words = core(of: soFar).joined(separator: " ")
+        return known.keys.contains { $0.hasPrefix(words) }
+    }
+
     /// Whether a wish can only be about the last hint.
     public static func goesOn(_ sentence: String) -> Bool {
         let words = core(of: sentence)

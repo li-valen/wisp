@@ -62,6 +62,21 @@ public enum LaTeXWords {
         return request.wish(hasReasons: sentence.hasReasons)
     }
 
+    /// Whether a sentence that is still being said is a wish, or can become one with more words. It cannot once it has a word that no
+    /// wish has. When in doubt it can: "what is the last line" may go on with "of this in LaTeX".
+    public static func mayBecomeWish(_ soFar: String) -> Bool {
+        let words = LaTeXSentence.split(soFar)
+        if let first = words.first(where: { !beforeRequest.contains($0) }), !openers.contains(first), !verbless.contains(first) { return false }
+        // "How do I" only asks for LaTeX if it goes on with "write".
+        if let how = words.firstIndex(of: "how"), let verb = words[(how + 1)...].first(where: { $0 != "do" && !fillers.contains($0) }),
+           verb != "write" { return false }
+        let place = words.firstIndex(of: latex) ?? words.endIndex
+        return words[..<place].allSatisfy(sayable.contains) && words[place...].allSatisfy { sayable.contains($0) || LaTeXSentence.purposes.contains($0) }
+    }
+
+    private static let beforeRequest = fillers.union(LaTeXSentence.lost)
+    private static let sayable = known.union(answers).union(beforeRequest)
+
     /// Whether someone asks for a copy as LaTeX in a way that is not understood. Wisp has to say that it made none.
     public static func isUnclearCopy(_ question: String) -> Bool {
         let all = LaTeXSentence.split(question)

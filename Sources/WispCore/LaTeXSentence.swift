@@ -36,6 +36,12 @@ struct LaTeXSentence {
         }
     }
 
+    /// Words that a request can lose on its way here, and what is said between them. After "LaTeX" it may also say what the copy is for.
+    static let lost = praise.union(reasons).union(starts).union(ends).union(phrases.keys.joined()).union([
+        "with", "without", "whats", "has", "us", "is",
+    ])
+    static let purposes = purposeWords.union(copying)
+
     private static func normalized(_ words: [String]) -> [String] {
         let joined = words.map { $0 == "whats" ? "what" : $0 }.reduce(into: [String]()) { written, word in
             if let last = written.last, let short = phrases[[last, word]] { return written = written.dropLast() + short }

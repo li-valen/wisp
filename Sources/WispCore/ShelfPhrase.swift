@@ -14,26 +14,26 @@ public enum ShelfPhrase: Equatable, Sendable {
     /// "Reopen it": the board that was closed last, if one was closed at all.
     case bringBackClosed
 
-    private static let openers: Set<String> = ["hey", "ok", "okay", "wisp", "please", "can", "could", "would", "will", "you", "now"]
-    private static let closers: Set<String> = ["please", "thanks", "wisp", "now"]
+    static let openers: Set<String> = ["hey", "ok", "okay", "wisp", "please", "can", "could", "would", "will", "you", "now"]
+    static let closers: Set<String> = ["please", "thanks", "wisp", "now"]
     private static let owners: Set<String> = ["the", "my", "our"]
-    private static let articles = owners.union(["that", "this", "a", "an"])
+    static let articles = owners.union(["that", "this", "a", "an"])
     /// "Open a board" and "open a new chart" ask for one that is not there yet.
     private static let unmade: Set<String> = ["a", "an", "new", "blank", "empty", "another"]
-    private static let nouns: Set<String> = ["board", "diagram", "chart", "flowchart", "drawing", "graph", "timeline", "tree", "sheet"]
+    static let nouns: Set<String> = ["board", "diagram", "chart", "flowchart", "drawing", "graph", "timeline", "tree", "sheet"]
     /// Diagram, drawing, graph and sheet are said about any board.
-    private static let kinds = [
+    static let kinds = [
         "chart": "chart", "flowchart": "flow", "flow": "flow", "timeline": "timeline", "tree": "tree", "cycle": "cycle", "comparison": "compare",
         "math": "math", "plane": "plane",
     ]
     private static let last: Set<String> = ["last", "latest", "previous", "last one"]
     private static let pointers: Set<String> = ["it", "that", "this", "that one", "this one"]
-    private static let allBoards: Set<String> = [
+    static let allBoards: Set<String> = [
         "show boards", "show all boards", "open boards", "open all boards", "where are boards", "see boards", "show board shelf", "open board shelf",
         "show shelf", "open shelf", "show shelf of boards",
     ]
     /// What is heard when the last letter of "show my boards" gets lost. "The board" can be anything on the screen.
-    private static let myBoards: Set<String> = ["show my board", "open my board", "see my board", "where is my board"]
+    static let myBoards: Set<String> = ["show my board", "open my board", "see my board", "where is my board"]
 
     public init?(_ sentence: String) {
         let words = Self.trimmed(ShelfIndex.words(in: sentence))
@@ -61,7 +61,7 @@ public enum ShelfPhrase: Equatable, Sendable {
         return noun == nil ? .bringBackAnything(name) : .bringBack(name)
     }
 
-    private static func trimmed(_ words: [String]) -> [String] {
+    static func trimmed(_ words: [String]) -> [String] {
         let rest = words.drop { openers.contains($0) }
         return Array(rest.reversed().drop { closers.contains($0) }.reversed())
     }

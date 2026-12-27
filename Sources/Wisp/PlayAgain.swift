@@ -14,9 +14,16 @@ enum PlayAgain {
     private static let fillers: Set<String> = ["please", "wisp", "can", "could", "you", "ok", "okay", "and", "now", "just"]
 
     /// Whether this is all that was said. Anything more is a question.
-    static func isAsked(in words: String) -> Bool {
-        let said = words.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
-        return requests.contains(said.filter { !fillers.contains($0) }.joined(separator: " "))
+    static func isAsked(in words: String) -> Bool { requests.contains(said(in: words)) }
+
+    /// Whether a sentence that is still being said is such a request, or can become one with more words.
+    static func mayBeAsked(in soFar: String) -> Bool {
+        let said = said(in: soFar)
+        return requests.contains { $0.hasPrefix(said) }
+    }
+
+    private static func said(in words: String) -> String {
+        words.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { !fillers.contains($0) }.joined(separator: " ")
     }
 }
 

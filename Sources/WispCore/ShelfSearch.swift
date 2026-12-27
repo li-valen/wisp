@@ -38,6 +38,14 @@ struct ShelfIndex: Equatable, Sendable {
         }
     }
 
+    /// Whether these words, of which the last may still get longer, can be a name for this board. No words can be any board.
+    func mayBeNamed(_ words: [String], isTitleOnly: Bool) -> Bool {
+        guard let last = words.last else { return true }
+        let text = isTitleOnly ? title : everything
+        let isSaid = { (word: String) in isTitleOnly ? Self.isWord(word, in: text) : Self.has(word, in: text) }
+        return words.dropLast().allSatisfy(isSaid) && (isSaid(last) || text.contains(" " + last))
+    }
+
     /// Small letters without accents. Signs and spaces only separate words.
     static func words(in text: String) -> [String] {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
