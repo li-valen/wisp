@@ -24,6 +24,7 @@ extension AppState {
         [
             shelfAnswer,  // "show my boards", "bring back the rank nullity board"
             latexAnswer,  // "copy that as LaTeX"
+            replayAnswer,  // "play it again", while a plane was the last thing that Wisp showed
         ]
     }
 
@@ -44,6 +45,7 @@ extension AppState {
 
     /// Says something that Wisp knows by itself. It does not become a part of the conversation.
     func tell(_ words: String, answering question: String) async throws {
+        drawings.lookAway()
         speaker.expectAnswer(to: question)
         say(words)
         try await waitForSpeechToEnd()

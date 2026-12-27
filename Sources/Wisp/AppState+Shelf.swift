@@ -43,6 +43,7 @@ extension AppState {
         let (found, search) = boards(for: request)
         guard request == .showAll || !found.isEmpty else { return nil }
         cancel()
+        drawings.lookAway()
         if found.count == 1, reopen(found[0]) { return .done }
         shelf.onShow?(search)
         return .done
@@ -65,6 +66,7 @@ extension AppState {
     func reopen(_ entry: ShelfEntry) -> Bool {
         let board = entry.board
         guard board.hasContent else { return false }
+        defer { drawings.look(at: entry.id) }
         if drawings.open(board, id: entry.id, isPinned: entry.isPinned, lostLines: entry.lostLines) {
             Announcer.announce("Opened the board \(entry.title)")
         } else if let open = drawings.boards.first(where: { $0.id == entry.id }) {

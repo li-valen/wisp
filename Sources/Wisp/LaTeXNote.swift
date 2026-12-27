@@ -29,8 +29,11 @@ struct LaTeXCopy: Equatable {
     static let notWritten = LaTeXCopy(isDone: false, words: "The clipboard did not take it. Try once more.")
     static let needsDrawing = "The LaTeX comes on a board. Turn on \(Switch.drawings.title) in the panel, then ask again."
 
-    /// A board of shapes. Math in its nodes is in no order that LaTeX has a form for.
+    /// A board of shapes, or a plane. Math in nodes is in no order that LaTeX has a form for.
     static func noMath(on board: LiveBoard) -> LaTeXCopy {
+        guard board.math.plane.matrix == nil else {
+            return LaTeXCopy(isDone: false, words: "A moving plane has no LaTeX form. Ask for the matrix on a board of its own first.")
+        }
         let texts = board.ink.nodes.map(\.text) + board.ink.edges.map(\.label) + board.ink.columns.flatMap(\.items)
         let hasFormulas = texts.contains(where: MathText.hasMath)
         return LaTeXCopy(

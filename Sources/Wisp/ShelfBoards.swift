@@ -50,7 +50,8 @@ enum BoardLines {
     static func kind(of board: LiveBoard) -> String {
         if let kind = board.math.kind { return kind.rawValue }
         guard board.hasMath, !board.ink.hasContent else { return board.ink.kind.rawValue }
-        return (board.math.lines.isEmpty ? MathBoardKind.diagram : .math).rawValue
+        if !board.math.lines.isEmpty { return MathBoardKind.math.rawValue }
+        return (board.math.plane.matrix == nil ? MathBoardKind.diagram : .plane).rawValue
     }
 
     /// The draw lines of a math board, taken apart.
@@ -72,7 +73,8 @@ enum BoardLines {
             let woven = (0 ... objects.count).flatMap { count in
                 maps.filter { min($0.before, objects.count) == count }.map(\.line) + objects.dropFirst(count).prefix(1)
             }
-            (body, focus) = (lines + woven + faces, Array(rest))
+            let plane = take(board.plane.vectors.count + (board.plane.matrix == nil ? 0 : 1))
+            (body, focus) = (lines + woven + faces + plane, Array(rest))
         }
     }
 }

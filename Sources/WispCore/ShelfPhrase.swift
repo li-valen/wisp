@@ -20,7 +20,7 @@ public enum ShelfPhrase: Equatable, Sendable {
     /// Diagram, drawing, graph and sheet are said about any board.
     private static let kinds = [
         "chart": "chart", "flowchart": "flow", "flow": "flow", "timeline": "timeline", "tree": "tree", "cycle": "cycle", "comparison": "compare",
-        "math": "math",
+        "math": "math", "plane": "plane",
     ]
     private static let last: Set<String> = ["last", "latest", "previous", "last one"]
     private static let allBoards: Set<String> = [

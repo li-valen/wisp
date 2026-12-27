@@ -33,12 +33,12 @@ final class Drawings: ObservableObject {
     @Published var isPanelTyping = false
     /// Called with the boards that an answer drew or changed, once it is over, and with one that was pinned or unpinned.
     var onKeep: (([OpenBoard]) -> Void)?
-    /// The plane that Wisp showed last, which is what "again" then means. Set only here and in PlayAgain.swift.
-    var shownPlane: OpenBoard.ID?
     /// Copies or saves a board, and returns what went wrong.
     var onExport: ((OpenBoard, BoardExport.Way) async -> String?)?
     /// Closes the shelf if it is open, because Escape is for whatever is in front.
     var closesShelf: () -> Bool = { false }
+    /// The plane that "again" means now, see PlayAgain.swift. Nothing else sets it.
+    var shownPlane: OpenBoard.ID?
 
     /// What a board can have of the display with the pointer.
     var room: CGSize { placement(for: nil, at: pointer()).rooms.first?.size ?? BoardSizing.laptop }

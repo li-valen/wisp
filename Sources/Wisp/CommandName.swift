@@ -3,7 +3,7 @@ import WispCanvas
 /// The command that a line of an answer starts with, read in as many parts as the line comes in.
 struct CommandName {
     /// The commands that put something on a board of math, or start one.
-    private static let math = ["math", "obj", "map", "board"]
+    private static let math = ["math", "obj", "map", "matrix", "vector", "board"]
     /// As much of a line as a name needs, with the "@".
     private static let longest = 12
 

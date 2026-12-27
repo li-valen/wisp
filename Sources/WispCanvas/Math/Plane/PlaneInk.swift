@@ -100,7 +100,7 @@ struct PlaneInk {
 
     /// The drawing at rest, or at a fixed moment.
     func picture(at moment: Double, displayScale: CGFloat) -> InkPicture? {
-        InkPicture(of: all(at: moment).filter { $0.opacity > 0.5 }.map(\.element), in: plane.size, displayScale: displayScale)
+        InkPicture(of: elements(at: moment), in: plane.size, displayScale: displayScale)
     }
 
     static func opacity(of shown: LaidOutPlane.Shown, at moment: Double) -> CGFloat {
