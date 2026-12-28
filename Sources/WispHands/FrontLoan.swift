@@ -18,7 +18,7 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     let probe: ScreenProbe<Desktop>
     let fronts: FrontSwitch
     let mac: LoanMac
-    /// Sends the app of a loan back that comes forward after it.
+    /// Sends an app back that comes forward unasked.
     let late: LateFront
 
     init(probe: ScreenProbe<Desktop>, fronts: FrontSwitch, mac: LoanMac) {
@@ -60,7 +60,7 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         late.isOver()
         do {
             return try await mac.holdingKeys(of: theirs, gate, back, first: { returnKeys(before, own) }) { hold in
-                try await carryOut(work, holding: hold, before)
+                try await carryOut(work, holding: hold)
                 guard before.window != nil else { return nil }
                 await untilTakenIn(gate, since: posted.count)
                 return await broughtUp(besides: before, hold)
@@ -80,21 +80,16 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     /// The window in front protects typing, as some terminals do once they are there. Then no tap gets a key, and none is held back.
     private struct KeysAreFree: Error {}
 
-    private func carryOut(_ work: Work, holding hold: KeyHold, _ before: Arrangement) async throws {
+    private func carryOut(_ work: Work, holding hold: KeyHold) async throws {
         let sleep: InputRunner.Sleep = { [probe] time in
             try await probe.sleep(time)
             try check(hold)
         }
-        do {
-            do { try probe.desktop.comeForward() } catch AccessError.busy {
-                // It has got the request, and does it once it can.
-            }
-            let isThere = try await probe.with(sleep).waits(HandsTiming.front) { try await probe.answer(probe.desktop.sight) == .inFront }
-            guard isThere else { throw HandsFailure.covered }
-        } catch {
-            sendBackIfLate(to: before)
-            throw error
+        do { try probe.desktop.comeForward() } catch AccessError.busy {
+            // It has got the request, and does it once it can.
         }
+        let isThere = try await probe.with(sleep).waits(HandsTiming.front) { try await probe.answer(probe.desktop.sight) == .inFront }
+        guard isThere else { throw HandsFailure.covered }
         try check(hold)
         try await work(sleep)
     }
@@ -133,8 +128,11 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         await untilTakenIn(gate, since: posted)
         await giveBack(pointer, gate, since: posted)
         // Not if another app has come up: that is for whoever follows the step.
-        if let app = before.app, let own = ownApp(), fronts.front() == own { await fronts.give(to: app) }
+        let own = ownApp()
+        if let app = before.app, let own, fronts.front() == own { await fronts.give(to: app) }
         before.putBack()
+        // An app that was only busy still brings its window up once it has worked off what came before, also for a request that is not needed any more.
+        if let theirs = before.app, let own, theirs != own { late.watch(own, for: HandsTiming.late, theirs: theirs, after: before.putBack) }
     }
 
     /// The time has run out, and the keys that were held go out next: with one short call, because the app of the task may hang.
@@ -143,13 +141,6 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         do { try fronts.push(app) } catch {
             // Whoever gives everything back tries again.
         }
-    }
-
-    /// The window did not come in time. An app that was only busy still brings it up once it has worked off what came before, and nobody has asked for
-    /// that any more.
-    private func sendBackIfLate(to before: Arrangement) {
-        guard let theirs = before.app, let own = ownApp(), theirs != own else { return }
-        late.watch(own, for: HandsTiming.late, theirs: theirs, after: before.putBack)
     }
 
     /// The app has to have got the last event, or a shortcut would find it no longer active and do nothing.

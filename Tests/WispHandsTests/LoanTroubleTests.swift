@@ -71,6 +71,25 @@ final class LoanTroubleTests: XCTestCase {
         XCTAssertEqual(desk.done.all, [])
     }
 
+    /// It is that slow each time: what it was asked in the step before brings it up for this one, and the second request is still on its way when
+    /// this one is done.
+    func testAnAppThatWasAskedTwiceIsSentBackTheSecondTime() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+            if turn == 1 {
+                mac.personGoes(to: "Pages")
+                mac.personRests()
+                mac.quirks.comesAfter = 0.75
+            }
+            write(turn <= 2 ? "@do key cmd+n\n" : "There.")
+        })
+        _ = try await kit.run("Do it")
+        XCTAssertEqual(desk.done.all, ["new"])
+        XCTAssertEqual(mac.loans.filter { $0 == "forward" }.count, 2)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(mac.frontName, "Pages")
+    }
+
     /// They press and click on in their own window meanwhile. That is no sign that they have gone to Mail.
     func testAnAppThatComesTooLateIsSentBackAlsoAfterAClickOfTheirs() async throws {
         let desk = Desk(area, new), mac = desk.mac
