@@ -204,15 +204,11 @@ final class MotionAnswerTests: LaTeXTestCase {
     func testAPausedMomentIsSavedAsItIsSeen() async throws {
         let app = try motionApp(.whenAsked)
         open(Self.slope, on: app)
-        let board = try XCTUnwrap(app.drawings.boards.first), player = try XCTUnwrap(app.drawings.motion.player(for: board.id))
-        XCTAssertNil(player.pausedAt)
-        player.play()
-        XCTAssertNil(player.pausedAt)
-        player.pause()
+        let board = try XCTUnwrap(app.drawings.boards.first), length = try XCTUnwrap(board.laidOut.scene).length
         func png(_ moment: Double?) throws -> Data { try BoardExport.png(BoardSheet(title: "A", date: .now, laidOut: board.laidOut, paper: board.paper, moment: moment)) }
-        XCTAssertNotEqual(try png(try XCTUnwrap(player.pausedAt)), try png(nil))
-        player.end()
-        XCTAssertNil(player.pausedAt)
+        XCTAssertNotEqual(try png(0), try png(nil))
+        XCTAssertNotEqual(try png(0), try png(length / 2))
+        XCTAssertNil(app.drawings.motion.player(for: board.id)?.pausedAt, "nothing plays now")
         await app.shutdown()
     }
 

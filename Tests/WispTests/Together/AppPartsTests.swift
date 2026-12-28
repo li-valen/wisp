@@ -26,7 +26,7 @@ final class AppPartsTests: XCTestCase {
             "DrawingWindows": [
                 // Escape silences Wisp while it talks, and only then closes a board.
                 "drawings.$isTalking.removeDuplicates().sink { [weak self] in self?.takeEscape(isTalking: $0) }",
-                "esc.pressed(hasSilenced: drawings.onSilence())", "drawings.closesShelf()", "drawings.$isActing.removeDuplicates()",
+                "esc.pressed(hasSilenced: drawings.onSilence() || hasStopped)", "drawings.closesShelf()", "drawings.$isActing.removeDuplicates()",
             ],
             // With the sound off, this is all that anybody gets of an answer.
             "Overlay": ["state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
@@ -35,7 +35,10 @@ final class AppPartsTests: XCTestCase {
             // A slip flies along with the ember, and nobody reads on the way.
             "AppState+Hands": ["speaker.paper.flies(for: flight)"],
             "AppState+Answer": ["speaker.paper.flies(for: overlay?.fly("],
-            "PanelMore": ["VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary)"],
+            "PanelMore": ["VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary)", "MovementRow(drawings: state.drawings, defaults: state.defaults)"],
+            "BoardCard": ["ScreenNotesView(sheet"],
+            "VoicePrompt": ["StagePrompt.rules", "StagePrompt.examples", "ScreenNote.taught"],
+            "AnswerSplitter": ["StageLineName.all", "ScreenNote.names"],
             "RiskPanel": ["self.place.opened(window)", "place.closed()"],
             "DiaryWindow": ["place.opened(panel)", "place.closed()"],
             "ShelfWindow": ["place.opened(panel)", "place.closed()", "state.drawings.$isActing.sink { [weak self] in if $0 { self?.hide() } }"],

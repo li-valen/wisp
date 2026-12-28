@@ -150,10 +150,12 @@ final class StagePlayerTests: PlayerTestCase {
             let frame = player.strip.frame(of: button)
             XCTAssertTrue(player.press(at: CGPoint(x: frame.midX, y: frame.midY)))
         }
+        XCTAssertNil(player.pausedAt)
         press(.play)
         XCTAssertEqual(player.show.phase, .paused)
         await pass(1)
         XCTAssertFalse(clock.isRunning)
+        XCTAssertEqual(player.pausedAt, player.show.time(at: clock.now))
         press(.track)
         player.drag(to: CGPoint(x: player.strip.track.end + 40, y: 0))
         player.release()
