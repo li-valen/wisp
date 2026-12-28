@@ -238,6 +238,27 @@ final class MotionTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    // MARK: - Asking how it moves
+
+    /// Somebody clicks on the picture of the answer before while the next one is still being written.
+    func testAStillPictureGetsItsStepsWhileAnAnswerArrives() async throws {
+        let app = try await moving()
+        answer("@board plot \"Waves\" -3..3 -2..2\n@put f sin(x) \"f\"\nIt goes up and down.\n")
+        try await ask(app, "What is a wave?")
+        let player = try await player(app)
+        (StubAPI.answer, StubAPI.pace) = (["First this. "] + Array(repeating: "Then that. ", count: 12), 0.15)
+        app.ask("And how does it work?")
+        try await eventually("it talks") { app.phase == .speaking && app.draft != nil }
+        StubAPI.script([["@move trace f \"From left to right\"\n"]])
+        player.play()
+        try await eventually("it moves") { player.isOpen }
+        XCTAssertNotNil(app.draft, "The answer still arrives")
+        try await finish(app)
+        XCTAssertEqual(StubAPI.questions.count, 3)
+        XCTAssertTrue(app.lastReply.hasSuffix("Then that."), "All of it came: \(app.lastReply)")
+        await app.shutdown()
+    }
+
     // MARK: - Captions
 
     /// A picture without ranges is only there once its first words come, which is late for a caption to make way.

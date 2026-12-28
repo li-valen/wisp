@@ -1,3 +1,4 @@
+import Foundation
 import WispCanvas
 import WispCore
 import WispMath
@@ -33,10 +34,9 @@ extension AppState {
         drawings.films.make(VideoOrder(picture, title: MathText.spoken(board.board.title), id: board.id), with: InkFilm(into: folder, saying: voice))
     }
 
-    /// Not while an answer still arrives: the connection takes one question at a time. The voice may go on meanwhile, and the next question
-    /// ends this one. A guest has a connection of its own.
+    /// The answer or the task that goes on is not disturbed by it, and the next question ends it.
     private func fetchSteps(of id: OpenBoard.ID) -> Bool {
-        guard draft == nil || door.guest != nil, let stage = drawings.boards.first(where: { $0.id == id })?.board.stage else { return false }
+        guard let stage = drawings.boards.first(where: { $0.id == id })?.board.stage else { return false }
         if let problem = setupProblem(for: .typing) {
             showNews(problem.message)
             return false
@@ -57,12 +57,17 @@ extension AppState {
         return true
     }
 
+    /// Who asks while Claude still answers the person: a connection takes one question at a time. A guest has one of its own.
+    private static let besideAnswer = UUID()
+
     private func steps(for stage: Stage) async throws -> [StageCommand] {
+        let isBeside = draft != nil && door.guest == nil
+        defer { if isBeside { connector.endGuest(Self.besideAnswer) } }
         let question = ScreenQuestion(prompt: StagePrompt.request(for: stage), images: [], history: [], model: model, system: system)
         ownRecord.askedMore(question)  // whoever clicks there is the person
         var (splitter, pieces) = (VisualSplitter(), [VisualPiece]())
-        for try await piece in try await connector.ask(question) { pieces += splitter.feed(piece) }
-        connector.answerEnded()
+        for try await piece in try await connector.ask(question, for: isBeside ? Self.besideAnswer : nil) { pieces += splitter.feed(piece) }
+        if !isBeside { connector.answerEnded() }
         return (pieces + splitter.finish()).compactMap { piece in
             guard case let .stage(command) = piece else { return nil }
             return command

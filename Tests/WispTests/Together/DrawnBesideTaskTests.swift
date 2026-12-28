@@ -187,7 +187,37 @@ final class DrawnBesideTaskTests: DoorTogetherCase {
     }
 
     /// Nobody has said how it moves, so Claude is asked, and not in the middle of the task's own talk.
+    func testAStillPictureGetsItsStepsBesideATask() async throws {
+        let app = try await working(after: Self.still, then: ["@move trace f \"From left to right\"\n"]), player = try player(app)
+        app.ask("Animate it")
+        try await eventually("Claude was asked how") { StubAPI.questions.count == 3 }
+        XCTAssertEqual(try sent(2).earlier, [])
+        try await eventually("it moves") { player.isOpen }
+        try await goesOnToItsEnd(app, "animate it", questions: 3)
+        await app.shutdown()
+    }
+
     /// With the plan, the process of the task has its pictures and takes one question at a time.
+    func testTheStepsOfAPictureAreAskedOfAnotherProcess() async throws {
+        let app = try await opened([Self.still])
+        try await ask(app, "What is that?")
+        _ = try player(app)
+        app.connector.choose(.plan)
+        try setMode("say", to: Self.steps.replacingOccurrences(of: "@do ", with: StepMark.ofThisLaunch.text + " "))
+        hands.slows = { if case .type = $0 { .milliseconds(200) } else { .zero } }
+        app.ask("Write it down")
+        try await eventually("it writes") { app.isActing && self.lineCount >= 2 }
+        app.ask("Animate it")
+        try await eventually("Claude was asked how") { try self.turns().count == 2 }
+        let processes = try turns().map(\.pid)
+        XCTAssertNotEqual(processes[0], processes[1])
+        try await eventually("nobody needs that one any more") { !self.isAlive(processes[1]) }
+        try await goesOn(app, "animate it")
+        try await isDone(app, "animate it", questions: nil)
+        XCTAssertEqual(lineCount, Self.count)
+        await app.shutdown()
+    }
+
     // MARK: - Undo that
 
     /// What was done last for them is what they mean, and not what Wisp does behind their window.
