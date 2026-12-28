@@ -137,5 +137,8 @@ struct AskedWords {
         return ends.replacing(in: asked, with: "\n").split(separator: "\n").map(trimmed).filter { $0.contains { $0.isLetter } }
     }
 
+    /// Without what stands before it, or "".
+    static func lastQuestion(in text: String) -> String { sentences(in: plain(text)).last { $0.hasSuffix("?") } ?? "" }
+
     static func trimmed(_ text: Substring) -> String { text.split(separator: " ").joined(separator: " ") }
 }

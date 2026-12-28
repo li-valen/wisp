@@ -57,6 +57,16 @@ final class MacChangeTests: XCTestCase {
         XCTAssertEqual(click("Restart", in: AskKit.app("Setup"), dialog: "You must restart your Mac to finish."), [.restart])
         XCTAssertEqual(click("重新启动", in: AskKit.app("Setup"), dialog: "您必须重新启动电脑才能完成安装。"), [.restart])
         XCTAssertEqual(click("Restart", in: AskKit.app("Game"), dialog: "Restart the level?"), [])
+        // The button says nothing, and the question above it everything.
+        for name in ["OK", "Yes", "Continue"] {
+            XCTAssertEqual(click(name, in: AskKit.app("Setup"), dialog: "The update is ready. Do you want to restart your Mac now?"), [.restart], name)
+            XCTAssertEqual(click(name, in: AskKit.app("Setup"), dialog: "Shut down the computer?"), [.shutDown], name)
+            for dialog in ["Your Mac was restarted.", "Restart the level?", "Do you want to restart Setup?", "Don't restart your Mac during the update. Go on?", "Is this your Mac?", "Restart your Mac later. OK?"] {
+                XCTAssertEqual(click(name, in: AskKit.app("Setup"), dialog: dialog), [], "\(name): \(dialog)")
+            }
+            XCTAssertEqual(click(name, in: page, dialog: "Restart your computer?"), [], "a page restarts nothing")
+        }
+        XCTAssertEqual(click("Later", in: AskKit.app("Setup"), dialog: "Do you want to restart your Mac now?"), [])
     }
 
     func testTheTerminal() {

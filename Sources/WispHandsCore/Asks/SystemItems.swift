@@ -12,9 +12,18 @@ enum SystemItems {
 
     /// What the step sets off about the Mac itself, if anything.
     static func change(pressing context: ActionContext) -> MacChange? {
-        guard RiskJudge.pressable.contains(context.kind), let change = change(named: context.name) else { return nil }
+        guard RiskJudge.pressable.contains(context.kind) else { return nil }
+        guard let change = change(named: context.name) else { return self.change(askedIn: context) }
         let isOfMacOS = context.extras.isInAppleMenu || context.isShown(by: hosts) || change != .logOut && speaksOfTheMac(context.dialog)
         return isOfMacOS ? change : nil
+    }
+
+    /// "Do you want to restart your Mac now?" with nothing but "OK" on its button.
+    private static func change(askedIn context: ActionContext) -> MacChange? {
+        guard !context.dialog.isEmpty, RiskText(context.name).isAny(of: RiskWords.goAhead), !RiskJudge.isBrowser(context) else { return nil }
+        let question = AskedWords.lastQuestion(in: context.dialog)
+        guard speaksOfTheMac(question) else { return nil }
+        return [.restart, .shutDown].first { AskedWords(question).speaks(of: $0, "") }
     }
 
     /// Only these make it worth asking what stands around a button. A page shows no dialog of macOS.
