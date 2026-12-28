@@ -24,7 +24,7 @@ extension Door {
         if task.work == state.replyTask, case let .failed(reason) = state.phase { return finish(task, DoorWords.cut(reason, task)) }
         // Wisp needed no Claude for it. What stands in the panel may be older.
         let shown = state.notice == task.noticeBefore ? nil : state.notice
-        finish(task, DoorReport(task.said.isEmpty ? shown ?? "Done." : task.said.joined(separator: " ")))
+        finish(task, DoorReport(task.said.isEmpty ? shown ?? "Done." : task.said.joined(separator: " "), hasFailed: task.hasTrouble))
     }
 
     /// Whoever sees that it is over must not see a slip any more that says something else.
@@ -43,6 +43,13 @@ extension Door {
         guard isAsking, let current else { return false }
         current.said += [sentence]
         return true
+    }
+
+    /// What Wisp says by itself when a task did not come to its end, where the words for the person would not do. Nil where they do.
+    func lastWords(for end: HandsOutcome) -> String? {
+        guard guest != nil, let words = DoorWords.last(end) else { return nil }
+        current?.hasTrouble = true
+        return words
     }
 
     /// All of an answer from Claude is here.

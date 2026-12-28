@@ -204,7 +204,7 @@ final class DoorTaskTests: DoorAppCase {
         let no = await call(.ask("Send it"))
         XCTAssertEqual(questions, ["For Claude Code: “Send” in Mail (Inbox) sends this. Go ahead?"])
         XCTAssertTrue(no.hasFailed)
-        XCTAssertTrue(no.text.hasPrefix("The person said no to a step. That is final: don't try another way, ask them."), no.text)
+        XCTAssertTrue(no.text.hasPrefix("The person said no to this step. That is final: don't try another way, ask them."), no.text)
         XCTAssertEqual(hands.performed, [])
         _ = await status?.value
         saysYes = true

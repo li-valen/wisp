@@ -43,9 +43,18 @@ enum DoorWords {
     /// Claude has said how it went.
     static func answered(_ answer: String, _ trace: TaskTrace) -> DoorReport {
         switch trace.end {
-        case .stopped(.declined): report("The person said no to a step. \(isFinal)\n\(answer)", trace, hasFailed: true)
         case .stopped, .gaveUp, .broke, .nothingDone: report(answer, trace, hasFailed: true)
         case .finished, nil: report(answer, trace)
+        }
+    }
+
+    /// For `Door.lastWords`: a program takes "you" for itself.
+    static func last(_ end: HandsOutcome) -> String? {
+        switch end {
+        case .stopped(.declined): "The person said no to this step. \(isFinal)"
+        case .stopped(.unanswered): "The person did not answer the question on the screen, so this step was not done. Ask them."
+        case .gaveUp(.busy): "The person was using that window themselves, so Wisp stopped. Ask them before you begin again."
+        case .stopped, .gaveUp, .answered, .done: nil
         }
     }
 

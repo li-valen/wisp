@@ -189,7 +189,8 @@ extension AppState {
 
     /// What Wisp says when an answer did not end by itself, or when something was handed over and nothing came of it.
     func lastWords(for end: HandsOutcome) -> String? {
-        switch end {
+        if let words = door.lastWords(for: end) { return words }
+        return switch end {
         case .answered, .done: drawings.handover.ending(after: draft?.interrupted?.assistant ?? "")
         // There may have been more to do, and none of that was done either.
         case .stopped(.declined): "Okay, I left it and stopped there."

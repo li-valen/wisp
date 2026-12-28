@@ -113,6 +113,30 @@ final class DoorEndTests: DoorAppCase {
             await app.shutdown()
         }
     }
+
+    // MARK: - What they hear
+
+    /// The sentences for the person say "you", and a program takes that for itself.
+    func testWhatWispSaysByItselfAtTheEndIsForWhoeverReadsIt() async throws {
+        answer(Self.answerToSend)
+        let app = try openApp(cues: NotedCues())
+        let ends: [HandsOutcome] = [.stopped(.unanswered), .gaveUp(.busy), .stopped(.declined), .gaveUp(.time), .stopped(.escape), .done("")]
+        var words: [String?] = []
+        onAsked = { words = ends.map(app.lastWords) }
+        let no = await call(.ask("Send it"))
+        XCTAssertEqual(words, [
+            "The person did not answer the question on the screen, so this step was not done. Ask them.",
+            "The person was using that window themselves, so Wisp stopped. Ask them before you begin again.",
+            "The person said no to this step. That is final: don't try another way, ask them.", "This is taking too long, so I stopped here.", nil, nil,
+        ])
+        XCTAssertTrue(no.hasFailed && no.text.contains("The person said no to this step."), no.text)
+        try await over(app)
+        XCTAssertEqual(app.lastWords(for: .stopped(.unanswered))?.hasSuffix("because you didn't answer."), true)
+        XCTAssertEqual(app.lastWords(for: .gaveUp(.busy)), "You were using the window I work in, so I stopped here.")
+        let trace = TaskTrace().answering(RiskQuestion(risk: .send, app: "Mail", name: "Send"), isYes: false).ended(.stopped(.unanswered))
+        XCTAssertTrue(DoorWords.answered("x", trace).hasFailed)
+        await app.shutdown()
+    }
 }
 
 /// Needs a moment to give back what it held.

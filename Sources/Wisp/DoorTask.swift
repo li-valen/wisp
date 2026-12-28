@@ -28,6 +28,8 @@ final class DoorTask {
     var work: Task<Void, Never>?
     /// Everything that Wisp would have said aloud.
     var said: [String] = []
+    /// It did not come to an end, and what was said tells why.
+    var hasTrouble = false
     /// Whoever wanted it has stopped it, and not the person.
     var isUnwanted = false
     private(set) var report: DoorReport?
