@@ -29,8 +29,8 @@ final class WrittenStopTests: WrittenTestCase {
         await app.shutdown()
     }
 
-    /// The app in front needs its key: not for the 20 s of the marks, not while Wisp thinks or acts, and not while the panel is typed in.
-    func testEscIsOnlyTakenWhileWispTalks() {
+    /// The app in front needs its key: not for the 20 s of the marks, not while Wisp acts, and not while the panel is typed in.
+    func testEscIsOnlyTakenWhileWispTalksOrThinks() {
         func takes(_ isTalking: Bool, isPanelTyping: Bool = false, isActing: Bool = false) -> Bool {
             DrawingWindows.takesEscape(for: [], isPointerOnBoard: false, isPanelTyping: isPanelTyping, isActing: isActing, isTalking: isTalking)
         }

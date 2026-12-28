@@ -73,10 +73,12 @@ final class Drawings: ObservableObject {
     @Published var isLending = false
     /// Where the other windows of Wisp's are, see Drawings+Windows.swift.
     @Published var ownWindows: [OwnWindow: CGRect] = [:]
-    /// Whether Wisp talks, or writes because nobody can hear it. Escape then silences it.
+    /// Whether Wisp talks, or writes because nobody can hear it, or thinks about what it will say or do for the person. Escape is for it then.
     @Published var isTalking = false
     /// Silences it, and returns false if there was nothing more to silence.
     var onSilence: () -> Bool = { false }
+    /// Ends a question that is still thought about, and returns false if there was none.
+    var onGivingUp: () -> Bool = { false }
     /// Called with the boards that an answer drew or changed, once it is over, and with one that was pinned or unpinned.
     var onKeep: (([OpenBoard]) -> Void)?
     /// Copies or saves a board, and returns what went wrong.

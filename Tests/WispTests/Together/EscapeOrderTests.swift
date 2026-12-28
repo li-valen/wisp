@@ -1,6 +1,7 @@
 import Combine
 import WispCanvas
 import WispCore
+import WispHandsCore
 import XCTest
 @testable import Wisp
 
@@ -100,6 +101,32 @@ final class EscapeOrderTests: TogetherTestCase {
         XCTAssertEqual([app.drawings.boards.count, marks(app).count], [1, 0])
         press(app, over: id)
         XCTAssertEqual(app.drawings.boards.count, 0)
+        await app.shutdown()
+    }
+
+    // MARK: - While Wisp thinks
+
+    /// It has understood something else, which the slip has just shown. Until the first step nobody listens for a stop, and the boards got both presses.
+    func testTwoPressesEndAQuestionThatIsStillThoughtAbout() async throws {
+        let app = try await wisp()
+        answer("@board flow \"One\"\n@node a \"Here\" start\nThis is one.\n@board flow \"Two\"\n@node b \"There\" start\nAnd this is the other.\n")
+        try await ask(app, "Which ways are there?")
+        XCTAssertEqual(app.drawings.boards.count, 2)
+        (StubAPI.answer, StubAPI.pace) = (["Sure.\n\(StepMark.ofThisLaunch.text) type \"Milk\"\n"], 0.8)
+        app.ask("Put milk on my list")
+        try await eventually("the key is taken") { app.drawings.isTalking }
+        XCTAssertEqual(app.phase, .thinking)
+        let next = app.drawings.escape(over: nil, after: SilencingEsc())
+        XCTAssertEqual(app.drawings.boards.count, 1, "The first one does what it always does")
+        try await Task.sleep(for: .milliseconds(150))
+        let last = app.drawings.escape(over: nil, after: next)
+        XCTAssertEqual(app.phase, .idle)
+        XCTAssertEqual(app.notice, "Stopped.")
+        _ = app.drawings.escape(over: nil, after: last)
+        XCTAssertEqual(app.drawings.boards.count, 1, "And whoever hits the key once more loses nothing")
+        try await Task.sleep(for: .milliseconds(1_000))
+        XCTAssertEqual([app.isActing, app.speaker.isSpeaking], [false, false])
+        try await eventually("the key is given back") { !app.drawings.isTalking }
         await app.shutdown()
     }
 

@@ -30,10 +30,12 @@ extension AppState {
         paper.onWrite = { Announcer.announce($0, isUrgent: false) }
         paper.makingWay = drawings.handover.$offer.sink { [weak paper] in if case .there = $0 { paper?.makeWay() } }
         // Escape belongs to the app in front for all the rest of the time, also while the marks are still there. It is taken a moment later,
-        // because the first sentence shall not wait for that.
-        $phase.map { $0 == .speaking }.removeDuplicates().receive(on: DispatchQueue.main).assign(to: &drawings.$isTalking)
+        // because the first sentence shall not wait for that. While Wisp thinks, pressing it twice is the only way to say that it understood something else.
+        // For a guest it thinks for as long as the answer takes, and that is nobody's to stop with one key.
+        $phase.map { [weak self] in $0 == .speaking || $0 == .thinking && self?.door.guest == nil }.removeDuplicates().receive(on: DispatchQueue.main).assign(to: &drawings.$isTalking)
         speaker.onMove = { [weak drawings] in drawings?.voiceMoved() }
         drawings.onSilence = { [weak self] in self?.silence() ?? false }
+        drawings.onGivingUp = { [weak self] in self?.giveUpThinking() ?? false }
         connectCaptions()
     }
 
@@ -41,6 +43,14 @@ extension AppState {
     private func silence() -> Bool {
         guard phase == .speaking, speaker.isSpeaking || draft != nil else { return false }
         cancel()
+        return true
+    }
+
+    /// Nothing was done or said yet, so nothing of it is left.
+    private func giveUpThinking() -> Bool {
+        guard phase == .thinking, !isActing, door.guest == nil else { return false }
+        endAfterStop()
+        show("Stopped.")
         return true
     }
 

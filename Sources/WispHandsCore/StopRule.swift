@@ -1,7 +1,7 @@
 /// Decides whether the person wants Wisp to stop: Esc twice within a second, and nothing else that they do. The mouse is theirs, and so is every
 /// other key.
 public struct StopRule: Equatable, Sendable {
-    static let escapeSeconds = 1.0
+    public static let escapeSeconds = 1.0
 
     private let lastEscape: Double?
 

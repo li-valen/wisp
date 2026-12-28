@@ -82,4 +82,18 @@ final class GuestCommandsTests: DoorAppCase {
         XCTAssertEqual(hands.performed, [], end.text)
         try await close(app)
     }
+
+    /// Wisp thinks for as long as the answer to a guest takes. Escape is the person's all the while, and pressed twice in a text it stops nobody.
+    func testEscapeStaysWithTheAppInFrontWhileAGuestIsAnswered() async throws {
+        let (app, _) = try opened()
+        (StubAPI.answer, StubAPI.pace) = (["It is ", "open until ", "nine."], 0.3)
+        let asking = begin(.ask("What does it say?"))
+        try await eventually("Wisp thinks") { app.phase == .thinking && app.door.guest != nil }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertFalse(app.drawings.isTalking)
+        XCTAssertFalse(app.drawings.onGivingUp())
+        let answer = await asking.value
+        XCTAssertFalse(answer.hasFailed, answer.text)
+        try await close(app)
+    }
 }
