@@ -2,7 +2,7 @@ import Foundation
 
 /// Why something was not saved, in a sentence for the user.
 public enum SaveProblem: LocalizedError, Equatable {
-    case nothingMoves, noPicture, noVoice(String), noFolder(String), notSaved(String), otherStyle
+    case nothingMoves, noPicture, noVoice(String), noFolder(String), notSaved(String)
 
     public var errorDescription: String? {
         switch self {
@@ -11,7 +11,6 @@ public enum SaveProblem: LocalizedError, Equatable {
         case let .noVoice(reason): return "The voice could not be recorded. \(reason)"
         case let .noFolder(reason): return "The folder cannot be used. \(reason)"
         case let .notSaved(reason): return "Not saved. \(reason)"
-        case .otherStyle: return "Wisp makes its videos in its own ink only."
         }
     }
 }

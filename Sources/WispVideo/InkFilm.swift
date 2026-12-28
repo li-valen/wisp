@@ -40,7 +40,6 @@ public struct InkFilm: VideoMaker {
 
     private func make(_ order: VideoOrder, _ onProgress: @Sendable (Double) -> Void) async throws -> URL {
         try Task.checkCancellation()
-        guard order.style == .ink else { throw SaveProblem.otherStyle }
         guard order.picture.length > 0 || narration != nil else { throw SaveProblem.nothingMoves }
         onProgress(0)
         let voice = try await narration?()

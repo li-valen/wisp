@@ -4,8 +4,8 @@ import XCTest
 @testable import WispVideo
 
 final class InkFilmTests: XCTestCase {
-    private func order(_ answer: String = Answer.slide, title: String = "Dot", scale: CGFloat = 1, style: VideoOrder.Style = .ink) throws -> VideoOrder {
-        VideoOrder(try scene(answer), title: title, style: style, scale: scale, framesPerSecond: 30, rest: 0.2)
+    private func order(_ answer: String = Answer.slide, title: String = "Dot", scale: CGFloat = 1) throws -> VideoOrder {
+        VideoOrder(try scene(answer), title: title, scale: scale, framesPerSecond: 30, rest: 0.2)
     }
 
     private func made(_ order: VideoOrder, _ film: InkFilm) async -> [VideoProgress] {
@@ -121,8 +121,6 @@ final class InkFilmTests: XCTestCase {
         let folder = Folder()
         let still = await made(try order(Answer.still), InkFilm(into: folder.saving))
         XCTAssertEqual(still.last, .failed("Nothing on this board moves, so there is no video of it."))
-        let other = await made(try order(style: .manim), InkFilm(into: folder.saving))
-        guard case .failed? = other.last else { return XCTFail() }
         struct NoVoice: LocalizedError { var errorDescription: String? { "The voice is gone." } }
         let mute = await made(try order(), InkFilm(into: folder.saving) { throw NoVoice() })
         XCTAssertEqual(mute.last, .failed("The voice is gone."))
