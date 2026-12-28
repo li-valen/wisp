@@ -63,12 +63,12 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         do {
             try gate.check()
             switch command {
-            case .open, .focus: loan.late.isOver()
-            case .click, .type, .key, .scroll, .drag, .menu, .wait, .done: break
-            }
-            switch command {
-            case let .open(text): return try await apps.open(try OpenRequest.reading(text), mayComeForward: mayTakeFront, through: gate)
-            case let .focus(name): return try await apps.focus(name, mayComeForward: mayTakeFront, through: gate)
+            case let .open(text):
+                loan.late.isOver()
+                return try await apps.open(try OpenRequest.reading(text), mayComeForward: mayTakeFront, through: gate)
+            case let .focus(name):
+                loan.late.isOver()
+                return try await apps.focus(name, mayComeForward: mayTakeFront, through: gate)
             case .wait, .done: return .done
             case .click, .type, .key, .scroll, .drag, .menu:
                 return try await reach(command, Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront))
