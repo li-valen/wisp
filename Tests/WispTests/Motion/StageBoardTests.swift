@@ -115,6 +115,21 @@ final class StageBoardTests: XCTestCase {
         XCTAssertEqual(drawings.boards[0].board.stage?.things.count, 4)
     }
 
+    /// What plays a board has to show the same as the board, also when an answer is taken back.
+    func testAnAnswerThatIsTakenBackLeavesTheOldPicture() throws {
+        answer(Self.slope)
+        let old = try XCTUnwrap(drawings.boards.first)
+        for takeBack in [{ (drawings: Drawings) in drawings.withdraw() }, { drawings in _ = drawings.finish(); XCTAssertNotNil(drawings.putBack()) }] {
+            _ = begin("Make the curve on the board steeper")
+            _ = drawings.words(in: "@put f 3x^2 \"f\"\nIt is steeper now.\n")
+            XCTAssertNotEqual(drawings.boards.first?.laidOut, old.laidOut)
+            takeBack(drawings)
+            XCTAssertEqual(drawings.boards.first?.laidOut, old.laidOut)
+            XCTAssertEqual(drawings.motion.player(for: old.id)?.scene, old.laidOut.scene)
+            XCTAssertFalse(drawings.motion.isOpen, "nothing begins to move because of it")
+        }
+    }
+
     func testClaudeHearsWhatCouldNotBeDrawn() throws {
         answer("@board plot \"A\" 0..1 0..1\n@put f x\n@put g sin(\n@put k f(q)\nSo.")
         let note = try XCTUnwrap(begin("What is wrong with this curve?"))

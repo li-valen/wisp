@@ -52,6 +52,14 @@ extension Drawings {
         if !motion.reducesMotion() { startPlane(board) }
     }
 
+    /// Boards went back to what they were before, and what plays a stage has to know. Nothing begins to move because of it.
+    func showStagesAgain() {
+        for board in boards {
+            guard let scene = board.laidOut.scene, motion.player(for: board.id)?.scene != scene else { continue }
+            motion.show(scene, for: board.id, .none)
+        }
+    }
+
     private func startPlane(_ board: OpenBoard) {
         replace(board.resting(false))
         motion.planeBegins(board.id, seconds: Self.planeSeconds) { [weak self] in self?.restPlane(board.id) }

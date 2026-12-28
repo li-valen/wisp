@@ -205,6 +205,7 @@ final class Drawings: ObservableObject {
     func withdraw() {
         let isUnanswered = earlier != nil
         if let before = answer.before { boards = before }
+        showStagesAgain()
         // The shelf only has to hear of a pin that one of these got meanwhile.
         let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
         (answer.hasUnsettledBoard, answer.changed, answer.isRunning) = (false, restored, false)
