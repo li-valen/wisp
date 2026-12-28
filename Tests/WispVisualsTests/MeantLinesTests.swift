@@ -70,4 +70,17 @@ final class MeantLinesTests: XCTestCase {
 
     // MARK: - Movements
 
+    /// A lever stood still for fourteen seconds.
+    func testSeveralMovementsOnOneLineBeginTogether() throws {
+        let lever = "@board sketch \"A lever\" -4..4 -2..2 play\n@put bar line -3,0 3,0\n@put load circle -3,0.4 0.4\n@put push arrow 3,1.5 3,0.2\nPush down here.\n"
+        let stage = try stage(lever + "@move turn bar 14 0,0, turn load 14 0,0, slide push 0,-1\nAnd the other end goes up.\n")
+        XCTAssertEqual(stage.steps.map(\.motion.targets), [["bar"], ["load"], ["push"]])
+        XCTAssertEqual(stage.steps.map(\.isTogether), [false, true, true])
+        let reel = Reel(stage)
+        XCTAssertEqual(reel.problems, [])
+        XCTAssertEqual(Set(reel.beats.map(\.start)).count, 1)
+        XCTAssertEqual(try WispVisualsTests.stage(lever + "@move turn bar 14 0,0\nSo.\n").steps.count, 1)
+        XCTAssertEqual(try WispVisualsTests.stage(lever + "@move show bar, trace load \"both\"\nSo.\n").steps.map(\.caption), ["", "both"])
+    }
+
 }

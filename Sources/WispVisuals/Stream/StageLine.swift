@@ -45,6 +45,24 @@ enum StageLine {
         return Thing(id: id, shape: .arrow(from: nil, to: tip), label: label)
     }
 
+    /// Several movements on one line, with commas between them, are as many lines, and they begin together. Every other line stays as it is.
+    static func steps(in line: String) -> [String] {
+        guard let tokens = LineToken.tokens(in: line), tokens.first == .word("@" + StageLineName.move) else { return [line] }
+        var lines: [[LineToken]] = [[]]
+        for token in tokens.dropFirst() {
+            if case let .word(word) = token, Motion.names.contains(word), case let .word(last)? = lines.last?.last, last.last == "," {
+                lines[lines.count - 1][lines[lines.count - 1].count - 1] = .word(String(last.dropLast()))
+                lines.append([])
+            }
+            lines[lines.count - 1].append(token)
+        }
+        guard lines.count > 1 else { return [line] }
+        return lines.enumerated().map { number, tokens in
+            let words = tokens.map { token in if case let .text(text) = token { ReplySplitter.quoted(text) } else if case let .word(word) = token { word } else { "" } }
+            return (["@" + StageLineName.move] + words + (number == 0 ? [] : ["with"])).joined(separator: " ")
+        }
+    }
+
     static func command(in line: String) throws -> StageCommand {
         guard let tokens = LineToken.tokens(in: line) else { throw StageLineError("a quote is not closed") }
         let words = StageWords.joined(tokens.compactMap { if case let .word(word) = $0 { return word } else { return nil } })

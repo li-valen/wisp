@@ -81,6 +81,10 @@ public struct VisualSplitter: Sendable {
         let text = line.last == "\n" ? String(line.dropLast()) : line
         if ScreenNote.isNote(text) { return pieces.append(ScreenNote(line: text).map(VisualPiece.note) ?? .unread(line: text, reason: ScreenNote.form)) }
         guard StageLine.isStage(text) else { return pass(StageLine.plane(text).map { $0 + "\n" } ?? line, into: &pieces) }
+        for text in StageLine.steps(in: text) { read(text, into: &pieces) }
+    }
+
+    private func read(_ text: String, into pieces: inout [VisualPiece]) {
         do {
             pieces.append(.stage(try StageLine.command(in: text)))
             pieces += StageLine.lostRanges(in: text).map { .unread(line: $0, reason: "a range goes from one number to another one, between -10^12 and 10^12") }

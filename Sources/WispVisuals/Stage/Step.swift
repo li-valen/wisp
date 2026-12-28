@@ -20,6 +20,9 @@ public enum Motion: Equatable, Sendable {
     /// It grows out of another shape or curve, which stays.
     case morph(String, from: String)
 
+    /// The words that a movement begins with.
+    static let names: Set<String> = ["trace", "show", "slide", "turn", "flip", "run", "apply", "morph"]
+
     /// The same with other names for the things on the board.
     func renaming(_ name: (String) -> String) -> Motion {
         switch self {
