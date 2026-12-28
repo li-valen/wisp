@@ -194,6 +194,13 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   solution first, then copy it.
 - **Matrices:** ask what a 2 by 2 matrix does, and the plane moves with it. Click the play button above it or the paper, or say
   "play it again", to see it once more. With several planes, put the pointer on the one you mean.
+- **Boards that move:** curves, vectors, groups, space and sketches of anything come as a finished picture at once. When the movement is the
+  point, it plays once along with the voice and ends on that picture. When it only helps, "Open animation" stands at the bottom of the paper,
+  or say "animate it". While it plays, the pointer on the picture holds it, a click or Esc ends it, and the line at the bottom goes back
+  and forth. "Pause" and "play it again" work, too. In the panel, under More, Movement is Automatic, Only when I ask or Never.
+- **Videos:** "make a video" or the film button saves what moves on a board to `~/Pictures/Wisp`, with the voice, or without it if you hold Option or
+  say "make a silent video". "Stop the video" ends it.
+- **Over your screen:** besides rings and arrows, Wisp can dim all but one place, hold several lines with a bracket, and show small print larger beside it.
 - **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **In a lecture:** mute your Mac, or turn the volume all the way down. Wisp then writes: each sentence stands on a slip of paper beside the ember, long enough
