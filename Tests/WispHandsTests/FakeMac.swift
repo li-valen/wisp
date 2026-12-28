@@ -122,7 +122,7 @@ final class FakeMac: @unchecked Sendable {
     var quirks = Quirks()
 
     /// How long an app takes to open.
-    let launchTime: Duration
+    var launchTime: Duration
 
     init(launchTime: Duration = .milliseconds(30)) {
         self.launchTime = launchTime

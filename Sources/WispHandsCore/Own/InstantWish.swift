@@ -99,6 +99,8 @@ extension InstantWish {
         }
     }
 
+    /// It is about whatever the pointer is on when it is carried out.
+    public var isScroll: Bool { if case .scroll = self { true } else { false } }
     /// Nothing on the screen changes with it.
     public var isAboutSound: Bool { if case .volume = self { true } else { false } }
 

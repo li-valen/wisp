@@ -72,6 +72,24 @@ extension StepRunner {
         return true
     }
 
+    /// For a step that they have asked for themselves a moment ago. It goes wherever their cursor and pointer are, so nobody has to look again. But no text comes
+    /// into the middle of a word, and no click while they move the mouse.
+    /// - Returns: Whether it had to wait for them.
+    func letsThemFinish(before command: HandCommand) async throws -> Bool {
+        let person = parts.person, age = theirs.askedAt.duration(to: now())
+        guard !command.standsAlone, person.quiet() < age else { return false }
+        try await startActing()
+        if person.sinceInput() < age, await parts.listing.isUsed() {
+            try await wait(for: .window, atMost: limits.patience, orThrow: WindowIsInUse()) {
+                await parts.listing.isUsed() ? HandsTiming.rest - person.sinceInput() : .zero
+            }
+            return true
+        }
+        guard command.usesPointer, person.quiet() < HandsTiming.shortRest else { return false }
+        try await wait(for: .hands, atMost: limits.patience, orThrow: HandsFailure.mouseMoves) { HandsTiming.shortRest - person.quiet() }
+        return true
+    }
+
     /// Returns once they have touched nothing for a second. If they go on for too long, the step fails, and Claude tries another way or asks them.
     /// - Parameter begin: When the step was tried first.
     func waitForHands(since begin: ContinuousClock.Instant, for command: HandCommand, isInFront: Bool) async throws {
@@ -155,6 +173,14 @@ extension HandCommand {
         switch self {
         case .click, .scroll, .type: return true
         case .drag, .key, .menu, .open, .focus, .wait, .done: return false
+        }
+    }
+
+    /// Whether it acts at a place on the screen, with the mouse if that is in front.
+    var usesPointer: Bool {
+        switch self {
+        case .click, .scroll, .drag: return true
+        case .type, .key, .menu, .open, .focus, .wait, .done: return false
         }
     }
 

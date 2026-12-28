@@ -3,6 +3,7 @@ import WispHandsCore
 
 /// The short commands that are more than keys, clicks and the wheel: the sound, what was opened behind something, and putting a text where the cursor is.
 extension InstantHands {
+    nonisolated static let inUse = "You were using that window, so I left it."
     static let withoutVolume = "This sound output has no volume of its own."
     nonisolated static let withoutCursor = "Click where it should go, then say it again."
     static let onlyCopied = "Copied. In a terminal each line would run, so paste it yourself."
@@ -128,6 +129,13 @@ extension HandsFailure {
         case (.noFocus, _), (.focusLeft, _): "Nothing there takes keys."
         case (.gone, _): "Another window came up."
         case (.covered, _): "Something is in front of it."
+        case (.windowClosed, _): "That window is closed."
+        case (.onlyInFront, _): "You were busy somewhere else, so I left it."
+        case (.mouseMoves, _): "Hold the mouse still for a moment, and say it again."
+        case (.interrupted, .type): "You began to type, so only a part of it is there."
+        case (.interrupted, _): "You began to type, so I stopped."
+        case (Self.usedByThem, _): InstantHands.inUse
+        case (Self.notThereYet, _): "Another window came up."
         case (.dimmed, _): "That one is dimmed."
         case (.offScreen, _), (.noPicture, _): "That's off the screen."
         case (.notAnswering, _): "That app isn't answering."

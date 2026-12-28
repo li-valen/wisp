@@ -1,15 +1,8 @@
-import Foundation
-
-/// The hands for steps that the person has asked for a moment ago. An app that they open comes to the front, unless they have gone on with something
-/// else since: then it opens behind that.
+/// The hands for steps that the person has asked for a moment ago. Says when one is really done, and what became of opening something.
 struct OpeningHands: HandsActing {
     let hands: any HandsActing
-    let person: Person
-    /// When they asked: the keys went up, or Return was pressed.
-    let askedAt: ContinuousClock.Instant
     /// Called right before anything is done. By then they have said yes, if it had to be asked.
     let onAct: @MainActor @Sendable () -> Void
-    /// Gets what became of opening something.
     let onOpen: @MainActor @Sendable (HandsEffect) -> Void
 
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
@@ -18,10 +11,8 @@ struct OpeningHands: HandsActing {
 
     func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
         await onAct()
-        guard command.standsAlone else { return try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: gate) }
-        let hasGoneOn = person.sinceInput() < askedAt.duration(to: .now)
-        let effect = try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront && !hasGoneOn, through: gate)
-        await onOpen(effect)
+        let effect = try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: gate)
+        if command.standsAlone { await onOpen(effect) }
         return effect
     }
 
