@@ -13,6 +13,8 @@ final class WrittenVoice: ObservableObject {
         let text: SlipText
         /// These are the words of the person, as Wisp understood them.
         var isQuestion = false
+        /// Somebody else uses the Mac. Whoever has hidden the companion has to see that as well.
+        var isTask = false
     }
 
     private enum Stage {
@@ -159,7 +161,7 @@ final class WrittenVoice: ObservableObject {
         case let .heard(question): after(Pace.question) { $0.putUp(question) }
         case .reading: after(due - time()) { $0.turn() }
         case .read: after(Pace.last) { $0.clear() }
-        case let .task(text): if slip?.text != text { after(Pace.question) { $0.slip = Slip(text: text, isQuestion: true) } }
+        case let .task(text): if slip?.text != text { after(Pace.question) { $0.slip = Slip(text: text, isQuestion: true, isTask: true) } }
         }
     }
 

@@ -211,9 +211,9 @@ final class Overlay {
     }
 
     /// Puts a written slip where it hides nothing that is shown, or takes it away. What Wisp says is written without the ember, too, because nobody
-    /// could hear it. The person's own words are not.
+    /// could hear it, and so is what somebody else has done here. The person's own words are not.
     private func write(_ slip: WrittenVoice.Slip?) {
-        let slip = isShown || slip?.isQuestion == false ? slip : nil, wasWritten = model.written != nil
+        let slip = isShown || slip?.isQuestion == false || slip?.isTask == true ? slip : nil, wasWritten = model.written != nil
         if slip != nil { putUp() }
         var look: WrittenSlip.Look?
         if let slip, let home = home(), let screen = screenFrame(near: motion.goal(home: home)) {
