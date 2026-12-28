@@ -64,6 +64,7 @@ public struct MarkStaging: Equatable, Sendable {
     public let lean: Double
     /// What it covers there, together with its label.
     public let covers: CGRect
-    /// Whether there is one, and a place for it.
-    public let hasLabel: Bool
+    /// The label itself. Nil if there is none, or no place for it.
+    public let label: CGRect?
+    public var hasLabel: Bool { label != nil }
 }

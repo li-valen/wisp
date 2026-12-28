@@ -49,10 +49,12 @@ struct WrittenPlace {
     ///   - last: The place of the slip that is there. It stays there as long as that is not much worse.
     init(beside perch: Perch, saying words: String?, pointer: CGPoint, in screen: CGRect, on ground: WrittenGround = WrittenGround(), keeping last: Spot? = nil) {
         (center, self.screen, self.last, isPointing) = (perch.center, screen, last, true)
-        let texts = [perch.label, words].compactMap { $0 }.filter { !$0.isEmpty }
-        labels = texts.map { SlipPlacement.label($0, at: perch.placement, beside: perch.center) }
-        labelSide = texts.isEmpty ? nil : perch.placement.side == .right ? .right : .left
-        spared = [Self.box(Layout.target, around: perch.target), Self.box(Layout.pointer, around: pointer)] + ground.marks
+        let name = perch.label.isEmpty ? perch.markLabel : SlipPlacement.label(of: perch)
+        labels = [name, words.map { SlipPlacement.label($0, at: perch.placement, beside: perch.center) }].compactMap { $0 }
+        labelSide = labels.first.map { $0.midX > perch.center.x ? .right : .left }
+        // What was drawn is on the ground already, with its real size.
+        let target = perch.isAfterDrawing ? [] : [Self.box(Layout.target, around: perch.target)]
+        spared = target + [Self.box(Layout.pointer, around: pointer)] + ground.marks
         papers = ground.papers
         hangs = perch.target.y >= perch.center.y
     }
@@ -98,7 +100,13 @@ struct WrittenPlace {
         let sides = [Side.right, .left].sorted { rank($0) < rank($1) }
         let beside = [hangs, !hangs].flatMap { down in sides.map { place($0, size, down: down) } }
         let atLabels = labelSide.map { side in [hangs, !hangs].map { past(labels, on: side, size, down: $0) } } ?? []
-        return beside + atLabels + [hangs, !hangs].map { straight(size, down: $0) }
+        return beside + atLabels + [hangs, !hangs].map { straight(size, down: $0) } + beside.map(insideAcross)
+    }
+
+    /// Where the screen ends above or below, as high as it can stand there: between a mark at the edge and that edge there may be just enough room.
+    private func insideAcross(_ place: Place) -> Place {
+        let room = screen.insetBy(dx: Layout.margin, dy: Layout.margin), y = max(room.minY, min(place.frame.minY, room.maxY - place.frame.height))
+        return (place.side, CGRect(origin: CGPoint(x: place.frame.minX, y: y), size: place.frame.size))
     }
 
     /// Not where a label is, then where the last slip was, then to the right.
@@ -155,7 +163,7 @@ extension CompanionMotion {
     /// - Parameter home: Its place beside the pointer.
     func goal(home: CGPoint) -> CGPoint {
         switch mode {
-        case let .flying(_, perch, _), let .perched(perch): perch.center
+        case let .flying(_, perch, _), let .perched(perch): perch.inTheEnd.center
         case let .drawing(job, _): job.rest
         case .following, .returning: home
         }
@@ -171,7 +179,7 @@ extension CompanionMotion {
     ) -> WrittenSlip.Look {
         let place = switch mode {
         case let .flying(_, perch, _), let .perched(perch):
-            WrittenPlace(beside: perch, saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
+            WrittenPlace(beside: perch.inTheEnd, saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
         case let .drawing(job, _):
             WrittenPlace(beside: Perch(resting: job), saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
         case .following, .returning:
@@ -182,6 +190,9 @@ extension CompanionMotion {
 }
 
 extension Perch {
+    /// Where it rests once it has drawn what it draws from here.
+    var inTheEnd: Perch { job.map(Perch.init(resting:)) ?? self }
+
     /// What it points at. The tip of the ember is turned to it.
     var target: CGPoint {
         CGPoint(x: center.x + (sin(rotation) < 0 ? -Self.offset : Self.offset), y: center.y + (cos(rotation) > 0 ? Self.offset : -Self.offset))

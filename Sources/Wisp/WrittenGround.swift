@@ -28,7 +28,9 @@ extension Drawings {
                 guard let slip else { return (nil, WrittenGround()) }
                 let papers = boards.map(\.frame) + [self?.panelFrame()].compactMap { $0 } + windows.values
                 // The person's own words only stand there for a moment, and the ember is to stay where they ask.
-                return (slip, WrittenGround(marks: marked.flatMap(\.markedAreas), papers: papers, cleared: slip.isQuestion ? [] : papers))
+                // The label of the last mark can be further away from it.
+                let marks = marked.map(\.seenOnly).flatMap(\.markedAreas) + [self?.answer.rest].compactMap { $0 }
+                return (slip, WrittenGround(marks: marks, papers: papers, cleared: slip.isQuestion ? [] : papers))
             }
             .removeDuplicates { $0 == $1 }
     }

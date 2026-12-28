@@ -18,6 +18,8 @@ struct Perch: Equatable {
     var job: PenJob?
     /// Right beside the line that it has just drawn.
     var isAfterDrawing = false
+    /// The label that the mark has there. Its own is empty then.
+    private(set) var markLabel: CGRect?
 
     /// From the target to the companion's center, across and down. The target is the middle of a control, so the tip stops
     /// right below a line of text there and hides no letter of its name.
@@ -43,7 +45,7 @@ struct Perch: Equatable {
     }
     init(resting job: PenJob) {
         self.init(center: job.rest, rotation: job.lean)
-        isAfterDrawing = true
+        (isAfterDrawing, markLabel) = (true, job.label)
     }
 
     private init(center: CGPoint, rotation: Double, job: PenJob? = nil) {
@@ -146,7 +148,7 @@ extension CompanionMotion {
             let part = min(elapsed / job.pen.length, 1), rest = job.pen.length - elapsed
             guard rest > limit else { return self }
             let length = limit / (1 - part)
-            return with(mode: .drawing(PenJob(pen: job.pen.within(length), rest: job.rest, lean: job.lean, limit: job.limit), elapsed: part * length))
+            return with(mode: .drawing(job.within(length), elapsed: part * length))
         case let .flying(_, perch, _):
             return perch.job.map { departing(for: Perch(resting: $0), within: limit) } ?? self
         case .following, .perched, .returning: return self

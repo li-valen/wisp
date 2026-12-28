@@ -239,7 +239,8 @@ final class Overlay {
         var look: WrittenSlip.Look?
         if let slip, let home = home(), let screen = screenFrame(near: motion.goal(home: home)) {
             let ground = ground.with(circled: circled)
-            look = motion.look(of: slip, saying: model.bubble?.text, home: home, in: screen, on: ground, after: model.written)
+            let message = model.bubble.flatMap { $0.tint == nil ? $0.text : nil }
+            look = motion.look(of: slip, saying: message, home: home, in: screen, on: ground, after: model.written)
         }
         if model.written != look { model.written = look }
         guard slip == nil, !isShown else { return }

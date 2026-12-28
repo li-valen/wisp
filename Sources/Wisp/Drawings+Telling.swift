@@ -10,6 +10,10 @@ struct PenJob: Equatable {
     let lean: Double
     /// The longest flight there, in seconds.
     let limit: TimeInterval
+    /// The label that it has beside it then. Nil if there is none.
+    var label: CGRect?
+
+    func within(_ length: TimeInterval) -> PenJob { PenJob(pen: pen.within(length), rest: rest, lean: lean, limit: limit, label: label) }
 }
 
 /// Marks and points come when the voice says their words, one after the other, and each makes room for the next. With nobody who talks
@@ -181,10 +185,11 @@ extension Drawings {
     private func span(of staging: MarkStaging, on screen: DrawnScreen, _ haste: PenQueue.Haste, at now: Date) -> InkSpan {
         let frame = screen.displayFrame
         func place(_ point: CGPoint) -> CGPoint { CGPoint(x: frame.minX + point.x, y: frame.maxY - point.y) }
-        let pen = staging.pen.mapped(place).within(haste.stroke), corner = place(CGPoint(x: staging.covers.minX, y: staging.covers.maxY))
-        answer.rest = CGRect(origin: corner, size: staging.covers.size)
+        func area(_ rect: CGRect) -> CGRect { CGRect(origin: place(CGPoint(x: rect.minX, y: rect.maxY)), size: rect.size) }
+        let pen = staging.pen.mapped(place).within(haste.stroke)
+        answer.rest = area(staging.covers)
         makeWay()
-        let job = PenJob(pen: pen, rest: place(staging.rest), lean: staging.lean, limit: haste.flight)
+        let job = PenJob(pen: pen, rest: place(staging.rest), lean: staging.lean, limit: haste.flight, label: staging.label.map(area))
         let flight = keeper.hidden.contains(screen.layer) ? 0 : onDraw?(job) ?? 0
         return InkSpan(start: now.addingTimeInterval(flight), length: pen.length)
     }
