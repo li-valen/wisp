@@ -54,23 +54,29 @@ public extension Remembered {
 
     // MARK: - Words
 
-    private static let verbs: Set<String> = ["is", "are", "was", "were", "has", "works", "lives", "likes", "goes", "starts", "ends", "can", "can't", "doesn't", "will", "should", "means"]
+    private static let verbs: Set<String> = [
+        "is", "are", "was", "were", "has", "works", "lives", "likes", "goes", "starts", "ends", "can", "can't", "doesn't", "will", "should", "means",
+    ]
     private static let articles: Set<String> = ["a", "an"]
 
     /// "Anna" in "Anna is my sister", "my email" in "My email is ...", and "Arc" in "I use Arc".
     private static func isWhole(_ thing: String, subjectOf text: String) -> Bool {
         let thing = SaidWords(thing).small.filter { !articles.contains($0) }, words = SaidWords(text).small
         guard let first = words.first, let own = thing.first else { return false }
-        if RememberedClause.firstPerson.contains(first), first != "my" { return words.dropFirst(2).elementsEqual(thing) || words.dropFirst().elementsEqual(thing) }
+        if RememberedClause.firstPerson.contains(first), first != "my" { return words.dropFirst(2) == thing[...] || words.dropFirst() == thing[...] }
         let subject = Array(words.prefix { !verbs.contains($0) })
         guard subject.count < words.count else { return false }
         // "My sister" is enough for "my sister's name".
-        return own == "my" ? first == "my" && Set(thing).isSubset(of: subject.flatMap { [$0, $0.replacing("'s", with: "")] }) : subject.elementsEqual(thing)
+        guard own == "my" else { return subject == thing }
+        return first == "my" && Set(thing).isSubset(of: subject.flatMap { [$0, $0.replacing("'s", with: "")] })
     }
 
     /// The words that tell one thing from another.
     private static func telling(_ text: String) -> Set<String> {
-        let empty: Set<String> = ["a", "an", "the", "that", "is", "am", "are", "was", "to", "in", "on", "with", "for", "it", "me", "mine", "how", "what", "about", "so", "always", "being"]
+        let empty: Set<String> = [
+            "a", "an", "the", "that", "is", "am", "are", "was", "to", "in", "on", "with", "for", "it", "me", "mine", "how", "what", "about", "so",
+            "always", "being",
+        ]
         return Set(SaidWords(text).small.filter { !empty.contains($0) && !RememberedClause.firstPerson.contains($0) })
     }
 
@@ -80,7 +86,9 @@ public extension Remembered {
         return Set(telling(text).map(stem).map { saying.contains($0) ? "answer" : $0 })
     }
 
-    private static func isNo(_ text: String) -> Bool { !SaidWords(text).small.hasNone(of: ["never", "don't", "not", "no", "avoid", "stop", "without", "can't"]) }
+    private static func isNo(_ text: String) -> Bool { !SaidWords(text).small.hasNone(of: [
+        "never", "don't", "not", "no", "avoid", "stop", "without", "can't",
+    ]) }
 
     /// "Answer" for "answering", "use" for "using", "skip" for "skipping".
     internal static func stem(_ word: String) -> String {

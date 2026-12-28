@@ -88,6 +88,11 @@ struct SaidWords {
     }
 }
 
+extension [[String]] {
+    /// "Do it, go ahead" as words.
+    static func phrases(_ text: String) -> [[String]] { text.split(separator: ",").map { $0.split(separator: " ").map(String.init) } }
+}
+
 extension [String] {
     /// Whether these words stand somewhere in it, one after the other.
     func has(_ phrase: [String]) -> Bool {

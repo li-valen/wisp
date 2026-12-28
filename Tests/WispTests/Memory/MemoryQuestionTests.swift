@@ -66,8 +66,9 @@ final class MemoryQuestionTests: MemoryTestCase {
     func testAPasswordIsNeitherKeptNorSent() async throws {
         let app = try app()
         for sentence in [
-            "Remember that my password is hunter2", "Remember that the wifi password is hunter2", "Remember that the API key is hunter2", "Remember my password hunter2",
-            "Remember that the door code is hunter2", "Remember that in Mail the password is hunter2", "Remember that my wifi password's hunter2",
+            "Remember that my password is hunter2", "Remember that the wifi password is hunter2", "Remember that the API key is hunter2",
+            "Remember my password hunter2", "Remember that the door code is hunter2", "Remember that in Mail the password is hunter2",
+            "Remember that my wifi password's hunter2",
         ] {
             let words = try await say(sentence, to: app)
             XCTAssertTrue(words.contains("won't write it down"), "\(sentence): \(words)")

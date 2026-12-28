@@ -55,7 +55,8 @@ public struct Remembered: Equatable, Sendable {
         }
         let others = apps[index].notes.filter { !Self.isSame($0, text) }
         guard others.count < Self.mostNotes else { throw Refusal.fullFor(app.name) }
-        let known = apps[index].app, entry = AppNotes(app: known.said.isEmpty ? known.called(app.said.isEmpty ? app.name : app.said) : known, notes: others + [text])
+        let known = apps[index].app, called = known.said.isEmpty ? known.called(app.said.isEmpty ? app.name : app.said) : known
+        let entry = AppNotes(app: called, notes: others + [text])
         return Remembered(facts: facts, apps: apps.enumerated().map { $0 == index ? entry : $1 })
     }
 
@@ -70,7 +71,9 @@ public struct Remembered: Equatable, Sendable {
     private static let single = ["call me ", "my name is ", "my name's "]
 
     /// The day on which it was said makes no difference.
-    static func isSame(_ one: String, _ other: String) -> Bool { TimeWords.parts(of: one).said.lowercased() == TimeWords.parts(of: other).said.lowercased() }
+    static func isSame(_ one: String, _ other: String) -> Bool {
+        TimeWords.parts(of: one).said.lowercased() == TimeWords.parts(of: other).said.lowercased()
+    }
 
     static func isName(_ text: String) -> Bool { single.contains { text.lowercased().hasPrefix($0) } }
 

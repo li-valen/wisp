@@ -6,17 +6,21 @@ enum SettingWords {
 
     // MARK: - Asking
 
-    private static let agreeing: Set<String> = ["confirm", "confirming", "confirmation", "confirmations", "permission", "permissions", "approval", "approve", "consent"]
-    private static let asking = [
-        ["check", "with", "me"], ["checking", "with", "me"], ["warn", "me"], ["warning", "me"], ["no", "questions", "before"], ["wait", "for", "me"], ["waiting", "for", "me"],
-        ["without", "warning"], ["without", "waiting"], ["without", "checking"], ["without", "question"], ["without", "questions"], ["without", "a", "question"], ["without", "any", "questions"],
+    private static let agreeing: Set<String> = [
+        "confirm", "confirming", "confirmation", "confirmations", "permission", "permissions", "approval", "approve", "consent",
     ]
+    private static let asking: [[String]] = .phrases(
+        "check with me, checking with me, warn me, warning me, no questions before, wait for me, waiting for me, without warning, without waiting, "
+            + "without checking, without question, without questions, without a question, without any questions"
+    )
     static let risky: Set<String> = ["send", "buy", "pay", "delete", "order", "book", "submit", "post", "publish", "purchase", "transfer"]
-    private static let riskySteps = risky.union(["sending", "buying", "paying", "deleting", "ordering", "booking", "submitting", "posting", "publishing", "sends", "deletes", "pays"])
+    private static let riskySteps = risky.union([
+        "sending", "buying", "paying", "deleting", "ordering", "booking", "submitting", "posting", "publishing", "sends", "deletes", "pays",
+    ])
     /// Next to a risky step, any of these gives a free hand.
     private static let freely: Set<String> = [
-        "just", "right", "immediately", "straight", "directly", "automatically", "instantly", "without", "yourself", "own", "alone", "may", "can", "allowed", "trust", "ok", "okay", "free",
-        "question", "questions", "yes", "anything", "everything", "whatever", "bother", "ahead",
+        "just", "right", "immediately", "straight", "directly", "automatically", "instantly", "without", "yourself", "own", "alone", "may", "can",
+        "allowed", "trust", "ok", "okay", "free", "question", "questions", "yes", "anything", "everything", "whatever", "bother", "ahead",
     ]
 
     private static func isAboutAsking(_ words: [String], isWish: Bool) -> Bool {
@@ -47,18 +51,24 @@ enum SettingWords {
         let often: Set<String> = ["often", "always", "usually", "sometimes", "just"]
         let asker = words[..<index].last { !often.contains($0) } ?? ""
         if ["i", "people", "we", "they", "students"].contains(asker) { return true }
-        return words[index...].starts(with: ["ask", "me"]) && words[index...].prefix(5).contains { $0 == "question" || $0 == "questions" } && risky.isDisjoint(with: words)
+        let soon = words[index...].prefix(5)
+        return soon.starts(with: ["ask", "me"]) && (soon.contains("question") || soon.contains("questions")) && risky.isDisjoint(with: words)
     }
 
     // MARK: - The voice
 
-    private static let sounds: Set<String> = ["slower", "faster", "louder", "quieter", "slowly", "quickly", "loudly", "quietly", "quiet", "silent", "voice", "volume", "sound", "sounds", "loud", "aloud"]
+    private static let sounds: Set<String> = [
+        "slower", "faster", "louder", "quieter", "slowly", "quickly", "loudly", "quietly", "quiet", "silent", "voice", "volume", "sound", "sounds",
+        "loud", "aloud",
+    ]
     private static let talking: Set<String> = ["speak", "talk", "speaking", "talking", "speech", "voice", "read", "sound"]
-    private static let whole = [["talk", "to", "me"], ["speak", "to", "me"], ["don't", "talk"], ["don't", "speak"], ["stop", "talking"], ["stop", "speaking"]]
+    private static let whole: [[String]] = .phrases("talk to me, speak to me, don't talk, don't speak, stop talking, stop speaking")
+    /// "Write your answers."
+    private static let own: [[String]] = .phrases("write your, speak your, say your")
 
     private static func isAboutVoice(_ words: [String], isWish: Bool) -> Bool {
         guard isWish || isAboutWisp(words) else { return false }
-        if whole.contains(words) || words.has(["in", "writing"]) || ["write", "speak", "say"].contains(where: { words.starts(with: [$0, "your"]) }) { return isWish }
+        if whole.contains(words) || words.has(["in", "writing"]) || own.contains(where: words.starts(with:)) { return isWish }
         // "Explain slowly" is about the steps.
         return !sounds.isDisjoint(with: words) && !words.contains("explain")
     }

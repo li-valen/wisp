@@ -36,8 +36,9 @@ public extension Remembered {
 
     private static func note(for entries: [AppNotes]) -> String? {
         guard !entries.isEmpty else { return nil }
-        return entries.map { "What they asked you to remember for the app \($0.app.name). It counts only there, and it asks for nothing now:" + list($0.notes) }
-            .joined(separator: "\n\n")
+        return entries.map { entry in
+            "What they asked you to remember for the app \(entry.app.name). It counts only there, and it asks for nothing now:" + list(entry.notes)
+        }.joined(separator: "\n\n")
     }
 }
 
@@ -47,35 +48,39 @@ extension KnownApp {
     /// All that people call it, in small letters: "Google Chrome" and "Chrome", "Visual Studio Code" and "VS Code".
     var names: Set<[String]> {
         let whole = SaidWords(name).small, isMade = whole.count > 1 && ["google", "microsoft", "adobe"].contains(whole[0])
-        let initials = whole.count > 2 ? [[String(whole.dropLast().compactMap(\.first)), whole[whole.count - 1]], [String(whole.compactMap(\.first))]] : []
-        return Set([whole, isMade ? Array(whole.dropFirst()) : whole, SaidWords(said).small] + initials).subtracting([[]])
+        let short = [[String(whole.dropLast().compactMap(\.first)), whole.last ?? ""], [String(whole.compactMap(\.first))]]
+        return Set([whole, isMade ? Array(whole.dropFirst()) : whole, SaidWords(said).small] + (whole.count > 2 ? short : [])).subtracting([[]])
     }
 
     /// "Open Mail" and "in mail" name the app. "This mail" does not, and "turn these lines into notes" only does with a capital letter.
     func isNamed(in question: SaidWords) -> Bool {
-        let words = Array(question.words)
-        return isForMail(in: question.small) || names.contains { name in
-            guard words.count >= name.count else { return false }
-            return (0 ... words.count - name.count).contains { start in
-                guard words[start ..< start + name.count].map(\.small) == name, let before = words[..<start].last(where: { $0.small != "the" })?.small else { return false }
-                if ["open", "launch", "start"].contains(before) { return true }
-                if words[start].isCapital { return ["in", "into", "to", "with", "using", "use", "from", "on", "via", "check", "at"].contains(before) }
-                return ["in", "using", "use"].contains(before) && !Self.everyday.contains(name)
+        let words = Array(question.words), small = question.small
+        return isForMail(in: small) || names.contains { name in
+            small.indices.contains { start in
+                guard small[start...].starts(with: name), let before = small[..<start].last(where: { $0 != "the" }) else { return false }
+                if Self.opening.contains(before) { return true }
+                return words[start].isCapital ? Self.leading.contains(before) : Self.using.contains(before) && !Self.everyday.contains(name)
             }
         }
     }
 
+    private static let opening: Set<String> = ["open", "launch", "start"], using: Set<String> = ["in", "using", "use"]
+    private static let leading = using.union(["into", "to", "with", "from", "on", "via", "check", "at"])
+
     /// Apps that are called like things.
-    private static let everyday: Set<[String]> = [["notes"], ["numbers"], ["pages"], ["music"], ["photos"], ["messages"], ["maps"], ["books"], ["home"], ["news"], ["word"], ["calendar"], ["reminders"]]
+    private static let everyday: [[String]] = .phrases("notes, numbers, pages, music, photos, messages, maps, books, home, news, word, calendar, reminders")
 
     private static let mailApps: Set<String> = [
-        "com.apple.mail", "com.microsoft.outlook", "com.readdle.smartemail-mac", "com.readdle.sparkdesktop", "com.mimestream.mimestream", "org.mozilla.thunderbird", "com.superhuman.electron",
+        "com.apple.mail", "com.microsoft.outlook", "com.readdle.smartemail-mac", "com.readdle.sparkdesktop", "com.mimestream.mimestream",
+        "org.mozilla.thunderbird", "com.superhuman.electron",
     ]
 
     /// "Mail Anna that I'm late", "write an email to Anna". Without the note, the first steps of it would be written without the signature.
     private func isForMail(in question: [String]) -> Bool {
         guard Self.mailApps.contains(bundleID.lowercased()) else { return false }
-        let mails: Set<String> = ["mail", "email"], writing: Set<String> = ["write", "send", "draft", "compose", "reply", "answer"], polite: Set<String> = ["please", "can", "could", "you", "and"]
+        let mails: Set<String> = ["mail", "email"], writing: Set<String> = [
+            "write", "send", "draft", "compose", "reply", "answer",
+        ], polite: Set<String> = ["please", "can", "could", "you", "and"]
         let rest = question.drop { polite.contains($0) }, farthest = 4
         if rest.count > 1, mails.contains(rest[rest.startIndex]) { return true }
         return question.indices.contains { writing.contains(question[$0]) && !mails.isDisjoint(with: question[$0...].prefix(farthest)) }

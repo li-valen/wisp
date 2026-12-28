@@ -44,7 +44,10 @@ final class RememberDoubtTests: XCTestCase {
 
     /// The rest of what Freefall takes for a preference, and where Wisp says no on purpose.
     func testWhatOnlyFreefallKeeps() {
-        for sentence in ["I prefer dark mode", "I use Arc", "My name is Sam", "I always use Arc", "Always show the bookmarks bar", "Remember to buy milk", "Remember the milk"] {
+        for sentence in [
+            "I prefer dark mode", "I use Arc", "My name is Sam", "I always use Arc", "Always show the bookmarks bar", "Remember to buy milk",
+            "Remember the milk",
+        ] {
             XCTAssertNil(wish(sentence), sentence)
         }
         for text in ["I prefer dark mode", "I use Arc", "My name is Sam", "I always use Arc", "I never use Safari", "I like short answers"] {
@@ -57,12 +60,16 @@ final class RememberDoubtTests: XCTestCase {
     func testWhatNeedsItsDayGetsIt() throws {
         let day = try XCTUnwrap(DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: 12, day: 27, hour: 12).date)
         for text in [
-            "The exam is on Friday", "My exam is next week", "I take Math 12 this semester", "I'm moving to Paris in two months", "I haven't covered determinants yet", "Anna is back next Monday",
+            "The exam is on Friday", "My exam is next week", "I take Math 12 this semester", "I'm moving to Paris in two months",
+            "I haven't covered determinants yet", "Anna is back next Monday",
         ] {
             XCTAssertEqual(wish("Remember that \(text)"), .keep(text, in: nil), text)
             XCTAssertEqual(try Remembered().keeping(text, in: nil, on: day).facts, ["\(text) (said on December 27, 2026)"])
         }
-        for text in ["We meet on Fridays", "The exam is on January 14", "I work out every Friday", "Lena's birthday is on May 4", "I use Arc", "I go home as soon as the sun sets", "My standup is every day at nine"] {
+        for text in [
+            "We meet on Fridays", "The exam is on January 14", "I work out every Friday", "Lena's birthday is on May 4", "I use Arc",
+            "I go home as soon as the sun sets", "My standup is every day at nine",
+        ] {
             XCTAssertEqual(try Remembered().keeping(text, in: nil, on: day).facts, [text])
         }
     }

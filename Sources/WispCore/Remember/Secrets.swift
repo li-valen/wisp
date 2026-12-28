@@ -9,7 +9,8 @@ enum Secrets {
         + "|(?:\(codes)) codes?|codes? (?:for|to|of) (?:(?:my|our|the) )?(?:[a-z]+ )?(?:\(places))|cvv|cvc|(?:seed|recovery) phrases?|social security(?: number)?|ssn"
         + #"|(?:passport|card|credit card|account|routing) numbers?)\b(?! manager)"#
     /// "Is in 1Password", "is too long" and "is easy to forget" give nothing away.
-    private static let noValue = "in|on|at|saved|stored|kept|not|very|too|so|always|never|managed|under|behind|by|required|wrong|correct|expired|the same|long|short|strong|weak|easy|hard|safe|lost|gone"
+    private static let noValue = "in|on|at|saved|stored|kept|not|very|too|so|always|never|managed|under|behind|by|required|wrong|correct|expired|the same|long|short|"
+        + "strong|weak|easy|hard|safe|lost|gone"
 
     private static let named = WordPattern("(?i)" + names)
     /// With a value soon after it, and no other thought in between: "I have two pins and my bike is red".
@@ -21,7 +22,10 @@ enum Secrets {
     /// "Blue horse is my wifi password."
     private static let before = WordPattern("(?i)\\S (?:is|are) (?:my|our|the|[a-z]+['’]s) (?:[a-z-]+ ){0,2}?" + names + #"(?!\s+(?:is|are|was)\b)"#)
     /// "My wifi password blue horse."
-    private static let alone = WordPattern(#"(?i)\bremember (?:that )?(?:(?:my|our) (?:[a-z-]+ )?)?(?:password|passcode|passphrase|pin) (?!(?:for|to|on|in|of|is|manager|field|page|reset|dialog|box|and|or|with|from|does|has|needs|must|can|should|will|thing)\b)[a-z]"#)
+    private static let alone = WordPattern(
+        #"(?i)\bremember (?:that )?(?:(?:my|our) (?:[a-z-]+ )?)?(?:password|passcode|passphrase|pin) "#
+            + #"(?!(?:for|to|on|in|of|is|manager|field|page|reset|dialog|box|and|or|with|from|does|has|needs|must|can|should|will|thing)\b)[a-z]"#
+    )
     /// "My login is sam and hunter2."
     private static let login = WordPattern(#"(?i)\b(?:log-?ins?|credentials?) (?:is|are)\b[^.!?]* (?:and|slash) \S"#)
     /// The number of a payment card. A phone number has fewer digits.

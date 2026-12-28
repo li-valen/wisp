@@ -33,15 +33,20 @@ public enum RememberWish: Equatable, Sendable {
 public enum RememberWords {
     private static let fixed: [String: RememberWish] = {
         let last = [
-            "forget that", "forget it", "forget that one", "forget that again", "forget the last one", "forget the last thing", "forget the last fact", "forget the last note", "don't remember that",
+            "forget that", "forget it", "forget that one", "forget that again", "forget the last one", "forget the last thing",
+            "forget the last fact", "forget the last note", "don't remember that",
         ]
         let all = ["forget everything", "forget all", "forget what"].flatMap { start in
             ["you know about me", "you remember about me", "you remembered about me"].map { "\(start) \($0)" }
         } + ["forget everything about me", "forget all about me", "forget everything i told you to remember", "forget everything i asked you to remember"]
-        let know = ["you know about me", "you remember about me", "you remembered about me", "you remember", "you know about me so far", "you know about me by now"]
+        let know = [
+            "you know about me", "you remember about me", "you remembered about me", "you remember", "you know about me so far",
+            "you know about me by now",
+        ]
         let telling = ["what do", "show me what", "tell me what", "list what"].flatMap { start in know.map { "\(start) \($0)" } } + [
-            "what have you remembered", "what did you remember", "what did i ask you to remember", "what did i tell you to remember", "what have i told you to remember",
-            "what have i asked you to remember", "do you know anything about me", "what's in your memory", "show me your memory",
+            "what have you remembered", "what did you remember", "what did i ask you to remember", "what did i tell you to remember",
+            "what have i told you to remember", "what have i asked you to remember", "do you know anything about me", "what's in your memory",
+            "show me your memory",
         ]
         let wishes: [(RememberWish, [String])] = [(.forgetLast, last), (.forgetAll, all), (.tell, telling)]
         return Dictionary(uniqueKeysWithValues: wishes.flatMap { wish, sentences in sentences.map { ($0, wish) } })
@@ -80,8 +85,7 @@ public enum RememberWords {
     private static let openers: Set<String> = [
         "please", "wisp", "hey", "ok", "okay", "um", "uh", "so", "well", "yes", "yeah", "no", "oh", "and", "now", "also", "actually", "just",
     ]
-    private static let calledOff = ["never", "mind"]
-    private static let asides = [calledOff, ["by", "the", "way"]]
+    private static let calledOff = ["never", "mind"], asides = [calledOff, ["by", "the", "way"]]
     private static let closers: Set<String> = ["please", "thanks", "wisp", "okay", "ok"]
 
     /// The sentence without what is only polite.
@@ -119,9 +123,11 @@ public enum RememberWords {
     // MARK: - Not taken
 
     /// Other ways to ask for it, which can also mean an app for notes.
-    private static let notes = [["make", "a", "note", "that"], ["note", "that"]]
+    private static let notes: [[String]] = .phrases("make a note that, note that")
 
-    private static func asksAtTheEnd(_ said: SaidWords) -> Bool { [["remember", "that"], ["remember", "this"]].contains(where: said.ends(with:)) }
+    private static let endings: [[String]] = .phrases("remember that, remember this")
+
+    private static func asksAtTheEnd(_ said: SaidWords) -> Bool { endings.contains(where: said.ends(with:)) }
 
     private static func asksToKeep(_ said: SaidWords) -> Bool {
         let starts = RememberedClause.remembering + notes + [nowOn, ["forget"]]
@@ -141,5 +147,7 @@ public enum RememberWords {
         return said.small.has(nowOn) || (asksAtTheEnd(said) && !sentence.contains("?")) ? .saidOtherwise : nil
     }
 
-    private static let questions: Set<String> = ["how", "what", "why", "when", "where", "who", "which", "do", "does", "did", "can", "should", "is", "are"]
+    private static let questions: Set<String> = [
+        "how", "what", "why", "when", "where", "who", "which", "do", "does", "did", "can", "should", "is", "are",
+    ]
 }

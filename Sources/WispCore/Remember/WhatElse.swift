@@ -50,8 +50,8 @@ enum WhatElse {
     ]
     /// Questions wherever they stand: a word, and what has to come after it.
     private static let anywhere: [String: Set<String>] = [
-        "what": helpers, "how": helpers, "why": helpers, "where": helpers, "when": helpers, "which": ["of"], "is": ["there"], "are": ["there"], "can": ["you"], "could": ["you"],
-        "would": ["you"], "do": ["you"],
+        "what": helpers, "how": helpers, "why": helpers, "where": helpers, "when": helpers, "which": ["of"], "is": ["there"], "are": ["there"],
+        "can": ["you"], "could": ["you"], "would": ["you"], "do": ["you"],
     ]
     private static let shortQuestions: Set<String> = ["what's", "how's", "where's"]
     private static let questionWords: Set<String> = ["what", "how", "why", "where", "whose", "what's", "how's", "where's", "who's"]
@@ -85,15 +85,17 @@ enum WhatElse {
 
     /// Nobody says these of themselves.
     private static let commands: Set<String> = [
-        "open", "close", "add", "find", "show", "tell", "explain", "help", "click", "delete", "remove", "install", "download", "upload", "search", "look", "check", "compare",
-        "translate", "summarize", "summarise", "type", "paste", "insert", "scroll", "select", "highlight", "fix", "rename", "print", "save", "move", "send", "call", "email", "mail",
-        "text", "remind", "schedule", "book", "buy", "order", "prove", "solve", "compute", "calculate", "plot", "sketch", "sort", "fill", "turn", "switch", "create", "zoom", "undo",
-        "redo", "mark", "point", "let", "let's", "describe", "suggest", "recommend", "define", "correct", "test", "pick", "choose", "quit", "launch", "change", "enable", "disable",
-        "submit", "post", "copy", "give", "answer", "reply",
+        "open", "close", "add", "find", "show", "tell", "explain", "help", "click", "delete", "remove", "install", "download", "upload", "search",
+        "look", "check", "compare", "translate", "summarize", "summarise", "type", "paste", "insert", "scroll", "select", "highlight", "fix",
+        "rename", "print", "save", "move", "send", "call", "email", "mail", "text", "remind", "schedule", "book", "buy", "order", "prove", "solve",
+        "compute", "calculate", "plot", "sketch", "sort", "fill", "turn", "switch", "create", "zoom", "undo", "redo", "mark", "point", "let", "let's",
+        "describe", "suggest", "recommend", "define", "correct", "test", "pick", "choose", "quit", "launch", "change", "enable", "disable", "submit",
+        "post", "copy", "give", "answer", "reply",
     ]
     /// "I read and write French" is no request, "and write it down" is one.
     private static let everyday: Set<String> = [
-        "write", "read", "play", "draw", "go", "take", "get", "use", "make", "put", "do", "run", "start", "stop", "set", "keep", "try", "see", "finish", "watch", "bring", "say", "sign", "spell", "skip",
+        "write", "read", "play", "draw", "go", "take", "get", "use", "make", "put", "do", "run", "start", "stop", "set", "keep", "try", "see",
+        "finish", "watch", "bring", "say", "sign", "spell", "skip",
     ]
     private static let alone: Set<String> = ["continue", "stop", "proceed", "help"]
     private static let pointing: Set<String> = ["the", "this", "that", "it", "these", "those", "them"]

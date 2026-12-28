@@ -45,7 +45,9 @@ final class RememberWordsTests: XCTestCase {
     }
 
     func testANameIsKept() {
-        for sentence in ["Call me Sam", "Please call me Sam.", "You can call me Sam", "Call me Sam from now on", "From now on, call me Sam", "Wisp, call me Sam!"] {
+        for sentence in [
+            "Call me Sam", "Please call me Sam.", "You can call me Sam", "Call me Sam from now on", "From now on, call me Sam", "Wisp, call me Sam!",
+        ] {
             assertKept(sentence, "Call me Sam")
         }
         assertKept("Call me Professor Wu", "Call me Professor Wu")
@@ -99,7 +101,9 @@ final class RememberWordsTests: XCTestCase {
     // MARK: - Forgetting and telling
 
     func testForgetting() {
-        for sentence in ["Forget that", "Forget that, please.", "No, forget that", "Actually, forget it", "Don't remember that", "Never mind, forget that"] {
+        for sentence in [
+            "Forget that", "Forget that, please.", "No, forget that", "Actually, forget it", "Don't remember that", "Never mind, forget that",
+        ] {
             XCTAssertEqual(wish(sentence), .forgetLast, sentence)
         }
         XCTAssertEqual(wish("Forget that I use Arc"), .forget("I use Arc", by: .words))
@@ -125,18 +129,20 @@ final class RememberWordsTests: XCTestCase {
     // MARK: - Questions for Claude
 
     static let forClaude = [
-        "Remember to buy milk", "Remind me to buy milk", "Remember", "Remember this", "Remember that", "Remember the milk", "Do you remember what I asked",
-        "Do you remember that I use Arc?", "Remember what I said about the kernel?", "Remember when we looked at this", "Remember that board?", "Remember to answer Anna", "Remember to call Mom", "Remember to call me back",
-        "Remember that board about kernels", "Remember that this is my thesis", "Remember that these are the final numbers", "Remember I asked about the kernel",
-        "Remember that I asked you about the kernel", "Remember that I use Arc and open it", "Remember that I use Arc and tell me how to install it",
-        "Remember that I use Arc. What does this button do?", "Remember that I use Arc. Open it.", "Remember that I use Arc, so how do I import my bookmarks?",
-        "Call me a cab", "Call me back", "Call me later", "Call me when you are done", "Call mom", "Call me", "I use Arc", "My name is Sam", "I prefer the left one",
+        "Remember to buy milk", "Remind me to buy milk", "Remember", "Remember this", "Remember that", "Remember the milk",
+        "Do you remember what I asked", "Do you remember that I use Arc?", "Remember what I said about the kernel?",
+        "Remember when we looked at this", "Remember that board?", "Remember to answer Anna", "Remember to call Mom", "Remember to call me back",
+        "Remember that board about kernels", "Remember that this is my thesis", "Remember that these are the final numbers",
+        "Remember I asked about the kernel", "Remember that I asked you about the kernel", "Remember that I use Arc and open it",
+        "Remember that I use Arc and tell me how to install it", "Remember that I use Arc. What does this button do?",
+        "Remember that I use Arc. Open it.", "Remember that I use Arc, so how do I import my bookmarks?", "Call me a cab", "Call me back",
+        "Call me later", "Call me when you are done", "Call mom", "Call me", "I use Arc", "My name is Sam", "I prefer the left one",
         "I always get this error", "Always show the bookmarks bar", "Always", "Never mind", "Never give up", "Answer in French", "Answer this mail",
         "From now on", "From now on speak slower", "From now on don't ask before you send something", "Turn off the sound from now on",
         "From now on write your answers", "Talk to me from now on", "From now on read your answers out loud", "From now on don't talk",
         "Forget the last question", "Forget that I asked", "Forget", "What do you know about eigenvalues", "What do you know about me and math",
-        "I can't remember my password", "Write that I always use Arc", "How do I remember that?", "How do I forget that network?", "In Mail find the last message from Anna",
-        "In Mail always show the sidebar", "Keep in mind", "Don't forget to save", "What did I ask you?",
+        "I can't remember my password", "Write that I always use Arc", "How do I remember that?", "How do I forget that network?",
+        "In Mail find the last message from Anna", "In Mail always show the sidebar", "Keep in mind", "Don't forget to save", "What did I ask you?",
     ]
 
     func testEverythingElseIsForClaude() {
@@ -146,12 +152,16 @@ final class RememberWordsTests: XCTestCase {
     /// No sentence is for two features.
     func testWhatOtherFeaturesKnowIsNotTaken() {
         for sentence in [
-            "Show my boards", "Bring back the last board", "Copy that as LaTeX", "Another hint", "Show me the answer", "Turn hints first off", "Just give me the answers",
-            "Play it again", "Again", "Do it for me", "Do step two", "Check my proof", "Next gap", "Stop", "Undo that", "Yes please",
+            "Show my boards", "Bring back the last board", "Copy that as LaTeX", "Another hint", "Show me the answer", "Turn hints first off",
+            "Just give me the answers", "Play it again", "Again", "Do it for me", "Do step two", "Check my proof", "Next gap", "Stop", "Undo that",
+            "Yes please",
         ] {
             XCTAssertNil(wish(sentence), sentence)
         }
-        for sentence in ["Remember that I use Arc", "Call me Sam", "Forget that", "What do you know about me", "Show me what you know about me", "Stop calling me Sam", "From now on answer in French"] {
+        for sentence in [
+            "Remember that I use Arc", "Call me Sam", "Forget that", "What do you know about me", "Show me what you know about me",
+            "Stop calling me Sam", "From now on answer in French",
+        ] {
             XCTAssertNil(TutorWords.wish(in: sentence), sentence)
             XCTAssertNil(ShelfPhrase(sentence), sentence)
             XCTAssertNil(LaTeXWords.wish(in: sentence), sentence)
@@ -169,14 +179,16 @@ final class RememberWordsTests: XCTestCase {
 
     func testEveryBeginningOfAWishIsNoticed() {
         for sentence in [
-            "Hey Wisp, please remember that I use Arc, not Chrome.", "Can you remember that I'm left-handed?", "Remember I'm allergic to nuts", "Remember my name is Sam",
-            "Don't forget that I use Arc", "Keep in mind that I'm a beginner", "You can call me Sam", "Call me Sam from now on", "From now on, please answer in French.",
-            "Answer in French from now on", "Always answer in French", "Remember to never use emojis", "Remember that in Mail I sign with Best, Sam",
-            "In Mail, remember that I sign with Best, Sam", "In VS Code remember that I use tabs", "In Mail from now on sign with Best, Sam",
-            "No, forget that", "Forget that I use Arc", "Forget my name", "Forget everything you know about me", "Hey Wisp, what do you know about me", "What did I ask you to remember?",
-            "Show me what you know about me", "Don't remember that", "Remember to answer in French", "Remember to call me Sam", "Stop calling me Sam", "Forget about Arc",
-            "Do you know anything about me?", "What's in your memory?", "When I'm in Mail, remember that I sign with Best, Sam", "Forget the notes for Mail", "Forget the last fact",
-            "Stop answering in French", "Don't remember that I use Arc", "Forget what I told you about Arc", "Remember this: I use Arc", "In Mail always sign with Best, Sam",
+            "Hey Wisp, please remember that I use Arc, not Chrome.", "Can you remember that I'm left-handed?", "Remember I'm allergic to nuts",
+            "Remember my name is Sam", "Don't forget that I use Arc", "Keep in mind that I'm a beginner", "You can call me Sam",
+            "Call me Sam from now on", "From now on, please answer in French.", "Answer in French from now on", "Always answer in French",
+            "Remember to never use emojis", "Remember that in Mail I sign with Best, Sam", "In Mail, remember that I sign with Best, Sam",
+            "In VS Code remember that I use tabs", "In Mail from now on sign with Best, Sam", "No, forget that", "Forget that I use Arc",
+            "Forget my name", "Forget everything you know about me", "Hey Wisp, what do you know about me", "What did I ask you to remember?",
+            "Show me what you know about me", "Don't remember that", "Remember to answer in French", "Remember to call me Sam", "Stop calling me Sam",
+            "Forget about Arc", "Do you know anything about me?", "What's in your memory?", "When I'm in Mail, remember that I sign with Best, Sam",
+            "Forget the notes for Mail", "Forget the last fact", "Stop answering in French", "Don't remember that I use Arc",
+            "Forget what I told you about Arc", "Remember this: I use Arc", "In Mail always sign with Best, Sam",
             "Remember that the wifi password is blue horse", "Remember my password hunter2",
         ] + (RememberSentences.kept + RememberSentences.keptAllTheSame).map(\.sentence) {
             XCTAssertNotNil(wish(sentence), sentence)
@@ -187,13 +199,15 @@ final class RememberWordsTests: XCTestCase {
 
     /// From the fourth word on a question goes out before the keys are up, and none of these may wait.
     static let ordinary = [
-        "What does this button do", "What do you see on this page", "What do you think about this", "How do I export this as a PDF", "Show me where the save button is",
-        "Show me what this does", "Call mom on FaceTime now", "Can you explain the second line again", "Open notes and write a shopping list", "Remind me to buy milk",
-        "Do you remember what I asked", "Remember when we looked at this", "Remember to buy milk today", "In Excel freeze the first row", "In mail archive everything",
-        "In Mail find the last message", "Don't click on that yet", "Keep this window on top", "Always show the bookmarks bar", "Never show this again please",
-        "Answer this mail with yes", "Answer the first question here", "From what year is this", "Reply that I'm coming", "Reply with a thumbs up", "Tell me what this error means",
-        "No I meant the other one", "Don't call Anna yet please", "Stop the music in Spotify", "What's in this picture here", "Do you know what this is", "Remember to call Mom tonight",
-        "For this essay write an outline", "Forget about this and open Notes", "Is this proof correct so far", "Could you open the settings",
+        "What does this button do", "What do you see on this page", "What do you think about this", "How do I export this as a PDF",
+        "Show me where the save button is", "Show me what this does", "Call mom on FaceTime now", "Can you explain the second line again",
+        "Open notes and write a shopping list", "Remind me to buy milk", "Do you remember what I asked", "Remember when we looked at this",
+        "Remember to buy milk today", "In Excel freeze the first row", "In mail archive everything", "In Mail find the last message",
+        "Don't click on that yet", "Keep this window on top", "Always show the bookmarks bar", "Never show this again please",
+        "Answer this mail with yes", "Answer the first question here", "From what year is this", "Reply that I'm coming", "Reply with a thumbs up",
+        "Tell me what this error means", "No I meant the other one", "Don't call Anna yet please", "Stop the music in Spotify",
+        "What's in this picture here", "Do you know what this is", "Remember to call Mom tonight", "For this essay write an outline",
+        "Forget about this and open Notes", "Is this proof correct so far", "Could you open the settings",
     ]
 
     func testOrdinaryQuestionsAreNotHeldUp() {

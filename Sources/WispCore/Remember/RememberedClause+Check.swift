@@ -15,7 +15,9 @@ extension RememberedClause {
     /// "He is my boss" says nothing without the sentence before it.
     private static let others: Set<String> = ["he", "she", "they", "it", "he's", "she's", "they're", "it's"]
     private static let verbs: Set<String> = ["is", "are", "was", "were", "has", "goes", "lives", "works", "starts", "ends", "likes", "means"]
-    private static let helpers: Set<String> = ["can", "can't", "cannot", "doesn't", "don't", "isn't", "aren't", "will", "won't", "should", "must", "have", "and"]
+    private static let helpers: Set<String> = [
+        "can", "can't", "cannot", "doesn't", "don't", "isn't", "aren't", "will", "won't", "should", "must", "have", "and",
+    ]
 
     static func check(_ clause: SaidWords, after start: Start) -> Check {
         let words = clause.small
@@ -29,9 +31,12 @@ extension RememberedClause {
     private static func checkAlone(_ clause: SaidWords, after start: Start) -> Check {
         let words = clause.small
         if start == .name { return checkName(words) }
-        guard let first = clause.words.first, words.count > 1, start.isWish || !others.contains(first.small) else { return start == .bare ? .elsewhere : .not(.onlyForNow) }
+        guard let first = clause.words.first, words.count > 1, start.isWish || !others.contains(first.small) else {
+            return start == .bare ? .elsewhere : .not(.onlyForNow)
+        }
         if start == .bare, asked.contains(first.small) { return .elsewhere }
-        guard !pointsAtScreen(words, isWish: start.isWish), !TimeWords.isOnlyForNow(words), !ExerciseWords.isMeant(by: words, isWish: start.isWish) else { return .not(.onlyForNow) }
+        let isForNow = pointsAtScreen(words, isWish: start.isWish) || TimeWords.isOnlyForNow(words) || ExerciseWords.isMeant(by: words, isWish: start.isWish)
+        guard !isForNow else { return .not(.onlyForNow) }
         switch start {
         case .standing: return isForThisTime(words) ? .elsewhere : first.small != "when" && asked.contains(first.small) ? .not(.onlyForNow) : .fine
         case .bare where !isSubject(first) || (first.small == "my" && words.hasNone(of: verbs)): return .not(.saidOtherwise)
@@ -44,9 +49,10 @@ extension RememberedClause {
 
     static let mostInName = 3
     static let noNames = TimeWords.weekdays.union([
-        "a", "an", "the", "back", "later", "when", "if", "at", "in", "on", "after", "before", "tomorrow", "tonight", "today", "now", "again", "maybe", "as", "or", "not", "next",
-        "by", "for", "to", "up", "out", "and", "with", "what", "whatever", "once", "soon", "sometime", "sometimes", "whenever", "until", "till", "asap", "right", "every", "this", "that",
-        "crazy", "stupid", "silly", "dumb", "weird", "old", "lazy", "paranoid", "uber", "lyft", "taxi", "anytime", "while", "it", "is", "are", "he", "she", "they", "please",
+        "a", "an", "the", "back", "later", "when", "if", "at", "in", "on", "after", "before", "tomorrow", "tonight", "today", "now", "again", "maybe",
+        "as", "or", "not", "next", "by", "for", "to", "up", "out", "and", "with", "what", "whatever", "once", "soon", "sometime", "sometimes",
+        "whenever", "until", "till", "asap", "right", "every", "this", "that", "crazy", "stupid", "silly", "dumb", "weird", "old", "lazy", "paranoid",
+        "uber", "lyft", "taxi", "anytime", "while", "it", "is", "are", "he", "she", "they", "please",
     ])
 
     private static func checkName(_ words: [String]) -> Check {
@@ -66,8 +72,8 @@ extension RememberedClause {
 
     /// These get a capital letter from whoever begins a sentence with them.
     private static let common: Set<String> = [
-        "the", "a", "an", "all", "every", "in", "on", "for", "when", "if", "there", "most", "some", "both", "it", "he", "she", "they", "you", "your", "this", "that", "to", "what", "how",
-        "why", "where", "who", "which",
+        "the", "a", "an", "all", "every", "in", "on", "for", "when", "if", "there", "most", "some", "both", "it", "he", "she", "they", "you", "your",
+        "this", "that", "to", "what", "how", "why", "where", "who", "which",
     ]
 
     private static func isName(_ word: SaidWords.Word) -> Bool {
@@ -78,10 +84,16 @@ extension RememberedClause {
         let words = clause.small, first = clause.words[clause.words.startIndex]
         if firstPerson.contains(first.small) { return checkOwnFact(words) }
         if together.contains(first.small) || !person.isDisjoint(with: words) || ["call", "always", "never"].contains(first.small) { return .fine }
-        let days = TimeWords.dayNames, hasDay = words.enumerated().contains { index, word in
-            days.contains(word) || (word.hasSuffix("s") && days.contains(String(word.dropLast()))) || (word == "may" && words.dropFirst(index + 1).first?.first?.isNumber ?? false)
+        return hasDay(words) || (isName(first) && hasVerb(clause)) || isCalledSomething(clause) ? .fine : .not(.onlyForNow)
+    }
+
+    /// "May" mostly is another word, unless a number follows.
+    private static func hasDay(_ words: [String]) -> Bool {
+        let days = TimeWords.dayNames
+        return words.indices.contains { index in
+            let word = words[index], isMay = word == "may" && words.dropFirst(index + 1).first?.first?.isNumber ?? false
+            return isMay || days.contains(word) || (word.hasSuffix("s") && days.contains(String(word.dropLast())))
         }
-        return hasDay || (isName(first) && hasVerb(clause)) || isCalledSomething(clause) ? .fine : .not(.onlyForNow)
     }
 
     /// Neither about something that was said before, nor something that is still to be done: "I need to leave at five" is a reminder.
@@ -98,7 +110,8 @@ extension RememberedClause {
     /// "Anna works at Google", but not "that Paris trip".
     private static func hasVerb(_ clause: SaidWords) -> Bool {
         clause.words.dropFirst().contains { word in
-            verbs.contains(word.small) || helpers.contains(word.small) || (!word.isCapital && word.small.count > 2 && word.small.hasSuffix("s") && !word.small.hasSuffix("ss") && !word.small.contains("'"))
+            let small = word.small, endsLikeOne = small.count > 2 && small.hasSuffix("s") && !small.hasSuffix("ss") && !small.contains("'")
+            return verbs.contains(small) || helpers.contains(small) || (!word.isCapital && endsLikeOne)
         }
     }
 
@@ -111,7 +124,9 @@ extension RememberedClause {
 
     /// Behind "this", they still mean something later.
     private static let lasting = TimeWords.periods.union(TimeWords.weekdays).union(["mac", "computer", "laptop"])
-    private static let ofScreen: Set<String> = ["window", "tab", "sidebar", "toolbar", "dock", "menu", "button", "cursor", "screen", "page", "bookmarks"]
+    private static let ofScreen: Set<String> = [
+        "window", "tab", "sidebar", "toolbar", "dock", "menu", "button", "cursor", "screen", "page", "bookmarks",
+    ]
 
     /// "This is my thesis" means nothing tomorrow. "This semester" does. "Always keep the window on top" is something to do there.
     /// - Parameter isWhole: False while somebody still talks: the last word may only be half of what it becomes.
@@ -129,10 +144,12 @@ extension RememberedClause {
         }
     }
 
+    private static let thisTime: [[String]] = .phrases("do it, do that, do so, go ahead, go on, continue, never give up")
+
     /// "From now on do it", and what people only say.
     private static func isForThisTime(_ words: [String]) -> Bool {
         let rest = words.drop { $0 == "just" || $0 == "please" }
-        return [["do", "it"], ["do", "that"], ["do", "so"], ["go", "ahead"], ["go", "on"], ["continue"], ["never", "give", "up"]].contains(where: rest.starts(with:))
+        return thisTime.contains(where: rest.starts(with:))
     }
 
     /// A second sentence that is not about the person any more.

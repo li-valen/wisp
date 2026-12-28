@@ -61,7 +61,10 @@ final class RememberedAppsTests: XCTestCase {
     /// The signature is needed for these, and no app is named.
     func testAMailIsAboutMail() throws {
         try assertNamed(
-            mail, in: ["Mail Anna that I'm late", "Email Anna", "Write an email to Anna", "Can you send Anna a mail", "Draft an e-mail to my boss", "Open Safari, then write a mail to Anna"],
+            mail, in: [
+                "Mail Anna that I'm late", "Email Anna", "Write an email to Anna", "Can you send Anna a mail", "Draft an e-mail to my boss",
+                "Open Safari, then write a mail to Anna",
+            ],
             notIn: ["Who sent the email?", "What does this mail say?", "Is my mailbox full?", "What is a chain letter?"]
         )
         try assertNamed(notes, in: [], notIn: ["Write an email to Anna"])

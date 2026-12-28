@@ -39,13 +39,13 @@ struct RememberedClause {
 
     // MARK: - How it begins
 
-    static let remembering = [["remember"], ["don't", "forget"], ["keep", "in", "mind"]]
+    static let remembering: [[String]] = .phrases("remember, don't forget, keep in mind")
     private static let nowOn = ["from", "now", "on"]
     private static let name = ["call", "me"]
     /// Said in front of a wish, and no part of it.
-    private static let askings = [
-        ["can", "you"], ["could", "you"], ["would", "you"], ["will", "you"], ["you", "can"], ["i", "want", "you", "to"], ["i'd", "like", "you", "to"], ["i", "would", "like", "you", "to"],
-    ]
+    private static let askings: [[String]] = .phrases(
+        "can you, could you, would you, will you, you can, i want you to, i'd like you to, i would like you to"
+    )
     /// How many words of that kind it begins with. "You can send mails" is more than a polite way to ask.
     static func politeness(of said: SaidWords) -> Int? {
         askings.first(where: said.starts(with:)).flatMap { asking in
@@ -60,7 +60,7 @@ struct RememberedClause {
     /// Everything that a wish can begin with. One that only ends with "from now on" is not among them: "answer in one sentence what this page
     /// says" must not wait for that, and an early question is dropped if it comes.
     static let starts = plainStarts + [name]
-    static let appStarts = [["in"], ["when", "i'm", "in"], ["whenever", "i'm", "in"], ["when", "i", "am", "in"]]
+    static let appStarts: [[String]] = .phrases("in, when i'm in, whenever i'm in, when i am in")
 
     private static func begun(_ said: SaidWords) -> (Start, SaidWords)? {
         for start in remembering {
@@ -76,9 +76,12 @@ struct RememberedClause {
         return StyleWords.often.contains(where: said.starts(with:)) ? (.standing, said) : nil
     }
 
+    private static let announcing: [[String]] = .phrases("this, the following")
+
     /// "Remember this: I use Arc." Empty while nothing comes after it yet.
     private static func announced(in rest: SaidWords) -> SaidWords? {
-        [["this"], ["the", "following"]].lazy.compactMap(rest.after).first.flatMap { body in body.words.first.map { $0.pause != .none } ?? true ? body : nil }
+        guard let body = announcing.lazy.compactMap(rest.after).first else { return nil }
+        return body.words.first.map { $0.pause != .none } ?? true ? body : nil
     }
 
     /// "Remember that you should answer in French."
@@ -112,8 +115,8 @@ struct RememberedClause {
             if start == name { return !noNames.contains(next.small) && rest.count <= mostInName + nowOn.count }
             // A password never goes out early, whatever else it says.
             if remembering.contains(start), Secrets.isNamed(in: rest.said) { return true }
-            if rest.starts(with: ["to"]), remembering.contains(start) { return StyleWords.mayBeMeant(by: rest.dropFirst(1).small) && mayStillBeKept(rest, isWish: true) }
             let isStatement = remembering.contains(start)
+            if isStatement, let wish = rest.after(["to"]) { return StyleWords.mayBeMeant(by: wish.small) && mayStillBeKept(rest, isWish: true) }
             if isStatement, let body = announced(in: rest) { return mayStillBeKept(body, isWish: false) }
             guard !isStatement || next.small == "that" || isSubject(next) else { return false }
             return mayStillBeKept(rest, isWish: !isStatement)
@@ -123,7 +126,8 @@ struct RememberedClause {
     /// Whether more words can still make something of it that is kept. The last words may only be half of what they become.
     private static func mayStillBeKept(_ rest: SaidWords, isWish: Bool) -> Bool {
         let mostUnclear = 3
-        return !pointsAtScreen(rest.small, isWish: isWish, isWhole: false) && WhatElse.start(in: rest, isStanding: isWish).map { rest.count - $0 < mostUnclear } ?? true
+        guard !pointsAtScreen(rest.small, isWish: isWish, isWhole: false) else { return false }
+        return WhatElse.start(in: rest, isStanding: isWish).map { rest.count - $0 < mostUnclear } ?? true
     }
 
     /// The last word may still get longer.

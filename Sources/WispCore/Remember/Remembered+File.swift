@@ -38,8 +38,10 @@ public extension Remembered {
         let file = try decoder.decode(File.self, from: json)
         self.init(
             facts: Self.lines(file.facts),
-            apps: file.apps.map { AppNotes(app: KnownApp(name: Self.line($0.name), bundleID: Self.line($0.bundleID), said: Self.line($0.said ?? "")), notes: Self.lines($0.notes)) }
-                .filter { !$0.notes.isEmpty && !$0.app.name.isEmpty }
+            apps: file.apps.map { app in
+                let known = KnownApp(name: Self.line(app.name), bundleID: Self.line(app.bundleID), said: Self.line(app.said ?? ""))
+                return AppNotes(app: known, notes: Self.lines(app.notes))
+            }.filter { !$0.notes.isEmpty && !$0.app.name.isEmpty }
         )
     }
 

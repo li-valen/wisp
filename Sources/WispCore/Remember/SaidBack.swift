@@ -19,15 +19,21 @@ struct SaidBack {
     private static let turnedInWish = ["your": "my", "yours": "mine", "yourself": "myself"]
     /// Whom they mean is hard to say.
     private static let unclear: Set<String> = [
-        "you", "you're", "you've", "you'll", "you'd", "your", "yours", "yourself", "we", "we're", "we've", "we'll", "us", "our", "ours", "it's", "let's",
+        "you", "you're", "you've", "you'll", "you'd", "your", "yours", "yourself", "we", "we're", "we've", "we'll", "us", "our", "ours", "it's",
+        "let's",
     ]
     private static let wishes: Set<String> = [
-        "always", "never", "only", "answer", "speak", "talk", "use", "explain", "give", "show", "keep", "write", "sign", "call", "be", "say", "tell", "draw", "start", "end",
-        "skip", "make", "put", "read", "reply", "translate", "treat", "assume", "spell", "avoid", "stop", "leave", "add", "name", "open", "send", "include", "ask",
+        "always", "never", "only", "answer", "speak", "talk", "use", "explain", "give", "show", "keep", "write", "sign", "call", "be", "say", "tell",
+        "draw", "start", "end", "skip", "make", "put", "read", "reply", "translate", "treat", "assume", "spell", "avoid", "stop", "leave", "add",
+        "name", "open", "send", "include", "ask",
     ]
-    private static let verbs: Set<String> = ["is", "are", "was", "were", "has", "have", "can", "should", "goes", "means", "likes", "loves", "hates", "works", "lives"]
+    private static let verbs: Set<String> = [
+        "is", "are", "was", "were", "has", "have", "can", "should", "goes", "means", "likes", "loves", "hates", "works", "lives",
+    ]
     /// Small in the middle of a sentence. Everything else may be a name.
-    private static let plain: Set<String> = ["the", "a", "an", "all", "every", "in", "on", "for", "when", "if", "there", "most", "some", "both", "it", "he", "she", "they"]
+    private static let plain: Set<String> = [
+        "the", "a", "an", "all", "every", "in", "on", "for", "when", "if", "there", "most", "some", "both", "it", "he", "she", "they",
+    ]
 
     init?(_ text: String) {
         let said = SaidWords(text), small = said.small
@@ -43,7 +49,7 @@ struct SaidBack {
         } else if Self.wishes.contains(first) {
             let wish = words.prefix(1).lowercased() + words.dropFirst()
             (promise, habit) = ("I'll \(wish)", Self.habit(wish, small))
-        } else if Self.turned[first] != nil || !Self.verbs.isDisjoint(with: small.dropFirst()) || small[1...].contains(where: { $0.hasSuffix("s") && !$0.hasSuffix("ss") }) {
+        } else if Self.turned[first] != nil || small.dropFirst().contains(where: { Self.verbs.contains($0) || ($0.hasSuffix("s") && !$0.hasSuffix("ss")) }) {
             let isName = Self.turned[first] == nil && !Self.plain.contains(first)
             let fact = isName ? words : words.prefix(1).lowercased() + words.dropFirst()
             (promise, habit) = (fact, fact)

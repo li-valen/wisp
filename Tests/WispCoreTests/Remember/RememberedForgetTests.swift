@@ -35,7 +35,10 @@ final class RememberedForgetTests: XCTestCase {
         for sentence in ["Forget about the email", "Forget the email", "Forget about work", "Forget about answers", "Forget about the thesis"] {
             XCTAssertEqual(found(sentence, in: kept), .unclear, sentence)
         }
-        for sentence in ["Never mind, forget about the email", "Never mind, forget the email", "Actually never mind forget about Anna", "Forget about this", "Forget about it", "Forget about the mail", "Forget about Lena"] {
+        for sentence in [
+            "Never mind, forget about the email", "Never mind, forget the email", "Actually never mind forget about Anna", "Forget about this",
+            "Forget about it", "Forget about the mail", "Forget about Lena",
+        ] {
             XCTAssertEqual(found(sentence, in: kept), .nothing, sentence)
         }
     }
@@ -56,7 +59,10 @@ final class RememberedForgetTests: XCTestCase {
     /// The way back from "from now on answer in French".
     func testAStandingWishCanBeStopped() throws {
         let kept = try filled(["Answer in French", "Never use emojis", "I use Arc", "Sign with Best, Sam", "Be formal"])
-        for sentence in ["Stop answering in French", "Stop speaking French", "Don't answer in French anymore", "Forget that you should answer in French", "Stop answering in French, please", "Forget to answer in French"] {
+        for sentence in [
+            "Stop answering in French", "Stop speaking French", "Don't answer in French anymore", "Forget that you should answer in French",
+            "Stop answering in French, please", "Forget to answer in French",
+        ] {
             XCTAssertEqual(found(sentence, in: kept), .these([.fact("Answer in French")]), sentence)
         }
         XCTAssertEqual(found("Stop signing with Best, Sam", in: kept), .these([.fact("Sign with Best, Sam")]))

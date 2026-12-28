@@ -18,20 +18,20 @@ public extension Remembered {
     func note(about reason: NotKept) -> String {
         switch reason {
         case .saidOtherwise: """
-            \(Self.nothingKept) If this only matters for the moment, just go by it. If they want it for good, tell them in a few words to say only that, \
-            as a sentence of its own that begins with "remember that".
+            \(Self.nothingKept) If this only matters for the moment, just go by it. If they want it for good, tell them in a few words to say only \
+            that, as a sentence of its own that begins with "remember that".
             """
         case .setting: """
-            \(Self.nothingKept) Wisp's voice, how fast it speaks, its sounds and whether it asks before a risky step are set in Wisp's panel, and how loud it is \
-            on the Mac. You can change none of it. Say so in a few words and promise nothing.
+            \(Self.nothingKept) Wisp's voice, how fast it speaks, its sounds and whether it asks before a risky step are set in Wisp's panel, and how \
+            loud it is on the Mac. You can change none of it. Say so in a few words and promise nothing.
             """
         case .onlyForNow: "\(Self.nothingKept) It is something for now. Go by it as long as it is in this conversation, and don't tell them how to have it kept."
         case .reminder: """
             \(Self.nothingKept) Wisp can't remind them of anything later either, so don't promise it. If it is something for you to do now, do it.
             """
         case .notOnList: """
-            A note from Wisp: nothing was taken off the list of what they asked you to remember, because nothing on it fits for certain, so don't say that it was.\
-            \(stillCounting) They can see the list by asking "what do you know about me", and cross things off there.
+            A note from Wisp: nothing was taken off the list of what they asked you to remember, because nothing on it fits for certain, so don't \
+            say that it was.\(stillCounting) They can see the list by asking "what do you know about me", and cross things off there.
             """
         }
     }

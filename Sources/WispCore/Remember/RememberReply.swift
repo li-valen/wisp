@@ -11,7 +11,7 @@ public enum RememberReply {
     public static func kept(_ text: String, in app: String?) -> String {
         if app == nil, let name = name(in: text) { return "Okay, \(name)." }
         let place = app.map { "in \($0) " } ?? ""
-        guard text.count <= longestEcho, let echo = SaidBack(text) else { return app.map { "Okay, I'll remember that for \($0)." } ?? "Okay, I'll remember that." }
+        guard text.count <= longestEcho, let echo = SaidBack(text) else { return "Okay, I'll remember that\(app.map { " for \($0)" } ?? "")." }
         return "Okay, \(place)\(echo.promise)."
     }
 
@@ -40,27 +40,33 @@ public enum RememberReply {
 
     /// It says which, or nobody would notice that something else was meant.
     public static func forgotten(_ places: [Remembered.Place]) -> String {
-        guard places.count == 1, let place = places.first else {
-            return Set(places.map(\.app)).count == 1 ? places.first?.app.map { "Okay, I forgot what was for \($0)." } ?? "Okay, I forgot those." : "Okay, I forgot those."
+        guard let place = places.first, places.count == 1 else {
+            let app = places.first?.app, isForOneApp = places.allSatisfy { $0.app == app }
+            return isForOneApp ? app.map { "Okay, I forgot what was for \($0)." } ?? "Okay, I forgot those." : "Okay, I forgot those."
         }
         let text = place.said
         if Remembered.isName(text) { return "Okay, I forgot your name." }
         guard text.count <= longestEcho else { return "Okay, that's off the list." }
         if place.app == nil, let thing = ownThing(in: text) { return "Okay, I forgot your \(thing)." }
-        guard let echo = SaidBack(text), !echo.isWish, echo.startsPlainly else { return "Okay, “\(text)” is off the list\(place.app.map { " for \($0)" } ?? "")." }
+        guard let echo = SaidBack(text), !echo.isWish, echo.startsPlainly else {
+            return "Okay, “\(text)” is off the list\(place.app.map { " for \($0)" } ?? "")."
+        }
         return "Okay, I forgot that \(place.app.map { "in \($0) " } ?? "")\(echo.habit)."
     }
 
     /// "Call me Max" was taken back, and "Call me Sam" counts again.
     public static func again(_ text: String) -> String { "Okay, \(name(in: text) ?? "the old one") again." }
 
-    private static func name(in text: String) -> String? { SaidWords(text).after(["call", "me"])?.said ?? SaidWords(text).after(["my", "name", "is"])?.said }
+    private static func name(in text: String) -> String? {
+        let said = SaidWords(text)
+        return (said.after(["call", "me"]) ?? said.after(["my", "name", "is"]))?.said
+    }
 
     /// "Email" in "My email is sam@example.com", which nobody wants to have read out.
     private static func ownThing(in text: String) -> String? {
         let said = SaidWords(text), subject = said.prefix(said.small.prefix { $0 != "is" }.count)
         let addresses: Set<String> = ["email", "address", "number", "phone", "website", "handle", "username", "link"]
-        guard said.starts(with: ["my"]), subject.count < said.count, let thing = subject.words.last?.small, addresses.contains(thing) else { return nil }
+        guard said.starts(with: ["my"]), subject.count < said.count, addresses.contains(subject.words.last?.small ?? "") else { return nil }
         return subject.dropFirst(1).said
     }
 

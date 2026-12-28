@@ -5,20 +5,26 @@ import Foundation
 enum TimeWords {
     // Without May, which mostly is another word.
     static let weekdays: Set<String> = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-    static let months: Set<String> = ["january", "february", "march", "april", "june", "july", "august", "september", "october", "november", "december"]
+    static let months: Set<String> = [
+        "january", "february", "march", "april", "june", "july", "august", "september", "october", "november", "december",
+    ]
     static let dayNames = weekdays.union(months)
-    static let periods: Set<String> = ["week", "weekend", "month", "year", "semester", "term", "quarter", "summer", "winter", "spring", "fall", "autumn"]
+    static let periods: Set<String> = [
+        "week", "weekend", "month", "year", "semester", "term", "quarter", "summer", "winter", "spring", "fall", "autumn",
+    ]
 
     private static let days: Set<String> = ["today", "tonight", "tomorrow", "yesterday", "today's", "tonight's", "tomorrow's", "currently"]
-    private static let moments = [["right", "now"], ["for", "now"], ["just", "now"], ["at", "the", "moment"], ["this", "morning"], ["this", "afternoon"], ["this", "evening"]]
+    private static let moments: [[String]] = .phrases("right now, for now, just now, at the moment, this morning, this afternoon, this evening")
     private static let numbers: Set<String> = [
-        "a", "an", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "fifteen", "twenty", "thirty", "forty", "fifty", "sixty",
-        "half", "few", "couple", "of", "noon", "midnight",
+        "a", "an", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "fifteen", "twenty", "thirty",
+        "forty", "fifty", "sixty", "half", "few", "couple", "of", "noon", "midnight",
     ]
     private static let short: Set<String> = ["second", "seconds", "minute", "minutes", "hour", "hours", "moment", "while", "bit"]
     private static let long: Set<String> = ["day", "days", "week", "weeks", "month", "months", "year", "years"]
     /// What happens once, and at nine only means today.
-    private static let once: Set<String> = ["flight", "train", "bus", "meeting", "appointment", "interview", "exam", "test", "deadline", "dinner", "lunch", "call", "date", "movie"]
+    private static let once: Set<String> = [
+        "flight", "train", "bus", "meeting", "appointment", "interview", "exam", "test", "deadline", "dinner", "lunch", "call", "date", "movie",
+    ]
 
     static func isNumber(_ word: String) -> Bool { numbers.contains(word) || word.first?.isNumber ?? false }
 

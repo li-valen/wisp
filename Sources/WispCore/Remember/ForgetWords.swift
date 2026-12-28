@@ -1,10 +1,14 @@
 /// The sentences that take something off the list again.
 enum ForgetWords {
-    private static let notRemember = [["don't", "remember"], ["you", "don't", "have", "to", "remember"], ["you", "don't", "need", "to", "remember"], ["no", "need", "to", "remember"]]
-    private static let noName = [["stop", "calling", "me"], ["don't", "call", "me"]]
-    private static let anymore = [["anymore"], ["any", "more"], ["any", "longer"], ["again"]]
+    private static let notRemember: [[String]] = .phrases("don't remember, you don't have to remember, you don't need to remember, no need to remember")
+    private static let noName: [[String]] = .phrases("stop calling me, don't call me")
+    private static let anymore: [[String]] = .phrases("anymore, any more, any longer, again")
 
-    static let starts = [["forget"], ["stop"]] + notRemember + noName
+    private static let clauses: [[String]] = .phrases("how, where, what")
+    private static let whatAbout: [[String]] = .phrases("what you know about, what i told you about, what i said about")
+    private static let things = .phrases("the thing about, the thing with, to") + whatAbout
+
+    static let starts = .phrases("forget, stop") + notRemember + noName
 
     /// - Parameter isCalledOff: "Never mind" came first, so "forget about the email" is about what Wisp was to do.
     static func wish(in said: SaidWords, isCalledOff: Bool) -> RememberWish? {
@@ -19,7 +23,9 @@ enum ForgetWords {
         return said.after(["stop"]).flatMap { isStyle($0) ? .forget((anymore.lazy.compactMap($0.before).first ?? $0).said, by: .wish) : nil }
     }
 
-    private static func isStyle(_ said: SaidWords) -> Bool { said.count > 1 && said.words.first.map { StyleWords.goesOn(with: Remembered.stem($0.small)) } ?? false }
+    private static func isStyle(_ said: SaidWords) -> Bool {
+        said.count > 1 && said.words.first.map { StyleWords.goesOn(with: Remembered.stem($0.small)) } ?? false
+    }
 
     // MARK: - Forget
 
@@ -36,7 +42,7 @@ enum ForgetWords {
     /// "Forget that I use Arc", "forget how I sign in Mail", "forget that you should answer in French".
     private static func own(_ rest: SaidWords) -> RememberWish? {
         let hasThat = rest.starts(with: ["that"])
-        let what = rest.after(["that"]) ?? [["how"], ["where"], ["what"]].lazy.compactMap(rest.after).first ?? rest
+        let what = rest.after(["that"]) ?? clauses.lazy.compactMap(rest.after).first ?? rest
         guard let first = what.words.first?.small, what.count > 1, isNoTalk(what) else { return nil }
         if hasThat, let wish = what.after(["you", "should"]) { return .forget(wish.said, by: .wish) }
         let isSentence = first != "my" ? RememberedClause.firstPerson.contains(first) || (hasThat && what.count > 2) : what.count > 2 && hasThat
@@ -51,12 +57,8 @@ enum ForgetWords {
         return name.flatMap { name in name.isEmpty || name.starts(with: ["me"]) ? nil : name.after(["the"]) ?? name }
     }
 
-    private static let whatAbout = [["what", "you", "know", "about"], ["what", "i", "told", "you", "about"], ["what", "i", "said", "about"]]
-
     /// "The thing about Arc" is about Arc.
-    private static func wholeThing(_ rest: SaidWords) -> SaidWords {
-        ([["the", "thing", "about"], ["the", "thing", "with"], ["to"]] + whatAbout).lazy.compactMap(rest.after).first ?? rest
-    }
+    private static func wholeThing(_ rest: SaidWords) -> SaidWords { things.lazy.compactMap(rest.after).first ?? rest }
 
     private static let mostInThing = 5
 
@@ -79,9 +81,7 @@ enum ForgetWords {
             let isSentence = what.starts(with: ["that"]) || what.words.first.map { RememberedClause.firstPerson.contains($0.small) } ?? false
             return isNoTalk(what) && WhatElse.start(in: said, isStanding: false) == nil && (isSentence || what.count <= mostInThing)
         }
-        if let rest = said.after(["stop"]), !rest.starts(with: ["calling"]) { return rest.isEmpty || (rest.words.first.map { isStyle($0) } ?? false && rest.count <= mostInThing) }
-        return true
+        guard let rest = said.after(["stop"]), let verb = rest.words.first?.small, verb != "calling" else { return true }
+        return verb.hasSuffix("ing") && StyleWords.goesOn(with: Remembered.stem(verb)) && rest.count <= mostInThing
     }
-
-    private static func isStyle(_ word: SaidWords.Word) -> Bool { StyleWords.goesOn(with: Remembered.stem(word.small)) && word.small.hasSuffix("ing") }
 }
