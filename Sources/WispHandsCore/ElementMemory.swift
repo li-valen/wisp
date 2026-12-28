@@ -34,7 +34,7 @@ struct ElementMemory<Node: AccessNode> {
         )
         return ScreenElement(
             id: id, kind: facts.kind, name: facts.name, value: facts.value, states: facts.states, frame: element.frame,
-            isOnTop: element.isOnTop
+            isOnTop: element.isOnTop, isFixed: !element.scrolls && !element.isOnTop
         )
     }
 

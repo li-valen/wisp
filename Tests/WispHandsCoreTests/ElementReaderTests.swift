@@ -32,6 +32,22 @@ final class ElementReaderTests: XCTestCase {
         XCTAssertFalse(list.isCut)
     }
 
+    /// Marks on these stay when the page under the toolbar is scrolled.
+    func testWhatDoesNotScrollIsKnown() async throws {
+        let window = tree.window()
+        let bar = tree.add("AXToolbar", at: CGRect(x: 0, y: 0, width: 800, height: 60), in: window)
+        tree.add("AXButton", "Share", at: row(10), in: bar)
+        let scroll = tree.add("AXScrollArea", at: CGRect(x: 0, y: 100, width: 400, height: 300), in: window)
+        tree.add("AXButton", "In a list", at: row(120), in: tree.add("AXGroup", at: nil, in: scroll))
+        let page = tree.add("AXWebArea", at: CGRect(x: 400, y: 100, width: 400, height: 300), in: window)
+        tree.add("AXButton", "On a page", at: row(140, x: 420), in: page)
+        let sheet = tree.add("AXSheet", at: CGRect(x: 200, y: 200, width: 300, height: 200), in: window)
+        tree.add("AXButton", "OK", at: row(220, x: 300), in: sheet)
+        let list = try await ElementReader(desktop: TreeDesktop(window: window)).read()
+        XCTAssertEqual(list.elements.filter(\.isFixed).map(\.name), ["Share"])
+        XCTAssertEqual(list.elements.count, 4)
+    }
+
     func testAnElementKeepsItsNumberForTheWholeTask() async throws {
         let window = tree.window()
         let save = tree.add("AXButton", "Save", at: row(100), in: window)
