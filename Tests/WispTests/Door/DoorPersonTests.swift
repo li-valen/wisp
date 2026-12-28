@@ -105,6 +105,19 @@ final class DoorPersonTests: DoorAppCase {
         await app.shutdown()
     }
 
+    /// Minutes are for somebody who thinks about them, and nobody here has asked.
+    func testMarksForSomebodyElseGoAfterTheUsualTime() async throws {
+        answer("You show it.\n@underline 100 100 200 \"gap\"\nZero is left out.")
+        let app = try opened()
+        _ = await call(.ask("Check the proof on the screen"))
+        try await over(app)
+        XCTAssertEqual(marks(app), [1, 0])
+        XCTAssertFalse(app.drawings.isLookedAt, "The person has not asked for them")
+        try await pass(.seconds(20))
+        try await eventually("they have gone") { marks(app) == [0, 0] }
+        await app.shutdown()
+    }
+
     // MARK: - Hints
 
     func testHintsThatWaitAreStillThere() async throws {

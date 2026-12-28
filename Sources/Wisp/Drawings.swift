@@ -106,7 +106,8 @@ final class Drawings: ObservableObject {
         hiding?.cancel()
         earlier = earlier ?? answer
         lookAway()
-        // A guest is told of no board, and all of them stay.
+        // A guest is told of no board, and all of them stay. Nobody thinks for minutes about marks that they have not asked for.
+        let marksStay = marksStay && aside == nil
         let about = aside == nil ? subject(of: question, isDrawing: isDrawing, circled: circled) : Subject(staying: boards)
         let (subject, staying, pointer) = (about.board, about.staying, pointer()), keepsMarks = keepsMarksAside()
         if !keepsMarks { screens = Self.screens(for: pictures) }
