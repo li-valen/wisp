@@ -129,9 +129,8 @@ public struct RiskQuestion: Equatable, Sendable {
     }
 
     public var text: String {
-        if let ending { return "\(what) \(ending). Go ahead?" }
+        if let ending { return "\(sender)\(what) \(ending). Go ahead?" }
         let place = (app.isEmpty ? "" : " in \(app)") + (window.isEmpty ? "" : " (\(window))")
-        let sender = asker.map { "For \($0): " } ?? ""
         guard let risk else { return "\(sender)Wisp has just read a web page and can't tell whether you want this: “\(name)”\(place). Go ahead?" }
         return "\(sender)“\(name)”\(place) \(Self.consequence(of: risk)). Go ahead?"
     }

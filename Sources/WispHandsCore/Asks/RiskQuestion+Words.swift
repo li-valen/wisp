@@ -45,11 +45,14 @@ extension RiskQuestion {
     public var words: String {
         guard !note.command.isEmpty, let ending else { return text }
         let place = app.isEmpty ? "" : " in \(app)"
-        guard note.command.contains("\n"), let verb = ending.split(separator: " ").first else { return "This command\(place) \(ending). Go ahead?" }
+        guard note.command.contains("\n"), let verb = ending.split(separator: " ").first else { return "\(sender)This command\(place) \(ending). Go ahead?" }
         // "runs", "deletes" and all the others lose their "s".
-        return "These commands\(place) \(verb.dropLast())\(ending.dropFirst(verb.count)). Go ahead?"
+        return "\(sender)These commands\(place) \(verb.dropLast())\(ending.dropFirst(verb.count)). Go ahead?"
     }
 
+
+    /// Stands in front of everything that is asked for another program.
+    var sender: String { asker.map { "For \($0): " } ?? "" }
 
     /// What the step is called, and where it is.
     var what: String {
@@ -63,7 +66,8 @@ extension RiskQuestion {
 
     /// What it does, if there is more to say than for every step of its kind.
     var ending: String? {
-        if let change = note.change { return "\(change.words), and you didn't ask for that" }
+        // Whoever has asked stands in front then.
+        if let change = note.change { return change.words + (asker == nil ? ", and you didn't ask for that" : "") }
         if note.isAgain { return "sends this again" }
         if note.isSigning { return "signs this for you" }
         if note.mayCost { return "can cost you money" }

@@ -121,6 +121,23 @@ final class AskLoopTests: XCTestCase {
         XCTAssertEqual(kit.performed, [])
     }
 
+    /// Whoever asks for it stands in front of every kind of question, and what is said about it stays true.
+    func testTheQuestionSaysForWhom() {
+        let app = "Terminal"
+        func asked(_ note: RiskNote, _ risk: Risk? = nil, by asker: String? = "Claude Code") -> RiskQuestion {
+            var question = RiskQuestion(risk: risk, app: app, name: "Return")
+            (question.note, question.asker) = (note, asker)
+            return question
+        }
+        let sudo = RiskNote(change: .administrator, command: "sudo purge"), two = RiskNote(change: .administrator, command: "sudo purge\nsudo ls")
+        XCTAssertEqual(asked(sudo).text, "For Claude Code: “sudo purge” in Terminal runs with administrator rights. Go ahead?")
+        XCTAssertEqual(asked(sudo).words, "For Claude Code: This command in Terminal runs with administrator rights. Go ahead?")
+        XCTAssertEqual(asked(two).words, "For Claude Code: These commands in Terminal run with administrator rights. Go ahead?")
+        XCTAssertEqual(asked(RiskNote(isAgain: true), .send).text, "For Claude Code: “Return” in Terminal sends this again. Go ahead?")
+        XCTAssertEqual(asked(RiskNote(), .send).text, "For Claude Code: “Return” in Terminal sends this. Go ahead?")
+        XCTAssertEqual(asked(sudo, by: nil).words, "This command in Terminal runs with administrator rights, and you didn't ask for that. Go ahead?")
+    }
+
     // MARK: - The question
 
     /// They see what it is about before they are asked.
