@@ -29,6 +29,7 @@ extension Drawings {
         guard let aside else { return }
         let hasDrawn = answer.drawnID != nil, hasTheirMarks = hasLastingMarks && !areMarksOfGuest
         guestBoards = Set(boards.map(\.id)).subtracting(aside.boards)
+        drawnForGuests.formUnion(guestBoards)
         let cutOff = that.cutOff  // the guest's boards can be copied as well
         (answer, earlier, that, self.aside) = (aside.answer, nil, aside.that, nil)
         that.cutOff.formUnion(cutOff)

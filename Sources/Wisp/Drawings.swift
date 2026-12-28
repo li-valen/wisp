@@ -84,6 +84,8 @@ final class Drawings: ObservableObject {
     var aside: Aside?
     /// The boards that guests have drawn since the person's last answer, and whether the marks are for one.
     var guestBoards: Set<OpenBoard.ID> = [], areMarksOfGuest = false
+    /// Everything that was ever drawn for one. A guest's belongs to the person after a while, but nothing on it was shown because they had asked.
+    var drawnForGuests: Set<OpenBoard.ID> = []
     let displays: @MainActor () -> [Display]
     let pointer: () -> CGPoint
     var answer = Answer()
