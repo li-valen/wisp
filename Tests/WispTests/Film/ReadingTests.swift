@@ -156,6 +156,23 @@ final class ReadingTests: XCTestCase {
         XCTAssertEqual(drawings.screens[0].seen, [1])
     }
 
+    /// What the app reads with. The page of the test above was typed in, and here macOS reads a picture.
+    func testTheWordsOnAPictureAreReadWhereTheyStand() throws {
+        let text = VStack(alignment: .leading, spacing: 30) {
+            Text("A tardigrade that dries out")
+            Text("curls into a ball").padding(.leading, 200)
+        }
+        let picture = try XCTUnwrap(ImageRenderer(content: text.font(.system(size: 24)).foregroundStyle(.black).frame(width: 800, height: 300).background(.white)).cgImage)
+        let jpeg = try XCTUnwrap(NSBitmapImageRep(cgImage: picture).representation(using: .jpeg, properties: [.compressionFactor: 0.9]))
+        let page = try XCTUnwrap(ScreenReader.words(on: ScreenImage(jpeg: jpeg, label: "", size: PixelSize(width: 1600, height: 600))))
+        XCTAssertEqual(page.size, CGSize(width: 1600, height: 600), "in the pixels that Claude counts in")
+        XCTAssertEqual(page.lines.map { $0.map(\.text).joined(separator: " ") }, ["A tardigrade that dries out", "curls into a ball"])
+        let ball = try XCTUnwrap(page.lines.last?.last)
+        XCTAssertEqual(ball.frame.midY, 360, accuracy: 40)
+        XCTAssertGreaterThan(ball.frame.minX, page.lines[1][0].frame.maxX)
+        XCTAssertNil(ScreenReader.words(on: ScreenImage(jpeg: Data(), label: "", size: PixelSize(width: 10, height: 10))))
+    }
+
     // MARK: The voice
 
     /// "Hints first is off." is said before the answer, and is no part of it.
