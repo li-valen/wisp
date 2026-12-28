@@ -23,16 +23,18 @@ final class LinearMapTests: XCTestCase {
         }
     }
 
-    /// The plane may only go flat on the way when the map folds it over or flattens it.
-    func testKeepsTheSideOfThePlaneIfItCan() {
-        for map in maps {
-            let sizes = (1 ..< 100).map { map.part(Double($0) / 100).determinant }
-            if map.determinant > 1e-9 {
-                XCTAssertTrue(sizes.allSatisfy { $0 > 0 }, "\(map)")
-            } else if map.determinant < -1e-9 {
-                XCTAssertEqual(zip(sizes, sizes.dropFirst()).filter { ($0 > 0) != ($1 > 0) }.count, 1, "\(map)")
-            }
-        }
+    /// A map without a line that stays turns the paper, and that never goes flat on the way.
+    func testWhatTurnsNeverGoesFlat() {
+        let turning = maps.filter { $0.trace * $0.trace < 4 * $0.determinant - 1e-6 }
+        XCTAssertGreaterThan(turning.count, 50)
+        for map in turning { XCTAssertTrue((1 ..< 100).allSatisfy { map.part(Double($0) / 100).determinant > 0 }, "\(map)") }
+    }
+
+    /// `cos(pi)` and `sin(pi)` are not exactly -1 and 0, and half a turn must not be squeezed through the origin because of that.
+    func testAHalfTurnFromFormulasTurns() throws {
+        let reel = try reel("@board grid \"Half\" -2..2 -2..2\n@put a pi\n@put u arrow 1,0\n@put R matrix cos(a),-sin(a) sin(a),cos(a)\n@move apply R")
+        guard case let .arrow(_, tip)? = reel.frame(at: reel.length / 2).figure("u")?.form else { return XCTFail("no arrow") }
+        assertEqual(tip, Spot(0, 1), accuracy: 1e-6)
     }
 
     func testARotationKeepsLengthsAllTheWay() {

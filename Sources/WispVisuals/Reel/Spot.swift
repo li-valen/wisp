@@ -14,7 +14,7 @@ public extension Spot {
     func turned(by angle: Double) -> Spot { Spot(x * cos(angle) - y * sin(angle), x * sin(angle) + y * cos(angle)) }
 }
 
-/// A linear map of the plane, by its rows: (a b / c d).
+/// A linear map by its rows: (a b / c d).
 public struct LinearMap: Equatable, Sendable {
     public let a: Double, b: Double, c: Double, d: Double
 
@@ -49,35 +49,28 @@ public struct LinearMap: Equatable, Sendable {
 
     // MARK: - The way there
 
+    /// Relative to the size of the map. Entries such as `cos(pi)` are never exact.
+    private static let nothing = 1e-9
+
     /// The map partway from doing nothing to all of it: the movement that "apply" shows.
     ///
-    /// Points run along straight lines whenever that never folds the plane on the way. A map that turns has no such lines, so
-    /// the plane turns with it, at an even rate. Only a map that folds the plane over, or flattens it, passes through a flat plane,
-    /// because then there is no other way.
+    /// This is the law of Wisp's own plane (`PlaneMotion`), so that one matrix moves in one way wherever it is shown, and a test holds
+    /// the two together. With an eigenline every point goes straight to its image, and the line stays all the way. Without one, the plane
+    /// turns and stretches at once. Half a turn is a turn as well.
     public func part(_ part: Double) -> LinearMap {
         if part <= 0 { return .identity }
         if part >= 1 { return self }
-        if trace * trace < 4 * determinant { return spiral(part) }
-        if determinant > 0, trace < 0 { return halfTurn(part) }
-        return LinearMap.identity.mixed(with: self, by: part)
+        guard isTurn else { return LinearMap.identity.mixed(with: self, by: part) }
+        // The turn that is closest to the map. What it leaves over only stretches, along two directions at a right angle.
+        let angle = atan2(c - b, a + d)
+        return .turn(angle * part).after(LinearMap.identity.mixed(with: LinearMap.turn(-angle).after(self), by: part))
     }
 
-    /// The real power of a map with complex eigenvalues r e^(±iθ): M^s = r^s (cos sθ I + sin sθ J), where J = (M/r - cos θ I) / sin θ.
-    private func spiral(_ part: Double) -> LinearMap {
-        let size = determinant.squareRoot()
-        let turn = acos(max(-1, min(1, trace / 2 / size)))
-        let (scale, along, across) = (pow(size, part), cos(part * turn), sin(part * turn) / sin(turn))
-        let still = cos(turn)
-        return LinearMap(
-            scale * (along + across * (a / size - still)), scale * across * b / size,
-            scale * across * c / size, scale * (along + across * (d / size - still))
-        )
-    }
-
-    /// Two negative eigenvalues: half a turn, while the rest of the map stretches. Minus this map has positive ones, so its straight
-    /// way never folds.
-    private func halfTurn(_ part: Double) -> LinearMap {
-        LinearMap.turn(.pi * part).after(LinearMap.identity.mixed(with: LinearMap(-a, -b, -c, -d), by: part))
+    /// Whether no direction stays on its line, or all of them do and point back.
+    private var isTurn: Bool {
+        let gap = a - d, size = max(abs(a), abs(b), abs(c), abs(d))
+        if max(abs(gap), abs(b), abs(c)) <= Self.nothing * size { return a < 0 }
+        return gap * gap + 4 * b * c < -Self.nothing * size * size
     }
 }
 

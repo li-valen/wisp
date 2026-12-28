@@ -1,3 +1,5 @@
+import WispCanvas
+
 /// A movement by name. Each one says how something gets to where the finished picture has it, never where it goes from there. So
 /// whatever Claude writes, a stage always ends on the picture that was there from the start.
 public enum Motion: Equatable, Sendable {
@@ -13,7 +15,7 @@ public enum Motion: Equatable, Sendable {
     case flip([String], Place, Place)
     /// A number runs to its value, from this one, and everything made with it follows.
     case run(String, from: Formula)
-    /// A linear map moves the plane and all that it carries.
+    /// A linear map moves the grid and all that it carries, by the law of Wisp's own plane.
     case apply(String)
     /// It grows out of another shape or curve, which stays.
     case morph(String, from: String)
@@ -31,7 +33,8 @@ public enum Motion: Equatable, Sendable {
         case .show: return 0.35
         case .slide: return 0.9
         case .trace, .turn, .flip, .morph: return 1.3
-        case .run, .apply: return 1.8
+        case .run: return 1.8
+        case .apply: return PlaneMotion.duration
         }
     }
 }
