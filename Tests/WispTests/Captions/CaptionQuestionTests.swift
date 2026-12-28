@@ -166,6 +166,18 @@ final class CaptionQuestionTests: WrittenTestCase {
         await app.shutdown()
     }
 
+    /// Nothing is said after it, so the mark belongs to the words before it, which are being said.
+    func testAMarkAtTheEndKeepsTheCaptionOfItsWordsDown() async throws {
+        let app = try app(voice: patientVoice(1.2)), overlaps = noteOverlaps(in: app)
+        (StubAPI.answer, StubAPI.pace) = ([Self.start, "It is the round one.\n", "@circle 800 450", " 100 50 \"Here\"\n"], 0.15)
+        app.ask("Where is Save?")
+        try await finish(app)
+        XCTAssertEqual(captioned, [])
+        XCTAssertEqual(overlaps(), 0)
+        XCTAssertTrue(app.drawings.isShowing)
+        await app.shutdown()
+    }
+
     func testClosingTheBoardBringsTheWordsBackWhileWispStillTalks() async throws {
         let app = try app(voice: patientVoice(1.5))
         StubAPI.answer = [Self.login, "First you type your name. ", "Then the page looks it up. ", "And then you are in."]

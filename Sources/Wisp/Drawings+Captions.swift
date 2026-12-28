@@ -13,7 +13,7 @@ extension Drawings {
         guard answer.isRunning else { return .end }
         // A board only opens with the first thing on it.
         let hasBegunBoard = answer.newBoards > 0 && answer.closed == nil && !answer.board.hasContent
-        return hasBegunBoard ? .drawing : answer.splitter.nextLine
+        return hasBegunBoard || answer.queue.hasDrawnLast ? .drawing : answer.splitter.nextLine
     }
 
     /// The ember flies to something that the answer is about.

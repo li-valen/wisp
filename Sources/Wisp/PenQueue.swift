@@ -77,6 +77,8 @@ struct PenQueue {
     private var isOver = false
 
     var isEmpty: Bool { waiting.isEmpty }
+    /// Whether something was drawn after the last words. If no more come, it belongs to these.
+    var hasDrawnLast: Bool { isDrawnLast && !isOver }
 
     mutating func says(_ words: String) {
         let count = words.letterCount
