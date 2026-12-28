@@ -3,7 +3,7 @@ import XCTest
 @testable import WispHandsCore
 
 final class HandsPromptTests: XCTestCase {
-    private let longest = 2_650
+    private let longest = 2_740
 
     // MARK: - The system prompt
 
@@ -90,6 +90,14 @@ final class HandsPromptTests: XCTestCase {
             }
         }
         XCTAssertEqual(LineLimits.waitSeconds.upperBound, 10)
+    }
+
+    /// "Put milk on my list" got a question back about which list that is. The real Claude looks it up now, and still asks for a name and an address.
+    func testClaudeLooksUpWhatItCanAndAsksForTheRest() {
+        for asks in [true, false] {
+            let instructions = HandsPrompt.instructions(asksBeforeRisky: asks, mark: .plain)
+            XCTAssertTrue(instructions.contains("Ask only for what nobody but them can know, and send no @do then. Which list, note or file they mean you can look up."))
+        }
     }
 
     /// Notes are cut at a length, and the end of these says what to do.
@@ -261,6 +269,6 @@ final class HandsPromptTests: XCTestCase {
         let sums = [true, false].map { isAsking in
             HandsPrompt.instructions(asksBeforeRisky: isAsking, mark: .plain).utf8.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1) }
         }
-        XCTAssertEqual(sums, [2881344432935065183, 985701827431664229])
+        XCTAssertEqual(sums, [9624003826527711967, 15842750627739289317])
     }
 }
