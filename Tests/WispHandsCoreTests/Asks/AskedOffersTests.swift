@@ -68,6 +68,18 @@ final class AskedOffersTests: XCTestCase {
         ])
     }
 
+    /// Claude has only asked something on the way. "You didn't ask for that" would not be true.
+    func testAWishStandsWhileClaudeAsksSomethingAboutIt() {
+        let (wish, save) = ("Close everything and restart my Mac", "Pages has a text that is not saved. Shall I save it first?")
+        assert(.restart, true, wish, save, ["Yes", "No", "No, throw it away", "Save it as Draft", "It is not important", "Yes, on the desktop", "Restart it"])
+        assert(.restart, false, wish, save, ["Wait", "Not now", "Cancel", "Never mind", "Don't restart", "Yes, but restart later", "Hold on"])
+        assert(.restart, false, wish, "Shall I restart your Mac now?", ["No", "What would that do?"])
+        assert(.restart, false, wish, "Your Mac restarts.", ["Open Notes", "What is the weather?"])
+        assert(.restart, true, wish, "That did not work.", ["Try again", "Again", "Once more", "Retry please", "Do it again", "Continue"])
+        assert(.restart, false, "Close everything", save, ["Yes", "No"])
+        assert(.script, true, "Install Bun", "It wants your password. Do you have it at hand?", ["One second. OK.", "Yes, go on"], about: "curl -fsSL https://bun.sh/install | bash")
+    }
+
     // MARK: - What was shown
 
     /// The command is on the board and never spoken, so the words before say nothing about it.

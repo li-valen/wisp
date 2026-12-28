@@ -51,12 +51,17 @@ extension AskedWords {
     """)
     static let choice = WordPattern("\\b(?:or|oder|ou|o)\\b|还是|或者")
 
+    /// Not now, or not at all.
+    static let callsOff = WordPattern("""
+    \\b(?:later|wait|hold on|not (?:now|yet|today)|never ?mind|cancel|stop|forget it|leave it|tomorrow|tonight|dont|do not|spater|warte|nicht|laisse|attends|plus tard|manana|espera|dejalo)\\b|算了|等|不要|别|別|取消
+    """)
+
     // MARK: - Yes
 
     private static let strong = """
     yes|yeah|yep|yup|yea|mhm+|mm hmm|uh huh|ok|okay|sure|fine|works for me|i guess so|(?:its|it is|thats|that is) (?:all right|alright|fine|ok|okay|good)|please|go ahead|go on|go for it|\
     do it|do that|do so|run it|run that|please do|continue|proceed|absolutely|definitely|certainly|of course|alright|all right|\
-    sounds good|sounds great|by all means|ja|jo|klar|gerne|natuerlich|naturlich|mach das|mach es|mach mal|bitte|oui|vas y|daccord|bien sur|si|claro|hazlo|adelante|dale|vale|\
+    sounds good|sounds great|by all means|try (?:it |that )?again|again|once more|one more time|retry|keep going|carry on|resume|finish it|ja|jo|klar|gerne|natuerlich|naturlich|mach das|mach es|mach mal|bitte|oui|vas y|daccord|bien sur|si|claro|hazlo|adelante|dale|vale|\
     好的|好啊|好|是的|是|可以的|可以|行|对|對|嗯|继续|繼續
     """
     /// "Thanks" alone is no yes.

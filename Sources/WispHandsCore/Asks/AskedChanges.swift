@@ -29,8 +29,10 @@ public struct AskedChanges: Equatable, Sendable {
         let now = AskedWords(words), question = last.map { AskedWords($0.user) }, answer = last.map { AskedWords($0.assistant) }
         guard !now.forbids(change, thing) else { return false }
         if now.orders(change, thing, after: [question, answer].compactMap { $0 }) { return true }
-        let offer = answer?.offer, isYes = AskedWords.isYes(words)
-        if isYes, question?.orders(change, thing) == true || answer?.offers(change, thing, about: question) == true { return true }
+        let offer = answer?.offer, isYes = AskedWords.isYes(words), offersIt = answer?.offers(change, thing, about: question) == true
+        if isYes, offersIt { return true }
+        // "Restart my Mac." "Pages has a new text in it. Save it first?" "No." Whatever they answer, that wish stands.
+        if question?.orders(change, thing) == true, isYes || offer != nil && !offersIt && !AskedWords.callsOff.matches(AskedWords.plain(words)) { return true }
         // "Do it for me" is about all that was shown, unless Claude has asked something: then it is about that.
         let isHandingOver = HandoverWords.scope(of: words, after: .howTo) != nil
         if isHandingOver, offer == nil, answer?.speaks(of: change, thing) == true { return true }
