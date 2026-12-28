@@ -96,6 +96,13 @@ final class OpenWordsTests: XCTestCase {
         }
     }
 
+    /// macOS has apps with the names of ordinary things.
+    func testAThingOnTheScreenIsNoApp() {
+        let names = OpenNames(apps: { ["Preview", "Screenshot", "Home", "Calculator"].map { AppName(name: $0, isRunning: false) } }, folders: { [] })
+        let found = ["open the preview", "open the screenshot", "open the home", "open Preview", "open the preview app", "open the calculator"].map { OpenWords.wish(in: $0, isSpoken: true, among: names)?.name }
+        XCTAssertEqual(found, [nil, nil, nil, "Preview", "Preview", "Calculator"])
+    }
+
     /// Two apps that fit are for Claude, who sees which one is meant.
     func testTwoAppsThatFitAreForClaude() {
         let names = OpenNames(apps: { ["Google Meet", "Microsoft Meet"].map { AppName(name: $0, isRunning: false) } }, folders: { [] })
