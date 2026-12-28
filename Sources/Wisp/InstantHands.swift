@@ -45,7 +45,8 @@ final class InstantHands {
     func command(in sentence: String, isSpoken: Bool = true) -> Command? {
         guard let wish = InstantWords.wish(in: sentence, isSpoken: isSpoken, among: names, language: language) else { return nil }
         guard case let .again(how) = wish else { return command(for: wish, again: wish) }
-        let recent = last.flatMap { $0.at.duration(to: now()) <= Self.repeatTime ? $0.wish : nil }
+        // What the person has had done is nothing that a guest can repeat.
+        let recent = state?.door.guest == nil ? last.flatMap { $0.at.duration(to: now()) <= Self.repeatTime ? $0.wish : nil } : nil
         guard let next = recent?.repeated(how) ?? how.alone else { return nil }
         return command(for: next, again: how == .aLittle ? recent ?? next : next)
     }

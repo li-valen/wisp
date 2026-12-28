@@ -93,6 +93,7 @@ extension AppState {
     func isAboutSomethingElse(_ wish: InstantWish, _ sentence: Sentence) -> Bool {
         // What Claude does goes on until they say stop.
         if isActing { return wish != .stop }
+        if door.guest != nil { return isAboutThePerson(wish, sentence) }
         switch wish {
         // What was circled, or what Wisp has just pointed at.
         case let .click(_, mayMeanShown): return sentence.isAboutScreen || mayMeanShown && drawings.handover.takes(HandoverWords.onTheSlip) != nil
@@ -109,4 +110,15 @@ extension AppState {
             return !VolumeWords.namesSound(sentence.text) && (sentence.isAboutScreen || isAboutText)
         case .scroll, .browserKey, .again, .open, .answer: return false
         }
-    }}
+    }
+    /// Whether a guest says something that Wisp would answer from what the person was shown, has copied or has done. "Your answer" is not theirs, "undo
+    /// that" would take back what the person has typed, and "make it softer" is about something that only Claude can tell.
+    private func isAboutThePerson(_ wish: InstantWish, _ sentence: Sentence) -> Bool {
+        switch wish {
+        case .answer: true
+        case .key: InstantWords.undoesThat(sentence.text)
+        case .volume: !VolumeWords.namesSound(sentence.text)
+        case .scroll, .browserKey, .click, .again, .stop, .open, .type: false
+        }
+    }
+}
