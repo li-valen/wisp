@@ -22,6 +22,8 @@ final class AppState: ObservableObject {
     /// Whether Claude was asked anything since the last `clearHistory()`. A question that was stopped before its first word
     /// leaves no answer, but Claude Code still remembers it with its pictures.
     @Published var hasMemory = false
+    /// Whether the question before a risky step waits for their yes.
+    @Published var isAsking = false
     /// Whether the answer under way has begun to use the Mac.
     @Published var isActing = false {
         didSet { if isActing != oldValue { actingChanged() } }

@@ -91,6 +91,8 @@ extension Door {
 
     /// Meanwhile the slip is away, because the question says for whom it is as well.
     func asking(_ ask: () async -> Bool) async -> Bool {
+        state?.isAsking = true
+        defer { state?.isAsking = false }
         guard guest != nil, let paper = state?.speaker.paper else { return await ask() }
         let slip = paper.task
         paper.show(task: nil)

@@ -83,6 +83,8 @@ final class CompanionModel: ObservableObject {
     }
 
     @Published var phase: AppState.Phase = .idle
+    /// Whether a question of Wisp's is open. Nothing goes on then, and nothing moves around the ember.
+    @Published var isAsking = false
     /// Loudness of the dictation, from 0 to 1. Only kept up to date while listening.
     @Published var level = 0.0
     /// Whether the microphone is on yet. Only matters while listening.
@@ -121,6 +123,7 @@ struct CompanionView: View {
             }
         }
         .animation(.easeOut(duration: 0.18), value: model.phase)
+        .animation(.easeOut(duration: 0.18), value: model.isAsking)
         .animation(.easeOut(duration: 0.18), value: model.isPointing)
         .animation(.easeOut(duration: 0.18), value: model.isDrawing)
         .animation(.easeOut(duration: 0.18), value: model.spot)
@@ -146,7 +149,7 @@ struct CompanionView: View {
                 .transition(.opacity)
         case .thinking:
             // Claude still writes for somebody else, and the companion draws for the person.
-            if !model.isDrawing { ThinkingOrbit(isMotionReduced: model.isMotionReduced).transition(.opacity) }
+            if !model.isDrawing, !model.isAsking { ThinkingOrbit(isMotionReduced: model.isMotionReduced).transition(.opacity) }
         case .speaking:
             // Beside a control the strokes would run over the letters of its name, and its label says enough.
             if !model.isPointing {

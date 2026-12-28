@@ -164,6 +164,9 @@ final class Overlay {
                 self?.aside.isActing = isActing
             }
             .store(in: &subscriptions)
+        state.$isAsking
+            .sink { [weak self] in self?.model.isAsking = $0 }
+            .store(in: &subscriptions)
         state.dictation.$level
             .sink { [weak self] level in self?.levelChanged(to: level) }
             .store(in: &subscriptions)

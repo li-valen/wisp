@@ -112,7 +112,7 @@ private struct StatusSection: View {
             )
         case .listening: return state.isTalking ? "Listening. Click again to ask." : "Listening"
         case .thinking where state.isActing, .speaking where state.isActing:
-            return state.notice ?? "Working. Press Esc twice to stop."
+            return state.isAsking ? "Waiting for your answer." : state.notice ?? "Working. Press Esc twice to stop."
         case .thinking: return "Looking at your screen"
         case .speaking: return state.notice ?? "Answering"
         case .failed(let reason): return reason
