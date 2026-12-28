@@ -20,15 +20,16 @@ enum SlipPlacement {
     /// the control that it is about, a mark, a label, the companion. Nil when that leaves no place, or when the display is gone.
     /// - Parameters:
     ///   - others: What it only covers if there is no other place, such as boards.
+    ///   - companion: Where it rests beside a mark, with its label.
     ///   - ink: How much of an area is covered by what is drawn.
     static func frame(
-        for marks: [ShownMark], on displays: [Display], clearOf others: [CGRect], pointer: CGPoint, ink: (CGRect) -> CGFloat = { _ in 0 }
+        for marks: [ShownMark], on displays: [Display], clearOf others: [CGRect], pointer: CGPoint, companion resting: CGRect? = nil, ink: (CGRect) -> CGFloat = { _ in 0 }
     ) -> CGRect? {
         guard let mark = marks.last(where: { $0.kind == .point }) ?? marks.last(where: { $0.kind == .mark }) ?? marks.last,
               let display = displays.first(where: { $0.holds(CGPoint(x: mark.area.midX, y: mark.area.midY)) }) else { return nil }
         let (wishes, companion) = mark.kind == .point ? underLabel(of: mark, on: display) : (beside(mark.whole), [])
         let room = display.visibleFrame.insetBy(dx: margin, dy: margin)
-        let taken = companion + marks.map(\.covered) + [square(handRoom, around: pointer)]
+        let taken = companion + [resting].compactMap { $0 } + marks.map(\.covered) + [square(handRoom, around: pointer)]
         let places = wishes.map { CGRect(origin: $0, size: HandoverSlip.size).moved(inside: room) }.filter { place in
             !taken.contains { $0.intersects(place) } && ink(place) == 0
         }
@@ -46,8 +47,9 @@ enum SlipPlacement {
         case .raised: bottom = center.y - CompanionMetrics.bubbleOverlap
         case .lowered: bottom = center.y + CompanionMetrics.bubbleOverlap - size.height
         }
-        let left = isRight ? center.x + CompanionMetrics.bubbleGap : center.x - CompanionMetrics.bubbleGap - size.width
-        return CGRect(origin: CGPoint(x: left, y: bottom), size: size)
+        let left = isRight ? center.x + CompanionMetrics.labelGap : center.x - CompanionMetrics.labelGap - size.width
+        let isAbove = perch.spot.map { $0.y < center.y } ?? (cos(perch.rotation) < 0), away = CompanionMetrics.labelClearance
+        return CGRect(origin: CGPoint(x: left, y: bottom + (isAbove ? away : -away)), size: size)
     }
 
     // MARK: - Wishes, best first
@@ -89,12 +91,12 @@ enum SlipPlacement {
 
     // MARK: - Measures
 
-    /// The same type as `Theme.labelFont`.
-    private static let labelFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
+    /// The same as in `markLabel(_:)`.
+    private static let labelFont = NSFont.systemFont(ofSize: 14, weight: .bold)
 
     private static func labelSize(_ text: String) -> CGSize {
         guard !text.isEmpty else { return .zero }
-        let padding = CGSize(width: PaperSlip.padding.width * 2, height: PaperSlip.padding.height * 2)
+        let padding = CGSize(width: 20, height: 10)
         let line = ceil(labelFont.ascender - labelFont.descender + labelFont.leading)
         let room = CGSize(width: CompanionMetrics.bubbleMaxWidth - padding.width, height: line * CGFloat(CompanionMetrics.bubbleMaxLines))
         let size = (text as NSString).boundingRect(

@@ -22,7 +22,7 @@ final class HandoverSlipTests: XCTestCase {
         let slip = try place([point(700, 500)])
         let perch = Perch(target: CGPoint(x: 700, y: 500), label: "Share", screen: TwoDisplays.laptop.frame)
         let label = SlipPlacement.label(of: perch)
-        XCTAssertEqual(label.midY, perch.center.y, accuracy: 1)
+        XCTAssertEqual(label.midY, perch.center.y - CompanionMetrics.labelClearance, accuracy: 1, "clear of the words beside the place")
         XCTAssertEqual(slip.minX + HandoverSlip.edges.left, label.minX, accuracy: 1)
         XCTAssertLessThan(slip.maxY, label.minY)
         XCTAssertLessThan(label.minY - slip.maxY, 10)
