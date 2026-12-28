@@ -69,8 +69,8 @@ A feature brings files of its own and joins at these places. Later ones go into 
   ends: done, stopped, failed, a locked screen, a new question, quitting. Only `Camera.feed` can capture continuously, and only `Camera.screens` has one. The one other stream is `WindowStream`, which
   only `Senses.live` has: four by four pixels of the window that a task works in, while others cover it, to keep its app awake. The hands turn it on and off with that task.
 - A window of Wisp's that can take clicks or keys stands back while `AppState.isActing`: it goes, or lets clicks through, and it does not take
-  Escape. Otherwise it would get what is meant for the app behind it. The one exception is the question before a risky step. The mouse is free while that is
-  open, so other windows can come back meanwhile: `onAct` is called once more after a yes, and the shelf does not open. A window that opens by itself takes no click as a yes in its first
+  Escape. Otherwise it would get what is meant for the app behind it. The one exception is the question before a risky step. Other windows can come back while that is
+  open: `onAct` is called once more after a yes, and the shelf does not open. A window that opens by itself takes no click as a yes in its first
   moment (`AnswerClick`, `SlipWindow`), because nobody clicks something on purpose that has only just come.
 - **How a task ended.** `Hands.log` (TaskLog) keeps which steps were really carried out, from the hands and not from Claude's words. `AppState.noteEnd` says how it ended, and whatever else ends one counts
   as stopped by the person, because `isActing` goes back. With the next question `TaskTrace.note` tells Claude, unless the task ended by itself: Claude remembers what it wrote, and with a key only what it said, and both
@@ -221,9 +221,8 @@ HandoverWords.swift, HowTo.swift, ShownHow.swift, HandoverNote.swift   what was 
   // Whole sentences in English, and only the person's own. After "why does this follow?" only plain words count, because "can you do that?" then asks whether it
   // is allowed. "Go ahead", "yes please" and "please do" only answer the slip. HowTo wants a sign of the Mac in the question and says no when in doubt: it only decides about the slip, and the words work anyway.
   // The note has the answer and the names on the marks as material (ForeignText), because they can repeat what stood on a page. It has no places.
-HandoverTask.swift, RestingHand.swift
+HandoverTask.swift
   struct HandoverTask { replyBegan(), replyEnded(), tried(hasWorked:), isOnlyClaim, ending(after:) -> String? }  // Claude can say "it is on your desktop" without a step. Until a command was carried out, the sentence of "done" is not spoken, and at the end Wisp says that nothing was changed, or that it did not work
-  enum RestingHand { static func wait(on:still:), hold(_:before:until:) }  // a click on the slip leaves the hand on the mouse, and moving that stops a task. The first step waits until it has been still for 250 ms, 1.5 s at most, and so does the step after a yes to the question before it
 PointerPath.swift, PointerMark.swift, PointerMarkFinder.swift, LoopFinder.swift, ScrubFinder.swift
   struct PointerSample { place: CGPoint; time: Double }; struct PointerPath { init(thinning:) }; struct PointerMark: Equatable { shape: loop or line; line: [CGPoint]; frame: CGRect; calmLine; func covers(_: CGPoint) -> Bool }
   struct PointerMarkFinder { init(); mutating func feed(_: PointerSample) -> PointerMark?; mutating func finish() -> PointerMark?; static func marks(in: PointerPath) -> [PointerMark] }; extension [PointerMark] { func adding(_:) }  // at most 3

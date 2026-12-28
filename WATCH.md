@@ -336,7 +336,7 @@ In `Sources/Wisp`: `TaskWatch.swift` (the switch, the log, the feed of this Mac)
    still start does not wait for them.
 
 - `.endedByUser`, when the person ends the recording in the menu bar, is a Stop: the task ends at the next look at the latest, and nothing
-  takes any picture for it. The mouse on its way there mostly stops it before that.
+  takes any picture for it.
 - With `.kept` a task must stay with one `claude` process. If the process is replaced in the middle, the task has to end.
 
     log stream --predicate 'subsystem == "com.valen.wisp" AND category == "live screen"'
