@@ -1,0 +1,44 @@
+import Foundation
+
+/// What to do with the last answer.
+public enum AnswerUse: Equatable, Sendable {
+    case copy
+    /// Puts it where the cursor is.
+    case insert(Piece)
+
+    public enum Piece: Equatable, Sendable {
+        case answer
+        /// "Type it here". That is what the last answer wrote on a board, or else something on the screen.
+        case text
+        /// "Type the command". The same.
+        case code
+    }
+}
+
+/// "Copy your answer", "type your answer here", "type it here": whole sentences about what Wisp has said or written last.
+///
+/// "Copy that" is not one of them: `CopyWords` has it, and LaTeX.
+public enum AnswerWords {
+    public static func use(in sentence: String) -> AnswerUse? {
+        guard let words = InstantWords.plainWords(in: sentence) else { return nil }
+        var reader = PhraseReader(InstantWords.ending(words))
+        guard let use = reader.take(phrases), reader.isAtEnd else { return nil }
+        return use
+    }
+
+    /// Whether a sentence that is still being said is one, or can become one with more words.
+    public static func mayBecomeUse(_ soFar: String) -> Bool {
+        guard let words = InstantWords.plainWords(in: soFar) else { return false }
+        return InstantLists.before.goOn(after: words) || phrases.goOn(after: words) || use(in: soFar) != nil
+            || InstantWords.isPolitelyEnding(words) { use(in: $0.joined(separator: " ")) != nil }
+    }
+
+    private static let phrases = Phrases<AnswerUse>([
+        ("copy your last? answer|reply|response", .copy), ("copy what you just? said|wrote", .copy), ("copy what you told me", .copy),
+        ("type|insert|paste|put your last? answer|reply|response in? here|there?", .insert(.answer)), ("write your last? answer|reply|response here", .insert(.answer)),
+        ("type|insert|paste|put what you just? said|wrote in? here|there?", .insert(.answer)),
+        ("type|insert it|that|this in? here|there?", .insert(.text)), ("put|write|paste it|that|this in? here|there", .insert(.text)),
+        ("type|insert|paste|put the|that|this reply|draft|text|email|message|letter in? here|there?", .insert(.text)),
+        ("type|insert|paste|put the|that|this command|code|snippet in? here|there?", .insert(.code)),
+    ])
+}
