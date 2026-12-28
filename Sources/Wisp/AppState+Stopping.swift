@@ -40,7 +40,7 @@ extension AppState {
     }
 
     func fail(_ problem: Problem) {
-        record.failed(problem.troubleName)
+        ownRecord.failed(problem.troubleName)  // the panel shows it, whoever has asked
         headStart.stopAnswer()  // and not the hold: the keys may be down for the next question already
         paused?.work.cancel()
         paused = nil

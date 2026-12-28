@@ -149,7 +149,8 @@ extension AppState {
 
     func mark(_ milestone: Milestone) {
         milestone.signpost()
-        record.mark(milestone)
+        // Only the person lets go of the keys, also a moment before whatever a guest had asked for is stopped by that.
+        (milestone == .released ? ownRecord : record).mark(milestone)
         onMilestone?(milestone)
     }
 
