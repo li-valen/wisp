@@ -152,7 +152,7 @@ final class ReplyPlayer {
                     return nil
                 }
                 overlap?.stepBegins()
-                try await runner.run(step, isDoubted: leave == .doubted)
+                try await runner.run(step, isDoubted: leave == .doubted, isOnlyAsked: reading?.isOnlyAsked ?? false)
             } catch let refusal as StepRunner.CannotStart {
                 throw refusal.reason
             } catch let look as StepRunner.HasToLook {

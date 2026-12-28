@@ -22,6 +22,7 @@ final class TaskReading {
         seen = [owner] + seen.filter { !$0.isSameApp(as: owner) }
     }
 
+    var isOnlyAsked: Bool { rule.isOnlyAsked }
     func leave(for command: HandCommand, asks: Bool) -> StepLeave { rule.leave(for: command, asks: asks) }
     /// The person has said yes to a step that was in doubt.
     func wasAllowed() { rule.isAllowed = true }

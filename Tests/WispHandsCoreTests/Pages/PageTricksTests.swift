@@ -122,6 +122,19 @@ final class PageTricksTests: XCTestCase {
         XCTAssertEqual(kit.stage.questions, [])
     }
 
+    /// The picture alone can fool Claude as well. Whoever only asks what something is wants nothing paid for, and there is nothing to ask them about.
+    func testForAMereQuestionNothingRiskyIsDoneAlsoWithoutAPage() async throws {
+        for asks in [true, false] {
+            for (question, button, isDone) in [("What is this?", "Pay now", false), ("What is this?", "Details", true), ("Pay for it", "Pay now", true), ("Can you send it?", "Send", true)] {
+                let before = (kit.performed.count, kit.stage.questions.count)
+                let (_, turns) = try await ask(question, "@do click e1\n@do done \"There.\"\n", "It asks for money.", settings: HandsSettings(askBeforeRisky: asks), button: button)
+                XCTAssertEqual(kit.performed.count, before.0 + (isDone ? 1 : 0), "\(question) \(button)")
+                XCTAssertEqual(kit.stage.questions.count, before.1 + (isDone && asks && button != "Details" ? 1 : 0), "\(question) \(button)")
+                if !isDone { XCTAssertEqual(turns.last?.results.first?.status, .failed(.onlyAsked)) }
+            }
+        }
+    }
+
     // MARK: - Somebody who wants something done
 
     func testSomebodyWhoWantsSomethingDoneGetsItDone() async throws {

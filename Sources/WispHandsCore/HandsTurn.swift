@@ -66,7 +66,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
     /// A terminal's line may hold more than Wisp typed there, and it cannot be read.
     case unknownLine
     case passwordField
-    /// The person only asked something, and Claude wants to act after it has read a page.
+    /// The person only asked something, and Claude wants to act after it has read a page, or wants to do something risky.
     case onlyAsked
     /// An address with something in it for a site that they have not named and that is no link of the page.
     case strangeAddress

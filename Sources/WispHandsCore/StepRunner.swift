@@ -137,15 +137,17 @@ final class StepRunner {
 
     /// Returns once the step is carried out. The caller settles afterwards, so that trouble there does not count as a
     /// failed step: Claude would do it a second time.
-    /// - Parameter isDoubted: Whether it may come from a page that Claude has read, so that the person has to say yes to it.
-    func run(_ step: HandStep, isDoubted: Bool = false) async throws {
+    /// - Parameters:
+    ///   - isDoubted: Whether it may come from a page that Claude has read, so that the person has to say yes to it.
+    ///   - isOnlyAsked: Whether they plainly only wanted to know something, so that nothing risky is meant.
+    func run(_ step: HandStep, isDoubted: Bool = false, isOnlyAsked: Bool = false) async throws {
         try checkGate()
-        do { try await carryOut(step, isDoubted: isDoubted) } catch HandsFailure.gone {
+        do { try await carryOut(step, isDoubted: isDoubted, isOnlyAsked: isOnlyAsked) } catch HandsFailure.gone {
             throw await parts.listing.sight() == .closed ? HandsFailure.windowClosed : .gone
         }
     }
 
-    private func carryOut(_ step: HandStep, isDoubted: Bool) async throws {
+    private func carryOut(_ step: HandStep, isDoubted: Bool, isOnlyAsked: Bool) async throws {
         (lastPlace, typedInto) = (nil, nil)
         memory.stepBegins()
         try await rests()
@@ -162,6 +164,7 @@ final class StepRunner {
             let (part, rest) = isAllowed || !asks && !RiskJudge.isRecipient(first.context) ? (whole, nil) : cutter.next(of: whole, in: first.context)
             if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
             let found = isAllowed ? nil : concern(of: part, in: first.context)
+            if isOnlyAsked, found != nil { throw HandsFailure.onlyAsked }
             if !asks { try checkIsWanted(found) }
             // With the question turned off nobody is asked, but Wisp knows what it has done.
             let concern = asks ? found : nil

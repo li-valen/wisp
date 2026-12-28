@@ -34,6 +34,9 @@ struct StepRule {
     /// Whether the person has said yes to a step since.
     var isAllowed = false
 
+    /// Whether they plainly only want to know something. Then nothing risky is done for them, page or not.
+    var isOnlyAsked: Bool { purpose == .answer }
+
     init(_ start: PageStart) { (words, purpose, pages) = (start.words, QuestionPurpose(of: start.words), start.given.map { [$0] } ?? []) }
 
     /// Somebody who only asks wants nothing done. If that is not plain, they are asked before the first step. And an address that comes neither

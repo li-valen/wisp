@@ -331,7 +331,7 @@ mark that is made up anew each time Wisp starts. Once Wisp has read a page for a
 - **Neither is plain,** and that is every sentence that is not English: Wisp asks you before the first step.
 
 It also asks before it opens or types an address that you did not name and that is no link on the page, because such an address could carry away what Claude has seen. All of these questions belong to "Ask before risky steps" in
-the panel: with that off, nothing asks. What is left: when you ask for something to be done with a page, a page that manages to fool Claude could have it click or type something that is not risky. With the Claude plan, Claude also
+the panel: with that off, nothing asks, and an address that could carry something away stays closed. If you only ask what something is, Wisp never pays, sends or deletes for you, whatever stands there. What is left: when you ask for something to be done with a page, a page that manages to fool Claude could have it click or type something that is not risky. With the Claude plan, Claude also
 remembers a page from an earlier answer, and that one does not count here. So watch it on pages you don't trust.
 
 ## Privacy
