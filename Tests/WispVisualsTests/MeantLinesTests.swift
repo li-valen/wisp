@@ -83,4 +83,17 @@ final class MeantLinesTests: XCTestCase {
         XCTAssertEqual(try WispVisualsTests.stage(lever + "@move show bar, trace load \"both\"\nSo.\n").steps.map(\.caption), ["", "both"])
     }
 
+    /// "From four to the left" was taken as the place of its middle, and the triangle flew in from outside the picture.
+    func testAShapeSlidesFromSoFarAway() throws {
+        func start(_ line: String) throws -> Spot? {
+            let reel = try reel("@board sketch \"A\" -6..6 -4..4 play\n@put A 1,1\n@put tri polygon 1,1 3,1 1,4\n@put P 2,2\nLook.\n@move slide \(line)\nSo.\n")
+            let id = line.split(separator: " ")[0]
+            return reel.frame(at: 0.0001).figure(String(id))?.form.place
+        }
+        let middle = Spot(5.0 / 3, 2)
+        assertEqual(try start("tri -4,0"), Spot(middle.x - 4, middle.y), accuracy: 0.01)
+        assertEqual(try start("tri 0,0"), .origin, accuracy: 0.01, "nobody means that it stays")
+        assertEqual(try start("tri A"), Spot(1, 1), accuracy: 0.01, "a name is a place")
+        assertEqual(try start("P -4,0"), Spot(-4, 0), accuracy: 0.01, "a dot has a place of its own")
+    }
 }

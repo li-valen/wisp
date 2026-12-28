@@ -140,8 +140,7 @@ struct BeatBuilder {
             return .apply
         case let .slide(id, from):
             guard let form = form(id, after), form.placed(by: .still) != nil else { throw StageLineError("\(id) cannot be moved") }
-            // A curve has no place of its own, so it comes from that far away.
-            return .move(.shift(try spot(from, after) - (form.place ?? .origin)))
+            return .move(.shift(try way(from, to: form, after)))
         case let .turn(ids, _, _) where isShownByItself(ids), let .flip(ids, _, _) where isShownByItself(ids): return .trace
         case let .turn(ids, degrees, about):
             let forms = try movable(ids, after)
@@ -154,6 +153,17 @@ struct BeatBuilder {
             return .move(.flip(from, along: (to - from) / from.distance(to: to)))
         case let .morph(id, source): return .morph(from: source, try match(id, source, after))
         }
+    }
+
+    /// How far something has come. A curve has no place of its own, so `-4,0` means from that far away, and nobody knows where the middle of a shape
+    /// with corners is either. The name of a thing is that place.
+    private func way(_ from: Place, to form: StageForm, _ after: Scene.Forms) throws -> Spot {
+        let start = try spot(from, after)
+        let isFarAway = switch form {
+        case .polygon, .blob, .line, .path, .outline: from.isWritten && start.distance(to: .origin) > 1e-9
+        default: form.place == nil
+        }
+        return isFarAway ? start : start - (form.place ?? .origin)
     }
 
     /// What a stamp is that says all of it in its name.
