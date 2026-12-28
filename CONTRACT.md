@@ -211,6 +211,10 @@ ShelfEntry.swift, ShelfSearch.swift, ShelfPhrase.swift, ShelfFile.swift
   // screen, so only a title counts. bringBackAnything does not say that it is a board ("reopen the tab"), so only whole words count. bringBackLast is
   // the board that was closed last, of a kind when the sentence names one. bringBackClosed is "reopen it", and only means a board that was closed since Wisp started.
   enum ShelfFile { static func name(title:date:type:number:timeZone:) -> String }  // "2026-12-23 Rank and nullity 2.png"
+CopyWords.swift
+  enum CopyWords { enum Wish { that, board, text, code(Code) }; enum Code { all, one, last, lastLine }; static func wish(in: String) -> Wish?; static func mayBecomeWish(_:) -> Bool }  // "copy that board", "copy the reply", "copy the last command". Whole sentences in English, and never LaTeX
+ShelfTextKind.swift
+  enum ShelfPhrase.TextKind { any, list, steps; init?(_ name: String) }  // "bring back the reply": what people call a text besides its title
 LaTeXWish.swift, LaTeXWords.swift, LaTeXSentence.swift
   struct LaTeXWish: Equatable { place: Place (board, screen), kinds: [Kind] (lines, diagram), isAll, isPointedAt, isOneFormula, hasReasons, mayBeNew }
   enum LaTeXWords { static func wish(in question: String) -> LaTeXWish?; static func isUnclearCopy(_ question: String) -> Bool; static func wantsNewWork(_ question: String) -> Bool }
@@ -226,10 +230,6 @@ HandoverWords.swift, HowTo.swift, ShownHow.swift, HandoverNote.swift   what was 
 HandoverTask.swift, RestingHand.swift
   struct HandoverTask { replyBegan(), replyEnded(), tried(hasWorked:), isOnlyClaim, ending(after:) -> String? }  // Claude can say "it is on your desktop" without a step. Until a command was carried out, the sentence of "done" is not spoken, and at the end Wisp says that nothing was changed, or that it did not work
   enum RestingHand { static func wait(on:still:), hold(_:before:until:) }  // a click on the slip leaves the hand on the mouse, and moving that stops a task. The first step waits until it has been still for 250 ms, 1.5 s at most, and so does the step after a yes to the question before it
-CopyWords.swift
-  enum CopyWords { enum Wish { that, board, text, code(Code) }; enum Code { all, one, last, lastLine }; static func wish(in: String) -> Wish?; static func mayBecomeWish(_:) -> Bool }  // "copy that board", "copy the reply", "copy the last command". Whole sentences in English, and never LaTeX
-ShelfTextKind.swift
-  enum ShelfPhrase.TextKind { any, list, steps; init?(_ name: String) }  // "bring back the reply": what people call a text besides its title
 PointerPath.swift, PointerMark.swift, PointerMarkFinder.swift, LoopFinder.swift, ScrubFinder.swift
   struct PointerSample { place: CGPoint; time: Double }; struct PointerPath { init(thinning:) }; struct PointerMark: Equatable { shape: loop or line; line: [CGPoint]; frame: CGRect; calmLine; func covers(_: CGPoint) -> Bool }
   struct PointerMarkFinder { init(); mutating func feed(_: PointerSample) -> PointerMark?; mutating func finish() -> PointerMark?; static func marks(in: PointerPath) -> [PointerMark] }; extension [PointerMark] { func adding(_:) }  // at most 3
