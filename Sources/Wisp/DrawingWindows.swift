@@ -137,8 +137,8 @@ final class DrawingWindows {
     private func closeOne() {
         guard !drawings.closesShelf() else { return }
         // One press for both, because whoever wants quiet wants it from all of it.
-        let (hasStopped, hasSilenced) = (drawings.motion.quiet(), drawings.onSilence())
-        let press = esc.pressed(hasSilenced: hasStopped || hasSilenced)
+        let hasStopped = drawings.motion.quiet()
+        let press = esc.pressed(hasSilenced: drawings.onSilence() || hasStopped)
         esc = press.next
         if press.closes { closeBoardOrMarks() }
     }
