@@ -53,10 +53,18 @@ extension AppState {
         case .copy: return .says(copyLastAnswer(pointingAt: sentence.board) ?? "Copied.")
         case let .insert(piece):
             guard let text = handedText(for: piece, pointingAt: sentence.board) else { return piece == .answer ? .says(Self.withoutAnswer) : nil }
-            cancel()
-            drawings.lookAway()
-            run { [self] in try await pass(on: try await instant.insert(text, askedAt: sentence.askedAt), answering: sentence.text) }
-            return .done
+            return hand(over: sentence) { [instant] in try await instant.insert(text, askedAt: sentence.askedAt) }
+        case .paste:
+            guard let text = handedText(for: .text, pointingAt: sentence.board) else { return nil }
+            let isPointedAt = sentence.board?.isText ?? false
+            return hand(over: sentence) { [instant] in try await isPointedAt ? instant.insert(text, askedAt: sentence.askedAt) : instant.paste(text, askedAt: sentence.askedAt) }
         }
+    }
+
+    private func hand(over sentence: Sentence, _ work: @escaping @MainActor () async throws -> InstantHands.News?) -> OwnAnswer {
+        cancel()
+        drawings.lookAway()
+        run { [self] in try await pass(on: try await work(), answering: sentence.text) }
+        return .done
     }
 }

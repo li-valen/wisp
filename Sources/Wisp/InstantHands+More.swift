@@ -49,6 +49,11 @@ extension InstantHands {
         return .shows(change.to.words)
     }
 
+    // MARK: - The last answer
+
+    /// All of it is there.
+    func noteAnswer() { answered = state.map { (now(), $0.clipboard.changes()) } }
+
     // MARK: - At the cursor
 
     /// How long the app in front may take to have the keyboard back once Wisp's panel is gone.
@@ -70,6 +75,13 @@ extension InstantHands {
         case .password: return .says(HandsFailure.passwordField.inFewWords(for: .type("")))
         case .nowhere: return .says(Self.withoutCursor)
         }
+    }
+
+    /// "Paste it here": what is on the clipboard, if that came after the answer, and otherwise the text.
+    func paste(_ text: HandedText, askedAt: ContinuousClock.Instant) async throws -> News? {
+        guard let state, let answered, state.clipboard.changes() != answered.change else { return try await insert(text, askedAt: askedAt) }
+        if state.clipboard.hasOwnLines, await state.hands.plainTools.listing.inFront()?.isTerminal == true { return .says(Self.onlyCopied) }
+        return try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt)
     }
 
     private func place(in listing: any ElementListing) async throws -> CursorPlace {

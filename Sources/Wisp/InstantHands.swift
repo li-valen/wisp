@@ -27,6 +27,8 @@ final class InstantHands {
     /// The volume of the Mac, and what it was before it was turned to 0.
     var knob: SoundKnob, loudness: Double?
     private var last: (wish: InstantWish, at: ContinuousClock.Instant)?
+    /// When the last answer was there, and how often the clipboard had changed by then.
+    var answered: (at: ContinuousClock.Instant, change: Int)?
     private lazy var stage = InstantStage(state)
     private lazy var steps = state.map { OwnSteps(tools: $0.hands.plainTools, stage: stage) }
     var now: () -> ContinuousClock.Instant = { .now }

@@ -5,6 +5,8 @@ public enum AnswerUse: Equatable, Sendable {
     case copy
     /// Puts it where the cursor is.
     case insert(Piece)
+    /// "Paste it here": the same as "type it here", unless they have copied something since.
+    case paste
 
     public enum Piece: Equatable, Sendable {
         case answer
@@ -42,7 +44,7 @@ public enum AnswerWords {
         ("copy your last? answer|reply|response", .copy), ("copy what you just? said|wrote", .copy), ("copy what you told me", .copy),
         ("type|insert|paste|put your last? answer|reply|response in? here|there?", .insert(.answer)), ("write your last? answer|reply|response here", .insert(.answer)),
         ("type|insert|paste|put what you just? said|wrote in? here|there?", .insert(.answer)),
-        ("type|insert it|that|this in? here|there?", .insert(.text)), ("put|write|paste it|that|this in? here|there", .insert(.text)),
+        ("type|insert it|that|this in? here|there?", .insert(.text)), ("put|write it|that|this in? here|there", .insert(.text)), ("paste it|that|this in? here|there", .paste),
         ("type|insert|paste|put the|that|this reply|draft|text|email|message|letter in? here|there?", .insert(.text)),
         ("type|insert|paste|put the|that|this command|code|snippet in? here|there?", .insert(.code)),
     ])
@@ -60,7 +62,7 @@ public enum CursorWay: Equatable, Sendable {
 
     /// - Parameter code: The commands in it. The words around them are nothing for a terminal.
     public init(for text: String, code: String? = nil, at place: CursorPlace, in app: FrontApp?) {
-        let isTerminal = RiskJudge.isTerminal(ActionContext(app: app))
+        let isTerminal = app?.isTerminal ?? false
         let text = (isTerminal ? code ?? text : text).trimmingCharacters(in: .whitespacesAndNewlines)
         let isOneLine = text.rangeOfCharacter(from: .newlines.union(.controlCharacters)) == nil
         switch place {
@@ -71,6 +73,11 @@ public enum CursorWay: Equatable, Sendable {
         case .text, .unknown: self = isTerminal ? .copies(text) : .pastes(text)
         }
     }
+}
+
+extension FrontApp {
+    /// Where each line runs as soon as it is there.
+    public var isTerminal: Bool { RiskJudge.isTerminal(ActionContext(app: self)) }
 }
 
 /// What has the cursor.
