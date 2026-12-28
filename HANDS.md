@@ -273,7 +273,7 @@ Chinese, and for the first three in Italian, Portuguese, Dutch, Japanese, Korean
   unsubscribe, and a plain "Transfer", which is mostly about files. `RiskJudge+Money` has what costs money without such a word:
   - a button that is only a price (`PriceTag`), with cents or per month: "$120" is mostly a pin on a map or a choice. In a store app that counts as well. Not in a table, a list or a link.
     A verb with a price right behind it: "Rent for $3.99", "Send $20", but not "Get $20 off" and "Add to cart $24.99".
-  - "Start free trial", "Upgrade", "Upgrade to Pro", "Place bid". Links do not count, because the button that decides is on the page behind them, and "Upgrade" not in Apple's own apps, where it is about a library or
+  - "Start free trial", "Upgrade", "Upgrade to Pro", "Place bid". But for bids none of this counts on a link, because the button that decides is on the page behind it, and "Upgrade" not in Apple's own apps, where it is about a library or
     macOS. Not: "Upgrade notes", "Get started", "Bid history".
   - "Continue", "I agree" or "Yes, continue" in a dialog of up to 600 characters that says what is charged ("You will be charged $49.") or names a trial and its price. Not "was charged" or "won't be charged".
 - **sends**: send, post, publish, tweet, share now; cmd+Return and cmd+shift+d in mail apps; Return in a text field of a chat
@@ -304,7 +304,7 @@ Chinese, and for the first three in Italian, Portuguese, Dutch, Japanese, Korean
 - a switch in the lists of Privacy & Security (`PrivacyPane`).
 
 `AskedChanges` says what the person asked for. It is only asked when such a step comes up, so no other question gets slower. "Restart my Mac", "update everything and then restart" and "turn it off and on again" count, "how do I restart my Mac?", "restart Slack" and "tell Anna to
-restart her computer" do not. A script counts as asked for if they named it: "install Homebrew", "run this command". "Yes" and "go on" are about what was said before: Claude's last question, and what they had asked for. English has its usual turns there, German, French, Spanish and
+restart her computer" do not. A script counts as asked for if they named it: "install Homebrew", "run this command". "Yes" and "go on" are about what was said before: Claude's last question, and what they had asked for. "Do it for me" is about all that was shown. English has its usual turns there, German, French, Spanish and
 Chinese the plain orders. In other languages it asks once too often. What they do themselves ("click", "press Return") is always asked for.
 
 **The same again.** If the very button or key that has sent something in a task is used once more and nothing was typed since, the question says "sends this again".
@@ -393,7 +393,7 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 | AppState+Hands.swift | what the loop asks of the app: Claude, words and drawings, standing back, flying there, the question, the end |
 | Answering.swift | what stays the same for all replies of one answer |
 | Drawings+Hands.swift | marks go with the first step after them, boards stay, new pictures for the next reply |
-| RiskPanel.swift, Asks/RiskWindow+Button.swift | the question before a risky step, away from the pointer and off the button |
+| RiskPanel.swift, Asks/RiskWindow+Button.swift, Asks/CommandCard.swift | the question before a risky step, away from the pointer and off the button, with the command that it is about |
 | NotingHands.swift, TaskLog.swift | whether a command was really carried out; what Wisp says about how a task ended, and what Claude hears about it with the next question |
 | PageAhead.swift | the page that comes along with a question about all of it: PAGES.md |
 | InstantHands.swift, InstantScroll.swift, AppState+Instant.swift | short commands without Claude: section 11 |
