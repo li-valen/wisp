@@ -8,106 +8,6 @@ import XCTest
 /// Boards come with the voice. The answers are those of a real Claude, whose lines are all here within two seconds or so.
 @MainActor
 final class ToldBoardTests: XCTestCase {
-    static let handshake = """
-    A TCP handshake is three messages that open a connection.
-    @board flow "TCP handshake"
-    @node a "Client sends SYN" start
-    @node b "Server replies SYN-ACK" step
-    @edge a b
-    @node c "Client sends ACK" step
-    @edge b c
-    @node d "Connection open" result
-    @edge c d
-    @focus a
-    First the client asks to connect and shares a starting sequence number.
-    @focus b
-    The server acknowledges that number and sends its own.
-    @focus c
-    The client acknowledges the server's number.
-    @focus d
-    Now both sides know the other can send and receive, so data can flow.
-    """
-    static let war = """
-    The war ran from 1939 to 1945, from Poland's invasion to Japan's surrender.
-    @board timeline "World War Two"
-    @node a "1939: Germany invades Poland" start
-    It began when Germany invaded Poland, and Britain and France declared war.
-    @node b "1940: France falls" step
-    In 1940 France fell, and Britain held out against air attack.
-    @node c "1941: Soviet Union invaded" step
-    In June 1941 Germany turned on the Soviet Union.
-    @node d "1941: Pearl Harbor" step
-    That December, Japan attacked Pearl Harbor, bringing America into the war.
-    @node e "1942–43: Tide turns" decision
-    Midway, El Alamein and Stalingrad turned the tide.
-    @node f "1944: D-Day" step
-    In June 1944 the Allies landed in Normandy.
-    @node g "May 1945: Germany surrenders" result
-    Germany surrendered in May 1945.
-    """
-    private static let euclid = """
-    It keeps swapping the bigger number for a remainder until nothing is left over.
-    @board flow "Euclid's algorithm"
-    @node a "Two numbers: a, b" start
-    @node b "Is b zero?" decision
-    @node c "Replace (a, b) with (b, remainder)" step
-    @node d "a is the answer" result
-    @edge a b
-    You start with two whole numbers and check whether the second is zero.
-    @edge b c "no"
-    @edge c b
-    If not, divide the first by the second, keep the remainder, and repeat.
-    @edge b d "yes"
-    Once it hits zero, the other number is the greatest common divisor.
-    """
-    private static let quicksort = """
-    Quicksort picks one item, splits the rest around it, and repeats.
-    @board flow "Quicksort"
-    @node a "Take a list" start
-    @node b "One item or none?" decision
-    @edge a b
-    Start with a list, and stop if it has one item or none.
-    @node done "Already sorted" result
-    @edge b done "yes"
-    That tiny list is already in order.
-    @node c "Pick a pivot" step
-    @edge b c "no"
-    Otherwise, choose one item as the pivot, often a random one.
-    @node d "Split around pivot" step
-    @edge c d
-    Move smaller items to its left and larger ones to its right.
-    @node e "Pivot is placed" note
-    @edge d e
-    The pivot is now exactly where it belongs.
-    @node f "Sort each side" step
-    @edge e f
-    @edge f b "repeat"
-    Then do the same thing to each side until every piece is tiny.
-    @focus d
-    For example, with 5, 2, 8, 1 and pivot 5, you get 2 and 1, then 5, then 8.
-    """
-    private static let photosynthesis = """
-    Plants use light to turn water and carbon dioxide into sugar and oxygen.
-    @board flow "Photosynthesis"
-    @node in "Light and water" start
-    @node light "Light reactions" step
-    @node o "Oxygen released" result
-    @node co "Carbon dioxide" start
-    @node calvin "Calvin cycle" step
-    @node sugar "Sugar" result
-    @edge in light
-    Inside the leaf's chloroplasts, the green pigment chlorophyll catches light.
-    @focus light
-    That energy splits water and charges up two carrier molecules.
-    @edge light o
-    The leftover oxygen goes out into the air.
-    @edge light calvin "energy"
-    @edge co calvin
-    @focus calvin
-    Then the Calvin cycle spends that energy building carbon dioxide into sugar.
-    @edge calvin sugar
-    """
-
     private var time = 0.0, voice: Int? = 0
     private lazy var drawings: Drawings = {
         let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) })
@@ -147,23 +47,23 @@ final class ToldBoardTests: XCTestCase {
     // MARK: - With the voice
 
     func testTheHighlightFollowsTheVoice() {
-        answer(Self.handshake)
+        answer(ToldAnswers.handshake)
         XCTAssertEqual(nodes.count, 4, "all of it is here, and nothing about it can change any more")
         XCTAssertNil(focus, "Wisp still says what a handshake is")
         var seen: [String?] = []
         for sentence in 1 ... 4 {
-            says(sentence, of: Self.handshake)
+            says(sentence, of: ToldAnswers.handshake)
             seen += [focus]
         }
         XCTAssertEqual(seen, ["a", "b", "c", "d"])
     }
 
     func testEachEventComesWithItsSentence() throws {
-        answer(Self.war)
+        answer(ToldAnswers.war)
         XCTAssertEqual(nodes.keys.sorted(), ["a"])
         let board = try XCTUnwrap(drawings.boards.first)
         for sentence in 1 ... 7 {
-            says(sentence, of: Self.war)
+            says(sentence, of: ToldAnswers.war)
             XCTAssertEqual(nodes.count, sentence)
             XCTAssertEqual(drawings.boards.first?.frame, board.frame, "it opened in the size that it needs")
             guard case let .sheet(.ink(laidOut))? = drawings.boards.first?.shown else { return XCTFail("no timeline") }
@@ -174,7 +74,7 @@ final class ToldBoardTests: XCTestCase {
 
     /// The owner's rule: nothing changes shape by accident. Euclid's algorithm had four arrangements in one second.
     func testNothingThatWasSeenMovesOrChangesItsSize() {
-        for text in [Self.handshake, Self.war, Self.euclid, Self.quicksort, Self.photosynthesis] {
+        for text in [ToldAnswers.handshake, ToldAnswers.war, ToldAnswers.euclid, ToldAnswers.quicksort, ToldAnswers.photosynthesis] {
             // All lines are here before the second sentence, or the voice is as fast as they are, or much faster.
             for lead in [0, 1, 3] {
                 begin()
@@ -333,7 +233,7 @@ final class ToldBoardTests: XCTestCase {
 
     /// A board that is changed stays as it is until its words come, and then changes once.
     func testAnOpenBoardChangesWithTheWords() {
-        answer(Self.handshake)
+        answer(ToldAnswers.handshake)
         drawings.voiceEnded()
         let before = drawings.boards, change = "One more step comes after it.\n@node e \"Data flows\" result\n@edge d e\nThe first data goes along with it.\n@focus e\nLike this.\n"
         answer(change)
@@ -349,31 +249,31 @@ final class ToldBoardTests: XCTestCase {
 
     func testWhatWasBegunIsThereAndWhatNobodySawNeverWas() {
         let second = "\n@board flow \"Two\"\n@node z \"Z\"\nAnd this.\n"
-        answer(Self.war + second)
-        says(2, of: Self.war)
+        answer(ToldAnswers.war + second)
+        says(2, of: ToldAnswers.war)
         XCTAssertEqual(nodes.count, 2)
         drawings.stop()
         XCTAssertEqual(drawings.boards.map(\.board.title), ["World War Two"])
         XCTAssertEqual(nodes.count, 7)
-        says(3, of: Self.war)
+        says(3, of: ToldAnswers.war)
         XCTAssertEqual(drawings.boards.count, 1)
     }
 
     /// Somebody talks in the middle of it: nothing comes until it goes on.
     func testNothingComesWhileTheAnswerWaits() {
-        answer(Self.war)
-        says(1, of: Self.war)
+        answer(ToldAnswers.war)
+        says(1, of: ToldAnswers.war)
         drawings.pause()
-        says(3, of: Self.war)
+        says(3, of: ToldAnswers.war)
         XCTAssertEqual(nodes.count, 1)
         drawings.goesOn()
         XCTAssertEqual(nodes.count, 3)
     }
 
     func testAClosedBoardDoesNotComeBack() throws {
-        answer(Self.war)
+        answer(ToldAnswers.war)
         drawings.close(try XCTUnwrap(drawings.boards.first).id)
-        says(3, of: Self.war)
+        says(3, of: ToldAnswers.war)
         XCTAssertEqual(drawings.boards.count, 0)
     }
 
