@@ -38,6 +38,8 @@ extension MacDesktop {
         return isFront(place) ? try look(at: place).sight : try whereabouts(of: place)
     }
 
+    public var isAppInFront: Bool { task.place.map(isFront) ?? true }
+
     private func isFront(_ place: TaskWindow.Place) -> Bool { Self.frontProcess()?.processIdentifier == place.pid }
 
     /// The window of the task or the sheet on it, and how it can be reached. An app that is in front is asked once.
@@ -75,6 +77,8 @@ extension MacDesktop {
             if try window.value(of: kAXMinimizedAttribute) as? Bool == true { return .hidden }
         } catch AccessError.gone {
             return .closed
+        } catch AccessError.busy {
+            // The window server knows where it is all the same.
         }
         guard let number = place.number else { return .behind }
         return WindowOrder.windows().contains { $0.number == number } ? .behind : .elsewhere

@@ -23,8 +23,9 @@ extension FakeMac: AccessDesktop {
     /// Everything that a real app would be asked. Each one is a trip to it.
     fileprivate func asks() { lock.withLock { trips += 1 } }
 
-    func frontApp() -> FrontApp? {
+    func frontApp() throws -> FrontApp? {
         asks()
+        if isHanging { throw AccessError.busy }
         return lock.withLock {
             guard let app = place?.app ?? front.flatMap({ apps[$0] }) else { return nil }
             let sight = whereabouts()
@@ -37,8 +38,9 @@ extension FakeMac: AccessDesktop {
         }
     }
 
-    func frontWindow() -> MacNode? {
+    func frontWindow() throws -> MacNode? {
         asks()
+        if isHanging { throw AccessError.busy }
         return node(lock.withLock {
             guard place != nil else { return front.flatMap { apps[$0]?.window }.map { sheet(on: $0) ?? $0 } }
             return whereabouts() == .closed ? nil : place?.window.map { sheet(on: $0) ?? $0 }
@@ -100,8 +102,11 @@ extension FakeMac: AccessDesktop {
         }
     }
 
-    func sight() -> Sight {
+    var isAppInFront: Bool { lock.withLock { place == nil || place?.app.name == front } }
+
+    func sight() throws -> Sight {
         asks()
+        if isHanging { throw AccessError.busy }
         return lock.withLock(whereabouts)
     }
 
@@ -146,7 +151,9 @@ extension FakeMac: AccessDesktop {
     func cancelButton() -> MacNode? { asks(); return dialogButton(\.cancelButton) }
 
     private func dialogButton(_ which: KeyPath<Item, Int?>) -> MacNode? {
-        frontWindow().flatMap { window in node(lock.withLock { items[window.id]?[keyPath: which] }) }
+        node(lock.withLock {
+            (place?.window ?? front.flatMap { apps[$0]?.window }).flatMap { items[sheet(on: $0) ?? $0]?[keyPath: which] }
+        })
     }
 
     func hasFilePanel() -> Bool { lock.withLock { isFilePanelOpen } }
@@ -238,6 +245,7 @@ struct MacNode: AccessNode {
     private func item() throws -> FakeMac.Item {
         mac.asks()
         guard let item = mac.item(self) else { throw AccessError.gone }
+        if mac.isHanging, mac.isInWorkplace(self) { throw AccessError.busy }
         if item.role == "AXMenuItem", mac.quirks.itemTime > 0 { Thread.sleep(forTimeInterval: mac.quirks.itemTime) }
         return item
     }
@@ -286,6 +294,6 @@ struct MacEvents: ScreenEvents {
         return true
     }
 
-    func hasWindow() -> Bool { mac.frontWindow() != nil }
+    func hasWindow() -> Bool { mac.lock.withLock { mac.place?.window ?? mac.front.flatMap { mac.apps[$0]?.window } } != nil }
     private func follow() { mac.lock.withLock { mac.heard = mac.place?.app.name ?? mac.front } }
 }

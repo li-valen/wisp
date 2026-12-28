@@ -6,6 +6,8 @@ import WispHandsCore
 /// What goes wrong now and then on a real Mac.
 extension FakeMac {
     struct Quirks {
+        /// The app of the task answers nothing for as long as something else is in front.
+        var hangsBehind = false
         /// How long each item of a menu takes to answer, in seconds.
         var itemTime = 0.0
         /// The app that protects typing while it is in front, as some terminals do. No tap hears a key then.
@@ -18,6 +20,8 @@ extension FakeMac {
     var isTypingProtectedForAll: Bool {
         front.flatMap(focus).flatMap { items[$0]?.subrole } == "AXSecureTextField" || quirks.protecting != nil && front == quirks.protecting
     }
+
+    var isHanging: Bool { lock.withLock { quirks.hangsBehind && place != nil && place?.app.name != front } }
 
     /// With three fingers, to an app in full screen. That is neither a key nor a click, and macOS only tells that the desktop has changed.
     func personSwipes(to app: String) {

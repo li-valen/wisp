@@ -23,6 +23,45 @@ final class WholeTaskSightTests: XCTestCase {
         }
     }
 
+    // MARK: - An app that hangs behind
+
+    /// Word is busy with saving, and they have gone on.
+    func testAnAppThatHangsBehindShowsNothingOfTheScreen() async throws {
+        let desk = Desk(area, button), mac = desk.mac
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            guard turn == 1 else { return write("It is saving.") }
+            mac.personGoes(to: "Pages")
+            mac.reacts { $0.quirks.hangsBehind = true }
+            write("@do click \(message.id(of: "button \"Save\""))\n")
+        })
+        _ = try await kit.run("Save it")
+        XCTAssertTrue(mac.quirks.hangsBehind)
+        XCTAssertFalse(kit.model.pictures[1].contains("The only screen"), "\(kit.model.pictures)")
+        XCTAssertFalse(kit.model.messages[1].contains("typed or clicked in your window"), kit.model.messages[1])
+        XCTAssertFalse(kit.model.messages[1].contains("Letter"), kit.model.messages[1])
+    }
+
+    /// Whatever they do in Pages is none of its business.
+    func testNobodyIsWaitedForWhoTypesElsewhereWhileTheAppHangs() async throws {
+        let desk = Desk(area, button), mac = desk.mac
+        let kit = WholeTaskKit(mac, limits: HandsLimits(patience: .seconds(3)), model: ScriptedModel { turn, message, write in
+            guard turn == 1 else { return write("It is saving.") }
+            mac.personGoes(to: "Pages")
+            mac.reacts { mac in if mac.frontName == "Pages", mac.value(desk.letter).isEmpty { mac.quirks.hangsBehind = true } }
+            write("@do click \(message.id(of: "button \"Save\""))\n")
+        })
+        let typing = Task {
+            while !Task.isCancelled {
+                if mac.quirks.hangsBehind { mac.personTypes("x") }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
+        }
+        defer { typing.cancel() }
+        let outcome = try await kit.run("Save it")
+        XCTAssertEqual(outcome, .answered)
+        XCTAssertEqual(kit.stage.waits, [])
+    }
+
     // MARK: - In the middle of a look
 
     /// They press cmd+tab while the picture is taken.

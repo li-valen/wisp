@@ -25,7 +25,7 @@ extension ElementReader {
     func wake() async -> Bool? {
         let covered: Int?
         do { covered = try desktop.coveredWindow() } catch {
-            return false  // it does not answer, and whoever asks next finds out
+            return desktop.isAppInFront ? nil : false  // it does not answer, and whoever asks next finds out
         }
         guard let covered else {
             await rest()
@@ -62,13 +62,16 @@ extension ElementReader {
         await waking.rest()
     }
 
-    /// An app that does not answer is taken to be where it was: the step finds out for itself.
-    public func sight() async -> Sight {
-        do { return try desktop.sight() } catch { return .inFront }
+    public func sight() async -> Sight { known(desktop.sight) }
+
+    /// Which app is in front is known also if the one of the task does not answer. What is behind another app is never taken to be in front, or a picture
+    /// of the whole screen would show what the person does there.
+    private func known(_ sight: () throws -> Sight) -> Sight {
+        do { return try sight() } catch { return desktop.isAppInFront ? .inFront : .behind }
     }
 
     public func isUsed() async -> Bool {
-        do { return try desktop.sight() == .inFront && !desktop.isKeyboardTaken() } catch { return true }
+        do { return try desktop.sight() == .inFront && !desktop.isKeyboardTaken() } catch { return desktop.isAppInFront }
     }
 
     public func namedWindow() async -> Int? {
