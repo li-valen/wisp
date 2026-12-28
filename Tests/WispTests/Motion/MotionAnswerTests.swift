@@ -134,6 +134,7 @@ final class MotionAnswerTests: LaTeXTestCase {
         XCTAssertEqual(after.view, before.view)
         XCTAssertEqual(app.lastReply, "", "that was no answer")
         XCTAssertEqual(app.shelf.entries.first?.lines.last, "@move trace f \"From left to right\"")
+        XCTAssertEqual(app.record.shown.count, 1, "but it was a question, and is counted with what is shown")
         await app.shutdown()
     }
 
@@ -147,6 +148,21 @@ final class MotionAnswerTests: LaTeXTestCase {
         let player = try XCTUnwrap(app.drawings.motion.player(for: before[0].id))
         try await eventually("it gave up") { player.rest.face == .failed }
         XCTAssertEqual(app.drawings.boards, before)
+        await app.shutdown()
+    }
+
+    /// The next question ends it, and so does Escape. Nothing begins to move after that.
+    func testANewQuestionEndsTheFetching() async throws {
+        let app = try motionApp()
+        open(Self.still, on: app)
+        (StubAPI.answer, StubAPI.pace) = (["@move ", "trace ", "f ", "\"From ", "left ", "to ", "right\""], 0.3)
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Animate it")), .done)
+        try await eventually("it was asked") { StubAPI.questions.count == 1 }
+        app.cancel()
+        XCTAssertEqual(app.stepsTask?.isCancelled, true)
+        await app.stepsTask?.value
+        XCTAssertEqual(try stage(on: app).steps.count, 0)
+        XCTAssertNil(app.notice, "nothing went wrong")
         await app.shutdown()
     }
 

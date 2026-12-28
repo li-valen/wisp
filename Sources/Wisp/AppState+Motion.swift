@@ -59,6 +59,7 @@ extension AppState {
 
     private func steps(for stage: Stage) async throws -> [StageCommand] {
         let question = ScreenQuestion(prompt: StagePrompt.request(for: stage), images: [], history: [], model: model, system: system)
+        record.askedMore(question)
         var (splitter, pieces) = (VisualSplitter(), [VisualPiece]())
         for try await piece in try await connector.ask(question) { pieces += splitter.feed(piece) }
         connector.answerEnded()
