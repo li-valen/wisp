@@ -27,7 +27,8 @@ extension AppState {
         record.asked(question)
         let reply = try await arrivingReply(to: question, early: isFirst ? answering.early : nil)
         reply.question = question
-        try Task.checkCancellation()  // or this would count for the newer one
+        try await waitWhilePaused()  // or this would count for what is said meanwhile
+        try Task.checkCancellation()  // or for the newer one
         if isFirst { mark(.asked) }
         let pieces = AsyncThrowingStream(unfolding: { [weak self] in try await self?.nextPiece(of: reply) })
         return drawings.handover.reading(pieces, isFirst: isFirst, before: StepMark.ofThisLaunch.text)

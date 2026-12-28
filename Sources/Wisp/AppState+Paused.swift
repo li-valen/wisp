@@ -73,6 +73,8 @@ extension AppState {
 
     func goOn() {
         guard let waiting = paused else { return }
+        record.goesOn()
+        phase = speaker.isSpeaking ? .speaking : waiting.phase  // before `paused`, or More would close
         (paused, replyTask) = (nil, waiting.work)
         phase = speaker.isSpeaking ? .speaking : waiting.phase
         speaker.resume()

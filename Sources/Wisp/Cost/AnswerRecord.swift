@@ -25,6 +25,8 @@ final class AnswerRecord: ObservableObject {
     private(set) var chosen: ClaudeModel?
     private var shownChosen: ClaudeModel?
     private var releasedAt: ContinuousClock.Instant?
+    /// What is known about an answer that waits while something is said in the middle of it, see AppState+Paused.swift.
+    private var waiting: (looks: [Look], times: StepTimes?, chosen: ClaudeModel?, end: String?)?
 
     /// What the answer that is shown took.
     var cost: AnswerCost? {
@@ -36,11 +38,24 @@ final class AnswerRecord: ObservableObject {
 
     /// A question, also one that never gets as far as Claude. Nothing of the one before may be left next to it, but the panel still shows
     /// that answer with its cost. Call it when the answer before is stopped, which settles it.
-    /// - Parameter isSpoken: Then it counts from the last `.released`.
-    func begin(isSpoken: Bool, at now: ContinuousClock.Instant = .now) {
+    /// - Parameters:
+    ///   - isSpoken: Then it counts from the last `.released`.
+    ///   - besideAnswer: Whether an answer waits that may still go on. Then `goesOn` brings back what is known about it.
+    func begin(isSpoken: Bool, besideAnswer: Bool = false, at now: ContinuousClock.Instant = .now) {
+        waiting = besideAnswer ? waiting ?? (looks, times, chosen, end) : nil
         times = StepTimes(isSpoken: isSpoken, at: isSpoken ? releasedAt ?? now : now)
         (looks, chosen, end) = ([], nil, nil)
     }
+
+    /// It was no question. The answer that waited has the record again.
+    func goesOn() {
+        guard let waiting else { return }
+        (looks, times, chosen, end) = waiting
+        self.waiting = nil
+    }
+
+    /// The answer that waited is over, and settled if any of it was heard.
+    func waitIsOver() { waiting = nil }
 
     func mark(_ milestone: Milestone, at now: ContinuousClock.Instant = .now) {
         // Two taps open the panel, and they are no question. Only `begin` knows which it was.
@@ -56,10 +71,10 @@ final class AnswerRecord: ObservableObject {
         looks += [look]
     }
 
-    /// The answer is the one that the panel shows now, whole or as far as it came.
+    /// The answer is the one that the panel shows now, whole or as far as it came. If one waits, it is that.
     func settle() {
-        (shownChosen, shown) = (chosen, looks)
-        for look in looks where !look.meter.count.isWhole {
+        (shownChosen, shown) = waiting.map { ($0.chosen, $0.looks) } ?? (chosen, looks)
+        for look in shown where !look.meter.count.isWhole {
             look.meter.whenWhole { [weak self] in Task { @MainActor in self?.objectWillChange.send() } }
         }
     }

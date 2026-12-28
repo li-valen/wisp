@@ -276,7 +276,7 @@ final class AppState: ObservableObject {
         typed.answered()
         let marks = trail.finish()
         endPress()
-        record.begin(isSpoken: true)
+        record.begin(isSpoken: true, besideAnswer: paused != nil)
         if let problem = press.problem { return fail(problem) }
         if !isClick { onHold?() }  // the timer can be a moment later than the keys
         cues.play(.heard)
@@ -362,6 +362,7 @@ final class AppState: ObservableObject {
         (isActing, copyWhenDone) = (false, nil)
         if notice != nil { notice = nil }
         keepInterruptedReply()
+        record.waitIsOver()
         speaker.stop()
         drawings.stop(keepsMarks: keepsMarks)
         trail.fade()
