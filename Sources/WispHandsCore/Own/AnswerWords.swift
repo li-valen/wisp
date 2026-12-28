@@ -28,6 +28,12 @@ public enum AnswerWords {
         return use
     }
 
+    /// "Copy the answer", "insert that answer": Wisp's own if it has just given one, and later as well one on the screen.
+    public static func mayMeanAnother(_ sentence: String) -> Bool {
+        let words = InstantWords.plain(sentence)
+        return words.contains("answer") && !words.contains(where: ["your", "last"].contains)
+    }
+
     /// Whether one can begin with this word.
     static func mayBegin(with word: String) -> Bool { firstWords.contains(word) }
 
@@ -42,9 +48,14 @@ public enum AnswerWords {
 
     private static let phrases = Phrases<AnswerUse>([
         ("copy your last? answer|reply|response", .copy), ("copy what you just? said|wrote", .copy), ("copy what you told me", .copy),
+        // Not "the last reply", which is one of several in a mail or a chat.
+        ("copy the last answer|response", .copy), ("copy the|that answer", .copy), ("type|insert|paste|put the last answer|response in? here|there?", .insert(.answer)),
+        // Not "type the answer": on a worksheet that is something to work out.
+        ("insert|paste the|that answer in? here|there?", .insert(.answer)),
         ("type|insert|paste|put your last? answer|reply|response in? here|there?", .insert(.answer)), ("write your last? answer|reply|response here", .insert(.answer)),
         ("type|insert|paste|put what you just? said|wrote in? here|there?", .insert(.answer)),
         ("type|insert it|that|this in? here|there?", .insert(.text)), ("put|write it|that|this in? here|there", .insert(.text)), ("paste it|that|this in? here|there", .paste),
+        ("type|insert|put|write it|that|this where the|my cursor is", .insert(.text)), ("paste it|that|this where the|my cursor is", .paste),
         ("type|insert|paste|put the|that|this reply|draft|text|email|message|letter in? here|there?", .insert(.text)),
         ("type|insert|paste|put the|that|this command|code|snippet in? here|there?", .insert(.code)),
     ])

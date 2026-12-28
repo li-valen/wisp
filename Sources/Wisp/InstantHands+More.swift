@@ -55,6 +55,7 @@ extension InstantHands {
 
     /// All of it is there.
     func noteAnswer() { answered = state.map { (now(), $0.clipboard.changes()) } }
+    var hasJustAnswered: Bool { answered.map { $0.at.duration(to: now()) <= Self.answerTime } ?? false }
 
     // MARK: - At the cursor
 

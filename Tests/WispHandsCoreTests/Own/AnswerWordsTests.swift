@@ -4,9 +4,9 @@ import XCTest
 final class AnswerWordsTests: XCTestCase {
     func testWhatIsDoneWithTheLastAnswer() {
         for (sentence, use) in [
-            ("Copy your answer", .copy), ("copy your last answer please", .copy), ("Copy what you just said", .copy), ("can you copy what you said", .copy),
-            ("Type your answer here", .insert(.answer)), ("insert your answer", .insert(.answer)), ("paste your last answer here, please", .insert(.answer)), ("write your answer here", .insert(.answer)), ("type what you just said", .insert(.answer)),
-            ("Type it here", .insert(.text)), ("put it here", .insert(.text)), ("insert that", .insert(.text)), ("type the reply here", .insert(.text)), ("put that in there", .insert(.text)), ("Insert the draft", .insert(.text)), ("type it", .insert(.text)),
+            ("Copy your answer", .copy), ("copy your last answer please", .copy), ("Copy the last answer", .copy), ("copy the last response", .copy), ("copy the answer", .copy), ("copy that answer please", .copy), ("Copy what you just said", .copy), ("can you copy what you said", .copy),
+            ("Type your answer here", .insert(.answer)), ("insert your answer", .insert(.answer)), ("paste your last answer here, please", .insert(.answer)), ("write your answer here", .insert(.answer)), ("insert the last answer", .insert(.answer)), ("type the last answer here", .insert(.answer)), ("insert the answer", .insert(.answer)), ("paste that answer here", .insert(.answer)), ("type what you just said", .insert(.answer)),
+            ("Type it here", .insert(.text)), ("put it here", .insert(.text)), ("insert that", .insert(.text)), ("type the reply here", .insert(.text)), ("put that in there", .insert(.text)), ("Insert the draft", .insert(.text)), ("type it", .insert(.text)), ("type it where the cursor is", .insert(.text)), ("Put that where my cursor is.", .insert(.text)),
             ("type the command", .insert(.code)), ("paste that command here", .insert(.code)),
         ] as [(String, AnswerUse)] {
             XCTAssertEqual(AnswerWords.use(in: sentence), use, sentence)
@@ -16,7 +16,7 @@ final class AnswerWordsTests: XCTestCase {
     /// "Copy that" belongs to a board, to LaTeX or to Claude. "Write your answers" is the switch for the voice.
     func testEverythingElseIsForSomebodyElse() {
         for sentence in [
-            "Copy that", "copy the answer", "copy it", "copy your answers into Notes", "write your answers", "write your answer", "paste it", "paste", "write it", "write it again", "put it in the bin", "insert a table", "insert it into the table",
+            "Copy that", "copy it", "copy the answer to question two", "type the answer", "write the answer here", "put the answer here", "copy the last paragraph", "copy your answers into Notes", "write your answers", "write your answer", "paste it", "paste", "write it", "write it again", "put it in the bin", "insert a table", "insert it into the table",
             "type the answer to question two", "run the command", "what is your answer", "type your name", "put it away", "copy what you see",
         ] {
             XCTAssertNil(AnswerWords.use(in: sentence), sentence)

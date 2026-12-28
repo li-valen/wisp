@@ -48,7 +48,7 @@ extension AppState {
 
     /// Nil if it means nothing here, and then it is for Claude.
     func answer(_ use: AnswerUse, saidIn sentence: Sentence) -> OwnAnswer? {
-        guard !sentence.isAboutScreen else { return nil }
+        guard !sentence.isAboutScreen, instant.hasJustAnswered || !AnswerWords.mayMeanAnother(sentence.text) else { return nil }
         switch use {
         case .copy: return .says(copyLastAnswer(pointingAt: sentence.board) ?? "Copied.")
         case let .insert(piece):

@@ -21,6 +21,8 @@ final class InstantHands {
 
     /// How long "again" means the last command.
     static let repeatTime: Duration = .seconds(15)
+    /// How long "the answer" is the one that Wisp has given. Later it can be one on the screen as well.
+    static let answerTime: Duration = .seconds(180)
 
     private(set) weak var state: AppState?
     private let isBrowserInFront: () -> Bool

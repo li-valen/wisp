@@ -7,6 +7,10 @@ struct LastAnswerButtons: View {
     private static let overlap: CGFloat = -4
     private static let checkTime: Duration = .milliseconds(1500)
 
+    /// What they are called can be said as well.
+    static func copyName(isOnBoard: Bool) -> String { isOnBoard ? "Copy the text" : "Copy the last answer" }
+    static let insertName = "Type it where the cursor is"
+
     let state: AppState
     /// Counts the copies, so that a second one shows its check mark as long as the first.
     @State private var copies = 0
@@ -14,11 +18,11 @@ struct LastAnswerButtons: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            button(state.hasWrittenAnswer ? "Copy what is on the board" : "Copy the answer", action: copy) {
+            button(Self.copyName(isOnBoard: state.hasWrittenAnswer), action: copy) {
                 if isCopied { InkDot(color: Theme.sage, side: 16, sign: .check) } else { InkGlyphView(glyph: .copy, side: 17) }
             }
             .accessibilityValue(isCopied ? "Copied" : "")
-            button("Type it where the cursor is", action: state.insertLastAnswer) { InkGlyphView(glyph: .insert, side: 17) }
+            button(Self.insertName, action: state.insertLastAnswer) { InkGlyphView(glyph: .insert, side: 17) }
         }
         .padding(.vertical, Self.overlap)
         .task(id: copies) {

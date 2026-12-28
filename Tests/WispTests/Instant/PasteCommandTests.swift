@@ -4,7 +4,7 @@ import WispCore
 import XCTest
 @testable import Wisp
 
-/// "Paste it here", and a paste that does not arrive: what is on the clipboard, and whose it is.
+/// "Paste it here", "copy the last answer", and a paste that does not arrive: what is on the clipboard, and whose it is.
 @MainActor
 final class PasteCommandTests: InstantTestCase {
     private static let line = "@board text \"To Anna\"\n@text \"Friday works.\"\nIt says yes to Friday."
@@ -103,6 +103,51 @@ final class PasteCommandTests: InstantTestCase {
         XCTAssertEqual(own("type it here", app), .done)
         try await eventually("it was stopped") { app.notice != nil && app.phase == .idle }
         XCTAssertEqual(app.notice, "Stopped. It's on your clipboard.")
+        await app.shutdown()
+    }
+
+    // MARK: - The last answer
+
+    /// The panel calls it "Last answer", and the button "Copy the last answer".
+    func testTheAnswerIsWhatWispHasJustSaid() async throws {
+        let app = try await app(after: "It is in the File menu.")
+        for sentence in ["Copy the last answer", "copy the answer", "copy that answer", "copy the last response"] { XCTAssertEqual(own(sentence, app), .says("Copied."), sentence) }
+        XCTAssertEqual(copied, Array(repeating: "It is in the File menu.", count: 4))
+        for sentence in ["insert the last answer", "insert the answer", "type the last answer here"] {
+            try await say(sentence, to: app)
+            XCTAssertEqual(window.performed.last, .type(text: "It is in the File menu."), sentence)
+        }
+        XCTAssertNil(own("copy the answer", app, about: true), "The one that was circled")
+        XCTAssertNil(own("type the answer", app), "On a worksheet that is something to work out")
+        await app.shutdown()
+    }
+
+    /// Later it can be one on the screen as well. "The last answer" stays Wisp's.
+    func testAnAnswerFromLongAgoIsNotTheAnswer() async throws {
+        let app = try await app(after: "It is in the File menu.")
+        app.instant.now = { .now + InstantHands.answerTime + .seconds(1) }
+        for sentence in ["copy the answer", "copy that answer", "insert the answer"] { XCTAssertNil(own(sentence, app), sentence) }
+        XCTAssertEqual(copied, [])
+        XCTAssertEqual(own("copy the last answer", app), .says("Copied."))
+        await app.shutdown()
+    }
+
+    func testTheAnswerIsOnTheScreenIfWispHasGivenNone() async throws {
+        let app = try await app()
+        XCTAssertNil(own("copy the answer", app))
+        XCTAssertEqual(own("copy the last answer", app), .says(AppState.withoutAnswer))
+        await app.shutdown()
+    }
+
+    /// What the buttons say when the pointer rests on them can be said as well.
+    func testWhatTheButtonsAreCalledCanBeSaid() async throws {
+        let app = try await app(after: "It is in the File menu.", Self.line)
+        XCTAssertEqual(own(LastAnswerButtons.copyName(isOnBoard: true), app), .says("Copied."))
+        try await say(LastAnswerButtons.insertName, to: app)
+        app.drawings.close(app.drawings.boards[0].id)
+        XCTAssertEqual(own(LastAnswerButtons.copyName(isOnBoard: false), app), .says("Copied."))
+        XCTAssertEqual(copied, ["Friday works.", "It says yes to Friday."])
+        XCTAssertEqual(window.performed, [.type(text: "Friday works.")])
         await app.shutdown()
     }
 }
