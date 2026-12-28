@@ -88,6 +88,7 @@ private extension HandsFailure {
         case .windowClosed: "the window I worked in was closed"
         case .onlyInFront: "it needed its window in front"
         case .opensMenu: "somebody has to choose from a menu"
+        case .permissionQuestion: "macOS asks something that only you can answer"
         case .system: "macOS did not let me"
         case .unreadable, .offScreen, .noPicture, .noName, .unknownLine, .onlyAsked: nil
         }

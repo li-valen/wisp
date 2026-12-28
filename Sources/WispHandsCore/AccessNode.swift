@@ -45,6 +45,8 @@ public protocol AccessDesktop: Sendable {
     func focusedNode() throws -> Node?
     /// The topmost element at a place in Quartz global points, whichever app it belongs to.
     func node(at point: CGPoint) throws -> Node?
+    /// The bundle id of the process that shows it, if that is another one than the app. Asks no app.
+    func host(of node: Node, unless app: Int32?) -> String?
     /// Whether macOS protects typing right now, as it does in password fields. Some apps leave this on by mistake. False while the task works in
     /// an app that is not in front: then it is about something else.
     var isTypingProtected: Bool { get }

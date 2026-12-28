@@ -166,7 +166,7 @@ extension ElementReader {
         let owner = command.hasPixel ? nil : spot.owner
         var context = try context(for: command, kind: spot.facts?.kind, name: spot.name, around: spot.node, of: owner, looks)
         context.isUnnamed = spot.isUnnamed
-        return Aim(point: spot.point, label: Self.label(spot.name), context: context)
+        return Aim(point: spot.point, label: Self.label(spot.name), context: try hosted(context, command, by: spot.node, looks))
     }
 
     private func atFocus(_ command: HandCommand, _ looks: Looks) throws -> Aim {
@@ -181,7 +181,7 @@ extension ElementReader {
         context.isUnnamed = facts != nil && !name.hasLetters
         context.focus = node.map { FocusMark($0) }
         context.draft = kind?.isText == true ? facts?.value : nil
-        return Aim(label: Self.label(name), context: context)
+        return Aim(label: Self.label(name), context: try hosted(context, command, by: node, looks))
     }
 
     /// Of something with the focus that is no control: many pages draw a button as a plain box, and Return presses it.
