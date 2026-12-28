@@ -4,7 +4,7 @@ extension Drawings {
     /// drawings, whatever is left of the answer before, and neither has another hint that is only words: `drawnID` is still from the last one.
     var isShowing: Bool {
         guard let before = answer.before else { return false }
-        return hasNewMarks || answer.isPointing || boards.contains { board in
+        return hasNewMarks || isAboutToShow || answer.isPointing || boards.contains { board in
             (answer.hasDrawn && board.id == answer.drawnID) || !before.contains { $0.id == board.id }
         }
     }

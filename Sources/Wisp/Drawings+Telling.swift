@@ -26,6 +26,9 @@ extension Drawings {
     /// How far it is with this answer, see `PenQueue.next(voice:at:)`.
     private var heard: Int? { isVoiceDone ? nil : voice.map { $0() - answer.voiceStart } }
 
+    /// Whether a mark or a place comes in a moment, with the words that are being said now.
+    var isAboutToShow: Bool { answer.queue.hasDue(voice: heard) }
+
     /// Call it with each piece of the answer, before that is drawn.
     func tells(_ piece: ReplyPiece) {
         if case let .speech(words) = piece { answer.queue.says(words) }

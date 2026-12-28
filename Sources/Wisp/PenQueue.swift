@@ -116,6 +116,10 @@ struct PenQueue {
     /// Nothing waits any more.
     mutating func clears() { (waiting, latest) = ([], nil) }
 
+    /// Whether something that can be seen comes with the words that are being said, or is late already.
+    /// - Parameter voice: As in `next(voice:at:)`.
+    func hasDue(voice: Int?) -> Bool { waiting.contains { $0.kind != .wipe && $0.place <= voice ?? .max } }
+
     /// What to do now.
     /// - Parameter voice: How much was said so far, with all but the end of the sentence that is being said. Nil once the voice is done:
     ///   then nothing can be late.

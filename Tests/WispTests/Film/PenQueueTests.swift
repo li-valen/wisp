@@ -143,4 +143,20 @@ final class PenQueueTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(begun(queue.next(voice: 15, at: at(0.2)))).0, job, "at once, because the pen is free")
         XCTAssertEqual(queue.waiting.count, 3)
     }
+
+    /// For captions, which stay away then.
+    func testWhatIsDueWithTheseWords() {
+        var queue = PenQueue()
+        queue.says("One, two. ")
+        queue.adds(.wipe)
+        XCTAssertFalse(queue.hasDue(voice: 6), "Nothing comes with that")
+        queue.adds(mark(0))
+        XCTAssertFalse(queue.hasDue(voice: 5))
+        XCTAssertTrue(queue.hasDue(voice: 6))
+        XCTAssertTrue(queue.hasDue(voice: nil), "The voice is done, and it still comes")
+        XCTAssertEqual(queue.ends(), 0)
+        XCTAssertTrue(queue.hasDue(voice: 5))
+        queue.clears()
+        XCTAssertFalse(queue.hasDue(voice: nil))
+    }
 }

@@ -19,7 +19,7 @@ final class CaptionQuestionTests: WrittenTestCase {
     /// Notes every time that a caption stands there together with something of the answer.
     private func noteOverlaps(in app: AppState) -> () -> Int {
         var count = 0
-        app.drawings.$screens.sink { [weak app] in if $0.hasMarks, app?.speaker.paper.slip != nil { count += 1 } }.store(in: &watching)
+        app.drawings.$screens.sink { [weak app] in if $0.contains(where: { !$0.seen.isEmpty }), app?.speaker.paper.slip != nil { count += 1 } }.store(in: &watching)
         app.drawings.$boards.sink { [weak app] in if !$0.isEmpty, app?.speaker.paper.slip != nil { count += 1 } }.store(in: &watching)
         return { count }
     }
@@ -105,7 +105,7 @@ final class CaptionQuestionTests: WrittenTestCase {
             (StubAPI.answer, StubAPI.pace) = ([Self.start, "There are two of them. ", "The first one is easy to miss.\n", lines, "Click it once."], 0.5)
             app.ask("Where is Save?")
             try await eventually("the first words stand there") { self.captioned.count > before }
-            try await eventually("something is drawn") { app.drawings.hasDrawn || app.drawings.hasPointed }
+            try await eventually("something is drawn") { app.drawings.isShowing && !app.drawings.isAboutToShow }
             XCTAssertNil(shown(app), lines)
             try await finish(app)
             XCTAssertEqual(captioned.last, "The first one is easy to miss.", lines)
@@ -122,7 +122,7 @@ final class CaptionQuestionTests: WrittenTestCase {
             let before = captioned.count, overlaps = noteOverlaps(in: app)
             (StubAPI.answer, StubAPI.pace) = ([Self.start, "Sure, here it is for you.\n", lines, "Shall I change anything?"], 1)
             app.ask("Write a mail to Anna")
-            try await eventually("something is drawn", within: 10) { app.drawings.hasDrawn }
+            try await eventually("something is drawn", within: 10) { app.drawings.isShowing && !app.drawings.isAboutToShow }
             XCTAssertEqual(captioned.dropFirst(before), ["Sure, here it is for you."], lines)
             XCTAssertNil(shown(app), lines)
             try await finish(app)
@@ -131,15 +131,17 @@ final class CaptionQuestionTests: WrittenTestCase {
         }
     }
 
-    /// In pieces, as the plan sends them: the caption would stand there for 0.1 s.
+    /// In pieces, as the plan sends them: the caption would stand there for 0.1 s. A board comes at once, and a mark only with the words after it.
     func testTheRestOfALineIsAwaitedBecauseItMayDraw() async throws {
-        let app = try app(voice: patientVoice(2))
-        (StubAPI.answer, StubAPI.pace) = ([Self.start, "There are two of them. The fir", "st one is easy to miss.\n" + Self.circle, "Click it once."], 0.1)
-        app.ask("Where is Save?")
-        try await finish(app)
-        XCTAssertEqual(captioned, [])
-        XCTAssertTrue(app.drawings.hasDrawn)
-        await app.shutdown()
+        for (lines, words) in [(Self.login, []), (Self.circle, ["There are two of them.", "The first one is easy to miss."])] {
+            let app = try app(voice: patientVoice(2)), before = captioned.count
+            (StubAPI.answer, StubAPI.pace) = ([Self.start, "There are two of them. The fir", "st one is easy to miss.\n" + lines, "Click it once."], 0.1)
+            app.ask("Where is Save?")
+            try await finish(app)
+            XCTAssertEqual(captioned.dropFirst(before), words[...], lines)
+            XCTAssertTrue(app.drawings.hasDrawn)
+            await app.shutdown()
+        }
     }
 
     /// The voice begins with the words up to the comma.
@@ -153,11 +155,11 @@ final class CaptionQuestionTests: WrittenTestCase {
         await app.shutdown()
     }
 
-    /// The line for the mark is on its way when the first word is heard. A caption would be gone again at once.
+    /// The line that draws is on its way when the first word is heard. A caption would be gone again at once.
     func testALineThatIsOnItsWayKeepsTheCaptionDown() async throws {
         let app = try app(voice: patientVoice(1.2))
-        (StubAPI.answer, StubAPI.pace) = ([Self.start, "It is the round one.\n", "@circle 800 450", " 100 50 \"Here\"\n", "Click it once."], 0.15)
-        app.ask("Where is Save?")
+        (StubAPI.answer, StubAPI.pace) = ([Self.start, "It takes two steps.\n", "@board flow \"Login\"\n@node a", " \"Sign in\" start\n", "This is the first."], 0.15)
+        app.ask("How does signing in work?")
         try await finish(app)
         XCTAssertEqual(captioned, [])
         XCTAssertTrue(app.drawings.hasDrawn)
