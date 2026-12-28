@@ -59,6 +59,10 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         do {
             try gate.check()
             switch command {
+            case .open, .focus: loan.late.isOver()
+            case .click, .type, .key, .scroll, .drag, .menu, .wait, .done: break
+            }
+            switch command {
             case let .open(text): return try await apps.open(try OpenRequest.reading(text), mayComeForward: mayTakeFront, through: gate)
             case let .focus(name): return try await apps.focus(name, mayComeForward: mayTakeFront, through: gate)
             case .wait, .done: return .done
@@ -76,6 +80,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     }
 
     public func comeForward() async {
+        loan.late.isOver()
         do { try probe.desktop.comeForward() } catch {
             // It has quit or been closed. The question stays, and the step finds out.
         }

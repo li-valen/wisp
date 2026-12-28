@@ -10,6 +10,8 @@ extension FakeMac {
         var itemTime = 0.0
         /// The app that protects typing while it is in front, as some terminals do. No tap hears a key then.
         var protecting: String?
+        /// An app that is asked to come forward says that it is busy, and does so after this time.
+        var comesAfter: Double?
     }
 
     /// Holding the lock.

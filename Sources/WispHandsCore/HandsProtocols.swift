@@ -248,6 +248,8 @@ public enum HandsTiming {
     public static let waitNote: Duration = .seconds(3)
     /// How long the window of a task may take to come to the front when it is borrowed.
     public static let front: Duration = .milliseconds(500)
+    /// How long an app that did not come forward in time may still do it.
+    public static let late: Duration = .seconds(5)
     /// How long a pop-up button may take to show its menu.
     public static let menu: Duration = .milliseconds(250)
     /// How long an app gets to take in the last event before the front is given back.

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import WispHandsCore
 @testable import WispHands
 
@@ -19,7 +20,8 @@ extension FakeMac {
     var lender: LoanMac {
         let person = person
         return LoanMac(
-            quiet: person.quiet, sinceInput: person.sinceInput, isMenuOpen: { [self] in lock.withLock { isMenuOpen || menu != nil } },
+            quiet: person.quiet, sinceInput: person.sinceInput, sinceSwitch: person.sinceSwitch,
+            isMenuOpen: { [self] in lock.withLock { isMenuOpen || menu != nil } },
             pointer: { [self] in lock.withLock { pointer } }, movePointer: { [self] place in
                 lock.withLock {
                     pointer = place
@@ -78,6 +80,10 @@ extension FakeMac {
         try lock.withLock {
             guard let window = place?.window, items[window] != nil else { throw AccessError.gone }
             loans.append("forward")
+            if let time = quirks.comesAfter {
+                DispatchQueue.global().asyncAfter(deadline: .now() + time) { [self] in lock.withLock { bringUp(window) } }
+                throw AccessError.busy
+            }
             bringUp(window)
             onLoan?(self)
         }

@@ -56,8 +56,8 @@ final class OwnWindowTests: XCTestCase {
                 }
             }
             let mac = LoanMac(
-                quiet: { [self] in quiet }, sinceInput: { .seconds(5) }, isMenuOpen: { [self] in isMenuOpen }, pointer: { nil }, movePointer: { _ in },
-                keys: hold.mac
+                quiet: { [self] in quiet }, sinceInput: { .seconds(5) }, sinceSwitch: { .seconds(5) }, isMenuOpen: { [self] in isMenuOpen },
+                pointer: { nil }, movePointer: { _ in }, keys: hold.mac
             )
             let windows = AppWindows(
                 named: { [self] _ in named.map { AppWindows.Named(number: $0, isFullScreen: isFullScreen) } }, shown: { [self] _ in shown },

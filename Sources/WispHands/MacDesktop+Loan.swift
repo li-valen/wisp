@@ -37,10 +37,15 @@ extension MacDesktop {
     public func comeForward() throws {
         guard let place = task.place, let window = place.window, !place.hasQuit else { throw AccessError.unsupported }
         task.comesForward()
-        do { try window.set(kAXMainAttribute, to: kCFBooleanTrue) } catch let error as AccessError where error != .gone && error != .notAllowed {
-            try window.raise()
+        do { try Self.ask { try window.set(kAXMainAttribute, to: kCFBooleanTrue) } } catch let error as AccessError where error != .gone && error != .notAllowed {
+            try Self.ask { try window.raise() }
         }
-        try Self.root(of: place.pid).set(kAXFrontmostAttribute, to: kCFBooleanTrue)
+        try Self.ask { try Self.root(of: place.pid).set(kAXFrontmostAttribute, to: kCFBooleanTrue) }
+    }
+
+    /// An app that is busy has got the request, as with a press, and does it once it can.
+    private static func ask(_ request: () throws -> Void) throws {
+        do { try request() } catch AccessError.busy { return }
     }
 }
 

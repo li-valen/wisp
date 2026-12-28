@@ -35,6 +35,32 @@ final class LoanTroubleTests: XCTestCase {
         return kit
     }
 
+    /// It was asked, says "busy", and comes to the front long after everything was given back.
+    func testAnAppThatComesForwardTooLateIsSentBack() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        let typing = Task.detached {
+            while !mac.lock.withLock({ mac.loans.contains("let go") }) { try await Task.sleep(for: .milliseconds(2)) }
+            for letter in "abcdefghij" {
+                mac.personTypes(String(letter))
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        _ = try await run("key cmd+n", on: desk) { $0.quirks.comesAfter = 0.75 }
+        try await typing.value
+        XCTAssertEqual([mac.value(desk.letter), mac.value(desk.note)], ["abcdefghij", ""])
+        XCTAssertEqual(mac.frontName, "Pages")
+        XCTAssertEqual(desk.done.all, [])
+    }
+
+    /// "Busy" only says that it has the request. Then it is there in time.
+    func testAnAppThatIsBusyForAMomentIsWaitedFor() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        let kit = try await run("key cmd+n", on: desk) { $0.quirks.comesAfter = 0.15 }
+        XCTAssertEqual(desk.done.all, ["new"])
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: all done."), kit.model.messages[1])
+        XCTAssertEqual(mac.frontName, "Pages")
+    }
+
     /// No tap hears a key once the terminal is in front.
     func testAWindowThatProtectsTypingGetsNoneOfTheirKeys() async throws {
         let desk = Desk(area, new), mac = desk.mac
