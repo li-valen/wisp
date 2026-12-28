@@ -41,7 +41,21 @@ enum WindowOrder {
     /// The ordinary windows of others that lie over the one with that number, from front to back.
     static func covers(of number: Int, in windows: [Window], without own: pid_t) -> [Window] {
         guard let index = windows.firstIndex(where: { $0.number == number }) else { return [] }
-        return windows[..<index].filter { $0.layer == 0 && $0.opacity > 0 && $0.app != own && $0.frame.intersects(windows[index].frame) }
+        return windows[..<index].filter { isOrdinary($0, without: [own]) && $0.frame.intersects(windows[index].frame) }
+    }
+
+    /// Those that have to be raised again once that window was in front, from front to back: whatever lies over it, and over those in turn. A window that
+    /// is raised comes right behind those of the app in front, so whatever lay over it and is not raised after it would end up below it.
+    /// - Parameter own: Wisp, and the app that the person goes back to: another window of that would come up over the one they write in.
+    static func stack(over number: Int, in windows: [Window], without own: Set<pid_t>) -> [Window] {
+        guard let index = windows.firstIndex(where: { $0.number == number }) else { return [] }
+        return windows[..<index].reversed().reduce(into: [windows[index]]) { stack, window in
+            if isOrdinary(window, without: own), stack.contains(where: { $0.frame.intersects(window.frame) }) { stack.append(window) }
+        }.dropFirst().reversed()
+    }
+
+    private static func isOrdinary(_ window: Window, without own: Set<pid_t>) -> Bool {
+        window.layer == 0 && window.opacity > 0 && !own.contains(window.app)
     }
 
     /// Apps also have small ones that nobody ever sees.

@@ -9,8 +9,9 @@ extension MacDesktop {
 
     public func arrangement() throws -> Arrangement {
         guard let place = task.place, let front = Self.frontProcess()?.processIdentifier else { return Arrangement(app: nil) {} }
-        let theirs = front == place.pid ? try Self.root(of: front).handle(kAXFocusedWindowAttribute) : nil
-        let covers = place.number.map { WindowOrder.covers(of: $0, in: WindowOrder.windows(), without: getpid()) } ?? []
+        let isSameApp = front == place.pid, theirs = isSameApp ? try Self.root(of: front).handle(kAXFocusedWindowAttribute) : nil
+        let own: Set<pid_t> = isSameApp ? [getpid()] : [getpid(), front]
+        let covers = place.number.map { WindowOrder.stack(over: $0, in: WindowOrder.windows(), without: own) } ?? []
         let window = try theirs.map(Self.base).flatMap { WindowCalls.number(of: $0.element) }
         return Arrangement(app: front, window: window, returnKeys: { theirs?.takeKeys() }) {
             Self.putBack(theirs, under: covers.prefix(Self.mostCovers).map { $0 })

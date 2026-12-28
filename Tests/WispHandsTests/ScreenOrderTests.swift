@@ -73,6 +73,18 @@ final class ScreenOrderTests: XCTestCase {
         XCTAssertEqual(WindowOrder.covers(of: 70, in: windows, without: 1), [], "it is on another desktop")
     }
 
+    /// From front to back: their text in app 9, a chat, a PDF that the chat lies over, and the window of the task, which only the PDF touches. Raised alone,
+    /// the PDF would come up over the chat.
+    func testWhatLiesOverACoverGoesBackAsWell() {
+        let windows = [
+            numbered(1, 9, x: 0, size: 100), numbered(2, 3, x: 900), numbered(3, 4, x: 650), numbered(4, 9, x: 420), numbered(5, 6, x: 1300), numbered(6, 2),
+            numbered(7, 8),
+        ]
+        XCTAssertEqual(WindowOrder.stack(over: 6, in: windows, without: [1, 9]).map(\.number), [2, 3], "none of the app that they write in")
+        XCTAssertEqual(WindowOrder.stack(over: 6, in: windows, without: [1]).map(\.number), [2, 3, 4])
+        XCTAssertEqual(WindowOrder.stack(over: 60, in: windows, without: [1]), [])
+    }
+
     /// Save panels belong to a process of macOS, here 50. The person may be saving something in their own app.
     func testThePanelOfAnotherAppDoesNotCount() {
         let isPanel = { $0 == 50 as pid_t }
