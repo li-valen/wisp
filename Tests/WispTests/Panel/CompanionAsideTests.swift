@@ -69,12 +69,13 @@ final class CompanionAsideTests: HandsTestCase {
         let screen = try XCTUnwrap(stage).frame, rest = CGPoint(x: screen.minX + 400, y: screen.maxY - 300)
         let pen = MarkPen(legs: [MarkPen.Leg(points: [CGPoint(x: rest.x - 100, y: rest.y + 20), CGPoint(x: rest.x, y: rest.y + 20)], window: 0 ... 1)])
         XCTAssertGreaterThan(app.draw(PenJob(pen: pen, rest: rest, lean: 0, limit: 0.5)), 0)
-        var hadSlip = false
+        var hadSlip = false, wasDrawing = false
         try await eventually("it is beside its mark") {
-            if self.stage?.model.isDrawing == true, self.stage?.model.written != nil { hadSlip = true }
+            if self.stage?.model.isDrawing == true { (wasDrawing, hadSlip) = (true, hadSlip || self.stage?.model.written != nil) }
             return self.stage.map { hypot($0.place.x - rest.x, $0.place.y - rest.y) < 2 } ?? false
         }
         XCTAssertFalse(hadSlip, "A slip would swing along with the pen")
+        XCTAssertTrue(wasDrawing, "or it would seem to think while it draws")
         try await eventually("and the slip with it") { self.stage?.model.written?.slip.isTask == true }
         app.overlay?.returnHome()
         try await eventually("it waits in the corner again, with its slip") { self.isAside && self.stage?.model.written != nil }

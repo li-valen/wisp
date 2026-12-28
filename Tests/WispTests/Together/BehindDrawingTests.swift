@@ -10,8 +10,12 @@ final class BehindDrawingTests: TogetherTestCase {
     /// Works in Mail, behind the shop that the person looks at.
     private final class MailHands: NotedHands, @unchecked Sendable {
         nonisolated(unsafe) var number = 9
+        /// How many steps are done before the person comes to that window.
+        nonisolated(unsafe) var comesAfter = Int.max
 
-        private var mail: WispHandsCore.FrontApp { WispHandsCore.FrontApp(name: "Mail", bundleID: "com.apple.mail", window: "Inbox", windowNumber: number, sight: .behind) }
+        private var mail: WispHandsCore.FrontApp {
+            WispHandsCore.FrontApp(name: "Mail", bundleID: "com.apple.mail", window: "Inbox", windowNumber: number, sight: performed.count < comesAfter ? .behind : .inFront)
+        }
         override func read() async throws -> ElementList { ElementList(app: mail, elements: []) }
         override func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
             if case .open = command { Aim(label: "Notes") } else { Aim(context: ActionContext(app: mail)) }
@@ -112,6 +116,34 @@ final class BehindDrawingTests: TogetherTestCase {
         XCTAssertTrue(app.drawings.answer.queue.isEmpty)
         try await finish(app)
         XCTAssertEqual(marks(app), [])
+        await app.shutdown()
+    }
+
+    /// The same for a place that the companion only flies to.
+    func testAPlaceThatWaitsGoesWithItsWindowAndWithNoOther() async throws {
+        for (number, isThere) in [(7, false), (9, true)] {
+            StubAPI.reset()
+            companion.forget()
+            hands.number = number
+            let app = try await opened(), before = hands.performed.count
+            StubAPI.script([[Self.answer(Self.steps + "@point 300 300 \"Last\"\n@do done \"\(Self.sentences[2])\"").replacingOccurrences(of: "@circle 600 500 80 40", with: "@point 600 500")
+                .replacingOccurrences(of: "@do ", with: StepMark.ofThisLaunch.text + " ")]])
+            app.ask("Where are both buttons? And put milk on my list")
+            try await eventually("it was done") { self.hands.performed.count == before + 2 }
+            try await finish(app)
+            XCTAssertEqual(companion.calls.contains("fly to Export"), isThere, "\(number): \(companion.calls)")
+            XCTAssertEqual(companion.calls.contains("fly to Last"), isThere, "It was written after the steps, for the same picture")
+            await app.shutdown()
+        }
+    }
+
+    /// They have come over to see how it goes, and Claude sees the same as they do again.
+    func testOnceTheyAreThereItIsMarkedAsEver() async throws {
+        hands.comesAfter = 2
+        let app = try await opened()
+        answer("Sure.\n" + Self.steps, "@circle 300 300 80 40 \"Send\"\nHere you send it.")
+        try await ask(app, "Put milk on my list")
+        XCTAssertEqual(marks(app), ["Send"])
         await app.shutdown()
     }
 

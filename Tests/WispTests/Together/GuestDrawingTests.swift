@@ -170,6 +170,25 @@ final class GuestDrawingTests: DoorTogetherCase {
         await app.shutdown()
     }
 
+    /// Whoever wants quiet from a board has nothing against what Claude Code has asked.
+    func testEscapeEndsThePersonsPlayAndNotTheAnswerOfTheGuest() async throws {
+        let app = try await moving()
+        answer(Self.slope)
+        try await ask(app, "What is a slope?")
+        let player = try await player(app, "Closing in")
+        player.replay()
+        (StubAPI.answer, StubAPI.pace) = ([Self.flow, "First you sign in. "] + Array(repeating: "And so on. ", count: 8), 0.15)
+        let running = begin(.ask("Draw the login"))
+        try await eventually("it arrives") { app.door.current?.said.isEmpty == false }
+        XCTAssertTrue(player.show.isRunning)
+        _ = app.drawings.escape(over: nil, after: SilencingEsc())
+        XCTAssertFalse(player.isOpen)
+        let end = await running.value
+        XCTAssertTrue(end.text.hasSuffix("And so on."), end.text)
+        XCTAssertEqual(app.drawings.boards.map(\.board.title), ["Closing in", "Login"])
+        await app.shutdown()
+    }
+
     // MARK: - Words
 
     /// Nothing is said, so nothing is written along, and the slip says who uses the Mac.

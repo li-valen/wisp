@@ -82,6 +82,24 @@ final class DoorSlipTests: DoorAppCase {
         await app.shutdown()
     }
 
+    /// It says who uses the Mac, also if the voice has still something to say for the person.
+    func testNoCaptionTakesItsPlace() async throws {
+        let paper = WrittenVoice(), words = try XCTUnwrap(SlipText.captions(of: "It is up here.", breath: 200).first)
+        paper.putUp(caption: words)
+        XCTAssertEqual(paper.slip?.isCaption, true)
+        paper.show(task: SlipText.task("Make a new message", for: "Claude Code"))
+        try await eventually("it is there") { paper.slip?.isTask == true }
+        paper.putUp(caption: words)
+        paper.captionWasHeard()
+        paper.takeDownCaption()
+        XCTAssertEqual(paper.slip?.isTask, true)
+        XCTAssertNotNil(paper.task)
+        paper.show(task: nil)
+        XCTAssertNil(paper.slip)
+        paper.putUp(caption: words)
+        XCTAssertEqual(paper.slip?.isCaption, true, "Afterwards there is room for it")
+    }
+
     func testThePersonsOwnWordsStillGoWithTheFirstWordOfTheAnswer() {
         let paper = WrittenVoice()
         paper.show(heard: "open Notes")
