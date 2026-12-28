@@ -102,4 +102,17 @@ extension RiskWords {
         "docusign", "dropbox", "sign", "hellosign", "pandadoc", "acrobat", "adobe", "signnow", "signwell", "yousign", "skribble", "signaturit",
         "esignature", "esign", "signing", "signature", "signatures", "electronic", "electronically", "document", "documents", "agreements", "please", "complete", "review", "with", "via", "by", "and",
     ]
+
+    /// Words on the last button of a document.
+    static let endsDocument: Set<String> = [
+        "finish", "finishing", "done", "complete", "submit", "send", "close", "fertigstellen", "beenden", "fertig", "absenden", "schliessen",
+        "terminer", "termine", "envoyer", "fermer", "finalizar", "terminar", "enviar",
+        "cerrar", "完成", "提交", "关闭",
+    ]
+    static let betweenSignatures = texts(["next", "start", "continue", "weiter", "suivant", "continuer", "siguiente", "continuar", "下一步", "继续"])
+    static let plainSign: Set<String> = [
+        "sign", "now", "e", "esign", "electronically", "the", "this", "it", "all", "document", "documents", "contract", "contracts", "agreement", "form", "forms", "lease", "pdf",
+        "letter", "offer", "waiver", "petition",
+        "unterschreiben", "jetzt", "dokument", "unterzeichnen", "signieren", "signer", "le", "maintenant", "firmar", "ahora", "documento", "el", "签署", "簽署", "立即签署", "立即簽署",
+    ]
 }

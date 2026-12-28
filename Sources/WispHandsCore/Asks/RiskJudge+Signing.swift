@@ -9,6 +9,20 @@ extension RiskJudge {
         return name.isAny(of: RiskWords.finishing) && !isMail(context) && isSigningService(context.app?.window ?? "")
     }
 
+    // MARK: - Which document
+
+    /// Whether this button is the last one of a document.
+    static func finishes(_ context: ActionContext) -> Bool { RiskText(context.name).hasWord(of: RiskWords.endsDocument) }
+
+    /// "Next" and "Start" lead from one place in a document to the next.
+    static func goesOnSigning(_ context: ActionContext) -> Bool { context.kind == .button && RiskText(context.name).isAny(of: RiskWords.betweenSignatures) }
+
+    /// "Sign" and nothing about a place in a document.
+    static func isPlainSign(_ context: ActionContext) -> Bool { RiskText(context.name).words.allSatisfy(RiskWords.plainSign.contains) }
+
+    /// Whether the title says no more than whose page it is.
+    static func isOnlyTheService(_ title: String) -> Bool { parts(of: title).allSatisfy(isService) }
+
     /// "Lease.pdf | Dropbox Sign" and "Please DocuSign: Lease.pdf". In "DocuSign Stock Price - Google Finance" it is what the page is about.
     private static func isSigningService(_ title: String) -> Bool {
         let parts = parts(of: title)

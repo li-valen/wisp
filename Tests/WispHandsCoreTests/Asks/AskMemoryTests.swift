@@ -30,6 +30,40 @@ final class AskMemoryTests: XCTestCase {
         ActionContext(app: AskKit.app("Safari", "com.apple.Safari", window: title), kind: kind, name: name)
     }
 
+    func testAnotherDocumentIsAnotherSignature() async throws {
+        for (one, two) in [
+            ("Lease 2026.pdf - Docusign", "Lease 2027.pdf - Docusign"), ("Contract (1).pdf", "Contract (2).pdf"), ("Lease.pdf", "NDA.pdf"), ("Lease.pdf - Docusign", ""), ("", ""),
+            ("Docusign", "Lease.pdf - Docusign"),
+        ] {
+            let asked = try await questions(["click 1 1", "click 2 2"], in: [place(one), place(two)])
+            XCTAssertEqual(asked.count, 2, "\(one) | \(two)")
+        }
+    }
+
+    /// The last button hands the document in. Whatever is signed then is another one, also if the page has the same title.
+    func testAFinishedDocumentIsOver() async throws {
+        for title in ["Docusign", "Lease.pdf - Docusign"] {
+            for last in ["Finish", "Submit", "Done", "Finish signing", "Sign and finish"] {
+                let asked = try await questions(["click 1 1", "click 1 1", "click 2 2", "click 1 1"], in: [place(title), place(title, last)])
+                XCTAssertEqual(asked.map(\.name), ["Sign here", "Sign here"], "\(title) \(last)")
+            }
+        }
+        let all = try await questions(["click 1 1", "click 1 1"], in: [place("Lease.pdf", "Finish signing")])
+        XCTAssertEqual(all.count, 2, "the yes was for the end of the first one")
+    }
+
+    func testTheTitleOfTheServiceAloneNamesNoDocument() async throws {
+        let page = [place("Docusign", "Sign"), place("Docusign", "Lease 2027.pdf", kind: .link), place("Docusign")]
+        let list = try await questions(["click 1 1", "click 1 1"], in: page)
+        XCTAssertEqual(list.count, 2, "a list of documents has one beside each")
+        for opening in ["click 2 2", "open \"Notes\"", "key cmd+l"] {
+            let opened = try await questions(["click 3 3", opening, "click 3 3"], in: page)
+            XCTAssertEqual(opened.count, 2, opening)
+        }
+        let one = try await questions(["click 1 1", "click 3 3", "scroll down", "key tab", "click 3 3", "wait 0", "click 3 3"], in: page)
+        XCTAssertEqual(one.count, 1, "the places of one document, one after the other")
+    }
+
     // MARK: - The same again
 
     private let slack = AskKit.app("Slack", window: "Anna - Slack")
