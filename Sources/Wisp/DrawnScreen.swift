@@ -79,31 +79,39 @@ struct OpenBoard: Equatable, Identifiable {
     var continues: UUID?
     /// A plane that is only seen at its end, because it may not move by itself or was stopped.
     var isAtRest = false
+    /// What was said when it was drawn or changed last, for a film of it. Never written to a file.
+    var words = ""
 
     func showing(_ board: LiveVisual, _ laidOut: LaidOutVisual, paper: CGSize, in frame: CGRect) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
-            lostLines: lostLines, continues: continues, isAtRest: isAtRest
+            lostLines: lostLines, continues: continues, isAtRest: isAtRest, words: words
         )
     }
 
     func at(_ frame: CGRect, byHand: Bool) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned,
-            isHandPlaced: isHandPlaced || byHand, lostLines: lostLines, continues: continues, isAtRest: isAtRest
+            isHandPlaced: isHandPlaced || byHand, lostLines: lostLines, continues: continues, isAtRest: isAtRest, words: words
         )
     }
 
     func pinned(_ isPinned: Bool) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
-            lostLines: lostLines, continues: continues, isAtRest: isAtRest
+            lostLines: lostLines, continues: continues, isAtRest: isAtRest, words: words
         )
     }
 
     func missing(_ lines: Int) -> OpenBoard {
         var board = self
         board.lostLines = lines
+        return board
+    }
+
+    func saying(_ words: String) -> OpenBoard {
+        var board = self
+        board.words = words
         return board
     }
 

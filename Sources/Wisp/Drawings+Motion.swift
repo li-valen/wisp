@@ -31,6 +31,12 @@ extension Drawings {
         if let id = answer.boardID { look(at: id) }
     }
 
+    /// The steps of a stage wait for these words, in a film of it as well.
+    func keepWords() {
+        let changed = Set(answer.changed.map(\.id))
+        boards = boards.map { $0.canMove && changed.contains($0.id) ? $0.saying(answer.words) : $0 }
+    }
+
     /// A board has come, or has more on it now.
     /// - Parameters:
     ///   - old: The same board before that.

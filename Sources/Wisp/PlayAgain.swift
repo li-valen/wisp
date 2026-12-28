@@ -64,11 +64,10 @@ extension AppState {
         return .done
     }
 
-    private func film(_ board: OpenBoard) -> OwnAnswer? {
-        guard let onFilm = drawings.onFilm else { return nil }
+    private func film(_ board: OpenBoard) -> OwnAnswer {
         guard board.laidOut.picture != nil else { return .says(Reply.nothing) }
         cancel()
-        onFilm(board)
+        film(board, isSilent: false)
         return .done
     }
 }

@@ -148,6 +148,37 @@ final class MotionAnswerTests: LaTeXTestCase {
         await app.shutdown()
     }
 
+    // MARK: - Films
+
+    func testAFilmIsMadeWhenItIsAskedForAndOnlyThen() async throws {
+        let app = try motionApp()
+        app.boardFolder = folder.appending(path: "films")
+        open(Self.slope, on: app)
+        let board = try XCTUnwrap(app.drawings.boards.first), films = app.drawings.films
+        XCTAssertEqual(AnswerSplitter.joined(board.words), "Take two points on the curve. Now one slides into the other.")
+        XCTAssertNotNil(app.speaker.narration(of: board.words))
+        XCTAssertNil(app.speaker.narration(of: ""))
+        XCTAssertEqual(films.films, [:])
+        app.defaults.set(false, forKey: Switch.speakAnswers.rawValue)
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Make a video")), .done)
+        XCTAssertTrue(films.isMaking(board.id))
+        films.cancel(board.id)
+        XCTAssertEqual(films.films, [:])
+        open("@clear\n" + Self.still, on: app)
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Make a video")), .says("Nothing moves on this board."))
+        await app.shutdown()
+    }
+
+    /// Whoever forgets the conversation forgets what was said, also about a board that stays.
+    func testAPinnedBoardForgetsItsWords() async throws {
+        let app = try motionApp()
+        open(Self.slope, on: app)
+        app.drawings.togglePin(app.drawings.boards[0].id)
+        app.clearHistory()
+        XCTAssertEqual(app.drawings.boards.map(\.words), [""])
+        await app.shutdown()
+    }
+
     // MARK: - The shelf
 
     func testComesBackFromTheShelfAsItWas() async throws {

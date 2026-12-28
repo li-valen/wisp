@@ -3,6 +3,7 @@ import LiveWatchCore
 import WispCanvas
 import WispCore
 import WispPlayer
+import WispVideo
 import WispVisuals
 
 /// Draws while Wisp talks. It takes the draw lines out of an answer as it streams in, hands back the words, and keeps the marks
@@ -51,14 +52,15 @@ final class Drawings: ObservableObject {
     var onKeep: (([OpenBoard]) -> Void)?
     /// Copies or saves a board, and returns what went wrong.
     var onExport: ((OpenBoard, BoardExport.Way) async -> String?)?
-    /// Makes a film of what moves on a board, in the background. Nil as long as Wisp cannot do that.
-    var onFilm: ((OpenBoard) -> Void)?
+    /// Makes a film of what moves on a board, in the background. The second value is whether it is to be silent.
+    var onFilm: ((OpenBoard, Bool) -> Void)?
     /// Closes the shelf if it is open, because Escape is for whatever is in front.
     var closesShelf: () -> Bool = { false }
     /// The board that moved or can move, and that "again" means now, see PlayAgain.swift. Nothing else sets it.
     var shownMotion: OpenBoard.ID?
     /// Plays what moves on the boards, one at a time.
     let motion = MotionDesk()
+    let films = FilmDesk()
     /// How long marks stay is counted on this one.
     var clock: any Clock<Duration> = ContinuousClock()
     var frontApp: () -> pid_t? = { FrontApp.process() }
@@ -145,6 +147,7 @@ final class Drawings: ObservableObject {
         let rest = spoken(answer.splitter.lastLines())
         endStage()
         settleBoard()
+        keepWords()
         motion.answerEnded()
         answer.pictures = []
         answer.isRunning = false
@@ -210,7 +213,7 @@ final class Drawings: ObservableObject {
         stop()
         lookAway()
         handover.forget()
-        (screens, boards, answer) = ([], boards.filter(\.isPinned), Answer())
+        (screens, boards, answer) = ([], boards.filter(\.isPinned).map { $0.saying("") }, Answer())
     }
 
     func spoken(_ lines: [AnswerLine]) -> String {

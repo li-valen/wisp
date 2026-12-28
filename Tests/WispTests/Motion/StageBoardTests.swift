@@ -231,7 +231,8 @@ final class StageBoardTests: XCTestCase {
         guard let folder = ProcessInfo.processInfo.environment["WISP_SHOTS"] else { throw XCTSkip("Set WISP_SHOTS to a folder") }
         answer(Self.slope)
         let board = try XCTUnwrap(drawings.boards.first)
-        let card = BoardCard(laidOut: board.laidOut, paper: board.paper, isPinned: false, player: drawings.motion.player(for: board.id), progress: 1)
+        let card = BoardCard(laidOut: board.laidOut, paper: board.paper, isPinned: false, player: drawings.motion.player(for: board.id),
+                             film: BoardFilm(films: drawings.films, board: board.id) { _ in }, progress: 1)
         let renderer = ImageRenderer(content: card.frame(width: board.frame.width, height: board.frame.height).padding(20).background(Color.gray))
         renderer.scale = 2
         let png = try XCTUnwrap(NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage)).representation(using: .png, properties: [:]))

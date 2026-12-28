@@ -15,6 +15,7 @@ struct BoardCard: View {
     var player: StagePlayer?
     /// A movement is over in a moment, often before anybody looks. So it is offered again, unless nothing is to move at all.
     var canPlay = true
+    var film: BoardFilm?
     var onReplay: () -> Void = {}
     var onPin: () -> Void = {}
     var onClose: () -> Void = {}
@@ -28,11 +29,14 @@ struct BoardCard: View {
     /// Room for the buttons above the paper, where they hide nothing of the board.
     nonisolated static let strip: CGFloat = 34
     private var hasMotion: Bool { canPlay && laidOut.motion?.isOffered == true }
-    var buttonsWidth: CGFloat { BoardButtons.width(hasLaTeX: hasLaTeX, hasMotion: hasMotion) }
+    /// How wide the part of the strip is that takes clicks.
+    var buttonsWidth: CGFloat {
+        BoardButtons.width(hasLaTeX: hasLaTeX, hasMotion: hasMotion, hasFilm: film != nil) + (film?.hasSlip == true ? BoardFilm.slipRoom : 0)
+    }
 
     /// The window for a sheet, with room for every button that a board can have. No board has both math for LaTeX and a motion.
     static func size(for paper: CGSize) -> CGSize {
-        CGSize(width: max(paper.width, BoardButtons.width(hasLaTeX: true)), height: paper.height + strip)
+        CGSize(width: max(paper.width, BoardButtons.width(hasLaTeX: false, hasMotion: true, hasFilm: true)), height: paper.height + strip)
     }
 
     /// The largest sheet that fits into a room.
@@ -41,7 +45,7 @@ struct BoardCard: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             BoardButtons(
-                isPinned: isPinned, hasLaTeX: hasLaTeX, hasMotion: hasMotion, player: player, onReplay: onReplay, onPin: onPin, onClose: onClose,
+                isPinned: isPinned, hasLaTeX: hasLaTeX, hasMotion: hasMotion, player: player, onReplay: onReplay, film: film, onPin: onPin, onClose: onClose,
                 onExport: onExport, outcome: exported
             )
             .frame(height: Self.strip, alignment: .top)

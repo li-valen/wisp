@@ -1,5 +1,7 @@
 import WispCanvas
 import WispCore
+import WispMath
+import WispVideo
 import WispVisuals
 
 /// What moves on the boards: the setting for it, and asking Claude how something moves that came as a still picture.
@@ -7,6 +9,23 @@ extension AppState {
     func connectMotion() {
         drawings.motion.setting = { [defaults] in MotionSetting(saved: defaults.string(forKey: MotionSetting.key)) }
         drawings.motion.onWantsSteps = { [weak self] in self?.fetchSteps(of: $0) ?? false }
+        drawings.onFilm = { [weak self] in self?.film($0, isSilent: $1) }
+        drawings.films.onEnd = { _, end in
+            switch end {
+            case .done: Announcer.announce("Video saved")
+            case let .failed(reason): Announcer.announce(reason)
+            case .waiting, .making, .cancelled: break
+            }
+        }
+    }
+
+    /// In the background, into the folder for pictures. With the voice if the answer was spoken.
+    func film(_ board: OpenBoard, isSilent: Bool) {
+        guard let picture = board.laidOut.picture else { return }
+        let voice = isSilent || !Switch.speakAnswers.isOn(in: defaults) ? nil : speaker.narration(of: board.words)
+        let folder = SaveFolder(boardFolder) { ShelfFile.name(title: $0, date: .now, type: $1, number: $2) }
+        shelf.hold(board.id)
+        drawings.films.make(VideoOrder(picture, title: MathText.spoken(board.board.title), id: board.id), with: InkFilm(into: folder, saying: voice))
     }
 
     /// Not while an answer still arrives: the connection takes one question at a time. The voice may go on meanwhile, and the next question
