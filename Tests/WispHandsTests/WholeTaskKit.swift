@@ -74,7 +74,10 @@ final class MacStage: HandsStage {
     var onFailure: () -> Void = {}
     private(set) var heard = ""
     private(set) var waits: [HandsWait?] = []
+    /// What was opened and stayed behind, as the person was told.
+    private(set) var behind: [String] = []
 
+    func staysBehind(_ app: String) { behind.append(app) }
     func waits(for wait: HandsWait?) { if waits.last ?? nil != wait { waits.append(wait) } }
     func hear(_ text: String) { heard += text }
     func replyEnded() {}

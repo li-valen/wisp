@@ -188,6 +188,8 @@ public protocol HandsStage: AnyObject {
     func lends(_ isLending: Bool, for aim: Aim) async
     /// The task waits for the person, already for a while. Nil once it goes on.
     func waits(for wait: HandsWait?)
+    /// The task is over, and what it has opened lies behind what the person has in front.
+    func staysBehind(_ app: String)
 }
 
 extension HandsStage {
@@ -195,6 +197,7 @@ extension HandsStage {
     public func stepFailed(_ failure: HandsFailure) {}
     public var isHoldingBack: Bool { false }
     public func waits(for wait: HandsWait?) {}
+    public func staysBehind(_ app: String) {}
     public func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool { await confirm(question) }
     public func lends(_ isLending: Bool, for aim: Aim) async {}
 }

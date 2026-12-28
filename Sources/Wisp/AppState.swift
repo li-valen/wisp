@@ -35,6 +35,8 @@ final class AppState: ObservableObject {
     @Published var notice: String?
     /// Whether `notice` says that a task waits for the person.
     var isWaitNoticeShown = false
+    /// What the notice at the end of a task says on top of how it ended.
+    var whereItIs: String?
     /// Whether the panel shows the settings that are rarely changed.
     @Published var isShowingMore = false
 

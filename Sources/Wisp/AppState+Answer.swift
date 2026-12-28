@@ -90,7 +90,7 @@ extension AppState {
         if words.isEmpty { say(answer) }
         // Not remembered, or Claude would learn to say it. What Wisp did in another app is no copy of its own.
         if !hasActed, let words = copyAnswer(to: question) { note(words) }
-        if hasActed || result != nil { notice = result ?? Self.lastSentence(of: answer) }
+        if hasActed || result != nil { notice = [result ?? Self.lastSentence(of: answer), hasActed ? whereItIs : nil].compactMap { $0 }.joined(separator: " ") }
 
         warmNextHeadStart()
         (draft, answering) = (nil, nil)

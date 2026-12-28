@@ -34,6 +34,21 @@ final class WaitNoticeTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// "Notes is open.", and nothing of it to be seen.
+    func testAtTheEndItSaysWhereSomethingWasOpened() async throws {
+        let hands = NotedHands()
+        hands.place = { .behind }
+        hands.onPerformed = { [weak hands] in hands?.touched = .now }
+        let app = try app(hands)
+        answer("@do open \"Notes\"\n@do done \"Notes is open.\"", "@do key a\n@do done \"Typed.\"")
+        hands.touched = .now
+        try await ask(app, "Open Notes")
+        XCTAssertEqual(app.notice, "Notes is open. Mail is behind your window.", "the made-up hands always work in Mail")
+        try await ask(app, "Type")
+        XCTAssertEqual(app.notice, "Typed.")
+        await app.shutdown()
+    }
+
     /// Wisp clicks in the window of a task while the next question is being typed in the panel.
     func testWhatWispClicksIsNoClickOutsideOfThePanel() throws {
         let click = try XCTUnwrap(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left))

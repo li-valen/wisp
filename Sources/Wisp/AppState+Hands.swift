@@ -115,7 +115,7 @@ extension AppState {
     func willAct() async {
         guard !Task.isCancelled else { return }
         guard !isHeld else { return takeOver() }  // the keys went down a moment ago
-        isActing = true
+        (isActing, whereItIs) = (true, nil)
         showHowToStop()
         drawings.handover.willAct()
         drawings.arrive()
@@ -150,6 +150,9 @@ extension AppState {
         isWaitNoticeShown = words != nil
         if notice != words { notice = words }
     }
+
+    /// They hear that it is open, and would see nothing of it.
+    func staysBehind(_ app: String) { if isActing { whereItIs = (app.isEmpty ? "It" : app) + " is behind your window." } }
 
     /// Once ever, at the first task: nobody can know it, and the panel is closed then.
     private func showHowToStop() {

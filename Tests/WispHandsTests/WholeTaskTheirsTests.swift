@@ -118,4 +118,36 @@ final class WholeTaskTheirsTests: XCTestCase {
         _ = try await kit.run("Open the page")
         XCTAssertEqual(mac.frontName, "Safari")
     }
+
+    /// One click somewhere while Claude thinks. They wait for what they have asked for.
+    func testWhatWasOnlyOpenedIsShownOnceTheirHandsRest() async throws {
+        for isBusy in [false, true] {
+            let mac = FakeMac(), mail = mac.addApp("Mail", "com.apple.mail", window: "Re: Rent")
+            mac.addApp("Notes", "com.apple.Notes", window: "Groceries")
+            let kit = WholeTaskKit(mac, model: ScriptedModel { _, _, write in
+                mac.personClicks(mail)
+                try await Task.sleep(for: .milliseconds(isBusy ? 200 : 1_200))
+                write("Sure.\n@do open \"Notes\"\n@do done \"Notes is open.\"\n")
+            })
+            let outcome = try await kit.run("Open Notes")
+            XCTAssertEqual(outcome, .done("Notes is open."))
+            XCTAssertEqual(mac.frontName, isBusy ? "Mail" : "Notes")
+            XCTAssertEqual(kit.stage.behind, isBusy ? ["Notes"] : [])
+        }
+    }
+
+    /// A task that goes on in what it has opened is not about seeing it.
+    func testWhatATaskHasWorkedInStaysBehind() async throws {
+        let mac = FakeMac(), mail = mac.addApp("Mail", "com.apple.mail", window: "Re: Rent")
+        let note = mac.add("AXTextArea", "Note", at: area, in: mac.addApp("Notes", "com.apple.Notes", window: "Groceries"))
+        mac.putFocus(on: note)
+        let kit = WholeTaskKit(mac, model: ScriptedModel { _, _, write in
+            mac.personClicks(mail)
+            try await Task.sleep(for: .milliseconds(1_200))
+            write("Sure.\n@do open \"Notes\"\n@do type \"Milk\"\n@do done \"Milk is on the list.\"\n")
+        })
+        _ = try await kit.run("Put milk on the list")
+        XCTAssertEqual(mac.value(note), "Milk")
+        XCTAssertEqual([mac.frontName ?? "", "\(kit.stage.behind)"], ["Mail", "[]"])
+    }
 }

@@ -58,7 +58,12 @@ final class HandsTask {
         clock.start()
         let result: Result<HandsOutcome, Error>
         do {
-            result = .success(try await takeTurns(request, on: try await look()))
+            let outcome = try await takeTurns(request, on: try await look())
+            switch outcome {
+            case .answered, .done: await runner.showWhatWasOpened()
+            case .stopped, .gaveUp: break
+            }
+            result = .success(outcome)
         } catch {
             result = .failure(error)
         }

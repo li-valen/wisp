@@ -43,6 +43,8 @@ final class StepRunner {
     var begun: Begun?
     /// Where the step that is being carried out has typed the first part of its text.
     private(set) var typedInto: HandTarget?
+    /// What the last step has opened, if that lies behind what the person has gone on with.
+    private var openedBehind: FrontApp?
     /// What the person has done meanwhile, as far as steps have to know it.
     var theirs: TheirDoing
     /// Whether the last replies ended because they use the window. Then Wisp says at once that it waits, and waits for longer.
@@ -167,6 +169,15 @@ final class StepRunner {
         if isWait || command.mayBringSomethingUp { await follow(isWait || command.standsAlone ? .afterWait : .afterStep) }
     }
 
+    /// They have asked for something to be opened, and it lies behind what they have gone on with. Once their hands rest it comes forward, but not over a
+    /// window of the very app that they are using. Otherwise they are told where it is.
+    func showWhatWasOpened() async {
+        guard let openedBehind, await parts.listing.sight() == .behind else { return }
+        let isInTheirApp = await parts.listing.inFront()?.isSame(as: openedBehind) ?? false
+        if !isInTheirApp, parts.person.quiet() >= HandsTiming.rest { return await parts.hands.comeForward() }
+        parts.stage.staysBehind(openedBehind.name)
+    }
+
     func end() async {
         stopWatching()
         parts.stage.waits(for: nil)
@@ -259,6 +270,7 @@ final class StepRunner {
         isOftenDisturbed = false
         parts.stage.waits(for: nil)
         await moveOn(to: effect, of: command, hasGoneOn: hasGoneOn)
+        openedBehind = hasGoneOn ? view : nil
     }
 
     /// Asks and shows. While the user thinks and the companion flies, things move, vanish or turn into something else, so it
