@@ -14,6 +14,8 @@ final class TypeWordsTests: XCTestCase {
             ("type thanks and see you soon", "thanks and see you soon"), ("Type well…", "well…"), ("type sounds good, I will send it tomorrow", "sounds good, I will send it tomorrow"),
             ("Type you're right about that.", "you're right about that"), ("type git status", "git status"), ("Type Grüße aus Köln.", "Grüße aus Köln"), ("type all good", "all good"), ("type 你好", "你好"),
             ("type no", "no"), ("Type it's fine.", "it's fine"),
+            ("Type on my way.", "on my way"), ("type for sure", "for sure"), ("type happy birthday", "happy birthday"), ("Type meet me in the lobby at noon.", "meet me in the lobby at noon"), ("type I am here", "I am here"),
+            ("Type thanks, and let me know.", "thanks, and let me know"), ("type hello there", "hello there"), ("Type sorry, I was in a meeting.", "sorry, I was in a meeting"),
         ] {
             XCTAssertEqual(text(sentence), words, sentence)
         }
@@ -41,6 +43,7 @@ final class TypeWordsTests: XCTestCase {
             "Type a reply to Anna", "type the date", "Type my name", "type something nice", "type this in French", "Type an apology", "type what I just said", "Type short reply saying no",
             "type reply to Anna", "Type Anna's phone number", "type some placeholder text", "type out the answer", "type it", "type that", "type this", "Type each name on its own line", "type all of it", "type it again",
             "type up the notes", "type your answer", "type", "Type.", "type a", "type quick note for Anna", "type these numbers", "type in the name", "type there",
+            "type today's date", "type a hundred words about cats", "type three sentences about the kernel", "type random words", "type username", "type numbers from one to ten", "type and send hello", "type what's on the clipboard",
         ] {
             XCTAssertNil(text(sentence), sentence)
         }
@@ -52,6 +55,7 @@ final class TypeWordsTests: XCTestCase {
             "Type hello in the search bar", "type hello into the box", "type 42 in the second cell", "type hello and press enter", "type hello and send it", "Type hello, then hit return", "type hello press enter",
             "type hello in Notes", "type hello into Slack", "type good morning in Spanish", "type hello in all caps", "type hello as the title", "type hello here", "type hello and then open Safari", "type hello new line goodbye",
             "type thanks in the comment field", "type hello in bold", "type hello at the top", "type x plus one in LaTeX",
+            "type hello in the chat with Anna", "type hello ten times", "type hello for me", "type hello please", "type 5 plus 3 and tell me the result", "type on my way in the group chat", "type hello in the first empty cell",
         ] {
             XCTAssertNil(text(sentence), sentence)
         }
@@ -73,7 +77,7 @@ final class TypeWordsTests: XCTestCase {
     // MARK: - Half a sentence
 
     func testEveryBeginningIsNoticed() {
-        for sentence in ["Type see you at five", "Can you type I'll be there in ten minutes", "type that works for me", "Hey Wisp type thanks for the update"] {
+        for sentence in ["Type see you at five", "Can you type I'll be there in ten minutes", "type that works for me", "type on my way", "Hey Wisp type thanks for the update"] {
             let words = sentence.split(separator: " ")
             for count in 0 ... words.count {
                 let soFar = words.prefix(count).joined(separator: " ")
