@@ -208,6 +208,31 @@ final class WholeTaskWorkplaceTests: XCTestCase {
         XCTAssertEqual(mac.frontName, "Pages")
     }
 
+    /// The app names the window that they use, and that has not come from the step.
+    func testAStepBehindAnotherWindowOfTheAppLeavesTheTaskWhereItIs() async throws {
+        let desk = desk(), mac = desk.mac, opened = CallNotes()
+        let other = mac.openWindow("Re: Rent", in: "Mail")
+        mac.personClicks(desk.mail)
+        desk.opens { _ in opened.all.append("opened") }
+        for theirs in ["Mail", "Pages"] {
+            mac.personClicks(desk.mail)
+            mac.personRests()
+            let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+                guard turn < 3 else { return write("It is open.") }
+                if turn == 1 {
+                    mac.personClicks(other)
+                    mac.personGoes(to: theirs)
+                    mac.personRests()
+                }
+                write("@do click \(message.id(of: "button \"Open\""))\n")
+            })
+            _ = try await kit.run("Open it")
+            XCTAssertEqual(kit.model.messages.map(Self.app), Array(repeating: "Mail, window \"Inbox\"", count: 3), theirs)
+            XCTAssertEqual(mac.apps["Mail"]?.window, other.id)
+        }
+        XCTAssertEqual(opened.all.count, 4)
+    }
+
     /// It is there long after the screen seemed quiet. The next step still goes to it, as it does where only the app in front counts.
     func testANewWindowThatComesLateGetsTheNextStep() async throws {
         let mac = FakeMac(), area = area

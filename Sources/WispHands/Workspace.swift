@@ -17,7 +17,9 @@ struct Workspace: Sendable {
     typealias Answer = @Sendable (Result<pid_t, any Error>) -> Void
 
     /// The second value says whether it may come to the front.
-    let open: @MainActor @Sendable (Item, Bool, @escaping Answer) -> Void
+    typealias Open = @MainActor @Sendable (Item, Bool, @escaping Answer) -> Void
+
+    let open: Open
     let frontApp: @MainActor @Sendable () -> pid_t?
     /// False for an app that lives in the menu bar only. Some change that after their launch.
     let comesToFront: @MainActor @Sendable (pid_t) -> Bool

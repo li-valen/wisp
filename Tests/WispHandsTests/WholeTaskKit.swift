@@ -69,12 +69,14 @@ final class MacStage: HandsStage {
         XCTFail("Nobody expected a question")
         return false
     }
+    var onFailure: () -> Void = {}
     private(set) var heard = ""
     private(set) var waits: [HandsWait?] = []
 
     func waits(for wait: HandsWait?) { if waits.last ?? nil != wait { waits.append(wait) } }
     func hear(_ text: String) { heard += text }
     func replyEnded() {}
+    func stepFailed(_ failure: HandsFailure) { onFailure() }
     func approach(_ aim: Aim, for command: HandCommand) async { await onApproach(aim) }
     func confirm(_ question: RiskQuestion) async -> Bool { await onConfirm(question) }
 }
@@ -108,13 +110,13 @@ final class WholeTaskKit {
     /// `sleep` stands for the pauses between events, `settling` for waiting until the screen has reacted.
     init(
         _ mac: FakeMac, settling: (any ScreenSettling)? = nil,
-        sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep, limits: HandsLimits = .standard, model: ScriptedModel
+        sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep, limits: HandsLimits = .standard, apps: (any AppOpening)? = nil, model: ScriptedModel
     ) {
         self.mac = mac
         self.model = model
         let reader = ElementReader(desktop: mac, waking: mac)
         let hands = MacHands(
-            desktop: mac, node: { await reader.node(for: $0) }, apps: mac, fronts: mac.fronts, lender: mac.lender, waking: mac,
+            desktop: mac, node: { await reader.node(for: $0) }, apps: apps ?? mac, fronts: mac.fronts, lender: mac.lender, waking: mac,
             pauseInputMethod: { [mac] in
                 mac.lock.withLock { mac.inputMethodPauses += 1 }
                 return nil

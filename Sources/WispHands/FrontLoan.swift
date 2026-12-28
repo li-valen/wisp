@@ -52,7 +52,7 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
                 try await carryOut(work, holding: hold)
                 guard before.window != nil else { return nil }
                 await untilTakenIn(gate, since: posted)
-                return try broughtUp(besides: before)
+                return broughtUp(besides: before)
             }
         } catch {
             if error is LoanMac.NothingHeld { throw HandsFailure.onlyInFront }
@@ -71,9 +71,11 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         try await work(sleep)
     }
 
-    private func broughtUp(besides before: Arrangement) throws -> Int? {
-        let own = try probe.desktop.frontApp()?.windowNumber
-        return try probe.desktop.namedWindow().flatMap { [own, before.window].contains($0) ? nil : $0 }
+    private func broughtUp(besides before: Arrangement) -> Int? {
+        do {
+            let own = try probe.desktop.frontApp()?.windowNumber
+            return try probe.desktop.namedWindow().flatMap { [own, before.window].contains($0) ? nil : $0 }
+        } catch { return nil }  // it is busy, and the step is done all the same
     }
 
     /// Only what breaks off because of the person can be done later instead. Any other failure stays what it is.

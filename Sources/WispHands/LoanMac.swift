@@ -47,11 +47,11 @@ struct LoanMac: Sendable {
     func holdingKeys<Value>(
         of app: pid_t, _ gate: InputGate, _ back: Once, first: @escaping @Sendable () -> Void, _ work: (KeyHold) async throws -> Value
     ) async throws -> Value {
-        let hold = KeyHold.begin(for: app, keys) {
+        let onLimit: @Sendable () -> Void = {
             first()
             back.begin()
         }
-        guard let hold else { throw NothingHeld() }
+        guard let hold = KeyHold.begin(for: app, keys, onLimit: onLimit) else { throw NothingHeld() }
         gate.lend { !hold.isOver }
         let result: Result<Value, any Error>
         do { result = .success(try await work(hold)) } catch { result = .failure(error) }

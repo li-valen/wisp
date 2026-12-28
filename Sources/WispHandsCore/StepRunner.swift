@@ -212,8 +212,9 @@ final class StepRunner {
             do {
                 try await perform(step.command, at: aim)
                 return aim
-            } catch is NeedsHands { try await waitForHands(since: begin) }
-            if await haveUsedWindow(since: begin) {
+            } catch is NeedsHands { try await waitForHands(since: begin, orThrow: step.command.standsAlone ? .theirWindow : .onlyInFront) }
+            // To what is only opened, it makes no difference what they do there.
+            if !step.command.standsAlone, await haveUsedWindow(since: begin) {
                 (theirs, needsLook) = (theirs.withCursor(isTheirs: true), true)
                 throw isFirst ? HasToLook() : HandsFailure.interrupted
             }
