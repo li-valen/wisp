@@ -1,5 +1,165 @@
+import Combine
+import Foundation
 import WispDoor
 import WispHandsCore
+
+/// Lets Claude Code use Wisp. `WispDoor` is how it gets here, and this is what it gets. Off at first, and then nobody listens for anything.
+///
+/// One thing at a time, and the person comes first: whatever they ask Wisp for stops what goes on for somebody at the door, never the other way
+/// round. What is asked for goes the same ways as their own questions and steps, with the same question before a risky one.
+@MainActor
+final class Door: ObservableObject {
+    struct Visit: Equatable {
+        let name: String
+        let at: Date
+    }
+
+    static let switchKey = "letClaudeCodeIn"
+    /// How long somebody who stops their task waits to hear how far it got.
+    private static let stopTime: Duration = .seconds(3)
+
+    @Published private(set) var isOn = false
+    /// Why nobody can come in although it is on.
+    @Published private(set) var problem: String?
+    @Published private(set) var lastVisit: Visit?
+
+    private let address: DoorAddress?
+    /// Which apps nobody at the door may see or use, see `DoorSight`.
+    let sight: DoorSight
+    private(set) weak var state: AppState?
+    private(set) lazy var hands = DoorHands(self)
+    private var listener: DoorListener?
+    private var guests: [DoorGuest.ID: DoorVisitor] = [:]
+    /// What Wisp did last for somebody at the door, or does now.
+    var current: DoorTask?
+    /// Something was handed to Wisp a moment ago, and its work has no name yet.
+    var isBeginning = false
+    private var lock: AnyCancellable?
+
+    /// - Parameter address: Nil for nowhere, so that no test ever opens the user's door.
+    init(at address: DoorAddress? = nil, sight: DoorSight = DoorSight()) { (self.address, self.sight) = (address, sight) }
+
+    func connect(to state: AppState) {
+        self.state = state
+        isOn = state.defaults.bool(forKey: Self.switchKey)
+        // Whoever unlocks the Mac may be somebody else, and what was seen before is not for them.
+        lock = state.$shortcut.sink { [weak self] in if $0 == .locked { self?.guests.values.forEach { $0.look = nil } } }
+    }
+
+    // MARK: - Open and closed
+
+    func turn(on isWanted: Bool) {
+        isOn = isWanted
+        state?.defaults.set(isWanted, forKey: Self.switchKey)
+        if isWanted { open() } else { close() }
+    }
+
+    /// Call it at launch and after the switch.
+    func open() {
+        guard isOn, listener == nil, let address else { return }
+        do {
+            listener = try DoorListener(at: address) { [weak self] news in
+                // One after the other: whoever lets go must not overtake what they have asked for.
+                DispatchQueue.main.async { self?.take(news) }
+            }
+            problem = nil
+        } catch { problem = error.localizedDescription }
+    }
+
+    /// Sends everybody away and stops what Wisp does for them.
+    func close() {
+        listener?.close()
+        listener = nil
+        guests.values.forEach(stop)
+        guests = [:]
+        (problem, lastVisit) = (nil, nil)
+    }
+
+    // MARK: - Whoever comes in
+
+    private func take(_ news: DoorListener.News) {
+        guard listener != nil else { return }
+        switch news {
+        case let .call(call, guest):
+            let visitor = guests[guest.id] ?? DoorVisitor(call.sender, host: DoorHost(of: guest.process, bundleID: call.sender.host))
+            guests[guest.id] = visitor
+            take(call, from: visitor) { guest.answer(DoorAnswer(call: call.id, parts: $0.parts, hasFailed: $0.hasFailed)) }
+        case let .left(guest):
+            guests.removeValue(forKey: guest.id).map(stop)
+        }
+    }
+
+    /// What has to happen in the order of the calls happens before this returns.
+    private func take(_ call: DoorCall, from visitor: DoorVisitor, _ answer: @escaping @MainActor (DoorReport) -> Void) {
+        let patience = call.patience.map { Duration.seconds($0) }
+        lastVisit = Visit(name: visitor.sender.name, at: .now)
+        switch call.wish {
+        case .look: Task { answer(await look(for: visitor)) }
+        case let .ask(words): follow(ask(words, for: visitor), patience, answer)
+        case let .steps(lines): follow(carryOut(lines, for: visitor), patience, answer)
+        case .status: follow(visitor.task.map { .success($0) } ?? .failure(noTask), patience, answer)
+        case .stop:
+            guard let task = visitor.task, !task.isOver else { return answer(DoorReport("Nothing of yours is going on.")) }
+            stop(visitor)
+            follow(.success(task), Self.stopTime, answer)
+        case .letGo: stop(visitor)
+        }
+    }
+
+    private func follow(_ task: Result<DoorTask, DoorReport>, _ patience: Duration?, _ answer: @escaping @MainActor (DoorReport) -> Void) {
+        Task {
+            switch task {
+            case let .failure(refusal): answer(refusal)
+            case let .success(task):
+                await task.wait(atMost: patience)
+                answer(task.report ?? DoorWords.goingOn(task))
+            }
+        }
+    }
+
+    private var noTask: DoorReport {
+        let isBusy = isBusy ? " Wisp is busy with something else." : ""
+        return DoorReport("No task of yours is known here. Wisp may have been started again: look what was done before you ask for it again.\(isBusy)", hasFailed: true)
+    }
+
+    // MARK: - Who comes first
+
+    /// Why nothing can begin now, in words for whoever asks.
+    func refusal(for visitor: DoorVisitor) -> DoorReport? {
+        guard let state, !state.isShutDown else { return DoorReport("Wisp is being closed.", hasFailed: true) }
+        let reason: String? = if state.shortcut == .locked {
+            DoorWords.locked
+        } else if state.isHeld || state.phase == .listening {
+            "They are talking to Wisp right now. Try again in a moment."
+        } else if state.drawings.isPanelTyping, state.typed.isBeingTyped {
+            "They are typing a question to Wisp right now. Try again in a moment."
+        } else if isBusy {
+            visitor.task?.isOver == false ? "Your last task still goes on. Ask for its status, or stop it first." : "Wisp is busy with something else. Try again in a moment."
+        } else { nil }
+        return reason.map { DoorReport($0, hasFailed: true) }
+    }
+
+    /// The end of an answer that is only still being looked at does not count.
+    private var isBusy: Bool {
+        guard let state else { return false }
+        switch state.phase {
+        case .idle, .failed, .listening: return state.isActing
+        case .thinking, .speaking: return !(current?.isOver == true && current?.work == state.replyTask)
+        }
+    }
+
+    private func stop(_ visitor: DoorVisitor) {
+        guard let task = visitor.task, !task.isOver, task === current, isAsking else { return }
+        task.isUnwanted = true
+        state?.cancel()
+    }
+
+    /// Whether what Wisp does now is for somebody at the door.
+    var isAsking: Bool {
+        guard let current else { return false }
+        return isBeginning || current.work != nil && current.work == state?.replyTask
+    }
+}
 
 /// One connection, and what counts for it.
 @MainActor

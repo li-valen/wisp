@@ -56,4 +56,32 @@ enum DoorWords {
         case .cutOff: "cut off, part of it may be done"
         }
     }
+
+    // MARK: - Steps
+
+    static func unreadable(_ line: Int, in lines: [String]) -> DoorReport {
+        DoorReport("Line \(line) is no step: \(lines[line - 1].prefix(200))\nNothing was done.", hasFailed: true)
+    }
+
+    static func tooMany(_ most: Int) -> DoorReport { DoorReport("At most \(most) steps at once. Nothing was done.", hasFailed: true) }
+    static let lookFirst = DoorReport("Ids and pixels are about a look, and you have none that still counts. Look first. Nothing was done.", hasFailed: true)
+
+    /// - Parameter count: How many were done.
+    static func steps(_ end: DoorHands.End, of count: Int) -> DoorReport {
+        let all = count == 1 ? "The step is done." : "All \(count) steps are done."
+        guard let trouble = trouble(end) else { return DoorReport(all) }
+        let before = end.count == 0 ? "" : end.count == 1 ? " Step 1 is done." : " Steps 1 to \(end.count) are done."
+        let after = end.count + 1 < count ? " Those after it were not carried out." : ""
+        return DoorReport("Step \(end.count + 1) of \(count) \(trouble)\(before)\(after)", hasFailed: true)
+    }
+
+    private static func trouble(_ end: DoorHands.End) -> String? {
+        switch end.outcome {
+        case let .failure(failure): "failed: \(failure.note)."
+        case .success(.stopped(.declined)): "was not done, because they said no. \(isFinal)"
+        case .success(.stopped(.unanswered)): "was not done, because nobody answered the question on the screen. Ask them."
+        case .success(.stopped): "was stopped by the person. Ask them before you go on."
+        case .success: nil
+        }
+    }
 }

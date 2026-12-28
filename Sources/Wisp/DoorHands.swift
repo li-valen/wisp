@@ -1,0 +1,168 @@
+import CoreGraphics
+import WispDoor
+import WispHandsCore
+
+/// Pictures and lists for somebody at the door, and the steps that they write for them.
+extension Door {
+    // MARK: - Looking
+
+    func look(for visitor: DoorVisitor) async -> DoorReport {
+        guard let state, state.shortcut != .locked else { return DoorReport(DoorWords.locked, hasFailed: true) }
+        // Reading a list now would be about another window than the one that the task works in.
+        guard !state.isActing else { return DoorReport("Wisp is in the middle of a task. Ask for its status, or look when it is over.", hasFailed: true) }
+        return await newLook(for: visitor, in: nil)
+    }
+
+    /// - Parameter place: Where steps have led to. Nil for what is in front.
+    func newLook(for visitor: DoorVisitor, in place: WispHandsCore.FrontApp?) async -> DoorReport {
+        guard let state else { return DoorReport("Wisp is being closed.", hasFailed: true) }
+        let listing = state.hands.plainTools.listing
+        do {
+            let inFront = await listing.inFront()
+            if let refusal = sight.refusal(for: inFront) ?? sight.refusal(for: place) { return refusal }
+            async let list = listing.list(in: place)
+            let pictures = TaskCamera.pictures(of: try await state.camera.capture())
+            let look = ScreenLook(pictures: pictures, screens: pictures.map(\.screen), list: try await list)
+            visitor.look = look.withoutPictures
+            return DoorReport(parts: Self.parts(of: look))
+        } catch { return DoorReport(error.localizedDescription, hasFailed: true) }
+    }
+
+    private static func parts(of look: ScreenLook) -> [DoorPart] {
+        let pictures = look.pictures.flatMap { picture -> [DoorPart] in
+            [.text("\(picture.label), \(picture.screen.pixelWidth) x \(picture.screen.pixelHeight) pixels:"), .jpeg(picture.jpeg)]
+        }
+        return pictures + [.text(look.controls ?? "Nothing is known about the window in front. Go by the picture.")]
+    }
+
+    // MARK: - Steps
+
+    func carryOut(_ lines: [String], for visitor: DoorVisitor) -> Result<DoorTask, DoorReport> {
+        guard let state else { return .failure(DoorReport("Wisp is being closed.", hasFailed: true)) }
+        if let refusal = refusal(for: visitor) { return .failure(refusal) }
+        guard lines.count <= HandsLimits.standard.stepsPerTurn else { return .failure(DoorWords.tooMany(HandsLimits.standard.stepsPerTurn)) }
+        let steps: [HandStep]
+        do { steps = try HandLine.steps(in: lines) } catch {
+            return .failure(DoorWords.unreadable((error as? HandLine.Unreadable)?.number ?? 1, in: lines))
+        }
+        guard visitor.look != nil || !steps.contains(where: \.command.isAboutALook) else { return .failure(DoorWords.lookFirst) }
+
+        let task = DoorTask(lines.joined(separator: "\n"), for: visitor, log: hands.log)
+        begin(task, for: visitor) {
+            state.cancel()
+            state.drawings.lookAway()
+            // If they stop it, Wisp must not tell them how the task before went. But what broke off there still has to be told to Claude.
+            if state.hands.log.note == nil { state.hands.log.begin() }
+            state.phase = .thinking
+            state.run { [weak self] in try await self?.work(on: steps, task, for: visitor) }
+        }
+        return .success(task)
+    }
+
+    private func work(on steps: [HandStep], _ task: DoorTask, for visitor: DoorVisitor) async throws {
+        guard let state else { return }
+        if let refusal = sight.refusal(for: await state.hands.plainTools.listing.inFront()) {
+            task.finish(refusal)
+            return state.cancel()
+        }
+        let end = try await hands.run(steps, seen: visitor.look)
+        state.isActing = false
+        var report = DoorWords.steps(end, of: steps.count)
+        // Numbers and pixels from before are not right any more, whatever happened.
+        visitor.look = nil
+        if case let .success(.stopped(reason)) = end.outcome {
+            task.finish(report)
+            state.cancel()
+            return state.notice = hands.notice(for: reason)
+        }
+        let look = await newLook(for: visitor, in: end.place)
+        try Task.checkCancellation()
+        report.parts += look.parts
+        task.finish(report)
+        state.phase = .idle
+        state.leaveThePoint()
+    }
+}
+
+/// Carries out steps that somebody at the door has written.
+@MainActor
+final class DoorHands {
+    struct End {
+        let outcome: Result<HandsOutcome, HandsFailure>
+        /// How many were done.
+        let count: Int
+        /// The app and window that the last one has led to.
+        let place: WispHandsCore.FrontApp?
+    }
+
+    /// The person's own tasks have another one, and "go on" is about those.
+    let log = TaskLog()
+    private weak var door: Door?
+    private lazy var steps = door?.state.map { state in
+        OwnSteps(tools: state.hands.plainTools.noting { [log] in log.note($0) }, stage: DoorStage(state, door, log), isTask: true)
+    }
+
+    init(_ door: Door) { self.door = door }
+
+    func run(_ steps: [HandStep], seen: ScreenLook?) async throws -> End {
+        guard let state = door?.state, let own = self.steps else { throw CancellationError() }
+        log.begin()
+        var count = 0, place = seen?.list.app
+        do {
+            let outcome = try await own.run(
+                on: seen?.screens ?? [], seen: seen, asksBeforeRisky: state.asksBeforeRisky, after: { await state.hands.isOver() },
+                onStep: { (count, place) = (count + 1, $0) }
+            ) { _ in steps }
+            return End(outcome: .success(outcome), count: count, place: place)
+        } catch let failure as HandsFailure {
+            log.failed(failure)
+            return End(outcome: .failure(failure), count: count, place: place)
+        }
+    }
+
+    /// What the person sees when it was stopped.
+    func notice(for reason: StopReason) -> String {
+        switch reason {
+        case .declined: "Okay, I left it and stopped there."
+        case .unanswered: log.words(forNoAnswerTo: log.lastQuestion)
+        default: log.words(forStopBy: reason)
+        }
+    }
+}
+
+/// What `OwnSteps` asks of the app for them. The companion flies ahead, because the person did not say what will be clicked.
+@MainActor
+private final class DoorStage: HandsStage {
+    private weak var state: AppState?
+    private weak var door: Door?
+    private let log: TaskLog
+
+    init(_ state: AppState, _ door: Door?, _ log: TaskLog) { (self.state, self.door, self.log) = (state, door, log) }
+
+    /// Unlike for Claude's steps, nothing watches the screens, so macOS shows no sign.
+    func willAct() async {
+        guard let state else { return }
+        guard !state.isHeld else { return state.takeOver() }  // the keys went down a moment ago
+        state.isActing = true
+        state.trail.fade()
+        state.onAct?()
+    }
+
+    func approach(_ aim: Aim, for command: HandCommand) async { await state?.approach(aim, for: command) }
+
+    func confirm(_ question: RiskQuestion) async -> Bool {
+        guard let state, let door else { return false }
+        let question = door.signed(question)
+        state.cues.play(.ask)
+        log.asked(question)
+        Announcer.announce(question.text)
+        let isYes = await state.confirmRisk(question)
+        log.answered(question, isYes: isYes)
+        // The panel may be open again.
+        if isYes, state.isActing { state.onAct?() }
+        return isYes
+    }
+
+    func hear(_ text: String) {}
+    func replyEnded() {}
+}

@@ -102,7 +102,7 @@ final class AppState: ObservableObject {
     private var press: Press?
     var isShutDown = false
     var shownProblem: Problem?
-    private var replyTask: Task<Void, Never>?
+    private(set) var replyTask: Task<Void, Never>?
     var setupTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 
