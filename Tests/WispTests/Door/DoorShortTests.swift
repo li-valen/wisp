@@ -63,4 +63,16 @@ final class DoorShortTests: DoorAppCase {
         await app.shutdown()
     }
 
+    func testTheSlipIsThereAsLongAsAShortCommandTakes() async throws {
+        hands.slows = { _ in .milliseconds(1500) }
+        let app = try opened()
+        for words in ["open github.com", "press command W"] {
+            let running = begin(.ask(words))
+            try await eventually("it says who does what") { app.speaker.paper.slip?.text.lines.joined(separator: " ").contains(words) == true }
+            _ = await running.value
+            XCTAssertNil(app.speaker.paper.slip)
+            try await over(app)
+        }
+        await app.shutdown()
+    }
 }
