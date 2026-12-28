@@ -86,6 +86,19 @@ final class GuestDrawingTests: DoorTogetherCase {
         await app.shutdown()
     }
 
+    /// The door is closed while the companion is on its way, and nothing else stops it.
+    func testNothingIsLeftOfTheGuestsMarksOnceTheyHaveGone() {
+        let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
+        drawings.voice = { 0 }
+        drawings.onDraw = { _ in 1 }
+        drawings.guestComes(Handover())
+        _ = drawings.begin(question: "Show them both", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = drawings.words(in: Self.share + "It is up here.\n" + Self.export + "And this one.\n") + drawings.finish()
+        XCTAssertFalse(drawings.screens.flatMap(\.waiting).isEmpty)
+        drawings.guestGoes()
+        XCTAssertFalse(drawings.screens.hasMarks, "Nobody has seen either")
+    }
+
     func testWhileTheCompanionIsHiddenTheyComeWithoutIt() async throws {
         let app = try await open()
         app.isHidden = true
