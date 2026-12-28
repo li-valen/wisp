@@ -15,6 +15,10 @@ final class MarkShots: XCTestCase {
         let answers: [String]
         /// Whether the front window's list of controls is known.
         var hasList = true
+        /// Whether the person keeps what the last answer shows, too.
+        var keepsLast = false
+        /// What the person then wants gone.
+        var erasing: String?
         /// The part to look at.
         var part = CGRect(origin: .zero, size: Page.size)
     }
@@ -48,8 +52,18 @@ final class MarkShots: XCTestCase {
         Scene(name: "kept", answers: [
             "\(tangent)\n@circle \(area(Page.icon(4))) \"Link\"\nHere.", "@circle \(area(Page.icon(5))) \"Picture\"\n@underline \(pixels(700, 104, 60)) \"Bold and italic\"\nAnd here.",
         ]),
+        Scene(name: "point-kept", answers: ["@point \(pixels(Page.icon(6).midX, Page.icon(6).midY)) \"Share\"\nHere."], keepsLast: true, part: toolbar),
+        Scene(name: "point-kept-without-list", answers: ["@point \(pixels(Page.export.midX, Page.export.midY)) \"\(long)\"\nHere."], hasList: false, keepsLast: true, part: toolbar),
+        Scene(name: "three", answers: [three], part: toolbar),
+        Scene(name: "three-one-erased", answers: [three], erasing: "Clear the Picture ring", part: toolbar),
     ]
     private static let long = "The slope at this point is the number that the lines through both points come to rest at"
+    private static let three = """
+    @circle \(area(Page.icon(3))) "List"
+    @circle \(area(Page.icon(5))) "Picture"
+    @box \(area(Page.export)) "Export it here"
+    Here.
+    """
     private static let rings = """
     @circle \(area(Page.icon(1), dx: 9, dy: 8)) "Italic"
     @box \(area(Page.export, dx: -12, dy: 6)) "Export"
@@ -79,8 +93,9 @@ final class MarkShots: XCTestCase {
             // Claude takes longer than reading the picture does.
             try await Task.sleep(for: .milliseconds(300))
             _ = drawings.words(in: answer) + drawings.finish()
-            if index < scene.answers.count - 1 { XCTAssertTrue(drawings.keepMarks()) }
+            if index < scene.answers.count - 1 || scene.keepsLast { XCTAssertTrue(drawings.keepMarks()) }
         }
+        if let words = scene.erasing { XCTAssertTrue(drawings.eraseMark(namedIn: words), words) }
         let layers = MarkWindows.layers(drawings.screens, kept: drawings.keeper.kept).map(\.screen)
         XCTAssertEqual(layers.count, scene.answers.count)
         let view = ZStack(alignment: .topLeading) {
