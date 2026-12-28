@@ -274,7 +274,7 @@ Chinese, and for the first three in Italian, Portuguese, Dutch, Japanese, Korean
   unsubscribe, and a plain "Transfer", which is mostly about files. `RiskJudge+Money` has what costs money without such a word:
   - a button that is only a price (`PriceTag`), with cents or per month: "$120" is mostly a pin on a map or a choice. In a store app that counts as well. Not in a table, a list or a link.
     A verb with a price right behind it: "Rent for $3.99", "Send $20", "Order $49.00", "Continue - $49.00", but not "Get $20 off", "Add to cart $24.99" and "Current bid: $45".
-  - "Start free trial", "Upgrade", "Upgrade to Pro", "Place bid", with a price behind them or without: "Place bid $45", "Start free trial, then $9.99/month". But for bids none of this counts on a link, because the button that decides is on the page behind it, and "Upgrade" not in Apple's own apps, where it is about a library or
+  - "Start free trial", "Upgrade", "Upgrade to Pro", "Upgrade to Notion Plus", "Place bid", with a price behind them or without: "Place bid $45", "Start free trial, then $9.99/month". But for bids none of this counts on a link, because the button that decides is on the page behind it, and "Upgrade" not in Apple's own apps, where it is about a library or
     macOS. Not: "Upgrade notes", "Get started", "Bid history".
   - "Continue", "I agree" or "Yes, continue" in a dialog of up to 600 characters that says what is charged ("You will be charged $49.") or names a trial and its price. Not "was charged" or "won't be charged".
 - **sends**: send, post, publish, tweet, share now; cmd+Return and cmd+shift+d in mail apps; Return in a text field of a chat
@@ -300,7 +300,7 @@ Chinese, and for the first three in Italian, Portuguese, Dutch, Japanese, Korean
   button (`kAXDefaultButtonAttribute`), and Space like Return.
 
 **What changes the Mac itself** (`MacChange`, `RiskJudge+Mac`) is no fifth thing to ask about. Whoever asked for it gets it without a question. Only if Claude does it by itself it is asked about, once in a task:
-- restarting, shutting down, logging out: in the Apple menu, in windows of macOS, in a dialog that speaks of the computer, and in a terminal (`SystemItems`). "Restart" in a game and "Log out" on a page are ordinary buttons.
+- restarting, shutting down, logging out: in the Apple menu, in windows of macOS, in a dialog that speaks of the computer, also as "OK" under "Do you want to restart your Mac now?", and in a terminal (`SystemItems`). "Restart" in a game and "Log out" on a page are ordinary buttons.
 - `sudo`, and a script that goes from the internet straight into a shell: `curl ... | sh`, `sh -c "$(curl ...)"`, `source <(curl ...)`, `curl -o a.sh ... && sh a.sh`, also if that is saved in one step of a task and run in a later one (`ShellCommands`, which cuts a line as a shell does, quotes included). The question shows the
   command, also before one that deletes something: of a line with several commands those that it asks about, wherever they stand, and "…" for the rest (`ShownCommand`). A folder that a deletion happens in belongs to it. It goes no further than that:
   `TaskTrace` and the list of questions only get "Return".
