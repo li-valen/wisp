@@ -71,9 +71,9 @@ public struct HandsPicture: Sendable {
 /// The screen at one moment, as Claude gets it at the start of a turn.
 public struct ScreenLook: Sendable {
     /// Of every screen in the first turn, later only of the one in use.
-    public let pictures: [HandsPicture]
+    public private(set) var pictures: [HandsPicture]
     /// Every screen of the task, also those without a picture this time.
-    public let screens: [ScreenFrame]
+    public private(set) var screens: [ScreenFrame]
     public let list: ElementList
     /// When that was. What the person did later, Claude has not seen.
     public var takenAt: ContinuousClock.Instant
@@ -91,6 +91,13 @@ public struct ScreenLook: Sendable {
         self.screens = screens
         self.list = list
         self.takenAt = takenAt
+    }
+
+    /// The same moment with other pictures and numbers. Everything else that is known of it stays.
+    public func with(_ pictures: [HandsPicture], on screens: [ScreenFrame]) -> ScreenLook {
+        var next = self
+        (next.pictures, next.screens, next.written) = (pictures, screens, nil)
+        return next
     }
 
     static func withoutList(_ pictures: [HandsPicture]) -> ScreenLook {
