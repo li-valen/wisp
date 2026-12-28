@@ -116,6 +116,15 @@ public struct StageScene: Sendable {
         return InkWords(StageLabel.text(figure.label), .label, width: isText ? 260 : 200, isCentered: isText)
     }
 
+    /// Its lines and fills without its name, and without what a matrix left behind.
+    func inked(_ figure: Figure) -> [InkMark] { Self.marks(figure, painters, brush) }
+
+    /// Where the name or the number of the finished picture is.
+    func frame(ofName figure: Figure) -> CGRect? {
+        if case let .row(frame)? = plan.seats[figure.id] { return frame }
+        return frame(of: figure)
+    }
+
     /// Where its name is at this moment. Nil without one, or when its thing has left the paper.
     private func frame(of figure: Figure) -> CGRect? {
         guard let size = words[figure.id]?.size, case let .beside(spot, way)? = plan.seats[figure.id] else { return nil }
