@@ -47,7 +47,7 @@ struct MemorySection: View {
     private func rows(_ places: [Remembered.Place]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(places, id: \.self) { place in
-                MemoryRow(text: place.text, isCrossedOff: memory.isCrossedOff(place)) { state.toggleMemory(place) }
+                MemoryRow(text: place.said, day: place.day, isCrossedOff: memory.isCrossedOff(place)) { state.toggleMemory(place) }
             }
         }
     }
@@ -71,6 +71,7 @@ private struct MemoryCard<Content: View>: View {
 
 private struct MemoryRow: View {
     let text: String
+    let day: String?
     let isCrossedOff: Bool
     let onToggle: () -> Void
 
@@ -82,11 +83,14 @@ private struct MemoryRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(text)
-                .strikethrough(isCrossedOff)
-                .foregroundStyle((isCrossedOff ? Theme.ink.softInk : Theme.ink.ink).color)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(text)
+                    .strikethrough(isCrossedOff)
+                    .foregroundStyle((isCrossedOff ? Theme.ink.softInk : Theme.ink.ink).color)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let day { Text("Said on \(day)").strikethrough(isCrossedOff).panelCaption() }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             // Easier to hit than it looks, up to the rows above and below.
             Button(action: onToggle) { label.frame(width: Self.buttonWidth, alignment: .trailing).contentShape(Rectangle().inset(by: -3)) }
                 .buttonStyle(.plain)

@@ -92,6 +92,17 @@ final class MemoryPanelTests: ShortcutAppCase {
         (view as? NSScrollView) ?? view.subviews.lazy.compactMap(scroller).first
     }
 
+    func testTheDayStandsBelow() async throws {
+        try memory.keep("My exam is on Friday", in: nil)
+        let day = try XCTUnwrap(memory.kept.places.first?.day)
+        let app = try app()
+        app.isPanelOpen = true
+        app.isShowingMore = true
+        let window = panel(app)
+        for text in ["My exam is on Friday", "Said on \(day)", "Forget “My exam is on Friday”"] { XCTAssertTrue(texts(in: window).contains(text), text) }
+        await close(app, window)
+    }
+
     func testAnEmptyListSaysWhatToSay() async throws {
         let app = try app()
         app.isPanelOpen = true

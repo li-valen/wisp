@@ -23,14 +23,14 @@ public extension Remembered {
         if let same = places.first(where: { Self.isSame($0.text, text) }) { return [same] }
         let wanted = Self.telling(text)
         guard !wanted.isEmpty else { return [] }
-        return places.filter { wanted.isSubset(of: Self.telling($0.text + " " + ($0.app ?? ""))) && Self.isNo($0.text) == Self.isNo(text) }
+        return places.filter { wanted.isSubset(of: Self.telling($0.said + " " + ($0.app ?? ""))) && Self.isNo($0.said) == Self.isNo(text) }
     }
 
     /// "Stop answering in French" takes off "Answer in French". It leaves "Never use emojis" alone when somebody says "stop using emojis".
     private func wishes(like text: String) -> [Place] {
         let wanted = Self.meant(text)
         guard !wanted.isEmpty else { return [] }
-        return places.filter { !Self.isNo($0.text) && SaidBack($0.text)?.isWish ?? false && wanted.isSubset(of: Self.meant($0.text)) }
+        return places.filter { !Self.isNo($0.said) && SaidBack($0.said)?.isWish ?? false && wanted.isSubset(of: Self.meant($0.said)) }
     }
 
     /// All there is for an app, if this is its name.
@@ -47,8 +47,8 @@ public extension Remembered {
         let wanted = Self.telling(text), isOwn = SaidWords(text).words.first?.small == "my"
         guard !wanted.isEmpty else { return .nothing }
         if wanted == ["name"], isOwn, case let names = places.filter({ Self.isName($0.text) }), !names.isEmpty { return .these(names) }
-        let mentioned = places.filter { wanted.isSubset(of: Self.telling($0.text)) }
-        let whole = mentioned.filter { Self.isWhole(text, subjectOf: $0.text) }
+        let mentioned = places.filter { wanted.isSubset(of: Self.telling($0.said)) }
+        let whole = mentioned.filter { Self.isWhole(text, subjectOf: $0.said) }
         return whole.count == 1 ? .these(whole) : mentioned.isEmpty ? .nothing : .unclear
     }
 
@@ -59,7 +59,7 @@ public extension Remembered {
 
     /// "Anna" in "Anna is my sister", "my email" in "My email is ...", and "Arc" in "I use Arc".
     private static func isWhole(_ thing: String, subjectOf text: String) -> Bool {
-        let thing = SaidWords(thing).small.filter { !articles.contains($0) }, words = SaidWords(TimeWords.parts(of: text).said).small
+        let thing = SaidWords(thing).small.filter { !articles.contains($0) }, words = SaidWords(text).small
         guard let first = words.first, let own = thing.first else { return false }
         if RememberedClause.firstPerson.contains(first), first != "my" { return words.dropFirst(2).elementsEqual(thing) || words.dropFirst().elementsEqual(thing) }
         let subject = Array(words.prefix { !verbs.contains($0) })
@@ -71,7 +71,7 @@ public extension Remembered {
     /// The words that tell one thing from another.
     private static func telling(_ text: String) -> Set<String> {
         let empty: Set<String> = ["a", "an", "the", "that", "is", "am", "are", "was", "to", "in", "on", "with", "for", "it", "me", "mine", "how", "what", "about", "so", "always", "being"]
-        return Set(SaidWords(TimeWords.parts(of: text).said).small.filter { !empty.contains($0) && !RememberedClause.firstPerson.contains($0) })
+        return Set(SaidWords(text).small.filter { !empty.contains($0) && !RememberedClause.firstPerson.contains($0) })
     }
 
     /// The same with verbs as they stand in a wish.

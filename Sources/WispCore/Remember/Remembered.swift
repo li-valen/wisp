@@ -112,5 +112,9 @@ public extension Remembered.Place {
         }
     }
 
+    /// Without the day, and the day on which it was said, if that matters.
+    var said: String { TimeWords.parts(of: text).said }
+    var day: String? { TimeWords.parts(of: text).day }
+
     var app: String? { if case let .note(_, app) = self { app } else { nil } }
 }

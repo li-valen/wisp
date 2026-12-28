@@ -19,7 +19,7 @@ public extension Remembered {
 
     /// "The exam is on Friday (said on December 27, 2026)" only helps somebody who knows what day it is.
     func today(_ day: Date) -> String? {
-        places.contains { TimeWords.parts(of: $0.text).day != nil } ? "Today is \(TimeWords.written(day))." : nil
+        places.contains { $0.day != nil } ? "Today is \(TimeWords.written(day))." : nil
     }
 
     // MARK: - Notes for an app

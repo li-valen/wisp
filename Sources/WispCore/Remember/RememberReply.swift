@@ -21,8 +21,7 @@ public enum RememberReply {
         guard !places.isEmpty else { return nothing }
         guard places.count <= mostReadOut else { return "\(inWords(places.count)) things. Here they are." }
         return places.map { place in
-            let (said, day) = TimeWords.parts(of: place.text)
-            let words = (SaidBack(said)?.habit ?? said) + (day.map { ", you said on \($0)" } ?? "")
+            let words = (SaidBack(place.said)?.habit ?? place.said) + (place.day.map { ", you said on \($0)" } ?? "")
             return place.app.map { "In \($0), \(words)." } ?? words.prefix(1).uppercased() + words.dropFirst() + "."
         }.joined(separator: " ")
     }
@@ -44,7 +43,7 @@ public enum RememberReply {
         guard places.count == 1, let place = places.first else {
             return Set(places.map(\.app)).count == 1 ? places.first?.app.map { "Okay, I forgot what was for \($0)." } ?? "Okay, I forgot those." : "Okay, I forgot those."
         }
-        let text = TimeWords.parts(of: place.text).said
+        let text = place.said
         if Remembered.isName(text) { return "Okay, I forgot your name." }
         guard text.count <= longestEcho else { return "Okay, that's off the list." }
         if place.app == nil, let thing = ownThing(in: text) { return "Okay, I forgot your \(thing)." }

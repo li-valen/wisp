@@ -30,7 +30,7 @@ struct SaidBack {
     private static let plain: Set<String> = ["the", "a", "an", "all", "every", "in", "on", "for", "when", "if", "there", "most", "some", "both", "it", "he", "she", "they"]
 
     init?(_ text: String) {
-        let text = TimeWords.parts(of: text).said, said = SaidWords(text), small = said.small
+        let said = SaidWords(text), small = said.small
         guard let first = small.first else { return nil }
         let isWish = ["don't", "no"].contains(first) || small.starts(with: ["do", "not"]) || Self.wishes.contains(first)
         guard Self.unclear.subtracting(isWish ? Set(Self.turnedInWish.keys) : []).isDisjoint(with: small) else { return nil }

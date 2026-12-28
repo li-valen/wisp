@@ -40,7 +40,7 @@ public extension Remembered {
 
     /// "Stop answering in English" while the list says "Answer in French".
     private var stillCounting: String {
-        let wishes = facts.filter { SaidBack($0)?.isWish ?? false }
-        return wishes.isEmpty ? "" : " This still counts for every question: " + wishes.map { "\"\($0)\"" }.joined(separator: ", ") + "."
+        let wishes = facts.map(Place.fact).filter { SaidBack($0.said)?.isWish ?? false }
+        return wishes.isEmpty ? "" : " This still counts for every question: " + wishes.map { "\"\($0.text)\"" }.joined(separator: ", ") + "."
     }
 }

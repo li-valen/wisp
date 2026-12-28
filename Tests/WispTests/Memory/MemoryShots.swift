@@ -31,7 +31,7 @@ final class MemoryShots: ShortcutAppCase {
             name: "many", facts: [long] + (1 ... 10).map { "Fact number \($0) of the twelve" } + ["Donaudampfschifffahrtsgesellschaftskapitänswitwenrente"],
             notes: [(mail, ["I sign with Best, Sam", long]), (code, ["I use tabs", "Explain errors before you fix them"])]
         ),
-        Scene(name: "replaced", facts: ["Call me Sam", "I use Arc", "My exam is on Friday", "Call me Psalm"]),
+        Scene(name: "replaced", facts: ["Call me Sam", "I use Arc", "My exam is on Friday", "I'm moving to Paris next month", "Call me Psalm"], crossedOff: [.fact("My exam is on Friday (said on December 27, 2026)")]),
         Scene(name: "unreadable", file: "no JSON"),
     ]
 
@@ -41,7 +41,8 @@ final class MemoryShots: ShortcutAppCase {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(text.utf8).write(to: file)
         }
-        let memory = Memory(file: file)
+        let day = DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: 12, day: 27, hour: 12).date ?? .now
+        let memory = Memory(file: file, now: { day })
         for fact in scene.facts { try memory.keep(fact, in: nil) }
         for (app, notes) in scene.notes { for note in notes { try memory.keep(note, in: app) } }
         if !scene.crossedOff.isEmpty { try memory.forget(Set(scene.crossedOff)) }
@@ -93,8 +94,8 @@ final class MemoryShots: ShortcutAppCase {
 
         var body: some View {
             MemorySection(state: state)
+                .frame(width: PanelView.width - 36, alignment: .leading)
                 .padding(18)
-                .frame(width: PanelView.width)
                 .fixedSize(horizontal: false, vertical: true)
                 .font(Theme.bodyFont)
                 .foregroundStyle(Theme.ink.ink.color)
