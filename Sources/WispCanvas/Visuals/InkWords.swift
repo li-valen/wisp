@@ -41,4 +41,9 @@ public struct InkWords: Sendable {
         self.text = InkText(text, type: style.type, width: width / style.scale, isCentered: isCentered)
         size = CGSize(width: self.text.size.width * style.scale, height: self.text.size.height * style.scale)
     }
+
+    /// The same words, larger or smaller, without breaking their lines anew.
+    func scaled(by part: CGFloat) -> InkWords { InkWords(self, scale: scale * part, size: CGSize(width: size.width * part, height: size.height * part)) }
+
+    private init(_ words: InkWords, scale: CGFloat, size: CGSize) { (self.size, self.scale, source, text) = (size, scale, words.source, words.text) }
 }

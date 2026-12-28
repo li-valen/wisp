@@ -27,9 +27,12 @@ public struct LinearPainter: StagePainter {
 /// The pictures that are written in one word, such as `(1,2,3)(4,5)`, `d4/r2` and `space:[…]`, and shapes that a matrix has pressed flat.
 ///
 /// It has to stand before a painter that draws shapes, or that has a picture for every stamp, and it answers nil for all that is theirs:
-/// `[WrittenPainter(), SketchPainter(reel), PlotPainter(), LinearPainter()]`.
+/// `[WrittenPainter(reel), SketchPainter(reel, …), PlotPainter(reel), LinearPainter()]`. Made with the reel, it knows how much paper each picture has.
 public struct WrittenPainter: StagePainter {
-    public init() {}
+    private let seats: WrittenSeats
+
+    public init() { seats = WrittenSeats() }
+    public init(_ reel: Reel) { seats = WrittenSeats(reel) }
 
     /// A picture of space has axes of its own, and a second set of them would stand still behind the one that turns.
     public func hidesTrace(_ figure: Figure, during motion: Motion) -> Bool {
@@ -46,14 +49,14 @@ public struct WrittenPainter: StagePainter {
         case let .stamp(word, spot, size, _):
             guard WrittenWord(word) != nil else { return nil }
             // An empty box with a code in it would tell nobody anything.
-            return Written.marks(word, at: spot, height: size, figure, brush) ?? []
+            return Written.marks(word, in: seats.seat(of: figure.id, at: spot, height: size, in: brush.room), figure, brush) ?? []
         default: return nil
         }
     }
 
     public func labelSpots(_ figure: Figure, _ brush: Brush) -> [Spot]? {
-        guard case let .stamp(word, spot, size, _) = figure.form else { return nil }
-        return Written.nameSpots(word, at: spot, height: size, in: brush.room)
+        guard case let .stamp(word, spot, size, _) = figure.form, WrittenWord(word) != nil else { return nil }
+        return Written.nameSpots(word, in: seats.seat(of: figure.id, at: spot, height: size, in: brush.room), brush.room)
     }
 
     public func problem(_ figure: Figure, _: Brush) -> String? {
@@ -63,5 +66,11 @@ public struct WrittenPainter: StagePainter {
         case .permutation: return "a permutation is written (1,2,3)(4,5), with numbers up to \(CycleWord.most)"
         case .group: return "there is a picture for z2 to z24, d3 to d6, s3, s4, a3, a4, v4, q8 and z2xz2, and for their subgroups, as in d4/r2, s4/d4 or z12/4"
         }
+    }
+
+    /// Where such a picture is, for arrows that go to it. Nil for everything else.
+    public func frame(of figure: Figure, in room: StageRoom) -> CGRect? {
+        guard case let .stamp(word, spot, size, _) = figure.form, WrittenWord(word) != nil else { return nil }
+        return Written.frame(word, isNamed: !figure.label.isEmpty, in: seats.seat(of: figure.id, at: spot, height: size, in: room))
     }
 }

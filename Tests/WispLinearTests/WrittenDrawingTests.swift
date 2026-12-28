@@ -47,6 +47,37 @@ final class WrittenDrawingTests: XCTestCase {
         }
     }
 
+    /// The usual pair on one board: neither leaves the paper, lies on the other or gets too small to read, whatever size was asked for.
+    func testTwoOfThemShareThePaper() throws {
+        let boards = [
+            "0..12 0..7\n@put a stamp d4/r 3,3.5 2 \"G\"\n@put b stamp z2 9,3.5 2", "-5..5 -3..3\n@put a stamp d4/s -2.5,0 4\n@put b stamp s\\d4 2.5,0 4",
+            "-4..4 -3..3\n@put a stamp s4/v4 -2,0 6\n@put b stamp space:u(1,2,1) 2,0 1",
+        ]
+        for board in boards {
+            let reel = try reel("@board sketch \"Two\" " + board), painter = WrittenPainter(reel)
+            let scene = StageScene(reel, painters: [painter])
+            let frames = try ["a", "b"].map { try XCTUnwrap(painter.frame(of: try XCTUnwrap(reel.still.figure($0)), in: scene.room)) }
+            XCTAssertFalse(frames[0].insetBy(dx: -10, dy: 0).intersects(frames[1]), board)
+            for (id, frame) in zip(["a", "b"], frames) {
+                let ink = box(try XCTUnwrap(painter.marks(try XCTUnwrap(reel.still.figure(id)), scene.brush)))
+                XCTAssertTrue(scene.room.reach.contains(ink), "\(id) \(ink)")
+                XCTAssertTrue(frame.insetBy(dx: -8, dy: -8).contains(ink), "\(id) \(ink) is not in \(frame)")
+                XCTAssertGreaterThan(frame.width, 120, board)
+            }
+        }
+    }
+
+    /// Alone on a sketch it may have all of the paper. Projected to the floor at the size that is taught, nobody could read it otherwise.
+    func testOneAloneFillsThePaper() throws {
+        for word in ["space:[1,0,0;0,1,0;0,0,0]b(1,2,2)", "d4", "(1,2,3)"] {
+            let reel = try reel("@board sketch \"One\" -4..4 -3..3\n@put s stamp \(word) 1,1 2"), painter = WrittenPainter(reel)
+            let scene = StageScene(reel, painters: [painter])
+            let ink = box(try XCTUnwrap(painter.marks(try XCTUnwrap(reel.still.figure("s")), scene.brush)))
+            XCTAssertGreaterThan(ink.height, scene.room.area.height * 0.6, word)
+            XCTAssertEqual(ink.midX, scene.room.area.midX, accuracy: 60, word)
+        }
+    }
+
     /// A group that nobody knows is no box with a code in it.
     func testAnUnknownGroupIsReportedAndNotDrawn() throws {
         for word in ["s5", "z30", "d4/x", "q16", "gl2", "space:[1,2]", "(1,2,2)"] {

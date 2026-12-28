@@ -54,6 +54,23 @@ public struct InkMark: Sendable {
 
     public func faded(_ opacity: CGFloat) -> InkMark { InkMark(content, color, opacity: self.opacity * max(0, min(1, opacity))) }
 
+    /// The same ink larger or smaller, with the point `from` at `to`.
+    public func scaled(by scale: CGFloat, from: CGPoint, to: CGPoint) -> InkMark {
+        guard scale != 1 || from != to else { return self }
+        func moved(_ point: CGPoint) -> CGPoint { CGPoint(x: to.x + (point.x - from.x) * scale, y: to.y + (point.y - from.y) * scale) }
+        func moved(_ path: CGPath) -> CGPath {
+            var move = CGAffineTransform(translationX: to.x, y: to.y).scaledBy(x: scale, y: scale).translatedBy(x: -from.x, y: -from.y)
+            return path.copy(using: &move) ?? path
+        }
+        switch content {
+        case let .fill(path, points): return InkMark(.fill(moved(path), around: points.map(moved)), color, opacity: opacity)
+        case let .pen(stroke, path):
+            let ink = InkStroke(points: stroke.stroke.points.map(moved), halfWidths: stroke.stroke.halfWidths.map { $0 * scale }, isFlat: stroke.stroke.isFlat)
+            return InkMark(.pen(StageStroke(stroke: ink), moved(path)), color, opacity: opacity)
+        case let .words(words, corner): return InkMark(.words(words.scaled(by: scale), at: moved(corner)), color, opacity: opacity)
+        }
+    }
+
     /// The same shape as a broad marker leaves it, to go behind the mark.
     public func highlighted(_ color: InkColor) -> InkMark {
         guard case let .pen(stroke, _) = content else { return InkMark(content, color, opacity: opacity * 0.22) }
