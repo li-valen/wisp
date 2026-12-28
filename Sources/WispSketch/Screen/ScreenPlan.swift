@@ -110,7 +110,9 @@ struct ScreenPlan: Sendable {
         let scale = min(1, room.width / area.width, room.height / area.height)
         let size = CGSize(width: (area.width * scale).rounded(), height: (area.height * scale).rounded())
         let word = note.label.isEmpty ? "Before" : note.label
-        guard scale > 0.6, let slip = ground.best(Self.places(area, size, gap: Self.wayGap), sparing: area.insetBy(dx: -10, dy: -26)) else {
+        // What was first is read first: on the left or above.
+        let sides = Self.places(area, size, gap: Self.wayGap)
+        guard scale > 0.6, let slip = ground.best([sides[1], sides[3], sides[0], sides[2]], sparing: area.insetBy(dx: -10, dy: -26)) else {
             let middle = area.midX
             let row = max(area.minY + 10, ground.room.minY)
             self.init(note, area, .split(x: middle), [
