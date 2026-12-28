@@ -281,6 +281,7 @@ final class Drawings: ObservableObject {
     func drawOnBoard(_ piece: VisualPiece) {
         guard answer.isDrawing else { return }
         if piece == .draw(.clear) { return wipe() }
+        answer.isAfterLine = true
         guard findPlace(for: piece) else { return answer.hasDrawn = true }
         let title = piece.newTitle
         if title != nil, answer.closed == .subject { answer.closed = nil }
@@ -325,8 +326,8 @@ final class Drawings: ObservableObject {
     }
 
     func settleBoard() {
-        guard answer.hasUnsettledBoard, answer.board.hasContent else { return }
-        show(answer.board, isDone: true)
+        guard answer.hasUnsettledBoard, answer.board.hasContent, let id = answer.boardID else { return }
+        show(picture(on: id), isDone: true)
     }
 }
 

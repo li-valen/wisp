@@ -28,9 +28,9 @@ extension Drawings {
         let id = answer.boardID ?? UUID(), isOpen = boards.contains { $0.id == id }
         answer.boardID = id
         if !answer.begun.contains(id) { answer.begun += [id] }
-        if let piece, answer.board.stage == nil { notes(piece, on: id, isNew: !isOpen) }
-        (answer.hasDrawn, answer.isAfterLine) = (true, true)
-        if answer.shownSince[id] != nil { return show(answer.board, isDone: false) }
+        if answer.board.stage != nil { notesPicture(on: id, isAfterWords: piece == nil) } else if let piece { notes(piece, on: id, isNew: !isOpen) }
+        answer.hasDrawn = true
+        if answer.shownSince[id] != nil { return showPicture(on: id) }
         let coming = ComingBoard(
             id: id, board: answer.board, continues: answer.linked.continues, lostLines: answer.lostLines, isNew: !isOpen,
             place: answer.coming.first { $0.id == id }?.place ?? answer.board.said.letters
@@ -44,6 +44,37 @@ extension Drawings {
         var telling = answer.told[id] ?? BoardTelling(after: boards.first { $0.id == id }?.board.sheet ?? LiveBoard(), isNew: isNew)
         telling.adds(answer.board.sheet, at: answer.board.said.letters, isMoving: isMoving)
         answer.told[id] = telling
+    }
+
+    /// A round of a picture is whole, so all of its names have their places.
+    private func notesPicture(on id: OpenBoard.ID, isAfterWords: Bool) {
+        guard answer.board.stage?.isComplete == true else { return }
+        let place = isAfterWords ? answer.lastWords : answer.board.said.letters
+        answer.rounds[id] = (answer.rounds[id] ?? []).filter { $0.place != place } + [PictureRound(place: place, board: answer.board)]
+    }
+
+    /// A picture that stands still grows with the voice as well: each curve comes with its sentence, and what is there stays where it is. One that moves
+    /// is there as a whole, because every step has to know where all of it is in the end.
+    func picture(on id: OpenBoard.ID) -> LiveVisual {
+        let rounds = answer.rounds[id] ?? [], all = id == answer.boardID ? answer.board : rounds.last?.board ?? answer.board
+        guard let heard = heardOfClaude, let first = rounds.first, let stage = all.stage, stage.steps.isEmpty, stage.mark != .play else { return all }
+        return rounds.last { $0.place <= max(heard, first.place) }?.board ?? all
+    }
+
+    /// Does this as if the answer had written on that board last.
+    private func at(_ id: OpenBoard.ID, _ board: LiveVisual, continues: OpenBoard.ID? = nil, lostLines: Int = 0, _ act: () -> Void) {
+        guard id != answer.boardID else { return act() }
+        let hand = (board: answer.board, id: answer.boardID, continues: answer.linked.continues, lost: answer.lostLines, drawn: answer.drawnID)
+        (answer.board, answer.boardID, answer.linked.continues, answer.lostLines) = (board, id, continues, lostLines)
+        act()
+        (answer.board, answer.boardID, answer.linked.continues, answer.lostLines, answer.hasUnsettledBoard) = (hand.board, hand.id, hand.continues, hand.lost, false)
+        answer.drawnID = hand.drawn ?? answer.drawnID  // what was written on last
+    }
+
+    private func showPicture(on id: OpenBoard.ID) {
+        let picture = picture(on: id)
+        guard boards.first(where: { $0.id == id })?.board.isLike(picture) != true else { return }
+        at(id, picture) { show(picture, isDone: id != answer.boardID) }
     }
 
     /// Call it before these words count.
@@ -60,6 +91,7 @@ extension Drawings {
             telling.ends(at: place, lastWordsFrom: start)
             return telling
         }
+        answer.isAfterLine = false
         answer.coming = answer.coming.map { $0.place == place ? $0.at(start) : $0 }
     }
 
@@ -74,13 +106,14 @@ extension Drawings {
 
     /// Shows what is due. Call it when the voice has moved on, and when more of the answer is here.
     func tellBoards() {
-        guard isTold, !isPaused, !(answer.coming.isEmpty && answer.told.isEmpty) else { return }
+        guard isTold, !isPaused, !(answer.coming.isEmpty && answer.told.isEmpty && answer.rounds.isEmpty) else { return }
         let heard = heardOfClaude ?? .max
         while let next = answer.coming.first {
             if next.place <= heard, answer.dueSince == nil { awaits(next) }
             guard isDue(next) else { break }
             opens(next)
         }
+        for id in answer.rounds.keys where answer.shownSince[id] != nil { showPicture(on: id) }
         let shown = boards.map { answer.shownSince[$0.id] == nil ? $0 : $0.seeing(seen(on: $0.id)) }
         if shown != boards { boards = shown }
         for (id, telling) in answer.told {
@@ -88,7 +121,7 @@ extension Drawings {
             movePlane(id, isNew: now().timeIntervalSince(since) < Self.firstLook, isAgain: telling.isAgain(after: answer.toldUpTo[id] ?? -1))
         }
         answer.toldUpTo = answer.told.mapValues { _ in heard }.filter { answer.shownSince[$0.key] != nil }
-        if heardOfClaude == nil, !answer.isRunning { answer.told = [:] }
+        if heardOfClaude == nil, !answer.isRunning { (answer.told, answer.rounds) = ([:], [:]) }
         letGoOfPictures()
     }
 
@@ -136,14 +169,11 @@ extension Drawings {
         answer.dueSince = nil
         guard coming.isNew || boards.contains(where: { $0.id == coming.id }) else { return }  // somebody has closed it meanwhile
         willShow()
-        let before = answer.drawnID, hand = (board: answer.board, id: answer.boardID, continues: answer.linked.continues, lost: answer.lostLines), isAtHand = hand.id == coming.id
-        if !isAtHand { (answer.board, answer.boardID, answer.linked.continues, answer.lostLines) = (coming.board, coming.id, coming.continues, coming.lostLines) }
-        show(answer.board, isDone: !answer.isRunning || answer.isReplyOver || !isAtHand)
-        answer.shownSince[coming.id] = now()
-        if !isAtHand {
-            (answer.board, answer.boardID, answer.linked.continues, answer.lostLines, answer.hasUnsettledBoard) = (hand.board, hand.id, hand.continues, hand.lost, false)
-            answer.drawnID = before ?? answer.drawnID  // what was written on last
+        let hand = answer.boardID
+        at(coming.id, coming.board, continues: coming.continues, lostLines: coming.lostLines) {
+            show(picture(on: coming.id), isDone: !answer.isRunning || answer.isReplyOver || coming.id != hand)
         }
+        answer.shownSince[coming.id] = now()
         look(at: coming.id)
         if !answer.isRunning { boards = boards.map { $0.id == coming.id && $0.canMove ? $0.saying(answer.words) : $0 } }
     }
@@ -165,7 +195,11 @@ extension Drawings {
 
     /// The answer is over, or was stopped. What somebody has seen a part of is there as a whole, and what nobody has seen yet never was there.
     func boardsAreTold() {
-        (answer.coming, answer.told) = ([], [:])
+        let (told, isDone) = (isVoiceDone, answer.rounds.keys.filter { answer.shownSince[$0] != nil })
+        isVoiceDone = true
+        isDone.forEach(showPicture)
+        isVoiceDone = told
+        (answer.coming, answer.told, answer.rounds) = ([], [:], [:])
         if boards.contains(where: { $0.seen != nil }) { boards = boards.map { $0.seeing(nil) } }
     }
 

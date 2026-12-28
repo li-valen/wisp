@@ -3,6 +3,7 @@ import WispCore
 import WispVisuals
 import XCTest
 @testable import Wisp
+@testable import WispPlayer
 
 /// Boards come with the voice. The answers are those of a real Claude, whose lines are all here within two seconds or so.
 @MainActor
@@ -224,6 +225,58 @@ final class ToldBoardTests: XCTestCase {
             counts += [try XCTUnwrap(drawings.boards.last).shown.parts.count]
         }
         XCTAssertEqual(counts, [1, 2])
+    }
+
+    /// Each curve comes when Wisp talks about it, in the place that it keeps.
+    func testAPictureThatStandsStillGrowsWithTheVoice() throws {
+        let taylor = """
+        Each new term makes the polynomial hug sine over a wider stretch.
+        @board plot "Taylor polynomials of sine" -7..7 -3..3
+        @put s sin(x) "sine"
+        @put a x "degree 1" faint
+        The straight line only matches sine close to zero.
+        @put b x-x^3/6 "degree 3" apricot
+        Subtracting a cubic term bends it to follow the first hump.
+        @put c x-x^3/6+x^5/120 "degree 5" lilac
+        @focus c
+        A fifth power term carries the fit further out.
+        @put a gone
+        By then the line is no help any more.
+        """
+        answer(taylor)
+        func things() -> [String] { drawings.boards.first?.board.stage?.things.map(\.id) ?? [] }
+        XCTAssertEqual(things(), ["s", "a"], "it is whole for the first words about it")
+        let frame = try XCTUnwrap(drawings.boards.first).frame
+        var seen: [[String]] = [], lit: [String?] = []
+        for sentence in 1 ... 4 {
+            says(sentence, of: taylor)
+            seen += [things()]
+            lit += [drawings.motion.player(for: drawings.boards[0].id)?.lit]
+        }
+        XCTAssertEqual(seen, [["s", "a"], ["s", "a", "b"], ["s", "a", "b", "c"], ["s", "b", "c"]])
+        XCTAssertEqual(lit, [nil, nil, "c", "c"])
+        XCTAssertEqual(drawings.boards.first?.frame, frame)
+        drawings.voiceEnded()
+        XCTAssertEqual(things(), ["s", "b", "c"])
+    }
+
+    /// Every step has to know where all of it is in the end, so a picture that moves is there as a whole.
+    func testAPictureThatMovesIsWholeFromTheStart() {
+        let slides = "It slides.\n@board plot \"Slides\" -7..7 -3..3 play\n@put a circle 0,0 1\n@move slide a -4,0\nFirst this one.\n@put b circle 3,0 1\n@move slide b 3,2\nThen that one.\n"
+        answer(slides)
+        XCTAssertEqual(drawings.boards.first?.board.stage?.things.count, 2)
+        XCTAssertEqual(drawings.boards.first?.board.stage?.steps.count, 2)
+        drawings.motion.quiet()
+    }
+
+    /// Stopped in the middle, all of it is there, as with every other board.
+    func testAPictureThatWasBegunIsThereAsAWhole() {
+        let waves = "Two waves.\n@board plot \"Waves\" -7..7 -3..3\n@put s sin(x)\nThis is sine.\n@put c cos(x)\nAnd cosine.\n"
+        answer(waves)
+        says(1, of: waves)
+        XCTAssertEqual(drawings.boards.first?.board.stage?.things.count, 1)
+        drawings.stop()
+        XCTAssertEqual(drawings.boards.first?.board.stage?.things.count, 2)
     }
 
     // MARK: - When it opens

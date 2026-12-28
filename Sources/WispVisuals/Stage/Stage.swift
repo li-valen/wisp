@@ -173,7 +173,7 @@ public struct Stage: Equatable, Sendable {
     }
 
     /// Two that say the same can still look different, while the names of one of them are not placed yet.
-    func looksLike(_ other: Stage) -> Bool { self == other && round == other.round && rounds == other.rounds && hasTrueUnits == other.hasTrueUnits }
+    public func looksLike(_ other: Stage) -> Bool { self == other && round == other.round && rounds == other.rounds && hasTrueUnits == other.hasTrueUnits }
 }
 
 /// The boards that are stages. Raw values are the words of the stream, next to those of `BoardKind` and `MathBoardKind`.

@@ -22,6 +22,12 @@ extension LiveVisual {
     func latex(hasReasons: Bool) -> MathBoardLaTeX? { sheet.latex(hasReasons: hasReasons) }
     func writing(_ page: TextPage) -> LiveVisual { LiveVisual(sheet: sheet.writing(page)) }
 
+    /// Whether it says the same, with all of its names in the same places.
+    func isLike(_ other: LiveVisual) -> Bool {
+        guard let stage, let another = other.stage else { return self == other }
+        return stage.looksLike(another)
+    }
+
     /// The same board in an answer of which so much was said already. A step of a stage waits for the words before it.
     func after(_ words: String) -> LiveVisual { LiveVisual(sheet: sheet, stage: stage).applying(.speech(words)) }
 

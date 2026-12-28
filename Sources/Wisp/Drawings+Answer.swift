@@ -78,6 +78,8 @@ extension Drawings {
         var coming: [ComingBoard] = [], dueSince: Date?
         /// What of its boards comes with which words, and how far the voice was when that was looked at last.
         var told: [OpenBoard.ID: BoardTelling] = [:], toldUpTo: [OpenBoard.ID: Int] = [:]
+        /// How its pictures with numbers grow with the voice.
+        var rounds: [OpenBoard.ID: [PictureRound]] = [:]
         /// Those that it wrote on, in the order of their first lines.
         var begun: [OpenBoard.ID] = []
         /// Since when each board can be seen as this answer has it.

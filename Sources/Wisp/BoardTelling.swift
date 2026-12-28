@@ -54,6 +54,12 @@ struct BoardTelling: Equatable {
     }
 }
 
+/// A picture as it is once these words come, with everything that was put on it before.
+struct PictureRound: Equatable {
+    let place: Int
+    let board: LiveVisual
+}
+
 /// A board that cannot be seen yet, or cannot be seen yet as this answer changes it.
 struct ComingBoard: Equatable {
     let id: OpenBoard.ID
