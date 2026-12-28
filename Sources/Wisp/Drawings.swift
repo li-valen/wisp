@@ -153,6 +153,7 @@ final class Drawings: ObservableObject {
         hiding?.cancel()
         following?.cancel()
         (following, isVoiceDone, isPaused) = (nil, false, false)
+        boardsAreTold()
         earlier = earlier ?? answer
         lookAway()
         let about = subject(of: question, isDrawing: isDrawing, circled: circled)
@@ -192,6 +193,7 @@ final class Drawings: ObservableObject {
     func finish() -> String {
         let rest = spoken(answer.splitter.lastLines())
         wordsEnded()
+        boardsEnd()
         endStage()
         settleBoard()
         noteEnd(isWhole: true)
@@ -199,8 +201,9 @@ final class Drawings: ObservableObject {
         motion.answerEnded()
         answer.pictures = []
         answer.isRunning = false
-        letGoOfPictures()
         keep()
+        tellBoards()
+        letGoOfPictures()
         return rest
     }
 
@@ -214,6 +217,8 @@ final class Drawings: ObservableObject {
         forgetTheRest()
         motion.quiet()
         settleBoard()
+        forgetsComing()
+        boardsAreTold()
         noteEnd(isWhole: false)
         answer.isRunning = false
         let staying = keepsMarks && (screens.hasMarks || keeper.pointed != nil) ? answer : nil
@@ -288,10 +293,7 @@ final class Drawings: ObservableObject {
         guard answer.closed == nil else { return answer.hasDrawn = true }
         guard answer.board.hasContent else { return }
         let wasOpen = openBoard != nil
-        if !answer.repeated.isLookedFor || answer.board != known {
-            willShow()
-            show(answer.board, isDone: false)
-        }
+        if !answer.repeated.isLookedFor || answer.board != known { brings(piece) }
         guard let id = answer.boardID, !answer.repeated.isRepeating else { return }
         drew(piece, on: id, wasOpen: wasOpen)
         if case .math(.matrix) = piece { answer.hasDrawn = true }  // the same one moves the plane once more
@@ -318,6 +320,7 @@ final class Drawings: ObservableObject {
         // What belongs to words that are still to be said is not taken away before anybody has seen it.
         if isTold, !answer.queue.isEmpty { queue(.wipe) } else { removeMarks() }
         boards = boards.filter(\.isPinned)
+        boardsAreTold()
         (answer.board, answer.boardID, answer.hasUnsettledBoard, answer.linked) = (LiveVisual(), nil, false, Linked())
     }
 
@@ -343,23 +346,26 @@ extension Drawings {
         let placement = placement()
         guard let display = open.map({ placement.room(around: $0.frame) }) ?? placement.rooms.first else { return }
         let room = open?.room ?? BoardRoom(on: display.size, isGrowing: answer.isGrowing)
-        let (sheet, paper) = BoardSizing.sheet(of: board, in: room.fitted(to: display.size), from: open?.paper, isDone: isDone)
+        let isWhole = isDone || !answer.isRunning
+        let (sheet, paper) = BoardSizing.sheet(of: board, in: room.fitted(to: display.size), from: open?.paper, isDone: isDone || isTold, isWhole: isWhole)
         let size = BoardCard.size(for: paper)
         if let open {
             let frame = placement.resized(open.frame, to: size, isHandPlaced: open.isHandPlaced || open.isPinned)
-            let longer = answer.kept.contains(open.id) ? open.continued(with: board, as: sheet, in: display) : nil
+            let isWatched = answer.shownSince[open.id] != nil
+            let longer = isWatched || answer.kept.contains(open.id) ? open.continued(with: board, as: sheet, in: display, isWatched: isWatched) : nil
             let anew = open.showing(board, sheet.replaying(like: open.laidOut), paper: paper, in: frame)
-            let changed = (longer ?? anew).missing(lostLines)
+            let changed = (longer ?? (isWatched ? grown(open, with: board, in: display) : nil) ?? anew).missing(lostLines).seeing(seen(on: open.id))
             replace(changed)
             keep(changed)
-        } else if let frame = opening(for: size, upTo: BoardCard.size(for: room.reserve(for: board))) {
+        } else if let frame = opening(for: size, upTo: BoardCard.size(for: room.reserve(for: board, whole: isWhole ? paper : nil))) {
             // One from the shelf keeps its id, and so does one that had to make room while it was drawn.
             let new = OpenBoard(
                 id: answer.boardID ?? UUID(), board: board, laidOut: sheet, paper: paper, room: room, frame: frame, isPinned: isPinned,
-                lostLines: lostLines, continues: answer.linked.continues
+                lostLines: lostLines, continues: answer.linked.continues, seen: answer.boardID.flatMap(seen)
             )
             answer.boardID = new.id
-            boards += [new]
+            if !answer.begun.contains(new.id) { answer.begun += [new.id] }
+            boards = inOrder(boards, with: new)
             keep(new)
         }
         (answer.hasDrawn, answer.hasUnsettledBoard, answer.drawnID) = (true, !isDone, answer.boardID)

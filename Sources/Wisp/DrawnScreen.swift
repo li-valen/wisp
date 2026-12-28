@@ -157,17 +157,22 @@ struct OpenBoard: Equatable, Identifiable {
     private(set) var isAtRest = false
     /// What was said when it was drawn or changed last, for a film of it. Never written to a file.
     private(set) var words = ""
+    /// What of it can be seen, while the rest waits for its words. Nil for all of it.
+    private(set) var seen: LiveBoard?
 
     init(
         id: UUID, board: LiveVisual, laidOut: LaidOutVisual, paper: CGSize, room: BoardRoom, frame: CGRect, isPinned: Bool = false, isHandPlaced: Bool = false,
-        lostLines: Int = 0, continues: UUID? = nil
+        lostLines: Int = 0, continues: UUID? = nil, seen: LiveBoard? = nil
     ) {
         (self.id, self.board, self.laidOut, self.paper, self.room, self.frame) = (id, board, laidOut, paper, room, frame)
-        (self.isPinned, self.isHandPlaced, self.lostLines, self.continues) = (isPinned, isHandPlaced, lostLines, continues)
+        (self.isPinned, self.isHandPlaced, self.lostLines, self.continues, self.seen) = (isPinned, isHandPlaced, lostLines, continues, seen)
     }
 
     /// The part of the window that is paper. The buttons stand above it.
     var sheet: CGRect { CGRect(x: frame.maxX - paper.width, y: frame.minY, width: paper.width, height: paper.height) }
+    /// What is on the paper now. Everything has its place already, also what cannot be seen yet.
+    var shown: LaidOutVisual { seen.map(laidOut.showing) ?? laidOut }
+
     private func with(_ change: (inout OpenBoard) -> Void) -> OpenBoard {
         var next = self
         change(&next)
@@ -184,6 +189,7 @@ struct OpenBoard: Equatable, Identifiable {
     func saying(_ words: String) -> OpenBoard { with { $0.words = words } }
     func resting(_ isAtRest: Bool) -> OpenBoard { with { $0.isAtRest = isAtRest } }
     func continuing(_ other: UUID?) -> OpenBoard { with { $0.continues = other } }
+    func seeing(_ seen: LiveBoard?) -> OpenBoard { with { $0.seen = seen } }
 }
 
 extension Board {

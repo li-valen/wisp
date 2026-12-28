@@ -36,7 +36,8 @@ struct BoardCard: View {
         BoardButtons.width(hasLaTeX: hasLaTeX, hasMotion: hasMotion, hasFilm: film != nil) + (film?.hasSlip == true ? BoardFilm.slipRoom : 0)
     }
 
-    /// The window for a sheet, with room for every button that a board can have. No board has both math for LaTeX and a motion.
+    /// The window for a sheet, with room for every button that a board can have. None has more than one of its own: math has LaTeX, a plane moves, and there
+    /// can be a film of a stage.
     static func size(for paper: CGSize) -> CGSize {
         CGSize(width: max(paper.width, BoardButtons.width(hasLaTeX: false, hasFilm: true)), height: paper.height + strip)
     }
@@ -66,7 +67,7 @@ extension BoardCard {
     @MainActor
     init(_ board: OpenBoard, in drawings: Drawings) {
         self.init(
-            laidOut: board.laidOut, paper: board.paper, isPinned: board.isPinned, hasLaTeX: board.board.latexKind != nil,
+            laidOut: board.shown, paper: board.paper, isPinned: board.isPinned, hasLaTeX: board.board.latexKind != nil,
             player: drawings.motion.player(for: board.id), canPlay: drawings.motion.setting() != .never, film: Self.film(of: board, in: drawings),
             onReplay: { drawings.playAgain(board.id) }, onPin: { drawings.togglePin(board.id) }, onClose: { drawings.close(board.id) },
             onExport: { await drawings.export(board.id, $0) }, progress: board.isAtRest ? 1 : nil

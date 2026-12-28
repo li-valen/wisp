@@ -7,6 +7,7 @@ extension Drawings {
     func endReply() -> String {
         let rest = spoken(answer.splitter.lastLines())
         wordsEnded()
+        replyEnds()
         return rest
     }
 

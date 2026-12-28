@@ -17,6 +17,8 @@ struct BoardRoom: Equatable {
 
     private static let largestUsual = CGSize(width: 900, height: 560)
     private static let narrowestUsual: CGFloat = 560
+    /// The smallest paper. A single fact is two small nodes.
+    static let least = CGSize(width: 260, height: 120)
     /// The part of a screen's width that a board starts out with. The rest shows what the user was looking at.
     private static let share: CGFloat = 0.45
 
@@ -53,7 +55,9 @@ struct BoardRoom: Equatable {
     }
 
     /// What a new board should have room for where it opens. A text may get as long as the screen, and its top should stay where it is.
-    func reserve(for board: LiveVisual) -> CGSize {
+    /// - Parameter whole: The size of a board that is all here. It may still be changed later, but nobody knows how.
+    func reserve(for board: LiveVisual, whole: CGSize? = nil) -> CGSize {
+        if let whole, board.page == nil, !isGrowing { return whole }
         if let stage = board.stage { return StageRoom.paper(for: stage.kind) }
         return board.page == nil ? usual : CGSize(width: paper(for: board).width, height: most.height)
     }

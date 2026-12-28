@@ -113,7 +113,11 @@ class TraceTestCase: PlanTestCase {
     // MARK: Boards
 
     /// The pointer is out of the way, so a board is always at the same place.
-    static func drawings() -> Drawings { Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 100, y: 100) }) }
+    static func drawings() -> Drawings {
+        let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 100, y: 100) })
+        drawings.voice = { 0 }  // boards come with it, as in the app
+        return drawings
+    }
 
     /// Puts a board on the screen, the way an answer does.
     @discardableResult
@@ -121,6 +125,7 @@ class TraceTestCase: PlanTestCase {
         let drawings = drawings ?? Self.drawings()
         _ = drawings.begin(question: "Explain it", on: TwoDisplays.pictures(), isDrawing: true)
         _ = drawings.words(in: lines + "\n") + drawings.finish()
+        drawings.tellTheRest()  // all of it was heard
         return try XCTUnwrap(drawings.boards.last)
     }
 }

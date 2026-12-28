@@ -14,13 +14,15 @@ final class Captions {
         /// All of it is here.
         case end
         case words, unknown, drawing
+        /// A board that opens as soon as all of it is here, which mostly takes a second or two.
+        case board
     }
 
     private enum Pace {
         static let look: Duration = .milliseconds(50)
         /// How often it looks before it comes up all the same. With the plan, an answer comes in pieces up to 0.5 s apart, and a caption that is
         /// gone again after a moment only flickers.
-        static let looks: [NextLine: Int] = [.end: 0, .words: 5, .unknown: 7, .drawing: 12]
+        static let looks: [NextLine: Int] = [.end: 0, .words: 5, .unknown: 7, .drawing: 12, .board: 20]
         /// What goes away often only makes room, such as marks before a step and a board before another one.
         static let back: Duration = .milliseconds(600)
     }

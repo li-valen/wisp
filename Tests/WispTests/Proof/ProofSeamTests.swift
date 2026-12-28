@@ -44,8 +44,9 @@ final class ProofSeamTests: ProofTestCase {
         let app = try app()
         _ = app.drawings.begin(question: "", on: TwoDisplays.pictures(), isDrawing: true)
         _ = app.drawings.words(in: "@board math \"The kernel\"\n@math \"T(0) = 0\"\n") + app.drawings.finish()
+        app.drawings.tellTheRest()  // all of it was heard
         let board = try XCTUnwrap(app.drawings.boards.first)
-        let traced = Traced([loop(board.paperFrame.insetBy(dx: -260, dy: -200))], on: [board])
+        let traced = Traced([loop(board.paperFrame.insetBy(dx: -board.paperFrame.width / 4, dy: -board.paperFrame.height / 4))], on: [board])
         XCTAssertEqual(traced.boards.map(\.id), [board.id])
         let sent = try await send(app, "Is this proof right?", marked: traced)
         XCTAssertEqual([notes.sharpPictures, selectionReads], [0, 0])
@@ -61,6 +62,7 @@ final class ProofSeamTests: ProofTestCase {
         let app = try app()
         _ = app.drawings.begin(question: "", on: TwoDisplays.pictures(), isDrawing: true)
         _ = app.drawings.words(in: "@board math \"Sums stay in the kernel\"\n@math \"T(0) = 0\"\n") + app.drawings.finish()
+        app.drawings.tellTheRest()  // all of it was heard
         let board = try XCTUnwrap(app.drawings.boards.first)
         let questions = [("Is this proof complete?", true), ("Is the proof on this board right?", true), ("Is the proof on the board right?", false)]
         for (question, isOnBoard) in questions {

@@ -74,6 +74,18 @@ extension Drawings {
         /// The boards that were there before a held rung goes on, and what it repeats of them.
         var kept: Set<OpenBoard.ID> = []
         var repeated = RepeatedLines(isLookedFor: false)
+        /// The boards that wait for their words, in the order they are to open, and since when the first of them could, see Drawings+Arriving.swift.
+        var coming: [ComingBoard] = [], dueSince: Date?
+        /// What of its boards comes with which words, and how far the voice was when that was looked at last.
+        var told: [OpenBoard.ID: BoardTelling] = [:], toldUpTo: [OpenBoard.ID: Int] = [:]
+        /// Those that it wrote on, in the order of their first lines.
+        var begun: [OpenBoard.ID] = []
+        /// Since when each board can be seen as this answer has it.
+        var shownSince: [OpenBoard.ID: Date] = [:]
+        /// A line for a board came after the last words, and where those began that came after the line before.
+        var isAfterLine = false, lastWords = 0
+        /// All lines of this reply are here.
+        var isReplyOver = false
         /// What it drew or changed, as it is now, also if that has left the screen.
         var changed: [OpenBoard] = []
         var isRunning = false
@@ -103,6 +115,8 @@ extension Drawings {
     func resume(isDrawing: Bool) {
         hiding?.cancel()
         lookAway()
+        bringsAll()  // the voice may still be at the words before, and what they are about is not to be lost
+        boardsAreTold()
         (screens, onPoint, onMark, onDraw, isVoiceDone, isPaused) = ([], nil, nil, nil, false, false)
         let last = answer
         let id = last.boardID ?? last.closedID
@@ -122,6 +136,7 @@ extension Drawings {
     /// The answer was taken back, and with it everything it drew, cleared or moved.
     func withdraw() {
         let isUnanswered = earlier != nil
+        boardsAreTold()
         if let before = answer.before { boards = before }
         showStagesAgain()
         // The shelf only has to hear of a pin that one of these got meanwhile.

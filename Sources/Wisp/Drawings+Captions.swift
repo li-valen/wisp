@@ -4,7 +4,7 @@ extension Drawings {
     /// open. What Wisp says by itself has no drawings, whatever is left of the answer before, and neither has another hint that is only words:
     /// `drawnID` is still from the last one.
     var isShowing: Bool {
-        if outline != nil || hasMarksOfItsOwn || isAboutToShow { return true }
+        if outline != nil || hasMarksOfItsOwn || isAboutToShow || hasDueBoard { return true }
         guard let before = answer.before else { return false }
         return answer.isPointing || boards.contains { board in
             (answer.hasDrawn && board.id == answer.drawnID) || !before.contains { $0.id == board.id }
@@ -18,6 +18,7 @@ extension Drawings {
         guard answer.isRunning else { return .end }
         // A board only opens with the first thing on it.
         let hasBegunBoard = answer.newBoards > 0 && answer.closed == nil && !answer.board.hasContent
+        if bringsBoardSoon { return .board }
         return hasBegunBoard || answer.queue.hasDrawnLast ? .drawing : answer.splitter.nextLine
     }
 

@@ -117,6 +117,6 @@ extension Drawings {
     func drew(_ piece: VisualPiece, on id: OpenBoard.ID, wasOpen: Bool) {
         guard boards.first(where: { $0.id == id })?.laidOut.motion?.isOffered == true else { return }
         look(at: id)
-        if wasOpen, case .math(.matrix) = piece { playAgain(id) }
+        if wasOpen, answer.told[id] == nil, case .math(.matrix) = piece { playAgain(id) }  // or it moves with its words
     }
 }

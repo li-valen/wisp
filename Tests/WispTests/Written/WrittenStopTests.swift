@@ -16,7 +16,7 @@ final class WrittenStopTests: WrittenTestCase {
         var talking: [Bool] = []
         app.drawings.$isTalking.removeDuplicates().sink { talking += [$0] }.store(in: &watching)
         app.ask("How do I sign in?")
-        try await eventually("it talks") { app.drawings.isTalking && !spoken.isEmpty }
+        try await eventually("it talks") { app.drawings.isTalking && !spoken.isEmpty && !app.drawings.boards.isEmpty }
         XCTAssertTrue(app.drawings.screens.hasMarks)
         XCTAssertTrue(app.drawings.onSilence())
         XCTAssertFalse(app.speaker.isSpeaking)

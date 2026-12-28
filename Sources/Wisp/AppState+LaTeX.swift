@@ -27,6 +27,7 @@ extension AppState {
     func copyAnswer(to question: String) -> String? {
         guard let wish = LaTeXWords.wish(in: question), !wish.mayBeNew else {
             if LaTeXWords.isUnclearCopy(question) { return LaTeXCopy.notUnderstood.words }
+            if LaTeXWords.wantsNewWork(question) { drawings.bringsAll() }  // to be copied, whether its words have come or not
             let isReady = drawings.newMath?.board.latexKind != nil && LaTeXWords.wantsNewWork(question)
             return isReady ? LaTeXCopy.nextStep : nil
         }

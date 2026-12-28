@@ -36,6 +36,9 @@ extension LaidOutVisual {
     func leavingRoom(on width: CGFloat) -> LaidOutVisual { ofSheet { $0.leavingRoom(on: width) } }
     func replaying(like last: LaidOutVisual) -> LaidOutVisual { ofSheet { $0.replaying(like: last.sheet) } }
 
+    /// Only what has come of it so far, see `BoardTelling`. A stage goes by the voice itself.
+    func showing(_ seen: LiveBoard) -> LaidOutVisual { ofSheet { $0.showing(seen) } }
+
     /// Wisp's plane, moving once more. Nil for every other board.
     var replayed: LaidOutVisual? { sheet?.replayed.map(LaidOutVisual.sheet) }
 
@@ -43,6 +46,8 @@ extension LaidOutVisual {
         guard let sheet, let fresh = fresh.sheet else { return nil }
         return sheet.continued(with: board.sheet, as: fresh, upTo: size).map(LaidOutVisual.sheet)
     }
+
+    func extended(with board: LiveVisual, upTo size: CGSize) -> LaidOutVisual? { sheet?.extended(with: board.sheet, upTo: size).map(LaidOutVisual.sheet) }
 
     var sheet: LaidOutSheet? { if case let .sheet(sheet) = self { sheet } else { nil } }
     var scene: StageScene? { if case let .stage(scene) = self { scene } else { nil } }

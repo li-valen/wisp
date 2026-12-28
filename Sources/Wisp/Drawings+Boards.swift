@@ -27,6 +27,7 @@ extension Drawings {
             (answer.boardID, answer.hasUnsettledBoard) = (nil, false)
         }
         boards = boards.filter { $0.id != id }
+        answer.coming = answer.coming.filter { $0.id != id }
         answer.before = answer.before?.filter { $0.id != id }
     }
 

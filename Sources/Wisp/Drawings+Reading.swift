@@ -61,7 +61,7 @@ extension Drawings {
     /// What was made of a picture takes some 15 MB for a large display, and its words are nobody's business. Once everything is drawn, only
     /// marks that can be seen still need it.
     func letGoOfPictures() {
-        guard !answer.isRunning, answer.queue.isEmpty else { return }
+        guard !answer.isRunning, answer.queue.isEmpty, answer.coming.isEmpty else { return }  // a board looks for a place with little to read
         if !answer.reading.pages.isEmpty { answer.reading.pages = [:] }
         guard screens.contains(where: { $0.marks.isEmpty && $0.texture != nil }) else { return }
         screens = screens.map { $0.marks.isEmpty ? $0.with(texture: nil) : $0 }

@@ -182,7 +182,7 @@ final class CaptionQuestionTests: WrittenTestCase {
         let app = try app(voice: patientVoice(1.5))
         StubAPI.answer = [Self.login, "First you type your name. ", "Then the page looks it up. ", "And then you are in."]
         app.ask("How does signing in work?")
-        try await eventually("it talks") { !spoken.isEmpty }
+        try await eventually("it talks") { !spoken.isEmpty && !app.drawings.boards.isEmpty }
         XCTAssertNil(shown(app))
         app.drawings.close(try XCTUnwrap(app.drawings.boards.first).id)
         try await eventually("the words are there") { self.shown(app) != nil }

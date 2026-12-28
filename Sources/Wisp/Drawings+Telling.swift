@@ -70,6 +70,7 @@ extension Drawings {
     /// Everything was heard, or the voice has failed. What is left comes one after the other.
     func tellTheRest() {
         isVoiceDone = true
+        tellBoards()
         goOn()
     }
 
@@ -101,6 +102,7 @@ extension Drawings {
         motion.letGo()
         guard isPaused else { return }
         isPaused = false
+        tellBoards()
         goOn()
     }
 

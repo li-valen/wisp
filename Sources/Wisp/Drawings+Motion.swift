@@ -13,6 +13,7 @@ extension Drawings {
 
     /// More words of the answer. The first ones after a picture say that it is complete, so it gets its frame and its names.
     func said(_ words: String) {
+        wordsCome(words)
         answer.words += words
         let wasComplete = answer.board.stage?.isComplete ?? true
         answer.board = answer.board.applying(.speech(words))
@@ -28,14 +29,14 @@ extension Drawings {
 
     private func showStage() {
         guard answer.closed == nil, answer.board.hasContent else { return }
-        willShow()
-        show(answer.board, isDone: false)
-        if let id = answer.boardID { look(at: id) }
+        brings(nil)
+        if let id = answer.boardID, boards.contains(where: { $0.id == id }) { look(at: id) }
     }
 
-    /// The voice may be further by now, see `Speaker.place`. A step comes with its words, and so does a mark.
+    /// The voice may be further by now, see `Speaker.place`. A step comes with its words, and so do a mark and what is on a board.
     func voiceMoved() {
         if let heard { motion.voiceReached(VoicePlace(letters: answer.queue.claudes(heard))) }
+        tellBoards()
         if !answer.queue.isEmpty { goOn() }
         holdWords()
     }
@@ -59,8 +60,27 @@ extension Drawings {
         guard case .play = MotionChoice(.plane, .arrived, setting: motion.setting(), reducesMotion: false) else { return replace(board.resting(true)) }
         // Its end is there at once, as the finished picture of every other board is. With Reduce Motion that is all.
         replace(board.resting(true))
-        guard !motion.reducesMotion() else { return }
+        guard !motion.reducesMotion(), answer.told[id] == nil else { return }  // or its words are still to come
         motion.planeArrives(id, seconds: Self.planeSeconds, begin: { [weak self] in self?.restPlane(id, false) }, end: { [weak self] in self?.restPlane(id) })
+    }
+
+    /// The words about a plane have come.
+    /// - Parameters:
+    ///   - isNew: It came with them, so its end is seen for a moment first.
+    ///   - isAgain: It has moved before.
+    func movePlane(_ id: OpenBoard.ID, isNew: Bool, isAgain: Bool) {
+        guard case .play = MotionChoice(.plane, .arrived, setting: motion.setting(), reducesMotion: motion.reducesMotion()) else { return }
+        if isNew {
+            motion.planeArrives(id, seconds: Self.planeSeconds, begin: { [weak self] in self?.replayPlane(id, isAgain) }, end: { [weak self] in self?.restPlane(id) })
+        } else {
+            motion.planeBegins(id, seconds: Self.planeSeconds, begin: { replayPlane(id, isAgain) }, end: { [weak self] in self?.restPlane(id) })
+        }
+    }
+
+    private func replayPlane(_ id: OpenBoard.ID, _ isAgain: Bool) {
+        guard isAgain else { return restPlane(id, false) }
+        guard let board = boards.first(where: { $0.id == id }), let plane = board.laidOut.replayed else { return }
+        replace(board.showing(board.board, plane, paper: board.paper, in: board.frame).resting(false))
     }
 
     /// Boards went back to what they were before, and what plays a stage has to know. Nothing begins to move because of it.

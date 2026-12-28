@@ -38,8 +38,9 @@ final class ShelfQuestionTests: ShelfTestCase {
 
     func testBoardsThatLeaveTheScreenAreKept() async throws {
         let app = try await app()
-        for title in ["A", "B", "C", "D"] { try await ask(app, "And then?", answer: "@board flow \"\(title)\"\n@node a \"One\"\nSo.") }
-        try await ask(app, "Who won?", answer: "@board flow \"E\"\n@node a \"One\"\n@clear\nThey did.")
+        for title in ["A", "B", "C", "D", "E"] { try await ask(app, "And then?", answer: "@board flow \"\(title)\"\n@node a \"One\"\nSo.") }
+        // Nobody ever sees the last one, because it is cleared before its words come.
+        try await ask(app, "Who won?", answer: "@board flow \"F\"\n@node a \"One\"\n@clear\nThey did.")
         XCTAssertEqual(app.drawings.boards, [])
         XCTAssertEqual(app.shelf.entries.map(\.title), ["E", "D", "C", "B", "A"])
         await app.shutdown()

@@ -83,6 +83,7 @@ class LaTeXTestCase: PlanTestCase {
     func open(_ stream: String, on app: AppState) {
         _ = app.drawings.begin(question: "", on: TwoDisplays.pictures(), isDrawing: true)
         _ = app.drawings.words(in: stream) + app.drawings.finish()
+        app.drawings.tellTheRest()  // all of it was heard
     }
 
     func ask(_ app: AppState, _ question: String) async throws {
