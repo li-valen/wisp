@@ -16,21 +16,33 @@ struct Body {
     private let name: CGRect?
 
     /// Nil for what has no body, such as a number or a line.
-    init?(_ figure: Figure, _ room: StageRoom) {
+    init?(_ figure: Figure, _ room: StageRoom, _ plan: SketchPlan) {
         guard let place = figure.form.place else { return nil }
         let middle = room.point(place)
+        if let frame = plan.drawn(figure, room) {
+            (outline, air, name) = (Self.box(frame.size), Self.air, nil)
+            return
+        }
         switch figure.form {
         case .dot: (outline, air, name) = (Self.box(CGSize(width: Self.dotRadius * 2, height: Self.dotRadius * 2), corner: Self.dotRadius), 4, nil)
-        case .text: (outline, air, name) = (Self.box(NameSpots(figure.label, room).size), Self.air, nil)
+        case .text: (outline, air, name) = (Self.box(NameSpots(figure.label, on: figure.form, room).size), Self.air, nil)
         case let .stamp(stamp, _, size, _):
             let height = size * room.scale.height
-            (outline, air, name) = (Self.outline(of: stamp, figure.label, height), Self.air, Self.name(under: stamp, figure.label, height, room))
+            (outline, air, name) = (Self.outline(of: stamp, figure.label, height), Self.air, Self.name(under: stamp, figure, height, plan.drop(figure.id, room), room))
         case .polygon, .blob, .oval, .outline(_, true):
             let ring = SketchShapes.ring(figure.form, room).map { CGPoint(x: $0.x - middle.x, y: $0.y - middle.y) }
             (outline, air, name) = (CGPath.ring(ring), Self.air, nil)
         default: return nil
         }
     }
+
+    /// The middle of what is drawn, which is where arrows to it are heading.
+    static func middle(of figure: Figure, _ room: StageRoom, _ plan: SketchPlan) -> CGPoint? {
+        plan.drawn(figure, room).map { CGPoint(x: $0.midX, y: $0.midY) } ?? figure.form.place.map(room.point)
+    }
+
+    /// All of it with its name, measured from its place.
+    var frame: CGRect { name.map { outline.boundingBoxOfPath.union($0) } ?? outline.boundingBoxOfPath }
 
     /// Where a loop that starts and ends here can sit, above the place.
     var top: CGFloat { -outline.boundingBoxOfPath.minY + air }
@@ -54,9 +66,9 @@ struct Body {
         return CGPath.ring(stamp.hull.map { CGPoint(x: ($0.x - stamp.width / 2) * scale, y: ($0.y - Stamp.height / 2) * scale) })
     }
 
-    private static func name(under stamp: String, _ label: String, _ height: CGFloat, _ room: StageRoom) -> CGRect? {
-        guard !label.isEmpty, StampInk.hasNameBelow(stamp) else { return nil }
-        let words = NameSpots(label, room).size
-        return CGRect(x: -words.width / 2 - 6, y: height / 2, width: words.width + 12, height: StampInk.nameGap + words.height + 4)
+    private static func name(under stamp: String, _ figure: Figure, _ height: CGFloat, _ drop: CGFloat, _ room: StageRoom) -> CGRect? {
+        guard !figure.label.isEmpty, StampInk.hasNameBelow(stamp) else { return nil }
+        let words = NameSpots(figure.label, on: figure.form, room).size
+        return CGRect(x: -words.width / 2 - 6, y: height / 2, width: words.width + 12, height: drop + StampInk.nameGap + words.height + 4)
     }
 }

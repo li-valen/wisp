@@ -50,6 +50,9 @@ public extension StageRoom {
         return hypot(end.x - start.x, end.y - start.y)
     }
 
+    /// The part of a straight line that lies in a frame. Nil when it passes by.
+    static func part(from: CGPoint, to: CGPoint, in frame: CGRect) -> (CGPoint, CGPoint)? { cut(from, to, frame) }
+
     /// The part of one side that lies in the box, by the rule of Liang and Barsky. An end that is inside is handed back as it is.
     private static func cut(_ from: CGPoint, _ to: CGPoint, _ box: CGRect) -> (CGPoint, CGPoint)? {
         var (first, last): (CGFloat, CGFloat) = (0, 1)

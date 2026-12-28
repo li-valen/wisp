@@ -10,6 +10,8 @@ struct SketchShapes {
 
     private enum Size {
         static let head: CGFloat = 13
+        /// As broad as a vector.
+        static let arrow: CGFloat = 2.8
         static let arc: CGFloat = 27
         static let square: CGFloat = 14
         /// As a part of the shorter leg.
@@ -40,7 +42,8 @@ struct SketchShapes {
         let back = route.last { hypot($0.x - tip.x, $0.y - tip.y) > Size.head * 0.8 } ?? route[0]
         let isDone = figure.reach > 0.9 && room.reach.contains(tip)
         let head = isDone ? StageStroke.head(at: tip, from: back, length: min(Size.head, length * 0.45)) : []
-        return open(route) + head.map { .pen($0, brush.ink(figure)) }
+        let grip = StageStroke.Grip(weight: Size.arrow, wobble: 0.35)
+        return room.visible(route).flatMap { brush.line($0, figure, grip, color: brush.arrowInk(figure)) } + head.map { .pen($0, brush.arrowInk(figure)) }
     }
 
     // MARK: - Closed

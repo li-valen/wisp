@@ -49,6 +49,13 @@ public struct Brush: Equatable, Sendable {
         return figure.isFaint ? theme.paper.mixed(with: ink, by: 0.42) : ink
     }
 
+    /// For arrows, which are broad enough for the coral that is Wisp's own. Thin lines and words have to be darker, and the other markers are too pale for
+    /// a line of any kind.
+    public func arrowInk(_ figure: Figure) -> InkColor {
+        guard figure.tint == .coral else { return ink(figure) }
+        return figure.isFaint ? theme.paper.mixed(with: theme.coral.tint, by: 0.5) : theme.coral.tint
+    }
+
     /// For its name. Words have to be read, also those of something faint.
     public func nameInk(_ figure: Figure) -> InkColor {
         guard figure.tint == .ink else { return marker(figure.tint).ink }

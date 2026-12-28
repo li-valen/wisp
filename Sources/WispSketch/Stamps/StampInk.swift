@@ -129,13 +129,14 @@ extension StampInk {
     static func size(of name: String, label: String, height: CGFloat) -> CGSize {
         if let way = Brace.ways[name] { return way.dx == 0 ? CGSize(width: height, height: Brace.depth) : CGSize(width: Brace.depth, height: height) }
         if let stamp = StampBook.stamp(named: name) { return CGSize(width: stamp.width / Stamp.height * height, height: height) }
-        let words = StageLabel.size(label.isEmpty ? name : label)
-        return CGSize(width: max(height, words.width + 24), height: height)
+        let words = StageLabel.size(label.isEmpty ? name : label, on: .stamp(name, .origin, size: 1, angle: 0), in: .sketch)
+        return CGSize(width: words.width + 24, height: words.height + 18)
     }
 
     static func hasNameBelow(_ name: String) -> Bool { Brace.ways[name] == nil && StampBook.stamp(named: name) != nil }
 
-    static func nameSpots(_ name: String, at middle: CGPoint, height: CGFloat, _ names: NameSpots) -> [Spot] {
+    /// `drop` is how much lower the name stands because of a larger stamp beside this one.
+    static func nameSpots(_ name: String, at middle: CGPoint, height: CGFloat, drop: CGFloat, _ names: NameSpots) -> [Spot] {
         if let way = Brace.ways[name] {
             let tip = Brace.tip(at: middle, length: height, way: way), back = CGVector(dx: -way.dx, dy: -way.dy)
             return names.centered(at: [names.beside(tip, toward: way), names.beside(tip, toward: back, air: Brace.depth + 5)], of: middle)
@@ -145,7 +146,7 @@ extension StampInk {
         let (below, above) = (middle.y + size.height / 2 + nameGap + names.size.height / 2, middle.y - size.height / 2 - nameGap - names.size.height / 2)
         let aside = size.width / 2 + nameGap + names.size.width / 2
         return names.centered(at: [
-            CGPoint(x: middle.x, y: below), CGPoint(x: middle.x, y: above), CGPoint(x: middle.x + aside, y: middle.y), CGPoint(x: middle.x - aside, y: middle.y),
+            CGPoint(x: middle.x, y: below + drop), CGPoint(x: middle.x, y: above), CGPoint(x: middle.x + aside, y: middle.y), CGPoint(x: middle.x - aside, y: middle.y),
         ], of: middle)
     }
 }

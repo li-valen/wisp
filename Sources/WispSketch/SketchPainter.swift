@@ -6,27 +6,35 @@ import WispVisuals
 /// Free shapes, blobs, angles, dots, arrows between things, and the stamps. Whatever it leaves out is drawn by the others.
 ///
 /// Made with the reel, it knows which things an arrow joins. Then it has to come before the painter of vectors:
-/// `[WrittenPainter(), SketchPainter(reel), PlotPainter(), LinearPainter()]`. A stamp that has no drawing is a box with its word in it, so no guess
-/// of Claude's goes wrong.
+/// `[WrittenPainter(reel), SketchPainter(reel, …), PlotPainter(reel), LinearPainter()]`. A stamp that has no drawing is a card with its word on it, so no
+/// guess of Claude's goes wrong.
 public struct SketchPainter: StagePainter {
     private let links: Links
     private let angles: Angles
+    private let plan: SketchPlan
 
-    public init() { (links, angles) = (Links(), Angles()) }
+    public init() { (links, angles, plan) = (Links(), Angles(), SketchPlan()) }
 
-    public init(_ reel: Reel) { (links, angles) = (Links(reel), Angles(reel)) }
+    /// - Parameter drawn: Where a picture is that a painter before this one draws, so that arrows stop at its edge.
+    public init(_ reel: Reel, drawn: @escaping @Sendable (Figure, StageRoom) -> CGRect? = { _, _ in nil }) {
+        plan = SketchPlan(reel, drawn)
+        (links, angles) = (Links(reel, plan), Angles(reel))
+    }
 
     public func marks(_ figure: Figure, _ brush: Brush) -> [InkMark]? {
         let (room, shapes) = (brush.room, SketchShapes(figure: figure, brush: brush))
         switch figure.form {
         case let .dot(spot): return shapes.dot(room.point(spot))
         case let .line(spots): return shapes.open(joined(room.points(spots), figure, room))
-        case let .path(spots): return shapes.open(joined(room.points(Outline.smooth(spots, isClosed: false)), figure, room))
+        case let .path(spots):
+            let route = joined(room.points(Outline.smooth(spots, isClosed: false)), figure, room)
+            // From one thing to another it is a way there, and not a string between them.
+            return links[figure.id]?.to == nil ? shapes.open(route) : shapes.arrow(route)
         case let .outline(spots, false): return shapes.open(room.points(spots))
         case .polygon, .blob, .oval, .outline(_, true): return shapes.closed(SketchShapes.ring(figure.form, room))
         case let .angle(first, corner, last):
             return shapes.angle(room.point(first), room.point(corner), room.point(last), slack: angles.slack(figure.id))
-        case let .arrow(from, to): return links[figure.id].map { shapes.arrow(Links.arrow(room.point(from), room.point(to), $0, room)) }
+        case let .arrow(from, to): return links[figure.id].map { shapes.arrow(links.arrow(room.point(from), room.point(to), $0, room)) }
         case let .stamp(name, spot, size, angle): return StampInk.marks(name, figure, brush, at: spot, size: size, angle: angle)
         default: return nil
         }
@@ -34,39 +42,30 @@ public struct SketchPainter: StagePainter {
 
     public func labelPlaces(_ figure: Figure, _ brush: Brush) -> [Spot]? {
         let room = brush.room
-        let names = NameSpots(figure.label, room)
+        let names = NameSpots(figure.label, on: figure.form, room)
         switch figure.form {
         case let .dot(spot): return room.kind == .sketch ? names.outward(from: room.point(spot), radius: Body.dotRadius) : nil
-        case let .line(spots): return names.along(joined(room.points(spots), figure, room), at: [0.5, 0.25, 0.75])
-        case let .path(spots): return names.along(joined(room.points(Outline.smooth(spots, isClosed: false)), figure, room), at: [0.5, 0.3, 0.7])
+        case let .line(spots): return names.along(joined(room.points(spots), figure, room), at: Self.parts)
+        case let .path(spots): return names.along(joined(room.points(Outline.smooth(spots, isClosed: false)), figure, room), at: Self.parts)
         case let .arrow(from, to):
-            return links[figure.id].map { names.along(Links.arrow(room.point(from), room.point(to), $0, room), at: [0.5, 0.35, 0.65], isLeftFirst: true) }
+            return links[figure.id].map { names.along(links.arrow(room.point(from), room.point(to), $0, room), at: Self.parts, isLeftFirst: true) }
         case let .angle(first, corner, last):
             return names.centered(at: SketchShapes.anglePlaces(room.point(first), room.point(corner), room.point(last), names))
         case let .oval(center, first, second): return ovalSpots(center, first, second, names)
         case .blob: return blobSpots(SketchShapes.ring(figure.form, room), figure, names)
-        case let .stamp(name, spot, size, _): return StampInk.nameSpots(name, at: room.point(spot), height: size * room.scale.height, names)
+        case let .stamp(name, spot, size, _): return StampInk.nameSpots(name, at: room.point(spot), height: size * room.scale.height, drop: plan.drop(figure.id, room), names)
         default: return nil
         }
     }
 
     // MARK: - Pieces
 
+    /// Where along a line its name may stand, the middle first.
+    private static let parts = [0.5, 0.35, 0.65, 0.2, 0.8]
+
     /// A line or a path between things that it names stops at their edges.
     private func joined(_ route: [CGPoint], _ figure: Figure, _ room: StageRoom) -> [CGPoint] {
-        guard let link = links[figure.id], !link.isLoop, let from = route.first, let to = route.last else { return route }
-        return Links.cut(Self.finer(route), link, from, to, room)
-    }
-
-    /// With places close enough together to be cut anywhere.
-    private static func finer(_ route: [CGPoint]) -> [CGPoint] {
-        zip(route, route.dropFirst()).reduce(into: Array(route.prefix(1))) { points, side in
-            let count = max(1, Int(hypot(side.1.x - side.0.x, side.1.y - side.0.y) / 3))
-            points += (1 ... count).map { step in
-                let part = CGFloat(step) / CGFloat(count)
-                return CGPoint(x: side.0.x + (side.1.x - side.0.x) * part, y: side.0.y + (side.1.y - side.0.y) * part)
-            }
-        }
+        links[figure.id].map { links.cut(route, $0, room) } ?? route
     }
 
     /// Outside of a circle, on top of it first, so that its middle stays free and no neighbor beside it is named by mistake.

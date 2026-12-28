@@ -22,10 +22,10 @@ public enum StageLabel {
     }
 
     /// How large a name is on the paper.
-    public static func size(_ label: String) -> CGSize {
+    public static func size(_ label: String, on form: StageForm, in kind: StageKind) -> CGSize {
         guard !label.isEmpty else { return .zero }
-        let text = text(label)
-        return text.contains("$") ? InkWords(text, .label, width: width).size : CanvasTheme.measure(text, .note, width)
+        let text = text(label), (width, isCentered) = room(for: form, in: kind)
+        return text.contains("$") ? InkWords(text, .label, width: width, isCentered: isCentered).size : CanvasTheme.measure(text, .note, width)
     }
 
     /// What can only be math is set as math, also without dollar signs: `u`, `e1`, `v'`, `x^2`, `\sin x`, `V/U`, `b-p`, `f(b)>0`.
