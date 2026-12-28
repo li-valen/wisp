@@ -270,7 +270,7 @@ final class StepRunner {
     private func perform(_ command: HandCommand, at aim: Aim) async throws {
         try checkGate()
         let hasGoneOn = command.standsAlone ? await hasGoneOn() : false
-        let before = (memory, hasActed, begun), mayTakeFront = mayTakeFront(for: command, isInFront: aim.isInFront, hasGoneOn: hasGoneOn)
+        let before = (memory, hasActed, begun, unusedYes), mayTakeFront = mayTakeFront(for: command, isInFront: aim.isInFront, hasGoneOn: hasGoneOn)
         let meaning = command.meaning(in: aim.context)
         chosen = meaning == command ? nil : (command, meaning)
         let theirHands = await theirHands(for: meaning, in: aim.context, isInFront: aim.isInFront, hasGoneOn: hasGoneOn)
@@ -278,6 +278,8 @@ final class StepRunner {
         // Noted first, because it may fail with half of the text typed.
         hasActed = true
         memory.willDo(meaning, in: aim.context)
+        // From here on it may have been sent, also if it breaks off. Then they are asked anew.
+        if !command.onlyLooks { unusedYes = nil }
         let effect: HandsEffect
         do {
             // Not while an app starts: Stop has to take a click then.
@@ -285,7 +287,7 @@ final class StepRunner {
                 try await parts.hands.perform(command, aim: aim.with(theirHands), mayTakeFront: mayTakeFront, through: stop.gate)
             }
         } catch let error as NeedsHands {
-            (memory, hasActed, begun) = before  // nothing of it has arrived anywhere
+            (memory, hasActed, begun, unusedYes) = before  // nothing of it has arrived anywhere
             throw error
         }
         memory.hasDone(meaning, in: aim.context)
@@ -293,7 +295,6 @@ final class StepRunner {
         if meaning.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
         noteClipboard()
         isOftenDisturbed = false
-        if !command.onlyLooks { unusedYes = nil }
         if meaning.mayBringSomethingUp { mayHaveChangedTab = true }
         if meaning.copies(on: aim.context) { hasCopied = true }
         parts.stage.waits(for: nil)
