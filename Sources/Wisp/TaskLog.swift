@@ -7,6 +7,8 @@ final class TaskLog {
     private(set) var trace = TaskTrace()
     /// What the person was asked last.
     private(set) var lastQuestion: RiskQuestion?
+    /// The same while it waits for an answer.
+    private(set) var openQuestion: RiskQuestion?
 
     /// What went out with the last question, until that was answered.
     private var told: String?
@@ -29,8 +31,8 @@ final class TaskLog {
         }
     }
 
-    func answered(_ question: RiskQuestion, isYes: Bool) { trace = trace.answering(question, isYes: isYes) }
-    func asked(_ question: RiskQuestion) { lastQuestion = question }
+    func answered(_ question: RiskQuestion, isYes: Bool) { (trace, openQuestion) = (trace.answering(question, isYes: isYes), nil) }
+    func asked(_ question: RiskQuestion) { (lastQuestion, openQuestion) = (question, question) }
     func failed(_ failure: HandsFailure) { trace = trace.failing(failure) }
     func end(_ end: TaskTrace.End) {
         trace = trace.ended(end)
