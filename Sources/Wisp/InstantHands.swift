@@ -152,37 +152,32 @@ final class InstantHands {
 /// What `OwnSteps` asks of the app. It holds on to this, so this must not hold on to the app.
 @MainActor
 private final class InstantStage: HandsStage {
-    /// How long the window server may take to know that a board lets things through.
-    private static let boardTime: Duration = .milliseconds(20)
-
     private weak var state: AppState?
-    private var isScroll = false
-    /// A click is meant for what is seen there, and boards are in nobody's way while an app opens, which can take some seconds.
-    private var needsBoardsAside = false
+    /// Escape is for the app in front then, and the list of questions and the shelf go, because they have the keyboard. A click is meant for what is seen
+    /// there, and nothing is in the way of an app that opens, which can take some seconds.
+    private var needsKeyboard = false
     /// What the person was asked last.
     private(set) var question: RiskQuestion?
 
     init(_ state: AppState?) { self.state = state }
 
     func begin(_ wish: InstantWish) {
-        (isScroll, needsBoardsAside) = (false, true)
-        switch wish {
-        case .click, .open: needsBoardsAside = false
-        case .scroll: isScroll = true
-        case .key, .browserKey, .again, .stop, .type, .volume, .answer: break
+        needsKeyboard = switch wish {
+        case .click, .open: false
+        case .scroll, .key, .browserKey, .again, .stop, .type, .volume, .answer: true
         }
     }
 
-    func end() { if state?.isActing == false { state?.drawings.isActing = false } }
+    func end() {
+        guard let state, !state.isActing else { return }
+        (state.drawings.isActing, state.drawings.isLending) = (false, false)
+    }
 
-    /// The panel would get the keys. Boards let the wheel through, and leave Escape to the app in front.
+    /// The panel would get the keys.
     func willAct() async {
         guard let state else { return }
         state.onAct?()
-        guard needsBoardsAside else { return }
-        state.drawings.isActing = true
-        // Being cancelled is no error here: whoever did it has stopped the step.
-        if isScroll, !state.drawings.boards.isEmpty { try? await Task.sleep(for: Self.boardTime) }
+        if needsKeyboard { state.drawings.isActing = true }
     }
 
     func confirm(_ question: RiskQuestion) async -> Bool { await confirm(question) {} }

@@ -86,6 +86,22 @@ final class BesideTogetherTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// While a step may use the real mouse, the boards let it through, and not a moment longer.
+    func testBoardsLetThroughOnlyWhileAStepIsUnderWay() async throws {
+        hands.slows = { _ in .milliseconds(300) }
+        let app = try opened()
+        app.ask("scroll down")
+        try await eventually("it scrolls") { app.drawings.isLending }
+        XCTAssertTrue(app.drawings.isActing, "Escape belongs to the app in front")
+        try await done(1, app)
+        XCTAssertFalse(app.drawings.isLending || app.drawings.isActing)
+        app.ask("open github.com")
+        try await eventually("it opens") { self.hands.performed.count == 2 }
+        XCTAssertFalse(app.drawings.isLending, "Stop has to take a click while an app starts")
+        try await done(2, app)
+        await app.shutdown()
+    }
+
     // MARK: - What they hear and see
 
 }
