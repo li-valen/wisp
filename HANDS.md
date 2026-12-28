@@ -302,7 +302,7 @@ which puts text and frames right in about 10 ms (`refresh`). A window over which
 - **what an aim costs**: each parent is asked once, and not again for a second, unless the task moves to another window. Whether the window is in front is asked once per step, and whoever only wants to know which way to look goes by that for 100 ms (`lastSight`). The dialog and the personal details are only read
   for a step that they can make risky (`RiskJudge.needs`), and never with the question turned off. In a page 30 levels deep a click
   takes at most 100 calls, both aims together, where it was 302.
-- **whose input it was** (`PersonWatch`): only times are kept. The tap of `StopWatcher` sees the tag of each event, so while it is on only what it hears counts. Before that, for moves, and for keys while typing is protected the counters of macOS
+- **whose input it was** (`PersonWatch`): only times are kept. The tap of `StopWatcher` sees the tag of each event, so while it is on only what it hears counts. What Wisp has scrolled or clicked for them beside a task counts as a scroll or a click of theirs, but not as a move of the mouse: nobody's hand was on it, and the companion stays in its corner. Before that, for moves, and for keys while typing is protected the counters of macOS
   tell. They do not say which key it was either, so then any key may have changed apps. They do not say whose it was, so one counts as the person's if it came more than 20 ms after what Wisp posted to the screen last. What is sent to one process touches neither. A modifier alone is no input: the second key of the talk shortcut comes up after the question was asked. That the desktop has changed macOS tells at all times, also before the first step. A click on one of Wisp's own windows is taken back (`HandsTools.clickedWisp`): it uses no app.
 - **settling**: accessibility notifications of the app that the task works in (focus, window, created, value, layout, menu) and app switches
   from `NSWorkspace`, but not those that the person has made. An app that is still starting is asked for the rest of them until it answers. Quiet means none for `HandsTiming.settle`. After `open` and `focus` it also waits for a window. The rule is
@@ -570,6 +570,8 @@ Tests cannot tell these. In this order, because each needs the one before:
 53. "Look up when the library closes" while you write somewhere else: what it finds is on a board, and not only said.
 54. While Wisp fills in a form behind your window: "volume 40", "scroll down", "press command S", "open Calculator", and a tap of the keys. Each has to be done in the window that you see, and Wisp has to go on. Then "stop": it has to be over before the keys are up.
 55. "Copy your answer" while Wisp copies something from one window into another: what is on the clipboard has to be yours.
+56. "What is a derivative? Show it moving", and when it has moved, something that takes a while in another window. Then "again", "slower", "pause", "animate it", "clear that". Each has to happen on the board at once, and Wisp has to go on behind.
+57. "Where are the share button and the print button? And write a list with ten things in Notes." Between the two marks say "keep that there": the first one stays, and the second one comes with its words.
 
 
 ## 9. Speed
