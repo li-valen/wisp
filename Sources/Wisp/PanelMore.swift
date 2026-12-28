@@ -47,6 +47,7 @@ struct MoreSection: View {
         Text(Self.commands).panelCaption()
         PictureFolderRow(state: state)
         DiaryRow(diary: state.diary)
+        DoorRow(door: state.door, clipboard: state.clipboard, asksBeforeRisky: state.asksBeforeRisky)
         if let voice = state.speaker.natural { VoiceSection(voice: voice, onChoice: state.playSample) }
     }
 

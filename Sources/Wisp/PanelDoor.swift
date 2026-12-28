@@ -1,0 +1,48 @@
+import SwiftUI
+import WispDoor
+
+/// The switch that lets Claude Code use Wisp, and what has to be done once for it. It stands behind More.
+struct DoorRow: View {
+    @ObservedObject var door: Door
+    let clipboard: Clipboard
+    let asksBeforeRisky: Bool
+    @State private var copied = false
+
+    /// Of the button. The line below the switch always has it, so nothing moves when the button comes or goes.
+    private static let lineHeight: CGFloat = 26
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Toggle(isOn: Binding { door.isOn } set: { door.turn(on: $0) }) {
+                Text(DoorProblem.switchName).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(InkSwitchStyle())
+            .help("Programs that run as you can then ask Wisp for a task, for pictures of your screens, and for single steps. Nothing from a network can.")
+            HStack(spacing: 8) {
+                Text(note).panelCaption()
+                Spacer(minLength: 0)
+                if door.isOn, door.problem == nil {
+                    Button(copied ? "Copied" : "Copy", action: copy).buttonStyle(PillStyle(seed: "Copy command"))
+                        .help(Self.command()).accessibilityLabel(copied ? "Copied" : "Copy the command for Terminal")
+                }
+            }
+            .frame(minHeight: Self.lineHeight)
+        }
+    }
+
+    private var note: String {
+        guard door.isOn else { return "It then sees your screens, clicks and types." + (asksBeforeRisky ? " Risky steps still ask you." : "") }
+        if let problem = door.problem { return problem }
+        if let visit = door.lastVisit { return "\(visit.name) used it at \(visit.at.formatted(date: .omitted, time: .shortened))." }
+        return "Run this once in Terminal, then start Claude Code again."
+    }
+
+    private func copy() { copied = clipboard.write(Self.command()) }
+
+    /// What makes this copy of Wisp known to Claude Code, for all projects.
+    static func command(for program: String = Bundle.main.executablePath ?? CommandLine.arguments[0]) -> String {
+        let isPlain = program.allSatisfy { $0.isLetter || $0.isNumber || "/._-".contains($0) }
+        let path = isPlain ? program : "'" + program.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        return "claude mcp add --scope user wisp -- \(path) --mcp"
+    }
+}
