@@ -113,6 +113,8 @@ public struct RiskQuestion: Equatable, Sendable {
     public let window: String
     /// Where it happens, in Quartz points, so that the question comes up on that screen. Nil when that is not known.
     public let place: CGPoint?
+    /// Another program that wants it. Nil for the person's own tasks.
+    public var asker: String?
 
     public init(risk: Risk?, app: String, name: String, window: String = "", place: CGPoint? = nil) {
         self.risk = risk
@@ -125,7 +127,7 @@ public struct RiskQuestion: Equatable, Sendable {
     public var text: String {
         let place = (app.isEmpty ? "" : " in \(app)") + (window.isEmpty ? "" : " (\(window))")
         guard let risk else { return "Wisp has just read a web page and can't tell whether you want this: “\(name)”\(place). Go ahead?" }
-        return "“\(name)”\(place) \(Self.consequence(of: risk)). Go ahead?"
+        return (asker.map { "For \($0): " } ?? "") + "“\(name)”\(place) \(Self.consequence(of: risk)). Go ahead?"
     }
 
     private static func consequence(of risk: Risk) -> String {
