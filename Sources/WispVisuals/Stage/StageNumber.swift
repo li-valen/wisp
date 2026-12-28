@@ -7,6 +7,8 @@ public enum StageNumber {
     static let counters: Set<String> = ["i", "j", "k", "m", "n", "N"]
     private static let mostDecimals = 4
     static let usualDecimals = 2
+    /// A number below this would lose all that is in it with the usual decimals. It gets two digits that count, unless it is tiny.
+    private static let small = 0.01, digitsOfSmall = 2, mostForSmall = 8
 
     static func isCounter(_ thing: Thing, _ steps: [Step]) -> Bool {
         guard counters.contains(thing.id), case let .formula(formula, _) = thing.shape else { return false }
@@ -23,10 +25,12 @@ public enum StageNumber {
         return text == "-0" ? "0" : text
     }
 
-    /// The decimals that a number needs to be written in full, or two when it would need too many.
+    /// The decimals that a number needs to be written in full, or two when it would need too many, and more only for a small one.
     static func decimals(for value: Double) -> Int {
         guard value.isFinite else { return 0 }
-        return (0 ... mostDecimals).first { abs((value * pow(10, Double($0))).rounded() / pow(10, Double($0)) - value) < 1e-9 * max(1, abs(value)) } ?? usualDecimals
+        let exact = (0 ... mostDecimals).first { abs((value * pow(10, Double($0))).rounded() / pow(10, Double($0)) - value) < 1e-9 * max(1, abs(value)) }
+        guard exact == nil, abs(value) < small else { return exact ?? usualDecimals }
+        return min(mostForSmall, Int(-log10(abs(value))) + digitsOfSmall)
     }
 
     /// With a real minus sign, and never "-0.00".
