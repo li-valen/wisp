@@ -36,3 +36,47 @@ struct DoorHost: Equatable {
         return info.kp_eproc.e_ppid
     }
 }
+
+/// Asks before each step whether it may be done there.
+struct GuardedHands: HandsActing {
+    let hands: any HandsActing
+    let refusal: @MainActor @Sendable (HandCommand, Aim) -> HandsFailure?
+
+    func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
+        try await perform(command, aim: aim, mayTakeFront: true, through: gate)
+    }
+
+    func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
+        if let refusal = await refusal(command, aim) { throw refusal }
+        return try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: gate)
+    }
+
+    func giveFront(to app: WispHandsCore.FrontApp) async { await hands.giveFront(to: app) }
+}
+
+extension HandsTools {
+    func guarded(_ refusal: @escaping @MainActor @Sendable (HandCommand, Aim) -> HandsFailure?) -> HandsTools {
+        HandsTools(
+            listing: listing, hands: GuardedHands(hands: hands, refusal: refusal), settling: settling, watcher: watcher, poster: poster,
+            person: person, prepare: prepare
+        )
+    }
+}
+
+extension Door {
+    /// Nil for everything that Wisp does for the person themselves.
+    func refusal(of command: HandCommand, at aim: Aim) -> HandsFailure? {
+        guard isAsking, let current, command.setsSomethingOff, current.host.contains(aim.context.app) else { return nil }
+        return DoorHost.refusal
+    }
+}
+
+private extension HandCommand {
+    /// Looking further down and going to another app do no harm.
+    var setsSomethingOff: Bool {
+        switch self {
+        case .click, .type, .key, .drag, .menu: true
+        case .open, .focus, .scroll, .wait, .done: false
+        }
+    }
+}
