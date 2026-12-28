@@ -63,7 +63,7 @@ extension AppState {
 
     /// The button in the panel. Puts it where the cursor is in the app in front.
     func insertLastAnswer() {
-        let askedAt = ContinuousClock.now, askedIn = drawings.frontApp()
+        let askedAt = ContinuousClock.now, askedIn = frontPlace
         cancel()  // first, because an answer that still arrives is over with that
         stopNews = nil
         guard let text = handedText(for: .answer) else { return notice = Self.withoutAnswer }

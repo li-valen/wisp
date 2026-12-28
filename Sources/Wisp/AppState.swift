@@ -113,6 +113,8 @@ final class AppState: ObservableObject {
     private static let modelDefaultsKey = "model"
 
     let camera: Camera
+    /// See `frontPlace`.
+    let frontWindow: Senses.FrontWindowLook
     let defaults: UserDefaults
     /// The keys to hold, and listening for them.
     let shortcuts: ShortcutStore
@@ -131,8 +133,8 @@ final class AppState: ObservableObject {
     var paused: PausedAnswer?, copyWhenDone: Sentence?, hasMovedPage = false
     /// See AppState+Undo.swift, and `showNews`.
     var ownDeed: OwnDeed?, stopNews: String?
-    /// The app that it was done in. Nil if nobody knows, or if it was in none.
-    var deedApp: pid_t?
+    /// Where it was done. Nil if nobody knows, or if it was in no app.
+    var deedPlace: FrontPlace?
     /// The short command that is being carried out, see `runCommand`, and what became of the task that was stopped last.
     var commandAtWork: UUID?, stoppedLog: TaskLog?
     /// See AppState+Recalled.swift.
@@ -148,7 +150,8 @@ final class AppState: ObservableObject {
         (ownProofs, ownTutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard, loginItem, door) = (senses.shelf, senses.clipboard, senses.loginItem, senses.door)
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera, pages: senses.pages), senses.confirmRisk)
-        instant = InstantHands(isBrowserInFront: senses.isBrowserInFront, knob: senses.knob)
+        instant = InstantHands(isBrowser: senses.isBrowser, knob: senses.knob)
+        frontWindow = senses.frontWindow
         self.connector = connector
         self.defaults = defaults
         ears = EarSettings(defaults: defaults, parts: senses.earParts, dictation: senses.dictation)
@@ -219,7 +222,7 @@ final class AppState: ObservableObject {
         guard !question.isEmpty, !isShutDown else { return }
         // A guest's words say nothing of what the person has just done with their hands.
         let askedAt = door.guest == nil ? ContinuousClock.now : .now - HandsTiming.rest
-        let (askedIn, hadTask, hadAnswer) = (drawings.frontApp(), isActing, isAnswering)
+        let (askedIn, hadTask, hadAnswer) = (frontPlace, isActing, isAnswering)
         if doBesideAnswer(typed: Sentence(text: question, askedAt: askedAt, askedIn: askedIn)) { return }
         stopEverything(keepsMarks: true)
         record.begin(isSpoken: false)
@@ -307,9 +310,9 @@ final class AppState: ObservableObject {
         // Looking ahead ends whatever still goes on, and an answer that waits may go on.
         let isWaiting = paused != nil, list = isWaiting ? hands.peek() : hands.lookAhead()
         let look = lookAtRelease(with: list, marked: traced, pointingAt: pointedAt, found: press.displays)
-        run { [self, pointer = drawings.isPointerOnPanel ? nil : camera.pointer(), askedAt = ContinuousClock.now, askedIn = drawings.frontApp()] in
+        run { [self, pointer = drawings.isPointerOnPanel ? nil : camera.pointer(), askedAt = ContinuousClock.now, askedIn = frontPlace] in
             defer { look.cancel() }  // the pictures are dropped if there turns out to be no question
-            let transcript = try await dictation.finish(isWhole: instant.isComplete)
+            let transcript = try await dictation.finish { [instant] in instant.isComplete($0, askedIn: askedIn?.app) }
             try Task.checkCancellation()
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)

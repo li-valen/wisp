@@ -33,14 +33,15 @@ public final class OwnSteps {
     ///   - seen: What the steps were written for. Their numbers and pixels are about it, and its window has to be the same still.
     ///   - isTheirWish: Whether the person has asked for just this. What changes the Mac itself then needs no question. Never for a task.
     ///   - askedAt: When that was. What they have done until then was no sign that they are busy, and what they do from then on is.
-    ///   - askedIn: The app that was in front then. They may be somewhere else by now, and it was not meant for that. Nil if it is about what is in front now.
+    ///   - askedIn: The app and window that were in front then. They may be somewhere else by now, and it was not meant for that. Nil if it is about what is
+    ///     in front now.
     ///   - earlier: Returns once whatever used the same tools before has let go of them.
     ///   - onAct: Called right before each step is done, and never for one that they say no to.
     ///   - onStep: Called after each step, with the app and window that the next one is about.
     ///   - steps: Gets the app and window that they are about. Called once more if they had to wait.
     public func run(
         on screens: [ScreenFrame], seen: ScreenLook? = nil, asksBeforeRisky: Bool, isTheirWish: Bool = true, askedAt: ContinuousClock.Instant = .now,
-        askedIn: Int32? = nil, after earlier: @escaping @MainActor () async -> Void = {}, onAct: @escaping @MainActor @Sendable () -> Void = {},
+        askedIn: FrontApp? = nil, after earlier: @escaping @MainActor () async -> Void = {}, onAct: @escaping @MainActor @Sendable () -> Void = {},
         onStep: @escaping @MainActor (FrontApp?) -> Void = { _ in }, _ steps: @escaping @MainActor (FrontApp?) async -> [HandStep]
     ) async throws -> HandsOutcome {
         let before = current
@@ -78,10 +79,10 @@ public final class OwnSteps {
     }
 
     /// The app and window that all of it is about.
-    private func place(_ askedIn: Int32?) async -> FrontApp? {
+    private func place(_ askedIn: FrontApp?) async -> FrontApp? {
         let front = await parts.listing.workplace()
-        guard let askedIn, let now = front?.pid, now != askedIn else { return front }
-        await parts.listing.work(in: FrontApp(name: "", bundleID: "", pid: askedIn))
+        guard let askedIn, let front, !front.isIn(sameWindowAs: askedIn) else { return front }
+        await parts.listing.work(in: askedIn)
         let place = await parts.listing.workplace()
         await parts.listing.work(in: nil)
         return place ?? front

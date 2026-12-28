@@ -15,7 +15,7 @@ final class AppPartsTests: XCTestCase {
         for part in [
             "liveWithoutEarParts.with(.mac)", "Speaker(natural: NaturalVoice())", "drawings: drawings", "proofs: .live", "BoardShelf(folder: BoardShelf.standardFolder)",
             "Diary(folder: Diary.standardFolder)", "memory: .live", "door: Door(at: .standard)", "LoginItem(.mac)", "Hearing { SoundOutput.isSilent() }", "early: .real()", "AccessibilityAccess.isGranted", "waking: WindowStream(",
-            "PageReader(MacPages(), told: .saved(in: .standard))", "isBrowserInFront: { FrontApp.isBrowser() }", "knob: .mac", "confirmRisk: RiskPanel(over: drawings).ask",
+            "PageReader(MacPages(), told: .saved(in: .standard))", "isBrowser: FrontApp.isBrowser", "frontWindow: FrontWindow.seen", "knob: .mac", "confirmRisk: RiskPanel(over: drawings).ask",
         ] {
             XCTAssertTrue(live.contains(part), part)
         }

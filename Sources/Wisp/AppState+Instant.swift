@@ -10,7 +10,7 @@ extension AppState {
 
     /// Takes the sentence if that is all there is to do. It is the last feature in `knownSentences`, so what it leaves goes to Claude.
     func instantAnswer(to sentence: Sentence) -> OwnAnswer? {
-        guard let command = instant.command(in: sentence.text, isSpoken: sentence.isSpoken), !isAboutSomethingElse(command.wish, sentence) else {
+        guard let command = instant.command(in: sentence.text, isSpoken: sentence.isSpoken, askedIn: sentence.askedIn?.app), !isAboutSomethingElse(command.wish, sentence) else {
             if door.guest == nil { instant.forget() }
             return nil
         }

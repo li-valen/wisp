@@ -1,3 +1,4 @@
+import Foundation
 import LiveWatch
 import WispDoor
 import WispHands
@@ -39,8 +40,11 @@ struct Senses {
     var hands: @MainActor () throws -> HandsTools = { .refusing(HandsFailure.system("there are no hands")) }
     /// What reads web pages. Knows of none, so that no test ever reads the user's browser.
     var pages: any PageReading = NoPages()
-    /// Whether "go back" and "reload" are about the app in front. No, so that no test depends on what the person has open.
-    var isBrowserInFront: () -> Bool = { false }
+    /// Whether "go back" and "reload" mean something in this app, or in the one in front. No, so that no test depends on what the person has open.
+    var isBrowser: (pid_t?) -> Bool = { _ in false }
+    /// The window of an app that lies on top. Finds none, for the same reason.
+    var frontWindow: FrontWindowLook = { _ in nil }
+    typealias FrontWindowLook = (pid_t) -> FrontWindow.Seen?
     /// The volume. There is none, so that no test ever changes the sound of the Mac that it runs on.
     var knob = SoundKnob.none
     /// The question before a risky step. Says no, so that no test ever opens the window for it.
@@ -65,7 +69,7 @@ struct Senses {
                 try .mac(
                     isAllowed: { AccessibilityAccess.isGranted }, waking: WindowStream(isWanted: { Switch.watchTasks.isOn(in: .standard) })
                 )
-            }, pages: PageReader(MacPages(), told: .saved(in: .standard)), isBrowserInFront: { FrontApp.isBrowser() }, knob: .mac, confirmRisk: RiskPanel(over: drawings).ask
+            }, pages: PageReader(MacPages(), told: .saved(in: .standard)), isBrowser: FrontApp.isBrowser, frontWindow: FrontWindow.seen, knob: .mac, confirmRisk: RiskPanel(over: drawings).ask
         )
     }
 }

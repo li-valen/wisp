@@ -22,8 +22,8 @@ struct Sentence {
     var isSpoken = false
     /// When the keys were let go, or Return was pressed. What the person does after that is something else.
     var askedAt = ContinuousClock.now
-    /// The app that was in front then. They may be somewhere else by the time that it is carried out, and it was not meant for that.
-    var askedIn: pid_t?
+    /// What was in front then. They may be somewhere else by the time that it is carried out, and it was not meant for that.
+    var askedIn: FrontPlace?
 }
 
 /// What Wisp makes of a sentence by itself, without Claude.

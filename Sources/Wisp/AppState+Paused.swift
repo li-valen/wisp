@@ -133,7 +133,7 @@ extension AppState {
 
     private func commandBeside(_ sentence: Sentence) -> InstantHands.Command? {
         guard !sentence.isAboutScreen, !(drawings.hasPlane && PlayAgain.isAsked(in: sentence.text)),
-              let command = instant.command(in: sentence.text) else { return nil }
+              let command = instant.command(in: sentence.text, askedIn: sentence.askedIn?.app) else { return nil }
         switch command.wish {
         case .scroll: return command
         // "A bit louder" is mostly said while Wisp talks. "Make it softer" can be about what it writes.

@@ -25,7 +25,7 @@ final class InstantHands {
     static let answerTime: Duration = .seconds(180)
 
     private(set) weak var state: AppState?
-    private let isBrowserInFront: () -> Bool
+    private let isBrowser: (pid_t?) -> Bool
     /// The volume of the Mac, and what it was before it was turned to 0.
     var knob: SoundKnob, loudness: Double?
     private var last: (wish: InstantWish, at: ContinuousClock.Instant)?
@@ -35,30 +35,33 @@ final class InstantHands {
     private lazy var steps = state.map { OwnSteps(tools: $0.hands.plainTools, stage: stage) }
     var now: () -> ContinuousClock.Instant = { .now }
 
-    init(isBrowserInFront: @escaping () -> Bool, knob: SoundKnob = .none) { (self.isBrowserInFront, self.knob) = (isBrowserInFront, knob) }
+    init(isBrowser: @escaping (pid_t?) -> Bool, knob: SoundKnob = .none) { (self.isBrowser, self.knob) = (isBrowser, knob) }
 
     func connect(to state: AppState) { self.state = state }
 
     // MARK: - The words
 
     /// Nil if it is none, or none that means anything here and now. Changes nothing.
-    func command(in sentence: String, isSpoken: Bool = true) -> Command? {
+    /// - Parameter askedIn: The app in which it was said. Nil for the one in front, as long as it is still being said.
+    func command(in sentence: String, isSpoken: Bool = true, askedIn: pid_t? = nil) -> Command? {
         guard let wish = InstantWords.wish(in: sentence, isSpoken: isSpoken, among: names, language: language) else { return nil }
-        guard case let .again(how) = wish else { return command(for: wish, again: wish) }
+        guard case let .again(how) = wish else { return command(for: wish, again: wish, in: askedIn) }
         // What the person has had done is nothing that a guest can repeat.
         let recent = state?.door.guest == nil ? last.flatMap { $0.at.duration(to: now()) <= Self.repeatTime ? $0.wish : nil } : nil
         guard let next = recent?.repeated(how) ?? how.alone else { return nil }
-        return command(for: next, again: how == .aLittle ? recent ?? next : next)
+        return command(for: next, again: how == .aLittle ? recent ?? next : next, in: askedIn)
     }
 
     /// What is remembered stays the wish for a browser: by the time of "again", the same keys may do something else in another app.
-    private func command(for wish: InstantWish, again: InstantWish) -> Command? {
+    private func command(for wish: InstantWish, again: InstantWish, in app: pid_t?) -> Command? {
         guard case let .browserKey(chord) = wish else { return Command(wish: wish, again: again) }
-        return isBrowserInFront() ? Command(wish: .key(chord), again: again) : nil
+        return isBrowser(app) ? Command(wish: .key(chord), again: again) : nil
     }
 
     /// Whether these words need no more, so that nobody has to wait for them.
-    func isComplete(_ words: String) -> Bool { (InstantWords.isComplete(words) || needsNoMore(words)) && !VoiceWords.isBegun(words) && command(in: words) != nil }
+    func isComplete(_ words: String, askedIn: pid_t? = nil) -> Bool {
+        (InstantWords.isComplete(words) || needsNoMore(words)) && !VoiceWords.isBegun(words) && command(in: words, askedIn: askedIn) != nil
+    }
 
     /// What "again" would not repeat is not kept, such as a text.
     func remember(_ command: Command) { last = command.again.repeated(.same) == nil ? nil : (command.again, now()) }
@@ -69,14 +72,15 @@ final class InstantHands {
     /// Returns once it is done, and nil if there is nothing to tell. Throws when Wisp must not act at all.
     /// - Parameters:
     ///   - pointer: Where it was when the keys were let go, in AppKit global coordinates. Nil when the command was typed.
-    ///   - askedIn: The app that was in front then, see `Sentence`.
+    ///   - askedIn: What was in front then, see `Sentence`.
     ///   - onChange: Called right before something changes on the screen, and never if they say no to that.
     func carryOut(
-        _ wish: InstantWish, at pointer: CGPoint?, askedAt: ContinuousClock.Instant = .now, askedIn: pid_t? = nil,
+        _ wish: InstantWish, at pointer: CGPoint?, askedAt: ContinuousClock.Instant = .now, askedIn: FrontPlace? = nil,
         onChange: @escaping @MainActor @Sendable () -> Void = {}
     ) async throws -> News? {
         guard let state, let steps else { return nil }
         if case let .volume(change) = wish { return await turn(change) }
+        if !wish.isScroll, let askedIn, hasChangedTab(askedIn, since: askedAt) { return .shows(Self.otherTab) }
         let map = PointerMap(displays: state.camera.displayFrames())
         if case let .click(kind, _) = wish, let pointer {
             if state.drawings.boards.contains(where: { $0.frame.contains(pointer) }) { return try await clickBoard(kind, at: map.place(of: pointer)) }
@@ -88,7 +92,7 @@ final class InstantHands {
         do {
             let end = try await steps.run(
                 on: map.screens, asksBeforeRisky: state.asksBeforeRisky, isTheirWish: state.door.guest == nil, askedAt: askedAt,
-                askedIn: wish.isScroll ? nil : askedIn, after: { await Self.earlierSteps(of: state) }, onAct: onChange
+                askedIn: wish.isScroll ? nil : askedIn?.ofTheHands, after: { await Self.earlierSteps(of: state) }, onAct: onChange
             ) { [self] app in
                 guard case let .scroll(direction, amount) = wish else { return known(wish, at: pointer.map(map.place).flatMap(map.target)) }
                 // Not where the keys were let go: that would pull back a pointer that has moved on.
@@ -111,9 +115,7 @@ final class InstantHands {
     private static func earlierSteps(of state: AppState) async {
         if state.paused == nil { await state.hands.isOver() }
         await state.door.hands.isOver()
-        while state.door.isLookingBehind {
-            do { try await Task.sleep(for: .milliseconds(5)) } catch { return }  // the command was stopped as well
-        }
+        await state.door.hasLooked()
     }
 
     /// Whoever points at something or names a key knows what it does. So nothing without a name has to be explained first, and what is known to be risky
@@ -209,5 +211,6 @@ private final class InstantStage: HandsStage {
 }
 
 extension FrontApp {
-    static func isBrowser() -> Bool { name().map(BrowserNames.contains) ?? false }
+    /// - Parameter app: Nil for the one in front.
+    static func isBrowser(_ app: pid_t?) -> Bool { name(of: app).map(BrowserNames.contains) ?? false }
 }

@@ -4,6 +4,7 @@ import WispHandsCore
 /// The short commands that are more than keys, clicks and the wheel: the sound, what was opened behind something, and putting a text where the cursor is.
 extension InstantHands {
     nonisolated static let inUse = "You were using that window, so I left it."
+    static let otherTab = "You went to another tab, so I left it."
     static let withoutVolume = "This sound output has no volume of its own."
     nonisolated static let withoutCursor = "Click where it should go, then say it again."
     static let onlyCopied = "Copied. In a terminal each line would run, so paste it yourself."
@@ -36,6 +37,12 @@ extension InstantHands {
     /// Whether the words so far open an app that is there already. That one can come forward while the keys are still down. Another one has to start, and may
     /// not take the front from somebody who has gone on by then: `AppLauncher` sees to that.
     func opensRunningApp(_ soFar: String) -> Bool { OpenWords.wish(in: soFar, isSpoken: true, among: names, language: language)?.app?.isRunning == true }
+
+    /// The keys would go to whatever that window shows by now. A title can also change by itself, so they have to have done something.
+    func hasChangedTab(_ place: FrontPlace, since moment: ContinuousClock.Instant) -> Bool {
+        guard let state, let now = state.frontPlace, now.showsAnother(than: place) else { return false }
+        return state.hands.plainTools.person.sinceSwitch() < moment.duration(to: .now)
+    }
 
     // MARK: - Opening
 
@@ -84,7 +91,7 @@ extension InstantHands {
         state.onAct?()
         state.onCommand?()
         let listing = state.hands.plainTools.listing, place = try await place(in: listing), front = await listing.inFront()
-        if let app = sentence.askedIn, let now = front?.pid, now != app { return .says(Self.withoutCursor) }
+        if let place = sentence.askedIn, front?.pid.map({ $0 != place.app }) == true || state.hasLeft(place) { return .says(Self.withoutCursor) }
         switch CursorWay(for: text.whole, code: text.code, at: place, in: front) {
         case let .types(text): return try await carryOut(.type(text), at: nil, askedAt: sentence.askedAt, askedIn: sentence.askedIn, onChange: onChange)
         case let .pastes(text):

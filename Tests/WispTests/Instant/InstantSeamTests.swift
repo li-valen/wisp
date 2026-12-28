@@ -127,7 +127,7 @@ final class InstantSeamTests: InstantTestCase {
         let tests = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let file = tests.deletingLastPathComponent().deletingLastPathComponent().appending(path: "Sources/Wisp/Senses.swift")
         let live = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "static var live: Senses").last
-        XCTAssertTrue(try XCTUnwrap(live).contains("isBrowserInFront: { FrontApp.isBrowser() }"))
+        XCTAssertTrue(try XCTUnwrap(live).contains("isBrowser: FrontApp.isBrowser"))
     }
 
     // MARK: - Nobody else takes them

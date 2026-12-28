@@ -38,7 +38,7 @@ final class OwnBesideTests: XCTestCase {
         let asked = ContinuousClock.now, app = pages
         try await Task.sleep(for: .milliseconds(5))
         try await happens()
-        return try await own.run(on: [FakeMac.screen], asksBeforeRisky: true, askedAt: asked, askedIn: app) { _ in [HandStep(command, isSafe: true)] }
+        return try await own.run(on: [FakeMac.screen], asksBeforeRisky: true, askedAt: asked, askedIn: FrontApp(name: "", bundleID: "", pid: app)) { _ in [HandStep(command, isSafe: true)] }
     }
 
     private func failure(of command: HandCommand, _ happens: () async throws -> Void) async throws -> HandsFailure? {
@@ -111,6 +111,29 @@ final class OwnBesideTests: XCTestCase {
         XCTAssertEqual(arrived.all, [])
         XCTAssertEqual(mac.loans, [], "Nothing was borrowed")
         XCTAssertEqual(mac.value(letter), "")
+    }
+
+    /// Two windows of the same app: a chat and the essay.
+    func testAnotherWindowOfTheSameAppCountsLikeAnotherApp() async throws {
+        let closed = CallNotes(), close = KeyChord(.character("w"), .command)
+        let chat = mac.addApp("Chrome", "com.google.Chrome", window: "WhatsApp", shortcuts: [close: { mac in
+            closed.all.append(mac.apps["Chrome"]?.window.flatMap { mac.items[$0]?.title } ?? "")
+        }])
+        let message = mac.add("AXTextArea", "Type a message", at: area, in: chat)
+        let essay = mac.add("AXTextArea", "Essay", at: area, in: mac.openWindow("Essay - Google Docs", in: "Chrome"))
+        [message, essay].forEach(mac.putFocus)
+        for command in [HandCommand.type(text: "see you at five"), .key(close)] {
+            mac.bringUp(chat.id)
+            let asked = ContinuousClock.now, there = FrontApp(name: "", bundleID: "", pid: mac.apps["Chrome"]?.pid, windowNumber: chat.id)
+            try await Task.sleep(for: .milliseconds(5))
+            mac.personClicks(essay)
+            mac.personTypes("One ")
+            mac.personRests()
+            _ = try await own.run(on: [FakeMac.screen], asksBeforeRisky: true, askedAt: asked, askedIn: there) { _ in [HandStep(command, isSafe: true)] }
+        }
+        mac.personTypes("two")
+        XCTAssertEqual([mac.value(message), mac.value(essay)], ["see you at five", "One One two"])
+        XCTAssertEqual(closed.all, ["WhatsApp"])
     }
 
     // MARK: - They use the very window

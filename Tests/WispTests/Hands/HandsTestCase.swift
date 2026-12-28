@@ -22,6 +22,10 @@ class HandsTestCase: PlanTestCase {
     var onAsked: () -> Void = {}
     var pointer = CGPoint(x: 700, y: 500)
     var isBrowserInFront = false
+    /// Which apps are browsers and which are not, by their process. For all others what is in front decides.
+    var browsers: [pid_t: Bool] = [:]
+    /// The window of an app that lies on top, if a test says so.
+    var frontWindow: (pid_t) -> FrontWindow.Seen? = { _ in nil }
     /// The numbers of the windows that a picture can be taken of alone.
     var picturedWindows: Set<Int> = []
     /// Nil for one that leads nowhere.
@@ -60,7 +64,8 @@ class HandsTestCase: PlanTestCase {
             ),
             cues: cues ?? SoundCues(), drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), tutor: Tutor(window: { 7 }),
             clipboard: clipboard ?? Clipboard(write: { _ in true }), door: door ?? Door(), keyboard: shortcutKeys, hands: tools ?? { hands.tools }, pages: pages,
-            isBrowserInFront: { [weak self] in self?.isBrowserInFront ?? false },
+            isBrowser: { [weak self] app in app.flatMap { self?.browsers[$0] } ?? self?.isBrowserInFront ?? false },
+            frontWindow: { [weak self] in self?.frontWindow($0) },
             confirmRisk: { [weak self] question, show in
                 self?.questions += [question.text]
                 self?.onAsked()
