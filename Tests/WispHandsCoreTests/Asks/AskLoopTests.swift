@@ -107,11 +107,11 @@ final class AskLoopTests: XCTestCase {
     func testTheEmberFliesToTheButtonFirst() async throws {
         let stage = ScriptedStage()
         var order: [String] = []
-        stage.onApproach = { _ in order += ["fly"] }
+        stage.onApproach = { order += [$0.isAskedAbout ? "show" : "go"] }
         stage.onConfirm = { _ in order += ["ask"]; return true }
         let listing = FakeListing(log: kit.log, context: ActionContext(app: mail, kind: .button, name: "Send"))
         _ = try await kit.loop(ScriptedBrain(["@do click 5 5\n@do done \"Sent.\""]), listing: listing, stage: stage).run()
-        XCTAssertEqual(order, ["fly", "ask"])
+        XCTAssertEqual(order, ["show", "ask", "go"], "the ember is there already, and only now the marks go")
         XCTAssertEqual(kit.performed.count, 1)
     }
 
