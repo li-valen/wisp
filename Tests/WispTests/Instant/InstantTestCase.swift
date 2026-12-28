@@ -72,11 +72,12 @@ final class MadeUpWindow: ElementListing, ScrollReading, CursorReading, HandsAct
 class InstantTestCase: HandsTestCase {
     let window = MadeUpWindow()
     let watcher = NotedWatcher()
+    var person = Person.away
 
     func app(hearing words: String? = nil, clipboard: Clipboard? = nil) throws -> AppState {
-        let (window, watcher) = (window, watcher)
+        let (window, watcher, person) = (window, watcher, person)
         return try app(NotedHands(), tools: {
-            HandsTools(listing: window, hands: window, settling: NoWait(), watcher: watcher, poster: window)
+            HandsTools(listing: window, hands: window, settling: NoWait(), watcher: watcher, poster: window, person: person)
         }, hearing: words.map(Self.script) ?? SpokenScript(), clipboard: clipboard)
     }
 
