@@ -171,7 +171,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   something off, and Undo brings it back until you close the list. There is room for 12 things, and for 5 more in each of 10 apps, with up to 200 characters each.
   - Say it as a sentence of its own. If you ask something behind it, Claude answers that, and nothing is kept. When in doubt, Wisp takes it for a question.
   - What belongs to the exercise or only to today is not kept: "remember that V is finite-dimensional", "my deadline is tomorrow". Claude knows that for the last 10 questions. With "my exam is on Friday", Wisp also writes down on which day you said it.
-  - Passwords, codes, keys and card numbers are neither kept nor sent to Claude. How Wisp speaks and whether it asks before a risky step is set in the panel and not by a sentence.
+  - What sounds like a password, a code, a key or a card number is neither kept nor sent to Claude. How Wisp speaks and whether it asks before a risky step is set in the panel and not by a sentence.
   - Forget conversation leaves the list alone.
 
 Wisp listens in the first language in your system settings that macOS can recognize, and answers in the language of the

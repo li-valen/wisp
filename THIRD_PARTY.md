@@ -109,7 +109,7 @@ What Wisp remembers about the person follows it, too, written anew:
 | Here | From |
 | --- | --- |
 | `WispCore/Remember/Remembered.swift` | `FreefallCore/Memory.swift` and `src/freefall/app_notes.py` (how many facts and notes, and how long) |
-| `WispCore/Remember/RememberWords.swift` | `FreefallCore/Memory.swift` (some of the sentences that ask for it) |
+| `WispCore/Remember/RememberWords.swift`, `RememberedClause.swift`, `StyleWords.swift` | `FreefallCore/Memory.swift` (which sentences ask for it: "remember that", "call me", "always", "never") |
 | `WispCore/Remember/Secrets.swift` | `FreefallCore/Memory.swift` (what looks like a password or a key) |
 | `Wisp/Memory.swift` | `FreefallCore/Memory.swift` (a private file that is replaced as a whole) |
 
