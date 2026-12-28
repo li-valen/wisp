@@ -16,8 +16,9 @@ extension AppState {
 
     /// Whether Wisp is saying or writing something, or about to.
     var isAnswering: Bool { phase == .thinking || phase == .speaking }
-    /// Whether that could go on after a pause. A task never does, and before a question is on its way there is nothing to wait for.
-    private var canPause: Bool { !isActing && replyTask != nil && (draft != nil || phase == .speaking) }
+    /// Whether that could go on after a pause. A task never does, nor does what is for a guest: the person comes first. And before a question is on its way
+    /// there is nothing to wait for.
+    private var canPause: Bool { !isActing && door.guest == nil && replyTask != nil && (draft != nil || phase == .speaking) }
 
     // MARK: - Waiting
 
