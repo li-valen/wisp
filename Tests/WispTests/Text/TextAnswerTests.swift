@@ -101,16 +101,17 @@ final class TextQuestionTests: LaTeXTestCase {
         await app.shutdown()
     }
 
-    /// Claude types it, so it needs the words. They come along as they do for every question about a board.
-    func testTypeItHereBringsTheTextAlong() async throws {
+    /// "Type it here" needs no Claude (TextCommandTests). For another place Claude types it, so it needs the words. They come along as they do for every
+    /// question about a board.
+    func testTypingItSomewhereBringsTheTextAlong() async throws {
         let app = try app()
         open(ShelfFixture.text, on: app)
         StubAPI.answer = ["Sure."]
-        try await ask(app, "Type it here")
+        try await ask(app, "Type it in the second field")
         let question = try asked()
         XCTAssertTrue(question.contains("@text 1 \"Hi Anna,\""), question)
         XCTAssertTrue(question.contains(BoardText.changingText))
-        XCTAssertTrue(app.mayAct(on: "Type it here", check: nil, latex: nil))
+        XCTAssertTrue(app.mayAct(on: "Type it in the second field", check: nil, latex: nil))
         await app.shutdown()
     }
 
