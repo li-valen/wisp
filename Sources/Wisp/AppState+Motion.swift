@@ -43,8 +43,10 @@ extension AppState {
                 try Task.checkCancellation()
                 if !drawings.take(steps, for: id) { drawings.motion.stepsFailed(id) }
             } catch {
+                // Another question or Escape has ended this one, and nothing went wrong.
+                guard !Task.isCancelled else { return }
                 drawings.motion.stepsFailed(id)
-                if !Task.isCancelled { notice = connector.failure(from: error).localizedDescription }
+                notice = connector.failure(from: error).localizedDescription
             }
         }
         return true

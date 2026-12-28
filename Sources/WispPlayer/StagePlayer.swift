@@ -195,11 +195,14 @@ public final class StagePlayer: ObservableObject {
     private func ask() {
         guard !isAsking else { return }
         isAsking = desk.askForSteps(of: id)
-        isAsking ? refresh() : stepsFailed()
+        isAsking ? refresh() : beSorry()
     }
 
-    /// Nobody could say how it moves. The button is there again after a moment.
-    func stepsFailed() {
+    /// Nobody could say how it moves. When the question for it was ended meanwhile, nothing has failed.
+    func stepsFailed() { if isAsking { beSorry() } }
+
+    /// The button is there again after a moment.
+    private func beSorry() {
         (isAsking, isSorry) = (false, true)
         refresh()
         look?.cancel()

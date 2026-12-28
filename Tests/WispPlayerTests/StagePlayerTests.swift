@@ -230,6 +230,21 @@ final class StagePlayerTests: PlayerTestCase {
         XCTAssertFalse(player.isOpen)
     }
 
+    /// The question for the steps was ended by another one. Then nothing has failed.
+    func testStepsThatNobodyWaitsForDoNotFail() throws {
+        let id = UUID(), player = try open("@board plot \"A\" 0..1 0..1 offer\n@put f x", id: id, screen: screen)
+        desk.onWantsSteps = { _ in true }
+        desk.answerEnded()
+        player.play()
+        XCTAssertEqual(player.rest.face, .asking)
+        desk.quiet()
+        desk.stepsFailed(id)
+        XCTAssertNotEqual(player.rest.face, .failed)
+        desk.onWantsSteps = { _ in false }
+        player.play()
+        XCTAssertEqual(player.rest.face, .failed)
+    }
+
     func testThePointerHoldsItWhenItComesToRestOnThePicture() async throws {
         let player = try open(Self.offered, screen: screen)
         player.play()
