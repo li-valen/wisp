@@ -84,6 +84,15 @@ final class DoorTaskTests: DoorAppCase {
         await app.shutdown()
     }
 
+    func testATextOnABoardComesAlong() async throws {
+        answer("@board text \"To Anna\"\n@text \"Friday works.\"\n@text \"See you!\"\nIt says yes to Friday.")
+        let app = try openApp()
+        let answer = await call(.ask("Write a reply to Anna"))
+        XCTAssertEqual(answer.text, "It says yes to Friday.\n\nOn a board on the screen:\nFriday works.\n\nSee you!")
+        try await finish(app)
+        await app.shutdown()
+    }
+
     func testHintsAreForSomebodyWhoLearns() async throws {
         answer("The answer is 42.")
         let app = try openApp()

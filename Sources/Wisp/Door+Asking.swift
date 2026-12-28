@@ -56,7 +56,13 @@ extension Door {
     /// All of an answer from Claude is here.
     func answered(_ answer: String) {
         guard isAsking, let current, let state else { return }
-        current.finish(DoorWords.answered(answer, state.hands.log.trace))
+        current.finish(DoorWords.answered([answer, newText].compactMap { $0 }.joined(separator: "\n\n"), state.hands.log.trace))
+    }
+
+    /// What Claude has written on a board all the same. Its words only say that it is there.
+    private var newText: String? {
+        guard let drawings = state?.drawings, let board = drawings.newText else { return nil }
+        return "On a board on the screen:\n" + ContinuedText.page(of: ContinuedText.sheets(of: board, among: drawings.boards)).plainText
     }
 
     /// Whoever sees the question before a risky step has to know that they did not ask for it themselves.
