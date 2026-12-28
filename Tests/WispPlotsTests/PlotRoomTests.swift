@@ -24,6 +24,13 @@ final class PlotRoomTests: XCTestCase {
         }
     }
 
+    func testALineAcrossTheBoard() throws {
+        let scene = try board("l y=2", "k y=x+1", "v x=1.5")
+        for (id, spot) in [("l", Spot(-3, 2)), ("v", Spot(1.5, -2))] {
+            XCTAssertLessThan(try XCTUnwrap(scene.ink(id).flatMap(\.course).map { $0.distance(to: scene.room.point(spot)) }.min()), 6, id)
+        }
+    }
+
     /// The rule of the owner: whatever line comes next, all that is there stays.
     func testNothingThatIsThereMovesWhenMoreArrives() throws {
         let lines = ["@board plot \"Grow\" -3..3 -2..6", "@put f x^2 \"x^2\"", "@put P 1,f(1) \"P\"", "@put a area f 0..1 \"A\"", "@put g 1/x \"1/x\"", "@put q x^2+y^2=4 \"circle\"", "@put b bars f 1..2 4 \"bars\"", "@put F y,-x \"field\"", "@put c cos(t),sin(t) 0..2pi \"round\""]
