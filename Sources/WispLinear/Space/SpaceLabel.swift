@@ -37,22 +37,25 @@ struct SpaceLabelPlan {
 
     let camera: SpaceCamera
     let unit: Double
+    /// All that the drawing has, as the camera sees it.
+    let paper: CGRect
 
     func labels(
-        _ word: SpaceWord, tips: [Place3], ends: [Place3], image: SpaceDrawing.Flat?, kernel: SpaceDrawing.Flat?, others: [SpaceDrawing.Flat],
-        floor: (x: ClosedRange<Double>, y: ClosedRange<Double>), axes: Place3
+        _ word: SpaceWord, tips: [Place3], ends: [Place3], image: SpaceDrawing.Flat?, kernel: SpaceDrawing.Flat?, hinge: SpaceDrawing.Flat?, others: [SpaceDrawing.Flat],
+        hasCube: Bool, floor: (x: ClosedRange<Double>, y: ClosedRange<Double>), axes: Place3
     ) -> [SpaceLabel] {
-        let columns = word.map?.columns.map { $0 / unit } ?? []
+        let columns = hasCube ? word.map?.columns.map { $0 / unit } ?? [] : []
         let axisEnds = [Place3(axes.x, 0, 0), Place3(0, axes.y, 0), Place3(0, 0, axes.z)]
-        let flats: [SpaceDrawing.Flat] = others + [image, kernel].compactMap { $0 }
-        let arrows: [Place3] = tips + ends + columns + axisEnds
+        let flats: [SpaceDrawing.Flat] = others + [image, kernel, hinge].compactMap { $0 }
+        let arrows: [Place3] = tips + ends
         // The dotted lines from a tip, down to its shadow or to where the matrix takes it.
         let ways: [Edge] = zip(tips, word.map == nil ? tips.map { Place3($0.x, $0.y, 0) } : ends).map { ($0, $1) }
         let ink: [CGPoint] = arrows.flatMap { dots(.zero, $0) } + ways.flatMap { dots($0.from, $0.to) }
+        let lines: [CGPoint] = (columns + axisEnds).flatMap { dots(.zero, $0) }
         let thin: [CGPoint] = (flats.flatMap { Self.border($0.corners) } + Self.cubeEdges(columns)).flatMap { dots($0.from, $0.to) }
-        let wishes = names(word, tips, ends) + flatNames(image, kernel) + axisNames(axisEnds) + scaleNames(floor)
+        let wishes = names(word, tips, ends) + flatNames(image, kernel, hinge) + axisNames(axisEnds) + scaleNames(floor)
         return wishes.reduce(into: (labels: [SpaceLabel](), frames: [CGRect]())) { result, wish in
-            let (way, frame) = seat(wish, clearOf: ink, thin, result.frames)
+            let (way, frame) = seat(wish, clearOf: [(ink, 70), (lines, 16), (thin, 5)], result.frames)
             result.labels.append(SpaceLabel(words: wish.words, host: wish.host, way: way, tone: wish.tone))
             result.frames.append(frame)
         }.labels
@@ -72,24 +75,26 @@ struct SpaceLabelPlan {
         }
     }
 
-    private func seat(_ wish: Wish, clearOf ink: [CGPoint], _ thin: [CGPoint], _ frames: [CGRect]) -> (CGVector, CGRect) {
+    /// `ink` is what lies there, with how bad it is to stand on a point of it. A vector through a number makes it another number.
+    private func seat(_ wish: Wish, clearOf ink: [(points: [CGPoint], cost: CGFloat)], _ frames: [CGRect]) -> (CGVector, CGRect) {
         let (spot, size) = (camera.point(wish.place), wish.words.size)
         let away = CGVector(dx: spot.x - camera.origin.x, dy: spot.y - camera.origin.y)
         let options = Self.sides(size, away).enumerated().map { rank, way -> (way: CGVector, frame: CGRect, cost: CGFloat) in
             let frame = CGRect(x: spot.x + way.dx - size.width / 2, y: spot.y + way.dy - size.height / 2, width: size.width, height: size.height)
             let covered = frames.map { $0.insetBy(dx: -4, dy: -1).intersection(frame) }.reduce(0) { $0 + ($1.isNull ? 0 : $1.width * $1.height) }
             let inner = frame.insetBy(dx: -3, dy: 1)
-            let crossed = CGFloat(ink.filter(inner.contains).count) * 14 + CGFloat(thin.filter(inner.contains).count) * 4
-            return (way, frame, covered + crossed + CGFloat(rank))
+            let crossed = ink.reduce(0) { $0 + CGFloat($1.points.filter(inner.contains).count) * $1.cost }
+            let inside = frame.intersection(paper), outside = size.width * size.height - (inside.isNull ? 0 : inside.width * inside.height)
+            return (way, frame, covered + crossed + outside * 2 + CGFloat(rank))
         }
         let best = options.min { $0.cost < $1.cost } ?? options[0]
         return (best.way, best.frame)
     }
 
-    /// Around a place, first further out on its own line. Once close to it, and once a little further away.
+    /// Around a place, first further out on its own line. Close to it, and then further and further away.
     private static func sides(_ size: CGSize, _ away: CGVector) -> [CGVector] {
         let start = away.dx == 0 && away.dy == 0 ? -CGFloat.pi / 2 : atan2(away.dy, away.dx)
-        return [gap, gap * 2.2].flatMap { gap in
+        return [gap, gap * 2.2, gap * 3.4, gap * 4.6].flatMap { gap in
             [0, 1, -1, 2, -2, 3, -3, 4, 5, -5, 6, -6].map { turn -> CGVector in
                 let angle = start + CGFloat(turn) * .pi / 6
                 let (x, y) = (cos(angle), sin(angle))
@@ -112,14 +117,18 @@ struct SpaceLabelPlan {
         } + starts
     }
 
-    private func flatNames(_ image: SpaceDrawing.Flat?, _ kernel: SpaceDrawing.Flat?) -> [Wish] {
+    private func flatNames(_ image: SpaceDrawing.Flat?, _ kernel: SpaceDrawing.Flat?, _ hinge: SpaceDrawing.Flat?) -> [Wish] {
         /// The upper end of a line, and the corner of a plane that is furthest to the right.
         func place(_ flat: SpaceDrawing.Flat) -> Place3 {
-            guard case let .line(end) = flat else { return flat.corners.max { camera.point($0).x < camera.point($1).x } ?? .zero }
-            return end.z < 0 ? -end : end
+            switch flat {
+            case let .line(end): return end.z < 0 ? -end : end
+            case let .axis(end): return end
+            case .patch: return flat.corners.max { camera.point($0).x < camera.point($1).x } ?? .zero
+            }
         }
         return [image.map { Wish(words: InkShelf.words("image", .label), host: .end(place($0)), place: place($0), tone: .line) },
-                kernel.map { Wish(words: InkShelf.words("kernel", .label), host: .start(place($0)), place: place($0), tone: .line) }].compactMap { $0 }
+                kernel.map { Wish(words: InkShelf.words("kernel", .label), host: .start(place($0)), place: place($0), tone: .line) },
+                hinge.map { Wish(words: InkShelf.words("axis", .label), host: .axis(place($0)), place: place($0), tone: .line) }].compactMap { $0 }
     }
 
     private func axisNames(_ ends: [Place3]) -> [Wish] {

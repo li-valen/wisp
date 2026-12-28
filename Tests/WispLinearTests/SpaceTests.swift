@@ -59,6 +59,29 @@ final class SpaceTests: XCTestCase {
         }
     }
 
+    /// Seen from its tip, a vector looks short, and a turn that keeps its length looks like growing.
+    func testNoVectorIsSeenFromItsTip() throws {
+        for word in ["space:[0,-1,0;1,0,0;0,0,1]v(1,1,1)", "space:u(1,1,1)", "space:v(2,1,1)w(1,1,1)", "space:[1,0,0;0,1,0;0,0,0]b(1,2,2)"] {
+            let space = try XCTUnwrap(SpaceWord(word)), drawing = SpaceDrawing(space, in: CGSize(width: 580, height: 360))
+            let camera = drawing.camera(around: .zero, turn: 0)
+            for vector in drawing.vectors {
+                let far = hypot(camera.point(vector.tip).x - camera.point(.zero).x, camera.point(vector.tip).y - camera.point(.zero).y)
+                XCTAssertGreaterThan(Double(far) / (camera.scale * simd_length(vector.tip)), 0.5, word)
+            }
+        }
+    }
+
+    /// A square corner stands where the closest point is, and nowhere else.
+    func testOnlyAStraightProjectionHasASquareCorner() throws {
+        func drawing(_ word: String) throws -> SpaceDrawing { SpaceDrawing(try XCTUnwrap(SpaceWord(word)), in: CGSize(width: 580, height: 360)) }
+        let straight = try drawing("space:[2/3,-1/3,-1/3;-1/3,2/3,-1/3;-1/3,-1/3,2/3]b(0,1,2)")
+        XCTAssertTrue(straight.isShadow && straight.isStraight)
+        let slanted = try drawing("space:[1,0,1;0,1,0;0,0,0]b(1,2,2)")
+        XCTAssertTrue(slanted.isShadow && !slanted.isStraight)
+        for word in ["space:[1,0,0;0,1,0;0,0,0]", "space:[1,1,0;0,1,0;0,0,0]b(1,2,2)", "space:[1,0,0;0,1,0;0,0,1]b(1,2,2)"] { XCTAssertFalse(try drawing(word).isShadow, word) }
+        XCTAssertTrue(try drawing("space:[0,-1,0;1,0,0;0,0,1]v(1,1,1)").labels.contains { $0.host != .axis(.zero) && $0.tone == .line }, "the line in the middle of a turn has a name")
+    }
+
     func testFindsWhatIsLostAndWhatIsLeft() {
         let cases: [([Double], kernel: Int, image: Int)] = [
             ([1, 0, 0, 0, 1, 0, 0, 0, 0], 1, 2), ([1, 1, 1, 1, 1, 1, 1, 1, 1], 2, 1), ([1, 2, 3, 4, 5, 6, 7, 8, 9], 1, 2), ([0, 0, 0, 0, 0, 0, 0, 0, 0], 3, 0), ([2, 0, 0, 0, 1, 1, 0, 0, 1], 0, 3),

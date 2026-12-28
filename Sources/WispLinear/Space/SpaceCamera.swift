@@ -7,21 +7,39 @@ struct Lookout: Equatable, Sendable {
     let around: Double, above: Double
 
     static let usual = Lookout(degrees: 27, 23)
-    private static let others = [Lookout(degrees: 38, 23), Lookout(degrees: 50, 23), Lookout(degrees: 14, 20), Lookout(degrees: 32, 32), Lookout(degrees: 45, 32), Lookout(degrees: 60, 26), Lookout(degrees: 18, 34)]
+    private static let others = [
+        Lookout(degrees: 38, 23), Lookout(degrees: 50, 23), Lookout(degrees: 14, 20), Lookout(degrees: 32, 32), Lookout(degrees: 45, 32), Lookout(degrees: 60, 26),
+        Lookout(degrees: 18, 34), Lookout(degrees: -30, 23), Lookout(degrees: 75, 23), Lookout(degrees: -20, 34),
+    ]
 
     init(degrees around: Double, _ above: Double) { (self.around, self.above) = (around * .pi / 180, above * .pi / 180) }
 
     /// From the paper to whoever looks at it.
     var toward: Place3 { Place3(cos(above) * cos(around), cos(above) * sin(around), sin(above)) }
 
-    /// The usual place, unless a plane would be seen from its edge or a line from its end.
-    static func best(planes normals: [Place3], lines: [Place3]) -> Lookout {
-        func clear(_ place: Lookout) -> Double {
-            let flat = normals.map { abs(simd_dot(simd_normalize($0), place.toward)) }
-            let long = lines.map { 0.7 * simd_length(simd_cross(simd_normalize($0), place.toward)) }
-            return min(0.36, (flat + long).min() ?? 1)
+    /// The usual place, unless a plane would be seen from its edge, a vector from its tip, or two of them would lie on each other. What somebody has written
+    /// down counts more than the sides of the cube.
+    /// - Parameter arrows: Everything that has a tip, the vectors among it.
+    static func best(planes normals: [Place3], vectors: [Place3], arrows: [Place3], faces: [Place3]) -> Lookout {
+        func flat(_ normals: [Place3], _ place: Lookout) -> Double { normals.map { abs(simd_dot(simd_normalize($0), place.toward)) }.min() ?? 1 }
+        func worth(_ place: Lookout) -> Double {
+            let long = vectors.map { simd_length(simd_cross(simd_normalize($0), place.toward)) }.min() ?? 1
+            return min(0.36, flat(normals, place)) + min(0.62, long) + 0.6 * min(0.3, flat(faces, place)) + 0.8 * min(0.25, apart(vectors, arrows, place))
         }
-        return ([usual] + others).enumerated().max { clear($0.element) - Double($0.offset) * 0.008 < clear($1.element) - Double($1.offset) * 0.008 }?.element ?? usual
+        return ([usual] + others).enumerated().max { worth($0.element) - Double($0.offset) * 0.008 < worth($1.element) - Double($1.offset) * 0.008 }?.element ?? usual
+    }
+
+    /// How far the vectors point away from all other arrows, as they are seen. As the sine of the angle between them.
+    private static func apart(_ vectors: [Place3], _ arrows: [Place3], _ place: Lookout) -> Double {
+        let camera = SpaceCamera(place)
+        func way(_ vector: Place3) -> SIMD2<Double> { SIMD2(simd_dot(camera.right, vector), simd_dot(camera.up, vector)) }
+        let pairs = vectors.enumerated().flatMap { index, vector in
+            arrows.filter { simd_length(simd_cross($0, vector)) > 1e-9 }.map { (way(vector), way($0)) }
+        }
+        return pairs.map { first, second in
+            guard simd_dot(first, second) > 0 else { return 1 }
+            return abs(first.x * second.y - first.y * second.x) / max(simd_length(first) * simd_length(second), 1e-9)
+        }.min() ?? 1
     }
 }
 

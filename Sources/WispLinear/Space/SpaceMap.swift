@@ -24,6 +24,11 @@ struct SpaceMap: Equatable, Sendable {
     func after(_ first: SpaceMap) -> SpaceMap { SpaceMap(matrix * first.matrix) }
     func distance(to other: SpaceMap) -> Double { SpaceMap(matrix - other.matrix).size }
 
+    /// Whether a second time changes nothing any more. Entries such as 1/3 are never exact.
+    var isShadow: Bool { image.count < 3 && image.count > 0 && after(self).distance(to: self) < 1e-6 * max(1, size) }
+    /// Whether it is the same by rows and by columns. A projection is straight exactly then.
+    var isEven: Bool { distance(to: SpaceMap(matrix.transpose)) < 1e-6 * max(1, size) }
+
     // MARK: - What is lost and what is left
 
     /// Directions that end up at the origin. As many as it takes, and none when nothing is lost.

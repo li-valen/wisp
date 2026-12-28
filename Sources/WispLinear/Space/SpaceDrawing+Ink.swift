@@ -39,16 +39,29 @@ extension SpaceDrawing {
             (image.map { pen.flat($0, above: above, isDotted: false) } ?? []).map { $0.faded(presence) }
                 + (hinge.map { pen.flat($0, above: above, isDotted: false) } ?? []) + (kernel.map { pen.flat($0, above: above, isDotted: true) } ?? [])
         }
-        let before = vectors.map { pen.thin($0.tip) }.flatMap { $0 }
-        let paths = image == nil ? [] : vectors.flatMap { pen.path(from: $0.tip, to: map($0.tip)) }
+        let before = vectors.flatMap { isShadow ? pen.first($0.tip) : pen.thin($0.tip) }
+        let paths = image == nil ? [] : vectors.flatMap { pen.path(from: $0.tip, to: map($0.tip), isStrong: isShadow) }
         let after = vectors.flatMap { pen.arrow(Pointer(name: $0.name, tip: map($0.tip), color: nil)) }
-        return half(false) + pen.floor(floor, axes) + pen.upright(axes.z) + pen.cube(.identity, side, isStart: true) + half(true) + beads(pen, map)
-            + pen.cube(map, side, isStart: false) + inFront(pen) + pen.columns(map, side) + before + paths + after + pen.origin()
+        let corners = isStraight ? vectors.flatMap { corner(pen, from: $0.tip, to: map($0.tip)) }.map { $0.faded(presence) } : []
+        // Where everything falls onto a plane, a cube and three more arrows would only stand in front of it.
+        let start = isShadow ? [] : pen.cube(.identity, side, isStart: true), end = isShadow ? [] : pen.cube(map, side, isStart: false) + inFront(pen) + pen.columns(map, side)
+        return half(false) + pen.floor(floor, axes) + pen.upright(axes.z) + start + half(true) + beads(pen, map) + end + corners + before + paths + after + pen.origin()
+    }
+
+    /// The square corner where a vector lands. It is why no other point of the plane is closer.
+    private func corner(_ pen: SpacePen, from tip: Place3, to foot: Place3) -> [InkMark] {
+        let way = tip - foot
+        guard simd_length(way) > 0.5 else { return [] }
+        // Along the plane toward the origin. At the origin itself every way on the plane will do.
+        let along = simd_length(foot) > 0.2 ? -foot : image?.corners.first ?? .zero
+        guard simd_length(along) > 1e-9 else { return [] }
+        let size = min(0.3, simd_length(way) / 3)
+        return pen.corner(at: foot, simd_normalize(way) * size, simd_normalize(along) * size)
     }
 
     /// The part of the line in the middle of a turn that has left the cube on the side of whoever looks at it.
     private func inFront(_ pen: SpacePen) -> [InkMark] {
-        guard case let .line(end)? = hinge else { return [] }
+        guard case let .axis(end)? = hinge else { return [] }
         let tip = simd_dot(end, pen.camera.toward) < 0 ? -end : end
         guard simd_reduce_min(tip) >= 0, tip.z > 0 else { return [] }
         return pen.stay(from: tip * min(1, side / simd_reduce_max(tip)), to: tip)
@@ -68,9 +81,9 @@ extension SpaceDrawing {
         labels.flatMap { label -> [InkMark] in
             let coming = Ease.ramp(reach, Self.coming.from, Self.coming.to)
             switch label.host {
-            case let .axis(place): return [pen.name(label, at: place)]
-            case let .start(place): return [pen.name(label, at: place).faded(way == nil ? coming : 1)]
-            case let .end(place): return [pen.name(label, at: place).faded(coming)]
+            case let .axis(place): return pen.name(label, at: place)
+            case let .start(place): return pen.name(label, at: place).map { $0.faded(way == nil ? coming : 1) }
+            case let .end(place): return pen.name(label, at: place).map { $0.faded(coming) }
             }
         }
     }

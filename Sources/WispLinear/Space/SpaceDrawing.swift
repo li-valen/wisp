@@ -19,11 +19,22 @@ struct SpaceDrawing: WrittenDrawing {
     /// A thing with one or two dimensions through the origin.
     enum Flat: Sendable {
         case line(Place3)
+        /// What space turns around. It only sticks out a little on the other side of the origin.
+        case axis(Place3)
         case patch(SpacePatch)
+
+        static let stub = 0.35
+
+        /// The upright end of an axis is the one that points up.
+        var asAxis: Flat {
+            guard case let .line(end) = self else { return self }
+            return .axis(end.z < -1e-9 ? -end : end)
+        }
 
         var corners: [Place3] {
             switch self {
             case let .line(end): return [end, -end]
+            case let .axis(end): return [end, -end * Self.stub]
             case let .patch(patch): return patch.corners
             }
         }
@@ -31,7 +42,7 @@ struct SpaceDrawing: WrittenDrawing {
 
     private enum Metrics {
         /// Room for names around the drawing, in points.
-        static let margin = CGSize(width: 34, height: 20)
+        static let margin = CGSize(width: 40, height: 22)
         static let mostSquares = 4.5
         static let axis = 0.55
         /// What there is of space at least.
@@ -49,6 +60,10 @@ struct SpaceDrawing: WrittenDrawing {
     let kernel: Flat?
     /// The line that space turns around, if it does.
     let hinge: Flat?
+    /// The matrix lets every vector fall onto a plane or a line and leaves what is there. Then all that counts are the vectors and where they land.
+    let isShadow: Bool
+    /// They fall straight, so each of them lands on the closest point there is.
+    let isStraight: Bool
     let floor: (x: ClosedRange<Double>, y: ClosedRange<Double>)
     let axes: Place3
     let labels: [SpaceLabel]
@@ -67,7 +82,9 @@ struct SpaceDrawing: WrittenDrawing {
         spans = word.spans.compactMap { numbers in Self.flat(numbers.map { tips[$0] }, holding: tips) }
         image = word.map.flatMap { $0.image.count == 3 ? nil : Self.flat($0.image.map { $0 / unit }, holding: ends + Self.cube($0).map { $0 / unit }) }
         kernel = word.map.flatMap { Self.flat($0.kernel, holding: []) }
-        hinge = kernel == nil ? word.map?.turnedAround.flatMap { Self.flat([$0], holding: ends) } : nil
+        hinge = kernel == nil ? word.map?.turnedAround.flatMap { Self.flat([$0], holding: ends)?.asAxis } : nil
+        isShadow = word.map?.isShadow == true && !word.vectors.isEmpty && image != nil
+        isStraight = isShadow && word.map?.isEven == true
         let inside = numbers.map { $0 / unit } + [Metrics.least]
         let far = inside.reduce(Place3.zero) { simd_max($0, $1) }, near = inside.reduce(Place3.zero) { simd_min($0, $1) }
         let floor = (x: min(-1, near.x.rounded(.down)) ... far.x.rounded(.up), y: min(-1, near.y.rounded(.down)) ... far.y.rounded(.up))
@@ -86,8 +103,9 @@ struct SpaceDrawing: WrittenDrawing {
         self.scale = Double(scale)
         size = CGSize(width: (right - left) * scale + Metrics.margin.width * 2, height: (bottom - top) * scale + Metrics.margin.height * 2)
         origin = CGVector(dx: -(left + right) / 2 * scale, dy: -(top + bottom) / 2 * scale)
-        labels = SpaceLabelPlan(camera: SpaceCamera(lookout, scale: Double(scale)), unit: unit)
-            .labels(word, tips: tips, ends: ends, image: image, kernel: kernel, others: spans + [hinge].compactMap { $0 }, floor: floor, axes: axes)
+        let paper = CGRect(x: left * scale - Metrics.margin.width, y: top * scale - Metrics.margin.height, width: size.width, height: size.height)
+        labels = SpaceLabelPlan(camera: SpaceCamera(lookout, scale: Double(scale)), unit: unit, paper: paper)
+            .labels(word, tips: tips, ends: ends, image: image, kernel: kernel, hinge: hinge, others: spans, hasCube: !isShadow, floor: floor, axes: axes)
     }
 
     /// `turn` is how far it still is from where one looks at it in the end.
@@ -114,10 +132,16 @@ struct SpaceDrawing: WrittenDrawing {
 
     private static func lookout(_ word: SpaceWord, _ tips: [Place3], _ flats: [Flat]) -> Lookout {
         let normals = flats.compactMap { flat -> Place3? in if case let .patch(patch) = flat { return patch.normal } else { return nil } }
-        let lines = flats.compactMap { flat -> Place3? in if case let .line(end) = flat { return end } else { return nil } }
+        let lines = flats.compactMap { flat -> Place3? in
+            switch flat {
+            case let .line(end), let .axis(end): return end
+            case .patch: return nil
+            }
+        }
         let columns = word.map.map { $0.image.count == 3 ? $0.columns : [] } ?? []
         let faces = columns.isEmpty ? [] : (0 ..< 3).map { simd_cross(columns[$0], columns[($0 + 1) % 3]) }
-        return .best(planes: normals + faces, lines: lines + tips.filter { simd_length($0) > 1e-6 })
+        let vectors = tips.filter { simd_length($0) > 1e-6 }
+        return .best(planes: normals, vectors: vectors + lines, arrows: vectors + columns + [Place3(0, 0, 1)], faces: faces)
     }
 
     /// The line or the plane of these vectors. Nil for a point and for all of space.

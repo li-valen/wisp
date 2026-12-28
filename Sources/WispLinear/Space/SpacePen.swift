@@ -80,13 +80,22 @@ struct SpacePen {
     // MARK: - Vectors
 
     func arrow(_ pointer: SpaceDrawing.Pointer) -> [InkMark] {
-        arrow(pointer.tip, pointer.color.map { $0 == 0 ? theme.coral.ink : Hue.number($0, theme).ink } ?? theme.ink, Weight.arrow, pointer.name)
+        arrow(pointer.tip, pointer.color.map { $0 == 0 ? theme.coral.tint : Hue.number($0, theme).ink } ?? theme.ink, Weight.arrow, pointer.name)
     }
 
     private func arrow(_ tip: Place3, _ color: InkColor, _ weight: CGFloat, _ name: String) -> [InkMark] {
         let (start, end) = (point(.zero), point(tip))
         guard hypot(end.x - start.x, end.y - start.y) > 1 else { return simd_length(tip) > 1e-6 ? [.fill(.disc(end, weight * 1.5), color)] : [] }
         return stroke(.zero, tip, weight, color, name) + head(at: tip, from: .zero, Weight.head, weight * 0.9, color)
+    }
+
+    /// The vector that everything else on the picture comes from.
+    func first(_ tip: Place3) -> [InkMark] { arrow(tip, theme.coral.tint, Weight.arrow, "before") }
+
+    /// Two sides of a small square, at a right angle.
+    func corner(at place: Place3, _ first: Place3, _ second: Place3) -> [InkMark] {
+        let route = [place + first, place + first + second, place + second].map(point)
+        return brush.room.visible(route).map { .pen(.line($0, StageStroke.Grip(weight: 1.8, wobble: 0, entry: 1, exit: 1), seed: seed), theme.ink) }
     }
 
     /// A vector as it was.
@@ -102,9 +111,10 @@ struct SpacePen {
     }
 
     /// The straight way that the tip of a vector has come.
-    func path(from start: Place3, to end: Place3) -> [InkMark] {
+    func path(from start: Place3, to end: Place3, isStrong: Bool = false) -> [InkMark] {
         let (first, last) = (point(start), point(end))
-        return hypot(last.x - first.x, last.y - first.y) < 12 ? [] : dashes(start, end, 1.6, theme.softInk, on: 3, off: 5)
+        guard hypot(last.x - first.x, last.y - first.y) >= 12 else { return [] }
+        return isStrong ? dashes(start, end, 2.4, theme.ink, on: 6, off: 5.5) : dashes(start, end, 1.6, theme.softInk, on: 3, off: 5)
     }
 
     // MARK: - Lines and planes
@@ -112,8 +122,10 @@ struct SpacePen {
     func flat(_ flat: SpaceDrawing.Flat, above: Bool, isDotted: Bool) -> [InkMark] {
         let ink = theme.lilac.ink, strength = above ? 1 : Shade.below
         switch flat {
-        case let .line(end):
-            guard let (from, to) = Floor.half((-end, end), above: above) else { return [] }
+        case let .line(end), let .axis(end):
+            var start = -end
+            if case .axis = flat { start *= SpaceDrawing.Flat.stub }
+            guard let (from, to) = Floor.half((start, end), above: above) else { return [] }
             return (isDotted ? [dots(from, to, ink)] : stroke(from, to, Weight.line, ink, "line")).map { $0.faded(strength) }
         case let .patch(patch):
             let ring = Floor.half(patch.corners, above: above)
@@ -187,7 +199,8 @@ struct SpacePen {
 
     // MARK: - Names
 
-    func name(_ label: SpaceLabel, at place: Place3) -> InkMark {
+    /// With bare paper around the letters, because in space something always runs behind them.
+    func name(_ label: SpaceLabel, at place: Place3) -> [InkMark] {
         let color: InkColor
         switch label.tone {
         case .soft: color = theme.softInk
@@ -195,6 +208,7 @@ struct SpacePen {
         case .line: color = theme.lilac.ink
         case let .marker(index): color = Hue.number(index, theme).ink
         }
-        return label.words.mark(at: point(place) + label.way, color)
+        let middle = point(place) + label.way, words = label.words
+        return [.halo(words, at: CGPoint(x: middle.x - words.size.width / 2, y: middle.y - words.size.height / 2), 2.5, theme.paper), words.mark(at: middle, color)]
     }
 }
