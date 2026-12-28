@@ -96,6 +96,7 @@ enum VoicePrompt {
     It scrambles the password and compares it with the version it kept.
 
     Asked to answer Anna:
+    It says yes to Friday.
     @board text "To Anna"
     @text "Friday works.\\nSee you!"
 

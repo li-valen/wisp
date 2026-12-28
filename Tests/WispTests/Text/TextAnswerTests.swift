@@ -57,7 +57,8 @@ final class TextAnswerTests: XCTestCase {
         let example = try XCTUnwrap(prompt.components(separatedBy: "Asked to answer Anna:\n").last?.components(separatedBy: "\n\n").first)
         let (words, lines) = split(example, every: 1000)
         XCTAssertEqual(lines, [.board(kind: .text, title: "To Anna"), .text([TextLine(.paragraph, "Friday works.\nSee you!")])])
-        XCTAssertEqual(words.split(separator: ".").count, 1)
+        XCTAssertEqual(words.split(separator: ".").filter { !$0.allSatisfy(\.isWhitespace) }.count, 1)
+        XCTAssertTrue(example.hasPrefix("It says yes"), "The answer comes first, and then the board")
         XCTAssertFalse(words.contains("See you"), "not what is on the board")
     }
 
