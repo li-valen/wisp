@@ -6,6 +6,7 @@ import WispHandsCore
 @MainActor
 enum DoorWords {
     static let locked = "The Mac is locked."
+    static let noTask = "No task of yours is known here. Wisp may have been started again: look what was done before you ask for it again."
     private static let isFinal = "That is final: don't try another way, ask them."
 
     /// For Claude, in front of a question that came through the door.

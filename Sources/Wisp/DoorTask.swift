@@ -28,6 +28,11 @@ final class DoorTask {
     /// Whoever wanted it has stopped it, and not the person.
     var isUnwanted = false
     private(set) var report: DoorReport?
+    /// How it looks after the steps, for those who wait for that. Wisp keeps no picture for later.
+    private(set) var look: [DoorPart] = []
+    /// Where the steps have led to, if nobody was there to get that look. It is taken once somebody asks.
+    private(set) var isLookDue = false
+    var place: WispHandsCore.FrontApp?
 
     private var began: Int?
     /// The calls that wait for its end.
@@ -35,6 +40,7 @@ final class DoorTask {
     private var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
 
     var isOver: Bool { report != nil }
+    var isAwaited: Bool { !calls.isEmpty }
 
     init(_ words: String, for visitor: DoorVisitor, log: TaskLog) {
         (self.words, self.sender, self.host) = (words, visitor.sender, visitor.host)
@@ -45,13 +51,18 @@ final class DoorTask {
     var trace: TaskTrace? { log.trace == before ? nil : log.trace }
 
     /// The first end counts.
-    func finish(_ report: DoorReport) {
+    /// - Parameter look: Nil if there should be one and nobody has taken it.
+    func finish(_ report: DoorReport, look: [DoorPart]? = []) {
         guard !isOver else { return }
         self.report = report
+        if let look, isAwaited { self.look = look } else { isLookDue = look?.isEmpty != true }
         let all = waiting.values
         waiting = [:]
         all.forEach { $0.resume() }
     }
+
+    func dropLook() { look = [] }
+    func lookIsTaken() { isLookDue = false }
 
     // MARK: - Whoever waits
 
@@ -63,6 +74,7 @@ final class DoorTask {
 
     func hasAnswered(_ call: Int) {
         calls.remove(call)
+        if calls.isEmpty { dropLook() }
     }
 
     /// Whether nobody wants it any more now that this call was let go: the one that has begun it, or the last one that waited for it.

@@ -8,6 +8,58 @@ import XCTest
 /// How something for somebody at the door ends: who may end it, what they hear, and what is kept.
 @MainActor
 final class DoorEndTests: DoorAppCase {
+    private let session = NSWorkspace.shared.notificationCenter
+    private let keys = FakeKeyboard()
+
+    // MARK: - A locked Mac
+
+    private func lockable(_ hands: NotedHands = NotedHands()) throws -> AppState {
+        keyboard = keys.keyboard
+        let app = try openApp(hands, cues: NotedCues())
+        app.shortcuts.gate.open()
+        return app
+    }
+
+    private func pictures(_ app: AppState) -> Int {
+        guard let task = app.door.current else { return -1 }
+        return ((task.report?.parts ?? []) + task.look).count { if case .jpeg = $0 { true } else { false } }
+    }
+
+    func testWhileTheMacIsLockedTheStatusSaysNothingEither() async throws {
+        let app = try lockable()
+        let steps = await call(.steps(["key cmd+n"]))
+        XCTAssertGreaterThan(steps.pictures, 0)
+        try await eventually("they have them now, and Wisp keeps none") { pictures(app) == 0 }
+        session.post(name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        XCTAssertEqual(app.shortcut, .locked)
+        let status = await call(.status)
+        XCTAssertTrue(status.hasFailed)
+        XCTAssertEqual(status.parts, [.text("The Mac is locked.")])
+        session.post(name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
+        let later = await call(.status)
+        XCTAssertTrue(later.text.hasPrefix("The step is done."), later.text)
+        XCTAssertEqual(later.pictures, 0, "Those were for the first one")
+        app.door.turn(on: false)
+        XCTAssertNil(app.door.current)
+        await app.shutdown()
+    }
+
+    /// Nobody waits for the end of the steps, so the look that belongs to them is taken when somebody asks how it went.
+    func testStepsThatNobodyWaitsForLeaveNoPictures() async throws {
+        let app = try lockable(NotedHands(commandTime: .milliseconds(300)))
+        let early = await call(.steps(["key cmd+n"]), patience: 0.05)
+        XCTAssertTrue(early.text.hasPrefix("Wisp is still working on it."), early.text)
+        XCTAssertEqual(early.pictures, 0)
+        try await over(app)
+        try await eventually("they are done") { app.door.current?.isOver ?? true }
+        XCTAssertEqual(pictures(app), 0)
+        let status = await call(.status)
+        XCTAssertTrue(status.text.hasPrefix("The step is done.") && status.pictures > 0, status.text)
+        let step = await call(.steps(["scroll e1 down 3"]))
+        XCTAssertFalse(step.hasFailed, "The numbers in it count: \(step.text)")
+        await app.shutdown()
+    }
+
     // MARK: - Whoever lets go
 
     func testOnlyWhoeverWaitsForATaskCanEndItByLettingGo() async throws {

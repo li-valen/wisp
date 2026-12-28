@@ -42,8 +42,7 @@ final class Door: ObservableObject {
     func connect(to state: AppState) {
         self.state = state
         isOn = state.defaults.bool(forKey: Self.switchKey)
-        // Whoever unlocks the Mac may be somebody else, and what was seen before is not for them.
-        lock = state.$shortcut.sink { [weak self] in if $0 == .locked { self?.guests.values.forEach { $0.look = nil } } }
+        lock = state.$shortcut.sink { [weak self] in if $0 == .locked { self?.guests.values.forEach { $0.forgetWhatWasSeen() } } }
         open()
     }
 
@@ -71,7 +70,7 @@ final class Door: ObservableObject {
         listener?.close()
         listener = nil
         guests.values.forEach(stop)
-        guests = [:]
+        (guests, current) = ([:], nil)
         (problem, lastVisit) = (nil, nil)
     }
 
@@ -91,23 +90,22 @@ final class Door: ObservableObject {
 
     /// What has to happen in the order of the calls happens before this returns.
     private func take(_ call: DoorCall, from visitor: DoorVisitor, _ answer: @escaping @MainActor (DoorReport) -> Void) {
-        let patience = call.wait
         lastVisit = Visit(name: visitor.sender.name, at: .now)
         switch call.wish {
         case .look: Task { answer(await look(for: visitor)) }
-        case let .ask(words): follow(ask(words, for: visitor), call, patience, answer)
-        case let .steps(lines): follow(carryOut(lines, for: visitor), call, patience, answer)
-        case .status: follow(visitor.task.map { .success($0) } ?? .failure(noTask), call, patience, answer)
+        case let .ask(words): follow(ask(words, for: visitor), call, call.wait, visitor, answer)
+        case let .steps(lines): follow(carryOut(lines, for: visitor), call, call.wait, visitor, answer)
+        case .status: follow(lastTask(of: visitor), call, call.wait, visitor, answer)
         case .stop:
             guard let task = visitor.task, !task.isOver else { return answer(DoorReport("Nothing of yours is going on.")) }
             stop(visitor)
-            follow(.success(task), call, Self.stopTime, answer)
+            follow(.success(task), call, Self.stopTime, visitor, answer)
         case let .letGo(number): if visitor.task?.isLetGo(by: number) == true { stop(visitor) }
         }
     }
 
     private func follow(
-        _ task: Result<DoorTask, DoorReport>, _ call: DoorCall, _ patience: Duration?,
+        _ task: Result<DoorTask, DoorReport>, _ call: DoorCall, _ patience: Duration?, _ visitor: DoorVisitor,
         _ answer: @escaping @MainActor (DoorReport) -> Void
     ) {
         switch task {
@@ -116,15 +114,26 @@ final class Door: ObservableObject {
             task.isAwaited(by: call.id)
             Task {
                 await task.wait(atMost: patience)
-                answer(task.report ?? DoorWords.goingOn(task))
+                answer(await report(of: task, for: visitor))
                 task.hasAnswered(call.id)
             }
         }
     }
 
-    private var noTask: DoorReport {
+    private func report(of task: DoorTask, for visitor: DoorVisitor) async -> DoorReport {
+        guard var report = task.report else { return DoorWords.goingOn(task) }
+        report.parts += task.look
+        guard task.isLookDue, state?.isActing == false else { return report }
+        task.lookIsTaken()
+        report.parts += await newLook(for: visitor, in: task.place).parts
+        return report
+    }
+
+    private func lastTask(of visitor: DoorVisitor) -> Result<DoorTask, DoorReport> {
+        if state?.shortcut == .locked { return .failure(DoorReport(DoorWords.locked, hasFailed: true)) }
+        if let task = visitor.task { return .success(task) }
         let isBusy = isBusy ? " Wisp is busy with something else." : ""
-        return DoorReport("No task of yours is known here. Wisp may have been started again: look what was done before you ask for it again.\(isBusy)", hasFailed: true)
+        return .failure(DoorReport(DoorWords.noTask + isBusy, hasFailed: true))
     }
 
     // MARK: - Who comes first
@@ -176,4 +185,10 @@ final class DoorVisitor {
     var task: DoorTask?
 
     init(_ sender: DoorSender, host: DoorHost) { (self.sender, self.host) = (sender, host) }
+
+    /// Whoever unlocks the Mac may be somebody else, and what was seen before is not for them.
+    func forgetWhatWasSeen() {
+        look = nil
+        task?.dropLook()
+    }
 }

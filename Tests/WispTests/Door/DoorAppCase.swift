@@ -31,6 +31,11 @@ class DoorAppCase: HandsTestCase {
         return await withCheckedContinuation { waiter in client.call(wish, by: sender, patience: patience) { waiter.resume(returning: $0) } }
     }
 
+    /// Everything of it is over, also what is still being looked at.
+    func over(_ app: AppState) async throws {
+        try await finish(app)
+    }
+
     /// Asks for something that takes long, and returns once it is on its way.
     func begin(_ wish: DoorWish, by client: DoorClient? = nil) -> Task<DoorAnswer, Never> { Task { await call(wish, by: client) } }
 }

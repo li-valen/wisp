@@ -77,16 +77,15 @@ extension Door {
         // Whatever the person has begun since then is not for this one to end.
         try Task.checkCancellation()
         state.isActing = false
-        var report = DoorWords.steps(end, of: steps.count)
         if case let .success(.stopped(reason)) = end.outcome {
-            task.finish(report)
+            task.finish(DoorWords.steps(end, of: steps.count))
             state.cancel()
             return state.notice = hands.notice(for: reason)
         }
-        let look = await newLook(for: visitor, in: end.place)
+        task.place = end.place
+        let look = task.isAwaited ? await newLook(for: visitor, in: end.place).parts : nil
         try Task.checkCancellation()
-        report.parts += look.parts
-        task.finish(report)
+        task.finish(DoorWords.steps(end, of: steps.count), look: look)
         state.phase = .idle
         state.leaveThePoint()
     }
