@@ -74,7 +74,8 @@ struct AreaName: Sendable {
 
 extension NameTag {
     /// `figures` are all of the finished picture, and `maps` the names of the matrices that carry this one, the first one first.
-    static func tags(for figure: Figure, among figures: [Figure], maps: [String?], in room: StageRoom) -> [NameTag] {
+    /// - Parameter isChanging: Whether its shape is another one on the way.
+    static func tags(for figure: Figure, among figures: [Figure], maps: [String?], isChanging: Bool, in room: StageRoom) -> [NameTag] {
         guard figure.nameKind != .number else {
             return figure.label.isEmpty ? [] : [NameTag(id: figure.id, figure: figure.id, host: .thing, kind: .number, label: figure.label, words: nil)]
         }
@@ -88,7 +89,7 @@ extension NameTag {
         guard let before = figure.before else {
             guard !figure.label.isEmpty else { return [] }
             let area = AreaName(figure.label).flatMap { $0.isRight(for: StageForm.area(of: figure.form) ?? .nan) ? $0 : nil }
-            return [tag(.thing, figure.label, area: area)]
+            return [tag(.thing, figure.label, area: area, isResult: isChanging && area == nil && isAboutResult(figure, []))]
         }
         if case let (.span(start), .span(end)) = (before, figure.form) {
             let name = figure.label.isEmpty ? [] : [tag(start.isAlong(end) || end.length < 1e-9 ? .thing : .start, figure.label)]

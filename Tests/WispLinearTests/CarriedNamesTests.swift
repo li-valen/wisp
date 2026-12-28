@@ -80,6 +80,12 @@ final class CarriedNamesTests: XCTestCase {
         let scene = try scene("@board grid \"Area\" -1..6 -1..5 play\n@put s polygon 0,0 1,0 1,1 0,1 \"5 times as large\"\n@put T matrix 2,1 -1,2\n@move apply T")
         XCTAssertTrue(scene.moving(at: scene.length * 0.3).filter(\.isWords).isEmpty)
         XCTAssertEqual(scene.moving(at: scene.length).filter(\.isWords).count, 1)
+        // The same when a number runs in the shape, and not when it is only turned.
+        let shape = "@board sketch \"A\" -4..4 -3..3 play\n@put h 2\n@put s polygon 0,0 h,0 h,h 0,h \"4 square miles\"\n@move "
+        for (step, count) in [("run h 1", 0), ("turn s 90", 1)] {
+            let scene = try WispLinearTests.scene(shape + step)
+            XCTAssertEqual(scene.moving(at: scene.length * 0.3).filter { $0.isWords && !$0.bounds.isEmpty }.count - scene.names.axisNumbers.count, count, step)
+        }
     }
 
     /// The first vector has the coral of Wisp on squares and in space, as it has on Wisp's plane.

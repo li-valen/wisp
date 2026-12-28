@@ -14,6 +14,8 @@ public struct Reel: Equatable, Sendable {
     public let movers: Set<String>
     /// Those of them that change their place or their shape, but for what a matrix does to them once.
     let runners: Set<String>
+    /// Those that are not the same shape all the way, because a number runs in them or they grow out of something else.
+    let changing: Set<String>
 
     let actors: [Actor]
     /// Where each thing of the stage is among the actors, in the order they are drawn in.
@@ -37,6 +39,12 @@ public struct Reel: Equatable, Sendable {
         (self.beats, problems, blank) = (beats, built.problems + failed + flaws.problems, flaws.blank)
         length = beats.map(\.end).max() ?? 0
         (movers, runners) = Self.movers(beats, built.actors, order)
+        changing = Self.followers(of: Self.targets(beats) { action in
+            switch action {
+            case .run, .morph: return true
+            case .trace, .show, .apply, .move: return false
+            }
+        }, built.actors)
         decimals = Self.decimals(still, built.actors, stage)
         let ids = Set(stage.things.map(\.id))
         labels = Dictionary(uniqueKeysWithValues: stage.things.map { ($0.id, StageLabel.text($0.label, among: ids)) })
@@ -78,14 +86,18 @@ public struct Reel: Equatable, Sendable {
 
     // MARK: - Known before it plays
 
+    private static func targets(_ beats: [Beat], _ isKind: (Beat.Action) -> Bool) -> Set<String> {
+        beats.filter { isKind($0.action) }.reduce(into: []) { $0.formUnion($1.targets) }
+    }
+
+    /// These things and all that is made from them. Actors come after everything they need, so one pass finds all of it.
+    private static func followers(of ids: Set<String>, _ actors: [Actor]) -> Set<String> {
+        actors.reduce(into: ids) { found, actor in if !actor.needs.isDisjoint(with: found) { found.insert(actor.thing.id) } }
+    }
+
     private static func movers(_ beats: [Beat], _ actors: [Actor], _ order: [Int]) -> (all: Set<String>, runners: Set<String>) {
-        func targets(_ isKind: (Beat.Action) -> Bool) -> Set<String> {
-            beats.filter { isKind($0.action) }.reduce(into: []) { $0.formUnion($1.targets) }
-        }
-        let entrances = targets { $0 == .trace || $0 == .show }, applied = targets { $0 == .apply }
-        var movers = targets { $0 != .trace && $0 != .show && $0 != .apply }
-        // Actors come after everything they need, so one pass finds all that follow.
-        for actor in actors where !actor.needs.isDisjoint(with: movers) { movers.insert(actor.thing.id) }
+        let entrances = targets(beats) { $0 == .trace || $0 == .show }, applied = targets(beats) { $0 == .apply }
+        var movers = followers(of: targets(beats) { $0 != .trace && $0 != .show && $0 != .apply }, actors)
         let drawn = order.map { actors[$0] }
         // A matrix whose numbers run takes along what it carries.
         let running = drawn.lastIndex { $0.isMatrix && movers.contains($0.thing.id) }.map { drawn[...$0].filter(\.isCarried).map(\.thing.id) } ?? []

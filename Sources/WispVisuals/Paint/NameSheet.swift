@@ -38,7 +38,7 @@ struct NameSheet: Sendable {
             bodies += own.compactMap { painting.body(of: $0, ink[$0.id] ?? []) }
             // What comes later cannot take a name away either.
             let known = figures.filter { stage.round(of: $0.id) <= round }
-            let new = own.flatMap { NameTag.tags(for: $0, among: known, maps: reel.maps(after: $0.id), in: room) }
+            let new = own.flatMap { NameTag.tags(for: $0, among: known, maps: reel.maps(after: $0.id), isChanging: reel.changing.contains($0.id), in: room) }
             tags += new
             plan.seat(new.compactMap { tag in name(tag, figures, painting, ink) }, ink: map, bodies: bodies)
         }
