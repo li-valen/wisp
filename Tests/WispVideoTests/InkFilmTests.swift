@@ -31,9 +31,9 @@ final class InkFilmTests: XCTestCase {
         let asset = AVURLAsset(url: url)
         let tracks = try await asset.loadTracks(withMediaType: .video)
         let track = try XCTUnwrap(tracks.first)
-        let (size, rate) = try await track.load(.naturalSize, .nominalFrameRate)
+        let (size, shortest) = try await track.load(.naturalSize, .minFrameDuration)
         XCTAssertEqual(size, CGSize(width: 1280, height: 1000))
-        XCTAssertEqual(rate, 30, accuracy: 0.1)
+        XCTAssertEqual(shortest.seconds, 1 / 30, accuracy: 0.001)
         let duration = try await asset.load(.duration).seconds
         XCTAssertEqual(duration, 1.3, accuracy: 0.05)
         let sound = try await asset.loadTracks(withMediaType: .audio)
@@ -47,7 +47,7 @@ final class InkFilmTests: XCTestCase {
         guard case let .done(url)? = progress.last else { return XCTFail("\(progress.suffix(1))") }
         let last = try await frame(AVURLAsset(url: url), at: 1.25)
         let still = try BoardPicture(.stage(try scene(Answer.slide)), title: "").image(scale: 2)
-        for (x, y) in [(640, 500), (300, 300), (1000, 900)] { XCTAssertLessThanOrEqual(difference(last.color(x, y), still.color(x, y)), 3, "at \(x), \(y)") }
+        for (x, y) in [(640, 500), (300, 300), (1000, 900)] { XCTAssertLessThanOrEqual(difference(last.color(x, y), still.color(x, y)), 7, "at \(x), \(y)") }
     }
 
     func testProgressGoesUpToTheEnd() async throws {

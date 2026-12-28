@@ -18,21 +18,44 @@ final class FilmFramesTests: XCTestCase {
         let still = try BoardPicture(.stage(scene), title: "Dot").image(scale: 2)
         XCTAssertEqual(last.width, still.width)
         XCTAssertEqual(last.height, still.height)
-        // Inside of the edge of the paper. Letters may stand a quarter of a pixel elsewhere, see VISUALS.md.
+        // The paper of a film is up to six steps of 255 away. Letters may stand a quarter of a pixel elsewhere, see VISUALS.md.
         let inside = CGRect(x: 40, y: 200, width: still.width - 80, height: still.height - 400)
         let pairs = zip(last.pixels(in: inside), still.pixels(in: inside))
-        XCTAssertLessThan(pairs.filter { abs(Int($0) - Int($1)) > 3 }.count, 700)
+        XCTAssertLessThan(pairs.filter { abs(Int($0) - Int($1)) > 6 }.count, 700)
     }
 
     func testThePaperFillsTheWholeFrame() throws {
         let frames = try FilmFrames(try scene(Answer.slide), scale: 3, hasCaptions: true)
         let frame = try image(frames, FilmMoment(time: 0))
-        let paper = [0xFF, 0xF4, 0xE8], shade = [0xFD, 0xEB, 0xDA]
-        XCTAssertLessThanOrEqual(difference(frame.color(0, 0), paper), 1)
-        XCTAssertLessThanOrEqual(difference(frame.color(frame.width - 1, frame.height - 1), shade), 1)
+        XCTAssertLessThanOrEqual(difference(frame.color(0, 0), [0xFF, 0xF4, 0xE8]), 6)
+        XCTAssertLessThanOrEqual(difference(frame.color(frame.width - 1, frame.height - 1), [0xFD, 0xEB, 0xDA]), 6)
         // No line around it: every step along a row through the edge is as small as that of the light on the paper.
         for x in 0 ..< 40 { XCTAssertLessThanOrEqual(difference(frame.color(x, 700), frame.color(x + 1, 700)), 1, "at \(x)") }
         for x in 0 ..< 60 { XCTAssertLessThanOrEqual(difference(frame.color(x, x), frame.color(x + 1, x + 1)), 1, "at \(x)") }
+    }
+
+    /// More than one of these numbers on the bare paper would be seen as stripes in a video.
+    func testThePaperHasOneHueInAVideo() throws {
+        let frames = try FilmFrames(try scene(Answer.still), scale: 1, hasCaptions: true)
+        let frame = try image(frames, FilmMoment(time: 0))
+        let hues = stride(from: 0, to: frame.width, by: 8).map { x -> [Double] in
+            let color = frame.color(x, 460).map(Double.init)
+            let light = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2]
+            return [(color[2] - light) / 1.8556, (color[0] - light) / 1.5748].map { ($0 * 224 / 255 + 128).rounded() }
+        }
+        XCTAssertEqual(Set(hues), [[121, 134]])
+    }
+
+    func testACaptionStaysOnOneLine() throws {
+        let scene = try scene(Answer.slide + " \"It comes all the way from the left side to the right\"")
+        let frames = try FilmFrames(scene, scale: 1, hasCaptions: true)
+        let (with, without) = (try image(frames, FilmMoment(time: 0)), try image(try FilmFrames(scene, scale: 1, hasCaptions: false), FilmMoment(time: 0)))
+        let rows = (0 ..< with.height).filter { y in
+            let row = CGRect(x: 0, y: y, width: with.width, height: 1)
+            return with.pixels(in: row) != without.pixels(in: row)
+        }
+        XCTAssertLessThan(rows.count, 22)
+        XCTAssertGreaterThan(rows.count, 6)
     }
 
     func testNoPixelIsClearAndSizesAreEven() throws {

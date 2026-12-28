@@ -1,5 +1,4 @@
 import CoreGraphics
-import SwiftUI
 import WispCanvas
 import WispVisuals
 
@@ -9,8 +8,6 @@ import WispVisuals
 struct FilmFrames {
     /// What an encoder and a player can take.
     private static let sides: ClosedRange<CGFloat> = 2 ... 8192
-    /// The line around the sheet lies within this many points of its side.
-    private static let edge: CGFloat = 1.5
 
     /// In pixels, and even, or H.264 cannot store them.
     let width: Int, height: Int
@@ -32,7 +29,8 @@ struct FilmFrames {
         (self.picture, self.scale, self.hasCaptions, self.width, self.height) = (picture, scale, hasCaptions, Int(width), Int(height))
         context.concatenate(Self.upright(scale, height: height))
         picture.drawPaper(in: context)
-        Self.widenPaper(of: picture.size, to: CGSize(width: width / scale, height: height / scale), in: context)
+        FilmPaper.widen(picture.size, to: CGSize(width: width / scale, height: height / scale), in: context)
+        FilmPaper.tone(context, size: picture.size, scale: scale)
         picture.back(displayScale: scale)?.draw(in: context)
         guard let base = context.makeImage() else { throw SaveProblem.noPicture }
         picture.draw(in: context, at: picture.length)
@@ -82,18 +80,4 @@ struct FilmFrames {
         CGAffineTransform(a: scale, b: 0, c: 0, d: -scale, tx: 0, ty: height)
     }
 
-    /// Lets the light on the paper go on over its line and its corners.
-    private static func widenPaper(of size: CGSize, to frame: CGSize, in context: CGContext) {
-        let theme = CanvasTheme.light
-        let sheet = RoundedRectangle(cornerRadius: CanvasTheme.cornerRadius, style: .continuous).inset(by: edge)
-        guard let light = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [theme.paper.cgColor, theme.paperShade.cgColor] as CFArray, locations: nil)
-        else { return }
-        context.saveGState()
-        context.addRect(CGRect(origin: .zero, size: frame).insetBy(dx: -1, dy: -1))
-        context.addPath(sheet.path(in: CGRect(origin: .zero, size: size)).cgPath)
-        context.clip(using: .evenOdd)
-        let sides: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-        context.drawLinearGradient(light, start: .zero, end: CGPoint(x: size.width, y: size.height), options: sides)
-        context.restoreGState()
-    }
 }
