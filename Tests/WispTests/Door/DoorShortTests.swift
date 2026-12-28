@@ -40,7 +40,9 @@ final class DoorShortTests: DoorAppCase {
 
     func testNothingThatAGuestOpensComesToTheFront() async throws {
         let app = try opened()
-        for wish in [DoorWish.ask("open github.com"), .steps(["open \"github.com\""])] { _ = await call(wish) }
+        let short = await call(.ask("open github.com"))
+        XCTAssertEqual(short.text, "github.com is behind the person's window.")
+        _ = await call(.steps(["open \"github.com\""]))
         answer("Sure.\n@do open \"Notes\"\n@do done \"It is open.\"")
         _ = await call(.ask("Open Notes for my list, please, and tell me when it is there"))
         XCTAssertEqual(hands.fronts, [false, false, false], "nobody at the Mac waits for it")

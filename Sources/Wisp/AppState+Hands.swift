@@ -276,10 +276,11 @@ extension AppState {
 
 extension Sight {
     /// Where something is that was opened for the person and is not in front of them.
-    func words(for name: String) -> String {
+    /// - Parameter isForGuest: A program takes "your" for itself.
+    func words(for name: String, isForGuest: Bool = false) -> String {
         let name = name.isEmpty ? "It" : name
         return switch self {
-        case .inFront, .behind: "\(name) is behind your window."
+        case .inFront, .behind: "\(name) is behind \(isForGuest ? "the person's" : "your") window."
         case .elsewhere: "\(name) is on another desktop."
         case .hidden, .closed: "\(name) is hidden."
         }

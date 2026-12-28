@@ -52,7 +52,7 @@ extension InstantHands {
         guard let effect, let app = effect.opener, let front = await state?.hands.plainTools.listing.inFront()?.pid, front != app || effect.window != nil else { return nil }
         // A page that the server has not sent yet has a window all the same.
         let isWithoutWindow = if case .notInSight = effect { wish.app != nil } else { false }
-        return .shows(isWithoutWindow ? "\(wish.name) is open, but has no window yet." : (sight ?? .behind).words(for: wish.name))
+        return .shows(isWithoutWindow ? "\(wish.name) is open, but has no window yet." : (sight ?? .behind).words(for: wish.name, isForGuest: state?.door.guest != nil))
     }
 
     // MARK: - The sound
