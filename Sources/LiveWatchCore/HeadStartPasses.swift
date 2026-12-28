@@ -19,7 +19,7 @@ extension LiveSettler {
     /// changed that the app kept to itself. For an app that cannot be heard the pictures speak alone. Nil if there is nothing to
     /// go by, and then no early look counts either.
     public func lastChange() async -> ContinuousClock.Instant? {
-        let (heard, seen) = (await lastReport(), await changes.lastChange(since: step))
+        let (heard, seen) = (await lastReport(), await lastSeen())
         return [heard, seen].compactMap { $0 }.max()
     }
 

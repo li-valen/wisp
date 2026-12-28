@@ -67,6 +67,26 @@ final class LiveEyesTests: XCTestCase {
         XCTAssertEqual(troubles, [])
     }
 
+    /// The person has something else in front, so the live view shows that.
+    func testAPictureOfOneWindowComesFromTheCameraAndTheNextOneIsWhole() async throws {
+        let eyes = eyes()
+        try await send(try await eyes.pictures(of: nil), from: eyes)
+        eyes.watch()
+        try await until("the first frame is there") { eyes.isLive }
+        try await send(try await eyes.pictures(of: 1), as: 2, from: eyes)
+        let window = try await eyes.pictures(of: 1, only: 77)
+        XCTAssertEqual(camera.windows, [77])
+        XCTAssertFalse(isLive(window.first))
+        try await send(window, as: 3, from: eyes)
+        let known = await eyes.parts.gate.picture(number: 1)
+        XCTAssertEqual(known?.gray.width, display.pixelWidth, "its pixels are looked up in that picture")
+        let next = try await eyes.pictures(of: 1)
+        XCTAssertTrue(isLive(next.first))
+        XCTAssertEqual(next.map(\.screen), [display.numbered(1)], "all of it")
+        XCTAssertTrue(eyes.isWatching)
+        eyes.stop()
+    }
+
     func testATaskThatIsOverBeforeTheFirstFrameNeverGoesLive() async throws {
         let eyes = eyes()
         try await send(try await eyes.pictures(of: nil), from: eyes)
@@ -176,8 +196,14 @@ final class LiveEyesTests: XCTestCase {
 private final class OneCamera: PictureTaking {
     private let picture: HandsPicture
     private(set) var count = 0
+    private(set) var windows: [Int] = []
 
     init(gray: GrayImage, screen: ScreenFrame) { picture = .fromCamera(gray, of: screen) }
+
+    func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture] {
+        windows.append(window)
+        return [picture]
+    }
 
     func pictures(of screen: Int?) async throws -> [HandsPicture] {
         count += 1

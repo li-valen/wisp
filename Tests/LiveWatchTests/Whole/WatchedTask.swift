@@ -176,6 +176,10 @@ private struct CountedPictures: PictureTaking {
     func pictures(of screen: Int?) async throws -> [HandsPicture] {
         try await work.during { try await pictures.pictures(of: screen) }
     }
+
+    func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture] {
+        try await work.during { try await pictures.pictures(of: screen, only: window) }
+    }
 }
 
 private struct CountedListing: ElementListing {
@@ -187,6 +191,8 @@ private struct CountedListing: ElementListing {
     func workplace() async -> FrontApp? { await work.during { await listing.workplace() } }
     func work(in app: FrontApp?) async { await work.during { await listing.work(in: app) } }
     func sight() async -> Sight { await work.during { await listing.sight() } }
+    func isUsed() async -> Bool { await work.during { await listing.isUsed() } }
+    func canBeSeen() async -> Bool { await work.during { await listing.canBeSeen() } }
     func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { await work.during { await listing.hasVisited(since: moment) } }
     func judges(_ asksBeforeRisky: Bool) async { await listing.judges(asksBeforeRisky) }
     func read() async throws -> ElementList { try await work.during { try await listing.read() } }

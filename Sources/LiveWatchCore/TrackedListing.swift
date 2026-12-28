@@ -9,7 +9,9 @@ import WispHandsCore
 /// has come up. That goes for both ends of a drag. An element goes by its number, which the listing looks up itself. Here it is
 /// only refused if the app has given the number to another thing with the same name since.
 ///
-/// While there is no live view, all of this is left to the listing underneath: nothing is refused, and nothing is read twice.
+/// While there is no live view, all of this is left to the listing underneath: nothing is refused, and nothing is read twice. So it is while
+/// something else is in front of the window that the task works in: the pictures of the display show that. Only another control in the place of the
+/// one that Claude saw is still refused.
 public struct TrackedListing: ElementListing {
     /// How much around a pixel has to look the same, in pixels of the picture. About a short word or a small button.
     private static let patch = (width: 48, height: 24)
@@ -42,6 +44,7 @@ public struct TrackedListing: ElementListing {
     public func work(in app: FrontApp?) async { await listing.work(in: app) }
     public func sight() async -> Sight { await listing.sight() }
     public func isUsed() async -> Bool { await listing.isUsed() }
+    public func canBeSeen() async -> Bool { await listing.canBeSeen() }
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { await listing.hasVisited(since: moment) }
     public func judges(_ asksBeforeRisky: Bool) async { await listing.judges(asksBeforeRisky) }
     public func taskBegins() async { await listing.taskBegins() }
@@ -57,7 +60,8 @@ public struct TrackedListing: ElementListing {
         let begin = present.now
         let before = present.glances(since: begin)
         let list = try await read()
-        let looks = present.glances(since: begin).compactMap { after in
+        let isSeen = (list.app?.sight ?? .inFront) == .inFront
+        let looks = (isSeen ? present.glances(since: begin) : []).compactMap { after in
             before.first { $0.display.id == after.display.id }.flatMap { ScreenGlance(from: $0, to: after) }
         }
         await told.keep(list, looks: looks, isNew: isNew)
@@ -77,6 +81,7 @@ public struct TrackedListing: ElementListing {
 
     public func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {
         guard await sent.isOpen else { return try await listing.aim(command, on: screens) }
+        guard await listing.sight() == .inFront else { return try await aimBehind(command, on: screens) }
         let targets = command.targets
         var followed: [Followed] = []
         for target in targets {
@@ -96,6 +101,19 @@ public struct TrackedListing: ElementListing {
             guard case let .element(id) = target, let point else { continue }
             let isSame = try await told.stillMeans(id, at: point, now: present) { try await secondLook() }
             guard isSame else { throw HandsFailure.gone }
+        }
+        return aim
+    }
+
+    private func aimBehind(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {
+        let aim = try await listing.aim(command, on: screens)
+        if case .scroll = command { return aim }
+        for (index, target) in command.targets.enumerated() {
+            if case let .element(id) = target, await told.wasRenamed(id) { throw HandsFailure.gone }
+            guard case let .pixel(pixel) = target, let place = screens.lazy.compactMap({ $0.point(of: pixel) }).first,
+                  await told.control(at: place) != nil else { continue }
+            let there = index == 0 ? aim : try await listing.aim(.scroll(.down, at: target), on: screens)
+            if await told.isReplaced(at: place, by: there.context) { throw HandsFailure.gone }
         }
         return aim
     }

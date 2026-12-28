@@ -77,6 +77,8 @@ public struct ScreenLook: Sendable {
     public let list: ElementList
     /// When that was. What the person did later, Claude has not seen.
     public var takenAt: ContinuousClock.Instant
+    /// Whether there is no picture although something may have changed, because nobody can see the window of the task.
+    public var isBlind = false
     /// The list as text, if that was written ahead of time.
     var written: WrittenList?
 

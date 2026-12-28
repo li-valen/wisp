@@ -96,6 +96,35 @@ final class TrackedListingTests: XCTestCase {
         }
     }
 
+    /// Something else lies over the window, and the pictures of the display show that. The reader looks into the window itself.
+    func testBehindItGoesToTheListingAndAnotherControlIsStillRefused() async throws {
+        let list = ElementList(app: nil, elements: [control(.button, "Save", CGRect(x: 250, y: 170, width: 80, height: 30))])
+        let click = HandCommand.click(pixel(120, 90)), pages = GrayImage.speckled(seed: 8)
+        for (name, isRefused) in [("Save", false), ("Restart", true)] {
+            let feed = FakeFeed(displays: [display])
+            feed.show(pages, on: display, at: clock.now)
+            let reader = FakeListing(log: log, list: list, context: ActionContext(kind: .button, name: name), sight: .behind)
+            let listing = TrackedListing(listing: reader, sent: FakeSentPictures([whole(page(scrolledBy: 0))]), frames: feed, clock: clock)
+            _ = try await listing.read()
+            do {
+                _ = try await listing.aim(click, on: [display.numbered(1)])
+                XCTAssertFalse(isRefused, name)
+                XCTAssertEqual(asked, "aim \(click)")
+            } catch {
+                XCTAssertEqual(error as? HandsFailure, .gone)
+                XCTAssertTrue(isRefused, name)
+            }
+        }
+        // A row counts as looked at, whatever the pictures show in its place.
+        let rows = FakeListing(log: log, list: ElementList(app: nil, elements: [control(.row, "Monday", CGRect(x: 110, y: 160, width: 400, height: 60))]), sight: .behind)
+        let feed = FakeFeed(displays: [display]), tracked = TrackedListing(listing: rows, sent: FakeSentPictures([]), frames: feed, clock: clock)
+        feed.show(pages, on: display, at: clock.now)
+        _ = try await tracked.read()
+        let before = log.all.filter { $0 == "read" }.count
+        _ = try await tracked.aim(.click(.element(ElementID(1))), on: [display.numbered(1)])
+        XCTAssertEqual(log.all.filter { $0 == "read" }.count, before, "nothing is read a second time")
+    }
+
     private func control(_ kind: ElementKind, _ name: String, _ frame: CGRect) -> ScreenElement {
         ScreenElement(id: ElementID(1), kind: kind, name: name, frame: frame)
     }
@@ -282,7 +311,7 @@ final class TrackedListingTests: XCTestCase {
     func testTheRestIsPassedOn() async throws {
         let list = ElementList(app: FrontApp(name: "Notes", bundleID: "com.apple.Notes"), elements: [], isCut: true)
         let listing = TrackedListing(
-            listing: FakeListing(log: log, list: list), sent: FakeSentPictures([]), frames: FakeFeed()
+            listing: FakeListing(log: log, list: list, sight: .behind), sent: FakeSentPictures([]), frames: FakeFeed()
         )
         await listing.begin()
         let read = try await listing.read()
@@ -297,8 +326,9 @@ final class TrackedListingTests: XCTestCase {
         await listing.work(in: list.app)
         let (place, sight) = (await listing.workplace(), await listing.sight())
         XCTAssertEqual([place?.name, "\(sight)"], ["Workplace", "behind"])
-        let hasVisited = await listing.hasVisited(since: .now)
-        XCTAssertTrue(hasVisited)
+        // The stand-in answers what nobody would who has not asked it.
+        let rest = (await listing.hasVisited(since: .now), await listing.isUsed(), await listing.canBeSeen())
+        XCTAssertTrue(rest == (true, true, false), "\(rest)")
         XCTAssertEqual(log.all, ["begin listing", "read", "asks false", "task begins", "work in Notes"])
     }
 }

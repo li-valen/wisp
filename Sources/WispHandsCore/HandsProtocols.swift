@@ -14,6 +14,14 @@ public protocol HandsBrain: Sendable {
 public protocol PictureTaking: Sendable {
     /// Of every screen, the one with the pointer first, or of one screen by its number. Numbers never change during a task.
     func pictures(of screen: Int?) async throws -> [HandsPicture]
+    /// Of one screen with nothing in it but this window, whatever lies over it. Everything has the place that it has on the screen. None if the
+    /// window is not found, and never the whole screen instead.
+    /// - Parameter window: The window server's number.
+    func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture]
+}
+
+extension PictureTaking {
+    public func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture] { [] }
 }
 
 /// Lists what can be acted on, and checks a target right before it is used. It works off the main thread.
@@ -41,6 +49,9 @@ public protocol ElementListing: Sendable {
     func sight() async -> Sight
     /// Whether what the person types and clicks goes to that window right now, and not to another one or to Wisp.
     func isUsed() async -> Bool
+    /// Whether a picture of that window would show what is there now. An app may sleep while others cover its window, so this wakes it first.
+    /// Without that the picture would be as old as the moment in which it was covered, and say nothing about it.
+    func canBeSeen() async -> Bool
     /// Whether the person was in the app that the task works in since then.
     func hasVisited(since moment: ContinuousClock.Instant) async -> Bool
     /// Whether the user is asked before risky steps. If not, `aim` leaves out what only that question needs.
@@ -55,6 +66,7 @@ extension ElementListing {
     public func work(in app: FrontApp?) async {}
     public func sight() async -> Sight { .inFront }
     public func isUsed() async -> Bool { await sight() == .inFront }
+    public func canBeSeen() async -> Bool { true }
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { false }
     public func judges(_ asksBeforeRisky: Bool) async {}
     public func taskBegins() async {}

@@ -152,8 +152,11 @@ extension FakeMac {
 
 extension FakeMac: WindowWaking {
     func wake(_ window: Int) async -> Bool {
-        lock.withLock { awake = [window] }
-        return true
+        lock.withLock {
+            guard letsWake else { return false }
+            awake = [window]
+            return true
+        }
     }
 
     func rest() async { lock.withLock { awake = [] } }

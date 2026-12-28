@@ -22,8 +22,8 @@ final class StepRunner {
     private let settings: HandsSettings
     /// Every screen, as in the pictures Claude is looking at.
     private var screens: [ScreenFrame] = []
-    /// The numbers of those that Claude got a picture of this time.
-    private var pictured: Set<Int> = []
+    /// The numbers of those that Claude got a picture of this time. Nil if it knows them all, because nothing on them has changed.
+    private var pictured: Set<Int>?
     /// The app and window in that picture. A pixel only means something there, whatever a step has brought up since.
     private var seen: FrontApp?
     /// Whether a step has done something since Claude looked. Titles may be different because of it.
@@ -71,7 +71,7 @@ final class StepRunner {
     /// Call it before the first step of each reply, with what Claude answers to.
     func begin(on look: ScreenLook) {
         screens = look.screens
-        pictured = Set(look.pictures.map(\.screen.number))
+        pictured = look.pictures.isEmpty && !look.isBlind ? nil : Set(look.pictures.map(\.screen.number))
         (view, seen) = (look.list.app, look.list.app)
         (needsLook, begun, hasActed) = (false, nil, false)
         theirs = theirs.seen(at: look.takenAt)
@@ -272,8 +272,8 @@ final class StepRunner {
     private func aim(_ command: HandCommand) async throws -> Aim {
         if case let .key(chord, _) = command, chord.isForMacOSOnly { throw HandsFailure.forMacOSOnly }
         // The same number would mean a place that Claude did not see this time.
-        let unseen = Set(screens.map(\.number)).subtracting(pictured)
-        guard pictured.isEmpty || unseen.isDisjoint(with: command.pixelScreens) else { throw HandsFailure.noPicture }
+        let unseen = pictured.map(Set(screens.map(\.number)).subtracting) ?? []
+        guard unseen.isDisjoint(with: command.pixelScreens) else { throw HandsFailure.noPicture }
         var aim = try await find(command)
         // What the step before has brought up may only be there now.
         if let app = aim.context.app, app.sight != .inFront, await hasMovedOn() { aim = try await find(command) }

@@ -128,4 +128,6 @@ public enum ListLimits {
     public static let readTime: Duration = .milliseconds(150)
     /// Of that, for telling controls with the same name apart.
     static let besideTime: Duration = .milliseconds(30)
+    /// Between two lists that have to be the same.
+    static let betweenLists: Duration = .milliseconds(100)
 }

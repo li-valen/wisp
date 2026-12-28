@@ -78,7 +78,7 @@ public protocol AccessDesktop: Sendable {
     func hasFilePanel() -> Bool
     /// The number of its window, if others may cover it. Nil in front, and when it is hidden or gone.
     func coveredWindow() throws -> Int?
-    /// Brings up to date what the app says about a page that is not in front. Afterwards its frames are right, also after it has scrolled.
+    /// Brings up to date what the app says about a page that is not in front. Not needed in front. Afterwards its frames are right, also after it has scrolled.
     func refresh() throws
 
     // For a step that borrows the front.

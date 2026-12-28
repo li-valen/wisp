@@ -26,6 +26,9 @@ public enum HandsPrompt {
         return (turn.number <= 1 ? [controls, opening] : [opening, controls]).compactMap { $0 }.joined(separator: "\n\n")
     }
 
+    /// Goes behind the number of the screen, when the person has something else in front.
+    public static let onlyWindow = "only the window you work in, the rest is left out"
+
     /// The list of controls, marked as material. Nil when nothing is known about the screen.
     static func controls(_ list: ElementList, on screens: [ScreenFrame]) -> String? {
         let list = ElementListText.text(of: list, on: screens)

@@ -163,6 +163,7 @@ final class HandsTask {
         await runner.follow()
         let takenAt = ContinuousClock.now
         let (listing, camera) = (parts.listing, parts.pictures)
+        guard await listing.sight() == .inFront else { return try await lookBehind(on: screens, at: takenAt) }
         let acted = screens.number(at: runner.lastPlace)
         let guess = acted ?? screens.number(at: runner.view?.frame?.middle) ?? screens.first?.number
         async let reading = listing.preview(isNew: false)
@@ -179,6 +180,20 @@ final class HandsTask {
         // A guess that was wrong only costs tokens.
         let needed = pictures.filter { wanted.isEmpty || wanted.contains($0.screen.number) }
         return ScreenLook(pictures: needed, screens: screens.updated(from: pictures), list: list, takenAt: takenAt)
+    }
+
+    /// The person has something else in front. That is none of Claude's business: it gets the window of the task alone, if anybody can see that. The
+    /// list comes first, because it waits until a page is quiet.
+    private func lookBehind(on screens: [ScreenFrame], at takenAt: ContinuousClock.Instant) async throws -> ScreenLook {
+        let canBeSeen = await parts.listing.canBeSeen()
+        let list = try await parts.listing.preview(isNew: false)
+        var pictures: [HandsPicture] = []
+        if canBeSeen, let number = screens.number(at: list.app?.frame?.middle), let window = list.app?.windowNumber {
+            pictures = try await parts.pictures.pictures(of: number, only: window)
+        }
+        var look = ScreenLook(pictures: pictures, screens: screens.updated(from: pictures), list: list, takenAt: takenAt)
+        look.isBlind = pictures.isEmpty
+        return look
     }
 }
 

@@ -30,7 +30,7 @@ public final class LiveParts {
             cursors: { await changes.cursors(on: $0) }, pointer: pointer
         )
         let listing = TrackedListing(listing: tools.listing, sent: gate, frames: feed, clock: clock)
-        let settler = LiveSettler(events: tools.settling, changes: changes, clock: clock)
+        let settler = LiveSettler(events: tools.settling, changes: changes, clock: clock) { [listing = tools.listing] in await listing.sight() == .inFront }
         (self.feed, self.changes, self.gate, self.listing, self.clock) = (feed, changes, gate, listing, clock)
         self.tools = HandsTools(
             listing: listing, hands: NotedHands(hands: tools.hands, settler: settler), settling: settler, watcher: tools.watcher,

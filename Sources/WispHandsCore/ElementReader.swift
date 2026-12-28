@@ -81,7 +81,9 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
             guard let app else { return ElementList(app: nil, elements: []).remembering(before) }
             if app.sight == .closed { return ElementList(app: app, elements: []).remembering(before) }
             if leavesOut(app.bundleID) { return ElementList(app: app, elements: [], isCut: true).remembering(before) }
-            return try await list(app, isNew: isNew, after: before)
+            let list = try await list(app, isNew: isNew, after: before)
+            guard app.sight != .inFront, desktop.pagesTakeClicks else { return list }
+            return try await quiet(list) { try await self.list(app, isNew: isNew, after: before) }
         } catch is AccessError {
             return ElementList(app: app, elements: [], isCut: true).remembering(before)
         }
@@ -96,6 +98,20 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     private func remember(_ list: ElementList) {
         guard let next = list.memory.value as? ElementMemory<Node> else { return }
         (memory, hasLooked) = (next, true)
+    }
+
+    /// Chromium reports what is typed, the focus and the title, but not that a page has changed by itself. In front the pictures show that. Behind,
+    /// two lists have to be the same.
+    private func quiet(_ list: ElementList, _ readAgain: () async throws -> ElementList) async throws -> ElementList {
+        let end = now() + HandsTiming.settle(.endOfTurn).limit
+        var list = list
+        while now() < end {
+            try await Task.sleep(for: ListLimits.betweenLists)
+            let next = try await readAgain()
+            if next == list { return next }
+            list = next
+        }
+        return list
     }
 
     private func list(_ app: FrontApp, isNew: Bool, after before: ElementMemory<Node>) async throws -> ElementList {

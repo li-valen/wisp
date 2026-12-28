@@ -15,7 +15,9 @@ final class TaskCameraTests: XCTestCase {
         let picture = SyntheticScreen.blank(PixelSize(width: 100, height: 80))
         return Camera(find: { [unowned self] in
             searches += 1
-            return frames.map { Shot(displayFrame: $0, hidesWisp: hidesWisp) { picture } }
+            return frames.map { frame in
+                Shot(displayFrame: frame, hidesWisp: hidesWisp, take: { picture }, takeWindow: { $0 == 77 ? picture : nil })
+            }
         }, displayFrames: { [unowned self] in frames }, pointer: { [unowned self] in pointer })
     }
 
@@ -31,6 +33,17 @@ final class TaskCameraTests: XCTestCase {
         XCTAssertEqual(all.map(\.label), ["Screen 1 of 2", "Screen 2 of 2, with the mouse pointer on it"])
         let none = try await taskCamera.pictures(of: 3)
         XCTAssertEqual(none.count, 0)
+    }
+
+    /// The person has something else in front. The pixels of that picture mean what they always do.
+    func testAPictureOfOneWindowHasTheNumberAndSizeOfItsScreen() async throws {
+        let camera = camera(), taskCamera = TaskCamera(camera: camera)
+        let first = taskCamera.begin(with: try await camera.capture())
+        let only = try await taskCamera.pictures(of: 1, only: 77)
+        XCTAssertEqual(only.map(\.screen), [first[0].screen])
+        XCTAssertEqual(only.map(\.label), ["Screen 1 of 2, only the window you work in, the rest is left out"])
+        let gone = try await taskCamera.pictures(of: 1, only: 78), nowhere = try await taskCamera.pictures(of: 3, only: 77)
+        XCTAssertEqual([gone.count, nowhere.count], [0, 0], "never the whole screen instead")
     }
 
     /// It outlives the answer, and the pictures must not.

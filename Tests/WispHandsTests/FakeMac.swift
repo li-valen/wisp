@@ -68,8 +68,8 @@ final class FakeMac: @unchecked Sendable {
     var touches = Touches()
     /// Whether an Open or Save panel lies over the window of the task.
     var isFilePanelOpen = false
-    /// The windows that are kept awake.
-    var awake: Set<Int> = []
+    /// The windows that are kept awake, and whether macOS allows that.
+    var awake: Set<Int> = [], letsWake = true
     /// How often an input method would have been switched off, for the whole Mac.
     var inputMethodPauses = 0
     /// How often an app behind was asked to say again what is in its page.
@@ -88,6 +88,8 @@ final class FakeMac: @unchecked Sendable {
     var loans: [String] = []
     /// Whether a menu of another app is open, and whether macOS lets Wisp hold back keys.
     var isMenuOpen = false, letsHold = true
+    /// Runs whenever the open menus are asked for, which each list does once.
+    var onList: Action?
     /// How often something was copied.
     var copies = 0
     /// Runs when the window of the task has just come to the front for a step.

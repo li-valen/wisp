@@ -45,6 +45,8 @@ final class MadeUpMac: @unchecked Sendable {
     private var drawn: [CGDirectDisplayID: (revision: Int, stream: ObjectIdentifier)] = [:]
     private var revision = 0
     private var event: ContinuousClock.Instant?
+    /// Whether the person has something else in front of the window. Things without a parent that lie over it belong to that.
+    var isBehind = false
 
     init(displays: [LiveDisplay], clock: VirtualClock) {
         connected = displays
@@ -168,7 +170,9 @@ extension MadeUpMac: EventPosting {
         thing?.act?(self)
     }
 
-    private func topmost(at point: CGPoint) -> Thing? { things.last { $0.frame.contains(point) } }
+    /// Behind, a click is sent to the app of the task, whatever lies over its window.
+    private func topmost(at point: CGPoint) -> Thing? { lock.withLock { things.last { $0.frame.contains(point) && isTheTasks($0) } } }
+    func isTheTasks(_ thing: Thing) -> Bool { !isBehind || thing.parent != nil || thing.role == "AXWindow" }
 }
 
 // MARK: - Accessibility
@@ -202,15 +206,16 @@ extension MadeUpMac: AccessDesktop {
 
     func frontApp() -> FrontApp? {
         let window = all.last { $0.role == "AXWindow" }
-        return FrontApp(name: app, bundleID: "test.browser", window: window?.name ?? "", frame: window?.frame)
+        return FrontApp(name: app, bundleID: "test.browser", window: window?.name ?? "", frame: window?.frame, windowNumber: 1, sight: sight())
     }
 
     func frontWindow() -> MadeUpNode? { all.last { $0.role == "AXWindow" }.map { MadeUpNode(mac: self, id: $0.id) } }
     func openMenus() -> [MadeUpNode] { [] }
     func menuBar() -> MadeUpNode? { nil }
     func focusedNode() -> MadeUpNode? { nil }
+    func sight() -> Sight { isBehind ? .behind : .inFront }
     func node(at point: CGPoint) -> MadeUpNode? {
-        all.last { $0.frame.contains(point) }.map { MadeUpNode(mac: self, id: $0.id) }
+        all.last { $0.frame.contains(point) && isTheTasks($0) }.map { MadeUpNode(mac: self, id: $0.id) }
     }
     func screens() -> [CGRect] { displays.map(\.frame) }
 }

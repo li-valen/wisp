@@ -20,16 +20,39 @@ extension ElementReader {
 
     /// Call it before anything is read or aimed at. Behind other windows the app may sleep, and would tell and show what was there before.
     /// Costs nothing while the window is in front.
-    func wake() async {
+    /// - Returns: Whether it is awake. Nil if it needs nobody for that.
+    @discardableResult
+    func wake() async -> Bool? {
         let covered: Int?
         do { covered = try desktop.coveredWindow() } catch {
-            return  // it does not answer, and whoever asks next finds out
+            return false  // it does not answer, and whoever asks next finds out
         }
-        guard let covered else { return await rest() }
+        guard let covered else {
+            await rest()
+            return nil
+        }
         isAwake = true
-        _ = await waking.wake(covered)
+        let isUp = await waking.wake(covered)
+        refresh()
+        return isUp
+    }
+
+    private func refresh() {
         do { try desktop.refresh() } catch {
             // What it says is as old as it was.
+        }
+    }
+
+    public func canBeSeen() async -> Bool {
+        switch await sight() {
+        case .inFront: return true
+        case .hidden, .closed: return false
+        case .behind, .elsewhere:
+            if let isAwake = await wake() { return isAwake }
+            // They use another window of the same app. One that lies wholly under it stays asleep in a browser, whatever is done about it.
+            guard desktop.pagesTakeClicks else { return true }
+            refresh()
+            return false
         }
     }
 

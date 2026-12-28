@@ -205,6 +205,21 @@ final class TaskCamera: PictureTaking {
         return pictures
     }
 
+    func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture] {
+        guard screens.indices.contains(screen - 1) else { return [] }
+        getReady()
+        let shots = try await camera.usableShots(from: displays)
+        displays = Task { shots }
+        let frame = screens[screen - 1].displayFrame
+        guard let shot = shots.first(where: { $0.displayFrame == frame }) else { throw ScreenCaptureError.noDisplay }
+        guard let picture = try await shot.takeWindow?(window) else { return [] }
+        let label = ScreenCapture.label(number: screen, of: screens.count, hasCursor: false) + ", " + HandsPrompt.onlyWindow
+        let only = Shot(displayFrame: frame, hidesWisp: true) { picture }
+        let taken = try await ScreenCapture.develop(only, label: label, hasCursor: false)
+        screens = screens.enumerated().map { $0 == screen - 1 ? taken.withoutPicture : $1 }
+        return [Self.picture(of: taken, number: screen)]
+    }
+
     func screens(with pictures: [HandsPicture]) -> [CapturedScreen] {
         screens.enumerated().map { index, screen in
             guard let picture = pictures.first(where: { $0.screen.number == index + 1 }) else { return screen }

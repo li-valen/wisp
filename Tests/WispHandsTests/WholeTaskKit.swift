@@ -11,6 +11,7 @@ final class ScriptedModel: HandsBrain, @unchecked Sendable {
 
     private let lock = NSLock()
     private var asked: [String] = []
+    private var shown: [[String]] = []
     private let pieceLength: Int
     private let script: Script
 
@@ -19,12 +20,17 @@ final class ScriptedModel: HandsBrain, @unchecked Sendable {
         self.script = script
     }
 
+    /// What the pictures of each turn are called.
+    var pictures: [[String]] { lock.withLock { shown } }
     /// The text of each turn.
     var messages: [String] { lock.withLock { asked } }
 
     func reply(to turn: HandsTurn) -> AsyncThrowingStream<String, Error> {
         let message = HandsPrompt.message(for: turn)
-        lock.withLock { asked.append(message) }
+        lock.withLock {
+            asked.append(message)
+            shown.append(turn.look.pictures.map(\.label))
+        }
         return AsyncThrowingStream { [script, pieceLength] continuation in
             let writing = Task {
                 do {
@@ -85,6 +91,9 @@ struct NoCamera: PictureTaking {
     static let pictures = [HandsPicture(jpeg: Data([0xFF]), label: "The only screen", screen: FakeMac.screen)]
 
     func pictures(of screen: Int?) -> [HandsPicture] { Self.pictures }
+    func pictures(of screen: Int, only window: Int) -> [HandsPicture] {
+        [HandsPicture(jpeg: Data([0xFF]), label: "Window \(window)", screen: FakeMac.screen)]
+    }
 }
 
 /// The whole package on a made-up Mac, with a made-up Claude, user and watcher.

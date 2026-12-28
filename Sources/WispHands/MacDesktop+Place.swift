@@ -176,7 +176,7 @@ extension MacDesktop {
 
     /// Chromium corrects everything once it is asked what is at a place.
     public func refresh() throws {
-        guard let place = task.place, pagesTakeClicks, !isFront(place), let window = place.window else { return }
+        guard let place = task.place, pagesTakeClicks, let window = place.window else { return }
         let values = try window.values(of: [kAXPositionAttribute, kAXSizeAttribute])
         guard let frame = AXValues.frame(position: values[0], size: values[1]) else { return }
         _ = try Self.hit(CGPoint(x: frame.midX, y: frame.midY), in: Self.root(of: place.pid))

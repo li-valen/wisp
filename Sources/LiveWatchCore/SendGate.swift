@@ -130,7 +130,9 @@ public actor SendGate: PictureTaking, SentPictures {
         if let answer { begin(answer.number, memory: answer.memory) }
         let pictures = send(look.pictures)
         guard isOpen else { return nil }
-        return (ScreenLook(pictures: pictures, screens: known(look.screens), list: look.list, takenAt: look.takenAt), origins)
+        var known = ScreenLook(pictures: pictures, screens: known(look.screens), list: look.list, takenAt: look.takenAt)
+        known.isBlind = look.isBlind
+        return (known, origins)
     }
 
     /// The hands' screens as Claude knows them. If one has been unplugged, the hands have another in its place, under its number.

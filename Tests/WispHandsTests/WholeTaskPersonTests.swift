@@ -226,4 +226,88 @@ final class WholeTaskPersonTests: XCTestCase {
         XCTAssertTrue(kit.model.messages[1].contains("App: Notes"), kit.model.messages[1])
         XCTAssertEqual(mac.frontName, "Pages")
     }
+
+    // MARK: - What Claude sees
+
+    private func pictures(isChromium: Bool = false, _ happens: @escaping FakeMac.Action) async throws -> (WholeTaskKit, last: [String]) {
+        let mac = mac
+        if isChromium { mac.lock.withLock { mac.apps["Notes"]?.isChromium = true } }
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+            guard turn == 1 else { return write("I see.") }
+            happens(mac)
+            write("@do scroll down 1\n")
+        })
+        _ = try await kit.run("Look at it")
+        return (kit, kit.model.pictures.last ?? [])
+    }
+
+    /// Whatever the person has in front is none of its business.
+    func testBehindItIsTheWindowOfTheTaskAndNothingElse() async throws {
+        let inFront = try await pictures { _ in }.last
+        XCTAssertEqual(inFront, ["The only screen"])
+        let behind = try await pictures { $0.personGoes(to: "Pages") }.last
+        XCTAssertEqual(behind, ["Window \(desk.notes.id)"])
+    }
+
+    func testAWindowThatNobodyCanSeeGivesAListWithoutAPicture() async throws {
+        let mac = mac, notes = desk.notes
+        let asleep = try await pictures {
+            $0.letsWake = false
+            $0.personGoes(to: "Pages")
+        }
+        XCTAssertEqual(asleep.last, [], "it would show what was there before")
+        XCTAssertTrue(asleep.0.model.messages[1].contains("button \"Share\""), "but the list is right")
+        mac.letsWake = true
+        mac.bringUp(notes.id)
+        let hidden = try await pictures {
+            $0.minimized = [notes.id]
+            $0.personGoes(to: "Pages")
+        }
+        XCTAssertEqual(hidden.last, [])
+        XCTAssertTrue(hidden.0.model.messages[1].contains("button \"Share\""))
+    }
+
+    /// No stream wakes a window that lies under another one of the same browser.
+    func testAWindowUnderAnotherOneOfTheSameBrowserIsNotShown() async throws {
+        let other = mac.openWindow("Mail", in: "Notes")
+        mac.bringUp(desk.notes.id)
+        let covered = try await pictures(isChromium: true) { $0.personClicks(other) }
+        XCTAssertEqual(covered.last, [])
+        XCTAssertGreaterThan(mac.refreshes, 0)
+    }
+
+    /// Chromium does not say when a page changes by itself.
+    func testBehindAPageIsLookedAtOnceTwoListsAreTheSame() async throws {
+        let notes = desk.notes, lists = CallNotes()
+        let kit = try await pictures(isChromium: true) { mac in
+            mac.personGoes(to: "Pages")
+            // The first list comes too early, and the second one as well.
+            mac.onList = { mac in
+                lists.all.append("list")
+                guard let name = [2: "Loading", 3: "Pay now"][lists.all.count] else { return }
+                mac.add("AXButton", name, at: CGRect(x: 300, y: 20, width: 90, height: 24), in: notes)
+            }
+        }.0
+        XCTAssertEqual(lists.all.count, 4)
+        XCTAssertTrue(kit.model.messages[1].contains("Loading"), kit.model.messages[1])
+        XCTAssertTrue(kit.model.messages[1].contains("Pay now"), kit.model.messages[1])
+    }
+
+    /// Without a picture nobody can name a place on it.
+    func testWithoutAPictureNoPixelIsClicked() async throws {
+        let mac = mac
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            switch turn {
+            case 1:
+                mac.letsWake = false
+                mac.personGoes(to: "Pages")
+                write("@do scroll down 1\n")
+            case 2: write("@do click 150 32\n")
+            default: write("I can't see it.")
+            }
+        })
+        _ = try await kit.run("Share it")
+        XCTAssertTrue(kit.model.messages[2].hasPrefix("Steps: 1 failed (no picture"), kit.model.messages[2])
+        XCTAssertEqual(desk.pressed.all, [])
+    }
 }
