@@ -47,6 +47,16 @@ final class WrittenDrawingTests: XCTestCase {
         }
     }
 
+    /// "apply T", "turn" and "flip" are what the instructions teach, so on these pictures they show what the picture has to show.
+    func testEveryTaughtMovementMovesThem() throws {
+        for (word, move) in [("space:[0,-1,0;1,0,0;0,0,1]v(1,1,1)", "apply s"), ("d4", "turn s 90"), ("d4", "flip s 0,0 0,1"), ("(1,2,3)", "apply s"), ("d4/r2", "turn s 90")] {
+            let scene = try stamped(word, move: move)
+            XCTAssertEqual(scene.reel.movers, ["s"], word)
+            let (start, end) = (try scene.ink("s", at: scene.length * 0.3).map(\.bounds), try scene.ink("s").map(\.bounds))
+            XCTAssertNotEqual(start, end, "\(word) stands still during \(move)")
+        }
+    }
+
     /// The step only says how it comes about. What is there at the end is the picture without a step.
     func testThePlayEndsOnTheStillPicture() throws {
         for word in words {
