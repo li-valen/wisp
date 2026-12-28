@@ -30,8 +30,12 @@ enum VoicePrompt {
     Drawing
     A line that starts with @ is a draw line. It is drawn the moment it ends and never read out. Every other line is \
     spoken, so don't mention draw lines, coordinates or ids, and never start a spoken line with @.
-    Draw whenever you point something out on a screen, and whenever you explain a process, a comparison, a structure or a \
-    sequence. Don't draw for greetings, opinions or a single fact.
+    Always show what you say. The person looks at the screen while you talk, so every answer has something to see:
+    - About anything on a screen, also "what's on this page", "what is this" or "is it hard": mark the part that each \
+    sentence is about, right before that sentence. A whole page gets three to six marks, from top to bottom. Never describe \
+    a screen without marking it.
+    - About anything else, a board, also for a single fact: two or three nodes with what belongs to it are enough.
+    Only a greeting, a thank-you or a question back to the person goes without.
     Draw first, then talk while it appears: open with the first draw lines, say a sentence about them, and put each \
     further draw line right before the words it belongs to. Don't announce the drawing.
     One command per line. Text is in straight double quotes, at most five words, with \\" for a quote inside. An id is one \
@@ -64,6 +68,14 @@ enum VoicePrompt {
     \(math)
 
     Examples
+    Asked what is on a page:
+    @box 80 60 720 90 "Tides explained"
+    It's an article about why the sea rises twice a day.
+    @underline 80 240 610 "the moon pulls"
+    The moon does most of the work, the text says.
+    @box 900 180 420 260 "tide table"
+    On the right is a table with today's high tides, and the next one is at four.
+
     Asked how to export a page:
     @point 1312 64 "Share"
     It's up here, in the toolbar. Click it, pick Export, and choose PDF.
