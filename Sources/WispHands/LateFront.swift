@@ -23,7 +23,7 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
     /// Opens something for somebody who has gone on with something else. It stays behind that, whatever it does once it has started.
     func staysBehind(_ open: () async throws -> HandsEffect) async throws -> HandsEffect {
         let theirs = fronts.front(), begin = ContinuousClock.now, effect = try await open()
-        guard let theirs, let app = effect.app, app != theirs else { return effect }
+        guard let theirs, let app = effect.opener, app != theirs else { return effect }
         if fronts.front() == app {
             guard await hasComeByItself(since: begin, toldWithin: HandsTiming.desktop) else { return effect }
             await fronts.give(to: theirs)
@@ -32,14 +32,25 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
         return effect
     }
 
+    /// The same for somebody who waits for it. If they have gone on with something else before it is there, it stays behind that, although it was called to the
+    /// front until then: one that starts slowly may only get round to it seconds later.
+    /// - Parameter sinceInput: How long ago they pressed or clicked something.
+    func comesForward(sinceInput: @escaping @Sendable () -> Duration, _ open: () async throws -> HandsEffect) async throws -> HandsEffect {
+        let begin = ContinuousClock.now, effect = try await open()
+        guard let app = effect.opener, let theirs = fronts.front(), app != theirs else { return effect }
+        watch(app, for: HandsTiming.launch, since: begin, theirs: theirs, toldWithin: HandsTiming.desktop, isWanted: { sinceInput() >= begin.duration(to: .now) })
+        return effect
+    }
+
     /// - Parameters:
     ///   - moment: Whatever they had pressed by then has brought up what it could.
     ///   - theirs: What the person has in front, until something else is seen there.
     ///   - time: How long macOS may take to tell that they have gone to another desktop, if the app can be on one.
+    ///   - isWanted: Whether they still wait for it.
     ///   - after: What else has to go back then.
     func watch(
         _ app: pid_t, for limit: Duration, since moment: ContinuousClock.Instant, theirs: pid_t, toldWithin time: Duration = .zero,
-        after: @escaping @Sendable () -> Void = {}
+        isWanted: @escaping @Sendable () -> Bool = { false }, after: @escaping @Sendable () -> Void = {}
     ) {
         let begin = ContinuousClock.now
         begins(app) { [self] in
@@ -52,7 +63,7 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
                     seen = .now
                 } else {
                     // Whoever has gone there themselves stays there.
-                    guard await hasComeByItself(since: max(seen - HandsTiming.before, used), toldWithin: time), !Task.isCancelled else { return }
+                    guard !isWanted(), await hasComeByItself(since: max(seen - HandsTiming.before, used), toldWithin: time), !Task.isCancelled else { return }
                     await fronts.give(to: theirs)
                     after()
                 }
@@ -98,16 +109,6 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
                 await work()
                 lock.withLock { if watches[app]?.number == count { watches[app] = nil } }
             })
-        }
-    }
-}
-
-private extension HandsEffect {
-    var app: pid_t? {
-        switch self {
-        case .done: return nil
-        case let .opened(app, _): return app
-        case let .notInSight(app, _): return app
         }
     }
 }

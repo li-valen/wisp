@@ -177,11 +177,17 @@ final class StepRunner {
 
     /// They have asked for something to be opened, and it lies behind what they have gone on with. Once their hands rest it comes forward, but not over a
     /// window of the very app that they are using. Otherwise they are told where it is.
-    func showWhatWasOpened() async {
-        guard let openedBehind, await parts.listing.sight() == .behind else { return }
+    /// - Returns: Whether it comes forward.
+    @discardableResult
+    func showWhatWasOpened() async -> Bool {
+        guard let openedBehind, await parts.listing.sight() == .behind else { return false }
         let isInTheirApp = await parts.listing.inFront()?.isSame(as: openedBehind) ?? false
-        if !isInTheirApp, parts.person.quiet() >= HandsTiming.rest { return await parts.hands.comeForward() }
+        if !isInTheirApp, parts.person.quiet() >= HandsTiming.rest {
+            await parts.hands.comeForward()
+            return true
+        }
         parts.stage.staysBehind(openedBehind.name)
+        return false
     }
 
     func end() async {
@@ -277,7 +283,8 @@ final class StepRunner {
         isOftenDisturbed = false
         parts.stage.waits(for: nil)
         await moveOn(to: effect, of: command, hasGoneOn: hasGoneOn)
-        openedBehind = hasGoneOn ? view : nil
+        // They may also have gone on while it was opening.
+        openedBehind = hasGoneOn || command.standsAlone && haveTouchedAnything ? view : nil
     }
 
     /// Shows and asks. While the user thinks and the companion flies, things move, vanish or turn into something else, so it

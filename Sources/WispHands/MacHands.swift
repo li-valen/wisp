@@ -82,7 +82,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         await loan.late.decides()
         guard mayComeForward else { return try await loan.late.staysBehind(open) }
         loan.late.isOver()
-        return try await open()
+        return try await loan.late.comesForward(sinceInput: loan.mac.sinceInput, open)
     }
 
     public func giveFront(to app: FrontApp) async {
