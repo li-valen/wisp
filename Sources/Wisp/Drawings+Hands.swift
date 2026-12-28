@@ -54,7 +54,9 @@ extension Drawings {
         case let .numbered(number): keeper.stepped(in: number)
         case .none: break
         }
-        (screens, answer.pictures, onPoint, onMark, onDraw) = ([], [], nil, nil, nil)
+        // What they can read there is as good as known until somebody has looked again, and boards keep off it.
+        screens = screens.map { $0.cleared() }
+        (answer.isBlind, answer.pictures, onPoint, onMark, onDraw) = (true, [], nil, nil, nil)
     }
 
     /// What they have in front is as it was in the pictures. So what is marked there stays, and what waits for its words still comes. Only what stands in the
