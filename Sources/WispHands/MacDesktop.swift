@@ -103,7 +103,7 @@ public struct MacDesktop: AccessDesktop {
     /// Never something of Wisp's: the companion sits right on the target and lets clicks through, so what is behind it counts.
     public func node(at point: CGPoint) throws -> AXHandle? {
         _ = try Self.callTime.get()
-        if let place = task.place, try sight() != .inFront { return try node(at: point, in: place) }
+        if let place = task.place, try lastSight() != .inFront { return try node(at: point, in: place) }
         do {
             let top = try Self.hit(point, in: AXHandle(AXUIElementCreateSystemWide()))
             guard let top, try top.pid() == getpid() else { return top }

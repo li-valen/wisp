@@ -8,6 +8,7 @@ extension ElementListing {
     public func workplace() async -> FrontApp? { await inFront() }
     public func work(in app: FrontApp?) async {}
     public func sight() async -> Sight { .inFront }
+    public func lastSight() async -> Sight { await sight() }
     public func isUsed() async -> Bool { await sight() == .inFront }
     public func canBeSeen() async -> Bool { true }
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { false }

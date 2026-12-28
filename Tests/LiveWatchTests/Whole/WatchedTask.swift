@@ -195,6 +195,7 @@ private struct CountedListing: ElementListing {
     func workplace() async -> FrontApp? { await work.during { await listing.workplace() } }
     func work(in app: FrontApp?) async { await work.during { await listing.work(in: app) } }
     func sight() async -> Sight { await work.during { await listing.sight() } }
+    func lastSight() async -> Sight { await work.during { await listing.lastSight() } }
     func isUsed() async -> Bool { await work.during { await listing.isUsed() } }
     func canBeSeen() async -> Bool { await work.during { await listing.canBeSeen() } }
     func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { await work.during { await listing.hasVisited(since: moment) } }

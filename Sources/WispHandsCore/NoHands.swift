@@ -21,6 +21,7 @@ private struct NoHands: ElementListing, HandsActing, ScreenSettling, EventPostin
     func workplace() -> FrontApp? { nil }
     func work(in app: FrontApp?) {}
     func sight() -> Sight { .inFront }
+    func lastSight() -> Sight { .inFront }
     func isUsed() -> Bool { false }
     func canBeSeen() -> Bool { true }
     func hasVisited(since moment: ContinuousClock.Instant) -> Bool { false }

@@ -1,6 +1,8 @@
 import Foundation
+import LiveWatchFakes
 import WispHandsCore
 import XCTest
+@testable import LiveWatchCore
 @testable import WispHands
 
 /// Stands in for Claude. Its script sees only what Claude would: the text of the turn. What it writes arrives in small pieces.
@@ -107,9 +109,10 @@ final class WholeTaskKit {
     let model: ScriptedModel
     let loop: HandsLoop
 
-    /// `sleep` stands for the pauses between events, `settling` for waiting until the screen has reacted.
+    /// `sleep` stands for the pauses between events, `settling` for waiting until the screen has reacted. `isWatched`: with the parts of the live view
+    /// around the reader and the settler, as in the app, but without a picture.
     init(
-        _ mac: FakeMac, settling: (any ScreenSettling)? = nil,
+        _ mac: FakeMac, settling: (any ScreenSettling)? = nil, isWatched: Bool = false,
         sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep, limits: HandsLimits = .standard, apps: (any AppOpening)? = nil,
         camera: any PictureTaking = NoCamera(), model: ScriptedModel
     ) {
@@ -123,12 +126,14 @@ final class WholeTaskKit {
                 return nil
             }, sleep: sleep
         )
+        var listing: any ElementListing = reader, settler = settling ?? ScreenSettler(events: MacEvents(mac: mac))
+        if isWatched {
+            listing = TrackedListing(listing: reader, sent: FakeSentPictures([]), frames: FakeFeed())
+            settler = LiveSettler(events: settler, changes: FakeChanges()) { await reader.lastSight() == .inFront }
+        }
         loop = HandsLoop(
             brain: model, pictures: camera, stage: stage,
-            tools: HandsTools(
-                listing: reader, hands: hands, settling: settling ?? ScreenSettler(events: MacEvents(mac: mac)),
-                watcher: watcher, poster: mac, person: mac.person
-            ),
+            tools: HandsTools(listing: listing, hands: hands, settling: settler, watcher: watcher, poster: mac, person: mac.person),
             settings: HandsSettings(), limits: limits, mark: .plain
         )
     }

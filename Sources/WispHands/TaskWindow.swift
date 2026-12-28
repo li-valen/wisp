@@ -27,6 +27,8 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     private var lentAt: ContinuousClock.Instant?
     /// When each app has come to the front last, as far as somebody has seen it.
     private var arrivals: [pid_t: ContinuousClock.Instant] = [:]
+    /// When its window was last found to be the one in front.
+    private var inFrontAt: ContinuousClock.Instant?
     private var changes: [any NSObjectProtocol] = []
 
     /// Nil without a task, and for a question that is about what is in front.
@@ -36,13 +38,22 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     func set(_ place: Place?) {
         lock.withLock {
             if place?.pid != current?.pid { leftAt = nil }
-            current = place
+            (current, inFrontAt) = (place, nil)
             watch(isOn: place != nil)
         }
     }
 
     /// It comes to the front for a moment now. That is no visit of the person's.
-    func comesForward() { lock.withLock { lentAt = .now } }
+    func comesForward() { lock.withLock { (lentAt, inFrontAt) = (.now, nil) } }
+
+    /// The app says that this is where the window is.
+    func notes(_ sight: Sight, of place: Place, at now: ContinuousClock.Instant = .now) {
+        lock.withLock { if place.pid == current?.pid, place.number == current?.number { inFrontAt = sight == .inFront ? now : nil } }
+    }
+
+    func wasInFront(within time: Duration, of now: ContinuousClock.Instant = .now) -> Bool {
+        lock.withLock { inFrontAt.map { $0 + time > now } ?? false }
+    }
 
     /// When that app came to the front. Nil if nobody has seen it.
     func came(_ app: pid_t) -> ContinuousClock.Instant? { lock.withLock { arrivals[app] } }
@@ -82,6 +93,7 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     func wentBehind(_ app: pid_t?, at now: ContinuousClock.Instant = .now) {
         lock.withLock {
             guard let app, app == current?.pid else { return }
+            inFrontAt = nil
             // macOS tells of it a moment after the loan.
             if let lentAt, lentAt + KeyHold.limit + HandsTiming.front > now { return }
             leftAt = now

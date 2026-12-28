@@ -112,8 +112,8 @@ final class FakeMac: @unchecked Sendable {
     var isOwnPanelOpen = false
     /// Runs after every change of a text or a control.
     var onChange: Action?
-    /// How often an app was asked for something through accessibility.
-    var trips = 0
+    /// How often an app was asked for something through accessibility, and when it has said last that the window of the task is in front.
+    var trips = 0, seenInFrontAt: ContinuousClock.Instant?
 
     var quirks = Quirks()
 

@@ -63,6 +63,7 @@ extension ElementReader {
     }
 
     public func sight() async -> Sight { known(desktop.sight) }
+    public func lastSight() async -> Sight { known(desktop.lastSight) }
 
     /// Which app is in front is known also if the one of the task does not answer. What is behind another app is never taken to be in front, or a picture
     /// of the whole screen would show what the person does there.

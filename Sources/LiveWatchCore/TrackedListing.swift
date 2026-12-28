@@ -43,6 +43,7 @@ public struct TrackedListing: ElementListing {
     public func workplace() async -> FrontApp? { await listing.workplace() }
     public func work(in app: FrontApp?) async { await listing.work(in: app) }
     public func sight() async -> Sight { await listing.sight() }
+    public func lastSight() async -> Sight { await listing.lastSight() }
     public func isUsed() async -> Bool { await listing.isUsed() }
     public func canBeSeen() async -> Bool { await listing.canBeSeen() }
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { await listing.hasVisited(since: moment) }
@@ -82,7 +83,7 @@ public struct TrackedListing: ElementListing {
 
     public func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {
         guard await sent.isOpen else { return try await listing.aim(command, on: screens) }
-        guard await listing.sight() == .inFront else { return try await aimBehind(command, on: screens) }
+        guard await listing.lastSight() == .inFront else { return try await aimBehind(command, on: screens) }
         let targets = command.targets
         var followed: [Followed] = []
         for target in targets {

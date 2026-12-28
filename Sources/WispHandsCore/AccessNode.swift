@@ -66,6 +66,8 @@ public protocol AccessDesktop: Sendable {
     /// now. Nil ends it. It does not count while `Workplace.isLeftOut`.
     func work(in app: FrontApp?, window: Node?)
     func sight() throws -> Sight
+    /// The same, or what somebody has found a moment ago. See `ElementListing`.
+    func lastSight() throws -> Sight
     /// Whether its app is the one in front. Asks no app, so this is known also while it hangs.
     var isAppInFront: Bool { get }
     /// Whether it belongs to the window of the task, or to a sheet on it.
@@ -128,6 +130,7 @@ public protocol AccessDesktop: Sendable {
 extension AccessDesktop {
     public func work(in app: FrontApp?, window: Node?) {}
     public func sight() throws -> Sight { .inFront }
+    public func lastSight() throws -> Sight { try sight() }
     public var isAppInFront: Bool { true }
     public func isInWorkplace(_ node: Node) throws -> Bool { true }
     public func personsApp() throws -> FrontApp? { try frontApp() }

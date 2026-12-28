@@ -330,8 +330,8 @@ final class TrackedListingTests: XCTestCase {
         let rest = (await listing.hasVisited(since: .now), await listing.isUsed(), await listing.canBeSeen())
         XCTAssertTrue(rest == (true, true, false), "\(rest)")
         // Or the task would move into the person's own window of the same app.
-        let named = await listing.namedWindow()
-        XCTAssertEqual(named, 4711)
+        let (named, lately) = (await listing.namedWindow(), await listing.lastSight())
+        XCTAssertEqual([named.map(String.init), "\(lately)"], ["4711", "behind"])
         XCTAssertEqual(log.all, ["begin listing", "read", "asks false", "task begins", "work in Notes"])
     }
 }

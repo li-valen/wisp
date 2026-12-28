@@ -51,6 +51,8 @@ public protocol ElementListing: Sendable {
     func work(in app: FrontApp?) async
     /// How the window that the task works in can be reached. Cheap enough for every step.
     func sight() async -> Sight
+    /// The same, as somebody has found it a moment ago. That costs the app no question, for whoever only wants to know which way to look.
+    func lastSight() async -> Sight
     /// Whether what the person types and clicks goes to that window right now, and not to another one or to Wisp.
     func isUsed() async -> Bool
     /// Whether a picture of that window would show what is there now. An app may sleep while others cover its window, so this wakes it first.

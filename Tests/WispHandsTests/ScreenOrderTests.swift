@@ -121,6 +121,22 @@ final class ScreenOrderTests: XCTestCase {
         XCTAssertEqual(window.left, later)
     }
 
+    /// One step asks for it many times. Afterwards, or once something else was in front, the app is asked again.
+    func testWhereItWasAMomentAgoIsKnownForAMoment() {
+        let window = TaskWindow(), now = ContinuousClock.now, place = TaskWindow.Place(app: FrontApp(name: "", bundleID: "", pid: 77), process: nil, window: nil, number: 5)
+        window.set(place)
+        defer { window.set(nil) }
+        XCTAssertFalse(window.wasInFront(within: .milliseconds(100), of: now))
+        window.notes(.inFront, of: place, at: now)
+        XCTAssertTrue(window.wasInFront(within: .milliseconds(100), of: now + .milliseconds(90)))
+        XCTAssertFalse(window.wasInFront(within: .milliseconds(100), of: now + .milliseconds(110)))
+        window.wentBehind(77, at: now)
+        XCTAssertFalse(window.wasInFront(within: .milliseconds(100), of: now))
+        window.notes(.inFront, of: place, at: now)
+        window.notes(.behind, of: place, at: now)
+        XCTAssertFalse(window.wasInFront(within: .milliseconds(100), of: now))
+    }
+
     func testItKnowsWhenTheAppInFrontCameThere() {
         let window = TaskWindow(), now = ContinuousClock.now
         window.cameForward(3, at: now)

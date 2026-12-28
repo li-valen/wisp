@@ -38,12 +38,26 @@ extension MacDesktop {
         return isFront(place) ? try look(at: place).sight : try whereabouts(of: place)
     }
 
+    public func lastSight() throws -> Sight {
+        guard let place = task.place, isFront(place), task.wasInFront(within: Self.moment) else { return try sight() }
+        return .inFront
+    }
+
+    /// Covers the calls of one step, and no more.
+    private static let moment: Duration = .milliseconds(100)
+
     public var isAppInFront: Bool { task.place.map(isFront) ?? true }
 
     private func isFront(_ place: TaskWindow.Place) -> Bool { Self.frontProcess()?.processIdentifier == place.pid }
 
     /// The window of the task or the sheet on it, and how it can be reached. An app that is in front is asked once.
     private func look(at place: TaskWindow.Place) throws -> (window: AXHandle?, sight: Sight) {
+        let found = try seen(place)
+        task.notes(found.sight, of: place)
+        return found
+    }
+
+    private func seen(_ place: TaskWindow.Place) throws -> (window: AXHandle?, sight: Sight) {
         let isFront = isFront(place)
         guard let window = place.window, !place.hasQuit else { return (nil, isFront ? .inFront : try whereabouts(of: place)) }
         let focused = try Self.root(of: place.pid).handle(kAXFocusedWindowAttribute)

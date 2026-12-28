@@ -20,11 +20,13 @@ extension FakeMac: EventPosting {
 }
 
 extension FakeMac: AccessDesktop {
-    /// Everything that a real app would be asked. Each one is a trip to it.
-    fileprivate func asks() { lock.withLock { trips += 1 } }
+    /// Everything that a real app would be asked. Each one is a trip to it, and `trips` is how many `MacDesktop` makes of it for a window in front.
+    /// They were counted once with a real window.
+    fileprivate func asks(_ trips: Int = 1) { lock.withLock { self.trips += trips } }
 
     func frontApp() throws -> FrontApp? {
-        asks()
+        asks(2)
+        noteSight()
         if isHanging { throw AccessError.busy }
         return lock.withLock {
             guard let app = place?.app ?? front.flatMap({ apps[$0] }) else { return nil }
@@ -48,7 +50,7 @@ extension FakeMac: AccessDesktop {
     }
 
     func openMenus() -> [MacNode] {
-        asks()
+        asks(8)
         lock.withLock { onList?(self) }
         return [node(lock.withLock { whereabouts() == .inFront ? menu : nil })].compactMap { $0 }
     }
@@ -56,7 +58,7 @@ extension FakeMac: AccessDesktop {
     func menuBar() -> MacNode? { asks(); return node(lock.withLock { bar }) }
 
     func focusedNode() -> MacNode? {
-        asks()
+        asks(3)
         return node(lock.withLock {
             guard let place else { return isOwnPanelOpen ? nil : front.flatMap(focus) }
             guard let app = apps[place.app.name] else { return nil }
@@ -67,6 +69,7 @@ extension FakeMac: AccessDesktop {
     func isKeyboardTaken() -> Bool { asks(); return lock.withLock { isOwnPanelOpen } }
 
     func node(at point: CGPoint) -> MacNode? {
+        if !wasSeenInFront { asks() }
         asks()
         return node(lock.withLock {
             guard let place, whereabouts() != .inFront else { return hit(point) }
@@ -89,8 +92,9 @@ extension FakeMac: AccessDesktop {
     // MARK: - The place of a task
 
     func work(in app: FrontApp?, window: MacNode?) {
-        asks()
+        asks(2)
         lock.withLock {
+            seenInFrontAt = nil
             guard let app else { return place = nil }
             guard let now = apps.values.first(where: { $0.pid == app.pid }) else {
                 let gone = App(name: app.name, bundleID: app.bundleID, pid: app.pid ?? 0)
@@ -104,8 +108,15 @@ extension FakeMac: AccessDesktop {
 
     var isAppInFront: Bool { lock.withLock { place == nil || place?.app.name == front } }
 
+    /// Whether somebody has found the window in front a moment ago. Nobody asks again then.
+    private var wasSeenInFront: Bool { lock.withLock { isAppInFront && seenInFrontAt.map { $0 + .milliseconds(100) > .now } ?? false } }
+    private func noteSight() { lock.withLock { seenInFrontAt = whereabouts() == .inFront ? .now : nil } }
+
+    func lastSight() throws -> Sight { wasSeenInFront ? .inFront : try sight() }
+
     func sight() throws -> Sight {
         asks()
+        noteSight()
         if isHanging { throw AccessError.busy }
         return lock.withLock(whereabouts)
     }
@@ -147,8 +158,8 @@ extension FakeMac: AccessDesktop {
 
     func takeKeys() { lock.withLock { if let place, let window = place.window { apps[place.app.name]?.window = window } } }
 
-    func defaultButton() -> MacNode? { asks(); return dialogButton(\.defaultButton) }
-    func cancelButton() -> MacNode? { asks(); return dialogButton(\.cancelButton) }
+    func defaultButton() -> MacNode? { asks(2); return dialogButton(\.defaultButton) }
+    func cancelButton() -> MacNode? { asks(2); return dialogButton(\.cancelButton) }
 
     private func dialogButton(_ which: KeyPath<Item, Int?>) -> MacNode? {
         node(lock.withLock {
@@ -169,7 +180,7 @@ extension FakeMac: AccessDesktop {
     }
 
     func namedWindow() -> Int? {
-        asks()
+        asks(2)
         return lock.withLock { place.flatMap { apps[$0.app.name]?.window } }
     }
 
