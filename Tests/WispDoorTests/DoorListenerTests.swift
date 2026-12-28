@@ -115,7 +115,7 @@ final class DoorListenerTests: DoorTestCase {
 
     func testMoreThanAFewAtOnceAreSentAway() async throws {
         let door = try listener()
-        let sockets = try (0 ..< 8).map { _ in try address.connect() }
+        let sockets = try (0 ..< 32).map { _ in try address.connect() }
         let answer = await DoorClient(at: address).call(.look, by: sender)
         XCTAssertTrue(answer.hasFailed)
         sockets.forEach { close($0) }

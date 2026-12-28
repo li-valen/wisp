@@ -15,7 +15,7 @@ types it. What the tools promise is adapted from Freefall (THIRD_PARTY.md).
 - The file is `~/Library/Application Support/Wisp/door/wisp.sock`: the folder 700, the file 600, and both made anew each time. No port. Both sides ask macOS whose program is at the other end (`getpeereid`) and hang
   up on another user, root included. A test gives the program another folder with `WISP_DOOR`.
 - With the switch off nothing of it exists: no file, no thread, no folder. On, a source waits for somebody to knock.
-- One line of JSON each way (`DoorCall`, `DoorAnswer`), several calls at once. A call of more than 1 MB, or one that is no call, ends the connection. Eight connections at most.
+- One line of JSON each way (`DoorCall`, `DoorAnswer`), several calls at once. A call of more than 1 MB, or one that is no call, ends the connection. 32 connections at most: each Claude Code that has used Wisp keeps one.
 - `Wisp --mcp` answers what the protocol itself asks, also while Wisp is closed, and connects with the first call. After Wisp was started again the next call works.
 - Whoever goes, goes with their task: quitting Claude Code, Ctrl+C in Terminal and Esc in Claude Code (`notifications/cancelled`) all stop what Wisp does for them.
 

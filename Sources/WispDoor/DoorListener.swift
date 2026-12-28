@@ -23,7 +23,7 @@ public final class DoorListener: @unchecked Sendable {  // everything that chang
         case left(DoorGuest)
     }
 
-    private static let mostGuests = 8
+    private static let mostGuests = 32
     private static let updated = "This Wisp does not know that. It was probably updated, so start Claude Code again."
 
     private let address: DoorAddress

@@ -40,7 +40,7 @@ public struct DoorAddress: Equatable, Sendable {
             try Self.check(with { bind(socket, $0, $1) })
             // Nobody else gets into the folder in the meantime.
             try Self.check(chmod(path, 0o600))
-            try Self.check(Darwin.listen(socket, 8))
+            try Self.check(Darwin.listen(socket, 32))
             // Somebody may knock and go again before Wisp gets there.
             try Self.check(fcntl(socket, F_SETFL, O_NONBLOCK))
             return socket
