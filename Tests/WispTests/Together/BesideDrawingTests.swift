@@ -56,11 +56,116 @@ final class BesideDrawingTests: TogetherTestCase {
 
     // MARK: - The volume
 
+    /// Nothing on the screen has moved, so the second mark still comes with its words.
+    func testTheVolumeTakesNoMarkThatWaits() async throws {
+        for isSaid in [false, true] {
+            companion.forget()
+            let app = try await opened(Self.two, hearing: "volume 40")
+            try await marking(app)
+            if isSaid {
+                app.beginListening()
+                try await Task.sleep(for: .milliseconds(500))
+                app.finishListening()
+            } else { app.ask("volume 40") }
+            try await eventually("it was turned") { self.device.level.volume == 0.4 }
+            try await eventually("the second mark, isSaid \(isSaid)") { self.marks(app) == ["Export"] }
+            XCTAssertEqual(heard.all.last, Self.sentences[1])
+            try await finish(app)
+            XCTAssertEqual(companion.drawn, 2)
+            XCTAssertFalse(heard.all.contains { $0.hasPrefix("Volume") })
+            await app.shutdown()
+        }
+    }
+
+    func testTheVolumeEndsNoPlay() async throws {
+        let app = try await opened(Self.slope)
+        let player = try await playing(app)
+        app.ask("volume 40")
+        try await eventually("it was turned") { self.device.level.volume == 0.4 }
+        XCTAssertTrue(player.isOpen)
+        try await eventually("it goes on with the answer") { player.show.isRunning && app.paused == nil }
+        try await finish(app)
+        XCTAssertNil(player.leftAt, "It was seen to its end")
+        await app.shutdown()
+    }
+
     // MARK: - Copying
+
+    /// Nothing changes for the answer but what they get at its end.
+    func testCopyYourAnswerLeavesWhatWaitsAndWhatPlays() async throws {
+        let app = try await opened()
+        (StubAPI.answer, StubAPI.pace) = (Self.two.components(separatedBy: "\n").map { $0 + "\n" }, 0.3)
+        app.ask("Where is it?")
+        try await eventually("the first mark") { self.marks(app) == ["Share"] && app.draft != nil }
+        app.ask("copy your answer")
+        try await eventually("the second mark") { self.marks(app) == ["Export"] }
+        try await finish(app)
+        XCTAssertEqual(copied, [Self.sentences.joined(separator: " ")])
+        await app.shutdown()
+    }
 
     // MARK: - What ends the answer
 
+    /// "Pause" with nothing that moves is for the voice, and what waits goes with it.
+    func testCancelThatTakesTheMarkAndWhatWaits() async throws {
+        for words in ["cancel that", "stop"] {
+            companion.forget()
+            let app = try await opened(Self.two)
+            try await marking(app)
+            app.ask(words)
+            try await eventually("it is over") { app.phase == .idle }
+            XCTAssertEqual(marks(app), [], words)
+            XCTAssertTrue(app.drawings.answer.queue.isEmpty, words)
+            let said = heard.all.count
+            try await Task.sleep(for: .milliseconds(1500))
+            XCTAssertEqual([companion.drawn, heard.all.count], [1, said], words)
+            XCTAssertEqual(StubAPI.questions.count, 1, words)
+            await app.shutdown()
+        }
+    }
+
+    func testCancelThatEndsThePlay() async throws {
+        let app = try await opened(Self.slope)
+        let player = try await playing(app)
+        app.ask("cancel that")
+        try await eventually("it is over") { app.phase == .idle }
+        XCTAssertFalse(player.isOpen)
+        XCTAssertEqual([StubAPI.questions.count, hands.performed.count], [1, 0])
+        await app.shutdown()
+    }
+
+    /// Wisp has typed nothing, so no key takes back what the person has written. Claude hears what was shown.
+    func testUndoThatPressesNoKey() async throws {
+        for isPlaying in [false, true] {
+            let app = try await opened(isPlaying ? Self.slope : Self.two, "Which one?")
+            if isPlaying { _ = try await playing(app) } else { try await marking(app) }
+            app.ask("undo that")
+            try await finish(app)
+            XCTAssertEqual(hands.performed, [], "isPlaying \(isPlaying)")
+            XCTAssertEqual(StubAPI.questions.count, 2, "isPlaying \(isPlaying)")
+            await app.shutdown()
+        }
+    }
+
     // MARK: - Keys, Escape and pairs of things
+
+    /// The key goes to the app in front, and only the marks were measured in an old picture. The board goes on.
+    func testAKeyBesideAnAnswerTakesWhatWaitsAndNotThePlay() async throws {
+        let app = try await opened(Self.two, Self.slope)
+        try await marking(app)
+        app.ask("press command B")
+        try await eventually("it was pressed") { self.hands.performed.count == 1 && app.paused == nil }
+        XCTAssertEqual(marks(app), [])
+        try await finish(app)
+        XCTAssertEqual(companion.drawn, 1)
+        XCTAssertEqual(heard.all.last, Self.sentences[2], "The answer goes on")
+        let player = try await playing(app)
+        app.ask("press command B")
+        try await eventually("it was pressed") { self.hands.performed.count == 2 && app.paused == nil }
+        XCTAssertTrue(player.show.isRunning)
+        app.cancel()
+        await app.shutdown()
+    }
 
     /// Escape while something is done beside an answer that plays: the task has it, and pressed twice all of it is over.
     func testEscapeTwiceEndsTheCommandTheAnswerAndThePlay() async throws {
@@ -83,4 +188,24 @@ final class BesideDrawingTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// A task and a board that plays from the answer before.
+    func testHoldingTheKeysEndsATaskAndThePlayAndATapTheTaskAlone() async throws {
+        for isTap in [false, true] {
+            let app = try await opened(Self.slope, "Sure.\n@do key cmd+n\n")
+            try await ask(app, "What is a slope?")
+            let player = try XCTUnwrap(app.drawings.boards.last.flatMap { app.drawings.motion.player(for: $0.id) })
+            player.attach(card)
+            hands.slows = { _ in .seconds(5) }
+            app.ask("Make a new message")
+            try await eventually("it acts") { app.isActing }
+            app.drawings.playAgain(app.drawings.boards[0].id)
+            XCTAssertTrue(player.isOpen)
+            app.beginListening()
+            XCTAssertFalse(app.isActing, "The task is over at once, whatever the keys are for")
+            if !isTap { try await eventually("it listens") { app.phase == .listening && !player.isOpen } }
+            app.abandonListening()
+            hands.slows = { _ in .zero }
+            await app.shutdown()
+        }
+    }
 }
