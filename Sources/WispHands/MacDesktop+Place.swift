@@ -184,7 +184,11 @@ extension MacDesktop {
 
     // MARK: - The person
 
-    public func personsApp() -> FrontApp? { Self.frontProcess().map(Self.named) }
+    public func personsApp() -> FrontApp? {
+        Self.frontProcess().map { app in
+            FrontApp(name: app.localizedName ?? "", bundleID: app.bundleIdentifier ?? "", pid: app.processIdentifier, since: task.came(app.processIdentifier))
+        }
+    }
 
     public func namedWindow() throws -> Int? {
         guard let place = task.place, !place.hasQuit else { return nil }

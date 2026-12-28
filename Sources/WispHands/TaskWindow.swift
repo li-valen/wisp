@@ -25,7 +25,9 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     private var leftAt: ContinuousClock.Instant?
     /// When Wisp has borrowed the front for it last.
     private var lentAt: ContinuousClock.Instant?
-    private var changes: (any NSObjectProtocol)?
+    /// When each app has come to the front last, as far as somebody has seen it.
+    private var arrivals: [pid_t: ContinuousClock.Instant] = [:]
+    private var changes: [any NSObjectProtocol] = []
 
     /// Nil without a task, and for a question that is about what is in front.
     var place: Place? { Workplace.isLeftOut ? nil : lock.withLock { current } }
@@ -42,6 +44,9 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     /// It comes to the front for a moment now. That is no visit of the person's.
     func comesForward() { lock.withLock { lentAt = .now } }
 
+    /// When that app came to the front. Nil if nobody has seen it.
+    func came(_ app: pid_t) -> ContinuousClock.Instant? { lock.withLock { arrivals[app] } }
+
     /// The app has named a window by now. Not if the task has moved on in the meantime.
     func found(_ window: AXHandle, for place: Place) -> Place {
         let next = place.with(window)
@@ -55,16 +60,24 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     /// Holding the lock.
     private func watch(isOn: Bool) {
         let center = NSWorkspace.shared.notificationCenter
-        if isOn, changes == nil {
-            changes = center.addObserver(forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: nil) { [weak self] note in
-                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-                self?.wentBehind(app?.processIdentifier)
+        if isOn, changes.isEmpty {
+            let hears = { [weak self] (name: Notification.Name, act: @escaping @Sendable (TaskWindow, pid_t?) -> Void) in
+                center.addObserver(forName: name, object: nil, queue: nil) { note in
+                    let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                    if let self { act(self, app?.processIdentifier) }
+                }
             }
-        } else if !isOn, let changes {
-            center.removeObserver(changes)
-            self.changes = nil
+            changes = [
+                hears(NSWorkspace.didDeactivateApplicationNotification) { $0.wentBehind($1) },
+                hears(NSWorkspace.didActivateApplicationNotification) { $0.cameForward($1) },
+            ]
+        } else if !isOn {
+            changes.forEach(center.removeObserver)
+            (changes, arrivals) = ([], [:])
         }
     }
+
+    func cameForward(_ app: pid_t?, at now: ContinuousClock.Instant = .now) { lock.withLock { if let app { arrivals[app] = now } } }
 
     func wentBehind(_ app: pid_t?, at now: ContinuousClock.Instant = .now) {
         lock.withLock {

@@ -120,4 +120,11 @@ final class ScreenOrderTests: XCTestCase {
         window.wentBehind(77, at: later)
         XCTAssertEqual(window.left, later)
     }
+
+    func testItKnowsWhenTheAppInFrontCameThere() {
+        let window = TaskWindow(), now = ContinuousClock.now
+        window.cameForward(3, at: now)
+        XCTAssertEqual(window.came(3), now)
+        XCTAssertNil(window.came(4))
+    }
 }

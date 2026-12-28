@@ -45,8 +45,8 @@ final class FakeMac: @unchecked Sendable {
     let lock = NSRecursiveLock()
     var items: [Int: Item] = [:]
     var apps: [String: App] = [:]
-    /// The app in front.
-    var front: String?
+    /// The app in front, and since when. Nil if it was there from the beginning.
+    var front: String?, frontSince: ContinuousClock.Instant?
     /// The windows on the screen, from front to back.
     var order: [Int] = []
     /// The field in which all of the text is selected.

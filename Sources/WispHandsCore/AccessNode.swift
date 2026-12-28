@@ -68,7 +68,7 @@ public protocol AccessDesktop: Sendable {
     func sight() throws -> Sight
     /// Whether it belongs to the window of the task, or to a sheet on it.
     func isInWorkplace(_ node: Node) throws -> Bool
-    /// The app that the person has in front, by name, bundle id and process. Asks that app for nothing.
+    /// The app that the person has in front, by name, bundle id and process, and since when. Asks that app for nothing.
     func personsApp() throws -> FrontApp?
     /// The number of the window that the app of the task names as the one with its keys, whichever that is. Nil when it names none.
     func namedWindow() throws -> Int?

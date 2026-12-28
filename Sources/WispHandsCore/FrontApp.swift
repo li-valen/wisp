@@ -14,10 +14,12 @@ public struct FrontApp: Equatable, Sendable {
     public let windowNumber: Int?
     /// How the window can be reached right now.
     public let sight: Sight
+    /// Of the app in front: when it came there. Nil if that was before the task, or if nobody has seen it.
+    public let since: ContinuousClock.Instant?
 
     public init(
         name: String, bundleID: String, window: String = "", frame: CGRect? = nil, pid: Int32? = nil, windowNumber: Int? = nil,
-        sight: Sight = .inFront
+        sight: Sight = .inFront, since: ContinuousClock.Instant? = nil
     ) {
         self.name = name
         self.bundleID = bundleID
@@ -26,6 +28,7 @@ public struct FrontApp: Equatable, Sendable {
         self.pid = pid
         self.windowNumber = windowNumber
         self.sight = sight
+        self.since = since
     }
 
     /// Whatever its window is called by now, and wherever it is. Two processes can have the same name.
