@@ -42,9 +42,10 @@ extension StepRunner {
     /// - Parameters:
     ///   - isElsewhere: Whether they have gone on with something else, if that is known. Otherwise what is in front says so.
     ///   - isBehind: Whether the window of the task is not in front. They may use another one of the same app then, and only then it can name another one.
-    func noteBegun(before command: HandCommand, isElsewhere: Bool? = nil, isBehind: Bool = false) async {
+    ///   - isInUse: Whether they write in that very window. Then it gets its keys back from whatever comes up.
+    func noteBegun(before command: HandCommand, isElsewhere: Bool? = nil, isBehind: Bool = false, isInUse: Bool = false) async {
         guard command.mayBringSomethingUp else { return }
-        begun = await noted(step: now(), isElsewhere: isElsewhere, isBehind: isBehind, isSeen: false)
+        begun = await noted(step: now(), isElsewhere: isElsewhere, isBehind: isBehind, isInUse: isInUse, isSeen: false)
     }
 
     /// Claude gets to see how things are now.
@@ -52,12 +53,12 @@ extension StepRunner {
         begun = await noted(step: begun?.step, isElsewhere: nil, isBehind: isBehind, isSeen: true)
     }
 
-    private func noted(step: ContinuousClock.Instant?, isElsewhere: Bool?, isBehind: Bool, isSeen: Bool) async -> Begun {
+    private func noted(step: ContinuousClock.Instant?, isElsewhere: Bool?, isBehind: Bool, isInUse: Bool = false, isSeen: Bool) async -> Begun {
         let at = now(), front = await parts.listing.inFront(), named = await isBehind ? parts.listing.namedWindow() : nil
         return Begun(
             at: at, step: step, front: front,
             isElsewhere: isElsewhere ?? (isBehind || front.flatMap { front in view.map { !front.isSame(as: $0) } } ?? false),
-            other: named.flatMap { $0 == view?.windowNumber ? nil : $0 }, isSeen: isSeen
+            other: isInUse ? view?.windowNumber : named.flatMap { $0 == view?.windowNumber ? nil : $0 }, isSeen: isSeen
         )
     }
 
@@ -74,6 +75,7 @@ extension StepRunner {
         case .done where command.standsAlone: await work(in: await parts.listing.inFront()?.withoutWindow, hasGoneOn: hasGoneOn)
         case .done: break
         case let .opened(app, window):
+            if !command.standsAlone { broughtUp = window }
             await work(in: FrontApp(name: "", bundleID: "", pid: app, windowNumber: window), hasGoneOn: hasGoneOn)
         case let .notInSight(app, window):
             await work(in: app.map { FrontApp(name: "", bundleID: "", pid: $0, windowNumber: window) }, hasGoneOn: hasGoneOn)

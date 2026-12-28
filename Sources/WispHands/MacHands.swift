@@ -148,6 +148,8 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         // A window of Wisp's own can have the keyboard, although the app is in front. Then the keys have to be sent there, and a click elsewhere would
         // close Wisp's panel in the middle of a question.
         if sight == .inFront, try await probe.isKeyboardFree() {
+            // A window that comes up there would keep the keys of somebody who writes in this one.
+            if step.aim.theirHands.useWindow { return try await inTheirWindow(command, step) }
             try await loan.inPlace(step.gate, returnsPointer: !command.isDrag, isBesideThem: step.aim.theirHands.areBeside) {
                 try await pausing($0).carryOut(command, step)
             }

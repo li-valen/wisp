@@ -43,6 +43,8 @@ final class StepRunner {
     var begun: Begun?
     /// When the task went on to another app or window than the one that Claude saw.
     var movedAt: ContinuousClock.Instant?
+    /// The window that a step has brought up behind theirs, in the app that they use. Nobody but Wisp has been in it.
+    var broughtUp: Int?
     /// Which app has come up by itself in the middle of what they were typing, and is behind again.
     let sentBack = SentBack()
     /// Where the step that is being carried out has typed the first part of its text.
@@ -282,7 +284,8 @@ final class StepRunner {
         let before = (memory, hasActed, begun), mayTakeFront = mayTakeFront(for: command, isInFront: aim.isInFront, hasGoneOn: hasGoneOn)
         let meaning = command.meaning(in: aim.context)
         chosen = meaning == command ? nil : (command, meaning)
-        await noteBegun(before: meaning, isElsewhere: command.standsAlone ? !mayTakeFront : nil, isBehind: !aim.isInFront)
+        let theirHands = await theirHands(for: meaning, in: aim.context, isInFront: aim.isInFront, hasGoneOn: hasGoneOn)
+        await noteBegun(before: meaning, isElsewhere: command.standsAlone ? !mayTakeFront : nil, isBehind: !aim.isInFront, isInUse: theirHands.useWindow)
         // Noted first, because it may fail with half of the text typed.
         hasActed = true
         memory.willDo(meaning, in: aim.context)
@@ -290,7 +293,7 @@ final class StepRunner {
         do {
             // Not while an app starts: Stop has to take a click then.
             effect = try await lending(mayTakeFront && !command.standsAlone, for: aim) {
-                try await parts.hands.perform(command, aim: aim.with(theirHands(for: meaning, hasGoneOn: hasGoneOn)), mayTakeFront: mayTakeFront, through: stop.gate)
+                try await parts.hands.perform(command, aim: aim.with(theirHands), mayTakeFront: mayTakeFront, through: stop.gate)
             }
         } catch let error as NeedsHands {
             (memory, hasActed, begun) = before  // nothing of it has arrived anywhere

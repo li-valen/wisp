@@ -130,8 +130,12 @@ public struct Aim: Equatable, Sendable {
 public struct TheirHands: Equatable, Sendable {
     /// They have touched nothing since they asked, so a page may go into the browser that they are looking at.
     public internal(set) var areWaiting = false
+    /// They have used the window that the step is done in, although Wisp was asked for something there. What comes up gets their keys only for a moment.
+    public internal(set) var useWindow = false
     /// The wheel turns over another window than the one they write in, so their keys are nothing to it.
     public internal(set) var areBeside = false
 
-    public init(areWaiting: Bool = false, areBeside: Bool = false) { (self.areWaiting, self.areBeside) = (areWaiting, areBeside) }
+    public init(areWaiting: Bool = false, useWindow: Bool = false, areBeside: Bool = false) {
+        (self.areWaiting, self.useWindow, self.areBeside) = (areWaiting, useWindow, areBeside)
+    }
 }

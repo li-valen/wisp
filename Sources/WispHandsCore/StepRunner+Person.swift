@@ -23,8 +23,11 @@ extension StepRunner {
         return !window.contains(place)
     }
 
-    func theirHands(for command: HandCommand, hasGoneOn: Bool) -> TheirHands {
-        TheirHands(areWaiting: !hasGoneOn && settings.showing != .never, areBeside: isBeside(command))
+    func theirHands(for command: HandCommand, in context: ActionContext, isInFront: Bool, hasGoneOn: Bool) async -> TheirHands {
+        let hasInput = parts.person.sinceInput() < theirs.askedAt.duration(to: now())
+        let mayUse = isInFront && command.mayBringSomethingUp && !command.standsAlone && !command.opensMenu(on: context) && hasInput
+        let useWindow = mayUse ? await parts.listing.isUsed() : false
+        return TheirHands(areWaiting: !hasGoneOn && settings.showing != .never, useWindow: useWindow, areBeside: isBeside(command))
     }
 
     /// How long they have to have touched nothing for this step. In the window in front a click only takes a moment, and somebody who watches may have a
@@ -165,6 +168,12 @@ extension StepRunner {
 }
 
 extension HandCommand {
+    /// A menu that stays open until something is chosen from it. It would close if their window got its keys back.
+    fileprivate func opensMenu(on context: ActionContext) -> Bool {
+        guard case let .click(_, kind) = self else { return false }
+        return kind == .right || context.kind == .popup
+    }
+
     /// Whether it does something where the cursor is.
     func goesToCursor(on context: ActionContext) -> Bool {
         switch self {
