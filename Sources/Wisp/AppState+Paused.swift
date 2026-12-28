@@ -120,7 +120,7 @@ extension AppState {
     /// The same for a typed one. Nobody has held the keys, so nothing waits yet.
     func doBesideAnswer(typed sentence: Sentence) -> Bool {
         guard canPause, !isHeld, isLater(sentence) || commandBeside(sentence) != nil else { return false }
-        pauseAnswer()
+        if paused == nil { pauseAnswer() } else { replyTask?.cancel() }  // the command before this one
         typed.answered()
         run { [self] in _ = try await doBesideAnswer(sentence) }
         return true
