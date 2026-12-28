@@ -57,7 +57,7 @@ struct NamePlay: Sendable {
             return NamePlan.Name(id: tag.id, kind: tag.kind, size: size, spots: painting.spots(shape), places: painting.places(shape), area: painting.brush(of: figure).room.area)
         }
         guard let first = names.lazy.compactMap({ $0 }).first else { return moments.map { _ in (nil, nil) } }
-        let near = first.places.count + 1 + first.spots.count * 8
+        let near = first.places.count + first.spots.count * 9
         let seats = [seat] + NamePlan.allOptions(for: first).prefix(near).map(\.seat).filter { $0 != seat }
         let frames = seats.map { seat in names.map { $0?.frame(at: seat) } }
         let costs = zip(moments.indices, moments).map { index, moment in

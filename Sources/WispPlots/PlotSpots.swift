@@ -100,7 +100,7 @@ struct PlotSpots {
 
     // MARK: - Shapes
 
-    /// In the thick of the area.
+    /// In the thick of the area, and for a tall one near its top and its foot.
     func inside(_ top: Graph, _ bottom: Graph?) -> [Spot] {
         let (from, to) = (max(top.from ?? 0, room.x.lowerBound), min(top.to ?? 0, room.x.upperBound))
         guard from <= to else { return [] }
@@ -113,7 +113,9 @@ struct PlotSpots {
         let sizes = places.map { strip($0).size }.map { $0.isFinite ? $0 : 0 }
         let whole = sizes.reduce(0, +)
         let center = whole > 0 ? zip(places, sizes).reduce(0) { $0 + $1.0 * $1.1 } / whole : (from + to) / 2
+        let thick = strip(center)
         return [center, center + (to - center) * 0.4, center + (from - center) * 0.4].map { Spot($0, strip($0).middle) }
+            + [0.36, -0.36].map { Spot(center, thick.middle + thick.size * $0) }
     }
 
     func on(_ bars: [StageForm.Bar]) -> [Spot] {

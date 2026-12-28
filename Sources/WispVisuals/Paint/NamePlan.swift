@@ -112,7 +112,7 @@ struct NamePlan: Sendable {
         // The name of a line has its places in rings, each of them further away from the line.
         if name.note != nil, index < name.places.count { return CGFloat(index) * Cost.rank + CGFloat(index * 3 / max(name.places.count, 1)) * Cost.far }
         // The second ring around a spot begins when the first one was tried for all of them.
-        let near = name.places.count + (name.kind == .beside ? 0 : 1) + min(name.spots.count, mostSpots) * sides.count
+        let near = name.places.count + min(name.spots.count, mostSpots) * (sides.count + (name.kind == .beside ? 0 : 1))
         return CGFloat(index) * Cost.rank + (index >= near ? Cost.far : 0)
     }
 
@@ -130,8 +130,8 @@ struct NamePlan: Sendable {
 
     static func allOptions(for name: Name) -> [Option] {
         let exact = name.places.enumerated().filter(\.element.isFinite).map { (Seat.at(place: $0), frame($1, .zero, name.size)) }
-        // The name of a drawing stands right on one of its spots, the words of a shape in its middle.
-        let middle = name.kind == .beside ? [] : name.spots.prefix(name.kind == .stamp ? mostSpots : 1).indices.filter { name.spots[$0].isFinite }.map { (spot: $0, way: CGVector.zero) }
+        // The name of a drawing and the words of a shape stand right on one of the spots.
+        let middle = name.kind == .beside ? [] : name.spots.prefix(mostSpots).indices.filter { name.spots[$0].isFinite }.map { (spot: $0, way: CGVector.zero) }
         let isFree = name.kind == .inside || name.kind == .beside
         let around = isFree ? around(name.spots, name.size, Cost.gap) + around(name.spots, name.size, Cost.gap * 2.4) : []
         return exact + (middle + around).map { (.beside(spot: $0.spot, way: $0.way), frame(name.spots[$0.spot], $0.way, name.size)) }
