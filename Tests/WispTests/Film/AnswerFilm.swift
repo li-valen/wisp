@@ -230,11 +230,12 @@ final class AnswerFilm {
     /// Whether the companion has set out to the first thing.
     var hasBegun: Bool { companion.mode != .following }
 
-    /// The middle of what is marked or pointed at now, in points from the top left corner: where to look.
+    /// The middle of what is marked or pointed at now, or of the last board, in points from the top left corner: where to look.
     var center: CGPoint {
         if case let .perched(perch) = companion.mode, let spot = perch.spot { return CGPoint(x: spot.x, y: size.height - spot.y) }
         let seen = drawings.screens.flatMap { screen in screen.seen.sorted().compactMap { screen.area(of: screen.marks[$0]) } }
-        let place = seen.last.map { CGPoint(x: $0.midX, y: $0.midY) } ?? companion.position
+        let board = drawings.boards.last.map(\.sheet)
+        let place = (seen.last ?? board).map { CGPoint(x: $0.midX, y: $0.midY) } ?? companion.position
         return CGPoint(x: place.x, y: size.height - place.y)
     }
 }
