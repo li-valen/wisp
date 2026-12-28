@@ -90,7 +90,7 @@ A short command of the person's counts as well, although `phase` stays `.idle`: 
   **A pixel is only known by the app in front**, but its window can stand beside that, and there the click lands. So right before each step `MacHands.others(reachedBy:at:)` says whose windows are on top at both ends of it, and who has the
   keyboard. A window that is covered is used without the mouse and gets the step alone, so nobody else counts then. Where it has to be borrowed the front for a click, the loan itself looks whose window is on top there (`MacHands.checkIsOurs`), and there is none while a panel has the keyboard. If nobody can tell, nothing is done: a new wrapper of `HandsActing` that forgets to pass this on is noticed at once.
 - **`DoorSight` is the one place for password managers and for apps that are never to be looked at.** It is asked about the app in front and the one that steps have led to, before a look goes out and before steps begin, and in `Door.refusal(of:at:)` about the app of each step that sets
-  something off, also of a task in words, and about everybody else whom such a step reaches. It goes by `LeftOutApps`, which is empty now. What pictures and lists leave out for everybody is not in those that go through the door either.
+  something off, also of a task in words, and about everybody else whom such a step reaches. It goes by `LeftOutApps`, the password managers. What pictures and lists leave out for everybody is not in those that go through the door either.
 - A locked Mac: nothing, not even the status, and what was seen before does not count any more.
 
 ## 6. Files

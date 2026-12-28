@@ -65,7 +65,7 @@ final class ElementReaderTests: XCTestCase {
         XCTAssertEqual(lines(third), ["e1 button New", "e2 button Save"])
     }
 
-    /// None so far. One function says which, for lists and pictures alike.
+    /// One function says which, for lists and pictures alike.
     func testAnAppThatIsLeftOutIsNamedAndNothingInItIsRead() async throws {
         let window = tree.window()
         let button = tree.add("AXButton", "Show password", at: row(50), in: window)
@@ -75,6 +75,15 @@ final class ElementReaderTests: XCTestCase {
         XCTAssertEqual([list.elements.count, list.isCut ? 1 : 0], [0, 1])
         XCTAssertFalse(tree.wasAsked(button) || tree.wasAsked(window))
         XCTAssertFalse(LeftOutApps.contains("com.apple.Notes"))
+    }
+
+    func testPasswordManagersAreLeftOut() {
+        for id in [
+            "com.1password.1password", "com.agilebits.onepassword7", "com.agilebits.onepassword-osx", "com.bitwarden.desktop", "org.keepassxc.keepassxc",
+            "com.dashlane.dashlanephonefinal", "com.dashlane.Dashlane", "com.lastpass.LastPass", "me.proton.pass.electron", "ch.protonmail.pass",
+            "com.apple.keychainaccess", "com.apple.Passwords", "com.apple.SecurityAgent",
+        ] { XCTAssertTrue(LeftOutApps.contains(id), id) }
+        for id in ["", "com.apple.Safari", "com.apple.systempreferences", "com.apple.mail"] { XCTAssertFalse(LeftOutApps.contains(id), id) }
     }
 
     func testNothingButThePlaceOfAPasswordFieldIsRead() async throws {

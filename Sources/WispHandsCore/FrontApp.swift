@@ -89,6 +89,10 @@ public enum ShortDoing {
 public enum LeftOutApps {
     public static func contains(_ bundleID: String) -> Bool { bundleIDs.contains(bundleID) }
 
-    /// None so far. Password managers go here.
-    private static let bundleIDs: Set<String> = []
+    /// Password managers, and what macOS has for passwords. The list is Freefall's (`PasswordManagers.swift`, MIT, see THIRD_PARTY.md).
+    private static let bundleIDs: Set<String> = [
+        "com.1password.1password", "com.agilebits.onepassword7", "com.agilebits.onepassword-osx", "com.bitwarden.desktop", "org.keepassxc.keepassxc",
+        "com.dashlane.dashlanephonefinal", "com.dashlane.Dashlane", "com.lastpass.LastPass", "me.proton.pass.electron", "ch.protonmail.pass",
+        "com.apple.keychainaccess", "com.apple.Passwords", "com.apple.SecurityAgent",
+    ]
 }

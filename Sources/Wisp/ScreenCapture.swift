@@ -55,6 +55,8 @@ struct Shot: Sendable {
     let displayFrame: CGRect
     /// Whether Wisp's own windows are left out of the picture.
     let hidesWisp: Bool
+    /// Whether a window is open there that no picture may show, see `LeftOutApps`. The picture shows what lies behind it, and Claude has to know that.
+    var leavesOut = false
     let take: @Sendable () async throws -> CGImage
     /// Takes all of it in a larger picture, to read a proof in. No side gets longer than the number it is given.
     var takeSharp: Sharp?
@@ -139,6 +141,10 @@ enum ScreenCapture {
     /// 2000 on its way and leaves the label as it was, so marks could land on another line. Up to 2000, the picture stays as it is.
     nonisolated static func sharpEdge(via connection: ConnectionKind) -> Int { connection == .plan ? 2000 : 2576 }
     private static let rehearsalEdge = 16
+    /// Under a picture that leaves something out. It names no app.
+    nonisolated static let leftOutNote = "a password manager is open there and left out"
+    /// From here on it is the menu bar, where such an app may have an icon.
+    private static let menuBarLayer = 24
     /// Text from 9 points up reads as well as at 0.8, in a quarter to a third less data. At 0.4 colored text suffers.
     nonisolated private static let jpegQuality = 0.6
 
@@ -181,7 +187,11 @@ enum ScreenCapture {
         return NSScreen.screens.compactMap { screen in
             guard let display = content.displays.first(where: { $0.displayID == screen.wispDisplayID }) else { return nil }
             let filter = SCContentFilter(display: display, excludingApplications: ownApps + leftOut, exceptingWindows: [])
-            var shot = shot(of: filter, at: screen.frame, hidesWisp: !ownApps.isEmpty)
+            let leavesOut = content.windows.contains { window in
+                window.isOnScreen && window.windowLayer < menuBarLayer && window.frame.intersects(display.frame)
+                    && LeftOutApps.contains(window.owningApplication?.bundleIdentifier ?? "")
+            }
+            var shot = shot(of: filter, at: screen.frame, hidesWisp: !ownApps.isEmpty, leavesOut: leavesOut)
             shot.takeWindow = { number in
                 try await readingErrors { try await WindowPicture.take(of: number, on: display, size: pictureSize(of: filter)) }
             }
@@ -189,15 +199,15 @@ enum ScreenCapture {
         }
     }
 
-    private nonisolated static func shot(of filter: SCContentFilter, at frame: CGRect, hidesWisp: Bool, showsPointer: Bool = true) -> Shot {
-        var shot = Shot(displayFrame: frame, hidesWisp: hidesWisp) {
+    private nonisolated static func shot(of filter: SCContentFilter, at frame: CGRect, hidesWisp: Bool, leavesOut: Bool, showsPointer: Bool = true) -> Shot {
+        var shot = Shot(displayFrame: frame, hidesWisp: hidesWisp, leavesOut: leavesOut) {
             try await readingErrors { try await picture(of: filter, showsPointer: showsPointer) }
         } takeSharp: { edge in
             try await readingErrors { try await picture(of: filter, maxEdge: edge, showsPointer: showsPointer) }
         } takePart: { part in
             try await readingErrors { try await CloseUp.picture(of: part, on: filter) }
         }
-        if showsPointer { shot.withoutPointer = { Self.shot(of: filter, at: frame, hidesWisp: hidesWisp, showsPointer: false) } }
+        if showsPointer { shot.withoutPointer = { Self.shot(of: filter, at: frame, hidesWisp: hidesWisp, leavesOut: leavesOut, showsPointer: false) } }
         return shot
     }
 
@@ -249,7 +259,7 @@ enum ScreenCapture {
     nonisolated static func develop(_ shot: Shot, label: String, hasCursor: Bool) async throws -> CapturedScreen {
         let picture = try await shot.take()
         let size = PixelSize(width: picture.width, height: picture.height)
-        let image = ScreenImage(jpeg: try jpeg(from: picture), label: label, size: size)
+        let image = ScreenImage(jpeg: try jpeg(from: picture), label: shot.leavesOut ? label + ", " + leftOutNote : label, size: size)
         return CapturedScreen(image: image, displayFrame: shot.displayFrame, hasCursor: hasCursor, takeSharp: shot.takeSharp, takePart: shot.takePart)
     }
 

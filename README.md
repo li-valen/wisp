@@ -336,7 +336,7 @@ remembers a page from an earlier answer, and that one does not count here. So wa
 
 ## Privacy
 
-Wisp captures your screens when you hold the keys or ask something, while it does something for you, and, only if you let it, when Claude Code asks. It captures **every display in full**, whatever is on it.
+Wisp captures your screens when you hold the keys or ask something, while it does something for you, and, only if you let it, when Claude Code asks. It captures **every display in full**, whatever is on it. Only password managers are left out of the pictures and lists: 1Password, Bitwarden, KeePassXC, Dashlane, LastPass, Proton Pass, Passwords, Keychain Access and the windows in which macOS asks for a password. Claude is told that one is open, and not which.
 Close or hide anything you would not want to send.
 
 **With "Head start" on, which it is at first, your words and pictures of your screens can go to Anthropic before you let go of the keys.** Wisp takes
