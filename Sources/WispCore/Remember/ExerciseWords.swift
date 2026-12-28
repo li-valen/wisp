@@ -9,11 +9,13 @@ enum ExerciseWords {
         case "my", "our": return isAboutOwnThing(words) || (first == "our" && isAboutMath(words))
         case let first where RememberedClause.firstPerson.contains(first): return isStep(words) || isLimit(words) || namesTheThing(words)
         case "we", "we're", "we've":
-            let now = [["we're"], ["we", "are"]].flatMap { start in ["in", "over", "working", "looking", "doing", "given", "done"].map { start + [$0] } }
-            return now.contains(where: words.starts(with:)) || isStep(words) || isLimit(words) || isAboutMath(words) || !assuming.isDisjoint(with: words.dropFirst().prefix(1))
+            return atWork.contains(where: words.starts(with:)) || isStep(words) || isLimit(words) || isAboutMath(words) || !assuming.isDisjoint(with: words.dropFirst().prefix(1))
         default: return isAboutMath(words) || !clearSteps.isDisjoint(with: words)
         }
     }
+
+    /// "We're in characteristic two."
+    private static let atWork = [["we're"], ["we", "are"]].flatMap { start in ["in", "over", "working", "looking", "doing", "given", "done"].map { start + [$0] } }
 
     // MARK: - What it is about
 
@@ -38,15 +40,19 @@ enum ExerciseWords {
         words.contains { isLetter($0) || isOne($0, of: math) } || words.dropFirst().first.map { isOne($0, of: broad) } ?? false
     }
 
+    private static let ownVerbs: Set<String> = [
+        "is", "isn't", "are", "was", "has", "have", "must", "should", "can", "can't", "needs", "goes", "takes", "may", "will", "doesn't", "starts", "ends", "maps",
+    ]
+
     /// "My matrix is invertible", "my linear map is injective". "My function theory class" is something else.
     private static func isAboutOwnThing(_ words: [String]) -> Bool {
-        let verbs: Set<String> = ["is", "isn't", "are", "was", "has", "have", "must", "should", "can", "can't", "needs", "goes", "takes", "may", "will", "doesn't", "starts", "ends", "maps"]
-        return words.indices.dropFirst().prefix(3).contains { index in
-            isLetter(words[index]) || (own.contains(words[index]) && words.dropFirst(index + 1).first.map(verbs.contains) ?? true)
+        words.indices.dropFirst().prefix(3).contains { index in
+            isLetter(words[index]) || (own.contains(words[index]) && words.dropFirst(index + 1).first.map(ownVerbs.contains) ?? true)
         }
     }
 
     private static let parts: Set<String> = ["map", "basis", "proof", "root", "problem", "question", "exercise", "part", "step", "case"]
+    private static let numbered: Set<String> = ["step", "part", "problem", "question", "exercise"]
     private static let ordinals: Set<String> = ["first", "second", "third", "fourth", "last", "next", "other", "same", "above", "previous"]
 
     /// "I know the kernel is trivial", "I'm looking for the third root", "I'm on step two".
@@ -54,7 +60,7 @@ enum ExerciseWords {
         words.indices.dropFirst().contains { index in
             let before = words[..<index].last { !ordinals.contains($0) }
             if before == "the", isOne(words[index], of: math) || parts.contains(words[index]) { return true }
-            return ["step", "part", "problem", "question", "exercise"].contains(words[index - 1]) && (isLetter(words[index]) || words[index] == "a" || TimeWords.isNumber(words[index]))
+            return numbered.contains(words[index - 1]) && (isLetter(words[index]) || words[index] == "a" || TimeWords.isNumber(words[index]))
         }
     }
 
@@ -74,8 +80,9 @@ enum ExerciseWords {
         "assume", "suppose", "know", "want", "need", "have", "let", "define", "say", "can", "can't", "cannot", "could", "must", "should", "only", "may", "call", "fix", "write",
     ]
 
+    private static let adverbs: Set<String> = ["just", "already", "have", "still", "also", "now", "finally", "even", "had", "only"]
+
     private static func isStep(_ words: [String]) -> Bool {
-        let adverbs: Set<String> = ["just", "already", "have", "still", "also", "now", "finally", "even", "had", "only"]
         let rest = words.dropFirst().drop(while: adverbs.contains)
         guard let verb = rest.first else { return false }
         if clearSteps.contains(verb) { return true }
@@ -83,15 +90,14 @@ enum ExerciseWords {
         return pointing.contains(next) && (verb != "know" || words.contains("already")) || (verb != "know" && words.contains("already"))
     }
 
+    private static let limits = [
+        ["can't", "use"], ["cannot", "use"], ["can", "not", "use"], ["can", "only", "use"], ["not", "allowed", "to"], ["allowed", "to", "use"], ["may", "not", "use"], ["may", "only", "use"],
+        ["must", "use"], ["must", "not", "use"], ["have", "to", "use"], ["should", "use"], ["supposed", "to"],
+    ]
+    private static let lasting: Set<String> = ["mouse", "trackpad", "keyboard", "hand", "hands", "arm", "arms", "finger", "fingers", "eyes", "ears", "legs", "phone", "work"]
+
     /// "I can't use integration by parts". Not what somebody's body or Mac cannot do.
-    private static func isLimit(_ words: [String]) -> Bool {
-        let limits = [
-            ["can't", "use"], ["cannot", "use"], ["can", "not", "use"], ["can", "only", "use"], ["not", "allowed", "to"], ["allowed", "to", "use"], ["may", "not", "use"], ["may", "only", "use"],
-            ["must", "use"], ["must", "not", "use"], ["have", "to", "use"], ["should", "use"], ["supposed", "to"],
-        ]
-        let lasting: Set<String> = ["mouse", "trackpad", "keyboard", "hand", "hands", "arm", "arms", "finger", "fingers", "eyes", "ears", "legs", "phone", "work", "nuts"]
-        return limits.contains { words.dropFirst().starts(with: $0) } && lasting.isDisjoint(with: words)
-    }
+    private static func isLimit(_ words: [String]) -> Bool { limits.contains { words.dropFirst().starts(with: $0) } && lasting.isDisjoint(with: words) }
 
     // MARK: - Wishes
 

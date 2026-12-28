@@ -12,6 +12,8 @@ extension RememberedClause {
     /// About something that was said before, and not about the person.
     static let talking: Set<String> = ["said", "asked", "told", "mentioned", "showed"]
     private static let person = firstPerson.union(["me", "mine", "myself"])
+    /// "He is my boss" says nothing without the sentence before it.
+    private static let others: Set<String> = ["he", "she", "they", "it", "he's", "she's", "they're", "it's"]
     private static let verbs: Set<String> = ["is", "are", "was", "were", "has", "goes", "lives", "works", "starts", "ends", "likes", "means"]
     private static let helpers: Set<String> = ["can", "can't", "cannot", "doesn't", "don't", "isn't", "aren't", "will", "won't", "should", "must", "have", "and"]
 
@@ -27,9 +29,7 @@ extension RememberedClause {
     private static func checkAlone(_ clause: SaidWords, after start: Start) -> Check {
         let words = clause.small
         if start == .name { return checkName(words) }
-        // "He is my boss" says nothing without the sentence before it.
-        let other: Set<String> = ["he", "she", "they", "it", "he's", "she's", "they're", "it's"]
-        guard let first = clause.words.first, words.count > 1, start.isWish || !other.contains(first.small) else { return start == .bare ? .elsewhere : .not(.onlyForNow) }
+        guard let first = clause.words.first, words.count > 1, start.isWish || !others.contains(first.small) else { return start == .bare ? .elsewhere : .not(.onlyForNow) }
         if start == .bare, asked.contains(first.small) { return .elsewhere }
         guard !pointsAtScreen(words, isWish: start.isWish), !TimeWords.isOnlyForNow(words), !ExerciseWords.isMeant(by: words, isWish: start.isWish) else { return .not(.onlyForNow) }
         switch start {
@@ -64,21 +64,22 @@ extension RememberedClause {
         firstPerson.contains(word.small) || together.contains(word.small) || ["call", "always", "never"].contains(word.small) || isName(word)
     }
 
+    /// These get a capital letter from whoever begins a sentence with them.
+    private static let common: Set<String> = [
+        "the", "a", "an", "all", "every", "in", "on", "for", "when", "if", "there", "most", "some", "both", "it", "he", "she", "they", "you", "your", "this", "that", "to", "what", "how",
+        "why", "where", "who", "which",
+    ]
+
     private static func isName(_ word: SaidWords.Word) -> Bool {
-        let common: Set<String> = [
-            "the", "a", "an", "all", "every", "in", "on", "for", "when", "if", "there", "most", "some", "both", "it", "he", "she", "they", "you", "your", "this", "that", "to", "what", "how",
-            "why", "where", "who", "which",
-        ]
-        return word.isCapital && word.small.count > 1 && !common.contains(word.small)
+        word.isCapital && word.small.count > 1 && !common.contains(word.small)
     }
 
     private static func checkFact(_ clause: SaidWords) -> Check {
         let words = clause.small, first = clause.words[clause.words.startIndex]
         if firstPerson.contains(first.small) { return checkOwnFact(words) }
         if together.contains(first.small) || !person.isDisjoint(with: words) || ["call", "always", "never"].contains(first.small) { return .fine }
-        let hasDay = words.enumerated().contains { index, word in
-            let days = TimeWords.weekdays.union(TimeWords.months)
-            return days.contains(word) || (word.hasSuffix("s") && days.contains(String(word.dropLast()))) || (word == "may" && words.dropFirst(index + 1).first?.first?.isNumber ?? false)
+        let days = TimeWords.dayNames, hasDay = words.enumerated().contains { index, word in
+            days.contains(word) || (word.hasSuffix("s") && days.contains(String(word.dropLast()))) || (word == "may" && words.dropFirst(index + 1).first?.first?.isNumber ?? false)
         }
         return hasDay || (isName(first) && hasVerb(clause)) || isCalledSomething(clause) ? .fine : .not(.onlyForNow)
     }

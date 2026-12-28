@@ -10,11 +10,11 @@ enum WhatElse {
     static func start(in clause: SaidWords, isStanding: Bool) -> Int? {
         let words = Array(clause.words), small = clause.small
         // "When I select code, explain it": what comes after the first comma is the wish itself.
-        let isCondition = isStanding && ["when", "whenever", "if", "after", "before", "once"].contains(small.first ?? "")
+        let isCondition = isStanding && conditions.contains(small.first ?? "")
         let ownPart = isCondition ? words.indices.dropFirst().first { words[$0].pause == .comma } : nil
         return words.indices.first { index in
             if index > 0, words[index].pause == .question { return true }
-            if questions.contains(where: small[index...].starts(with:)) { return !isAside(small[index...], isAsked: clause.isAsked) }
+            if isQuestionAnywhere(small[index...]) { return !isAside(small[index...], isAsked: clause.isAsked) }
             guard index > 0, let joint = Joint(at: index, in: words) else { return false }
             let rest = words[index...].drop { fillers.contains($0.small) }
             guard let first = rest.first else { return false }
@@ -24,6 +24,8 @@ enum WhatElse {
             return isRequest(rest, isStanding: isStanding)
         }
     }
+
+    private static let conditions: Set<String> = ["when", "whenever", "if", "after", "before", "once"]
 
     /// What two parts of a sentence are held together by.
     private enum Joint {
@@ -42,16 +44,24 @@ enum WhatElse {
 
     // MARK: - Questions
 
-    private static let helpers = [
+    private static let helpers: Set<String> = [
         "is", "are", "was", "were", "do", "does", "did", "can", "could", "will", "would", "should", "shall", "may", "might", "have", "has",
         "isn't", "aren't", "don't", "doesn't", "didn't", "can't", "couldn't", "won't", "wouldn't",
     ]
-    /// Questions wherever they stand.
-    private static let questions = ["what", "how", "why", "where", "when"].flatMap { word in helpers.map { [word, $0] } }
-        + [["what's"], ["how's"], ["where's"], ["which", "of"], ["is", "there"], ["are", "there"], ["can", "you"], ["could", "you"], ["would", "you"], ["do", "you"]]
+    /// Questions wherever they stand: a word, and what has to come after it.
+    private static let anywhere: [String: Set<String>] = [
+        "what": helpers, "how": helpers, "why": helpers, "where": helpers, "when": helpers, "which": ["of"], "is": ["there"], "are": ["there"], "can": ["you"], "could": ["you"],
+        "would": ["you"], "do": ["you"],
+    ]
+    private static let shortQuestions: Set<String> = ["what's", "how's", "where's"]
     private static let questionWords: Set<String> = ["what", "how", "why", "where", "whose", "what's", "how's", "where's", "who's"]
     private static let people: Set<String> = ["i", "you", "it", "this", "that", "there", "he", "she", "we", "they"]
     private static let subjects = people.union(["the", "my", "your", "a", "an", "these", "those", "any", "anybody", "anyone", "someone", "somebody"])
+
+    private static func isQuestionAnywhere(_ rest: ArraySlice<String>) -> Bool {
+        guard let first = rest.first else { return false }
+        return shortQuestions.contains(first) || anywhere[first].map { next in rest.dropFirst().first.map(next.contains) ?? false } ?? false
+    }
 
     private static func isQuestion(_ rest: ArraySlice<String>, after joint: Joint, isAsked: Bool) -> Bool {
         guard let first = rest.first else { return false }
@@ -63,10 +73,11 @@ enum WhatElse {
         return (joint == .word ? people : subjects).contains(next)
     }
 
+    private static let asideVerbs: Set<String> = ["is", "are", "was", "were", "has", "lives", "works", "likes", "means", "goes", "i", "we", "my"]
+
     /// "Anna, who is a doctor" and "Arc, which I like" say more about somebody or something.
     private static func isAside(_ rest: ArraySlice<String>, isAsked: Bool) -> Bool {
-        let verbs: Set<String> = ["is", "are", "was", "were", "has", "lives", "works", "likes", "means", "goes", "i", "we", "my"]
-        guard !isAsked, rest.first == "who" || rest.first == "which", let next = rest.dropFirst().first, verbs.contains(next) else { return false }
+        guard !isAsked, rest.first == "who" || rest.first == "which", let next = rest.dropFirst().first, asideVerbs.contains(next) else { return false }
         return rest.dropFirst(2).first.map { !people.contains($0) && $0 != "the" } ?? false
     }
 

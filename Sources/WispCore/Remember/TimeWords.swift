@@ -6,6 +6,7 @@ enum TimeWords {
     // Without May, which mostly is another word.
     static let weekdays: Set<String> = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
     static let months: Set<String> = ["january", "february", "march", "april", "june", "july", "august", "september", "october", "november", "december"]
+    static let dayNames = weekdays.union(months)
     static let periods: Set<String> = ["week", "weekend", "month", "year", "semester", "term", "quarter", "summer", "winter", "spring", "fall", "autumn"]
 
     private static let days: Set<String> = ["today", "tonight", "tomorrow", "yesterday", "today's", "tonight's", "tomorrow's", "currently"]
@@ -21,34 +22,41 @@ enum TimeWords {
 
     static func isNumber(_ word: String) -> Bool { numbers.contains(word) || word.first?.isNumber ?? false }
 
+    private static let habits: Set<String> = ["every", "each", "per", "daily", "weekly", "always", "usually", "often"]
+    private static let beforeAmount: Set<String> = ["in", "have", "got", "only", "just", "about", "within", "another"]
+    private static let near: Set<String> = ["next", "last", "this", "coming", "past"]
+    private static let loose: Set<String> = ["yet", "recently", "lately", "ago"]
+
     /// "Every day at nine", "on Fridays".
     private static func isHabit(_ words: [String]) -> Bool {
-        words.contains { ["every", "each", "per", "daily", "weekly", "always", "usually", "often"].contains($0) || ($0.hasSuffix("s") && weekdays.contains(String($0.dropLast()))) }
+        words.contains { habits.contains($0) || ($0.hasSuffix("s") && weekdays.contains(String($0.dropLast()))) }
     }
 
-    private static func hasDay(_ words: [String]) -> Bool { !weekdays.union(months).isDisjoint(with: words) }
+    private static func hasDay(_ words: [String]) -> Bool { !dayNames.isDisjoint(with: words) }
 
     /// Only true now or today. Claude has it in the conversation, and that is long enough.
     static func isOnlyForNow(_ words: [String]) -> Bool {
         if !days.isDisjoint(with: words) || words.hasAny(of: moments) { return true }
         guard !isHabit(words) else { return false }
         return words.indices.contains { index in
-            let before = words[..<index], amount = before.reversed().prefix(while: isNumber).count, start = before.dropLast(amount).last ?? ""
-            if short.contains(words[index]), amount > 0 { return ["in", "have", "got", "only", "just", "about", "within", "another"].contains(start) }
+            if short.contains(words[index]) {
+                let before = words[..<index], amount = before.reversed().prefix(while: isNumber).count
+                if amount > 0 { return beforeAmount.contains(before.dropLast(amount).last ?? "") }
+            }
             return isNumber(words[index]) && index > 0 && ["at", "by"].contains(words[index - 1]) && !once.isDisjoint(with: words) && !hasDay(words)
         }
     }
 
     /// Good for longer, but only together with the day on which it was said.
     static func needsDay(_ words: [String]) -> Bool {
-        let near: Set<String> = ["next", "last", "this", "coming", "past"]
-        return words.indices.contains { index in
+        words.indices.contains { index in
             let word = words[index], before = index > 0 ? words[index - 1] : ""
-            if ["yet", "recently", "lately", "ago"].contains(word) || (word == "soon" && before != "as") { return true }
+            if loose.contains(word) || (word == "soon" && before != "as") { return true }
             if weekdays.contains(word) { return !isHabit(words) }
             if near.contains(before), periods.contains(word) || months.contains(word) { return true }
+            guard long.contains(word) else { return false }
             let amount = words[..<index].reversed().prefix(while: isNumber).count
-            return long.contains(word) && amount > 0 && words[..<index].dropLast(amount).last == "in" && !isHabit(words)
+            return amount > 0 && words[..<index].dropLast(amount).last == "in" && !isHabit(words)
         }
     }
 

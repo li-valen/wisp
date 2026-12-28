@@ -51,7 +51,12 @@ struct SaidWords {
     /// The question mark at the very end. The recognizer puts it behind whatever was said with a rising voice.
     var isAsked: Bool { text.reversed().first { !$0.isWhitespace } == "?" }
 
-    func starts(with phrase: [String]) -> Bool { words.count >= phrase.count && zip(words, phrase).allSatisfy { $0.small == $1 } }
+    func starts(with phrase: [String]) -> Bool {
+        guard let first = phrase.first else { return true }
+        // Asked for a hundred phrases with every word that is heard, and nearly all of them end here.
+        return words.first?.small == first && words.count >= phrase.count && zip(words, phrase).allSatisfy { $0.small == $1 }
+    }
+
     func ends(with phrase: [String]) -> Bool { words.count >= phrase.count && zip(words.suffix(phrase.count), phrase).allSatisfy { $0.small == $1 } }
 
     func dropFirst(_ count: Int) -> SaidWords { with(words.dropFirst(count)) }

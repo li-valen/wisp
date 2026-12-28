@@ -22,8 +22,8 @@ public extension Remembered {
             as a sentence of its own that begins with "remember that".
             """
         case .setting: """
-            \(Self.nothingKept) How fast, how loud and with which voice Wisp speaks, and whether it asks before a risky step, is set in Wisp's panel. \
-            You can change none of it. Say so in a few words and promise nothing.
+            \(Self.nothingKept) Wisp's voice, how fast it speaks, its sounds and whether it asks before a risky step are set in Wisp's panel, and how loud it is \
+            on the Mac. You can change none of it. Say so in a few words and promise nothing.
             """
         case .onlyForNow: "\(Self.nothingKept) It is something for now. Go by it as long as it is in this conversation, and don't tell them how to have it kept."
         case .reminder: """

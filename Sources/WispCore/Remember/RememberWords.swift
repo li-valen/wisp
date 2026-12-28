@@ -49,8 +49,7 @@ public enum RememberWords {
 
     public static func wish(in sentence: String, apps: AppNames) -> RememberWish? {
         let said = opened(SaidWords(sentence.utf16.count <= longest ? sentence : String(sentence.prefix(longest))))
-        let isForGood = said.ends(with: ["from", "now", "on"]), isNoMore = said.words.first?.small == "don't"
-        guard let first = said.words.first?.small, isForGood || isNoMore || beginnings.contains(first) || asksAtTheEnd(said) else { return nil }
+        guard mayBeMeant(said) else { return nil }
         if asksToKeep(said), Secrets.isOne(sentence) { return .secret }
         guard sentence.utf16.count <= longest else { return nil }
         if let wish = fixed[said.line] { return wish }
@@ -61,6 +60,14 @@ public enum RememberWords {
 
     /// Whoever writes more than this does not want it kept. Up to here Wisp says that it is too long.
     private static let longest = 600
+
+    /// Nearly every question ends here.
+    private static func mayBeMeant(_ said: SaidWords) -> Bool {
+        guard let first = said.words.first?.small else { return false }
+        return beginnings.contains(first) || said.ends(with: nowOn) || asksAtTheEnd(said)
+    }
+
+    private static let nowOn = ["from", "now", "on"]
 
     private static let beginnings: Set<String> = {
         let words = fixed.keys.map { String($0.prefix { $0 != " " }) }
@@ -81,7 +88,7 @@ public enum RememberWords {
     private static func opened(_ said: SaidWords) -> SaidWords {
         var said = said
         // "No emojis from now on" begins with what it is about.
-        while let first = said.words.first?.small, !(first == "no" && said.ends(with: ["from", "now", "on"])) {
+        while let first = said.words.first?.small, !(first == "no" && said.ends(with: nowOn)) {
             if openers.contains(first) {
                 said = said.dropFirst(1)
             } else if let count = asides.first(where: said.starts(with:))?.count ?? RememberedClause.politeness(of: said) {
@@ -117,21 +124,21 @@ public enum RememberWords {
     private static func asksAtTheEnd(_ said: SaidWords) -> Bool { [["remember", "that"], ["remember", "this"]].contains(where: said.ends(with:)) }
 
     private static func asksToKeep(_ said: SaidWords) -> Bool {
-        let starts = RememberedClause.remembering + notes + [["from", "now", "on"], ["forget"]]
+        let starts = RememberedClause.remembering + notes + [nowOn, ["forget"]]
         return starts.contains(where: said.starts(with:)) || asksAtTheEnd(said) || said.line.contains(" remember that ")
     }
 
     /// Why a question for Claude that also asks to remember or forget something did not come to that. Nil for all others.
     public static func notKept(_ sentence: String) -> NotKept? {
         let said = opened(SaidWords(sentence))
-        guard let first = said.words.first?.small, !questions.contains(first) else { return nil }
+        guard let first = said.words.first?.small, !questions.contains(first), mayBeMeant(said) || said.small.has(nowOn) else { return nil }
         if fixed[said.line] == .forgetLast || ForgetWords.wish(in: said, isCalledOff: false) != nil { return .notOnList }
         if case let .not(reason)? = RememberedClause.read(said, apps: .none) { return reason }
         if first == "forget" { return ["that", "what", "everything", "all"].contains(said.words.dropFirst().first?.small) ? .notOnList : nil }
         let isElsewhere = RememberedClause.appStarts.contains(where: said.starts(with:)) && said.line.contains(" remember that ")
         let isNote = notes.lazy.compactMap(said.after).first?.words.first.map(RememberedClause.isSubject) ?? false
         if isElsewhere || isNote { return .saidOtherwise }
-        return said.small.has(["from", "now", "on"]) || (asksAtTheEnd(said) && !sentence.contains("?")) ? .saidOtherwise : nil
+        return said.small.has(nowOn) || (asksAtTheEnd(said) && !sentence.contains("?")) ? .saidOtherwise : nil
     }
 
     private static let questions: Set<String> = ["how", "what", "why", "when", "where", "who", "which", "do", "does", "did", "can", "should", "is", "are"]
