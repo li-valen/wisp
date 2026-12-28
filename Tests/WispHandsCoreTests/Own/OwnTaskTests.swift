@@ -84,8 +84,8 @@ final class OwnTaskTests: XCTestCase {
         let listing = PlacedListing(app: Self.notes, log: kit.log)
         _ = try await listing.list(in: nil)
         XCTAssertEqual(kit.log.all, ["preview new"])
-        _ = try await listing.list(in: Self.notes)
-        XCTAssertEqual(kit.log.all, ["preview new", "work", "preview", "work"])
+        _ = try await listing.list(in: Self.notes) { [log = kit.log] _ in log.add("picture") }
+        XCTAssertEqual(kit.log.all, ["preview new", "work", "preview", "picture", "work"], "The window is kept awake for its picture")
     }
 
     func testALookIsKeptWithoutItsPictures() {

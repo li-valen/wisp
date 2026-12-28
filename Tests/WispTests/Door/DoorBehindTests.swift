@@ -22,6 +22,26 @@ final class DoorBehindTests: DoorAppCase {
 
     private func labels(_ answer: DoorAnswer) -> String { answer.text.components(separatedBy: "\n").filter { $0.hasPrefix("Screen ") }.joined(separator: "\n") }
 
+    /// What they have in front by now is nobody's business.
+    func testTheLookAfterStepsShowsTheirWindowAlone() async throws {
+        let app = try opened()
+        _ = await call(.look)
+        hands.personGoes(to: TwoApps.list)
+        let end = await call(.steps(["type e1 \"Milk\""]))
+        XCTAssertFalse(end.hasFailed, end.text)
+        XCTAssertEqual(hands.places, [100])
+        XCTAssertEqual(end.pictures, 1)
+        XCTAssertTrue(labels(end).contains(HandsPrompt.onlyWindow), end.text)
+        XCTAssertTrue(end.text.contains("They are working in another window now, and yours is behind it."), end.text)
+        picturedWindows = []
+        let blind = await call(.steps(["type e1 \"Eggs\""]))
+        XCTAssertEqual(blind.pictures, 0, "Rather none than one of the whole screen")
+        XCTAssertTrue(blind.text.contains("go by the list"), blind.text)
+        let pixel = await call(.steps(["click 140 130"]))
+        XCTAssertTrue(pixel.text.contains("no picture of that screen now"), pixel.text)
+        await app.shutdown()
+    }
+
     /// The numbers may mean something else by now, and nobody writes into the middle of their sentence.
     func testStepsAreNotDoneInAWindowThatThePersonHasUsedSince() async throws {
         let app = try opened()

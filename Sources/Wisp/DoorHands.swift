@@ -18,24 +18,46 @@ extension Door {
         guard let state else { return DoorReport("Wisp is being closed.", hasFailed: true) }
         let listing = state.hands.plainTools.listing
         do {
-            let inFront = await listing.inFront()
+            let inFront = await listing.inFront(), takenAt = ContinuousClock.now
             if let refusal = sight.refusal(for: inFront) ?? sight.refusal(for: place) { return refusal }
-            async let list = listing.list(in: place)
-            let all = TaskCamera.pictures(of: try await state.camera.capture()), found = try await list
-            // After steps, the screen that they were on says what came of them.
-            let middle = place == nil ? nil : found.app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }
-            let there = middle.map { middle in all.filter { $0.screen.frame.contains(middle) } } ?? []
-            let look = ScreenLook(pictures: there.isEmpty ? all : there, screens: all.map(\.screen), list: found)
+            let screens = Task { try await state.camera.capture() }, camera = TaskCamera(camera: state.camera)
+            defer { screens.cancel() }
+            var (all, shown): ([HandsPicture], [HandsPicture]) = ([], [])
+            let found = try await listing.list(in: place) { list in
+                all = camera.begin(with: try await screens.value)
+                shown = place == nil ? all : try await Self.pictures(of: list, from: all, by: camera, asking: listing)
+            }
+            var look = ScreenLook(pictures: shown, screens: all.map(\.screen), list: found, takenAt: takenAt)
+            look.isBlind = shown.isEmpty
             visitor.look = look.withoutPictures
             return DoorReport(parts: Self.parts(of: look))
         } catch { return DoorReport(error.localizedDescription, hasFailed: true) }
+    }
+
+    /// After steps, the screen that they were on says what came of them. But if the person has something else in front, that is no business of a program's: it
+    /// gets the window of its steps alone, and what was taken of the screens is thrown away.
+    private static func pictures(
+        of list: ElementList, from all: [HandsPicture], by camera: TaskCamera, asking listing: any ElementListing
+    ) async throws -> [HandsPicture] {
+        let middle = list.app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }
+        let there = middle.map { middle in all.filter { $0.screen.frame.contains(middle) } } ?? []
+        // They may have come back to something else while the pictures were taken.
+        let then = list.app?.sight ?? .inFront, sight = then == .inFront ? await listing.sight() : then
+        switch sight {
+        case .inFront: return there.isEmpty ? all : there
+        case .behind, .elsewhere:
+            guard let screen = there.first?.screen.number, let window = list.app?.windowNumber, await listing.canBeSeen() else { return [] }
+            return try await camera.pictures(of: screen, only: window)
+        case .hidden, .closed: return []
+        }
     }
 
     private static func parts(of look: ScreenLook) -> [DoorPart] {
         let pictures = look.pictures.flatMap { picture -> [DoorPart] in
             [.text("\(picture.label), \(picture.screen.pixelWidth) x \(picture.screen.pixelHeight) pixels:"), .jpeg(picture.jpeg)]
         }
-        return pictures + [.text(look.controls ?? "Nothing is known about the window in front. Go by the picture.")]
+        let unknown = look.isBlind ? "Nothing is known about that window by now." : "Nothing is known about the window in front. Go by the picture."
+        return pictures + [look.whereabouts, look.controls ?? unknown].compactMap { $0 }.map(DoorPart.text)
     }
 
     // MARK: - Steps
