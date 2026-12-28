@@ -237,7 +237,7 @@ final class HandsStepTests: XCTestCase {
             "@do type \"rm -rf \"\n@do type \"old\"\n@do key return\n@do type \"ls\"\n@do key return\n@do done \"Yes.\"",
         ])
         _ = try await kit.loop(brain, listing: listing).run()
-        XCTAssertEqual(kit.stage.questions, [RiskQuestion(risk: .delete, app: "Terminal", name: "Return")])
+        XCTAssertEqual(kit.stage.questions.map(\.text), ["“rm -rf old” in Terminal deletes something for good. Go ahead?"])
         XCTAssertEqual(kit.performed.count, 5)
     }
 

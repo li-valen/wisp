@@ -35,7 +35,7 @@ final class AskLoopTests: XCTestCase {
         let restart = ActionContext(app: AskKit.app("loginwindow", "com.apple.loginwindow"), kind: .button, name: "Restart")
         let outcome = try await run("@do menu \"Apple > Restart…\"\n@do click 5 5\n@do done \"It restarts.\"", asked: "Install the update", in: restart)
         XCTAssertEqual(outcome, .done("It restarts."))
-        XCTAssertEqual(questions, ["“Restart” restarts your Mac, and you didn't ask for that. Go ahead?"])
+        XCTAssertEqual(questions, ["“Restart…” restarts your Mac, and you didn't ask for that. Go ahead?"])
         XCTAssertEqual(kit.performed.count, 2)
     }
 
