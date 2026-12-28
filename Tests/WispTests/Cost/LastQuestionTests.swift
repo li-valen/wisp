@@ -100,12 +100,26 @@ final class LastQuestionTests: CostTestCase {
         await app.shutdown()
     }
 
+    /// It is settled before the next question empties everything.
+    func testAnInterruptedAnswerKeepsItsCostInThePanel() async throws {
+        let app = try app(CountedAPI.session(.init(text: "First this. Then something long that never ends", stays: true)))
+        app.ask("Where is Save?")
+        try await eventually("it began to talk") { app.phase == .speaking }
+        app.ask("Tutor mode on")
+        XCTAssertEqual(app.lastReply, "First this.")
+        XCTAssertEqual(app.record.cost?.tokens.read, 6_000)
+        try await finish(app)
+        try assertNothingFromBefore(app)
+        await app.shutdown()
+    }
+
     func testAQuestionWithoutTheSetup() async throws {
         let app = try app(CountedAPI.session(.init()))
         try await ask(app)
         app.removeKey()
         _ = try await fail(app, "And Open?")
         try assertNothingFromBefore(app)
+        XCTAssertTrue(try lastQuestion(app).contains("Return or a click: no steps.\n"))
         XCTAssertTrue(try lastQuestion(app).contains("Last problem: the setup was not finished"))
         await app.shutdown()
     }
