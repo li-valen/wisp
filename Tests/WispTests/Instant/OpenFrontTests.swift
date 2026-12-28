@@ -56,7 +56,7 @@ final class OpenFrontTests: EarlyTestCase {
         front.effect = .opened(7)
         front.front = { FrontApp(name: "Mail", bundleID: "com.apple.mail", pid: 5) }
         app.ask("open Notes")
-        try await showsNotice("Notes is open behind this.", in: app)
+        try await showsNotice("Notes is behind your window.", in: app)
         XCTAssertEqual(heard.all, [], "It is shown, and nobody is interrupted")
         await app.shutdown()
     }
@@ -69,7 +69,7 @@ final class OpenFrontTests: EarlyTestCase {
         app.ask("open Notes")
         try await showsNotice("Notes is open, but has no window yet.", in: app)
         app.ask("open github.com")
-        try await showsNotice("github.com is open behind this.", in: app)
+        try await showsNotice("github.com is behind your window.", in: app)
         XCTAssertEqual(heard.all, [])
         await app.shutdown()
     }
@@ -80,7 +80,7 @@ final class OpenFrontTests: EarlyTestCase {
         front.front = { FrontApp(name: "Safari", bundleID: "com.apple.Safari", pid: 7) }
         front.effect = .opened(7, window: 9)
         app.ask("open github.com")
-        try await showsNotice("github.com is open behind this.", in: app)
+        try await showsNotice("github.com is behind your window.", in: app)
         await app.shutdown()
     }
 

@@ -40,11 +40,12 @@ extension InstantHands {
     // MARK: - Opening
 
     /// Nothing if it is in front, where they see it. A page for the very browser that they use has a window behind theirs.
-    func news(of wish: OpenWish, after effect: HandsEffect?) async -> News? {
+    /// - Parameter sight: Where it is, if it is not in front.
+    func news(of wish: OpenWish, after effect: HandsEffect?, in sight: Sight?) async -> News? {
         guard let effect, let app = effect.opener, let front = await state?.hands.plainTools.listing.inFront()?.pid, front != app || effect.window != nil else { return nil }
         // A page that the server has not sent yet has a window all the same.
         let isWithoutWindow = if case .notInSight = effect { wish.app != nil } else { false }
-        return .shows(isWithoutWindow ? "\(wish.name) is open, but has no window yet." : "\(wish.name) is open behind this.")
+        return .shows(isWithoutWindow ? "\(wish.name) is open, but has no window yet." : (sight ?? .behind).words(for: wish.name))
     }
 
     // MARK: - The sound

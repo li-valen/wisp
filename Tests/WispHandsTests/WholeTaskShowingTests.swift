@@ -79,6 +79,24 @@ final class WholeTaskShowingTests: XCTestCase {
         mac.personTypes("four ")
         XCTAssertEqual(texts(), ["One two three four ", ""])
         XCTAssertEqual(kit.stage.behind, ["Notes"], "They are told where it is")
+        XCTAssertEqual(kit.stage.sight, .behind)
     }
 
+    /// In full screen it is on another desktop, and nobody would know.
+    func testSomebodyInFullScreenHearsWhereItIs() async throws {
+        let mac = mac
+        for (sight, showing) in [(Sight.elsewhere, Showing.atOnce), (.hidden, .atTheEnd)] {
+            mac.lock.withLock { (mac.away, mac.minimized) = ([], []) }
+            if sight == .elsewhere { mac.moveToAnotherDesktop(notes) } else { mac.lock.withLock { mac.minimized = [notes.id] } }
+            let kit = kit(showing) { _, _, write in
+                mac.personTypes("One ")
+                mac.personRests()
+                write("Sure.\n@do open \"Notes\"\n@do done \"Notes is open.\"\n")
+            }
+            _ = try await kit.run("Open Notes")
+            XCTAssertEqual(mac.frontName, "Pages")
+            XCTAssertEqual(kit.stage.behind, ["Notes"])
+            XCTAssertEqual(kit.stage.sight, sight)
+        }
+    }
 }

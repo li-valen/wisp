@@ -100,7 +100,7 @@ final class InstantHands {
             stage.end()  // before the wait below
             if let place = scroll?.wayBack(from: map.place(of: state.camera.pointer())) { try await post([.post(.move(to: place))]) }
             guard end == .done("") else { return news(of: end) }
-            if case let .open(wish) = wish { return await news(of: wish, after: steps.opened) }
+            if case let .open(wish) = wish { return await news(of: wish, after: steps.opened, in: stage.sight) }
             return try await scroll?.news()
         } catch let failure as HandsFailure {
             return .says(failure.inFewWords(for: wish))
@@ -162,10 +162,13 @@ private final class InstantStage: HandsStage {
     private var needsKeyboard = false
     /// What the person was asked last.
     private(set) var question: RiskQuestion?
+    /// Where something is that was opened, if that is not in front of them.
+    private(set) var sight: Sight?
 
     init(_ state: AppState?) { self.state = state }
 
     func begin(_ wish: InstantWish) {
+        sight = nil
         needsKeyboard = switch wish {
         case .click, .open: false
         case .scroll, .key, .browserKey, .again, .stop, .type, .volume, .answer: true
@@ -199,6 +202,7 @@ private final class InstantStage: HandsStage {
     func lends(_ isLending: Bool, for aim: Aim) async { await state?.lends(isLending, for: aim) }
 
     func approach(_ aim: Aim, for command: HandCommand) {}
+    func isOutOfSight(_ app: String, _ sight: Sight) { self.sight = sight }
     func hear(_ text: String) {}
     func replyEnded() {}
 }

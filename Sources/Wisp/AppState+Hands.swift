@@ -175,7 +175,7 @@ extension AppState {
     }
 
     /// They hear that it is open, and would see nothing of it.
-    func staysBehind(_ app: String) { if isActing { whereItIs = (app.isEmpty ? "It" : app) + " is behind your window." } }
+    func isOutOfSight(_ app: String, _ sight: Sight) { if isActing { whereItIs = sight.words(for: app) } }
 
     /// Once ever, at the first task that can be seen: nobody can know it, and the panel is closed then.
     func showHowToStop() {
@@ -264,6 +264,18 @@ extension AppState {
         let log = hands.log
         cancel()
         showStop(of: log)
+    }
+}
+
+extension Sight {
+    /// Where something is that was opened for the person and is not in front of them.
+    func words(for name: String) -> String {
+        let name = name.isEmpty ? "It" : name
+        return switch self {
+        case .inFront, .behind: "\(name) is behind your window."
+        case .elsewhere: "\(name) is on another desktop."
+        case .hidden, .closed: "\(name) is hidden."
+        }
     }
 }
 

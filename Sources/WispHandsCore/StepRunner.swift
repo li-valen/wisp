@@ -181,12 +181,14 @@ final class StepRunner {
     /// - Returns: Whether it comes forward.
     @discardableResult
     func showWhatWasOpened() async -> Bool {
-        guard let openedBehind, await parts.listing.sight() == .behind else { return false }
-        if await mayShow(openedBehind) {
+        guard let openedBehind else { return false }
+        let sight = await parts.listing.sight()
+        guard [.behind, .elsewhere, .hidden].contains(sight) else { return false }
+        if sight == .behind, await mayShow(openedBehind) {
             await parts.hands.comeForward()
             return true
         }
-        parts.stage.staysBehind(openedBehind.name)
+        parts.stage.isOutOfSight(openedBehind.name, sight)
         return false
     }
 
