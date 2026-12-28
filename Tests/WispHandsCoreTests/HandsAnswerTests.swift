@@ -1,5 +1,6 @@
 import XCTest
 @testable import WispHandsCore
+import WispHandsFakes
 
 /// Answers that must not act, that keep something back, or that came to an end too early, and lists that are late.
 @MainActor

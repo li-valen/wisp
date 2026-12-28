@@ -40,8 +40,9 @@ public protocol ElementListing: Sendable {
     func adopt(_ list: ElementList) async
     /// Finds where the command acts and what is there now. Throws `HandsFailure` when it must not or cannot run.
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim
-    /// The app that the person has in front: its name, bundle id and process. Asks that app for nothing. Nil when it is not known, as while
-    /// an app quits. A listing that wraps another one passes this and everything below on, also what has a default.
+    /// The app that the person has in front: its name, bundle id and process, and since when. Asks that app for nothing. Nil when it is not known, as
+    /// while an app quits. A listing that wraps another one passes this and everything below on. None of it has a default here, or nobody would notice
+    /// if one does not: those that the tests need are in Tests/WispHandsFakes.
     func inFront() async -> FrontApp?
     /// The app and window that the task works in, with title and frame. Without a task it is what is in front.
     func workplace() async -> FrontApp?
@@ -65,32 +66,13 @@ public protocol ElementListing: Sendable {
     func taskBegins() async
 }
 
-extension ElementListing {
-    public func inFront() async -> FrontApp? { nil }
-    public func workplace() async -> FrontApp? { await inFront() }
-    public func work(in app: FrontApp?) async {}
-    public func sight() async -> Sight { .inFront }
-    public func isUsed() async -> Bool { await sight() == .inFront }
-    public func canBeSeen() async -> Bool { true }
-    public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { false }
-    public func namedWindow() async -> Int? { nil }
-    public func judges(_ asksBeforeRisky: Bool) async {}
-    public func taskBegins() async {}
-    // For stand-ins whose numbers never change.
-    public func preview(isNew: Bool) async throws -> ElementList {
-        if isNew { await begin() }
-        return try await read()
-    }
-    public func adopt(_ list: ElementList) async {}
-}
-
 /// Carries out one command. Posts only through the gate, and checks it before everything else it does.
 public protocol HandsActing: Sendable {
     /// Returns once the command is carried out, not once the screen has reacted. For `open` and `focus` that is when the
     /// app is in front. Throws `HandsFailure`, `HandsStopped` or `CancellationError`. Never gets `wait` or `done`: those are
     /// the loop's.
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect
-    /// The same for somebody who may be busy with something else. Whoever wraps other hands passes this on, or nobody is asked any more.
+    /// The same for somebody who may be busy with something else. Whoever wraps other hands passes on this and everything below.
     /// - Parameter mayTakeFront: For `open` and `focus`, whether the app may come forward and stay there. For all others, whether the person's
     ///   hands are at rest, so that their mouse, keyboard and front may be borrowed for a moment. Without that it throws `NeedsHands` where it
     ///   needs them.
@@ -101,16 +83,6 @@ public protocol HandsActing: Sendable {
     func comeForward() async
     /// Has a page that is not in front scroll until the element is in sight. False if that is not possible, and then nothing has changed.
     func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool
-}
-
-extension HandsActing {
-    public func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
-        try await perform(command, aim: aim, through: gate)
-    }
-
-    public func giveFront(to app: FrontApp) async {}
-    public func comeForward() async {}
-    public func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { false }
 }
 
 /// The step needs the person's mouse, keyboard or front, and nothing of it has arrived anywhere yet. So it may be done another way, or later.

@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import WispHandsCore
+import WispHandsFakes
 
 /// A Mac with one Send button, and more if a test wants them. Notes what it was asked to do, and does nothing.
 class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @unchecked Sendable {

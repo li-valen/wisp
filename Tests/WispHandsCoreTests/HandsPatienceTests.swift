@@ -1,4 +1,5 @@
 import Dispatch
+import WispHandsFakes
 import XCTest
 @testable import WispHandsCore
 

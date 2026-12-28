@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import LiveWatchCore
 import WispHandsCore
+import WispHandsFakes
 
 // Stand-ins for the parts the others are building, and for the two protocols of HANDS.md that LiveWatch wraps.
 
@@ -136,6 +137,7 @@ public struct FakeListing: ElementListing {
     public func isUsed() async -> Bool { place != .inFront }
     public func canBeSeen() async -> Bool { place == .inFront }
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { true }
+    public func namedWindow() async -> Int? { 4711 }
     public func judges(_ asksBeforeRisky: Bool) async { log.add("asks \(asksBeforeRisky)") }
     public func taskBegins() async { log.add("task begins") }
 

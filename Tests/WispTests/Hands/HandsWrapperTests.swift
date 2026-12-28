@@ -2,6 +2,7 @@ import CoreGraphics
 import LiveWatchCore
 import LiveWatchFakes
 import WispHandsCore
+import WispHandsFakes
 import XCTest
 @testable import Wisp
 

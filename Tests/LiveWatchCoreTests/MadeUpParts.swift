@@ -1,6 +1,7 @@
 import LiveWatchCore
 import LiveWatchFakes
 import WispHandsCore
+import WispHandsFakes
 
 /// The parts around hands that do nothing, for what is not about a whole task.
 @MainActor

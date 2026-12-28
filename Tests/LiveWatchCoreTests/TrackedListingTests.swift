@@ -329,6 +329,9 @@ final class TrackedListingTests: XCTestCase {
         // The stand-in answers what nobody would who has not asked it.
         let rest = (await listing.hasVisited(since: .now), await listing.isUsed(), await listing.canBeSeen())
         XCTAssertTrue(rest == (true, true, false), "\(rest)")
+        // Or the task would move into the person's own window of the same app.
+        let named = await listing.namedWindow()
+        XCTAssertEqual(named, 4711)
         XCTAssertEqual(log.all, ["begin listing", "read", "asks false", "task begins", "work in Notes"])
     }
 }

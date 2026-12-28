@@ -15,6 +15,8 @@ let package = Package(
         .target(name: "WispCanvas", dependencies: ["WispMath"]),
         .target(name: "WispHandsCore", dependencies: ["WispCore", "HeadStartCore"]),
         .target(name: "WispHands", dependencies: ["WispHandsCore"]),
+        // What stand-ins for the hands do not need, for the tests, not in the app.
+        .target(name: "WispHandsFakes", dependencies: ["WispHandsCore"], path: "Tests/WispHandsFakes"),
         .target(name: "HeadStartCore"),
         .target(name: "HeadStartMac", dependencies: ["HeadStartCore"]),
         // A made-up Mac and Claude with a clock that a test moves by hand, for the tests and the simulation.
@@ -22,7 +24,7 @@ let package = Package(
         .target(name: "LiveWatchCore", dependencies: ["WispHandsCore"]),
         .target(name: "LiveWatch", dependencies: ["LiveWatchCore"]),
         // A made-up feed and a clock for the tests, not in the app.
-        .target(name: "LiveWatchFakes", dependencies: ["LiveWatchCore"], path: "Tests/LiveWatchFakes"),
+        .target(name: "LiveWatchFakes", dependencies: ["LiveWatchCore", "WispHandsFakes"], path: "Tests/LiveWatchFakes"),
         .executableTarget(name: "Wisp", dependencies: [
             .product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispCanvas", "WispMath", "WispHandsCore", "WispHands",
             "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatch",
@@ -34,14 +36,14 @@ let package = Package(
         .testTarget(name: "WispCanvasTests", dependencies: ["WispCanvas"]),
         .testTarget(name: "WispMathTests", dependencies: ["WispMath"]),
         .testTarget(name: "MathBoardTests", dependencies: ["WispCanvas", "WispMath"]),
-        .testTarget(name: "WispHandsCoreTests", dependencies: ["WispHandsCore"]),
-        .testTarget(name: "WispHandsTests", dependencies: ["WispHands", "WispHandsCore"]),
+        .testTarget(name: "WispHandsCoreTests", dependencies: ["WispHandsCore", "WispHandsFakes"]),
+        .testTarget(name: "WispHandsTests", dependencies: ["WispHands", "WispHandsCore", "WispHandsFakes"]),
         .testTarget(name: "HeadStartCoreTests", dependencies: ["HeadStartCore", "HeadStartFakes"]),
         .testTarget(name: "HeadStartMacTests", dependencies: ["HeadStartMac", "HeadStartCore", "HeadStartFakes"]),
-        .testTarget(name: "LiveWatchCoreTests", dependencies: ["LiveWatchCore", "LiveWatchFakes", "HeadStartCore"]),
-        .testTarget(name: "LiveWatchTests", dependencies: ["LiveWatch", "LiveWatchCore", "LiveWatchFakes"]),
+        .testTarget(name: "LiveWatchCoreTests", dependencies: ["LiveWatchCore", "LiveWatchFakes", "HeadStartCore", "WispHandsFakes"]),
+        .testTarget(name: "LiveWatchTests", dependencies: ["LiveWatch", "LiveWatchCore", "LiveWatchFakes", "WispHands", "WispHandsFakes"]),
         .testTarget(name: "WispTests", dependencies: [
-            "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatchFakes",
+            "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatchFakes", "WispHandsFakes",
         ], resources: [.copy("Fixtures")]),
     ]
 )
