@@ -260,10 +260,23 @@ final class AppOpeningTests: XCTestCase {
     /// Finding the app takes a moment.
     func testSomebodyWhoBeginsToTypeRightBeforeItKeepsTheFront() async throws {
         let desk = Desk()
-        (desk.windows, desk.input) = ([7], .milliseconds(50))
+        (desk.windows, desk.input) = ([7], .zero)
         let effect = try await desk.launcher(finder()).open(.app("Notes"), mayComeForward: true, through: gate())
         XCTAssertEqual(effect, .opened(7))
         XCTAssertEqual(desk.activated, [false])
+    }
+
+    /// The click on "Go ahead", or the Return after a typed question.
+    func testWhatTheyDidRightBeforeTheStepIsNoSignThatTheyHaveGoneOn() async throws {
+        let desk = Desk(), begin = ContinuousClock.now
+        desk.windows = [7]
+        desk.onLook = { desk, look in
+            desk.input = .milliseconds(10) + begin.duration(to: .now)
+            if look == 3 { desk.front = 7 }
+        }
+        desk.input = .milliseconds(10)
+        _ = try await desk.launcher(finder()).open(.app("Notes"), mayComeForward: true, through: gate())
+        XCTAssertEqual(desk.activated, [true])
     }
 
     func testARunningAppIsWaitedForUntilItIsInFront() async throws {

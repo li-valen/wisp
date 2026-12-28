@@ -58,4 +58,41 @@ final class WholeTaskTheirsTests: XCTestCase {
         XCTAssertEqual(outcome, .done("There."))
         XCTAssertEqual(pasted.all, ["pasted"])
     }
+
+    // MARK: - What was opened
+
+    private func browser() -> (mac: FakeMac, mail: MacNode, launcher: AppLauncher) {
+        let mac = FakeMac(), mail = mac.addApp("Mail", "com.apple.mail", window: "Re: Rent")
+        mac.add("AXButton", "Send", at: button, in: mail) { $0.act = { _ in } }
+        mac.addApp("Safari", "com.apple.Safari", window: "News")
+        return (mac, mail, mac.launcher(for: "Safari") { mac, window in mac.change(window) { $0.title = "Page" } })
+    }
+
+    /// The click on "Go ahead" is no sign that they have gone on with something else.
+    func testAPageThatIsOpenedRightAfterAYesComesForward() async throws {
+        let (mac, _, launcher) = browser()
+        let kit = WholeTaskKit(mac, apps: launcher, model: ScriptedModel { _, message, write in
+            write("@do click \(message.id(of: "button \"Send\"")) sends\n@do open \"https://example.com\"\n@do done \"It is open.\"\n")
+        })
+        kit.stage.onConfirm = { _ in
+            mac.lock.withLock { (mac.touches.input, mac.touches.change) = (.now, .now) }
+            return true
+        }
+        let outcome = try await kit.run("Send it and open the page")
+        XCTAssertEqual(outcome, .done("It is open."))
+        XCTAssertEqual(mac.frontName, "Safari")
+    }
+
+    /// Nor is the Return that has sent a typed question.
+    func testAPageThatIsOpenedRightAfterATypedQuestionComesForward() async throws {
+        let (mac, _, launcher) = browser()
+        let kit = WholeTaskKit(mac, apps: launcher, model: ScriptedModel { _, _, write in
+            try await Task.sleep(for: .milliseconds(300))
+            write("@do open \"https://example.com\"\n@do done \"It is open.\"\n")
+        })
+        mac.personPresses(KeyChord(.named(.enter)))
+        try await Task.sleep(for: .milliseconds(5))
+        _ = try await kit.run("Open the page")
+        XCTAssertEqual(mac.frontName, "Safari")
+    }
 }

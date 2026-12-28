@@ -28,7 +28,7 @@ struct AppLauncher: AppOpening {
     var beside: OwnWindow?
 
     func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {
-        let bringUp = { try await bringUp($0, called: $1, mayComeForward: mayComeForward, through: gate) }
+        let isAwaited = isAwaited(mayComeForward), bringUp = { try await bringUp($0, called: $1, isAwaited: isAwaited, through: gate) }
         switch request {
         case let .link(url): return try await bringUp(.link(url), nil)
         case let .folder(path):
@@ -44,8 +44,14 @@ struct AppLauncher: AppOpening {
     }
 
     func focus(_ name: String, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {
-        let app = try Self.found(await finder.runningApp(named: name))
-        return try await bringUp(app, called: nil, mayComeForward: mayComeForward, through: gate)
+        let isAwaited = isAwaited(mayComeForward), app = try Self.found(await finder.runningApp(named: name))
+        return try await bringUp(app, called: nil, isAwaited: isAwaited, through: gate)
+    }
+
+    /// Whether they still wait for it, asked again later: finding the app takes a moment. Only what they do from now on is a sign that they do not. A click
+    /// on "Go ahead" or the Return after a typed question may have been a moment ago.
+    private func isAwaited(_ mayComeForward: Bool) -> @Sendable () -> Bool {
+        { [sinceInput, begin = ContinuousClock.now] in mayComeForward && sinceInput() >= begin.duration(to: .now) }
     }
 
     private static func found(_ app: URL?) throws -> Workspace.Item {
@@ -55,17 +61,17 @@ struct AppLauncher: AppOpening {
 
     /// `title` is that of the window that will show it, if it is known.
     private func bringUp(
-        _ item: Workspace.Item, called title: String?, mayComeForward: Bool, through gate: InputGate
+        _ item: Workspace.Item, called title: String?, isAwaited: @Sendable () -> Bool, through gate: InputGate
     ) async throws -> HandsEffect {
         let opener = await workspace.opener(item)
         // It would add a tab to the window that they are writing in, over their text.
-        if !mayComeForward, let opener, await workspace.frontApp() == opener {
+        if !isAwaited(), let opener, await workspace.frontApp() == opener {
             guard let beside else { throw HandsFailure.theirWindow }
             if let theirs = try beside.theirs(in: opener) { return try await beside.open(item, beside: theirs, in: opener, through: gate) }
         }
         let before = opener.flatMap(workspace.view)
         // Until an app in the menu bar shows something, the task stays where it is: everything else on the screen can still be used.
-        guard let app = try await openAndWait(item, mayComeForward: mayComeForward, through: gate) else { return .notInSight(nil) }
+        guard let app = try await openAndWait(item, isAwaited: isAwaited, through: gate) else { return .notInSight(nil) }
         // An app that was there already still shows what it showed before, and the next step would hit that.
         guard app == opener, let before, before.title != title else { return .opened(app) }
         for _ in 0..<Self.looksAtPage {
@@ -78,14 +84,12 @@ struct AppLauncher: AppOpening {
 
     /// The process that has opened it, once that has the keyboard, or once it has a window if the person has gone on. Nil for an app that stays in
     /// the menu bar.
-    private func openAndWait(_ item: Workspace.Item, mayComeForward: Bool, through gate: InputGate) async throws -> pid_t? {
+    private func openAndWait(_ item: Workspace.Item, isAwaited: @Sendable () -> Bool, through gate: InputGate) async throws -> pid_t? {
         let answer = OSAllocatedUnfairLock<Result<pid_t, any Error>?>(initialState: nil)
-        let (before, begin, isAwaited) = try await MainActor.run {
+        let before = try await MainActor.run {
             try gate.check()
-            // Asked once more: finding the app has taken a moment.
-            let isAwaited = mayComeForward && sinceInput() >= HandsTiming.rest
-            defer { workspace.open(item, isAwaited) { result in answer.withLock { $0 = result } } }
-            return (workspace.frontApp(), ContinuousClock.now, isAwaited)
+            defer { workspace.open(item, isAwaited()) { result in answer.withLock { $0 = result } } }
+            return workspace.frontApp()
         }
         var looksWithoutWindow = 0
         // The answer may never come, for example while macOS asks whether a new app may be opened.
@@ -95,8 +99,7 @@ struct AppLauncher: AppOpening {
                 let front = await workspace.frontApp()
                 if front == app { return app }
                 // They have gone on to something else, before it or since.
-                let isWanted = isAwaited && front == before && sinceInput() >= begin.duration(to: .now)
-                if !isWanted, workspace.hasWindow(app) { return app }
+                if !isAwaited() || front != before, workspace.hasWindow(app) { return app }
                 if await !workspace.comesToFront(app) {
                     if workspace.keyboardApp() == app { return app }
                     looksWithoutWindow += 1
