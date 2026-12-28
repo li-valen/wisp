@@ -113,9 +113,12 @@ extension StepRunner {
     func follow(_ moment: Moment = .afterStep) async {
         guard let begun, let view else { return }
         var front = await parts.listing.inFront(), origin = origin(of: front, since: begun)
-        if origin == .step, await hasJustCome(front, since: begun) {
+        while origin == .step, await hasJustCome(front, since: begun) {
+            let before = front
             front = await parts.listing.inFront()
             origin = self.origin(of: front, since: begun)
+            // They may have swiped on in the meantime, and macOS has to tell of that as well.
+            guard let front, let before, !front.isSame(as: before) else { break }
         }
         if origin == .nowhere, await parts.listing.sight() == .inFront { return }
         let isElsewhere = front.map { !$0.isSame(as: view) } ?? false, named = await parts.listing.namedWindow()

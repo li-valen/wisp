@@ -254,6 +254,22 @@ final class HandsPlaceTests: XCTestCase {
         XCTAssertEqual(end, End(app: 3, window: 30, front: 2, gaveBack: [2]))
     }
 
+    /// The browser is there, and right after that they swipe on to Slack. macOS tells of it a moment later.
+    func testASwipeRightAfterTheEffectOfAStepIsNotUndone() async {
+        let slack = FrontApp(name: "Slack", bundleID: "com.tinyspeck.slackmacgap", pid: 4)
+        let end = await end(front: pages) { scene, runner in
+            scene.at(0.6); scene.bring(safari)
+            let following = Task { await runner.follow() }
+            for (time, happens) in [(0.7, { scene.bring(slack) }), (0.8, { scene.clicks() })] {
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { XCTFail("\(error)") }
+                scene.at(time)
+                happens()
+            }
+            await following.value
+        }
+        XCTAssertEqual(end, End(app: 1, window: 10, front: 4, needsLook: true))
+    }
+
     /// It is asked for long after it has come up.
     func testWhenItCameUpCounts() async {
         let end = await end(front: pages) { scene, runner in
