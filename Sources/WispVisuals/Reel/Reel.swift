@@ -22,6 +22,8 @@ public struct Reel: Equatable, Sendable {
     private let decimals: [String: Int]
     /// The names that are written as math because of what else is on the board.
     private let labels: [String: String]
+    /// What has nothing to show in the finished picture, such as a number that has no value. It is never drawn.
+    private let blank: Set<String>
 
     public init(_ stage: Stage) {
         let built = ReelBuilder(stage)
@@ -31,7 +33,8 @@ public struct Reel: Equatable, Sendable {
         let scene = Scene(actors: built.actors, slotCount: built.slotCount, order: order)
         let (beats, failed) = BeatBuilder(scene: scene, scope: built.scope).beats(for: stage.steps)
         let still = scene.forms(beats, parts: beats.map { _ in 1 })
-        (self.beats, problems) = (beats, built.problems + failed)
+        let flaws = Self.flaws(scene, beats, still, stage)
+        (self.beats, problems, blank) = (beats, built.problems + failed + flaws.problems, flaws.blank)
         length = beats.map(\.end).max() ?? 0
         (movers, runners) = Self.movers(beats, built.actors, order)
         decimals = Self.decimals(still, built.actors, stage)
@@ -47,7 +50,7 @@ public struct Reel: Equatable, Sendable {
         let forms = scene.forms(beats, parts: beats.map { $0.part(at: time) })
         let figures = order.compactMap { index -> Figure? in
             let thing = actors[index].thing
-            guard let form = forms.shown[index], form.isWhole else { return nil }
+            guard !blank.contains(thing.id), let form = forms.shown[index], form.isWhole else { return nil }
             return Figure(
                 id: thing.id, form: form, before: forms.before[index], label: labels[thing.id] ?? thing.label, tint: thing.tint, isDashed: thing.look.isDashed,
                 isFaint: thing.look.isFaint, isBelow: thing.look.isBelow, reach: part(of: thing.id, at: time) { $0 == .trace }, presence: part(of: thing.id, at: time) { $0 == .show },

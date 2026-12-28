@@ -156,7 +156,8 @@ final class ReelTests: XCTestCase {
     func testSaysWhatCannotBeDrawnAndDrawsTheRest() throws {
         let stage = try stage("@board plot \"Broken\" 0..1 0..1\n@put a b+1\n@put b a+1\n@put f g(x)\n@put c x\n@put P f(1)\n@put q 1/0\n@move run f 2\n@move trace nobody\n@move trace c")
         let reel = Reel(stage)
-        XCTAssertEqual(Set(reel.problems.map(\.id)), ["a", "b", "f", "P", "@move run f 2", "@move trace nobody"])
+        XCTAssertEqual(Set(reel.problems.map(\.id)), ["a", "b", "f", "P", "q", "@move run f 2", "@move trace nobody"])
+        XCTAssertNil(reel.still.figure("q"), "nothing is written next to a number that has no value")
         XCTAssertTrue(reel.problems.allSatisfy { !$0.reason.isEmpty })
         XCTAssertEqual(reel.beats.map(\.index), [2])
         XCTAssertNotNil(reel.still.figure("c"))

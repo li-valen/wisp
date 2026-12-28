@@ -41,7 +41,7 @@ public enum StageNumber {
 
     /// With a real minus sign, and never "-0.00".
     public static func text(_ value: Double, decimals: Int) -> String {
-        guard value.isFinite else { return "none" }
+        guard value.isFinite else { return "" }
         let text = String(format: "%.\(decimals)f", value)
         guard text.hasPrefix("-") else { return text }
         return text.contains { $0 != "-" && $0 != "0" && $0 != "." } ? "\u{2212}" + text.dropFirst() : String(text.dropFirst())
