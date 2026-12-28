@@ -70,7 +70,7 @@ struct PanelView: View {
             ConnectionSection(state: state, isNext: next == .connect)
             PanelDivider(seed: "connection")
             AskSection(state: state, typed: state.typed, isEnabled: state.canAsk)
-            HintButtons(state: state, tutor: state.tutor)
+            HintButtons(state: state, tutor: state.ownTutor)
             SwitchesSection(defaults: state.defaults)
             BoardsSection(shelf: state.shelf, diary: state.diary)
             MoreSection(state: state)
@@ -181,7 +181,7 @@ private struct AskSection: View {
             .disabled(!isEnabled)
             PutAsideRow(typed: typed)
             ModelMenu(model: $state.model)
-            ProofTip(proofs: state.proofs, model: state.model)
+            ProofTip(proofs: state.ownProofs, model: state.model)
         }
     }
 

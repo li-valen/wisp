@@ -18,7 +18,7 @@ extension AppState {
     /// the mode on.
     /// - Parameter check: What `proofs` says about the question, or nil when it asks for no check.
     func wantsHints(for question: String, check: String?, marked: Traced = .nothing) -> Bool {
-        isTutoring && !door.isAsking && check == nil && LaTeXNote.text(for: question) == nil && !isHandover(question, marked: marked, check: check)
+        isTutoring && door.guest == nil && check == nil && LaTeXNote.text(for: question) == nil && !isHandover(question, marked: marked, check: check)
     }
 
     /// Tells more of the last answer, or switches the mode. Returns nil for a question to Claude.
@@ -53,7 +53,7 @@ extension AppState {
 
     /// The buttons in the panel. They always mean the ladder that is there.
     func pressedForMore(all: Bool) {
-        guard tutor.takesPress() else { return }
+        guard ownTutor.takesPress() else { return }
         tellMore(all: all, as: all ? "Show me" : "Another hint")
     }
 

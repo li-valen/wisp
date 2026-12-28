@@ -44,8 +44,8 @@ final class AppState: ObservableObject {
     let ears: EarSettings
     let connector: Connector
     let drawings: Drawings
-    let proofs: ProofDesk
-    let tutor: Tutor
+    /// The person's own. An answer goes by `proofs` and `tutor`, which are somebody else's while a guest is answered: DoorVisitor.swift.
+    let ownProofs: ProofDesk, ownTutor: Tutor
     let shelf: BoardShelf
     let diary: Diary
     let clipboard: Clipboard
@@ -115,7 +115,7 @@ final class AppState: ObservableObject {
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
         (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
         diary = senses.diary
-        (proofs, tutor) = (senses.proofs, senses.tutor)
+        (ownProofs, ownTutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard, door) = (senses.shelf, senses.clipboard, senses.door)
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera, pages: senses.pages), senses.confirmRisk)
         instant = InstantHands(isBrowserInFront: senses.isBrowserInFront)
