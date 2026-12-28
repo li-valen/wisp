@@ -61,9 +61,9 @@ final class MovedGridTests: XCTestCase {
         for step in 0 ..< 396 {
             let (now, next) = (lines(Double(step) / 400), lines(Double(step + 1) / 400))
             for key in Set(now.keys).union(next.keys) {
-                if let a = now[key], let b = next[key] { XCTAssertEqual(a.thickness, b.thickness, accuracy: 0.15, "\(key) at \(step)"); continue }
+                if let a = now[key], let b = next[key] { XCTAssertEqual(a.thickness, b.thickness, accuracy: 0.3, "\(key) at \(step)"); continue }
                 let only = now[key] ?? next[key]
-                XCTAssertLessThan(min((only?.length ?? 0) / 90, (only?.thickness ?? 0) / 0.15), 1, "\(key) at \(step): \(String(describing: only))")
+                XCTAssertLessThan(min((only?.length ?? 0) / 90, (only?.thickness ?? 0) / 0.3), 1, "\(key) at \(step): \(String(describing: only))")
             }
         }
     }

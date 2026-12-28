@@ -46,17 +46,36 @@ final class WrittenDrawingTests: XCTestCase {
         }
     }
 
-    /// Between two frames every mark is where it was, or nearly. New ones come in so faintly that nobody sees them come.
+    /// From one frame to the next only a little of the picture changes, and never much more than in the frames around it.
     func testNothingJumpsWhileItMoves() throws {
-        for word in ["(1,2)(2,3)", "z12/4", "d4", "d4/s", "s3", "space:u(1,2,1)v(0,1,2)span(u,v)", "space:[1,0,0;0,1,0;0,0,0]b(1,2,2)", "space:[0,-1,0;1,0,0;0,0,1]"] {
+        for word in ["(1,2)(2,3)", "z12/4", "d4", "d4/s", "s3", "space:u(1,2,1)v(0,1,2)span(u,v)", "space:[1,0,0;0,1,0;0,0,0]b(1,2,2)", "space:[0,-1,0;1,0,0;0,0,1]", "space:[1,0,-1;0,1,-1;-1,0,1]"] {
             let scene = try stamped(word, move: "trace s slow")
-            let frames = try (1 ... 240).map { try scene.ink("s", at: scene.length * Double($0) / 240) }
-            for (before, after) in zip(frames, frames.dropFirst()) where before.count == after.count {
-                for (a, b) in zip(before, after) where !a.bounds.isNull && !b.bounds.isNull && a.opacity > 0.1 {
-                    XCTAssertTrue(a.bounds.isClose(to: b.bounds, 16), "\(word): \(a.bounds) then \(b.bounds)")
-                }
-            }
+            let frames = try (0 ... 132).map { try pixels(scene, at: scene.length * Double($0) / 132) }
+            let changes = zip(frames, frames.dropFirst()).map(difference)
+            let usual = changes.sorted()[changes.count * 9 / 10]
+            for (frame, change) in changes.enumerated() { XCTAssertLessThan(change, usual * 2.2 + 0.05, "\(word) jumps at frame \(frame)") }
         }
+    }
+
+    /// How much an average pixel changes, of 255.
+    private func difference(_ before: [UInt8], _ after: [UInt8]) -> Double {
+        var sum = 0
+        for index in before.indices { sum += abs(Int(before[index]) - Int(after[index])) }
+        return Double(sum) / Double(before.count)
+    }
+
+    private func pixels(_ scene: StageScene, at time: Double) throws -> [UInt8] {
+        let (width, height) = (Int(scene.size.width) / 2, Int(scene.size.height) / 2)
+        var bytes = [UInt8](repeating: 255, count: width * height)
+        try bytes.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue
+            ))
+            context.concatenate(CGAffineTransform(a: 0.5, b: 0, c: 0, d: -0.5, tx: 0, ty: CGFloat(height)))
+            try scene.ink("s", at: time).forEach { $0.draw(in: context) }
+        }
+        return bytes
     }
 
     /// Two drawings of the same kind side by side do not run into each other.
