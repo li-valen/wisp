@@ -47,4 +47,37 @@ final class StoppedCommandTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// Its first step waits for a slow app when a command comes in between.
+    func testAnAnswerThatWantsToActWaitsForTheCommandBesideIt() async throws {
+        hands.readsSlowly(.milliseconds(700))
+        answer("Sure, here it goes, and this is a longer sentence.\n@do key cmd+n\n@do done \"There.\"")
+        let app = try opened()
+        app.ask("Make a new note")
+        try await eventually("its first step waits for the list") { self.hands.watcher.onStop != nil }
+        hands.slows = { if case let .key(chord, _) = $0, chord == KeyChord(.character("b"), .command) { .seconds(1.5) } else { .zero } }
+        app.ask("press command B")
+        XCTAssertNotNil(app.paused)
+        try await eventually("Wisp is not busy for good", within: 8) { app.phase == .idle && app.commandAtWork == nil && app.paused == nil }
+        XCTAssertEqual(app.notice, AppState.wordsForMovedPage, "The key has changed what the answer was about")
+        XCTAssertEqual(hands.places.count, 1)
+        XCTAssertNil(app.draft)
+        await app.shutdown()
+    }
+
+    /// The volume moves nothing, so the answer goes on with what it wanted to do.
+    func testAnAnswerThatWantsToActGoesOnAfterTheVolume() async throws {
+        hands.readsSlowly(.milliseconds(700))
+        answer("Sure, here it goes, and this is a longer sentence.\n@do key cmd+n\n@do done \"There.\"")
+        let app = try opened()
+        app.instant.knob = SoundKnob(level: { SoundLevel(volume: 0.5, isMuted: false) }, turn: { _ in
+            Thread.sleep(forTimeInterval: 1.2)
+            return true
+        })
+        app.ask("Make a new note")
+        try await eventually("its first step waits for the list") { self.hands.watcher.onStop != nil }
+        app.ask("volume 40")
+        XCTAssertNotNil(app.paused)
+        try await eventually("it was done", within: 8) { app.phase == .idle && self.hands.places.count == 1 }
+        await app.shutdown()
+    }
 }
