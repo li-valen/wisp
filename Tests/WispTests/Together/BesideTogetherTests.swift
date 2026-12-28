@@ -47,6 +47,21 @@ final class BesideTogetherTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// Where the cursor is by now, it was not meant for.
+    func testHereIsNotWhereTheyHaveGoneSince() async throws {
+        answer("Friday works.")
+        let app = try opened()
+        try await ask(app, "Write a reply to Anna")
+        app.ask("type your answer here")
+        hands.personGoes(to: TwoApps.list)
+        try await eventually("they are told") { app.notice == InstantHands.withoutCursor }
+        XCTAssertEqual(hands.performed, [])
+        app.ask("type your answer here")
+        try await done(1, app)
+        XCTAssertEqual(hands.places, [200])
+        await app.shutdown()
+    }
+
     func testNobodyIsKeptWaitingForAShortCommandForLong() async throws {
         let app = try opened()
         hands.needsHands(1_000)

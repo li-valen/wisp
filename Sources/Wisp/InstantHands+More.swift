@@ -76,16 +76,18 @@ extension InstantHands {
     private static let paste = KeyChord(.character("v"), .command)
 
     /// Puts a text where the cursor is, as if they had typed or pasted it. Nothing is pressed after it, so nothing is sent.
-    func insert(_ text: HandedText, askedAt: ContinuousClock.Instant, onChange: @escaping @MainActor @Sendable () -> Void = {}) async throws -> News? {
+    /// - Parameter sentence: "Here" is where the cursor was when they said it. Whoever has gone somewhere else since has to say it there.
+    func insert(_ text: HandedText, for sentence: Sentence, onChange: @escaping @MainActor @Sendable () -> Void = {}) async throws -> News? {
         guard let state else { return nil }
         guard state.permissions.accessibility else { throw AccessError.notAllowed }
         state.onAct?()
-        let listing = state.hands.plainTools.listing
-        switch CursorWay(for: text.whole, code: text.code, at: try await place(in: listing), in: await listing.inFront()) {
-        case let .types(text): return try await carryOut(.type(text), at: nil, askedAt: askedAt, onChange: onChange)
+        let listing = state.hands.plainTools.listing, place = try await place(in: listing), front = await listing.inFront()
+        if let app = sentence.askedIn, let now = front?.pid, now != app { return .says(Self.withoutCursor) }
+        switch CursorWay(for: text.whole, code: text.code, at: place, in: front) {
+        case let .types(text): return try await carryOut(.type(text), at: nil, askedAt: sentence.askedAt, askedIn: sentence.askedIn, onChange: onChange)
         case let .pastes(text):
             guard state.clipboard.write(text) else { return .says(LaTeXCopy.notWritten.words) }
-            return Self.newsAfterCopying(try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt, onChange: onChange))
+            return Self.newsAfterCopying(try await pastes(for: sentence, onChange))
         case let .copies(text): return .says(state.clipboard.write(text) ? Self.onlyCopied : LaTeXCopy.notWritten.words)
         case .password: return .says(HandsFailure.passwordField.inFewWords(for: .type("")))
         case .nowhere: return .says(Self.withoutCursor)
@@ -102,10 +104,14 @@ extension InstantHands {
     }
 
     /// "Paste it here": what is on the clipboard, if that came after the answer, and otherwise the text.
-    func paste(_ text: HandedText, askedAt: ContinuousClock.Instant, onChange: @escaping @MainActor @Sendable () -> Void = {}) async throws -> News? {
-        guard let state, hasNewerCopy else { return try await insert(text, askedAt: askedAt, onChange: onChange) }
+    func paste(_ text: HandedText, for sentence: Sentence, onChange: @escaping @MainActor @Sendable () -> Void = {}) async throws -> News? {
+        guard let state, hasNewerCopy else { return try await insert(text, for: sentence, onChange: onChange) }
         if state.clipboard.hasOwnLines, await state.hands.plainTools.listing.inFront()?.isTerminal == true { return .says(Self.onlyCopied) }
-        return try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt, onChange: onChange)
+        return try await pastes(for: sentence, onChange)
+    }
+
+    private func pastes(for sentence: Sentence, _ onChange: @escaping @MainActor @Sendable () -> Void) async throws -> News? {
+        try await carryOut(.key(Self.paste), at: nil, askedAt: sentence.askedAt, askedIn: sentence.askedIn, onChange: onChange)
     }
 
     private func place(in listing: any ElementListing) async throws -> CursorPlace {

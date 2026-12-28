@@ -63,11 +63,11 @@ extension AppState {
 
     /// The button in the panel. Puts it where the cursor is in the app in front.
     func insertLastAnswer() {
-        let askedAt = ContinuousClock.now
+        let askedAt = ContinuousClock.now, askedIn = drawings.frontApp()
         cancel()  // first, because an answer that still arrives is over with that
         stopNews = nil
         guard let text = handedText(for: .answer) else { return notice = Self.withoutAnswer }
-        put(text, for: Sentence(text: "", askedAt: askedAt), by: instant.insert)
+        put(text, for: Sentence(text: "", askedAt: askedAt, askedIn: askedIn), by: instant.insert)
     }
 
     /// Nil if it means nothing here, and then it is for Claude.
@@ -90,14 +90,14 @@ extension AppState {
         return .done
     }
 
-    private typealias Way = @MainActor (HandedText, ContinuousClock.Instant, @escaping @MainActor @Sendable () -> Void) async throws -> InstantHands.News?
+    private typealias Way = @MainActor (HandedText, Sentence, @escaping @MainActor @Sendable () -> Void) async throws -> InstantHands.News?
 
     /// Everything else is over by now.
     private func put(_ text: HandedText, for sentence: Sentence, by way: @escaping Way) {
         drawings.lookAway()
         let wish = InstantWish.answer(.insert(.answer))
         runCommand { [self] in
-            let news = try await way(text, sentence.askedAt) { [self] in
+            let news = try await way(text, sentence) { [self] in
                 takeMarksAlong(with: wish, at: sentence.pointer)
                 noteDeed(wish)
             }
