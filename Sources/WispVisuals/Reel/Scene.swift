@@ -134,12 +134,15 @@ struct BeatBuilder {
             guard case .number? = form(id, after) else { throw StageLineError("\(id) is not a number") }
             return .run(from: try finite(FormulaCompiler.number(from.node, in: scope).value(slots: after.slots)))
         case let .apply(id):
+            // A picture in one word, such as `space:[…]`, shows by itself what its matrix does.
+            if written(id) != nil { return .trace }
             guard scene.actors.contains(where: { $0.thing.id == id && $0.isMatrix }) else { throw StageLineError("\(id) is not a matrix") }
             return .apply
         case let .slide(id, from):
             guard let form = form(id, after), form.placed(by: .still) != nil else { throw StageLineError("\(id) cannot be moved") }
             // A curve has no place of its own, so it comes from that far away.
             return .move(.shift(try spot(from, after) - (form.place ?? .origin)))
+        case let .turn(ids, _, _) where isShownByItself(ids), let .flip(ids, _, _) where isShownByItself(ids): return .trace
         case let .turn(ids, degrees, about):
             let forms = try movable(ids, after)
             let angle = try finite(FormulaCompiler.number(degrees.node, in: scope).value(slots: after.slots)) * .pi / 180
@@ -152,6 +155,15 @@ struct BeatBuilder {
         case let .morph(id, source): return .morph(from: source, try match(id, source, after))
         }
     }
+
+    /// What a stamp is that says all of it in its name.
+    private func written(_ id: String) -> WrittenWord? {
+        guard case let .stamp(name, _, _)? = scene.actors.first(where: { $0.thing.id == id })?.thing.shape else { return nil }
+        return WrittenWord(name)
+    }
+
+    /// Groups and permutations have movements of their own, and nothing else about them can turn.
+    private func isShownByItself(_ ids: [String]) -> Bool { ids.allSatisfy { written($0).map { $0 != .space } ?? false } }
 
     private func match(_ id: String, _ source: String, _ after: Scene.Forms) throws -> Outline.Match {
         guard let start = form(source, after), let end = form(id, after) else { throw FormulaError.unknownName(source) }
@@ -167,6 +179,7 @@ struct BeatBuilder {
     private func movable(_ ids: [String], _ after: Scene.Forms) throws -> [StageForm] {
         try ids.map { id in
             guard let form = form(id, after), form.placed(by: .still) != nil else { throw StageLineError("\(id) cannot be moved") }
+            if let word = written(id), word != .space { throw StageLineError("\(id) shows its own movement, on its own: trace \(id)") }
             return form
         }
     }
