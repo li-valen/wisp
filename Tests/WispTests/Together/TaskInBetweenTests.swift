@@ -73,6 +73,44 @@ final class TaskInBetweenTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// Those of the task know its window, its numbers and what it watches for.
+    func testACommandBesideATaskHasHandsOfItsOwn() async throws {
+        answer("Sure.\n@do key a\n@do wait 9\n@do done \"Typed.\"")
+        let hands = [NotedHands(), NotedHands()]
+        var count = 0
+        let app = try app(hands[0], tools: {
+            count += 1
+            return hands[min(count, 2) - 1].tools
+        })
+        app.ask("press command B")
+        try await eventually("without a task it has those that there are") { hands[0].performed.count == 1 && app.phase == .idle }
+        app.ask("Type")
+        try await eventually("it acts") { hands[0].performed.count == 2 }
+        app.ask("press command B")
+        try await eventually("that was done") { hands[1].performed.count == 1 && app.paused == nil }
+        XCTAssertEqual(hands[0].performed.count, 2)
+        XCTAssertEqual(hands[0].doneForThem, [.shortcut])
+        app.cancel()
+        await app.shutdown()
+    }
+
+    /// The hands of the task must not send it back, and "stop" is about both.
+    func testWhatTheyOpenMayComeAndStopEndsThatToo() async throws {
+        answer("Sure.\n@do key a\n@do wait 9\n@do done \"Typed.\"")
+        let hands = TwoApps(), app = try opened(hands)
+        app.ask("Type")
+        try await eventually("it acts") { hands.performed.count == 1 }
+        hands.slows = { if case .open = $0 { .seconds(5) } else { .zero } }
+        app.ask("open github.com")
+        try await eventually("that opens") { hands.performed.count == 2 }
+        XCTAssertGreaterThan(hands.stays, 0)
+        XCTAssertTrue(app.isActing)
+        app.ask("stop")
+        XCTAssertFalse(app.isActing)
+        XCTAssertEqual(hands.dropped, 2, "Those of the task, and those that have opened it")
+        await app.shutdown()
+    }
+
     /// The keys go down in the very moment in which it wants to begin.
     func testATapInTheFirstMomentOfATaskLeavesItAlone() async throws {
         (StubAPI.answer, StubAPI.pace) = (["Sure. ", "\(StepMark.ofThisLaunch.text) key a\n", "\(StepMark.ofThisLaunch.text) done \"Typed.\"\n"], 0.15)

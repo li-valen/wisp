@@ -52,7 +52,7 @@ final class TraceQuestionTests: TraceTestCase {
         (script.timedWords, script.finalText) = ([], "")
         let app = try app(pointer, hearing: script)
         app.run { try await Task.sleep(for: .seconds(20)) }
-        (app.phase, app.isActing) = (.speaking, true)
+        (app.draft, app.phase, app.isActing) = (ReplyDraft(question: "Do it"), .thinking, true)
         pointer.start()
         app.beginListening()
         try await eventually("it was circled") { app.trail.hasMarks }

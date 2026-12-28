@@ -88,7 +88,7 @@ final class WholeTaskCallTests: XCTestCase {
         ] {
             desk()
             mac.addApp(name, id, window: "Ann is calling")
-            let (front, _) = try await front(after: "@do click SHARE\n@do wait 2", Self.comes(name, after: 200))
+            let (front, _) = try await front(after: "@do click SHARE\n@do wait 0.3", Self.comes(name, after: 200))
             // A browser is where the task goes on then, and from there on it is a window of the task.
             if name != "Safari" { XCTAssertEqual(front, name) }
         }

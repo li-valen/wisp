@@ -14,8 +14,8 @@ final class BesideTaskTests: DiaryTestCase {
     /// Wisp writes one line after the other.
     /// - Parameters:
     ///   - words: What is heard when the keys are held.
-    ///   - lines: What the answer before has drawn.
-    private func working(hearing words: String = "", isHeardLate: Bool = false, after lines: String = "") async throws -> AppState {
+    ///   - lines: What the answer before has drawn, and whether they have kept that.
+    private func working(hearing words: String = "", isHeardLate: Bool = false, after lines: String = "", isKept: Bool = false) async throws -> AppState {
         StubAPI.reset()
         hands = NotedHands()
         var heard = EarlyTestCase.script(isHeardLate ? "" : words)
@@ -27,6 +27,7 @@ final class BesideTaskTests: DiaryTestCase {
         hands.slows = { if case .type = $0 { .milliseconds(120) } else { .zero } }
         script(lines + "The blue one.", "Sure.\n" + Self.lines.map { "@do type \"\($0)\"\n" }.joined() + "@do done \"\(Self.end)\"", "The red one.")
         try await ask(app, "Which one is it?")
+        if isKept { try await ask(app, "Keep that there") }
         app.ask("Write it down")
         try await eventually("it writes") { self.written == 2 }
         XCTAssertTrue(app.isActing)
@@ -148,6 +149,33 @@ final class BesideTaskTests: DiaryTestCase {
         }
     }
 
+    /// The mark goes, and what is shown of the task stays.
+    func testAKeptMarkIsClearedBesideIt() async throws {
+        let app = try await working(after: "@circle 100 100 80 40 \"Share\"\n", isKept: true)
+        XCTAssertEqual(app.drawings.keeper.kept.count, 1)
+        app.ask("Clear the Share ring")
+        try await eventually("it was cleared") { app.drawings.keeper.kept.allSatisfy(\.screen.shown.isEmpty) }
+        XCTAssertNotEqual(app.phase, .idle)
+        try await eventually("the task goes on") { app.paused == nil }
+        XCTAssertNotEqual(app.phase, .idle, "The panel would say that nothing goes on")
+        try await goesOnToItsEnd(app)
+    }
+
+    /// Whether to begin with a hint is a switch. The answers are Claude's to give, and that the switch is off is said once.
+    func testHintsCanBeSwitchedBesideIt() async throws {
+        let app = try await working()
+        app.ask("Turn hints first on")
+        try await eventually("that was done") { app.notice == "Hints first is on." && app.paused == nil }
+        XCTAssertTrue(app.isActing && Switch.hintsFirst.isOn(in: app.defaults))
+        app.ask("Just give me the answers")
+        XCTAssertEqual(app.notice, "Hints first is off.")
+        try await eventually("Claude was asked") { StubAPI.questions.count == 3 }
+        try await finish(app)
+        XCTAssertFalse(Switch.hintsFirst.isOn(in: app.defaults))
+        XCTAssertTrue(heard.all.contains("Hints first is off."))
+        await app.shutdown()
+    }
+
     /// With hands of their own, so that those of the task know their window still, and Esc still stops it.
     func testWhatIsForTheAppInFrontIsDoneBesideItToo() async throws {
         saysYes = true
@@ -240,6 +268,21 @@ final class BesideTaskTests: DiaryTestCase {
         XCTAssertTrue(app.isActing)
         app.finishListening()
         try await goesOnToItsEnd(app)
+    }
+
+    /// The word is there before the hold is long enough for a question.
+    func testStopInTheFirstMomentOfAHold() async throws {
+        let app = try await working(hearing: "")
+        app.beginListening()
+        app.press?.takeover?.cancel()
+        app.hear("Stop", isReleased: false)
+        try await eventually("it is over") { !app.isActing }
+        XCTAssertNil(app.paused)
+        XCTAssertEqual(app.phase, .listening)
+        app.abandonListening()
+        XCTAssertEqual(app.phase, .idle)
+        XCTAssertEqual(app.notice, "Stopped. Part of it is done.")
+        await app.shutdown()
     }
 
     /// "Stop, and which one is it?" is one sentence, and nothing of it is lost.

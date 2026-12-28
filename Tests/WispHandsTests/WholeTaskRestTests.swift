@@ -92,6 +92,27 @@ final class WholeTaskRestTests: XCTestCase {
         }
     }
 
+    /// The keys go down when it is aimed at already, and they write something in the window meanwhile.
+    func testAStepThatWasAimedAtIsAimedAtAnew() async throws {
+        let desk = desk(), mac = mac
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            guard turn == 1 else { return write("There.") }
+            write("@do click \(message.id(of: "button \"Share\""))\n@do done \"There.\"\n")
+        })
+        let rest = kit.tools.rest
+        kit.stage.onApproach = { _ in
+            rest.isOn = true
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) {
+                mac.personTypes("Eggs")
+                rest.isOn = false
+            }
+        }
+        _ = try await kit.run("Share it")
+        XCTAssertEqual(pressed.all, [], "Claude has not seen the eggs")
+        XCTAssertEqual(kit.model.messages.count, 2)
+        XCTAssertEqual(mac.value(desk.note), "Eggs")
+    }
+
     // MARK: - Something small in between
 
     /// "Press command S" in Pages, while Wisp writes a note behind it.
