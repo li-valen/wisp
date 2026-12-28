@@ -13,9 +13,9 @@ extension SpaceDrawing {
         let turn: Double
         if case let .stamp(_, _, _, angle) = figure.form { turn = angle } else { turn = 0 }
         let pen = SpacePen(camera: camera(around: middle, turn: turn), brush: brush, seed: figure.id)
-        guard let way else { return seen(pen, figure.reach) + names(pen, nil, figure.reach) }
+        guard let way else { return seen(pen, figure.reach) + names(pen, figure.reach) }
         let map = way.map(at: figure.reach)
-        return moved(pen, map, figure.reach) + names(pen, map, figure.reach)
+        return moved(pen, map, figure.reach) + names(pen, figure.reach)
     }
 
     // MARK: - Vectors on their own
@@ -64,13 +64,12 @@ extension SpaceDrawing {
 
     // MARK: - Names
 
-    private func names(_ pen: SpacePen, _ map: SpaceMap?, _ reach: Double) -> [InkMark] {
+    private func names(_ pen: SpacePen, _ reach: Double) -> [InkMark] {
         labels.flatMap { label -> [InkMark] in
             let coming = Ease.ramp(reach, Self.coming.from, Self.coming.to)
             switch label.host {
             case let .axis(place): return [pen.name(label, at: place)]
-            case let .start(place): return [pen.name(label, at: place).faded(map == nil ? coming : 1)]
-            case let .moving(place): return [pen.name(label, at: map?(place) ?? place).faded(coming)]
+            case let .start(place): return [pen.name(label, at: place).faded(way == nil ? coming : 1)]
             case let .end(place): return [pen.name(label, at: place).faded(coming)]
             }
         }

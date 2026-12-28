@@ -3,16 +3,14 @@ import simd
 import WispCanvas
 import WispVisuals
 
-/// A name in space. It keeps its side of what it names while that moves.
+/// A name in space, on one side of what it names. It never moves, unless space is turned as a whole.
 struct SpaceLabel: Sendable {
     enum Host: Equatable, Sendable {
         /// The end of an axis.
         case axis(Place3)
         /// A place before the matrix, or in a picture without one.
         case start(Place3)
-        /// A place that the matrix takes along.
-        case moving(Place3)
-        /// A place on what is only there at the end.
+        /// A place on what is only there at the end. The name comes in where it stays.
         case end(Place3)
     }
 
@@ -110,7 +108,7 @@ struct SpaceLabelPlan {
         }
         guard word.map != nil else { return starts }
         return word.vectors.indices.filter { simd_length(ends[$0]) > 1e-9 }.map { index in
-            Wish(words: InkShelf.words(Self.numbers(ends[index] * unit), .label), host: .moving(tips[index]), place: ends[index], tone: .ink)
+            Wish(words: InkShelf.words(Self.numbers(ends[index] * unit), .label), host: .end(ends[index]), place: ends[index], tone: .ink)
         } + starts
     }
 
