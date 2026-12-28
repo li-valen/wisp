@@ -116,12 +116,12 @@ final class Captions {
 
     // MARK: - Coming and going
 
-    /// Nothing stands there yet, or it gave way.
+    /// Nothing stands there yet, or it gave way. The last words of a moment ago only make room for the next ones, so these need not wait.
     private func comeUp() {
         guard waiting == nil, place != nil, isWanted() else { return }
         guard !isShowing() else { return hasGivenWay = true }
         if hasGivenWay { return after(Pace.back) { $0.hasGivenWay = false } }
-        if looks < Pace.looks[nextLine()] ?? 0 { return after(Pace.look) { $0.looks += 1 } }
+        if paper.slip?.isCaption != true, looks < Pace.looks[nextLine()] ?? 0 { return after(Pace.look) { $0.looks += 1 } }
         putUp()
     }
 

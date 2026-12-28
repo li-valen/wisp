@@ -80,6 +80,7 @@ final class CaptionsTests: XCTestCase {
         try voice(at: "Up here.")
         captions.voiceEnded()
         give("Then that.")
+        next = .unknown
         XCTAssertEqual(shown, "Up here.")
         try voice(at: "Then that.")
         XCTAssertEqual(seen, ["Up here.", "Then that."])
