@@ -76,12 +76,15 @@ extension Drawings {
             if reading.unread.contains(screen), age < Reading.patience.words { return true }
             return reading.pages[screen] != nil && answer.queue.words(at: job.place) == nil
         }
+        func isOnMenuBar(_ place: CGPoint, of screen: Int) -> Bool { reading.pages[screen].map { WordAim($0).isOnMenuBar(place.spot) } ?? false }
         switch job.kind {
         case let .mark(layer, index):
             guard let screen = screens.first(where: { $0.layer == layer }) else { return false }
             if reading.unseen.contains(screen.id), age < Reading.patience.picture { return true }
-            return screen.marks.indices.contains(index) && screen.marks[index].mayBeAimed && !screen.controls.contains(index) && lacksWords(on: screen.id)
-        case let .point(target): return reading.pages[target.number].map { WordAim($0).isOnMenuBar(target.place) } ?? false && lacksWords(on: target.number)
+            guard screen.marks.indices.contains(index), !screen.controls.contains(index) else { return false }
+            if case let .point(at, _, _) = screen.marks[index] { return isOnMenuBar(at, of: screen.id) && lacksWords(on: screen.id) }
+            return screen.marks[index].mayBeAimed && lacksWords(on: screen.id)
+        case let .point(target): return isOnMenuBar(target.place, of: target.number) && lacksWords(on: target.number)
         case .wipe: return false
         }
     }
@@ -98,13 +101,13 @@ extension Drawings {
     /// The same for a place in the menu bar that the companion points at.
     func aim(_ target: PointTarget, at place: Int) -> PointTarget {
         guard let page = answer.reading.pages[target.number], let words = answer.queue.words(at: place),
-              let menu = WordAim(page).menu(for: target.place, saying: target.label + " " + words) else { return target }
+              let menu = WordAim(page).menu(for: target.place.spot, saying: target.label + " " + words) else { return target }
         return PointTarget(x: menu.midX, y: menu.midY, label: target.label, screen: target.screen)
     }
 }
 
 private extension PointTarget {
     var number: Int { screen ?? 1 }
-    /// A small area around it, in pixels of its picture.
-    var place: CGRect { CGRect(x: x - 2, y: y - 2, width: 4, height: 4) }
+    /// In pixels of its picture.
+    var place: CGPoint { CGPoint(x: x, y: y) }
 }

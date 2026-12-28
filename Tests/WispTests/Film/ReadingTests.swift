@@ -127,6 +127,20 @@ final class ReadingTests: XCTestCase {
         XCTAssertEqual(pointed.map(\.x), [window.frame.midX])
     }
 
+    /// While the companion is hidden a mark takes its place, and that has to be on the right name as well.
+    func testAMarkedPlaceGoesToTheMenuThatIsNamed() async throws {
+        let drawings = try await begun()
+        drawings.marksPlaces = true
+        _ = drawings.words(in: "@point 160 14 \"Window menu\"\nIt is under")
+        XCTAssertEqual(drawings.screens[0].seen, [], "It waits for its words")
+        _ = drawings.words(in: " the Window menu.\n")
+        drawings.tellNext()
+        let window = try XCTUnwrap(ReadingTests.page.lines[0].first { $0.text == "Window" })
+        XCTAssertEqual(drawings.screens[0].seen, [0])
+        XCTAssertEqual(drawings.screens[0].marks, [.point(at: CGPoint(x: window.frame.midX, y: window.frame.midY), label: "Window menu", screen: 1)])
+        XCTAssertEqual(pointed, [])
+    }
+
     func testAHighlighterOverNothingIsLeftOut() async throws {
         let drawings = try await begun()
         let white = try XCTUnwrap(ImageRenderer(content: Color.white.frame(width: 1512, height: 982)).cgImage)

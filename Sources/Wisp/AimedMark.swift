@@ -27,7 +27,15 @@ extension DrawCommand {
             let better = aim.text(for: over, saying: words, isHighlighter: true) ?? aim.neighbor(for: over, saying: label + " " + words)
             return better.map { .marker(over: $0, label: label, screen: screen) }
         case let .box(around, label, screen): return aim.rows(for: around, saying: label + " " + words).map { .box(around: $0, label: label, screen: screen) }
+        // While the companion is hidden, a mark stands where it would point.
+        case let .point(at, label, screen):
+            return aim.menu(for: at.spot, saying: label + " " + words).map { .point(at: CGPoint(x: $0.midX, y: $0.midY), label: label, screen: screen) }
         default: return nil
         }
     }
+}
+
+extension CGPoint {
+    /// A small area around it.
+    var spot: CGRect { CGRect(x: x - 2, y: y - 2, width: 4, height: 4) }
 }
