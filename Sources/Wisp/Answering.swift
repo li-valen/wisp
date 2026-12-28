@@ -5,7 +5,7 @@ struct Answering {
     /// Sharp pictures of what was circled, and what an app has covered that came forward early. They only go with the question itself.
     let closeUps: [ScreenImage]
     /// The same for every reply, whatever is switched in the panel meanwhile, or the `claude` process would be replaced in the middle.
-    let model: ClaudeModel
+    var model: ClaudeModel
     let system: String
     /// What Claude has written already, if it was asked before the keys went up.
     var early: EarlyReply?
@@ -32,8 +32,10 @@ final class ArrivingReply {
     private(set) var pieces: AsyncThrowingStream<String, Error>
     /// Asks the question once more. Only for a reply that was begun early.
     private var askAgain: (() async throws -> AsyncThrowingStream<String, Error>)?
+    /// What was asked, until something was read of the answer.
+    var question: ScreenQuestion?
     /// Whether nothing was read of it yet.
-    var isNew = true
+    var isNew = true { didSet { if !isNew { question = nil } } }
     var isOver = false
 
     init(_ pieces: AsyncThrowingStream<String, Error>, askAgain: (() async throws -> AsyncThrowingStream<String, Error>)? = nil) {
@@ -46,6 +48,11 @@ final class ArrivingReply {
         self.askAgain = nil
         pieces = try await askAgain()
         return true
+    }
+
+    /// Another model answers in its place.
+    func goOn(with pieces: AsyncThrowingStream<String, Error>, for question: ScreenQuestion) {
+        (self.pieces, self.question) = (pieces, question)
     }
 
     func next() async throws -> String? {

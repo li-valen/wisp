@@ -134,11 +134,13 @@ extension AppState {
 
     func mark(_ milestone: Milestone) {
         milestone.signpost()
+        record.mark(milestone)
         onMilestone?(milestone)
     }
 
     private func remember(_ exchange: Exchange) {
         (lastQuestion, lastReply) = (exchange.user, exchange.assistant)
+        record.settle()
         // What is held back of it may have been refused just now, and then none of it is sent again.
         if !tutor.isTakenBack { conversation = conversation.adding(exchange) }
         writeDown(tutor.isTakenBack ? nil : exchange.assistant)

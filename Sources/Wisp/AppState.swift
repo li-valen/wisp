@@ -58,6 +58,7 @@ final class AppState: ObservableObject {
     /// Looks and asks while the person is still talking, see AppState+HeadStart.swift.
     let headStart: HeadStart<EarlyWork>
     let early: EarlyWork
+    let record = AnswerRecord()  // what the last answer cost, how long it took and what went wrong
     /// What clicks, types and opens things.
     let hands: Hands
     /// Does short commands without Claude, see AppState+Instant.swift.
@@ -161,8 +162,7 @@ final class AppState: ObservableObject {
         overlay.show()
         drawingWindows = DrawingWindows(drawings)
         trail.window = TrailWindow(trail)
-        // With the plan on, a key that cannot be read is only mentioned next to the key itself.
-        do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(error.localizedDescription) } }
+        loadKey()
         refreshSetup()
         Task {  // once the menu bar icon is there
             getReady()
@@ -189,6 +189,7 @@ final class AppState: ObservableObject {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
         stopEverything(keepsMarks: true)
+        record.begin(isSpoken: false)
         let pointedAt = drawings.boardAtPointer
         switch ownAnswer(to: Sentence(text: question, board: pointedAt)) {
         case .done: return
@@ -269,6 +270,7 @@ final class AppState: ObservableObject {
         typed.answered()
         let marks = trail.finish()
         endPress()
+        record.begin(isSpoken: true)
         if let problem = press.problem { return fail(problem) }
         if !isClick { onHold?() }  // the timer can be a moment later than the keys
         cues.play(.heard)
@@ -283,7 +285,7 @@ final class AppState: ObservableObject {
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !question.isEmpty else {
-                return fail(press.nothingHeard(keys: shortcutName))
+                return fail(Problem(press.nothingHeard(keys: shortcutName), cause: NothingHeard()))
             }
             let own = ownAnswer(to: Sentence(
                 text: question, board: pointedAt, isAboutScreen: traced.isOnScreen, isBoardCircled: !traced.boards.isEmpty, pointer: pointer,
@@ -333,7 +335,7 @@ final class AppState: ObservableObject {
         keepInterruptedReply()
         if error as? AccessError == .notAllowed { permissions.isWantedForSteps = true }
         let isSetupGap = error as? ScreenCaptureError == .permissionNeeded || connection.missing != nil
-        fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil))
+        fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil, cause: error))
     }
 
     // MARK: - Stopping and failing
@@ -366,7 +368,8 @@ final class AppState: ObservableObject {
         if case .failed = phase { phase = .idle }
     }
 
-    private func fail(_ problem: Problem) {
+    func fail(_ problem: Problem) {
+        record.failed(problem.troubleName)
         headStart.stopAnswer()  // and not the hold: the keys may be down for the next question already
         speaker.stop()
         isActing = false

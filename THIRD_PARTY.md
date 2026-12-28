@@ -107,6 +107,10 @@ apps' controls are adapted from it, reduced and changed:
 | `Wisp/InkTextField.swift`, `TypedQuestion.swift` | `FreefallApp/CommandBoxFocus.swift` (the cursor goes into the question field, and not into the first one) |
 | `Wisp/PanelTalk.swift`, `AppState+Talk.swift` | `FreefallApp/PopoverView.swift` (a microphone beside the field that starts and ends a talk) |
 | `Wisp/LoginItem.swift` | `FreefallClient/Companion.swift` (the login item, its states, and macOS as the only one who remembers it) |
+| `Wisp/Cost/KeyCheck.swift`, `WispCore/KeyCheckRequest.swift` | `FreefallCore/KeyCheck.swift` (a free request before a key is saved, and which status says what) |
+| `Wisp/Cost/Report.swift`, `Trouble.swift` | `FreefallCore/DiagnosticReport.swift` (what a report has, and what never) |
+| `Wisp/Permissions.swift` (`screenHint`) | `FreefallCore/InputReadiness.swift` (an entry of an older copy) |
+| `WispCore/TokenCount.swift`, `AnswerCost.swift` | `src/freefall/activity.py` (counts only, as reported and never estimated) |
 
 Boards of text take one thing from it:
 

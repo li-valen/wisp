@@ -25,6 +25,7 @@ actor PlanClient {
         let settings: Settings
         let reply: AsyncThrowingStream<String, Error>.Continuation
         let isFollowUp: Bool
+        let meter: TokenMeter?
         var isRetry = false
     }
 
@@ -109,13 +110,14 @@ actor PlanClient {
         history: [Exchange] = [],
         model: ClaudeModel,
         system: String,
-        isFollowUp: Bool = false
+        isFollowUp: Bool = false,
+        meter: TokenMeter? = nil
     ) -> AsyncThrowingStream<String, Error> {
         cancel()
         let (stream, reply) = AsyncThrowingStream<String, Error>.makeStream()
         let settings = Settings(model: model, system: system)
         let question = Question(
-            id: nextID(), images: images, prompt: prompt, history: history, settings: settings, reply: reply, isFollowUp: isFollowUp
+            id: nextID(), images: images, prompt: prompt, history: history, settings: settings, reply: reply, isFollowUp: isFollowUp, meter: meter
         )
         reply.onTermination = { [weak self] reason in
             guard case .cancelled = reason else { return }
@@ -182,7 +184,8 @@ actor PlanClient {
         Task { [weak self] in
             for await line in process.lines {
                 process.noteRead(line)
-                await self?.receive(PlanOutput.parse(line), from: id)
+                let (event, tokens) = PlanOutput.read(line)
+                await self?.receive(event, tokens, from: id)
             }
             await self?.outputEnded(id)
             await process.waitForExit()
@@ -256,11 +259,12 @@ actor PlanClient {
         if turn?.question.id == id { interruptTurn() }
     }
 
-    private func receive(_ event: PlanEvent, from sessionID: Int) {
+    private func receive(_ event: PlanEvent, _ tokens: TokenNews?, from sessionID: Int) {
         guard session?.id == sessionID else { return }
         if case .limitReached(let date) = event { limitResetsAt = date }
         guard let current = turn else { return }
         turn?.lastSignAt = .now
+        if let tokens { current.question.meter?.hear(tokens) }
         if let cancellation = current.cancellation { return windDown(cancellation, event) }
 
         switch event {

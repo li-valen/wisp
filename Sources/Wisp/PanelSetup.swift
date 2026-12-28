@@ -19,7 +19,7 @@ struct PermissionsSection: View {
                 ForEach(permissions.needed, id: \.self, content: row)
             }
             if !permissions.screen {
-                Text("For Screen Recording, macOS may reopen Wisp.").panelCaption()
+                Text(permissions.screenHint).panelCaption()
             }
             if permissions.needsFirstPicture { firstPicture }
             if let problem = permissions.problem { Text(problem).panelCaption() }
@@ -99,7 +99,7 @@ private struct KindMark: View {
     }
 }
 
-private extension Permissions.Kind {
+extension Permissions.Kind {
     var title: String {
         switch self {
         case .screen: return "Screen Recording"
@@ -136,7 +136,8 @@ struct KeySection: View {
     @ObservedObject var state: AppState
     /// Whether this is what the user should do next.
     let isNext: Bool
-    @State private var draft = ""
+    @State var draft = ""
+    @State var check = Check.none
     @State private var isConfirmingRemoval = false
 
     var body: some View {
@@ -152,7 +153,7 @@ struct KeySection: View {
             case .missing:
                 Text("Use a key that belongs to one workspace. It is billed apart from any claude.ai plan.").panelCaption()
                 entryRow
-                Text(Self.storage).panelCaption()
+                Text(check.caption).panelCaption()
                 LinkPill(
                     title: "Open the Claude Console", address: "https://platform.claude.com/keys/api-keys",
                     isProminent: isNext && draft.isEmpty, onFailure: state.fail
@@ -163,13 +164,28 @@ struct KeySection: View {
 
     private static let storage = "Kept in your Keychain and sent only to Anthropic."
 
+    /// How it stands with the key in the field.
+    enum Check {
+        case none, running, refused
+
+        /// One line each, so that nothing moves.
+        var caption: String {
+            switch self {
+            case .none: KeySection.storage
+            case .running: "Asking Anthropic whether it knows the key\u{2026}"
+            case .refused: "This key is not saved."
+            }
+        }
+    }
+
     private var entryRow: some View {
         HStack(spacing: 8) {
             InkTextField(hint: "Anthropic API key", text: $draft, isSecret: true, seed: "key", onSubmit: save)
             Button("Save", action: save)
                 .buttonStyle(PillStyle(isProminent: true, seed: "Save"))
-                .disabled(draft.isEmpty)
+                .disabled(draft.isEmpty || check == .running)
         }
+        .onChange(of: draft) { if check == .refused { check = .none } }
     }
 
     @ViewBuilder private func savedRow(_ text: String, isUsable: Bool = true) -> some View {
@@ -188,9 +204,14 @@ struct KeySection: View {
     }
 
     private func save() {
-        guard !draft.isEmpty else { return }
-        state.saveKey(draft)
-        if state.connection.key == .saved { draft = "" }
+        guard !draft.isEmpty, check != .running else { return }
+        check = .running
+        Task { [key = draft] in
+            // One that is refused stays in the field, to be corrected, and so does what was typed meanwhile.
+            let isSaved = await state.checkAndSaveKey(key)
+            if isSaved, draft == key { draft = "" }
+            check = isSaved ? .none : .refused
+        }
     }
 
     private func remove() {

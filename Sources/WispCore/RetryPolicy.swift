@@ -8,10 +8,14 @@ public enum RetryPolicy {
     private static let firstWait: TimeInterval = 0.6
 
     /// Returns nil when trying again would not help. `retry` counts from 1, and `retryAfter` is the server's own wish.
-    public static func wait(beforeRetry retry: Int, after error: ClaudeError, retryAfter: TimeInterval?) -> TimeInterval? {
-        guard retry <= maximumRetries, isPassing(error) else { return nil }
+    /// - Parameter hasStandIn: Whether another model can answer. If Claude is overloaded, one more try is then enough, and no long wait.
+    public static func wait(
+        beforeRetry retry: Int, after error: ClaudeError, retryAfter: TimeInterval?, hasStandIn: Bool = false
+    ) -> TimeInterval? {
+        let (most, longest) = hasStandIn && error == .overloaded ? (1, firstWait) : (maximumRetries, longestWait)
+        guard retry <= most, isPassing(error) else { return nil }
         let wait = retryAfter ?? backoff(retry)
-        return wait >= 0 && wait <= longestWait ? wait : nil
+        return wait >= 0 && wait <= longest ? wait : nil
     }
 
     /// Doubles with every try.

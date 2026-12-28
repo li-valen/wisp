@@ -244,6 +244,9 @@ final class Connector: ObservableObject {
         do { _ = try savedKey.read() } catch ClaudeError.missingKey { return }
     }
 
+    /// What Anthropic says about a key that is about to be saved. Never asked before a question.
+    func verdict(on key: String) async throws -> KeyVerdict { try await self.key.client.verdict(on: SavedKey.trimmed(key)) }
+
     func saveKey(_ key: String) throws {
         try savedKey.save(key)
     }

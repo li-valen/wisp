@@ -19,6 +19,7 @@ struct ConversationSection: View {
             if !state.lastReply.isEmpty {
                 AskedQuestion(words: state.lastQuestion)
                 AnswerText(answer: state.lastReply)
+                CostLine(record: state.record)
             }
         }
     }

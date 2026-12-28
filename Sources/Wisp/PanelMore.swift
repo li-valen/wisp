@@ -52,6 +52,7 @@ struct MoreSection: View {
         PictureFolderRow(state: state)
         DiaryRow(diary: state.diary)
         if let voice = state.speaker.natural { VoiceSection(voice: voice, onChoice: state.playSample) }
+        ReportRow(state: state)
     }
 
     /// What Wisp understands by itself, which nobody would guess.

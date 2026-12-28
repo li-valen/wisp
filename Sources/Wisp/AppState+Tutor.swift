@@ -55,6 +55,7 @@ extension AppState {
     func pressedForMore(all: Bool) {
         guard tutor.takesPress() else { return }
         tellMore(all: all, as: all ? "Show me" : "Another hint")
+        record.begin(isSpoken: false)
     }
 
     // MARK: - Holding back

@@ -29,7 +29,7 @@ extension AppState {
             try dictation.start()
             return nil
         } catch {
-            return Problem(error.localizedDescription)
+            return Problem(error.localizedDescription, cause: error)
         }
     }
 
@@ -68,19 +68,14 @@ extension AppState {
         connector.choose(kind)
     }
 
-    /// Stores the key in the Keychain. `connection` tells whether it worked, and `phase` carries the reason if not.
-    func saveKey(_ key: String) {
-        do {
-            try connector.saveKey(key)
-            dismissFailure()
-        } catch {
-            fail(error.localizedDescription)
-        }
+    /// With the plan on, a key that cannot be read is only mentioned next to the key itself.
+    func loadKey() {
+        do { try connector.loadKey() } catch { if connection.kind == .apiKey { fail(Problem(error.localizedDescription, cause: error)) } }
     }
 
     func removeKey() {
         cancel()
         tutor.cut()
-        do { try connector.removeKey() } catch { fail(error.localizedDescription) }
+        do { try connector.removeKey() } catch { fail(Problem(error.localizedDescription, cause: error)) }
     }
 }

@@ -33,4 +33,14 @@ final class RetryPolicyTests: XCTestCase {
         XCTAssertNil(RetryPolicy.wait(beforeRetry: 1, after: .rateLimited, retryAfter: -1))
         XCTAssertNil(RetryPolicy.wait(beforeRetry: 1, after: .rateLimited, retryAfter: .nan))
     }
+
+    /// Somebody is waiting, and another model can answer.
+    func testWithAStandInAnOverloadIsTriedTwiceInAll() {
+        XCTAssertNotNil(RetryPolicy.wait(beforeRetry: 1, after: .overloaded, retryAfter: nil, hasStandIn: true))
+        XCTAssertNil(RetryPolicy.wait(beforeRetry: 2, after: .overloaded, retryAfter: nil, hasStandIn: true))
+        XCTAssertNil(RetryPolicy.wait(beforeRetry: 1, after: .overloaded, retryAfter: 4, hasStandIn: true), "that long would be longer than asking the other one")
+        for other in [ClaudeError.rateLimited, .http(500, "x")] {
+            XCTAssertNotNil(RetryPolicy.wait(beforeRetry: 2, after: other, retryAfter: nil, hasStandIn: true), "\(other): another model would not help")
+        }
+    }
 }

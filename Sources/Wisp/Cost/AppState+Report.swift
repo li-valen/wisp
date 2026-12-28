@@ -1,0 +1,76 @@
+import Foundation
+import WispCore
+
+/// What goes into a report. How it is written, and what must never be in it, stands in Report.swift.
+extension AppState {
+    func report(at date: Date = .now, bundle: Bundle = .main) -> Report {
+        Report(
+            setup: [("Wisp", Self.version(of: bundle)), ("macOS", Self.system), ("Mac", Self.mac)] + permissionLines + connectionLines + switchLines,
+            times: record.times, looks: record.looks, chosen: record.chosen, end: record.end, trouble: record.trouble, date: date
+        )
+    }
+
+    /// Whether it is on the clipboard.
+    func copyReport() -> Bool { clipboard.write(report().text) }
+
+    private var permissionLines: [(name: String, value: String)] {
+        Permissions.Kind.allCases.map { kind in
+            (kind.title, permissions.isGranted(kind) ? "on" : permissions.needed.contains(kind) ? "off" : "off, and not needed")
+        } + [("Shortcut", "\(shortcutName), \(shortcutWords)")]
+    }
+
+    private var shortcutWords: String {
+        switch shortcut {
+        case .ready: "works"
+        case .notAllowed: "needs Accessibility"
+        case .voiceOver: "off while VoiceOver is on"
+        case .locked: "off while the Mac is locked"
+        case .refused: "macOS does not hand it over"
+        }
+    }
+
+    private var connectionLines: [(name: String, value: String)] {
+        let plan = switch connection.plan {
+        case .ready?: "signed in"
+        case .signedOut?: "not signed in"
+        case .missingCLI?: "Claude Code is not installed"
+        case .unknown?: "the check failed"
+        case nil: "not checked yet"
+        }
+        let key = switch connection.key {
+        case .saved: "saved"
+        case .missing: "not saved"
+        case .unreadable: "the Keychain does not hand it over"
+        }
+        return [
+            ("Connection", connection.kind.title + (connection.choice == nil ? ", not settled yet" : "")), ("Claude plan", plan), ("API key", key),
+            ("Model", model.rawValue),
+        ]
+    }
+
+    private var switchLines: [(name: String, value: String)] { Switch.allCases.map { ($0.title, $0.isOn(in: defaults) ? "on" : "off") } }
+
+    // MARK: - Versions
+
+    /// Its number stays the same from build to build, so the day of the build says which one runs.
+    private static func version(of bundle: Bundle) -> String {
+        let number = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+        let built = (try? bundle.executableURL?.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        return number + (built.map { ", built \(Report.day($0))" } ?? "")
+    }
+
+    private static var system: String {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion) (\(reading("kern.osversion")))"
+    }
+
+    private static var mac: String { "\(reading("hw.model")), \(reading("machdep.cpu.brand_string"))" }
+
+    private static func reading(_ name: String) -> String {
+        var size = 0
+        guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return "unknown" }
+        var bytes = [CChar](repeating: 0, count: size)
+        guard sysctlbyname(name, &bytes, &size, nil, 0) == 0 else { return "unknown" }
+        return String(cString: bytes)
+    }
+}

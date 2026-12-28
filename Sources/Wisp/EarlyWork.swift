@@ -183,6 +183,7 @@ final class EarlyReply {
             return nil
         }
         self.answer = nil  // whoever reads it is the only one who holds on to it, so it ends with them
+        question.meter.reads(from: answer.request.meter)
         connector.keepEarly()
         return answer.pieces
     }

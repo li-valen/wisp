@@ -10,6 +10,8 @@ struct ScreenQuestion: Equatable, Sendable {
     /// Goes on with the answer to the question before it: Claude has done something on the Mac and looks at what came of it.
     var isFollowUp = false
     var system = VoicePrompt.system(isDrawing: true)
+    /// Counts what the answer costs. No part of the question.
+    var meter = TokenMeter()
 }
 
 /// One way to reach Claude. Cancelling the task that reads an answer cancels the question.
@@ -33,7 +35,7 @@ extension PlanClient: Connection {
         try Task.checkCancellation()
         return ask(
             images: question.images, prompt: question.prompt, history: question.history,
-            model: question.model, system: question.system, isFollowUp: question.isFollowUp
+            model: question.model, system: question.system, isFollowUp: question.isFollowUp, meter: question.meter
         )
     }
 }
@@ -57,7 +59,7 @@ struct KeyConnection: Connection {
         )
         // The Keychain can ask the user first, and sending starts at once.
         try Task.checkCancellation()
-        return client.stream(request, retries: retries)
+        return client.stream(request, retries: retries, hasStandIn: question.hasStandIn, meter: question.meter)
     }
 
     func answerEnded() {}

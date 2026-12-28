@@ -165,18 +165,21 @@ public enum PlanOutput {
     private static let interruptedReasons: Set<String> = ["aborted_streaming", "aborted_tools"]
 
     /// Reads one line. Unknown events and fields are ignored, and so is stray text that was never an event.
-    public static func parse(_ line: Data) -> PlanEvent {
+    public static func parse(_ line: Data) -> PlanEvent { read(line).event }
+
+    /// The same, with what the line says about tokens.
+    public static func read(_ line: Data) -> (event: PlanEvent, tokens: TokenNews?) {
         guard let event = JSONFields(line) else {
-            return line.first == UInt8(ascii: "{") ? .unreadable : .ignored
+            return (line.first == UInt8(ascii: "{") ? .unreadable : .ignored, nil)
         }
         switch event.string("type") {
-        case "system": return started(event)
+        case "system": return (started(event), nil)
         case "stream_event": return streamed(event)
-        case "assistant": return problem(event)
-        case "rate_limit_event": return limit(event.object("rate_limit_info"))
-        case "control_response": return receipt(event.object("response"))
-        case "result": return .finished(end(event))
-        default: return .ignored
+        case "assistant": return (problem(event), nil)
+        case "rate_limit_event": return (limit(event.object("rate_limit_info")), nil)
+        case "control_response": return (receipt(event.object("response")), nil)
+        case "result": return (.finished(end(event)), nil)
+        default: return (.ignored, nil)
         }
     }
 
@@ -186,12 +189,13 @@ public enum PlanOutput {
     }
 
     /// Only the main answer: not thinking, and not a helper agent's text.
-    private static func streamed(_ event: JSONFields) -> PlanEvent {
-        guard event.string("parent_tool_use_id") == nil, let inner = event.object("event") else { return .ignored }
+    private static func streamed(_ event: JSONFields) -> (event: PlanEvent, tokens: TokenNews?) {
+        guard event.string("parent_tool_use_id") == nil, let inner = event.object("event") else { return (.ignored, nil) }
         switch inner.string("type") {
-        case "message_start": return .answerStarted
-        case "content_block_delta": return text(inner.object("delta"))
-        default: return .ignored
+        case "message_start": return (.answerStarted, TokenNews(inner.fields))
+        case "message_delta": return (.ignored, TokenNews(inner.fields))
+        case "content_block_delta": return (text(inner.object("delta")), nil)
+        default: return (.ignored, nil)
         }
     }
 
@@ -316,7 +320,7 @@ public enum PlanError: Error, LocalizedError, Equatable, Sendable {
 
 /// A JSON object read field by field, so a new or changed field elsewhere never breaks the ones Wisp uses.
 private struct JSONFields {
-    private let fields: [String: Any]
+    let fields: [String: Any]
 
     init?(_ data: Data) {
         guard let fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }

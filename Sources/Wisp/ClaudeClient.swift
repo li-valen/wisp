@@ -19,7 +19,7 @@ struct ClaudeClient: Sendable {
         .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
     ]
 
-    private let session: URLSession
+    let session: URLSession
 
     init(session: URLSession = ClaudeClient.sharedSession) {
         self.session = session
@@ -37,12 +37,15 @@ struct ClaudeClient: Sendable {
         task.resume()
     }
 
-    func stream(_ request: URLRequest, retries: Bool = true) -> AsyncThrowingStream<String, Error> {
+    /// - Parameter hasStandIn: Whether another model answers if Claude is too busy, see `RetryPolicy`.
+    func stream(
+        _ request: URLRequest, retries: Bool = true, hasStandIn: Bool = false, meter: TokenMeter? = nil
+    ) -> AsyncThrowingStream<String, Error> {
         let session = session
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    try await Self.send(request, on: session, retries: retries) { continuation.yield($0) }
+                    try await Self.send(request, on: session, retries: retries, hasStandIn: hasStandIn, meter: meter) { continuation.yield($0) }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: Self.readable(error))
@@ -77,17 +80,19 @@ struct ClaudeClient: Sendable {
         _ request: URLRequest,
         on session: URLSession,
         retries: Bool,
+        hasStandIn: Bool,
+        meter: TokenMeter?,
         emit: (String) -> Void
     ) async throws {
         var hasEmitted = false
         for retry in 1... {
             do {
-                return try await sendOnce(request, on: session) { delta in
+                return try await sendOnce(request, on: session, meter: meter) { delta in
                     hasEmitted = true
                     emit(delta)
                 }
             } catch {
-                guard retries, !hasEmitted, let wait = wait(beforeRetry: retry, after: error) else {
+                guard retries, !hasEmitted, let wait = wait(beforeRetry: retry, after: error, hasStandIn: hasStandIn) else {
                     throw (error as? Rejection)?.reason ?? error
                 }
                 try await Task.sleep(for: .seconds(wait))
@@ -95,12 +100,12 @@ struct ClaudeClient: Sendable {
         }
     }
 
-    private static func wait(beforeRetry retry: Int, after error: Error) -> TimeInterval? {
+    private static func wait(beforeRetry retry: Int, after error: Error, hasStandIn: Bool) -> TimeInterval? {
         switch error {
         case let rejection as Rejection:
-            return RetryPolicy.wait(beforeRetry: retry, after: rejection.reason, retryAfter: rejection.retryAfter)
+            return RetryPolicy.wait(beforeRetry: retry, after: rejection.reason, retryAfter: rejection.retryAfter, hasStandIn: hasStandIn)
         case let reason as ClaudeError:
-            return RetryPolicy.wait(beforeRetry: retry, after: reason, retryAfter: nil)
+            return RetryPolicy.wait(beforeRetry: retry, after: reason, retryAfter: nil, hasStandIn: hasStandIn)
         case let error as URLError where passingFailures.contains(error.code) && retry <= RetryPolicy.maximumRetries:
             return RetryPolicy.backoff(retry)
         default:
@@ -111,6 +116,7 @@ struct ClaudeClient: Sendable {
     private static func sendOnce(
         _ request: URLRequest,
         on session: URLSession,
+        meter: TokenMeter?,
         emit: (String) -> Void
     ) async throws {
         guard let url = request.url, url.scheme == "https", url.host() == allowedHost else {
@@ -129,7 +135,7 @@ struct ClaudeClient: Sendable {
                 retryAfter: http.value(forHTTPHeaderField: "retry-after").flatMap(TimeInterval.init)
             )
         }
-        try await relay(bytes, emit: emit)
+        try await relay(bytes, meter: meter, emit: emit)
     }
 
     private static func errorBody(from bytes: URLSession.AsyncBytes) async throws -> Data {
@@ -144,7 +150,7 @@ struct ClaudeClient: Sendable {
 
     /// Splits on the newline byte only. `AsyncBytes.lines` also splits on U+2028, U+2029 and U+0085, which may appear
     /// unescaped inside a JSON string and would cut an event in half.
-    private static func relay(_ bytes: URLSession.AsyncBytes, emit: (String) -> Void) async throws {
+    private static func relay(_ bytes: URLSession.AsyncBytes, meter: TokenMeter?, emit: (String) -> Void) async throws {
         let newline = UInt8(ascii: "\n")
         var line: [UInt8] = []
         var hasWords = false
@@ -154,8 +160,9 @@ struct ClaudeClient: Sendable {
                 line.append(byte)
                 continue
             }
-            let event = ClaudeStreamParser.parse(line: text(of: line))
+            let (event, tokens) = ClaudeStreamParser.read(line: text(of: line))
             line.removeAll(keepingCapacity: true)
+            if let tokens { meter?.hear(tokens) }
 
             // Covers refusals as well as error events.
             if let failure = ClaudeError.from(event: event) { throw failure }
@@ -199,7 +206,7 @@ struct ClaudeClient: Sendable {
 
 /// URLSession repeats custom headers, the API key included, when it follows a redirect. The API never redirects, so none
 /// is followed: the redirect response itself comes back and is reported as an HTTP error.
-private final class RedirectBlocker: NSObject, URLSessionTaskDelegate {
+final class RedirectBlocker: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
