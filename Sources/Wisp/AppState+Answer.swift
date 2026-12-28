@@ -44,7 +44,7 @@ extension AppState {
         )
         tutor.begin(isOn: isHinting, for: question)
         diary.begin(question)
-        ownDeed = nil
+        (ownDeed, hasMovedPage, copyWhenDone) = (nil, false, nil)
         let extras = marked.closeUps + pictures(of: covered, for: question)
         (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: system, early: early))
         let mayAct = !isForMore && mayAct(on: question, check: check, latex: latex)
@@ -97,6 +97,7 @@ extension AppState {
         if words.isEmpty { say(answer) }
         // Not remembered, or Claude would learn to say it. What Wisp did in another app is no copy of its own.
         if !hasActed, let words = copyAnswer(to: question) { note(words) }
+        copyAsPromised()
         if hasActed || result != nil { notice = result ?? Self.lastSentence(of: answer) }
 
         warmNextHeadStart()
@@ -129,7 +130,7 @@ extension AppState {
     /// Speaks this after everything that waits already.
     func say(_ sentence: String) {
         let isFirst = phase != .speaking
-        if isFirst { phase = .speaking }
+        if isFirst, paused == nil { phase = .speaking }
         speaker.enqueue(sentence)
         if isFirst { mark(.firstSpeech) }
     }

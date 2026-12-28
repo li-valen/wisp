@@ -67,6 +67,19 @@ final class EarlySameQuestionTests: EarlyTestCase {
         }
     }
 
+    /// Holding the keys only pauses an answer. It has to be over before the question goes out, or the two would not know the same of it.
+    func testAQuestionInTheMiddleOfAnAnswer() async throws {
+        let app = try app()
+        (StubAPI.answer, StubAPI.pace) = (["First this. "] + Array(repeating: "Then that. ", count: 60), 0.3)
+        app.ask("How does it work?")
+        try await eventually("it talks") { heard.all.count > 1 }
+        (StubAPI.answer, StubAPI.pace) = (["In the toolbar."], 0)
+        try await hold(app) { XCTAssertEqual(StubAPI.questions.count, 2, "early") }
+        XCTAssertEqual(StubAPI.questions.count, 2, "the early one counts")
+        XCTAssertEqual(app.lastReply, "In the toolbar.")
+        await app.shutdown()
+    }
+
     func testAProblemWithHintsFirst() async throws {
         try await assertSameQuestion("how do I do exercise seven", says: "Tutor mode is on.") { $0.defaults.set(true, forKey: Switch.hintsFirst.rawValue) }
     }

@@ -89,12 +89,16 @@ extension AppState {
     }
 
     /// The look that the question is about. It is taken now, not when the words are ready: by then the person may be somewhere else.
-    func lookAtRelease(marked traced: Traced, pointingAt pointedAt: OpenBoard?, found displays: Task<[Shot], Error>?) -> Task<EarlyWork.Look, Error> {
-        let (list, covered) = (hands.lookAhead(), early.covered), page = hands.pageAhead(seenIn: list)
+    /// - Parameter list: The controls of the front window at this moment.
+    func lookAtRelease(
+        with list: EarlyList, marked traced: Traced, pointingAt pointedAt: OpenBoard?, found displays: Task<[Shot], Error>?
+    ) -> Task<EarlyWork.Look, Error> {
+        let covered = early.covered, page = hands.pageAhead(seenIn: list)
         early.released()
         let look = Task {
             async let screens = captureScreens(found: displays)
             async let marked = lookCloser(at: traced, found: displays)
+            list.screens = Hands.frames(of: try await screens)
             return EarlyWork.Look(screens: try await screens, list: list, marked: await marked, pointedAt: pointedAt, covered: covered, page: page)
         }
         // With a circle it is another question than any that went out early.

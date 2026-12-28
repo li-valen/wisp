@@ -1,0 +1,166 @@
+import WispCore
+import WispHandsCore
+
+/// An answer that waits while something is said in the middle of it.
+struct PausedAnswer {
+    let work: Task<Void, Never>
+    let phase: AppState.Phase
+}
+
+/// "Scroll down" in the middle of an answer is no new question: it is done, and the answer goes on. So holding the keys only pauses the answer, both
+/// its voice and what still arrives. As soon as the words cannot become such a command any more, the answer is over.
+extension AppState {
+    static let wordsForLater = "I'll copy it when it is all there."
+    static let wordsForMovedPage = "The page has moved, so I stopped. Ask me again."
+    private static let poll: Duration = .milliseconds(30)
+
+    /// Whether Wisp is saying or writing something, or about to.
+    var isAnswering: Bool { phase == .thinking || phase == .speaking }
+    /// Whether that could go on after a pause. A task never does, and before a question is on its way there is nothing to wait for.
+    private var canPause: Bool { !isActing && replyTask != nil && (draft != nil || phase == .speaking) }
+
+    // MARK: - Waiting
+
+    /// The keys have been down for long enough.
+    func takeOver() {
+        if paused != nil {
+            replyTask?.cancel()  // the command before this one
+            replyTask = nil
+        } else if canPause {
+            pauseAnswer()
+            // They go at once, so that nothing is in the way of what is circled now. The gap in a proof stays in view.
+            if !drawings.hasLastingMarks { drawings.removeMarks() }
+        } else {
+            stopReply(keepsLastingMarks: true)
+        }
+        trail.fade()
+        phase = .listening
+    }
+
+    private func pauseAnswer() {
+        guard let work = replyTask else { return }
+        (paused, replyTask) = (PausedAnswer(work: work, phase: phase), nil)
+        speaker.pause()
+    }
+
+    // MARK: - No question after all
+
+    func finishTap(_ tap: Press) {
+        abandonListening()
+        noteTap(from: tap.startedAt, to: .now)
+    }
+
+    /// The keys were not held for a question after all. What was heard is thrown away, a paused answer goes on, and a message is there again.
+    func abandonListening() {
+        guard let press else { return }
+        endPress()
+        dropHeadStart()
+        dictation.cancel()
+        if paused == nil {
+            speaker.resume()
+            if phase == .listening { phase = press.before }
+        } else if replyTask == nil {
+            goOn()
+        }
+        if press.hasStoppedTask { notice = hands.log.words(forStopBy: .talkShortcut) }
+    }
+
+    // MARK: - Going on
+
+    /// An answer comes by here before it does anything that can be seen or heard.
+    func waitWhilePaused() async throws {
+        while paused != nil { try await pause(for: Self.poll) }
+    }
+
+    func goOn() {
+        guard let waiting = paused else { return }
+        (paused, replyTask) = (nil, waiting.work)
+        phase = speaker.isSpeaking ? .speaking : waiting.phase
+        speaker.resume()
+    }
+
+    /// It is over after all. Whatever has stopped it goes on.
+    func dropPaused() {
+        guard let waiting = paused else { return }
+        waiting.work.cancel()
+        paused = nil
+        windDown(keepsLastingMarks: isHeld)
+    }
+
+    /// Call it with every word that is heard, before anything else is made of them: a question that goes out early has to know what was
+    /// answered until then.
+    func heardWhilePaused(_ soFar: String) {
+        guard paused != nil, !InstantWords.mayBecomeWish(soFar), !(isWritingText && CopyWords.mayBecomeWish(soFar)) else { return }
+        dropPaused()
+    }
+
+    // MARK: - What can be done meanwhile
+
+    /// Does it beside the answer, which then goes on. False for every other sentence.
+    func doBesideAnswer(_ sentence: Sentence) async throws -> Bool {
+        if copiesLater(sentence) { return true }
+        guard let command = commandBeside(sentence) else { return false }
+        headStart.stopAnswer()
+        instant.remember(command)
+        // What the answer has marked moves away under the marks, and what it would mark from here on has moved already.
+        drawings.screenChanges()
+        overlay?.returnHome()
+        hasMovedPage = true
+        let news = try await instant.carryOut(command.wish, at: sentence.pointer)
+        goOn()
+        if let news { show(news.words) }
+        return true
+    }
+
+    /// The same for a typed one. Nobody has held the keys, so nothing waits yet.
+    func doBesideAnswer(typed sentence: Sentence) -> Bool {
+        guard canPause, !isHeld, isLater(sentence) || commandBeside(sentence) != nil else { return false }
+        pauseAnswer()
+        typed.answered()
+        run { [self] in _ = try await doBesideAnswer(sentence) }
+        return true
+    }
+
+    private func commandBeside(_ sentence: Sentence) -> InstantHands.Command? {
+        guard !sentence.isAboutScreen, !(drawings.hasPlane && PlayAgain.isAsked(in: sentence.text)),
+              let command = instant.command(in: sentence.text) else { return nil }
+        switch command.wish {
+        case .scroll: return command
+        case .key: return isUndoElsewhere(sentence) ? nil : command
+        case .browserKey, .click, .again, .stop: return nil
+        }
+    }
+
+    // MARK: - Copying what is still being written
+
+    private var isWritingText: Bool { draft != nil && drawings.isWritingText }
+
+    private func isLater(_ sentence: Sentence) -> Bool {
+        guard isWritingText, CopyWords.wish(in: sentence.text) != nil, !sentence.isAboutScreen, sentence.parts.isEmpty else { return false }
+        return sentence.board.map(drawings.wasJustWritten) ?? true
+    }
+
+    private func copiesLater(_ sentence: Sentence) -> Bool {
+        guard isLater(sentence) else { return false }
+        headStart.stopAnswer()
+        copyWhenDone = Sentence(text: sentence.text)  // without the board as it is now, which is not all of it
+        goOn()
+        show(Self.wordsForLater)
+        return true
+    }
+
+    /// All of the answer is here.
+    func copyAsPromised() {
+        guard let sentence = copyWhenDone else { return }
+        copyWhenDone = nil
+        if case let .says(words)? = boardCopyAnswer(to: sentence) {
+            ownDeed = .elsewhere
+            note(words)
+        }
+    }
+}
+
+private extension InstantHands.News {
+    /// An answer is being spoken, so these are only shown.
+    var words: String { switch self { case let .says(words), let .shows(words): words } }
+}

@@ -43,6 +43,8 @@ extension Drawings {
 
     // MARK: - A text that is not whole
 
+    var isWritingText: Bool { answer.isRunning && newText != nil }
+
     /// Call it when an answer is over, before what it changed goes to the shelf.
     /// - Parameter isWhole: Whether all of it came.
     func noteEnd(isWhole: Bool) {
