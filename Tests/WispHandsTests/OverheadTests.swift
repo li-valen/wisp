@@ -18,10 +18,10 @@ final class OverheadTests: XCTestCase {
     private static let runs = 15
 
     /// A window with as many controls as a list can hold.
-    private func fullMac() -> FakeMac {
+    private func fullMac(area: String = "Body") -> FakeMac {
         let mac = FakeMac(launchTime: .zero)
         let window = mac.addApp("Notes", "com.apple.Notes", window: "Groceries")
-        mac.add("AXTextArea", "Body", at: CGRect(x: 800, y: 40, width: 300, height: 700), in: window)
+        mac.add("AXTextArea", area, at: CGRect(x: 800, y: 40, width: 300, height: 700), in: window)
         for index in 0..<79 {
             let frame = CGRect(x: 20 + Double(index % 5) * 140, y: 40 + Double(index / 5) * 30, width: 120, height: 24)
             mac.add("AXButton", "Button \(index)", at: frame, in: window) { $0.act = { _ in } }
@@ -74,10 +74,12 @@ final class OverheadTests: XCTestCase {
     }
 
     /// Every trip to an app takes as long as the app likes, so what a step asks for is counted. That a task knows its own window, and can go on in
-    /// it while the person works elsewhere, may cost a step in front two trips. The numbers are what it took before, with a real window.
+    /// it while the person works elsewhere, may cost a step in front two trips. The numbers are what the same steps would have taken before that: on 28
+    /// December both versions were counted side by side with a real window, and `FakeMac` counts what the new one asked there. Watched, an area without a
+    /// name is looked at once more in a second list.
     func testHowOftenAStepAsksTheAppInFront() async throws {
-        func trips(_ step: @escaping @Sendable (String) -> String, copies: Int, isWatched: Bool) async throws -> Int {
-            let mac = fullMac()
+        func trips(_ step: @escaping @Sendable (String) -> String, copies: Int, isWatched: Bool, area: String) async throws -> Int {
+            let mac = fullMac(area: area)
             let kit = WholeTaskKit(mac, settling: NoSettling(), isWatched: isWatched, sleep: { _ in }, model: ScriptedModel(pieceLength: 200) { _, message, write in
                 mac.trips = 0
                 write(String(repeating: step(message) + "\n", count: copies) + "@do done \"Ready.\"\n")
@@ -86,16 +88,18 @@ final class OverheadTests: XCTestCase {
             XCTAssertEqual(outcome, .done("Ready."))
             return mac.trips
         }
-        let steps: [(String, before: (alone: Int, watched: Int), @Sendable (String) -> String)] = [
-            ("click on a button", (17, 17), { "@do click \($0.id(of: "button \"Button 40\""))" }), ("key", (13, 13), { _ in "@do key down" }),
-            ("type into an area", (34, 96), { "@do type \($0.id(of: "area")) \"Milk\"" }), ("click on a pixel", (16, 18), { _ in "@do click 80 52" }),
+        typealias Step = @Sendable (String) -> String
+        let press: Step = { "@do click \($0.id(of: "button \"Button 40\""))" }, key: Step = { _ in "@do key down" }
+        let type: Step = { "@do type \($0.id(of: "area")) \"Milk\"" }, pixel: Step = { _ in "@do click 80 52" }
+        let steps: [(String, before: Int, isWatched: Bool, area: String, Step)] = [
+            ("click on a button", 17, false, "Body", press), ("key", 10, false, "Body", key), ("type into an area", 30, false, "Body", type),
+            ("click on a pixel", 12, false, "Body", pixel), ("click on a button", 17, true, "Body", press), ("key", 10, true, "Body", key),
+            ("type into an area without a name", 380, true, "", type), ("click on a pixel", 12, true, "Body", pixel),
         ]
-        for isWatched in [false, true] {
-            for (name, before, step) in steps {
-                let (one, two) = (try await trips(step, copies: 1, isWatched: isWatched), try await trips(step, copies: 2, isWatched: isWatched))
-                print("COUNTED \(name)\(isWatched ? ", watched" : ""): \(two - one) trips, and \(2 * one - two) for the first step of a task")
-                XCTAssertLessThanOrEqual(two - one, (isWatched ? before.watched : before.alone) + 2, "\(name), watched \(isWatched)")
-            }
+        for (name, before, isWatched, area, step) in steps {
+            let one = try await trips(step, copies: 1, isWatched: isWatched, area: area), two = try await trips(step, copies: 2, isWatched: isWatched, area: area)
+            print("COUNTED \(name)\(isWatched ? ", watched" : ""): \(two - one) trips, and \(2 * one - two) for the first step of a task")
+            XCTAssertLessThanOrEqual(two - one, before + 2, "\(name), watched \(isWatched)")
         }
     }
 

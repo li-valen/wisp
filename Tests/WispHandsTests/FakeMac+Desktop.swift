@@ -50,7 +50,7 @@ extension FakeMac: AccessDesktop {
     }
 
     func openMenus() -> [MacNode] {
-        asks(8)
+        asks(wasSeenInFront ? 7 : 8)
         lock.withLock { onList?(self) }
         return [node(lock.withLock { whereabouts() == .inFront ? menu : nil })].compactMap { $0 }
     }
