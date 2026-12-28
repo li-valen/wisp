@@ -34,11 +34,11 @@ enum SystemItems {
 
     private static let longest = 8
 
-    private static func speaksOfTheMac(_ dialog: String) -> Bool { !dialog.isEmpty && RiskText(dialog).hasWord(of: macs) }
+    private static func speaksOfTheMac(_ dialog: String) -> Bool { !dialog.isEmpty && RiskText(dialog).hasPhrase(of: macs) }
 
-    static let macs: Set<String> = [
+    private static let macs = RiskWords.texts([
         "mac", "macbook", "imac", "computer", "ordinateur", "ordenador", "computadora", "equipo", "rechner", "电脑", "電腦", "コンピュータ", "컴퓨터", "компьютер", "komputer",
-    ]
+    ])
 
     private static let restarts = RiskWords.texts([
         "restart", "restart now", "restart computer", "restart mac", "restart your computer", "restart your mac", "reboot", "reboot now", "neustart", "neu starten",

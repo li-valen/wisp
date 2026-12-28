@@ -55,6 +55,7 @@ final class MacChangeTests: XCTestCase {
         XCTAssertEqual(click("Restart", in: page, dialog: "Restart your computer?"), [.restart])
         XCTAssertFalse(RiskJudge.needs(.click(AskKit.target), in: ActionContext(app: page, kind: .button, name: "Restart")).dialog, "a page is not asked for that")
         XCTAssertEqual(click("Restart", in: AskKit.app("Setup"), dialog: "You must restart your Mac to finish."), [.restart])
+        XCTAssertEqual(click("重新启动", in: AskKit.app("Setup"), dialog: "您必须重新启动电脑才能完成安装。"), [.restart])
         XCTAssertEqual(click("Restart", in: AskKit.app("Game"), dialog: "Restart the level?"), [])
     }
 

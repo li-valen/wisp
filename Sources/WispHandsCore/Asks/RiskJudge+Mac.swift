@@ -1,4 +1,4 @@
-/// What a step changes about the Mac itself. Like the four risks, this goes by words and by what is known already, and never by the grammar of a shell.
+/// What a step changes about the Mac itself, by the names of things and by what stands on the line of a terminal.
 extension RiskJudge {
     static func changes(by command: HandCommand, in context: ActionContext, typed: String) -> [MacChange] {
         switch command {
