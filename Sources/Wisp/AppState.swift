@@ -96,7 +96,7 @@ final class AppState: ObservableObject {
     let shortcuts: ShortcutStore
     private(set) var overlay: Overlay?
     private var drawingWindows: DrawingWindows?
-    var conversation = Conversation()
+    var ownConversation = Conversation()
     /// The answer that is arriving now, and what has to stay the same until it is over.
     var draft: ReplyDraft?
     var answering: Answering?
@@ -363,6 +363,7 @@ final class AppState: ObservableObject {
         drawings.stop(keepsLastingMarks: keepsLastingMarks)
         trail.fade()
         overlay?.returnHome()
+        door.leave()
     }
 
     func fail(_ message: String) {

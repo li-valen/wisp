@@ -6,7 +6,8 @@ import WispHandsCore
 /// Lets Claude Code use Wisp. `WispDoor` is how it gets here, and this is what it gets. Off at first, and then nobody listens for anything.
 ///
 /// One thing at a time, and the person comes first: whatever they ask Wisp for stops what goes on for somebody at the door, never the other way
-/// round. What is asked for goes the same ways as their own questions and steps, with the same question before a risky one.
+/// round. What is asked for goes the same ways as their own questions and steps, with the same question before a risky one. What Wisp shows the
+/// person and remembers for them stays out of it: see `guest`.
 @MainActor
 final class Door: ObservableObject {
     struct Visit: Equatable {
@@ -29,11 +30,13 @@ final class Door: ObservableObject {
     private(set) weak var state: AppState?
     private(set) lazy var hands = DoorHands(self)
     private var listener: DoorListener?
-    private var guests: [DoorGuest.ID: DoorVisitor] = [:]
+    private var visitors: [DoorGuest.ID: DoorVisitor] = [:]
+    /// Whoever Wisp answers now, until the last of that has gone. Nil for the person.
+    private(set) var guest: DoorVisitor?
     /// What Wisp did last for somebody at the door, or does now.
-    var current: DoorTask?
+    private(set) var current: DoorTask?
     /// Something was handed to Wisp a moment ago, and its work has no name yet.
-    var isBeginning = false
+    private(set) var isBeginning = false
     private var lock: AnyCancellable?
 
     /// - Parameter address: Nil for nowhere, so that no test ever opens the user's door.
@@ -42,7 +45,7 @@ final class Door: ObservableObject {
     func connect(to state: AppState) {
         self.state = state
         isOn = state.defaults.bool(forKey: Self.switchKey)
-        lock = state.$shortcut.sink { [weak self] in if $0 == .locked { self?.guests.values.forEach { $0.forgetWhatWasSeen() } } }
+        lock = state.$shortcut.sink { [weak self] in if $0 == .locked { self?.visitors.values.forEach { $0.forgetWhatWasSeen() } } }
         open()
     }
 
@@ -69,9 +72,16 @@ final class Door: ObservableObject {
     func close() {
         listener?.close()
         listener = nil
-        guests.values.forEach(stop)
-        (guests, current) = ([:], nil)
+        visitors.values.forEach(stop)
+        leave()
+        (visitors, current) = ([:], nil)
         (problem, lastVisit) = (nil, nil)
+    }
+
+    /// The person forgets the conversation, and nobody else shall remember it for them.
+    func forget() {
+        leave()
+        visitors.values.forEach { $0.forget() }
     }
 
     // MARK: - Whoever comes in
@@ -80,11 +90,11 @@ final class Door: ObservableObject {
         guard listener != nil else { return }
         switch news {
         case let .call(call, guest):
-            let visitor = guests[guest.id] ?? DoorVisitor(call.sender, host: DoorHost(of: guest.process, bundleID: call.sender.host))
-            guests[guest.id] = visitor
+            let visitor = visitors[guest.id] ?? DoorVisitor(call.sender, host: DoorHost(of: guest.process, bundleID: call.sender.host))
+            visitors[guest.id] = visitor
             take(call, from: visitor) { guest.answer(DoorAnswer(call: call.id, parts: $0.parts, hasFailed: $0.hasFailed)) }
         case let .left(guest):
-            guests.removeValue(forKey: guest.id).map(stop)
+            visitors.removeValue(forKey: guest.id).map(stop)
         }
     }
 
@@ -173,22 +183,28 @@ final class Door: ObservableObject {
         guard let current, !current.isOver else { return false }
         return isBeginning || current.work != nil && current.work == state?.replyTask
     }
-}
 
-/// One connection, and what counts for it.
-@MainActor
-final class DoorVisitor {
-    let sender: DoorSender
-    let host: DoorHost
-    /// What it saw last, without the pictures.
-    var look: ScreenLook?
-    var task: DoorTask?
+    // MARK: - The guest
 
-    init(_ sender: DoorSender, host: DoorHost) { (self.sender, self.host) = (sender, host) }
+    /// - Parameter start: Hands it to Wisp, and returns at once.
+    func begin(_ task: DoorTask, for visitor: DoorVisitor, _ start: () -> Void) {
+        leave()  // the one before may still be shown something
+        (visitor.task, current, guest) = (task, task, visitor)
+        isBeginning = true
+        start()
+        isBeginning = false
+        task.work = state?.replyTask
+        Task {
+            await task.work?.value
+            ended(task)
+            if task === current { leave() }
+        }
+    }
 
-    /// Whoever unlocks the Mac may be somebody else, and what was seen before is not for them.
-    func forgetWhatWasSeen() {
-        look = nil
-        task?.dropLook()
+    /// From here on Wisp is the person's again, with everything as it was. Call it whenever something of an answer is over: with nobody there, and
+    /// while somebody only comes in, it does nothing.
+    func leave() {
+        guard guest != nil, !isBeginning else { return }
+        guest = nil
     }
 }

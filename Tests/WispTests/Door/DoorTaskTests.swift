@@ -44,7 +44,7 @@ final class DoorTaskTests: DoorAppCase {
         XCTAssertEqual(hands.performed, ["open(\"Preview\")"])
         XCTAssertEqual(heard.all, [], "Whoever asked reads it")
         try await finish(app)
-        XCTAssertEqual(app.lastReply, "Sure. The preview says 404, not found.", "The person finds it in the panel")
+        XCTAssertEqual(app.lastReply, "", "What stands in the panel is for the person's own questions")
         XCTAssertEqual(app.door.lastVisit?.name, "Claude Code")
         await app.shutdown()
     }
@@ -219,7 +219,6 @@ final class DoorTaskTests: DoorAppCase {
         answer(Self.answerToSend)
         let app = try openApp()
         var words = ""
-        app.door.current = nil
         onAsked = {
             guard let task = app.door.current else { return }
             words = DoorWords.goingOn(task).parts.map { "\($0)" }.joined()

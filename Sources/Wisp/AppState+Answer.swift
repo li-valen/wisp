@@ -33,7 +33,6 @@ extension AppState {
             isAboutBoard: isAboutBoard(question, marked: marked, pointingAt: pointedAt)
         )
         let pageNote = try await pageNote(for: question, in: page, covered: covered, marked: marked, pointingAt: pointedAt, check: check)
-        hasMemory = true
         shelf.endUndoDeleting()
         speaker.expectAnswer(to: question)
         aimDrawings(at: screens)
@@ -43,7 +42,10 @@ extension AppState {
             isGrowing: isHinting, isReading: latex.map { !$0.mayBeNew } ?? false
         )
         tutor.begin(isOn: isHinting, for: question)
-        diary.begin(question)
+        if door.guest == nil {
+            hasMemory = true
+            diary.begin(question)
+        }
         let extras = marked.closeUps + pictures(of: covered, for: question)
         (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: system, early: early))
         let mayAct = !isForMore && mayAct(on: question, check: check, latex: latex)
@@ -137,13 +139,14 @@ extension AppState {
     }
 
     private func remember(_ exchange: Exchange) {
-        (lastQuestion, lastReply) = (exchange.user, exchange.assistant)
         // What is held back of it may have been refused just now, and then none of it is sent again.
         if !tutor.isTakenBack { conversation = conversation.adding(exchange) }
-        writeDown(tutor.isTakenBack ? nil : exchange.assistant)
-        shelf.answerEnded()
         proofs.answered(exchange.assistant)
         drawings.handover.answered(exchange.assistant)
+        guard door.guest == nil else { return }
+        (lastQuestion, lastReply) = (exchange.user, exchange.assistant)
+        writeDown(tutor.isTakenBack ? nil : exchange.assistant)
+        shelf.answerEnded()
     }
 
     /// Keeps the part of a cut-off answer that was spoken, so that "what do you mean by that?" still makes sense. A hint that was being

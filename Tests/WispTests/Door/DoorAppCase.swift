@@ -34,6 +34,7 @@ class DoorAppCase: HandsTestCase {
     /// Everything of it is over, also what is still being looked at.
     func over(_ app: AppState) async throws {
         try await finish(app)
+        try await eventually("the guest has gone") { app.door.guest == nil }
     }
 
     /// Asks for something that takes long, and returns once it is on its way.

@@ -15,21 +15,8 @@ extension Door {
         return .success(task)
     }
 
-    /// - Parameter start: Hands it to Wisp, and returns at once.
-    func begin(_ task: DoorTask, for visitor: DoorVisitor, _ start: () -> Void) {
-        (visitor.task, current) = (task, task)
-        isBeginning = true
-        start()
-        isBeginning = false
-        task.work = state?.replyTask
-        Task {
-            await task.work?.value
-            ended(task)
-        }
-    }
-
     /// The work is over. Mostly there was an answer long before, and this does nothing.
-    private func ended(_ task: DoorTask) {
+    func ended(_ task: DoorTask) {
         guard !task.isOver, let state else { return }
         let isReplaced = state.replyTask != nil && state.replyTask != task.work
         if !isReplaced, case let .failed(reason) = state.phase { return task.finish(DoorWords.cut(reason, task)) }

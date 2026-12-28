@@ -47,6 +47,7 @@ extension AppState {
     /// Forgets every question and answer. An answer that is still coming was built on them, so it is stopped too.
     func clearHistory() {
         if phase == .thinking || phase == .speaking { cancel() }
+        door.forget()
         conversation = Conversation()
         (lastQuestion, lastReply) = ("", "")
         hasMemory = false
