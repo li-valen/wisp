@@ -52,14 +52,14 @@ struct CurveInk {
 
     // MARK: - Points
 
-    /// A dashed one is a point that is left out.
+    /// A faint or a dashed one is a ring: a point that is left out, or an end that does not belong to its curve.
     func dot(_ spot: Spot) -> [InkMark] {
         let place = brush.room.point(spot)
         guard brush.room.reach.contains(place) else { return [] }
-        if figure.isDashed { return ring(place, brush.ink(figure)) }
-        let color = figure.tint == .ink || figure.isFaint ? brush.ink(figure) : brush.marker(figure.tint).tint
+        if figure.isDashed || figure.isFaint { return ring(place, brush.nameInk(figure)) }
+        let color = figure.tint == .ink ? brush.ink(figure) : brush.marker(figure.tint).tint
         let rim = InkMark.fill(Self.disc(place, Metrics.dot + Metrics.rim), brush.theme.paper)
-        guard figure.tint != .ink, !figure.isFaint else { return [rim, .fill(Self.disc(place, Metrics.dot), color, around: [place])] }
+        guard figure.tint != .ink else { return [rim, .fill(Self.disc(place, Metrics.dot), color, around: [place])] }
         // A light marker needs an edge to be seen on cream.
         return [rim, .fill(Self.disc(place, Metrics.dot + 0.4), brush.ink(figure), around: [place]), .fill(Self.disc(place, Metrics.dot - 1), color)]
     }
