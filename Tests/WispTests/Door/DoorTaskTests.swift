@@ -106,12 +106,19 @@ final class DoorTaskTests: DoorAppCase {
     }
 
     func testHintsAreForSomebodyWhoLearns() async throws {
-        answer("The answer is 42.")
+        answer("The answer is 42.", "I can't change that.", "I can't change that.")
         let app = try openApp()
         app.defaults.set(true, forKey: Switch.hintsFirst.rawValue)
         let answer = await call(.ask("What is six times seven?"))
         XCTAssertEqual(answer.text, "The answer is 42.")
         XCTAssertFalse(try sent(0).prompt.contains("@hold"))
+        try await finish(app)
+        for words in ["hints first off", "write your answers"] {
+            let end = await call(.ask(words))
+            XCTAssertEqual(end.text, "I can't change that.", "\(words): what they have chosen is theirs")
+            try await finish(app)
+        }
+        XCTAssertTrue(app.isTutoring && Switch.speakAnswers.isOn(in: app.defaults))
         await app.shutdown()
     }
 

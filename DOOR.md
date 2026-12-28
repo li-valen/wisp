@@ -33,7 +33,7 @@ types it. What the tools promise is adapted from Freefall (THIRD_PARTY.md).
 - An answer goes back the moment it is complete (`Door.answered`, from `AppState.complete`), and not when the companion has gone home.
 - **Nobody hears it.** `AppState.say` asks `Door.hears`, so the words neither go to the voice nor on slips. What the person sees: the slip "Claude Code: “open the preview ...”" until the answer begins, the companion, the
   panel with Stop, and the last answer there.
-- Claude is told who asks (`Door.note`, a line in `AppState.prompt`), and only then. The instructions did not grow. Hints first does not count: nobody who learns is listening.
+- Claude is told who asks (`Door.note`, a line in `AppState.prompt`), and only then. The instructions did not grow. Hints first does not count, because nobody who learns is listening, and the sentences that turn a switch of the person are left to Claude.
 - The conversation is the same one, so "go on with that" works for the person. With "Keep my questions" on, these are in the list, too. Steps are in neither.
 - An id or a pixel is about the last look of that connection. `OwnSteps.run(seen:)` puts the meaning of its numbers back (`adopt`) and compares window and title as for Claude's first step. After steps the numbers go on.
 - `steps` waits for the screen after each step and lets the companion fly ahead (`OwnSteps(isTask:)`, `DoorStage`), but nothing watches the screens, so the sharing sign stays away.
