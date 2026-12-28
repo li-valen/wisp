@@ -178,4 +178,23 @@ final class PenMarkTests: XCTestCase {
         for area in taken { XCTAssertFalse(free.intersects(area)) }
         XCTAssertEqual(MarksView.room(of: [], size: screen), [])
     }
+
+    /// A label keeps clear of the ones before it, so it would jump if one of those were left out.
+    func testWhatIsErasedLeavesTheOthersWhereTheyAre() throws {
+        let marks: [DrawCommand] = [
+            .circle(around: CGRect(x: 300, y: 200, width: 60, height: 30), label: "First"), .circle(around: CGRect(x: 380, y: 200, width: 60, height: 30), label: "The second of them"),
+            .step(number: 3, at: CGPoint(x: 340, y: 260), label: "Third"),
+        ]
+        func frames(_ marks: [DrawCommand], without erased: Set<Int> = []) -> [InkElement.Key: CGRect] {
+            let elements = MarkSheet(marks: marks, size: screen, screenshot: screen, screen: 1, erased: erased).elements(.light)
+            return Dictionary(uniqueKeysWithValues: elements.map { ($0.key, $0.frame) })
+        }
+        let all = frames(marks), rest = frames(marks, without: [0])
+        XCTAssertEqual(rest, all.filter { ![.mark(0), .tag(0)].contains($0.key) })
+        XCTAssertEqual(rest.count, 4)
+        XCTAssertNotEqual(frames(Array(marks.dropFirst())).values.map(\.minX).sorted(), rest.values.map(\.minX).sorted(), "or this proves nothing")
+        XCTAssertEqual(MarksView.room(of: marks, size: screen, erased: [0, 1, 2]), [])
+        let room = MarksView.room(of: marks, size: screen), left = MarksView.room(of: marks, size: screen, erased: [0])
+        XCTAssertTrue(left.count == room.count - 2 && left.allSatisfy(room.contains), "The ring and its label")
+    }
 }

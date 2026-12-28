@@ -10,6 +10,8 @@ struct MarkSheet: InkSource {
     var texture: ScreenTexture?
     /// Where something is that was there before all of these, such as marks of an earlier answer.
     var taken: [CGRect] = []
+    /// The indices of marks that are not shown any more. The others still keep clear of them, so nothing moves.
+    var erased: Set<Int> = []
 
     private var bounds: CGRect { CGRect(origin: .zero, size: size) }
 
@@ -29,7 +31,8 @@ struct MarkSheet: InkSource {
     /// Everything that these cover, labels included.
     var room: [CGRect] {
         let shapes = shapes
-        return shapes.flatMap(\.zones) + MarkLabels(bounds: bounds, texture: texture).placed(shapes, avoiding: taken).map(\.frame)
+        let tags = MarkLabels(bounds: bounds, texture: texture).placed(shapes, avoiding: taken)
+        return shapes.filter { !erased.contains($0.index) }.flatMap(\.zones) + tags.filter { !erased.contains($0.index) }.map(\.frame)
     }
 
     func elements(_: CanvasTheme) -> [InkElement] {
@@ -37,7 +40,8 @@ struct MarkSheet: InkSource {
         let ink = MarkInk()
         let owners = Dictionary(shapes.map { ($0.index, $0) }, uniquingKeysWith: { first, _ in first })
         let tags = MarkLabels(bounds: bounds, texture: texture).placed(shapes, avoiding: taken)
-        return shapes.map(ink.mark) + tags.compactMap { tag in owners[tag.index].map { ink.tag(tag, of: $0) } }
+        return shapes.filter { !erased.contains($0.index) }.map(ink.mark)
+            + tags.filter { !erased.contains($0.index) }.compactMap { tag in owners[tag.index].map { ink.tag(tag, of: $0) } }
     }
 }
 
