@@ -81,4 +81,20 @@ final class CompanionAsideTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// As with "Waiting": once it could be read, a small sign is enough.
+    func testTheSlipOfAGuestGetsSmall() async throws {
+        let paper = WrittenVoice()
+        let steps = try XCTUnwrap(SlipText.steps([HandStep(.wait(seconds: 1))], in: "Safari", for: "Claude Code")), waits = try XCTUnwrap(SlipText.waiting(for: .hands, "Claude Code"))
+        paper.show(task: steps)
+        try await eventually("it is there") { paper.slip?.text == steps }
+        try await eventually("it is small", within: 10) { paper.slip?.text.lines == ["Claude Code"] }
+        XCTAssertEqual(paper.slip?.isTask, true)
+        XCTAssertEqual(paper.task, steps)
+        paper.show(task: waits)
+        try await eventually("this wants something") { paper.slip?.text == waits }
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(paper.slip?.text, waits)
+        paper.show(task: nil)
+        XCTAssertNil(paper.slip)
+    }
 }

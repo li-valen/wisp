@@ -22,6 +22,12 @@ extension SlipText {
         return pieces(of: "\(sender): \(words)").first
     }
 
+    /// What is left of a slip that could be read by now: "Claude Code". Nil for one that still wants something from them.
+    var sign: SlipText? {
+        let words = lines.joined(separator: " ")
+        return words.firstIndex(of: ":").flatMap { SlipText.pieces(of: String(words[..<$0])).first }
+    }
+
     /// It cannot go on without the person.
     static func waiting(for wait: HandsWait, _ sender: String) -> SlipText? {
         switch wait {
