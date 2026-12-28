@@ -103,6 +103,26 @@ final class AskSeamTests: HandsTestCase {
         await app.shutdown()
     }
 
+    // MARK: - What the question is about stays in view
+
+    /// Claude has marked what it means. That goes once something changes on the screen, and not before the answer.
+    func testMarksStayUntilTheYes() async throws {
+        for isYes in [false, true] {
+            let hands = NotedHands()
+            let app = try app(hands)
+            saysYes = isYes
+            var marked: [Bool] = []
+            onAsked = { marked += [app.drawings.screens.hasMarks] }
+            StubAPI.reset()
+            answer("@circle 100 100 80 40 \"This one\"\nThis is the button.\n@do click e1\n@do done \"Gone.\"")
+            try await ask(app, "Send it")
+            XCTAssertEqual(marked, [true])
+            XCTAssertEqual(app.drawings.screens.hasMarks, !isYes)
+            XCTAssertEqual(hands.performed.count, isYes ? 1 : 0)
+            await app.shutdown()
+        }
+    }
+
     /// Nobody has paid when a page with plans has opened.
     func testWhatIsSaidAfterAYesThatOnlyMayCost() {
         for (name, words) in [("Upgrade", "Stopped. Part of it is done."), ("Start free trial", "Stopped. Part of it is done."), ("Buy now", "Stopped. It was already paid.")] {

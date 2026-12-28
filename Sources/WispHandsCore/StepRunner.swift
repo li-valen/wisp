@@ -230,7 +230,9 @@ final class StepRunner {
         if isFirst {
             // The title in the menu bar says nothing about where the app is.
             if case .menu = step.command {} else { lastPlace = first.end ?? first.point }
-            await show(first, for: step.command)
+            var shown = first
+            shown.isAskedAbout = question != nil
+            await show(shown, for: step.command)
         }
         if let question { try await ask(question) }
         guard question != nil || step.command.hasTarget else { return first }
@@ -238,6 +240,8 @@ final class StepRunner {
         let last = try await aim(step.command)
         guard isStillRight(step, first.context, last.context, question?.concern) else { throw HandsFailure.gone }
         lastPlace = last.end ?? last.point ?? lastPlace
+        // What was marked before the question may go now, and the ember is there already.
+        if question != nil { await show(last, for: step.command) }
         return last
     }
 
