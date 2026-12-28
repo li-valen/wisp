@@ -259,7 +259,7 @@ that goes wrong. With "Speak answers" off, VoiceOver reads out the answers.
 - **A page can hold text that you don't see.** Wisp takes out signs that show nothing, but white text on white comes along. See "Tricks on web pages" below.
 
 Claude can misread a screen, a formula included, or point at or click the wrong thing, so check before you click something you can't undo,
-and watch while it works on something that matters. Wisp cannot always tell that a step is risky. A price at the side of a page does not make "Continue" a risky step, only one in a dialog does, and a downloaded script that is run later is an ordinary command. It knows the words for sending, paying and deleting in
+and watch while it works on something that matters. Wisp cannot always tell that a step is risky. A price at the side of a page does not make "Continue" a risky step, only one in a dialog does, and a script that was downloaded before the task is an ordinary command. It knows the words for sending, paying and deleting in
 English, German, French, Spanish, Chinese, Italian, Portuguese, Dutch, Japanese, Korean, Russian, Polish and Turkish, and the usual chat and mail services in a browser. Anything else
 depends on Claude saying so.
 
