@@ -15,7 +15,7 @@ enum ProofNote {
     /// At most 150 words. Whoever has a proof checked wants to finish it alone, so there is a hint first and the solution only when asked for.
     /// Every one has a way out, because words like "how do I fix it" can be about something else after all.
     static func rules(for request: ProofRequest, isDrawing: Bool) -> String {
-        let mark = isDrawing ? "Mark it with @underline or @box, labeled \"gap\"" : "Point at it with @point, labeled \"gap\""
+        let mark = isDrawing ? "Mark it with @circle or @marker, labeled \"gap\"" : "Point at it with @point, labeled \"gap\""
         switch request {
         case .start: return search(start, mark)
         case .next: return search("Find the next step that does not follow, after the ones you named.", mark)
