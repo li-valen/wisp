@@ -145,7 +145,7 @@ extension MacDesktop {
     /// Whether the person uses another window of the app that the task works in.
     func isTheirWindowOpen() throws -> Bool {
         guard let place = task.place, place.pid == Self.frontProcess()?.processIdentifier else { return false }
-        return try sight() != .inFront
+        return try lastSight() != .inFront
     }
 
     public func isInWorkplace(_ node: AXHandle) throws -> Bool {
