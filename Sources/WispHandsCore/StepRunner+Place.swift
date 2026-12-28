@@ -141,11 +141,15 @@ extension StepRunner {
         return !view.isSame(as: before) || view.windowNumber.map { $0 != before.windowNumber } ?? false
     }
 
-    /// Whether the task works in another window or app by now than it did.
-    func hasMovedOn() async -> Bool {
-        guard begun != nil, let before = view else { return false }
-        await follow()
-        return view.map { !$0.isSame(as: before) || $0.windowNumber != before.windowNumber } ?? false
+    /// Whether the task works in another window or app by now than it did. Then the step has to be aimed anew. If it was written for something that Claude
+    /// has not seen, or would land in another app, Claude looks first. An element of the list is found wherever its app is.
+    func hasMovedOn(before command: HandCommand) async throws -> Bool {
+        guard let begun, let before = view else { return false }
+        await follow(.beforeStep)
+        guard let view, hasMoved(from: before) else { return false }
+        guard command.element == nil, begun.isSeen || !view.isSame(as: before) else { return true }
+        needsLook = true
+        throw HasToLook(isTheirDoing: false)
     }
 
     /// They were in something else right before the step, so they get that back at once, also while they type. The next look asks from here on, or

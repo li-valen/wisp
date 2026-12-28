@@ -127,8 +127,8 @@ final class ReplyPlayer {
                 try await runner.run(step)
             } catch let refusal as StepRunner.CannotStart {
                 throw refusal.reason
-            } catch is StepRunner.HasToLook {
-                isDisturbed = stepsDone == 0
+            } catch let look as StepRunner.HasToLook {
+                isDisturbed = look.isTheirDoing && stepsDone == 0
                 close()
                 return nil
             } catch {

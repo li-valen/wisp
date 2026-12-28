@@ -6,8 +6,11 @@ final class StepRunner {
     /// Wisp cannot act at all, as without the permission. No other way that Claude could try would help, so the task ends.
     struct CannotStart: Error { let reason: any Error }
 
-    /// Nothing of the step was done yet, and the person has used the window meanwhile. That is no failure, but Claude has to see it first.
-    struct HasToLook: Error {}
+    /// Nothing of the step was done yet, and something is there that Claude has to see first. That is no failure.
+    struct HasToLook: Error {
+        /// Whether the person has used the window meanwhile. Otherwise another window or app has come up.
+        var isTheirDoing = true
+    }
 
     /// Where the last step acted. Nil when it had no place, such as a key.
     private(set) var lastPlace: CGPoint?
@@ -126,7 +129,7 @@ final class StepRunner {
         var left: HandStep? = step
         var isAllowed = !settings.askBeforeRisky
         while let all = left {
-            let first = try await aim(all.command)
+            let first = try await aim(all, isFirst: all == step)
             let (part, rest) = isAllowed ? (all, nil) : cutter.next(of: all, in: first.context)
             if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
             let risk = isAllowed ? nil : risk(of: part, in: first.context)
@@ -140,6 +143,12 @@ final class StepRunner {
             if case let .type(_, target?) = part.command { typedInto = target }
             // An app reacts to Return as to a key, and to letters more quickly.
             try await settle(.after(part.command.pressesReturn ? .key(KeyChord(.named(.enter))) : part.command))
+        }
+    }
+
+    private func aim(_ step: HandStep, isFirst: Bool) async throws -> Aim {
+        do { return try await aim(step.command) } catch let look as HasToLook {
+            throw isFirst ? look : HandsFailure.focusLeft
         }
     }
 
@@ -218,7 +227,7 @@ final class StepRunner {
                 (theirs, needsLook) = (theirs.withCursor(isTheirs: true), true)
                 throw isFirst ? HasToLook() : HandsFailure.interrupted
             }
-            aim = try await self.aim(step.command)
+            aim = try await self.aim(step, isFirst: isFirst)
             // As after a yes: it may have taken a minute.
             guard isStillRight(step, first.context, aim.context, risk) else { throw HandsFailure.gone }
             lastPlace = aim.end ?? aim.point ?? lastPlace
@@ -263,7 +272,7 @@ final class StepRunner {
         }
         guard risk != nil || step.command.hasTarget else { return first }
 
-        let last = try await aim(step.command)
+        let last = try await aim(step, isFirst: isFirst)
         guard isStillRight(step, first.context, last.context, risk) else { throw HandsFailure.gone }
         lastPlace = last.end ?? last.point ?? lastPlace
         return last

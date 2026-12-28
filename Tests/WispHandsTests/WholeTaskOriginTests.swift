@@ -31,6 +31,24 @@ final class WholeTaskOriginTests: XCTestCase {
 
     // MARK: - Another app while Claude still writes
 
+    /// Nobody can say why it came up. Whatever it was, the text was written for the note.
+    func testATextNeverGoesToAnAppThatHasComeUpUnseen() async throws {
+        for (seconds, isSwipe) in [(0.7, false), (1.5, false), (1.5, true), (2.6, false)] {
+            let desk = Desk(area, button), mac = desk.mac
+            let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+                guard turn == 1 else { return write("There.") }
+                write("@do key cmd+down\n@do type \"Milk\"\n")
+                try await Task.sleep(for: .seconds(seconds))
+                if isSwipe { mac.personSwipes(to: "Pages") } else { mac.switchTo("Pages") }
+                write("@do type \"Eggs\"\n@do done \"There.\"\n")
+            })
+            _ = try await kit.run("Add milk and eggs")
+            XCTAssertEqual(mac.value(desk.letter), "", "after \(seconds) s, swipe \(isSwipe)")
+            XCTAssertTrue(mac.value(desk.note).hasPrefix("Milk"), mac.value(desk.note))
+            XCTAssertEqual([mac.frontName ?? "", "\(mac.gaveBack)"], ["Pages", "[]"])
+        }
+    }
+
     /// They are in Pages, and swipe on to Slack while Wisp works in Notes behind it.
     func testASwipeIsNotUndone() async throws {
         let desk = Desk(area, button), mac = desk.mac
@@ -80,6 +98,34 @@ final class WholeTaskOriginTests: XCTestCase {
             XCTAssertEqual(Self.app(in: last), "Zoom, window \"Meeting\"", "closes \(closes)")
             XCTAssertEqual(kit.model.pictures.last, ["The only screen"])
         }
+    }
+
+    /// It has not seen that window, so what it wrote for the other one waits.
+    func testATextForTheWindowBeforeIsNotTypedIntoTheNewOne() async throws {
+        let mac = FakeMac(), area = area, button = button
+        let list = mac.addApp("Notes", "com.apple.Notes", window: "All Notes")
+        let search = mac.add("AXTextArea", "Search", at: area, in: list), new = CallNotes()
+        mac.putFocus(on: search)
+        mac.add("AXButton", "Remind", at: button, in: list) {
+            $0.act = { mac in
+                DispatchQueue.global().asyncAfter(deadline: .now() + 0.8) {
+                    let window = mac.openWindow("Reminder", in: "Notes")
+                    mac.putFocus(on: mac.add("AXTextArea", "Text", at: area, in: window))
+                    new.all.append("there")
+                }
+            }
+        }
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            if turn == 1 { return write("@do click \(message.id(of: "button \"Remind\""))\n") }
+            guard turn == 2 else { return write("There it is.") }
+            try await Task.sleep(for: .seconds(1))
+            write("@do type \"Milk\"\n")
+        })
+        _ = try await kit.run("Remind me")
+        XCTAssertEqual(new.all, ["there"])
+        XCTAssertEqual(mac.focus(of: "Notes").map { mac.value(MacNode(mac: mac, id: $0)) }, "")
+        XCTAssertEqual(kit.model.messages.count, 3)
+        XCTAssertEqual(Self.app(in: kit.model.messages[2]), "Notes, window \"Reminder\"")
     }
 
     /// A link in Mail, and a browser that was not running.

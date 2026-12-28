@@ -308,6 +308,20 @@ final class HandsPlaceTests: XCTestCase {
 
     // MARK: - Since Claude has looked
 
+    /// What it writes next is for what it has seen.
+    func testATextIsNotForAWindowThatClaudeHasNotSeen() async throws {
+        for (command, looks) in [(HandCommand.type(text: "Milk"), true), (.click(.element(ElementID(1))), false)] {
+            var threw = false
+            let end = await end(front: mail) { scene, runner in
+                await runner.noteLook(isBehind: false)
+                scene.at(3); scene.names(11, in: mail)
+                do { _ = try await runner.hasMovedOn(before: command) } catch { threw = (error as? StepRunner.HasToLook)?.isTheirDoing == false }
+            }
+            XCTAssertEqual(threw, looks, "\(command)")
+            XCTAssertEqual(end, End(app: 1, window: 11, front: 1, needsLook: true))
+        }
+    }
+
     /// Going somewhere else holds nothing up once Claude has looked.
     func testTheirOwnChangeAfterALookIsNoReasonToLookAgain() async {
         let end = await end(front: mail) { scene, runner in

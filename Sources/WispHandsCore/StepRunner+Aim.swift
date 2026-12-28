@@ -7,7 +7,7 @@ extension StepRunner {
         guard unseen.isDisjoint(with: command.pixelScreens) else { throw HandsFailure.noPicture }
         var aim = try await find(command)
         // What the step before has brought up may only be there now.
-        if let app = aim.context.app, app.sight != .inFront, await hasMovedOn() { aim = try await find(command) }
+        if let app = aim.context.app, app.sight != .inFront, try await hasMovedOn(before: command) { aim = try await find(command) }
         aim = try await withFocus(aim, for: command)
         guard isInView(command, aim.context.app) else { throw HandsFailure.gone }
         try checkIsOurs(command.meaning(in: aim.context), aim.context)
