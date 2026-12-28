@@ -51,13 +51,13 @@ struct AreaInk {
     }
 
     /// An area that runs off the paper has no side there.
-    private func isInside(_ x: CGFloat) -> Bool { x > brush.room.reach.minX + 0.5 && x < brush.room.reach.maxX - 0.5 }
+    private func isInside(_ x: CGFloat) -> Bool { x > brush.room.area.minX + 0.5 && x < brush.room.area.maxX - 0.5 }
 
     /// Upright strips from edge to edge, in runs without a gap. Cutting a strip at the edge of the paper cuts the area there exactly.
     private func strips(_ top: Graph, _ bottom: Graph?) -> [[Strip]] {
         let room = brush.room, box = room.reach
-        let from = max(top.from ?? room.x.lowerBound, room.spot(CGPoint(x: box.minX, y: 0)).x)
-        let end = min(top.to ?? room.x.upperBound, room.spot(CGPoint(x: box.maxX, y: 0)).x)
+        let from = max(top.from ?? room.x.lowerBound, room.x.lowerBound)
+        let end = min(top.to ?? room.x.upperBound, room.x.upperBound)
         let to = from + (end - from) * figure.reach
         guard from < to else { return [] }
         let count = max(1, min(Metrics.mostSamples, ((to - from) * room.scale.width / Metrics.spacing).rounded(.up)))
@@ -82,7 +82,7 @@ struct BarInk {
     }
 
     /// Drawn once, and laid between two ends for each bar. More than one, or all bars would sway alike.
-    private static let hands = (0 ..< 7).map { InkLine(length: 160, weight: Metrics.divider, seed: "bar \($0)") }
+    private static let hands = (0 ..< 7).map { InkLine(length: 44, weight: Metrics.divider, seed: "bar \($0)") }
 
     private let figure: Figure
     private let brush: Brush

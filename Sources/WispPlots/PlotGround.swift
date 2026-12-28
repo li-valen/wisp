@@ -94,7 +94,7 @@ struct PlotGround {
     /// Under the axis, or over it when it runs along the bottom.
     private var isUnder: Bool {
         let height = across.ticks.map(\.words.size.height).max() ?? 0
-        return corner.y + Metrics.numberGap + height <= area.maxY + 5
+        return corner.y + Metrics.numberGap + height <= brush.room.page.area.maxY + 5
     }
 
     /// Left of the axis, or right of it when that would leave the sheet.
@@ -120,7 +120,7 @@ struct PlotGround {
             let words = tick.words
             let top = y - words.size.height / 2
             // The lowest one stays out of the strip under the picture.
-            guard top + words.size.height <= area.maxY + 5 else { return nil }
+            guard top + words.size.height <= brush.room.page.area.maxY + 5 else { return nil }
             return Placed(words, x: isLeft ? corner.x - way - words.size.width : corner.x + way, y: top)
         }
     }
