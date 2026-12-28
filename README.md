@@ -302,6 +302,7 @@ that goes wrong. With "Speak answers" off, VoiceOver reads out the answers.
 | Arc | not tried | not tried, and others report that it gives no answer |
 | Firefox | not tried. If nothing can be read, Wisp says so and goes by the picture | no |
 | Mail, and other apps that show pages | what is shown as a page | no |
+| Preview | no, Wisp goes by the picture and sees the sheet that is on the screen. Open the PDF in Chrome for all of it | no |
 
 - **Very long pages:** up to about 10,000 English words go along whole, and about a third of that in Chinese or Japanese. Of a longer page Claude gets the beginning and the headings of the rest, and can look for
   words in all of it. Going through a page stops after 1.5 seconds, and all of the reading together after 2.5. Whenever something is missing, Claude is told and can say so.
