@@ -395,7 +395,7 @@ If more than one fits, the order is pays, deletes, sends, submits. Words in the 
 
 ## 6. Stopping
 
-Esc twice within a second, "stop" in words, Stop in the panel, and a question or another task for Claude (CONTRACT.md, "A task goes on"). Nothing else: the mouse is the person's (`StopRule`), and so are the keys to talk. `InputGate.stop` returns with everything let go and nothing more possible, from any thread; a drag goes back to where
+Esc twice within a second, "stop" in words, Stop in the panel, and a question or another task for Claude (CONTRACT.md, "A task goes on"). Nothing else: the mouse is the person's (`StopRule`), and so are the keys to talk. Before the first step nobody listens yet, and Esc twice ends the question that is still thought about (`Drawings.escape`). `InputGate.stop` returns with everything let go and nothing more possible, from any thread; a drag goes back to where
 it began. One gate per task. While a question is on the screen, and while Wisp waits for the person, the clock stands still.
 
 **Resting** (`HandsRest`). From the press of the talk shortcut until it is known what was said, and until that is done, the hands of a task rest. No step begins, none is asked about, and nobody looks. A text that is being typed waits before its next letters, 200 at most (`InputGate.waitsForRest`), and then looks where the cursor is, as ever. What else is under way is finished: a click, a drag, a loan, an app that opens.
@@ -418,7 +418,7 @@ quietly, never prompt.
 | FrontApp, Person, TheirDoing, UnusedYes | an app and the window of it that matters, `Sight`, and `LeftOutApps`, the one place that says which apps no list or picture shows; how long ago the person did something, and what a task has to remember of that |
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `NeedsHands`, `WindowWaking`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
-| HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepRunner+Aim, StepRunner+Place, StepRunner+Person, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; where it acts and whether Claude has seen that; where the task goes on after it; getting along with the person, with TheirDoing; what is known from the steps before; where a step is cut; what a step needs and is called |
+| HandsLoop, HandsTask, ReplyPlayer, SameAgain, StepRunner, StepRunner+Aim, StepRunner+Asking, StepRunner+Place, StepRunner+Person, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; whether Claude goes round in circles; one step; where it acts and whether Claude has seen that; whether it is asked about, or left alone; where the task goes on after it; getting along with the person, with TheirDoing; what is known from the steps before; where a step is cut; what a step needs and is called |
 | TaskTrace | what was carried out and how it ended, the note for the next question, and the steps for the person's own list of questions |
 | Own/InstantWish, InstantWords, InstantLists, PhraseReader, SpokenChord, BrowserNames | section 11: the sentences that need no Claude, and what they ask for |
 | Own/OpenWords, OpenThings, KnownSites, TypeWords, TextOrTask, VolumeWords, AnswerWords, InstantWords+More | section 11: "open Notes", "type hello", "volume 40", "type it here" |
@@ -439,7 +439,7 @@ quietly, never prompt.
 | NodeLooks, NearbyText, ScreenLayers, PersonalField | names and states, texts beside a control and in a box, what lies on top, which fields ask for personal details |
 | InputEvent, InputGate, InputPlanner, InputRunner | events as data, the only way to the poster, a command as events, posting them with their pauses |
 | Pages | reading web pages: PAGES.md |
-| MenuPath, PasteItem, OpenRequest, QuietRule, StopRule | titles of menu items, which of them pastes, what `open` may open, when it is quiet, when the user wants to stop |
+| MenuPath, PasteItem, OpenRequest, ChatLines, QuietRule, StopRule | titles of menu items, which of them pastes, what `open` may open, the lines of a text where Return sends, when it is quiet, when the user wants to stop |
 
 | WispHands | Holds |
 | --- | --- |
@@ -574,6 +574,11 @@ Tests cannot tell these. In this order, because each needs the one before:
 55. "Copy your answer" while Wisp copies something from one window into another: what is on the clipboard has to be yours.
 56. "What is a derivative? Show it moving", and when it has moved, something that takes a while in another window. Then "again", "slower", "pause", "animate it", "clear that". Each has to happen on the board at once, and Wisp has to go on behind.
 57. "Where are the share button and the print button? And write a list with ten things in Notes." Between the two marks say "keep that there": the first one stays, and the second one comes with its words.
+58. "Write Anna three lines, but don't send them", in Slack, in WhatsApp and in Messages. **If a line goes out by itself in Messages**, Option+Return is not the key for a new line there: `ChatLines.key`. Then the same with "and send it": it has to arrive as one message.
+59. Ask for something and press Esc twice while the ring still turns. Nothing of it may happen, also with two boards open: one of them stays.
+60. "Open the settings for sound" while you write somewhere else. The right page has to be there at once, and behind your window. **If System Settings comes to the front**, it does that by itself for an address: `LateFront.staysBehind`.
+61. "Close all windows" with a text that was never saved, and "Ask before risky steps" off: the text has to be there still, and Wisp has to say so.
+62. "What do you see?" with 1Password or Passwords open beside a page: Claude has to know that something is left out, and nothing of it.
 
 
 ## 9. Speed
