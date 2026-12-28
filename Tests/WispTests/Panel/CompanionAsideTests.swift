@@ -95,6 +95,20 @@ final class CompanionAsideTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// The companion may have drawn or pointed at something meanwhile, and Wisp still waits.
+    func testOnceItIsBackASmallSignIsLeftOfWhatItWaitsFor() async throws {
+        let app = try opened()
+        app.isActing = true
+        app.waits(for: .hands)
+        XCTAssertEqual(stage?.model.bubble?.text, "I need your mouse and keyboard for a second.")
+        app.overlay?.returnHome()
+        XCTAssertEqual(stage?.model.bubble?.text, CompanionNote.sign)
+        app.waits(for: nil)
+        XCTAssertNil(stage?.model.bubble)
+        app.isActing = false
+        await app.shutdown()
+    }
+
     /// An answer is read where the pointer is, also by somebody who has typed the question.
     func testAnAnswerStaysBesideThePointer() async throws {
         let app = try opened()

@@ -98,7 +98,7 @@ final class GuestDrawingTests: DoorTogetherCase {
     }
 
     /// Marks for the person are gone with the first one for the guest, which is then looked up in a picture of its own.
-    func testTheirFirstMarkGoesByItsOwnPicture() throws {
+    func testTheirFirstMarkGoesByItsOwnPicture() async throws {
         let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
         drawings.voice = { 0 }
         _ = drawings.begin(question: "Check my proof", on: TwoDisplays.pictures(), isDrawing: true, marksStay: true)
@@ -108,10 +108,26 @@ final class GuestDrawingTests: DoorTogetherCase {
         let page = ScreenImage(jpeg: Data([1]), label: "Screen", size: TwoDisplays.pictures()[0].image.size)
         let pictures = TwoDisplays.pictures().map { CapturedScreen(image: page, displayFrame: $0.displayFrame, hasCursor: false) }
         _ = drawings.begin(question: "Show them the button", on: pictures, isDrawing: true)
+        try await eventually("it was looked at, while the marks of the person were still there") { drawings.answer.reading.unseen.isEmpty }
         XCTAssertTrue(drawings.hasLastingMarks)
         _ = drawings.words(in: Self.share)
         XCTAssertFalse(drawings.answer.reading.unseen.isEmpty, "Labels keep off what there is to read")
         XCTAssertEqual(drawings.screens.flatMap(\.marks).count, 1)
+    }
+
+    /// "Clear everything" is about what the guest has had drawn.
+    func testClearingTakesNoMarkOfThePersons() {
+        let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
+        drawings.voice = { 0 }
+        _ = drawings.begin(question: "Check my proof", on: TwoDisplays.pictures(), isDrawing: true, marksStay: true)
+        _ = drawings.words(in: "@underline 100 100 200 \"gap\"\nZero is left out.\n") + drawings.finish()
+        drawings.tellTheRest()
+        drawings.guestComes(Handover())
+        _ = drawings.begin(question: "Clear it", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = drawings.words(in: "@clear\nGone.\n") + drawings.finish()
+        XCTAssertTrue(drawings.hasLastingMarks)
+        drawings.guestGoes()
+        XCTAssertTrue(drawings.hasLastingMarks)
     }
 
     // MARK: - Boards

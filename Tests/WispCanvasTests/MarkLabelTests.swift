@@ -111,7 +111,9 @@ final class MarkLabelTests: XCTestCase {
 
     /// In a check of a proof, and for somebody whom nobody tells which one is meant. Both the mark and its label stand there for minutes.
     func testWhatStaysIsInTheWayOfAllThatComeLater() {
-        let marks: [DrawCommand] = (0 ..< 4).map { .circle(around: CGRect(x: 300, y: 260 - CGFloat($0) * 34, width: 100, height: 20), label: "Number \($0)") }
+        let marks: [DrawCommand] = (0 ..< 6).map {
+            .circle(around: CGRect(x: 300 + CGFloat($0 % 3) * 46, y: 260 - CGFloat($0 / 3) * 40, width: 26, height: 20), label: "Number \($0)")
+        }
         let cues = marks.indices.map { MarkCue(sentence: $0 * 40, stays: true) }
         let placed = placed(marks, cues: cues)
         for (first, second) in placed.indices.flatMap({ first in placed.indices.filter { $0 > first }.map { (placed[first], placed[$0]) } }) {

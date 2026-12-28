@@ -211,6 +211,16 @@ final class MotionTogetherTests: TogetherTestCase {
         }
     }
 
+    /// A place in brackets at the very end comes after the board, so "again" is about that, and Claude has to know what is meant.
+    func testAgainIsNotAboutTheBoardOnceAPlaceCameLast() async throws {
+        let app = try await moving()
+        answer(Self.slope + "It stands up here. [POINT:800,450:Save:screen1]")
+        try await ask(app, "What is a slope?")
+        XCTAssertTrue(companion.calls.contains("fly to Save"), "\(companion.calls)")
+        XCTAssertNil(app.drawings.shownMotion)
+        await app.shutdown()
+    }
+
     /// The same with one that they bring back from the shelf while the voice is still on its way to the place.
     func testAgainIsAboutABoardFromTheShelfAlsoWhenAPlaceComesAfterIt() async throws {
         voice = patient(0.8)

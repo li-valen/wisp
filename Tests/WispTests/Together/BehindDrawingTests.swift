@@ -52,13 +52,14 @@ final class BehindDrawingTests: TogetherTestCase {
     /// Claude writes and acts within two seconds, long before anybody has heard the words about the first mark.
     func testWhatWaitsForItsWordsComesAlthoughAStepIsDoneBehind() async throws {
         let app = try await opened()
-        answer(Self.answer(Self.steps), Self.ring + "@do done \"\(Self.sentences[2])\"")
+        answer(Self.answer(Self.steps), Self.ring + "@point 300 300 \"Gone\"\n@do done \"\(Self.sentences[2])\"")
         app.ask("Where are both buttons? And put milk on my list")
         let labels = try await seen(app)
         XCTAssertEqual(hands.performed.count, 2)
         XCTAssertEqual(labels, ["Share", "Export"])
         XCTAssertEqual(heard.all.prefix(2), Self.sentences.prefix(2))
         XCTAssertEqual(companion.drawn, 2, "The second reply knows only the window behind, so nothing of it is marked")
+        XCTAssertFalse(companion.calls.contains("fly to Gone"))
         XCTAssertEqual(marks(app), ["Export"], "It stays as long as ever")
         await app.shutdown()
     }
