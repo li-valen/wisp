@@ -11,8 +11,8 @@ struct Sentence {
     var isAboutScreen = false
     /// Where the pointer was when the keys were let go. Nil when it was typed.
     var pointer: CGPoint?
-    /// Holding the keys has stopped what Wisp was doing.
-    var hasStoppedTask = false
+    /// Holding the keys, or Return, has stopped what Wisp was doing, or what it was saying or writing.
+    var hasStoppedTask = false, hasStoppedAnswer = false
 }
 
 /// What Wisp makes of a sentence by itself, without Claude.
@@ -58,9 +58,13 @@ extension AppState {
 
     /// Nil for a question to Claude. Every feature is asked once at most, because taking a sentence already does something.
     func ownAnswer(to sentence: Sentence) -> OwnAnswer? {
+        stopNews = sentence.hasStoppedTask ? hands.log.words(forStopBy: .talkShortcut) : nil
         for feature in knownSentences {
-            if let own = feature.answer(sentence) { return own }
+            guard let own = feature.answer(sentence) else { continue }
+            if own == .done, stopNews != nil { show(nil) }
+            return own
         }
+        stopNews = nil
         return nil
     }
 
@@ -101,6 +105,12 @@ extension AppState {
     /// Says something that does not come from Claude, and shows it, too: with the sound off, nobody would know what came of a copy.
     func note(_ words: String) {
         say(words)
-        notice = words
+        show(words)
+    }
+
+    /// Whoever only wanted to scroll has to hear that the task is over, which every hold of the keys ends. So that stands in front.
+    func show(_ words: String?) {
+        let all = [stopNews, words].compactMap { $0 }
+        notice = all.isEmpty ? nil : all.joined(separator: " ")
     }
 }

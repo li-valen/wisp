@@ -295,7 +295,7 @@ final class InstantCommandTests: InstantTestCase {
         let app = try app()
         XCTAssertNil(app.ownAnswer(to: Sentence(text: "Cancel this", isAboutScreen: true, pointer: pointer)))
         for sentence in ["Stop", "never mind"] { XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence, isAboutScreen: true, pointer: pointer)), .done) }
-        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Cancel this", pointer: pointer)), .done)
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Cancel this", pointer: pointer)), "Nothing is going on that it could stop")
         await app.shutdown()
     }
 

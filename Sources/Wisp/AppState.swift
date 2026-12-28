@@ -102,7 +102,9 @@ final class AppState: ObservableObject {
     private var press: Press?
     var isShutDown = false
     var shownProblem: Problem?
-    private var replyTask: Task<Void, Never>?
+    var replyTask: Task<Void, Never>?
+    /// See `show`.
+    var stopNews: String?
     var setupTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 
@@ -181,9 +183,10 @@ final class AppState: ObservableObject {
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
+        let (hadTask, hadAnswer) = (isActing, phase == .thinking || phase == .speaking)
         stopEverything()
         let pointedAt = drawings.boardAtPointer
-        switch ownAnswer(to: Sentence(text: question, board: pointedAt)) {
+        switch ownAnswer(to: Sentence(text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer)) {
         case .done: return
         case let .says(words): return run { [self] in try await tell(words, answering: question) }
         case nil: tutor.cut()
@@ -223,7 +226,8 @@ final class AppState: ObservableObject {
         } : nil
         let displays = problem == nil ? Task { try await camera.find() } : nil
         press = Press(
-            startedAt: .now, problem: problem, takeover: takeover, displays: displays, before: isAnswering ? .idle : phase, hasStoppedTask: wasActing
+            startedAt: .now, problem: problem, takeover: takeover, displays: displays, before: isAnswering ? .idle : phase, hasStoppedTask: wasActing,
+            hasStoppedAnswer: isAnswering
         )
         guard problem == nil else { return }
         trail.begin()
@@ -270,12 +274,14 @@ final class AppState: ObservableObject {
             try Task.checkCancellation()
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            let sentence = Sentence(
+                text: question, board: pointedAt, isAboutScreen: traced.isOnScreen, pointer: pointer,
+                hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer
+            )
             guard !question.isEmpty else {
                 return fail("Wisp did not hear any words. Keep \(shortcutName) down while you talk.")
             }
-            let own = ownAnswer(to: Sentence(
-                text: question, board: pointedAt, isAboutScreen: traced.isOnScreen, pointer: pointer, hasStoppedTask: press.hasStoppedTask
-            ))
+            let own = ownAnswer(to: sentence)
             if own != nil { headStart.stopAnswer() }  // the live words may have sounded like a question
             switch own {
             case .done: return

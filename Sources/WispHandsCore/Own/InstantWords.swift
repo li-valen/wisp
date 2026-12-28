@@ -33,7 +33,10 @@ public enum InstantWords {
     }
 
     /// Whether it names something: "cancel this", and not "never mind".
-    public static func pointsAtSomething(_ sentence: String) -> Bool { plain(sentence).contains { ["this", "that", "it"].contains($0) } }
+    public static func pointsAtSomething(_ sentence: String) -> Bool { plain(sentence).contains { ["this", "that", "it", "eso"].contains($0) } }
+
+    /// "Cancel this" is about an order or a meeting as well, and "stop it" is not.
+    public static func cancelsThat(_ sentence: String) -> Bool { plain(sentence).contains("cancel") && pointsAtSomething(sentence) }
 
     // MARK: - Reading
 

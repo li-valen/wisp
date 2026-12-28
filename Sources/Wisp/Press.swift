@@ -11,4 +11,6 @@ struct Press {
     let before: AppState.Phase
     /// Whether it ended something that Wisp was doing. If this turns out to be another app's shortcut, somebody has to say so.
     let hasStoppedTask: Bool
+    /// Whether it ended or paused an answer. "Cancel that" is about nothing of Wisp's otherwise.
+    let hasStoppedAnswer: Bool
 }
