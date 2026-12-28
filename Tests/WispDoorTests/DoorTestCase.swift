@@ -28,8 +28,9 @@ class DoorTestCase: XCTestCase {
 
     /// Answers each call with the same words, or as it is told.
     func listener(
-        isFriend: @escaping @Sendable (uid_t) -> Bool = { $0 == geteuid() }, news: Noted<String> = Noted(),
-        _ answer: @escaping @Sendable (DoorCall, DoorGuest) -> Void = { $1.answer(DoorAnswer(call: $0.id, parts: [.text("Yes.")])) }
+        news: Noted<String> = Noted(),
+        _ answer: @escaping @Sendable (DoorCall, DoorGuest) -> Void = { $1.answer(DoorAnswer(call: $0.id, parts: [.text("Yes.")])) },
+        isFriend: @escaping @Sendable (uid_t) -> Bool = { $0 == geteuid() }
     ) throws -> DoorListener {
         try DoorListener(at: address, isFriend: isFriend) { event in
             switch event {

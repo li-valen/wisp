@@ -27,6 +27,7 @@ public final class DoorClient: DoorCalling, @unchecked Sendable {  // everything
 
     public init(at address: DoorAddress) { self.address = address }
 
+    @discardableResult
     public func call(_ wish: DoorWish, by sender: DoorSender, patience: Double?, _ done: @escaping @Sendable (DoorAnswer) -> Void) -> Int {
         queue.sync {
             count += 1

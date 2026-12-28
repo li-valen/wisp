@@ -26,7 +26,7 @@ final class DoorListenerTests: DoorTestCase {
 
     func testAnotherUserIsSentAwayUnheard() async throws {
         let news = Noted<String>()
-        let door = try listener(isFriend: { $0 != geteuid() }, news: news)
+        let door = try listener(news: news, isFriend: { $0 != geteuid() })
         let answer = await DoorClient(at: address).call(.look, by: sender)
         XCTAssertTrue(answer.hasFailed)
         XCTAssertEqual(answer.text, DoorProblem.lost.localizedDescription)
