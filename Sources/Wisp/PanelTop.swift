@@ -67,7 +67,7 @@ private struct AskSection: View {
                     .disabled(!isEnabled || typed.isBlank && !state.isTalking)
             }
             PutAsideRow(typed: typed)
-            ProofTip(proofs: state.proofs, model: state.model)
+            ProofTip(proofs: state.ownProofs, model: state.model)
         }
     }
 

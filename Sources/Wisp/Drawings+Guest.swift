@@ -1,0 +1,66 @@
+import WispCanvas
+
+/// Somebody at the door is answered, in front of a person who may still look at the last answer. Their boards, and the marks that stay while they
+/// think, are not touched, and afterwards everything they say goes on from their own answer.
+extension Drawings {
+    /// What belongs to the person until the guest has gone.
+    struct Aside {
+        let answer: Answer
+        let shownPlane: OpenBoard.ID?
+        /// The boards that a guest neither clears nor changes, and that make no room for one of theirs.
+        var boards: Set<OpenBoard.ID>
+        /// Whether the marks are still the person's, on the screens as they were then, although the guest is answered with new pictures.
+        var keepsMarks = false
+        /// The guest's. It offers nothing.
+        let handover: Handover
+    }
+
+    func guestComes(_ handover: Handover) {
+        aside = Aside(
+            answer: earlier ?? answer, shownPlane: shownPlane, boards: Set(boards.map(\.id)).subtracting(guestBoards), handover: handover
+        )
+    }
+
+    /// What was marked or drawn for the guest stays as long as ever.
+    func guestGoes() {
+        guard let aside else { return }
+        let hasDrawn = answer.drawnID != nil, hasTheirMarks = hasLastingMarks && !areMarksOfGuest
+        guestBoards = Set(boards.map(\.id)).subtracting(aside.boards)
+        (answer, earlier, self.aside) = (aside.answer, nil, nil)
+        // They went with the first step, or the guest's took their place.
+        if !hasTheirMarks { answer.marksStay = false }
+        if !hasDrawn { shownPlane = aside.shownPlane.flatMap { id in boards.contains { $0.id == id } ? id : nil } }
+    }
+
+    /// Whether this one is out of reach for the answer that is arriving.
+    func isAside(_ board: OpenBoard) -> Bool { aside?.boards.contains(board.id) ?? false }
+
+    /// Call it when an answer begins. Everything that is open is the person's again once they have asked something.
+    /// - Returns: Whether the marks on the screens stay, because the answer is not for the person that they are for.
+    func keepsMarksAside() -> Bool {
+        let keepsMarks = aside != nil && hasLastingMarks && !areMarksOfGuest
+        aside?.keepsMarks = keepsMarks
+        if aside == nil { guestBoards = [] }
+        if !keepsMarks { areMarksOfGuest = aside != nil }
+        return keepsMarks
+    }
+
+    /// Call it before anything is marked or pointed at. The first thing that a guest wants to have shown takes the place of the marks that stay,
+    /// and is measured in the pictures of its own answer.
+    func takeScreens() {
+        guard aside?.keepsMarks == true else { return }
+        removeMarks()
+        aside?.keepsMarks = false
+        (areMarksOfGuest, answer.marksStay, marksTakeEscape) = (true, false, false)
+        screens = Self.screens(for: answer.pictures)
+    }
+
+    static func screens(for pictures: [CapturedScreen]) -> [DrawnScreen] {
+        pictures.enumerated().map { DrawnScreen(id: $0 + 1, displayFrame: $1.displayFrame, picture: $1.image.size) }
+    }
+
+    /// The person has asked for what is marked or offered there, a moment ago. Marks that stay for minutes count as long as Escape is taken for them.
+    var isLookedAt: Bool {
+        ownHandover.slip != nil || screens.hasMarks && !areMarksOfGuest && (!answer.marksStay || marksTakeEscape)
+    }
+}

@@ -7,7 +7,7 @@ extension Drawings {
         if let place = placeAfterSheets(for: size) { return place }
         let text = sheetsBefore.map(\.id)
         while placement().clearOpening(for: size, upTo: reserve) == nil {
-            let loose = boards.filter { !$0.isPinned && !text.contains($0.id) }
+            let loose = boards.filter { !$0.isPinned && !text.contains($0.id) && !isAside($0) }
             guard loose.count >= Layout.boardsThatStay else { break }
             boards = boards.filter { $0.id != loose[0].id }
         }

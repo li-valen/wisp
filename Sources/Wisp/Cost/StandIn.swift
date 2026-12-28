@@ -25,7 +25,7 @@ extension AppState {
         answering?.model = other.model
         proofs.fastStepsIn()
         record.asked(other, insteadOf: question.model)
-        let pieces = try await connector.ask(other)
+        let pieces = try await connector.ask(other, for: door.guest?.id)
         try Task.checkCancellation()  // or Wisp would talk after it was stopped
         reply.goOn(with: pieces, for: other)
         note("\(question.model.shortName) is too busy, so this is \(other.model.shortName).")

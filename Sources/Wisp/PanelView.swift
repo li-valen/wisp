@@ -36,7 +36,7 @@ struct PanelView: View {
             scrolling
             VStack(alignment: .leading, spacing: Self.spacing) {
                 PanelDivider(seed: "ask")
-                PanelFooter()
+                PanelFooter(door: state.door)
             }
             .padding(.horizontal, Self.margin)
         }
@@ -79,7 +79,7 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: Self.spacing) {
             if !state.isShowingMore {
                 ConversationSection(state: state)
-                HintButtons(state: state, tutor: state.tutor)
+                HintButtons(state: state, tutor: state.ownTutor)
             }
             if isSettingUp {
                 PanelDivider(seed: "status")
@@ -101,13 +101,11 @@ struct PanelView: View {
 }
 
 private struct PanelFooter: View {
-    private static let looks = """
-    It takes pictures of your screens while you hold the keys or talk here, with a typed question, and while it does something for you.
-    """
+    let door: Door
 
     var body: some View {
         HStack {
-            Text("Wisp looks only when you ask.").panelCaption().help(Self.looks)
+            LookPromise(door: door)
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }.buttonStyle(PillStyle(seed: "Quit"))
         }

@@ -7,6 +7,8 @@ final class TaskLog {
     private(set) var trace = TaskTrace()
     /// What the person was asked last. There can be a command in it that somebody has typed.
     private(set) var lastQuestion: RiskQuestion?
+    /// The same while it waits for an answer.
+    private(set) var openQuestion: RiskQuestion?
 
     /// The step that began last, and the window that it was for.
     private(set) var lastStep: (command: HandCommand, app: WispHandsCore.FrontApp?)?
@@ -34,8 +36,8 @@ final class TaskLog {
         }
     }
 
-    func answered(_ question: RiskQuestion, isYes: Bool) { trace = trace.answering(question, isYes: isYes) }
-    func asked(_ question: RiskQuestion) { lastQuestion = question }
+    func answered(_ question: RiskQuestion, isYes: Bool) { (trace, openQuestion) = (trace.answering(question, isYes: isYes), nil) }
+    func asked(_ question: RiskQuestion) { (lastQuestion, openQuestion) = (question, question) }
     func failed(_ failure: HandsFailure) { trace = trace.failing(failure) }
     func end(_ end: TaskTrace.End) {
         trace = trace.ended(end)

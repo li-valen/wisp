@@ -40,6 +40,7 @@ extension Drawings {
         answer = running
         guard let opened = boards.first(where: { $0.id == id }) else { return false }
         answer.before? += [opened]
+        aside?.boards.insert(id)
         return true
     }
 

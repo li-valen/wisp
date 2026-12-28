@@ -159,6 +159,16 @@ extension FakeMac: AccessDesktop {
         lock.withLock { front.flatMap { apps[$0] }.map { FrontApp(name: $0.name, bundleID: $0.bundleID, pid: $0.pid) } }
     }
 
+    func apps(at places: [CGPoint]) -> [FrontApp]? {
+        lock.withLock {
+            isWindowServerDeaf ? nil : places.compactMap(hit).compactMap { owner(of: root(of: $0)) }.compactMap { apps[$0] }.map(named)
+        }
+    }
+
+    func appWithKeys() -> FrontApp? { lock.withLock { (panelWithKeys ?? front).flatMap { apps[$0] }.map(named) } }
+
+    private func named(_ app: App) -> FrontApp { FrontApp(name: app.name, bundleID: app.bundleID, pid: app.pid) }
+
     func lastVisit() -> ContinuousClock.Instant? {
         lock.withLock { place.flatMap { $0.app.name == front ? .now : touches.left[$0.app.name] } }
     }

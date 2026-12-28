@@ -55,13 +55,15 @@ final class AppState: ObservableObject {
     let ears: EarSettings
     let connector: Connector
     let drawings: Drawings
-    let proofs: ProofDesk
-    let tutor: Tutor
+    /// The person's own. An answer goes by `proofs` and `tutor`, which are somebody else's while a guest is answered: DoorVisitor.swift.
+    let ownProofs: ProofDesk, ownTutor: Tutor
     let shelf: BoardShelf
     let diary: Diary
     let memory: Memory
     let clipboard: Clipboard
     let loginItem: LoginItem
+    /// Lets Claude Code use Wisp.
+    let door: Door
     /// Looks and asks while the person is still talking, see AppState+HeadStart.swift.
     let headStart: HeadStart<EarlyWork>
     let early: EarlyWork
@@ -109,7 +111,7 @@ final class AppState: ObservableObject {
     let shortcuts: ShortcutStore
     var overlay: (any Companion)?
     private var drawingWindows: DrawingWindows?
-    var conversation = Conversation()
+    var ownConversation = Conversation()
     /// The answer that is arriving now, and what has to stay the same until it is over.
     var draft: ReplyDraft?
     var answering: Answering?
@@ -122,6 +124,8 @@ final class AppState: ObservableObject {
     var paused: PausedAnswer?, copyWhenDone: Sentence?, hasMovedPage = false
     /// See AppState+Undo.swift, and `showNews`.
     var ownDeed: OwnDeed?, stopNews: String?
+    /// The short command that is being carried out, see `runCommand`, and what became of the task that was stopped last.
+    var commandAtWork: UUID?, stoppedLog: TaskLog?
     /// See AppState+Recalled.swift.
     var recalled: RecalledTalk?
     var setupTask: Task<Void, Never>?
@@ -132,8 +136,8 @@ final class AppState: ObservableObject {
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
         (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
         (diary, memory) = (senses.diary, senses.memory)
-        (proofs, tutor) = (senses.proofs, senses.tutor)
-        (shelf, clipboard, loginItem) = (senses.shelf, senses.clipboard, senses.loginItem)
+        (ownProofs, ownTutor) = (senses.proofs, senses.tutor)
+        (shelf, clipboard, loginItem, door) = (senses.shelf, senses.clipboard, senses.loginItem, senses.door)
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera, pages: senses.pages), senses.confirmRisk)
         instant = InstantHands(isBrowserInFront: senses.isBrowserInFront, knob: senses.knob)
         self.connector = connector
@@ -151,6 +155,7 @@ final class AppState: ObservableObject {
         speaker.onFirstSound = { [weak self] in self?.mark(.firstSound) }
         hands.connect(to: self)
         instant.connect(to: self)
+        door.connect(to: self)
         early.state = self
         connectEars()
         connectShelf()
@@ -187,6 +192,7 @@ final class AppState: ObservableObject {
     func shutdown() async {
         isShutDown = true
         gate.close()
+        door.close()
         cancel()
         tutor.close()
         speaker.shutdown()
@@ -205,8 +211,8 @@ final class AppState: ObservableObject {
         if doBesideAnswer(typed: Sentence(text: question, askedAt: askedAt)) { return }
         stopEverything(keepsMarks: true)
         record.begin(isSpoken: false)
-        // The pointer is where the list was, and not on what lay under it.
-        let pointedAt = typed.isFromList ? nil : drawings.boardAtPointer
+        // The pointer is where the list was, and not on what lay under it. A guest has none.
+        let pointedAt = typed.isFromList || door.guest != nil ? nil : drawings.boardAtPointer
         switch ownAnswer(to: Sentence(text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer, askedAt: askedAt)) {
         case .done: return
         case let .says(words): return run { [self] in try await tell(words, answering: question) }
@@ -340,57 +346,5 @@ final class AppState: ObservableObject {
         if error as? AccessError == .notAllowed { permissions.isWantedForSteps = true }
         let isSetupGap = error as? ScreenCaptureError == .permissionNeeded || connection.missing != nil
         fail(Problem(error.localizedDescription, blocks: isSetupGap ? .typing : nil, cause: error))
-    }
-
-    // MARK: - Stopping and failing
-
-    private func stopEverything(keepsMarks: Bool = false) {
-        endPress()
-        dropHeadStart()
-        dictation.cancel()
-        stopReply(keepsMarks: keepsMarks)
-    }
-
-    func stopReply(keepsMarks: Bool = false) {
-        [replyTask, paused?.work].forEach { $0?.cancel() }  // which lets go of every key and button before it returns
-        (replyTask, paused) = (nil, nil)
-        headStart.stopAnswer()
-        windDown(keepsMarks: keepsMarks)
-    }
-
-    /// Takes away what an answer that was stopped has left.
-    func windDown(keepsMarks: Bool) {
-        (isActing, copyWhenDone) = (false, nil)
-        if notice != nil { notice = nil }
-        keepInterruptedReply()
-        record.waitIsOver()
-        speaker.stop()
-        drawings.stop(keepsMarks: keepsMarks)
-        trail.fade()
-        overlay?.returnHome()
-    }
-
-    func fail(_ message: String) {
-        fail(Problem(message))
-    }
-
-    func dismissFailure() {
-        if case .failed = phase { phase = .idle }
-    }
-
-    func fail(_ problem: Problem) {
-        record.failed(problem.troubleName)
-        headStart.stopAnswer()  // and not the hold: the keys may be down for the next question already
-        paused?.work.cancel()
-        paused = nil
-        speaker.stop()
-        isActing = false
-        drawings.stop()
-        overlay?.returnHome()
-        shownProblem = problem
-        typed.failed()
-        phase = .failed(problem.message)
-        Announcer.announce(problem.message)
-        sayIfHidden(problem.message)
     }
 }

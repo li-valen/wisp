@@ -40,7 +40,7 @@ final class Hands {
     /// Whether a step was really carried out is noted here, and not believed from what Claude says.
     private func tools() -> HandsTools {
         do {
-            let made = try makeTools()
+            let made = try makeTools().guarded { [link] in await link.state?.door.refusal(of: $0, at: $1, reaching: $2) }
             // What they type has to be known again all the same: a later answer may repeat it.
             (hasTools, plain) = (true, made.noting { [link] in link.state?.diary.note($0) })
             return made.noting { [link] in link.note($0) }
@@ -173,7 +173,9 @@ final class Hands {
 @MainActor
 final class HandsLink: HandsBrain, HandsStage {
     let camera: TaskCamera
-    let log = TaskLog()
+    /// Of whoever is answered.
+    var log: TaskLog { state?.door.guest?.log ?? ownLog }
+    private let ownLog = TaskLog()
     weak var state: AppState?
     /// Where the controls of the newest list are, and nothing else of it.
     private(set) var controls: [CGRect] = []

@@ -6,41 +6,50 @@ public final class OwnSteps {
     private let limits: HandsLimits
     /// Whoever uses the Mac. Only what is opened goes by it.
     private let person: Person
+    private let isTask: Bool
     private var current: (stop: TaskStop, work: Task<HandsOutcome, Error>)?
     /// What became of opening something in the last run.
     public private(set) var opened: HandsEffect?
 
-    /// - Parameter stage: Only gets `willAct` and `confirm`, and `approach`, which should return at once.
-    public init(tools: HandsTools, stage: any HandsStage, limits: HandsLimits = .standard) {
+    /// - Parameters:
+    ///   - stage: Only gets `willAct` and `confirm`, and `approach`, which should return at once.
+    ///   - isTask: Whether several steps belong together that were not thought of by the person. Then it waits for the screen after each of them, and
+    ///     for the person, as with Claude's.
+    public init(tools: HandsTools, stage: any HandsStage, limits: HandsLimits = .standard, isTask: Bool = false) {
         parts = HandsParts(
-            brain: NoBrain(), pictures: NoPictures(), listing: PlainListing(listing: tools.listing), hands: tools.hands, settling: NoSettling(),
+            brain: NoBrain(), pictures: NoPictures(), listing: isTask ? tools.listing : PlainListing(listing: tools.listing), hands: tools.hands,
+            settling: isTask ? tools.settling : NoSettling(),
             // The hand has just let go of the keys, and it is their own wish: nothing waits for it to rest.
-            watcher: tools.watcher, stage: stage, poster: tools.poster, person: .away
+            watcher: tools.watcher, stage: stage, poster: tools.poster, person: isTask ? tools.person : .away
         )
-        self.limits = limits
+        (self.limits, self.isTask) = (limits, isTask)
         person = tools.person
     }
 
     /// Returns `.done` once all of them are carried out, and what stopped them otherwise. Throws like `HandsLoop.run`, and the `HandsFailure` of a step.
     /// - Parameters:
     ///   - screens: A pixel of a step is one of these. No picture has to belong to them.
-    ///   - askedAt: When the person asked. An app only comes to the front if they have touched nothing since.
+    ///   - seen: What the steps were written for. Their numbers and pixels are about it, and its window has to be the same still.
+    ///   - askedAt: When that was. An app only comes to the front if they have touched nothing since. A task brings it there as Claude's do.
     ///   - earlier: Returns once whatever used the same tools before has let go of them.
     ///   - onAct: Called right before each step is done, and never for one that they say no to.
+    ///   - onStep: Called after each step, with the app and window that the next one is about.
     ///   - steps: Gets the app in front.
     public func run(
-        on screens: [ScreenFrame], asksBeforeRisky: Bool, askedAt: ContinuousClock.Instant = .now, after earlier: @escaping @MainActor () async -> Void = {},
-        onAct: @escaping @MainActor @Sendable () -> Void = {}, _ steps: @escaping @MainActor (FrontApp?) async -> [HandStep]
+        on screens: [ScreenFrame], seen: ScreenLook? = nil, asksBeforeRisky: Bool, askedAt: ContinuousClock.Instant = .now,
+        after earlier: @escaping @MainActor () async -> Void = {}, onAct: @escaping @MainActor @Sendable () -> Void = {},
+        onStep: @escaping @MainActor (FrontApp?) -> Void = { _ in }, _ steps: @escaping @MainActor (FrontApp?) async -> [HandStep]
     ) async throws -> HandsOutcome {
         let before = current
         before?.stop.halt(.app)
         let stop = TaskStop(gate: InputGate(poster: parts.poster))
         let hands = OpeningHands(hands: parts.hands, person: person, askedAt: askedAt, onAct: onAct) { [weak self] in self?.opened = $0 }
+        let settings = HandsSettings.ownDoing(asksBeforeRisky: asksBeforeRisky)
         let work = Task {
             _ = await before?.work.result
             await earlier()
             opened = nil
-            return try await carryOut(steps, on: screens, asksBeforeRisky: asksBeforeRisky, parts.with(hands: hands), stop)
+            return try await carryOut(steps, on: screens, seen, settings, isTask ? parts : parts.with(hands: hands), onStep, stop)
         }
         stop.cancels(work)
         current = (stop, work)
@@ -52,23 +61,26 @@ public final class OwnSteps {
     }
 
     private func carryOut(
-        _ steps: @MainActor (FrontApp?) async -> [HandStep], on screens: [ScreenFrame], asksBeforeRisky: Bool, _ parts: HandsParts, _ stop: TaskStop
+        _ steps: @MainActor (FrontApp?) async -> [HandStep], on screens: [ScreenFrame], _ seen: ScreenLook?, _ settings: HandsSettings,
+        _ parts: HandsParts, _ onStep: @MainActor (FrontApp?) -> Void, _ stop: TaskStop
     ) async throws -> HandsOutcome {
         let clock = TaskClock(limit: limits.time, stop: stop)
-        let runner = StepRunner(
-            parts: parts, settings: .ownDoing(asksBeforeRisky: asksBeforeRisky), answerTime: limits.answer, stop: stop, clock: clock
-        )
+        let runner = StepRunner(parts: parts, settings: settings, answerTime: limits.answer, stop: stop, clock: clock)
         clock.start()
         var failure: (any Error)?
         do {
             // The windows of the last question would refuse a click as gone.
             await parts.listing.begin()
+            if let seen { await parts.listing.adopt(seen.list) }
             let app = await parts.listing.workplace()
             let steps = await steps(app)
-            runner.begin(on: ScreenLook(pictures: [], screens: screens, list: ElementList(app: app, elements: [])))
+            runner.begin(on: seen ?? ScreenLook(pictures: [], screens: screens, list: ElementList(app: app, elements: [])))
             for (index, step) in steps.enumerated() {
                 try await runner.run(step)
-                if index < steps.count - 1 { try await runner.settle(.after(step.command)) }
+                // It is done, also if they stop it now.
+                defer { onStep(runner.view) }
+                let isLast = index == steps.count - 1
+                if isTask || !isLast { try await runner.settle(isLast ? .endOfTurn : .after(step.command)) }
             }
         } catch { failure = (error as? StepRunner.CannotStart)?.reason ?? error }
         let reason = stop.gate.stopReason

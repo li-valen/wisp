@@ -70,7 +70,7 @@ class TogetherTestCase: HandsTestCase {
             clipboard: Clipboard(write: { [weak self] item in
                 self?.copied += [item.string(forType: .string) ?? ""]
                 return true
-            }),
+            }), door: door ?? Door(),
             hearing: Hearing { [isMuted] in isMuted.withLock { $0 } }, keyboard: keyboard.keyboard,
             hands: { hands.tools }, pages: pages,
             confirmRisk: { [weak self] question in

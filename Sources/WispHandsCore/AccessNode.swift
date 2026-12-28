@@ -100,6 +100,11 @@ public protocol AccessDesktop: Sendable {
     func screens() -> [CGRect]
     /// Whose window is on top at each place right now. Nil when that is not known.
     func windowOwners() -> WindowOwners?
+    /// Every app that may get a click at one of these places, from the top down to the first ordinary window: what floats above that can let
+    /// clicks through. Nil when that is not known.
+    func apps(at places: [CGPoint]) -> [FrontApp]?
+    /// The app that gets the keys, which can be a panel over the app in front.
+    func appWithKeys() throws -> FrontApp?
     /// The controls of a web page that can be seen, found in one trip. May leave some out.
     func controls(in page: Node) throws -> [Node]
     /// The text next to a control that says what it is for, if the app connects the two. Most forms in web pages do, and leave
@@ -124,6 +129,8 @@ extension AccessDesktop {
     public func defaultButton() throws -> Node? { nil }
     public func isKeyboardTaken() throws -> Bool { false }
     public func windowOwners() -> WindowOwners? { nil }
+    public func apps(at places: [CGPoint]) -> [FrontApp]? { nil }
+    public func appWithKeys() throws -> FrontApp? { nil }
     public func showPage() throws {}
     public func screens() -> [CGRect] { [] }
     public func controls(in page: Node) throws -> [Node] { [] }

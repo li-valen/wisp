@@ -10,7 +10,7 @@ extension AppState {
     /// Takes the sentence if that is all there is to do. It is the last feature in `knownSentences`, so what it leaves goes to Claude.
     func instantAnswer(to sentence: Sentence) -> OwnAnswer? {
         guard let command = instant.command(in: sentence.text, isSpoken: sentence.isSpoken), !isAboutSomethingElse(command.wish, sentence) else {
-            instant.forget()
+            if door.guest == nil { instant.forget() }
             return nil
         }
         if command.wish == .stop {
@@ -25,7 +25,7 @@ extension AppState {
         }
         cancel()
         drawings.lookAway()
-        instant.remember(command)
+        if door.guest == nil { instant.remember(command) }
         if case let .open(wish) = command.wish, wish.isBoard {
             noteDeed(command.again)
             openBoard(called: wish.name)
@@ -97,5 +97,4 @@ extension AppState {
             return !VolumeWords.namesSound(sentence.text) && (sentence.isAboutScreen || isAboutText)
         case .scroll, .browserKey, .again, .open, .answer: return false
         }
-    }
-}
+    }}

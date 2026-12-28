@@ -1,0 +1,59 @@
+#!/usr/bin/python3
+"""Plays api.anthropic.com on 127.0.0.1 for a real Claude Code, so that it uses Wisp's tools without a key, an account or the network.
+Usage: tool-api REPLIES_JSON. Each reply is {"text": "..."} or {"tool": "name", "input": {...}}, for one request that knows the tools.
+Prints the port, then one JSON line for each of those requests: its tools of Wisp, and what came back from the last one."""
+import http.server, json, sys, threading
+
+REPLIES, LOCK = json.loads(sys.argv[1]), threading.Lock()
+
+def tell(entry): print(json.dumps(entry), flush=True)
+def event(kind, **fields): return ("event: %s\ndata: %s\n\n" % (kind, json.dumps({"type": kind, **fields}))).encode()
+
+def came_back(message):
+    parts = message["content"] if isinstance(message["content"], list) else [{"type": "text", "text": message["content"]}]
+    for part in parts:
+        if part.get("type") != "tool_result": continue
+        inside = part["content"] if isinstance(part["content"], list) else [{"type": "text", "text": part["content"]}]
+        yield {"failed": bool(part.get("is_error")), "parts": [piece.get("text") or piece["type"] for piece in inside]}
+
+class Api(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *_): pass
+    def do_GET(self): self.reply(404, b"{}", "application/json")
+    def do_HEAD(self): self.reply(200, b"", "application/json")
+
+    def reply(self, code, body, kind):
+        self.send_response(code)
+        self.send_header("content-type", kind)
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        asked = json.loads(self.rfile.read(int(self.headers["content-length"])) or b"{}")
+        if "/v1/messages" not in self.path or "count_tokens" in self.path: return self.reply(404, b"{}", "application/json")
+        tools = [tool for tool in asked.get("tools", []) if "wisp" in tool.get("name", "")]
+        answer = {"text": "ok"}
+        if tools:
+            with LOCK:
+                answer = REPLIES.pop(0) if REPLIES else answer
+                system = asked.get("system", "")
+                words = system if isinstance(system, str) else "\n".join(part.get("text", "") for part in system)
+                tell({
+                    "tools": {tool["name"]: tool.get("description", "") for tool in tools}, "knows_wisp": json.dumps(asked).count("Give it a whole task with do"),
+                    "results": list(came_back(asked["messages"][-1])), "system": len(words),
+                })
+        if "tool" in answer: block, delta, stop = (
+            {"type": "tool_use", "id": "toolu_%d" % len(REPLIES), "name": answer["tool"], "input": {}},
+            {"type": "input_json_delta", "partial_json": json.dumps(answer["input"])}, "tool_use")
+        else: block, delta, stop = {"type": "text", "text": ""}, {"type": "text_delta", "text": answer["text"]}, "end_turn"
+        usage = {"input_tokens": 1, "output_tokens": 1}
+        self.reply(200, b"".join([
+            event("message_start", message={"id": "msg_1", "type": "message", "role": "assistant", "model": asked.get("model"), "content": [], "stop_reason": None, "stop_sequence": None, "usage": usage}),
+            event("content_block_start", index=0, content_block=block), event("content_block_delta", index=0, delta=delta), event("content_block_stop", index=0),
+            event("message_delta", delta={"stop_reason": stop, "stop_sequence": None}, usage=usage), event("message_stop"),
+        ]), "text/event-stream")
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Api)
+print(server.server_address[1], flush=True)
+server.serve_forever()

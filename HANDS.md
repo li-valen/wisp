@@ -373,6 +373,7 @@ quietly, never prompt.
 | Own/InstantWish, InstantWords, InstantLists, PhraseReader, SpokenChord, BrowserNames | section 11: the sentences that need no Claude, and what they ask for |
 | Own/OpenWords, OpenThings, KnownSites, TypeWords, TextOrTask, VolumeWords, AnswerWords, InstantWords+More | section 11: "open Notes", "type hello", "volume 40", "type it here" |
 | Own/OpeningHands, CursorReading | section 11: who keeps the front when something opens; what has the cursor |
+| Own/OwnLook, GuardedHands | the list and the lines of steps for somebody outside of Wisp, and where they must not act: DOOR.md |
 | Own/OwnSteps, ScrollSight | section 11: carrying them out, and how far something is scrolled, which `WispHands/Own/AXHandle+Scroll` reads from the scroll bars |
 | TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
 | Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerClick | section 5 |
@@ -419,6 +420,7 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 | NotingHands.swift, TaskLog.swift | whether a command was really carried out; what Wisp says about how a task ended, and what Claude hears about it with the next question |
 | PageAhead.swift | the page that comes along with a question about all of it: PAGES.md |
 | InstantHands.swift, InstantHands+More.swift, InstantScroll.swift, AppState+Instant.swift, AppState+LastText.swift, SoundKnob.swift | short commands without Claude: section 11 |
+| DoorHands.swift, DoorHost.swift | looks and steps for Claude Code, and the window that it runs in: DOOR.md. `Hands.log` is that of whoever is answered |
 | Handover.swift, AppState+Handover.swift | "do it for me": what was shown before goes in front of the request. CONTRACT.md says how |
 
 The order of a reply: `Tutor` takes out what is held back (`@hold`), then `HandsSplitter` the steps, then `AnswerSplitter` the draw lines. So
@@ -543,6 +545,8 @@ Quotes and questions are for Claude, but not "can you scroll down?".
   the wish and not its keys, so that it presses none of these in the next app.
 - "Click it" goes to Claude while something that Wisp has shown can still be handed over, and so does any click if something was circled. So does "cancel this" then, but not "stop".
 - "No" and "wait" count for nothing in front of a word that stops. In front of any other command they are for Claude.
+
+**Somebody else's steps.** With `isTask` the same class carries out what Claude Code has written (DOOR.md): it waits for the screen after each step and for the person, asks an app for its page, and `seen` is the look that the steps are about.
 
 **The steps.** `OwnSteps.run` gives a `StepRunner` of its own what it needs, so aiming, risk, stopping and all checks of section 4 are the same. Three parts stand in: a settler that does not wait, a listing that asks no app to show its page
 (`taskBegins` can take 300 ms), and no brain. It begins with `listing.begin()`: the reader still knows the windows of the last question, and would refuse a click as `.gone`. It waits for a task that is just ending (`HandsLoop.isOver`), because both use the same

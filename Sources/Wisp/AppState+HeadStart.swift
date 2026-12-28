@@ -36,7 +36,7 @@ extension AppState {
     /// other question.
     func hear(_ soFar: String, isReleased: Bool) {
         heardWhilePaused(soFar)
-        if isHeld, paused == nil, !isReleased, TutorWords.isSomethingElse(soFar) { tutor.cut() }
+        if isHeld, paused == nil, !isReleased, TutorWords.isSomethingElse(soFar) { ownTutor.cut() }
         headStart.heard(soFar, afterRelease: isReleased)
     }
 
@@ -158,7 +158,7 @@ extension AppState {
 
     /// What Claude has written already if this is just what it was asked, or else the question.
     func arrivingReply(to question: ScreenQuestion, early: EarlyReply?) async throws -> ArrivingReply {
-        let ask = { [connector] in try await connector.ask(question) }
+        let ask = { [connector, guest = door.guest?.id] in try await connector.ask(question, for: guest) }
         // An early question is not tried again when the connection fails. If that happens before its first word, it is now.
         if let pieces = early?.take(for: question) { return ArrivingReply(pieces, askAgain: ask) }
         return ArrivingReply(try await ask())

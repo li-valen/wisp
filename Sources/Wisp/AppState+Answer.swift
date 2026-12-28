@@ -34,9 +34,6 @@ extension AppState {
             isAboutBoard: isAboutBoard(question, marked: marked, pointingAt: pointedAt)
         )
         let pageNote = try await pageNote(for: question, in: page, covered: covered, marked: marked, pointingAt: pointedAt, check: check)
-        hasMemory = true
-        memory.movedOn()
-        shelf.endUndoDeleting()
         speaker.expectAnswer(to: question)
         aimDrawings(at: screens)
         let isHinting = wantsHints(for: question, check: check, marked: marked), latex = LaTeXWords.wish(in: question)
@@ -45,8 +42,8 @@ extension AppState {
             isGrowing: isHinting, isReading: latex.map { !$0.mayBeNew } ?? false
         )
         tutor.begin(isOn: isHinting, for: question)
-        diary.begin(question)
-        (ownDeed, hasMovedPage, copyWhenDone) = (nil, false, nil)
+        if door.guest == nil { isAsked(by: question) }
+        hasMovedPage = false
         let extras = marked.closeUps + pictures(of: covered, for: question)
         (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: system, early: early))
         let mayAct = !isForMore && mayAct(on: question, check: check, latex: latex)
@@ -74,6 +71,15 @@ extension AppState {
         try await complete(question, on: screens, showing: words ?? end.result)
     }
 
+    /// What a question of the person's puts an end to, and where it is noted. One of a guest leaves all of that as it is.
+    private func isAsked(by question: String) {
+        hasMemory = true
+        memory.movedOn()
+        shelf.endUndoDeleting()
+        diary.begin(question)
+        (ownDeed, copyWhenDone) = (nil, nil)
+    }
+
     /// Where the answer points and marks from now on.
     func aimDrawings(at screens: [CapturedScreen]) {
         let places = screens.map(\.withoutPicture)  // this stays until the next question, and the pictures must not
@@ -97,14 +103,17 @@ extension AppState {
         let answer = words.isEmpty ? silent : hasDrawn || hasActed ? AnswerSplitter.joined(words) : words
         guard !answer.isEmpty else { throw ClaudeError.emptyReply }
         if words.isEmpty { say(answer) }
-        // Not remembered, or Claude would learn to say it. What Wisp did in another app is no copy of its own.
-        if !hasActed, let words = copyAnswer(to: question) { note(words) }
-        copyAsPromised(answer)
-        if hasActed || result != nil { notice = result ?? Self.lastSentence(of: answer) }
+        if door.guest == nil {
+            // Not remembered, or Claude would learn to say it. What Wisp did in another app is no copy of its own.
+            if !hasActed, let words = copyAnswer(to: question) { note(words) }
+            copyAsPromised(answer)
+            if hasActed || result != nil { notice = result ?? Self.lastSentence(of: answer) }
+        }
 
         warmNextHeadStart()
         (draft, answering) = (nil, nil)
         remember(Exchange(user: question, assistant: answer))
+        door.answered(answer)
         if let target, !drawings.hasPointed, !hasActed, !hasMovedPage { point(at: target, on: screens) }
         try await waitForSpeechToEnd()
         hands.answerWasHeard()
@@ -131,6 +140,7 @@ extension AppState {
 
     /// Speaks this after everything that waits already.
     func say(_ sentence: String) {
+        if door.hears(sentence) { return }
         let isFirst = phase != .speaking
         if isFirst, paused == nil { phase = .speaking }
         speaker.enqueue(sentence)
@@ -144,15 +154,17 @@ extension AppState {
     }
 
     private func remember(_ exchange: Exchange) {
-        (lastQuestion, lastReply) = (Secrets.isOne(exchange.user) ? "" : exchange.user, exchange.assistant)  // it stands in the panel
-        record.settle()
         // What is held back of it may have been refused just now, and then none of it is sent again.
         if !tutor.isTakenBack { conversation = conversation.adding(exchange) }
+        proofs.answered(exchange.assistant)
+        drawings.handover.answered(exchange.assistant)
+        guard door.guest == nil else { return }
+        (lastQuestion, lastReply) = (Secrets.isOne(exchange.user) ? "" : exchange.user, exchange.assistant)  // it stands in the panel
+        record.settle()
         writeDown(tutor.isTakenBack ? nil : exchange.assistant)
         shelf.answerEnded()
-        proofs.answered(exchange.assistant)
         instant.noteAnswer()
-        drawings.handover.answered(exchange.assistant)
+        door.newsWasTold()
     }
 
     /// Keeps the part of a cut-off answer that was spoken, so that "what do you mean by that?" still makes sense. A hint that was being

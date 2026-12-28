@@ -78,6 +78,7 @@ struct MoreSection: View {
     private var folded: some View {
         VStack(alignment: .leading, spacing: 11) {
             if !isSettingUp { ConnectionRow(state: state, isOpen: isOpen(.connection)) }
+            DoorRow(door: state.door, clipboard: state.clipboard, asksBeforeRisky: state.asksBeforeRisky)
             SayingsSection(isOpen: isOpen(.sayings))
             if !state.rows.isMemoryFirst { memory }
         }

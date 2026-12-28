@@ -5,14 +5,15 @@ import WispHandsCore
 extension AppState {
     func connectDiary() {
         diary.connect(to: defaults) { [weak self] in self?.recall($0) ?? false }
-        shelf.onBelonging = { [weak self] in self?.diary.note(board: $0, belongs: $1) }
+        // A board for a guest goes with no question of the person's.
+        shelf.onBelonging = { [weak self] in if self?.door.guest == nil { self?.diary.note(board: $0, belongs: $1) } }
     }
 
     /// Goes on with the conversation from before Wisp was started again. False if there is none, or if something was asked since.
     private func recall(_ book: DiaryBook) -> Bool {
         let talk = book.talk.compactMap(\.exchange)
         guard !hasMemory, !talk.isEmpty || book.note != nil else { return false }
-        conversation = talk.reduce(Conversation()) { $0.adding($1) }
+        ownConversation = talk.reduce(Conversation()) { $0.adding($1) }
         (lastQuestion, lastReply, hasMemory) = (talk.last?.user ?? "", talk.last?.assistant ?? "", true)
         hands.log.recall(book.note?.text)
         shelf.recall(book.boards, after: talk.count)

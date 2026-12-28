@@ -14,7 +14,7 @@ final class AppPartsTests: XCTestCase {
         let live = try XCTUnwrap(source("Senses").components(separatedBy: "static var live: Senses").last)
         for part in [
             "liveWithoutEarParts.with(.mac)", "Speaker(natural: NaturalVoice())", "drawings: drawings", "proofs: .live", "BoardShelf(folder: BoardShelf.standardFolder)",
-            "Diary(folder: Diary.standardFolder)", "memory: .live", "LoginItem(.mac)", "Hearing { SoundOutput.isSilent() }", "early: .real()", "AccessibilityAccess.isGranted", "waking: WindowStream(",
+            "Diary(folder: Diary.standardFolder)", "memory: .live", "door: Door(at: .standard)", "LoginItem(.mac)", "Hearing { SoundOutput.isSilent() }", "early: .real()", "AccessibilityAccess.isGranted", "waking: WindowStream(",
             "PageReader(MacPages(), told: .saved(in: .standard))", "isBrowserInFront: { FrontApp.isBrowser() }", "knob: .mac", "confirmRisk: RiskPanel(over: drawings).ask",
         ] {
             XCTAssertTrue(live.contains(part), part)
@@ -32,7 +32,11 @@ final class AppPartsTests: XCTestCase {
             ],
             // With the sound off, this is all that anybody gets of an answer.
             "Overlay": ["state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
-            "WispApp": ["statusItem = StatusItem(state: state)", "shelfWindow = ShelfWindow(state: state)", "diaryWindow = DiaryWindow(state: state)"],
+            "WispApp": [
+                "statusItem = StatusItem(state: state)", "shelfWindow = ShelfWindow(state: state)", "diaryWindow = DiaryWindow(state: state)",
+                // Without it, Claude Code would open a second Wisp each time it starts.
+                "if let command = DoorCommand(CommandLine.arguments) { exit(",
+            ],
             "AppState+HeadStart": ["speaker.paper.show(heard: sentence.text)"],
             // The panel goes for a hold and for a task, and nothing is put under it.
             "StatusItem": ["state.onHold = { [weak self] in self?.hidePanel() }", "state.onAct = { [weak self] in self?.hidePanel() }", "state.drawings.panelFrame = {"],

@@ -39,11 +39,13 @@ struct SlipText: Equatable {
     }
 
     /// The person's own words. They only stand there until the answer begins, so there is one slip, and the end of a long one is left out.
-    static func question(_ words: String) -> SlipText? {
+    /// - Parameter sender: Who asks, if it is not the person.
+    static func question(_ words: String, from sender: String? = nil) -> SlipText? {
         let text = words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !text.isEmpty else { return nil }
-        if let whole = fitted("“\(text)”") { return whole }
-        let lines = Array(broken("“\(text)”", width: room).prefix(mostLines))
+        let quoted = (sender.map { "\($0): " } ?? "") + "“\(text)”"
+        if let whole = fitted(quoted) { return whole }
+        let lines = Array(broken(quoted, width: room).prefix(mostLines))
         return SlipText(lines.dropLast() + [ending(lines[lines.count - 1])])
     }
 

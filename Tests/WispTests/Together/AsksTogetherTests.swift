@@ -75,9 +75,8 @@ final class AsksTogetherTests: TogetherTestCase {
             saysYes = isYes
             XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Click", pointer: pointer, isSpoken: true)), .done)
             try await eventually("it is over") { self.questions.count == (isYes ? 2 : 1) && app.phase == .idle && !app.drawings.isActing }
-            try await eventually("clicked: \(isYes)") { self.marks(app) == (isYes ? [] : ["Share"]) }
+            try await eventually("clicked: \(isYes)") { self.marks(app) == (isYes ? [] : ["Share"]) && self.hands.performed.count == (isYes ? 1 : 0) }
         }
-        XCTAssertEqual(hands.performed.count, 1)
         await app.shutdown()
     }
 

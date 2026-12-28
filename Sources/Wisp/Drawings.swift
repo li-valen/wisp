@@ -74,14 +74,19 @@ final class Drawings: ObservableObject {
     var hasLostBoard: Bool { lastAnswer.drawnID.map { id in !boards.contains { $0.id == id } } ?? false }
 
     /// What was shown can be handed over. Its slip comes and goes with the marks.
-    let handover = Handover()
+    var handover: Handover { aside?.handover ?? ownHandover }
+    let ownHandover = Handover()
     /// Marks that stay, and what becomes of all others.
     let keeper = MarkKeeper()
+    /// While a guest is answered, see Drawings+Guest.swift.
+    var aside: Aside?
+    /// The boards that guests have drawn since the person's last question, and whether the marks are for one.
+    var guestBoards: Set<OpenBoard.ID> = [], areMarksOfGuest = false
     let displays: @MainActor () -> [Display]
     let pointer: () -> CGPoint
     var answer = Answer()
     /// The answer before, until something of the new one is here. A question that comes to nothing leaves it as it was.
-    private(set) var earlier: Answer?
+    var earlier: Answer?
     /// See Drawings+That.swift.
     var that = WhatIsMeant()
     /// The words that are known now only took a single mark away.
@@ -114,17 +119,17 @@ final class Drawings: ObservableObject {
         hiding?.cancel()
         earlier = earlier ?? answer
         lookAway()
-        let about = subject(of: question, isDrawing: isDrawing, circled: circled)
-        let (subject, staying, pointer) = (about.board, about.staying, pointer())
-        screens = pictures.enumerated().map { index, picture in
-            DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
-        }
+        // A guest is told of no board, and all of them stay. Nobody thinks for minutes about marks that they have not asked for.
+        let marksStay = marksStay && aside == nil
+        let about = aside == nil ? subject(of: question, isDrawing: isDrawing, circled: circled) : Subject(staying: boards)
+        let (subject, staying, pointer) = (about.board, about.staying, pointer()), keepsMarks = keepsMarksAside()
+        if !keepsMarks { screens = Self.screens(for: pictures) }
         answer = Answer(
-            isDrawing: isDrawing, marksStay: marksStay, app: marksStay ? frontApp() : nil, pictures: pictures, pointer: pointer,
+            isDrawing: isDrawing, marksStay: marksStay || keepsMarks, app: keepsMarks ? answer.app : marksStay ? frontApp() : nil, pictures: pictures, pointer: pointer,
             board: subject?.board ?? LiveBoard(), boardID: subject?.id, before: boards, unrelated: Set(boards.map(\.id)).subtracting(staying.map(\.id)),
             underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isGrowing: isGrowing, isReading: isReading, isRunning: true
         )
-        marksTakeEscape = marksStay
+        if !keepsMarks { marksTakeEscape = marksStay }
         keeper.begins(with: pictures)
         if isDrawing || marksPlaces { screens.forEach(readPicture) }
         return about.note
@@ -166,7 +171,7 @@ final class Drawings: ObservableObject {
         settleBoard()
         noteEnd(isWhole: false)
         answer.isRunning = false
-        let staying = keepsMarks && (screens.hasMarks || keeper.pointed != nil) ? answer : nil
+        let staying = keepsMarks && (screens.hasMarks || keeper.pointed != nil) || aside != nil && hasLastingMarks ? answer : nil
         if staying == nil { removeMarks() } else { handover.takeAway() }
         dropTextures()
         keep()
@@ -244,6 +249,7 @@ final class Drawings: ObservableObject {
         if case let .point(at, label, screen) = command {
             answer.hasPointed = true
             lookAway()
+            takeScreens()
             if marksPlaces { return markPlace(of: command) }
             if let shown = screens.first(where: { $0.id == screen }), let area = shown.area(of: command) {
                 keeper.pointed(at: command, on: shown, isTold: !answer.marksStay)
@@ -284,7 +290,7 @@ final class Drawings: ObservableObject {
     /// was read before the one at hand. A held hint only adds to its board.
     private func mustStay(_ board: OpenBoard) -> Bool {
         guard !answer.repeated.isLookedFor else { return false }
-        return board.isPinned || (answer.isReading && answer.before?.contains { $0.id == board.id } == true)
+        return board.isPinned || isAside(board) || (answer.isReading && answer.before?.contains { $0.id == board.id } == true)
     }
 
     /// Another board begins. The open one stays. This one goes beside it, or takes the place of the one that has its title.
@@ -297,8 +303,8 @@ final class Drawings: ObservableObject {
     }
 
     private func wipe() {
-        removeMarks()
-        boards = boards.filter(\.isPinned)
+        if aside?.keepsMarks != true { removeMarks() }
+        boards = boards.filter { $0.isPinned || isAside($0) }
         (answer.board, answer.boardID, answer.hasUnsettledBoard, answer.linked) = (LiveBoard(), nil, false, Linked())
     }
 

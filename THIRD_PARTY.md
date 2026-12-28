@@ -165,6 +165,13 @@ Marks follow its approach, written anew:
 | `Wisp/WindowWatch.swift`, `WispCore/MarkFooting.swift` | `app/Sources/FreefallClient/UI/DrawOverlay.swift` (the frontmost window under a mark, and looking again whether it moved) |
 | `WispCore/MarkNote.swift` | `src/freefall/server/session.py`, `draw.py` (telling the model that its drawings were wiped) |
 
+And what other programs are offered:
+
+| Here | From `src/freefall` |
+| --- | --- |
+| `WispDoor/McpTools.swift` | `mcp/__init__.py` (the tools and what they promise: one task at a time, a limit of steps for one call that is refused as a whole, an unknown task after a restart), `cli.py` (a task from the command line) |
+| `WispDoor/DoorSocket.swift` | `server/__init__.py`, `private_dir.py` (a socket file in a folder that only its owner can open) |
+
 Add a line for every file that takes more from it, to the table that fits.
 
 ### MIT license of Freefall

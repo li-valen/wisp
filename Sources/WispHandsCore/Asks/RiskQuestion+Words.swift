@@ -50,6 +50,7 @@ extension RiskQuestion {
         return "These commands\(place) \(verb.dropLast())\(ending.dropFirst(verb.count)). Go ahead?"
     }
 
+
     /// What the step is called, and where it is.
     var what: String {
         if !note.command.isEmpty {

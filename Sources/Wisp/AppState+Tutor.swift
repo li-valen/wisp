@@ -18,7 +18,7 @@ extension AppState {
     /// the mode on.
     /// - Parameter check: What `proofs` says about the question, or nil when it asks for no check.
     func wantsHints(for question: String, check: String?, marked: Traced = .nothing) -> Bool {
-        isTutoring && check == nil && LaTeXNote.text(for: question) == nil && !isHandover(question, marked: marked, check: check)
+        isTutoring && door.guest == nil && check == nil && LaTeXNote.text(for: question) == nil && !isHandover(question, marked: marked, check: check)
     }
 
     /// Tells more of the last answer, or switches the mode. Returns nil for a question to Claude.
@@ -53,7 +53,7 @@ extension AppState {
 
     /// The buttons in the panel. They always mean the ladder that is there.
     func pressedForMore(all: Bool) {
-        guard tutor.takesPress() else { return }
+        guard ownTutor.takesPress() else { return }
         tellMore(all: all, as: all ? "Show me" : "Another hint")
         record.begin(isSpoken: false)
     }
@@ -69,9 +69,10 @@ extension AppState {
     /// person wants more. An answer that was refused must not be sent again with the next question.
     private func heldBackFailed(_ error: Error) {
         guard connector.failure(from: error) as? ClaudeError == .refused else { return }
-        conversation = conversation.withdrawing(tutor.question)
-        diary.withdraw(tutor.question)
-        tutor.withdraw()
+        // Somebody else may be answered by now, and nothing was held back for them.
+        ownConversation = ownConversation.withdrawing(ownTutor.question)
+        diary.withdraw(ownTutor.question)
+        ownTutor.withdraw()
     }
 
     // MARK: - Telling what was held back

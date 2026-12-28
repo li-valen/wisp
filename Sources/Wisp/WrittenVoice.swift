@@ -23,6 +23,8 @@ final class WrittenVoice: ObservableObject {
         case reading(SlipText)
         /// All of it was read. The last sentence stays a while for whoever looked elsewhere, and nothing waits for that.
         case read
+        /// Somebody else has Wisp do this. It says so until that is over, because nobody hears anything of it.
+        case task(SlipText)
     }
 
     private enum Pace {
@@ -64,8 +66,17 @@ final class WrittenVoice: ObservableObject {
     func answerBegins() {
         switch stage {
         case .heard, .question: clear()
-        case .empty, .reading, .read: break
+        case .empty, .reading, .read, .task: break
         }
+    }
+
+    // MARK: - A task for somebody else
+
+    var task: SlipText? { if case let .task(text) = stage { text } else { nil } }
+
+    /// - Parameter text: Who wants it, and what. Nil takes it away.
+    func show(task text: SlipText?) {
+        if let text { stage = .task(text) } else if task != nil { clear() }
     }
 
     // MARK: - The answer
@@ -148,6 +159,7 @@ final class WrittenVoice: ObservableObject {
         case let .heard(question): after(Pace.question) { $0.putUp(question) }
         case .reading: after(due - time()) { $0.turn() }
         case .read: after(Pace.last) { $0.clear() }
+        case let .task(text): if slip?.text != text { after(Pace.question) { $0.slip = Slip(text: text, isQuestion: true) } }
         }
     }
 

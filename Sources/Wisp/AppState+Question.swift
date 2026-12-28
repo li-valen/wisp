@@ -78,8 +78,9 @@ extension AppState {
 
     /// Nil for a question to Claude. Every feature is asked once at most, because taking a sentence already does something.
     func ownAnswer(to sentence: Sentence) -> OwnAnswer? {
+        if door.guest != nil { return answerForGuest(to: sentence) }
         defer { drawings.wordsAreKnown() }
-        stopNews = sentence.hasStoppedTask ? hands.log.words(forStopBy: .talkShortcut) : nil
+        stopNews = sentence.hasStoppedTask ? (stoppedLog ?? hands.log).words(forStopBy: .talkShortcut) : nil
         for feature in knownSentences {
             guard let own = feature.answer(sentence) else { continue }
             if !feature.isInFront { ownDeed = .elsewhere }
@@ -91,6 +92,13 @@ extension AppState {
         }
         stopNews = nil
         return nil
+    }
+
+    /// Whoever comes in through the door can have the shelf and the short commands. They change no switch, no hint, no mark and no fact of the person's, and
+    /// their words are not about what the person was shown.
+    private func answerForGuest(to sentence: Sentence) -> OwnAnswer? {
+        stopNews = nil
+        return shelfAnswer(to: sentence) ?? instantAnswer(to: sentence)
     }
 
     /// Whether Wisp would answer this by itself, or may still do so when more words come. Only asks, so it can be called for every word.
@@ -110,13 +118,14 @@ extension AppState {
         let notes = [
             board, marked.reading,  // the boards it is about, as draw lines
             marked.note(on: screens),  // what was circled, on them and on the screens
-            marksNote(for: question, check: check, on: screens),  // what Wisp marked last, and what is kept
+            marksNote(for: question, check: check, on: screens),  // what Wisp marked last for them, and what is kept
             page,  // the whole web page, if it is about that
             hands.log.note,  // what became of the last task, if it did not end by itself
             memoryNote(for: question, on: screens),  // what they asked to be remembered for the app in front
             tutor.note(isOn: wantsHints(for: question, check: check, marked: marked), for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it
             LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty),
+            door.note,  // whether another program asks and reads the answer, or what was done for one since the last question
             isHandover(question, marked: marked, check: check) ? drawings.handover.note(for: question) : nil,  // what "it" is in "do it for me"
         ]
         return (notes.compactMap { $0 } + [question]).joined(separator: "\n\n")
@@ -135,7 +144,7 @@ extension AppState {
     /// Says something that does not come from Claude, and shows it, too: with the sound off, nobody would know what came of a copy.
     func note(_ words: String) {
         say(words)
-        notice = news(with: words)
+        if door.guest == nil { notice = news(with: words) }
     }
 
     /// Only shows it, beside the companion and in the panel. While that is hidden, it is said.

@@ -159,7 +159,7 @@ extension AppState {
     }
 
     /// Once ever, at the first task that can be seen: nobody can know it, and the panel is closed then.
-    private func showHowToStop() {
+    func showHowToStop() {
         guard !isHidden, !defaults.bool(forKey: Self.stopHintKey) else { return }
         defaults.set(true, forKey: Self.stopHintKey)
         notice = "Press Esc twice to stop me."
@@ -190,11 +190,12 @@ extension AppState {
 
     /// What is being said goes on to its end. Whoever only listens hears that Wisp waits for them.
     func confirm(_ question: RiskQuestion) async -> Bool {
+        let question = door.signed(question)
         drawings.lookAway()
         cues.play(.ask)
         hands.log.asked(question)
         Announcer.announce(question.text)
-        let isYes = await confirmRisk(question)
+        let isYes = await door.asking { await confirmRisk(question) }
         hands.log.answered(question, isYes: isYes)
         // The mouse was free meanwhile, so the panel may be open again. It would get what Wisp types now.
         if isYes, isActing { onAct?() }
@@ -205,7 +206,8 @@ extension AppState {
 
     /// What Wisp says when an answer did not end by itself, or when something was handed over and nothing came of it.
     func lastWords(for end: HandsOutcome) -> String? {
-        switch end {
+        if let words = door.lastWords(for: end) { return words }
+        return switch end {
         case .answered, .done: drawings.handover.ending(after: draft?.interrupted?.assistant ?? "")
         // There may have been more to do, and none of that was done either.
         case .stopped(.declined): "Okay, I left it and stopped there."
@@ -236,8 +238,9 @@ extension AppState {
 
     /// The person stopped it. Wisp falls silent, and only shows why: whoever brushed the mouse would wonder otherwise.
     func stopped(by reason: StopReason) {
+        let log = hands.log
         cancel()
-        showStop(by: reason)
+        showStop(by: reason, of: log)
     }
 }
 
