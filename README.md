@@ -125,7 +125,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   a click counts as a yes, because it may have been meant for something else. A no ends the whole task, and so does no answer within 30 seconds: say what is left to do if you want the
   rest. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
-- **Marks:** rings and frames sit exactly on their button. Wisp also draws freehand, such as a tangent on a graph, and goes over a line of text with a highlighter. Marks go about 20 seconds
+- **Marks:** the ember flies to what Wisp talks about, draws a light mark there while the sentence is being said, and stays beside it with a small label. The next sentence with a mark takes its place; arrows, lines and numbers stay until the answer is over. Marks sit exactly on their button. Wisp also draws freehand, such as a tangent on a graph, and goes over a line of text with a highlighter. It never cuts a word: loops and strokes end between two of them. Marks go about 20 seconds
   after Wisp stops talking, with your next question, and when their window moves or closes. If another window covers them, they are hidden and come back. "You marked the wrong one" works, too.
 - **Keep marks:** say "keep that there", and they stay, also through more questions. What Wisp only pointed at gets a mark then. Esc and "clear that" take away the newest, "clear the
   marks" takes all, and "clear the Share ring" or "remove number two" a single one. They are hidden while another window covers them or their window shows another page. Once you scroll there, only
@@ -210,6 +210,7 @@ Mac: it is never sent, saved or logged, and it is gone when the task is over. An
 | What | Where it goes |
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With "Head start" on, also with a question that went out before you let go and was then dropped. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation, after 10 questions, or after a question that went out before you let go. |
+| The words on those pictures | Read on this Mac by macOS, so that a mark sits on the words that are being said. They go nowhere, and Wisp forgets them once the marks of the answer are drawn. |
 | What you circle while you ask | To Anthropic with that question: where it is, and one sharp picture of each place with a little around it. On a board, the names of what you circled and the text of that board. With the Claude plan, Claude Code keeps the sharp pictures and the places and sends them again for as long as it does the pictures of your screens. Wisp itself follows the pointer only while you hold the keys, and forgets its way with the answer. |
 | The names of the buttons, links, rows and fields in the front window, its title, and the first 40 characters in each field | To Anthropic with each question and each new picture, as text, so that Wisp can use them. Up to 80 of them. Nothing for a check of a proof, LaTeX and hints, and never what is in a password field. Wisp itself forgets them with the next question. With the Claude plan, Claude Code keeps them as long as the pictures. |
 | What Wisp typed and clicked for you | Claude writes it, so Anthropic has it like every answer. Wisp keeps it only while it works on it, and remembers just what it said. If a task did not end by itself, the names of its steps go along with your next question, with how long a typed text was and not what it said. Forgotten after that, with Forget conversation, and when the Mac is locked. |
@@ -269,6 +270,7 @@ scripts/build.sh           # build/Wisp.app, signed and self-tested
 build/Wisp.app/Contents/MacOS/Wisp --self-test
 ```
 
+`WISP_STRIPS=<folder> WISP_ANSWERS=<folder> swift test --filter AnswerStrips` renders whole answers over pictures of pages, moment by moment. `Tests/WispTests/Film/AnswerStrips.swift` says how to write one. `WISP_AIM=<folder> swift test --filter WordAimReport` tells which marks of real answers would go to other words.
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
 without opening Wisp. `ShortcutShots` does the same for the shortcut's row, and `ShelfShots` and `BoardExportTests` for the shelf, the
 buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints, `HandsShots` the question before a risky step and the panel after a task, and `HandoverShots` the slip
