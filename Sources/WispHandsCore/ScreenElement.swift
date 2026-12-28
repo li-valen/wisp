@@ -13,10 +13,12 @@ public struct ScreenElement: Equatable, Sendable {
     public let frame: CGRect
     /// Whether an open menu, popover, sheet or dialog holds it.
     public let isOnTop: Bool
+    /// Whether it stays where it is when its window is scrolled, like a button in a toolbar. False when nobody knows.
+    public let isFixed: Bool
 
     public init(
         id: ElementID, kind: ElementKind, name: String, value: String? = nil, states: Set<ElementState> = [], frame: CGRect,
-        isOnTop: Bool = false
+        isOnTop: Bool = false, isFixed: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -25,6 +27,7 @@ public struct ScreenElement: Equatable, Sendable {
         self.states = states
         self.frame = frame
         self.isOnTop = isOnTop
+        self.isFixed = isFixed
     }
 }
 

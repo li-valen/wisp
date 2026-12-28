@@ -61,6 +61,8 @@ final class Hands {
     func connect(to state: AppState) {
         link.state = state
         state.drawings.parts = { [weak self] in self?.watch?.eyes.parts.origins ?? [:] }
+        state.drawings.keeper.fit = { [weak self] in self?.fit ?? .nothing }
+        state.drawings.keeper.desk = state.camera.windows
         loop.pages = pages
         loop.openConnection = { [weak state] in state?.openConnection() }
     }
@@ -155,6 +157,13 @@ final class Hands {
         let smallest = link.controls.filter { $0.contains(spot) }.min { $0.area < $1.area }
         return smallest.map { QuartzSpace.flipped($0, mainHeight: height) }
     }
+
+    /// What a mark can sit on: the controls of that list, in AppKit global coordinates. Nothing for an answer that got none.
+    var fit: MarkFit {
+        let height = TaskCamera.mainHeight
+        func onDesktop(_ rect: CGRect) -> CGRect { QuartzSpace.flipped(rect, mainHeight: height) }
+        return MarkFit(controls: link.controls.map(onDesktop), fixed: link.fixed.map(onDesktop), window: link.window.map(onDesktop))
+    }
 }
 
 /// Claude on one side, the voice, the companion and the question to the user on the other. The loop holds on to it, so it must not hold
@@ -166,12 +175,16 @@ final class HandsLink: HandsBrain, HandsStage {
     weak var state: AppState?
     /// Where the controls of the newest list are, and nothing else of it.
     private(set) var controls: [CGRect] = []
+    /// Those that do not scroll, and the window they are in.
+    private(set) var fixed: [CGRect] = []
+    private(set) var window: CGRect?
 
     init(camera: TaskCamera) { self.camera = camera }
 
     func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
         guard let state else { throw CancellationError() }
-        controls = turn.look.list.elements.map(\.frame)
+        let list = turn.look.list
+        (controls, fixed, window) = (list.elements.map(\.frame), list.elements.filter(\.isFixed).map(\.frame), list.app?.frame)
         return try await state.reply(to: turn)
     }
 

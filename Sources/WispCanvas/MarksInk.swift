@@ -8,6 +8,10 @@ struct MarkSheet: InkSource {
     let screenshot: CGSize
     let screen: Int
     var texture: ScreenTexture?
+    /// Where something is that was there before all of these, such as marks of an earlier answer.
+    var taken: [CGRect] = []
+    /// The indices of marks that are not shown any more. The others still keep clear of them, so nothing moves.
+    var erased: Set<Int> = []
 
     private var bounds: CGRect { CGRect(origin: .zero, size: size) }
 
@@ -16,17 +20,28 @@ struct MarkSheet: InkSource {
         let scale = CGSize(width: size.width / max(screenshot.width, 1), height: size.height / max(screenshot.height, 1))
         return marks.enumerated().reduce(into: []) { shapes, mark in
             guard mark.element.screen == screen else { return }
-            let ground = MarkGround(bounds: bounds, texture: texture, taken: shapes.flatMap(\.zones))
+            let ground = MarkGround(bounds: bounds, texture: texture, taken: taken + shapes.flatMap(\.zones))
             if let shape = MarkShape(mark.element, index: mark.offset, scale: scale, ground: ground) { shapes.append(shape) }
         }
+    }
+
+    /// Clear enough for the words under it, light or dark.
+    static let markerInk = CanvasTheme.brandCoral.opacity(0.3)
+
+    /// Everything that these cover, labels included.
+    var room: [CGRect] {
+        let shapes = shapes
+        let tags = MarkLabels(bounds: bounds, texture: texture).placed(shapes, avoiding: taken)
+        return shapes.filter { !erased.contains($0.index) }.flatMap(\.zones) + tags.filter { !erased.contains($0.index) }.map(\.frame)
     }
 
     func elements(_: CanvasTheme) -> [InkElement] {
         let shapes = shapes
         let ink = MarkInk()
         let owners = Dictionary(shapes.map { ($0.index, $0) }, uniquingKeysWith: { first, _ in first })
-        let tags = MarkLabels(bounds: bounds, texture: texture).placed(shapes)
-        return shapes.map(ink.mark) + tags.compactMap { tag in owners[tag.index].map { ink.tag(tag, of: $0) } }
+        let tags = MarkLabels(bounds: bounds, texture: texture).placed(shapes, avoiding: taken)
+        return shapes.filter { !erased.contains($0.index) }.map(ink.mark)
+            + tags.filter { !erased.contains($0.index) }.compactMap { tag in owners[tag.index].map { ink.tag(tag, of: $0) } }
     }
 }
 
@@ -37,6 +52,8 @@ private struct MarkInk {
     private static let rim: CGFloat = 5
     private static let fineWeight: CGFloat = 2.8
     private static let fineRim: CGFloat = 3.6
+    /// Thin enough to see the line of a graph that it follows or touches.
+    private static let penWeight: CGFloat = 3.2
     private static let leaderWeight: CGFloat = 1.8
     private let core = CanvasTheme.brandCoral
     private let plum = CanvasTheme.brandPlum
@@ -58,6 +75,11 @@ private struct MarkInk {
         case .sparks:
             let pen = InkPen(weight: Self.weight, wobble: 0, entry: 0.7, exit: 0.8, taper: 6)
             parts = cased(shape.routes.map { (.line($0, pen: pen, seed: seed), 0 ... 1) })
+        case .pen:
+            let pen = InkPen(weight: Self.penWeight, wobble: 0.6, entry: 0.5, exit: 0.45, taper: 24)
+            parts = cased([(.line(shape.routes[0], pen: pen, seed: seed), 0 ... 1)], rim: Self.fineRim)
+        case .marker:
+            parts = marker(shape, seed: seed)
         case .arrow: parts = cased(arrow(shape.routes[0], seed: seed))
         case let .pin(number): parts = pin(number, shape.routes[0], center: shape.anchor.center, seed: seed)
         }
@@ -105,6 +127,18 @@ private struct MarkInk {
             return .line([tip, end], pen: InkPen(weight: Self.weight, wobble: 0, exit: 0.65, taper: 9), seed: seed)
         }
         return [(shaft, 0 ... 0.85)] + barbs.map { ($0, 0.7 ... 1) }
+    }
+
+    /// Line after line, as a hand would do it.
+    private func marker(_ shape: MarkShape, seed: UInt64) -> [InkElement.Part] {
+        let share = 1 / CGFloat(shape.routes.count)
+        return zip(shape.routes, shape.zones).enumerated().map { index, line in
+            let (route, band) = line
+            // Both ends of a high one would slant with every sway of the hand.
+            let pen = InkPen(weight: band.height, wobble: min(0.8, 14 / max(band.height, 1)))
+            let stroke = InkStroke.line(route, pen: pen, seed: seed &+ UInt64(index)).flat
+            return .pen(stroke, MarkSheet.markerInk, during: CGFloat(index) * share ... min(CGFloat(index + 1) * share, 1))
+        }
     }
 
     private func pin(_ number: Int, _ route: [CGPoint], center: CGPoint, seed: UInt64) -> [InkElement.Part] {

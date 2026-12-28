@@ -1,3 +1,4 @@
+import CoreGraphics
 import WispCore
 import WispHandsCore
 
@@ -16,6 +17,7 @@ extension AppState {
         if case .click = command.wish, sentence.pointer == nil { return .says(Self.wordsWithoutPointer) }
         cancel()
         drawings.lookAway()
+        takeMarksAlong(with: command.wish, at: sentence.pointer)
         instant.remember(command)
         run { [self] in
             switch try await instant.carryOut(command.wish, at: sentence.pointer) {
@@ -25,6 +27,17 @@ extension AppState {
             }
         }
         return .done
+    }
+
+    /// Marks that are kept go with what is under them. A scroll is where the pointer is, and a click in the window in front.
+    private func takeMarksAlong(with wish: InstantWish, at pointer: CGPoint?) {
+        switch wish {
+        case .click: drawings.screenChanges()
+        case .scroll:
+            drawings.screenChanges(pointer == nil ? .front : .none)
+            pointer.map(drawings.scrolled)
+        case .key, .browserKey, .again, .stop: break  // another tab or page has another title
+        }
     }
 
     /// Everything was stopped before the sentence got here.

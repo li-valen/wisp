@@ -12,8 +12,7 @@ extension AppState {
 
     /// Returns nil for a question to Claude.
     func presenceAnswer(to sentence: Sentence) -> OwnAnswer? {
-        // Asking takes the marks away, so a mark that was in the way may be gone by now.
-        let isAlone = drawings.boards.isEmpty && !drawings.hadMarks
+        let isAlone = drawings.boards.isEmpty && !drawings.hasAnyMarks
         switch PresenceWords.wish(in: sentence.text, isAlone: isAlone) {
         case .hide:
             isHidden = true

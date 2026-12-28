@@ -165,7 +165,7 @@ public extension Board {
             return with(focusedID: id)
         case .clear:
             return Board()
-        case .point, .circle, .box, .arrow, .underline, .step:
+        case .point, .circle, .box, .arrow, .underline, .step, .pen, .marker:
             return self
         }
     }

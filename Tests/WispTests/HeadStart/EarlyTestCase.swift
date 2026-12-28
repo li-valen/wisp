@@ -15,6 +15,12 @@ class EarlyTestCase: PlanTestCase {
         private var pictures = 0, sharpPictures = 0
         var picturesTaken: Int { lock.withLock { pictures } }
         var sharpPicturesTaken: Int { lock.withLock { sharpPictures } }
+        private var windows: [DeskWindow]?
+        /// Where the windows are, the frontmost first. Read together with the pictures.
+        var desk: [DeskWindow]? {
+            get { lock.withLock { windows } }
+            set { lock.withLock { windows = newValue } }
+        }
         func tookPicture() { lock.withLock { pictures += 1 } }
         func tookSharpPicture() { lock.withLock { sharpPictures += 1 } }
 
@@ -116,7 +122,7 @@ class EarlyTestCase: PlanTestCase {
             mac.tookSharpPicture()
             return await SyntheticScreen.blank(PixelSize(width: edge, height: edge / 2))
         }, takePart: { _ in await SyntheticScreen.blank(PixelSize(width: 40, height: 40)) })
-        return Camera(find: { [shot] }, displayFrames: { [TwoDisplays.laptop.frame] }, pointer: { mac.pointer })
+        return Camera(find: { [shot] }, displayFrames: { [TwoDisplays.laptop.frame] }, pointer: { mac.pointer }, windows: { mac.desk })
     }
 
     /// A white page that has loaded so far.

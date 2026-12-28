@@ -3,7 +3,10 @@ import CoreGraphics
 /// Where one mark is on the screen, in points, and the way its pen runs.
 struct MarkShape {
     enum Kind: Equatable {
-        case loop, line, arrow, pin(Int), sparks
+        case loop, line, arrow, pin(Int), sparks, pen, marker
+
+        /// It lies on a line of text.
+        var isOnWords: Bool { self == .line || self == .marker }
     }
 
     let index: Int
@@ -30,7 +33,7 @@ struct MarkShape {
             CGRect(origin: point(rect.origin), size: CGSize(width: rect.width * scale.width, height: rect.height * scale.height)).standardized
         }
         switch command {
-        case let .circle(around, label, _): self = Self.ring(rect(around), index, label)
+        case let .circle(around, label, _): self = Self.ring(rect(around), index, label, ground)
         case let .box(around, label, _):
             let isFine = ground.isCrowded(rect(around))
             self = Self.box(ground.fitted(rect(around), isFine: isFine), isFine: isFine, index, label)
@@ -40,11 +43,14 @@ struct MarkShape {
             self = Self.underline(ground.underline(point(at), width: width), width, index, label)
         case let .step(number, at, label, _): self = Self.pin(number, point(at), index, label, ground)
         case let .point(at, label, _): self = Self.sparks(point(at), index, label)
+        case let .pen(places, _, _) where places.count < 2: return nil
+        case let .pen(places, label, _): self = Self.pen(places.map(point), index, label)
+        case let .marker(over, label, _): self = Self.marker(ground.bands(over: rect(over)), index, label)
         case .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear: return nil
         }
     }
 
-    private init(
+    init(
         _ kind: Kind, _ index: Int, _ label: String, routes: [[CGPoint]], anchor: CGRect, zones: [CGRect], away: CGVector? = nil,
         isFine: Bool = false
     ) {
@@ -59,10 +65,13 @@ struct MarkShape {
     }
 
     /// A loop that keeps clear of the corners without running far past the sides of a wide element.
-    private static func ring(_ rect: CGRect, _ index: Int, _ label: String) -> MarkShape {
-        let (a, b) = (rect.width / 2 + 9 + min(rect.width * 0.04, 10), rect.height / 2 + 8 + min(rect.height * 0.06, 10))
+    private static func ring(_ rect: CGRect, _ index: Int, _ label: String, _ ground: MarkGround) -> MarkShape {
+        let (across, down) = (9 + min(rect.width * 0.04, 10), 8 + min(rect.height * 0.06, 10))
+        let less = ground.ringTightness(rect, across: across, down: down)
+        let (a, b) = (rect.width / 2 + across - less, rect.height / 2 + down - less)
+        let corner = 2 - less * 0.2
         let power = stride(from: 2.1, through: 9, by: 0.2).first { power in
-            pow((rect.width / 2 + 2) / a, power) + pow((rect.height / 2 + 2) / b, power) <= 1
+            pow((rect.width / 2 + corner) / a, power) + pow((rect.height / 2 + corner) / b, power) <= 1
         } ?? 9
         let route = (0 ..< 72).map { step -> CGPoint in
             let angle = CGFloat(step) / 72 * 2 * .pi

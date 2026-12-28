@@ -9,6 +9,8 @@ struct Sentence {
     var board: OpenBoard?
     /// Something on a screen was circled, so "this" is not a board, whatever the pointer is on.
     var isAboutScreen = false
+    /// The board was circled. Otherwise the pointer only happens to be on it.
+    var isBoardCircled = false
     /// Where the pointer was when the keys were let go. Nil when it was typed.
     var pointer: CGPoint?
     /// Holding the keys has stopped what Wisp was doing.
@@ -51,6 +53,8 @@ extension AppState {
             KnownSentences(answer: voiceAnswer, mayTake: VoiceWords.mayBecomeWish),
             // "Remember that I use Arc", "forget that", "what do you know about me".
             KnownSentences(answer: memoryAnswer, mayTake: RememberWords.mayBecomeWish),
+            // "Keep that there", "clear that", while something is marked.
+            KnownSentences(answer: marksAnswer) { [drawings] in drawings.mayMeanMarks($0) },
             // "Play it again", while a plane was the last thing that Wisp showed.
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
             // "Hide yourself", "come back".
@@ -62,6 +66,7 @@ extension AppState {
 
     /// Nil for a question to Claude. Every feature is asked once at most, because taking a sentence already does something.
     func ownAnswer(to sentence: Sentence) -> OwnAnswer? {
+        defer { drawings.wordsAreKnown() }
         for feature in knownSentences {
             if let own = feature.answer(sentence) { return own }
         }
@@ -82,6 +87,7 @@ extension AppState {
         let notes = [
             board, marked.reading,  // the boards it is about, as draw lines
             marked.note(on: screens),  // what was circled, on them and on the screens
+            marksNote(for: question, check: check, on: screens),  // what Wisp marked last, and what is kept
             page,  // the whole web page, if it is about that
             hands.log.note,  // what became of the last task, if it did not end by itself
             memoryNote(for: question, on: screens),  // what they asked to be remembered for the app in front

@@ -12,8 +12,9 @@ final class DrawingWindows {
     private let escape = EscapeKey()
     private var esc = SilencingEsc()
     private let scrolling = ScrollWatch()
+    private let watch = WindowWatch()
     private let slip: SlipWindow
-    private var marks: [DrawnScreen.ID: (frame: CGRect, panel: NSPanel)] = [:]
+    private let marks = MarkWindows(), outline = MarkWindows()
     private var boards: [OpenBoard.ID: BoardWindow] = [:]
     /// The board under the pointer, which is the one that Escape closes.
     private var hovered: OpenBoard.ID?
@@ -24,8 +25,13 @@ final class DrawingWindows {
         slip = SlipWindow(drawings.handover)
         escape.onPress = { [weak self] in self?.closeOne() }
         scrolling.onScroll = { [weak self] in self?.drawings.scrolled(at: $0) }
+        watch.numbers = { [drawings] in drawings.keeper.windows }
+        watch.onLook = { [weak self] in self?.drawings.looked(at: $0) }
         // @Published announces a value before storing it, so only the value passed in is current.
         drawings.$screens.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
+        drawings.keeper.$kept.sink { [weak self] kept in self.map { $0.show($0.drawings.screens, kept: kept) } }.store(in: &subscriptions)
+        drawings.keeper.$hidden.sink { [weak self] hidden in self.map { $0.show($0.drawings.screens, hidden: hidden) } }.store(in: &subscriptions)
+        drawings.$outline.sink { [weak self] in self?.outline.show([$0].compactMap { $0 }, kept: [], hidden: []) }.store(in: &subscriptions)
         drawings.$boards.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
         drawings.$isPanelTyping.sink { [weak self] in self?.takeEscape(isPanelTyping: $0) }.store(in: &subscriptions)
         drawings.$isActing.removeDuplicates().sink { [weak self] in self?.standBack($0) }.store(in: &subscriptions)
@@ -34,41 +40,26 @@ final class DrawingWindows {
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.drawings.displaysChanged() }.store(in: &subscriptions)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
-            .sink { [weak self] _ in self?.drawings.desktopChanged() }.store(in: &subscriptions)
+            .sink { [weak self] _ in
+                self?.drawings.desktopChanged()
+                self?.watch.lookAgain()
+            }.store(in: &subscriptions)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
             .compactMap { $0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication }
-            .sink { [weak self] in if let app = FrontApp.process(of: $0) { self?.drawings.appActivated(app) } }.store(in: &subscriptions)
+            .sink { [weak self] in
+                if let app = FrontApp.process(of: $0) { self?.drawings.appActivated(app) }
+                self?.watch.lookAgain()
+            }.store(in: &subscriptions)
     }
 
     // MARK: - Marks
 
-    private func show(_ screens: [DrawnScreen]) {
-        let drawn = screens.filter { !$0.marks.isEmpty }
-        for (id, window) in marks where !drawn.contains(where: { $0.id == id && $0.displayFrame == window.frame }) {
-            window.panel.close()
-            marks[id] = nil
-        }
-        for screen in drawn {
-            if let host = marks[screen.id]?.panel.contentView as? NSHostingView<MarksLayer> {
-                host.rootView = MarksLayer(screen: screen)
-            } else {
-                marks[screen.id] = (screen.displayFrame, Self.window(for: screen))
-            }
-        }
-        takeEscape(on: screens)
-        scrolling.set(isOn: drawings.hasLastingMarks(on: screens))
-    }
-
-    private static func window(for screen: DrawnScreen) -> NSPanel {
-        let host = NSHostingView(rootView: MarksLayer(screen: screen))
-        host.sizingOptions = []
-        // Without this the menu bar and the notch would push every mark away from its spot.
-        host.safeAreaRegions = []
-        let panel = NSPanel.clear(frame: screen.displayFrame, level: .marks, isClickThrough: true)
-        panel.contentView = host
-        panel.setFrame(screen.displayFrame, display: false)
-        panel.orderFrontRegardless()
-        return panel
+    private func show(_ screens: [DrawnScreen], kept: [KeptMarks]? = nil, hidden: Set<UUID>? = nil) {
+        let (kept, hidden) = (kept ?? drawings.keeper.kept, hidden ?? drawings.keeper.hidden)
+        marks.show(screens, kept: kept, hidden: hidden)
+        watch.set(isOn: screens.hasMarks || !kept.isEmpty)
+        takeEscape(on: screens.filter { !hidden.contains($0.layer) }, keeping: kept)
+        scrolling.set(isOn: drawings.hasLastingMarks(on: screens) || !kept.isEmpty)
     }
 
     // MARK: - Boards
@@ -109,11 +100,13 @@ final class DrawingWindows {
     }
 
     /// Pass what is about to be stored. The rest is taken from `drawings`.
+    /// - Parameter screens: Those whose marks can be seen.
     private func takeEscape(
-        for open: [OpenBoard]? = nil, on screens: [DrawnScreen]? = nil, forMarks: Bool? = nil, isPanelTyping: Bool? = nil,
-        isActing: Bool? = nil, isTalking: Bool? = nil
+        for open: [OpenBoard]? = nil, on screens: [DrawnScreen]? = nil, keeping kept: [KeptMarks]? = nil, forMarks: Bool? = nil,
+        isPanelTyping: Bool? = nil, isActing: Bool? = nil, isTalking: Bool? = nil
     ) {
-        let isForMarks = (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens ?? drawings.screens)
+        let isForMarks = (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens ?? drawings.screens.filter(drawings.keeper.canSee))
+            || (kept ?? drawings.keeper.kept).contains(where: \.isInSight)
         escape.set(isOn: Self.takesEscape(
             for: open ?? drawings.boards, isPointerOnBoard: hovered != nil, isForMarks: isForMarks,
             isPanelTyping: isPanelTyping ?? drawings.isPanelTyping, isActing: isActing ?? drawings.isActing,
@@ -140,7 +133,7 @@ final class DrawingWindows {
     }
 
     private func closeBoardOrMarks() {
-        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return drawings.removeMarks() }
+        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return drawings.wipeNewest() }
         drawings.close(id)
     }
 }

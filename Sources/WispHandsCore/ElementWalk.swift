@@ -9,6 +9,8 @@ struct FoundElement<Node: AccessNode> {
     let frame: CGRect
     let isOnTop: Bool
     let isInPage: Bool
+    /// Whether something around it can scroll.
+    let scrolls: Bool
 }
 
 /// Goes through a window and what is open on top of it, from the top down, and keeps the controls that can be seen.
@@ -40,6 +42,7 @@ struct ElementWalk<Node: AccessNode> {
         var clip: CGRect?
         var isOnTop = false
         var isInPage = false
+        var scrolls = false
         /// The name of the row around it.
         var row: String?
     }
@@ -96,6 +99,7 @@ struct ElementWalk<Node: AccessNode> {
         }
         inside.isOnTop = stop.place.isOnTop || outline.isOnTop
         inside.isInPage = stop.place.isInPage || outline.isPage
+        inside.scrolls = stop.place.scrolls || outline.scrolls
         if let kind = Self.listedKind(outline, in: stop.place) {
             let facts = try keep(stop.node, outline, kind, stop.place)
             if kind == .row { inside.row = facts?.name }
@@ -135,7 +139,7 @@ struct ElementWalk<Node: AccessNode> {
         let facts = try looks.facts(of: node, kind: kind)
         guard !(facts.name.isEmpty && Self.needsName(kind)), !Self.isRowText(facts, in: place) else { return facts }
         let element = FoundElement(
-            node: node, facts: facts, frame: frame, isOnTop: place.isOnTop, isInPage: place.isInPage
+            node: node, facts: facts, frame: frame, isOnTop: place.isOnTop, isInPage: place.isInPage, scrolls: place.scrolls
         )
         if let index = places[node] {
             // Met before in the search, which does not say what is around it.

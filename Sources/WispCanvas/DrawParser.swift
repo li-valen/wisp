@@ -145,7 +145,7 @@ private struct DrawLimiter {
 
     mutating func admits(_ command: DrawCommand) -> Bool {
         switch command {
-        case .point, .circle, .box, .arrow, .underline, .step:
+        case .point, .circle, .box, .arrow, .underline, .step, .pen, .marker:
             return Self.add(1, to: &marks, limit: CanvasLimits.marks)
         case .board, .clear:
             board = BoardCount()
@@ -219,6 +219,10 @@ private enum DrawLine {
         case "@step":
             let number = try fields.stepNumber()
             return .step(number: number, at: try fields.point(), label: fields.label(), screen: try fields.screen())
+        case "@pen":
+            return .pen(through: try fields.places(), label: fields.label(), screen: try fields.screen())
+        case "@marker":
+            return .marker(over: try fields.rect(), label: fields.label(), screen: try fields.screen())
         default:
             return nil
         }
@@ -299,6 +303,14 @@ private struct DrawFields {
 
     mutating func point() throws -> CGPoint {
         CGPoint(x: try number(in: Self.pixels), y: try number(in: Self.pixels))
+    }
+
+    /// All the points up to the label or the screen: at least two that are apart.
+    mutating func places() throws -> [CGPoint] {
+        var places: [CGPoint] = []
+        while case let .word(word)? = rest.first, word.first != "s" { places.append(try point()) }
+        guard places.count <= CanvasLimits.places, places.contains(where: { $0 != places[0] }) else { throw MalformedLine() }
+        return places
     }
 
     /// A width or height, which must be above zero.

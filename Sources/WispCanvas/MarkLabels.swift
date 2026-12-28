@@ -30,6 +30,7 @@ struct MarkLabels {
     private static let gap: CGFloat = 6
     /// Under or over a line of text there is less room.
     private static let tightGap: CGFloat = 2
+    private static let markerGap: CGFloat = 4
     private static let edge: CGFloat = 10
     /// How far away a quiet place may be, and how closely the search looks.
     private static let reach = CGSize(width: 250, height: 130)
@@ -62,10 +63,11 @@ struct MarkLabels {
     var texture: ScreenTexture?
 
     /// In order of arrival, so that a new label works around the ones that are there.
-    func placed(_ shapes: [MarkShape]) -> [MarkTag] {
+    /// - Parameter kept: What was on the screen before all of them, and is not one of them.
+    func placed(_ shapes: [MarkShape], avoiding kept: [CGRect] = []) -> [MarkTag] {
         // Only what was there before counts, so a label never jumps when another mark comes.
         shapes.enumerated().filter { !$0.element.label.isEmpty }.reduce(into: []) { tags, item in
-            let (shape, zones) = (item.element, shapes.prefix(item.offset + 1).flatMap(\.zones))
+            let (shape, zones) = (item.element, kept + shapes.prefix(item.offset + 1).flatMap(\.zones))
             let taken = tags.map { $0.frame.insetBy(dx: -4, dy: -4) }
             var best: (text: InkText, place: Place)?
             for slip in slips(for: shape.label) {
@@ -114,7 +116,7 @@ struct MarkLabels {
     /// Places right beside the mark, best first.
     private func options(around shape: MarkShape, size: CGSize) -> [CGRect] {
         let box = shape.anchor
-        let gap = shape.kind == .line ? Self.tightGap : Self.gap
+        let gap = shape.kind == .line ? Self.tightGap : shape.kind == .marker ? Self.markerGap : Self.gap
         func at(_ x: CGFloat, _ y: CGFloat) -> CGRect { CGRect(origin: CGPoint(x: x, y: y), size: size) }
         let (centerX, centerY) = (box.midX - size.width / 2, box.midY - size.height / 2)
         let right = at(box.maxX + Self.gap, centerY)
@@ -131,8 +133,8 @@ struct MarkLabels {
         let level = [0, -1, 1, -2, 2, -3, 3].flatMap { nudge in [right, left].map { $0.offsetBy(dx: 0, dy: nudge) } }
         switch shape.kind {
         case .pin: return level + below + above + further
-        case .loop, .line, .sparks: return below + above + level + further
-        case .arrow:
+        case .loop, .line, .marker, .sparks: return below + above + level + further
+        case .arrow, .pen:
             let away = shape.away ?? CGVector(dx: 0, dy: 1)
             let sides = [(right, away.dx), (left, -away.dx), (below[0], away.dy), (above[0], -away.dy)]
             return sides.sorted { $0.1 > $1.1 }.map(\.0) + below + above + further
@@ -187,7 +189,7 @@ struct MarkLabels {
     private func way(from shape: MarkShape, to frame: CGRect) -> CGFloat {
         let (anchor, distance) = (shape.anchor, frame.distance(to: shape.anchor))
         // A note follows the words that it is about, so one before them has to be nearer.
-        let isBeforeWords = shape.kind == .line && frame.maxX < anchor.minX
+        let isBeforeWords = shape.kind.isOnWords && frame.maxX < anchor.minX
         let far = max(0, distance - Self.gap) * Self.distanceCost * (isBeforeWords ? Self.beforeWords : 1)
         let askew = min(abs(frame.midX - anchor.midX), abs(frame.midY - anchor.midY)) * Self.askewCost
         guard needsLeader(frame, to: shape) else { return far + askew }

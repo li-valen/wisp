@@ -15,7 +15,9 @@ final class Drawings: ObservableObject {
     static let wordsForSilence = "Here, take a look."
 
     // These are set only here and in extensions of this class, and so is `answer`.
-    @Published var screens: [DrawnScreen] = []
+    @Published var screens: [DrawnScreen] = [] {
+        didSet { if oldValue.hasMarks, !screens.hasMarks { keeper.gone() } }
+    }
     /// Whether Escape removes marks that stay. A while after the voice the app in front gets its key back, and the marks stay on.
     @Published var marksTakeEscape = false
     @Published var boards: [OpenBoard] = [] {
@@ -35,8 +37,8 @@ final class Drawings: ObservableObject {
     var panelFrame: () -> CGRect? = { nil }
     /// Whether the companion is hidden, so that places are marked, see Drawings+Hidden.swift.
     var marksPlaces = false
-    /// When marks last left a screen, whatever took them away.
-    var marksWentAt: ContinuousClock.Instant?
+    /// The frame around a board that is pointed out while it is hidden. It is no mark: nobody keeps it, and Claude knows nothing of it.
+    @Published var outline: DrawnScreen?
     /// The parts of screens that Claude can name in the reply that is arriving, by number. None as long as it only gets whole screens.
     var parts: () -> [Int: PartOrigin] = { [:] }
     /// Whether that panel takes the typing. Then Escape is meant for it and closes no board.
@@ -71,11 +73,15 @@ final class Drawings: ObservableObject {
 
     /// What was shown can be handed over. Its slip comes and goes with the marks.
     let handover = Handover()
+    /// Marks that stay, and what becomes of all others.
+    let keeper = MarkKeeper()
     let displays: @MainActor () -> [Display]
     let pointer: () -> CGPoint
     var answer = Answer()
     /// The answer before, until something of the new one is here. A question that comes to nothing leaves it as it was.
     private var earlier: Answer?
+    /// The words that are known now only took a single mark away.
+    var hasErasedOne = false
     /// Removes the marks after a while.
     var hiding: Task<Void, Never>?
 
@@ -115,6 +121,7 @@ final class Drawings: ObservableObject {
             underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isGrowing: isGrowing, isReading: isReading, isRunning: true
         )
         marksTakeEscape = marksStay
+        keeper.begins(with: pictures)
         if isDrawing || marksPlaces { screens.forEach(readPicture) }
         return about.note
     }
@@ -146,14 +153,15 @@ final class Drawings: ObservableObject {
     }
 
     /// The answer was stopped. What is on a board stays, because it was said until then.
-    /// - Parameter keepsLastingMarks: The person may be about to ask about the gap that is marked, so it stays in view until the keys go up,
-    ///   and as long as ever if this was no question.
-    func stop(keepsLastingMarks: Bool = false) {
+    /// - Parameter keepsMarks: The person may be about to say "keep that there" or to ask about a mark, so marks stay in view until the words are
+    ///   known, and as long as ever if this was no question.
+    func stop(keepsMarks: Bool = false) {
         hiding?.cancel()
+        if outline != nil { outline = nil }
         settleBoard()
         answer.isRunning = false
-        let staying = keepsLastingMarks && hasLastingMarks ? answer : nil
-        if staying == nil { removeMarks() }
+        let staying = keepsMarks && (screens.hasMarks || keeper.pointed != nil) ? answer : nil
+        if staying == nil { removeMarks() } else { handover.takeAway() }
         dropTextures()
         keep()
         answer = (earlier ?? answer).stopped
@@ -191,6 +199,7 @@ final class Drawings: ObservableObject {
         let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
         (answer.hasUnsettledBoard, answer.changed) = (false, restored)
         stop()
+        keeper.forget()
         if !isUnanswered { answer = Answer() }  // nobody can ask for more of it
     }
 
@@ -200,6 +209,7 @@ final class Drawings: ObservableObject {
         stop()
         lookAway()
         handover.forget()
+        keeper.forget()
         (screens, boards, answer) = ([], boards.filter(\.isPinned), Answer())
     }
 
@@ -209,7 +219,7 @@ final class Drawings: ObservableObject {
             for piece in line.pieces {
                 switch piece {
                 case let .speech(text): words += text
-                case let .draw(command): draw(command.onWholeScreen(parts()))
+                case let .draw(command): draw(command.onWholeScreen(parts()).fitted(to: keeper.fit(), on: screens))
                 case let .math(command): draw(command)
                 }
             }
@@ -225,7 +235,8 @@ final class Drawings: ObservableObject {
             answer.hasPointed = true
             lookAway()
             if marksPlaces { return markPlace(of: command) }
-            if let area = screens.first(where: { $0.id == screen })?.area(of: command) {
+            if let shown = screens.first(where: { $0.id == screen }), let area = shown.area(of: command) {
+                keeper.pointed(at: command, on: shown, isTold: !answer.marksStay)
                 answer.pointedAt += [CGRect(center: area, size: Layout.pointArea)]
                 handover.show(command, at: area)
                 makeWay()
@@ -326,7 +337,7 @@ extension Drawings {
     }
 
     /// Tells the shelf about boards that changed. What an answer draws waits for its end, because a refused one takes it back.
-    private func keep(_ board: OpenBoard? = nil) {
+    func keep(_ board: OpenBoard? = nil) {
         if let board { answer.changed = answer.changed.filter { $0.id != board.id } + [board] }
         guard !answer.isRunning, !answer.changed.isEmpty else { return }
         onKeep?(answer.changed)
@@ -335,61 +346,5 @@ extension Drawings {
 
     func replace(_ board: OpenBoard) {
         boards = boards.map { $0.id == board.id ? board : $0 }
-    }
-
-    // MARK: What the user does with them
-
-    func move(_ id: OpenBoard.ID, to origin: CGPoint) {
-        guard let height = boards.first(where: { $0.id == id })?.frame.height else { return }
-        change(id) { board in
-            // Its top left corner is where the user put it, whichever size it has.
-            let corner = CGPoint(x: origin.x, y: origin.y + (height - board.frame.height))
-            return board.at(CGRect(origin: corner, size: board.frame.size), byHand: true)
-        }
-    }
-
-    func togglePin(_ id: OpenBoard.ID) {
-        guard let board = boards.first(where: { $0.id == id }) else { return }
-        let pinned = board.pinned(!board.isPinned)
-        change(id) { $0.pinned(pinned.isPinned) }
-        if answer.changed.contains(where: { $0.id == id }) { keep(pinned) } else { onKeep?([pinned]) }
-    }
-
-    func close(_ id: OpenBoard.ID) {
-        if id == answer.boardID {
-            answer.closed = id == answer.drawnID ? .own : .subject
-            if answer.closed == .own { (answer.closedID, answer.lostLines) = (id, lostLines) } else { answer.board = LiveBoard() }
-            (answer.boardID, answer.hasUnsettledBoard) = (nil, false)
-        }
-        boards = boards.filter { $0.id != id }
-        answer.before = answer.before?.filter { $0.id != id }
-    }
-
-    /// Puts a board from the shelf back on the screen, in a free place. From then on it is like any other. An answer that is
-    /// being drawn goes on with its own board. Returns false when that changes nothing, because the board is open already.
-    @discardableResult
-    func open(_ board: LiveBoard, id: OpenBoard.ID, isPinned: Bool, lostLines: Int = 0, continues: OpenBoard.ID? = nil) -> Bool {
-        guard !boards.contains(where: { $0.id == id }) else { return false }
-        let running = answer
-        answer = Answer(pointer: pointer(), boardID: id, linked: Linked(continues: continues), isRunning: true, lostLines: lostLines)
-        show(board, isDone: true, isPinned: isPinned)
-        answer = running
-        guard let opened = boards.first(where: { $0.id == id }) else { return false }
-        answer.before? += [opened]
-        return true
-    }
-
-    /// Closes a board that was deleted from the shelf. The rest of an answer must not put it back there. Whoever asks for more of it
-    /// gets a new one.
-    func discard(_ id: OpenBoard.ID) {
-        close(id)
-        if answer.closedID == id { answer.closedID = nil }
-        answer.changed = answer.changed.filter { $0.id != id }
-    }
-
-    /// What the user does to a board also holds for the board that comes back when the answer is taken back.
-    private func change(_ id: OpenBoard.ID, _ change: (OpenBoard) -> OpenBoard) {
-        boards = boards.map { $0.id == id ? change($0) : $0 }
-        answer.before = answer.before?.map { $0.id == id ? change($0) : $0 }
     }
 }

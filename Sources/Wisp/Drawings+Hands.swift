@@ -14,14 +14,29 @@ extension Drawings {
             DrawnScreen(id: index + 1, displayFrame: picture.displayFrame, picture: picture.image.size)
         }
         answer.pictures = pictures
+        keeper.begins(with: pictures)
         if answer.isDrawing || marksPlaces { screens.filter { !pictures[$0.id - 1].image.jpeg.isEmpty }.forEach(readPicture) }
     }
 
+    /// Which window a step changes.
+    enum ChangedWindow: Equatable {
+        case front
+        case numbered(UInt32)
+        /// It only brings another one up, or it happens where nothing is marked.
+        case none
+    }
+
     /// A step is about to change what is on the screens. What was marked before would sit on the wrong thing, so it goes, and nothing is
-    /// marked or pointed at until there are new pictures. Boards stay.
-    func screenChanges() {
+    /// marked or pointed at until there are new pictures. Boards stay, and so do marks that are kept, unless their own window changes.
+    func screenChanges(_ window: ChangedWindow = .front) {
         lookAway()
         removeMarks()
+        keeper.forget()
+        switch window {
+        case .front: keeper.stepped(in: nil)
+        case let .numbered(number): keeper.stepped(in: number)
+        case .none: break
+        }
         (screens, answer.pictures, onPoint, onMark) = ([], [], nil, nil)
     }
 }

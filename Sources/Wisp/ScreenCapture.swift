@@ -14,6 +14,8 @@ struct CapturedScreen: Sendable {
     var takeSharp: Shot.Sharp?
     /// What was in front then. Only known while something is to be remembered for single apps, see `Memory`.
     var app: KnownApp?
+    /// Where all windows were when it was taken, the frontmost first. Marks stand on these. Nil when nobody looked.
+    var desk: [DeskWindow]?
 
     /// Where it is and how large its picture was, for finding places on it later.
     var withoutPicture: CapturedScreen {
@@ -29,6 +31,14 @@ extension [CapturedScreen] {
         return CoordinateMapper.globalPoint(
             x: target.x, y: target.y, image: screen.image.size, displayFrame: screen.displayFrame
         )
+    }
+
+    func standing(on desk: [DeskWindow]?) -> [CapturedScreen] {
+        map { screen in
+            var next = screen
+            next.desk = desk
+            return next
+        }
     }
 
     private func screen(for target: PointTarget) -> CapturedScreen? {
@@ -64,8 +74,10 @@ struct Camera {
     /// Watches the screens while a task is carried out. The pictures of a question never come from it. A stand-in has none, so that no test
     /// captures anything.
     var feed: (() -> any LiveFeed)?
+    /// Where all windows are, see `WindowWatch.desk`. A stand-in has none, so that no test looks at the windows of this Mac.
+    var windows: (@Sendable () -> [DeskWindow]?)?
 
-    static let screens = Camera(find: ScreenCapture.shots, feed: liveScreen)
+    static let screens = Camera(find: ScreenCapture.shots, feed: liveScreen, windows: { WindowWatch.desk(asking: []) })
 
     /// Captures every display now, the one under the pointer first. `earlier` is a search that was started ahead of time. It
     /// saves the wait, but only counts if the displays are still where they were.
@@ -76,8 +88,14 @@ struct Camera {
         // At the very top of a screen the pointer's y equals maxY, which CGRect.contains would call outside.
         let hasCursor = { (shot: Shot) in NSMouseInRect(pointer, shot.displayFrame, false) }
         let (near, others) = (shots.filter(hasCursor), shots.filter { !hasCursor($0) })
-        return try await isPointing ? ScreenCapture.develop(near, others) : ScreenCapture.develop([], near + others)
+        // Beside the pictures, which take many times as long.
+        async let desk = Self.desk(windows)
+        let screens = try await isPointing ? ScreenCapture.develop(near, others) : ScreenCapture.develop([], near + others)
+        return await screens.standing(on: desk)
     }
+
+    /// Off the main thread.
+    private nonisolated static func desk(_ windows: (@Sendable () -> [DeskWindow]?)?) async -> [DeskWindow]? { windows?() }
 
     func usableShots(from earlier: Task<[Shot], Error>?) async throws -> [Shot] {
         guard let earlier else { return try await find() }

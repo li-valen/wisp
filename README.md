@@ -155,7 +155,12 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   two minutes: say what is left to do if you want the rest. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Silence it:** press Esc once while Wisp talks. It falls silent and its marks go. Boards stay, and the next Esc closes one. While Wisp talks, Esc goes to it and not to the app in front.
-- **Marks:** rings, frames, arrows and numbers go about 20 seconds after Wisp stops talking, or when you hold the keys again.
+- **Marks:** rings and frames sit exactly on their button. Wisp also draws freehand, such as a tangent on a graph, and goes over a line of text with a highlighter. Marks go about 20 seconds
+  after Wisp stops talking, with your next question, and when their window moves or closes. If another window covers them, they are hidden and come back. "You marked the wrong one" works, too.
+- **Keep marks:** say "keep that there", and they stay, also through more questions. What Wisp only pointed at gets a mark then. Esc and "clear that" take away the newest, "clear the
+  marks" takes all, and "clear the Share ring" or "remove number two" a single one. They are hidden while another window covers them or their window shows another page. Once you scroll there, only
+  what sits on a toolbar stays. Marks also go when Wisp itself clicks or types in their window, and after four hours out of sight. Wisp does not notice when you scroll with the keys, or
+  when another page has the same title.
 - **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that
   does not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I
   fix it", "show me the gap again" or what you changed, such as "I added the base case". Any other question ends the check, and
@@ -347,12 +352,13 @@ that window once a second, only to keep it awake, and looks at none of them. Apa
   clicks and drags. Those are only numbers: Wisp never sees what you type or click. If you choose an ordinary key such as F5,
   macOS tells Wisp when that one key goes down and up. While a board is open, while Wisp talks, and for a while after a proof check, macOS also tells
   Wisp when you press Esc, and no other key. Wisp also looks at whether the sound of your Mac is on, to know whether to talk or to write. While the mark of a proof check is on the screen, macOS tells Wisp when something is
-  scrolled and which app comes to the front, so that the mark can go. With hints first on, Wisp looks up the number of the window in
+  scrolled and which app comes to the front, so that the mark can go. The same goes for marks that you keep. While anything is marked, and never otherwise, Wisp looks twice a second where the
+  windows are and whose, and at the titles of those with marks, to notice one that moves, closes or shows another page. The titles stay in memory and are not sent. With hints first on, Wisp looks up the number of the window in
   front, to notice that you went on to something else. The number is not sent or stored. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
   its hints it looks at which apps are running, by their ids only.
 - While Wisp does something for you, and only then, it also notices Esc, clicks, scrolling and mouse movement, so that you can stop it, and when you last used the mouse, a key, Command or Return, so that it can
   tell an app that you went to from one that it has opened. It never looks at what you type. What it reads of an app through Accessibility is the front window when you ask, the web page in front if the question needs it, and what it is about to use. In a terminal that is the last command, when
-  Wisp did not type all of it: it stays on this Mac. With each question Wisp also notes where windows are and whose, without their titles, to notice one that has come up over a place it is about to click.
+  Wisp did not type all of it: it stays on this Mac. With each question Wisp also notes where windows are and whose, without their titles, to notice one that has come up over a place it is about to click, and to know which one a mark belongs to.
 - While "Do it for me" hangs on the screen, and while Wisp still talks about something that it may offer to do, it notices that you click in another
   app, to take the slip away. It looks at nothing else of that click. It also compares the number of the window in front with the one from before.
 - To read the code of a page, Wisp asks the browser, which runs a fixed script of Wisp's in that page. The script only reads. Claude can only say which place or which words to look for, never

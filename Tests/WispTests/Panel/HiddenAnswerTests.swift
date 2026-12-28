@@ -19,7 +19,7 @@ final class HiddenAnswerTests: HandsTestCase {
 
     /// The labels of everything that is marked, and where each mark is on the desktop.
     private func marks(_ app: AppState) -> [(label: String, place: CGRect)] {
-        app.drawings.screens.flatMap { screen in
+        (app.drawings.screens + [app.drawings.outline].compactMap { $0 }).flatMap { screen in
             screen.marks.compactMap { mark in
                 guard let (label, _) = mark.shown, let area = screen.area(of: mark) else { return nil }
                 return (label, area.insetBy(dx: DrawnScreen.labelRoom, dy: DrawnScreen.labelRoom))
@@ -66,7 +66,7 @@ final class HiddenAnswerTests: HandsTestCase {
         for (control, isRing) in [(share, true), (TwoDisplays.laptop.frame, false), (nil, false)] as [(CGRect?, Bool)] {
             let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
             drawings.marksPlaces = true
-            drawings.handover.control = { _ in control }
+            drawings.keeper.fit = { MarkFit(controls: [control].compactMap { $0 }, window: nil) }
             _ = drawings.begin(question: Self.export, on: TwoDisplays.pictures(), isDrawing: false)
             _ = drawings.words(in: "@point 1293 80 \"Share\"\n")
             let screen = try XCTUnwrap(drawings.screens.first), mark = try XCTUnwrap(screen.marks.first)
@@ -143,10 +143,11 @@ final class HiddenAnswerTests: HandsTestCase {
         drawings.pointOut(board, "Here it is")
         _ = drawings.words(in: "@circle 1206 706 70 30 \"And here\"\n")
         XCTAssertEqual(drawings.boards.map(\.frame), [board.frame], "It does not run away from its own frame")
-        XCTAssertEqual(drawings.screens.flatMap(\.marks).count, 3)
+        XCTAssertEqual(drawings.outline?.marks.count, 1)
+        XCTAssertEqual(drawings.screens.flatMap(\.marks).count, 2)
         try await eventually("it waits") { clock.sleeping == 1 }
         clock.advance(by: .seconds(5))
-        try await eventually("the frame has gone") { drawings.screens.flatMap(\.marks).count == 2 }
+        try await eventually("the frame has gone") { drawings.outline == nil }
         XCTAssertEqual(drawings.screens.first?.marks.count, 2)
     }
 

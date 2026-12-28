@@ -59,7 +59,7 @@ struct MarksLayer: View {
         MarksView(
             marks: screen.marks, size: screen.displayFrame.size,
             screenshot: CGSize(width: screen.picture.width, height: screen.picture.height), screen: screen.id,
-            texture: screen.texture, progress: progress
+            texture: screen.texture, taken: screen.taken, erased: screen.erased, progress: progress
         )
         .ignoresSafeArea()
     }

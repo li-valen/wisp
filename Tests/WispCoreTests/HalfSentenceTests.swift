@@ -74,6 +74,17 @@ final class HalfSentenceTests: XCTestCase {
         for sentence in ordinary { XCTAssertFalse(CopyWords.mayBecomeWish(sentence), sentence) }
     }
 
+    func testEveryBeginningOfAWishAboutMarksIsNoticed() {
+        for sentence in [
+            "Keep that there", "Okay, can you keep that there please?", "Leave it on the screen", "Keep all the marks where they are", "Pin those circles", "Don't clear that",
+            "Do not remove the marks", "Clear that", "Clear all of it now", "Take the marks away", "Remove your marks, please", "Wipe the screen",
+            "Keep that one there until I'm done", "Let that stay for a bit", "Get rid of all the marks", "Take that off the screen", "Keep both of them on my screen",
+        ] {
+            XCTAssertNotNil(MarkWords.wish(in: sentence), sentence)
+            for soFar in beginnings(of: sentence) { XCTAssertTrue(MarkWords.mayBecomeWish(soFar), soFar) }
+        }
+    }
+
     // MARK: - Everything else
 
     private let ordinary = [
@@ -92,6 +103,7 @@ final class HalfSentenceTests: XCTestCase {
             XCTAssertFalse(LaTeXWords.mayBecomeWish(sentence), sentence)
             for isHidden in [true, false] { XCTAssertFalse(PresenceWords.mayBecomeWish(sentence, isHidden: isHidden), sentence) }
             XCTAssertFalse(RememberWords.mayBecomeWish(sentence), sentence)
+            XCTAssertFalse(MarkWords.mayBecomeWish(sentence), sentence)
         }
     }
 
@@ -119,6 +131,7 @@ final class HalfSentenceTests: XCTestCase {
             for sentence in ordinary {
                 _ = (TutorWords.mayBecomeWish(sentence), ShelfPhrase.mayBecome(sentence, in: many), LaTeXWords.mayBecomeWish(sentence))
                 _ = (VoiceWords.mayBecomeWish(sentence), PresenceWords.mayBecomeWish(sentence, isHidden: true), RememberWords.mayBecomeWish(sentence))
+                _ = MarkWords.mayBecomeWish(sentence)
             }
         }
         XCTAssertLessThan(time / ordinary.count, .milliseconds(8))

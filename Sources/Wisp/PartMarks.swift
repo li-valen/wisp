@@ -17,6 +17,8 @@ extension DrawCommand {
         case let .underline(at, width, label, _):
             return .underline(at: moved(at), width: width, label: label, screen: screen)
         case let .step(number, at, label, _): return .step(number: number, at: moved(at), label: label, screen: screen)
+        case let .pen(places, label, _): return .pen(through: places.map(moved), label: label, screen: screen)
+        case let .marker(area, label, _): return .marker(over: area.offsetBy(dx: x, dy: y), label: label, screen: screen)
         case .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear: return self
         }
     }

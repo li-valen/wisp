@@ -15,6 +15,9 @@ extension NodeOutline {
 
     var isPage: Bool { role == "AXWebArea" }
 
+    /// What it holds can move while its window stays. Some parts of a page never do, but nobody says which.
+    var scrolls: Bool { isPage || role == "AXScrollArea" }
+
     /// Shows only the part of its children that lies inside its own frame. Other containers may be smaller than what they
     /// hold, above all in web pages.
     var cutsOffChildren: Bool {

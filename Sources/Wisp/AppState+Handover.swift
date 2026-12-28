@@ -29,6 +29,7 @@ extension AppState {
     func macWasLocked() {
         cancel()
         drawings.handover.forget()
+        drawings.keeper.forget()
         hands.log.forget()
         diary.forgetNote()
     }

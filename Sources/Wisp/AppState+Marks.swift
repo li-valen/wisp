@@ -1,0 +1,56 @@
+import WispCore
+
+/// "Keep that there" and "clear that", and what Claude is told about its own marks.
+extension AppState {
+    static let wordsForKeeping = wordsForKeeping(isOne: true, isFixed: true)
+
+    /// Says what will take them away, because nobody would guess that scrolling does.
+    private static func wordsForKeeping(isOne: Bool, isFixed: Bool) -> String {
+        "\(isOne ? "It stays" : "They stay") until you \(isFixed ? "" : "scroll there or ")press Escape."
+    }
+
+    /// Nil without marks, and when "that" is a board or something that was circled on a screen. Claude then gets the sentence.
+    func marksAnswer(to sentence: Sentence) -> OwnAnswer? {
+        guard drawings.hasAnyMarks || drawings.isOnlyPointing, !sentence.isAboutScreen else { return nil }
+        // The pointer has to be somewhere, so a board under it only counts if nothing newer is shown.
+        let isAboutBoard = sentence.board != nil && (sentence.isBoardCircled || !(drawings.hasNewMarks || drawings.isOnlyPointing))
+        if !isAboutBoard, drawings.eraseMark(namedIn: sentence.text) {
+            typed.answered()
+            phase = .idle  // and no more than that, because the other marks stay
+            return .done
+        }
+        guard let wish = MarkWords.wish(in: sentence.text) else { return nil }
+        switch wish {
+        case .keep:
+            guard !isAboutBoard, drawings.keepMarks() else { return nil }
+            let keeper = drawings.keeper
+            return .says(Self.wordsForKeeping(isOne: keeper.newest.flatMap(\.screen.shown).count == 1, isFixed: keeper.staysWhenScrolled))
+        case let .clear(scope): return !(scope == .that && isAboutBoard) && clear(scope) ? .done : nil
+        }
+    }
+
+    /// Returns false if nothing that is marked can be meant.
+    private func clear(_ scope: MarkWish.Scope) -> Bool {
+        guard drawings.hasAnyMarks else { return false }
+        switch scope {
+        case .that:
+            // Whatever came last: a board, or a place that was only pointed at, is not for Wisp to clear.
+            let board = drawings.lastLooseBoard
+            guard drawings.hasNewMarks || (board == nil && !drawings.isOnlyPointing) else { return false }
+            if let board { drawings.close(board.id) }
+            drawings.wipeNewest()
+        case .mark: drawings.wipeNewest()
+        case .marks: drawings.wipeMarks()
+        case .everything:
+            drawings.closeLooseBoards()
+            drawings.wipeMarks()
+        }
+        cancel()
+        return true
+    }
+
+    /// "Do it for me" wants no place from before, whether or not something was shown for it, and a check of a proof looks with fresh eyes.
+    func marksNote(for question: String, check: String?, on screens: [CapturedScreen]) -> String? {
+        check == nil && HandoverWords.scope(of: question, after: .offered) == nil ? drawings.keeper.note(on: screens) : nil
+    }
+}

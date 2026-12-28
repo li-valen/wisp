@@ -14,7 +14,7 @@ struct AnswerLine: Equatable {
 /// cut into pieces never changes the result.
 struct AnswerSplitter {
     static let commands: Set<String> = [
-        "point", "circle", "box", "arrow", "underline", "step", "board", "node", "edge", "group", "focus", "clear",
+        "point", "circle", "box", "arrow", "underline", "step", "pen", "marker", "board", "node", "edge", "group", "focus", "clear",
         "col", "item", "bar", "dot", "axis", "math", "obj", "map", "commute", "matrix", "vector",
         "text", "code",
     ]

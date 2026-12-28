@@ -38,12 +38,14 @@ enum VoicePrompt {
     short word without quotes.
 
     On a screen, in whole pixels of its picture from the top left corner. For screen 2, end the line with s2. Mark only \
-    what you can see, and each thing only once. If a menu has to be opened first, mark the menu.
+    what you can see, each thing once. If a menu has to be opened first, mark the menu.
     @point x y "label" flies you to the middle of one thing, the usual choice
     @circle x y w h "label" rings a button or icon; x y is its top left corner
     @box x y w h "label" frames an area
     @underline x y w "label" marks words
-    @arrow x1 y1 x2 y2 "label" goes from one place to another
+    @arrow x1 y1 x2 y2 "label" connects places
+    @marker x y w h "label" highlights text
+    @pen x1 y1 x2 y2 ... "label" draws a line or curve
     @step n x y "label" numbers places in order
 
     On a board, for what is not on a screen. The app finds the places. One board per answer, with at most 12 nodes.

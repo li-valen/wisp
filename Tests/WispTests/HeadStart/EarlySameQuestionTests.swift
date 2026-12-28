@@ -105,6 +105,15 @@ final class EarlySameQuestionTests: EarlyTestCase {
         await app.shutdown()
     }
 
+    private static let marked = "@circle 100 100 60 30 \"Save\"\n" + flow
+
+    /// The marks are still up when the early question goes out, and gone when the real one does.
+    func testAQuestionAboutWhatWasMarked() async throws {
+        try await assertSameQuestion("you marked the wrong one there", board: Self.marked, says: "@circle 100 100 60 30 \"Save\"")
+        try await assertSameQuestion("you marked the wrong one there", board: Self.marked, says: "The person keeps these marks") { XCTAssertTrue($0.drawings.keepMarks()) }
+        try await assertSameQuestion("you marked the wrong one there", board: "@point 130 115 \"Save\"\n" + Self.flow, says: "@point 130 115 \"Save\"")
+    }
+
     // MARK: - Anything different
 
     /// Asks early, changes one thing, and expects a new question without any trace of the first answer.
@@ -149,6 +158,22 @@ final class EarlySameQuestionTests: EarlyTestCase {
         try await assertAskedAnew("add a second step after this", board: Self.flow, because: "the board was closed") {
             $0.drawings.close($0.drawings.boards[0].id)
         }
+    }
+
+    /// The person goes on while Claude writes, and the marks belong to what was in front in the picture that Claude has.
+    func testMarksOfAnEarlyAnswerStandOnTheWindowsOfItsPictures() async throws {
+        let chrome = DeskWindow(number: 7, process: 100, frame: TwoDisplays.laptop.frame), slack = DeskWindow(number: 8, process: 200, frame: TwoDisplays.laptop.frame)
+        mac.desk = [chrome, slack]
+        let app = try app()
+        answer("@circle 100 100 60 30 \"Save\"\nThere.")
+        try await hold(app) { mac.desk = [slack, chrome] }
+        XCTAssertEqual(StubAPI.questions.count, 1, "The early one counts")
+        XCTAssertEqual(app.drawings.keeper.windows, [7])
+        await app.shutdown()
+    }
+
+    func testMarksThatWereTakenAway() async throws {
+        try await assertAskedAnew("you marked the wrong one there", board: Self.marked, because: "the marks were wiped") { $0.drawings.wipeMarks() }
     }
 
     func testASwitchThatChangesTheQuestion() async throws {

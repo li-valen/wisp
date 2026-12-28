@@ -7,13 +7,22 @@ extension Drawings {
     /// Nothing is drawn on a screen that does not exist, or that was unplugged or moved since the picture.
     func mark(_ command: DrawCommand, onScreen number: Int) {
         guard let screen = screens.first(where: { $0.id == number }),
-              displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command) else { return }
-        screens = screens.map { $0.id == number ? $0.adding(command) : $0 }
+              displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command),
+              !screen.lostGround.contains(where: { $0.contains(CGPoint(x: area.midX, y: area.midY)) }) else { return }
+        put(command, on: screen)
         answer.hasDrawn = true
         handover.show(command, at: area)
         lookAway()
         makeWay()
         onMark?(CGPoint(x: area.midX, y: area.midY))
+    }
+
+    /// Adds it to the marks of this answer, clear of those that are kept.
+    func put(_ command: DrawCommand, on screen: DrawnScreen) {
+        let taken = screen.marks.isEmpty ? keeper.room(on: screen.displayFrame) : screen.taken
+        let isFixed = command.isFixed(on: screen, by: keeper.fit())
+        screens = screens.map { $0.id == screen.id ? $0.adding(command, isFixed: isFixed).avoiding(taken) : $0 }
+        keeper.drew(on: screens, isTold: !answer.marksStay)
     }
 
     /// Finds out where there is something to read. That takes some 20 ms, so it happens off the main thread and before Claude
@@ -34,7 +43,7 @@ extension Drawings {
     func voiceEnded() {
         hiding?.cancel()
         offerToDoIt()
-        guard screens.hasMarks else { return }
+        guard screens.hasMarks || keeper.pointed != nil else { return }
         hiding = Task { [weak self, clock, marksStay = answer.marksStay] in
             // This only fails when it was cancelled, because a new answer draws now. Sleeping can end normally after that.
             do {
@@ -50,8 +59,8 @@ extension Drawings {
 
     func removeMarks() {
         handover.takeAway()
+        keeper.stopPointing()
         guard screens.hasMarks else { return }
-        marksWentAt = .now
         screens = screens.map { $0.cleared() }
         dropTextures()
     }
@@ -66,16 +75,18 @@ extension Drawings {
     var hasLastingMarks: Bool { hasLastingMarks(on: screens) }
     func hasLastingMarks(on screens: [DrawnScreen]) -> Bool { answer.marksStay && screens.hasMarks }
 
-    /// Whether there is a mark, or was one until a moment ago. Asking takes them away, and what was asked is only known some seconds later.
-    var hadMarks: Bool { screens.hasMarks || marksWentAt.map { $0.duration(to: .now) < Layout.askingTime } ?? false }
-
     // MARK: - What moves away from under them
 
-    /// Another desktop or full-screen app is in front, so the marks point at nothing any more.
-    func desktopChanged() { removeMarks() }
+    /// Another desktop or full-screen app is in front. Marks go out of sight with their windows if those are known, and come back with them.
+    /// Those of a check do not, and neither does the slip of a handover.
+    func desktopChanged() {
+        handover.takeAway()
+        if answer.marksStay || !keeper.followsAll(screens) { removeMarks() }
+    }
 
     /// The text has moved from under the marks that stay on this screen, and a gap must not be shown at another line.
     func scrolled(at place: CGPoint) {
+        keeper.scrolled(at: place)
         let left = screens.cleared(at: place)
         if answer.marksStay, left != screens { screens = left }
     }

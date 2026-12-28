@@ -53,7 +53,8 @@ final class HiddenShots: XCTestCase {
         drawings.handover.place = { WorkPlace() }
         if scene.isKnown {
             let share = FakeApp.share
-            drawings.handover.control = { _ in CGRect(x: share.minX, y: frame.maxY - share.maxY, width: share.width, height: share.height) }
+            let control = CGRect(x: share.minX, y: frame.maxY - share.maxY, width: share.width, height: share.height)
+            drawings.keeper.fit = { MarkFit(controls: [control], window: nil) }
         }
         let picture = try image(of: back, scale: 1600 / frame.width)
         let screen = Shot(displayFrame: frame, hidesWisp: true) { picture }
@@ -79,6 +80,7 @@ final class HiddenShots: XCTestCase {
                     .offset(x: board.frame.minX - frame.minX, y: frame.maxY - board.frame.maxY)
             }
             ForEach(drawings.screens) { MarksLayer(screen: $0, progress: 1) }
+            if let outline = drawings.outline { MarksLayer(screen: outline, progress: 1) }
             if let slip = drawings.handover.slip { HandoverSlip().offset(x: slip.minX - frame.minX, y: frame.maxY - slip.maxY) }
         }
         .frame(width: frame.width, height: frame.height, alignment: .topLeading)
