@@ -68,9 +68,9 @@ struct AppLauncher: AppOpening {
         if !mayCome(), let opener, await workspace.frontApp() == opener { throw HandsFailure.theirWindow }
         let before = opener.flatMap(workspace.view)
         // Until an app in the menu bar shows something, the task stays where it is: everything else on the screen can still be used.
-        guard let app = try await openAndWait(item, mayCome: mayCome, through: gate) else { return .notInSight(nil) }
+        let effect = try await openAndWait(item, mayCome: mayCome, through: gate)
         // An app that was there already still shows what it showed before, and the next step would hit that.
-        guard app == opener, let before, before.title != title else { return .opened(app) }
+        guard case let .opened(app) = effect, app == opener, let before, before.title != title else { return effect }
         for _ in 0..<Self.looksAtPage {
             try gate.check()
             if let now = workspace.view(app), now != before { return .opened(app) }
@@ -79,9 +79,9 @@ struct AppLauncher: AppOpening {
         return .notInSight(app)
     }
 
-    /// The process that has opened it, once that has the keyboard, or once it has a window if the person has gone on. Nil for an app that stays in
-    /// the menu bar.
-    private func openAndWait(_ item: Workspace.Item, mayCome: @Sendable () -> Bool, through gate: InputGate) async throws -> pid_t? {
+    /// The process that has opened it, once that has the keyboard, or once it has a window if the person has gone on or macOS does not let it come. Not in
+    /// sight without a process for an app that stays in the menu bar, and with one if it shows no window.
+    private func openAndWait(_ item: Workspace.Item, mayCome: @Sendable () -> Bool, through gate: InputGate) async throws -> HandsEffect {
         let answer = OSAllocatedUnfairLock<Result<pid_t, any Error>?>(initialState: nil)
         let (before, isStarting) = try await MainActor.run {
             try gate.check()
@@ -90,35 +90,39 @@ struct AppLauncher: AppOpening {
             defer { workspace.open(item, mayCome() && !isStarting) { result in answer.withLock { $0 = result } } }
             return (workspace.frontApp(), isStarting)
         }
-        var looksWithoutWindow = 0, looksBehind = 0
+        var looksWithoutWindow = 0, calls = FrontCalls(), opened: pid_t?
         // The answer may never come, for example while macOS asks whether a new app may be opened.
         for _ in 0..<Self.looks {
             try gate.check()
             if let app = try Self.opened(answer.withLock { $0 }) {
+                opened = app
                 let front = await workspace.frontApp()
-                if front == app { return app }
+                if front == app { return .opened(app) }
                 // They have gone on to something else, before it or since.
                 let isWanted = front == before && mayCome()
-                if !isWanted, workspace.hasWindow(app) { return app }
-                if isWanted, isStarting {
-                    await call(app, look: looksBehind)
-                    looksBehind += 1
-                }
+                if !isWanted, workspace.hasWindow(app) { return .opened(app) }
+                if isWanted, isStarting, await !call(app, calls.next { workspace.hasWindow(app) }) { return .opened(app) }
                 if await !workspace.comesToFront(app) {
-                    if workspace.keyboardApp() == app { return app }
+                    if workspace.keyboardApp() == app { return .opened(app) }
                     looksWithoutWindow += 1
-                    if looksWithoutWindow >= Self.looksForKeyboard { return nil }
+                    if looksWithoutWindow >= Self.looksForKeyboard { return .notInSight(nil) }
                 }
             }
             try await sleep(Self.look)
         }
-        throw HandsFailure.notAnswering
+        guard let opened else { throw HandsFailure.notAnswering }
+        return workspace.hasWindow(opened) ? .opened(opened) : .notInSight(opened)
     }
 
-    /// macOS may ignore the first way, because Wisp is not the active app. The second is how any app is opened, and tells one without a window to open one.
-    private func call(_ app: pid_t, look: Int) async {
-        if look == 0 { await fronts.give(to: app) }
-        if look == Self.looksForKeyboard { await workspace.bring(app) }
+    /// False once it is certain that it does not come.
+    private func call(_ app: pid_t, _ call: FrontCalls.Call) async -> Bool {
+        switch call {
+        case .notNow: break
+        case .politely: await fronts.give(to: app)
+        case .again: await workspace.bring(app)
+        case .enough: return false
+        }
+        return true
     }
 
     /// macOS puts names and addresses into its messages, so only the number goes on.

@@ -223,7 +223,7 @@ final class AppOpeningTests: XCTestCase {
     // MARK: - Somebody who goes on with something else
 
     /// What the launcher has done, and who is in front meanwhile.
-    private final class Desk: @unchecked Sendable {
+    final class Desk: @unchecked Sendable {
         var front: pid_t = 1, windows: Set<pid_t> = [], input: Duration = .seconds(60)
         var activated: [Bool] = [], looks = 0
         /// Of the window of the app that opens it, one for each look, and the last one stays.
@@ -233,7 +233,7 @@ final class AppOpeningTests: XCTestCase {
         /// Whether an app has to start for it, and which ones were called to the front then: politely, and by opening them once more.
         var starts = false, called: [pid_t] = [], broughtAt: [Int] = []
         /// Whether an app comes when it is called.
-        var comes = true
+        var comes = true, comesWhenBrought = true, answers = true
 
         private var fronts: FrontSwitch {
             FrontSwitch(front: { [self] in front }, activate: { [self] app in
@@ -247,7 +247,7 @@ final class AppOpeningTests: XCTestCase {
             return AppLauncher(finder: finder, workspace: Workspace(
                 open: { [self] _, activates, reply in
                     activated.append(activates)
-                    reply(.success(7))
+                    if answers { reply(.success(7)) }
                 }, frontApp: { [self] in
                     looks += 1
                     onLook(self, looks)
@@ -256,7 +256,7 @@ final class AppOpeningTests: XCTestCase {
                 view: { [self] _ in Workspace.View(window: nil, title: self.titles.count > 1 ? self.titles.removeFirst() : self.titles.first ?? "") },
                 hasWindow: { [self] in windows.contains($0) }, hasToStart: { [self] _ in starts }, bring: { [self] app in
                     broughtAt.append(looks)
-                    front = app
+                    if comesWhenBrought { front = app }
                 }
             ), sleep: { _ in }, sinceInput: { [self] in input }, fronts: fronts)
         }
@@ -348,11 +348,10 @@ final class AppOpeningTests: XCTestCase {
         }
     }
 
-    func testAnAppThatOpensNoWindowBehindDoesNotAnswer() async {
-        let desk = Desk()
-        await assertFails(HandsFailure.notAnswering) {
-            try await desk.launcher(self.finder()).open(.app("Notes"), mayComeForward: false, through: self.gate())
-        }
+    /// It is open, and Claude looks before the next step.
+    func testAnAppThatOpensNoWindowBehindIsNotInSight() async throws {
+        let effect = try await Desk().launcher(finder()).open(.app("Notes"), mayComeForward: false, through: gate())
+        XCTAssertEqual(effect, .notInSight(7))
     }
 
     /// A tab over what they are writing.

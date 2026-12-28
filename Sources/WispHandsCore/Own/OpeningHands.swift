@@ -7,8 +7,8 @@ struct OpeningHands: HandsActing {
     let person: Person
     /// When they asked: the keys went up, or Return was pressed.
     let askedAt: ContinuousClock.Instant
-    /// Gets the process that has opened something.
-    let onOpen: @MainActor @Sendable (Int32) -> Void
+    /// Gets what became of it.
+    let onOpen: @MainActor @Sendable (HandsEffect) -> Void
 
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
         try await perform(command, aim: aim, mayTakeFront: true, through: gate)
@@ -18,9 +18,20 @@ struct OpeningHands: HandsActing {
         guard command.standsAlone else { return try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: gate) }
         let hasGoneOn = person.sinceInput() < askedAt.duration(to: .now)
         let effect = try await hands.perform(command, aim: aim, mayTakeFront: mayTakeFront && !hasGoneOn, through: gate)
-        if case let .opened(app) = effect { await onOpen(app) }
+        await onOpen(effect)
         return effect
     }
 
     func giveFront(to app: FrontApp) async { await hands.giveFront(to: app) }
+}
+
+extension HandsEffect {
+    /// The process that has opened something, or will show it, if that is known.
+    public var opener: Int32? {
+        switch self {
+        case .done: nil
+        case let .opened(app): app
+        case let .notInSight(app): app
+        }
+    }
 }

@@ -7,8 +7,8 @@ public final class OwnSteps {
     /// Whoever uses the Mac. Only what is opened goes by it.
     private let person: Person
     private var current: (stop: TaskStop, work: Task<HandsOutcome, Error>)?
-    /// The process that has opened something in the last run.
-    public private(set) var opened: Int32?
+    /// What became of opening something in the last run.
+    public private(set) var opened: HandsEffect?
 
     /// - Parameter stage: Only gets `willAct` and `confirm`, and `approach`, which should return at once.
     public init(tools: HandsTools, stage: any HandsStage, limits: HandsLimits = .standard) {

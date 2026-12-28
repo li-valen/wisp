@@ -86,7 +86,7 @@ final class InstantHands {
             stage.end()  // before the wait below
             if let place = scroll?.wayBack(from: map.place(of: state.camera.pointer())) { try await post([.post(.move(to: place))]) }
             guard end == .done("") else { return news(of: end) }
-            if case let .open(wish) = wish { return await news(of: wish, openedBy: steps.opened) }
+            if case let .open(wish) = wish { return await news(of: wish, after: steps.opened) }
             return try await scroll?.news()
         } catch let failure as HandsFailure {
             return .says(failure.inFewWords(for: wish))

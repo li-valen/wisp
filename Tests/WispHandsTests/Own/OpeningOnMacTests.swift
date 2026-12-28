@@ -37,7 +37,7 @@ final class OpeningOnMacTests: XCTestCase {
         let end = try await run(.open("Notes"), by: steps)
         XCTAssertEqual(end, .done(""))
         XCTAssertEqual(mac.frontName, "Notes", "What they did before they asked is no sign that they are busy")
-        XCTAssertEqual(steps.opened, 101)
+        XCTAssertEqual(steps.opened, .opened(101))
     }
 
     /// The words take a moment after the keys have come up, and by then they may write somewhere else.
@@ -48,7 +48,7 @@ final class OpeningOnMacTests: XCTestCase {
         let end = try await run(.open("Notes"), by: steps, askedAt: askedAt)
         XCTAssertEqual(end, .done(""))
         XCTAssertEqual(mac.frontName, "Pages")
-        XCTAssertEqual(steps.opened, 101, "It is open all the same")
+        XCTAssertEqual(steps.opened, .opened(101), "It is open all the same")
     }
 
     // MARK: - Typing

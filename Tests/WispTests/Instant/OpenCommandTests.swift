@@ -108,7 +108,7 @@ final class OpenCommandTests: EarlyTestCase {
         withApps()
         let app = try app(), notes = try XCTUnwrap(OpenWords.wish(in: "open Notes", isSpoken: true, among: app.instant.names))
         hands.front = { FrontApp(name: "Mail", bundleID: "com.apple.mail", pid: 5) }
-        let news = await app.instant.news(of: notes, openedBy: 7), inFront = await app.instant.news(of: notes, openedBy: 5), unknown = await app.instant.news(of: notes, openedBy: nil)
+        let news = await app.instant.news(of: notes, after: .opened(7)), inFront = await app.instant.news(of: notes, after: .opened(5)), unknown = await app.instant.news(of: notes, after: nil)
         XCTAssertEqual(news, .shows("Notes is open behind this."))
         XCTAssertNil(inFront)
         XCTAssertNil(unknown)
