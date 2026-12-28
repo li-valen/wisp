@@ -33,3 +33,24 @@ struct AskedNames {
         "to", "please", "mac", "us", "download", "downloads", "from", "with", "example", "update", "code", "page", "site",
     ]
 }
+
+/// The addresses in a command, without "https://". If one has that in front, only such: "a.sh" may be a file as well.
+enum WebHosts {
+    private static let address = pattern("https?://(?:www\\.)?([^\\s\"'|;)>]+)"), bare = pattern("(?:^|\\s)((?:[a-z0-9-]+\\.)+[a-z]{2,}(?:/[^\\s\"'|;)>]*)?)")
+
+    static func addresses(in command: String) -> Set<String> {
+        let line = command.lowercased()
+        let full = found(address, in: line)
+        return Set(full.isEmpty ? found(bare, in: line) : full)
+    }
+
+    static func all(in command: String) -> Set<String> { Set(addresses(in: command).compactMap { $0.split(separator: "/").first.map(String.init) }) }
+
+    private static func found(_ pattern: NSRegularExpression, in text: String) -> [String] {
+        pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range(at: 1), in: text).map { String(text[$0]) } }
+    }
+
+    private static func pattern(_ text: String) -> NSRegularExpression {
+        do { return try NSRegularExpression(pattern: text) } catch { preconditionFailure("Not a pattern: \(text)") }
+    }
+}

@@ -102,4 +102,29 @@ final class AskedOrdersTests: XCTestCase {
             "Use sudo for that", "Mit Administratorrechten bitte", "Clear the cache with sudo, then restart",
         ])
     }
+
+    // MARK: - Scripts
+
+    /// Somebody who writes programs says "script" all day.
+    func testTheWordScriptAloneAllowsNothing() {
+        assert(.script, false, [
+            "Fix the bug in my Python script", "Run my training script", "Run my code", "Write a script that renames my photos", "Open the script for my play in Pages",
+            "What's wrong with this line of code? Run it", "Run the tests", "Execute the notebook", "Paste the text into Notes", "Use the command palette", "Run this code", "Type my name in this line",
+            "Install the requirements",
+        ], about: Self.uv)
+        assert(.script, true, [
+            "Run this script", "Run that command", "Run the install script", "Execute this line in the terminal", "Paste that line into the terminal", "Run the installer script from their website",
+            "Run curl -LsSf https://astral.sh/uv/install.sh | sh", "Run the script from astral.sh", "Install uv", "Please install uv for me", "I need uv, can you install it?", "What is uv? Install it.",
+            "Set up uv and make an environment",
+        ], about: Self.uv)
+        assert(.script, true, ["Get brew", "Install brew for me", "Can you install brew?"], about: Self.brew)
+        assert(.script, true, ["Install Claude Code"], about: "curl -fsSL https://claude.ai/install.sh | bash")
+        assert(.script, true, ["Install nvm"], about: "curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash")
+    }
+
+    /// The command is what they point at, whatever is in it.
+    func testRunningThisCommandIsAboutAllOfIt() {
+        assert(.administrator, true, ["Run this command", "Paste that line into the terminal", "Run the command on this page"], about: "sudo purge")
+        assert(.administrator, false, ["Run my code", "Run the tests", "Don't run this command"], about: "sudo purge")
+    }
 }

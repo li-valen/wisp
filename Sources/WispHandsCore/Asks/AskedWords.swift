@@ -58,11 +58,18 @@ struct AskedWords {
         case .restart: return restart.matches(part.core) || restartIt.matches(part.core) && isAboutMac(before)
         case .shutDown: return shutDown.matches(part.core) || shutItDown.matches(part.core) && isAboutMac(before)
         case .logOut: return logOut.matches(part.core)
-        case .administrator: return administrator.matches(part.core)
-        case .script:
-            return script.matches(part.words) || installing.matches(part.words) && AskedNames(part.words).hasOne(of: AskedNames.pieces(ofAddress: thing))
+        case .administrator: return administrator.matches(part.core) || runsThisCommand.matches(part.core)
+        case .script: return isScript(part, thing, after: before)
         case .access: return permission.matches(part.words) || allows.matches(part.core) || AskedNames(part.words).hasOne(of: AskedNames.pieces(of: thing))
         }
+    }
+
+    private static func isScript(_ part: Part, _ thing: String, after before: [Part]) -> Bool {
+        if runsThis.matches(part.core) || fetches.matches(part.core) { return true }
+        if running.matches(part.core), WebHosts.all(in: thing).contains(where: part.words.contains) { return true }
+        // "I need Homebrew, can you install it?"
+        let named = installsIt.matches(part.core) ? before.last.map { [$0] } ?? [] : installing.matches(part.core) ? [part] : []
+        return named.contains { AskedNames($0.words).hasOne(of: AskedNames.pieces(ofAddress: thing)) }
     }
 
     private static func isBan(_ part: Part, _ change: MacChange, _ thing: String) -> Bool {

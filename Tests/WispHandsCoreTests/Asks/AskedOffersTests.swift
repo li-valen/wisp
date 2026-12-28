@@ -40,6 +40,20 @@ final class AskedOffersTests: XCTestCase {
         assert(.restart, false, "Why is my Mac slow?", "Restarting it helps. How long has it been on?", ["Yes"])
     }
 
+    func testAnOfferToRunACommand() {
+        let flush = "sudo dscacheutil -flushcache"
+        assert(.administrator, true, "Clear my DNS cache", "That needs administrator rights. Shall I go ahead?", ["Yes", "Sure"], about: flush)
+        assert(.administrator, true, "Clear my DNS cache", "That takes one command with sudo. Shall I run it?", ["Yes", "Yes, run it"], about: flush)
+        assert(.administrator, true, "Clear my DNS cache", "Shall I run sudo dscacheutil -flushcache for you?", ["Yes"], about: flush)
+        assert(.administrator, false, "Clear my DNS cache", "That works without sudo. Shall I go ahead?", ["Yes"], about: flush)
+        assert(.administrator, false, "Clear my DNS cache", "I can quit Chrome for that. Shall I go ahead?", ["Yes"], about: flush)
+        let bun = "curl -fsSL https://bun.sh/install | bash"
+        assert(.script, true, "Set up my project", "You need Bun for that. Shall I install it?", ["Yes"], about: bun)
+        assert(.script, true, "Set up my project", "That runs a script from their website. Is that okay?", ["Yes"], about: bun)
+        assert(.script, false, "Set up my project", "You need Node for that. Shall I install it?", ["Yes"], about: bun)
+        assert(.access, true, "Join the meeting", "Zoom has no access to your camera. Shall I turn it on?", ["Yes"], about: "zoom.us")
+    }
+
     // MARK: - Ways to say yes
 
     func testTheManyWaysToSayYes() {

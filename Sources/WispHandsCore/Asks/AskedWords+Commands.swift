@@ -24,10 +24,26 @@ extension AskedWords {
 
     // MARK: - Commands and scripts
 
-    static let script = WordPattern("""
-    \\b(?:curl|wget)\\b|\\bscripts?\\b|\\b(?:run|execute|paste|enter|use|type)\\b.*\\b(?:command|line|snippet|code|one liner)\\b|\\b(?:befehl|commande|comando)\\b|脚本|腳本|命令
+    private static let inTerminal = "^\(run) (?:it|this|that|these|them) (?:in|into|to) (?:the |my |a )?(?:terminal|shell|console)\\b"
+
+    /// "Run this script", "paste that line into the terminal".
+    static let runsThis = WordPattern("""
+    ^\(run)\\b(?: \\w+)? ?\\b(?:this|that|these|those|the (?:install\\w*|setup|following)) (?:\\w+ ){0,3}?(?:command|line|snippet|script|one liner|installer)s?\\b|^\(run) the install(?:er|\
+    ation)\\b|\(inTerminal)|\
+    ^\(run) the (?:command|script|line)s? (?:from|on|in|at) (?:this|that|the|their|its)\\b|\\b(?:diesen|den|cette|la|ce|este|esta|el|ese) (?:befehl|zeile|skript|commande|ligne|comando|\
+    script|linea)\\b|(?:运行|執行|执行|输入|輸入|粘贴|貼上).*(?:命令|脚本|腳本)
     """)
+    /// Any of it may need an administrator. A script does not say so.
+    static let runsThisCommand = WordPattern("""
+    ^\(run)\\b(?: \\w+)? ?\\b(?:this|that|these|those|the following) (?:\\w+ ){0,3}?(?:command|line|snippet|one liner)s?\\b|^\(run) the (?:command|line)s? (?:from|on|in|at) (?:this|that|\
+    the|their|its)\\b|\(inTerminal)|\
+    \\b(?:diesen|cette|este|ese) (?:befehl|commande|comando)\\b|(?:运行|執行|执行|输入|輸入|粘贴|貼上).*(?:命令)
+    """)
+    /// The command itself is in their words.
+    static let fetches = WordPattern("(?:^|\\b(?:\(run)|use|using|with|via) )(?:curl|wget)\\b(?! (?:is|fails?|failed|doesnt|does|says?|gives?|wont|isnt|cant|returns?|shows?|and|or)\\b)")
+    static let running = WordPattern("\\b(?:run|execute|paste|use|using|install\\w*|reinstall|set ?up|get|fetch|download)\\b")
     static let installing = WordPattern("\\b(?:install|installing|reinstall|set ?up|setup|get|download|add|update|upgrade|installiere?|installieren|installe|installer|instala|instalar)\\b|安装|安裝")
+    static let installsIt = WordPattern("^(?:install|reinstall|get|download|set ?up|add) (?:it|that|this|them)\\b|^set (?:it|that) up\\b|^installiere? (?:es|das)\\b|^installe la?\\b|^instalalo\\b|^安装吧?$")
     static let aScript = WordPattern("""
     \\b(?:curl|wget)\\b|\\b(?:script|installer|one liner)s?\\b.*\\b(?:internet|web|website|site|page|github)\\b|\\b(?:install|installation|installer|setup) (?:script|command|line)\\b
     """)
