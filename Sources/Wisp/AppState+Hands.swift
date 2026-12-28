@@ -178,7 +178,7 @@ extension AppState {
     static let wordsForClipboard = "What you had copied is gone from the clipboard."
 
     /// It may be a call, so they are told at once.
-    func wentBack(_ app: Int32) { showNews(Sight.behind.words(for: FrontApp.name(of: app) ?? "Another app")) }
+    func wentBack(_ app: Int32) { tellThePerson(Sight.behind.words(for: FrontApp.name(of: app) ?? "Another app")) }
 
     /// Once ever, at the first task that can be seen: nobody can know it, and the panel is closed then.
     func showHowToStop() {

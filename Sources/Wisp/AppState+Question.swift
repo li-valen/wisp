@@ -198,6 +198,16 @@ extension AppState {
         if let words { sayIfHidden(words) }
     }
 
+    /// Something about their own windows, boards or clipboard. That is theirs to know also while somebody at the door is served, and no answer for that one.
+    func tellThePerson(_ words: String) {
+        if door.guest == nil { return showNews(words) }
+        notice = words
+        door.current?.noticeBefore = words
+        guard isHidden else { return }
+        drawings.hears(aside: words)
+        speaker.enqueue(words)
+    }
+
     /// Whoever only wanted to scroll has to hear that a task of Claude Code's is over, which every word of theirs ends. So that stands in front.
     private func news(with words: String?) -> String? {
         let all = [stopNews, words].compactMap { $0 }

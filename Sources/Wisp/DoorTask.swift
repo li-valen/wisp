@@ -22,8 +22,8 @@ final class DoorTask {
     /// Where it is noted what was carried out.
     let log: TaskLog
     private let before: TaskTrace
-    /// What Wisp had told the person before.
-    let noticeBefore: String?
+    /// What Wisp has told the person before, or meanwhile about something of their own.
+    var noticeBefore: String?
     /// Nil until there is any, and for good if it ends before.
     var work: Task<Void, Never>?
     /// Everything that Wisp would have said aloud.

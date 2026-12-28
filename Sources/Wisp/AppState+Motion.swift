@@ -22,7 +22,7 @@ extension AppState {
 
     /// It stands on a slip beside the board. Whoever has closed that sees it beside the ember.
     private func filmEnded(of board: OpenBoard.ID, _ words: String) {
-        if drawings.boards.contains(where: { $0.id == board }) { Announcer.announce(words) } else { showNews(words) }
+        if drawings.boards.contains(where: { $0.id == board }) { Announcer.announce(words) } else { tellThePerson(words) }
     }
 
     /// In the background, into the folder for pictures. With the voice if the answer was spoken.
@@ -38,7 +38,7 @@ extension AppState {
     private func fetchSteps(of id: OpenBoard.ID) -> Bool {
         guard let stage = drawings.boards.first(where: { $0.id == id })?.board.stage else { return false }
         if let problem = setupProblem(for: .typing) {
-            showNews(problem.message)
+            tellThePerson(problem.message)
             return false
         }
         stepsTask?.cancel()
@@ -51,7 +51,7 @@ extension AppState {
                 // Another question or Escape has ended this one, and nothing went wrong.
                 guard !Task.isCancelled else { return }
                 drawings.motion.stepsFailed(id)
-                showNews(connector.failure(from: error).localizedDescription)
+                tellThePerson(connector.failure(from: error).localizedDescription)
             }
         }
         return true
