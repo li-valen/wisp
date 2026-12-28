@@ -57,7 +57,7 @@ struct NamePlan: Sendable {
         static let most: CGFloat = 420
     }
 
-    static let rowGap: CGFloat = 16
+    static let rowGap: CGFloat = 20
     /// The right end of the strip belongs to the button and the controls of the player.
     static let controls: CGFloat = 150
     private static let noteStyleGap: CGFloat = 22
@@ -152,7 +152,7 @@ struct NamePlan: Sendable {
 
     /// How much a name at this place is in the way of others.
     static func conflict(_ frame: CGRect, _ others: [CGRect], _ ink: InkMap, _ bodies: [CGRect]) -> CGFloat {
-        let covered = others.reduce(0) { $0 + size($1.insetBy(dx: -4, dy: -2).intersection(frame)) }
+        let covered = others.reduce(0) { $0 + size($1.insetBy(dx: -9, dy: -3).intersection(frame)) }
         let drawn = bodies.reduce(0) { $0 + size($1.intersection(frame)) }
         return covered * Cost.name + drawn * Cost.body + ink.length(in: frame.insetBy(dx: -3, dy: 1)) * Cost.line
     }

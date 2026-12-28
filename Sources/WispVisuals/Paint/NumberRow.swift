@@ -4,7 +4,7 @@ import WispCanvas
 /// A number of the stage with its name, "h = 0.10".
 struct NumberRow: Sendable {
     private static let blank: CGFloat = 5
-    private static let pad = CGSize(width: 5, height: 2)
+    private static let pad = CGSize(width: 0, height: 2)
 
     private let name: InkWords
     /// With room for the usual decimals, which a running number has, and for a minus if it has one.
