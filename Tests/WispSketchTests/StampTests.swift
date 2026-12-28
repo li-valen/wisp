@@ -53,6 +53,22 @@ final class StampTests: XCTestCase {
         XCTAssertEqual(try scene.ink("q").count, try scene.ink("r").count + 1, "the word itself")
     }
 
+    /// It is as large as its words, whatever size it was given. An empty card must not be the largest thing on the picture.
+    func testAnUnknownOneIsNoLargerThanItsWord() throws {
+        let scene = try scene(board("@put q stamp unicorn 5,3 4 \"Unicorn\"\n@put r stamp gavel 2,3 4 \"Customs and everything else that somebody has to pay for\""))
+        XCTAssertLessThan(bounds(try scene.ink("q")).height, 60)
+        XCTAssertTrue(bounds(try scene.ink("r")).insetBy(dx: 4, dy: 2).contains(try scene.name("r")))
+        for name in ["leaf", "drop", "brain", "fire", "hand", "ear", "lungs", "boat", "plane", "train", "bird", "apple", "microphone", "bridge", "leaves", "water", "ship"] {
+            XCTAssertNotNil(StampBook.stamp(named: name), name)
+        }
+    }
+
+    func testAPathToAThingHasAHead() throws {
+        let scene = try scene(board("@put z 7,3 \"0\"\n@put t path 2,2 4,3 z\n@put u path 2,4 4,5 6,4"))
+        XCTAssertEqual(try scene.ink("t").count, 3)
+        XCTAssertEqual(try scene.ink("u").count, 1)
+    }
+
     func testColorsAndFaintness() throws {
         let scene = try scene(board("@put q stamp house 2,3 2\n@put r stamp house 5,3 2 sage\n@put s stamp house 8,3 2 faint"))
         let theme = CanvasTheme.light

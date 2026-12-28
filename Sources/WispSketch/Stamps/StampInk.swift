@@ -96,8 +96,8 @@ struct StampInk {
 extension StampInk {
     /// Between a drawing and its name.
     static let nameGap: CGFloat = 5
-    /// How the frame of an unknown one looks.
-    private static let corner: CGFloat = 0.14
+    /// Of the card of an unknown one.
+    private static let corner: CGFloat = 9
 
     static func marks(_ name: String, _ figure: Figure, _ brush: Brush, at spot: Spot, size: Double, angle: Double) -> [InkMark] {
         let (middle, height) = (brush.room.point(spot), size * brush.room.scale.height)
@@ -109,23 +109,27 @@ extension StampInk {
         if let stamp = StampBook.stamp(named: name) {
             return StampInk(figure, brush, accent: stamp.accent).marks(stamp, at: middle, height: height, angle: angle)
         }
-        return frame(name, figure, brush, at: middle, height: height, angle: angle)
+        return card(name, figure, brush, at: middle, angle: angle)
     }
 
-    /// A box with the word in it, for whatever has no drawing. When it has a name, that stands in the box instead.
-    private static func frame(_ name: String, _ figure: Figure, _ brush: Brush, at middle: CGPoint, height: CGFloat, angle: Double) -> [InkMark] {
-        let size = size(of: name, label: figure.label, height: height)
-        let width = size.width / height * Stamp.height
-        let stamp = Stamp(width, .apricot, [.shape(Route.box(2, 2, width - 4, 96, Stamp.height * corner), .card)])
-        let box = StampInk(figure, brush, accent: .apricot).marks(stamp, at: middle, height: height, angle: angle)
-        guard figure.label.isEmpty else { return box }
-        let words = InkWords(name)
-        return box + [.words(words, at: CGPoint(x: middle.x - words.size.width / 2, y: middle.y - words.size.height / 2), brush.ink(figure)).faded(figure.reach)]
+    /// A card with the word on it, for whatever has no drawing. When it has a name, that stands there instead. It is as large as its words need and not as
+    /// large as it was asked to be, or an empty box would be the largest thing on the picture.
+    private static func card(_ name: String, _ figure: Figure, _ brush: Brush, at middle: CGPoint, angle: Double) -> [InkMark] {
+        let size = size(of: name, label: figure.label, height: 0)
+        let scale = Stamp.height / size.height, color = figure.tint == .ink ? Tint.apricot : figure.tint
+        let shape = Route.box(2, 2, size.width * scale - 4, 96, corner * scale)
+        let card = StampInk(figure, brush, accent: color).marks(Stamp(size.width * scale, color, [.shape(shape, .card)]), at: middle, height: size.height, angle: angle)
+        let tint = brush.marker(color).tint.opacity(figure.isDashed ? 0 : 0.5 * figure.reach)
+        let frame = CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height).insetBy(dx: 2, dy: 2)
+        let wash = angle == 0 && brush.room.reach.contains(frame) ? [InkMark.fill(CGPath(roundedRect: frame, cornerWidth: corner, cornerHeight: corner, transform: nil), tint)] : []
+        guard figure.label.isEmpty else { return card + wash }
+        let words = StageLabel.words(name, on: figure.form, in: brush.room.kind)
+        return card + wash + [.words(words, at: CGPoint(x: middle.x - words.size.width / 2, y: middle.y - words.size.height / 2), brush.nameInk(figure)).faded(figure.reach)]
     }
 
     // MARK: - How large it is
 
-    /// In points. An unknown one is at least as wide as its word.
+    /// In points. One without a drawing is as large as its words.
     static func size(of name: String, label: String, height: CGFloat) -> CGSize {
         if let way = Brace.ways[name] { return way.dx == 0 ? CGSize(width: height, height: Brace.depth) : CGSize(width: Brace.depth, height: height) }
         if let stamp = StampBook.stamp(named: name) { return CGSize(width: stamp.width / Stamp.height * height, height: height) }

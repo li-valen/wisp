@@ -11,7 +11,8 @@ enum StampBook {
         "mountain": .mountain, "car": .car, "rocket": .rocket, "flag": .flag, "door": .door, "book": .book, "page": .page, "folder": .folder,
         "letter": .letter, "bubble": .bubble, "pencil": .pencil, "clock": .clock, "hourglass": .hourglass, "coin": .coin, "lock": .lock, "key": .key,
         "bulb": .bulb, "lens": .lens, "box": .box, "bag": .bag, "balance": .balance, "cup": .cup, "check": .check, "cross": .cross,
-        "question": .question,
+        "question": .question, "leaf": .leaf, "drop": .drop, "brain": .brain, "fire": .fire, "hand": .hand, "ear": .ear, "lungs": .lungs, "boat": .boat,
+        "plane": .plane, "train": .train, "bird": .bird, "apple": .apple, "microphone": .microphone, "bridge": .bridge,
     ]
 
     /// Other words for them.
@@ -34,6 +35,9 @@ enum StampBook {
         "clock": ["time", "watch"], "hourglass": ["wait", "timer"], "coin": ["money", "dollar", "cash", "price", "euro"], "lock": ["padlock", "security", "secret"], "key": ["password"],
         "bulb": ["idea", "lamp", "lightbulb"], "lens": ["magnifier", "search", "glass"], "box": ["package", "parcel", "container", "crate", "cube"], "bag": ["shopping"],
         "balance": ["scale", "scales", "justice", "law"], "cup": ["coffee", "tea", "mug"], "check": ["yes", "tick", "right", "ok", "correct"], "cross": ["no", "wrong", "x"], "question": ["unknown", "mystery"],
+        "leaf": ["leaves", "foliage"], "drop": ["droplet", "water", "rain", "blood", "liquid"], "brain": ["mind", "cortex", "head"], "fire": ["flame", "heat", "combustion"],
+        "hand": ["palm", "fingers"], "ear": ["hearing", "listener"], "lungs": ["lung"], "boat": ["ship", "sailboat"], "plane": ["airplane", "aircraft", "jet"],
+        "train": ["locomotive", "railway"], "bird": ["sparrow", "pigeon"], "apple": ["fruit", "food"], "microphone": ["mic", "voice"],
     ]
 
     private static let words: [String: String] = others.reduce(into: [:]) { words, entry in

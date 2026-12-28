@@ -4,14 +4,14 @@ import WispVisuals
 extension Stamp {
     static let book = Stamp(140, .coral, [
         .shape(Route.soft([(3, 22), (68, 28), (72, 28), (137, 22), (137, 90), (72, 96), (68, 96), (3, 90)], 4), .accent),
-        .shape(leaf, .card),
-        .shape(Array(Route.mirrored(leaf, at: 70).reversed()), .card),
+        .shape(sheet, .card),
+        .shape(Array(Route.mirrored(sheet, at: 70).reversed()), .card),
     ] + [30.0, 42, 54, 66].flatMap { y -> [Part] in
         let line = Route.smooth([(21, y - 2), (38, y - 2.5), (y > 60 ? 48 : 60, y > 60 ? y - 0.5 : y + 3)])
         return [.line(line, weight: 0.6, from: 50), .line(Route.mirrored(line, at: 70), weight: 0.6, from: 50)]
     })
 
-    private static let leaf = Outline.smooth(Route.corners([(70, 21), (54, 11), (32, 8), (11, 12)]), isClosed: false)
+    private static let sheet = Outline.smooth(Route.corners([(70, 21), (54, 11), (32, 8), (11, 12)]), isClosed: false)
         + Outline.smooth(Route.corners([(11, 80), (32, 76), (54, 79), (70, 89)]), isClosed: false)
 
     static let page = Stamp(78, .apricot, [
