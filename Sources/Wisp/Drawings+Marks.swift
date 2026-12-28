@@ -94,6 +94,8 @@ extension Drawings {
 
     /// Another app probably covers what is marked. What the answer still marks from here on stays no longer than usual.
     func appActivated(_ app: pid_t) {
+        // Wisp has only borrowed the front, and gives it back.
+        guard !isLending else { return }
         handover.appActivated(app)
         guard answer.marksStay, let marked = answer.app, app != marked else { return answer.app = app }
         removeMarks()

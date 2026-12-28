@@ -51,7 +51,7 @@ extension AppState {
         if !speaker.isSpeaking, phase != .thinking { phase = .thinking }  // or More would close once again
         guard isNew else { return }
         // The person has something else in front, and a mark would sit on that.
-        guard (look.list.app?.sight ?? .inFront) == .inFront else { return drawings.screenChanges(.none) }
+        guard (look.list.app?.sight ?? .inFront) == .inFront else { return drawings.screenChanges(.none, isCovered: true) }
         let screens = hands.screens(of: look)
         drawings.lookAnew(at: screens)
         aimDrawings(at: screens)
@@ -199,8 +199,11 @@ extension AppState {
     /// stays with them.
     func approach(_ aim: Aim, for command: HandCommand) async {
         guard isActing else { return }  // it was stopped a moment ago
-        if command.changesScreen, !aim.isAskedAbout { drawings.screenChanges(command.changedWindow(numbered: aim.context.app?.windowNumber)) }
-        guard let place = aim.point, let overlay, (aim.context.app?.sight ?? .inFront) == .inFront else { return }
+        let isInFront = (aim.context.app?.sight ?? .inFront) == .inFront
+        if command.changesScreen, !aim.isAskedAbout {
+            drawings.screenChanges(command.changedWindow(numbered: aim.context.app?.windowNumber), isCovered: !isInFront)
+        }
+        guard let place = aim.point, let overlay, isInFront else { return }
         let target = QuartzSpace.flipped(place, mainHeight: TaskCamera.mainHeight)
         let flight = overlay.fly(to: target, label: aim.label, within: HandsTiming.flight / .seconds(1))
         guard flight > 0 else { return }

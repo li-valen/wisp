@@ -26,7 +26,13 @@ extension Drawings {
 
     /// A step is about to change what is on the screens. What was marked before would sit on the wrong thing, so it goes, and nothing is
     /// marked or pointed at until there are new pictures. Boards stay, and so do marks that are kept, unless their own window changes.
-    func screenChanges(_ window: ChangedWindow = .front) {
+    /// - Parameter isCovered: Whether it happens behind what the person has in front. Marks that stay for them, and not for the guest who is answered, are in
+    ///   nobody's way then.
+    func screenChanges(_ window: ChangedWindow = .front, isCovered: Bool = false) {
+        if isCovered, areTheirMarksUp {
+            if case let .numbered(number) = window { keeper.stepped(in: number) }
+            return
+        }
         lookAway()
         removeMarks()
         keeper.screenChanged()

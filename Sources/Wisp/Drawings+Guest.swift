@@ -43,10 +43,13 @@ extension Drawings {
     /// Whether it was drawn for somebody else since the person's last answer.
     func isOfGuest(_ board: OpenBoard) -> Bool { guestBoards.contains(board.id) || aside != nil && !isAside(board) }
 
+    /// Whether marks stay on the screens for the person while somebody else is answered.
+    var areTheirMarksUp: Bool { aside != nil && hasLastingMarks && !areMarksOfGuest }
+
     /// Call it when an answer begins.
     /// - Returns: Whether the marks on the screens stay, because the answer is not for the person that they are for.
     func keepsMarksAside() -> Bool {
-        let keepsMarks = aside != nil && hasLastingMarks && !areMarksOfGuest
+        let keepsMarks = areTheirMarksUp
         aside?.keepsMarks = keepsMarks
         if !keepsMarks { areMarksOfGuest = aside != nil }
         return keepsMarks

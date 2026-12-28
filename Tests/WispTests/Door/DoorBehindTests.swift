@@ -156,4 +156,30 @@ final class DoorBehindTests: DoorAppCase {
         XCTAssertEqual(hands.places, [100])
         await app.shutdown()
     }
+
+    /// Those of a checked proof stay for minutes, and nothing changes under them.
+    func testTheirMarksStayWhileItWorksBehind() async throws {
+        let clock = ManualClock()
+        answer("You show it.\n@underline 100 100 200 \"gap\"\nZero is left out.", "Sure.\n@do type e1 \"Milk\"\n", "There.")
+        let app = try opened()
+        app.drawings.clock = clock
+        _ = await call(.look)
+        hands.personGoes(to: TwoApps.list)
+        try await ask(app, "Check my proof")
+        try await eventually("the marks wait") { clock.sleeping > 0 }
+        clock.advance(by: .seconds(20))
+        try await eventually("Escape is free again") { !app.drawings.marksTakeEscape }
+        let end = await call(.steps(["type e1 \"Milk\""]))
+        XCTAssertFalse(end.hasFailed, end.text)
+        XCTAssertEqual(hands.places, [100])
+        XCTAssertTrue(app.drawings.hasLastingMarks)
+        XCTAssertEqual(app.drawings.screens.map(\.marks.count), [1, 0])
+        app.drawings.isLending = true
+        app.drawings.appActivated(100)
+        app.drawings.isLending = false
+        XCTAssertTrue(app.drawings.hasLastingMarks, "The front was only borrowed")
+        app.drawings.appActivated(100)
+        XCTAssertFalse(app.drawings.hasLastingMarks, "Now they have gone there")
+        await app.shutdown()
+    }
 }
