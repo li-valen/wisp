@@ -1,0 +1,97 @@
+import CoreGraphics
+import Foundation
+import simd
+
+/// How space is seen: from a little above, without anything getting smaller far away, so that lines beside each other stay so.
+struct SpaceCamera: Equatable, Sendable {
+    /// How far around the upright axis one stands, and how far above the floor.
+    private static let around = 27.0 * .pi / 180, above = 23.0 * .pi / 180
+
+    let right: Place3, up: Place3
+    /// From the paper to whoever looks at it.
+    let toward: Place3
+    let scale: Double
+    /// Where the origin is on the paper.
+    let origin: CGPoint
+
+    /// `turn` is how far space has been turned, counterclockwise from above.
+    init(turn: Double = 0, scale: Double = 1, origin: CGPoint = .zero) {
+        let (around, above) = (Self.around - turn, Self.above)
+        right = Place3(-sin(around), cos(around), 0)
+        up = Place3(-sin(above) * cos(around), -sin(above) * sin(around), cos(above))
+        toward = Place3(cos(above) * cos(around), cos(above) * sin(around), sin(above))
+        (self.scale, self.origin) = (scale, origin)
+    }
+
+    func point(_ place: Place3) -> CGPoint {
+        CGPoint(x: origin.x + simd_dot(right, place) * scale, y: origin.y - simd_dot(up, place) * scale)
+    }
+
+    /// Whether something in this direction is in front of a plane through the origin.
+    func isInFront(_ place: Place3, ofPlaneAcross normal: Place3) -> Bool { simd_dot(normal, place) * simd_dot(normal, toward) >= -1e-9 }
+}
+
+/// Part of a plane through the origin, with the lines of whole steps along two directions on it.
+struct SpacePatch: Equatable, Sendable {
+    let first: Place3, second: Place3
+    /// How far it goes in steps, the same on all sides.
+    let reach: SIMD2<Double>
+
+    var normal: Place3 { simd_normalize(simd_cross(first, second)) }
+
+    /// Along the two vectors, when that gives squares that one can see. Otherwise along two directions at a right angle.
+    init(_ first: Place3, _ second: Place3, least: Double, holding tips: [Place3]) {
+        let (one, two) = (simd_length(first), simd_length(second))
+        let angle = acos(max(-1, min(1, simd_dot(first, second) / (one * two))))
+        let isClear = angle > 0.75 && angle < .pi - 0.75 && max(one, two) < 2.6 * min(one, two)
+        let across = simd_normalize(simd_cross(simd_cross(first, second), first))
+        (self.first, self.second) = isClear ? (first, second) : (first / one * least / 2, across * least / 2)
+        let (a, b) = (self.first, self.second)
+        reach = tips.reduce(SIMD2(repeating: 1.5)) { reach, tip in
+            simd_max(reach, simd_abs(Self.steps(to: tip, a, b)) + 0.4)
+        }
+    }
+
+    /// How many steps of each kind lead to a place on the plane.
+    private static func steps(to place: Place3, _ a: Place3, _ b: Place3) -> SIMD2<Double> {
+        let (aa, ab, bb) = (simd_dot(a, a), simd_dot(a, b), simd_dot(b, b))
+        let (pa, pb) = (simd_dot(place, a), simd_dot(place, b))
+        let area = aa * bb - ab * ab
+        return SIMD2((pa * bb - pb * ab) / area, (pb * aa - pa * ab) / area)
+    }
+
+    func place(_ a: Double, _ b: Double) -> Place3 { first * a + second * b }
+
+    var corners: [Place3] { [place(-reach.x, -reach.y), place(reach.x, -reach.y), place(reach.x, reach.y), place(-reach.x, reach.y)] }
+
+    /// The lines of whole steps.
+    var lines: [(Place3, Place3)] {
+        func whole(_ reach: Double) -> [Double] { Array(stride(from: -floor(reach), through: floor(reach), by: 1)) }
+        return whole(reach.x).map { (place($0, -reach.y), place($0, reach.y)) } + whole(reach.y).map { (place(-reach.x, $0), place(reach.x, $0)) }
+    }
+}
+
+/// Cuts at the floor.
+enum Floor {
+    /// The part of a flat shape above the floor, or below it.
+    static func half(_ ring: [Place3], above: Bool) -> [Place3] {
+        func height(_ place: Place3) -> Double { above ? place.z : -place.z }
+        return ring.indices.flatMap { index -> [Place3] in
+            let (from, to) = (ring[index], ring[(index + 1) % ring.count])
+            let (a, b) = (height(from), height(to))
+            let crossing = (a >= 0) == (b >= 0) ? [] : [from + (to - from) * (a / (a - b))]
+            return (a >= 0 ? [from] : []) + crossing
+        }
+    }
+
+    static func half(_ line: (Place3, Place3), above: Bool) -> (Place3, Place3)? {
+        func height(_ place: Place3) -> Double { above ? place.z : -place.z }
+        let (a, b) = (height(line.0), height(line.1))
+        // What lies in the floor is above it.
+        if abs(a) < 1e-9, abs(b) < 1e-9 { return above ? line : nil }
+        if a >= -1e-9, b >= -1e-9 { return line }
+        if a <= 1e-9, b <= 1e-9 { return nil }
+        let middle = line.0 + (line.1 - line.0) * (a / (a - b))
+        return a > 0 ? (line.0, middle) : (middle, line.1)
+    }
+}
