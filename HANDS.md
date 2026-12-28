@@ -462,7 +462,7 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 | TaskWatch.swift | the live view while a task is carried out: WATCH.md |
 | AppState+Hands.swift | what the loop asks of the app: Claude, words and drawings, standing back, flying there, the question, the end |
 | Answering.swift | what stays the same for all replies of one answer |
-| Drawings+Hands.swift | marks go with the first step after them, boards stay, new pictures for the next reply |
+| Drawings+Hands.swift | marks go with the first step in their window, and in front with any step, boards stay, new pictures for the next reply |
 | RiskPanel.swift, Asks/RiskWindow+Button.swift, Asks/CommandCard.swift | the question before a risky step, away from the pointer and off the button, with the command that it is about |
 | NotingHands.swift, TaskLog.swift | whether a command was really carried out; what Wisp says about how a task ended, and what Claude hears about it with the next question |
 | PageAhead.swift | the page that comes along with a question about all of it: PAGES.md |
@@ -481,7 +481,7 @@ or the keys that are held to stop it would look like another app's shortcut. The
 keyboard, a step is carried out as if the window of the task were behind, and one that needs the real mouse or keyboard waits. Only while such a step is on its way (`HandsStage.lends`, `Drawings.isLending`) does everything of Wisp's let clicks through; if something lies at its place, it waits 20 ms, because
 macOS has to know that. Not while an app starts: Stop has to work then.
 
-While the person has something else in front, the companion stays with them and no step waits for its flight, and nothing is marked, because a mark would sit on their own window. If a step or a task waits for them for longer than three seconds, a notice beside the companion says so (`AppState.waits`), and
+While the person has something else in front, the companion stays with them and no step waits for its flight, and nothing new is marked, because a mark would sit on their own window: Claude hears that and puts on a board what they want to know (`AppState.noteForBehind`). What was marked there before stays with its words, as long as its own window does not change (`Drawings.screenChanges(_:isCovered:)`). If a step or a task waits for them for longer than three seconds, a notice beside the companion says so (`AppState.waits`), and
 nothing is spoken: they are busy. Only while the companion is hidden, "I need your mouse and keyboard for a second." is said, or nobody would know why the mouse moves. It stays for as long as the wait does: once it could be read, a small "Waiting" is left of it (`CompanionNote`).
 If they have typed since they used the mouse last, the pointer is on the line that they write, and whatever hangs beside it would hang over the next ones. So for as long as Wisp works, for them or for Claude Code, the companion waits in the lower right corner with what it has to say, and is back beside the pointer once that moves (`CompanionAside`). What Wisp clicks is no click outside of the panel, the shelf or the slip (`OutsideClicks`), which would close them.
 
