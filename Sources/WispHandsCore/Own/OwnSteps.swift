@@ -47,7 +47,7 @@ public final class OwnSteps {
     ) async throws -> HandsOutcome {
         let clock = TaskClock(limit: limits.time, stop: stop)
         let runner = StepRunner(
-            parts: parts, settings: HandsSettings(askBeforeRisky: asksBeforeRisky), answerTime: limits.answer, stop: stop, clock: clock
+            parts: parts, settings: .ownDoing(asksBeforeRisky: asksBeforeRisky), answerTime: limits.answer, stop: stop, clock: clock
         )
         clock.start()
         var failure: (any Error)?

@@ -36,3 +36,9 @@ public enum MacChange: CaseIterable, Sendable {
     /// Whether the name says all of it. Which app has the menu bar does not matter then.
     var isAboutTheWholeMac: Bool { [.restart, .shutDown, .logOut].contains(self) }
 }
+
+/// Why Wisp asks before a step.
+enum Concern: Equatable, Sendable {
+    case risk(Risk)
+    case change(MacChange)
+}

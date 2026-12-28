@@ -56,14 +56,7 @@ final class TaskLog {
 
     /// Nobody said yes in time, which is no no.
     func words(forNoAnswerTo question: RiskQuestion?) -> String {
-        let step = switch question?.risk {
-        case .send: "send it"
-        case .delete: "delete it"
-        case .pay: "pay"
-        case .submit: "hand it in"
-        case nil: "do it"
-        }
-        return "I didn't \(step), because you didn't answer."
+        "I didn't \(question?.deed ?? "do it"), because you didn't answer."
     }
 
     func words(forGivingUp limit: HandsLimit) -> String {

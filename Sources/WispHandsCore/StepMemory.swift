@@ -11,6 +11,7 @@ struct StepMemory {
     private var filledIn: Set<String> = []
     /// The apps in which this task has typed something that was not sent yet.
     private var typedIn: Set<String> = []
+    private(set) var yes = GivenYes()
 
     mutating func stepBegins() { hasFilledIn = false }
 
@@ -29,7 +30,7 @@ struct StepMemory {
         var next = context.after(fillingIn: hasFilledIn, onAnEarlierPage: filledIn.contains(app), typing: typedIn.contains(app))
         // What Wisp typed is known better than it can be read. Somebody else's line counts if it can be read, and has to if it may be there.
         if !mayHoldMore { next.line = typed.isEmpty ? next.line ?? "" : "" }
-        return next
+        return yes.adding(to: next, hasTyped: typedIn.contains(app))
     }
 
     /// What stands in front of whatever is typed or pressed there now. What went into another app or field counts as a line of its own, or the
@@ -54,7 +55,9 @@ struct StepMemory {
     }
 
     /// The person said yes to this, and it was carried out. What comes after is something new.
-    mutating func allowed(_ risk: Risk, in context: ActionContext) {
+    mutating func allowed(_ concern: Concern, in context: ActionContext) {
+        yes = yes.given(for: concern, in: context)
+        guard case let .risk(risk) = concern else { return }
         let app = context.app?.bundleID ?? ""
         switch risk {
         case .submit, .pay: filledIn.remove(app)

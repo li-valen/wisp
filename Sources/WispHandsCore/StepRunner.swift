@@ -119,15 +119,17 @@ final class StepRunner {
             let first = try await aim(all.command)
             let (part, rest) = isAllowed ? (all, nil) : cutter.next(of: all, in: first.context)
             if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
-            let risk = isAllowed ? nil : risk(of: part, in: first.context)
+            let concern = isAllowed ? nil : concern(of: part, in: first.context)
             // One yes is for the whole step.
-            isAllowed = isAllowed || risk != nil
-            let question = risk != nil || isDoubted ? RiskQuestion(risk: risk, command: risk == nil ? step.command : part.command, aim: first) : nil
+            isAllowed = isAllowed || concern != nil
+            let typed = memory.typed(before: first.context)
+            let question = concern != nil || isDoubted
+                ? RiskQuestion(concern, command: concern == nil ? step.command : part.command, aim: first, typed: typed) : nil
             isDoubted = false
             let last = try await ready(part, first, question, isFirst: all == step)
             await noteBegun(before: part.command)
             try await act(part.command, at: last)
-            if let risk { memory.allowed(risk, in: last.context) }
+            if let concern { memory.allowed(concern, in: last.context) }
             left = rest
             guard rest != nil else { return }
             // An app reacts to Return as to a key, and to letters more quickly.
@@ -235,17 +237,17 @@ final class StepRunner {
         guard question != nil || step.command.hasTarget else { return first }
 
         let last = try await aim(step.command)
-        guard isStillRight(step, first.context, last.context, question?.risk) else { throw HandsFailure.gone }
+        guard isStillRight(step, first.context, last.context, question?.concern) else { throw HandsFailure.gone }
         lastPlace = last.end ?? last.point ?? lastPlace
         return last
     }
 
     /// A yes is for what was asked about, and what has only now become risky was never asked about.
-    private func isStillRight(_ step: HandStep, _ first: ActionContext, _ last: ActionContext, _ risk: Risk?) -> Bool {
-        let now = settings.askBeforeRisky ? self.risk(of: step, in: last) : nil
-        if let risk {
-            guard now == risk, last.isSamePlace(as: first), last.hasSameFocus(as: first) else { return false }
-            return (risk != .send || last.hasSameDraft(as: first)) && isSameByTitle(last.showsSame(as: first), .yes)
+    private func isStillRight(_ step: HandStep, _ first: ActionContext, _ last: ActionContext, _ concern: Concern?) -> Bool {
+        let now = settings.askBeforeRisky ? self.concern(of: step, in: last) : nil
+        if let concern {
+            guard now == concern, last.isSamePlace(as: first), last.hasSameFocus(as: first) else { return false }
+            return (concern != .risk(.send) || last.hasSameDraft(as: first)) && isSameByTitle(last.showsSame(as: first), .yes)
         }
         return now == nil && (!step.command.hasPixel || last.isSameThing(as: first))
     }
@@ -282,8 +284,12 @@ final class StepRunner {
 
     // MARK: - Asking
 
-    private func risk(of step: HandStep, in context: ActionContext) -> Risk? {
-        RiskJudge.risk(of: step, in: context, typed: memory.typed(before: context))
+    private func concern(of step: HandStep, in context: ActionContext) -> Concern? {
+        let typed = memory.typed(before: context)
+        if let risk = RiskJudge.risk(of: step, in: context, typed: typed) { return .risk(risk) }
+        return memory.yes.missing(RiskJudge.changes(by: step.command, in: context, typed: typed), asked: settings.asked) {
+            RiskJudge.thing(of: step.command, in: context, typed: typed)
+        }.map(Concern.change)
     }
 
     /// Wisp cannot tell what it would do, so Claude has to say it, who sees the thing. That costs a look, and asks the person nothing.

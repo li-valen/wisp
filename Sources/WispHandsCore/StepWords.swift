@@ -141,7 +141,7 @@ extension RiskQuestion {
 
     /// The name often comes from the page. Without marks that end the quote or turn the direction of the text, it cannot
     /// change what the question says.
-    private static func short(_ name: String) -> String {
+    static func short(_ name: String) -> String {
         let line = ElementListText.oneLine(name, limit: ListLimits.nameCharacters)
         return String(String.UnicodeScalarView(line.unicodeScalars.map { quotes.contains($0) ? "'" : $0 }))
     }

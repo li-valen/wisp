@@ -17,6 +17,8 @@ public struct HandsSettings: Equatable, Sendable {
     public let askBeforeRisky: Bool
     /// The setting "Head start": look for the next turn while the screen still settles after the last one.
     public var looksAhead = false
+    /// What they asked for themselves, of what changes the Mac. That needs no question.
+    public var asked = AskedChanges.nothing
 
     public init(askBeforeRisky: Bool = true) {
         self.askBeforeRisky = askBeforeRisky
@@ -111,9 +113,10 @@ public struct RiskQuestion: Equatable, Sendable {
     /// The button or key that does it.
     public let name: String
     /// The title of the window, if something is sent: "Send" and "Return" say nothing about whom it goes to. Otherwise "".
-    public let window: String
+    public internal(set) var window: String
     /// Where it happens, in Quartz points, so that the question comes up on that screen. Nil when that is not known.
     public let place: CGPoint?
+    public var note = RiskNote()
 
     public init(risk: Risk?, app: String, name: String, window: String = "", place: CGPoint? = nil) {
         self.risk = risk
@@ -124,6 +127,7 @@ public struct RiskQuestion: Equatable, Sendable {
     }
 
     public var text: String {
+        if let ending { return "\(what) \(ending). Go ahead?" }
         let place = (app.isEmpty ? "" : " in \(app)") + (window.isEmpty ? "" : " (\(window))")
         guard let risk else { return "Wisp has just read a web page and can't tell whether you want this: “\(name)”\(place). Go ahead?" }
         return "“\(name)”\(place) \(Self.consequence(of: risk)). Go ahead?"
