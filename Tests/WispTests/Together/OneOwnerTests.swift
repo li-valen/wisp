@@ -1,5 +1,6 @@
 import WispCore
 import WispHandsCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
@@ -7,7 +8,7 @@ import XCTest
 /// takes it, whatever is on the screen, and not only the first one in the list.
 @MainActor
 final class OneOwnerTests: TogetherTestCase {
-    private enum Owner: String { case shelf, latex, copy, tutor, voice, captions, memory, marks, plane, presence, instant, handover }
+    private enum Owner: String { case shelf, latex, copy, tutor, voice, captions, memory, marks, plane, motion, presence, instant, handover }
 
     private static let sentences: [(Owner, [String])] = [
         (.shelf, ["Show my boards", "Bring back that one", "Reopen it"]),
@@ -27,9 +28,12 @@ final class OneOwnerTests: TogetherTestCase {
             "Leave that on the screen", "Get rid of the marks",
         ]),
         (.plane, ["Play it again"]),
+        (.motion, [
+            "Animate it", "Show me it moving", "Play", "Pause", "Pause it", "Stop the animation", "Make a video", "Save it as a video", "Make a silent video", "Save the video", "Stop the video", "Slower", "Play it slower", "Faster",
+        ]),
         (.presence, ["Hide yourself", "Hide", "Go away", "Go away, Wisp", "Come back", "Show yourself", "Get out of the way", "Where are you?", "Stop hiding"]),
         (.instant, [
-            "Stop", "Stop it", "Stop that", "Never mind", "Cancel that", "Undo that", "Undo it", "Press command Z", "Scroll down", "Click that", "Next tab", "Go back",
+            "Stop", "Stop that", "Never mind", "Cancel that", "Undo that", "Undo it", "Press command Z", "Scroll down", "Click that", "Next tab", "Go back",
             "Go back again", "Find", "Keep going", "Forward",
         ]),
         (.handover, ["Do it for me", "Do step two", "Go ahead"]),
@@ -41,7 +45,7 @@ final class OneOwnerTests: TogetherTestCase {
             (.tutor, TutorWords.wish(in: sentence) != nil), (.voice, VoiceWords.wish(in: sentence) != nil),
             (.captions, CaptionWords.wish(in: sentence) != nil),
             (.memory, RememberWords.wish(in: sentence, apps: .none) != nil), (.marks, MarkWords.wish(in: sentence) != nil),
-            (.plane, PlayAgain.isAsked(in: sentence)), (.presence, PresenceWords.wish(in: sentence) != nil || sentence == "Hide"),
+            (.plane, PlayAgain.isAsked(in: sentence)), (.motion, MotionRequest(sentence) != nil), (.presence, PresenceWords.wish(in: sentence) != nil || sentence == "Hide"),
             (.instant, InstantWords.wish(in: sentence) != nil), (.handover, HandoverWords.scope(of: sentence, after: .offered) != nil),
         ]
         return Set(isTaken.filter(\.1).map(\.0))
@@ -51,8 +55,9 @@ final class OneOwnerTests: TogetherTestCase {
         for (owner, sentences) in Self.sentences {
             for sentence in sentences { XCTAssertEqual(owners(of: sentence), [owner], sentence) }
         }
-        // Two sentences that two know. The plane comes first, as long as it was shown last, and so does the switch for the voice.
+        // Four sentences that two know. A board comes first, as long as it was shown last or has just moved, and so does the switch for the voice.
         XCTAssertEqual(owners(of: "Again"), [.plane, .instant])
+        for sentence in ["Stop it", "Freeze"] { XCTAssertEqual(owners(of: sentence), [.motion, .instant], sentence) }
         XCTAssertEqual(owners(of: "Stop speaking your answers"), [.voice, .memory])
     }
 
