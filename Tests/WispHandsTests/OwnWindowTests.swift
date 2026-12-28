@@ -77,15 +77,15 @@ final class OwnWindowTests: XCTestCase {
         }
     }
 
-    private func open(_ gate: InputGate? = nil) async throws -> HandsEffect {
-        let beside = browser.beside, link = Workspace.Item.link(try XCTUnwrap(URL(string: "https://example.com")))
+    private func open(_ address: String = "https://example.com", through gate: InputGate? = nil) async throws -> HandsEffect {
+        let beside = browser.beside, link = Workspace.Item.link(try XCTUnwrap(URL(string: address)))
         let theirs = try XCTUnwrap(try beside.theirs(in: 7))
         return try await beside.open(link, beside: theirs, in: 7, through: gate ?? InputGate(poster: browser.poster))
     }
 
     private func assertFails<Failure: Error & Equatable>(_ expected: Failure, _ message: String = "", through gate: InputGate? = nil, line: UInt = #line) async {
         do {
-            _ = try await open(gate)
+            _ = try await open(through: gate)
             XCTFail("it was opened \(message)", line: line)
         } catch { XCTAssertEqual(error as? Failure, expected, "\(error) \(message)", line: line) }
         XCTAssertEqual([browser.hold.opened - browser.hold.closed, browser.named ?? 0], [0, 10], message, line: line)
@@ -126,13 +126,13 @@ final class OwnWindowTests: XCTestCase {
     /// As it would be in front, where each page is a tab of the same window.
     func testTheNextPageOfTheTaskGoesToTheSameWindow() async throws {
         let gate = InputGate(poster: browser.poster)
-        _ = try await open(gate)
+        _ = try await open(through: gate)
         browser.forget()
-        let effect = try await open(gate)
+        let effect = try await open(through: gate)
         XCTAssertEqual(effect, .opened(7, window: 12))
         XCTAssertEqual(browser.hold.order.filter { $0 != "alarm" }, ["tap", "back to 12", "page", "back to 10", "let go"])
         browser.shown.remove(12)
-        let closed = try await open(gate)
+        let closed = try await open(through: gate)
         XCTAssertEqual(closed, .opened(7, window: 13), "the person has closed it")
         let other = try await open()
         XCTAssertEqual(other, .opened(7, window: 14), "another task gets one of its own")
@@ -211,5 +211,20 @@ final class OwnWindowTests: XCTestCase {
         browser.onView = { $0.hold.advance(by: .milliseconds(1_000)) }
         await assertFails(HandsFailure.theirWindow)
         XCTAssertFalse(browser.hold.order.contains("page"), "it would become a tab over what they write")
+    }
+
+    // MARK: - A mail
+
+    /// It always gets a window of its own. An empty one beside it would stay in the drafts.
+    func testAMailAddressOpensOneWindowAndNoEmptyOne() async throws {
+        (browser.pageWindow, browser.pageTime) = (13, .milliseconds(150))
+        let effect = try await open("mailto:anna@example.com")
+        XCTAssertEqual(effect, .opened(7, window: 13))
+        XCTAssertEqual(browser.hold.order, ["alarm", "tap", "page", "window 13", "back to 10", "let go"])
+        XCTAssertEqual(browser.poster.events, [])
+        browser.pageTime = nil
+        let late = try await open("mailto:anna@example.com")
+        XCTAssertEqual(late, .notInSight(7))
+        XCTAssertEqual(browser.named, 10)
     }
 }

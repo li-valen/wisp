@@ -55,28 +55,42 @@ struct OwnWindow: Sendable {
         // A full-screen window gets its next one on a desktop of its own, and the whole screen would go there.
         guard !theirs.isFullScreen else { throw HandsFailure.theirWindow }
         guard mac.canLend, !windows.isKeyboardTaken() else { throw NeedsHands() }
-        let before = windows.shown(app), own = last.window(in: app, for: gate).flatMap { before.contains($0) && $0 != theirs.number ? $0 : nil }
         let back = Once { await giveBack(theirs, in: app) }
         do {
             return try await mac.holdingKeys(of: app, gate, back, first: { windows.bringUp(app, theirs.number) }) { hold in
-                if let own { windows.bringUp(app, own) } else {
-                    let new = InputPlanner.steps(for: .key(Self.newWindow), aim: Aim())
-                    try await InputRunner(gate: gate, sleep: sleep).run(new)
-                }
-                let others = before.subtracting([own].compactMap { $0 })
-                guard let empty = try await window(of: app, besides: others, gate, hold) else { throw HandsFailure.theirWindow }
-                let sent = try await send(item, to: app, gate, hold)
-                // Some browsers are told to open every link in a window of its own.
-                let window = sent.opener == app ? found(in: app, besides: others) ?? empty : nil
-                if let window { last.note(window, in: app, for: gate) }
-                // Until the page is there, the cursor is in the address field of an empty window.
-                return sent.isThere ? .opened(sent.opener, window: window) : .notInSight(sent.opener, window: window)
+                if item.bringsItsOwnWindow { return try await openAlone(item, in: app, gate, hold) }
+                return try await openInANewWindow(item, beside: theirs, in: app, gate, hold)
             }
         } catch is LoanMac.NothingHeld { throw HandsFailure.theirWindow }
     }
 
-    private func window(of app: pid_t, besides before: Set<Int>, _ gate: InputGate, _ hold: KeyHold) async throws -> Int? {
-        while hold.left > Self.page {
+    private func openInANewWindow(
+        _ item: Workspace.Item, beside theirs: AppWindows.Named, in app: pid_t, _ gate: InputGate, _ hold: KeyHold
+    ) async throws -> HandsEffect {
+        let before = windows.shown(app), own = last.window(in: app, for: gate).flatMap { before.contains($0) && $0 != theirs.number ? $0 : nil }
+        if let own { windows.bringUp(app, own) } else {
+            let new = InputPlanner.steps(for: .key(Self.newWindow), aim: Aim())
+            try await InputRunner(gate: gate, sleep: sleep).run(new)
+        }
+        let others = before.subtracting([own].compactMap { $0 })
+        guard let empty = try await window(of: app, besides: others, gate, hold, until: Self.page) else { throw HandsFailure.theirWindow }
+        let sent = try await send(item, to: app, gate, hold)
+        // Some browsers are told to open every link in a window of its own.
+        let window = sent.opener == app ? found(in: app, besides: others) ?? empty : nil
+        if let window { last.note(window, in: app, for: gate) }
+        // Until the page is there, the cursor is in the address field of an empty window.
+        return sent.isThere ? .opened(sent.opener, window: window) : .notInSight(sent.opener, window: window)
+    }
+
+    /// A mail address opens a message of its own, and an empty one beside it would stay in the drafts.
+    private func openAlone(_ item: Workspace.Item, in app: pid_t, _ gate: InputGate, _ hold: KeyHold) async throws -> HandsEffect {
+        let before = windows.shown(app), answer = try await sends(item, gate, hold), new = try await window(of: app, besides: before, gate, hold, until: Self.end)
+        guard let opener = try AppLauncher.opened(answer.withLock { $0 }) else { return .notInSight(app, window: new) }
+        return new == nil && opener == app ? .notInSight(app) : .opened(opener, window: opener == app ? new : nil)
+    }
+
+    private func window(of app: pid_t, besides before: Set<Int>, _ gate: InputGate, _ hold: KeyHold, until rest: Duration) async throws -> Int? {
+        while hold.left > rest {
             try gate.check()
             if let window = found(in: app, besides: before) { return window }
             try await sleep(Self.look)
@@ -91,15 +105,22 @@ struct OwnWindow: Sendable {
         }
     }
 
-    /// Returns once the new window shows something else than before, or there is no more time to wait for it.
-    private func send(_ item: Workspace.Item, to app: pid_t, _ gate: InputGate, _ hold: KeyHold) async throws -> Sent {
-        let empty = view(app), answer = OSAllocatedUnfairLock<Result<pid_t, any Error>?>(initialState: nil)
+    private typealias Answer = OSAllocatedUnfairLock<Result<pid_t, any Error>?>
+
+    private func sends(_ item: Workspace.Item, _ gate: InputGate, _ hold: KeyHold) async throws -> Answer {
+        let answer = Answer(initialState: nil)
         try await MainActor.run {
             try gate.check()
             // Asked again right here: the main thread may have been busy.
             guard hold.left > Self.page else { throw HandsFailure.theirWindow }
             opens(item, false) { result in answer.withLock { $0 = result } }
         }
+        return answer
+    }
+
+    /// Returns once the new window shows something else than before, or there is no more time to wait for it.
+    private func send(_ item: Workspace.Item, to app: pid_t, _ gate: InputGate, _ hold: KeyHold) async throws -> Sent {
+        let empty = view(app), answer = try await sends(item, gate, hold)
         while hold.left > Self.end {
             try gate.check()
             if let opener = try AppLauncher.opened(answer.withLock { $0 }), opener != app || view(app) != empty {
@@ -122,6 +143,13 @@ struct OwnWindow: Sendable {
                 // The task was stopped. They get their window back all the same.
             }
         }
+    }
+}
+
+private extension Workspace.Item {
+    var bringsItsOwnWindow: Bool {
+        if case let .link(url) = self { return url.scheme?.lowercased() == "mailto" }
+        return false
     }
 }
 
