@@ -13,8 +13,9 @@ import WispHandsCore
 final class AppState: ObservableObject {
     // These three are set only here and in extensions of this class.
     @Published var phase: Phase = .idle {
-        // The answer to a new question stands where the settings are. As long as an answer waits, nobody knows whether there is one.
-        didSet { if phase == .thinking, oldValue != .speaking, paused == nil, isShowingMore { isShowingMore = false } }
+        // The answer to a new question stands where the settings are. As long as an answer waits, nobody knows whether there is one. One for a guest
+        // stands nowhere.
+        didSet { if phase == .thinking, oldValue != .speaking, paused == nil, door.guest == nil, isShowingMore { isShowingMore = false } }
     }
     @Published var lastReply = ""
     @Published var lastQuestion = ""
