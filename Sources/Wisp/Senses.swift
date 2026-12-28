@@ -25,7 +25,9 @@ struct Senses {
     /// The mouse, the keyboard and the controls of other apps. Refuses, so that no test ever uses the real ones.
     var hands: @MainActor () throws -> HandsTools = { .refusing(HandsFailure.system("there are no hands")) }
     /// The question before a risky step. Says no, so that no test ever opens the window for it.
-    var confirmRisk: @MainActor (RiskQuestion) async -> Bool = { _ in false }
+    var confirmRisk: ConfirmRisk = { _, _ in false }
+    /// Gets the question and what shows the window that it is about.
+    typealias ConfirmRisk = @MainActor (RiskQuestion, @escaping @MainActor () async -> Void) async -> Bool
 
     /// What the app uses. The default speaker, which tests get, has no natural voice, so that no test can ever fetch it. The default
     /// shelf has no folder, so that nothing else would keep boards, and the default desk for proofs never sees what the user selected.

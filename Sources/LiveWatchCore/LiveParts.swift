@@ -90,6 +90,7 @@ private struct NotedHands: HandsActing {
     }
 
     func giveFront(to app: FrontApp) async { await hands.giveFront(to: app) }
+    func comeForward() async { await hands.comeForward() }
 }
 
 private struct GatedBrain: HandsBrain {

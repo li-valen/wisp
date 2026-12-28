@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The menu bar icon and the panel that drops down from it.
@@ -22,6 +23,7 @@ final class StatusItem: NSObject {
     /// Where the panel went to make way while it was being typed in. Nil under the icon.
     private var leftEdge: CGFloat?
     private var outsideClicks: Any?
+    private var subscriptions: Set<AnyCancellable> = []
 
     init(state: AppState) {
         self.state = state
@@ -34,8 +36,10 @@ final class StatusItem: NSObject {
 
         // The panel would cover part of the screen the user is about to ask about. A quick tap of the keys asks nothing.
         state.onHold = { [weak self] in self?.hidePanel() }
-        // The panel has the keyboard while it is open, so what Wisp types would land in it. A question without steps leaves it open.
-        state.onAct = { [weak self] in self?.hidePanel() }
+        // It has the keyboard, so steps in the app in front would have to do without it. What is being typed in it stays, and Wisp sends its own keys
+        // to the app of the task alone then. A question without steps leaves it open.
+        state.onAct = { [weak self] in if let self, !self.panel.isBeingTypedIn { self.hidePanel() } }
+        state.drawings.$isLending.removeDuplicates().sink { [weak self] in self?.panel.ignoresMouseEvents = $0 }.store(in: &subscriptions)
         state.onPoint = { [weak self] place in self?.uncover(place) }
         // The icon can be hidden, for example behind the notch when the menu bar is full.
         state.onDoublePress = { [weak self] in self?.showPanel() }

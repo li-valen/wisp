@@ -17,7 +17,12 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
     /// How long one of them takes on top of that, and why it does not work. Set them before anything is asked.
     var slows: @Sendable (HandCommand) -> Duration = { _ in .zero }
     var fails: @Sendable (HandCommand) -> HandsFailure? = { _ in nil }
+    /// How the window of the task can be reached.
+    var place: @Sendable () -> Sight = { .inFront }
     @MainActor let watcher = NotedWatcher()
+    private var app: WispHandsCore.FrontApp {
+        WispHandsCore.FrontApp(name: Self.mail.name, bundleID: Self.mail.bundleID, window: Self.mail.window, sight: place())
+    }
 
     init(
         commandTime: Duration = .zero, readTime: Duration = .zero, controls: Int = 1,
@@ -45,12 +50,15 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
                 frame: CGRect(x: 10, y: number * 10, width: 60, height: 8)
             )
         }
-        return ElementList(app: Self.mail, elements: buttons)
+        return ElementList(app: app, elements: buttons)
     }
 
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
-        Aim(point: CGPoint(x: 40, y: 20), label: "Send", context: ActionContext(app: Self.mail, kind: .button, name: "Send"))
+        Aim(point: CGPoint(x: 40, y: 20), label: "Send", context: ActionContext(app: app, kind: .button, name: "Send"))
     }
+
+    func sight() async -> Sight { place() }
+    func comeForward() async { lock.withLock { notes.append("come forward") } }
 
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
         try gate.check()

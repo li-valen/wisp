@@ -28,6 +28,9 @@ final class DrawingWindows {
         drawings.$boards.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
         drawings.$isPanelTyping.sink { [weak self] in self?.takeEscape(isPanelTyping: $0) }.store(in: &subscriptions)
         drawings.$isActing.removeDuplicates().sink { [weak self] in self?.standBack($0) }.store(in: &subscriptions)
+        drawings.$isLending.removeDuplicates().sink { [weak self] isLending in
+            self?.boards.values.forEach { $0.letsThrough = isLending }
+        }.store(in: &subscriptions)
         drawings.$marksTakeEscape.sink { [weak self] in self?.takeEscape(forMarks: $0) }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.drawings.displaysChanged() }.store(in: &subscriptions)
@@ -84,7 +87,7 @@ final class DrawingWindows {
                 let window = BoardWindow(board, drawings: drawings) { [weak self] isOver in
                     self?.pointerMoved(over: isOver ? board.id : nil, from: board.id)
                 }
-                window.letsThrough = drawings.isActing
+                window.letsThrough = drawings.isLending
                 boards[board.id] = window
             }
         }
@@ -97,10 +100,9 @@ final class DrawingWindows {
         takeEscape()
     }
 
-    /// While Wisp clicks and types, a board over the place must not take the click, and Escape goes to the app in front: a step may press
-    /// it, and pressed twice it stops Wisp. Afterwards the boards are where the pointer may be by now.
+    /// While Wisp acts, Escape goes to the app in front: a step may press it, and pressed twice it stops Wisp. Afterwards the boards are where the
+    /// pointer may be by now.
     private func standBack(_ isActing: Bool) {
-        boards.values.forEach { $0.letsThrough = isActing }
         let pointer = NSEvent.mouseLocation
         hovered = isActing ? nil : drawings.boards.last { $0.frame.contains(pointer) }?.id
         takeEscape(isActing: isActing)

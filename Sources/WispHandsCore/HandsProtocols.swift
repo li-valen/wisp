@@ -91,6 +91,8 @@ public protocol HandsActing: Sendable {
     func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect
     /// A step has brought an app forward, and the person was in this one: they get it back.
     func giveFront(to app: FrontApp) async
+    /// Brings the window of the task to the front, because the person wants to see it. It stays there.
+    func comeForward() async
 }
 
 extension HandsActing {
@@ -99,6 +101,7 @@ extension HandsActing {
     }
 
     public func giveFront(to app: FrontApp) async {}
+    public func comeForward() async {}
 }
 
 /// The step needs the person's mouse, keyboard or front, and nothing of it has arrived anywhere yet. So it may be done another way, or later.
@@ -181,9 +184,8 @@ public protocol HandsStage: AnyObject {
     var isHoldingBack: Bool { get }
     /// The reply of one turn is complete, so nothing more belongs to its last line.
     func replyEnded()
-    /// Called before the first step of a task, and before Wisp looks where it goes. Whatever of Wisp's takes the keyboard has to
-    /// be gone when this returns, or typed text could land there. May wait for somebody who is typing there. Never called for an answer
-    /// without steps.
+    /// Called before the first step of a task, and before Wisp looks where it goes. Whatever of Wisp's has the keyboard goes, unless the person is
+    /// typing there: then what Wisp types is sent to the app of the task alone. Never called for an answer without steps.
     func willAct() async
     /// A step did not happen, and Claude is told why.
     func stepFailed(_ failure: HandsFailure)
@@ -192,6 +194,11 @@ public protocol HandsStage: AnyObject {
     func approach(_ aim: Aim, for command: HandCommand) async
     /// Asks before a risky step. False for no, for no answer in time and when the task is cancelled.
     func confirm(_ question: RiskQuestion) async -> Bool
+    /// The same. `question.isCovered` says that they cannot see what they would allow, and `show` brings it to the front.
+    func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool
+    /// The person's mouse and keyboard are lent to this step now, or no longer. Meanwhile no window of Wisp's may take a click or a key. Returns once
+    /// macOS knows that.
+    func lends(_ isLending: Bool, for aim: Aim) async
     /// The task waits for the person, already for a while. Nil once it goes on.
     func waits(for wait: HandsWait?)
 }
@@ -201,6 +208,8 @@ extension HandsStage {
     public func stepFailed(_ failure: HandsFailure) {}
     public var isHoldingBack: Bool { false }
     public func waits(for wait: HandsWait?) {}
+    public func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool { await confirm(question) }
+    public func lends(_ isLending: Bool, for aim: Aim) async {}
 }
 
 /// How long things may take. Everything here is time the user waits.

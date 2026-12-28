@@ -228,7 +228,10 @@ final class StepRunner {
         memory.willDo(command, in: aim.context)
         let effect: HandsEffect
         do {
-            effect = try await parts.hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: stop.gate)
+            // Not while an app starts: Stop has to take a click then.
+            effect = try await lending(mayTakeFront && !command.standsAlone, for: aim) {
+                try await parts.hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: stop.gate)
+            }
         } catch let error as NeedsHands {
             (memory, hasActed, begun) = before  // nothing of it has arrived anywhere
             throw error
@@ -316,7 +319,8 @@ final class StepRunner {
         let hasGoneOn = await hasGoneOn()
         clock.pause()
         let stage = parts.stage
-        let answer = await outcome(within: limits.answer) { await stage.confirm(question) }
+        let hands = parts.hands
+        let answer = await outcome(within: limits.answer) { await stage.confirm(question) { await hands.comeForward() } }
         guard answer == true else {
             let reason: StopReason = answer == nil ? .unanswered : .declined
             // If the task was stopped in the meantime, that reason stays.

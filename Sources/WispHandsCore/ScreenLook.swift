@@ -79,6 +79,8 @@ public struct ScreenLook: Sendable {
     public var takenAt: ContinuousClock.Instant
     /// Whether there is no picture although something may have changed, because nobody can see the window of the task.
     public var isBlind = false
+    /// Whether the cursor in the window of the task is where the person has put it.
+    public var isCursorTheirs = false
     /// The list as text, if that was written ahead of time.
     var written: WrittenList?
 

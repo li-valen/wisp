@@ -39,6 +39,16 @@ final class Drawings: ObservableObject {
     @Published var isPanelTyping = false
     /// Whether Wisp uses the mouse and the keys itself. Boards then let clicks through, and Escape is left alone.
     @Published var isActing = false
+    /// Whether a step may be using the real mouse and keyboard right now. Then everything of Wisp's lets clicks through.
+    @Published var isLending = false
+    /// Where the shelf is, if it is open.
+    var shelfFrame: () -> CGRect? = { nil }
+
+    /// Whether something of Wisp's that takes clicks lies at one of these places.
+    func covers(_ places: [CGPoint]) -> Bool {
+        let own = boards.map(\.frame) + [panelFrame(), shelfFrame()].compactMap { $0 }
+        return places.contains { place in own.contains { $0.contains(place) } }
+    }
     /// Called with the boards that an answer drew or changed, once it is over, and with one that was pinned or unpinned.
     var onKeep: (([OpenBoard]) -> Void)?
     /// Copies or saves a board, and returns what went wrong.

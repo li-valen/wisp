@@ -116,7 +116,7 @@ extension RiskQuestion {
         self.init(
             risk: risk, app: Self.short(app?.name ?? ""), name: Self.name(of: command, aim: aim),
             window: risk == .send ? Self.short(app?.window ?? "") : "",
-            place: aim.point ?? app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }
+            place: aim.point ?? app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }, isCovered: (app?.sight ?? .inFront) != .inFront
         )
     }
 

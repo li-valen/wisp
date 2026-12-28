@@ -8,39 +8,22 @@ import XCTest
 final class StandingBackTests: HandsTestCase {
     // MARK: - The panel
 
-    /// The mouse is free while Wisp asks, so the panel may be open again. The approved step must not land in it.
-    func testThePanelGoesAgainAfterAYes() async throws {
-        answer(Self.answerToSend)
-        let hands = NotedHands()
-        let app = try app(hands)
-        saysYes = true
-        var performed: [Int] = []
-        app.onAct = { performed += [hands.performed.count] }
-        try await ask(app, "Send it")
-        XCTAssertEqual(performed, [0, 0], "at the first step, and once more before the step that was allowed")
-        await app.shutdown()
-    }
-
-    /// The next question is being typed while Claude thinks. Without the panel the rest of the words would go into Mail.
-    func testTheFirstStepWaitsForSomebodyWhoIsTyping() async throws {
+    /// The next question is being typed while Claude thinks. Wisp sends its own keys to the app of the task, so nobody has to wait.
+    func testSomebodyWhoIsTypingInThePanelHoldsNothingUp() async throws {
         answer("@do key a\n@do done \"Typed.\"")
         let hands = NotedHands()
         let app = try app(hands)
-        var wentAt: ContinuousClock.Instant?
-        app.onAct = { wentAt = .now }
         app.drawings.isPanelTyping = true
+        app.typed.text = "and then"
         app.ask("Type")
-        var typedAt = ContinuousClock.now
-        for word in ["and", "and then", "and then send"] {
-            app.typed.text = word
-            typedAt = .now
-            try await Task.sleep(for: .milliseconds(400))
-            XCTAssertEqual(hands.performed, [], word)
+        let begin = ContinuousClock.now
+        while hands.performed.isEmpty, begin.duration(to: .now) < .seconds(5) {
+            app.typed.text += "."
+            try await Task.sleep(for: .milliseconds(20))
         }
-        try await finish(app)
         XCTAssertEqual(hands.performed.count, 1)
-        XCTAssertGreaterThanOrEqual(typedAt.duration(to: try XCTUnwrap(wentAt)), TypedQuestion.pause)
-        XCTAssertEqual(app.typed.text, "and then send", "nothing of it is lost")
+        XCTAssertTrue(app.typed.text.hasPrefix("and then."), "nothing of it is lost")
+        try await finish(app)
         await app.shutdown()
     }
 
@@ -115,6 +98,38 @@ final class StandingBackTests: HandsTestCase {
         let there = RiskQuestion(risk: .send, app: "Mail", name: "Send", place: CGPoint(x: 2000, y: 50))
         XCTAssertEqual(RiskPanel.place(of: there, pointer: pointer, mainHeight: 900), CGPoint(x: 2000, y: 850))
         XCTAssertEqual(RiskPanel.place(of: RiskQuestion(risk: .send, app: "Mail", name: "Send"), pointer: pointer, mainHeight: 900), pointer)
+    }
+
+    /// They write in another app, and the mail lies behind it.
+    func testAQuestionAboutACoveredWindowCanShowIt() async throws {
+        for (place, performed) in [(Sight.inFront, 1), (.behind, 2)] {
+            answer(Self.answerToSend)
+            let hands = NotedHands()
+            hands.place = { place }
+            let app = try app(hands)
+            saysYes = true
+            try await ask(app, "Send it")
+            XCTAssertEqual(hands.performed.count, performed)
+            XCTAssertEqual(hands.performed.first == "come forward", place == .behind)
+            await app.shutdown()
+        }
+    }
+
+    func testItSaysThatItWaitsAndTakesOnlyThatBack() async throws {
+        let app = try app(NotedHands())
+        app.waits(for: .hands)
+        XCTAssertNil(app.notice, "nothing is being done")
+        app.isActing = true
+        app.waits(for: .hands)
+        XCTAssertEqual(app.notice, "I need your mouse and keyboard for a second.")
+        app.waits(for: .window)
+        XCTAssertEqual(app.notice, "Go on. I wait until you pause.")
+        app.waits(for: nil)
+        XCTAssertNil(app.notice)
+        app.notice = "Press Esc twice to stop me."
+        app.waits(for: nil)
+        XCTAssertEqual(app.notice, "Press Esc twice to stop me.")
+        await app.shutdown()
     }
 
     // MARK: - After a check of a proof

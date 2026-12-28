@@ -155,7 +155,12 @@ final class HandsLink: HandsBrain, HandsStage {
     func stepFailed(_ failure: HandsFailure) { log.failed(failure) }
     func willAct() async { await state?.willAct() }
     func approach(_ aim: Aim, for command: HandCommand) async { await state?.approach(aim, for: command) }
-    func confirm(_ question: RiskQuestion) async -> Bool { await state?.confirm(question) ?? false }
+    func confirm(_ question: RiskQuestion) async -> Bool { await confirm(question) {} }
+    func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool {
+        await state?.confirm(question, show: show) ?? false
+    }
+    func lends(_ isLending: Bool, for aim: Aim) async { await state?.lends(isLending, for: aim) }
+    func waits(for wait: HandsWait?) { state?.waits(for: wait) }
 }
 
 // MARK: - Pictures

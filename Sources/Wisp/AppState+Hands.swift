@@ -43,6 +43,8 @@ extension AppState {
     /// What is marked and pointed at from here on is measured in the new pictures.
     private func lookAgain(at look: ScreenLook) {
         if !speaker.isSpeaking { phase = .thinking }
+        // The person has something else in front, and a mark would sit on that.
+        guard (look.list.app?.sight ?? .inFront) == .inFront else { return drawings.screenChanges() }
         let screens = hands.screens(of: look)
         drawings.lookAnew(at: screens)
         aimDrawings(at: screens)
@@ -109,10 +111,8 @@ extension AppState {
 
     // MARK: - Acting
 
-    /// The first step is about to be done. From here on Wisp's own windows stand back: what has the keyboard goes, boards let clicks
-    /// through, and Escape belongs to the app in front and to whoever wants Wisp to stop.
+    /// The first step is about to be done. From here on Escape belongs to the app in front and to whoever wants Wisp to stop.
     func willAct() async {
-        await waitForTyping()
         guard !Task.isCancelled else { return }
         guard !isHeld else { return takeOver() }  // the keys went down a moment ago
         isActing = true
@@ -124,18 +124,31 @@ extension AppState {
         hands.expectPicture(watching: { [weak self] in self?.watchesTasks ?? false })
     }
 
-    /// Somebody may be typing the next question already. Without the panel the rest of the words would go to the app in front, mixed with
-    /// what Wisp types there. So the first step waits until they pause. What they wrote stays in the field.
-    private func waitForTyping() async {
-        let end = ContinuousClock.now + TypedQuestion.longestWait
-        while drawings.isPanelTyping, typed.isBeingTyped {
-            guard ContinuousClock.now < end else {
-                cancel()
-                return notice = "Stopped, because you were still typing."
-            }
-            // Being cancelled is no error here: whoever did it has ended the task.
-            do { try await Task.sleep(for: TypedQuestion.pollTime) } catch { return }
+    /// While a step may use the real mouse and keyboard, whatever of Wisp's could take a click lets it through. At all other times the boards, the
+    /// panel and the shelf can be used as ever.
+    func lends(_ isLending: Bool, for aim: Aim) async {
+        guard drawings.isLending != isLending else { return }
+        let places = [aim.point, aim.end].compactMap { $0.map { QuartzSpace.flipped($0, mainHeight: TaskCamera.mainHeight) } }
+        let isCovered = isLending && drawings.covers(places)
+        drawings.isLending = isLending
+        guard isCovered else { return }
+        // Being cancelled is no error here: the loop notices it by itself.
+        do { try await Task.sleep(for: Self.lettingThrough) } catch { return }
+    }
+
+    /// Until macOS knows that a window lets clicks through.
+    private static let lettingThrough: Duration = .milliseconds(20)
+
+    /// Shown beside the companion, and not said: they are busy.
+    func waits(for wait: HandsWait?) {
+        let words: String? = switch wait {
+        case .window: "Go on. I wait until you pause."
+        case .hands: "I need your mouse and keyboard for a second."
+        case nil: nil
         }
+        guard isActing || wait == nil, words != nil || isWaitNoticeShown else { return }
+        isWaitNoticeShown = words != nil
+        if notice != words { notice = words }
     }
 
     /// Once ever, at the first task: nobody can know it, and the panel is closed then.
@@ -149,17 +162,19 @@ extension AppState {
 
     /// Whatever has ended a task, the screens are not watched for a moment longer. If nobody said how it ended, it was stopped.
     func actingChanged() {
-        drawings.isActing = isActing
+        (drawings.isActing, isWaitNoticeShown) = (isActing, false)
+        if !isActing { drawings.isLending = false }
         guard !isActing else { return }
         hands.log.end(.stopped(.app))
         hands.stopWatching()
     }
 
-    /// Flies the companion to the place of a step. A step waits for it only if it really has to fly.
+    /// Flies the companion to the place of a step. A step waits for it only if it really has to fly. While the person has something else in front, it
+    /// stays with them.
     func approach(_ aim: Aim, for command: HandCommand) async {
         guard isActing else { return }  // it was stopped a moment ago
         if command.changesScreen { drawings.screenChanges() }
-        guard let place = aim.point, let overlay else { return }
+        guard let place = aim.point, let overlay, (aim.context.app?.sight ?? .inFront) == .inFront else { return }
         let target = QuartzSpace.flipped(place, mainHeight: TaskCamera.mainHeight)
         let flight = overlay.fly(to: target, label: aim.label, within: HandsTiming.flight / .seconds(1))
         guard flight > 0 else { return }
@@ -168,15 +183,14 @@ extension AppState {
     }
 
     /// What is being said goes on to its end. Whoever only listens hears that Wisp waits for them.
-    func confirm(_ question: RiskQuestion) async -> Bool {
+    /// - Parameter show: Brings the window that it is about to the front.
+    func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void = {}) async -> Bool {
         drawings.lookAway()
         cues.play(.ask)
         hands.log.asked(question)
         Announcer.announce(question.text)
-        let isYes = await confirmRisk(question)
+        let isYes = await confirmRisk(question, show)
         hands.log.answered(question, isYes: isYes)
-        // The mouse was free meanwhile, so the panel may be open again. It would get what Wisp types now.
-        if isYes, isActing { onAct?() }
         return isYes
     }
 

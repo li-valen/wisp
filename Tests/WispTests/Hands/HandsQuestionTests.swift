@@ -113,7 +113,7 @@ final class HandsQuestionTests: HandsTestCase {
     /// Every test that forgets to say who answers gets a no, and no test can ever open the real window or click.
     func testTheDefaultsNeitherAskNorAct() async throws {
         let senses = Senses()
-        let isAllowed = await senses.confirmRisk(RiskQuestion(risk: .pay, app: "Safari", name: "Pay"))
+        let isAllowed = await senses.confirmRisk(RiskQuestion(risk: .pay, app: "Safari", name: "Pay")) {}
         XCTAssertFalse(isAllowed)
         let tools = try senses.hands()
         XCTAssertThrowsError(try tools.watcher.start { _ in })

@@ -131,7 +131,7 @@ public actor SendGate: PictureTaking, SentPictures {
         let pictures = send(look.pictures)
         guard isOpen else { return nil }
         var known = ScreenLook(pictures: pictures, screens: known(look.screens), list: look.list, takenAt: look.takenAt)
-        known.isBlind = look.isBlind
+        (known.isBlind, known.isCursorTheirs) = (look.isBlind, look.isCursorTheirs)
         return (known, origins)
     }
 

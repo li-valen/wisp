@@ -112,8 +112,11 @@ public struct RiskQuestion: Equatable, Sendable {
     public let window: String
     /// Where it happens, in Quartz points, so that the question comes up on that screen. Nil when that is not known.
     public let place: CGPoint?
+    /// Whether something else lies in front of it, so that they cannot see what they would allow.
+    public let isCovered: Bool
 
-    public init(risk: Risk, app: String, name: String, window: String = "", place: CGPoint? = nil) {
+    public init(risk: Risk, app: String, name: String, window: String = "", place: CGPoint? = nil, isCovered: Bool = false) {
+        self.isCovered = isCovered
         self.risk = risk
         self.app = app
         self.name = name

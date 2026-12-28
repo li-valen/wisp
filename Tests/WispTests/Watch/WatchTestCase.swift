@@ -67,7 +67,7 @@ class WatchTestCase: PlanTestCase {
             hands: {
                 HandsTools(listing: listing ?? tools.listing, hands: hands, settling: hands, watcher: tools.watcher, poster: hands)
             },
-            confirmRisk: { [weak self] _ in self?.saysYes ?? false }
+            confirmRisk: { [weak self] _, _ in self?.saysYes ?? false }
         ), defaults: defaults)
         app.permissions.pictureAttempted(isAllowed: true)
         app.connectShortcut()

@@ -179,7 +179,9 @@ final class HandsTask {
         }
         // A guess that was wrong only costs tokens.
         let needed = pictures.filter { wanted.isEmpty || wanted.contains($0.screen.number) }
-        return ScreenLook(pictures: needed, screens: screens.updated(from: pictures), list: list, takenAt: takenAt)
+        var look = ScreenLook(pictures: needed, screens: screens.updated(from: pictures), list: list, takenAt: takenAt)
+        look.isCursorTheirs = runner.theirs.isCursorTheirs
+        return look
     }
 
     /// The person has something else in front. That is none of Claude's business: it gets the window of the task alone, if anybody can see that. The
@@ -192,7 +194,7 @@ final class HandsTask {
             pictures = try await parts.pictures.pictures(of: number, only: window)
         }
         var look = ScreenLook(pictures: pictures, screens: screens.updated(from: pictures), list: list, takenAt: takenAt)
-        look.isBlind = pictures.isEmpty
+        (look.isBlind, look.isCursorTheirs) = (pictures.isEmpty, runner.theirs.isCursorTheirs)
         return look
     }
 }

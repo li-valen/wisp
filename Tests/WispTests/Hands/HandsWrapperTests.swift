@@ -36,6 +36,7 @@ final class HandsWrapperTests: XCTestCase {
         }
 
         func giveFront(to app: WispHandsCore.FrontApp) async { lock.withLock { notes.append("front to \(app.name)") } }
+        func comeForward() async { lock.withLock { notes.append("come forward") } }
     }
 
     private let click = HandCommand.click(.element(ElementID(1)))
@@ -55,7 +56,8 @@ final class HandsWrapperTests: XCTestCase {
             XCTAssertEqual(effect, .opened(7))
         }
         await live.hands.giveFront(to: WispHandsCore.FrontApp(name: "Pages", bundleID: ""))
-        XCTAssertEqual(hands.all, ["may take front: true", "may take front: false", "front to Pages"])
+        await live.hands.comeForward()
+        XCTAssertEqual(hands.all, ["may take front: true", "may take front: false", "front to Pages", "come forward"])
         XCTAssertEqual([live.person.clipboard(), Int(live.person.quiet() / .seconds(1))], [5, 3])
     }
 

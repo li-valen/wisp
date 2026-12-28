@@ -70,6 +70,12 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         if let pid = app.pid { await loan.fronts.give(to: pid) }
     }
 
+    public func comeForward() async {
+        do { try probe.desktop.comeForward() } catch {
+            // It has quit or been closed. The question stays, and the step finds out.
+        }
+    }
+
     func node(_ id: ElementID) async throws -> Desktop.Node {
         guard let node = await findNode(id) else { throw HandsFailure.gone }
         return node

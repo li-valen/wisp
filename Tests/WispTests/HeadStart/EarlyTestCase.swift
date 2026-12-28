@@ -82,7 +82,7 @@ class EarlyTestCase: PlanTestCase {
             dictation: Dictation(ears: ears), speaker: Speaker(makeSynthesizer: { SilentSynthesizer() }), camera: camera(), drawings: drawings,
             proofs: ProofDesk(readSelection: { SelectedText(mac.selection) }, frontApp: { 100 }), tutor: Tutor(window: { 7 }),
             clipboard: Clipboard(write: { _ in true }), early: earlyMac(), hands: { [hands] in hands.tools },
-            confirmRisk: { [weak self] _ in
+            confirmRisk: { [weak self] _, _ in
                 self?.riskQuestions += 1
                 return false
             }

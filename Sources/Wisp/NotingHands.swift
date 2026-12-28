@@ -33,6 +33,7 @@ struct NotingHands: HandsActing {
     }
 
     func giveFront(to app: WispHandsCore.FrontApp) async { await hands.giveFront(to: app) }
+    func comeForward() async { await hands.comeForward() }
 }
 
 extension HandsTools {

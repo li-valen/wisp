@@ -78,6 +78,20 @@ extension StepRunner {
         if !isOftenDisturbed { parts.stage.waits(for: nil) }
     }
 
+    /// Wisp's own windows let everything through while a step may use the real mouse and keyboard.
+    func lending<Value>(_ isLending: Bool, for aim: Aim, _ step: () async throws -> Value) async throws -> Value {
+        guard isLending else { return try await step() }
+        await parts.stage.lends(true, for: aim)
+        do {
+            let value = try await step()
+            await parts.stage.lends(false, for: aim)
+            return value
+        } catch {
+            await parts.stage.lends(false, for: aim)
+            throw error
+        }
+    }
+
     // MARK: - What is theirs
 
     /// A text without a target goes to wherever the cursor is, and the clipboard holds whatever was copied last.
