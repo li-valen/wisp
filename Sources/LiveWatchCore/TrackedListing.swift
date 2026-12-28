@@ -41,6 +41,7 @@ public struct TrackedListing: ElementListing {
     public func workplace() async -> FrontApp? { await listing.workplace() }
     public func work(in app: FrontApp?) async { await listing.work(in: app) }
     public func sight() async -> Sight { await listing.sight() }
+    public func isUsed() async -> Bool { await listing.isUsed() }
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { await listing.hasVisited(since: moment) }
     public func judges(_ asksBeforeRisky: Bool) async { await listing.judges(asksBeforeRisky) }
     public func taskBegins() async { await listing.taskBegins() }

@@ -105,4 +105,41 @@ final class PersonWatchTests: XCTestCase {
         XCTAssertEqual(watch.person.quiet(), .zero)
         XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
     }
+
+    /// Mostly of the talk shortcut, whose second key comes up a moment after the question was asked.
+    func testAModifierAloneIsNoInputButNoRestEither() {
+        let watch = counters.watch
+        counters.count(.modifier)
+        counters.pass(40)
+        XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
+        XCTAssertEqual(watch.person.quiet(), .milliseconds(40))
+    }
+
+    /// While the Mac is busy, macOS may count an event of Wisp's own long after it was posted.
+    func testWhileTheTapListensOnlyWhatItHearsCounts() {
+        let watch = counters.watch
+        counters.count(.click)
+        counters.pass(100)
+        watch.listens(true)
+        counters.pass(100)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(200), "that was before it listened")
+        watch.posts()
+        counters.pass(300)
+        counters.count(.key)
+        counters.pass(10)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(510), "a late key of Wisp's")
+        watch.hears(.key)
+        counters.pass(10)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(10))
+        XCTAssertEqual(watch.sinceHeard(), .milliseconds(10))
+        counters.change { $0.isProtected = true }
+        counters.pass(100)
+        counters.count(.key)
+        counters.pass(5)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(5), "no tap hears a key then")
+        counters.change { $0.isProtected = false }
+        watch.listens(false)
+        counters.count(.scroll)
+        XCTAssertEqual(watch.person.sinceScroll(), .zero)
+    }
 }

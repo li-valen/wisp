@@ -39,6 +39,8 @@ public protocol ElementListing: Sendable {
     func work(in app: FrontApp?) async
     /// How the window that the task works in can be reached. Cheap enough for every step.
     func sight() async -> Sight
+    /// Whether what the person types and clicks goes to that window right now, and not to another one or to Wisp.
+    func isUsed() async -> Bool
     /// Whether the person was in the app that the task works in since then.
     func hasVisited(since moment: ContinuousClock.Instant) async -> Bool
     /// Whether the user is asked before risky steps. If not, `aim` leaves out what only that question needs.
@@ -52,6 +54,7 @@ extension ElementListing {
     public func workplace() async -> FrontApp? { await inFront() }
     public func work(in app: FrontApp?) async {}
     public func sight() async -> Sight { .inFront }
+    public func isUsed() async -> Bool { await sight() == .inFront }
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { false }
     public func judges(_ asksBeforeRisky: Bool) async {}
     public func taskBegins() async {}
@@ -140,19 +143,20 @@ public enum SettleMoment: Equatable, Sendable {
     case endOfTurn
 }
 
-/// Watches for Esc and the mouse while a task is acting, and never at other times.
+/// Watches for Esc while a task is acting, and never at other times.
 @MainActor
 public protocol StopWatching: AnyObject {
     /// Throws when macOS does not let Wisp listen. Wisp must not act then: the user could not stop it.
     func start(_ onStop: @escaping @MainActor (StopReason) -> Void) throws
     func stop()
-    /// How long the mouse has not moved.
-    var stillness: @Sendable () -> Duration { get }
 }
 
-extension StopWatching {
-    /// For stand-ins without a mouse.
-    public var stillness: @Sendable () -> Duration { { .seconds(60) } }
+/// What a task waits for while the person goes on with their own work.
+public enum HandsWait: Equatable, Sendable {
+    /// They use the window that the task works in.
+    case window
+    /// A step needs their mouse and keyboard for a moment.
+    case hands
 }
 
 /// What the user sees and hears.
@@ -176,12 +180,15 @@ public protocol HandsStage: AnyObject {
     func approach(_ aim: Aim, for command: HandCommand) async
     /// Asks before a risky step. False for no, for no answer in time and when the task is cancelled.
     func confirm(_ question: RiskQuestion) async -> Bool
+    /// The task waits for the person, already for a while. Nil once it goes on.
+    func waits(for wait: HandsWait?)
 }
 
 extension HandsStage {
     public func willAct() async {}
     public func stepFailed(_ failure: HandsFailure) {}
     public var isHoldingBack: Bool { false }
+    public func waits(for wait: HandsWait?) {}
 }
 
 /// How long things may take. Everything here is time the user waits.
@@ -190,8 +197,6 @@ public enum HandsTiming {
     public static let flight: Duration = .milliseconds(160)
     /// Without an answer to `confirm` by then the step is left out, and the task ends. Long, because they may be busy somewhere else.
     public static let confirm: Duration = .seconds(120)
-    /// After a yes: the question has to go away. Then `RestingHand` waits for the mouse.
-    public static let afterAnswer: Duration = .milliseconds(250)
     /// How long an app may take to come to the front.
     public static let launch: Duration = .seconds(8)
     /// How long a page or folder may take to show up in an app that was already there.
@@ -203,6 +208,8 @@ public enum HandsTiming {
     public static let before: Duration = .milliseconds(500)
     /// How long the person has to have touched nothing before Wisp borrows their mouse, keyboard or front.
     public static let rest: Duration = .seconds(1)
+    /// The same, once they have come between again and again.
+    public static let longRest: Duration = .seconds(3)
     /// How long a step waits for that, and a task for somebody who uses its window.
     public static let patience: Duration = .seconds(60)
     /// Until Wisp says that it waits.

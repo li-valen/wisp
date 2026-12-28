@@ -1,5 +1,4 @@
 import CoreGraphics
-import WispCore
 
 /// Carries out the steps of one task, one after the other: aims, asks if the step is risky, shows it, acts.
 @MainActor
@@ -36,14 +35,12 @@ final class StepRunner {
     private enum Doubt { case firstStep, yes }
     /// How things were before the last step of this reply that may bring something up.
     var begun: Begun?
+    /// What the person has done meanwhile, as far as steps have to know it.
+    var theirs: TheirDoing
+    /// Whether the last replies ended because they use the window. Then Wisp says at once that it waits, and waits for longer.
+    var isOftenDisturbed = false
     private var memory = StepMemory()
     private var isWatching = false
-    /// Whether a step is on its way right now. The mouse only gets in the way of one.
-    private var isStepping = false
-    /// While the question before a risky step is open and until the hand has rested after it, the mouse is theirs.
-    private var isAsking = false
-    /// The mouse was used while nothing was being done. Counts once there is another step.
-    private var heldStop: StopReason?
     /// What the list of the first turn still has to do, if the question went out without waiting for it.
     private var opening: Opening?
 
@@ -64,6 +61,7 @@ final class StepRunner {
         self.settings = settings
         self.stop = stop
         self.clock = clock
+        theirs = TheirDoing(at: now(), clipboard: parts.person.clipboard())
     }
 
     func checkGate() throws {
@@ -76,6 +74,7 @@ final class StepRunner {
         pictured = Set(look.pictures.map(\.screen.number))
         (view, seen) = (look.list.app, look.list.app)
         (needsLook, begun, hasActed) = (false, nil, false)
+        theirs = theirs.seen(at: look.takenAt)
         memory.saw(look.list)
     }
 
@@ -96,9 +95,6 @@ final class StepRunner {
     /// Returns once the step is carried out. The caller settles afterwards, so that trouble there does not count as a
     /// failed step: Claude would do it a second time.
     func run(_ step: HandStep) async throws {
-        isStepping = true
-        defer { isStepping = false }
-        if let heldStop { stop.halt(heldStop) }
         try checkGate()
         do { try await carryOut(step) } catch HandsFailure.gone {
             throw await parts.listing.sight() == .closed ? HandsFailure.windowClosed : .gone
@@ -136,6 +132,7 @@ final class StepRunner {
         try await parts.settling.settle(moment)
         try checkGate()
         guard case let .after(command) = moment else { return }
+        if command.mayCopy { theirs = theirs.copied(parts.person.clipboard(), at: now()) }
         // A wait can take long, and so can an app until it is open. Nobody knows who has brought up what comes up then.
         let isWait = if case .wait = command { true } else { false }
         if isWait || command.mayBringSomethingUp { await follow(isWait: isWait || command.standsAlone) }
@@ -143,6 +140,7 @@ final class StepRunner {
 
     func end() async {
         stopWatching()
+        parts.stage.waits(for: nil)
         guard isActing else { return }
         isActing = false
         await parts.settling.end()
@@ -168,7 +166,7 @@ final class StepRunner {
 
     // MARK: - Watching for a stop
 
-    private func startActing() async throws {
+    func startActing() async throws {
         guard !isActing else { return }
         do { try startWatching() } catch { throw CannotStart(reason: error) }
         isActing = true
@@ -184,14 +182,8 @@ final class StepRunner {
         await parts.settling.begin()
     }
 
-    /// Between two steps the mouse is in nobody's way: somebody who sees that it has worked reaches for it. Then the task only stops if
-    /// there is anything left to do.
     private func startWatching() throws {
-        try parts.watcher.start { [weak self, stop] reason in
-            guard let self, reason == .mouse else { return stop.halt(reason) }
-            if self.isAsking { return }
-            if self.isStepping { stop.halt(reason) } else { self.heldStop = reason }
-        }
+        try parts.watcher.start { [stop] in stop.halt($0) }
         isWatching = true
     }
 
@@ -218,6 +210,8 @@ final class StepRunner {
                 try await perform(step.command, at: aim)
                 return aim
             } catch is NeedsHands { try await waitForHands(since: begin) }
+            // Then Claude has to see first what they did there.
+            if await haveUsedWindow(since: begin) { throw HandsFailure.interrupted }
             aim = try await self.aim(step.command)
             // As after a yes: it may have taken a minute.
             guard isStillRight(step, first.context, aim.context, risk) else { throw HandsFailure.gone }
@@ -227,19 +221,22 @@ final class StepRunner {
 
     private func perform(_ command: HandCommand, at aim: Aim) async throws {
         try checkGate()
-        let before = (memory, hasActed, begun)
-        await noteBegun(before: command)
+        let before = (memory, hasActed, begun), mayTakeFront = await mayTakeFront(for: command)
+        await noteBegun(before: command, isElsewhere: command.standsAlone ? !mayTakeFront : nil)
         // Noted first, because it may fail with half of the text typed.
         hasActed = true
         memory.willDo(command, in: aim.context)
         let effect: HandsEffect
         do {
-            effect = try await parts.hands.perform(command, aim: aim, mayTakeFront: mayTakeFront(for: command), through: stop.gate)
+            effect = try await parts.hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: stop.gate)
         } catch let error as NeedsHands {
             (memory, hasActed, begun) = before  // nothing of it has arrived anywhere
             throw error
         }
         memory.hasDone(command)
+        if command.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
+        isOftenDisturbed = false
+        parts.stage.waits(for: nil)
         await moveOn(to: effect, of: command)
     }
 
@@ -281,6 +278,7 @@ final class StepRunner {
         // What the step before has brought up may only be there now.
         if let app = aim.context.app, app.sight != .inFront, await hasMovedOn() { aim = try await find(command) }
         guard isInView(command, aim.context.app) else { throw HandsFailure.gone }
+        try checkIsOurs(command, aim.context)
         return Aim(point: aim.point, end: aim.end, label: aim.label, context: memory.adding(to: aim.context))
     }
 
@@ -313,11 +311,9 @@ final class StepRunner {
         if part.command.pressesReturn, context.line == nil, RiskJudge.isTerminal(context) { throw HandsFailure.unknownLine }
     }
 
-    /// Returns after a yes, once the hand is off the mouse. Meanwhile nothing acts, so the mouse may go to the answer without stopping the
-    /// task, and the task's time stands still. Esc stops it as ever.
+    /// Returns after a yes. Meanwhile the task's time stands still, and Esc stops it as ever.
     private func ask(_ question: RiskQuestion) async throws {
-        isAsking = true
-        defer { isAsking = false }
+        let hasGoneOn = await hasGoneOn()
         clock.pause()
         let stage = parts.stage
         let answer = await outcome(within: limits.answer) { await stage.confirm(question) }
@@ -328,8 +324,8 @@ final class StepRunner {
             throw HandsStopped(reason: reason)
         }
         clock.start()
-        try await Task.sleep(for: HandsTiming.afterAnswer)
-        try await RestingHand.wait(on: ContinuousClock(), still: parts.watcher.stillness)
+        // The click on it is no sign that they do something else, and what they did before it was no secret to them.
+        theirs = theirs.answered(at: now(), hadGoneOn: hasGoneOn)
     }
 }
 

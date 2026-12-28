@@ -33,14 +33,14 @@ final class HandsTask {
 
     var isActing: Bool { runner.isActing }
 
-    /// `list` is one that was read ahead of time.
+    /// `list` is one that was read ahead of time, and `takenAt` the moment that it and the pictures show.
     func begin(
-        _ request: String, pictures: [HandsPicture], list: EarlyList?, after earlier: HandsTask?
+        _ request: String, pictures: [HandsPicture], list: EarlyList?, takenAt: ContinuousClock.Instant, after earlier: HandsTask?
     ) -> Task<HandsOutcome, Error> {
         let work = Task {
             // Both use the same watcher and listeners, so the earlier task has to be done with them.
             await earlier?.isOver()
-            return try await run(request, pictures: pictures, list: list, after: earlier?.opening)
+            return try await run(request, look: { try await firstLook(pictures, list, takenAt, after: earlier?.opening) })
         }
         self.work = work
         stop.cancels(work)
@@ -53,12 +53,12 @@ final class HandsTask {
     }
 
     private func run(
-        _ request: String, pictures: [HandsPicture], list: EarlyList?, after earlier: Task<Void, Never>?
+        _ request: String, look: () async throws -> ScreenLook
     ) async throws -> HandsOutcome {
         clock.start()
         let result: Result<HandsOutcome, Error>
         do {
-            result = .success(try await takeTurns(request, on: try await firstLook(pictures, list, after: earlier)))
+            result = .success(try await takeTurns(request, on: try await look()))
         } catch {
             result = .failure(error)
         }
@@ -68,6 +68,7 @@ final class HandsTask {
         switch result {
         case let .success(outcome): return outcome
         case .failure where clock.isOver: return .gaveUp(.time)
+        case let .failure(error) where error is StepRunner.WindowIsInUse && reason == nil: return .gaveUp(.busy)
         case let .failure(error):
             // After a stop, every error is only a sign of it.
             guard let reason else { throw error }
@@ -87,7 +88,7 @@ final class HandsTask {
         var look = first
         var results: [StepResult] = []
         var earlier: [TurnRecord] = []
-        var failedInARow = 0
+        var (failedInARow, disturbedInARow) = (0, 0)
         for number in 1...max(limits.turns, 1) {
             try stop.gate.check()
             let turn = HandsTurn(number: number, request: request, look: look, results: results, earlier: earlier)
@@ -102,6 +103,9 @@ final class HandsTask {
 
             failedInARow = player.hasFailed ? failedInARow + 1 : 0
             if failedInARow >= limits.failedTurnsInARow { return .gaveUp(.failures) }
+            disturbedInARow = player.isDisturbed ? disturbedInARow + 1 : 0
+            if disturbedInARow >= limits.disturbedTurnsInARow { return .gaveUp(.busy) }
+            runner.isOftenDisturbed = disturbedInARow > 0
             if number >= limits.turns { break }
             results = player.results
             earlier += [HandsPrompt.record(of: turn, reply: player.text)]
@@ -115,12 +119,12 @@ final class HandsTask {
     /// Never waits for a list that is still being read: the reader does one thing after the other, so telling it anything would wait as well.
     /// Most questions need no step, and the first step waits.
     private func firstLook(
-        _ pictures: [HandsPicture], _ early: EarlyList?, after earlier: Task<Void, Never>?
+        _ pictures: [HandsPicture], _ early: EarlyList?, _ takenAt: ContinuousClock.Instant, after earlier: Task<Void, Never>?
     ) async throws -> ScreenLook {
         opening = earlier
         guard canAct else { return .withoutList(pictures) }
         if let early {
-            let look = early.look(with: pictures), isHere = early.list != nil
+            let look = early.look(with: pictures, takenAt: takenAt), isHere = early.list != nil
             let ready = Task { [listing = parts.listing] in
                 // The one before may not have come through yet, and must not be the last to say what numbers mean.
                 await earlier?.value
@@ -133,7 +137,7 @@ final class HandsTask {
         }
         await earlier?.value
         await parts.listing.begin()
-        return ScreenLook(pictures: pictures, screens: pictures.map(\.screen), list: try await parts.listing.read())
+        return ScreenLook(pictures: pictures, screens: pictures.map(\.screen), list: try await parts.listing.read(), takenAt: takenAt)
     }
 
     /// For the look after one turn: settles and looks, and with the setting both at once where that is safe.
@@ -153,8 +157,11 @@ final class HandsTask {
     private func lookAgain(on screens: [ScreenFrame]) async throws -> ScreenLook {
         try stop.gate.check()
         await runner.finishOpening()
+        // Nobody wants to be looked at in the middle of a word.
+        try await runner.makeRoom()
         // A link takes longer to bring up the browser than a step waits.
         await runner.follow()
+        let takenAt = ContinuousClock.now
         let (listing, camera) = (parts.listing, parts.pictures)
         let acted = screens.number(at: runner.lastPlace)
         let guess = acted ?? screens.number(at: runner.view?.frame?.middle) ?? screens.first?.number
@@ -171,7 +178,7 @@ final class HandsTask {
         }
         // A guess that was wrong only costs tokens.
         let needed = pictures.filter { wanted.isEmpty || wanted.contains($0.screen.number) }
-        return ScreenLook(pictures: needed, screens: screens.updated(from: pictures), list: list)
+        return ScreenLook(pictures: needed, screens: screens.updated(from: pictures), list: list, takenAt: takenAt)
     }
 }
 

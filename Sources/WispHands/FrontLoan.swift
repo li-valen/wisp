@@ -134,7 +134,7 @@ struct LoanMac: Sendable {
 
     static func live(_ person: PersonWatch) -> LoanMac {
         LoanMac(
-            quiet: person.person.quiet, sinceInput: person.sinceHeard, isMenuOpen: { WindowOrder.isMenuOpen(in: WindowOrder.windows(), without: getpid()) },
+            quiet: person.person.quiet, sinceInput: { person.sinceHeard() }, isMenuOpen: { WindowOrder.isMenuOpen(in: WindowOrder.windows(), without: getpid()) },
             pointer: { CGEvent(source: nil)?.location }, movePointer: { place in
                 // It tells no app, and macOS would leave the mouse without effect for a moment after it.
                 CGWarpMouseCursorPosition(place)

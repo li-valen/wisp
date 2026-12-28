@@ -93,7 +93,8 @@ public final class HandsLoop {
         let task = HandsTask(parts: parts, settings: settings, limits: limits, mark: mark, canAct: canAct, openConnection: openConnection)
         current = task
         defer { if current === task { current = nil } }
-        let work = task.begin(request, pictures: pictures, list: takeAhead(), after: earlier)
+        let ahead = takeAhead()
+        let work = task.begin(request, pictures: pictures, list: ahead?.list, takenAt: ahead?.since ?? .now, after: earlier)
         let stop = task.stop
         let outcome = try await withTaskCancellationHandler {
             try await work.value
@@ -106,9 +107,9 @@ public final class HandsLoop {
     }
 
     /// The list of `lookAhead`, once, and only if it belongs to this question.
-    private func takeAhead() -> EarlyList? {
+    private func takeAhead() -> (list: EarlyList, since: ContinuousClock.Instant)? {
         defer { ahead = nil }
-        return ahead.flatMap { $0.since.duration(to: .now) <= limits.lookAge ? $0.list : nil }
+        return ahead.flatMap { $0.since.duration(to: .now) <= limits.lookAge ? $0 : nil }
     }
 
     /// Once this returns, nothing is held down and nothing more is posted. Without a task it does nothing.

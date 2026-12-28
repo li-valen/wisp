@@ -44,6 +44,10 @@ extension ElementReader {
         do { return try desktop.sight() } catch { return .inFront }
     }
 
+    public func isUsed() async -> Bool {
+        do { return try desktop.sight() == .inFront && !desktop.isKeyboardTaken() } catch { return true }
+    }
+
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool {
         desktop.lastVisit().map { $0 >= moment } ?? false
     }

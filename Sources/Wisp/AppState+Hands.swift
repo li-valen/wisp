@@ -25,8 +25,8 @@ extension AppState {
         let reply = try await arrivingReply(to: screenQuestion(for: turn, answering), early: isFirst ? answering.early : nil)
         try Task.checkCancellation()  // or this would count for the newer one
         if isFirst { mark(.asked) }
-        let pieces = AsyncThrowingStream(unfolding: { [weak self] in try await self?.nextPiece(of: reply) })
-        return drawings.handover.reading(pieces, isFirst: isFirst, before: StepMark.ofThisLaunch.text)
+        drawings.handover.replyBegan(isFirst: isFirst)
+        return AsyncThrowingStream(unfolding: { [weak self] in try await self?.nextPiece(of: reply) })
     }
 
     /// The whole request for one turn. An early question is made here as well, so that the two can be compared.
@@ -212,10 +212,10 @@ extension AppState {
         }
     }
 
-    /// The person stopped it. Wisp falls silent, and only shows why: whoever brushed the mouse would wonder otherwise.
-    func stopped(by reason: StopReason) {
+    /// The person stopped it. Wisp falls silent, and only shows that it did.
+    func stoppedByThem() {
         cancel()
-        notice = hands.log.words(forStopBy: reason)
+        notice = hands.log.wordsForStop
     }
 }
 

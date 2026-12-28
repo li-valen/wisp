@@ -17,7 +17,7 @@ extension FakeMac {
         }
         return Person(
             quiet: { min(since { $0.input }, since { $0.scroll }, since { $0.move }) }, sinceInput: { since { $0.input } }, sinceScroll: { since { $0.scroll } },
-            sinceSwitch: { since { $0.change } }, clipboard: { 0 }
+            sinceSwitch: { since { $0.change } }, clipboard: { [self] in lock.withLock { copies } }
         )
     }
 

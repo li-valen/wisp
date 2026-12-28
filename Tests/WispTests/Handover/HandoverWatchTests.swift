@@ -10,7 +10,6 @@ final class HandoverWatchTests: WatchTestCase {
     private func explained(_ hands: NotedHands) async throws -> AppState {
         let app = try app(hands)
         app.drawings.handover.place = { WorkPlace(app: "Mail", process: 100, window: 7) }
-        app.drawings.handover.still = { .seconds(9) }
         app.ask("How do I export this?")
         try await finish(app)
         XCTAssertNotNil(app.drawings.handover.slip)

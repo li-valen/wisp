@@ -38,8 +38,8 @@ final class TaskLog {
     // MARK: - What Wisp says
 
     /// The person stopped it. Whatever cannot be taken back is said, or somebody would do it a second time.
-    func words(forStopBy reason: StopReason) -> String {
-        [reason == .mouse ? "Stopped, because you used the mouse." : "Stopped.", whatIsDone].compactMap { $0 }.joined(separator: " ")
+    var wordsForStop: String {
+        ["Stopped.", whatIsDone].compactMap { $0 }.joined(separator: " ")
     }
 
     private var whatIsDone: String? {
@@ -65,6 +65,9 @@ final class TaskLog {
     }
 
     func words(forGivingUp limit: HandsLimit) -> String {
+        if limit == .busy {
+            return "You were using the window I work in, so I stopped here." + (trace.hasDone ? " Part of it is done." : "")
+        }
         guard limit == .failures else {
             return "This is taking too long, so I stopped here." + (trace.hasDone ? " Part of it is done." : "")
         }

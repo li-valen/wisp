@@ -21,6 +21,8 @@ final class ReplyPlayer {
     /// Whether more of the reply counts. Once it does not, nothing more of it is spoken.
     private var isOpen = true
     private var isBroken = false
+    /// Whether it ended before any step, because the person uses the window.
+    private(set) var isDisturbed = false
 
     init(
         brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark, canAct: Bool = true,
@@ -115,13 +117,13 @@ final class ReplyPlayer {
             if isBroken { return nil }
             guard case let .step(step) = piece else { return fail(.unreadable) }
             if case let .done(sentence) = step.command { return try finish(saying: sentence) }
-            // What was opened is not there yet, so this step would hit what was there before.
-            if runner.needsLook, !step.command.standsAlone {
-                close()
-                return nil
-            }
-            overlap?.stepBegins()
             do {
+                // What was opened is not there yet, so this step would hit what was there before. Or the person has done something there.
+                if !step.command.standsAlone, try await mustLook() {
+                    close()
+                    return nil
+                }
+                overlap?.stepBegins()
                 try await runner.run(step)
             } catch let refusal as StepRunner.CannotStart {
                 throw refusal.reason
@@ -135,6 +137,12 @@ final class ReplyPlayer {
         }
         try Task.checkCancellation()
         return stepsRead == 0 ? .answered : nil
+    }
+
+    private func mustLook() async throws -> Bool {
+        if runner.needsLook { return true }
+        if try await runner.makeRoom(), stepsDone == 0 { isDisturbed = true }
+        return runner.needsLook
     }
 
     private func fail(_ reason: HandsFailure) -> HandsOutcome? {

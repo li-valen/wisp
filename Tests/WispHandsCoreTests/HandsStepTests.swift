@@ -169,12 +169,10 @@ final class HandsStepTests: XCTestCase {
         XCTAssertEqual(kit.stage.questions, [])
     }
 
-    func testTheMouseAndTheClockAreFreeWhileAsking() async throws {
+    func testTheClockStandsStillWhileAsking() async throws {
         let (kit, stage) = (kit, ScriptedStage())
         let watcher = CountingWatcher(log: kit.log)
         stage.onConfirm = { _ in
-            // The way to the answer, and the click on it.
-            watcher.onStop?(.mouse)
             // Longer than the whole task may take.
             do { try await Task.sleep(for: .milliseconds(700)) } catch { XCTFail("\(error)") }
             return true
@@ -186,7 +184,7 @@ final class HandsStepTests: XCTestCase {
         let start = ContinuousClock.now
         let outcome = try await loop.run()
         XCTAssertEqual(outcome, .done("Sent."))
-        XCTAssertGreaterThanOrEqual(start.duration(to: .now), .milliseconds(700) + HandsTiming.afterAnswer)
+        XCTAssertGreaterThanOrEqual(start.duration(to: .now), .milliseconds(700))
         XCTAssertEqual(watcher.starts, 1, "it listens for Esc all the time")
         XCTAssertNil(watcher.onStop)
     }

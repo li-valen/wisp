@@ -61,7 +61,7 @@ extension AppState {
         try Task.checkCancellation()
         let words = lastWords(for: end)
         noteEnd(end, saying: words)
-        if case let .stopped(reason) = end, words == nil { return stopped(by: reason) }
+        if case .stopped = end, words == nil { return stoppedByThem() }
         if let words { play(words + "\n") }
         try await complete(question, on: screens, showing: words ?? end.result)
     }

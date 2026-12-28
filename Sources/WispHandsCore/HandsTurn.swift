@@ -125,8 +125,6 @@ public enum StopReason: Equatable, Sendable {
     /// Esc, twice in a row.
     case escape
     case talkShortcut
-    /// The user moved, clicked or scrolled.
-    case mouse
     /// The user said no to a risky step.
     case declined
     /// The user did not answer the question before a risky step in time.
@@ -147,6 +145,8 @@ public enum HandsOutcome: Equatable, Sendable {
 
 public enum HandsLimit: Equatable, Sendable {
     case turns, time
+    /// The person kept using the very window that the task works in.
+    case busy
     /// Too many turns in a row in which a step failed.
     case failures
 }
@@ -160,22 +160,25 @@ public struct HandsLimits: Equatable, Sendable {
     public let time: Duration
     public let stepsPerTurn: Int
     public let failedTurnsInARow: Int
+    /// How many turns may end in a row because the person used the window, without a step in between.
+    public let disturbedTurnsInARow: Int
     /// How old a list from `HandsLoop.lookAhead` may be. Wisp has the words at most 2.5 s after the end of the question, and the pictures
     /// soon after.
     public let lookAge: Duration
     /// How long the question before a risky step waits for an answer.
     public let answer: Duration
-    /// How long a step waits until the person's hands rest.
+    /// How long a step waits until the person's hands rest, and a task until they are done in its window.
     public let patience: Duration
 
     public init(
         turns: Int = 30, time: Duration = .seconds(300), stepsPerTurn: Int = 25, failedTurnsInARow: Int = 3,
-        lookAge: Duration = .seconds(10), answer: Duration = HandsTiming.confirm, patience: Duration = HandsTiming.patience
+        disturbedTurnsInARow: Int = 3, lookAge: Duration = .seconds(10), answer: Duration = HandsTiming.confirm, patience: Duration = HandsTiming.patience
     ) {
         self.turns = turns
         self.time = time
         self.stepsPerTurn = stepsPerTurn
         self.failedTurnsInARow = failedTurnsInARow
+        self.disturbedTurnsInARow = disturbedTurnsInARow
         self.lookAge = lookAge
         self.answer = answer
         self.patience = patience

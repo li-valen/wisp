@@ -31,7 +31,7 @@ final class InputGateTests: XCTestCase {
         let down = KeyChord(.named(.down))
         try gate.post(.keyDown(copy))
         try gate.post(.keyDown(down))
-        try gate.stop(.mouse)
+        try gate.stop(.app)
         XCTAssertEqual(poster.events.suffix(2), [.keyUp(down), .keyUp(copy)])
     }
 
@@ -68,7 +68,7 @@ final class InputGateTests: XCTestCase {
         let poster = RecordingPoster()
         let gate = InputGate(poster: poster)
         try gate.stop(.talkShortcut)
-        try gate.stop(.mouse)
+        try gate.stop(.app)
         XCTAssertEqual(gate.stopReason, .talkShortcut)
         XCTAssertThrowsError(try gate.check()) { XCTAssertEqual($0 as? HandsStopped, HandsStopped(reason: .talkShortcut)) }
         XCTAssertThrowsError(try gate.post(.text("late")))

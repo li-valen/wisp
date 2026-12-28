@@ -4,11 +4,14 @@ import WispHandsCore
 
 /// Knows how long ago the person used the mouse and the keyboard, while Wisp uses them as well. Only times are kept, never what it was.
 ///
-/// Two sources. The tap of `StopWatcher` sees the tag of each event, so it knows whose it is, but hears nothing before the first step and no key
-/// while typing is protected. The counters of macOS always work and do not say whose it was: one counts as the person's if it came clearly
-/// later than what Wisp has posted to the screen last. What Wisp sends to one app only reaches neither.
+/// Two sources. The tap of `StopWatcher` sees the tag of each event, so it knows whose it is, but hears nothing before the first step, no key
+/// while typing is protected, and never a move. The counters of macOS always work and do not say whose it was. They count for what the tap could not
+/// hear, if it came clearly later than what Wisp has posted to the screen last. What Wisp sends to one app only reaches neither.
 final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded by `lock`
-    enum Kind: CaseIterable, Sendable { case key, click, scroll, move }
+    enum Kind: CaseIterable, Sendable {
+        /// `modifier` is Command, Shift and the like alone. That types nothing, and the talk shortcut is mostly made of them.
+        case key, modifier, click, scroll, move
+    }
 
     /// How much later than Wisp's own last event one has to be.
     static let margin: Duration = .milliseconds(20)
@@ -18,6 +21,8 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     private var heard: [Kind: ContinuousClock.Instant] = [:]
     private var switched: ContinuousClock.Instant?
     private var posted: ContinuousClock.Instant?
+    /// Whether the tap is on, which hears everything but moves.
+    private var isListening = false
     private let counted: @Sendable (Kind) -> Duration
     private let isProtected: @Sendable () -> Bool
     private let isHolding: @Sendable () -> Bool
@@ -43,6 +48,16 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
         }
     }
 
+    /// The tap is on from now on, or off.
+    func listens(_ isOn: Bool) {
+        // What was counted until now, nobody tells of any more.
+        let (now, before) = (now(), Kind.allCases.map { ($0, since($0)) })
+        lock.withLock {
+            if isOn { for (kind, time) in before where time < Self.never { heard[kind] = now - time } }
+            isListening = isOn
+        }
+    }
+
     /// Wisp posts something to the screen.
     func posts() {
         let now = now()
@@ -64,9 +79,11 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     }
 
     private func since(_ kind: Kind) -> Duration {
-        let (now, counted) = (now(), counted(kind))
+        let (now, counted) = (now(), counted(kind)), isHeard = kind != .move && !([.key, .modifier].contains(kind) && isProtected())
         return lock.withLock {
             let own = posted?.duration(to: now) ?? Self.never, heard = heard[kind]?.duration(to: now) ?? Self.never
+            // Then the tap would have told, and an event of Wisp's own may be counted late when the Mac is busy.
+            if isListening, isHeard { return heard }
             return counted + Self.margin < own ? min(counted, heard) : heard
         }
     }
@@ -101,7 +118,8 @@ extension PersonWatch {
 private extension PersonWatch.Kind {
     var types: [CGEventType] {
         switch self {
-        case .key: return [.keyDown, .flagsChanged]
+        case .key: return [.keyDown]
+        case .modifier: return [.flagsChanged]
         case .click: return [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         case .scroll: return [.scrollWheel]
         case .move: return [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]

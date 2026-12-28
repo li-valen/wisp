@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 
 extension KeyHold.Mac {
     static let live = KeyHold.Mac(
-        tap: open, isProtected: { IsSecureEventInputEnabled() }, deliver: { $0.postToPid($1) }, now: { .now }, after: alarm
+        tap: { open($0) }, isProtected: { IsSecureEventInputEnabled() }, deliver: { $0.postToPid($1) }, now: { .now }, after: alarm
     )
     /// Refuses, so that nothing is ever held back.
     static let none = KeyHold.Mac(tap: { _ in nil }, isProtected: { false }, deliver: { _, _ in }, now: { .now }, after: { _, _ in })

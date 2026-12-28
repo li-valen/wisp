@@ -31,10 +31,6 @@ final class Handover: ObservableObject {
     var control: (CGPoint) -> CGRect? = { _ in nil }
     var place: () -> WorkPlace = WorkPlace.now
     var now: () -> ContinuousClock.Instant = { .now }
-    /// How long the pointer has not moved. Asking for that needs no permission.
-    var still: @Sendable () -> Duration = {
-        .seconds(CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .mouseMoved))
-    }
     /// As long as the marks.
     var linger: Duration = .seconds(20)
     /// The slip goes when the keys go down, and "yes, go ahead" is only known some seconds later.
@@ -52,7 +48,6 @@ final class Handover: ObservableObject {
         var place = WorkPlace()
         var marks: [ShownMark] = []
         var hasActed = false
-        var hasClickedSlip = false
         /// They clicked something else since it was shown, so they are doing it themselves.
         var isDoneByHand = false
         /// Only for a handover.
@@ -64,7 +59,6 @@ final class Handover: ObservableObject {
 
     private var question = Question()
     private var shown: (how: ShownHow, place: WorkPlace)?
-    private var hasClickedSlip = false
     private var slipWentAt: ContinuousClock.Instant?
     private var hiding: Task<Void, Never>?
 
@@ -95,10 +89,9 @@ final class Handover: ObservableObject {
         let scope = isHandover ? takes(words) : nil
         if scope == nil { shown = nil }
         question = Question(
-            words: shown?.how.question ?? words, counts: counts, scope: scope, hasClickedSlip: hasClickedSlip,
-            task: scope == nil ? nil : HandoverTask()
+            words: shown?.how.question ?? words, counts: counts, scope: scope, task: scope == nil ? nil : HandoverTask()
         )
-        (hasClickedSlip, slipWentAt) = (false, nil)
+        slipWentAt = nil
     }
 
     /// The answer showed something on a screen.
@@ -172,7 +165,6 @@ final class Handover: ObservableObject {
     func accept() {
         guard slip != nil else { return }
         takeAway()
-        hasClickedSlip = true
         onAccept?(HandoverWords.onTheSlip)
     }
 
@@ -193,16 +185,10 @@ final class Handover: ObservableObject {
 
     // MARK: - While Claude works on it
 
-    /// Every reply of a task goes through here. After a click on the slip, the first step waits for the hand to rest, because the
-    /// engine stops when the mouse moves.
+    /// Call it with each reply of a task.
     /// - Parameter isFirst: The first one counts from the start: a task that was stopped for this question is only over by now, and what
     ///   its last command came to must not count here.
-    func reading(_ reply: AsyncThrowingStream<String, Error>, isFirst: Bool, before mark: String) -> AsyncThrowingStream<String, Error> {
-        question.task = question.task.map { isFirst ? HandoverTask() : $0.replyBegan() }
-        guard question.hasClickedSlip else { return reply }
-        question.hasClickedSlip = false
-        return RestingHand.hold(reply, before: mark) { [still] in try await RestingHand.wait(on: ContinuousClock(), still: still) }
-    }
+    func replyBegan(isFirst: Bool) { question.task = question.task.map { isFirst ? HandoverTask() : $0.replyBegan() } }
 
     func replyEnded() { question.task = question.task?.replyEnded() }
 

@@ -33,10 +33,9 @@ final class WholeTaskSafetyTests: XCTestCase {
         let mail = Mail()
         let kit = WholeTaskKit(mail.mac, model: mail.model)
         var questions: [String] = []
-        kit.stage.onConfirm = { [watcher = kit.watcher] question in
+        kit.stage.onConfirm = { question in
             questions.append(question.text)
             let posted = mail.mac.posted.count
-            watcher.onStop?(.mouse)  // free to go to the answer
             do { try await Task.sleep(for: .milliseconds(300)) } catch { XCTFail("\(error)") }
             XCTAssertEqual(mail.sent.all, [])
             XCTAssertEqual(mail.mac.posted.count, posted)

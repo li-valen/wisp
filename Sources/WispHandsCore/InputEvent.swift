@@ -69,25 +69,3 @@ public enum InputStep: Equatable, Sendable {
 public enum HandsEventTag {
     public static let value: Int64 = 0x5749_5350
 }
-
-/// What the user did, reduced to what can stop a task. Other keys never get this far, and events with Wisp's own tag and
-/// the glide after a trackpad scroll are left out.
-public struct SeenInput: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable {
-        case escape
-        /// How far the mouse moved, as it says itself. Where the pointer is says nothing while Wisp moves it as well.
-        case moved(by: CGVector)
-        /// A mouse button went down.
-        case button
-        case scrolled
-    }
-
-    public let kind: Kind
-    /// Seconds on a clock that only runs forward.
-    public let time: Double
-
-    public init(_ kind: Kind, at time: Double) {
-        self.kind = kind
-        self.time = time
-    }
-}

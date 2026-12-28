@@ -183,11 +183,11 @@ final class HandsStopTests: XCTestCase {
     func testAStopThatCameFirstIsTheReason() async throws {
         let stop = TaskStop(gate: InputGate(poster: kit.poster))
         let clock = TaskClock(limit: .milliseconds(5), stop: stop)
-        stop.halt(.mouse)
+        stop.halt(.app)
         clock.start()
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertFalse(clock.isOver)
-        XCTAssertEqual(stop.gate.stopReason, .mouse)
+        XCTAssertEqual(stop.gate.stopReason, .app)
     }
 
     func testWorkThatTakesTooLongIsLeftBehind() async {

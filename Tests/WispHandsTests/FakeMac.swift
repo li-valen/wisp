@@ -88,6 +88,8 @@ final class FakeMac: @unchecked Sendable {
     var loans: [String] = []
     /// Whether a menu of another app is open, and whether macOS lets Wisp hold back keys.
     var isMenuOpen = false, letsHold = true
+    /// How often something was copied.
+    var copies = 0
     /// Runs when the window of the task has just come to the front for a step.
     var onLoan: Action?
     var links: [URL] = []
@@ -306,6 +308,7 @@ final class FakeMac: @unchecked Sendable {
         if !isActive, isShortcut || chord == KeyChord(.named(.enter)) && apps[app]?.window.flatMap(sheet) != nil && !isArea { return }
         switch chord {
         case KeyChord(.character("a"), .command): selected = focus
+        case KeyChord(.character("c"), .command): copies += 1
         case KeyChord(.named(.enter)) where isArea: insert("\n", in: app)
         case KeyChord(.named(.tab)) where !isArea: focusNext(in: app)
         case KeyChord(.named(.delete)) where focus != nil && selected == focus: insert("", in: app)

@@ -30,9 +30,9 @@ public final class EarlyList {
     }
 
     /// The first look of a question with these pictures, as far as the list is here.
-    func look(with pictures: [HandsPicture]) -> ScreenLook {
+    func look(with pictures: [HandsPicture], takenAt: ContinuousClock.Instant = .now) -> ScreenLook {
         let screens = pictures.map(\.screen)
-        var look = ScreenLook(pictures: pictures, screens: screens, list: list ?? .nothing)
+        var look = ScreenLook(pictures: pictures, screens: screens, list: list ?? .nothing, takenAt: takenAt)
         look.written = written(on: screens)
         return look
     }

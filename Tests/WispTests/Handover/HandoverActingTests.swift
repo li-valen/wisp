@@ -14,7 +14,6 @@ final class HandoverActingTests: HandsTestCase {
         let app = try app(hands)
         app.defaults.set(hintsFirst, forKey: Switch.hintsFirst.rawValue)
         app.drawings.handover.place = { WorkPlace(app: "Mail", process: 100, window: 7) }
-        app.drawings.handover.still = { .seconds(9) }
         try await ask(app, Self.howTo)
         return app
     }
@@ -77,32 +76,18 @@ final class HandoverActingTests: HandsTestCase {
         await app.shutdown()
     }
 
-    func testWhatWasStoppedWithTheMouseCanBeHandedOverAgain() async throws {
+    func testWhatWasStoppedCanBeHandedOverAgain() async throws {
         answer(Self.shown, "@do key cmd+s\n", "Fine.")
         let hands = NotedHands(commandTime: .seconds(30))
         let app = try await explained(hands)
         app.ask("Do it for me")
         try await eventually("it acts") { hands.performed.count == 1 }
-        hands.watcher.onStop?(.mouse)
+        hands.watcher.onStop?(.escape)
         try await eventually("it stopped") { app.phase == .idle }
-        XCTAssertEqual(app.notice, "Stopped, because you used the mouse.")
+        XCTAssertEqual(app.notice, "Stopped.")
         XCTAssertNil(app.drawings.handover.slip)
         try await ask(app, "Do it for me")
         XCTAssertTrue(try sent(2).prompt.contains("A note from Wisp"))
-        await app.shutdown()
-    }
-
-    /// The click leaves the hand on the mouse, and moving the mouse stops a task.
-    func testAfterAClickTheFirstStepWaitsUntilTheHandRests() async throws {
-        let (clicked, step) = (Moment(), Moment())
-        answer(Self.shown, "Sure.\n@do key cmd+s\n@do key cmd+w\n@do done \"Done.\"")
-        let hands = NotedHands { _ in step.note() }
-        let app = try await explained(hands)
-        app.drawings.handover.still = { clicked.passed ?? .zero }
-        clicked.note()
-        try await clickTheSlip(of: app)
-        XCTAssertEqual(hands.performed.count, 2)
-        XCTAssertGreaterThanOrEqual(try XCTUnwrap(clicked.time?.duration(to: XCTUnwrap(step.time))), RestingHand.quiet)
         await app.shutdown()
     }
 

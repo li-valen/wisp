@@ -75,13 +75,16 @@ public struct ScreenLook: Sendable {
     /// Every screen of the task, also those without a picture this time.
     public let screens: [ScreenFrame]
     public let list: ElementList
+    /// When that was. What the person did later, Claude has not seen.
+    public var takenAt: ContinuousClock.Instant
     /// The list as text, if that was written ahead of time.
     var written: WrittenList?
 
-    public init(pictures: [HandsPicture], screens: [ScreenFrame], list: ElementList) {
+    public init(pictures: [HandsPicture], screens: [ScreenFrame], list: ElementList, takenAt: ContinuousClock.Instant = .now) {
         self.pictures = pictures
         self.screens = screens
         self.list = list
+        self.takenAt = takenAt
     }
 
     static func withoutList(_ pictures: [HandsPicture]) -> ScreenLook {

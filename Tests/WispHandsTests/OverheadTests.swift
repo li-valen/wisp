@@ -175,7 +175,7 @@ final class OverheadTests: XCTestCase {
     }
 }
 
-private final class CallTimes: @unchecked Sendable {
+final class CallTimes: @unchecked Sendable {
     private let lock = NSLock()
     private var time: ContinuousClock.Instant?
 

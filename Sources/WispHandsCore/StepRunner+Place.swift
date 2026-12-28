@@ -9,18 +9,11 @@ extension StepRunner {
     }
 
     /// Call it right before a step.
-    func noteBegun(before command: HandCommand) async {
+    /// - Parameter isElsewhere: Whether they have gone on with something else, if that is known. Otherwise the app in front says so.
+    func noteBegun(before command: HandCommand, isElsewhere: Bool? = nil) async {
         guard command.mayBringSomethingUp else { return }
         let at = now(), front = await parts.listing.inFront()
-        begun = Begun(at: at, front: front, isElsewhere: await isElsewhere(front, before: command))
-    }
-
-    /// Whoever has gone on with something else keeps the front, also when an app is opened. If the window of the task is gone, macOS has put
-    /// something else in front, and not the person.
-    private func isElsewhere(_ front: FrontApp?, before command: HandCommand) async -> Bool {
-        if command.standsAlone { return ![.inFront, .closed].contains(await parts.listing.sight()) }
-        guard let front, let view else { return false }
-        return !front.isSame(as: view)
+        begun = Begun(at: at, front: front, isElsewhere: isElsewhere ?? front.flatMap { front in view.map { !front.isSame(as: $0) } } ?? false)
     }
 
     /// What was opened is where the task works from now on. Hands that do not say which process that is have it in front.
@@ -40,6 +33,7 @@ extension StepRunner {
         guard let app else { return }
         await parts.listing.work(in: app)
         view = await parts.listing.workplace() ?? view
+        theirs = theirs.withCursor(isTheirs: false)
     }
 
     /// Looks what the last step that may bring something up has brought up. Another app comes from the step, unless the person could have

@@ -64,7 +64,9 @@ final class MacStage: HandsStage {
         return false
     }
     private(set) var heard = ""
+    private(set) var waits: [HandsWait?] = []
 
+    func waits(for wait: HandsWait?) { if waits.last ?? nil != wait { waits.append(wait) } }
     func hear(_ text: String) { heard += text }
     func replyEnded() {}
     func approach(_ aim: Aim, for command: HandCommand) async { await onApproach(aim) }
