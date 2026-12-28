@@ -51,6 +51,7 @@ extension AppState {
         hasMemory = false
         proofs.close()
         tutor.close()
+        diary.forgetConversation()
         forgetBoards()
         hands.log.forget()
         connector.resetConversation()

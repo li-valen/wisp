@@ -100,6 +100,8 @@ apps' controls are adapted from it, reduced and changed:
 | `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
 | `Wisp/WrittenVoice.swift` | `FreefallClient/UI/BuddyViews.swift`, `BuddyModel.swift` (words beside the companion, four lines at most, how long they stay after the last one) |
 | `Wisp/AppState+Writing.swift`, `SilencingEsc.swift` | `FreefallClient/ClientSession.swift` (one Esc silences and wipes), `FreefallApp/SettingsView.swift` (one line in a voice that was just chosen) |
+| `WispCore/DiaryEntry.swift`, `WispCore/TypedText.swift`, `Wisp/DiaryEntryView.swift` | `FreefallApp/HistoryView.swift`, `AppState.swift` (a list of requests with their steps, a log to copy, a typed text only as its length) |
+| `WispCore/DiaryBook.swift` | `FreefallCore/Memory.swift` (the last requests are still known after a restart) |
 
 Boards of text take one thing from it:
 

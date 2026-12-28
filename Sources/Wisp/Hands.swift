@@ -186,6 +186,7 @@ final class HandsLink: HandsBrain, HandsStage {
     }
     func note(_ news: HandsNews) {
         log.note(news)
+        state?.diary.note(news)
         if case let .ended(hasWorked) = news { state?.drawings.handover.tried(hasWorked: hasWorked) }
     }
     func stepFailed(_ failure: HandsFailure) { log.failed(failure) }

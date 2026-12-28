@@ -15,7 +15,7 @@ struct ConversationSection: View {
                     .font(Theme.captionFont)
                     .underline()
             }
-            ForgetWarning(shelf: state.shelf)
+            ForgetWarning(shelf: state.shelf, diary: state.diary)
             if !state.lastReply.isEmpty {
                 AskedQuestion(words: state.lastQuestion)
                 AnswerText(answer: state.lastReply)

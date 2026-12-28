@@ -43,6 +43,7 @@ extension AppState {
             isGrowing: isHinting, isReading: latex.map { !$0.mayBeNew } ?? false
         )
         tutor.begin(isOn: isHinting, for: question)
+        diary.begin(question)
         let extras = marked.closeUps + pictures(of: covered, for: question)
         (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: system, early: early))
         let mayAct = !isForMore && mayAct(on: question, check: check, latex: latex)
@@ -138,6 +139,7 @@ extension AppState {
         (lastQuestion, lastReply) = (exchange.user, exchange.assistant)
         // What is held back of it may have been refused just now, and then none of it is sent again.
         if !tutor.isTakenBack { conversation = conversation.adding(exchange) }
+        writeDown(tutor.isTakenBack ? nil : exchange.assistant)
         shelf.answerEnded()
         proofs.answered(exchange.assistant)
         drawings.handover.answered(exchange.assistant)
@@ -147,6 +149,7 @@ extension AppState {
     /// told gets the rest of its lines on the board at once, so that there is no hole in it.
     func keepInterruptedReply() {
         if let heard = draft?.interrupted { remember(heard) }
+        writeDown(nil)
         (draft, answering) = (nil, nil)
         _ = drawings.words(in: tutor.stopped())
     }

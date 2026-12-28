@@ -15,6 +15,10 @@ final class TypedQuestion: ObservableObject {
     private var changedAt = ContinuousClock.now
     /// Asked, and nothing of an answer is here yet.
     private var asked: String?
+    /// What the person was writing when a question from the list took its place, the last one at the end.
+    @Published private(set) var aside: [String] = []
+    /// The last one from the list, and what was in the field right after the last question was asked. Neither has to be kept.
+    private var (picked, left) = ("", "")
 
     var isBlank: Bool { text.allSatisfy(\.isWhitespace) }
 
@@ -24,8 +28,33 @@ final class TypedQuestion: ObservableObject {
     /// Empties the field for the next question. Nil when there is nothing in it.
     func take() -> String? {
         guard !isBlank else { return nil }
-        (asked, text) = (text, "")
+        (asked, left) = (text, aside.last ?? "")
+        aside = aside.dropLast()
+        place(left)
         return asked
+    }
+
+    /// A question from the list goes into the field. What the person was writing there comes back once this one was asked, or before.
+    func put(_ question: String) {
+        makeRoom(for: question)
+        picked = question
+    }
+
+    private func makeRoom(for question: String) {
+        if !isBlank, text != picked, text != question { aside += [text] }
+        place(question)
+    }
+
+    func takeBack() {
+        guard let last = aside.last else { return }
+        aside = aside.dropLast()
+        place(last)
+    }
+
+    /// Nobody is typing this, so no task waits for it.
+    private func place(_ words: String) {
+        text = words
+        changedAt = .now - Self.pause
     }
 
     /// There is an answer, or the person has moved on.
@@ -33,7 +62,7 @@ final class TypedQuestion: ObservableObject {
 
     /// Whatever was typed meanwhile is left alone.
     func failed() {
-        if let asked, isBlank { text = asked }
+        if let asked, isBlank || text == left { makeRoom(for: asked) }
         asked = nil
     }
 }

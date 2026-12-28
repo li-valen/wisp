@@ -69,6 +69,7 @@ extension AppState {
     private func heldBackFailed(_ error: Error) {
         guard connector.failure(from: error) as? ClaudeError == .refused else { return }
         conversation = conversation.withdrawing(tutor.question)
+        diary.withdraw(tutor.question)
         tutor.withdraw()
     }
 
@@ -120,6 +121,7 @@ extension AppState {
         sentences.forEach(say)
         let told = earlier + sentences
         conversation = conversation.continuing(tutor.question, with: sentences.joined(separator: " "))
+        diary.goOn(tutor.question, with: sentences.joined(separator: " "))
         lastReply = told.joined(separator: " ")
         return told
     }

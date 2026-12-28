@@ -45,6 +45,7 @@ final class AppState: ObservableObject {
     let proofs: ProofDesk
     let tutor: Tutor
     let shelf: BoardShelf
+    let diary: Diary
     let clipboard: Clipboard
     /// Looks and asks while the person is still talking, see AppState+HeadStart.swift.
     let headStart: HeadStart<EarlyWork>
@@ -78,6 +79,7 @@ final class AppState: ObservableObject {
             refreshSetup()
             guard !isPanelOpen else { return }
             shelf.endUndo()
+            diary.endUndoForgetting()
             if phase == .idle { notice = nil }
         }
     }
@@ -106,6 +108,7 @@ final class AppState: ObservableObject {
         let senses = senses ?? Senses()
         (permissions, dictation, speaker) = (senses.permissions, senses.dictation, senses.speaker)
         (camera, cues, drawings) = (senses.camera, senses.cues, senses.drawings)
+        diary = senses.diary
         (proofs, tutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard) = (senses.shelf, senses.clipboard)
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera, pages: senses.pages), senses.confirmRisk)
@@ -126,6 +129,7 @@ final class AppState: ObservableObject {
         instant.connect(to: self)
         early.state = self
         connectShelf()
+        connectDiary()
         connectHandover()
         connectVoice(senses.hearing)
     }
@@ -163,6 +167,7 @@ final class AppState: ObservableObject {
         tutor.close()
         speaker.shutdown()
         await shelf.settle()
+        await diary.settle()
         await connector.shutdown()
     }
 

@@ -327,7 +327,7 @@ quietly, never prompt.
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `NeedsHands`, `WindowWaking`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
 | HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepRunner+Place, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; where the task goes on after it; what is known from the steps before; where a step is cut; what a step needs and is called |
-| TaskTrace | what was carried out and how it ended, and the note for the next question |
+| TaskTrace | what was carried out and how it ended, the note for the next question, and the steps for the person's own list of questions |
 | Own/InstantWish, InstantWords, InstantLists, PhraseReader, SpokenChord, BrowserNames | section 11: the sentences that need no Claude, and what they ask for |
 | Own/OwnSteps, ScrollSight | section 11: carrying them out, and how far something is scrolled, which `WispHands/Own/AXHandle+Scroll` reads from the scroll bars |
 | TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |

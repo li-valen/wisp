@@ -128,6 +128,19 @@ public struct TaskTrace: Equatable, Sendable {
         }
     }
 
+    /// The same for the person's own list of questions.
+    public var diarySteps: [DiaryEntry.Step] {
+        steps.map { step in
+            let state: DiaryEntry.Step.State = switch step.state {
+            case .done: .done
+            case .failed: .failed
+            case .refused: .refused
+            case .underWay: .cutOff
+            }
+            return DiaryEntry.Step(words: step.words, state: state)
+        }
+    }
+
     // MARK: - Naming steps
 
     private static func words(for command: HandCommand, at aim: Aim) -> String {

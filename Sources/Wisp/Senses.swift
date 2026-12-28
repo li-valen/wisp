@@ -18,6 +18,8 @@ struct Senses {
     var tutor = Tutor()
     /// In memory only, so that no test ever reads or writes the user's boards.
     var shelf = BoardShelf()
+    /// Off, and in memory only.
+    var diary = Diary()
     var clipboard = Clipboard.general
     /// Whether the sound is on. Always, so that no test depends on the Mac that it runs on.
     var hearing = Hearing { false }
@@ -39,6 +41,7 @@ struct Senses {
     static var live: Senses {
         Senses(
             speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
+            diary: Diary(folder: Diary.standardFolder),
             hearing: Hearing { SoundOutput.isSilent() },
             early: .real(), hands: {
                 try .mac(

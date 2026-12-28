@@ -83,9 +83,10 @@ final class ShelfForgettingTests: ShelfTestCase {
         let shelf = BoardShelf()
         func height(_ view: some View) -> CGFloat { NSHostingView(rootView: view.frame(width: PanelView.width - 36)).fittingSize.height }
         let line = height(Text("Last answer").panelCaption())
-        XCTAssertEqual(height(ForgetWarning(shelf: shelf)), 0)
+        let warning = ForgetWarning(shelf: shelf, diary: Diary())
+        XCTAssertEqual(height(warning), 0)
         shelf.keep(entry)
-        XCTAssertEqual(height(ForgetWarning(shelf: shelf)), line, accuracy: 1)
+        XCTAssertEqual(height(warning), line, accuracy: 1)
         let most = ForgottenBoards(deleted: Array(repeating: entry, count: 88), reverted: Array(repeating: entry, count: 88)).shortWarning ?? ""
         XCTAssertEqual(height(Text(most).panelCaption()), line, accuracy: 1, "Nothing of it is cut off")
     }
