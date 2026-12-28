@@ -45,7 +45,7 @@ public enum StagePrompt {
     }
 
     private static let groupStems = ["group", "subgroup", "coset", "permut", "symmetr", "cycle", "quotient", "homomorph", "isomorph", "dihedral", "klein", "quaternion", "abelian", "conjuga", "lagrange", "modulo"]
-    private static let spaceStems = ["space", "3d", "plane", "cube", "projection", "orthogonal", "cross", "kernel", "rank", "rotation", "axis", "dimension", "perpendicular", "span"]
+    private static let spaceStems = ["space", "3d", "plane", "cube", "projection", "cross", "rotation", "axis", "perpendicular"]
 
     private static let groups = "@put s stamp d4 0,0 5 shows all symmetries of a square, d4/r2, z12/4, s4/v4 or s\\d4 the cosets of a subgroup, q8, v4, s3 the whole group, (1,2,3)(4,5) a permutation"
     private static let space = "@put s stamp space:[1,0,0;0,1,0;0,0,0]b(1,2,2) 0,0 5 shows what a matrix, by rows, does to space and to b, and space:u(1,2,1)v(0,1,2)span(u,v) a plane"

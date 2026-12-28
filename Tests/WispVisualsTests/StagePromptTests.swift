@@ -31,7 +31,7 @@ final class StagePromptTests: XCTestCase {
             XCTAssertTrue(try XCTUnwrap(StagePrompt.hint(for: question), question).contains("d4/r2"), question)
         }
         for question in ["Why is the projection the closest point?", "Draw two planes in 3D"] { XCTAssertTrue(try XCTUnwrap(StagePrompt.hint(for: question), question).contains("space:["), question) }
-        for question in ["What is a derivative?", "How does a server work", "Explain this email", "What time is it"] { XCTAssertNil(StagePrompt.hint(for: question), question) }
+        for question in ["What is a derivative?", "How does a server work", "Explain this email", "What time is it", "Write a proof that the kernel is a subspace"] { XCTAssertNil(StagePrompt.hint(for: question), question) }
         // Whatever it shows can be drawn.
         let words = try XCTUnwrap(StagePrompt.hint(for: "groups in space")).split { " ,\n".contains($0) }.map(String.init)
         for word in ["d4", "d4/r2", "z12/4", "s4/v4", "s\\d4", "q8", "v4", "s3"] {
