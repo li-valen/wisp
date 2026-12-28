@@ -225,8 +225,8 @@ final class Speaker: NSObject, ObservableObject {
 
     // MARK: - The macOS voice
 
-    private var user: Locale { language ?? SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current) }
-    private var usersVoice: AVSpeechSynthesisVoice? { installedVoice(for: user) }
+    var user: Locale { language ?? SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current) }
+    var usersVoice: AVSpeechSynthesisVoice? { installedVoice(for: user) }
 
     private func sayWithMac(_ text: String, in language: Locale) {
         staysWithMac = true
@@ -255,7 +255,7 @@ final class Speaker: NSObject, ObservableObject {
         isSpeaking = !queue.isEmpty
     }
 
-    private func installedVoice(for locale: Locale) -> AVSpeechSynthesisVoice? {
+    func installedVoice(for locale: Locale) -> AVSpeechSynthesisVoice? {
         if let known = voices[locale.identifier] { return known }
         let best = VoicePicker.best(for: locale)
         voices = voices.merging([locale.identifier: best]) { _, new in new }

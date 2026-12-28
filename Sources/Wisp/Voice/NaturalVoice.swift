@@ -193,13 +193,21 @@ final class NaturalVoice: ObservableObject {
     }
 
     func speak(_ sentence: String) {
-        // Slower speech needs more time for the same words.
-        let longest = Int(Double(BreathGroups.longest) * min(1, style.speed))
-        waiting += BreathGroups.split(sentence, longest: longest).map { text in
+        waiting += BreathGroups.split(sentence, longest: longestPiece).map { text in
             lastNumber += 1
             return Piece(number: lastNumber, text: text)
         }
         makeNext()
+    }
+
+    /// Slower speech needs more time for the same words.
+    var longestPiece: Int { Int(Double(BreathGroups.longest) * min(1, style.speed)) }
+
+    /// Makes the sound of a sentence and plays nothing. Nil while the voice is not ready.
+    var speaking: (sampleRate: Double, speak: @Sendable (String) async throws -> [Float])? {
+        guard status == .ready, let voice, let name = style.name else { return nil }
+        let speed = style.speed
+        return (type(of: voice).sampleRate, { try await Self.make($0, with: voice, name: name, speed: speed).get() })
     }
 
     func pause() { output.pause() }

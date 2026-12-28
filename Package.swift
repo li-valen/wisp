@@ -33,6 +33,7 @@ let package = Package(
         .executableTarget(name: "Wisp", dependencies: [
             .product(name: "FluidAudio", package: "FluidAudio"), "WispCore", "WispCanvas", "WispMath", "WispHandsCore", "WispHands",
             "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatch", "WispVisuals", "WispPlots", "WispLinear", "WispSketch", "WispPlayer",
+            "WispVideo",
         ]),
         .executableTarget(name: "CanvasShots", dependencies: ["WispCanvas"]),
         .executableTarget(name: "MathShots", dependencies: ["WispCanvas", "WispMath"]),
@@ -55,7 +56,7 @@ let package = Package(
         .testTarget(name: "LiveWatchTests", dependencies: ["LiveWatch", "LiveWatchCore", "LiveWatchFakes"]),
         .testTarget(name: "WispTests", dependencies: [
             "Wisp", "WispCore", "WispCanvas", "WispHandsCore", "HeadStartCore", "HeadStartMac", "LiveWatchCore", "LiveWatchFakes", "WispVisuals",
-            "WispPlayer",
+            "WispPlayer", "WispVideo",
         ], resources: [.copy("Fixtures")]),
     ]
 )
