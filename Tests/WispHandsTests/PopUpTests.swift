@@ -18,7 +18,8 @@ final class PopUpTests: XCTestCase {
             shop = mac.addApp("Shop", "com.example.shop", window: "Shirt", isChromium: kind == .chrome)
             let page = isPage ? mac.add("AXWebArea", at: CGRect(x: 0, y: 80, width: 1200, height: 800), in: shop) : shop
             color = mac.addPopUp("Color", colors, as: kind, at: row, in: page)
-            letter = mac.add("AXTextArea", "Letter", at: CGRect(x: 100, y: 100, width: 800, height: 600), in: mac.addApp("Pages", "com.apple.iWork.Pages", window: "Letter"))
+            let pages = mac.addApp("Pages", "com.apple.iWork.Pages", window: "Letter")
+            letter = mac.add("AXTextArea", "Letter", at: CGRect(x: 100, y: 100, width: 800, height: 600), in: pages)
             mac.putFocus(on: letter)
         }
 
