@@ -174,7 +174,11 @@ extension AppState {
     /// They hear that it is open, and would see nothing of it.
     func isOutOfSight(_ app: String, _ sight: Sight) { if isActing { whereItIs = sight.words(for: app) } }
 
-    func hasReplacedClipboard() { if isActing { whereItIs = [whereItIs, Self.wordsForClipboard].compactMap { $0 }.joined(separator: " ") } }
+    /// What was copied for somebody at the door is no part of their answer, and the person has lost it all the same.
+    func hasReplacedClipboard() {
+        if door.guest != nil { return tellThePerson(Self.wordsForClipboard) }
+        if isActing { whereItIs = [whereItIs, Self.wordsForClipboard].compactMap { $0 }.joined(separator: " ") }
+    }
     static let wordsForClipboard = "What you had copied is gone from the clipboard."
 
     /// It may be a call, so they are told at once.

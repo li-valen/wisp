@@ -117,7 +117,7 @@ extension HandsSettings {
     /// Nobody at the Mac has asked for it or waits for it.
     static func forSomebodyElse(asksBeforeRisky: Bool) -> HandsSettings {
         var settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
-        settings.showing = .never
+        (settings.showing, settings.mayCopy) = (.never, false)
         return settings
     }
 }

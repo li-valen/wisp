@@ -33,4 +33,52 @@ final class GuestNewsTests: DoorTogetherCase {
         }
         await app.shutdown()
     }
+
+    // MARK: - The clipboard
+
+    /// Steps from the door copied over it without a word, whatever the person was doing.
+    func testWhatThePersonHasCopiedStaysOrTheyAreTold() async throws {
+        for isBusy in [true, false] {
+            let hands = CopyingHands(isBusy: isBusy), app = try await open(hands)
+            app.notice = nil
+            let end = await call(.steps(["key cmd+c"]))
+            XCTAssertEqual(hands.copies, isBusy ? 0 : 1)
+            XCTAssertEqual(end.hasFailed, isBusy, end.text)
+            if isBusy { XCTAssertTrue(end.text.contains(HandsFailure.theirClipboard.note), end.text) }
+            XCTAssertEqual(app.notice, isBusy ? nil : AppState.wordsForClipboard)
+            XCTAssertFalse(end.text.contains(AppState.wordsForClipboard))
+            await app.shutdown()
+        }
+    }
+
+    func testTheSameForATaskInWords() async throws {
+        let hands = CopyingHands(isBusy: false), app = try await open(hands)
+        answer("Sure.\n@do key cmd+c\n@do done \"It is done.\"")
+        let end = await call(.ask("Move it over there"))
+        XCTAssertEqual(end.text.components(separatedBy: "\n").first, "Sure. It is done.")
+        XCTAssertEqual(app.notice, AppState.wordsForClipboard)
+        await app.shutdown()
+    }
+
+    /// Notes each copy, as the counter of the real clipboard does. Whoever is busy has pressed something a moment ago.
+    private final class CopyingHands: NotedHands, @unchecked Sendable {
+        private let lock = NSLock(), types: Bool
+        private var count = 0
+        var copies: Int { lock.withLock { count } }
+        init(isBusy: Bool) {
+            types = isBusy
+            super.init()
+            place = { .behind }
+        }
+        @MainActor override var tools: HandsTools {
+            let since: @Sendable () -> Duration = { [types] in types ? .milliseconds(1) : .seconds(1_000) }
+            return HandsTools(listing: self, hands: self, settling: self, watcher: watcher, poster: self, person: Person(
+                quiet: { .seconds(20) }, mouseQuiet: { .seconds(20) }, sinceInput: { .seconds(1_000) }, sinceTyping: { .seconds(1_000) }, sinceScroll: since, sinceSwitch: { .seconds(1_000) }, clipboard: { [self] in copies }
+            ))
+        }
+        override func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
+            lock.withLock { count += 1 }
+            return try await super.perform(command, aim: aim, through: gate)
+        }
+    }
 }
