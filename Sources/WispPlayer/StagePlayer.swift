@@ -122,7 +122,8 @@ public final class StagePlayer: ObservableObject {
         voiceMoved()
     }
 
-    func answerBegins() { (turn, isAsking, isSorry, hasOldLight, interrupted) = (.open, false, false, true, nil) }
+    /// The question has gone out, with the step at which it was left.
+    func answerBegins() { (turn, isAsking, isSorry, hasOldLight, interrupted, leftAt) = (.open, false, false, true, nil, nil) }
 
     /// Nothing begins by itself any more until the next answer, and what plays is over.
     func quiet() {

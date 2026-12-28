@@ -161,7 +161,7 @@ final class MotionTogetherTests: TogetherTestCase {
     func testAQuestionInTheMiddleSaysWhereTheBoardStood() async throws {
         voice = patient(1.4, canPause: true)
         let app = try await moving(hearing: "Why does the line on the plot lean there?")
-        answer(Self.slope, "Because it is steeper.")
+        answer(Self.slope, "Because it is steeper.", "Yes, that is right.")
         app.ask("What is a slope?")
         let player = try await player(app)
         try await eventually("it moves", within: 20) { player.show.isRunning }
@@ -171,6 +171,8 @@ final class MotionTogetherTests: TogetherTestCase {
         XCTAssertTrue(question.contains("The user has stopped the movement at step 1."), question)
         XCTAssertFalse(player.isOpen, "the finished picture is there for the answer")
         XCTAssertEqual(app.drawings.boards.count, 1)
+        try await ask(app, "Is the curve on the plot a parabola?")
+        XCTAssertFalse(try sent(2).prompt.contains("The user has stopped the movement"), "said once, that is enough")
         await app.shutdown()
     }
 
