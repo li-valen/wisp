@@ -55,6 +55,8 @@ final class DoorTaskTests: DoorAppCase {
         XCTAssertFalse(app.door.isAsking)
         app.note("Copied.")  // such as after a click on the panel
         XCTAssertEqual(heard.all, ["Copied."], "What comes later is for the person again")
+        let nothing = await call(.ask(" "))
+        XCTAssertEqual(nothing.text, "Say what Wisp should do.")
         await app.shutdown()
     }
 

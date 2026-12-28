@@ -7,6 +7,7 @@ extension Door {
     func ask(_ words: String, for visitor: DoorVisitor) -> Result<DoorTask, DoorReport> {
         guard let state else { return .failure(DoorReport("Wisp is being closed.", hasFailed: true)) }
         if let refusal = refusal(for: visitor) { return .failure(refusal) }
+        guard words.contains(where: { !$0.isWhitespace }) else { return .failure(DoorReport("Say what Wisp should do.", hasFailed: true)) }
         let task = DoorTask(words, for: visitor, log: state.hands.log)
         begin(task, for: visitor) { state.ask(words) }
         // Wisp answers some things by itself, and those are over at once.
