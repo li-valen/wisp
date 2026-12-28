@@ -55,6 +55,13 @@ final class FormulaTests: XCTestCase {
         }
     }
 
+    func testReadsBarsAsAnAbsoluteValue() throws {
+        for (source, result) in [("|x|", 3.0), ("|x-1|/2", 2), ("2|x|", 6), ("||x|-5|", 2), ("|x|+|x+1|", 5), ("|x|^2", 9), ("x|x|", -9), ("|x||x|", 9), ("sqrt(|x|+1)", 2), ("-|x|", -3), ("|2x|", 6)] {
+            XCTAssertEqual(try value(source, x: -3), result, accuracy: 1e-12, source)
+        }
+        for source in ["|x", "x|", "||", "|)x(|"] { XCTAssertThrowsError(try value(source), source) }
+    }
+
     /// A line that is cut, doubled or mixed up must never bring Wisp down.
     func testSurvivesAnything() {
         var random = SeededRandom(seed: 7)

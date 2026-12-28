@@ -25,6 +25,7 @@ enum FormulaLexer {
     static func tokens(in source: String) throws -> [FormulaToken] {
         let plain = spellings.reduce(source) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
         var (tokens, rest): ([FormulaToken], Substring) = ([], plain[...])
+        var openBars = 0
         while let character = rest.first {
             if character == " " || character == "\t" {
                 rest = rest.dropFirst()
@@ -32,6 +33,11 @@ enum FormulaLexer {
                 tokens.append(try takeNumber(&rest))
             } else if character.isASCII, character.isLetter {
                 tokens += takeName(&rest)
+            } else if character == "|" {
+                let isOpening = openBars == 0 || !endsFactor(tokens)
+                tokens += isOpening ? [.name(Function.abs.rawValue), .sign("(")] : [.sign(")")]
+                openBars += isOpening ? 1 : -1
+                rest = rest.dropFirst()
             } else if signs.contains(character) {
                 tokens.append(.sign(character))
                 rest = rest.dropFirst()
@@ -40,6 +46,15 @@ enum FormulaLexer {
             }
         }
         return tokens
+    }
+
+    /// Whether something is complete here. Then an open bar closes: `|x|+|y|`. After an operator another one opens, as in `||x|-1|`.
+    private static func endsFactor(_ tokens: [FormulaToken]) -> Bool {
+        switch tokens.last {
+        case let .sign(sign): return sign == ")" || sign == "!" || sign == "'"
+        case .number, .name: return true
+        case nil: return false
+        }
     }
 
     private static func isDigit(_ character: Character) -> Bool { character.isASCII && character.isNumber }
