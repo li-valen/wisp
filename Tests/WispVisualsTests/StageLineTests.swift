@@ -171,6 +171,37 @@ final class StageLineTests: XCTestCase {
         XCTAssertFalse(lines[3].contains("lilac") && lines[2].contains("sage") && lines[4].contains("apricot"), "only where it is needed: \(lines)")
     }
 
+    /// Claude wrote sine without a color and cosine in coral, and both were coral.
+    func testAColorGoesToWhoeverAsksForItByName() throws {
+        let board = "@board plot \"Waves\" -6..6 -2..2\n", sine = "@put s sin(x) \"sin\"\n", cosine = "@put c cos(x) \"cos\" coral\n"
+        for (answer, tints) in [
+            (board + sine + cosine, [Tint.sage, .coral]), (board + cosine + sine, [.coral, .sage]), (board + sine + "@put t 2x\n" + cosine, [.lilac, .sage, .coral]),
+            // It was talked about already, so it keeps its color, and nothing on the paper changes.
+            (board + sine + "This is sine.\n" + cosine, [.coral, .coral]),
+            // Dots and lines have the color of ink, unless they ask for one.
+            (board + "@put P 1,1\n" + sine + "@put Q 2,1 coral\n", [.ink, .coral, .coral]),
+        ] {
+            let stage = try stage(answer), lines = StageText.lines(of: stage)
+            XCTAssertEqual(stage.things.map(\.tint), tints, answer)
+            XCTAssertEqual(try WispVisualsTests.stage(lines.joined(separator: "\n")).things.map(\.tint), tints, "and from the shelf: \(lines)")
+        }
+    }
+
+    /// Whatever came in whatever order, was talked about in between and has gone since.
+    func testColorsAlwaysComeBackFromTheShelf() throws {
+        for seed in 0 ..< 1000 {
+            var number = UInt64(seed) &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            func next(_ end: Int) -> Int {
+                number = number &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                return Int((number >> 33) % UInt64(end))
+            }
+            let shapes = ["sin(x)", "arrow 1,2", "1,1", "line 0,0 1,1", "polygon 0,0 1,0 1,1"], colors = ["", "", "", " coral", " sage", " lilac"]
+            let lines = (0 ..< 3 + next(6)).map { "@put t\($0) \(shapes[next(5)])\(colors[next(6)])\n" + (next(3) == 0 ? "So.\n" : "") }
+            let whole = try stage("@board grid \"A\" -2..2 -2..2\n" + lines.joined()), some = next(2) == 0 ? whole : whole.applying(.remove(id: "t\(next(3))"))
+            XCTAssertEqual(try stage(StageText.lines(of: some).joined(separator: "\n")).things.map(\.tint), some.things.map(\.tint), lines.joined())
+        }
+    }
+
     func testALaterAnswerReplacesTheStepsAndNothingElse() throws {
         let first = try stage("@board plot \"A\" 0..1 0..1\n@put h 1\n@put f x\n@move run h 2\n@move trace f")
         let kept = first.expectingAnswer()

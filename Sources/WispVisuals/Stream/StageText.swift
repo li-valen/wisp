@@ -10,15 +10,17 @@ public enum StageText {
         return ["@board \(stage.kind.rawValue) \(quoted(stage.title))" + view + mark] + axes + colored(stage.things).map(line) + stage.steps.map(line)
     }
 
-    /// A thing gets its color from what is there when it arrives. Once something has gone, reading the lines would give another one, and a
-    /// board from the shelf would have changed. Then the color is written down.
+    /// A thing gets its color from what is there when it arrives. Once something has gone, or has asked for a color that was taken long before, reading
+    /// the lines would give another one, and a board from the shelf would have changed. Then the color is written down, until all of them are right.
     private static func colored(_ things: [Thing]) -> [Thing] {
-        things.reduce(into: Stage(kind: .sketch)) { stage, thing in
-            let read = stage.applying(.put(thing))
-            guard let last = read.things.last, last.tint != thing.tint else { return stage = read }
+        let read = things.reduce(Stage(kind: .sketch)) { $0.applying(.put($1)) }.things
+        let wrong = Set(zip(things, read).filter { $0.tint != $1.tint }.map(\.0.id))
+        guard !wrong.isEmpty else { return things }
+        return colored(things.map { thing in
+            guard wrong.contains(thing.id) else { return thing }
             let look = Look(tint: thing.tint, isDashed: thing.look.isDashed, isFaint: thing.look.isFaint, isBelow: thing.look.isBelow)
-            stage = stage.applying(.put(Thing(id: thing.id, shape: thing.shape, label: thing.label, look: look)))
-        }.things
+            return Thing(id: thing.id, shape: thing.shape, label: thing.label, look: look)
+        })
     }
 
     /// What goes in front of a question about a stage. `position` is where the user left the movement, or nil at the end.

@@ -102,6 +102,17 @@ public struct Stage: Equatable, Sendable {
         thing.tint = thing.look.tint ?? known.flatMap { $0.shape.takesTint == thing.shape.takesTint && $0.look.tint == nil ? $0.tint : nil } ?? freeTint(for: thing)
         things = known == nil ? things + [thing] : things.map { $0.id == thing.id ? thing : $0 }
         rounds[thing.id] = round
+        if thing.look.tint != nil, thing.shape.takesTint { giveWay(to: thing) }
+    }
+
+    /// A color that something only got because nobody asked for one belongs to whoever asks for it by name, or two curves look like one. Once words
+    /// were said about the picture, nothing on it changes its color any more.
+    private mutating func giveWay(to thing: Thing) {
+        for other in things where other.id != thing.id && other.look.tint == nil && other.shape.takesTint && other.tint == thing.tint && round(of: other.id) == round {
+            var changed = other
+            changed.tint = freeTint(for: other)
+            things = things.map { $0.id == other.id ? changed : $0 }
+        }
     }
 
     /// The marker that is used least, so that the first few things differ.
