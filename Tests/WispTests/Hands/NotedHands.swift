@@ -66,6 +66,8 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
     }
 
     func inFront() -> WispHandsCore.FrontApp? { front() }
+    func workplace() async -> WispHandsCore.FrontApp? { front() }
+    func work(in app: WispHandsCore.FrontApp?) async {}
 
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
         Aim(point: CGPoint(x: 40, y: 20), label: "Send", context: ActionContext(app: app, kind: .button, name: "Send"))

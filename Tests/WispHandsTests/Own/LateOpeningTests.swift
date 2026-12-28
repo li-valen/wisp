@@ -82,4 +82,13 @@ final class LateOpeningTests: XCTestCase {
         XCTAssertEqual(mac.frontName, "Pages")
     }
 
+    /// The task has opened it behind a moment ago, and now they name it with the keys held.
+    func testWhatTheyNameMayStay() async throws {
+        let hands = hands(comes: nil)
+        _ = try await hands.perform(.open("Word"), aim: Aim(), mayTakeFront: false, through: InputGate(poster: mac))
+        hands.mayStay()
+        mac.switchTo("Word")
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(mac.frontName, "Word")
+    }
 }

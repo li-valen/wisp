@@ -1,0 +1,86 @@
+import Foundation
+import os
+import WispHandsCore
+import WispHandsFakes
+
+/// Mail and Notes, and somebody who goes from one to the other. What Wisp does stays where it was asked for.
+final class TwoApps: NotedHands, @unchecked Sendable {
+    typealias App = WispHandsCore.FrontApp
+
+    static let inbox = App(name: "Mail", bundleID: "com.apple.mail", window: "Inbox", frame: frame, pid: 100, windowNumber: 77)
+    static let list = App(name: "Notes", bundleID: "com.apple.Notes", window: "Groceries", frame: frame, pid: 200, windowNumber: 88)
+    private static let frame = CGRect(x: 100, y: 100, width: 600, height: 400)
+
+    private struct Scene {
+        var front = TwoApps.inbox, work: App?, touched: ContinuousClock.Instant?, places: [Int32?] = [], needsHands = 0, stays = 0,
+            returning: Duration = .zero
+    }
+    private let scene = OSAllocatedUnfairLock(initialState: Scene())
+
+    var pid: Int32? { scene.withLock { $0.front.pid } }
+    /// The app of each step that was carried out.
+    var places: [Int32?] { scene.withLock { $0.places } }
+    /// How often Wisp has said that an app may stay in front.
+    var stays: Int { scene.withLock { $0.stays } }
+
+    /// With cmd+tab.
+    func personGoes(to app: App) { scene.withLock { ($0.front, $0.touched) = (app, .now) } }
+    func personTypes() { scene.withLock { $0.touched = .now } }
+    /// So many tries in a row need the mouse and keyboard.
+    func needsHands(_ times: Int) { scene.withLock { $0.needsHands = times } }
+    /// Until a step that was stopped has given back the front and the keyboard.
+    func givesBack(within time: Duration) { scene.withLock { $0.returning = time } }
+
+    @MainActor override var tools: HandsTools {
+        let since: @Sendable () -> Duration = { [scene] in scene.withLock { $0.touched }?.duration(to: .now) ?? .seconds(1_000) }
+        return HandsTools(
+            listing: self, hands: self, settling: self, watcher: watcher, poster: self,
+            person: Person(quiet: since, sinceInput: since, sinceScroll: { .seconds(1_000) }, sinceSwitch: since, clipboard: { 0 }),
+            letsStay: { [scene] in scene.withLock { $0.stays += 1 } }
+        )
+    }
+
+    private func seen(_ app: App) -> App {
+        App(
+            name: app.name, bundleID: app.bundleID, window: app.window, frame: app.frame, pid: app.pid, windowNumber: app.windowNumber,
+            sight: app.pid == pid ? .inFront : .behind
+        )
+    }
+
+    /// Where the steps are done.
+    private var workedIn: App { seen(scene.withLock { $0.work ?? $0.front }) }
+
+    override func inFront() -> App? { scene.withLock { $0.front } }
+    override func workplace() async -> App? { workedIn }
+    override func work(in app: App?) async {
+        scene.withLock { scene in scene.work = app.map { app in [Self.inbox, Self.list].first { $0.pid == app.pid } ?? app } }
+    }
+    override func sight() async -> Sight { workedIn.sight }
+    override func read() async throws -> ElementList {
+        ElementList(app: workedIn, elements: [ScreenElement(id: ElementID(1), kind: .button, name: "Send", frame: CGRect(x: 120, y: 120, width: 60, height: 20))])
+    }
+    override func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
+        let isButton = if case .click = command { true } else { false }
+        return Aim(
+            point: CGPoint(x: 140, y: 130), label: "Text",
+            context: ActionContext(app: workedIn, kind: isButton ? .button : .area, name: isButton ? "Send" : "Text")
+        )
+    }
+    override func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
+        let isWaiting = scene.withLock { scene in
+            guard scene.needsHands > 0 else { return false }
+            scene.needsHands -= 1
+            return true
+        }
+        if isWaiting { throw NeedsHands() }
+        let effect: HandsEffect
+        do { effect = try await super.perform(command, aim: aim, through: gate) } catch {
+            let time = scene.withLock { $0.returning }
+            await Task { _ = try? await Task.sleep(for: time) }.value
+            throw error
+        }
+        scene.withLock { $0.places.append(aim.context.app?.pid) }
+        guard case .open = command else { return effect }
+        return .opened(Self.list.pid ?? 0)
+    }
+}

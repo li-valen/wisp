@@ -85,6 +85,9 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         return try await loan.late.comesForward(sinceInput: loan.mac.sinceInput, open)
     }
 
+    /// Whatever was opened behind may come to the front from now on.
+    func mayStay() { loan.late.isOver() }
+
     public func giveFront(to app: FrontApp) async {
         guard let pid = app.pid else { return }
         if let window = app.windowNumber { loan.fronts.give(window, of: pid) } else { await loan.fronts.give(to: pid) }

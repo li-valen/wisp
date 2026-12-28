@@ -6,8 +6,8 @@ import WispHandsFakes
 import XCTest
 @testable import Wisp
 
-/// Two wrappers lie between the loop and the real hands: `NotingHands`, and the one of the live view. What they do not pass on is missed by
-/// nobody, but the hands then take the person's mouse without asking.
+/// Three wrappers lie between the loop and the real hands: `GuardedHands`, `NotingHands`, and the one of the live view. A fourth is around the person's own
+/// short commands. What they do not pass on is missed by nobody, but the hands then take the person's mouse without asking.
 @MainActor
 final class HandsWrapperTests: XCTestCase {
     /// Notes what it is told, and needs the person's hands as often as a test says.
@@ -47,6 +47,10 @@ final class HandsWrapperTests: XCTestCase {
             lock.withLock { notes.append("\(element) into sight") }
             return true
         }
+        func others(reachedBy command: HandCommand, at aim: Aim) async -> [WispHandsCore.FrontApp]? {
+            lock.withLock { notes.append("others") }
+            return [WispHandsCore.FrontApp(name: "Terminal", bundleID: "")]
+        }
     }
 
     private let click = HandCommand.click(.element(ElementID(1)))
@@ -56,11 +60,12 @@ final class HandsWrapperTests: XCTestCase {
         let noted = NotedHands()
         let person = Person(quiet: { .seconds(3) }, sinceInput: { .zero }, sinceScroll: { .zero }, sinceSwitch: { .zero }, clipboard: { 5 })
         return HandsTools(
-            listing: noted, hands: hands, settling: noted, watcher: noted.watcher, poster: noted, person: person, clickedWisp: { hands.note("clicked Wisp") }
-        ).noting(note)
+            listing: noted, hands: hands, settling: noted, watcher: noted.watcher, poster: noted, person: person, clickedWisp: { hands.note("clicked Wisp") },
+            letsStay: { hands.note("may stay") }
+        ).guarded { _, _, _ in nil }.noting(note)
     }
 
-    func testItGetsThroughBothWrappers() async throws {
+    func testItGetsThroughAllWrappers() async throws {
         let hands = AskedHands(), gate = InputGate(poster: NotedHands())
         let live = LiveParts(feed: FakeFeed(), tools: tools(hands), pointer: { .zero }).tools
         for mayTakeFront in [true, false] {
@@ -70,11 +75,14 @@ final class HandsWrapperTests: XCTestCase {
         await live.hands.giveFront(to: WispHandsCore.FrontApp(name: "Pages", bundleID: ""))
         await live.hands.comeForward()
         live.clickedWisp()
+        live.letsStay()
+        let others = await live.hands.others(reachedBy: click, at: aim)
+        XCTAssertEqual(others?.map(\.name), ["Terminal"])
         let hasKeys = try await live.hands.takeKeys(through: gate)
         XCTAssertFalse(hasKeys)
         let isInSight = try await live.hands.bringIntoSight(ElementID(3), through: gate)
         XCTAssertTrue(isInSight)
-        XCTAssertEqual(hands.all, ["may take front: true", "may take front: false", "front to Pages", "come forward", "clicked Wisp", "keys", "e3 into sight"])
+        XCTAssertEqual(hands.all, ["may take front: true", "may take front: false", "front to Pages", "come forward", "clicked Wisp", "may stay", "others", "keys", "e3 into sight"])
         XCTAssertEqual([live.person.clipboard(), Int(live.person.quiet() / .seconds(1))], [5, 3])
     }
 

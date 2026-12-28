@@ -24,7 +24,7 @@ final class Hands {
         _ = loop
         return plain ?? .refusing(HandsFailure.system("there are no hands"))
     }
-    private var clickedWisp: @Sendable () -> Void = {}
+    private var clickedWisp: @Sendable () -> Void = {}, stays: @Sendable () -> Void = {}
     /// What was done for the last answer, and how it ended.
     var log: TaskLog { link.log }
     /// Whether macOS gave Wisp what it needs to click and type. The permission is another matter.
@@ -43,7 +43,8 @@ final class Hands {
         do {
             let made = try makeTools().guarded { [link] in await link.state?.door.refusal(of: $0, at: $1, reaching: $2) }
             // What they type has to be known again all the same: a later answer may repeat it.
-            (hasTools, plain, clickedWisp) = (true, made.noting { [link] in link.state?.diary.note($0) }, made.clickedWisp)
+            (hasTools, plain) = (true, made.noting { [link] in link.state?.diary.note($0) })
+            (clickedWisp, stays) = (made.clickedWisp, made.letsStay)
             return made.noting { [link] in link.note($0) }
         } catch { return .refusing(error) }
     }
@@ -75,6 +76,9 @@ final class Hands {
             return event
         }
     }
+
+    /// Something that the person has just named comes to the front in another way than with a step.
+    func letsStay() { stays() }
 
     /// Call it when the person begins to ask: Chrome and some other apps need a moment before their window can be read.
     func getReady() { loop.getReady() }

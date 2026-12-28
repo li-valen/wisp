@@ -98,6 +98,7 @@ final class EarlyWork: HeadStartWork {
         let before = isOpen ? try? await camera.capture(found: displays, isPointing: state?.drawings.isPointerOnPanel == false) : nil
         let covers = await page
         try Task.checkCancellation()
+        state?.hands.letsStay()  // a task may have opened it behind a moment ago
         try await mac.bringForward(app)
         guard isOpen, mac.mark().front != front, let screen = before?.first else { return }
         covered = CoveredScreen(screen, with: covers, behind: app.name)

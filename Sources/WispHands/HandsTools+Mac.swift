@@ -15,11 +15,12 @@ extension HandsTools {
         let watch = PersonWatch.live(), person = watch.person, desktop = MacDesktop(lastTyped: { watch.lastTyped })
         // One reader for both: it knows which number belongs to which element.
         let reader = ElementReader(desktop: desktop, waking: waking)
+        let hands = MacHands(reader: reader, desktop: desktop, person: watch, waking: waking)
         return HandsTools(
-            listing: reader, hands: MacHands(reader: reader, desktop: desktop, person: watch, waking: waking),
+            listing: reader, hands: hands,
             settling: ScreenSettler(events: FrontAppEvents(desktop: desktop, person: person)), watcher: StopWatcher(isAllowed: isAllowed, person: watch),
             poster: try EventPoster(layout: KeyboardLayout(), person: watch), person: person,
-            clickedWisp: { watch.clickWasForWisp() }, prepare: { MacDesktop.prepare() }
+            clickedWisp: { watch.clickWasForWisp() }, letsStay: { hands.mayStay() }, prepare: { MacDesktop.prepare() }
         )
     }
 }

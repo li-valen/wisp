@@ -142,14 +142,18 @@ public struct HandsTools {
     public let person: Person
     /// Tell it when a click of theirs has gone to a window of Wisp's own, as to close a board: that is no use of the window that a task works in.
     public let clickedWisp: @Sendable () -> Void
+    /// Call it before something that the person has just named is brought to the front in another way. Otherwise an app that a task has opened behind a
+    /// moment ago is sent back there.
+    public let letsStay: @Sendable () -> Void
     /// What `HandsLoop.getReady` does. Must not block.
     public let prepare: @Sendable () -> Void
 
     public init(
         listing: any ElementListing, hands: any HandsActing, settling: any ScreenSettling, watcher: any StopWatching,
-        poster: any EventPosting, person: Person = .away, clickedWisp: @escaping @Sendable () -> Void = {}, prepare: @escaping @Sendable () -> Void = {}
+        poster: any EventPosting, person: Person = .away, clickedWisp: @escaping @Sendable () -> Void = {},
+        letsStay: @escaping @Sendable () -> Void = {}, prepare: @escaping @Sendable () -> Void = {}
     ) {
-        self.clickedWisp = clickedWisp
+        (self.clickedWisp, self.letsStay) = (clickedWisp, letsStay)
         self.listing = listing
         self.hands = hands
         self.settling = settling
@@ -165,7 +169,7 @@ public struct HandsTools {
     ) -> HandsTools {
         HandsTools(
             listing: listing ?? self.listing, hands: hands ?? self.hands, settling: settling ?? self.settling, watcher: watcher, poster: poster,
-            person: person, clickedWisp: clickedWisp, prepare: prepare
+            person: person, clickedWisp: clickedWisp, letsStay: letsStay, prepare: prepare
         )
     }
 }
