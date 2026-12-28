@@ -25,7 +25,8 @@ final class ShelfQuestionTests: ShelfTestCase {
 
     func testAnUnfinishedAnswerIsNotOnTheShelfAndAStoppedOneIs() async throws {
         let app = try await app()
-        StubAPI.answer = ["@board flow \"Steps\"\n@node a \"One\"\n", "@node b \"Two\"\n", "Then.\n", "Then.\n", "Then.\n", "Then.\n", "Then.\n"]
+        // Much longer than a board waits for the rest of an answer.
+        StubAPI.answer = ["@board flow \"Steps\"\n@node a \"One\"\n", "@node b \"Two\"\n"] + Array(repeating: "Then.\n", count: 40)
         StubAPI.pace = 0.15
         app.ask("How?")
         try await eventually("two nodes") { app.drawings.boards.first?.board.ink.nodes.count == 2 }
