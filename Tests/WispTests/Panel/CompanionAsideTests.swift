@@ -96,5 +96,8 @@ final class CompanionAsideTests: HandsTestCase {
         XCTAssertEqual(paper.slip?.text, waits)
         paper.show(task: nil)
         XCTAssertNil(paper.slip)
+        paper.show(task: waits)
+        try await eventually("also as the first one") { paper.slip?.text == waits }
+        paper.show(task: nil)
     }
 }

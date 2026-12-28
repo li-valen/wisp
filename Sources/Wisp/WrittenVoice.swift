@@ -162,11 +162,14 @@ final class WrittenVoice: ObservableObject {
         case .reading: after(due - time()) { $0.turn() }
         case .read: after(Pace.last) { $0.clear() }
         case let .task(text):
-            if slip?.text == text, let sign = text.sign { return after(text.readingTime + Pace.last) { $0.slip = Slip(text: sign, isQuestion: true, isTask: true) } }
-            guard slip?.text != text, slip?.text != text.sign else { return }
-            after(Pace.question) {
-                $0.slip = Slip(text: text, isQuestion: true, isTask: true)
-                $0.wait()
+            let now = slip?.text, sign = text.sign
+            if now == text {
+                if let sign { after(text.readingTime + Pace.last) { $0.slip = Slip(text: sign, isQuestion: true, isTask: true) } }
+            } else if now == nil || now != sign {
+                after(Pace.question) {
+                    $0.slip = Slip(text: text, isQuestion: true, isTask: true)
+                    $0.wait()
+                }
             }
         }
     }
