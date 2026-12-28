@@ -25,8 +25,9 @@ class TogetherTestCase: HandsTestCase {
     private(set) var written: [String] = []
     private var watching: Set<AnyCancellable> = []
 
+    /// - Parameter isHeardLate: The words only come after the release, and not one by one.
     func wisp(
-        _ hands: NotedHands = NotedHands(), hearing words: String? = nil, pages: any PageReading = NoPages(), session: URLSession? = nil, keeps: Bool = true,
+        _ hands: NotedHands = NotedHands(), hearing words: String? = nil, isHeardLate: Bool = false, pages: any PageReading = NoPages(), session: URLSession? = nil, keeps: Bool = true,
         key: String? = "sk-ant-test", natural: NaturalVoice? = nil
     ) async throws -> AppState {
         let defaults = try settings()
@@ -40,7 +41,7 @@ class TogetherTestCase: HandsTestCase {
         try connector.loadKey()
         connector.choose(.apiKey)
         var script = SpokenScript()
-        if let words { (script, script.finalText) = (EarlyTestCase.script(words), words) }
+        if let words { (script, script.finalText) = (isHeardLate ? SpokenScript() : EarlyTestCase.script(words), words) }
         let app = AppState(connector: connector, senses: senses(hands, script, pages, natural, defaults), defaults: defaults)
         app.overlay = companion
         app.speaker.paper.$slip.compactMap { $0 }.filter { !$0.isQuestion }
