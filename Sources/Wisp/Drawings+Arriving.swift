@@ -62,7 +62,7 @@ extension Drawings {
     }
 
     /// Does this as if the answer had written on that board last.
-    private func at(_ id: OpenBoard.ID, _ board: LiveVisual, continues: OpenBoard.ID? = nil, lostLines: Int = 0, _ act: () -> Void) {
+    private func writing(on id: OpenBoard.ID, _ board: LiveVisual, continues: OpenBoard.ID? = nil, lostLines: Int = 0, _ act: () -> Void) {
         guard id != answer.boardID else { return act() }
         let hand = (board: answer.board, id: answer.boardID, continues: answer.linked.continues, lost: answer.lostLines, drawn: answer.drawnID)
         (answer.board, answer.boardID, answer.linked.continues, answer.lostLines) = (board, id, continues, lostLines)
@@ -72,9 +72,9 @@ extension Drawings {
     }
 
     private func showPicture(on id: OpenBoard.ID) {
-        let picture = picture(on: id)
-        guard boards.first(where: { $0.id == id })?.board.isLike(picture) != true else { return }
-        at(id, picture) { show(picture, isDone: id != answer.boardID) }
+        let picture = picture(on: id), isAtHand = id == answer.boardID
+        guard let open = boards.first(where: { $0.id == id }), !open.board.isLike(picture) else { return }  // or somebody has closed it
+        writing(on: id, picture) { show(picture, isDone: !isAtHand) }
     }
 
     /// Call it before these words count.
@@ -170,7 +170,7 @@ extension Drawings {
         guard coming.isNew || boards.contains(where: { $0.id == coming.id }) else { return }  // somebody has closed it meanwhile
         willShow()
         let hand = answer.boardID
-        at(coming.id, coming.board, continues: coming.continues, lostLines: coming.lostLines) {
+        writing(on: coming.id, coming.board, continues: coming.continues, lostLines: coming.lostLines) {
             show(picture(on: coming.id), isDone: !answer.isRunning || answer.isReplyOver || coming.id != hand)
         }
         answer.shownSince[coming.id] = now()
@@ -186,7 +186,7 @@ extension Drawings {
     }
 
     /// A board that fills has no room any more where it stands. It moves as a whole then, and nothing on it does.
-    func grown(_ open: OpenBoard, with board: LiveVisual, in display: CGRect) -> OpenBoard? {
+    func grown(_ open: OpenBoard, with board: LiveVisual) -> OpenBoard? {
         guard let sheet = open.laidOut.extended(with: board, upTo: open.room.most) else { return nil }
         let paper = CGSize(width: max(open.paper.width, sheet.size.width), height: max(open.paper.height, open.room.height(sheet.size.height, for: board)))
         let frame = placement(for: open.id).resized(open.frame, to: BoardCard.size(for: paper), isHandPlaced: open.isHandPlaced || open.isPinned)
@@ -195,10 +195,10 @@ extension Drawings {
 
     /// The answer is over, or was stopped. What somebody has seen a part of is there as a whole, and what nobody has seen yet never was there.
     func boardsAreTold() {
-        let (told, isDone) = (isVoiceDone, answer.rounds.keys.filter { answer.shownSince[$0] != nil })
-        isVoiceDone = true
-        isDone.forEach(showPicture)
-        isVoiceDone = told
+        let pictures = answer.rounds.keys.filter { answer.shownSince[$0] != nil }, wasDone = isVoiceDone
+        isVoiceDone = true  // then all of a picture counts as told
+        pictures.forEach(showPicture)
+        isVoiceDone = wasDone
         (answer.coming, answer.told, answer.rounds) = ([], [:], [:])
         if boards.contains(where: { $0.seen != nil }) { boards = boards.map { $0.seeing(nil) } }
     }

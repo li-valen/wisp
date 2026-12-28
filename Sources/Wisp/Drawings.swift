@@ -355,7 +355,7 @@ extension Drawings {
             let isWatched = answer.shownSince[open.id] != nil
             let longer = isWatched || answer.kept.contains(open.id) ? open.continued(with: board, as: sheet, in: display, isWatched: isWatched) : nil
             let anew = open.showing(board, sheet.replaying(like: open.laidOut), paper: paper, in: frame)
-            let changed = (longer ?? (isWatched ? grown(open, with: board, in: display) : nil) ?? anew).missing(lostLines).seeing(seen(on: open.id))
+            let changed = (longer ?? (isWatched ? grown(open, with: board) : nil) ?? anew).missing(lostLines).seeing(seen(on: open.id))
             replace(changed)
             keep(changed)
         } else if let frame = opening(for: size, upTo: BoardCard.size(for: room.reserve(for: board, whole: isWhole ? paper : nil))) {

@@ -277,6 +277,13 @@ final class ToldBoardTests: XCTestCase {
         XCTAssertEqual(drawings.boards.first?.board.stage?.things.count, 1)
         drawings.stop()
         XCTAssertEqual(drawings.boards.first?.board.stage?.things.count, 2)
+        drawings.forget()
+        answer(waves)
+        says(1, of: waves)
+        drawings.close(drawings.boards[0].id)
+        says(2, of: waves)
+        drawings.stop()
+        XCTAssertEqual(drawings.boards.count, 0, "closed is closed")
     }
 
     // MARK: - When it opens
