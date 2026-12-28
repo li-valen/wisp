@@ -23,8 +23,8 @@ extension AppState {
         switch wish {
         case .keep:
             guard !isAboutBoard, drawings.keepMarks() else { return nil }
-            let newest = drawings.keeper.newest.map(\.screen)
-            return .says(Self.wordsForKeeping(isOne: newest.flatMap(\.shown).count == 1, isFixed: newest.allSatisfy(\.isFixed)))
+            let keeper = drawings.keeper
+            return .says(Self.wordsForKeeping(isOne: keeper.newest.flatMap(\.screen.shown).count == 1, isFixed: keeper.staysWhenScrolled))
         case let .clear(scope): return !(scope == .that && isAboutBoard) && clear(scope) ? .done : nil
         }
     }

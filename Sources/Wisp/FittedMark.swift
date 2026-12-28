@@ -98,10 +98,12 @@ extension DrawnScreen {
         )
     }
 
-    /// Another layer on this screen, with a ring for what the companion points at. Nil for anything else.
-    func ringing(_ command: DrawCommand, by fit: MarkFit) -> DrawnScreen? {
+    /// Another layer on this screen, to keep what the companion points at: a ring around its button, or a mark at the very place if no list
+    /// knows a button there. Nil for anything else.
+    func keeping(_ command: DrawCommand, by fit: MarkFit) -> DrawnScreen? {
         guard case let .point(at, label, _) = command else { return nil }
-        let ring = DrawCommand.circle(around: inPicture(fit.ring(around: onDesktop(CGRect(origin: at, size: .zero)).origin)), label: label, screen: id)
-        return DrawnScreen(id: id, displayFrame: displayFrame, picture: picture, texture: texture).adding(ring, isFixed: ring.isFixed(on: self, by: fit))
+        let ring = fit.ring(around: onDesktop(CGRect(origin: at, size: .zero)).origin)
+        let mark = ring.map { DrawCommand.circle(around: inPicture($0), label: label, screen: id) } ?? command
+        return DrawnScreen(id: id, displayFrame: displayFrame, picture: picture, texture: texture).adding(mark, isFixed: mark.isFixed(on: self, by: fit))
     }
 }

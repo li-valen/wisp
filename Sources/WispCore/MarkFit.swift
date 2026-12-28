@@ -23,7 +23,6 @@ public struct MarkFit: Equatable, Sendable {
     private static let buttonSide: CGFloat = 48
     /// A row across the whole window is too wide for a ring around one place on it.
     private static let widestRing: CGFloat = 320
-    private static let usualRing = CGSize(width: 44, height: 44)
 
     private let controls: [CGRect]
     private let fixed: [CGRect]
@@ -54,11 +53,9 @@ public struct MarkFit: Equatable, Sendable {
         )
     }
 
-    /// The ring for a place that was only pointed at: around its button or row, or as large as a button when no list knows one there.
-    public func ring(around spot: CGPoint) -> CGRect {
-        if let around = smallest(at: spot), around.height <= Self.buttonSide, around.width <= Self.widestRing { return around }
-        let size = Self.usualRing
-        return CGRect(x: spot.x - size.width / 2, y: spot.y - size.height / 2, width: size.width, height: size.height)
+    /// The button or row that a ring goes around if this place was only pointed at. Nil when no list knows one there.
+    public func ring(around spot: CGPoint) -> CGRect? {
+        smallest(at: spot).flatMap { $0.height <= Self.buttonSide && $0.width <= Self.widestRing ? $0 : nil }
     }
 
     /// Whether what is at this place stays there when its window is scrolled, like a button in a toolbar. False when nobody knows. What a large

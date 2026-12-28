@@ -95,9 +95,7 @@ final class MarkFitTests: XCTestCase {
         XCTAssertEqual(fit(share).ring(around: CGPoint(x: 1010, y: 50)), share)
         let row = CGRect(x: 100, y: 200, width: 900, height: 30), page = CGRect(x: 300, y: 300, width: 400, height: 300)
         for (place, controls) in [(CGPoint(x: 140, y: 206), [row]), (CGPoint(x: 310, y: 306), [page]), (CGPoint(x: 5, y: 6), [share]), (CGPoint(x: 5, y: 6), [])] {
-            let ring = MarkFit(controls: controls, window: window).ring(around: place)
-            XCTAssertEqual([ring.midX, ring.midY], [place.x, place.y])
-            XCTAssertEqual([ring.width, ring.height], [44, 44], "Neither a page nor a line across the window")
+            XCTAssertNil(MarkFit(controls: controls, window: window).ring(around: place), "Neither a page nor a line across the window")
         }
     }
 

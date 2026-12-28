@@ -12,13 +12,13 @@ extension Drawings {
     /// What the companion pointed at is gone soon, so it can be kept, but there is nothing to clear: "clear that" then means the field there.
     var isOnlyPointing: Bool { !hasNewMarks && keeper.pointed != nil }
 
-    /// What the last answer shows stays until the person takes it away. What was only pointed at gets a ring. Returns false if there is
+    /// What the last answer shows stays until the person takes it away. What was only pointed at is marked for that. Returns false if there is
     /// nothing, and true again if it was kept a moment ago.
     func keepMarks() -> Bool {
         guard hasNewMarks || isOnlyPointing else { return keeper.hasJustKept }
         hiding?.cancel()
         handover.takeAway()
-        keeper.keep(screens + [ringForPoint()].compactMap { $0 })
+        keeper.keep(screens + [markForPoint()].compactMap { $0 })
         keeper.stopPointing()
         screens = screens.map { $0.cleared() }
         dropTextures()
@@ -27,11 +27,11 @@ extension Drawings {
     }
 
     /// Nil if there is a mark at that place already.
-    private func ringForPoint() -> DrawnScreen? {
-        guard let ring = keeper.pointed, let place = ring.middles.first else { return nil }
-        let beside = screens.filter { $0.hasMarks && $0.displayFrame == ring.displayFrame }
+    private func markForPoint() -> DrawnScreen? {
+        guard let point = keeper.pointed, let place = point.middles.first else { return nil }
+        let beside = screens.filter { $0.hasMarks && $0.displayFrame == point.displayFrame }
         let isMarked = beside.flatMap(\.markedAreas).contains { $0.insetBy(dx: DrawnScreen.labelRoom, dy: DrawnScreen.labelRoom).contains(place) }
-        return isMarked ? nil : ring.avoiding(keeper.room(on: ring.displayFrame) + beside.flatMap(\.room))
+        return isMarked ? nil : point.avoiding(keeper.room(on: point.displayFrame) + beside.flatMap(\.room))
     }
 
     /// The words of a question are known now, and nobody wanted to keep the marks. Taking a single one away leaves the others.

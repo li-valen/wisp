@@ -27,7 +27,7 @@ struct MarkRecord {
         return next
     }
 
-    /// The ring that was made of the last point is kept now, and says all that there is to say about it.
+    /// The mark that was made of the last point is kept now, and says all that there is to say about it.
     func keeping(_ screens: [DrawnScreen]) -> MarkRecord {
         var next = marking(screens)
         next.points = []

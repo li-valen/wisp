@@ -45,7 +45,7 @@ final class MarkKeeper: ObservableObject {
 
     /// The windows in the pictures of the answer, the frontmost first. Its marks belong to these, whatever is in front when they come.
     private(set) var pictured: [DeskWindow]?
-    /// A ring around the last place that the companion pointed at, drawn only if the person wants to keep that.
+    /// The mark for the last place that the companion pointed at. It is drawn only if the person wants to keep that.
     private(set) var pointed: DrawnScreen?
     private var last: MarkRecord?
     /// Nothing was marked yet since the question.
@@ -61,6 +61,7 @@ final class MarkKeeper: ObservableObject {
     var hasJustKept: Bool { isShowing && keptAt.map { $0.duration(to: now()) < Self.echo } ?? false }
     /// What was kept last.
     var newest: [KeptMarks] { kept.filter { $0.batch == kept.last?.batch } }
+    /// Whether scrolling takes none of that away.
     var staysWhenScrolled: Bool { newest.allSatisfy(\.screen.isFixed) }
 
     func canSee(_ screen: DrawnScreen) -> Bool { screen.hasMarks && !hidden.contains(screen.layer) }
@@ -93,7 +94,7 @@ final class MarkKeeper: ObservableObject {
 
     func pointed(at command: DrawCommand, on screen: DrawnScreen, isTold: Bool) {
         last = isTold ? record().pointing(at: command, on: screen) : nil
-        pointed = screen.ringing(command, by: fit())
+        pointed = screen.keeping(command, by: fit())
     }
 
     private func record() -> MarkRecord {

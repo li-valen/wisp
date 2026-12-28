@@ -63,14 +63,16 @@ final class MarkPointTests: MarkTestCase {
         XCTAssertEqual(seen, ["Share"])
     }
 
-    func testWithoutAListTheRingIsAroundThePlace() throws {
+    /// A ring that knows no button would run right across a wide one.
+    func testWithoutAListTheVeryPlaceIsMarked() throws {
         answer(Self.point)
         XCTAssertTrue(drawings.keepMarks())
-        let ring = try ring(in: XCTUnwrap(keeper.kept.first).screen)
-        XCTAssertEqual(ring.midX, Self.spot.x, accuracy: 1)
-        XCTAssertEqual(ring.midY, Self.spot.y, accuracy: 1)
-        XCTAssertEqual(ring.width, 44, accuracy: 0.5, "As large as a button")
-        XCTAssertEqual(ring.height, 44, accuracy: 0.5)
+        let screen = try XCTUnwrap(keeper.kept.first).screen
+        XCTAssertEqual(screen.shown, [.point(at: CGPoint(x: 400, y: 300), label: "Share")])
+        XCTAssertEqual(try ring(in: screen).midX, Self.spot.x, accuracy: 1)
+        XCTAssertFalse(screen.room.isEmpty, "Others keep clear of it")
+        XCTAssertTrue(note().hasPrefix("The person keeps") && note().contains("@point 400 300 \"Share\""), note())
+        XCTAssertTrue(drawings.eraseMark(namedIn: "Clear the Share mark"))
     }
 
     func testOfSeveralTheLastOneIsMeant() {

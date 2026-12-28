@@ -53,7 +53,7 @@ final class MarkShots: XCTestCase {
             "\(tangent)\n@circle \(area(Page.icon(4))) \"Link\"\nHere.", "@circle \(area(Page.icon(5))) \"Picture\"\n@underline \(pixels(700, 104, 60)) \"Bold and italic\"\nAnd here.",
         ]),
         Scene(name: "point-kept", answers: ["@point \(pixels(Page.icon(6).midX, Page.icon(6).midY)) \"Share\"\nHere."], keepsLast: true, part: toolbar),
-        Scene(name: "point-kept-without-list", answers: ["@point \(pixels(Page.export.midX, Page.export.midY)) \"\(long)\"\nHere."], hasList: false, keepsLast: true, part: toolbar),
+        Scene(name: "point-kept-without-list", answers: ["@point \(pixels(Page.export.midX, Page.export.midY)) \"\(long)\"\nHere."], hasList: false, keepsLast: true, part: CGRect(x: 960, y: 50, width: 500, height: 200)),
         Scene(name: "three", answers: [three], part: toolbar),
         Scene(name: "three-one-erased", answers: [three], erasing: "Clear the Picture ring", part: toolbar),
     ]
