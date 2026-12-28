@@ -67,6 +67,22 @@ final class CaptionWiringTests: WrittenTestCase {
         XCTAssertEqual(drawings.nextLine, .end)
     }
 
+    /// A board that opens before its own words waits until these can have been read.
+    func testDrawingsKnowOfWordsThatHaveJustComeUp() async throws {
+        let app = try app(voice: patientVoice(1.2))
+        var time = Date(timeIntervalSinceReferenceDate: 0)
+        app.drawings.now = { time }
+        XCTAssertFalse(app.drawings.hasNewCaption())
+        StubAPI.answer = ["It is open until nine."]
+        app.ask("When does it close?")
+        try await eventually("it stands there") { self.captioned.count == 1 }
+        XCTAssertTrue(app.drawings.hasNewCaption())
+        time += 1
+        XCTAssertFalse(app.drawings.hasNewCaption())
+        try await finish(app)
+        await app.shutdown()
+    }
+
     func testNothingTurnsDuringAPause() async throws {
         let speaker = Speaker { let voice = PatientSynthesizer(); voice.length = 0.2; return voice }
         speaker.hearing = Hearing { false }

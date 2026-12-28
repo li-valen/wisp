@@ -201,6 +201,22 @@ final class ToldBoardTests: XCTestCase {
         XCTAssertEqual(drawings.boards.count, 1)
     }
 
+    /// A caption that is gone again after a tenth of a second only flickers.
+    func testABoardThatIsEarlyLetsTheWordsBeReadFirst() {
+        var isNew = true
+        drawings.hasNewCaption = { isNew }
+        answer(ToldAnswers.handshake)
+        XCTAssertEqual(drawings.boards.count, 0, "the words came up a moment ago")
+        isNew = false
+        drawings.tellBoards()
+        XCTAssertEqual(drawings.boards.count, 1)
+        drawings.forget()
+        isNew = true
+        answer(ToldAnswers.handshake)
+        says(1, of: ToldAnswers.handshake)
+        XCTAssertEqual(drawings.boards.count, 1, "its own words are being said")
+    }
+
     /// Nothing is put over what Wisp points at now, and no second board in front of the first.
     func testWhatComesAfterSomethingElseWaitsForItsWords() {
         let marks = "@circle 100 100 90 30 \"Here\"\nThis is the formula.\n", first = "It has two parts.\n@board flow \"One\"\n@node a \"A\"\nThis is the first.\n"

@@ -19,6 +19,8 @@ extension AppState {
         captions.isWanted = { [weak self, defaults] in self?.isHidden == false && Switch.captions.isOn(in: defaults) }
         captions.isShowing = { [drawings] in drawings.isShowing }
         captions.nextLine = { [drawings] in drawings.nextLine }
+        captions.now = { [drawings] in drawings.now() }
+        drawings.hasNewCaption = { [weak captions] in captions?.hasJustComeUp == true }
         captions.isInPanel = { [weak self] in self?.isInPanel($0) ?? false }
         drawings.willShow = { [weak captions] in captions?.giveWay() }
         // One moment later, because these are announced before they have changed. More can take the place of the answer in the panel.

@@ -153,7 +153,7 @@ extension Drawings {
         guard coming.board.hasContent else { return false }
         let isWhole = !answer.isRunning || answer.isReplyOver || coming.id != answer.boardID
         guard let heard = heardOfClaude else { return true }
-        guard coming.place <= heard else { return coming.isNew && isFirstToSee && (isWhole || coming.board.stage?.isComplete == true) }
+        guard coming.place <= heard else { return coming.isNew && isFirstToSee && !hasNewCaption() && (isWhole || coming.board.stage?.isComplete == true) }
         if isWhole || coming.board.stage != nil { return true }
         guard !coming.board.needsAllOfIt, let since = answer.dueSince else { return false }
         return now().timeIntervalSince(since) >= Self.patience

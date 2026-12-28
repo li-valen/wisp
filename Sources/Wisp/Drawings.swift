@@ -55,6 +55,8 @@ final class Drawings: ObservableObject {
     var isVoiceDone = false, isPaused = false
     var following: Task<Void, Never>?
     var now: () -> Date = { .now }
+    /// Whether the words beside the ember have only just come up, see `Captions`. A board that opens before its own words can wait for that.
+    var hasNewCaption: () -> Bool = { false }
     /// Wisp's own panel while it is open, which a board should not cover.
     var panelFrame: () -> CGRect? = { nil }
     /// Whether the companion is hidden, so that places are marked, see Drawings+Hidden.swift.

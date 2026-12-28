@@ -23,6 +23,8 @@ final class Captions {
         /// How often it looks before it comes up all the same. With the plan, an answer comes in pieces up to 0.5 s apart, and a caption that is
         /// gone again after a moment only flickers.
         static let looks: [NextLine: Int] = [.end: 0, .words: 5, .unknown: 7, .drawing: 12, .board: 20]
+        /// So long it can be read before something takes its place that could wait, in seconds.
+        static let least: TimeInterval = 0.9
         /// What goes away often only makes room, such as marks before a step and a board before another one.
         static let back: Duration = .milliseconds(600)
     }
@@ -50,6 +52,7 @@ final class Captions {
     /// Whether something of the answer is on a screen.
     var isShowing: () -> Bool = { false }
     var nextLine: () -> NextLine = { .end }
+    var now: () -> Date = { .now }
     /// Whether the open panel has these words already.
     var isInPanel: (String) -> Bool = { _ in false }
     /// Words that hang in the bubble, so no sentence of them gets a slip. Until `forget()`.
@@ -67,6 +70,8 @@ final class Captions {
     private var shown: (letters: Range<Int>, inPanel: String?)?
     private var hasGivenWay = false
     private var looks = 0
+    /// Since when words stand there without a break.
+    private var since = Date.distantPast
     private var isPaused = false
     private var waiting: Task<Void, Never>?
 
@@ -155,6 +160,9 @@ final class Captions {
     private var letters: Int { sentences.reduce(0) { $0 + $1.letters } }
     private var standing: String? { paper.slip.flatMap { $0.isCaption ? $0.text.words : nil } }
 
+    /// Whether nobody can have read them yet.
+    var hasJustComeUp: Bool { standing != nil && now().timeIntervalSince(since) < Pace.least }
+
     // MARK: - Coming and going
 
     /// Nothing stands there yet, or it gave way. The last words of a moment ago only make room for the next ones, so these need not wait.
@@ -171,7 +179,9 @@ final class Captions {
         guard let (sentence, start) = join(), let line = lines(of: sentence, from: start).first(where: { place < $0.letters.upperBound }) else { return }
         let (isInBubble, inPanel) = (hangsInBubble(sentence.text), isInPanel(sentence.text) ? sentence.text : nil)
         (shown, looks) = ((line.letters, isInBubble ? nil : inPanel), 0)
-        if isInBubble || inPanel != nil { paper.takeDownCaption() } else { paper.putUp(caption: line.slip) }
+        if isInBubble || inPanel != nil { return paper.takeDownCaption() }
+        if standing == nil { since = now() }
+        paper.putUp(caption: line.slip)
     }
 
     /// The sentence that the voice is at, and how many letters come before it. Nil after the last one. A part of a sentence, or a word, stands
