@@ -144,7 +144,7 @@ extension MacDesktop {
         return ProcessTarget(pid: place.pid, window: shown?.number, corner: shown?.frame.origin ?? .zero, takesSingleLetters: pagesTakeClicks)
     }
 
-    public var pagesTakeClicks: Bool { task.place.map { WebTree.shared.showsPages($0.pid) } ?? false }
+    public var pagesTakeClicks: Bool { task.place?.process.map(WebTree.shared.showsPages) ?? false }
 
     /// Keys go to the window that the app names as its focused one, whatever they are addressed to. On another desktop it names none, and then
     /// what has the focus decides.

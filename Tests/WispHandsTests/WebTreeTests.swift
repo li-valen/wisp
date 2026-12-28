@@ -39,6 +39,15 @@ final class WebTreeTests: XCTestCase {
         XCTAssertFalse(WebTree.isBrowser("com.example.chat"), "It would take Wisp for a screen reader, so a question leaves it alone")
     }
 
+    /// The numbers of processes start over, and Wisp runs for weeks. Chrome may get the number that Notes had.
+    func testAProcessIsKnownByItsNumberAndItsStart() {
+        let tree = WebTree(), (morning, evening) = (Date(timeIntervalSince1970: 0), Date(timeIntervalSince1970: 40_000))
+        XCTAssertFalse(tree.showsPages(WebTree.Process(pid: 77, launched: morning)) { false })
+        XCTAssertTrue(tree.showsPages(WebTree.Process(pid: 77, launched: evening)) { true })
+        XCTAssertFalse(tree.showsPages(WebTree.Process(pid: 77, launched: morning)) { true }, "looked up once")
+        XCTAssertFalse(tree.showsPages(-1), "macOS knows no such process")
+    }
+
     func testAPageCountsOnceItHasContent() throws {
         let later = ContinuousClock.now + .seconds(5)
         let text = PageNode(id: 1)
