@@ -1,7 +1,7 @@
 import Foundation
 import WispVisuals
 
-/// Renders a reel to a film with the painters of the board, in the background.
+/// Renders any `MovingPicture` to a film, in the background.
 public struct InkFilm: VideoMaker {
     public init() {}
 

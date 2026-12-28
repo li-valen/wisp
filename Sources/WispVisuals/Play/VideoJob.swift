@@ -1,7 +1,8 @@
 import CoreGraphics
 import Foundation
+import WispCanvas
 
-/// A film of a stage. Only ever made because the user pressed "Make a video" or asked for one.
+/// A film of a board that moves. Only ever made because the user pressed "Make a video" or asked for one.
 public struct VideoOrder: Sendable, Identifiable {
     public enum Style: String, Sendable {
         /// The same ink as on the board, rendered by Wisp itself.
@@ -11,18 +12,23 @@ public struct VideoOrder: Sendable, Identifiable {
     }
 
     public let id: UUID
-    public let reel: Reel
+    /// For the name of the file, as it is read.
+    public let title: String
+    public let picture: any MovingPicture
+    /// What a script can be written from. Nil for Wisp's plane, which only comes in ink.
+    public let reel: Reel?
     public let style: Style
-    public let isDark: Bool
     /// Pixels for one point.
     public let scale: CGFloat
     public let framesPerSecond: Int
     /// Seconds that the first and the last picture stand still.
     public let rest: Double
 
-    public init(_ reel: Reel, style: Style = .ink, isDark: Bool, scale: CGFloat = 3, framesPerSecond: Int = 60, rest: Double = 1, id: UUID = UUID()) {
-        (self.reel, self.style, self.isDark, self.scale) = (reel, style, isDark, scale)
-        (self.framesPerSecond, self.rest, self.id) = (framesPerSecond, rest, id)
+    public init(
+        _ picture: any MovingPicture, title: String, style: Style = .ink, scale: CGFloat = 3, framesPerSecond: Int = 60, rest: Double = 1, id: UUID = UUID()
+    ) {
+        (self.picture, self.title, reel, self.style) = (picture, title, (picture as? StageScene)?.reel, style)
+        (self.scale, self.framesPerSecond, self.rest, self.id) = (scale, framesPerSecond, rest, id)
     }
 }
 

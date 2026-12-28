@@ -5,7 +5,7 @@ import XCTest
 final class InkFilmTests: XCTestCase {
     func testAlwaysComesToAnEnd() async {
         var last: VideoProgress?
-        for await progress in InkFilm().progress(of: VideoOrder(Reel(Stage(kind: .plot)), isDark: false)) { last = progress }
+        for await progress in InkFilm().progress(of: VideoOrder(StageScene(Reel(Stage(kind: .plot)), painters: []), title: "Empty")) { last = progress }
         XCTAssertNotNil(last)
     }
 }
