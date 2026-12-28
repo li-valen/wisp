@@ -83,14 +83,14 @@ final class LoginItemTests: ShortcutAppCase {
         let item = LoginItem(mac.service)
         item.turn(on: true)
         XCTAssertFalse(item.isOn)
-        XCTAssertEqual(item.note, "macOS did not take it. Add Wisp yourself.")
+        XCTAssertEqual(item.note, "macOS said no. Add Wisp there yourself.")
         mac.isRefusing = false
         item.turn(on: true)
         XCTAssertNil(item.note)
         mac.isRefusing = true
         item.turn(on: false)
         XCTAssertTrue(item.isOn)
-        XCTAssertEqual(item.note, "macOS did not let go of it. Remove Wisp yourself.")
+        XCTAssertEqual(item.note, "macOS said no. Remove Wisp there yourself.")
         item.refresh()
         XCTAssertNil(item.note, "It is old news when More opens again")
     }

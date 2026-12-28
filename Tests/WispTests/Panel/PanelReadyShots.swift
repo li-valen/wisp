@@ -48,7 +48,7 @@ final class PanelReadyShots: ShortcutAppCase {
         Scene(name: "hidden") { $0.isHidden = true },
         Scene(name: "hidden-said") {
             $0.isHidden = true
-            $0.notice = "Okay. Say come back when you want me."
+            $0.notice = "Okay. Say “come back” when you want me."
         },
         Scene(name: "hidden-stopped") {
             $0.isHidden = true

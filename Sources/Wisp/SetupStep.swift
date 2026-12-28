@@ -43,7 +43,7 @@ enum IdleMessage {
         guard shortcut == .ready else {
             return "The shortcut is not working. Turn Wisp off and on again under Accessibility, or type your question."
         }
-        return "Hold \(shortcutName), ask about your screen, then let go."
+        return "Hold \(shortcutName), and ask."
     }
 }
 

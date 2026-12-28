@@ -14,7 +14,7 @@ final class HidingTests: HandsTestCase {
         app.ask("Come back")
         XCTAssertFalse(app.isHidden)
         try await finish(app)
-        XCTAssertEqual(heard.all, ["Okay. Say come back when you want me.", "Here I am."])
+        XCTAssertEqual(heard.all, ["Okay. Say “come back” when you want me.", "Here I am."])
         XCTAssertEqual(StubAPI.questions.count, 0)
         await app.shutdown()
     }
@@ -116,7 +116,7 @@ final class HidingPanelTests: ShortcutAppCase {
             return texts(in: window)
         }
         let hidden = try await shown(after: "Hide yourself")
-        XCTAssertTrue(hidden.contains("Okay. Say come back when you want me."), "\(hidden.prefix(8))")
+        XCTAssertTrue(hidden.contains("Okay. Say “come back” when you want me."), "\(hidden.prefix(8))")
         XCTAssertTrue(hidden.contains("Come back"), "\(hidden.prefix(8))")
         app.showCompanion()
         XCTAssertFalse(texts(in: window).contains { $0.contains("come back") })

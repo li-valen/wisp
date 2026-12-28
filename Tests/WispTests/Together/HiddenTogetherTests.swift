@@ -24,7 +24,7 @@ final class HiddenTogetherTests: TogetherTestCase {
         try await ask(app, "Go away")
         XCTAssertFalse(app.isHidden)
         XCTAssertEqual(app.drawings.boards.count, 0)
-        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Go away, Wisp", pointer: pointer)), .says("Okay. Say come back when you want me."))
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Go away, Wisp", pointer: pointer)), .says("Okay. Say “come back” when you want me."))
         await app.shutdown()
     }
 
@@ -50,7 +50,7 @@ final class HiddenTogetherTests: TogetherTestCase {
         try await eventually("it writes") { self.written.contains("First this.") }
         try await ask(app, "Go away")
         XCTAssertTrue(app.isHidden)
-        XCTAssertEqual(written.last, "Okay. Say come back when you want me.")
+        XCTAssertEqual(written.last, "Okay. Say “come back” when you want me.")
         XCTAssertEqual(heard.all, [])
         XCTAssertEqual(StubAPI.questions.count, 1)
         await app.shutdown()

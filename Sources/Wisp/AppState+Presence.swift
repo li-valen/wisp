@@ -6,7 +6,7 @@ import WispHandsCore
 /// again the next time Wisp starts.
 extension AppState {
     private enum Reply {
-        static let hidden = "Okay. Say come back when you want me."
+        static let hidden = "Okay. Say “come back” when you want me."
         static let back = "Here I am."
     }
 

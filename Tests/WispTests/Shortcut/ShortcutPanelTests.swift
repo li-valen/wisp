@@ -31,7 +31,7 @@ final class ShortcutPanelTests: ShortcutAppCase {
             XCTAssertFalse(text.localizedCaseInsensitiveContains("both keys"), text)
         }
         for expected in [
-            "Hold Right Option, ask about your screen, then let go.", "Tap Right Option twice to open this panel.",
+            "Hold Right Option, and ask.", "Tap Right Option twice to open this panel.",
             "To notice Right Option, to click and type for you, and to read a proof you select",
             "Wisp did not hear any words. Keep Right Option down while you talk.", "Listening", "Right Option",
             "Hold the keys you want, then let go. Esc cancels.", "Left Option is too busy. Try the right one.",
@@ -72,7 +72,7 @@ final class ShortcutPanelTests: ShortcutAppCase {
         XCTAssertTrue(texts.contains("Use Right Option"))
         app.shortcuts.choose(.rightOption)
         texts = self.texts(in: window)
-        XCTAssertTrue(texts.contains("Hold Right Option, ask about your screen, then let go."), "It works again, and the panel says so")
+        XCTAssertTrue(texts.contains("Hold Right Option, and ask."), "It works again, and the panel says so")
         await app.shutdown()
 
         fake.isVoiceOverOn = false
@@ -95,7 +95,7 @@ final class ShortcutPanelTests: ShortcutAppCase {
         }
         let texts = texts(in: window)
         for expected in [
-            "Hold Fn and F5, ask about your screen, then let go.", "Tap Fn and F5 together twice to open this panel.",
+            "Hold Fn and F5, and ask.", "Tap Fn and F5 together twice to open this panel.",
             "Other apps do not get it while Wisp runs.",
         ] { XCTAssertTrue(texts.contains(expected), expected) }
         app.isPanelOpen = false
@@ -126,7 +126,7 @@ final class ShortcutPanelTests: ShortcutAppCase {
         XCTAssertNil(SetupStep.next(permissions: app.permissions, isShortcutBroken: false, connection: app.connection))
         XCTAssertEqual(StatusMark(app), .ready)
         let texts = texts(in: window)
-        XCTAssertTrue(texts.contains("Hold Control and Space, ask about your screen, then let go."))
+        XCTAssertTrue(texts.contains("Hold Control and Space, and ask."))
         XCTAssertFalse(texts.contains { $0.contains("Accessibility") || $0.contains("To notice") })
         app.shortcuts.choose(.rightOption)
         XCTAssertFalse(app.isShortcutUsable)
