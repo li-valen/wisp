@@ -64,7 +64,6 @@ final class Drawings: ObservableObject {
     /// The board that this answer started last, unless the user closed it. One with the title of an open board has its id.
     var newBoard: OpenBoard? { answer.newBoards > 0 || !(answer.before ?? []).contains { $0.id == answer.boardID } ? openBoard : nil }
     var hasSeveralNewBoards: Bool { answer.newBoards > 1 }
-    var boardAtPointer: OpenBoard? { boards.last { $0.frame.contains(pointer()) } }
     /// The board that the last answer drew is not open any more.
     var hasLostBoard: Bool { (earlier ?? answer).drawnID.map { id in !boards.contains { $0.id == id } } ?? false }
 

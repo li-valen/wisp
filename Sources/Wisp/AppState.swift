@@ -185,7 +185,8 @@ final class AppState: ObservableObject {
         guard !question.isEmpty, !isShutDown else { return }
         let (hadTask, hadAnswer) = (isActing, phase == .thinking || phase == .speaking)
         stopEverything()
-        let pointedAt = drawings.boardAtPointer
+        // The pointer is where the list was, and not on what lay under it.
+        let pointedAt = typed.isFromList ? nil : drawings.boardAtPointer
         switch ownAnswer(to: Sentence(text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer)) {
         case .done: return
         case let .says(words): return run { [self] in try await tell(words, answering: question) }
