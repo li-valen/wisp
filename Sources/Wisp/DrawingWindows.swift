@@ -23,7 +23,7 @@ final class DrawingWindows {
     init(_ drawings: Drawings) {
         self.drawings = drawings
         slip = SlipWindow(drawings.handover)
-        escape.onPress = { [weak self] in self?.closeOne() }
+        escape.onPress = { [weak self] in self.map { $0.esc = $0.drawings.escape(over: $0.hovered, after: $0.esc) } }
         scrolling.onScroll = { [weak self] in self?.drawings.scrolled(at: $0) }
         watch.numbers = { [drawings] in drawings.keeper.windows }
         watch.onLook = { [weak self] in self?.drawings.looked(at: $0) }
@@ -123,18 +123,6 @@ final class DrawingWindows {
         isTalking: Bool = false
     ) -> Bool {
         !isPanelTyping && !isActing && (isTalking || isPointerOnBoard || isForMarks || open.contains { !$0.isPinned })
-    }
-
-    private func closeOne() {
-        guard !drawings.closesShelf() else { return }
-        let press = esc.pressed(hasSilenced: drawings.onSilence())
-        esc = press.next
-        if press.closes { closeBoardOrMarks() }
-    }
-
-    private func closeBoardOrMarks() {
-        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return drawings.wipeNewest() }
-        drawings.close(id)
     }
 }
 

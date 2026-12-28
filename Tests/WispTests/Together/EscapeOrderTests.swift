@@ -1,0 +1,134 @@
+import Combine
+import WispCanvas
+import WispCore
+import XCTest
+@testable import Wisp
+
+/// One press of Escape does one thing. `Drawings.escape` says in which order.
+@MainActor
+final class EscapeOrderTests: TogetherTestCase {
+    private var talk: [String] { ["First this. "] + Array(repeating: "Then that. ", count: 200) }
+
+    /// Presses that are meant one after the other, and not a double one.
+    private func press(_ app: AppState, over board: OpenBoard.ID? = nil) { _ = app.drawings.escape(over: board, after: SilencingEsc()) }
+
+    /// The list, the voice, a board, the marks of the last answer, and then what was kept.
+    func testAllOfItAtOnce() async throws {
+        let app = try await wisp()
+        let door = DiaryDoor(state: app, onOpen: { _ in }, onClose: {}, onAsk: {})
+        answer("@circle 300 300 80 40 \"Old\"\nHere.\n")
+        try await ask(app, "Where was it?")
+        try await ask(app, "Keep that there")
+        StubAPI.script([[Self.ring + Self.text] + talk])
+        StubAPI.pace = 0.05
+        app.ask("Write to Anna, and where is Share?")
+        try await eventually("it talks") { self.heard.all.contains("It is up here.") }
+        door.open()
+        func state() -> [String] {
+            [door.model == nil ? "" : "list", app.phase == .idle ? "" : "voice", app.drawings.boards.isEmpty ? "" : "board"].filter { !$0.isEmpty } + marks(app)
+        }
+        XCTAssertEqual(state(), ["list", "voice", "board", "Old", "Share"])
+        press(app)
+        XCTAssertEqual(state(), ["voice", "board", "Old", "Share"])
+        press(app)
+        XCTAssertEqual(state(), ["board", "Old"], "Silenced, and the marks of that answer go with it")
+        press(app)
+        XCTAssertEqual(state(), ["Old"])
+        press(app)
+        XCTAssertEqual(state(), [])
+        press(app)
+        await app.shutdown()
+    }
+
+    /// Once the voice is done by itself, its marks are a step of their own, before those that were kept.
+    func testTheNewestMarksGoFirst() async throws {
+        let app = try await wisp()
+        answer("@circle 300 300 80 40 \"Old\"\nHere.\n", Self.ring)
+        try await ask(app, "Where was it?")
+        try await ask(app, "Keep that there")
+        try await ask(app, "Where is Share?")
+        XCTAssertEqual(marks(app), ["Old", "Share"])
+        press(app)
+        XCTAssertEqual(marks(app), ["Old"])
+        press(app)
+        XCTAssertEqual(marks(app), [])
+        await app.shutdown()
+    }
+
+    /// A double press while Wisp talks means the voice, as it means the task while one runs.
+    func testASecondPressRightAfterwardsTakesNoMark() async throws {
+        let app = try await wisp()
+        answer("@circle 300 300 80 40 \"Old\"\nHere.\n")
+        try await ask(app, "Where was it?")
+        try await ask(app, "Keep that there")
+        StubAPI.script([talk])
+        StubAPI.pace = 0.05
+        app.ask("And then?")
+        try await eventually("it talks") { self.heard.all.contains("First this.") }
+        let next = app.drawings.escape(over: nil, after: SilencingEsc())
+        XCTAssertEqual(app.phase, .idle)
+        _ = app.drawings.escape(over: nil, after: next)
+        XCTAssertEqual(marks(app), ["Old"])
+        await app.shutdown()
+    }
+
+    /// The board under the pointer goes also if it is pinned, and a pinned one elsewhere never does.
+    func testAPinnedBoardOnlyGoesUnderThePointer() async throws {
+        let app = try await wisp()
+        answer(Self.ring + Self.text)
+        try await ask(app, "Write to Anna, and where is Share?")
+        let id = app.drawings.boards[0].id
+        app.drawings.togglePin(id)
+        press(app)
+        XCTAssertEqual([app.drawings.boards.count, marks(app).count], [1, 0])
+        press(app, over: id)
+        XCTAssertEqual(app.drawings.boards.count, 0)
+        await app.shutdown()
+    }
+
+    // MARK: - The panel
+
+    /// The panel has the keyboard, so it comes before all of them: a talk first, then the panel, and nothing on the screen.
+    func testInThePanelItDropsTheTalkAndThenClosesThePanel() async throws {
+        let app = try await wisp()
+        answer(Self.ring + Self.text)
+        try await ask(app, "Write to Anna, and where is Share?")
+        var isClosed = false
+        app.openPanel {}
+        app.clickMicrophone()
+        XCTAssertTrue(app.isTalking)
+        app.leavePanel { isClosed = true }
+        XCTAssertFalse(app.isTalking)
+        XCTAssertFalse(isClosed)
+        app.leavePanel { isClosed = true }
+        XCTAssertTrue(isClosed)
+        XCTAssertEqual(app.drawings.boards.count, 1)
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
+    /// While one has the keyboard the other has not: the list closes the panel, and a question from it opens it again, with the cursor in its field.
+    func testThePanelAndTheListGiveEachOtherTheKeyboard() async throws {
+        let app = try await wisp()
+        answer("Up here.")
+        try await ask(app, "Where is Save?")
+        var log: [String] = []
+        let door = DiaryDoor(state: app, onOpen: { _ in
+            log += ["list"]
+            app.isPanelOpen = false  // as `StatusItem.hidePanel` does
+        }, onClose: { log += ["list closed"] }, onAsk: { app.openPanel { log += ["panel"] } })
+        app.openPanel { log += ["panel"] }
+        app.clickMicrophone()
+        let calls = app.typed.calls
+        app.diary.onShow?()
+        XCTAssertFalse(app.isTalking, "Nobody could see that the microphone is on")
+        XCTAssertEqual(app.typed.calls, calls, "The cursor is in the search field")
+        door.model?.ask(app.diary.book.entries[0])
+        XCTAssertEqual(log, ["panel", "list", "list closed", "panel"])
+        XCTAssertEqual(app.typed.calls, calls + 1)
+        XCTAssertEqual(app.typed.text, "Where is Save?")
+        XCTAssertTrue(app.isPanelOpen)
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+}
