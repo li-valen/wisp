@@ -106,7 +106,10 @@ extension AppState {
         warmNextHeadStart()
         (draft, answering) = (nil, nil)
         remember(Exchange(user: question, assistant: answer))
-        if let target, !drawings.hasPointed, !hasActed, !hasMovedPage { point(at: target, on: screens) }
+        if let target, !drawings.hasPointed, !hasActed, !hasMovedPage {
+            drawings.lookAway()  // every other place did that when its line came, and a board may have come since
+            point(at: target, on: screens)
+        }
         try await waitForSpeechToEnd()
         try await tellTheRest()
         hands.answerWasHeard()
@@ -167,7 +170,6 @@ extension AppState {
 
     private func point(at target: PointTarget, on screens: [CapturedScreen]) {
         guard let destination = screens.place(of: target, on: camera.displayFrames()) else { return }
-        drawings.lookAway()
         onPoint?(destination)
         if isHidden { return drawings.markPlace(target.label, at: destination) }
         drawings.showsPlace()

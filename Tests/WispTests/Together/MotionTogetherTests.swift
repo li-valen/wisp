@@ -174,6 +174,20 @@ final class MotionTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// Claude's lines are here within two seconds, and the voice comes to the place long after the board. "Again" means the board all the same.
+    func testAgainIsAboutTheBoardAlsoAfterAPlaceBeforeIt() async throws {
+        for mark in ["@circle 300 300 80 40 \"Here\"", "@point 300 300 \"Here\""] {
+            voice = patient(0.6)
+            let app = try await moving()
+            answer("First look at this.\n" + mark + "\nThat is the formula for it.\n" + Self.slope)
+            try await ask(app, "What is a slope?")
+            XCTAssertNotNil(app.drawings.shownMotion, mark)
+            XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Play it again")), .done, mark)
+            XCTAssertNotNil(app.ownAnswer(to: Sentence(text: "Slower")), mark)
+            await app.shutdown()
+        }
+    }
+
     // MARK: - Captions
 
     /// A picture without ranges is only there once its first words come, which is late for a caption to make way.
