@@ -20,10 +20,14 @@ extension AppState {
     /// chosen stays chosen.
     func standsIn(for reply: ArrivingReply) async throws -> Bool {
         guard reply.isNew, connection.kind == .apiKey, let question = reply.question, question.hasStandIn else { return false }
+        try Task.checkCancellation()
         let other = question.asked(of: ScreenQuestion.standIn)
         answering?.model = other.model
+        proofs.fastStepsIn()
         record.asked(other, insteadOf: question.model)
-        reply.goOn(with: try await connector.ask(other), for: other)
+        let pieces = try await connector.ask(other)
+        try Task.checkCancellation()  // or Wisp would talk after it was stopped
+        reply.goOn(with: pieces, for: other)
         note("\(question.model.shortName) is too busy, so this is \(other.model.shortName).")
         return true
     }

@@ -56,6 +56,49 @@ final class StandInTests: CostTestCase {
         await app.shutdown()
     }
 
+    /// The person stops Wisp just when Fast was asked and the main thread is busy.
+    func testStoppedWhileFastStepsInItStaysStopped() async throws {
+        for _ in 0 ..< 3 {
+            let vault = Vault("sk-ant-test")
+            let app = try app(CountedAPI.session(.init(status: 529, headers: ["retry-after": "9"]), .init()), vault: vault)
+            vault.onRead { [weak app] count in
+                guard count == 2 else { return }
+                DispatchQueue.main.async {
+                    usleep(30_000)
+                    MainActor.assumeIsolated { app?.cancel() }
+                }
+            }
+            app.ask("Where is Save?")
+            try await eventually("Fast was asked") { vault.reads == 2 }
+            try await Task.sleep(for: .milliseconds(300))
+            XCTAssertEqual(app.phase, .idle)
+            XCTAssertNil(app.notice)
+            XCTAssertEqual(heard.all, [])
+            await app.shutdown()
+        }
+    }
+
+    /// The panel says that Deep reads proofs more carefully, also when it was not the person who chose Fast.
+    func testAProofThatFastCheckedInsteadIsMentioned() async throws {
+        let app = try app(CountedAPI.session(Self.busy, Self.busy, .init(text: "Zero is left out."), .init()))
+        try await ask(app, "Check my proof")
+        XCTAssertTrue(app.proofs.hasCheckedWithFast)
+        XCTAssertEqual(app.proofs.tip(whileOn: app.model), "Fast checked this one. Deep is more careful.")
+        try await ask(app, "Check my proof")
+        XCTAssertEqual(CountedAPI.models.last, "sonnet")
+        XCTAssertFalse(app.proofs.hasCheckedWithFast, "the next check is by the chosen model again")
+        await app.shutdown()
+    }
+
+    func testTheTipIsAsBeforeForWhoeverChoseFast() async throws {
+        let app = try app(CountedAPI.session(.init(text: "Zero is left out.")))
+        app.model = .haiku
+        try await ask(app, "Check my proof")
+        XCTAssertEqual(app.proofs.tip(whileOn: .haiku), "Deep reads proofs more carefully.")
+        XCTAssertNil(app.proofs.tip(whileOn: .opus), "it was taken to heart")
+        await app.shutdown()
+    }
+
     // MARK: All looks stay with one model
 
     func testATaskThatFastBeganIsFastsToTheEnd() async throws {

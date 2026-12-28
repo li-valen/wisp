@@ -62,6 +62,18 @@ final class CostShots: CostTestCase {
         await busy.shutdown()
     }
 
+    func testRenderTheTipAfterAProof() async throws {
+        _ = try shots()
+        let busy = CountedAPI.Reply(status: 529)
+        for (model, replies, name) in [(ClaudeModel.opus, [busy, busy, .init(text: "Zero is left out.")], "proof-fast-instead"), (.haiku, [.init(text: "Zero is left out.")], "proof-fast-chosen")] {
+            let app = try app(replies.count == 1 ? CountedAPI.session(replies[0]) : CountedAPI.session(replies[0], replies[1], replies[2]))
+            app.model = model
+            try await ask(app, "Check my proof")
+            try await save(panel(app), name)
+            await app.shutdown()
+        }
+    }
+
     func testRenderTheReport() async throws {
         let folder = try shots()
         let app = try app(CountedAPI.session(.init(text: "Save is up here.")))
@@ -71,9 +83,20 @@ final class CostShots: CostTestCase {
         for (outcome, name) in [(ReportRow.Outcome.none, "row"), (.copied, "copied"), (.failed, "failed")] {
             try await save(piece(ReportRow(state: app, outcome: outcome)), "report-\(name)")
         }
-        app.fail(Problem("x", cause: ClaudeError.overloaded))
-        try app.report().text.write(to: folder.appending(path: "report.txt"), atomically: true, encoding: .utf8)
         await app.shutdown()
+
+        let busy = CountedAPI.Reply(status: 529)
+        let click = CostTestCase.steps("Sure.\n@do click e1\n"), done = CostTestCase.steps("@do done \"Sent it.\"\n")
+        let helped = try self.app(CountedAPI.session(busy, busy, .init(text: click), .init(text: done)))
+        try await ask(helped, "Click Send")
+        try helped.report().text.write(to: folder.appending(path: "report.txt"), atomically: true, encoding: .utf8)
+        await helped.shutdown()
+        let silent = try self.app(CountedAPI.session(.init()), hearing: SpokenScript(finalText: "", timedWords: []))
+        try await ask(silent)
+        try await hold(silent)
+        try await eventually("it failed", within: 10) { if case .failed = silent.phase { true } else { false } }
+        try silent.report().text.write(to: folder.appending(path: "report-nothing-heard.txt"), atomically: true, encoding: .utf8)
+        await silent.shutdown()
     }
 
     func testRenderTheKey() async throws {
@@ -83,6 +106,18 @@ final class CostShots: CostTestCase {
         try await save(piece(KeySection(state: empty, isNext: true, draft: "sk-ant-api03-something-long-that-does-not-fit", check: .running)), "key-checking")
         try await save(piece(KeySection(state: empty, isNext: true, draft: "sk-ant-api03-something-long-that-does-not-fit", check: .refused)), "key-refused-field")
         await empty.shutdown()
+
+        let reason = "The account linked to this API key does not have permission for this endpoint."
+        for (reply, name) in [
+            (CountedAPI.Reply.refusal(403, "permission_error", reason), "key-saved-with-reason"),
+            (.refusal(400, "invalid_request_error", "This API key is not scoped to a workspace, so this request must"), "key-organization"),
+        ] {
+            let app = try app(CountedAPI.session(reply), vault: Vault(nil))
+            app.use(.apiKey)
+            _ = await app.checkAndSaveKey("sk-ant-new")
+            try await save(panel(app), name)
+            await app.shutdown()
+        }
 
         let refused = try app(CountedAPI.session(.init(status: 401)), vault: Vault(nil))
         _ = await refused.checkAndSaveKey("sk-ant-wrong")

@@ -14,6 +14,7 @@ final class ProofDesk: ObservableObject {
     private let now: () -> ContinuousClock.Instant
     private var check: ProofCheck?
     private var isFast = false
+    private var isStandIn = false
 
     /// What the app uses. Anyone else gets a desk that never reads what the user has selected.
     static var live: ProofDesk { ProofDesk(readSelection: SelectedText.ofFrontApp) }
@@ -42,7 +43,7 @@ final class ProofDesk: ObservableObject {
             endTip()
             return (nil, screens)
         }
-        isFast = model == .haiku
+        (isFast, isStandIn) = (model == .haiku, false)
         return try await material(for: check, on: screens, via: connection, isDrawing: isDrawing)
     }
 
@@ -70,12 +71,21 @@ final class ProofDesk: ObservableObject {
         return (ProofNote.text(for: check, selection: selection, isDrawing: isDrawing), ready)
     }
 
+    /// The chosen model is too busy, and Fast reads the proof in its place.
+    func fastStepsIn() { (isFast, isStandIn) = (true, true) }
+
+    /// What the panel says about it under the model.
+    func tip(whileOn model: ClaudeModel) -> String? {
+        guard hasCheckedWithFast, isStandIn || model == .haiku else { return nil }
+        return isStandIn ? "Fast checked this one. Deep is more careful." : "Deep reads proofs more carefully."
+    }
+
     /// Call this with every answer of Claude, as far as it was heard. It belongs to the check while one is open, because any other
     /// question ends it. A hint that was held back is no answer to it.
     func answered(_ words: String) {
         guard let open = check else { return }
         check = open.answered(words, at: now())
-        if isFast { hasCheckedWithFast = true }
+        if hasCheckedWithFast != isFast { hasCheckedWithFast = isFast }
     }
 
     /// The conversation was forgotten, and the check with it.
