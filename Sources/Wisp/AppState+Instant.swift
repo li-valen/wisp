@@ -24,9 +24,9 @@ extension AppState {
         run { [self] in
             switch try await instant.carryOut(command.wish, at: sentence.pointer) {
             case let .says(words): try await tell(words, answering: sentence.text)
-            case let .shows(words): show(words)
+            case let .shows(words): showNews(words)
             // The panel has closed meanwhile, and what stood there went with it.
-            case nil: if stopNews != nil { show(nil) }
+            case nil: if stopNews != nil { showNews(nil) }
             }
         }
         return .done

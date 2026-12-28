@@ -69,7 +69,7 @@ extension AppState {
         for feature in knownSentences {
             guard let own = feature.answer(sentence) else { continue }
             if !feature.isInFront { ownDeed = .elsewhere }
-            if own == .done, stopNews != nil { show(nil) }
+            if own == .done, stopNews != nil { showNews(nil) }
             return own
         }
         stopNews = nil
@@ -113,11 +113,11 @@ extension AppState {
     /// Says something that does not come from Claude, and shows it, too: with the sound off, nobody would know what came of a copy.
     func note(_ words: String) {
         say(words)
-        show(words)
+        showNews(words)
     }
 
     /// Whoever only wanted to scroll has to hear that the task is over, which every hold of the keys ends. So that stands in front.
-    func show(_ words: String?) {
+    func showNews(_ words: String?) {
         let all = [stopNews, words].compactMap { $0 }
         notice = all.isEmpty ? nil : all.joined(separator: " ")
     }

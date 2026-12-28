@@ -105,7 +105,7 @@ final class AppState: ObservableObject {
     var replyTask: Task<Void, Never>?
     /// See AppState+Paused.swift.
     var paused: PausedAnswer?, copyWhenDone: Sentence?, hasMovedPage = false
-    /// See AppState+Undo.swift, and `show`.
+    /// See AppState+Undo.swift, and `showNews`.
     var ownDeed: OwnDeed?, stopNews: String?
     /// See AppState+Recalled.swift.
     var recalled: RecalledTalk?
