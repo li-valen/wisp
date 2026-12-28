@@ -21,8 +21,7 @@ public enum TypeWords {
             let words = InstantWords.plain(String(soFar.prefix(beginning)))
             return InstantLists.before.goOn(after: InstantWords.beginning(words)) || InstantWords.beginning(words) == [verb]
         }
-        let task = TextOrTask(text)
-        return task.mayStillBeText || task.isText(among: names)
+        return TextOrTask(text).mayBecomeText(among: names)
     }
 
     // MARK: - Reading

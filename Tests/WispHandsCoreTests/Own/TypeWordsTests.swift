@@ -49,6 +49,28 @@ final class TypeWordsTests: XCTestCase {
         }
     }
 
+    /// The same without "a" or "the" in front of it.
+    func testADescriptionWithoutAnArticleIsForClaude() {
+        for sentence in [
+            "type LaTeX for the quadratic formula", "type proof that the kernel is a subspace", "type solution to problem three", "type equation for this", "type formula for variance", "type commit message",
+            "type command to list files", "type command that lists all files", "type regex for emails", "type SQL query for this", "type query to find all users", "type docstring for this function", "type unit tests for this",
+            "type cover letter", "type introduction for my essay", "type conclusion", "type outline of the essay", "type two paragraphs on Rousseau", "type rest of the sentence", "type three bullet points about it",
+            "type headline for this", "type haiku about winter", "type tweet about this", "type more formal version", "type polite reply", "Type shorter reply.", "type me a reply", "type me the date", "type nice message", "type short bio", "type thank you email",
+        ] {
+            XCTAssertNil(text(sentence), sentence)
+        }
+    }
+
+    /// The same nouns in a sentence of their own.
+    func testASentenceAboutATextIsTyped() {
+        for words in [
+            "got your message", "thanks for the email", "answered your email", "I read the note", "no comment", "thank you for the letter", "love this story", "see the list", "tests passed", "command not found", "me too", "me and Anna are coming",
+            "great answer, thank you so much", "solved it", "I'll be in there", "she is in there",
+        ] {
+            XCTAssertEqual(text("type " + words), words)
+        }
+    }
+
     /// Words that go on with where they belong, or with what comes next.
     func testMoreThanTypingIsForClaude() {
         for sentence in [
@@ -56,6 +78,7 @@ final class TypeWordsTests: XCTestCase {
             "type hello in Notes", "type hello into Slack", "type good morning in Spanish", "type hello in all caps", "type hello as the title", "type hello here", "type hello and then open Safari", "type hello new line goodbye",
             "type thanks in the comment field", "type hello in bold", "type hello at the top", "type x plus one in LaTeX",
             "type hello in the chat with Anna", "type hello ten times", "type hello for me", "type hello please", "type 5 plus 3 and tell me the result", "type on my way in the group chat", "type hello in the first empty cell",
+            "type hello in there",
         ] {
             XCTAssertNil(text(sentence), sentence)
         }

@@ -9,14 +9,19 @@ struct TextOrTask {
         words = text.lowercased().replacingOccurrences(of: "’", with: "'").split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
     }
 
-    func isText(among names: OpenNames) -> Bool {
+    func isText(among names: OpenNames) -> Bool { isPlain(names) && (isSaying || !isNameOfText) }
+
+    /// "Type that" can go on with "works for me", "type on" with "my way", and "type nice message" with "by the way".
+    func mayBecomeText(among names: OpenNames) -> Bool {
+        isPlain(names) || words.count == 1 && Self.pointers.contains(words[0]) || Self.sayings.contains { $0.count > words.count && $0.starts(with: words) }
+    }
+
+    /// Whether nothing in it speaks against it, but for a last word that more words could still change.
+    private func isPlain(_ names: OpenNames) -> Bool {
         guard let first = words.first else { return true }  // "type 👍"
         if isSaying { return !goesOn && !saysWhere(names) }
         return !Self.aboutTypes.contains(first) && !beginsDescription(first) && !describesText && !namesSomebodysThing && !goesOn && !saysWhere(names) && !saysHow
     }
-
-    /// "Type that" can go on with "works for me", and "type on" with "my way".
-    var mayStillBeText: Bool { words.count == 1 && Self.pointers.contains(words[0]) || Self.sayings.contains { $0.count > words.count && $0.starts(with: words) } }
 
     // MARK: - A description
 
@@ -41,6 +46,8 @@ struct TextOrTask {
     private func beginsDescription(_ first: String) -> Bool {
         if Self.pointers.contains(first) { return words.count < 2 || !Self.verbs.contains(words[1]) }
         if ["all", "both", "half"].contains(first), words.count > 1 { return Self.parts.contains(words[1]) }
+        // "Type me a reply", but not "type me too".
+        if first == "me", words.count > 1 { return ["a", "an", "the", "some", "something", "another"].contains(words[1]) }
         return Self.openers.contains(first) || words.count == 1 && Self.labels.contains(first)
     }
 
@@ -51,12 +58,39 @@ struct TextOrTask {
         "essay", "comment", "caption", "description", "explanation", "translation", "bio", "poem", "story", "joke", "apology", "invitation", "instructions", "directions", "feedback", "draft", "code", "function",
         "script", "placeholder", "examples", "questions",
     ]
-    private static let abouts: Set<String> = ["to", "for", "about", "of", "that", "saying", "with", "explaining", "asking", "telling", "from", "which"]
+    /// These begin a sentence of their own just as well: "tests passed", "command not found".
+    private static let works: Set<String> = [
+        "latex", "equation", "equations", "formula", "proof", "solution", "command", "commands", "query", "regex", "docstring", "tests", "snippet", "title", "headline", "introduction", "intro", "conclusion",
+        "outline", "abstract", "version", "rest", "points", "bullets", "haiku", "tweet", "hashtags", "rejection",
+    ]
+    private static let abouts: Set<String> = ["to", "for", "about", "of", "on", "that", "saying", "with", "explaining", "asking", "telling", "from", "which"]
+    /// Behind one of these the noun belongs to a sentence: "got your message", "thanks for the email", "I read the note".
+    private static let inSentences: Set<String> = [
+        "the", "a", "an", "my", "your", "his", "her", "our", "their", "this", "that", "these", "those", "no", "any", "every", "i", "you", "we", "they", "he", "she", "it", "me", "us", "him", "them", "i'm", "i'll",
+        "i've", "for", "to", "of", "in", "on", "at", "by", "from", "with", "about", "without", "is", "are", "was", "were", "be", "will", "can", "can't", "has", "have", "had", "do", "does", "did", "don't", "didn't",
+        "got", "get", "see", "saw", "read", "send", "sent", "check", "love", "like", "need", "want", "found", "wrote",
+    ]
+    private static let mostWordsOfName = 4
 
-    /// "Reply to Anna", "short reply saying no", "a hundred words about cats".
+    /// "Reply to Anna", "short reply saying no", "a hundred words about cats", "proof that the kernel is a subspace".
     private var describesText: Bool {
-        guard let index = words.prefix(4).firstIndex(where: Self.texts.contains) else { return false }
-        return index == 0 || index + 1 < words.count && Self.abouts.contains(words[index + 1])
+        words.prefix(Self.mostWordsOfName).indices.contains { index in
+            let isText = Self.texts.contains(words[index])
+            guard isText || Self.works.contains(words[index]) && isName(before: index) else { return false }
+            return isText && index == 0 || index + 1 < words.count && Self.abouts.contains(words[index + 1])
+        }
+    }
+
+    /// "Polite reply", "commit message", "thank you email", and nothing behind it.
+    private var isNameOfText: Bool {
+        guard let last = words.last, words.count <= Self.mostWordsOfName, Self.texts.contains(last) || Self.works.contains(last) else { return false }
+        return isName(before: words.count - 1)
+    }
+
+    /// Whether the words before this one only say more about it.
+    private func isName(before index: Int) -> Bool {
+        let thanks = ["thank", "you"], before = words[..<index]
+        return Self.inSentences.isDisjoint(with: before.starts(with: thanks) ? before.dropFirst(thanks.count) : before)
     }
 
     private static let shortForms: Set<String> = [
@@ -93,10 +127,11 @@ struct TextOrTask {
     private static let longestPlace = 4
     private static let beings: Set<String> = ["am", "are", "is", "be", "was", "were", "i'm", "we're", "they're", "you're", "he's", "she's", "it's", "get", "gets", "come", "comes", "stay", "right", "over", "up"]
 
-    /// "Hello in the search bar", "hello in the chat with Anna", "hello in Notes", "hello here".
+    /// "Hello in the search bar", "hello in the chat with Anna", "hello in Notes", "hello here", "hello in there".
     private func saysWhere(_ names: OpenNames) -> Bool {
         guard let last = words.last, words.count > 1 else { return false }
-        if last == "here" { return !Self.beings.contains(words[words.count - 2]) }
+        let isIn = words.count > 2 && words[words.count - 2] == "in"
+        if last == "here" || last == "there" && isIn { return !Self.beings.contains(words[words.count - (isIn ? 3 : 2)]) }
         let starts = words.indices.dropFirst().filter { Self.before.contains(words[$0]) }
         if starts.contains(where: { words[($0 + 1)...].prefix(Self.longestPlace).contains(where: Self.places.contains) }) { return true }
         guard let index = starts.last, index < words.count - 1 else { return false }
@@ -122,6 +157,6 @@ struct TextOrTask {
     /// "Type error in line five", "type of element".
     private static let aboutTypes: Set<String> = [
         "of", "error", "errors", "mismatch", "checker", "checking", "check", "inference", "annotation", "annotations", "hint", "hints", "alias", "aliases", "parameter", "parameters", "system", "systems", "safety",
-        "conversion", "casting", "class", "classes", "theory", "declaration", "declarations", "definition", "definitions", "erasure", "guard", "guards", "variable", "variables", "constructor", "signature", "family",
+        "conversion", "casting", "class", "classes", "theory", "declaration", "declarations", "definition", "definitions", "erasure", "guard", "guards", "variable", "variables", "constructor", "signature", "family", "scale", "ahead",
     ]
 }
