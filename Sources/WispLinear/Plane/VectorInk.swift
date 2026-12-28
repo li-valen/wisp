@@ -97,7 +97,9 @@ enum VectorInk {
     }
 
     /// On the paper whatever the line does, first on the side that points up.
-    static func nameSpots(_ along: Spot, in room: StageRoom) -> [Spot] {
+    static func nameSpots(_ along: Spot, before: StageForm?, in room: StageRoom) -> [Spot] {
+        // What a matrix takes to zero is still named where it was.
+        if along.length <= 1e-9, case let .span(start)? = before { return nameSpots(start, before: nil, in: room) }
         guard let ends = ends(of: along, room) else { return [.origin] }
         let box = room.area.insetBy(dx: 1, dy: 1)
         guard let part = room.visible(ends).first, let first = part.first, let last = part.last else { return [.origin] }

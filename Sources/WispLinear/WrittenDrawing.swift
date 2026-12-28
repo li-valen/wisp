@@ -24,6 +24,8 @@ enum Written {
     private static let known = Shelf<Key, (any WrittenDrawing)?>(most: 60)
     /// How much wider than high a picture may get.
     private static let widest: CGFloat = 1.62
+    /// How far a name stays away from it.
+    private static let away = CGSize(width: 34, height: 12)
 
     /// Nil for a name that is a stamp of somebody else.
     static func drawing(_ word: String, height: Double, in room: StageRoom) -> (any WrittenDrawing)? {
@@ -43,10 +45,12 @@ enum Written {
         }
     }
 
-    /// Next to it rather than on it: at the middle of its right side, below it and above it.
+    /// Next to it rather than on it: above it where there is room, and otherwise at its left side.
     static func nameSpots(_ drawing: any WrittenDrawing, at spot: Spot, in room: StageRoom) -> [Spot] {
         let (middle, half) = (room.point(spot), CGSize(width: drawing.size.width / 2, height: drawing.size.height / 2))
-        return [CGPoint(x: middle.x - half.width, y: middle.y), CGPoint(x: middle.x, y: middle.y - half.height), CGPoint(x: middle.x + half.width, y: middle.y)].map(room.spot)
+        let top = CGPoint(x: middle.x - 12, y: middle.y - half.height - away.height)
+        let sides = [CGPoint(x: middle.x - half.width - away.width, y: middle.y), CGPoint(x: middle.x + half.width, y: middle.y)]
+        return ((top.y - away.height > room.area.minY ? [top] : []) + sides).map(room.spot)
     }
 }
 

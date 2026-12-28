@@ -41,8 +41,8 @@ extension SpaceDrawing {
         let before = vectors.map { pen.thin($0.tip) }.flatMap { $0 }
         let paths = image == nil ? [] : vectors.flatMap { pen.path(from: $0.tip, to: map($0.tip)) }
         let after = vectors.flatMap { pen.arrow(Pointer(name: $0.name, tip: map($0.tip), color: nil)) }
-        return half(false) + pen.floor(floor, axes) + pen.upright(axes.z) + pen.cube(.identity, isStart: true) + half(true) + beads(pen, map)
-            + pen.cube(map, isStart: false) + pen.columns(map) + before + paths + after + pen.origin()
+        return half(false) + pen.floor(floor, axes) + pen.upright(axes.z) + pen.cube(.identity, side, isStart: true) + half(true) + beads(pen, map)
+            + pen.cube(map, side, isStart: false) + pen.columns(map, side) + before + paths + after + pen.origin()
     }
 
     /// A few places of what is lost, on their way to zero.

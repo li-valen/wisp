@@ -11,29 +11,37 @@ import WispVisuals
 struct SpaceDrawing: WrittenDrawing {
     struct Pointer: Sendable {
         let name: String
-        /// Before and after the matrix, in numbers of the picture.
+        /// In squares, like everything in the picture.
         let tip: Place3
         let color: Int?
     }
 
-    /// A thing with one, two or three dimensions through the origin.
+    /// A thing with one or two dimensions through the origin.
     enum Flat: Sendable {
         case line(Place3)
         case patch(SpacePatch)
+
+        var corners: [Place3] {
+            switch self {
+            case let .line(end): return [end, -end]
+            case let .patch(patch): return patch.corners
+            }
+        }
     }
 
     private enum Metrics {
         /// Room for names around the drawing, in points.
         static let margin = CGSize(width: 34, height: 20)
-        static let mostSteps = 4.5
-        static let floor = 1.0
+        static let mostSquares = 4.5
         static let axis = 0.55
+        /// What there is of space at least.
+        static let least = Place3(2, 2, 1.4)
     }
 
     let size: CGSize
     let way: SpaceWay?
-    /// How much one square is, 1 unless the numbers are large.
-    let unit: Double
+    /// The side of the cube that the matrix takes along, which is one in the numbers of the matrix.
+    let side: Double
     let vectors: [Pointer]
     let spans: [Flat]
     /// What a matrix leaves, and what it takes to zero. Nil when it keeps all of space.
@@ -42,75 +50,85 @@ struct SpaceDrawing: WrittenDrawing {
     let floor: (x: ClosedRange<Double>, y: ClosedRange<Double>)
     let axes: Place3
     let labels: [SpaceLabel]
+    private let lookout: Lookout
     private let scale: Double
     /// From the middle of the drawing to the origin.
     private let origin: CGVector
 
     init(_ word: SpaceWord, in box: CGSize) {
-        let tips = word.vectors.map(\.tip)
-        let ends = tips.compactMap { word.map?($0) }
-        let columns = word.map?.columns ?? []
-        let most = (tips + ends + columns).map { simd_reduce_max(simd_abs($0)) }.max() ?? 1
-        let unit = Self.unit(for: most)
-        self.unit = unit
+        let numbers = Self.places(word)
+        let unit = Self.unit(for: numbers.map { simd_reduce_max(simd_abs($0)) }.max() ?? 1)
+        let tips = word.vectors.map { $0.tip / unit }, ends = tips.compactMap { word.map?($0) }
         way = word.map.map(SpaceWay.init)
-        vectors = word.vectors.enumerated().map { Pointer(name: $1.name, tip: $1.tip / unit, color: word.map == nil ? $0 : nil) }
-        let (tipsNow, endsNow) = (tips.map { $0 / unit }, ends.map { $0 / unit })
-        spans = word.spans.compactMap { numbers in Self.flat(numbers.map { tipsNow[$0] }, holding: tipsNow) }
-        image = word.map.flatMap { $0.image.count == 3 ? nil : Self.flat($0.image, holding: endsNow) }
+        side = 1 / unit
+        vectors = word.vectors.enumerated().map { Pointer(name: $1.name, tip: tips[$0], color: word.map == nil ? $0 : nil) }
+        spans = word.spans.compactMap { numbers in Self.flat(numbers.map { tips[$0] }, holding: tips) }
+        image = word.map.flatMap { $0.image.count == 3 ? nil : Self.flat($0.image.map { $0 / unit }, holding: ends) }
         kernel = word.map.flatMap { Self.flat($0.kernel, holding: []) }
-        let corners = tipsNow + endsNow + (word.map.map(Self.cube) ?? []) + [Place3(2, 2, 1.4)]
-        let far = corners.reduce(Place3.zero) { simd_max($0, $1) }, near = corners.reduce(Place3.zero) { simd_min($0, $1) }
-        let floor = (x: min(-Metrics.floor, near.x.rounded(.down)) ... far.x.rounded(.up), y: min(-Metrics.floor, near.y.rounded(.down)) ... far.y.rounded(.up))
-        let axes = Place3(floor.x.upperBound, floor.y.upperBound, far.z) + Place3(repeating: Metrics.axis)
-        (self.floor, self.axes) = (floor, axes)
+        let inside = numbers.map { $0 / unit } + [Metrics.least]
+        let far = inside.reduce(Place3.zero) { simd_max($0, $1) }, near = inside.reduce(Place3.zero) { simd_min($0, $1) }
+        let floor = (x: min(-1, near.x.rounded(.down)) ... far.x.rounded(.up), y: min(-1, near.y.rounded(.down)) ... far.y.rounded(.up))
+        axes = Place3(floor.x.upperBound, floor.y.upperBound, far.z) + Place3(repeating: Metrics.axis)
+        self.floor = floor
+        lookout = Self.lookout(word, tips + ends, spans + [image, kernel].compactMap { $0 })
         // Everything that will ever be seen, so that nothing has to be cut or moved later.
-        let ground = [floor.x.lowerBound, floor.x.upperBound].flatMap { x in [floor.y.lowerBound, floor.y.upperBound].map { Place3(x, $0, 0) } }
-        let flats = (spans + [image, kernel].compactMap { $0 }).flatMap(Self.corners)
-        let all = corners + ground + flats + [Place3(axes.x, 0, 0), Place3(0, axes.y, 0), Place3(0, 0, axes.z)]
-        let camera = SpaceCamera()
-        let places = all.map(camera.point)
+        let ground: [Place3] = [floor.x.lowerBound, floor.x.upperBound].flatMap { x in [floor.y.lowerBound, floor.y.upperBound].map { Place3(x, $0, 0) } }
+        let flats: [Flat] = spans + [image, kernel].compactMap { $0 }
+        let ends3 = [Place3(axes.x, 0, 0), Place3(0, axes.y, 0), Place3(0, 0, axes.z)]
+        let all: [Place3] = Array(inside.dropLast()) + ground + flats.flatMap(\.corners) + ends3
+        let places = all.map(SpaceCamera(lookout).point)
         let (left, right) = (places.map(\.x).min() ?? 0, places.map(\.x).max() ?? 1)
         let (top, bottom) = (places.map(\.y).min() ?? 0, places.map(\.y).max() ?? 1)
-        scale = Double(max(20, min((box.width - Metrics.margin.width * 2) / (right - left), (box.height - Metrics.margin.height * 2) / (bottom - top))))
+        let scale = max(20, min((box.width - Metrics.margin.width * 2) / (right - left), (box.height - Metrics.margin.height * 2) / (bottom - top)))
+        self.scale = Double(scale)
         size = CGSize(width: (right - left) * scale + Metrics.margin.width * 2, height: (bottom - top) * scale + Metrics.margin.height * 2)
         origin = CGVector(dx: -(left + right) / 2 * scale, dy: -(top + bottom) / 2 * scale)
-        labels = SpaceLabel.plan(word, tips: tipsNow, ends: endsNow, image: image, kernel: kernel, axes: axes, unit: unit, camera: SpaceCamera(scale: scale))
+        labels = SpaceLabelPlan(camera: SpaceCamera(lookout, scale: Double(scale)), unit: unit)
+            .labels(word, tips: tips, ends: ends, image: image, kernel: kernel, spans: spans, floor: floor, axes: axes)
     }
 
     /// `turn` is how far it still is from where one looks at it in the end.
-    func camera(around middle: CGPoint, turn: Double) -> SpaceCamera { SpaceCamera(turn: turn, scale: scale, origin: middle + origin) }
+    func camera(around middle: CGPoint, turn: Double) -> SpaceCamera { SpaceCamera(lookout, turn: turn, scale: scale, origin: middle + origin) }
 
-    /// 1, 2, 5, 10 and so on, so that a few squares are enough for the largest number.
+    /// How much one square is: 1, 2, 5, 10 and so on, so that a few are enough for the largest number. Less than one when all of them are small.
     private static func unit(for most: Double) -> Double {
-        let steps = (0 ..< 4).lazy.flatMap { power in [1.0, 2, 5].map { $0 * pow(10, Double(power)) } }
-        return steps.first { most / $0 <= Metrics.mostSteps } ?? 1000
+        let powers = most > 0.75 ? 0 ... 4 : -3 ... 0
+        let steps = powers.lazy.flatMap { power in [1.0, 2, 5].map { $0 * pow(10, Double(power)) } }
+        return steps.first { most / $0 <= Metrics.mostSquares } ?? pow(10, 4)
     }
 
+    /// Every place that has to be on the picture, in the numbers of the word.
+    private static func places(_ word: SpaceWord) -> [Place3] {
+        let tips = word.vectors.map(\.tip)
+        guard let map = word.map else { return tips }
+        return tips + tips.map { map($0) } + cube(map) + [Place3(1, 1, 1)]
+    }
+
+    /// The corners of the cube with side one, after a map.
     private static func cube(_ map: SpaceMap) -> [Place3] {
         (0 ..< 8).map { corner in map(Place3(Double(corner & 1), Double(corner >> 1 & 1), Double(corner >> 2 & 1))) }
+    }
+
+    private static func lookout(_ word: SpaceWord, _ tips: [Place3], _ flats: [Flat]) -> Lookout {
+        let normals = flats.compactMap { flat -> Place3? in if case let .patch(patch) = flat { return patch.normal } else { return nil } }
+        let lines = flats.compactMap { flat -> Place3? in if case let .line(end) = flat { return end } else { return nil } }
+        let columns = word.map.map { $0.image.count == 3 ? $0.columns : [] } ?? []
+        let faces = columns.isEmpty ? [] : (0 ..< 3).map { simd_cross(columns[$0], columns[($0 + 1) % 3]) }
+        return .best(planes: normals + faces, lines: lines + tips.filter { simd_length($0) > 1e-6 })
     }
 
     /// The line or the plane of these vectors. Nil for a point and for all of space.
     private static func flat(_ vectors: [Place3], holding tips: [Place3]) -> Flat? {
         guard !vectors.isEmpty else { return nil }
-        let map = SpaceMap(simd_double3x3(columns: (vectors[0], vectors.count > 1 ? vectors[1] : .zero, vectors.count > 2 ? vectors[2] : .zero)))
-        let base = map.image
-        let far = tips.map { simd_reduce_max(simd_abs($0)) }.max() ?? 0
+        let base = SpaceMap(simd_double3x3(columns: (vectors[0], vectors.count > 1 ? vectors[1] : .zero, vectors.count > 2 ? vectors[2] : .zero))).image
         switch base.count {
-        case 1: return .line(base[0] / simd_reduce_max(simd_abs(base[0])) * max(2, far + 0.6))
+        case 1:
+            let far = tips.map { simd_reduce_max(simd_abs($0)) }.max() ?? 0
+            return .line(base[0] / simd_reduce_max(simd_abs(base[0])) * max(2, far + 0.6))
         case 2:
-            let patch = SpacePatch(base[0], base[1], least: 2, holding: [])
-            let normal = patch.normal
-            return .patch(SpacePatch(base[0], base[1], least: 2, holding: tips.filter { abs(simd_dot($0, normal)) < 1e-6 }))
+            let normal = simd_normalize(simd_cross(base[0], base[1]))
+            return .patch(SpacePatch(base[0], base[1], holding: tips.filter { abs(simd_dot($0, normal)) < 1e-6 }))
         default: return nil
-        }
-    }
-
-    private static func corners(_ flat: Flat) -> [Place3] {
-        switch flat {
-        case let .line(end): return [end, -end]
-        case let .patch(patch): return patch.corners
         }
     }
 }

@@ -26,7 +26,7 @@ public struct LinearPainter: StagePainter {
 
     public func labelSpots(_ figure: Figure, _ brush: Brush) -> [Spot]? {
         switch figure.form {
-        case let .span(along): return VectorInk.nameSpots(along, in: brush.room)
+        case let .span(along): return VectorInk.nameSpots(along, before: figure.before, in: brush.room)
         case let .stamp(word, spot, size, _):
             return Written.drawing(word, height: size, in: brush.room).map { Written.nameSpots($0, at: spot, in: brush.room) }
         default: return nil

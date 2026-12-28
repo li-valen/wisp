@@ -145,13 +145,13 @@ struct SpacePen {
     // MARK: - The cube
 
     /// The three vectors that the axes are made of, where the matrix has taken them.
-    func columns(_ map: SpaceMap) -> [InkMark] {
-        zip(map.columns, [theme.coral.tint, theme.sage.ink, theme.lilac.ink]).enumerated().flatMap { arrow($1.0, $1.1, Weight.column, "column \($0)") }
+    func columns(_ map: SpaceMap, _ side: Double) -> [InkMark] {
+        zip(map.columns.map { $0 * side }, [theme.coral.tint, theme.sage.ink, theme.lilac.ink]).enumerated().flatMap { arrow($1.0, $1.1, Weight.column, "column \($0)") }
     }
 
-    /// The cube of side one, as a map has it. The sides that one can see are colored, and the edges behind them are thin.
-    func cube(_ map: SpaceMap, isStart: Bool) -> [InkMark] {
-        let sides = map.columns
+    /// The cube as a map has it. The sides that one can see are colored, and the edges behind them are thin.
+    func cube(_ map: SpaceMap, _ side: Double, isStart: Bool) -> [InkMark] {
+        let sides = map.columns.map { $0 * side }
         let isFlipped = simd_dot(simd_cross(sides[0], sides[1]), sides[2]) < 0
         // For each direction, whether one sees the side that lies away from the origin.
         let isFar = (0 ..< 3).map { index -> Bool in
@@ -167,7 +167,7 @@ struct SpacePen {
         let start = isFar ? sides[index] : .zero
         let (b, c) = (sides[(index + 1) % 3], sides[(index + 2) % 3])
         // The light comes from above, so the top is the brightest.
-        return area([start, start + b, start + b + c, start + c], theme.apricot.tint.opacity([0.5, 0.36, 0.22][index]))
+        return area([start, start + b, start + b + c, start + c], theme.apricot.tint.opacity([0.5, 0.38, 0.28][index]))
     }
 
     private func edges(along index: Int, _ sides: [Place3], _ isFar: [Bool], _ isStart: Bool) -> [(isHidden: Bool, marks: [InkMark])] {

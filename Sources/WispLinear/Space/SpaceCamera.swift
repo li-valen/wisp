@@ -2,10 +2,31 @@ import CoreGraphics
 import Foundation
 import simd
 
-/// How space is seen: from a little above, without anything getting smaller far away, so that lines beside each other stay so.
+/// Where one stands: how far around the upright axis, and how far above the floor. In radians.
+struct Lookout: Equatable, Sendable {
+    let around: Double, above: Double
+
+    static let usual = Lookout(degrees: 27, 23)
+    private static let others = [Lookout(degrees: 38, 23), Lookout(degrees: 50, 23), Lookout(degrees: 16, 23), Lookout(degrees: 32, 32), Lookout(degrees: 45, 32), Lookout(degrees: 60, 26), Lookout(degrees: 18, 34)]
+
+    init(degrees around: Double, _ above: Double) { (self.around, self.above) = (around * .pi / 180, above * .pi / 180) }
+
+    /// From the paper to whoever looks at it.
+    var toward: Place3 { Place3(cos(above) * cos(around), cos(above) * sin(around), sin(above)) }
+
+    /// The usual place, unless a plane would be seen from its edge or a line from its end.
+    static func best(planes normals: [Place3], lines: [Place3]) -> Lookout {
+        func clear(_ place: Lookout) -> Double {
+            let flat = normals.map { abs(simd_dot(simd_normalize($0), place.toward)) }
+            let long = lines.map { 0.7 * simd_length(simd_cross(simd_normalize($0), place.toward)) }
+            return min(0.36, (flat + long).min() ?? 1)
+        }
+        return ([usual] + others).enumerated().max { clear($0.element) - Double($0.offset) * 0.012 < clear($1.element) - Double($1.offset) * 0.012 }?.element ?? usual
+    }
+}
+
+/// How space is seen: without anything getting smaller far away, so that lines beside each other stay so.
 struct SpaceCamera: Equatable, Sendable {
-    /// How far around the upright axis one stands, and how far above the floor.
-    private static let around = 27.0 * .pi / 180, above = 23.0 * .pi / 180
 
     let right: Place3, up: Place3
     /// From the paper to whoever looks at it.
@@ -15,8 +36,8 @@ struct SpaceCamera: Equatable, Sendable {
     let origin: CGPoint
 
     /// `turn` is how far space has been turned, counterclockwise from above.
-    init(turn: Double = 0, scale: Double = 1, origin: CGPoint = .zero) {
-        let (around, above) = (Self.around - turn, Self.above)
+    init(_ lookout: Lookout, turn: Double = 0, scale: Double = 1, origin: CGPoint = .zero) {
+        let (around, above) = (lookout.around - turn, lookout.above)
         right = Place3(-sin(around), cos(around), 0)
         up = Place3(-sin(above) * cos(around), -sin(above) * sin(around), cos(above))
         toward = Place3(cos(above) * cos(around), cos(above) * sin(around), sin(above))
@@ -34,22 +55,22 @@ struct SpaceCamera: Equatable, Sendable {
 /// Part of a plane through the origin, with the lines of whole steps along two directions on it.
 struct SpacePatch: Equatable, Sendable {
     let first: Place3, second: Place3
-    /// How far it goes in steps, the same on all sides.
-    let reach: SIMD2<Double>
+    /// How far it goes in steps, back and forward. More of it is where the vectors are.
+    let low: SIMD2<Double>, high: SIMD2<Double>
 
     var normal: Place3 { simd_normalize(simd_cross(first, second)) }
 
     /// Along the two vectors, when that gives squares that one can see. Otherwise along two directions at a right angle.
-    init(_ first: Place3, _ second: Place3, least: Double, holding tips: [Place3]) {
+    init(_ first: Place3, _ second: Place3, holding tips: [Place3]) {
         let (one, two) = (simd_length(first), simd_length(second))
         let angle = acos(max(-1, min(1, simd_dot(first, second) / (one * two))))
-        let isClear = angle > 0.75 && angle < .pi - 0.75 && max(one, two) < 2.6 * min(one, two)
+        let isClear = angle > 0.75 && angle < .pi - 0.75 && min(one, two) > 0.6 && max(one, two) < 2.6
         let across = simd_normalize(simd_cross(simd_cross(first, second), first))
-        (self.first, self.second) = isClear ? (first, second) : (first / one * least / 2, across * least / 2)
+        (self.first, self.second) = isClear ? (first, second) : (first / one, across)
         let (a, b) = (self.first, self.second)
-        reach = tips.reduce(SIMD2(repeating: 1.5)) { reach, tip in
-            simd_max(reach, simd_abs(Self.steps(to: tip, a, b)) + 0.4)
-        }
+        let steps = tips.map { Self.steps(to: $0, a, b) }
+        low = steps.reduce(SIMD2(repeating: -0.9)) { simd_min($0, $1 - 0.4) }
+        high = steps.reduce(SIMD2(repeating: 1.5)) { simd_max($0, $1 + 0.4) }
     }
 
     /// How many steps of each kind lead to a place on the plane.
@@ -62,12 +83,12 @@ struct SpacePatch: Equatable, Sendable {
 
     func place(_ a: Double, _ b: Double) -> Place3 { first * a + second * b }
 
-    var corners: [Place3] { [place(-reach.x, -reach.y), place(reach.x, -reach.y), place(reach.x, reach.y), place(-reach.x, reach.y)] }
+    var corners: [Place3] { [place(low.x, low.y), place(high.x, low.y), place(high.x, high.y), place(low.x, high.y)] }
 
     /// The lines of whole steps.
     var lines: [(Place3, Place3)] {
-        func whole(_ reach: Double) -> [Double] { Array(stride(from: -floor(reach), through: floor(reach), by: 1)) }
-        return whole(reach.x).map { (place($0, -reach.y), place($0, reach.y)) } + whole(reach.y).map { (place(-reach.x, $0), place(reach.x, $0)) }
+        func whole(_ low: Double, _ high: Double) -> [Double] { Array(stride(from: low.rounded(.up), through: high.rounded(.down), by: 1)) }
+        return whole(low.x, high.x).map { (place($0, low.y), place($0, high.y)) } + whole(low.y, high.y).map { (place(low.x, $0), place(high.x, $0)) }
     }
 }
 

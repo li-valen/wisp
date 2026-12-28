@@ -9,7 +9,7 @@ final class WrittenDrawingTests: XCTestCase {
         "(1,2,3)(4,5)", "(1,2)(2,3)(3,4)", "(1,9)(2,8)(3,7)", "(1,2)", "z6", "z12/4", "z24/2", "z24/12", "z7/1", "d3", "d4", "d6", "d4/r2", "s\\d4", "d6/r3", "s3", "s4", "a4", "s3/(1,2)",
         "s4/v4", "s4/a4", "s4/(1,2)", "a4\\s4", "space:u(1,2,1)", "space:u(1,2,1)v(0,1,2)span(u,v)", "space:u(1,1,0)v(2,2,0)span(u,v)", "space:[1,0,0;0,1,0;0,0,0]b(1,2,2)",
         "space:[1,0,1;0,1,1]", "space:[0,0,1;1,0,0;0,1,0]", "space:[2,0,0;0,1,0;0,0,-1]", "space:[0,0,0;0,0,0;0,0,0]", "space:[1,1,1;1,1,1;1,1,1]v(1,0,0)", "space:a(30,10,20)b(-10,40,5)",
-        "space:u(0,0,2)", "space:u(0,0,0)", "space:[1,2,3;4,5,6;7,8,9]",
+        "space:u(0,0,2)", "space:u(0.02,0.01,0.03)", "space:u(0,0,0)", "space:[1,2,3;4,5,6;7,8,9]",
     ]
 
     private func box(_ marks: [InkMark]) -> CGRect { marks.map(\.bounds).filter { !$0.isNull }.reduce(CGRect.null) { $0.union($1) } }
@@ -17,12 +17,10 @@ final class WrittenDrawingTests: XCTestCase {
     func testEveryPictureStaysOnThePaper() throws {
         for word in words {
             let scene = try stamped(word)
-            for turn in [0.0] {
-                let ink = box(try scene.ink("s"))
-                XCTAssertFalse(ink.isNull, word)
-                XCTAssertTrue(scene.room.area.insetBy(dx: -22, dy: -20).contains(ink), "\(word) \(turn): \(ink) in \(scene.room.area)")
-                XCTAssertGreaterThan(ink.height, 60, word)
-            }
+            let ink = box(try scene.ink("s"))
+            XCTAssertFalse(ink.isNull, word)
+            XCTAssertTrue(scene.room.area.insetBy(dx: -6, dy: -6).contains(ink), "\(word): \(ink) in \(scene.room.area)")
+            XCTAssertGreaterThan(ink.height, 60, word)
         }
     }
 
@@ -48,11 +46,16 @@ final class WrittenDrawingTests: XCTestCase {
         }
     }
 
+    /// Between two frames every mark is where it was, or nearly. New ones come in so faintly that nobody sees them come.
     func testNothingJumpsWhileItMoves() throws {
-        for word in ["(1,2)(2,3)", "z12/4", "d4", "d4/s", "space:[1,0,0;0,1,0;0,0,0]b(1,2,2)", "space:[0,-1,0;1,0,0;0,0,1]"] {
-            let scene = try stamped(word, move: "trace s")
-            let boxes = try (0 ... 120).map { box(try scene.ink("s", at: scene.length * Double($0) / 120).filter { $0.opacity > 0.15 }) }
-            for (a, b) in zip(boxes.dropFirst(), boxes.dropFirst(2)) { XCTAssertTrue(a.isClose(to: b, 14), "\(word): \(a) then \(b)") }
+        for word in ["(1,2)(2,3)", "z12/4", "d4", "d4/s", "s3", "space:u(1,2,1)v(0,1,2)span(u,v)", "space:[1,0,0;0,1,0;0,0,0]b(1,2,2)", "space:[0,-1,0;1,0,0;0,0,1]"] {
+            let scene = try stamped(word, move: "trace s slow")
+            let frames = try (1 ... 240).map { try scene.ink("s", at: scene.length * Double($0) / 240) }
+            for (before, after) in zip(frames, frames.dropFirst()) where before.count == after.count {
+                for (a, b) in zip(before, after) where !a.bounds.isNull && !b.bounds.isNull && a.opacity > 0.1 {
+                    XCTAssertTrue(a.bounds.isClose(to: b.bounds, 16), "\(word): \(a.bounds) then \(b.bounds)")
+                }
+            }
         }
     }
 

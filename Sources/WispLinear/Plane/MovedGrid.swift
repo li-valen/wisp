@@ -19,7 +19,7 @@ struct MovedGrid: Equatable {
 
     private enum Metrics {
         /// Lines closer than the first of these, in points, are gone, and at the second they have their full weight.
-        static let close = 7.0, clear = 15.0
+        static let close = 11.0, clear = 22.0
         /// The paper is full of squares until a map squeezes it to this part in one direction. From there on they narrow to a line, or to a
         /// point, as one expects of a plane that goes flat.
         static let squeezed = 0.06
