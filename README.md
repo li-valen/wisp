@@ -138,12 +138,12 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   It has to be all you say: "scroll to the comments" is for Claude. A click on something like Send still asks, and typed commands go to the window in front.
 - **Open something:** "open Notes", "switch to Safari", "open github.com", "open YouTube", "open Downloads" and "open my Projects folder" are done at once as well, without Claude.
   Other folders are found by name if they are in your home folder or in Developer, Projects or Code there. "Open the login flow" brings back a board with that title. An app comes to the front unless you have
-  gone on typing or clicked somewhere else since you asked: then it opens behind that, and Wisp says so. A name that Wisp does not know is for Claude.
+  gone on typing or clicked somewhere else since you asked: then it opens behind that, and Wisp says so. A name that Wisp does not know is for Claude, and so is a part of the window in front, such as "open the terminal" or "open the GitHub page".
 - **Type for you, word for word:** "type see you at five" puts just these words where the cursor is and presses nothing after them. "Type a reply to Anna" is for Claude, who writes one. If your words
   sound like that, put them in quotes in the panel. Nothing goes into a password field, and the words are not kept with your questions.
-- **Volume:** "mute", "unmute", "volume up", "a bit quieter", "volume 40". It turns the volume of whatever the sound comes out of. Some displays have none, and then Wisp says so.
-- **Use the last answer:** "copy your answer", or "type your answer here" with the cursor where it should go. If the answer wrote a text on a board, that text is meant, and "type it here" does the same. One
-  line is typed. Several lines are pasted, so they replace what was on your clipboard. In a terminal each line would run, so there Wisp only copies them. The two small buttons beside "Last answer" in the
+- **Volume:** "mute", "unmute", "volume up", "a bit quieter", "volume 40". It turns the volume of whatever the sound comes out of. Some displays have none, and then Wisp says so. After a draft, "make it softer" changes the draft.
+- **Use the last answer:** "copy your answer" or "copy the last answer", or "type your answer here" with the cursor where it should go. If the answer wrote a text on a board, that text is meant, and "type it here" does the same. One
+  line is typed. Several lines are pasted, so they replace what was on your clipboard. In a terminal each line would run, so there Wisp only copies them. "Paste it here" does the same, unless you have copied something since: then it pastes that. The two small buttons beside "Last answer" in the
   panel do the same.
 - **Do it for me:** when Wisp has just shown you where to click, say "do it for me", or only "do the next step" or "do step two". This works for
   three minutes. After a question like "how do I export this", a small slip of paper also hangs beside what it showed: click it, and it is the same as
@@ -353,7 +353,8 @@ that window once a second, only to keep it awake, and looks at none of them. Apa
   what to run, and the page does not get to see it. Wisp asks a browser nothing else, and never before you ask about code. In the middle of a task it does not let macOS ask you about it. Which settings it has told you about is kept in Wisp's own settings.
 - Locking the Mac stops Wisp at once, and the shortcut stays off until you unlock it. What it had shown can no longer be handed over then.
 - With the Claude plan, the terms and privacy settings of your Claude account apply to what you send.
-- Wisp writes to your clipboard only when you ask for LaTeX or to copy a board, or click a copy button. It never reads the clipboard.
+- Wisp writes to your clipboard only when you ask for LaTeX or to copy a board or an answer, when it puts several lines of its own where your cursor is, or when you click a copy button. It never reads
+  the clipboard. It only sees whether it has changed.
 - With an API key, Anthropic keeps data under its API terms. Deep (Claude Opus 5.6) needs 30-day data retention to
   be on for your Console organization. If yours uses zero data retention, choose Balanced or Fast. If Opus or Sonnet
   declines a question, Anthropic may answer it with another Claude model instead.
