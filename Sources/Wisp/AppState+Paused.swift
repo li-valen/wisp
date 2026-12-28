@@ -144,9 +144,10 @@ extension AppState {
 
     private var isWritingText: Bool { draft != nil && drawings.isWritingText }
 
+    /// "Copy that" while Wisp writes it, and "copy your answer" as long as that still arrives.
     private func isLater(_ sentence: Sentence) -> Bool {
-        guard isWritingText, CopyWords.wish(in: sentence.text) != nil, !sentence.isAboutScreen, sentence.parts.isEmpty else { return false }
-        return sentence.board.map(drawings.wasJustWritten) ?? true
+        guard draft != nil, !sentence.isAboutScreen, sentence.parts.isEmpty, sentence.board.map(drawings.wasJustWritten) ?? true else { return false }
+        return isWritingText && CopyWords.wish(in: sentence.text) != nil || AnswerWords.use(in: sentence.text) == .copy
     }
 
     private func copiesLater(_ sentence: Sentence) -> Bool {
@@ -158,14 +159,14 @@ extension AppState {
         return true
     }
 
-    /// All of the answer is here.
-    func copyAsPromised() {
+    /// All of the answer is here. A text on a board is what they want of it, and without one its words.
+    func copyAsPromised(_ answer: String) {
         guard let sentence = copyWhenDone else { return }
         copyWhenDone = nil
-        if case let .says(words)? = boardCopyAnswer(to: sentence) {
-            ownDeed = .elsewhere
-            note(words)
-        }
+        if case let .says(words)? = boardCopyAnswer(to: sentence) { note(words) } else if AnswerWords.use(in: sentence.text) == .copy {
+            note(clipboard.write(answer) ? "Copied." : LaTeXCopy.notWritten.words)
+        } else { return }
+        ownDeed = .elsewhere
     }
 }
 
