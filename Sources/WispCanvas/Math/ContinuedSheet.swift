@@ -15,6 +15,13 @@ public extension LaidOutSheet {
         return sheet
     }
 
+    /// The same for a flow or a tree that would have to be arranged anew: what is new goes under the rest, and its lines go around that. It looks less
+    /// tidy, so it is only for a board that somebody watches while it fills.
+    func extended(with board: LiveBoard, upTo size: CGSize) -> LaidOutSheet? {
+        guard case let .ink(old) = self, board.math.kind == nil else { return nil }
+        return old.continued(with: LabelVoice.united(board.ink), upTo: size).map { .ink($0) }
+    }
+
     /// The sheet of a board that goes on later. Its reasons stand further to the right, so that longer lines fit beside them and
     /// the column can stay where it is.
     func leavingRoom(on width: CGFloat) -> LaidOutSheet {
