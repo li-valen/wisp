@@ -8,6 +8,13 @@ extension FakeMac {
     struct Quirks {
         /// How long each item of a menu takes to answer, in seconds.
         var itemTime = 0.0
+        /// The app that protects typing while it is in front, as some terminals do. No tap hears a key then.
+        var protecting: String?
+    }
+
+    /// Holding the lock.
+    var isTypingProtectedForAll: Bool {
+        front.flatMap(focus).flatMap { items[$0]?.subrole } == "AXSecureTextField" || quirks.protecting != nil && front == quirks.protecting
     }
 
     /// With three fingers, to an app in full screen. That is neither a key nor a click, and macOS only tells that the desktop has changed.

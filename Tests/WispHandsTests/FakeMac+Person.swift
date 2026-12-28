@@ -30,7 +30,7 @@ extension FakeMac {
     }
 
     private func isHeld(_ letter: Character) -> Bool {
-        guard let holding, let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true) else { return false }
+        guard let holding, !isTypingProtectedForAll, let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true) else { return false }
         let units = Array(String(letter).utf16)
         event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
         return holding(.keyDown, event)

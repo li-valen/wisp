@@ -35,6 +35,19 @@ final class LoanTroubleTests: XCTestCase {
         return kit
     }
 
+    /// No tap hears a key once the terminal is in front.
+    func testAWindowThatProtectsTypingGetsNoneOfTheirKeys() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        let kit = try await run("key cmd+n", on: desk) { mac in
+            mac.quirks.protecting = "Mail"
+            mac.onLoan = { mac in DispatchQueue.global().asyncAfter(deadline: .now() + 0.04) { mac.personTypes("rm") } }
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual([mac.value(desk.letter), mac.value(desk.note)], ["rm", ""])
+        XCTAssertEqual(desk.done.all, [])
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 failed (needs its window in front"), kit.model.messages[1])
+    }
+
     /// Its menu takes longer to read than their keys may be held. In an app that is not active a menu item says "ok" and does nothing.
     func testAMenuItemThatComesTooLateIsNotSaidToBeDone() async throws {
         let desk = Desk(area, new), mac = desk.mac, chosen = CallNotes()

@@ -59,20 +59,31 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         } catch is LoanMac.TimeIsUp {
             try gate.check()  // after a stop that is the reason
             throw HandsFailure.interrupted
+        } catch is KeysAreFree {
+            throw Self.hasDoneNothing(gate, since: posted) ? HandsFailure.onlyInFront : .interrupted
         } catch {
             throw Self.hasDoneNothing(error, gate, since: posted) ? NeedsHands() : error
         }
     }
 
+    /// The window in front protects typing, as some terminals do once they are there. Then no tap gets a key, and none is held back.
+    private struct KeysAreFree: Error {}
+
     private func carryOut(_ work: Work, holding hold: KeyHold) async throws {
         let sleep: InputRunner.Sleep = { [probe] time in
             try await probe.sleep(time)
-            if hold.hasCaught || hold.isOver { throw HandsFailure.interrupted }
+            try check(hold)
         }
         try probe.desktop.comeForward()
         let isThere = try await probe.with(sleep).waits(HandsTiming.front) { try await probe.answer(probe.desktop.sight) == .inFront }
         guard isThere else { throw HandsFailure.covered }
+        try check(hold)
         try await work(sleep)
+    }
+
+    private func check(_ hold: KeyHold) throws {
+        if hold.hasCaught || hold.isOver { throw HandsFailure.interrupted }
+        if mac.keys.isProtected() { throw KeysAreFree() }
     }
 
     private func broughtUp(besides before: Arrangement) -> Int? {

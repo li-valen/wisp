@@ -26,7 +26,7 @@ extension FakeMac {
                     loans.append("pointer")
                 }
             }, keys: KeyHold.Mac(tap: { [self] in hold($0) }, isProtected: { [self] in
-                lock.withLock { front.flatMap(focus).flatMap { items[$0]?.subrole } == "AXSecureTextField" }
+                lock.withLock { isTypingProtectedForAll }
             }, deliver: { [self] in deliver($0, to: $1) }, now: { .now }, after: KeyHold.Mac.alarm)
         )
     }
