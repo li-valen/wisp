@@ -88,6 +88,16 @@ final class ScreenNotesTests: XCTestCase {
         XCTAssertTrue(AnswerSplitter.commands.isSuperset(of: ScreenNote.names))
     }
 
+    /// For Claude it is what it sent, and not the frame that stands for it in the list of marks.
+    func testTheNextQuestionSaysWhatWasThere() async throws {
+        let shots = try pictures()
+        _ = answer("@spotlight 800 520 160 52 \"This one\"\n@circle 100 100 40 40 \"That\"\nHere.", on: shots)
+        _ = try await laidOut()
+        let note = try XCTUnwrap(drawings.keeper.note(on: shots))
+        XCTAssertTrue(note.contains("@spotlight 800 520 160 52 \"This one\""), note)
+        XCTAssertFalse(note.contains("@box"), note)
+    }
+
     private actor Taken {
         var areas: [CGRect] = []
         func add(_ area: CGRect) { areas.append(area) }
