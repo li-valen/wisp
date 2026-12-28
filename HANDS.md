@@ -8,7 +8,7 @@ stop it.
 Rules: Swift 5.10 mode, macOS 14.2+, no packages, files under 400 lines, functions under 50. No error is swallowed. Typed
 text, screen text and pictures are never logged, saved or put into an error message. No network here: Claude is reached
 through Wisp's `Connection`. `WispHandsCore` uses `WispCore` for `ForeignText` only. Tests never post events, ask for a permission, open an app or window, or read another app: they
-use the fakes in `Tests/WispHandsCoreTests/Fakes.swift`. Code taken from Freefall gets a line in THIRD_PARTY.md.
+use the fakes in `Tests/WispHandsCoreTests/Fakes.swift`. What stand-ins of the listing and the hands do not need is in `Tests/WispHandsFakes`, and not in Sources: there every wrapper has to pass on all of it, and the compiler says so. Code taken from Freefall gets a line in THIRD_PARTY.md.
 
 `WispHandsCore` is logic without AppKit. `WispHands` is the thin macOS side. All places are Quartz global points (origin top
 left, y down); only the stage converts to AppKit, with `QuartzSpace`.
@@ -90,7 +90,7 @@ The pictures, then this text (`HandsPrompt.message(for:)`):
   says nothing about its window, all of them. Those of turn 1 are always single pictures of the camera. The later ones come from the live view
   if there is one (WATCH.md), and otherwise from the camera, too.
 - **While the person has something else in front** (`HandsTask.lookBehind`), Claude gets one picture: the screen on which the window of the task lies, with nothing in it but that window, whatever lies over it. It has the number and size that it always has, so ids, pixels and places in the list mean the same.
-  What the person has in front is none of its business. There is no picture when it would show the past or nothing (`ElementListing.canBeSeen`): the window is hidden, minimized or closed, nobody could wake its app, or it lies under another window of the same browser. The list goes out alone then, and a
+  What the person has in front is none of its business, and it stays so if they leave in the middle of a look, or if the app of the task hangs: which app is in front is known without asking it, and pictures of a whole screen that were taken by then are thrown away (`lookInFront`). There is no picture when it would show the past or nothing (`ElementListing.canBeSeen`): the window is hidden, minimized or closed, nobody could wake its app, or it lies under another window of the same browser. The list goes out alone then, and a
   step at a pixel fails as `.noPicture` (`ScreenLook.isBlind`).
 - `HandsTurn.earlier` is for the API key, which remembers nothing: the messages without lists, and the replies in full.
 
@@ -141,11 +141,13 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
    - **The workplace.** A task works in one app and one window of it: those of the question, and after `open` or `focus` those. The list, aims, keys, text and settling all go by it (`ElementListing.workplace`), never by what is in front.
      `StepRunner.view` is what is known of it. If the window lies elsewhere than in Claude's picture, a pixel fails as `.gone`, and before the first step also a step if the letters of the window title
      are others: that is another chat or tab. That goes for text into a listed field, too: some apps have one field for all chats. A title counts once in a task before a first step and once after a yes (`doubts`), because some pages change theirs all the time.
-   - **Moving on** (`StepRunner+Place`). Right before a step that can bring something up (click, key, menu, drag, open, focus, Return), what the person has in front is noted. `follow` compares: once the step has settled, after a `wait` behind it, when the
-     next step finds the workplace no longer in front, and before the next look, because a link takes longer to bring up the browser than a step waits. *Another app* comes from the step, and the task goes on there, unless the person could have changed apps
-     themselves since half a second before it: with a click, a key with Command, or Return (`Person.sinceSwitch`). Then the task stays where it is, and Claude looks first. So it does if an app comes up during a `wait` or while something opens. If the person was in another app than the task's, or in another window of it, right before the
-     step, they get the front back at once (`giveFront`), also while they type. *Another window of the same app*, such as a dialog, is taken as well, unless the person was in that app since and touched something, or the app has named it all the time (`Begun.other`): then it is one that they use or have used. Typing and scrolling bring nothing up.
-     If the window of the task is closed, no other one takes its place: the list is empty, and a step fails as `.windowClosed`.
+   - **Moving on** (`StepRunner+Place`). Right before a step that can bring something up (click, key, menu, drag, open, focus, Return), and whenever Claude looks, what the person has in front is noted (`Begun`). `follow` compares: once the step has settled, after a `wait`, when the
+     next step finds the workplace no longer in front, and before the next look, because a link takes longer to bring up the browser than a step waits, and sometimes longer than Claude thinks. *Another app* that comes to the front within two seconds after the step (`HandsTiming.effect`, by `FrontApp.since`) comes from it, and the task goes on there, unless the person could have changed apps
+     themselves since half a second before it: with a click, Return, a function key, a key with Command, Control or Option, or by going to another desktop (`Person.sinceSwitch`; a click on "Go ahead" does not count). Then the task stays where it is, and Claude looks first. If the person was in another app than the task's right before the
+     step, they get the front back at once (`giveFront`), also while they type. What comes later than that may be a call, or a swipe that macOS has not told of yet: the task stays, nothing is given back, and Claude looks. Only when it is about to look, and nobody has touched anything since, does the task go on there: then nobody else uses the Mac.
+     *Another window of the same app*, such as a dialog, is taken as well, also a late one, unless the person was in that app since and did something that can bring one up, or the app has named it all the time (`Begun.other`): then it is one that they use or have used. If it has come up in the very app that they use, their own window gets its keys back.
+     **Nothing is typed into what Claude has not seen** (`hasMovedOn`): a step without an element of the list was written for the app and window that Claude knew. If another app has come up since, or a window since the last look, the reply ends there, without a failure.
+     If the window of the task is closed, no other app takes its place: the list is empty, and a step fails as `.windowClosed`.
    - **Pixels** belong to the picture. They are compared with the app and window of the look (`seen`) and never with `view`, and a dialog that a step has opened is another window. The window
      on top at that place has to belong to the same process as then (`WindowOwners`). A pixel on a screen without a picture in this turn is `.noPicture`.
    - **Parts.** What a Return sets off depends on what has the focus when it is pressed. `StepParts` cuts a text before such a
@@ -153,10 +155,13 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
      terminal need no cut, and once a Return or Tab has left everything as it was, the rest goes in one piece. One yes counts
      for the whole step, and a mark goes with the Return. With the question turned off nothing is cut.
    - **Somebody uses the window** (`StepRunner+Person`). Before each step that does not stand alone, and before each look, `makeRoom` asks whether a key, a click or a scroll came since Claude's picture (`ScreenLook.takenAt`, or the last yes) and whether that goes to the window of the task (`isUsed`). If so it
-     waits until none came for a second, the reply ends without a failure, and Claude looks anew. After a minute, or after three such replies in a row without a step, the task ends as `.gaveUp(.busy)`. From the second one on it waits for three seconds of rest. Whatever they do elsewhere holds up nothing.
-   - **What is theirs** (`TheirDoing`). If they typed or clicked in that window, the cursor is theirs: a text without a target, Return, letters, arrows and pasting fail as `.theirCursor` until a step has placed it. If the clipboard has changed since the task began, and not by a step, Wisp neither pastes nor
-     copies (`.theirClipboard`). Only how often it has changed is known.
-   - **`open` and `focus`** bring the app forward only for somebody who has touched no key and no button since the question, and still has the window of the task in front (`hasGoneOn`). A yes to a question does not count. For everybody else the app opens behind and the task goes on there.
+     waits until none came for a second, the reply ends without a failure, and Claude looks anew. If they have typed something there and left again (`hasTyped`), nobody is waited for, but Claude looks as well. After a minute, or after three such replies in a row without a step, the task ends as `.gaveUp(.busy)`. From the second one on it waits for three seconds of rest. Whatever they do elsewhere holds up nothing.
+   - **What is theirs** (`TheirDoing`). If they typed or clicked in that window, the cursor is theirs: a text without a target, Return, letters, arrows and pasting fail as `.theirCursor` until a step has placed it. So it is after an `open` or `focus` of the very app that they have gone to, which places no cursor. If the clipboard has changed since the question, Wisp neither pastes nor
+     copies (`.theirClipboard`), unless it was Wisp: the count is compared before each step, right after it and once the screen has settled, and a change counts as theirs whenever they have pressed or clicked something since the last time, also during a step of Wisp's. Only how often it has changed is known. Which menu items copy and paste the letter of their shortcut says, in any language, and else the title.
+   - **`open` and `focus`** bring the app forward only for somebody who has touched no key and no button since the question, and has not gone to another desktop (`hasGoneOn`). A window that lies over the one of the task is no sign of that if nobody has touched anything. A yes to a question does not count, nor the Return after a typed one. For everybody else the app opens behind and the task goes on there.
+     If opening it was all, it comes forward at the end once their hands have rested for a second (`showWhatWasOpened`). Otherwise, and if it is a window of the very app that they use, the notice says that it is behind theirs.
+   - **Which field a Return reaches.** As long as another window of the app has the keys, the app only names what has the focus there. That says nothing about the task (`ActionContext.isFocusElsewhere`), so for Return, letters and text without a target the window of the task gets the keys first (`HandsActing.takeKeys`), and is aimed at anew. If the person uses the other window, the Return
+     behind a `type T "...\n"` is judged by T, and everything else fails as `.noFocus`: Claude has to name the field or the button.
    - **Opened.** `perform` says `.opened` with the process, and the task works there from then on. With the number of a window, it is that one, whatever window the app names: a page in a window of its own, or what a loan has brought up in the very app that the person is using. It says `.notInSight` when nothing of it is there yet. Then only `open`, `focus` and
      `done` go on. Any other step ends the reply, without a failure, and the next turn has a new look.
 5. If a step fails or is unreadable: the steps after it do not run, reading the reply ends there, and nothing more of it is
@@ -183,13 +188,18 @@ rules, not the code.
 (`MacHands+Click`, `MacHands+Keys`). While the person has something else in front, `BehindHands` does it without them. What cannot be done that way throws `NeedsHands` before anything of it has arrived anywhere, and gets a loan.
 
 **The loan** (`FrontLoan`). Once the person has touched nothing for a second (`HandsTiming.rest`), and no menu is open, no window of Wisp's has the keyboard and nobody protects typing: note what lies in front, hold back their keys, bring the window of the task forward (`AXMain`, then
-`AXFrontmost`), carry out the step as in front, wait 50 ms so that the app gets the last event, and give back the pointer, their app, the windows that lay over the one of the task, and their keys. That happens after an error, a stop and a cancelled task as well, and `perform` returns only after it. There is
-none across desktops: that would move the whole screen, and a full-screen desktop did not come back in a test.
+`AXFrontmost`; "busy" only means that the app has got the request), carry out the step as in front, wait 50 ms so that the app gets the last event, and give back the pointer, their app, the windows that lay over the one of the task, and their keys. That happens after an error, a stop and a cancelled task as well, and `perform` returns only after it. There is
+none across desktops: that would move the whole screen, and a full-screen desktop did not come back in a test. There is none either while a panel such as Spotlight's has the keyboard (`LoanMac.isKeyboardElsewhere`): it would close, and what they look for would end up in their text.
+- **What lay over it** goes back in its old order (`WindowOrder.stack`): whatever lies over the window of the task, and over those windows in turn. A window that is raised comes right behind those of the app in front, so one that was left out would end up below. None of the app that the person goes back to is raised, or it would come up over the one they write in.
+- **A pixel in a loan** is only clicked if the window on top there belongs to the app of the task (`checkIsOurs`, and once more before a drag lets go), and beside the window of the task it is not even aimed at.
+- **In the app that the person uses** anything that may open a window (button, link, menu item, Return on a dialog) is done in a loan, also where a press would do from behind: the new window would have their keys at once. The loan waits up to 250 ms for one to come up, and says which it is.
+- **One that comes too late** (`LateFront`). If the app did not come forward in time, it may still do so once it has worked off what came before. For five seconds it is sent back at once, unless they went there themselves.
 - **Their keys** (`KeyHold`): an event tap that keeps every key and click without `HandsEventTag`, on a thread of its own, behind the one of `StopWatcher`, which still hears Esc first. The keys go to the person's app in order, the clicks are dropped. If they press anything, the step ends at its next pause
   as `.interrupted`, a drag goes back, or it is put off if nothing was posted yet.
 - **A hold always ends.** After 1.5 s it lets go by itself, whatever the code around it does: the alarm is set before the tap is made, runs on a queue of its own, and keeps the hold alive until then; a key that comes later passes even if the alarm is late; macOS takes the tap away if Wisp crashes. If the person uses another window of the very app that was borrowed, that gets the keys back before what they typed goes out (`Arrangement.returnKeys`), or it would land in the window of the task. The limit
-  also ends the loan at once, and from then on the gate lets nothing more through to the screen (`InputGate.lend`), because that would land in the person's own app. It never begins while typing is protected.
-- **In front** only the pointer is lent: it goes back where it was, unless somebody has moved it since. Keys are not held back there. A long text takes longer than a hold may, so whoever presses something is noticed by its time (`PersonWatch.sinceHeard`), and the step ends at its next pause.
+  also ends the loan at once, and from then on the gate lets nothing more through to the screen (`InputGate.lend`), because that would land in the person's own app. It never begins while typing is protected. Some terminals protect typing only once they are in front, and no tap gets a key then: that is asked again right after the window has come and at each pause, and ends the loan.
+  Once the hold is over, the gate also refuses to press anything (`InputGate.check`), and the step counts as broken off: in an app that is not active a menu item says "ok" and does nothing. What was pressed is counted (`Posted.presses`), so nothing is pressed twice. The person's app gets the front back before the keys that were held go out.
+- **In front** only the pointer is lent: it goes back where it was, unless somebody has moved it since. A click or a scroll waits until the mouse has rested for 150 ms (`HandsTiming.shortRest`), because somebody who watches may have a hand on it, and a drag for the full second. If it never rests, the step fails as `.mouseMoves`. Keys are not held back there. A long text takes longer than a hold may, so whoever presses something is noticed by its time (`PersonWatch.sinceHeard`), and the step ends at its next pause.
 - `StepRunner.act` waits up to a minute for the hands, or five seconds if nobody has touched anything meanwhile, because then something else is in the way. The clock stands still, and it aims anew by the same rule as after a yes. If they have used the very window of the task meanwhile, the reply ends there without a failure, and Claude looks first. After that it fails as `.onlyInFront`. A step that waits counts as neither done nor failed (`TaskTrace.postponing`).
 
 What works behind, and what does not. All of it was seen on macOS 26.6 with made-up apps, and what is said about Chromium with a real Chrome:
@@ -210,7 +220,7 @@ What works behind, and what does not. All of it was seen on macOS 26.6 with made
 - **Open and Save panels** belong to a process of macOS that neither a press nor a key reaches (`WindowOrder.hasFilePanel`): nothing is done under one.
 
 **Asleep.** One second after its window is covered, an app may stop to paint, to scroll and to renew its accessibility tree. So before each look and each aim behind, the reader has the window woken (`WindowWaking`, in the app `WindowStream`: WATCH.md) and asks a page of Chromium what lies in its middle,
-which puts text and frames right in about 10 ms (`refresh`). In front none of this costs a trip to the app. What has been scrolled out of sight there since the list was made, the page is asked to bring back (`bringIntoSight`, `AXScrollToVisible`), and it is aimed at once more.
+which puts text and frames right in about 10 ms (`refresh`). A window over which nothing lies, as on a second display, needs nobody for that (`isInTheOpen`): then there is a picture also with the switch "Watch the screen during tasks" off. In front none of this costs a trip to the app. What has been scrolled out of sight there since the list was made, the page is asked to bring back (`bringIntoSight`, `AXScrollToVisible`), and it is aimed at once more.
 
 - **the same element**: apps use an element again for the next row or the next step of a form. It has to have the kind and
   name it was listed with; fields only if the name comes from a label, a title or a description. If another one in the list has the
@@ -230,7 +240,7 @@ which puts text and frames right in about 10 ms (`refresh`). In front none of th
     because "Reply" may still be opening it, then `.noFocus`. An app that does not say where the focus is gets the text.
   - Every 200 characters the focus has to be where it was, else `.focusLeft`. Only Tab, and Return outside a text area, may move it
     on. The same field drawn anew and its suggestions are fine: a row or box of a page counts as one as long as the field says that it still has the focus.
-  - Never while a window of Wisp's own has the keyboard. That goes for every key: the app in front is still in front then. It gets 200 ms to have the keyboard back. After that text and plain keys are sent to its process, as behind.
+  - Never while a window of Wisp's own has the keyboard, or a panel such as Spotlight's. The app in front is still in front then. It gets 200 ms to have the keyboard back. After that the step is done as from behind, text, keys, clicks and the wheel alike: a real click elsewhere would close Wisp's panel in the middle of a question.
   - At a pixel: not on a button, link or row, and not if the focus is known to be somewhere else after the click.
 - **password**: typing or character keys fail as `.passwordField` when the focus is in a password field, or when typing is
   protected (`isTypingProtected`) and the focus is not known to be an ordinary field. Keys such as Return and Tab may pass.
@@ -246,11 +256,11 @@ which puts text and frames right in about 10 ms (`refresh`). In front none of th
   file name, bundle id or shown name; then an app whose name has all the words or their first letters ("VS Code"), if it is the
   only one. Done when the app is in front, `.notAnswering` after `HandsTiming.launch`. An app that stays in the menu bar has half a
   second to take the keyboard, else `.notInSight`. A page or folder in an app that was running is there once the front window or
-  its title is another one, within `HandsTiming.page`, else `.notInSight`. For somebody who has gone on with something else, `activates` is false, and it is done once the process has an ordinary window on any desktop; so it is if they leave while it opens. "github.com" is a site unless an app is called that. Files,
+  its title is another one, within `HandsTiming.page`, else `.notInSight`. For somebody who has gone on with something else, `activates` is false, and it is done once the process has an ordinary window on any desktop; so it is if they leave while it opens. What they did before the step began is no sign of that: it was for Wisp, or has been counted. "github.com" is a site unless an app is called that. Files,
   other schemes and addresses with a user name are refused.
   - **A page or folder in the very app that they are using** would become a tab over what they write. It gets a window of its own (`OwnWindow`): once their hands have rested for a second, their keys are held as in a loan, cmd+n is pressed for real, and when the app names a window that was not there before,
-    the page is sent for, without coming forward. The new window is the one of the task, theirs gets the keys back, and what they have typed meanwhile comes after that. Their keys do not break it off. All of it has to fit into one hold: with less than 0.4 s left nothing is sent for any more, or it could get
-    into their window. No new window, a window in full screen (the next one would take the whole screen to another desktop), or a macOS that lets nobody hold keys: `.theirWindow`, and nothing is opened. A page that the browser opens in yet another window of its own is found there, and the next page of the same task goes to the same window, without cmd+n.
+    the page is sent for, without coming forward. If it does not show up in time, the step says `.notInSight` with that window, because the cursor of an empty window is in its address field. A mail address gets no cmd+n: it opens a window of its own, and an empty mail would stay behind. The new window is the one of the task, theirs gets the keys back, and what they have typed meanwhile comes after that. Their keys do not break it off. All of it has to fit into one hold: with less than 0.4 s left nothing is sent for any more, or it could get
+    into their window, and the last 0.2 s are kept for giving theirs back. No new window, a window in full screen (the next one would take the whole screen to another desktop), or a macOS that lets nobody hold keys: `.theirWindow`, and nothing is opened. A page that the browser opens in yet another window of its own is found there, and the next page of the same task goes to the same window, without cmd+n.
 - **menu**: found through accessibility and pressed without opening it. Titles match in any case, with or without "…" or
   "...", else by their beginning if only one fits. The place is the title in the menu bar.
 - **scroll**: 100 points a step, one event each, 8 ms apart. **drag**: down, 50 ms, eight moves 12 ms apart, up. Nothing may lie on
@@ -263,11 +273,11 @@ which puts text and frames right in about 10 ms (`refresh`). In front none of th
   does both, once per process. `HandsLoop.getReady` does it for browsers while the user speaks. Electron apps take Wisp for a screen
   reader from then on, and VS Code asks about that, so they are only asked once a task takes its first step (`AccessDesktop.showPage`, `ElementListing.taskBegins`)
   and never for a question. That step waits up to 300 ms for the page, once for each app. Claude's first reply still goes by the picture there, but what it clicks has a name, so a Send button is recognized. (Which one Chrome needs comes from looking into its binary, not from a live test.) Never set `AXEnhancedUserInterface`: it disturbs windows.
-- **what an aim costs**: each parent is asked once, and not again for a second. The dialog and the personal details are only read
+- **what an aim costs**: each parent is asked once, and not again for a second, unless the task moves to another window. Whether the window is in front is asked once per step, and whoever only wants to know which way to look goes by that for 100 ms (`lastSight`). The dialog and the personal details are only read
   for a step that they can make risky (`RiskJudge.needs`), and never with the question turned off. In a page 30 levels deep a click
   takes at most 100 calls, both aims together, where it was 302.
 - **whose input it was** (`PersonWatch`): only times are kept. The tap of `StopWatcher` sees the tag of each event, so while it is on only what it hears counts. Before that, for moves, and for keys while typing is protected the counters of macOS
-  tell. They do not say whose it was, so one counts as the person's if it came more than 20 ms after what Wisp posted to the screen last. What is sent to one process touches neither. A modifier alone is no input: the second key of the talk shortcut comes up after the question was asked.
+  tell. They do not say whose it was, so one counts as the person's if it came more than 20 ms after what Wisp posted to the screen last. What is sent to one process touches neither. A modifier alone is no input: the second key of the talk shortcut comes up after the question was asked. That the desktop has changed macOS tells at all times, also before the first step.
 - **settling**: accessibility notifications of the app that the task works in (focus, window, created, value, layout, menu) and app switches
   from `NSWorkspace`, but not those that the person has made. An app that is still starting is asked for the rest of them until it answers. Quiet means none for `HandsTiming.settle`. After `open` and `focus` it also waits for a window. The rule is
   plain logic over times (`QuietRule`).
@@ -326,8 +336,8 @@ If more than one fits, the order is pays, deletes, sends, submits. Words in the 
 Esc twice within a second, the talk shortcut (at the press, and not only once it is a question), Stop in the panel. Nothing else: the mouse is the person's (`StopRule`). `InputGate.stop` returns with everything let go and nothing more possible, from any thread; a drag goes back to where
 it began. One gate per task. While a question is on the screen, and while Wisp waits for the person, the clock stands still.
 
-`StopWatcher` is a listen-only event tap on the main run loop that exists only while a task acts. Moves of the mouse do not pass through it. It compares key codes with Esc, Return and Command
-and nothing else, the last two only for the time when the person may have changed apps, skips events with `HandsEventTag` and trackpad glide (`scrollWheelEventMomentumPhase`), and turns itself on
+`StopWatcher` is a listen-only event tap on the main run loop that exists only while a task acts. Moves of the mouse do not pass through it. It compares key codes with Esc and with those that can change apps (Return, the function keys, Command, Control and Option)
+and nothing else, the latter only for the time when the person may have done that, skips events with `HandsEventTag` and trackpad glide (`scrollWheelEventMomentumPhase`), and turns itself on
 again if macOS switches it off. The Accessibility permission Wisp already has covers reading, posting and this tap: check it
 quietly, never prompt.
 
@@ -342,7 +352,7 @@ quietly, never prompt.
 | FrontApp, Person, TheirDoing | an app and the window of it that matters, `Sight`, and `LeftOutApps`, the one place that says which apps no list or picture shows; how long ago the person did something, and what a task has to remember of that |
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `NeedsHands`, `WindowWaking`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
-| HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepRunner+Place, StepRunner+Person, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; where the task goes on after it; getting along with the person, with TheirDoing; what is known from the steps before; where a step is cut; what a step needs and is called |
+| HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepRunner+Aim, StepRunner+Place, StepRunner+Person, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; where it acts and whether Claude has seen that; where the task goes on after it; getting along with the person, with TheirDoing; what is known from the steps before; where a step is cut; what a step needs and is called |
 | TaskTrace | what was carried out and how it ended, and the note for the next question |
 | TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
 | Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerClick | section 5 |
@@ -360,15 +370,15 @@ quietly, never prompt.
 | MacHands, MacHands+Click, MacHands+Keys, MacHands+Choose | which way a step takes; carrying it out in the window in front; choosing from a pop-up in one step |
 | LetterChoice | choosing in a `<select>` of Chromium by its letters |
 | BehindHands, BehindHands+Keys | carrying it out while the person has something else in front |
-| FrontLoan, LoanMac, MacDesktop+Loan | borrowing the front for a step and giving everything back; what that takes of macOS, and holding the keys meanwhile; the windows |
+| FrontLoan, LateFront, LoanMac, MacDesktop+Loan | borrowing the front for a step and giving everything back; sending back an app that comes too late; what that takes of macOS, and holding the keys meanwhile; the windows |
 | KeyHold, KeyHold+Mac | the person's keys, held back meanwhile and handed on; the event tap and the alarm |
 | Typist, KeyWay, ScreenProbe | typing with an eye on the focus, how letters and keys get to the app, looking right before acting |
 | EventPoster, KeyboardLayout, InputMethod | real events, the user's layout, turning off an input method while typing |
 | AppFinder, AppLauncher, OwnWindow, Workspace, FrontSwitch | names of apps, bringing one to the front, a page beside the window that the person is using, what macOS does for that, giving the front back |
 | ScreenSettler, ScreenEvents, StopWatcher, PersonWatch | hearing when the screen has reacted; Esc, and when the person did something; whose input it was |
 
-Whole tasks are tested in `WholeTaskTests`, `WholeTaskSafetyTests`, `WholeTaskChangeTests`, and with somebody who does something else meanwhile in `WholeTaskWorkplaceTests`, `WholeTaskPersonTests`, `WholeTaskLinkTests`, `PopUpTests` and `ChromiumBehindTests`; single steps behind in `BehindHandsTests`, on loan in `FrontLoanTests`, and a page beside theirs in `OwnWindowTests`. All of them run on `FakeMac`: apps that react to what is
-posted, with several windows, and a person with a mouse and keyboard of their own (`FakeMac+Apps`, `FakeMac+Person`). What the tests of the real macOS have shown is built into it, such as shortcuts that do nothing in an app that is not active. Only the calls to macOS itself are made up there.
+Whole tasks are tested in `WholeTaskTests`, `WholeTaskSafetyTests`, `WholeTaskChangeTests`, and with somebody who does something else meanwhile in `WholeTaskWorkplaceTests`, `WholeTaskPersonTests`, `WholeTaskOriginTests`, `WholeTaskSightTests`, `WholeTaskTheirsTests`, `WholeTaskLinkTests`, `LoanTroubleTests`, `PopUpTests` and `ChromiumBehindTests`; single steps behind in `BehindHandsTests`, on loan in `FrontLoanTests`, and a page beside theirs in `OwnWindowTests`. All of them run on `FakeMac`: apps that react to what is
+posted, with several windows, and a person with a mouse and keyboard of their own (`FakeMac+Apps`, `FakeMac+Person`), and what goes wrong now and then (`FakeMac+Quirks`). What the tests of the real macOS have shown is built into it, such as shortcuts that do nothing in an app that is not active. Only the calls to macOS itself are made up there.
 
 ## 8. In Wisp
 
@@ -394,7 +404,7 @@ keyboard, a step is carried out as if the window of the task were behind, and on
 macOS has to know that. Not while an app starts: Stop has to work then.
 
 While the person has something else in front, the companion stays with them and no step waits for its flight, and nothing is marked, because a mark would sit on their own window. If a step or a task waits for them for longer than three seconds, a notice beside the companion says so (`AppState.waits`), and
-nothing is spoken: they are busy.
+nothing is spoken: they are busy. It stays for as long as the wait does: once it could be read, a small "Waiting" is left of it (`CompanionNote`). What Wisp clicks is no click outside of the panel, the shelf or the slip (`OutsideClicks`), which would close them.
 
 **What was handed over.** "Do it for me" is a request like any other, with a note about what Wisp has just shown: new pictures, a new list, the same
 questions before risky steps. One thing is different. Claude can say "it is on your desktop" without a step that worked, so `HandsLink.hear` leaves out the sentence of
@@ -477,7 +487,8 @@ steps goes out as soon after its words as it did before there were hands.
 ## 10. Known limits
 
 Nothing here has run against a real app, a real permission or a real reply of Claude yet; section 8 lists what to try first. `KeyHold` held and handed on made-up keys in a process of its own, also with that process's main thread stuck, and never one of a person's. Keys that only macOS gets, such as cmd+tab,
-are lost if they are pressed in the moment of a loan, and so is an ordinary key as the talk shortcut. If a new window of the app that the person is using comes up only after a loan is over, it lies in front of theirs and has their keys.
+are lost if they are pressed in the moment of a loan, and so is an ordinary key as the talk shortcut. If a new window of the app that the person is using comes up only after a loan is over, it lies in front of theirs and has their keys until the next step or look, which gives them back.
+How soon macOS tells that the desktop has changed, nobody has measured with a real swipe. If it is later than the next look at what is in front, a swipe right after a step of Wisp's is taken for its effect: nothing is typed there, but the person's app of before may be brought back once.
 Whether a browser in full screen would open the new window for a link without moving the screen, nobody has tried, so Claude has to ask them there.
 
 **Behind another window**, not known: whether letters sent to Slack, VS Code or Google Docs arrive as they do in Chrome, a workplace on another desktop in Chrome, and one that lies wholly under another window of the same browser.
@@ -487,8 +498,8 @@ Elements are only listed for the window of the task; anything else on the screen
 a native form has a name only if the app connects it with its label. While macOS protects typing, as in a password field, Esc is
 not heard, and the talk shortcut may not be: then only Stop in the panel is sure. Esc twice in vim, or the talk shortcut in a window manager, stops the task by accident. Chat and mail on web pages are known by the title of the window and the name of the field, so
 a service that is on no list is only recognized by the name of a button and Claude's own mark. Opening an address is not asked about. Risk words
-for sending, paying and deleting cover thirteen languages, those for handing in a form five; in others only Claude's mark counts. If the user types while Wisp types in the same window, a letter or two can end up in the text before Wisp stops. Whoever typed there and left again before the next step is not noticed.
-An app that comes up by itself within the moment in which a click or key of Wisp settles is taken for its effect. In an app with one title for all chats, such as WhatsApp, going to another chat while Claude writes
+for sending, paying and deleting cover thirteen languages, those for handing in a form five; in others only Claude's mark counts. If the user types while Wisp types in the same window, a letter or two can end up in the text before Wisp stops. Whoever clicked there without typing, and left again before the next step, is not noticed.
+An app that comes up by itself within two seconds after a click or key of Wisp is taken for its effect. Clicks on Wisp's own boards count as clicks in the window of the task. In an app with one title for all chats, such as WhatsApp, going to another chat while Claude writes
 is not noticed: the text lands there, and the question before it is sent can only name the app. While that question is open, another draft in the field takes back a yes to Return, but not one to a click on "Send". A window title that changes its words by itself before the first step costs a look. A page counts as
 there when the tab or its title changes, which can be before all of it is loaded. Elements with the same name and no text beside them
 are only told apart by their place in the app's tree.
