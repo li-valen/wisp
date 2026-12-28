@@ -1,12 +1,118 @@
+import WispHandsCore
 import XCTest
 @testable import Wisp
 
 /// From the person's words to the question, or to none.
 @MainActor
 final class AskSeamTests: HandsTestCase {
+    /// Every item of a menu is there under its own title, and every click lands on a question of macOS.
+    private struct Listing: ElementListing {
+        let hands: NotedHands
+
+        func begin() {}
+        func read() async throws -> ElementList { try await hands.read() }
+        func aim(_ command: HandCommand, on screens: [ScreenFrame]) throws -> Aim {
+            switch command {
+            case let .menu(titles):
+                let name = titles.last ?? ""
+                return Aim(point: CGPoint(x: 20, y: 10), label: name, context: ActionContext(app: NotedHands.mail, kind: .item, name: name))
+            case .click: throw HandsFailure.permissionQuestion
+            default: return hands.aim(command, on: screens)
+            }
+        }
+    }
+
+    private func app(_ hands: NotedHands) throws -> AppState {
+        try app(hands, tools: { HandsTools(listing: Listing(hands: hands), hands: hands, settling: hands, watcher: hands.watcher, poster: hands) })
+    }
+
     private static let restart = "Sure.\n@do menu \"Apple > Restart…\"\n@do done \"It restarts.\""
 
+    func testARestartThatWasAskedForJustHappens() async throws {
+        let hands = NotedHands()
+        let app = try app(hands)
+        answer(Self.restart)
+        try await ask(app, "Restart my Mac")
+        XCTAssertEqual(questions, [])
+        XCTAssertEqual(hands.performed.count, 1)
+        XCTAssertEqual(app.lastReply, "Sure. It restarts.")
+        await app.shutdown()
+    }
+
+    func testARestartThatNobodyWantedAsks() async throws {
+        let hands = NotedHands()
+        let app = try app(hands)
+        answer(Self.restart)
+        try await ask(app, "Make my Mac faster")
+        XCTAssertEqual(questions, ["“Restart…” restarts your Mac, and you didn't ask for that. Go ahead?"])
+        XCTAssertEqual(hands.performed, [])
+        XCTAssertTrue(app.lastReply.hasSuffix("Okay, I left it and stopped there."), app.lastReply)
+        await app.shutdown()
+    }
+
+    /// Claude has asked already, so the yes is for that.
+    func testAYesToClaudesOwnQuestionIsEnough() async throws {
+        let hands = NotedHands()
+        let app = try app(hands)
+        answer("It has been running for 40 days. Shall I restart your Mac now?", Self.restart, Self.restart)
+        try await ask(app, "Why is my Mac so slow?")
+        try await ask(app, "Yes, please")
+        XCTAssertEqual(questions, [])
+        XCTAssertEqual(hands.performed.count, 1)
+        try await ask(app, "Thanks. What else can I do?")
+        XCTAssertEqual(questions.count, 1, "that yes is over")
+        await app.shutdown()
+    }
+
+    func testWithTheSwitchOffNothingAsks() async throws {
+        let hands = NotedHands()
+        let app = try app(hands)
+        app.defaults.set(false, forKey: Switch.askBeforeRisky.rawValue)
+        answer(Self.restart)
+        try await ask(app, "Make my Mac faster")
+        XCTAssertEqual(questions, [])
+        XCTAssertEqual(hands.performed.count, 1)
+        await app.shutdown()
+    }
+
     // MARK: - What macOS asks
+
+    /// Claude hears why, and tells them.
+    func testAPermissionIsLeftToThePerson() async throws {
+        for asks in [true, false] {
+            let hands = NotedHands()
+            let app = try app(hands)
+            app.defaults.set(asks, forKey: Switch.askBeforeRisky.rawValue)
+            StubAPI.reset()
+            answer("Sure.\n@do click 40 20\n@do done \"Allowed.\"", "macOS asks whether Zoom may use the camera. That is yours to answer.")
+            let index = StubAPI.questions.count
+            try await ask(app, "Join the meeting")
+            XCTAssertEqual(hands.performed, [])
+            XCTAssertEqual(questions, [])
+            XCTAssertTrue(try sent(index + 1).prompt.contains("failed (only they answer what macOS asks: tell them what it wants to know)"))
+            XCTAssertFalse(app.lastReply.contains("Allowed"), app.lastReply)
+            await app.shutdown()
+        }
+    }
+
+    func testWhatWispSaysAboutIt() {
+        let log = TaskLog()
+        log.failed(.permissionQuestion)
+        XCTAssertEqual(log.words(forGivingUp: .failures), "That did not work: macOS asks something that only you can answer, so I stopped here.")
+        let cases: [(MacChange, String)] = [
+            (.restart, "I didn't restart your Mac, because you didn't answer."), (.shutDown, "I didn't shut your Mac down, because you didn't answer."),
+            (.logOut, "I didn't log you out, because you didn't answer."), (.administrator, "I didn't run that command, because you didn't answer."),
+            (.script, "I didn't run that script, because you didn't answer."), (.access, "I didn't change that, because you didn't answer."),
+        ]
+        for (change, words) in cases {
+            var question = RiskQuestion(risk: nil, app: "Notes", name: "Restart…")
+            question.note.change = change
+            XCTAssertEqual(log.words(forNoAnswerTo: question), words)
+        }
+        var signing = RiskQuestion(risk: .submit, app: "Safari", name: "Sign")
+        signing.note.isSigning = true
+        XCTAssertEqual(log.words(forNoAnswerTo: signing), "I didn't sign it, because you didn't answer.")
+    }
 
     func testTheSwitchNamesWhatElseItAsksAbout() throws {
         let tip = try XCTUnwrap(Switch.askBeforeRisky.tip(in: try settings()))
