@@ -77,13 +77,13 @@ struct PanelView: View {
 
     @ViewBuilder private var sections: some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
-            if isSettingUp {
-                PanelDivider(seed: "status")
-                SetupSections(state: state, permissions: permissions)
-            }
             if !state.isShowingMore {
                 ConversationSection(state: state)
                 HintButtons(state: state, tutor: state.tutor)
+            }
+            if isSettingUp {
+                PanelDivider(seed: "status")
+                SetupSections(state: state, permissions: permissions)
             }
             PanelDivider(seed: "connection")
             if state.isShowingMore { MoreSection(state: state, isSettingUp: isSettingUp) } else { EverydaySection(state: state) }

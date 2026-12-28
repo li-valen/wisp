@@ -55,6 +55,21 @@ final class PanelMannersTests: ShortcutAppCase {
         await app.shutdown()
     }
 
+    /// With new keys half pressed, the shortcut would stay off.
+    func testClosingMoreEndsWhatWasBegunThere() async throws {
+        let app = try app()
+        app.isPanelOpen = true
+        app.isShowingMore = true
+        app.shortcuts.record()
+        app.rows.question = .deleteQuestions
+        app.isShowingMore = false
+        XCTAssertEqual(app.shortcuts.stage, .resting)
+        XCTAssertEqual(app.shortcut, .ready)
+        XCTAssertNil(app.rows.question)
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
     func testAClickElsewhereClosesItUnlessSomebodyTalks() async throws {
         let app = try app(), elsewhere = CGPoint(x: 400, y: 400), icon = CGRect(x: 1200, y: 949, width: 24, height: 33)
         app.isPanelOpen = true

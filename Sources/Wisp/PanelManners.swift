@@ -14,9 +14,13 @@ extension AppState {
     /// that waits for a yes.
     func leavePanel(_ close: () -> Void) {
         if dropTalk() { return }
-        if shortcuts.stage != .resting { return shortcuts.cancel() }
-        if rows.question != nil { return rows.question = nil }
-        close()
+        if shortcuts.stage != .resting || rows.question != nil { dropSmallQuestions() } else { close() }
+    }
+
+    /// Nothing of it may wait where nobody sees it: while new keys are pressed, the shortcut is off.
+    func dropSmallQuestions() {
+        shortcuts.cancel()
+        if rows.question != nil { rows.question = nil }
     }
 
     /// Whether a click outside of the panel closes it. Not while somebody talks who has clicked the microphone in it, and not during setup, which

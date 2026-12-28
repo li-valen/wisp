@@ -38,7 +38,9 @@ final class AppState: ObservableObject {
     /// until something else happens. What Wisp says by itself is neither in `lastReply` nor in the conversation.
     @Published var notice: String?
     /// Whether the panel shows the settings that are rarely changed.
-    @Published var isShowingMore = false
+    @Published var isShowingMore = false {
+        didSet { if oldValue, !isShowingMore { dropSmallQuestions() } }
+    }
     /// What else is open in the panel until it closes.
     @Published var rows = PanelRows()
     /// Whether the companion is gone for now, see AppState+Presence.swift.
