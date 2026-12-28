@@ -11,7 +11,8 @@ final class FrontGuard: @unchecked Sendable {  // everything mutable is guarded 
         let theirs: Int, own: Int
     }
 
-    private static let betweenLooks: Duration = .milliseconds(10)
+    /// In microseconds. A thread waits here, and no task of Swift's: waking up so often takes that four times as much of the processor.
+    private static let betweenLooks: useconds_t = 7_000
 
     private let fronts: FrontSwitch
     private let mac: LoanMac
@@ -19,8 +20,10 @@ final class FrontGuard: @unchecked Sendable {  // everything mutable is guarded 
     private let isPointerOn: @Sendable (pid_t) -> Bool
     private let lock = NSLock()
     private var work: Task<Void, Never>?
-    /// What the person has in front, as far as nobody has to find out how it got there.
-    private var known: pid_t?
+    /// Counts the tasks, so that the thread of the last one ends.
+    private var turn = 0
+    /// What the person has in front, as far as nobody has to find out how it got there, and when it was last seen there.
+    private var known: pid_t?, seen = ContinuousClock.now
     private var keys: [pid_t: Keys] = [:]
     /// Whether Wisp itself has something else in front for a moment.
     private var isBorrowed = false
@@ -34,23 +37,30 @@ final class FrontGuard: @unchecked Sendable {  // everything mutable is guarded 
 
     /// - Parameter moment: What they typed until then was the question.
     func begins(at moment: ContinuousClock.Instant, onReturn: @escaping @Sendable (pid_t, ContinuousClock.Instant) -> Void) {
-        let front = fronts.front()
-        lock.withLock {
+        let front = fronts.front(), (news, watching) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        let number = lock.withLock {
             work?.cancel()
-            (known, isBorrowed, causes) = (front, false, FrontCauses())
-            work = Task { [weak self] in
-                var seen = ContinuousClock.now
-                while !Task.isCancelled {
-                    guard let self else { return }
-                    seen = await look(since: seen, typedSince: moment, onReturn)
-                    do { try await Task.sleep(for: Self.betweenLooks) } catch { return }
-                }
-            }
+            turn += 1
+            (known, seen, isBorrowed, causes) = (front, .now, false, FrontCauses())
+            work = Task { [weak self] in for await _ in news { await self?.look(typedSince: moment, onReturn) } }
+            return turn
         }
+        let thread = Thread { [weak self] in
+            while let self, let isNews = isNews(in: number) {
+                if isNews { watching.yield() }
+                usleep(Self.betweenLooks)
+            }
+            watching.finish()
+        }
+        thread.qualityOfService = .userInitiated
+        thread.start()
     }
 
     func ends() async {
-        let (work, left) = lock.withLock { (self.work, keys) }
+        let (work, left) = lock.withLock {
+            turn += 1
+            return (self.work, keys)
+        }
         work?.cancel()
         await work?.value
         lock.withLock { (self.work, known, keys) = (nil, nil, [:]) }
@@ -84,26 +94,27 @@ final class FrontGuard: @unchecked Sendable {  // everything mutable is guarded 
 
     // MARK: - What comes to the front
 
-    /// - Returns: When the known app was last seen in front.
-    private func look(
-        since seen: ContinuousClock.Instant, typedSince moment: ContinuousClock.Instant, _ onReturn: (pid_t, ContinuousClock.Instant) -> Void
-    ) async -> ContinuousClock.Instant {
-        let (known, isBorrowed) = lock.withLock { (self.known, self.isBorrowed) }
-        guard !isBorrowed, let front = fronts.front() else { return seen }
-        guard let known, front != known else {
-            expects(front)
-            return .now
-        }
+    /// Whether something is in front that somebody has to find out about. Nil once that task is over.
+    private func isNews(in number: Int) -> Bool? {
+        let (known, isBorrowed, isOver) = lock.withLock { (self.known, self.isBorrowed, turn != number) }
+        if isOver { return nil }
+        guard !isBorrowed, let front = fronts.front() else { return false }
+        if known != nil, front != known { return true }
+        lock.withLock { if turn == number, self.known == known { (self.known, seen) = (front, .now) } }
+        return false
+    }
+
+    private func look(typedSince moment: ContinuousClock.Instant, _ onReturn: (pid_t, ContinuousClock.Instant) -> Void) async {
+        let (known, seen, isBorrowed) = lock.withLock { (self.known, self.seen, self.isBorrowed) }
+        guard !isBorrowed, let known, let front = fronts.front(), front != known else { return }
         let came = ContinuousClock.now
         if isTyping(since: moment), isCausedByWisp(front, at: came), await hasComeByItself(since: seen - HandsTiming.before), isStill(front, not: known) {
             await fronts.give(to: known)
-            onReturn(front, came)
-            return .now
+            return onReturn(front, came)
         }
-        guard lock.withLock({ self.known == known && !self.isBorrowed }) else { return seen }
+        guard lock.withLock({ self.known == known && !self.isBorrowed }) else { return }
         expects(front)
         if let keys = lock.withLock({ keys.removeValue(forKey: front) }) { returns(keys, to: front, isComing: true) }
-        return .now
     }
 
     private func isCausedByWisp(_ app: pid_t, at moment: ContinuousClock.Instant) -> Bool {

@@ -589,6 +589,10 @@ load, median:
 
 That a task knows its own window costs each command 0.02 to 0.06 ms more than that, compared side by side on the same day, and the last line nothing that can be measured. `testHowOftenAStepAsksTheAppInFront` counts the trips to the app: two more at most for each step in front. Side by side with a real window on 28 December, before and after:
 a button 17 and 16, a key 13 and 13, a text into an area 34 and 36, a pixel 22 and 23; with the live view around it 17 and 17, 13 and 13, 96 and 98, 22 and 23.
+`FrontGuard` looks some 80 times a second which app is in front for as long as a task goes on. That takes 0.18% of one core, 0.05 of it for the process itself, measured over 30 s in a release build on 28 December. With `Task.sleep` in place of a thread that waits it was 0.59%:
+waking up costs more than asking.
+
+    WISP_GUARD_SECONDS=30 swift test -c release -Xswiftc -enable-testing --filter FrontGuardCostTests
 The version before there was a workplace and this one, three runs each in turn on a busy Mac on 28 December, the middle one of the medians: a key 0.16 and 0.24 ms, a click on a button 0.60 and 0.50, 20 characters 0.30 and 0.42, a look at 80 controls 0.69 and 0.76, a list with every pause 415 and 420.
 
 A simple task is one reply, and it is worked off while Claude is still writing, so the pauses mostly cost nothing. **Not measured:
