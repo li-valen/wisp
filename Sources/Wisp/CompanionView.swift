@@ -262,6 +262,8 @@ final class CompanionModel: ObservableObject {
     /// What is written beside it, see WrittenVoice.swift.
     @Published var written: WrittenSlip.Look?
     @Published var isMotionReduced = false
+    /// Whether the ember is hidden, and only what is written stands there.
+    @Published var isAway = false
     /// How much help is still held back, see HintSparks.swift.
     @Published var sparks = HintSparks.Look()
 }
@@ -276,9 +278,11 @@ struct CompanionView: View {
 
     var body: some View {
         ZStack {
-            aura
-            HintSparks(look: model.sparks, pose: model.pose)
-            EmberView(pose: model.pose, isDimmed: hasFailed)
+            if !model.isAway {
+                aura
+                HintSparks(look: model.sparks, pose: model.pose)
+                EmberView(pose: model.pose, isDimmed: hasFailed)
+            }
         }
         .animation(.easeOut(duration: 0.18), value: model.phase)
         .animation(.easeOut(duration: 0.18), value: model.isPointing)

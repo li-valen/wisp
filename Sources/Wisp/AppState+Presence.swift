@@ -42,12 +42,14 @@ extension AppState {
         if isHidden { speaker.enqueue(message) }
     }
 
-    /// Why a task has stopped.
-    func showStop(by reason: StopReason) {
-        let words = hands.log.words(forStopBy: reason)
+    /// Beside the companion, and aloud when that is not there.
+    func show(_ words: String) {
         notice = words
         sayIfHidden(words)
     }
+
+    /// Why a task has stopped.
+    func showStop(by reason: StopReason) { show(hands.log.words(forStopBy: reason)) }
 
     /// Sends the companion to the lower edge of a board, where its label hides nothing. The board may be on another display, and it
     /// stays where the user is used to seeing it.

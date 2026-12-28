@@ -14,7 +14,9 @@ final class Overlay {
     private var stages: [any CompanionStage] = []
     private let screens: () -> [CGRect]
     private let makeStage: MakeStage
+    /// Whether the ember is to be seen. Hidden, only what is written comes, for as long as it stands there.
     private var isShown = false
+    private var isUp: Bool { !stages.isEmpty }
     private var mouseMonitors: [Any] = []
     private var subscriptions: Set<AnyCancellable> = []
     private var noteTimeout: Task<Void, Never>?
@@ -51,20 +53,20 @@ final class Overlay {
     func show() {
         guard !isShown else { return }
         isShown = true
-        buildStages()
-        startFollowingMouse()
+        model.isAway = false
+        putUp()
         if case .failed(let message) = model.phase { showNote(message) }
     }
 
     func hide() {
         guard isShown else { return }
         isShown = false
-        ticker.stop()
+        model.isAway = true
         homeward?.cancel()
-        mouseMonitors.forEach(NSEvent.removeMonitor)
-        mouseMonitors = []
         clearBubble()
-        clearStages()
+        motion = .resting(at: home() ?? motion.position)
+        write(model.written?.slip)
+        render()  // a sentence that is being read stays, beside the pointer
     }
 
     /// Sends the companion to a point on the desktop, in AppKit global coordinates, where it shows `label`.
@@ -205,14 +207,18 @@ final class Overlay {
         write(model.written?.slip)
     }
 
-    /// Puts a written slip where it hides nothing that is shown, or takes it away.
+    /// Puts a written slip where it hides nothing that is shown, or takes it away. What Wisp says is written without the ember, too, because nobody
+    /// could hear it. The person's own words are not.
     private func write(_ slip: WrittenVoice.Slip?) {
+        let slip = isShown || slip?.isQuestion == false ? slip : nil
+        if slip != nil { putUp() }
         var look: WrittenSlip.Look?
         if let slip, let home = home(), let screen = screenFrame(near: motion.goal(home: home)) {
             let ground = ground.with(circled: circled)
             look = motion.look(of: slip, saying: model.bubble?.text, home: home, in: screen, on: ground, after: model.written)
         }
         if model.written != look { model.written = look }
+        if slip == nil, !isShown { takeDown() }
     }
 
     private func clearBubble() {
@@ -243,14 +249,14 @@ final class Overlay {
 
     /// Starts producing frames, unless the companion is already where it belongs.
     private func wake() {
-        guard isShown, let home = home(), motion.isMoving(home: home) else { return }
+        guard isUp, let home = home(), motion.isMoving(home: home) else { return }
         let position = motion.position
         ticker.start(on: NSScreen.screens.first { $0.frame.contains(position) } ?? NSScreen.main)
     }
 
     /// Moves everything by one frame. Returns whether another frame is needed.
     private func advance(by elapsed: Double) -> Bool {
-        guard isShown, let home = home() else { return false }
+        guard isUp, let home = home() else { return false }
         let wasPerched = motion.isPerched
         motion = motion.advanced(by: elapsed, home: home, isMotionReduced: model.isMotionReduced)
         render()
@@ -277,12 +283,25 @@ final class Overlay {
     // MARK: - Screens
 
     private func screensChanged() {
-        guard isShown, screens() != stages.map(\.frame) else { return }
+        guard isUp, screens() != stages.map(\.frame) else { return }
         // The display link may belong to a display that is gone, and so may the element being pointed at.
         ticker.stop()
         clearBubble()
         clearStages()
         buildStages()
+    }
+
+    private func putUp() {
+        guard !isUp else { return }
+        buildStages()
+        startFollowingMouse()
+    }
+
+    private func takeDown() {
+        ticker.stop()
+        mouseMonitors.forEach(NSEvent.removeMonitor)
+        mouseMonitors = []
+        clearStages()
     }
 
     private func buildStages() {
@@ -313,87 +332,5 @@ private extension CGRect {
         let nearest = nearestPoint(to: point)
         // On a far edge the distance is 0 as well, but the screen that really contains the point has to win.
         return max(hypot(point.x - nearest.x, point.y - nearest.y), .leastNonzeroMagnitude)
-    }
-}
-
-// MARK: - Windows
-
-/// One screen's transparent, click-through window. The small companion view moves around inside it.
-@MainActor
-private final class OverlayStage: CompanionStage {
-    let frame: CGRect
-    private let panel: NSPanel
-    private let canvas: NSView
-    private let companion: NSHostingView<CompanionView>
-
-    init(frame: CGRect, model: CompanionModel) {
-        self.frame = frame
-        canvas = NSView(frame: CGRect(origin: .zero, size: frame.size))
-        canvas.wantsLayer = true
-        companion = NSHostingView(rootView: CompanionView(model: model))
-        companion.sizingOptions = []
-        // Without this the menu bar and the notch would push the companion away from its spot.
-        companion.safeAreaRegions = []
-        companion.setFrameSize(CompanionMetrics.stageSize)
-        panel = .clear(frame: frame, level: .companion, isClickThrough: true)
-        panel.contentView = canvas
-        panel.setFrame(frame, display: false)
-    }
-
-    func show() { panel.orderFrontRegardless() }
-
-    func close() {
-        companion.removeFromSuperview()
-        panel.close()
-    }
-
-    func place(at center: CGPoint, opacity: Double) {
-        let reach = CompanionMetrics.auraRadius
-        guard frame.insetBy(dx: -reach, dy: -reach).contains(center) else {
-            if companion.superview != nil { companion.removeFromSuperview() }
-            return
-        }
-        companion.setFrameOrigin(CGPoint(
-            x: center.x - frame.minX - CompanionMetrics.stageSize.width / 2,
-            y: center.y - frame.minY - CompanionMetrics.stageSize.height / 2
-        ))
-        if companion.alphaValue != opacity { companion.alphaValue = opacity }
-        if companion.superview == nil { canvas.addSubview(companion) }
-    }
-}
-
-// MARK: - Frames
-
-/// Calls back once per display refresh until the callback returns false.
-@MainActor
-private final class FrameTicker: NSObject {
-    /// Longer gaps, such as after the display slept, count as this much time so that nothing jumps.
-    private static let longestFrame = 0.05
-
-    private let onFrame: (Double) -> Bool
-    private var link: CADisplayLink?
-    private var previousFrame: CFTimeInterval?
-
-    init(onFrame: @escaping (Double) -> Bool) {
-        self.onFrame = onFrame
-    }
-
-    func start(on screen: NSScreen?) {
-        guard link == nil, let screen else { return }
-        let newLink = screen.displayLink(target: self, selector: #selector(step))
-        newLink.add(to: .main, forMode: .common)
-        link = newLink
-    }
-
-    func stop() {
-        link?.invalidate()
-        link = nil
-        previousFrame = nil
-    }
-
-    @objc private func step(_ link: CADisplayLink) {
-        let elapsed = previousFrame.map { link.targetTimestamp - $0 } ?? link.duration
-        previousFrame = link.targetTimestamp
-        if !onFrame(min(max(elapsed, 0), Self.longestFrame)) { stop() }
     }
 }

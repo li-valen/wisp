@@ -22,7 +22,7 @@ extension AppState {
         run { [self] in
             switch try await instant.carryOut(command.wish, at: sentence.pointer) {
             case let .says(words): try await tell(words, answering: sentence.text)
-            case let .shows(words): notice = words
+            case let .shows(words): show(words)
             case nil: break
             }
         }
@@ -43,7 +43,7 @@ extension AppState {
     /// Everything was stopped before the sentence got here.
     private func stopped(saidIn sentence: Sentence) -> OwnAnswer {
         cancel()
-        if sentence.hasStoppedTask { notice = hands.log.words(forStopBy: .talkShortcut) }
+        if sentence.hasStoppedTask { showStop(by: .talkShortcut) }
         return .done
     }
 
