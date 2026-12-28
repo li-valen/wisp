@@ -81,15 +81,20 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     }
 
     private func look(isNew: Bool, after before: ElementMemory<Node>) async throws -> ElementList {
+        let list = try await lookOnce(isNew: isNew, after: before)
+        guard let app = list.app, ![.inFront, .closed].contains(app.sight), desktop.pagesTakeClicks, !leavesOut(app.bundleID) else { return list }
+        return try await quiet(list) { try await self.lookOnce(isNew: isNew, after: before) }
+    }
+
+    /// Title, place and controls are read together, or the title could be of the page before.
+    private func lookOnce(isNew: Bool, after before: ElementMemory<Node>) async throws -> ElementList {
         var app: FrontApp?
         do {
             app = try desktop.frontApp()
             guard let app else { return ElementList(app: nil, elements: []).remembering(before) }
             if app.sight == .closed { return ElementList(app: app, elements: []).remembering(before) }
             if leavesOut(app.bundleID) { return ElementList(app: app, elements: [], isCut: true).remembering(before) }
-            let list = try await list(app, isNew: isNew, after: before)
-            guard app.sight != .inFront, desktop.pagesTakeClicks else { return list }
-            return try await quiet(list) { try await self.list(app, isNew: isNew, after: before) }
+            return try await list(app, isNew: isNew, after: before)
         } catch is AccessError {
             return ElementList(app: app, elements: [], isCut: true).remembering(before)
         }
