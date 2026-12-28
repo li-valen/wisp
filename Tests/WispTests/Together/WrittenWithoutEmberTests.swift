@@ -53,6 +53,27 @@ final class WrittenWithoutEmberTests: WrittenTestCase {
         await app.shutdown()
     }
 
+    /// It comes up beside the finished mark, and with the whole time to read it.
+    func testNoSlipSwingsAlongWithThePen() async throws {
+        let app = try app(isMuted: true), overlay = hidden(app), drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
+        app.isHidden = false
+        app.speaker.enqueue("It is the round one in the middle of the window, right below the title.")
+        let model = try XCTUnwrap(stages.last?.model), words = try XCTUnwrap(model.written?.slip.text.words)
+        drawings.voice = { 0 }
+        _ = drawings.begin(question: "Where?", on: TwoDisplays.pictures(), isDrawing: true)
+        drawings.onDraw = { app.draw($0) }
+        _ = drawings.words(in: "@circle 300 300 160 24 \"this one\"\nHere.\n")
+        XCTAssertNil(model.written)
+        XCTAssertEqual(open, 2, "It is only gone for a moment")
+        app.notice = "Copied."
+        XCTAssertNil(model.written, "Whatever hangs in the bubble meanwhile")
+        overlay.returnHome()
+        XCTAssertEqual(model.written?.slip.text.words, words, "The keys went down, so nothing is drawn any more")
+        app.isHidden = true
+        app.speaker.paper.stop()
+        await app.shutdown()
+    }
+
     /// Nobody in the audience has to read what was asked.
     func testTheQuestionIsNotShown() async throws {
         let app = try app(isMuted: true), overlay = hidden(app)

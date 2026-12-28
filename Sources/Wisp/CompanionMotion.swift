@@ -108,6 +108,15 @@ extension CompanionMotion {
         return false
     }
 
+    /// Whether it draws a mark, from the moment it sets out until it rests beside that.
+    var isDrawing: Bool {
+        switch mode {
+        case .drawing: return true
+        case let .flying(_, perch, _): return perch.job != nil || perch.isAfterDrawing
+        case .following, .perched, .returning: return false
+        }
+    }
+
     /// Whether it is about something on the screen, and not on its way to the pointer or beside it.
     var isAtWork: Bool {
         switch mode {

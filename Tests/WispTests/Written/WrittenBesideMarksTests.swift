@@ -76,12 +76,17 @@ final class WrittenBesideMarksTests: XCTestCase {
     func testItHasOnePlaceForTheWholeWay() throws {
         let (_, ground, job) = try drawn(Self.marks[7]), home = CGPoint(x: 1000, y: 200), text = SlipText.pieces(of: Self.texts[1])[0]
         var motion = CompanionMotion.resting(at: home).departing(toDraw: job, isMotionReduced: false).motion, spots: [WrittenPlace.Spot] = [], modes = Set<String>()
+        XCTAssertFalse(CompanionMotion.resting(at: home).isDrawing)
         while !motion.isPerched {
+            XCTAssertTrue(motion.isDrawing, "No slip is there until it rests, or that would swing along with the pen")
             motion = motion.advanced(by: 1 / 60, home: home, isMotionReduced: false)
             spots += [motion.look(of: .init(text: text), saying: nil, home: home, in: TwoDisplays.laptop.frame, on: ground, after: nil, pointer: .zero).spot]
             if case .drawing = motion.mode { modes.insert("draws") }
         }
         XCTAssertEqual(modes, ["draws"])
+        XCTAssertFalse(motion.isDrawing)
+        let point = Perch(target: CGPoint(x: 300, y: 300), label: "Save", screen: TwoDisplays.laptop.frame)
+        XCTAssertFalse(motion.departing(for: point).isDrawing, "To a place it flies along")
         XCTAssertTrue(spots.allSatisfy { $0 == spots[0] })
     }
 

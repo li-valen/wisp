@@ -35,6 +35,8 @@ final class Overlay {
     private static let nearby = 6.0
     /// The way there, and long enough to see where it is.
     private static let visitLength: Duration = .seconds(4)
+    /// What is written now, also while it cannot be seen.
+    private var slip: WrittenVoice.Slip?
     /// What the person circled, which the companion must not hide.
     private var circled: [CGRect] = []
     /// What else is there while it writes.
@@ -69,7 +71,7 @@ final class Overlay {
         homeward?.cancel()
         clearBubble()
         motion = .resting(at: home() ?? motion.position)
-        write(model.written?.slip)
+        write(slip)
         render()  // a sentence that is being read stays, beside the pointer
     }
 
@@ -101,6 +103,7 @@ final class Overlay {
         if !isReading { clearBubble() }
         let next = motion.departing(toDraw: job, isMotionReduced: model.isMotionReduced)
         motion = next.motion
+        write(slip)
         wake()
         return next.wait
     }
@@ -123,6 +126,7 @@ final class Overlay {
         homeward?.cancel()
         clearBubble()
         motion = motion.headingHome()
+        write(slip)
         wake()
     }
 
@@ -228,16 +232,17 @@ final class Overlay {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let placement = bubblePlacement() else { return }
         model.bubble = CompanionModel.Bubble(text: trimmed, placement: placement, tint: tint)
-        write(model.written?.slip)
+        write(slip)
     }
 
     /// Puts a written slip where it hides nothing that is shown, or takes it away. What Wisp says is written without the ember, too, because nobody
-    /// could hear it. The person's own words are not.
-    private func write(_ slip: WrittenVoice.Slip?) {
-        let slip = isShown || slip?.isQuestion == false ? slip : nil, wasWritten = model.written != nil
+    /// could hear it. The person's own words are not. It comes once a mark is drawn, or it would swing along with the pen.
+    private func write(_ newest: WrittenVoice.Slip?) {
+        slip = newest
+        let slip = isShown || newest?.isQuestion == false ? newest : nil, wasWritten = model.written != nil
         if slip != nil { putUp() }
         var look: WrittenSlip.Look?
-        if let slip, let home = home(), let screen = screenFrame(near: motion.goal(home: home)) {
+        if let slip, !motion.isDrawing, let home = home(), let screen = screenFrame(near: motion.goal(home: home)) {
             let ground = ground.with(circled: circled)
             let message = model.bubble.flatMap { $0.tint == nil ? $0.text : nil }
             look = motion.look(of: slip, saying: message, home: home, in: screen, on: ground, after: model.written)
@@ -316,7 +321,7 @@ final class Overlay {
         if let bubble = model.bubble, let placement = bubblePlacement(), placement != bubble.placement {
             model.bubble = bubble.moved(to: placement)
         }
-        if let written = model.written { write(written.slip) }
+        if slip != nil { write(slip) }
     }
 
     /// The place that it points at, seen from the companion with y down.
