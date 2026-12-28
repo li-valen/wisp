@@ -76,6 +76,8 @@ public enum MotionChoice: Equatable, Sendable {
 /// Both mean the same board, see VISUALS.md.
 public enum MotionRequest: Equatable, Sendable {
     case play, stop, video
+    /// A video without the voice, and the end of one that is being made.
+    case silentVideo, stopVideo
 
     private static let sentences: [String: MotionRequest] = Dictionary(uniqueKeysWithValues: [
         (["animate", "animate it", "animate this", "animate that", "play", "play it", "play this", "play that", "play the animation",
@@ -84,6 +86,8 @@ public enum MotionRequest: Equatable, Sendable {
         (["stop the animation", "stop it", "stop moving", "pause", "pause it", "pause the animation", "freeze"], .stop),
         (["make a video", "make it a video", "make a video of it", "make a video of this", "make a video of that", "save it as a video", "save a video",
           "save this as a video"], .video),
+        (["make a silent video", "make a video without sound", "make a video without the voice", "make a silent video of this"], .silentVideo),
+        (["stop the video", "cancel the video", "stop making the video"], .stopVideo),
     ].flatMap { texts, request in texts.map { ($0, request) } })
     private static let politeness: Set<String> = ["please", "can", "could", "you", "now", "ok", "okay", "hey", "wisp"]
 
