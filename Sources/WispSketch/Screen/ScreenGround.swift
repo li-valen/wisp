@@ -12,7 +12,7 @@ public struct ScreenGround: Sendable {
 
     /// Notes stay this far from the edge of the screen.
     private static let margin: CGFloat = 12
-    private static let busyCost: CGFloat = 0.02
+    private static let busyCost: CGFloat = 0.25
     private static let takenCost: CGFloat = 4
 
     public init(size: CGSize, screenshot: CGSize? = nil, taken: [CGRect] = [], busy: @escaping @Sendable (CGRect) -> CGFloat = { _ in 0 }) {
@@ -47,6 +47,12 @@ public struct ScreenGround: Sendable {
                 return cost + (shared.isNull ? 0 : 40 + (shared.width * shared.height).squareRoot() * Self.takenCost)
             })
         }.min { $0.1 < $1.1 }?.0
+    }
+
+    /// How much of a frame is off the screen, in square points.
+    func outside(_ frame: CGRect) -> CGFloat {
+        let seen = frame.intersection(bounds)
+        return frame.width * frame.height - (seen.isNull ? 0 : seen.width * seen.height)
     }
 
     /// Beside a frame: right, left, below and above, for something of this size.

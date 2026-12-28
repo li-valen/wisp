@@ -6,12 +6,12 @@ import XCTest
 /// A screen that was made up for these tests: a window with a toolbar, some notes, a table and a bit of code.
 struct MadeUpScreen {
     static let size = CGSize(width: 1280, height: 800)
-    static let formula = CGRect(x: 356, y: 268, width: 196, height: 22)
-    static let loop = CGRect(x: 356, y: 486, width: 330, height: 92)
+    static let formula = CGRect(x: 356, y: 268, width: 142, height: 22)
+    static let loop = CGRect(x: 356, y: 486, width: 252, height: 92)
     static let button = CGRect(x: 1108, y: 74, width: 92, height: 30)
-    static let icon = CGRect(x: 372, y: 78, width: 22, height: 22)
+    static let icon = CGRect(x: 374, y: 78, width: 22, height: 22)
     static let table = CGRect(x: 780, y: 200, width: 400, height: 176)
-    static let sentence = CGRect(x: 356, y: 390, width: 356, height: 22)
+    static let sentence = CGRect(x: 356, y: 390, width: 308, height: 22)
 
     let isDark: Bool
     var total = "41.80"

@@ -49,8 +49,8 @@ public struct ScreenNote: Equatable, Sendable {
             label = text
             tokens = tokens.dropFirst()
         }
-        if case let .word(word)? = tokens.popFirst() {
-            guard word.first == "s", let number = Int(word.dropFirst()), Self.screens.contains(number) else { return nil }
+        if let last = tokens.popFirst() {
+            guard case let .word(word) = last, word.first == "s", let number = Int(word.dropFirst()), Self.screens.contains(number) else { return nil }
             screen = number
         }
         // Without its words there is nothing after.

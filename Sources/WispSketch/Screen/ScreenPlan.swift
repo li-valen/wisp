@@ -67,22 +67,30 @@ struct ScreenPlan: Sendable {
     private init(bracket note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
         // One row is held from below, and everything higher from the side.
         let isRow = area.height < 44 && area.width > area.height * 1.5
-        let ways = isRow ? [CGVector(dx: 0, dy: 1), CGVector(dx: 0, dy: -1)] : [CGVector(dx: 1, dy: 0), CGVector(dx: -1, dy: 0)]
-        let options = ways.map { way -> (way: CGVector, route: [CGPoint], tag: Tag?) in
-            let (reach, length) = isRow ? (area.height / 2, area.width) : (area.width / 2, area.height)
-            let depth = min(Self.braceDepth, max(length, 24) * 0.3)
-            let middle = CGPoint(x: area.midX + way.dx * (reach + 8 + depth / 2), y: area.midY + way.dy * (reach + 8 + depth / 2))
-            let route = Brace.route(at: middle, length: max(length, 24), way: way, depth: Self.braceDepth)
-            let tip = CGPoint(x: middle.x + way.dx * depth / 2, y: middle.y + way.dy * depth / 2)
-            return (way, route, Self.tag(note.label, at: tip, toward: way))
+        let (across, down) = ([CGVector(dx: 1, dy: 0), CGVector(dx: -1, dy: 0)], [CGVector(dx: 0, dy: 1), CGVector(dx: 0, dy: -1)])
+        let holds = (isRow ? down + across : across + down).map { Self.hold(area, toward: $0, note.label, ground) }
+        func cost(_ hold: Hold, _ rank: Int) -> CGFloat {
+            let shared = ground.taken.map { $0.intersection(hold.frame) }.filter { !$0.isNull }.reduce(0) { $0 + $1.width * $1.height + 200 }
+            // The other two sides are only for when these have no room.
+            return ground.outside(hold.frame) * 10 + shared + ground.busy(hold.frame) + CGFloat(rank > 1 ? 400 : rank)
         }
-        func cost(_ option: (way: CGVector, route: [CGPoint], tag: Tag?)) -> CGFloat {
-            let frame = CGPath.ring(option.route).boundingBoxOfPath.union(option.tag?.frame ?? .null)
-            let shared = ground.taken.map { $0.intersection(frame) }.filter { !$0.isNull }.reduce(0) { $0 + $1.width * $1.height + 200 }
-            return (ground.bounds.contains(frame) ? 0 : 100_000) + shared + ground.busy(frame)
-        }
-        let best = options.enumerated().min { cost($0.element) + CGFloat($0.offset) < cost($1.element) + CGFloat($1.offset) }?.element ?? options[0]
+        let best = holds.enumerated().min { cost($0.element, $0.offset) < cost($1.element, $1.offset) }?.element ?? holds[0]
         self.init(note, area, .bracket(route: best.route), [best.tag])
+    }
+
+    /// A brace on one side of an area, with its label at the tip.
+    private struct Hold {
+        let route: [CGPoint]
+        let tag: Tag?
+        var frame: CGRect { CGPath.ring(route).boundingBoxOfPath.union(tag?.frame ?? .null) }
+    }
+
+    private static func hold(_ area: CGRect, toward way: CGVector, _ label: String, _ ground: ScreenGround) -> Hold {
+        let (reach, side) = way.dx == 0 ? (area.height / 2, area.width) : (area.width / 2, area.height)
+        let length = max(side, 24), depth = min(braceDepth, length * 0.3)
+        let middle = CGPoint(x: area.midX + way.dx * (reach + 8 + depth / 2), y: area.midY + way.dy * (reach + 8 + depth / 2))
+        let tip = CGPoint(x: middle.x + way.dx * depth / 2, y: middle.y + way.dy * depth / 2)
+        return Hold(route: Brace.route(at: middle, length: length, way: way, depth: braceDepth), tag: tag(label, at: tip, toward: way, ground))
     }
 
     private init?(zoom note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
@@ -142,21 +150,28 @@ struct ScreenPlan: Sendable {
     private static func tag(_ text: String, beside frame: CGRect, _ ground: ScreenGround, gap: CGFloat) -> Tag? {
         guard let (words, size) = words(text) else { return nil }
         let sides = ScreenGround.around(frame, size, gap: gap)
-        return Tag(words: words, frame: ground.best([sides[2], sides[3], sides[0], sides[1]], sparing: frame) ?? ground.inside(sides[2]))
+        let (left, right) = (frame.minX - sides[2].minX, frame.maxX - sides[2].maxX)
+        let shifted = [sides[2], sides[3]].flatMap { [$0.offsetBy(dx: left, dy: 0), $0.offsetBy(dx: right, dy: 0)] }
+        return Tag(words: words, frame: ground.best([sides[2], sides[0], sides[3], sides[1]] + shifted, sparing: frame) ?? ground.inside(sides[2]))
     }
 
     /// At the tip of a brace.
-    private static func tag(_ text: String, at tip: CGPoint, toward way: CGVector) -> Tag? {
+    private static func tag(_ text: String, at tip: CGPoint, toward way: CGVector, _ ground: ScreenGround) -> Tag? {
         guard let (words, size) = words(text) else { return nil }
         let middle = CGPoint(x: tip.x + way.dx * (size.width / 2 + 9), y: tip.y + way.dy * (size.height / 2 + 9))
-        return Tag(words: words, frame: CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height))
+        let frame = CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height)
+        // Along the brace it may move a little to stay on the screen, and away from it not at all.
+        let inside = ground.inside(frame)
+        return Tag(words: words, frame: way.dx == 0 ? CGRect(origin: CGPoint(x: inside.minX, y: frame.minY), size: size) : CGRect(origin: CGPoint(x: frame.minX, y: inside.minY), size: size))
     }
 
     /// Like the tab of a folder, on the upper left corner.
     private static func tag(_ text: String, over frame: CGRect, _ ground: ScreenGround) -> Tag? {
         guard let (words, size) = words(text) else { return nil }
         let above = CGRect(x: frame.minX, y: frame.minY - size.height - 9, width: size.width, height: size.height)
-        return Tag(words: words, frame: ground.room.contains(above) ? above : ground.inside(above.offsetBy(dx: 0, dy: frame.height + size.height + 18)))
+        let below = above.offsetBy(dx: 0, dy: frame.height + size.height + 18)
+        let sides = ScreenGround.around(frame, size, gap: 9)
+        return Tag(words: words, frame: ground.best([above, below, sides[0], sides[1]], sparing: frame) ?? ground.inside(above))
     }
 
     private static func tag(_ text: String, left: CGFloat? = nil, right: CGFloat? = nil, top: CGFloat) -> Tag? {
