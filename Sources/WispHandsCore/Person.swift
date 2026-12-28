@@ -31,6 +31,9 @@ public struct Person: Sendable {
     public static let away = Person(quiet: { long }, sinceInput: { long }, sinceScroll: { long }, sinceSwitch: { long }, clipboard: { 0 })
     private static let long: Duration = .seconds(1_000_000)
 
+    /// Since anything that they can do in an app: a key, a click or a scroll. Moving the mouse does nothing there.
+    public var sinceUse: @Sendable () -> Duration { { [sinceInput, sinceScroll] in min(sinceInput(), sinceScroll()) } }
+
     /// The same for something that they have asked for at that moment. Until then their hands were on the keys or the mouse only to ask, so nobody waits until
     /// they have rested from that.
     func asking(at moment: ContinuousClock.Instant) -> Person {

@@ -26,14 +26,14 @@ extension StepRunner {
     func hasGoneOn() async -> Bool {
         // In this order: what they did to ask lies only a few milliseconds before the question.
         let age = theirs.askedAt.duration(to: now())
-        if parts.person.sinceInput() < age { return true }
+        if parts.person.sinceUse() < age { return true }
         guard parts.person.sinceSwitch() < age else { return false }
         return ![.inFront, .closed].contains(await parts.listing.sight())
     }
 
     /// Whether they have done anything at all since the question. If not, nobody says that they did.
     var haveTouchedAnything: Bool {
-        min(parts.person.sinceInput(), parts.person.sinceSwitch()) < theirs.askedAt.duration(to: now())
+        min(parts.person.sinceUse(), parts.person.sinceSwitch()) < theirs.askedAt.duration(to: now())
     }
 
     var haveTyped: Bool { parts.person.sinceTyping() < theirs.askedAt.duration(to: now()) }

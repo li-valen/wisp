@@ -24,7 +24,7 @@ struct AppLauncher: AppOpening {
     var finder = AppFinder()
     var workspace = Workspace.live
     var sleep = InputRunner.exactSleep
-    /// How long ago the person pressed or clicked something.
+    /// How long ago the person pressed, clicked or scrolled something.
     var sinceInput: @Sendable () -> Duration = { .seconds(60) }
     var fronts = FrontSwitch.none
     /// For a page or folder in the very app that they are using. Without it, that is not opened.

@@ -34,11 +34,11 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
 
     /// The same for somebody who waits for it. If they have gone on with something else before it is there, it stays behind that, although it was called to the
     /// front until then: one that starts slowly may only get round to it seconds later.
-    /// - Parameter sinceInput: How long ago they pressed or clicked something.
-    func comesForward(sinceInput: @escaping @Sendable () -> Duration, _ open: () async throws -> HandsEffect) async throws -> HandsEffect {
+    /// - Parameter sinceUse: How long ago they pressed, clicked or scrolled something.
+    func comesForward(sinceUse: @escaping @Sendable () -> Duration, _ open: () async throws -> HandsEffect) async throws -> HandsEffect {
         let begin = ContinuousClock.now, effect = try await open()
         guard let app = effect.opener, let theirs = fronts.front(), app != theirs else { return effect }
-        watch(app, for: HandsTiming.launch, since: begin, theirs: theirs, toldWithin: HandsTiming.desktop, isWanted: { sinceInput() >= begin.duration(to: .now) })
+        watch(app, for: HandsTiming.launch, since: begin, theirs: theirs, toldWithin: HandsTiming.desktop, isWanted: { sinceUse() >= begin.duration(to: .now) })
         return effect
     }
 

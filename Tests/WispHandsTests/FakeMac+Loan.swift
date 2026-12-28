@@ -20,7 +20,7 @@ extension FakeMac {
     var lender: LoanMac {
         let person = person
         return LoanMac(
-            quiet: person.quiet, sinceInput: person.sinceInput, sinceSwitch: person.sinceSwitch,
+            quiet: person.quiet, sinceInput: person.sinceInput, sinceSwitch: person.sinceSwitch, sinceUse: person.sinceUse,
             isMenuOpen: { [self] in lock.withLock { isMenuOpen || menu != nil } }, isKeyboardElsewhere: { [self] in lock.withLock { quirks.isSpotlightOpen } },
             pointer: { [self] in lock.withLock { pointer } }, movePointer: { [self] place in
                 lock.withLock {

@@ -82,6 +82,20 @@ final class WholeTaskShowingTests: XCTestCase {
         XCTAssertEqual(kit.stage.sight, .behind)
     }
 
+    /// Whoever reads on with the wheel does something else, as with a click.
+    func testSomebodyWhoOnlyScrollsIsReading() async throws {
+        let mac = mac
+        let kit = kit(.atOnce) { _, _, write in
+            mac.personScrolls()
+            write("Sure.\n@do open \"Notes\"\n@do type \"Milk\"\n@do done \"It is on the list.\"\n")
+        }
+        let outcome = try await kit.run("Open Notes and put milk on my list")
+        XCTAssertEqual(outcome, .done("It is on the list."))
+        XCTAssertEqual(mac.value(note), "Milk")
+        XCTAssertEqual(mac.frontName, "Pages")
+        XCTAssertEqual(kit.model.messages.count, 1, "That scroll was no use of Notes")
+    }
+
     /// In full screen it is on another desktop, and nobody would know.
     func testSomebodyInFullScreenHearsWhereItIs() async throws {
         let mac = mac

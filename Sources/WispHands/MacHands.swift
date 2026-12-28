@@ -38,7 +38,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         let lender = LoanMac.live(person), beside = OwnWindow(mac: lender, windows: .live, opens: Workspace.live.open, view: Workspace.live.view)
         self.init(
             desktop: desktop, node: { await reader.node(for: $0) },
-            apps: AppLauncher(sinceInput: person.person.sinceInput, fronts: .live, beside: beside), fronts: .live, lender: lender, waking: waking,
+            apps: AppLauncher(sinceInput: person.person.sinceUse, fronts: .live, beside: beside), fronts: .live, lender: lender, waking: waking,
             pauseInputMethod: { try await InputMethod.pause() }
         )
     }
@@ -84,7 +84,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         await loan.late.decides()
         guard mayComeForward else { return try await loan.late.staysBehind(open) }
         loan.late.isOver()
-        return try await loan.late.comesForward(sinceInput: loan.mac.sinceInput, open)
+        return try await loan.late.comesForward(sinceUse: loan.mac.sinceUse, open)
     }
 
     /// Whatever was opened behind may come to the front from now on.
