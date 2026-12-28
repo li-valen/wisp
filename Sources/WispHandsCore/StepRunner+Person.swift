@@ -56,7 +56,8 @@ extension StepRunner {
     /// Returns once they have touched nothing for a second. If they go on for too long, the step fails, and Claude tries another way or asks them.
     /// - Parameter begin: When the step was tried first.
     func waitForHands(since begin: ContinuousClock.Instant) async throws {
-        let left = limits.patience - begin.duration(to: now())
+        let age = begin.duration(to: now()), left = limits.patience - age
+        if min(age, parts.person.quiet()) >= HandsTiming.noUse { throw HandsFailure.onlyInFront }
         // Also if they rest already: a menu may be open, or Wisp's own panel has the keyboard.
         try await Task.sleep(for: Self.betweenLooks)
         try await wait(for: .hands, atMost: left, since: begin, orThrow: HandsFailure.onlyInFront) { HandsTiming.rest - parts.person.quiet() }

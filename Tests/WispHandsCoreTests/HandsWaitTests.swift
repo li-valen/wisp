@@ -60,6 +60,15 @@ final class HandsWaitTests: XCTestCase {
         XCTAssertEqual(turns[1].results.map(\.status), [.failed(.onlyInFront)])
     }
 
+    /// A terminal protects typing all day, so no keys may be held back, and nobody is there who could change that.
+    func testNobodyIsWaitedForWhoHasTouchedNothing() async throws {
+        let brain = ScriptedBrain(["@do key cmd+n\n", "It can't be done."]), begin = ContinuousClock.now
+        _ = try await loop(brain, ScriptedListing { _, _ in Aim() }, refusals: .max).run()
+        let turns = await brain.turns
+        XCTAssertEqual(turns[1].results.map(\.status), [.failed(.onlyInFront)])
+        XCTAssertLessThan(begin.duration(to: .now), .seconds(20))
+    }
+
     /// The hands may be borrowed once they have rested for a second, and the task's own time does not run meanwhile.
     func testItWaitsUntilTheHandsHaveRestedAndTheClockStandsStill() async throws {
         let rests = ContinuousClock.now + .milliseconds(600)

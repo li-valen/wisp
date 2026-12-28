@@ -109,7 +109,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .windowClosed: return "your window was closed, perhaps by them: don't go on in another one unless you open it"
         case .onlyInFront: return "needs its window in front, and they are busy elsewhere: use ids and typing, or ask them"
         case .opensMenu: return "its menu would take their keyboard: ask them to choose, or to bring the window to the front"
-        case .interrupted: return "they began to use the keyboard, so it stopped, maybe half done: look what is there now"
+        case .interrupted: return "it had to give the keyboard back, maybe half done: look what is there now, then do less at once"
         case .theirCursor: return "they moved the cursor: place it first, with an id, a click or a key such as cmd+down"
         case .theirClipboard: return "they copied something themselves since: type the text instead, or ask them"
         case .theirWindow: return "it would open in the window they are using: ask them first"

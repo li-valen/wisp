@@ -236,6 +236,8 @@ public enum HandsTiming {
     public static let longRest: Duration = .seconds(3)
     /// How long a step waits for that, and a task for somebody who uses its window.
     public static let patience: Duration = .seconds(60)
+    /// Whoever has touched nothing for that long is not what a step waits for. Typing may be protected all day, as by a terminal.
+    public static let noUse: Duration = .seconds(5)
     /// Until Wisp says that it waits.
     public static let waitNote: Duration = .seconds(3)
     /// How long the window of a task may take to come to the front when it is borrowed.

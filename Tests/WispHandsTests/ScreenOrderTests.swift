@@ -1,5 +1,6 @@
 import ApplicationServices
 import CoreGraphics
+import WispHandsCore
 import XCTest
 @testable import WispHands
 
@@ -55,5 +56,45 @@ final class ScreenOrderTests: XCTestCase {
         XCTAssertTrue(wishes.isOver)
         XCTAssertFalse(wishes.isHeard)
         XCTAssertFalse(NameWishes().isOver, "there was no app to ask yet")
+    }
+
+    // MARK: - Borrowing the front
+
+    private func numbered(_ number: Int, _ app: pid_t, layer: Int = 0, x: Double = 400, size: Double = 300, opacity: Double = 1) -> WindowOrder.Window {
+        WindowOrder.Window(app: app, layer: layer, frame: CGRect(x: x, y: 400, width: size, height: size), opacity: opacity, number: number)
+    }
+
+    func testOnlyOrdinaryWindowsThatLieOverItHaveToGoBack() {
+        let windows = [
+            numbered(1, 9, layer: 101), numbered(2, 3), numbered(3, 1), numbered(4, 4, x: 900), numbered(5, 4, opacity: 0), numbered(6, 5), numbered(7, 2),
+            numbered(8, 6),
+        ]
+        XCTAssertEqual(WindowOrder.covers(of: 7, in: windows, without: 1).map(\.number), [2, 6], "from front to back")
+        XCTAssertEqual(WindowOrder.covers(of: 70, in: windows, without: 1), [], "it is on another desktop")
+    }
+
+    func testAnOpenMenuOfAnyAppCounts() {
+        XCTAssertTrue(WindowOrder.isMenuOpen(in: [numbered(1, 9, layer: 101)], without: 1))
+        XCTAssertFalse(WindowOrder.isMenuOpen(in: [numbered(1, 1, layer: 101), numbered(2, 9, layer: 25), numbered(3, 9)], without: 1))
+    }
+
+    func testAnAppHasAWindowOnceOneCouldBeSeen() {
+        XCTAssertTrue(WindowOrder.hasWindow(4, in: [numbered(1, 3), numbered(2, 4)]))
+        XCTAssertFalse(WindowOrder.hasWindow(4, in: [numbered(1, 4, layer: 25), numbered(2, 4, size: 20), numbered(3, 4, opacity: 0)]))
+    }
+
+    /// Or the window that a shortcut has opened would count as one that the person has gone to.
+    func testALoanIsNoVisitOfThePersons() {
+        let window = TaskWindow(), app = FrontApp(name: "Notes", bundleID: "com.apple.Notes", pid: 77)
+        window.set(TaskWindow.Place(app: app, process: nil, window: nil, number: 5))
+        defer { window.set(nil) }
+        window.wentBehind(76)
+        XCTAssertNil(window.left)
+        window.comesForward()
+        window.wentBehind(77)
+        XCTAssertNil(window.left)
+        let later = ContinuousClock.now + .seconds(10)
+        window.wentBehind(77, at: later)
+        XCTAssertEqual(window.left, later)
     }
 }

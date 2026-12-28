@@ -93,7 +93,7 @@ private extension HandsFailure {
         case .windowClosed: "the window I worked in was closed"
         case .onlyInFront: "it needed its window in front"
         case .opensMenu: "somebody has to choose from a menu"
-        case .interrupted: "you began to use the keyboard"
+        case .interrupted: "I had to give your keyboard back"
         case .theirCursor: "you had moved the cursor"
         case .theirClipboard: "you had copied something yourself"
         case .theirWindow: "it would have opened in the window you are using"
