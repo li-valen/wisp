@@ -1,5 +1,7 @@
 // The idea of a fixed list and its first entries come from Freefall's open_sites.py (MIT, see THIRD_PARTY.md).
 
+import Foundation
+
 /// Sites that people call by a name, for "open YouTube". Only these: no address is ever made up from a name.
 public enum KnownSites {
     public struct Site: Equatable, Sendable {
@@ -20,6 +22,18 @@ public enum KnownSites {
         site("ChatGPT", "chatgpt.com"), site("Claude", "claude.ai"), site("Notion", "notion.so"), site("Figma", "figma.com"), site("Spotify", "open.spotify.com"),
         site("WhatsApp", "web.whatsapp.com"), site("Twitch", "twitch.tv"),
     ]
+
+    /// The hosts of those that are called by their name there, each as whole words: "Google Docs" is not Google.
+    static func hosts(namedIn text: String) -> [String] {
+        let words = text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        return words.indices.compactMap { start in
+            (1...3).reversed().lazy.compactMap { count in
+                guard start + count <= words.count else { return nil }
+                let key = words[start..<start + count].joined()
+                return all.first { $0.keys.contains(key) }.flatMap { URL(string: $0.address)?.host() }
+            }.first
+        }
+    }
 
     private static func site(_ name: String, _ host: String, _ others: String...) -> Site {
         Site(name: name, address: "https://" + host, keys: [name.lowercased().filter { $0 != " " }] + others)

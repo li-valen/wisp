@@ -53,7 +53,8 @@ public struct PageNote: Equatable, Sendable {
             // On its own site a link is only written from there on.
             if text.contains("\nAddress: \(site)/"), address.count > site.count { written.append(String(address.dropFirst(site.count))) }
         }
-        return written.contains { address in ["](\(address))", "leads to \(address)\n", "=\"\(address)\""].contains(where: text.contains) }
+        // "Address:" is that of the page itself.
+        return written.contains { address in ["](\(address))", "leads to \(address)\n", "=\"\(address)\"", "Address: \(address)\n"].contains(where: text.contains) }
     }
 
     private static let textNote = """

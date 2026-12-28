@@ -44,13 +44,23 @@ struct StepRule {
         return hasSaid(address) || pages.contains { $0.hasLink(to: address) } ? .free : .doubted
     }
 
-    /// Whether they have named the site, as in "go to wikipedia.org".
+    /// Whether they have named the site, as in "go to wikipedia.org" and "look it up on Wikipedia". That counts for its languages and its mobile pages as well,
+    /// but for no other part of it: whoever says "Google" has not asked for a form on docs.google.com, which anybody can read who has made it.
     private func hasSaid(_ address: String) -> Bool {
         guard let host = URL(string: address)?.host()?.lowercased() else { return false }
-        let bare = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
-        let named = words.lowercased().split { !$0.isLetter && !$0.isNumber && !".-".contains($0) }
-        return named.contains { [bare, "www." + bare].contains($0.trimmingCharacters(in: ["."])) }
+        let named = words.lowercased().split { !$0.isLetter && !$0.isNumber && !".-".contains($0) }.map { $0.trimmingCharacters(in: ["."]) }
+        return (named + KnownSites.hosts(namedIn: words)).contains { Self.isSame(host, as: $0) }
     }
+
+    private static func isSame(_ host: String, as named: String) -> Bool {
+        let named = named.hasPrefix("www.") ? String(named.dropFirst(4)) : named
+        guard named.contains("."), host.hasSuffix(named) else { return false }
+        let front = host.dropLast(named.count)
+        return front.isEmpty || languages.matches(String(front))
+    }
+
+    /// "en.", "zh-yue.", "simple.", "www." and "m.".
+    private static let languages = WordPattern("^(?:www|m|simple|[a-z]{2}|[a-z]{2}-[a-z]{2,4})\\.$|^(?:[a-z]{2}|simple)\\.m\\.$")
 }
 
 extension HandCommand {
