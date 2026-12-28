@@ -32,7 +32,7 @@ final class CurveTracerTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(hyperbola.pieces[1].first).y, scene.room.reach.minY)
         XCTAssertTrue(hyperbola.rings.isEmpty)
         // Three poles from -4 to 4: two of the tangent, and none is joined by a line across the paper.
-        for (formula, count) in [("tan(x)", 3), ("1/(x^2-1)", 3), ("1/(x-0.123456)", 2), ("tan(2x+0.3)", 6)] {
+        for (formula, count) in [("tan(x) -4..4", 3), ("1/(x^2-1)", 3), ("1/(x-0.123456)", 2), ("tan(2x+0.3) -4..4", 6)] {
             let (curve, scene) = try pieces(formula)
             XCTAssertEqual(curve.pieces.count, count, formula)
             for piece in curve.pieces {
@@ -104,6 +104,7 @@ final class CurveTracerTests: XCTestCase {
             let (curve, _) = try pieces(formula)
             XCTAssertLessThan(curve.pieces.reduce(0) { $0 + $1.count }, CurveTracer.mostSamples * 2, formula)
         }
+        XCTAssertTrue(try pieces("sin(1/x)").0.rings.isEmpty, "it has no limit at zero")
         let (steps, _) = try pieces("floor(9x)")
         XCTAssertTrue(steps.rings.isEmpty, "so many little rings would hide the steps")
     }

@@ -105,12 +105,20 @@ extension CurveTracer {
         return Gap(before: sides[1], after: sides[2], rings: [CGPoint(x: (left.x + right.x) / 2, y: (left.y + right.y) / 2)])
     }
 
+    /// Whether the curve comes to rest there from one side, whatever its value is at the very end. The sine of 1/x never does, and has no end
+    /// that a ring could mark.
+    private func isCalm(at: Double, _ way: Double) -> Bool {
+        let places = places([0.05, 0.12, 0.23, 0.4].map { at + $0 * way })
+        return places.allSatisfy(box.contains) && zip(places, places.dropFirst()).allSatisfy { $0.distance(to: $1) < Break.calm }
+    }
+
     /// Says which end belongs to the curve, if the jump is at a number that can be asked for exactly.
     private func broken(_ from: Sample, _ to: Sample) -> Gap {
         let bare = Gap(before: from.place, after: to.place)
         guard let unit, box.contains(from.place), box.contains(to.place) else { return bare }
         let middle = (from.at + to.at) / 2, simple = (middle * 1e4).rounded() / 1e4
         guard abs(middle - simple) < unit * 1e-6 else { return bare }
+        guard isCalm(at: from.at, -unit), isCalm(at: to.at, unit) else { return bare }
         let real = sample(simple), ends = [from.place, to.place]
         guard real.isReal else { return Gap(before: from.place, after: to.place, rings: ends) }
         let (stops, rings) = (ends.filter { $0.distance(to: real.place) < 1 }, ends.filter { $0.distance(to: real.place) >= 1 })
