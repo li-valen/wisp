@@ -86,7 +86,8 @@ final class CaptionsTogetherTests: TogetherTestCase {
         let app = try await wisp()
         answer(Self.mark + "It is up here.")
         app.ask("Where is Share?")
-        try await eventually("it talks") { self.heard.all.count == 1 }
+        // The pen begins a moment after the voice, and until then the mark counts as shown whatever is in front of its window.
+        try await eventually("it talks, and the mark is there") { self.heard.all.count == 1 && self.marks(app) == ["Share"] }
         app.drawings.looked(at: [page])
         XCTAssertTrue(app.drawings.isShowing)
         XCTAssertNil(shown(app))
