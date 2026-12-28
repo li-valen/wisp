@@ -27,8 +27,9 @@ extension StagePlayer {
         }
         pointer.isOver = place.map(isOnPicture) ?? false
         guard pointer.isOver else { return letGo() }
-        guard pointer.mayHold, show.isRunning, pointer.dwelling == nil else { return }
-        // Whoever only crosses the picture holds nothing.
+        guard pointer.mayHold, show.isRunning else { return }
+        // It has to come to rest. Whoever only crosses the picture holds nothing.
+        pointer.dwelling?.cancel()
         pointer.dwelling = clock.after(MotionDesk.dwell) { [weak self] in self?.hold() }
     }
 

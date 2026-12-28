@@ -180,8 +180,11 @@ final class StagePlayerTests: PlayerTestCase {
         let player = try open(Self.offered, screen: screen)
         player.play()
         await pass(0.5)
-        player.pointerMoved(to: CGPoint(x: 200, y: 200))
-        XCTAssertTrue(player.show.isRunning, "it may only be on its way")
+        for step in 0 ..< 20 {
+            player.pointerMoved(to: CGPoint(x: 200 + step * 5, y: 200))
+            await pass(HandClock.frame * 2)
+        }
+        XCTAssertTrue(player.show.isRunning, "it is only on its way")
         await pass(0.3)
         XCTAssertTrue(player.show.isHeld)
         XCTAssertFalse(clock.isRunning)
