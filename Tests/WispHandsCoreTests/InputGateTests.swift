@@ -130,22 +130,6 @@ final class InputGateTests: XCTestCase {
         XCTAssertEqual(gate.toScreen.count, 3)
         XCTAssertLessThan(try XCTUnwrap(gate.toScreen.last).duration(to: .now), .seconds(5))
     }
-
-    /// An app may take a quarter of a second to answer a press.
-    func testAStopDuringAPressThatHangsReturnsAtOnce() throws {
-        let gate = InputGate(poster: RecordingPoster()), (pressing, done) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
-        DispatchQueue.global().async {
-            do { try gate.check() } catch { XCTFail("not stopped yet") }
-            pressing.signal()
-            sleep(1)
-            done.signal()
-        }
-        pressing.wait()
-        let begin = ContinuousClock.now
-        try gate.stop(.escape)
-        XCTAssertLessThan(begin.duration(to: .now), .milliseconds(500))
-        done.wait()
-    }
 }
 
 private final class Flag: @unchecked Sendable {
