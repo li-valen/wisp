@@ -100,6 +100,11 @@ final class HandsPromptTests: XCTestCase {
         }
     }
 
+    /// One line for each paragraph sent each of them by itself.
+    func testAChatMessageGoesInOneLine() {
+        XCTAssertTrue(HandsPrompt.instructions(asksBeforeRisky: false, mark: .plain).contains("one type line per paragraph, but a chat message in one: its last Return sends it."))
+    }
+
     /// Notes are cut at a length, and the end of these says what to do.
     func testWhatClaudeHasToDoAboutAFailedStepFits() {
         for failure in [HandsFailure.noName, .unknownLine, .noPicture] {
@@ -269,6 +274,6 @@ final class HandsPromptTests: XCTestCase {
         let sums = [true, false].map { isAsking in
             HandsPrompt.instructions(asksBeforeRisky: isAsking, mark: .plain).utf8.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1) }
         }
-        XCTAssertEqual(sums, [9624003826527711967, 15842750627739289317])
+        XCTAssertEqual(sums, [13538964377861196897, 16618812663025486555])
     }
 }

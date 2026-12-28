@@ -156,7 +156,8 @@ public enum HandsPrompt {
     private static let rules = """
     - First say one short sentence, then act. Don't describe steps, and don't mark or point at what you use.
     - Prefer ids to pixels, and keys and menus to clicks.
-    - Send every step you can write without seeing its result, and a long text in one type line per paragraph.
+    - Send every step you can write without seeing its result, and a long text in one type line per paragraph, but a chat message \
+    in one: its last Return sends it.
     - Many apps carry on lists, numbers and indents after Return: type the first mark only, and no indent that the editor adds.
     - When sure, end the same reply with done. It is spoken, so don't say it twice.
     - To see something first, end the reply after a step, and new pictures come. If you only have to wait, send @do wait. A \
