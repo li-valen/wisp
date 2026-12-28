@@ -13,7 +13,7 @@ final class TwoApps: NotedHands, @unchecked Sendable {
 
     private struct Scene {
         var front = TwoApps.inbox, work: App?, touched: ContinuousClock.Instant?, places: [Int32?] = [], needsHands = 0, stays = 0,
-            returning: Duration = .zero, fronts: [Bool] = [], rested: [Duration] = [], reading: Duration = .zero
+            returning: Duration = .zero, fronts: [Bool] = [], rested: [Duration] = [], reading: Duration = .zero, dropped = 0
     }
     private let scene = OSAllocatedUnfairLock(initialState: Scene())
 
@@ -30,6 +30,9 @@ final class TwoApps: NotedHands, @unchecked Sendable {
     /// How long reading the list takes from now on.
     func readsSlowly(_ time: Duration) { scene.withLock { $0.reading = time } }
 
+    /// How often whatever is still starting was given up.
+    var dropped: Int { scene.withLock { $0.dropped } }
+
     /// With cmd+tab.
     func personGoes(to app: App) { scene.withLock { ($0.front, $0.touched) = (app, .now) } }
     func personTypes() { scene.withLock { $0.touched = .now } }
@@ -43,7 +46,7 @@ final class TwoApps: NotedHands, @unchecked Sendable {
         return HandsTools(
             listing: self, hands: self, settling: self, watcher: watcher, poster: self,
             person: Person(quiet: since, sinceInput: since, sinceScroll: { .seconds(1_000) }, sinceSwitch: since, clipboard: { 0 }),
-            letsStay: { [scene] in scene.withLock { $0.stays += 1 } }
+            letsStay: { [scene] in scene.withLock { $0.stays += 1 } }, dropsStarting: { [scene] in scene.withLock { $0.dropped += 1 } }
         )
     }
 

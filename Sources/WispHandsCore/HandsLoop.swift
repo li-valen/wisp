@@ -145,15 +145,17 @@ public struct HandsTools {
     /// Call it before something that the person has just named is brought to the front in another way. Otherwise an app that a task has opened behind a
     /// moment ago is sent back there.
     public let letsStay: @Sendable () -> Void
+    /// Call it when they stop everything. An app that they have asked for before, and that is still starting, stays behind then.
+    public let dropsStarting: @Sendable () -> Void
     /// What `HandsLoop.getReady` does. Must not block.
     public let prepare: @Sendable () -> Void
 
     public init(
         listing: any ElementListing, hands: any HandsActing, settling: any ScreenSettling, watcher: any StopWatching,
         poster: any EventPosting, person: Person = .away, clickedWisp: @escaping @Sendable () -> Void = {},
-        letsStay: @escaping @Sendable () -> Void = {}, prepare: @escaping @Sendable () -> Void = {}
+        letsStay: @escaping @Sendable () -> Void = {}, dropsStarting: @escaping @Sendable () -> Void = {}, prepare: @escaping @Sendable () -> Void = {}
     ) {
-        (self.clickedWisp, self.letsStay) = (clickedWisp, letsStay)
+        (self.clickedWisp, self.letsStay, self.dropsStarting) = (clickedWisp, letsStay, dropsStarting)
         self.listing = listing
         self.hands = hands
         self.settling = settling
@@ -169,7 +171,7 @@ public struct HandsTools {
     ) -> HandsTools {
         HandsTools(
             listing: listing ?? self.listing, hands: hands ?? self.hands, settling: settling ?? self.settling, watcher: watcher, poster: poster,
-            person: person, clickedWisp: clickedWisp, letsStay: letsStay, prepare: prepare
+            person: person, clickedWisp: clickedWisp, letsStay: letsStay, dropsStarting: dropsStarting, prepare: prepare
         )
     }
 }

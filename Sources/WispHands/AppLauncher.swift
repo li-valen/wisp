@@ -27,6 +27,8 @@ struct AppLauncher: AppOpening {
     /// How long ago the person pressed, clicked or scrolled something.
     var sinceInput: @Sendable () -> Duration = { .seconds(60) }
     var fronts = FrontSwitch.none
+    /// What goes on when the next thing that they say ends the step.
+    var starting = StillStarting()
     /// For a page or folder in the very app that they are using. Without it, that is not opened.
     var beside: OwnWindow?
 
@@ -72,7 +74,7 @@ struct AppLauncher: AppOpening {
 
     /// `title` is that of the window that will show it, if it is known.
     private func bringUp(
-        _ item: Workspace.Item, called title: String?, isAwaited: @Sendable () -> Bool, through gate: InputGate
+        _ item: Workspace.Item, called title: String?, isAwaited: @escaping @Sendable () -> Bool, through gate: InputGate
     ) async throws -> HandsEffect {
         let opener = await workspace.opener(item)
         // It would add a tab to the window that they are writing in, over their text.
@@ -95,37 +97,64 @@ struct AppLauncher: AppOpening {
 
     /// The process that has opened it, once that has the keyboard, or once it has a window if the person has gone on or macOS does not let it come. Not in
     /// sight without a process for an app that stays in the menu bar, and with one if it shows no window.
-    private func openAndWait(_ item: Workspace.Item, isAwaited: @Sendable () -> Bool, through gate: InputGate) async throws -> HandsEffect {
-        let answer = OSAllocatedUnfairLock<Result<pid_t, any Error>?>(initialState: nil)
-        let (before, isStarting) = try await MainActor.run {
+    private func openAndWait(_ item: Workspace.Item, isAwaited: @escaping @Sendable () -> Bool, through gate: InputGate) async throws -> HandsEffect {
+        let answer = Answer(initialState: nil)
+        var arrival = try await MainActor.run {
             try gate.check()
             // They may be typing somewhere else once it has started. So it does that behind, and is called to the front then.
             let isStarting = workspace.hasToStart(item)
             defer { workspace.open(item, isAwaited() && !isStarting) { result in answer.withLock { $0 = result } } }
-            return (workspace.frontApp(), isStarting)
+            return Arrival(before: workspace.frontApp(), isStarting: isStarting)
         }
-        var looksWithoutWindow = 0, calls = FrontCalls(), opened: pid_t?
         // The answer may never come, for example while macOS asks whether a new app may be opened.
-        for _ in 0..<Self.looks {
-            try gate.check()
-            if let app = try Self.opened(answer.withLock { $0 }) {
-                opened = app
-                let front = await workspace.frontApp()
-                if front == app { return .opened(app) }
-                // They have gone on to something else, before it or since.
-                let isWanted = front == before && isAwaited()
-                if !isWanted, workspace.hasWindow(app) { return .opened(app) }
-                if isWanted, isStarting, await !call(app, calls.next { workspace.hasWindow(app) }) { return .opened(app) }
-                if await !workspace.comesToFront(app) {
-                    if workspace.keyboardApp() == app { return .opened(app) }
-                    looksWithoutWindow += 1
-                    if looksWithoutWindow >= Self.looksForKeyboard { return .notInSight(nil) }
-                }
+        while arrival.looks < Self.looks {
+            do { try gate.check() } catch {
+                goesOn(arrival, answer, isWanted: gate.stopReason == .app, isAwaited: isAwaited)
+                throw error
             }
+            if let effect = try await look(for: &arrival, answer, isAwaited: isAwaited) { return effect }
             try await sleep(Self.look)
         }
-        guard let opened else { throw HandsFailure.notAnswering }
+        guard let opened = arrival.opened else { throw HandsFailure.notAnswering }
         return workspace.hasWindow(opened) ? .opened(opened) : .notInSight(opened)
+    }
+
+    private typealias Answer = OSAllocatedUnfairLock<Result<pid_t, any Error>?>
+
+    /// How far something is that opens.
+    private struct Arrival: Sendable {
+        let before: pid_t?, isStarting: Bool
+        var looks = 0, looksWithoutWindow = 0, calls = FrontCalls(), opened: pid_t?
+    }
+
+    /// Nil as long as it is not there.
+    private func look(for arrival: inout Arrival, _ answer: Answer, isAwaited: @Sendable () -> Bool) async throws -> HandsEffect? {
+        arrival.looks += 1
+        guard let app = try Self.opened(answer.withLock { $0 }) else { return nil }
+        arrival.opened = app
+        let front = await workspace.frontApp()
+        if front == app { return .opened(app) }
+        // They have gone on to something else, before it or since.
+        let isWanted = front == arrival.before && isAwaited()
+        if !isWanted, workspace.hasWindow(app) { return .opened(app) }
+        if isWanted, arrival.isStarting, await !call(app, arrival.calls.next { workspace.hasWindow(app) }) { return .opened(app) }
+        guard await !workspace.comesToFront(app) else { return nil }
+        if workspace.keyboardApp() == app { return .opened(app) }
+        arrival.looksWithoutWindow += 1
+        return arrival.looksWithoutWindow >= Self.looksForKeyboard ? .notInSight(nil) : nil
+    }
+
+    /// The next thing that they have said has ended the step. Holding the keys to talk is no use of another app, so it still comes to the front for them.
+    private func goesOn(_ arrival: Arrival, _ answer: Answer, isWanted: Bool, isAwaited: @escaping @Sendable () -> Bool) {
+        starting.goesOn(isWanted: isWanted, sinceUse: sinceInput) { [self] isCurrent in
+            var arrival = arrival
+            while arrival.looks < Self.looks {
+                try await starting.waitsForSteps()
+                if let effect = try await look(for: &arrival, answer, isAwaited: { isCurrent() && isAwaited() }) { return effect }
+                try await sleep(Self.look)
+            }
+            return .notInSight(arrival.opened)
+        }
     }
 
     /// False once it is certain that it does not come.

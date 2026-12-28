@@ -17,6 +17,7 @@ extension AppState {
         }
         if command.wish == .stop {
             cancel()  // Nothing is left of what it could stop, but for a sentence that comes from nowhere.
+            hands.dropStarting()
             if sentence.hasStoppedCommand { showNews(Self.wordsForStopped) }
             return .done
         }

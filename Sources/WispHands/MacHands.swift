@@ -29,6 +29,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     let pauseInputMethod: Typist<Desktop>.PauseInputMethod
     private let findNode: FindNode
     private let apps: any AppOpening
+    private let starting: StillStarting
     let loan: FrontLoan<Desktop>
     private let waking: any WindowWaking
     let letters = LetterChoice<Desktop.Node>()
@@ -36,21 +37,22 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     /// The reader has to be the one that lists the elements, because it knows their numbers.
     init(reader: ElementReader<Desktop>, desktop: Desktop, person: PersonWatch, waking: any WindowWaking = NoWaking()) {
         let lender = LoanMac.live(person), beside = OwnWindow(mac: lender, windows: .live, opens: Workspace.live.open, view: Workspace.live.view)
+        let starting = StillStarting(), apps = AppLauncher(sinceInput: person.person.sinceUse, fronts: .live, starting: starting, beside: beside)
         self.init(
-            desktop: desktop, node: { await reader.node(for: $0) },
-            apps: AppLauncher(sinceInput: person.person.sinceUse, fronts: .live, beside: beside), fronts: .live, lender: lender, waking: waking,
+            desktop: desktop, node: { await reader.node(for: $0) }, apps: apps, starting: starting, fronts: .live, lender: lender, waking: waking,
             pauseInputMethod: { try await InputMethod.pause() }
         )
     }
 
     init(
-        desktop: Desktop, node: @escaping FindNode, apps: any AppOpening, fronts: FrontSwitch = .none, lender: LoanMac = .none,
+        desktop: Desktop, node: @escaping FindNode, apps: any AppOpening, starting: StillStarting = StillStarting(), fronts: FrontSwitch = .none, lender: LoanMac = .none,
         waking: any WindowWaking = NoWaking(), pauseInputMethod: @escaping Typist<Desktop>.PauseInputMethod, sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep
     ) {
         probe = ScreenProbe(desktop: desktop, sleep: sleep)
         findNode = node
-        self.apps = apps
+        (self.apps, self.starting) = (apps, starting)
         loan = FrontLoan(probe: probe, fronts: fronts, mac: lender)
+        starting.isWatched(by: loan.late)
         self.waking = waking
         self.pauseInputMethod = pauseInputMethod
     }
@@ -72,7 +74,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
                 return try await opens(mayTakeFront) { try await apps.focus(name, mayComeForward: mayTakeFront, through: gate) }
             case .wait, .done: return .done
             case .click, .type, .key, .scroll, .drag, .menu:
-                return try await reach(command, Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront))
+                return try await starting.during { try await reach(command, Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront)) }
             }
         } catch {
             try gate.check()  // after a stop that is the reason, whatever went wrong because of it
@@ -81,11 +83,15 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     }
 
     private func opens(_ mayComeForward: Bool, _ open: () async throws -> HandsEffect) async throws -> HandsEffect {
+        starting.isOver()
         await loan.late.decides()
         guard mayComeForward else { return try await loan.late.staysBehind(open) }
         loan.late.isOver()
         return try await loan.late.comesForward(sinceUse: loan.mac.sinceUse, open)
     }
+
+    /// An app that is still starting stays behind.
+    func dropStarting() { starting.isOver() }
 
     /// Whatever was opened behind may come to the front from now on.
     func mayStay() { loan.late.isOver() }

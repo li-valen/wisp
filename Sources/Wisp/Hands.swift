@@ -77,6 +77,9 @@ final class Hands {
         }
     }
 
+    /// They have said "stop", and an app that is still starting shall not come forward any more.
+    func dropStarting() { plainTools.dropsStarting() }
+
     /// Something that the person has just named comes to the front in another way than with a step.
     func letsStay() { stays() }
 

@@ -20,7 +20,7 @@ extension HandsTools {
             listing: reader, hands: hands,
             settling: ScreenSettler(events: FrontAppEvents(desktop: desktop, person: person)), watcher: StopWatcher(isAllowed: isAllowed, person: watch),
             poster: try EventPoster(layout: KeyboardLayout(), person: watch), person: person,
-            clickedWisp: { watch.clickWasForWisp() }, letsStay: { hands.mayStay() }, prepare: { MacDesktop.prepare() }
+            clickedWisp: { watch.clickWasForWisp() }, letsStay: { hands.mayStay() }, dropsStarting: { hands.dropStarting() }, prepare: { MacDesktop.prepare() }
         )
     }
 }
