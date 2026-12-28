@@ -110,7 +110,8 @@ final class WholeTaskKit {
     /// `sleep` stands for the pauses between events, `settling` for waiting until the screen has reacted.
     init(
         _ mac: FakeMac, settling: (any ScreenSettling)? = nil,
-        sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep, limits: HandsLimits = .standard, apps: (any AppOpening)? = nil, model: ScriptedModel
+        sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep, limits: HandsLimits = .standard, apps: (any AppOpening)? = nil,
+        camera: any PictureTaking = NoCamera(), model: ScriptedModel
     ) {
         self.mac = mac
         self.model = model
@@ -123,7 +124,7 @@ final class WholeTaskKit {
             }, sleep: sleep
         )
         loop = HandsLoop(
-            brain: model, pictures: NoCamera(), stage: stage,
+            brain: model, pictures: camera, stage: stage,
             tools: HandsTools(
                 listing: reader, hands: hands, settling: settling ?? ScreenSettler(events: MacEvents(mac: mac)),
                 watcher: watcher, poster: mac, person: mac.person

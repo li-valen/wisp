@@ -161,10 +161,14 @@ final class HandsTask {
         try await runner.makeRoom()
         // A link takes longer to bring up the browser than a step waits.
         await runner.follow()
-        let takenAt = ContinuousClock.now
-        let (listing, camera) = (parts.listing, parts.pictures)
-        guard await listing.sight() == .inFront else { return try await lookBehind(on: screens, at: takenAt) }
-        let acted = screens.number(at: runner.lastPlace)
+        let takenAt = ContinuousClock.now, isInFront = await parts.listing.sight() == .inFront
+        if isInFront, let look = try await lookInFront(on: screens, at: takenAt) { return look }
+        return try await lookBehind(on: screens, at: takenAt)
+    }
+
+    /// Nil if something else is in front by the time the pictures are there. They could show that, and are thrown away.
+    private func lookInFront(on screens: [ScreenFrame], at takenAt: ContinuousClock.Instant) async throws -> ScreenLook? {
+        let (listing, camera) = (parts.listing, parts.pictures), acted = screens.number(at: runner.lastPlace)
         let guess = acted ?? screens.number(at: runner.view?.frame?.middle) ?? screens.first?.number
         async let reading = listing.preview(isNew: false)
         async let taking = camera.pictures(of: guess)
@@ -177,6 +181,7 @@ final class HandsTask {
         for number in Set(wanted).subtracting([guess].compactMap { $0 }).sorted() {
             pictures += try await camera.pictures(of: number)
         }
+        guard (list.app?.sight ?? .inFront) == .inFront, await listing.sight() == .inFront else { return nil }
         // A guess that was wrong only costs tokens.
         let needed = pictures.filter { wanted.isEmpty || wanted.contains($0.screen.number) }
         var look = ScreenLook(pictures: needed, screens: screens.updated(from: pictures), list: list, takenAt: takenAt)

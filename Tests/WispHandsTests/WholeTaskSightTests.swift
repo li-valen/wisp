@@ -10,7 +10,32 @@ final class WholeTaskSightTests: XCTestCase {
     private let area = CGRect(x: 100, y: 100, width: 800, height: 600)
     private let button = CGRect(x: 100, y: 20, width: 120, height: 24)
 
+    /// Word with a button in front, and a private letter in Pages.
+    private struct Desk {
+        let mac = FakeMac()
+        let word, letter: MacNode
+
+        init(_ area: CGRect, _ button: CGRect) {
+            word = mac.addApp("Word", "com.microsoft.Word", window: "Report")
+            mac.add("AXButton", "Save", at: button, in: word) { $0.act = { _ in } }
+            letter = mac.add("AXTextArea", "Letter", at: area, in: mac.addApp("Pages", "com.apple.iWork.Pages", window: "Private letter"))
+            mac.putFocus(on: letter)
+        }
+    }
+
     // MARK: - In the middle of a look
+
+    /// They press cmd+tab while the picture is taken.
+    func testAPictureOfWhatTheyHaveGoneToIsThrownAway() async throws {
+        let desk = Desk(area, button), mac = desk.mac
+        let camera = MacCamera(mac: mac) { $0.personGoes(to: "Pages") }
+        let kit = WholeTaskKit(mac, camera: camera, model: ScriptedModel { turn, message, write in
+            write(turn == 1 ? "@do click \(message.id(of: "button \"Save\""))\n" : "It is saved.")
+        })
+        _ = try await kit.run("Save it")
+        XCTAssertEqual(kit.model.pictures[1], ["Window \(desk.word.id)"])
+        XCTAssertTrue(kit.model.messages[1].contains("App: Word"), kit.model.messages[1])
+    }
 
     /// A click on a link in Chrome behind their window: title and controls change while the list is made twice.
     func testTitleAndControlsAreOfTheSamePage() async throws {
