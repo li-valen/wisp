@@ -227,6 +227,16 @@ final class HandsPlaceTests: XCTestCase {
         }
     }
 
+    /// A link in the window of the task opens Safari, while they write in another window of Mail.
+    func testTheirOwnWindowOfTheAppGetsTheFrontBack() async {
+        let end = await end(front: mail, theirs: 12) { scene, runner in
+            scene.types()
+            scene.at(0.3); scene.bring(safari)
+            scene.at(0.6); await runner.follow()
+        }
+        XCTAssertEqual(end, End(app: 3, window: 30, front: 1, gaveBack: [1]))
+    }
+
     func testADialogOverTheirOwnWindowOfTheAppIsTaken() async {
         let end = await end(front: mail, theirs: 12) { scene, runner in
             scene.at(0.6); await runner.follow()

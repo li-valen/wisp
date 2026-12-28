@@ -11,6 +11,8 @@ struct OwnWindow: Sendable {
     static let newWindow = KeyChord(.character("n"), .command)
     /// How much of a hold has to be left when the page is sent for. Any later it could get into their window.
     static let page: Duration = .milliseconds(400)
+    /// How long the browser may take to put it there after macOS has said that it is sent.
+    private static let arriving: Duration = .milliseconds(100)
     private static let look: Duration = .milliseconds(10)
     /// How long their window may take to have the keys again.
     private static let returning: Duration = .milliseconds(100)
@@ -73,7 +75,10 @@ struct OwnWindow: Sendable {
         }
         while hold.left > .zero {
             try gate.check()
-            if let opener = try AppLauncher.opened(answer.withLock { $0 }), opener != app || view(app) != empty { return opener }
+            if let opener = try AppLauncher.opened(answer.withLock { $0 }), opener != app || view(app) != empty {
+                try await sleep(Self.arriving)  // the change may only have been the name of the empty window
+                return opener
+            }
             try await sleep(Self.look)
         }
         return app
@@ -118,7 +123,11 @@ struct AppWindows: Sendable {
         },
         shown: { app in Set(WindowOrder.windows().filter { $0.app == app }.map(\.number)) },
         bringUp: { app, number in
-            do { try MacDesktop.windows(MacDesktop.root(of: app)).first { WindowCalls.number(of: $0.element) == number }?.takeKeys() } catch {
+            do {
+                let window = try MacDesktop.windows(MacDesktop.root(of: app)).first { WindowCalls.number(of: $0.element) == number }
+                window?.takeKeys()
+                try window?.raise()
+            } catch {
                 // It is busy, and is told again.
             }
         },

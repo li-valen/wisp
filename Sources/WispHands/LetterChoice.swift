@@ -10,7 +10,7 @@ final class LetterChoice<Node: AccessNode>: @unchecked Sendable {  // `last` is 
     private static var choosing: Duration { .milliseconds(150) }
 
     private let lock = NSLock()
-    /// Where letters went last.
+    /// Where letters have chosen something last. Those that did nothing may never have arrived.
     private var last: (node: Node, at: ContinuousClock.Instant)?
 
     /// False if the letters did nothing, or could not go there. Throws `.noSuchMenu` if there is no such item, or if letters choose another one that
@@ -24,19 +24,25 @@ final class LetterChoice<Node: AccessNode>: @unchecked Sendable {  // `last` is 
         // Without it the letters go to the field that had the cursor before.
         guard try await probe.takesFocus(button, through: keys.gate) else { return false }
         try await type(items.first { MenuPath.isSame($0, title) } ?? title, into: button, keys, probe.sleep)
-        if try await shows(title, button, probe) { return true }
-        guard try await value(of: button, probe) != before else { return false }
+        let isThere = try await shows(title, button, probe), now = try await value(of: button, probe)
+        guard now != before else { return false }
+        note(button)
+        if isThere { return true }
         // Also when the front is not borrowed any more: these letters do not need it.
-        if !before.isEmpty { try await type(before, into: button, keys, InputRunner.exactSleep) }
+        if !before.isEmpty {
+            try await type(before, into: button, keys, InputRunner.exactSleep)
+            note(button)
+        }
         throw HandsFailure.noSuchMenu
     }
+
+    private func note(_ button: Node) { lock.withLock { last = (button, .now) } }
 
     private func type<Desktop: AccessDesktop>(
         _ title: String, into button: Node, _ keys: KeyWay<Desktop>, _ sleep: InputRunner.Sleep
     ) async throws where Desktop.Node == Node {
         let since = lock.withLock { last.flatMap { $0.node == button ? $0.at : nil } }
         if let rest = since.map({ Self.word - $0.duration(to: .now) }), rest > .zero { try await sleep(rest) }
-        defer { lock.withLock { last = (button, .now) } }
         try await keys.run(title.split(whereSeparator: \.isWhitespace).joined(separator: " ").flatMap { letter -> [InputStep] in
             [.post(.text(String(letter))), .pause(Self.betweenLetters)]
         })

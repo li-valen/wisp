@@ -4,7 +4,7 @@ extension StepRunner {
         let at: ContinuousClock.Instant
         /// What the person had in front.
         let front: FrontApp?
-        /// Whether that was another app than the one of the task, so that they get it back.
+        /// Whether that was something else than the window of the task, so that they get it back.
         let isElsewhere: Bool
         /// The window that the app of the task named then, if that was another one than the task's: one that the person uses or has used.
         let other: Int?
@@ -12,13 +12,13 @@ extension StepRunner {
 
     /// Call it right before a step.
     /// - Parameters:
-    ///   - isElsewhere: Whether they have gone on with something else, if that is known. Otherwise the app in front says so.
-    ///   - isBehind: Whether the window of the task is not in front. Only then its app can name another one.
+    ///   - isElsewhere: Whether they have gone on with something else, if that is known. Otherwise what is in front says so.
+    ///   - isBehind: Whether the window of the task is not in front. They may use another one of the same app then, and only then it can name another one.
     func noteBegun(before command: HandCommand, isElsewhere: Bool? = nil, isBehind: Bool = false) async {
         guard command.mayBringSomethingUp else { return }
-        let at = now(), front = await parts.listing.inFront(), named = isBehind ? await parts.listing.namedWindow() : nil
+        let at = now(), front = await parts.listing.inFront(), named = await isBehind ? parts.listing.namedWindow() : nil
         begun = Begun(
-            at: at, front: front, isElsewhere: isElsewhere ?? front.flatMap { front in view.map { !front.isSame(as: $0) } } ?? false,
+            at: at, front: front, isElsewhere: isElsewhere ?? (isBehind || front.flatMap { front in view.map { !front.isSame(as: $0) } } ?? false),
             other: named.flatMap { $0 == view?.windowNumber ? nil : $0 }
         )
     }
@@ -81,7 +81,7 @@ extension StepRunner {
         return view.map { !$0.isSame(as: before) || $0.windowNumber != before.windowNumber } ?? false
     }
 
-    /// They were in another app right before the step, so they get that back at once, also while they type. The next look asks from here on, or
+    /// They were in something else right before the step, so they get that back at once, also while they type. The next look asks from here on, or
     /// the moment in which the app of the task was in front would count as a visit of theirs.
     private func giveBack(_ begun: Begun, now front: FrontApp?) async {
         if begun.isElsewhere, let theirs = begun.front { await parts.hands.giveFront(to: theirs) }
