@@ -157,21 +157,24 @@ extension Drawings {
             keeper.changed(to: screens)  // Claude only hears of what was seen
             keeper.leavesPoint()
             onMark?(CGPoint(x: area.midX, y: area.midY))
-        case let .point(sent):
-            let target = aim(sent, at: job.place)
-            answer.queue.begins(job, until: now.addingTimeInterval(min(Self.pointTime, haste.flight * 2)))
-            answer.rest = nil
-            makeRoom(for: job.place)
-            if let screen = screens.first(where: { $0.id == target.screen }) {
-                let command = DrawCommand.point(at: CGPoint(x: target.x, y: target.y), label: target.label, screen: screen.id)
-                keeper.pointed(at: command, on: screen, isTold: !answer.marksStay)
-            }
-            onPoint?(target)
+        case let .point(sent): point(at: aim(sent, at: job.place), for: job, haste, at: now)
         case .wipe:
             answer.queue.begins(job, until: now)
             screens = screens.map { $0.erasing($0.seen) }
             keeper.changed(to: screens)
         }
+    }
+
+    private func point(at target: PointTarget, for job: PenQueue.Job, _ haste: PenQueue.Haste, at now: Date) {
+        answer.rest = nil
+        // While the companion is hidden, a mark takes its place and comes next, see `markPlace(_:at:)`.
+        answer.queue.begins(job, until: marksPlaces ? now : now.addingTimeInterval(min(Self.pointTime, haste.flight * 2)), hasLabel: !marksPlaces)
+        makeRoom(for: job.place)
+        if !marksPlaces, let screen = screens.first(where: { $0.id == target.screen }) {
+            let command = DrawCommand.point(at: CGPoint(x: target.x, y: target.y), label: target.label, screen: screen.id)
+            keeper.pointed(at: command, on: screen, isTold: !answer.marksStay)
+        }
+        onPoint?(target)
     }
 
     /// When the pen draws it: as soon as the companion is there. It does not fly over another app that covers the mark now.

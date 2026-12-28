@@ -24,11 +24,12 @@ extension Drawings {
     }
 
     /// Adds it to the marks of this answer, clear of those that are kept.
-    func put(_ command: DrawCommand, on screen: DrawnScreen, isControl: Bool = false) {
+    /// - Parameter sentence: What it belongs to, if that is not what is said next.
+    func put(_ command: DrawCommand, on screen: DrawnScreen, isControl: Bool = false, with sentence: Int? = nil) {
         if !isTold { willShow() }
         let taken = screen.marks.isEmpty ? keeper.room(on: screen.displayFrame) : screen.taken
         let isFixed = command.isFixed(on: screen, by: keeper.fit())
-        let cue = isTold ? MarkCue(sentence: answer.queue.letters) : nil
+        let cue = isTold ? MarkCue(sentence: sentence ?? answer.queue.letters) : nil
         screens = screens.map { $0.id == screen.id ? $0.adding(command, isFixed: isFixed, isControl: isControl, cue: cue).avoiding(taken) : $0 }
         keeper.drew(on: screens, isTold: !answer.marksStay)
     }

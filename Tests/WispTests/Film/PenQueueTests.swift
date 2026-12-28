@@ -144,6 +144,15 @@ final class PenQueueTests: XCTestCase {
         XCTAssertEqual(queue.waiting.count, 3)
     }
 
+    /// Something that belongs to the words of what was begun last does not wait for others.
+    func testWhatComesNowComesFirst() throws {
+        var queue = queue()
+        queue.begins(try XCTUnwrap(begun(queue.next(voice: 6, at: start))).0, until: start, hasLabel: false)
+        queue.addsNow(mark(7))
+        let (job, _) = try XCTUnwrap(begun(queue.next(voice: 6, at: at(0.01))))
+        XCTAssertEqual(job, .init(place: 6, kind: mark(7)))
+    }
+
     /// For captions, which stay away then.
     func testWhatIsDueWithTheseWords() {
         var queue = PenQueue()

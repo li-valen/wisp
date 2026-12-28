@@ -115,6 +115,9 @@ struct PenQueue {
         return first
     }
 
+    /// It comes at once, with what was begun last, before everything else.
+    mutating func addsNow(_ kind: Job.Kind) { waiting = [Job(place: sentence, kind: kind)] + waiting }
+
     /// Nothing waits any more.
     mutating func clears() { (waiting, latest) = ([], nil) }
 

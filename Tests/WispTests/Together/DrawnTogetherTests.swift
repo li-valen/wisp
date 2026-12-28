@@ -130,6 +130,36 @@ final class DrawnTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    // MARK: - Hidden
+
+    func testWithoutTheEmberTheMarksComeWithTheirWordsAllTheSame() async throws {
+        voice = patient(0.8)
+        let app = try await wisp()
+        app.isHidden = true
+        answer(two.replacingOccurrences(of: Self.share, with: "@point 100 100 \"Share\"\n"))
+        app.ask("Where is it?")
+        check(try await looks(at: app) { self.heard.all.last })
+        XCTAssertEqual(companion.calls, ["hide"], "Nothing flies")
+        await app.shutdown()
+    }
+
+    /// It was still there when Claude wrote the line for it to fly somewhere.
+    func testAPlaceIsMarkedIfTheEmberIsHiddenBeforeItsWords() async throws {
+        voice = patient(0.8)
+        let app = try await wisp()
+        answer(Self.sentences[0] + "\n@point 100 100 \"Save\"\n" + Self.sentences[1] + "\n" + Self.export + Self.sentences[2])
+        app.ask("Where is it?")
+        try await eventually("all of it has arrived") { app.phase == .speaking && app.draft == nil }
+        XCTAssertEqual(marks(app), [])
+        app.isHidden = true
+        try await eventually("it is marked") { self.marks(app) == ["Save"] }
+        XCTAssertEqual(heard.all.last, Self.sentences[1])
+        try await finish(app)
+        XCTAssertEqual(marks(app), ["Export"], "It makes room like every other")
+        XCTAssertEqual(companion.calls, ["hide"])
+        await app.shutdown()
+    }
+
     // MARK: - Kept, cleared, and two displays
 
     /// Only what was seen is kept, and what came before it on another display has made room.
