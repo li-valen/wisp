@@ -80,7 +80,8 @@ final class OpenWordsTests: XCTestCase {
         ] {
             XCTAssertEqual(address(sentence), folder, sentence)
         }
-        for sentence in ["open my Projects", "open the taxes folder", "switch to Downloads", "launch the Projects folder"] { XCTAssertNil(address(sentence), sentence) }
+        for (sentence, folder) in [("open ~/Projects/Wisp", "~/Projects/Wisp"), ("open the /Applications folder", "/Applications")] { XCTAssertEqual(address(sentence, isSpoken: false), folder, sentence) }
+        for sentence in ["launch ~/Projects", "open the ~/Projects website", "open my Projects", "open the taxes folder", "switch to Downloads", "launch the Projects folder"] { XCTAssertNil(address(sentence), sentence) }
     }
 
     // MARK: - Everything else is for Claude

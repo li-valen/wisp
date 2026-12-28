@@ -119,7 +119,7 @@ final class OpenCommandTests: EarlyTestCase {
         withApps()
         let app = try app()
         for (failure, words) in [
-            (HandsFailure.notAnswering, "That app isn't answering."), (.noSuchApp, "I can't find that app."), (.theirWindow, "You're typing in that window, so I didn't open it."),
+            (HandsFailure.notAnswering, "That app isn't answering."), (.noSuchApp, "I can't find that app."), (.system("no such folder"), "I can't open that."), (.theirWindow, "You're typing in that window, so I didn't open it."),
         ] {
             hands.fails = { _ in failure }
             app.ask("open Notes")

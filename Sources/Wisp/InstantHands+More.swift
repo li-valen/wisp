@@ -98,6 +98,7 @@ extension HandsFailure {
         case (.theirWindow, _): "You're typing in that window, so I didn't open it."
         case (Self.forMacOSOnly, _): "That one is yours to press."
         case (.system, .scroll): "There's no window to scroll."
+        case (.system, .open): "I can't open that."
         default: "That didn't work."
         }
     }

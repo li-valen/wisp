@@ -34,6 +34,7 @@ public struct OpenWish: Equatable, Sendable {
 
     static func app(_ app: AppName) -> OpenWish { OpenWish(address: app.name + ".app", name: app.name, app: app) }
     static func page(_ link: String) -> OpenWish { OpenWish(address: link, name: URLComponents(string: link)?.host ?? "The page") }
+    static func folder(_ path: String) -> OpenWish { OpenWish(address: path, name: (path as NSString).lastPathComponent) }
 }
 
 /// "Open Notes", "switch to Safari", "open github.com", "open YouTube", "open my Projects folder": whole sentences that open one thing.
@@ -45,7 +46,11 @@ public enum OpenWords {
     ///   - language: The one that was listened for, such as "en".
     public static func wish(in sentence: String, isSpoken: Bool, among names: OpenNames, language: String = "en") -> OpenWish? {
         guard let phrase = OpenPhrase(sentence, isSpoken: isSpoken, language: language), !phrase.object.isEmpty, !phrase.isOnScreen else { return nil }
-        if let link = phrase.link { return phrase.object == [OpenPhrase.addressWord] && phrase.kinds.contains(.site) ? .page(link) : nil }
+        if let link = phrase.link {
+            let isFolder = OpenPhrase.isPath(link)
+            guard phrase.object == [OpenPhrase.addressWord], phrase.kinds.contains(isFolder ? .folder : .site) else { return nil }
+            return isFolder ? .folder(link) : .page(link)
+        }
         // First as the app that comes forward while the person still talks, or the two could mean different ones.
         if phrase.kinds.contains(.app), let app = ClearlyNamedApp.only(in: phrase.text, among: names.apps(), language: language) { return .app(app) }
         for kind in phrase.kinds {
@@ -109,7 +114,7 @@ struct OpenPhrase {
     let noun: Kind?
     /// "Open the preview", "open the screenshot": there are apps of these names, but this is a button or a file.
     let isOnScreen: Bool
-    /// An address with a path or a scheme.
+    /// An address with a path or a scheme, or the path of a folder.
     let link: String?
     /// The whole sentence without what is only polite.
     let text: String
@@ -168,10 +173,15 @@ struct OpenPhrase {
         // At the end of a path that was typed it can belong to it.
         let address = isSpoken && text.hasSuffix(".") ? String(text.dropLast()) : text
         do {
-            if case let .link(url) = try OpenRequest.reading(address) { return url.absoluteString }
-            return try OpenRequest.site(named: address)?.absoluteString
+            switch try OpenRequest.reading(address) {
+            case let .link(url): return url.absoluteString
+            case let .folder(path): return path
+            case .app: return try OpenRequest.site(named: address)?.absoluteString
+            }
         } catch { return nil }  // of another kind, so it is for Claude
     }
+
+    static func isPath(_ link: String) -> Bool { link.hasPrefix("~") || link.hasPrefix("/") }
 
     /// "Example dot com" is how people say it.
     private static func joiningAddress(in object: ArraySlice<String>) -> ArraySlice<String> {
