@@ -63,7 +63,7 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
     @discardableResult
     func decides() async -> Bool {
         var hasWaited = false
-        while let front = fronts.front(), lock.withLock({ watches[front] != nil }) {
+        while lock.withLock({ !watches.isEmpty }), let front = fronts.front(), lock.withLock({ watches[front] != nil }) {
             hasWaited = true
             do { try await Task.sleep(for: Self.betweenLooks) } catch { break }  // the task was stopped, and does nothing more
         }
