@@ -130,6 +130,16 @@ final class StageBoardTests: XCTestCase {
         }
     }
 
+    /// Another hint on the same board: its steps wait for its own words, and not for those of the one before.
+    func testWhatIsAddedLaterWaitsForItsOwnWords() throws {
+        answer(Self.slope)
+        drawings.voiceEnded()
+        XCTAssertEqual(drawings.motion.voice, .end)
+        drawings.stop()
+        drawings.resume(isDrawing: true)
+        XCTAssertEqual(drawings.motion.voice, .start)
+    }
+
     func testClaudeHearsWhatCouldNotBeDrawn() throws {
         answer("@board plot \"A\" 0..1 0..1\n@put f x\n@put g sin(\n@put k f(q)\nSo.")
         let note = try XCTUnwrap(begin("What is wrong with this curve?"))

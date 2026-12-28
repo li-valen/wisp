@@ -139,14 +139,18 @@ final class MotionDeskTests: PlayerTestCase {
     }
 
     func testNothingBeginsWhileTheAnswerWaits() async throws {
-        let screen = FakeScreen(), player = try open(Self.spoken, screen: screen)
-        await pass(MotionDesk.firstLook - 0.1)
-        desk.hold()
-        desk.voiceReached(player.scene.reel.beats[0].step.cue)
-        await pass(3)
-        XCTAssertFalse(player.isOpen)
-        desk.letGo()
-        XCTAssertTrue(player.isOpen)
+        for isHeldFirst in [true, false] {
+            let screen = FakeScreen(), player = try open(Self.spoken, screen: screen)
+            await pass(MotionDesk.firstLook - 0.1)
+            if isHeldFirst { desk.hold() }
+            desk.voiceReached(player.scene.reel.beats[0].step.cue)
+            desk.hold()
+            await pass(3)
+            XCTAssertFalse(player.isOpen)
+            desk.letGo()
+            XCTAssertTrue(player.isOpen)
+            desk.quiet()
+        }
     }
 
     /// Whoever says "pause" has ended the answer with it, and means the place at which the board stood still.

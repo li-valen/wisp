@@ -57,6 +57,23 @@ final class ReadingTests: XCTestCase {
         XCTAssertNotEqual(drawings.tint(at: CGPoint(x: 340, y: 600)), .coral)
     }
 
+    /// Its ink was worked out for the place that Claude sent.
+    func testANoteStaysWhereItIsWorkedOut() async throws {
+        for (line, moves) in [("@box 95 292 420 22 \"this one\"\n", true), ("@bracket 95 292 420 22 \"this one\"\n", false)] {
+            let drawings = drawings()
+            _ = drawings.begin(question: "What is this?", on: TwoDisplays.pictures(), isDrawing: true)
+            drawings.answer.reading.pages = [1: Self.page]
+            _ = drawings.words(in: line)
+            let sent = drawings.screens[0].marks
+            try await eventually("it is worked out") { !drawings.screens[0].notes.values.contains { $0.sheet == nil } }
+            _ = drawings.words(in: "Its metabolism drops to less than one percent of normal.\n")
+            _ = drawings.finish()
+            drawings.tellNext()
+            XCTAssertEqual(drawings.screens[0].seen, [0], line)
+            XCTAssertEqual(drawings.screens[0].marks != sent, moves, line)
+        }
+    }
+
     func testItDoesNotWaitForLong() throws {
         let drawings = drawings()
         _ = drawings.begin(question: "What is this?", on: TwoDisplays.pictures(), isDrawing: true)
