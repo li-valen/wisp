@@ -74,14 +74,17 @@ final class WebPageTests: XCTestCase {
         XCTAssertEqual(log.all.count, 3)
     }
 
+    /// Also when the time is over in the middle of another look at it.
     func testAnEmptyPageDoesNotHoldUpTheRest() async throws {
-        let tree = FakeTree(callTime: .milliseconds(20))
-        let window = tree.window()
-        tree.add("AXWebArea", at: FakeTree.windowFrame, in: window)
-        tree.add("AXButton", "Reload", in: window)
-        let reader = ElementReader(desktop: TreeDesktop(window: window), now: { tree.now })
-        let list = try await reader.read()
-        XCTAssertEqual(list.elements.map(\.name), ["Reload"])
-        XCTAssertLessThan(tree.calls, 12)
+        for time in [5, 9, 12, 16, 20, 24] {
+            let tree = FakeTree(callTime: .milliseconds(time))
+            let window = tree.window()
+            tree.add("AXWebArea", at: FakeTree.windowFrame, in: window)
+            tree.add("AXButton", "Reload", in: window)
+            let reader = ElementReader(desktop: TreeDesktop(window: window), now: { tree.now })
+            let list = try await reader.read()
+            XCTAssertEqual(list.elements.map(\.name), ["Reload"], "\(time) ms for each call")
+            XCTAssertLessThan(tree.calls * time, 240)
+        }
     }
 }

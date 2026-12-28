@@ -123,8 +123,10 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         // A browser that was never asked before is still building the tree of the page.
         while walk.hasEmptyPage, !walk.found.contains(where: \.isInPage), now() < end {
             try await Task.sleep(for: .milliseconds(20))
-            looks = looksForList(until: end)
-            walk = try self.walk(window, looks)
+            let nextLooks = looksForList(until: end), next = try self.walk(window, nextLooks)
+            // The page may simply be empty. Then the time is over in the middle of a walk, and what the one before has found counts.
+            if next.isCut, next.found.count < walk.found.count { break }
+            (looks, walk) = (nextLooks, next)
         }
         let kept = ElementWalk.listed(walk.found)
         var next = before
