@@ -131,6 +131,8 @@ public enum RiskJudge {
             return sendsWithCommand(in: context) ? [.send] : []
         case .named(.space) where pressable.contains(context.kind):
             return press(in: context)
+        case .named(.delete) where isDontSave(chord), .character("d") where isDontSave(chord) && losesChanges(context):
+            return losesChanges(context) ? [.delete] : []
         case .named(.delete):
             let deletesForGood = chord.modifiers.contains(.command) && !chord.modifiers.isDisjoint(with: [.option, .shift])
             return deletesForGood && context.app?.bundleID == "com.apple.finder" ? [.delete] : []
@@ -140,6 +142,10 @@ public enum RiskJudge {
             return []
         }
     }
+
+    /// In a sheet that asks whether to save, Command+Delete presses "Don't Save", and in older ones Command+D.
+    private static func isDontSave(_ chord: KeyChord) -> Bool { chord.modifiers == .command && [.named(.delete), .character("d")].contains(chord.key) }
+    private static func losesChanges(_ context: ActionContext) -> Bool { RiskText(context.dialog).hasPhrase(of: RiskWords.getsLost) }
 
     // MARK: - Return
 
@@ -197,6 +203,7 @@ public enum RiskJudge {
         case .click: return needsOfPress(in: context)
         case .key(KeyChord(.named(.space)), _) where pressable.contains(context.kind): return needsOfPress(in: context)
         case let .key(chord, _) where chord.isReturn: return needsOfReturn(in: context)
+        case let .key(chord, _) where isDontSave(chord): return Needs(dialog: true)
         case let .type(text, _) where text.contains(where: \.isNewline): return needsOfReturn(in: context)
         case .type, .key, .open, .scroll, .drag, .wait, .menu, .focus, .done: return Needs()
         }

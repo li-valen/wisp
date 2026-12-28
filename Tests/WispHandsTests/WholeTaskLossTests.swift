@@ -42,6 +42,23 @@ final class WholeTaskLossTests: XCTestCase {
         XCTAssertEqual(lost.all, ["lost"])
     }
 
+    /// The same button by its key. In a text these keys delete a line, or a word more to the right.
+    func testTheKeyForItIsAskedAboutAsTheButtonIs() async throws {
+        for (chord, name) in [(KeyChord(.named(.delete), .command), "cmd+delete"), (KeyChord(.character("d"), .command), "cmd+d")] {
+            for hasSheet in [true, false] {
+                let lost = CallNotes(), mac = hasSheet ? essay(lost) : FakeMac()
+                if !hasSheet { mac.putFocus(on: mac.add("AXTextArea", "Body", at: CGRect(x: 0, y: 30, width: 900, height: 700), in: mac.addApp("Pages", "com.apple.iWork.Pages", window: "Essay"))) }
+                mac.apps["Pages"]?.shortcuts[chord] = { _ in lost.all.append(name) }
+                let kit = WholeTaskKit(mac, model: ScriptedModel { _, _, write in write("@do key \(name)\n@do done \"There.\"\n") })
+                var questions: [String] = []
+                kit.stage.onConfirm = { questions.append($0.text); return false }
+                _ = try await kit.run("Close all windows")
+                XCTAssertEqual(questions.count, hasSheet ? 1 : 0, name)
+                XCTAssertEqual(lost.all, hasSheet ? [] : [name])
+            }
+        }
+    }
+
     /// They have begun to write a command, and ask for something else in the same window.
     func testHalfACommandOfTheirsIsNotSentOff() async throws {
         for (line, step, isRun) in [
