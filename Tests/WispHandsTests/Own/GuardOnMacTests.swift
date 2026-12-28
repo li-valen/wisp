@@ -96,6 +96,15 @@ final class GuardOnMacTests: XCTestCase {
         XCTAssertEqual(pressed.all, ["New Note"])
     }
 
+    /// Only the order of the windows is read, as before each click by pixel.
+    func testTheRealScreenSaysWhoseWindowsAreThere() throws {
+        let desktop = MacDesktop()
+        guard let place = WindowOrder.windows().first(where: { $0.layer == 0 && $0.opacity > 0 }) else { throw XCTSkip("No window is open") }
+        let apps = try XCTUnwrap(desktop.apps(at: [CGPoint(x: place.frame.midX, y: place.frame.midY)]))
+        XCTAssertTrue(apps.contains { $0.pid == place.app }, "The one in front is on top there")
+        XCTAssertEqual(desktop.apps(at: [CGPoint(x: -100_000, y: -100_000)]), [], "Nobody is there, which is not the same as nobody knows")
+    }
+
     func testWhenNobodyKnowsWhoseWindowIsThereNothingIsClicked() async throws {
         mac.isWindowServerDeaf = true
         let trouble = try await trouble("click 340 112")
