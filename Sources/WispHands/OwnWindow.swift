@@ -57,10 +57,14 @@ struct OwnWindow: Sendable {
         guard mac.canLend, !windows.isKeyboardTaken() else { throw NeedsHands() }
         let back = Once { await giveBack(theirs, in: app) }
         do {
-            return try await mac.holdingKeys(of: app, gate, back, first: { windows.bringUp(app, theirs.number) }) { hold in
-                if item.bringsItsOwnWindow { return try await openAlone(item, in: app, gate, hold) }
-                return try await openInANewWindow(item, beside: theirs, in: app, gate, hold)
+            let effect = try await gate.holdsKeys {
+                try await mac.holdingKeys(of: app, gate, back, first: { windows.bringUp(app, theirs.number) }) { hold in
+                    if item.bringsItsOwnWindow { return try await openAlone(item, in: app, gate, hold) }
+                    return try await openInANewWindow(item, beside: theirs, in: app, gate, hold)
+                }
             }
+            guard let effect else { throw NeedsHands() }  // they talk to Wisp, or something is done for them in between
+            return effect
         } catch is LoanMac.NothingHeld { throw HandsFailure.theirWindow } catch is LoanMac.TimeIsUp {
             try gate.check()  // after a stop that is the reason
             throw HandsFailure.interrupted

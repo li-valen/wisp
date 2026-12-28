@@ -95,6 +95,31 @@ final class OwnWindowTests: XCTestCase {
         XCTAssertTrue(browser.hold.feeds(.keyDown, try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))))
     }
 
+    // MARK: - Beside other hands of Wisp's
+
+    /// "Type hello", said while the new window is there and empty: that would end up in its address field. And while they talk, none is opened.
+    func testOtherHandsWaitUntilTheirWindowIsBack() async throws {
+        let rest = HandsRest(), gate = InputGate(poster: browser.poster, rest: rest)
+        var wasInTheWay = false
+        browser.onSleep = { browser in
+            guard !rest.isOn, browser.named == 12 else { return }
+            rest.isOn = true
+            let isFree = XCTestExpectation(description: "Nobody waits"), waiting = Task {
+                try await rest.isAtRest()
+                isFree.fulfill()
+            }
+            wasInTheWay = XCTWaiter().wait(for: [isFree], timeout: 0.1) == .timedOut
+            waiting.cancel()
+        }
+        _ = try await open(through: gate)
+        XCTAssertTrue(wasInTheWay)
+        try await rest.isAtRest()
+        browser.onSleep = { _ in }
+        browser.forget()
+        await assertFails(NeedsHands(), "they still talk", through: gate)
+        XCTAssertEqual(browser.hold.order, [])
+    }
+
     // MARK: - In which order
 
     func testThePageGoesToANewWindowAndTheirsHasTheKeysAgain() async throws {

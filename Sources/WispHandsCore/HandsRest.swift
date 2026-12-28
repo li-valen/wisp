@@ -24,7 +24,13 @@ public final class HandsRest: @unchecked Sendable {  // everything mutable is gu
 
     /// Carries out a step. Nil if the hands rest, and then nothing of it was done.
     func unlessOn<Value>(for command: HandCommand, _ step: () async throws -> Value) async rethrows -> Value? {
-        let count = command.standsAlone ? 0 : 1
+        try await unlessOn(countingAs: command.standsAlone ? 0 : 1, step)
+    }
+
+    /// The part of an `open` that takes their keys and gives another window the front for a moment. That is in the way as any other step is.
+    func unlessOn<Value>(whileItHoldsKeys step: () async throws -> Value) async rethrows -> Value? { try await unlessOn(countingAs: 1, step) }
+
+    private func unlessOn<Value>(countingAs count: Int, _ step: () async throws -> Value) async rethrows -> Value? {
         let isFree = lock.withLock {
             guard !isResting else { return false }
             steps += count

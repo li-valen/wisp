@@ -80,6 +80,9 @@ public final class InputGate: @unchecked Sendable {
         try await rest.waits { try check() }
     }
 
+    /// Call it around whatever opens something and holds their keys for that. Nil if the hands rest, and then nothing of it was done.
+    public func holdsKeys<Value>(_ step: () async throws -> Value) async rethrows -> Value? { try await rest.unlessOn(whileItHoldsKeys: step) }
+
     /// Something was pressed through accessibility.
     public func notesPress() { lock.withLock { posted.presses += 1 } }
 
