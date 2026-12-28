@@ -62,6 +62,18 @@ final class BesideTogetherTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// Command+Z would take back their own last words in the other app.
+    func testUndoThatIsNoKeyInAnotherApp() async throws {
+        let app = try opened()
+        app.ask("type hello there")
+        try await done(1, app)
+        XCTAssertFalse(app.isUndoElsewhere(Sentence(text: "Undo that")))
+        hands.personGoes(to: TwoApps.list)
+        XCTAssertTrue(app.isUndoElsewhere(Sentence(text: "Undo that")))
+        XCTAssertFalse(app.isUndoElsewhere(Sentence(text: "Undo")), "That is always about the app in front")
+        await app.shutdown()
+    }
+
     func testNobodyIsKeptWaitingForAShortCommandForLong() async throws {
         let app = try opened()
         hands.needsHands(1_000)

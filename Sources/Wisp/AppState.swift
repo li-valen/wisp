@@ -129,6 +129,8 @@ final class AppState: ObservableObject {
     var paused: PausedAnswer?, copyWhenDone: Sentence?, hasMovedPage = false
     /// See AppState+Undo.swift, and `showNews`.
     var ownDeed: OwnDeed?, stopNews: String?
+    /// The app that it was done in. Nil if nobody knows, or if it was in none.
+    var deedApp: pid_t?
     /// The short command that is being carried out, see `runCommand`, and what became of the task that was stopped last.
     var commandAtWork: UUID?, stoppedLog: TaskLog?
     /// See AppState+Recalled.swift.

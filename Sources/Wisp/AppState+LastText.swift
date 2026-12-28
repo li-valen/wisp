@@ -99,7 +99,7 @@ extension AppState {
         runCommand { [self] in
             let news = try await way(text, sentence) { [self] in
                 takeMarksAlong(with: wish, at: sentence.pointer)
-                noteDeed(wish)
+                noteDeed(wish, in: sentence.askedIn)
             }
             noteFailure(news, of: wish)
             try await pass(on: news.adding(text.missing), answering: sentence.text)

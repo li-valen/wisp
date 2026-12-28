@@ -54,7 +54,7 @@ extension AppState {
         let news = try await instant.carryOut(command.wish, at: sentence.pointer, askedAt: sentence.askedAt, askedIn: sentence.askedIn) { [self] in
             onChange()
             takeMarksAlong(with: command.wish, at: sentence.pointer)
-            noteDeed(command.again)
+            noteDeed(command.again, in: sentence.askedIn)
         }
         noteFailure(news, of: command.again)
         return news

@@ -25,12 +25,13 @@ extension AppState {
 
     /// What "undo that" is about after a short command. A scroll or another tab leaves that to what was done before. What was done for a guest is nothing that
     /// the person has done, but they have seen it, and their next question says so.
-    func noteDeed(_ wish: InstantWish) {
+    /// - Parameter app: Where it is done. They may be somewhere else by now.
+    func noteDeed(_ wish: InstantWish, in app: pid_t? = nil) {
         guard let deed = deed(of: wish) else { return }
         if door.guest != nil {
             door.current?.hasWorked = true
         } else {
-            ownDeed = deed
+            (ownDeed, deedApp) = (deed, app)
             door.somethingElseWasDone()
         }
     }
@@ -55,7 +56,7 @@ extension AppState {
         guard InstantWords.undoesThat(sentence.text) else { return false }
         // What was done for somebody else since then would go first, and that may be what they mean.
         if sentence.isAboutScreen || sentence.board != nil || door.wasLast { return true }
-        if let ownDeed { return ownDeed == .elsewhere }
+        if let ownDeed { return ownDeed == .elsewhere || deedApp.map { $0 != drawings.frontApp() } ?? false }
         return drawings.hasDrawnLast || hands.log.hasWorkedElsewhere(than: drawings.frontApp())
     }
 }
