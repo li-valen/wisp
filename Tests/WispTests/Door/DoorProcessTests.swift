@@ -128,10 +128,10 @@ final class DoorProcessTests: DoorAppCase {
     // MARK: - Wisp --do
 
     func testTheTerminalGetsTheAnswer() async throws {
-        answer("Two owls on a branch.\n@do scroll down 3\n")
+        answer("Two owls on a branch.\n@do scroll down 3\n@do done \"There is a third one further down.\"")
         let app = try openApp()
         let end = await end(try program("--do", "What", "is on the screen?"))
-        XCTAssertEqual(end.words, "Two owls on a branch.\n")
+        XCTAssertEqual(end.words, "Two owls on a branch. There is a third one further down.\n", "Without the steps: nobody asked for those")
         XCTAssertEqual(end.errors, "")
         XCTAssertEqual(end.code, 0)
         XCTAssertTrue(try sent(0).prompt.contains("this comes from Terminal"))
