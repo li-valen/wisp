@@ -94,7 +94,11 @@ extension StepRunner {
     ///   named it all the time.
     func follow(_ moment: Moment = .afterStep) async {
         guard let begun, let view else { return }
-        let front = await parts.listing.inFront(), origin = origin(of: front, since: begun)
+        var front = await parts.listing.inFront(), origin = origin(of: front, since: begun)
+        if origin == .step, await hasJustCome(front) {
+            front = await parts.listing.inFront()
+            origin = self.origin(of: front, since: begun)
+        }
         if origin == .nowhere, await parts.listing.sight() == .inFront { return }
         let isElsewhere = front.map { !$0.isSame(as: view) } ?? false, named = await parts.listing.namedWindow()
         if let front, isElsewhere, await takes(origin, moment, begun) {
@@ -118,6 +122,14 @@ extension StepRunner {
         if mayHaveSwitched(since: max(begun.at - HandsTiming.before, theirs.spokeAt)) { return .person }
         guard let step = begun.step, step.duration(to: front.since ?? now()) <= HandsTiming.effect else { return .itself }
         return .step
+    }
+
+    /// Whether it was there so shortly that macOS may still have to tell that the desktop has changed with it. Then this returns once it would have.
+    private func hasJustCome(_ front: FrontApp?) async -> Bool {
+        let rest = HandsTiming.desktop - (front?.since.map { $0.duration(to: now()) } ?? .zero)
+        guard rest > .zero else { return false }
+        do { try await Task.sleep(for: rest) } catch { return false }  // the task was stopped, and nothing of this matters any more
+        return true
     }
 
     private func takes(_ origin: Origin, _ moment: Moment, _ begun: Begun) async -> Bool {

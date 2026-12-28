@@ -489,7 +489,7 @@ steps goes out as soon after its words as it did before there were hands.
 
 Nothing here has run against a real app, a real permission or a real reply of Claude yet; section 8 lists what to try first. `KeyHold` held and handed on made-up keys in a process of its own, also with that process's main thread stuck, and never one of a person's. Keys that only macOS gets, such as cmd+tab,
 are lost if they are pressed in the moment of a loan, and so is an ordinary key as the talk shortcut. If a new window of the app that the person is using comes up only after a loan is over, it lies in front of theirs and has their keys until the next step or look, which gives them back.
-How soon macOS tells that the desktop has changed, nobody has measured with a real swipe. If it is later than the next look at what is in front, a swipe right after a step of Wisp's is taken for its effect: nothing is typed there, but the person's app of before may be brought back once.
+How soon macOS tells that the desktop has changed, nobody has measured with a real swipe. `follow` gives it 150 ms after the app has come to the front (`HandsTiming.desktop`). If it takes longer, a swipe within two seconds after a step of Wisp's is taken for the effect of that step.
 Whether a browser in full screen would open the new window for a link without moving the screen, nobody has tried, so Claude has to ask them there.
 
 **Behind another window**, not known: whether letters sent to Slack, VS Code or Google Docs arrive as they do in Chrome, a workplace on another desktop in Chrome, and one that lies wholly under another window of the same browser.

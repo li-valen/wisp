@@ -27,12 +27,11 @@ extension FakeMac {
 
     var isHanging: Bool { lock.withLock { quirks.hangsBehind && place != nil && place?.app.name != front } }
 
-    /// With three fingers, to an app in full screen. That is neither a key nor a click, and macOS only tells that the desktop has changed.
-    func personSwipes(to app: String) {
-        lock.withLock {
-            touches.change = .now
-            bringForward(app)
-        }
+    /// With three fingers, to an app in full screen. That is neither a key nor a click, and macOS only tells that the desktop has changed, and that a
+    /// moment later.
+    func personSwipes(to app: String, toldAfter seconds: Double = 0.08) {
+        lock.withLock { bringForward(app) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { [self] in lock.withLock { touches.change = .now } }
     }
 }
 

@@ -55,7 +55,8 @@ final class WholeTaskOriginTests: XCTestCase {
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
             guard turn == 1 else { return write("There.") }
             mac.personGoes(to: "Pages")
-            mac.personRests()
+            // Or that would count as what has changed apps.
+            try await Task.sleep(for: HandsTiming.before)
             write("@do click \(message.id(of: "button \"New\""))\n@do type \"Milk\"\n")
             try await Task.sleep(for: .milliseconds(900))
             mac.personSwipes(to: "Slack")
