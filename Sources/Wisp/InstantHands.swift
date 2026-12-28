@@ -84,8 +84,8 @@ final class InstantHands {
         var scroll: InstantScroll?
         do {
             let end = try await steps.run(
-                on: map.screens, asksBeforeRisky: state.asksBeforeRisky, askedAt: askedAt, after: { await Self.earlierSteps(of: state) },
-                onAct: onChange
+                on: map.screens, asksBeforeRisky: state.asksBeforeRisky, isTheirWish: state.door.guest == nil, askedAt: askedAt,
+                after: { await Self.earlierSteps(of: state) }, onAct: onChange
             ) { [self] app in
                 guard case let .scroll(direction, amount) = wish else { return known(wish, at: pointer.map(map.place).flatMap(map.target)) }
                 // Not where the keys were let go: that would pull back a pointer that has moved on.

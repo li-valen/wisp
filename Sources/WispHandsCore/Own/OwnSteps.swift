@@ -14,7 +14,7 @@ public final class OwnSteps {
     /// - Parameters:
     ///   - stage: Only gets `willAct` and `confirm`, and `approach`, which should return at once.
     ///   - isTask: Whether several steps belong together that were not thought of by the person. Then it waits for the screen after each of them, and
-    ///     for the person, as with Claude's.
+    ///     for the person, as with Claude's, and nothing of it counts as asked for.
     public init(tools: HandsTools, stage: any HandsStage, limits: HandsLimits = .standard, isTask: Bool = false) {
         parts = HandsParts(
             brain: NoBrain(), pictures: NoPictures(), listing: isTask ? tools.listing : PlainListing(listing: tools.listing), hands: tools.hands,
@@ -30,13 +30,14 @@ public final class OwnSteps {
     /// - Parameters:
     ///   - screens: A pixel of a step is one of these. No picture has to belong to them.
     ///   - seen: What the steps were written for. Their numbers and pixels are about it, and its window has to be the same still.
+    ///   - isTheirWish: Whether the person has asked for just this. What changes the Mac itself then needs no question. Never for a task.
     ///   - askedAt: When that was. An app only comes to the front if they have touched nothing since. A task brings it there as Claude's do.
     ///   - earlier: Returns once whatever used the same tools before has let go of them.
     ///   - onAct: Called right before each step is done, and never for one that they say no to.
     ///   - onStep: Called after each step, with the app and window that the next one is about.
     ///   - steps: Gets the app in front.
     public func run(
-        on screens: [ScreenFrame], seen: ScreenLook? = nil, asksBeforeRisky: Bool, askedAt: ContinuousClock.Instant = .now,
+        on screens: [ScreenFrame], seen: ScreenLook? = nil, asksBeforeRisky: Bool, isTheirWish: Bool = true, askedAt: ContinuousClock.Instant = .now,
         after earlier: @escaping @MainActor () async -> Void = {}, onAct: @escaping @MainActor @Sendable () -> Void = {},
         onStep: @escaping @MainActor (FrontApp?) -> Void = { _ in }, _ steps: @escaping @MainActor (FrontApp?) async -> [HandStep]
     ) async throws -> HandsOutcome {
@@ -44,7 +45,7 @@ public final class OwnSteps {
         before?.stop.halt(.app)
         let stop = TaskStop(gate: InputGate(poster: parts.poster))
         let hands = OpeningHands(hands: parts.hands, person: person, askedAt: askedAt, onAct: onAct) { [weak self] in self?.opened = $0 }
-        let settings = HandsSettings.ownDoing(asksBeforeRisky: asksBeforeRisky)
+        let settings = isTask || !isTheirWish ? HandsSettings(askBeforeRisky: asksBeforeRisky) : .ownDoing(asksBeforeRisky: asksBeforeRisky)
         let work = Task {
             _ = await before?.work.result
             await earlier()

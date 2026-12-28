@@ -101,6 +101,26 @@ final class AskLoopTests: XCTestCase {
         XCTAssertEqual(questions, [])
     }
 
+    /// Another program has written them, or has said the short command. Nobody at the Mac may know of it.
+    func testStepsOfAnotherProgramAreNobodysOwnWish() async throws {
+        kit.stage.answer = false
+        let restart = ActionContext(app: AskKit.app("loginwindow", "com.apple.loginwindow"), kind: .button, name: "Restart")
+        let sudo = HandStep(.type(text: "sudo purge\n"), isSafe: true), click = HandStep(.click(.pixel(PicturePixel(x: 5, y: 5))), isSafe: true)
+        for (step, context) in [(click, restart), (sudo, terminal)] {
+            for isTask in [true, false] {
+                let tools = HandsTools(
+                    listing: FakeListing(log: kit.log, context: context), hands: FakeHands(log: kit.log), settling: InstantSettling(log: kit.log), watcher: kit.watcher,
+                    poster: kit.poster
+                )
+                let steps = OwnSteps(tools: tools, stage: kit.stage, isTask: isTask)
+                let outcome = try await steps.run(on: [FakePictures.screen], asksBeforeRisky: true, isTheirWish: isTask) { _ in [step] }
+                XCTAssertEqual(outcome, .stopped(.declined), "\(step), \(isTask)")
+            }
+        }
+        XCTAssertEqual(questions.count, 4)
+        XCTAssertEqual(kit.performed, [])
+    }
+
     // MARK: - The question
 
     /// They see what it is about before they are asked.

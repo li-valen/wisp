@@ -128,7 +128,10 @@ final class Hands {
     ) async throws -> HandsOutcome {
         loop.settings = HandsSettings(askBeforeRisky: asksBeforeRisky)
         loop.settings.looksAhead = looksAhead
-        loop.settings.asked = AskedChanges(in: page.words, after: link.state?.conversation.exchanges.last, onBoards: link.state?.drawings.commands ?? [])
+        // The words of a guest are not the person's: whatever changes the Mac itself is asked about, also if that is all they are about.
+        if let state = link.state, state.door.guest == nil {
+            loop.settings.asked = AskedChanges(in: page.words, after: state.conversation.exchanges.last, onBoards: state.drawings.commands)
+        }
         defer { loop.settings.asked = .nothing }  // nobody's words are kept for longer than their task
         let answer = watch?.begin(remembersTurns: remembersTurns)
         // However it ends. What was known of the screens goes with it, and nothing is watched while the voice still talks.
