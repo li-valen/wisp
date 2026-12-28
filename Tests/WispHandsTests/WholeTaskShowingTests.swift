@@ -43,14 +43,41 @@ final class WholeTaskShowingTests: XCTestCase {
         XCTAssertEqual(mac.frontName, "Notes")
     }
 
-    /// "What is on my list?" They hear it, and think about their next sentence.
+    /// "What is on my list?" They hear it, and think about their next sentence. It makes no difference how Claude ends it, nor whether they have scrolled
+    /// meanwhile. Nobody has asked where Notes is.
     func testWhatClaudeHasOnlyLookedAtStaysBehind() async throws {
-        let kit = kit(.atTheEnd) { turn, _, write in write(turn == 1 ? "Moment.\n@do open \"Notes\"\n" : "Milk and eggs.") }
-        let outcome = try await kit.run("What is on my list?")
-        XCTAssertEqual(outcome, .answered)
-        mac.personTypes("The house")
-        XCTAssertEqual(texts(), ["The house", ""])
-        XCTAssertEqual(kit.stage.behind, ["Notes"])
+        let mac = mac
+        for (answer, outcome) in [("Milk and eggs.", HandsOutcome.answered), ("@do done \"Milk and eggs.\"\n", .done("Milk and eggs."))] {
+            for hasScrolled in [false, true] {
+                mac.lock.withLock { mac.items[essay.id]?.value = "" }
+                let kit = kit(.atTheEnd) { turn, _, write in
+                    if turn == 2, hasScrolled {
+                        mac.personScrolls()
+                        mac.personRests()
+                    }
+                    write(turn == 1 ? "Moment.\n@do open \"Notes\"\n" : answer)
+                }
+                let end = try await kit.run("What is on my list?")
+                XCTAssertEqual(end, outcome)
+                mac.personTypes("The house")
+                XCTAssertEqual(texts(), ["The house", ""], answer)
+                XCTAssertEqual(kit.stage.behind, [], answer)
+            }
+        }
+    }
+
+    /// "Open Notes" needs another look now and then, as while it starts.
+    func testWhatTheyAskToSeeComesAlsoIfClaudeHasLookedAtIt() async throws {
+        let mac = mac
+        let kit = kit(.atOnce) { turn, _, write in
+            if turn == 1 {
+                mac.personScrolls()
+                mac.personRests()
+            }
+            write(turn == 1 ? "Sure.\n@do open \"Notes\"\n" : "@do done \"There it is.\"\n")
+        }
+        _ = try await kit.run("Open Notes")
+        XCTAssertEqual(mac.frontName, "Notes")
     }
 
     func testTheirOwnAppInFrontIsWorkedInAsEver() async throws {

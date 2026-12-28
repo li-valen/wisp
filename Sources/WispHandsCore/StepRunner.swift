@@ -59,7 +59,7 @@ final class StepRunner {
     /// Where the step that is being carried out has typed the first part of its text.
     private(set) var typedInto: HandTarget?
     /// What the last step has opened, if that lies behind what the person has gone on with.
-    var openedBehind: FrontApp?
+    var openedBehind: OpenedBehind?
     /// What the person has done meanwhile, as far as steps have to know it.
     var theirs: TheirDoing
     /// Whether the last replies ended because they use the window. Then Wisp says at once that it waits, and waits for longer.
@@ -100,6 +100,7 @@ final class StepRunner {
     /// Call it before the first step of each reply, with what Claude answers to.
     func begin(on look: ScreenLook) {
         if shown == nil { shown = look.list.app }
+        openedBehind?.isSeen = true
         mayHaveChangedTab = false
         screens = look.screens
         pictured = look.pictures.isEmpty && !look.isBlind ? nil : Set(look.pictures.map(\.screen.number))
@@ -311,7 +312,7 @@ final class StepRunner {
         parts.stage.waits(for: nil)
         await moveOn(to: effect, of: command, hasGoneOn: hasGoneOn)
         // They may also have gone on while it was opening.
-        openedBehind = command.standsAlone && (!mayTakeFront || haveTouchedAnything) ? view : nil
+        openedBehind = command.standsAlone && (!mayTakeFront || haveTouchedAnything) ? view.map { OpenedBehind(app: $0) } : nil
     }
 
     /// Shows and asks. While the user thinks and the companion flies, things move, vanish or turn into something else, so it

@@ -67,6 +67,12 @@ extension StepRunner {
 
     // MARK: - What was opened
 
+    struct OpenedBehind {
+        let app: FrontApp
+        /// Whether Claude has looked at it since.
+        var isSeen = false
+    }
+
     /// What was opened is where the task works from now on. Hands that do not say which process that is have it in front.
     /// - Parameter hasGoneOn: Whether the person has gone on with something else. If that is the very app, it is where they have put the cursor.
     func moveOn(to effect: HandsEffect, of command: HandCommand, hasGoneOn: Bool = false) async {
@@ -86,18 +92,20 @@ extension StepRunner {
     /// The last thing that a step did was to open something, and that lies behind what the person has in front. If they have asked for it, it comes forward: at
     /// once for somebody who has touched nothing since, and once their hands rest for somebody who has only clicked or scrolled. Whoever has typed is in the
     /// middle of a text, and thinks about the next sentence when they pause. Otherwise they are told where it is.
-    /// - Parameter isAnswered: Whether Claude has looked at it and told them something. If they have not asked to see it, that was what they wanted.
+    ///
+    /// If Claude has looked at it and told them something, that was what they wanted, unless they have asked to see it. Then it stays where it is, and nobody
+    /// speaks of it.
     /// - Returns: Whether it comes forward.
     @discardableResult
-    func showWhatWasOpened(isAnswered: Bool = false) async -> Bool {
-        guard let openedBehind else { return false }
-        let sight = await parts.listing.sight()
+    func showWhatWasOpened() async -> Bool {
+        guard let openedBehind, !(openedBehind.isSeen && settings.showing == .atTheEnd) else { return false }
+        let app = openedBehind.app, sight = await parts.listing.sight()
         guard [.behind, .elsewhere, .hidden].contains(sight) else { return false }
-        if sight == .behind, !(isAnswered && settings.showing == .atTheEnd), await mayShow(openedBehind) {
+        if sight == .behind, await mayShow(app) {
             await parts.hands.comeForward()
             return true
         }
-        parts.stage.isOutOfSight(openedBehind.name, sight)
+        parts.stage.isOutOfSight(app.name, sight)
         return false
     }
 

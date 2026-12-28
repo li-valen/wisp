@@ -63,8 +63,7 @@ final class HandsTask {
         do {
             let outcome = try await takeTurns(request, on: try await look())
             switch outcome {
-            case .answered: await runner.showWhatWasOpened(isAnswered: true)
-            case .done: await runner.showWhatWasOpened()
+            case .answered, .done: await runner.showWhatWasOpened()
             case .stopped, .gaveUp: break
             }
             result = .success(outcome)
