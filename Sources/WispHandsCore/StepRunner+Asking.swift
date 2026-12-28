@@ -1,0 +1,45 @@
+// Asking before a step, and whether a yes still holds for it.
+extension StepRunner {
+    /// A yes is for what was asked about, and what has only now become risky was never asked about.
+    func isStillRight(_ step: HandStep, _ first: ActionContext, _ last: ActionContext, _ concern: Concern?) -> Bool {
+        let now = settings.askBeforeRisky ? self.concern(of: step, in: last) : nil
+        if let concern {
+            guard now == concern, last.isSamePlace(as: first), last.hasSameFocus(as: first) else { return false }
+            return (concern != .risk(.send) || last.hasSameDraft(as: first)) && isSameByTitle(last.showsSame(as: first), .yes)
+        }
+        return now == nil && (!step.command.hasPixel || last.isSameThing(as: first))
+    }
+
+    func concern(of step: HandStep, in context: ActionContext) -> Concern? {
+        let typed = memory.typed(before: context)
+        if let risk = RiskJudge.risk(of: step, in: context, typed: typed) { return .risk(risk) }
+        return memory.yes.missing(RiskJudge.changes(by: step.command, in: context, typed: typed), asked: settings.asked) {
+            RiskJudge.thing(of: step.command, in: context, typed: typed)
+        }.map(Concern.change)
+    }
+
+    /// Wisp cannot tell what it would do, so Claude has to say it, who sees the thing. That costs a look, and asks the person nothing.
+    func checkIsKnown(_ part: HandStep, of step: HandStep, in context: ActionContext) throws {
+        guard step.risk == nil, !step.isSafe else { return }
+        if RiskJudge.isUnknown(part.command, in: context) { throw HandsFailure.noName }
+        if part.command.pressesReturn, context.line == nil, RiskJudge.isTerminal(context) { throw HandsFailure.unknownLine }
+    }
+
+    /// Returns after a yes. Meanwhile the task's time stands still, and Esc stops it as ever.
+    func ask(_ question: RiskQuestion) async throws {
+        let hasGoneOn = await hasGoneOn()
+        clock.pause()
+        let stage = parts.stage
+        let hands = parts.hands
+        let answer = await outcome(within: limits.answer) { await stage.confirm(question) { await hands.comeForward() } }
+        guard answer == true else {
+            let reason: StopReason = answer == nil ? .unanswered : .declined
+            // If the task was stopped in the meantime, that reason stays.
+            stop.halt(reason)
+            throw HandsStopped(reason: reason)
+        }
+        clock.start()
+        // The click on it is no sign that they do something else, and what they did before it was no secret to them.
+        theirs = theirs.answered(at: now(), hadGoneOn: hasGoneOn)
+    }
+}
