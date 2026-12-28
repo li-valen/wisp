@@ -40,17 +40,26 @@ struct KeyWay<Desktop: AccessDesktop>: Sendable {
         try await probe.getsKeyboard()
     }
 
-    /// Behind, the person may take the keys to another window of the same app at any moment, so that is asked before each event.
+    /// The person may take the keys to another window or app at any moment, and another app may come up by itself, so that is asked before each event. In
+    /// front it costs the app no question.
     func run(_ steps: [InputStep]) async throws {
-        guard !isToScreen else { return try await runner.run(steps) }
-        try await runner.run(steps, to: target, beforeEach: {
+        guard !isToScreen else { return try await runner.run(steps, beforeEach: checkFront) }
+        try await runner.run(steps, to: target, beforeEach: { _ in
             guard try await probe.answer(probe.desktop.hasKeys) else { throw HandsFailure.focusLeft }
         })
     }
 
+    /// What goes down comes up again, wherever that is: the key itself may have brought the other app up.
+    private func checkFront(before event: InputEvent) throws {
+        switch event {
+        case .text, .keyDown: if !probe.desktop.isAppInFront { throw HandsFailure.focusLeft }
+        case .keyUp, .move, .buttonDown, .buttonUp, .drag, .scroll: break
+        }
+    }
+
     /// Selects what a one-line field holds, so that typing replaces it, and deletes it when there is nothing to type.
     func replace(in field: Desktop.Node?, with text: String) async throws {
-        guard !isToScreen, let field else { return try await runner.run(InputPlanner.replacing(with: text)) }
+        guard !isToScreen, let field else { return try await runner.run(InputPlanner.replacing(with: text), beforeEach: checkFront) }
         guard try await selectsAll(in: field) else { throw NeedsHands() }
         if text.isEmpty { try await run(InputPlanner.steps(for: .key(KeyChord(.named(.delete))), aim: Aim())) }
     }
