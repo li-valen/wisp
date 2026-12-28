@@ -25,7 +25,7 @@ final class StepRunner {
     let limits: HandsLimits
     let stop: TaskStop
     let clock: TaskClock
-    private let settings: HandsSettings
+    let settings: HandsSettings
     /// Every screen, as in the pictures Claude is looking at.
     private(set) var screens: [ScreenFrame] = []
     /// The numbers of those that Claude got a picture of this time. Nil if it knows them all, because nothing on them has changed.
@@ -175,19 +175,27 @@ final class StepRunner {
         if isWait || command.mayBringSomethingUp { await follow(isWait || command.standsAlone ? .afterWait : .afterStep) }
     }
 
-    /// They have asked for something to be opened, and it lies behind what they have gone on with. Once their hands rest it comes forward, but not over a
-    /// window of the very app that they are using. Otherwise they are told where it is.
+    /// The last thing that a step did was to open something, and that lies behind what the person has in front. If they have asked for it, it comes forward: at
+    /// once for somebody who has touched nothing since, and once their hands rest for somebody who has only clicked or scrolled. Whoever has typed is in the
+    /// middle of a text, and thinks about the next sentence when they pause. Otherwise they are told where it is.
     /// - Returns: Whether it comes forward.
     @discardableResult
     func showWhatWasOpened() async -> Bool {
         guard let openedBehind, await parts.listing.sight() == .behind else { return false }
-        let isInTheirApp = await parts.listing.inFront()?.isSame(as: openedBehind) ?? false
-        if !isInTheirApp, parts.person.quiet() >= HandsTiming.rest {
+        if await mayShow(openedBehind) {
             await parts.hands.comeForward()
             return true
         }
         parts.stage.staysBehind(openedBehind.name)
         return false
+    }
+
+    /// Not over a window of the very app that they are using, and never across desktops: that would move the whole screen.
+    private func mayShow(_ app: FrontApp) async -> Bool {
+        guard settings.showing != .never else { return false }
+        if !haveTouchedAnything { return true }
+        let isInTheirApp = await parts.listing.inFront()?.isSame(as: app) ?? false
+        return !isInTheirApp && !haveTyped && parts.person.quiet() >= HandsTiming.rest
     }
 
     func end() async {
@@ -259,10 +267,11 @@ final class StepRunner {
 
     private func perform(_ command: HandCommand, at aim: Aim) async throws {
         try checkGate()
-        let before = (memory, hasActed, begun), mayTakeFront = await mayTakeFront(for: command, isInFront: aim.isInFront)
-        let meaning = command.meaning(in: aim.context), hasGoneOn = command.standsAlone && !mayTakeFront
+        let hasGoneOn = command.standsAlone ? await hasGoneOn() : false
+        let before = (memory, hasActed, begun), mayTakeFront = mayTakeFront(for: command, isInFront: aim.isInFront, hasGoneOn: hasGoneOn)
+        let meaning = command.meaning(in: aim.context)
         chosen = meaning == command ? nil : (command, meaning)
-        await noteBegun(before: meaning, isElsewhere: command.standsAlone ? hasGoneOn : nil, isBehind: !aim.isInFront)
+        await noteBegun(before: meaning, isElsewhere: command.standsAlone ? !mayTakeFront : nil, isBehind: !aim.isInFront)
         // Noted first, because it may fail with half of the text typed.
         hasActed = true
         memory.willDo(meaning, in: aim.context)
@@ -270,7 +279,7 @@ final class StepRunner {
         do {
             // Not while an app starts: Stop has to take a click then.
             effect = try await lending(mayTakeFront && !command.standsAlone, for: aim) {
-                try await parts.hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: stop.gate)
+                try await parts.hands.perform(command, aim: aim.with(theirHands(hasGoneOn: hasGoneOn)), mayTakeFront: mayTakeFront, through: stop.gate)
             }
         } catch let error as NeedsHands {
             (memory, hasActed, begun) = before  // nothing of it has arrived anywhere
@@ -284,7 +293,7 @@ final class StepRunner {
         parts.stage.waits(for: nil)
         await moveOn(to: effect, of: command, hasGoneOn: hasGoneOn)
         // They may also have gone on while it was opening.
-        openedBehind = hasGoneOn || command.standsAlone && haveTouchedAnything ? view : nil
+        openedBehind = command.standsAlone && (!mayTakeFront || haveTouchedAnything) ? view : nil
     }
 
     /// Shows and asks. While the user thinks and the companion flies, things move, vanish or turn into something else, so it
@@ -361,4 +370,10 @@ final class StepRunner {
 
 extension Aim {
     var isInFront: Bool { (context.app?.sight ?? .inFront) == .inFront }
+
+    func with(_ hands: TheirHands) -> Aim {
+        var next = self
+        next.theirHands = hands
+        return next
+    }
 }

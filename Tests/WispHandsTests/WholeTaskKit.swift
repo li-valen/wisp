@@ -111,6 +111,7 @@ final class WholeTaskKit {
     let watcher = MacWatcher()
     let model: ScriptedModel
     let loop: HandsLoop
+    let reader: ElementReader<FakeMac>, tools: HandsTools
 
     /// `sleep` stands for the pauses between events, `settling` for waiting until the screen has reacted. `isWatched`: with the parts of the live view
     /// around the reader and the settler, as in the app, but without a picture.
@@ -122,6 +123,7 @@ final class WholeTaskKit {
         self.mac = mac
         self.model = model
         let reader = ElementReader(desktop: mac, waking: mac)
+        self.reader = reader
         let hands = MacHands(
             desktop: mac, node: { await reader.node(for: $0) }, apps: apps ?? mac, fronts: mac.fronts, lender: mac.lender, waking: mac,
             pauseInputMethod: { [mac] in
@@ -134,9 +136,9 @@ final class WholeTaskKit {
             listing = TrackedListing(listing: reader, sent: FakeSentPictures([]), frames: FakeFeed())
             settler = LiveSettler(events: settler, changes: FakeChanges()) { await reader.lastSight() == .inFront }
         }
+        tools = HandsTools(listing: listing, hands: hands, settling: settler, watcher: watcher, poster: mac, person: mac.person)
         loop = HandsLoop(
-            brain: model, pictures: camera, stage: stage,
-            tools: HandsTools(listing: listing, hands: hands, settling: settler, watcher: watcher, poster: mac, person: mac.person),
+            brain: model, pictures: camera, stage: stage, tools: tools,
             settings: HandsSettings(), limits: limits, mark: .plain
         )
     }

@@ -8,6 +8,8 @@ protocol AppOpening: Sendable {
     func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect
     /// Only for an app that is running.
     func focus(_ name: String, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect
+    /// Whether the app that would open it is in front.
+    func isInFront(_ request: OpenRequest) async -> Bool
 }
 
 struct AppLauncher: AppOpening {
@@ -29,19 +31,27 @@ struct AppLauncher: AppOpening {
     var beside: OwnWindow?
 
     func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {
-        let isAwaited = isAwaited(mayComeForward), bringUp = { try await bringUp($0, called: $1, isAwaited: isAwaited, through: gate) }
+        let isAwaited = isAwaited(mayComeForward), item = try await item(for: request)
+        let title: String? = if case let .folder(url) = item { FileManager.default.displayName(atPath: url.path) } else { nil }
+        return try await bringUp(item, called: title, isAwaited: isAwaited, through: gate)
+    }
+
+    private func item(for request: OpenRequest) async throws -> Workspace.Item {
         switch request {
-        case let .link(url): return try await bringUp(.link(url), nil)
-        case let .folder(path):
-            let url = try Self.folder(at: path)
-            return try await bringUp(.folder(url), FileManager.default.displayName(atPath: url.path))
+        case let .link(url): return .link(url)
+        case let .folder(path): return .folder(try Self.folder(at: path))
         case let .app(name):
             // "github.com" is mostly meant as an address, but zoom.us is an app.
-            if let site = try OpenRequest.site(named: name), await finder.app(called: name) == nil {
-                return try await bringUp(.link(site), nil)
-            }
-            return try await bringUp(try Self.found(await finder.app(named: name)), nil)
+            if let site = try OpenRequest.site(named: name), await finder.app(called: name) == nil { return .link(site) }
+            return try Self.found(await finder.app(named: name))
         }
+    }
+
+    func isInFront(_ request: OpenRequest) async -> Bool {
+        do {
+            guard let app = await workspace.opener(try await item(for: request)) else { return false }
+            return await workspace.frontApp() == app
+        } catch { return false }  // there is nothing like that, and opening it says so
     }
 
     func focus(_ name: String, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {

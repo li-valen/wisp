@@ -65,7 +65,9 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             switch command {
             case let .open(text):
                 let request = try OpenRequest.reading(text)
-                return try await opens(mayTakeFront) { try await apps.open(request, mayComeForward: mayTakeFront, through: gate) }
+                // Whoever waits and has that very app in front is looking at it already.
+                let comes = if mayTakeFront { true } else { aim.theirHands.areWaiting ? await apps.isInFront(request) : false }
+                return try await opens(comes) { try await apps.open(request, mayComeForward: comes, through: gate) }
             case let .focus(name):
                 return try await opens(mayTakeFront) { try await apps.focus(name, mayComeForward: mayTakeFront, through: gate) }
             case .wait, .done: return .done

@@ -6,6 +6,8 @@ import WispHandsCore
 extension FakeMac {
     struct Touches {
         var input, scroll, move, change: ContinuousClock.Instant?
+        /// Of the keys and clicks in `input`, the last of each.
+        var key, click: ContinuousClock.Instant?
         /// From then on their hands count as rested. What they did before that is not forgotten.
         var rest: ContinuousClock.Instant?
         /// When each app stopped being in front.
@@ -19,18 +21,19 @@ extension FakeMac {
         let since = { @Sendable [self] (which: @Sendable (Touches) -> ContinuousClock.Instant?) -> Duration in
             lock.withLock { which(touches) }?.duration(to: .now) ?? .seconds(1_000_000)
         }
-        let quiet = { @Sendable (touches: Touches) -> ContinuousClock.Instant? in
-            [touches.input, touches.scroll, touches.move, touches.change].compactMap { $0 }.max().flatMap { last in touches.rest.map { $0 >= last } == true ? nil : last }
+        let quiet = { @Sendable (touches: Touches, all: [ContinuousClock.Instant?]) -> ContinuousClock.Instant? in
+            all.compactMap { $0 }.max().flatMap { last in touches.rest.map { $0 >= last } == true ? nil : last }
         }
         return Person(
-            quiet: { since(quiet) }, sinceInput: { since { $0.input } }, sinceScroll: { since { $0.scroll } },
+            quiet: { since { quiet($0, [$0.input, $0.scroll, $0.move, $0.change]) } }, mouseQuiet: { since { quiet($0, [$0.click, $0.scroll, $0.move]) } },
+            sinceInput: { since { $0.input } }, sinceTyping: { since { $0.key } }, sinceScroll: { since { $0.scroll } },
             sinceSwitch: { since { $0.change } }, clipboard: { [self] in lock.withLock { copies } }
         )
     }
 
     func personTypes(_ text: String) {
         lock.withLock {
-            touches.input = .now
+            (touches.input, touches.key) = (.now, .now)
             // An open menu takes them.
             for letter in text where !isHeld(letter) && menu == nil {
                 if quirks.isSpotlightOpen { quirks.searched.append(letter) } else if let front {
@@ -57,7 +60,7 @@ extension FakeMac {
 
     func personPresses(_ chord: KeyChord) {
         lock.withLock {
-            touches.input = .now
+            (touches.input, touches.key) = (.now, .now)
             if chord.modifiers.contains(.command) || chord == KeyChord(.named(.enter)) { touches.change = .now }
             if let front { press(chord, in: front) }
         }
@@ -66,7 +69,7 @@ extension FakeMac {
     /// Also puts the focus there, if it is a field.
     func personClicks(_ node: MacNode) {
         lock.withLock {
-            (touches.input, touches.change) = (.now, .now)
+            (touches.input, touches.click, touches.change) = (.now, .now, .now)
             let press = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left)
             if let holding, let press, holding(.leftMouseDown, press) { return }
             bringUp(root(of: node.id))
@@ -79,7 +82,7 @@ extension FakeMac {
     /// With cmd+tab.
     func personGoes(to app: String) {
         lock.withLock {
-            (touches.input, touches.change) = (.now, .now)
+            (touches.input, touches.key, touches.change) = (.now, .now, .now)
             if let window = apps[app]?.windows.last { bringUp(window) }
         }
     }

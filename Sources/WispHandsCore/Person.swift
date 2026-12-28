@@ -1,22 +1,27 @@
 /// What is known of the person at the Mac while a task runs: how long ago they did something, and never what it was.
 public struct Person: Sendable {
     /// Since they did anything, also move the mouse or go to another desktop. Zero while a mouse button, Command, Option, Control or Shift is down.
-    public let quiet: @Sendable () -> Duration
+    public private(set) var quiet: @Sendable () -> Duration
+    /// The same for the mouse alone.
+    public private(set) var mouseQuiet: @Sendable () -> Duration
     /// Since a key or a click.
     public let sinceInput: @Sendable () -> Duration
+    /// Since a key. If that is longer ago than `sinceInput`, a click was the last of the two.
+    public let sinceTyping: @Sendable () -> Duration
     public let sinceScroll: @Sendable () -> Duration
     /// Since something that can change apps: a click, Return, a key with Command, Control or Option, a function key, or another desktop.
     public let sinceSwitch: @Sendable () -> Duration
     /// How often the clipboard has changed, and never what is on it.
     public let clipboard: @Sendable () -> Int
 
+    /// Without `mouseQuiet` or `sinceTyping`, nobody can tell the mouse from the keys.
     public init(
-        quiet: @escaping @Sendable () -> Duration, sinceInput: @escaping @Sendable () -> Duration,
-        sinceScroll: @escaping @Sendable () -> Duration, sinceSwitch: @escaping @Sendable () -> Duration,
+        quiet: @escaping @Sendable () -> Duration, mouseQuiet: (@Sendable () -> Duration)? = nil, sinceInput: @escaping @Sendable () -> Duration,
+        sinceTyping: (@Sendable () -> Duration)? = nil, sinceScroll: @escaping @Sendable () -> Duration, sinceSwitch: @escaping @Sendable () -> Duration,
         clipboard: @escaping @Sendable () -> Int
     ) {
-        self.quiet = quiet
-        self.sinceInput = sinceInput
+        (self.quiet, self.mouseQuiet) = (quiet, mouseQuiet ?? quiet)
+        (self.sinceInput, self.sinceTyping) = (sinceInput, sinceTyping ?? sinceInput)
         self.sinceScroll = sinceScroll
         self.sinceSwitch = sinceSwitch
         self.clipboard = clipboard
@@ -29,11 +34,17 @@ public struct Person: Sendable {
     /// The same for something that they have asked for at that moment. Until then their hands were on the keys or the mouse only to ask, so nobody waits until
     /// they have rested from that.
     func asking(at moment: ContinuousClock.Instant) -> Person {
-        Person(quiet: { [quiet] in
+        var next = self
+        (next.quiet, next.mouseQuiet) = (Self.since(moment, quiet), Self.since(moment, mouseQuiet))
+        return next
+    }
+
+    private static func since(_ moment: ContinuousClock.Instant, _ quiet: @escaping @Sendable () -> Duration) -> @Sendable () -> Duration {
+        {
             // In this order: what they did to ask lies only a few milliseconds before.
             let age = moment.duration(to: .now), time = quiet()
-            return time < age ? time : Self.long
-        }, sinceInput: sinceInput, sinceScroll: sinceScroll, sinceSwitch: sinceSwitch, clipboard: clipboard)
+            return time < age ? time : long
+        }
     }
 }
 

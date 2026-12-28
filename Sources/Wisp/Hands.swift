@@ -143,8 +143,10 @@ final class Hands {
         loop.settings.looksAhead = looksAhead
         // The words of a guest are not the person's: whatever changes the Mac itself is asked about, also if that is all they are about.
         if let state = link.state, state.door.guest == nil {
-            loop.settings.asked = AskedChanges(in: page.words, after: state.conversation.exchanges.last, onBoards: state.drawings.commands)
-        }
+            let last = state.conversation.exchanges.last
+            loop.settings.asked = AskedChanges(in: page.words, after: last, onBoards: state.drawings.commands)
+            loop.settings.showing = SeeingWords.asksToSee(page.words, after: last) ? .atOnce : .atTheEnd
+        } else { loop.settings.showing = .never }
         defer { loop.settings.asked = .nothing }  // nobody's words are kept for longer than their task
         await link.state?.door.hands.isOver()  // both use the same watcher, and borrow the same front
         let answer = watch?.begin(remembersTurns: remembersTurns)

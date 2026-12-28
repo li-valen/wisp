@@ -102,6 +102,10 @@ final class HandsTestPoster: EventPosting, @unchecked Sendable {
     var pressed: [KeyChord] { events.compactMap { if case let .keyDown(chord) = $0 { return chord } else { return nil } } }
 }
 
+extension AppOpening {
+    func isInFront(_ request: OpenRequest) async -> Bool { false }
+}
+
 final class HandsTestApps: AppOpening, @unchecked Sendable {
     private(set) var opened: [OpenRequest] = []
     private(set) var focused: [String] = []

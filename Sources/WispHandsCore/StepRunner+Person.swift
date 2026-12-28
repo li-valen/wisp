@@ -9,9 +9,11 @@ extension StepRunner {
     // MARK: - What they are doing
 
     /// For `open` and `focus`, whether the app may come forward and stay there. For all others, whether their hands are at rest.
-    func mayTakeFront(for command: HandCommand, isInFront: Bool) async -> Bool {
-        command.standsAlone ? await !hasGoneOn() : parts.person.quiet() >= Self.rest(for: command, isInFront: isInFront)
+    func mayTakeFront(for command: HandCommand, isInFront: Bool, hasGoneOn: Bool) -> Bool {
+        command.standsAlone ? settings.showing == .atOnce && !hasGoneOn : parts.person.quiet() >= Self.rest(for: command, isInFront: isInFront)
     }
+
+    func theirHands(hasGoneOn: Bool) -> TheirHands { TheirHands(areWaiting: !hasGoneOn && settings.showing != .never) }
 
     /// How long they have to have touched nothing for this step. In the window in front a click only takes a moment, and somebody who watches may have a
     /// hand on the mouse.
@@ -33,6 +35,8 @@ extension StepRunner {
     var haveTouchedAnything: Bool {
         min(parts.person.sinceInput(), parts.person.sinceSwitch()) < theirs.askedAt.duration(to: now())
     }
+
+    var haveTyped: Bool { parts.person.sinceTyping() < theirs.askedAt.duration(to: now()) }
 
     /// Whether they were in the window of the task since then and pressed or clicked something.
     func haveUsedWindow(since begin: ContinuousClock.Instant) async -> Bool {

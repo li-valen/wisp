@@ -116,6 +116,7 @@ public struct Aim: Equatable, Sendable {
     public let context: ActionContext
     /// Whether the person is asked about it next. Until they say yes nothing changes on the screen.
     public internal(set) var isAskedAbout = false
+    public internal(set) var theirHands = TheirHands()
 
     public init(point: CGPoint? = nil, end: CGPoint? = nil, label: String = "", context: ActionContext = ActionContext()) {
         self.point = point
@@ -123,4 +124,12 @@ public struct Aim: Equatable, Sendable {
         self.label = label
         self.context = context
     }
+}
+
+/// What the person does while a step is carried out, as far as the hands go by it.
+public struct TheirHands: Equatable, Sendable {
+    /// They have touched nothing since they asked, so a page may go into the browser that they are looking at.
+    public internal(set) var areWaiting = false
+
+    public init(areWaiting: Bool = false) { self.areWaiting = areWaiting }
 }

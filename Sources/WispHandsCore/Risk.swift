@@ -19,10 +19,22 @@ public struct HandsSettings: Equatable, Sendable {
     public var looksAhead = false
     /// What they asked for themselves, of what changes the Mac. That needs no question.
     public var asked = AskedChanges.nothing
+    /// Whether an app or page that a step opens may come over what they are looking at.
+    public var showing = Showing.atOnce
 
     public init(askBeforeRisky: Bool = true) {
         self.askBeforeRisky = askBeforeRisky
     }
+}
+
+/// When something that a step opens may come to the front. Never over somebody who has gone on with something else, whatever this says.
+public enum Showing: Equatable, Sendable {
+    /// Their words ask to see it: `SeeingWords`.
+    case atOnce
+    /// It is only a tool for what they want, so it is used behind. If opening it turns out to be all, it comes forward at the end.
+    case atTheEnd
+    /// Nobody at the Mac has asked for it.
+    case never
 }
 
 /// What a command is about to touch, read right before it runs. `RiskJudge` decides from this. Never logged.

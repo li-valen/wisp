@@ -35,18 +35,19 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     private var isListening = false, heardUntil: ContinuousClock.Instant?
     private let counted: @Sendable (Kind) -> Duration
     private let isProtected: @Sendable () -> Bool
-    private let isHolding: @Sendable () -> Bool
+    private let isHolding: @Sendable () -> Bool, isDragging: @Sendable () -> Bool
     private let now: @Sendable () -> ContinuousClock.Instant
 
     /// - Parameters:
     ///   - counted: How long ago macOS last saw something of the kind, whoever it came from.
     ///   - isProtected: Whether an app protects typing, so that no tap hears a key.
-    ///   - isHolding: Whether a mouse button, Command, Option, Control or Shift is down.
+    ///   - isHolding: Whether Command, Option, Control or Shift is down.
+    ///   - isDragging: Whether a mouse button is.
     init(
         counted: @escaping @Sendable (Kind) -> Duration, isProtected: @escaping @Sendable () -> Bool, isHolding: @escaping @Sendable () -> Bool,
-        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
+        isDragging: @escaping @Sendable () -> Bool = { false }, now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
-        (self.counted, self.isProtected, self.isHolding, self.now) = (counted, isProtected, isHolding, now)
+        (self.counted, self.isProtected, self.isHolding, self.isDragging, self.now) = (counted, isProtected, isHolding, isDragging, now)
     }
 
     /// `maySwitch`: whether it can have changed the app in front.
@@ -96,8 +97,9 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
 
     var person: Person {
         Person(
-            quiet: { [self] in isHolding() ? .zero : (Kind.allCases.map(since) + [sinceSwipe()]).min() ?? Self.never },
-            sinceInput: { [self] in min(since(.key), since(.click)) }, sinceScroll: { [self] in since(.scroll) },
+            quiet: { [self] in isHolding() || isDragging() ? .zero : (Kind.allCases.map(since) + [sinceSwipe()]).min() ?? Self.never },
+            mouseQuiet: { [self] in isDragging() ? .zero : [Kind.click, .own, .scroll, .move].map(since).min() ?? Self.never },
+            sinceInput: { [self] in min(since(.key), since(.click)) }, sinceTyping: { [self] in since(.key) }, sinceScroll: { [self] in since(.scroll) },
             sinceSwitch: { [self] in sinceSwitch() }, clipboard: { NSPasteboard.general.changeCount }
         )
     }
@@ -151,8 +153,7 @@ extension PersonWatch {
             }, isProtected: { IsSecureEventInputEnabled() }, isHolding: {
                 let modifiers: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
                 return !CGEventSource.flagsState(.hidSystemState).isDisjoint(with: modifiers)
-                    || [CGMouseButton.left, .right, .center].contains { CGEventSource.buttonState(.hidSystemState, button: $0) }
-            }
+            }, isDragging: { [CGMouseButton.left, .right, .center].contains { CGEventSource.buttonState(.hidSystemState, button: $0) } }
         )
         // Always, because they may be gone before the first step. It says that the desktop is another one, and nothing else.
         NSWorkspace.shared.notificationCenter.addObserver(

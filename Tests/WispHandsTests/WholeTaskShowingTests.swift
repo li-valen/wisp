@@ -1,0 +1,84 @@
+import CoreGraphics
+import WispHandsCore
+import XCTest
+@testable import WispHands
+
+/// What becomes of an app that a task opens, for somebody who writes an essay meanwhile, or thinks about its next sentence.
+@MainActor
+final class WholeTaskShowingTests: XCTestCase {
+    private let area = CGRect(x: 100, y: 100, width: 800, height: 600)
+    private let mac = FakeMac()
+    private var essay = MacNode(mac: FakeMac(), id: 0), note = MacNode(mac: FakeMac(), id: 0), notes = MacNode(mac: FakeMac(), id: 0)
+
+    override func setUp() async throws {
+        essay = mac.add("AXTextArea", "Essay", at: area, in: mac.addApp("Pages", "com.apple.iWork.Pages", window: "Essay"))
+        notes = mac.addApp("Notes", "com.apple.Notes", window: "Groceries")
+        note = mac.add("AXTextArea", "Note", at: area, in: notes)
+        [essay, note].forEach(mac.putFocus)
+    }
+
+    private func kit(_ showing: Showing, _ script: @escaping ScriptedModel.Script) -> WholeTaskKit {
+        let kit = WholeTaskKit(mac, model: ScriptedModel(script))
+        kit.loop.settings.showing = showing
+        return kit
+    }
+
+    private func texts() -> [String] { [mac.value(essay), mac.value(note)] }
+
+    // MARK: - A tool for something else
+
+    func testAnAppThatIsOnlyNeededIsUsedBehind() async throws {
+        let kit = kit(.atTheEnd) { _, _, write in write("Sure.\n@do open \"Notes\"\n@do type \"Milk\"\n@do done \"Milk is on it.\"\n") }
+        let outcome = try await kit.run("Put milk on my list")
+        XCTAssertEqual(outcome, .done("Milk is on it."))
+        mac.personTypes("The house")
+        XCTAssertEqual(texts(), ["The house", "Milk"])
+        XCTAssertEqual(kit.model.messages.count, 1, "and nothing is lost by that")
+        XCTAssertEqual(kit.stage.behind, [], "What was done there is said by Claude")
+    }
+
+    func testIfOpeningItWasAllItComesForwardAtTheEnd() async throws {
+        let kit = kit(.atTheEnd) { _, _, write in write("Sure.\n@do open \"Notes\"\n@do done \"There it is.\"\n") }
+        _ = try await kit.run("Notes, please")
+        XCTAssertEqual(mac.frontName, "Notes")
+    }
+
+    func testTheirOwnAppInFrontIsWorkedInAsEver() async throws {
+        mac.bringUp(notes.id)
+        let kit = kit(.atTheEnd) { _, _, write in write("Sure.\n@do open \"Notes\"\n@do type \"Milk\"\n@do done \"Milk is on it.\"\n") }
+        let outcome = try await kit.run("Put milk on my list")
+        XCTAssertEqual(outcome, .done("Milk is on it."))
+        XCTAssertEqual(texts(), ["", "Milk"])
+        XCTAssertEqual(kit.model.messages.count, 1)
+    }
+
+    // MARK: - They have asked to see it
+
+    func testWhatTheyAskToSeeComesAtOnce() async throws {
+        let mac = mac, front = CallNotes()
+        let kit = kit(.atOnce) { _, _, write in
+            write("Sure.\n@do open \"Notes\"\n")
+            try await Task.sleep(for: .milliseconds(400))
+            front.all.append(mac.frontName ?? "")
+            write("@do type \"Milk\"\n@do done \"There.\"\n")
+        }
+        _ = try await kit.run("Open Notes and write milk")
+        XCTAssertEqual(front.all, ["Notes"])
+        XCTAssertEqual(texts(), ["", "Milk"])
+    }
+
+    /// A pause in the middle of a sentence is no sign that they wait for it.
+    func testItDoesNotComeOverSomebodyWhoHasTypedSince() async throws {
+        let mac = mac
+        let kit = kit(.atOnce) { _, _, write in
+            mac.personTypes("One two three ")
+            mac.personRests()
+            write("Sure.\n@do open \"Notes\"\n@do done \"Notes is open.\"\n")
+        }
+        _ = try await kit.run("Open Notes")
+        mac.personTypes("four ")
+        XCTAssertEqual(texts(), ["One two three four ", ""])
+        XCTAssertEqual(kit.stage.behind, ["Notes"], "They are told where it is")
+    }
+
+}
