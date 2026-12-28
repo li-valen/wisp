@@ -15,7 +15,7 @@ struct MarkInk {
     /// Nil when nothing is drawn there.
     @MainActor
     init?(on screen: DrawnScreen) {
-        guard !screen.marks.isEmpty else { return nil }
+        guard screen.hasMarks else { return nil }
         let renderer = ImageRenderer(content: MarksLayer(screen: screen, progress: 1))
         renderer.scale = Self.scale
         guard let image = renderer.cgImage else { return nil }

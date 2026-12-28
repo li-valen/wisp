@@ -10,9 +10,17 @@ import WispCore
 /// two sentences if the second one has not arrived yet.
 @MainActor
 final class Speaker: NSObject, ObservableObject {
-    @Published private(set) var isSpeaking = false
+    @Published private(set) var isSpeaking = false {
+        didSet {
+            guard !isSpeaking else { return }
+            captions.voiceEnded()
+            onMove?()
+        }
+    }
     /// Called when the first sound of an answer is about to be heard, which can be long after its sentence was handed over.
     var onFirstSound: (() -> Void)?
+    /// Called when `place` may have moved on: another piece or slip is there, or all of it was said.
+    var onMove: (() -> Void)?
     /// The one that was chosen to talk to Wisp in, for answers that do not say theirs. Nil to go by the Mac.
     var language: Locale?
 
@@ -23,6 +31,8 @@ final class Speaker: NSObject, ObservableObject {
     let natural: NaturalVoice?
     /// Has the sentences instead when nobody could hear them.
     let paper = WrittenVoice()
+    /// Shows what is being said, while the answer shows nothing else.
+    private(set) lazy var captions = Captions(on: paper)
     var hearing = Hearing { false }
     /// Settled with the first sentence. An answer goes from the voice to paper once at most, and nil means that nothing was said yet.
     private var isWriting: Bool?
@@ -56,8 +66,13 @@ final class Speaker: NSObject, ObservableObject {
         super.init()
         natural?.onHandedBack = { [weak self] in self?.takeOver($0) }
         natural?.onQuiet = { [weak self] in self?.naturalVoiceEnded() }
-        natural?.onPlay = { [weak self] in self?.soundStarted() }
+        natural?.onPlay = { [weak self] in
+            self?.soundStarted()
+            self?.voiceMoved()
+        }
+        natural?.onTurn = { [weak self] in self?.voiceMoved() }
         paper.onRead = { [weak self] in self?.isSpeaking = false }
+        paper.onTurn = { [weak self] in self?.onMove?() }
         voiceChanges = NotificationCenter.default
             .publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)
             .receive(on: DispatchQueue.main)
@@ -101,6 +116,7 @@ final class Speaker: NSObject, ObservableObject {
         if isWriting != true, !isSampling, !isSpeaking { isWriting = !hearing.isPossible }
         isSpeaking = true
         if isWriting == true { return paper.add(text) }
+        captions.add(text)
         keepListening()
         let language = SpokenLanguage.locale(ofAnswer: answer, to: question, user: user)
         if let natural, !staysWithMac, natural.canSpeak(text, in: language) {
@@ -110,10 +126,37 @@ final class Speaker: NSObject, ObservableObject {
         }
     }
 
+    // MARK: - How far it is
+
+    /// In letters and digits of all that it was given since the last `stop()`: the last one but one of the sentence or slip that is there now, or else all
+    /// that was said or read. Marks come by this, whether anybody hears the answer or reads it, and captions turn by it.
+    var place: Int {
+        let (now, isThere) = (unheard.first?.letterCount ?? 0, isWriting == true ? paper.isReading : isHeardNow)
+        return passed + (isThere ? max(0, now - 1) : 0)
+    }
+
+    /// All that it was given, in the same letters.
+    var given: Int { answer.letterCount }
+
+    /// All of it before what is there now.
+    private var passed: Int { max(0, given - unheard.reduce(0) { $0 + $1.letterCount }) }
+
+    /// What was not said or read to its end, in its order. The first of it counts as a whole.
+    private var unheard: [String] { isWriting == true ? paper.unread : (natural?.unheard ?? []) + queue.map(\.speechString) }
+    private var isHeardNow: Bool { natural?.unheard.isEmpty ?? true ? queue.count > held.count : natural?.isPlaying == true }
+
+    /// The voice begins another piece, or another word of this one.
+    private func voiceMoved(past part: String = "") {
+        guard isTalking else { return }
+        captions.hears(at: passed + part.letterCount, breath: natural?.breath ?? BreathGroups.longest)
+        onMove?()
+    }
+
     /// Falls silent at once but keeps its place, for a key press that may turn out not to be a question.
     func pause() {
         guard !isPaused else { return }
         isPaused = true
+        captions.pause()
         paper.pause()
         natural?.pause()
         // Pausing the silent word would keep the synthesizer from ever saying the next sentence.
@@ -125,6 +168,7 @@ final class Speaker: NSObject, ObservableObject {
         guard isPaused else { return }
         isPaused = false
         paper.resume()
+        captions.resume()
         natural?.resume()
         synthesizer?.continueSpeaking()
         sayHeld()
@@ -144,6 +188,7 @@ final class Speaker: NSObject, ObservableObject {
         staysWithMac = false
         (question, answer, isHeard) = ("", "", false)
         (isWriting, isSampling) = (nil, false)
+        captions.forget()
         paper.stop()
         if isSpeaking { isSpeaking = false }
         silence()
@@ -186,19 +231,26 @@ final class Speaker: NSObject, ObservableObject {
         }
     }
 
-    /// What nobody has heard to its end goes on paper if the Mac was muted, and the voice stops.
+    /// What nobody has heard to its end goes on paper if the Mac was muted, and the voice stops. The slip that stands there stays.
     func listenAgain() async {
         guard isTalking, !isPaused, await !hearing.isStillPossible(), isTalking, !isPaused else { return }
-        // The natural voice takes breaths, so its pieces are not the sentences any more. But they have the same words.
-        let unheard = (natural?.unheard ?? []) + queue.map(\.speechString)
-        let count = unheard.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count }
-        let rest = answer.split(whereSeparator: \.isWhitespace).suffix(count).joined(separator: " ")
+        let rest = captions.rest ?? unheardSentences
         silence()
         isWriting = true
-        let (chunker, sentences) = SpeechChunker().appending(rest)
-        (sentences + chunker.finish()).forEach(paper.add)
+        captions.forget()
+        rest.forEach(paper.add)
         if !paper.isReading { isSpeaking = false }
     }
+
+    /// The natural voice takes breaths, so its pieces are not the sentences any more. But they have the same words.
+    private var unheardSentences: [String] {
+        let count = unheard.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count }
+        let (chunker, sentences) = SpeechChunker().appending(answer.split(whereSeparator: \.isWhitespace).suffix(count).joined(separator: " "))
+        return sentences + chunker.finish()
+    }
+
+    /// Whether these words stand on a slip beside the ember, or will.
+    func shows(_ words: String) -> Bool { paper.hasSaid(words) || captions.has(words) }
 
     /// Says one line aloud, also while answers are written.
     func sample(_ line: String) {
@@ -219,8 +271,8 @@ final class Speaker: NSObject, ObservableObject {
 
     // MARK: - The macOS voice
 
-    private var user: Locale { language ?? SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current) }
-    private var usersVoice: AVSpeechSynthesisVoice? { installedVoice(for: user) }
+    var user: Locale { language ?? SpokenLanguage.user(preferred: Locale.preferredLanguages, current: .current) }
+    var usersVoice: AVSpeechSynthesisVoice? { installedVoice(for: user) }
 
     private func sayWithMac(_ text: String, in language: Locale) {
         staysWithMac = true
@@ -249,7 +301,7 @@ final class Speaker: NSObject, ObservableObject {
         isSpeaking = !queue.isEmpty
     }
 
-    private func installedVoice(for locale: Locale) -> AVSpeechSynthesisVoice? {
+    func installedVoice(for locale: Locale) -> AVSpeechSynthesisVoice? {
         if let known = voices[locale.identifier] { return known }
         let best = VoicePicker.best(for: locale)
         voices = voices.merging([locale.identifier: best]) { _, new in new }
@@ -273,14 +325,26 @@ final class Speaker: NSObject, ObservableObject {
     private func ended(_ utterance: AVSpeechUtterance) {
         guard queue.contains(where: { $0 === utterance }) else { return }
         queue = queue.filter { $0 !== utterance }
-        if queue.isEmpty { isSpeaking = false }
+        if queue.isEmpty { isSpeaking = false } else { onMove?() }
     }
 }
 
 extension Speaker: AVSpeechSynthesizerDelegate {
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
         nonisolated(unsafe) let utterance = utterance  // only its identity is used
-        DispatchQueue.main.async { if self.queue.contains(where: { $0 === utterance }) { self.soundStarted() } }
+        DispatchQueue.main.async {
+            guard self.queue.contains(where: { $0 === utterance }) else { return }
+            self.soundStarted()
+            self.voiceMoved()
+        }
+    }
+
+    nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString range: NSRange, utterance: AVSpeechUtterance
+    ) {
+        let part = (utterance.speechString as NSString).substring(to: range.location)
+        nonisolated(unsafe) let utterance = utterance  // only its identity is used
+        DispatchQueue.main.async { if self.queue.first === utterance { self.voiceMoved(past: part) } }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {

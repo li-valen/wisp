@@ -1,6 +1,7 @@
 import WispCanvas
 import WispCore
 import WispHandsCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
@@ -13,7 +14,7 @@ final class TextAnswerTests: XCTestCase {
             switch piece {
             case let .speech(text): result.0 += text
             case let .math(command): result.1 += [command]
-            case .draw: XCTFail("a draw line in \(answer)")
+            case .draw, .stage, .note, .unread: XCTFail("a draw line in \(answer)")
             }
         }
     }
@@ -57,7 +58,8 @@ final class TextAnswerTests: XCTestCase {
         let example = try XCTUnwrap(prompt.components(separatedBy: "Asked to answer Anna:\n").last?.components(separatedBy: "\n\n").first)
         let (words, lines) = split(example, every: 1000)
         XCTAssertEqual(lines, [.board(kind: .text, title: "To Anna"), .text([TextLine(.paragraph, "Friday works.\nSee you!")])])
-        XCTAssertEqual(words.split(separator: ".").count, 1)
+        XCTAssertEqual(words.split(separator: ".").filter { !$0.allSatisfy(\.isWhitespace) }.count, 1)
+        XCTAssertTrue(example.hasPrefix("It says yes"), "The answer comes first, and then the board")
         XCTAssertFalse(words.contains("See you"), "not what is on the board")
     }
 
@@ -70,7 +72,7 @@ final class TextAnswerTests: XCTestCase {
         let taught = count(rule) + count(prompt[example...].components(separatedBy: "\n\n")[0])
         XCTAssertLessThanOrEqual(taught, 45)
         let whole = count(prompt) + count(HandsPrompt.instructions(asksBeforeRisky: true))
-        XCTAssertLessThanOrEqual(whole, 1_989, "1,974 without boards of text, and 14 more for the pen, the highlighter and marks that stay")
+        XCTAssertLessThanOrEqual(whole - StagePrompt.mostWords, 2_230, "2,187 without boards of text, some forty for a single fact, and stages have a share of their own")
         print("Text boards take \(taught) words, all of the instructions \(whole)")
     }
 

@@ -59,7 +59,7 @@ final class LabelTextTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(laidOut.nodes.first).textFrame.width, limit)
         XCTAssertLessThan(try XCTUnwrap(laidOut.edges.first?.label).frame.width, limit)
         XCTAssertLessThan(try XCTUnwrap(laidOut.groups.first?.title).frame.width, limit)
-        let tag = MarkLabels(bounds: CGRect(x: 0, y: 0, width: 500, height: 400)).placed([])
+        let tag = MarkSheet(marks: [], size: CGSize(width: 500, height: 400), screenshot: CGSize(width: 500, height: 400), screen: 1).placed
         XCTAssertTrue(tag.isEmpty)
         XCTAssertLessThan(LabelText(raw, type: .mark, width: 200, isCentered: true).size.width, limit)
         // What is drawn is what was measured, so no part may be wider either.

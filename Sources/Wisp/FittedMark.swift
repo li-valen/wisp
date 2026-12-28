@@ -21,6 +21,12 @@ extension DrawCommand {
         }
     }
 
+    /// Whether `fitted(to:on:)` puts it on a control.
+    func isOnControl(by fit: MarkFit, on screens: [DrawnScreen]) -> Bool {
+        guard let place, let shown = screens.first(where: { $0.id == screen }) else { return false }
+        return fit.control(for: shown.onDesktop(place)) != nil
+    }
+
     /// The place that it is about, in pixels. Nil for a line on a graph, which is about all of its places, and for one on a board.
     private var target: CGPoint? {
         switch self {
@@ -91,24 +97,19 @@ extension DrawnScreen {
     var middles: [CGPoint] { marks.compactMap(area).map { CGPoint(x: $0.midX, y: $0.midY) } }
 
     /// What its marks and their labels cover, in points from the top left corner of the display.
-    var room: [CGRect] {
-        MarksView.room(
-            of: marks, size: displayFrame.size, screenshot: CGSize(width: picture.width, height: picture.height), screen: id, texture: texture,
-            taken: taken, erased: erased
-        )
-    }
+    @MainActor var room: [CGRect] { MarksLayer(screen: self).marks.room + seenNotes.flatMap(\.sheet.zones) }
 
     /// Another layer on this screen, to keep what the companion points at: a ring around its button, or a mark at the very place if no list
     /// knows a button there. Nil for anything else.
     func keeping(_ command: DrawCommand, by fit: MarkFit) -> DrawnScreen? {
         guard case .point = command else { return nil }
-        let mark = marking(command, by: fit)
-        return DrawnScreen(id: id, displayFrame: displayFrame, picture: picture, texture: texture).adding(mark, isFixed: mark.isFixed(on: self, by: fit))
+        let (mark, isControl) = marking(command, by: fit)
+        return DrawnScreen(id: id, displayFrame: displayFrame, picture: picture, texture: texture).adding(mark, isFixed: mark.isFixed(on: self, by: fit), isControl: isControl)
     }
 
-    /// What marks the place of a point. Around a guess a ring could cut through a word, so there it is only the three strokes.
-    func marking(_ point: DrawCommand, by fit: MarkFit) -> DrawCommand {
-        guard case let .point(at, label, _) = point, let ring = fit.ring(around: onDesktop(CGRect(origin: at, size: .zero)).origin) else { return point }
-        return .circle(around: inPicture(ring), label: label, screen: id)
+    /// What marks the place of a point, and whether that is right on a button. Around a guess it is only the small ring at the very place.
+    func marking(_ point: DrawCommand, by fit: MarkFit) -> (mark: DrawCommand, isControl: Bool) {
+        guard case let .point(at, label, _) = point, let ring = fit.ring(around: onDesktop(CGRect(origin: at, size: .zero)).origin) else { return (point, false) }
+        return (.circle(around: inPicture(ring), label: label, screen: id), true)
     }
 }

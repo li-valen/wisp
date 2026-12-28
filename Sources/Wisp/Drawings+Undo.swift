@@ -33,6 +33,7 @@ extension Drawings {
         let staying = boards.filter { board in !rewritten.added.contains(board.id) }
         let open = staying.map { board in restored.first { $0.id == board.id } ?? board }
         boards = open + restored.filter { old in !open.contains { $0.id == old.id } }
+        showStagesAgain()
         that.rewritten = nil
         that.cutOff.subtract(restored.map(\.id))
         if let first = restored.first { answer = Answer(board: first.board, boardID: first.id, drawnID: first.id, hasDrawn: true, lostLines: first.lostLines) }

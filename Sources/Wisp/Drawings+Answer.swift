@@ -1,11 +1,14 @@
 import Foundation
 import WispCanvas
+import WispVisuals
 
 /// What `Drawings` remembers while an answer arrives.
 extension Drawings {
     enum Layout {
         /// How long marks stay after the voice is done.
         static let linger: Duration = .seconds(20)
+        /// The dark around a spotlight does not, because whoever wants to go on needs the whole screen.
+        static let afterglow: Duration = .seconds(1.5)
         /// How much longer the marks of a proof check stay. Wisp cannot see what is typed, and that moves what they mark, too.
         static let thinkingTime: Duration = .seconds(280)
         /// So many always stay open. Beyond that the oldest one goes when no display has a free place for a new one.
@@ -28,6 +31,12 @@ extension Drawings {
     struct Answer {
         let id = UUID()
         var splitter = AnswerSplitter()
+        /// What of it waits for the voice.
+        var queue = PenQueue()
+        /// What the voice was given before this answer.
+        var voiceStart = 0
+        /// What is known of its pictures.
+        var reading = Reading(start: .distantPast)
         /// False when the user turned drawing off, and once the answer was stopped.
         var isDrawing = false
         /// Whether its marks stay while the person thinks.
@@ -38,7 +47,11 @@ extension Drawings {
         var pictures: [CapturedScreen] = []
         var pointer = CGPoint.zero
         var pointedAt: [CGRect] = []
-        var board = LiveBoard()
+        /// Where the companion rests beside the last mark, with its label.
+        var rest: CGRect?
+        var board = LiveVisual()
+        /// All that it has said so far. A step of a stage waits for the words before it.
+        var words = ""
         /// The open board that this answer draws on, or would change.
         var boardID: OpenBoard.ID?
         /// The board that it drew on last.
@@ -61,12 +74,30 @@ extension Drawings {
         /// The boards that were there before a held rung goes on, and what it repeats of them.
         var kept: Set<OpenBoard.ID> = []
         var repeated = RepeatedLines(isLookedFor: false)
+        /// The boards that wait for their words, in the order they are to open, and since when the first of them could, see Drawings+Arriving.swift.
+        var coming: [ComingBoard] = [], dueSince: Date?
+        /// What of its boards comes with which words, and how far the voice was when that was looked at last.
+        var told: [OpenBoard.ID: BoardTelling] = [:], toldUpTo: [OpenBoard.ID: Int] = [:]
+        /// How its pictures with numbers grow with the voice.
+        var rounds: [OpenBoard.ID: [PictureRound]] = [:]
+        /// Those that it wrote on, in the order of their first lines.
+        var begun: [OpenBoard.ID] = []
+        /// Since when each board can be seen as this answer has it.
+        var shownSince: [OpenBoard.ID: Date] = [:]
+        /// A line for a board came after the last words, and where those began that came after the line before.
+        var isAfterLine = false, lastWords = 0
+        /// All lines of this reply are here.
+        var isReplyOver = false
         /// What it drew or changed, as it is now, also if that has left the screen.
         var changed: [OpenBoard] = []
         var isRunning = false
         /// Words came after the last line that was drawn, so what is on the board is all of it.
         var hasGoneOn = false
         var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false
+        /// The layers of its marks, also of those that are kept by now.
+        var layers: Set<UUID> = []
+        /// The ember points at something for it right now, and when it is there.
+        var isPointing = false, arrival = Date.distantPast
         /// How many boards it started, and how many lines of math the last one lost.
         var newBoards = 0, lostLines = 0
 
@@ -77,7 +108,62 @@ extension Drawings {
     }
 }
 
-extension ReplyPiece {
+// MARK: - After an answer
+
+extension Drawings {
+    /// Goes on with the answer that was stopped, on the board that it drew on. What is there keeps its place wherever that is
+    /// possible. A board of this answer that was closed opens again with all that it held, because somebody asked to see more of it.
+    /// Nothing is marked or pointed at any more: the screen may have changed since the pictures.
+    func resume(isDrawing: Bool) {
+        hiding?.cancel()
+        lookAway()
+        bringsAll()  // the voice may still be at the words before, and what they are about is not to be lost
+        boardsAreTold()
+        (screens, onPoint, onMark, onDraw, isVoiceDone, isPaused) = ([], nil, nil, nil, false, false)
+        let last = answer
+        let id = last.boardID ?? last.closedID
+        let open = boards.first { $0.id == id }
+        // The question was about a board that is gone now, and the answer never drew on it.
+        let isGone = open == nil && last.boardID != nil && last.boardID != last.drawnID
+        let board = (last.closedID == nil ? open?.board : nil) ?? (isGone ? LiveVisual() : last.board)
+        answer = Answer(
+            isDrawing: isDrawing, pointer: pointer(), board: board.expectingAnswer(), boardID: isGone ? nil : id, drawnID: last.drawnID, linked: last.linked,
+            before: boards, isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines(isLookedFor: true), isRunning: true,
+            lostLines: open == nil ? last.lostLines : 0
+        )
+        answer.voiceStart = given?() ?? 0
+        motion.answerBegins()
+    }
+
+    /// The answer was taken back, and with it everything it drew, cleared or moved.
+    func withdraw() {
+        let isUnanswered = earlier != nil
+        boardsAreTold()
+        if let before = answer.before { boards = before }
+        showStagesAgain()
+        // The shelf only has to hear of a pin that one of these got meanwhile.
+        let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
+        (answer.hasUnsettledBoard, answer.changed, answer.isRunning) = (false, restored, false)
+        stop()
+        keeper.forget()
+        that.rewritten = nil
+        if !isUnanswered { answer = Answer() }  // nobody can ask for more of it
+    }
+
+    /// Closes everything but pinned boards, which the person keeps whatever becomes of the conversation.
+    func forget() {
+        (answer.hasUnsettledBoard, answer.changed) = (false, [])
+        stop()
+        lookAway()
+        handover.forget()
+        keeper.forget()
+        // A text is one thing, whichever of its sheets was pinned.
+        let pinned = boards.filter { ContinuedText.sheets(of: $0, among: boards).contains(where: \.isPinned) }
+        (screens, boards, answer, that) = ([], pinned.map { $0.saying("") }, Answer(), WhatIsMeant())
+    }
+}
+
+extension VisualPiece {
     /// Whether it is said and not drawn. Nil for nothing but blanks.
     var isWords: Bool? {
         guard case let .speech(text) = self else { return false }
@@ -88,7 +174,8 @@ extension ReplyPiece {
     var newTitle: String? {
         switch self {
         case let .draw(.board(_, title)), let .math(.board(_, title)): return title
-        case .speech, .draw, .math: return nil
+        case let .stage(.board(_, title, _, _, _)): return title
+        case .speech, .draw, .math, .stage, .note, .unread: return nil
         }
     }
 }

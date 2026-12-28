@@ -72,6 +72,23 @@ final class EscapeOrderTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// Whoever wants quiet wants it from all of it, and the finished picture stays for the next press.
+    func testWhatMovesEndsWithTheVoiceAndBeforeItsBoard() async throws {
+        let app = try await wisp()
+        app.drawings.motion.reducesMotion = { false }
+        answer("@board plane \"A shear\"\n@matrix 1 1 0 1\nIt leans.\n")
+        try await ask(app, "What does it do?")
+        let id = app.drawings.boards[0].id
+        app.drawings.playAgain(id)
+        XCTAssertTrue(app.drawings.motion.isOpen)
+        press(app, over: id)
+        XCTAssertFalse(app.drawings.motion.isOpen)
+        XCTAssertEqual(app.drawings.boards.map(\.isAtRest), [true])
+        press(app, over: id)
+        XCTAssertEqual(app.drawings.boards.count, 0)
+        await app.shutdown()
+    }
+
     /// The board under the pointer goes also if it is pinned, and a pinned one elsewhere never does.
     func testAPinnedBoardOnlyGoesUnderThePointer() async throws {
         let app = try await wisp()

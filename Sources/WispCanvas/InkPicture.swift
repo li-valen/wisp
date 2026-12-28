@@ -43,6 +43,7 @@ private extension InkElement {
             switch part {
             case let .fill(path, _): return box.union(path.boundingBoxOfPath)
             case let .stroke(_, path, _, _): return box.union(path.boundingBoxOfPath)
+            case let .area(area, _, _, _): return box.union(area.insetBy(dx: -8, dy: -8))
             case let .text(text, origin, scale, _):
                 // Slanted and tall letters reach a little past their line.
                 let size = CGSize(width: text.size.width * scale, height: text.size.height * scale)

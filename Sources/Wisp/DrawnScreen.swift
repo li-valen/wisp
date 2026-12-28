@@ -1,6 +1,7 @@
 import Foundation
 import WispCanvas
 import WispCore
+import WispVisuals
 
 /// The marks on one screen, in the pixels of the picture Claude got of it.
 struct DrawnScreen: Equatable, Identifiable {
@@ -21,6 +22,12 @@ struct DrawnScreen: Equatable, Identifiable {
     private(set) var erased: Set<Int> = []
     /// Those on something that stays where it is when its window is scrolled.
     private(set) var fixed: Set<Int> = []
+    /// Those that are right on a button or a row, as the app that shows it says.
+    private(set) var controls: Set<Int> = []
+    /// When each of the marks comes and goes, in the same order. Empty while nobody talks along: then all of them are simply there.
+    private(set) var cues: [MarkCue] = []
+    /// Marks that are more than a line, by their place in `marks`: spotlights, brackets and enlarged parts. See Drawings+Notes.swift.
+    var notes: [Int: DrawnNote] = [:]
 
     /// Whether there is anything to see.
     var hasMarks: Bool { erased.count < marks.count }
@@ -30,9 +37,21 @@ struct DrawnScreen: Equatable, Identifiable {
     /// Whether scrolling or another page in the window moves nothing of it.
     var isFixed: Bool { left.isSubset(of: fixed) }
 
-    func adding(_ mark: DrawCommand, isFixed: Bool = false) -> DrawnScreen {
+    func adding(_ mark: DrawCommand, isFixed: Bool = false, isControl: Bool = false, cue: MarkCue? = nil, note: DrawnNote? = nil) -> DrawnScreen {
         var next = with(marks: marks + [mark], texture: texture)
         if isFixed { next.fixed.insert(marks.count) }
+        if isControl { next.controls.insert(marks.count) }
+        if let cue { next.cues += [cue] }
+        next.notes[marks.count] = note
+        return next
+    }
+    /// Another mark at this place in the list. Only before anybody has seen the one that is there.
+    func replacing(_ index: Int, with mark: DrawCommand) -> DrawnScreen {
+        with(marks: marks.enumerated().map { $0.offset == index ? mark : $0.element }, texture: texture)
+    }
+    func with(cues: [MarkCue]) -> DrawnScreen {
+        var next = self
+        next.cues = cues
         return next
     }
     func avoiding(_ taken: [CGRect]) -> DrawnScreen {
@@ -57,7 +76,7 @@ struct DrawnScreen: Equatable, Identifiable {
     func cleared() -> DrawnScreen {
         guard !marks.isEmpty else { return self }
         var next = with(marks: [], texture: texture)
-        (next.layer, next.taken, next.erased, next.fixed) = (UUID(), [], [], [])
+        (next.layer, next.taken, next.erased, next.fixed, next.controls, next.cues, next.notes) = (UUID(), [], [], [], [], [], [:])
         return next
     }
 
@@ -68,7 +87,12 @@ struct DrawnScreen: Equatable, Identifiable {
     }
 
     /// Where the marks are on the desktop, each with some room for its label.
-    var markedAreas: [CGRect] { shown.compactMap(area) }
+    var markedAreas: [CGRect] { shown.compactMap(area) + left.compactMap { notes[$0]?.sheet }.flatMap(\.zones).map(fromCorner) }
+
+    /// From points of the screen, whose origin is at its top left corner.
+    private func fromCorner(_ zone: CGRect) -> CGRect {
+        CGRect(x: displayFrame.minX + zone.minX, y: displayFrame.maxY - zone.maxY, width: zone.width, height: zone.height)
+    }
 
     static let labelRoom: CGFloat = 36
 
@@ -113,58 +137,59 @@ extension [DrawnScreen] {
 /// A board in its window.
 struct OpenBoard: Equatable, Identifiable {
     let id: UUID
-    let board: LiveBoard
-    let laidOut: LaidOutSheet
+    private(set) var board: LiveVisual
+    private(set) var laidOut: LaidOutVisual
     /// The size of its sheet. It only ever grows, and only when something new has no room.
-    let paper: CGSize
+    private(set) var paper: CGSize
     /// What it is laid out for, for as long as it is open.
     let room: BoardRoom
     /// Its window, in AppKit global coordinates.
-    let frame: CGRect
+    private(set) var frame: CGRect
     /// A pinned board stays until it is closed.
-    var isPinned = false
+    private(set) var isPinned = false
     /// The user moved it, so it is not moved out of the way any more.
-    var isHandPlaced = false
+    private(set) var isHandPlaced = false
     /// Lines of math that Claude sent for it and that could not be read.
-    var lostLines = 0
+    private(set) var lostLines = 0
     /// The board whose text goes on on this one, see `ContinuedText`.
-    var continues: UUID?
+    private(set) var continues: UUID?
+    /// A plane that is only seen at its end, because it may not move by itself or was stopped.
+    private(set) var isAtRest = false
+    /// What was said when it was drawn or changed last, for a film of it. Never written to a file.
+    private(set) var words = ""
+    /// What of it can be seen, while the rest waits for its words. Nil for all of it.
+    private(set) var seen: LiveBoard?
+
+    init(
+        id: UUID, board: LiveVisual, laidOut: LaidOutVisual, paper: CGSize, room: BoardRoom, frame: CGRect, isPinned: Bool = false, isHandPlaced: Bool = false,
+        lostLines: Int = 0, continues: UUID? = nil, seen: LiveBoard? = nil
+    ) {
+        (self.id, self.board, self.laidOut, self.paper, self.room, self.frame) = (id, board, laidOut, paper, room, frame)
+        (self.isPinned, self.isHandPlaced, self.lostLines, self.continues, self.seen) = (isPinned, isHandPlaced, lostLines, continues, seen)
+    }
 
     /// The part of the window that is paper. The buttons stand above it.
     var sheet: CGRect { CGRect(x: frame.maxX - paper.width, y: frame.minY, width: paper.width, height: paper.height) }
+    /// What is on the paper now. Everything has its place already, also what cannot be seen yet.
+    var shown: LaidOutVisual { seen.map(laidOut.showing) ?? laidOut }
 
-    func showing(_ board: LiveBoard, _ laidOut: LaidOutSheet, paper: CGSize, in frame: CGRect) -> OpenBoard {
-        OpenBoard(
-            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
-            lostLines: lostLines, continues: continues
-        )
+    private func with(_ change: (inout OpenBoard) -> Void) -> OpenBoard {
+        var next = self
+        change(&next)
+        return next
     }
 
-    func at(_ frame: CGRect, byHand: Bool) -> OpenBoard {
-        OpenBoard(
-            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned,
-            isHandPlaced: isHandPlaced || byHand, lostLines: lostLines, continues: continues
-        )
+    func showing(_ board: LiveVisual, _ laidOut: LaidOutVisual, paper: CGSize, in frame: CGRect) -> OpenBoard {
+        with { ($0.board, $0.laidOut, $0.paper, $0.frame) = (board, laidOut, paper, frame) }
     }
 
-    func pinned(_ isPinned: Bool) -> OpenBoard {
-        OpenBoard(
-            id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
-            lostLines: lostLines, continues: continues
-        )
-    }
-
-    func missing(_ lines: Int) -> OpenBoard {
-        var board = self
-        board.lostLines = lines
-        return board
-    }
-
-    func continuing(_ other: UUID?) -> OpenBoard {
-        var board = self
-        board.continues = other
-        return board
-    }
+    func at(_ frame: CGRect, byHand: Bool) -> OpenBoard { with { ($0.frame, $0.isHandPlaced) = (frame, isHandPlaced || byHand) } }
+    func pinned(_ isPinned: Bool) -> OpenBoard { with { $0.isPinned = isPinned } }
+    func missing(_ lines: Int) -> OpenBoard { with { $0.lostLines = lines } }
+    func saying(_ words: String) -> OpenBoard { with { $0.words = words } }
+    func resting(_ isAtRest: Bool) -> OpenBoard { with { $0.isAtRest = isAtRest } }
+    func continuing(_ other: UUID?) -> OpenBoard { with { $0.continues = other } }
+    func seeing(_ seen: LiveBoard?) -> OpenBoard { with { $0.seen = seen } }
 }
 
 extension Board {

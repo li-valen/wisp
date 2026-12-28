@@ -71,9 +71,19 @@ final class AnswerRecord: ObservableObject {
         looks += [look]
     }
 
+    /// Claude is asked for something that belongs to the answer that is shown, such as how a picture of it moves.
+    func askedMore(_ question: ScreenQuestion, at now: ContinuousClock.Instant = .now) {
+        shown += [Look(model: question.model, askedAt: now, meter: question.meter)]
+        tellWhenWhole()
+    }
+
     /// The answer is the one that the panel shows now, whole or as far as it came. If one waits, it is that.
     func settle() {
         (shownChosen, shown) = waiting.map { ($0.chosen, $0.looks) } ?? (chosen, looks)
+        tellWhenWhole()
+    }
+
+    private func tellWhenWhole() {
         for look in shown where !look.meter.count.isWhole {
             look.meter.whenWhole { [weak self] in Task { @MainActor in self?.objectWillChange.send() } }
         }

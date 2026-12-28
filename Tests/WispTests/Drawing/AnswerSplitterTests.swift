@@ -22,7 +22,7 @@ final class AnswerSplitterTests: XCTestCase {
             switch piece {
             case let .speech(text): result.0 += text
             case let .draw(command): result.1 += [command]
-            case .math: XCTFail("math in an answer without any")
+            case .math, .stage, .note, .unread: XCTFail("math in an answer without any")
             }
         }
     }
@@ -134,7 +134,8 @@ final class AnswerSplitterTests: XCTestCase {
         let prompt = VoicePrompt.system(isDrawing: true)
         for command in Set(taught) {
             XCTAssertTrue(AnswerSplitter.commands.contains(command), command)
-            XCTAssertTrue(prompt.contains("@\(command)"), command)
+            // The highlighter took its place. It is still drawn.
+            XCTAssertEqual(prompt.contains("@\(command)"), command != "underline", command)
         }
     }
 
@@ -148,7 +149,33 @@ final class AnswerSplitterTests: XCTestCase {
         XCTAssertTrue(prompt.hasPrefix(WispPrompt.system))
     }
 
+    /// What is marked is small, comes with its own sentence, and is never a frame around text.
+    func testThePromptAsksForSmallMarksOneForEachSentence() throws {
+        let prompt = VoicePrompt.system(isDrawing: true)
+        for rule in ["Never a paragraph, a column or the page", "One mark, one plain sentence", "never text", "one to three words"] {
+            XCTAssertTrue(prompt.contains(rule), rule)
+        }
+        let page = try XCTUnwrap(prompt.components(separatedBy: "Asked what is on a page:\n").last?.components(separatedBy: "\n\n").first)
+        let lines = page.split(separator: "\n").map { $0.hasPrefix("@") }
+        XCTAssertEqual(lines, [true, false, true, false, true, false, true, false])
+        let labels = prompt.matches(of: #/@(?:circle|marker|box|point) [\d ]+"([^"]+)"/#).map { $0.1.split(separator: " ").count }
+        XCTAssertGreaterThan(labels.count, 4)
+        XCTAssertLessThanOrEqual(labels.max() ?? 0, 3)
+    }
+
+    /// Without an example of it, a name or a number was only said in 3 of 10 answers. A question about the screen still begins with its mark.
+    func testThePromptAsksForABoardForASingleFact() throws {
+        let prompt = VoicePrompt.system(isDrawing: true)
+        XCTAssertTrue(prompt.contains("always a board, also for a name, a number, a word or a yes"))
+        XCTAssertTrue(prompt.contains("Only with a board, one short sentence with the answer comes first"))
+        let fact = try XCTUnwrap(prompt.components(separatedBy: "Asked who wrote Emma:\n").last?.components(separatedBy: "\n\n").first)
+        let lines = fact.split(separator: "\n")
+        XCTAssertEqual(lines.filter { $0.hasPrefix("@node") }.count, 2)
+        XCTAssertFalse(try XCTUnwrap(lines.first).hasPrefix("@"))
+        XCTAssertFalse(try XCTUnwrap(lines.last).hasPrefix("@"))
+    }
+
     func testThePromptStaysShort() {
-        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1509)
+        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1935)
     }
 }

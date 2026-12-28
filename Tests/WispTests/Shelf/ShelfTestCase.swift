@@ -1,5 +1,6 @@
 import WispCanvas
 import WispCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
@@ -82,11 +83,13 @@ enum ShelfFixture {
     @text "Best,\nRobin"
 
     """#
-    static let all = [("flow", flow), ("chart", chart), ("math", math), ("diagram", diagram), ("plane", plane), ("text", text)]
+    static let all = [("flow", flow), ("chart", chart), ("math", math), ("diagram", diagram), ("plane", plane), ("text", text), ("plot", plot), ("grid", grid)]
+    static let plot = "@board plot \"Closing in\" -1..3 -1..7 play\n@axis \"time\" \"height\"\n@put f x^2 \"$x^2$\"\n@put h 0.01 \"h\"\n@put l 1+(f(1+h)-f(1))/h*(x-1) sage\n@move run h 1.5 \"It slides in\" slow\n"
+    static let grid = "@board grid \"A shear\" -2..5 -1..3 play\n@put s polygon 0,0 1,0 1,1 0,1 \"area 1\"\n@put T matrix 1,1 0,1\n@move apply T\n"
 
-    static func board(_ text: String) -> LiveBoard {
+    static func board(_ text: String) -> LiveVisual {
         var splitter = AnswerSplitter()
-        return (splitter.feed(text) + splitter.finish()).reduce(LiveBoard()) { $0.applying($1) }
+        return (splitter.feed(text) + splitter.finish()).reduce(LiveVisual()) { $0.applying($1) }.finished()
     }
 
     static func entry(_ text: String, age: TimeInterval = 0, isPinned: Bool = false) -> ShelfEntry {

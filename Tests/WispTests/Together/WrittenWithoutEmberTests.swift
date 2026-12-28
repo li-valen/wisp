@@ -53,6 +53,51 @@ final class WrittenWithoutEmberTests: WrittenTestCase {
         await app.shutdown()
     }
 
+    /// The voice gets the beginning of an answer up to its first comma, and a mark waits for a whole sentence. Meanwhile the words stand nowhere, or they would
+    /// come up beside the pointer, go, and come back beside the mark.
+    func testWordsThatBelongToAMarkComeUpBesideItAndNowhereBefore() async throws {
+        let app = try app(isMuted: true), overlay = hidden(app)
+        app.isHidden = false
+        StubAPI.pace = 0.05
+        StubAPI.answer = ["@circle 300 300 160 24 \"this one\"\n", "For most desks, I would ", "get the one ", "in the ", "middle, ", "because it ", "is the cheapest.", "\n",
+                          "@circle 300 700 160 24 \"that one\"\n", "And this is the other one.\n"]
+        var looks: [String] = []
+        let model = try XCTUnwrap(stages.last?.model)
+        let watch = model.$written.sink { look in
+            let words = look?.slip.text.words ?? "-", marks = app.drawings.screens.first?.seen.count ?? 0
+            if looks.last != "\(marks) \(words)" { looks += ["\(marks) \(words)"] }
+        }
+        app.ask("Which one should I buy?")
+        try await finish(app)
+        watch.cancel()
+        let shown = looks.filter { !$0.hasSuffix(" -") && !$0.contains("Which one") }
+        XCTAssertFalse(shown.isEmpty)
+        XCTAssertFalse(shown.contains { $0.hasPrefix("0") }, "before its mark: \(looks)")
+        withExtendedLifetime(overlay) {}
+        await app.shutdown()
+    }
+
+    /// It comes up beside the finished mark, and with the whole time to read it.
+    func testNoSlipSwingsAlongWithThePen() async throws {
+        let app = try app(isMuted: true), overlay = hidden(app), drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
+        app.isHidden = false
+        app.speaker.enqueue("It is the round one in the middle of the window, right below the title.")
+        let model = try XCTUnwrap(stages.last?.model), words = try XCTUnwrap(model.written?.slip.text.words)
+        drawings.voice = { 0 }
+        _ = drawings.begin(question: "Where?", on: TwoDisplays.pictures(), isDrawing: true)
+        drawings.onDraw = { app.draw($0) }
+        _ = drawings.words(in: "@circle 300 300 160 24 \"this one\"\nHere.\n")
+        XCTAssertNil(model.written)
+        XCTAssertEqual(open, 2, "It is only gone for a moment")
+        app.notice = "Copied."
+        XCTAssertNil(model.written, "Whatever hangs in the bubble meanwhile")
+        overlay.returnHome()
+        XCTAssertEqual(model.written?.slip.text.words, words, "The keys went down, so nothing is drawn any more")
+        app.isHidden = true
+        app.speaker.paper.stop()
+        await app.shutdown()
+    }
+
     /// Nobody in the audience has to read what was asked.
     func testTheQuestionIsNotShown() async throws {
         let app = try app(isMuted: true), overlay = hidden(app)
@@ -83,6 +128,27 @@ final class WrittenWithoutEmberTests: WrittenTestCase {
         app.showCompanion(false)
         app.speaker.stop()
         try await eventually("its windows went, too") { self.open == 0 }
+        withExtendedLifetime(overlay) {}
+        await app.shutdown()
+    }
+
+    /// With the sound on Wisp can be heard, so its words go with the ember, and come back with it.
+    func testACaptionGoesWithTheEmber() async throws {
+        let app = try app(voice: patientVoice(6)), overlay = hidden(app)
+        app.isHidden = false
+        StubAPI.answer = ["It's in the File menu."]
+        app.ask("Where is Save?")
+        try await eventually("the words are there") { self.stages.last?.model.written?.slip.isCaption == true }
+        let model = try XCTUnwrap(stages.last?.model)
+        app.showCompanion(false)
+        XCTAssertNil(model.written)
+        XCTAssertEqual(open, 0, "Nothing is left that a window would be for")
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertEqual(open, 0)
+        app.showCompanion()
+        try await eventually("Wisp still talks") { model.written?.slip.text.words == "It's in the File menu." }
+        app.cancel()
+        XCTAssertNil(model.written)
         withExtendedLifetime(overlay) {}
         await app.shutdown()
     }

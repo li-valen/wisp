@@ -181,8 +181,8 @@ numbers, and for how much was kept from before, which costs less. An answer that
   two minutes: say what is left to do if you want the rest. Turn off "Ask before risky steps" under More in the panel if you want no questions. It never types into a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens. Only after a short command such as "scroll down" the answer goes on, and what you have open in the panel stays as it was.
 - **Silence it:** press Esc once while Wisp talks. It falls silent and its marks go. Boards stay, and the next Esc closes one. While Wisp talks, Esc goes to it and not to the app in front.
-- **Marks:** rings and frames sit exactly on their button. Wisp also draws freehand, such as a tangent on a graph, and goes over a line of text with a highlighter. Marks go about 20 seconds
-  after Wisp stops talking, with your next question, and when their window moves or closes. If another window covers them, they are hidden and come back. "You marked the wrong one" works, too.
+- **Marks:** the ember flies to what Wisp talks about, draws a light mark there while the sentence is being said, and stays beside it with a small label. The next sentence with a mark takes its place; arrows, lines and numbers stay until the answer is over. Marks sit exactly on their button. Wisp also draws freehand, such as a tangent on a graph, and goes over a line of text with a highlighter. It never cuts a word: loops and strokes end between two of them. Marks go about 20 seconds
+  after Wisp stops talking, with your next question, when you scroll there, and when their window moves or closes. If another window covers them, they are hidden and come back. "You marked the wrong one" works, too.
 - **Keep marks:** say "keep that there", and they stay, also through more questions. What Wisp only pointed at gets a mark then. Esc and "clear that" take away the newest, "clear the
   marks" takes all, and "clear the Share ring" or "remove number two" a single one. They are hidden while another window covers them or their window shows another page. Once you scroll there, or say "zoom in", only
   what sits on a toolbar stays. Marks also go when Wisp itself clicks or types in their window, and after four hours out of sight. Wisp does not notice when you scroll or zoom with the keys, or
@@ -197,7 +197,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
   nudge. Say "another hint" for the next one or "show me" for the rest, or press the buttons in the panel. The small gray embers
   show how many are left. The last one is the solution, which only "show me" tells. Say "just give me the answers" to turn it
   off and hear the rest. A check of a proof and a question for LaTeX are answered as usual.
-- **Boards:** a board opens beside what you asked about. Drag it by its paper. Boards on the same subject stay open side by side,
+- **Boards:** a board opens beside what you asked about, where it hides the least. What is on it comes with the sentences about it, and nothing that is there moves. Drag it by its paper. Boards on the same subject stay open side by side,
   and Claude clears them when the subject changes. When there are three or more and no screen has a free place for another, the
   oldest one goes. Close a board yourself with its button or Esc; while Wisp talks, the first Esc only silences it. Pin it to keep it whatever you ask; then Esc closes it only
   while the pointer is on it. To change a board, just ask, for example "add a step after this". With several open, name the one you
@@ -223,13 +223,22 @@ numbers, and for how much was kept from before, which costs less. An answer that
   solution first, then copy it.
 - **Matrices:** ask what a 2 by 2 matrix does, and the plane moves with it. Click the play button above it or the paper, or say
   "play it again", to see it once more. With several planes, put the pointer on the one you mean.
+- **Boards that move:** curves, vectors, groups, space and sketches of anything come as a finished picture at once. When the movement is the
+  point, it plays once along with the voice and ends on that picture. When it only helps, "Open animation" stands at the bottom of the paper,
+  or say "animate it". While it plays, the pointer on the picture holds it, a click or Esc ends it, and the line at the bottom goes back
+  and forth. "Play again" stands there afterwards. "Pause", "slower" and "play it again" work, too. In the panel, under More, Movement is Automatic, Only when I ask or Never.
+- **Videos:** "make a video", "save the video" or the film button saves what moves on a board to `~/Pictures/Wisp`, with the voice, or without it if you hold Option or
+  say "make a silent video". "Stop the video" ends it.
+- **Over your screen:** besides rings and arrows, Wisp can dim all but one place, hold several lines with a bracket, and show small print larger beside it. The dark goes with the voice, or with Esc.
 - **Quiet or plain:** under More, the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **In a lecture:** mute your Mac, or turn the volume all the way down. Wisp then writes: each sentence stands on a slip of paper beside the ember, long enough
   to read. If you mute it in the middle of an answer, the rest is written. To have that always, say "write your answers" or turn off "Speak answers" in the
-  panel, and "talk to me again" turns the voice back on. With the voice on, answers are not written beside the ember, only your own question and short notes such as "Copied."
+  panel, and "talk to me again" turns the voice back on.
+- **Captions:** while Wisp talks and has nothing to show you, its words stand beside the ember, sentence by sentence. As soon as it marks something, points at it or
+  draws a board, they make way. Say "captions off" or turn off "Captions" under More if you only want to listen.
 - **What it understood:** after you spoke, your words stand beside the ember until the answer begins, and later above the last answer in the panel.
-- **Hide it:** for a talk, say "hide yourself". The ember beside the pointer goes. Answers, marks and boards still come, and what the ember would fly to is marked with the pen, also
+- **Hide it:** for a talk, say "hide yourself". The ember beside the pointer goes, and so do captions. Answers, marks and boards still come, and what the ember would fly to is marked with the pen, also
   with drawing off. What goes wrong, why a task stopped and notes such as "I'll copy it when it is all there." are said aloud. With the sound off, answers are still written, on slips without the ember. "Come back", or Come back in the panel, brings it back, and so does starting Wisp again. There is a switch for it under More, too.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel. It comes up on the display with the pointer.
 - **Open at login:** turn it on under More. It is off at first. macOS may want you to allow it once, and the panel then leads you there.
@@ -347,6 +356,7 @@ that window once a second, only to keep it awake, and looks at none of them. Apa
 | What | Where it goes |
 | --- | --- |
 | Pictures of your screens, without Wisp's own windows | To Anthropic with each question, and never saved. With "Head start" on, also with a question that went out before you let go and was then dropped. With an API key they are sent once. With the Claude plan, Claude Code keeps them in memory with the conversation and sends them again with later questions, until you click Forget conversation, after 10 questions, or after a question that went out before you let go. |
+| The words on those pictures | Read on this Mac by macOS, so that a mark sits on the words that are being said. They go nowhere, and Wisp forgets them once the marks of the answer are drawn. |
 | What you circle while you ask | To Anthropic with that question: where it is, and one sharp picture of each place with a little around it. On a board, the names of what you circled and the text of that board. With the Claude plan, Claude Code keeps the sharp pictures and the places and sends them again for as long as it does the pictures of your screens. Wisp itself follows the pointer only while you hold the keys, and forgets its way with the answer. |
 | The names of the buttons, links, rows and fields in the front window, or in the one that Wisp works in, its title, and the first 40 characters in each field | To Anthropic with each question and each new picture, as text, so that Wisp can use them. Up to 80 of them. Nothing for a check of a proof, LaTeX and hints, and never what is in a password field. Wisp itself forgets them with the next question. With the Claude plan, Claude Code keeps them as long as the pictures. |
 | The text of the web page in front | Only when your question needs it: to Anthropic, up to 60,000 bytes, which is as many letters in English, also what is out of view and in frames, with the addresses of links. Sign-ins and keys in addresses are left out. What is typed into a field of the page goes along, too: up to 40 characters of a field with one line, all of a larger text box, nothing of a password field. "Summarize this page" and the like send it with the question, with "Head start" on also before you let go. Otherwise Claude asks for it, and then it is only sent after you let go. Wisp keeps it only until the answer is over. With the Claude plan, Claude Code keeps it as long as the pictures. |
@@ -388,8 +398,8 @@ that window once a second, only to keep it awake, and looks at none of them. Apa
   the Mac's count of key presses went up, to notice other apps' shortcuts. With some shortcuts it also looks at the count of
   clicks and drags. Those are only numbers: Wisp never sees what you type or click. If you choose an ordinary key such as F5,
   macOS tells Wisp when that one key goes down and up. While a board is open, while Wisp talks, and for a while after a proof check, macOS also tells
-  Wisp when you press Esc, and no other key. Wisp also looks at whether the sound of your Mac is on, to know whether to talk or to write. While the mark of a proof check is on the screen, macOS tells Wisp when something is
-  scrolled and which app comes to the front, so that the mark can go. The same goes for marks that you keep. While anything is marked, and never otherwise, Wisp looks twice a second where the
+  Wisp when you press Esc, and no other key. Wisp also looks at whether the sound of your Mac is on, to know whether to talk or to write. While something is marked on the screen, or is about to be in the answer that you hear, macOS tells Wisp when something is
+  scrolled and which app comes to the front, so that the mark can go. While anything is marked or about to be, and never otherwise, Wisp looks twice a second where the
   windows are and whose, and at the titles of those with marks, to notice one that moves, closes or shows another page. The titles stay in memory and are not sent. With hints first on, Wisp looks up the number of the window in
   front, to notice that you went on to something else. The number is not sent or stored. While you press a new shortcut in the panel, Wisp sees the keys you press there, and nothing you type elsewhere. For
   its hints it looks at which apps are running, by their ids only.
@@ -416,6 +426,7 @@ scripts/build.sh           # build/Wisp.app, signed and self-tested
 build/Wisp.app/Contents/MacOS/Wisp --self-test
 ```
 
+`WISP_STRIPS=<folder> WISP_ANSWERS=<folder> swift test --filter AnswerStrips` renders whole answers over pictures of pages, moment by moment. `Tests/WispTests/Film/AnswerStrips.swift` says how to write one. `WISP_AIM=<folder> swift test --filter WordAimReport` tells which marks of real answers would go to other words.
 `WISP_SHOTS=<folder> swift test --filter DrawingShots` renders marks and boards over a made-up app, to look at them
 without opening Wisp. `ShortcutShots` does the same for the shortcut's row, and `ShelfShots` and `BoardExportTests` for the shelf, the
 buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints, `HandsShots` the question before a risky step and the panel after a task, and `HandoverShots` the slip

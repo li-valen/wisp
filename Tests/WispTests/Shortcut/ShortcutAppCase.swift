@@ -19,7 +19,8 @@ class ShortcutAppCase: PlanTestCase {
     func settings() throws -> UserDefaults { try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path)) }
 
     func app(
-        _ script: SpokenScript = SpokenScript(), permissions: PermissionReader = .allGranted, key: String? = "sk-ant-test", login: LoginItem? = nil
+        _ script: SpokenScript = SpokenScript(), permissions: PermissionReader = .allGranted, key: String? = "sk-ant-test", login: LoginItem? = nil,
+        drawings: Drawings? = nil
     ) throws -> AppState {
         let defaults = try settings()
         defaults.set(true, forKey: "hasTakenPicture")  // or the panel would first ask for that
@@ -38,7 +39,7 @@ class ShortcutAppCase: PlanTestCase {
             camera: Camera(
                 find: { [Shot(displayFrame: frame, hidesWisp: true) { picture }] }, displayFrames: { [frame] }, pointer: { .zero }
             ),
-            memory: memory, keyboard: fake.keyboard
+            drawings: drawings ?? Drawings(), memory: memory, keyboard: fake.keyboard
         ), defaults: defaults)
         app.connectShortcut()
         return app

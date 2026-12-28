@@ -38,6 +38,7 @@ struct WrittenPlace {
     /// What should stay in sight most of all, and then the rest.
     private let spared: [CGRect]
     private let papers: [CGRect]
+    private let pages: [WrittenGround.Page]
     /// Whether the slip hangs down from the ember, away from what that is about.
     private let hangs: Bool
     private let isPointing: Bool
@@ -49,11 +50,13 @@ struct WrittenPlace {
     ///   - last: The place of the slip that is there. It stays there as long as that is not much worse.
     init(beside perch: Perch, saying words: String?, pointer: CGPoint, in screen: CGRect, on ground: WrittenGround = WrittenGround(), keeping last: Spot? = nil) {
         (center, self.screen, self.last, isPointing) = (perch.center, screen, last, true)
-        let texts = [perch.label, words].compactMap { $0 }.filter { !$0.isEmpty }
-        labels = texts.map { SlipPlacement.label($0, at: perch.placement, beside: perch.center) }
-        labelSide = texts.isEmpty ? nil : perch.placement.side == .right ? .right : .left
-        spared = [Self.box(Layout.target, around: perch.target), Self.box(Layout.pointer, around: pointer)] + ground.marks
-        papers = ground.papers
+        let name = perch.label.isEmpty ? perch.markLabel : SlipPlacement.label(of: perch)
+        labels = [name, words.map { SlipPlacement.label($0, at: perch.placement(in: screen), beside: perch.center) }].compactMap { $0 }
+        labelSide = labels.first.map { $0.midX > perch.center.x ? .right : .left }
+        // What was drawn is on the ground already, with its real size.
+        let target = perch.isAfterDrawing ? [] : [Self.box(Layout.target, around: perch.target)]
+        spared = target + [Self.box(Layout.pointer, around: pointer)] + ground.marks
+        (papers, pages) = (ground.papers, ground.pages)
         hangs = perch.target.y >= perch.center.y
     }
 
@@ -66,7 +69,7 @@ struct WrittenPlace {
         labels = [words].compactMap { $0 }.map { SlipPlacement.label($0, at: placement, beside: center) }
         labelSide = labels.isEmpty ? nil : placement.side == .right ? .right : .left
         spared = [Self.box(Layout.pointer, around: pointer)] + ground.marks
-        papers = ground.papers
+        (papers, pages) = (ground.papers, ground.pages)
         hangs = pointer.y >= center.y
     }
 
@@ -98,7 +101,13 @@ struct WrittenPlace {
         let sides = [Side.right, .left].sorted { rank($0) < rank($1) }
         let beside = [hangs, !hangs].flatMap { down in sides.map { place($0, size, down: down) } }
         let atLabels = labelSide.map { side in [hangs, !hangs].map { past(labels, on: side, size, down: $0) } } ?? []
-        return beside + atLabels + [hangs, !hangs].map { straight(size, down: $0) }
+        return beside + atLabels + [hangs, !hangs].map { straight(size, down: $0) } + beside.map(insideAcross)
+    }
+
+    /// Where the screen ends above or below, as high as it can stand there: between a mark at the edge and that edge there may be just enough room.
+    private func insideAcross(_ place: Place) -> Place {
+        let room = screen.insetBy(dx: Layout.margin, dy: Layout.margin), y = max(room.minY, min(place.frame.minY, room.maxY - place.frame.height))
+        return (place.side, CGRect(origin: CGPoint(x: place.frame.minX, y: y), size: place.frame.size))
     }
 
     /// Not where a label is, then where the last slip was, then to the right.
@@ -142,7 +151,9 @@ struct WrittenPlace {
         let isInside = screen.insetBy(dx: Layout.margin, dy: Layout.margin).contains(frame)
         let isOnLabel = labels.contains { $0.intersects(frame) }
         let (marks, papers) = (hidden(spared), hidden(papers))
-        return (isInside ? 0 : 1, isOnLabel ? 1 : 0, marks * Self.weightOfMarks + papers, marks + papers)
+        // What the page says counts after all that is Wisp's own, and only so much that a slip rather stands on blank paper.
+        let words = pages.reduce(0) { $0 + min($1.words(in: frame), frame.area) }
+        return (isInside ? 0 : 1, isOnLabel ? 1 : 0, marks * Self.weightOfMarks + papers + words, marks + papers)
     }
 
     private static func box(_ size: CGSize, around middle: CGPoint) -> CGRect {
@@ -155,7 +166,8 @@ extension CompanionMotion {
     /// - Parameter home: Its place beside the pointer.
     func goal(home: CGPoint) -> CGPoint {
         switch mode {
-        case let .flying(_, perch, _), let .perched(perch): perch.center
+        case let .flying(_, perch, _), let .perched(perch): perch.inTheEnd.center
+        case let .drawing(job, _): job.rest
         case .following, .returning: home
         }
     }
@@ -170,7 +182,9 @@ extension CompanionMotion {
     ) -> WrittenSlip.Look {
         let place = switch mode {
         case let .flying(_, perch, _), let .perched(perch):
-            WrittenPlace(beside: perch, saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
+            WrittenPlace(beside: perch.inTheEnd, saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
+        case let .drawing(job, _):
+            WrittenPlace(beside: Perch(resting: job), saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
         case .following, .returning:
             WrittenPlace(following: home, saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
         }
@@ -179,6 +193,17 @@ extension CompanionMotion {
 }
 
 extension Perch {
+    /// Where it rests once it has drawn what it draws from here.
+    var inTheEnd: Perch { job.map(Perch.init(resting:)) ?? self }
+
+    /// Where a message hangs. Beside a mark that is on the side where its label is not, if there is room.
+    func placement(in screen: CGRect) -> BubblePlacement {
+        guard label.isEmpty else { return placement }
+        let side: BubblePlacement.Side? = markLabel.map { $0.midX > center.x ? .left : .right }, reach = CompanionMetrics.bubbleReach
+        let hasRoom = side == .left ? center.x - reach >= screen.minX : center.x + reach <= screen.maxX
+        return BubblePlacement(beside: center, in: screen, side: hasRoom ? side : nil)
+    }
+
     /// What it points at. The tip of the ember is turned to it.
     var target: CGPoint {
         CGPoint(x: center.x + (sin(rotation) < 0 ? -Self.offset : Self.offset), y: center.y + (cos(rotation) > 0 ? Self.offset : -Self.offset))

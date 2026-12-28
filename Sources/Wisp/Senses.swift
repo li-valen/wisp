@@ -59,7 +59,7 @@ struct Senses {
 
     /// Several features add to this call. The line above is out of their way, because nobody would notice at once if it got lost.
     private static var liveWithoutEarParts: Senses {
-        let drawings = Drawings()
+        let drawings = Drawings(reader: { ScreenReader.words(on: $0) })  // only here the words on the pictures are read
         return Senses(
             loginItem: LoginItem(.mac),
             speaker: Speaker(natural: NaturalVoice()), drawings: drawings, proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),

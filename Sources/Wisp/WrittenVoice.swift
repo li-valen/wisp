@@ -2,19 +2,22 @@ import Combine
 import Foundation
 
 /// What stands on a slip of paper beside the ember: the sentences of an answer when nobody could hear them, one after the other and each
-/// long enough to read, and before that the person's own words while Wisp thinks.
+/// long enough to read, what the voice says while there is nothing else to see (`Captions`), and before that the person's own words while
+/// Wisp thinks.
 ///
 /// `Speaker` owns it, so whatever pauses or stops the voice does the same to the paper.
 @MainActor
 final class WrittenVoice: ObservableObject {
     /// Every slip is a thing of its own. A new one takes the place of the old one, and none ever grows.
     struct Slip: Equatable, Identifiable {
-        let id = UUID()
+        var id = UUID()
         let text: SlipText
         /// These are the words of the person, as Wisp understood them.
         var isQuestion = false
         /// Somebody else uses the Mac. Whoever has hidden the companion has to see that as well.
         var isTask = false
+        /// The voice says them right now, see `Captions`.
+        var isCaption = false
     }
 
     private enum Stage {
@@ -22,8 +25,10 @@ final class WrittenVoice: ObservableObject {
         /// The question is only shown if the answer lets wait for itself. For one that is there at once it would only flicker.
         case heard(String)
         case question
+        /// It stands there until the voice is past it.
+        case caption
         case reading(SlipText)
-        /// All of it was read. The last sentence stays a while for whoever looked elsewhere, and nothing waits for that.
+        /// All of it was read, or heard. The last sentence stays a while for whoever looked elsewhere, and nothing waits for that.
         case read
         /// Somebody else has Wisp do this. It says so until that is over, because nobody hears anything of it.
         case task(SlipText)
@@ -32,11 +37,15 @@ final class WrittenVoice: ObservableObject {
     private enum Pace {
         static let question: Duration = .milliseconds(250)
         static let last: Duration = .seconds(3)
+        /// The same for whoever has heard it as well.
+        static let lastCaption: Duration = .milliseconds(1500)
     }
 
     @Published private(set) var slip: Slip?
     /// Called when everything was read.
     var onRead: (() -> Void)?
+    /// Called when the next slip is there.
+    var onTurn: (() -> Void)?
     /// Called with each sentence, for VoiceOver.
     var onWrite: ((String) -> Void)?
     var clock: any Clock<Duration> = ContinuousClock() { didSet { time = clock.stopwatch() } }
@@ -56,6 +65,9 @@ final class WrittenVoice: ObservableObject {
     private var waiting: Task<Void, Never>?
 
     var isReading: Bool { if case .reading = stage { true } else { false } }
+    /// What has not been read to its end. The first of it stands there if `isReading`.
+    var unread: [String] { (now.map { [$0.words] } ?? []) + row.map(\.words) }
+    private var now: SlipText? { if case let .reading(text) = stage { text } else { nil } }
 
     // MARK: - The question
 
@@ -68,7 +80,7 @@ final class WrittenVoice: ObservableObject {
     func answerBegins() {
         switch stage {
         case .heard, .question: clear()
-        case .empty, .reading, .read, .task: break
+        case .empty, .caption, .reading, .read, .task: break
         }
     }
 
@@ -79,6 +91,24 @@ final class WrittenVoice: ObservableObject {
     /// - Parameter text: Who wants it, and what. Nil takes it away.
     func show(task text: SlipText?) {
         if let text { stage = .task(text) } else if task != nil { clear() }
+    }
+
+    // MARK: - What the voice says
+
+    /// Stands there at once, in the place of what was there. Never in the place of the slip that says who uses the Mac.
+    func putUp(caption text: SlipText) {
+        guard !isReading, task == nil else { return }
+        slip = Slip(text: text, isCaption: true)
+        stage = .caption
+    }
+
+    /// The voice has nothing more to say.
+    func captionWasHeard() {
+        if case .caption = stage { stage = .read }
+    }
+
+    func takeDownCaption() {
+        if slip?.isCaption == true { clear() }
     }
 
     // MARK: - The answer
@@ -139,8 +169,11 @@ final class WrittenVoice: ObservableObject {
             return
         }
         row.removeFirst()
-        slip = Slip(text: next)
-        begin(next)
+        // When the Mac is muted, the sentence that was being said stands there already.
+        let isThere = slip?.isCaption == true && slip?.text == next
+        begin(next)  // before the slip, so that whoever hears of that knows already which words these are
+        slip = Slip(id: isThere ? slip?.id ?? UUID() : UUID(), text: next)
+        onTurn?()
     }
 
     private func begin(_ text: SlipText) {
@@ -157,10 +190,10 @@ final class WrittenVoice: ObservableObject {
         waiting?.cancel()
         guard !isPaused else { return }
         switch stage {
-        case .empty, .question: return
+        case .empty, .question, .caption: return
         case let .heard(question): after(Pace.question) { $0.putUp(question) }
         case .reading: after(due - time()) { $0.turn() }
-        case .read: after(Pace.last) { $0.clear() }
+        case .read: after(slip?.isCaption == true ? Pace.lastCaption : Pace.last) { $0.clear() }
         case let .task(text):
             let now = slip?.text, sign = text.sign
             if now == text {

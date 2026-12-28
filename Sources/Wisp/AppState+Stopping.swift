@@ -19,8 +19,9 @@ extension AppState {
         door.leave()
     }
 
-    /// Takes away what an answer that was stopped has left.
+    /// Takes away what an answer that was stopped has left. Nobody waits any more for the steps of one of its boards either.
     func windDown(keepsMarks: Bool) {
+        stepsTask?.cancel()
         (isActing, copyWhenDone) = (false, nil)
         if notice != nil, !door.isBeginning { notice = nil }
         keepInterruptedReply()

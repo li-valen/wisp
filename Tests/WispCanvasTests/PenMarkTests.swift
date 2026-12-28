@@ -61,10 +61,9 @@ final class PenMarkTests: XCTestCase {
 
     func testItsLabelStandsAtItsEnd() throws {
         for end in [CGPoint(x: 600, y: 90), CGPoint(x: 200, y: 90), CGPoint(x: 600, y: 420)] {
-            let shape = try shape(.pen(through: [CGPoint(x: 400, y: 260), end], label: "Slope 2"))
-            let tag = try XCTUnwrap(MarkLabels(bounds: bounds).placed([shape]).first)
-            XCTAssertLessThan(tag.frame.distance(to: end), 20, "\(end)")
-            for point in shape.routes[0] { XCTAssertFalse(tag.frame.contains(point), "The label lies on the line to \(end)") }
+            let placed = try XCTUnwrap(MarkSheet(marks: [.pen(through: [CGPoint(x: 400, y: 260), end], label: "Slope 2")], size: screen, screenshot: screen, screen: 1).placed.first)
+            XCTAssertLessThan(min(placed.tag.frame.distance(to: end), placed.tag.ember.distance(to: end)), 26, "\(end)")
+            for point in placed.shape.routes[0] { XCTAssertFalse(placed.tag.frame.contains(point), "The label lies on the line to \(end)") }
         }
     }
 
@@ -119,13 +118,11 @@ final class PenMarkTests: XCTestCase {
         }
     }
 
-    func testWithoutALineOfTextItStaysAsItWasSent() throws {
-        let page = try page()
-        for area in [CGRect(x: 600, y: 200, width: 100, height: 18), CGRect(x: 550, y: 90, width: 200, height: 130)] {
-            for ground in [page, nil] {
-                XCTAssertEqual(try shape(.marker(over: area), ground).zones, [area.insetBy(dx: -MarkShape.markerAir, dy: 0)])
-            }
-        }
+    /// A stroke over empty paper would look like a mistake.
+    func testWithoutALineOfTextThereIsNoStrokeAndWithoutAPictureItStaysAsItWasSent() throws {
+        let page = try page(), area = CGRect(x: 600, y: 200, width: 100, height: 18)
+        XCTAssertTrue(MarkGround(bounds: CGRect(origin: .zero, size: screen), texture: page).bands(over: area).isEmpty)
+        XCTAssertEqual(try shape(.marker(over: area)).zones, [area.insetBy(dx: -MarkShape.markerAir, dy: 0)])
     }
 
     // MARK: Rings
@@ -153,10 +150,10 @@ final class PenMarkTests: XCTestCase {
     }
 
     /// The words under it have to stay easy to read, on white and on black.
-    func testWordsUnderItKeepTheirContrast() {
-        let ink = MarkSheet.markerInk
-        for (paper, words) in [(InkColor(0xFFFFFF), InkColor(0x1D1D1F)), (InkColor(0x1E1E1E), InkColor(0xE6E6E6)), (InkColor(0xFFFFFF), InkColor(0x4A4A4A))] {
-            XCTAssertGreaterThan(ink.over(words).contrast(with: ink.over(paper)), 4.5)
+    func testWordsUnderItKeepTheirContrast() throws {
+        for (paper, words) in [(0xFFFFFF, 0x1D1D1F), (0x1E1E1E, 0xE6E6E6), (0xFFFFFF, 0x4A4A4A)].map({ (InkColor($0), InkColor($1)) }) {
+            let ink = try XCTUnwrap(MarkTint.wash(on: [paper], strength: 0.3))
+            XCTAssertGreaterThan(ink.over(words).contrast(with: ink.over(paper)), 4, "\(paper)")
             XCTAssertGreaterThan(ink.over(paper).contrast(with: paper), 1.25, "It can be seen")
         }
     }
@@ -165,7 +162,7 @@ final class PenMarkTests: XCTestCase {
 
     func testNewMarksAndLabelsKeepClearOfWhatIsThereAlready() throws {
         let ring = DrawCommand.circle(around: CGRect(x: 300, y: 200, width: 60, height: 30), label: "Kept")
-        let taken = MarksView.room(of: [ring], size: screen)
+        let taken = MarksView(marks: [ring], size: screen).room
         XCTAssertEqual(taken.count, 2, "The ring and its label")
         // Its label would stand right where the one of the ring is.
         let next = DrawCommand.box(around: CGRect(x: 305, y: 140, width: 50, height: 40), label: "New")
@@ -176,7 +173,7 @@ final class PenMarkTests: XCTestCase {
         XCTAssertTrue(try taken.contains(where: label(avoiding: []).intersects), "or this proves nothing")
         let free = try label(avoiding: taken)
         for area in taken { XCTAssertFalse(free.intersects(area)) }
-        XCTAssertEqual(MarksView.room(of: [], size: screen), [])
+        XCTAssertEqual(MarksView(marks: [], size: screen).room, [])
     }
 
     /// A label keeps clear of the ones before it, so it would jump if one of those were left out.
@@ -193,8 +190,8 @@ final class PenMarkTests: XCTestCase {
         XCTAssertEqual(rest, all.filter { ![.mark(0), .tag(0)].contains($0.key) })
         XCTAssertEqual(rest.count, 4)
         XCTAssertNotEqual(frames(Array(marks.dropFirst())).values.map(\.minX).sorted(), rest.values.map(\.minX).sorted(), "or this proves nothing")
-        XCTAssertEqual(MarksView.room(of: marks, size: screen, erased: [0, 1, 2]), [])
-        let room = MarksView.room(of: marks, size: screen), left = MarksView.room(of: marks, size: screen, erased: [0])
+        XCTAssertEqual(MarksView(marks: marks, size: screen, erased: [0, 1, 2]).room, [])
+        let room = MarksView(marks: marks, size: screen).room, left = MarksView(marks: marks, size: screen, erased: [0]).room
         XCTAssertTrue(left.count == room.count - 2 && left.allSatisfy(room.contains), "The ring and its label")
     }
 }

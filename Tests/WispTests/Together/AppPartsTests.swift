@@ -13,7 +13,9 @@ final class AppPartsTests: XCTestCase {
     func testTheAppHasEveryPartOfTheMac() throws {
         let live = try XCTUnwrap(source("Senses").components(separatedBy: "static var live: Senses").last)
         for part in [
-            "liveWithoutEarParts.with(.mac)", "Speaker(natural: NaturalVoice())", "drawings: drawings", "proofs: .live", "BoardShelf(folder: BoardShelf.standardFolder)",
+            "liveWithoutEarParts.with(.mac)", "Speaker(natural: NaturalVoice())", "drawings: drawings",
+            // Without it no word on a screen is ever read, and marks stay where Claude guessed.
+            "let drawings = Drawings(reader: { ScreenReader.words(on: $0) })", "proofs: .live", "BoardShelf(folder: BoardShelf.standardFolder)",
             "Diary(folder: Diary.standardFolder)", "memory: .live", "door: Door(at: .standard)", "LoginItem(.mac)", "Hearing { SoundOutput.isSilent() }", "early: .real()", "AccessibilityAccess.isGranted", "waking: WindowStream(",
             "PageReader(MacPages(), told: .saved(in: .standard))", "isBrowser: FrontApp.isBrowser", "frontWindow: FrontWindow.seen", "knob: .mac", "confirmRisk: RiskPanel(over: drawings).ask",
         ] {
@@ -47,15 +49,20 @@ final class AppPartsTests: XCTestCase {
                 // Escape silences Wisp while it talks, and only then closes a board.
                 "drawings.$isTalking.removeDuplicates().sink { [weak self] in self?.takeEscape(isTalking: $0) }",
                 "$0.esc = $0.drawings.escape(over: $0.hovered, after: $0.esc)", "drawings.$isActing.removeDuplicates()",
+                // Escape ends what moves on a board, a click on its paper too, and its line with the buttons is no place to drag it by.
+                "drawings.motion.$isMoving.removeDuplicates().sink { [weak self] in self?.takeEscape(isMoving: $0) }", "stage.onClick = { drawings.clicked(board.id) }",
+                "stage.player = { drawings.motion.player(for: board.id) }", "BoardStage(BoardCard(board, in: drawings))", "host.rootView = BoardCard(board, in: drawings)",
                 // Marks that are kept, those whose window is covered, and the frame around a board while the companion is hidden.
                 "drawings.keeper.$kept.sink", "drawings.keeper.$hidden.sink", "drawings.$outline.sink", "self?.drawings.looked(at: $0)",
                 // While a step uses the real mouse, nothing of Wisp's may get its clicks.
                 "drawings.$isLending.removeDuplicates()", "$0.letsThrough = isLending", "window.letsThrough = drawings.isLending",
+                // The windows and scrolling are watched for as long as something is marked or waits for its words, and Escape ends the dark around a spotlight.
+                "drawings.$isAhead.removeDuplicates().sink", "watch.set(isOn: isNeeded)", "scrolling.set(isOn: isNeeded)", "drawings.isDark(on: screens)",
             ],
             // A click of Wisp's own closes nothing, and one on a board is no use of the window that a task works in.
             "HandoverSlip": ["OutsideClicks.watch(Self.clicks)"], "AppState": ["hands.watchOwnClicks()"],
             // With the sound off, this is all that anybody gets of an answer.
-            "Overlay": ["aside.onLook = { [weak self] in self?.wake() }", "CompanionNote(words: $0, stays: stays)", "state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
+            "Overlay": ["aside.onLook = { [weak self] in self?.wake() }", "speaker.shows($0) ? nil : CompanionNote(words: $0, stays: stays)", "state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
             "WispApp": [
                 "statusItem = StatusItem(state: state)", "shelfWindow = ShelfWindow(state: state)", "diaryWindow = DiaryWindow(state: state)",
                 // Without it, Claude Code would open a second Wisp each time it starts.
@@ -69,8 +76,20 @@ final class AppPartsTests: XCTestCase {
             ],
             // A slip flies along with the ember, and nobody reads on the way.
             "AppState+Hands": ["speaker.paper.flies(for: flight)"],
-            "AppState+Answer": ["speaker.paper.flies(for: overlay?.fly("],
-            "PanelMore": ["VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary, ", "DoorSection(door: state.door, "],
+            "AppState+Answer": ["let flight = overlay?.fly(", "speaker.paper.flies(for: flight)", "drawings.onDraw = { [weak self] in self?.draw($0) ?? 0 }"],
+            // The tip of the ember and the ink run on clocks of their own, and both begin now.
+            "OverlayStage": ["previousFrame = CACurrentMediaTime()"],
+            "PanelMore": [
+                "VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary, ", "DoorSection(door: state.door, ",
+                "MovementRow(drawings: state.drawings, defaults: state.defaults)",
+            ],
+            "BoardCard": ["ScreenNotesView($0.sheet", "film: Self.film(of: board, in: drawings)"],
+            "VoicePrompt": ["StagePrompt.rules", "StagePrompt.examples", "ScreenNote.taught"],
+            "AnswerSplitter": ["StageLineName.all", "ScreenNote.names"],
+            // Groups and space are only taught to whoever asks about them.
+            "AppState+Question": ["StagePrompt.hint(for: question)"],
+            // A plane is there as the finished picture first, and what was paused leaves Escape to the app in front.
+            "Drawings+Motion": ["motion.planeArrives(id"],
             "RiskPanel": ["self.place.opened(window)", "place.closed()"],
             "DiaryWindow": ["place.opened(panel)", "place.closed()", "OutsideClicks.watch {", "self?.panel?.ignoresMouseEvents = $0"],
             "ShelfWindow": [

@@ -54,6 +54,7 @@ final class TextBesideTests: LaTeXTestCase {
         let before = app.drawings.boards.map(\.board)
         app.drawings.resume(isDrawing: true)
         _ = app.drawings.words(in: Self.deploy) + app.drawings.finish()
+        app.drawings.tellTheRest()  // all of it was heard
         XCTAssertEqual(app.drawings.boards.map(\.board), before)
         await app.shutdown()
     }
@@ -91,8 +92,10 @@ final class TextBesideTests: LaTeXTestCase {
         let app = try app()
         _ = app.drawings.begin(question: "x", on: TwoDisplays.pictures(), isDrawing: true)
         _ = app.drawings.words(in: Self.deploy)
+        app.drawings.bringsAll()
         app.drawings.close(app.drawings.boards[0].id)
         _ = app.drawings.words(in: "@node c \"Done\"\n@code \"swift test\"\n") + app.drawings.finish()
+        app.drawings.tellTheRest()  // all of it was heard
         XCTAssertEqual(shown(app), ["Deploy (2). swift build. Run this first. swift test"])
         await app.shutdown()
     }

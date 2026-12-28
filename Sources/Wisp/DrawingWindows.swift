@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 import WispCanvas
+import WispPlayer
 
 /// Shows what `Drawings` holds: one click-through window for each screen with marks, and one for each board.
 ///
@@ -39,6 +40,10 @@ final class DrawingWindows {
         drawings.$isLending.removeDuplicates().sink { [weak self] isLending in
             self?.boards.values.forEach { $0.letsThrough = isLending }
         }.store(in: &subscriptions)
+        drawings.motion.$isMoving.removeDuplicates().sink { [weak self] in self?.takeEscape(isMoving: $0) }.store(in: &subscriptions)
+        drawings.$isAhead.removeDuplicates().sink { [weak self] isAhead in
+            self.map { $0.look(after: $0.drawings.screens, kept: $0.drawings.keeper.kept, isAhead: isAhead) }
+        }.store(in: &subscriptions)
         drawings.$marksTakeEscape.sink { [weak self] in self?.takeEscape(forMarks: $0) }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.drawings.displaysChanged() }.store(in: &subscriptions)
@@ -60,9 +65,15 @@ final class DrawingWindows {
     private func show(_ screens: [DrawnScreen], kept: [KeptMarks]? = nil, hidden: Set<UUID>? = nil) {
         let (kept, hidden) = (kept ?? drawings.keeper.kept, hidden ?? drawings.keeper.hidden)
         marks.show(screens, kept: kept, hidden: hidden)
-        watch.set(isOn: screens.hasMarks || !kept.isEmpty)
+        look(after: screens, kept: kept)
         takeEscape(on: screens.filter { !hidden.contains($0.layer) }, keeping: kept)
-        scrolling.set(isOn: drawings.hasLastingMarks(on: screens) || !kept.isEmpty)
+    }
+
+    /// For as long as something is marked, or waits for its words, it matters whether the windows move and whether somebody scrolls in them.
+    private func look(after screens: [DrawnScreen], kept: [KeptMarks], isAhead: Bool? = nil) {
+        let isNeeded = screens.hasMarks || !kept.isEmpty || isAhead ?? drawings.isAhead
+        watch.set(isOn: isNeeded)
+        scrolling.set(isOn: isNeeded)
     }
 
     // MARK: - Boards
@@ -105,26 +116,27 @@ final class DrawingWindows {
     /// - Parameter screens: Those whose marks can be seen.
     private func takeEscape(
         for open: [OpenBoard]? = nil, on screens: [DrawnScreen]? = nil, keeping kept: [KeptMarks]? = nil, forMarks: Bool? = nil,
-        isPanelTyping: Bool? = nil, isActing: Bool? = nil, isTalking: Bool? = nil
+        isPanelTyping: Bool? = nil, isActing: Bool? = nil, isTalking: Bool? = nil, isMoving: Bool? = nil
     ) {
-        let isForMarks = (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens ?? drawings.screens.filter(drawings.keeper.canSee))
+        let screens = screens ?? drawings.screens.filter(drawings.keeper.canSee)
+        let isForMarks = drawings.isDark(on: screens) || (forMarks ?? drawings.marksTakeEscape) && drawings.hasLastingMarks(on: screens)
             || (kept ?? drawings.keeper.kept).contains(where: \.isInSight)
         escape.set(isOn: Self.takesEscape(
             for: open ?? drawings.boards, isPointerOnBoard: hovered != nil, isForMarks: isForMarks,
             isPanelTyping: isPanelTyping ?? drawings.isPanelTyping, isActing: isActing ?? drawings.isActing,
-            isTalking: isTalking ?? drawings.isTalking
+            isTalking: isTalking ?? drawings.isTalking, isMoving: isMoving ?? drawings.motion.isMoving
         ))
     }
 
     /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
     /// pointer is on it, and the marks of a proof check, which stay for minutes, only for a while. Wisp's own panel comes before all
     /// of them, or Escape would close a board and leave the panel open. While Wisp acts, none of them gets it. While it talks, it is always
-    /// taken, and silences Wisp before it closes anything.
+    /// taken, and silences Wisp before it closes anything. The same goes for a movement, which it ends, but not for one that was paused.
     static func takesEscape(
         for open: [OpenBoard], isPointerOnBoard: Bool, isForMarks: Bool = false, isPanelTyping: Bool, isActing: Bool = false,
-        isTalking: Bool = false
+        isTalking: Bool = false, isMoving: Bool = false
     ) -> Bool {
-        !isPanelTyping && !isActing && (isTalking || isPointerOnBoard || isForMarks || open.contains { !$0.isPinned })
+        !isPanelTyping && !isActing && (isTalking || isMoving || isPointerOnBoard || isForMarks || open.contains { !$0.isPinned })
     }
 }
 
@@ -153,7 +165,7 @@ private final class BoardWindow {
 
     init(_ board: OpenBoard, drawings: Drawings, onHover: @escaping (Bool) -> Void) {
         self.drawings = drawings
-        stage = BoardStage(Self.card(for: board, in: drawings))
+        stage = BoardStage(BoardCard(board, in: drawings))
         panel = .clear(frame: board.frame, level: .board, isClickThrough: false)
         panel.title = "Wisp board"
         panel.hasShadow = true
@@ -161,13 +173,15 @@ private final class BoardWindow {
         panel.setFrame(board.frame, display: false)
         stage.onHover = onHover
         stage.onMove = { drawings.move(board.id, to: $0) }
-        stage.onClick = { drawings.playAgain(board.id) }
+        stage.onClick = { drawings.clicked(board.id) }
+        stage.player = { drawings.motion.player(for: board.id) }
+        stage.onPress = { drawings.noteMotion(on: board.id) }
         panel.orderFrontRegardless()
         renewShadow()
     }
 
     func update(_ board: OpenBoard) {
-        stage.host.rootView = Self.card(for: board, in: drawings)
+        stage.host.rootView = BoardCard(board, in: drawings)
         guard panel.frame != board.frame else { return }
         let isResized = panel.frame.size != board.frame.size
         panel.setFrame(board.frame, display: true)
@@ -188,14 +202,6 @@ private final class BoardWindow {
             self?.panel.invalidateShadow()
         }
     }
-
-    private static func card(for board: OpenBoard, in drawings: Drawings) -> BoardCard {
-        BoardCard(
-            laidOut: board.laidOut, paper: board.paper, isPinned: board.isPinned, hasLaTeX: board.board.latexKind != nil,
-            onReplay: { drawings.playAgain(board.id) }, onPin: { drawings.togglePin(board.id) }, onClose: { drawings.close(board.id) },
-            onExport: { await drawings.export(board.id, $0) }
-        )
-    }
 }
 
 /// Holds a board and moves its window when the paper is dragged. The buttons work without a first click to wake the window.
@@ -206,10 +212,15 @@ final class BoardStage: NSView {
     var onMove: ((CGPoint) -> Void)?
     /// The paper was clicked and not dragged.
     var onClick: (() -> Void)?
+    /// What moves on it, and what to do when one of its controls was pressed.
+    var player: () -> StagePlayer? = { nil }
+    var onPress: (() -> Void)?
     /// On the desktop. The place in the event is no use, because the window it is measured in moves.
     var pointer: () -> CGPoint = { NSEvent.mouseLocation }
     /// From the corner of the window to the pointer, while the paper is held.
     private var grip: CGVector?
+    /// The button went down on the controls of what moves.
+    private var isOnStrip = false
     /// Where the button went down. Nil once the paper was dragged.
     private var pressedAt: CGPoint?
     /// A hand is never quite still during a click.
@@ -229,7 +240,7 @@ final class BoardStage: NSView {
     /// - Parameter isInside: Whether it is there already, so that it is noticed when it leaves.
     func watchPointer(isInside: Bool) {
         trackingAreas.forEach(removeTrackingArea)
-        let options: NSTrackingArea.Options = [.mouseEnteredAndExited, .activeAlways, .inVisibleRect]
+        let options: NSTrackingArea.Options = [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect]
         addTrackingArea(NSTrackingArea(rect: .zero, options: isInside ? options.union(.assumeInside) : options, owner: self))
     }
 
@@ -249,11 +260,14 @@ final class BoardStage: NSView {
     override func mouseDown(with event: NSEvent) {
         guard let corner = window?.frame.origin else { return }
         let pointer = pointer()
+        isOnStrip = player()?.press(at: onPaper(pointer)) == true
+        guard !isOnStrip else { return onPress?() ?? () }
         grip = CGVector(dx: pointer.x - corner.x, dy: pointer.y - corner.y)
         pressedAt = pointer
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if isOnStrip { return player()?.drag(to: onPaper(pointer())) ?? () }
         guard let grip else { return }
         let pointer = pointer()
         if let start = pressedAt, hypot(pointer.x - start.x, pointer.y - start.y) < Self.clickRoom { return }
@@ -262,12 +276,24 @@ final class BoardStage: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if isOnStrip { player()?.release() }
         if pressedAt != nil { onClick?() }
-        (grip, pressedAt) = (nil, nil)
+        (grip, pressedAt, isOnStrip) = (nil, nil, false)
     }
 
     override func mouseEntered(with event: NSEvent) { onHover?(true) }
-    override func mouseExited(with event: NSEvent) { onHover?(false) }
+    override func mouseMoved(with event: NSEvent) { player()?.pointerMoved(to: onPaper(pointer())) }
+
+    override func mouseExited(with event: NSEvent) {
+        player()?.pointerMoved(to: nil)
+        onHover?(false)
+    }
+
+    /// A place on the desktop as one on the sheet, from its top left corner. The sheet stands at the right of its window.
+    private func onPaper(_ place: CGPoint) -> CGPoint {
+        guard let frame = window?.frame else { return .zero }
+        return CGPoint(x: place.x - (frame.maxX - host.rootView.paper.width), y: frame.maxY - BoardCard.strip - place.y)
+    }
 }
 
 /// Its buttons work with the first click, although another app is in front.

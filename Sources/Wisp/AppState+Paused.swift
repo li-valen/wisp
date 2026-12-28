@@ -30,6 +30,7 @@ extension AppState {
         } else if canPause {
             pauseAnswer()
             overlay?.returnHome()
+            drawings.answer.isPointing = false  // and it does not fly back if this was no question
         } else {
             stopReply(keepsMarks: true)
         }
@@ -41,6 +42,7 @@ extension AppState {
         guard let work = replyTask else { return }
         (paused, replyTask) = (PausedAnswer(work: work, phase: phase), nil)
         speaker.pause()
+        drawings.pause()
     }
 
     // MARK: - No question after all
@@ -82,6 +84,7 @@ extension AppState {
         phase = speaker.isSpeaking ? .speaking : waiting.phase  // before `paused`, or More would close
         (paused, replyTask) = (nil, waiting.work)
         speaker.resume()
+        drawings.goesOn()
     }
 
     /// It is over after all. Whatever has stopped it goes on.
@@ -115,6 +118,7 @@ extension AppState {
             overlay?.returnHome()
             hasMovedPage = true
         }
+        try Task.checkCancellation()  // the next command may be here, and then the answer waits for that one
         goOn()
         guard let news else { return true }
         // How loud it is they hear, because Wisp talks on.
@@ -125,15 +129,14 @@ extension AppState {
     /// The same for a typed one. Nobody has held the keys, so nothing waits yet.
     func doBesideAnswer(typed sentence: Sentence) -> Bool {
         guard canPause, !isHeld, isLater(sentence) || commandBeside(sentence) != nil else { return false }
-        pauseAnswer()
+        if paused == nil { pauseAnswer() } else { replyTask?.cancel() }  // the command before this one
         typed.answered()
         run { [self] in _ = try await doBesideAnswer(sentence) }
         return true
     }
 
     private func commandBeside(_ sentence: Sentence) -> InstantHands.Command? {
-        guard !sentence.isAboutScreen, !(drawings.hasPlane && PlayAgain.isAsked(in: sentence.text)),
-              let command = instant.command(in: sentence.text, askedIn: sentence.askedIn?.app) else { return nil }
+        guard !sentence.isAboutScreen, let command = instant.command(in: sentence.text, askedIn: sentence.askedIn?.app) else { return nil }
         switch command.wish {
         case .scroll: return command
         // "A bit louder" is mostly said while Wisp talks. "Make it softer" can be about what it writes.

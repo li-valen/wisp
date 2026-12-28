@@ -73,7 +73,9 @@ struct Traced: Sendable {
     private static func place(of item: Item) -> TraceNote.Place? {
         guard let board = item.boards.last else { return nil }
         guard item.boards.count == 1 else { return .boards(titles: item.boards.map(\.board.title)) }
-        return .board(title: board.board.title, parts: board.isWhole(in: item.mark) ? [] : board.parts(in: item.mark))
+        return .board(
+            title: board.board.title, parts: board.isWhole(in: item.mark) ? [] : board.parts(in: item.mark), area: board.area(of: item.mark)
+        )
     }
 }
 
@@ -116,8 +118,16 @@ extension OpenBoard {
         // A loop around one word of a node, or around a piece of a tall matrix.
         let middle = CGPoint(x: mark.frame.midX - paper.minX, y: paper.maxY - mark.frame.midY)
         if let around = things.first(where: { $0.frame.contains(middle) }) { return [around] }
-        let links = laidOut.parts.filter { $0.isLink && isMeant($0) }
+        let links = shown.parts.filter { $0.isLink && isMeant($0) }
         return links.isEmpty ? thing(above: mark).map { [$0] } ?? [] : links
+    }
+
+    /// Which piece of a stage a mark is on, in the numbers of the stage. A curve is long, and its name does not say that.
+    func area(of mark: PointerMark) -> String? {
+        guard let scene = laidOut.scene, !isWhole(in: mark) else { return nil }
+        let paper = paperFrame
+        let area = CGRect(x: mark.frame.minX - paper.minX, y: paper.maxY - mark.frame.maxY, width: mark.frame.width, height: mark.frame.height)
+        return scene.words(forArea: area)
     }
 
     /// Whether a mark goes around the whole sheet, or around everything there is on it.
@@ -125,7 +135,7 @@ extension OpenBoard {
         mark.frame.contains(paperFrame) || (things.count > 1 && parts(in: mark) == things)
     }
 
-    private var things: [BoardPart] { laidOut.parts.filter { !$0.isLink } }
+    private var things: [BoardPart] { shown.parts.filter { !$0.isLink } }
 
     /// What a mark in the empty room below something underlines. Scrubs seldom touch the words, and a flat loop is a scrub that
     /// was not repeated.

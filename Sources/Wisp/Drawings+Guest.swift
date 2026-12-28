@@ -8,7 +8,7 @@ extension Drawings {
         let answer: Answer
         /// What "that" is for them.
         let that: WhatIsMeant
-        let shownPlane: OpenBoard.ID?
+        let shownMotion: OpenBoard.ID?
         /// The boards that a guest neither clears nor changes, and that make no room for one of theirs.
         var boards: Set<OpenBoard.ID>
         /// Whether the marks are still the person's, on the screens as they were then, although the guest is answered with new pictures.
@@ -19,7 +19,7 @@ extension Drawings {
 
     func guestComes(_ handover: Handover) {
         aside = Aside(
-            answer: lastAnswer, that: that, shownPlane: shownPlane, boards: Set(boards.map(\.id)).subtracting(guestBoards), handover: handover
+            answer: lastAnswer, that: that, shownMotion: shownMotion, boards: Set(boards.map(\.id)).subtracting(guestBoards), handover: handover
         )
         keeper.guestComes()
     }
@@ -36,7 +36,7 @@ extension Drawings {
         keeper.guestGoes()
         // They went with the first step, or the guest's took their place.
         if !hasTheirMarks { answer.marksStay = false }
-        if !hasDrawn { shownPlane = aside.shownPlane.flatMap { id in boards.contains { $0.id == id } ? id : nil } }
+        if !hasDrawn { shownMotion = aside.shownMotion.flatMap { id in boards.contains { $0.id == id } ? id : nil } }
     }
 
     /// Whether this one is out of reach for the answer that is arriving.

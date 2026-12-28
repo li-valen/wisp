@@ -9,9 +9,11 @@ extension Drawings {
         var staying: [OpenBoard]
         /// Whether anything says that it is about this board, and it is not only the newest one.
         var isAbout = true
+        /// The step at which the person left the movement on it.
+        var leftAt: Int?
 
         /// The board as text, and the names of the others.
-        var note: String? { board.map { TextNote.note(for: $0, among: staying, isAbout: isAbout) } }
+        var note: String? { board.map { TextNote.note(for: $0, among: staying, isAbout: isAbout, leftAt: leftAt) } }
     }
 
     /// The newest of these is what the person has seen last of their own answers. What was drawn for a guest since then has to be named or pointed at.
@@ -27,6 +29,7 @@ extension Drawings {
         let sheets = asked.map { ContinuedText.sheets(of: $0, among: boards).map(\.id) } ?? []
         let staying = isDrawing ? boards : boards.filter { $0.isPinned || sheets.contains($0.id) || circled.contains($0.id) }
         let isAbout = asked != nil || staying.last.map { wasJustWritten($0) || $0.frame.contains(pointer) } ?? false
-        return Subject(board: asked ?? staying.last, staying: staying, isAbout: isAbout)
+        let board = asked ?? staying.last
+        return Subject(board: board, staying: staying, isAbout: isAbout, leftAt: board.flatMap { motion.player(for: $0.id)?.leftAt })
     }
 }

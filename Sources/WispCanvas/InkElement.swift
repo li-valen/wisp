@@ -28,6 +28,8 @@ struct InkElement: Sendable {
         /// `path` is the whole stroke, kept for when it is done. It is drawn on during a part of the arrival.
         case stroke(InkStroke, path: CGPath, InkColor, during: ClosedRange<CGFloat>)
         case text(InkText, at: CGPoint, scale: CGFloat, InkColor)
+        /// A tinted area with a thin edge, pulled open from its top left corner to the bottom right one.
+        case area(CGRect, radius: CGFloat, wash: InkColor, edge: InkColor)
 
         static func pen(_ stroke: InkStroke, _ color: InkColor, during window: ClosedRange<CGFloat> = 0 ... 1) -> Part {
             .stroke(stroke, path: stroke.path(), color, during: window)
@@ -57,6 +59,10 @@ struct InkElement: Sendable {
     var settles = false
     /// An element of the same frame that this one is part of, such as the node under a highlight. It moves along with it.
     var host: Key?
+    /// When it is drawn. Nil for whatever is drawn as soon as it is there.
+    var span: InkSpan?
+    /// A small label grows out of the companion, which is here.
+    var source: CGPoint?
     let parts: [Part]
 }
 
@@ -109,7 +115,15 @@ extension InkElement {
             return
         }
         place(in: context, pose: stage.pose)
+        if let source, progress < 1 { grow(from: source, in: context, progress) }
         drawParts(in: context, progress: progress, opacity: stage.opacity, pose: stage.pose)
+    }
+
+    private func grow(from source: CGPoint, in context: CGContext, _ progress: CGFloat) {
+        let size = Self.seed + (1 - Self.seed) * Self.sprung(progress)
+        context.translateBy(x: source.x, y: source.y)
+        context.scaleBy(x: size, y: size)
+        context.translateBy(x: -source.x, y: -source.y)
     }
 
     /// Moves the element to its pose. It is never scaled, or its letters would be squashed on the way: a card, a bar and the
@@ -131,7 +145,7 @@ extension InkElement {
                 Self.fill(path, color, in: context)
             case let .stroke(stroke, path, color, window):
                 context.setAlpha(opacity)
-                let reach = Self.eased(Self.part(progress, of: window))
+                let part = Self.part(progress, of: window), reach = span == nil ? Self.eased(part) : Self.penned(part)
                 let current = isLine ? moved?.next() : nil
                 context.translateBy(x: back?.x ?? 0, y: back?.y ?? 0)
                 Self.fill(current?.path(upTo: reach) ?? (reach >= 1 ? path : stroke.path(upTo: reach)), color, in: context)
@@ -139,6 +153,9 @@ extension InkElement {
             case let .text(text, origin, scale, color):
                 context.setAlpha(opacity * Self.ramp(progress, Self.wordsWindow))
                 text.draw(in: context, at: origin, scale: scale, color: color.cgColor)
+            case let .area(area, radius, wash, edge):
+                context.setAlpha(opacity)
+                Self.pull(area.opened(by: Self.penned(progress)), radius, wash, edge, in: context)
             }
         }
     }
@@ -148,6 +165,25 @@ extension InkElement {
         context.setFillColor(color.cgColor)
         context.addPath(path)
         context.fillPath()
+    }
+
+    /// How large something is when it begins to grow.
+    private static let seed: CGFloat = 0.6
+    static let areaEdge: CGFloat = 1.6
+    /// How far the glow of a thin edge reaches, and how strong it is there.
+    private static let edgeGlow: [(extra: CGFloat, strength: Double)] = [(11, 0.025), (8, 0.03), (5.5, 0.04), (3, 0.06)]
+
+    private static func pull(_ area: CGRect, _ radius: CGFloat, _ wash: InkColor, _ edge: InkColor, in context: CGContext) {
+        let corner = min(radius, area.width / 2, area.height / 2)
+        guard corner > 0.5 else { return }
+        let path = CGPath(roundedRect: area, cornerWidth: corner, cornerHeight: corner, transform: nil)
+        fill(path, wash, in: context)
+        for (extra, strength) in edgeGlow + [(0, 0.85)] {
+            context.setStrokeColor(edge.opacity(strength).cgColor)
+            context.setLineWidth(areaEdge + extra)
+            context.addPath(path)
+            context.strokePath()
+        }
     }
 
     static func part(_ value: CGFloat, of window: ClosedRange<CGFloat>) -> CGFloat {
@@ -161,4 +197,23 @@ extension InkElement {
 
     /// Fast at first and gentle at the end.
     static func eased(_ value: CGFloat) -> CGFloat { 1 - pow(1 - max(0, min(1, value)), 3) }
+
+    /// A hand that puts the pen down, runs, and slows down where it ends.
+    static func penned(_ value: CGFloat) -> CGFloat {
+        let part = max(0, min(1, value))
+        return 0.55 * part * part * (3 - 2 * part) + 0.45 * eased(part)
+    }
+
+    /// Goes a touch too far and settles.
+    static func sprung(_ value: CGFloat) -> CGFloat {
+        let left = max(0, min(1, value)) - 1
+        return 1 + 2.4 * left * left * left + 1.4 * left * left
+    }
+}
+
+extension CGRect {
+    /// A part of it from the top left corner. The hand runs ahead across.
+    func opened(by part: CGFloat) -> CGRect {
+        CGRect(x: minX, y: minY, width: width * pow(part, 0.85), height: height * pow(part, 1.15))
+    }
 }

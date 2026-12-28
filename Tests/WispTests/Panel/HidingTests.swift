@@ -1,3 +1,4 @@
+import WispCanvas
 import WispCore
 import WispHandsCore
 import XCTest
@@ -146,13 +147,21 @@ final class HidingPanelTests: ShortcutAppCase {
 @MainActor
 final class NotedCompanion: Companion {
     private(set) var calls: [String] = []
+    /// How long it takes to a mark, in seconds.
+    var flight = 0.0
+    var drawn: Int { calls.count { $0 == "draw" } }
 
     func show() { calls += ["show"] }
     func hide() { calls += ["hide"] }
-    func fly(to target: CGPoint, label: String, within limit: Double) -> Double {
+    func fly(to target: CGPoint, label: String, tint: MarkTint, within limit: Double) -> Double {
         calls += ["fly to \(label)"]
         return 0
     }
     func visit(_ target: CGPoint, label: String) { calls += ["visit \(label)"] }
+    func draw(_ job: PenJob) -> Double {
+        calls += ["draw"]
+        return flight
+    }
+    func hurry(within limit: Double) {}
     func returnHome() {}
 }

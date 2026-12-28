@@ -1,5 +1,6 @@
 import SwiftUI
 import WispCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 @testable import WispCanvas
@@ -27,6 +28,19 @@ final class OwnerRulesTests: XCTestCase {
         return splitter.feed(stream) + splitter.finish()
     }
 
+    /// Boards with numbers on them, which can move.
+    private static let stages = [
+        "@board plot \"Slope\" -1..3 -1..7 play\n@put f x^2 \"x^2\"\n@put h 0.1 \"h\"\n@put P 1+h,f(1+h)\n@move run h 1.5",
+        "@board grid \"Vectors\" -3..3 -2..2 offer\n@put u arrow 2,1 \"u\"\n@put v arrow -1,1 \"v\"\n@put w arrow u+v\n@move slide w 0,0",
+        "@board sketch \"Square\" -3..3 -2..2\n@put s polygon 1,1 -1,1 -1,-1 1,-1",
+    ]
+
+    private func stage(_ stream: String) -> LaidOutVisual {
+        var splitter = AnswerSplitter()
+        let board = (splitter.feed(stream) + splitter.finish()).reduce(LiveVisual()) { $0.applying($1) }.finished()
+        return BoardSizing.sheet(of: board, in: BoardRoom(on: BoardSizing.laptop)).laidOut
+    }
+
     private func layout(_ stream: String) -> LaidOutSheet {
         SheetLayout.layout(pieces(stream).reduce(LiveBoard()) { $0.applying($1) }, in: CGSize(width: 640, height: 420))
     }
@@ -42,8 +56,7 @@ final class OwnerRulesTests: XCTestCase {
     }
 
     func testBoardsMarksAndCompanionLookTheSameInDarkMode() throws {
-        for stream in Self.boards {
-            let sheet = layout(stream).finished()
+        for (stream, sheet) in Self.boards.map({ ($0, LaidOutVisual.sheet(layout($0).finished())) }) + Self.stages.map({ ($0, stage($0)) }) {
             XCTAssertNotEqual(sheet.size, .zero)
             let card = BoardCard(laidOut: sheet, paper: sheet.size, isPinned: true, progress: 1)
             XCTAssertEqual(try darkModeGap(card), 0, stream)

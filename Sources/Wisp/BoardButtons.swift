@@ -11,43 +11,56 @@ struct BoardButtons: View {
 
     let isPinned: Bool
     let hasLaTeX: Bool
-    /// Whether something on it moves, which can be seen once more.
+    /// Whether a plane on it moves, which can be seen once more.
     var hasMotion = false
     var onReplay: () -> Void = {}
+    /// The films of this board, if one can be made.
+    var film: BoardFilm?
     let onPin: () -> Void
     let onClose: () -> Void
     let onExport: (BoardExport.Way) async -> String?
     @State var outcome: ExportButtons.Outcome
 
-    private static func count(hasLaTeX: Bool, hasMotion: Bool) -> Int { 4 + (hasLaTeX ? 1 : 0) + (hasMotion ? 1 : 0) }
+    private static func count(hasLaTeX: Bool, hasMotion: Bool, hasFilm: Bool) -> Int { 4 + (hasLaTeX ? 1 : 0) + (hasMotion ? 1 : 0) + (hasFilm ? 1 : 0) }
 
     /// How wide the row is. A click beside it goes to what is behind the board.
-    static func width(hasLaTeX: Bool, hasMotion: Bool = false) -> CGFloat {
-        let count = CGFloat(count(hasLaTeX: hasLaTeX, hasMotion: hasMotion))
+    static func width(hasLaTeX: Bool, hasMotion: Bool = false, hasFilm: Bool = false) -> CGFloat {
+        let count = CGFloat(count(hasLaTeX: hasLaTeX, hasMotion: hasMotion, hasFilm: hasFilm))
         return count * button.width + (count - 1) * gap + edge * 2
     }
 
     var body: some View {
         HStack(spacing: 8) {
             if case let .failed(reason) = outcome { ExportProblem(reason: reason) }
-            row.frame(width: Self.width(hasLaTeX: hasLaTeX, hasMotion: hasMotion), height: Self.height)
+            if let film { FilmProgress(film: film, films: film.films) }
+            row.frame(width: Self.width(hasLaTeX: hasLaTeX, hasMotion: hasMotion, hasFilm: film != nil), height: Self.height)
         }
     }
 
     private var row: some View {
         HStack(spacing: Self.gap) {
-            if hasMotion { button("play", "Play it again", action: onReplay).foregroundStyle(Theme.ink.ink.color) }
+            if hasMotion { BoardButton(symbol: "play", name: "Play it again", action: onReplay).foregroundStyle(Theme.ink.ink.color) }
+            if let film {
+                BoardButton(symbol: "film", name: "Make a video. Hold Option for one without sound") { film.onMake(NSEvent.modifierFlags.contains(.option)) }
+                    .foregroundStyle(Theme.ink.ink.color)
+            }
             ExportButtons(outcome: $outcome, hasLaTeX: hasLaTeX, onExport: onExport).foregroundStyle(Theme.ink.ink.color)
-            button(isPinned ? "pin.fill" : "pin", isPinned ? "Unpin this board" : "Keep this board open", action: onPin)
+            BoardButton(symbol: isPinned ? "pin.fill" : "pin", name: isPinned ? "Unpin this board" : "Keep this board open", action: onPin)
                 .foregroundStyle(isPinned ? Theme.ink.coral.ink.color : Theme.ink.ink.color)
-            button("xmark", "Close this board", action: onClose).foregroundStyle(Theme.ink.ink.color)
+            BoardButton(symbol: "xmark", name: "Close this board", action: onClose).foregroundStyle(Theme.ink.ink.color)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ink.paper.color, in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.ink.paperEdge.color, lineWidth: 1))
     }
+}
 
-    private func button(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {
+private struct BoardButton: View {
+    let symbol: String
+    let name: String
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) { Image(systemName: symbol).boardButton() }
             .buttonStyle(.plain)
             .help(name)

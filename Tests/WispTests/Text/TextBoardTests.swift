@@ -40,7 +40,7 @@ final class TextBoardTests: XCTestCase {
             XCTAssertEqual(drawings.boards.map(\.board.title), ["Trip", "Trip (2)"])
             XCTAssertEqual(drawings.boards.flatMap(texts), (1 ... 70).map { "Thing \($0)" })
             for board in drawings.boards {
-                guard case let .text(page) = board.laidOut else { return XCTFail("no text") }
+                guard case let .sheet(.text(page)) = board.laidOut else { return XCTFail("no text") }
                 XCTAssertTrue(page.isReadable)
                 XCTAssertTrue(display.visibleFrame.contains(board.frame), "\(board.frame)")
             }

@@ -22,17 +22,18 @@ enum SlipPlacement {
     /// the control that it is about, a mark, a label, the companion. Nil when that leaves no place, or when the display is gone.
     /// - Parameters:
     ///   - others: What it only covers if there is no other place, such as boards.
+    ///   - companion: Where it rests beside a mark, with its label.
     ///   - ink: How much of an area is covered by what is drawn.
     ///   - words: How much there is to read in an area. It covers as little of that as it can.
     static func frame(
-        for marks: [ShownMark], on displays: [Display], clearOf others: [CGRect], pointer: CGPoint, ink: (CGRect) -> CGFloat = { _ in 0 },
-        words: (CGRect) -> CGFloat = { _ in 0 }
+        for marks: [ShownMark], on displays: [Display], clearOf others: [CGRect], pointer: CGPoint, companion resting: CGRect? = nil,
+        ink: (CGRect) -> CGFloat = { _ in 0 }, words: (CGRect) -> CGFloat = { _ in 0 }
     ) -> CGRect? {
         guard let mark = marks.last(where: { $0.kind == .point }) ?? marks.last(where: { $0.kind == .mark }) ?? marks.last,
               let display = displays.first(where: { $0.holds(CGPoint(x: mark.area.midX, y: mark.area.midY)) }) else { return nil }
         let (wishes, companion) = mark.kind == .point ? underLabel(of: mark, on: display) : (beside(mark.whole), [])
         let room = display.visibleFrame.insetBy(dx: margin, dy: margin)
-        let taken = companion + marks.map(\.covered) + [square(handRoom, around: pointer)]
+        let taken = companion + [resting].compactMap { $0 } + marks.map(\.covered) + [square(handRoom, around: pointer)]
         let places = wishes.map { CGRect(origin: $0, size: HandoverSlip.size).moved(inside: room) }.filter { place in
             !taken.contains { $0.intersects(place) } && ink(place) == 0
         }
@@ -42,11 +43,19 @@ enum SlipPlacement {
         return costs.min { ($0.others, $0.words) < ($1.others, $1.words) }?.place
     }
 
-    /// The companion's label bubble, as `CompanionView` draws it.
-    static func label(of perch: Perch) -> CGRect { label(perch.label, at: perch.placement, beside: perch.center) }
+    /// The name of what the companion points at, as `CompanionView` draws it: clear of the words beside that place.
+    static func label(of perch: Perch) -> CGRect {
+        let isAbove = perch.spot.map { $0.y < perch.center.y } ?? (cos(perch.rotation) < 0), away = CompanionMetrics.labelClearance
+        return frame(of: size(of: perch.label, in: nameFont, CGSize(width: 10, height: 5)), at: perch.placement, beside: perch.center, gap: CompanionMetrics.labelGap)
+            .offsetBy(dx: 0, dy: isAbove ? away : -away)
+    }
 
+    /// The same for a message.
     static func label(_ text: String, at placement: BubblePlacement, beside center: CGPoint) -> CGRect {
-        let size = labelSize(text)
+        frame(of: size(of: text, in: messageFont, PaperSlip.padding), at: placement, beside: center, gap: CompanionMetrics.bubbleGap)
+    }
+
+    private static func frame(of size: CGSize, at placement: BubblePlacement, beside center: CGPoint, gap: CGFloat) -> CGRect {
         let isRight = placement.side == .right
         let bottom: CGFloat
         switch placement.lift {
@@ -54,8 +63,7 @@ enum SlipPlacement {
         case .raised: bottom = center.y - CompanionMetrics.bubbleOverlap
         case .lowered: bottom = center.y + CompanionMetrics.bubbleOverlap - size.height
         }
-        let left = isRight ? center.x + CompanionMetrics.bubbleGap : center.x - CompanionMetrics.bubbleGap - size.width
-        return CGRect(origin: CGPoint(x: left, y: bottom), size: size)
+        return CGRect(origin: CGPoint(x: isRight ? center.x + gap : center.x - gap - size.width, y: bottom), size: size)
     }
 
     // MARK: - Wishes, best first
@@ -97,16 +105,16 @@ enum SlipPlacement {
 
     // MARK: - Measures
 
-    /// The same type as `Theme.labelFont`.
-    private static let labelFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
+    /// The same as in `markLabel(_:)`, and as `Theme.labelFont`.
+    private static let nameFont = NSFont.systemFont(ofSize: 14, weight: .bold), messageFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
 
-    private static func labelSize(_ text: String) -> CGSize {
+    private static func size(of text: String, in font: NSFont, _ side: CGSize) -> CGSize {
         guard !text.isEmpty else { return .zero }
-        let padding = CGSize(width: PaperSlip.padding.width * 2, height: PaperSlip.padding.height * 2)
-        let line = ceil(labelFont.ascender - labelFont.descender + labelFont.leading)
+        let padding = CGSize(width: side.width * 2, height: side.height * 2)
+        let line = ceil(font.ascender - font.descender + font.leading)
         let room = CGSize(width: CompanionMetrics.bubbleMaxWidth - padding.width, height: line * CGFloat(CompanionMetrics.bubbleMaxLines))
         let size = (text as NSString).boundingRect(
-            with: room, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: labelFont]
+            with: room, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font]
         ).size
         return CGSize(width: ceil(size.width) + padding.width, height: min(ceil(size.height), room.height) + padding.height)
     }

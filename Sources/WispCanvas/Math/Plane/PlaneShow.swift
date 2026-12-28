@@ -30,7 +30,7 @@ struct PlaneShow: @unchecked Sendable {
     private let since: Date
     private let way: Way
 
-    /// `resting` is the picture that is on the paper now, or nil while something moves.
+    /// `resting` is the picture that is on the paper now, or nil while something moves. Without a `last` one it is the finished plane that was there first.
     init(_ plane: LaidOutPlane, after last: PlaneShow?, resting: InkPicture?, displayScale: CGFloat, isStill: Bool, at now: Date) {
         self.plane = plane
         ink = PlaneInk(plane, .light)
@@ -53,7 +53,7 @@ struct PlaneShow: @unchecked Sendable {
             way = isNew || isAsked || hasNewVector ? .moving(from: now.addingTimeInterval(Self.fade + Self.pause)) : .still
         }
         since = joined?.since ?? now
-        old = joined.map(\.old) ?? last.flatMap { last in resting ?? last.ink.picture(at: last.moment(at: now), displayScale: displayScale) }
+        old = joined.map(\.old) ?? last.map { last in resting ?? last.ink.picture(at: last.moment(at: now), displayScale: displayScale) } ?? resting
     }
 
     /// When nothing changes any more.

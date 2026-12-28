@@ -8,12 +8,12 @@ plum #2A1A2E, sage #8FBF9F, extra hues that sit with them. Do not imitate HeyCli
 A line that starts with "@" is a draw line. Every other line is spoken text. Strings are in double quotes with \" escapes.
 On the screen (integer pixels in the screenshot, top-left origin; optional trailing s2 = screen 2):
   @point x y "label"            fly the companion there
-  @circle x y w h "label"       ring around the element whose top-left is x,y
-  @box x y w h "label"
+  @circle x y w h "label"       around the element whose top-left is x,y: a loop around whole words, the highlighter in the middle of a text, or a circle around a small button
+  @box x y w h "label"          a tinted area. Both choose what fits, see MarkShape+Around.swift
   @arrow x1 y1 x2 y2 "label"
-  @underline x y w "label"
+  @underline x y w "label"      not taught any more: @marker says the same
   @step n x y "label"           numbered badge
-  @pen x1 y1 x2 y2 ... "label"  a line by hand: straight for two places, a smooth curve through more. Wisp's own
+  @pen x1 y1 x2 y2 ... "label"  a line by hand: straight for two places, a smooth curve through more, with the corners of a way. Wisp's own
   @marker x y w h "label"       a wide, clear stroke over a line of text. Wisp's own
 On a board (no coordinates):
   @board flow|tree|cycle|timeline|compare|chart "title"
@@ -48,7 +48,7 @@ CanvasTheme.swift    colors, type steps. In Wisp every view is light, see CONTRA
 ScreenTexture.swift  struct ScreenTexture { init?(_ image: CGImage, size: CGSize); init?(data: Data, size: CGSize) }
   // Where the screen has something to read. Make it off the main thread, once per screenshot.
 BoardView.swift      BoardView(laidOut:progress:showsPaper:)
-MarksView.swift      MarksView(marks:size:screenshot:screen:texture:taken:erased:progress:); static func room(of:...) -> [CGRect]  // what marks and labels cover. erased: not shown any more, but nothing else moves
+MarksView.swift      MarksView(marks:size:screenshot:screen:texture:taken:erased:cues:controls:progress:); room: [CGRect]  // what marks and labels cover; staging(of:) -> MarkStaging?  // how the companion draws one. erased: not shown any more, but nothing else moves. cues: when each comes and goes. controls: those right on a button whose frame is known
   // Each new element animates in under 280 ms; its words come with it and are whole within 50 ms. Reduce Motion fades only.
   // SwiftUI draws while something moves. At rest the drawing is one picture, made by Core Graphics.
 CanvasShots          every fixture to PNG at 2x: `swift run -c release CanvasShots <outdir> [<contact.png>]`; `--time` times them

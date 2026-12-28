@@ -13,12 +13,13 @@ struct SwitchLines: View {
     }
 }
 
-/// The few that are always in sight, side by side.
-struct EverydaySwitches: View {
+/// Two with short names, side by side: the everyday ones, and what else comes along with the voice.
+struct SwitchPair: View {
+    let place: Switch.Place
     let defaults: UserDefaults
 
     var body: some View {
-        HStack(spacing: 24) { ForEach(Switch.at(.everyday), id: \.self) { SwitchRow($0, defaults: defaults) } }
+        HStack(spacing: 24) { ForEach(Switch.at(place), id: \.self) { SwitchRow($0, defaults: defaults) } }
     }
 }
 
@@ -47,6 +48,8 @@ extension Switch {
         case .headStart: Self.headStartTip(in: defaults)
         case .speakAnswers:
             "With this off, or while the sound of your Mac is, every sentence stands beside the ember instead. You can also say “write your answers” or “talk to me again”."
+        case .captions:
+            "What Wisp says stands beside the ember while it says it, unless the answer shows you something. You can also say “captions off” or “captions on”."
         case .askBeforeRisky:
             "Wisp asks before it sends something, deletes it for good, pays, or hands in your details or signature. It also asks if it would restart your Mac, log you out or run a command as administrator and you didn't ask for that. Everything else it just does. Esc twice stops it."
         case .sounds, .drawings, .boards, .hintsFirst: nil

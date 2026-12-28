@@ -4,6 +4,7 @@ import Foundation
 enum Switch: String, CaseIterable {
     case sounds
     case speakAnswers
+    case captions
     case drawings
     case boards = "keepBoards"
     case hintsFirst
@@ -15,6 +16,7 @@ enum Switch: String, CaseIterable {
         switch self {
         case .sounds: "Sounds"
         case .speakAnswers: "Speak answers"
+        case .captions: "Captions"
         case .drawings: "Draw while talking"
         case .boards: "Keep my boards"
         case .hintsFirst: "Hints first"
@@ -25,12 +27,13 @@ enum Switch: String, CaseIterable {
     }
 
     /// Where its line is. Only what changes with the situation is always in sight, the rest is under More with what it belongs to.
-    enum Place { case everyday, talking, keeping, tasks }
+    enum Place { case everyday, hearing, talking, keeping, tasks }
 
     var place: Place {
         switch self {
         case .speakAnswers, .hintsFirst: .everyday
-        case .sounds, .drawings: .talking
+        case .sounds, .captions: .hearing
+        case .drawings: .talking
         case .boards: .keeping
         case .askBeforeRisky, .watchTasks, .headStart: .tasks
         }
@@ -41,7 +44,7 @@ enum Switch: String, CaseIterable {
     /// What it is until the user chose. A new switch has to say so here.
     var isOnAtFirst: Bool {
         switch self {
-        case .sounds, .speakAnswers, .drawings, .boards, .askBeforeRisky, .watchTasks, .headStart: true
+        case .sounds, .speakAnswers, .captions, .drawings, .boards, .askBeforeRisky, .watchTasks, .headStart: true
         case .hintsFirst: false
         }
     }

@@ -15,13 +15,14 @@ extension Drawings {
     /// What the last answer shows stays until the person takes it away. What was only pointed at is marked for that. Returns false if there is
     /// nothing, and true again if it was kept a moment ago.
     func keepMarks() -> Bool {
-        guard hasNewMarks || isOnlyPointing else { return keeper.hasJustKept }
+        let staying = screens.map(\.seenOnly.withoutSpotlights)
+        guard hasNewMarks ? staying.hasMarks : isOnlyPointing else { return keeper.hasJustKept }
         hiding?.cancel()
         handover.takeAway()
-        keeper.keep(screens + [markForPoint()].compactMap { $0 })
+        keeper.keep(staying + [markForPoint()].compactMap { $0 })
         keeper.stopPointing()
         screens = screens.map { $0.cleared() }
-        dropTextures()
+        letGoOfPictures()
         (answer.marksStay, marksTakeEscape) = (false, false)
         return true
     }
@@ -29,7 +30,7 @@ extension Drawings {
     /// Nil if there is a mark at that place already.
     private func markForPoint() -> DrawnScreen? {
         guard let point = keeper.pointed, let place = point.middles.first else { return nil }
-        let beside = screens.filter { $0.hasMarks && $0.displayFrame == point.displayFrame }
+        let beside = screens.map(\.seenOnly).filter { $0.hasMarks && $0.displayFrame == point.displayFrame }
         let isMarked = beside.flatMap(\.markedAreas).contains { $0.insetBy(dx: DrawnScreen.labelRoom, dy: DrawnScreen.labelRoom).contains(place) }
         return isMarked ? nil : point.avoiding(keeper.room(on: point.displayFrame) + beside.flatMap(\.room))
     }
@@ -61,7 +62,7 @@ extension Drawings {
     private var named: [NamedMark] {
         let seen = screens.filter(keeper.canSee) + keeper.kept.filter(\.isInSight).map(\.screen).reversed()
         return seen.flatMap { screen in
-            screen.left.sorted(by: >).compactMap { place in screen.marks[place].name.map { (screen, place, $0) } }
+            screen.seen.sorted(by: >).compactMap { place in screen.marks[place].name.map { (screen, place, $0) } }
         }
     }
 
@@ -93,7 +94,9 @@ extension Drawings {
 
     /// Call it with all windows on the screens while something is marked.
     func looked(at windows: [DeskWindow]) {
+        let wereSeen = hasNewMarks
         let next = keeper.look(at: windows, under: screens)
+        defer { if wereSeen, !hasNewMarks { onCovered?() } }
         guard next != screens else { return }
         screens = next
         keeper.changed(to: next)

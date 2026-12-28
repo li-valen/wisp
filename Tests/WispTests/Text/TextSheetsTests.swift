@@ -19,7 +19,7 @@ final class TextSheetsTests: LaTeXTestCase {
     }
 
     /// The sizes of type on the open boards.
-    private func type(_ app: AppState) -> [CGFloat] { app.drawings.boards.map { if case let .text(page) = $0.laidOut { page.em } else { 0 } } }
+    private func type(_ app: AppState) -> [CGFloat] { app.drawings.boards.map { if case let .sheet(.text(page)) = $0.laidOut { page.em } else { 0 } } }
 
     private func assertReadable(_ app: AppState, line: UInt = #line) {
         XCTAssertTrue(type(app).allSatisfy { $0 >= 11 }, "\(type(app))", line: line)

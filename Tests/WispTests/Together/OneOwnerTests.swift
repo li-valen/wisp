@@ -1,6 +1,7 @@
 import HeadStartCore
 import WispCore
 import WispHandsCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
@@ -8,7 +9,7 @@ import XCTest
 /// takes it, whatever is on the screen, and not only the first one in the list.
 @MainActor
 final class OneOwnerTests: TogetherTestCase {
-    private enum Owner: String { case shelf, latex, copy, tutor, voice, memory, marks, plane, presence, instant, handover }
+    private enum Owner: String { case shelf, latex, copy, tutor, voice, captions, memory, marks, plane, motion, presence, instant, handover }
 
     private static let sentences: [(Owner, [String])] = [
         (.shelf, ["Show my boards", "Bring back that one", "Reopen it"]),
@@ -16,6 +17,9 @@ final class OneOwnerTests: TogetherTestCase {
         (.copy, ["Copy that", "Copy it", "Copy that board", "Copy the reply"]),
         (.tutor, ["Another hint", "Show me the answer", "Turn hints first on"]),
         (.voice, ["Write your answers", "Talk to me again", "Answer out loud from now on"]),
+        (.captions, [
+            "Captions off", "Captions on", "Turn on your captions", "Show me the captions", "Hide the captions", "Stop showing captions", "Get rid of the captions", "No captions",
+        ]),
         (.memory, [
             "Remember that I use Arc", "Forget that", "Forget it", "Forget that I use Arc", "Forget everything about me", "What do you know about me?", "Call me Sam",
             "Stop answering in French", "Stop calling me Sam", "From now on answer in French", "Never use emojis", "Keep in mind that I'm a beginner",
@@ -25,9 +29,12 @@ final class OneOwnerTests: TogetherTestCase {
             "Leave that on the screen", "Get rid of the marks",
         ]),
         (.plane, ["Play it again"]),
+        (.motion, [
+            "Animate it", "Show me it moving", "Play", "Pause", "Pause it", "Stop the animation", "Make a video", "Save it as a video", "Make a silent video", "Save the video", "Stop the video", "Slower", "Play it slower", "Faster",
+        ]),
         (.presence, ["Hide yourself", "Hide", "Go away", "Go away, Wisp", "Come back", "Show yourself", "Get out of the way", "Where are you?", "Stop hiding"]),
         (.instant, [
-            "Stop", "Stop it", "Stop that", "Never mind", "Cancel that", "Undo that", "Undo it", "Press command Z", "Scroll down", "Click that", "Next tab", "Go back",
+            "Stop", "Stop that", "Never mind", "Cancel that", "Undo that", "Undo it", "Press command Z", "Scroll down", "Click that", "Next tab", "Go back",
             "Go back again", "Find", "Keep going", "Forward",
             "Open Notes", "Open github.com", "Switch to Notes", "Type see you at five", "Volume 40", "Mute", "Unmute", "A bit louder", "Make it quieter", "Turn the sound off",
             "Turn off the sound", "Copy what you just said", "Type it here", "Put that there", "Paste it here", "Write your answer here", "Type your last answer here",
@@ -42,8 +49,9 @@ final class OneOwnerTests: TogetherTestCase {
         let isTaken: [(Owner, Bool)] = [
             (.shelf, ShelfPhrase(sentence) != nil), (.latex, LaTeXWords.wish(in: sentence) != nil), (.copy, CopyWords.wish(in: sentence) != nil),
             (.tutor, TutorWords.wish(in: sentence) != nil), (.voice, VoiceWords.wish(in: sentence) != nil),
+            (.captions, CaptionWords.wish(in: sentence) != nil),
             (.memory, RememberWords.wish(in: sentence, apps: .none) != nil), (.marks, MarkWords.wish(in: sentence) != nil),
-            (.plane, PlayAgain.isAsked(in: sentence)), (.presence, PresenceWords.wish(in: sentence) != nil || sentence == "Hide"),
+            (.plane, PlayAgain.isAsked(in: sentence)), (.motion, MotionRequest(sentence) != nil), (.presence, PresenceWords.wish(in: sentence) != nil || sentence == "Hide"),
             (.instant, InstantWords.wish(in: sentence, isSpoken: true, among: Self.names) != nil), (.handover, HandoverWords.scope(of: sentence, after: .offered) != nil),
         ]
         return Set(isTaken.filter(\.1).map(\.0))
@@ -53,8 +61,10 @@ final class OneOwnerTests: TogetherTestCase {
         for (owner, sentences) in Self.sentences {
             for sentence in sentences { XCTAssertEqual(owners(of: sentence), [owner], sentence) }
         }
-        // Three sentences that two know. The plane comes first, as long as it was shown last, and so do the switch for the voice and a text on a board.
+        // Some sentences that two know. A board comes first, as long as it was shown last or has just moved, and so do the switch for the voice and a text
+        // on a board.
         XCTAssertEqual(owners(of: "Again"), [.plane, .instant])
+        for sentence in ["Stop it", "Freeze"] { XCTAssertEqual(owners(of: sentence), [.motion, .instant], sentence) }
         XCTAssertEqual(owners(of: "Stop speaking your answers"), [.voice, .memory])
         XCTAssertEqual(owners(of: "Copy your answer"), [.copy, .instant])
     }
@@ -87,6 +97,21 @@ final class OneOwnerTests: TogetherTestCase {
         XCTAssertNil(app.ownAnswer(to: Sentence(text: "Clear that", pointer: pointer)), "Nothing is marked any more, so it can be the board or a field")
         XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Forget that", pointer: pointer)), .says("Okay, “Anna works at Google” is off the list."))
         XCTAssertEqual([app.drawings.boards.count, app.memory.kept.places.count], [1, 1])
+        await app.shutdown()
+    }
+
+    /// A setting comes before what only counts while it is there, such as a mark with that name.
+    func testCaptionsOffIsAboutNothingElse() async throws {
+        let app = try await wispWithAll()
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Captions off", pointer: pointer)), .says("Okay, no captions."))
+        XCTAssertEqual([app.drawings.boards.count, app.memory.kept.places.count], [1, 1])
+        app.defaults.removeObject(forKey: Switch.captions.rawValue)
+        StubAPI.script([["@circle 100 100 80 40 \"Captions\"\nThere.\n"]])
+        try await ask(app, "Where are the captions of this video?")
+        try await askWisp(app, "Keep that there")
+        try await askWisp(app, "Hide the captions")
+        XCTAssertFalse(Switch.captions.isOn(in: app.defaults))
+        XCTAssertEqual(marks(app), ["Captions"])
         await app.shutdown()
     }
 

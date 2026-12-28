@@ -105,7 +105,7 @@ final class ProofMarksTests: XCTestCase {
         XCTAssertFalse(drawings.hasLastingMarks)
         answer(marksStay: false)
         drawings.scrolled(at: CGPoint(x: 700, y: 500))
-        XCTAssertEqual(marks, 2, "Others go by themselves")
+        XCTAssertEqual(drawings.screens.map(\.marks.count), [0, 1], "Those of any other answer sit on something else now as well")
         drawings.stop()
     }
 

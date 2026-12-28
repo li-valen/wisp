@@ -1,4 +1,5 @@
 import AppKit
+import WispCanvas
 
 /// Where the boards are on the desktop: clear of what the answer is about, of each other and of Wisp's panel.
 extension Drawings {
@@ -22,6 +23,12 @@ extension Drawings {
         }
     }
 
+    /// The color in which a small ring and a label can be seen there.
+    func tint(at place: CGPoint) -> MarkTint {
+        guard let screen = screens.first(where: { NSMouseInRect(place, $0.displayFrame, false) }), let texture = screen.texture else { return .coral }
+        return texture.tint(around: CGPoint(x: place.x - screen.displayFrame.minX, y: screen.displayFrame.maxY - place.y))
+    }
+
     func placement() -> BoardPlacement { placement(for: answer.boardID) }
 
     func placement(for id: OpenBoard.ID?, at place: CGPoint? = nil) -> BoardPlacement {
@@ -34,7 +41,8 @@ extension Drawings {
         let others = boards.filter { $0.id != id }.map(\.frame)
         return BoardPlacement(
             displays: home + all.filter { !home.contains($0) },
-            keepClear: allMarked.flatMap(\.markedAreas) + answer.pointedAt + others + aroundPointer + windowFrames + [handover.slip].compactMap { $0 }
+            keepClear: allMarked.flatMap(\.markedAreas) + answer.pointedAt + others + aroundPointer + windowFrames + [handover.slip, answer.rest].compactMap { $0 },
+            busy: { [screens] area in screens.filter { $0.displayFrame.intersects(area) }.reduce(0) { $0 + $1.words(in: area) } }
         )
     }
 

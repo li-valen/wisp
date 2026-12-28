@@ -35,6 +35,8 @@ public struct LaidOutPlane: Equatable, Sendable {
     struct Label: Sendable, Identifiable {
         let id: String
         let text: LabelText
+        /// What the text says, as it was written.
+        let source: String
         let frame: CGRect
         let tint: Tint
         let shown: Shown

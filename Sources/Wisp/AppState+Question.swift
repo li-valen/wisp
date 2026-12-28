@@ -2,6 +2,7 @@ import CoreGraphics
 import WispCanvas
 import WispCore
 import WispHandsCore
+import WispVisuals
 
 /// A whole sentence, spoken or typed, that nobody has answered yet.
 struct Sentence {
@@ -66,12 +67,16 @@ extension AppState {
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
             // "Write your answers", "talk to me again".
             KnownSentences(answer: voiceAnswer, mayTake: VoiceWords.mayBecomeWish),
+            // "Captions off", "turn on the captions".
+            KnownSentences(answer: captionsAnswer, mayTake: CaptionWords.mayBecomeWish),
             // "Remember that I use Arc", "forget that", "what do you know about me".
             KnownSentences(answer: memoryAnswer, mayTake: RememberWords.mayBecomeWish),
             // "Keep that there", "clear that", while something is marked.
             KnownSentences(answer: marksAnswer) { [drawings] in drawings.mayMeanMarks($0) },
-            // "Play it again", while a plane was the last thing that Wisp showed.
-            KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
+            // "Play it again", while a board that moves was the last thing that Wisp showed.
+            KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasMotion && PlayAgain.mayBeAsked(in: $0) },
+            // "Animate it", "pause", "slower", "save the video".
+            KnownSentences(answer: motionAnswer) { [drawings] in (drawings.hasMotion || drawings.isFilming) && MotionRequest.mayBecome($0) },
             // "Hide yourself", "come back".
             KnownSentences(answer: presenceAnswer) { [self] in PresenceWords.mayBecomeWish($0, isHidden: isHidden) },
             // "Undo that", after an answer has changed a board. The short commands know these words, too.
@@ -131,6 +136,7 @@ extension AppState {
             tutor.note(isOn: wantsHints(for: question, check: check, marked: marked), for: question),  // how much was heard of the last answer
             check,  // the selected text of a proof, and how to check it
             LaTeXNote.text(for: question, isMarked: !marked.items.isEmpty),
+            isDrawing ? StagePrompt.hint(for: question) : nil,  // how groups and space are drawn, for a question about them
             door.note,  // whether another program asks and reads the answer, or what was done for one since the last question
             isHandover(question, marked: marked, check: check) ? drawings.handover.note(for: question) : nil,  // what "it" is in "do it for me"
         ]
@@ -149,8 +155,10 @@ extension AppState {
 
     /// Says something that does not come from Claude, and shows it, too: with the sound off, nobody would know what came of a copy.
     func note(_ words: String) {
+        let all = news(with: words)
+        if stopNews != nil { speaker.captions.inBubble = all }  // or the same words would stand there twice
         say(words)
-        if door.guest == nil { notice = news(with: words) }
+        if door.guest == nil { notice = all }
     }
 
     /// Only shows it, beside the companion and in the panel. While that is hidden, it is said. A guest gets it back as the answer.

@@ -53,7 +53,7 @@ final class EarlyQuestionTests: EarlyTestCase {
         XCTAssertEqual(app.headStart.record.right, 1)
         XCTAssertEqual(hands.performed.count, 1, "cmd+n, and not the click that sends")
         XCTAssertEqual(riskQuestions, 1, "Early or not, nothing is sent without asking")
-        XCTAssertEqual([acts, points > 0 ? 1 : 0], [1, 1])
+        XCTAssertEqual([acts, points], [1, 0], "The step changes the screen before the voice comes to the marks, so none of them is drawn")
         XCTAssertEqual(app.drawings.boards.map(\.board.title), ["Mail"])
         XCTAssertEqual(heard.all.first, "Sure, here it is.")
         await app.shutdown()

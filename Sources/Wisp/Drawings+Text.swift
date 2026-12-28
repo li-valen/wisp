@@ -1,5 +1,6 @@
 import CoreGraphics
 import WispCanvas
+import WispVisuals
 
 /// Writing on boards of text. What has no room goes on on the next sheet, so no line is ever cut in two or left out.
 ///
@@ -45,7 +46,7 @@ extension Drawings {
     /// A held hint may repeat what is there, on any of the sheets.
     private func isRepeated(_ line: TextLine, _ number: Int?) -> Bool {
         guard answer.repeated.isLookedFor else { return false }
-        let piece = ReplyPiece.math(.text([line], number: number))
+        let piece = VisualPiece.math(.text([line], number: number))
         if answer.repeated.adding(piece, to: answer.board).0.isRepeating {
             drawOnBoard(piece)
             return true
@@ -95,7 +96,10 @@ extension Drawings {
             answer.repeated = RepeatedLines(isLookedFor: answer.repeated.isLookedFor)
             answer.board = answer.board.writing(kept)
             // One that was closed is still kept up to date, because the user may ask to see more of it.
-            if answer.closed == nil { show(answer.board, isDone: false) }
+            if answer.closed == nil {
+                willShow()
+                show(answer.board, isDone: false)
+            }
         }
         guard !rest.isEmpty else { return }
         turnToNextSheet()
@@ -124,7 +128,7 @@ extension Drawings {
             answer.linked.spare = Array(answer.linked.spare.dropFirst())
             boards += [old]
             turn(to: old)
-            (answer.board, answer.lostLines) = (LiveBoard().applying(.board(kind: .text, title: old.board.title)), 0)
+            (answer.board, answer.lostLines) = (LiveVisual().after(answer.words).applying(.math(.board(kind: .text, title: old.board.title))), 0)
         } else {
             let title = ContinuedText.title(after: answer.board.title, besides: boards.map(\.board.title))
             drawOnBoard(.math(.board(kind: .text, title: title)))
@@ -155,15 +159,15 @@ extension Drawings {
         // Lines that were lost before anything was drawn count for the board that is drawn next.
         let lost = answer.hasUnsettledBoard ? 0 : lostLines - (sheetAtHand?.lostLines ?? 0)
         settleBoard()
-        (answer.board, answer.boardID, answer.linked.continues) = (board.board, board.id, board.continues)
+        (answer.board, answer.boardID, answer.linked.continues) = (board.board.after(answer.words), board.id, board.continues)
         answer.lostLines = 0
         answer.lostLines = board.lostLines - lostLines + max(lost, 0)
     }
 }
 
 private extension BoardRoom {
-    func holds(_ board: LiveBoard) -> Bool {
-        guard case let .text(page) = SheetLayout.layout(board, preferring: usual, upTo: most) else { return true }
+    func holds(_ board: LiveVisual) -> Bool {
+        guard case let .text(page) = SheetLayout.layout(board.sheet, preferring: usual, upTo: most) else { return true }
         return page.isReadable
     }
 }

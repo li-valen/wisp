@@ -104,6 +104,7 @@ final class AppState: ObservableObject {
             refreshSetup()
             guard !isPanelOpen else { return }
             dropTalk()  // or nobody could see that the microphone is on
+            speaker.captions.look()
             shelf.endUndo()
             diary.endUndoForgetting()
             if phase == .idle { notice = nil }
@@ -140,6 +141,8 @@ final class AppState: ObservableObject {
     /// See AppState+Recalled.swift.
     var recalled: RecalledTalk?
     var setupTask: Task<Void, Never>?
+    /// Asks Claude how something moves, see AppState+Motion.swift.
+    var stepsTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 
     init(connector: Connector, senses: Senses? = nil, defaults: UserDefaults = .standard) {
@@ -173,7 +176,9 @@ final class AppState: ObservableObject {
         connectShelf()
         connectDiary()
         connectHandover()
+        connectMotion()
         connectVoice(senses.hearing)
+        connectMarks()
     }
 
     // MARK: - Lifecycle

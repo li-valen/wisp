@@ -56,6 +56,8 @@ final class MarkKeeper: ObservableObject {
     private var footings: [UUID: MarkFooting] = [:]
     /// The windows as they were at the last look, the frontmost first.
     private var latest: [DeskWindow] = []
+    /// Whether that was after the pictures.
+    private var hasLooked = false
     private var reading: Task<Void, Never>?
 
     /// Whether Escape and "clear that" have something to take away here.
@@ -66,7 +68,7 @@ final class MarkKeeper: ObservableObject {
     /// Whether scrolling takes none of that away.
     var staysWhenScrolled: Bool { newest.allSatisfy(\.screen.isFixed) }
 
-    func canSee(_ screen: DrawnScreen) -> Bool { screen.hasMarks && !hidden.contains(screen.layer) }
+    func canSee(_ screen: DrawnScreen) -> Bool { !screen.seen.isEmpty && !hidden.contains(screen.layer) }
 
     // MARK: - Drawn
 
@@ -74,7 +76,7 @@ final class MarkKeeper: ObservableObject {
     func begins(with pictures: [CapturedScreen]) {
         stopPointing()
         reading?.cancel()
-        (pictured, isNew) = (pictures.lazy.compactMap(\.desk).first, true)
+        (pictured, isNew, hasLooked) = (pictures.lazy.compactMap(\.desk).first, true, false)
         if !hidden.isEmpty { hidden = [] }
         guard pictured == nil, let desk else { return }
         reading = Task { [weak self] in
@@ -112,6 +114,9 @@ final class MarkKeeper: ObservableObject {
         if pointed != nil { pointed = nil }
         gone()
     }
+
+    /// The companion flies on to a mark, so what it pointed at before is not shown any more.
+    func leavesPoint() { if pointed != nil { pointed = nil } }
 
     /// What was marked is out of date, or nobody is to know it any more.
     func forget() { (last, pointed) = (nil, nil) }
@@ -176,6 +181,29 @@ final class MarkKeeper: ObservableObject {
         })
     }
 
+    // MARK: - What moves under an answer
+
+    /// What a scroll at this place moves of what is in the pictures: a window, or all of the display as long as nobody knows the windows. Nil if
+    /// that is a window that has only come since.
+    func ground(under place: CGPoint, on display: CGRect) -> CGRect? {
+        guard let pictured, !pictured.isEmpty else { return NSMouseInRect(place, display, false) ? display : nil }
+        return pictured.first { MarkFooting().standing(on: [CGPoint(x: $0.frame.midX, y: $0.frame.midY)], in: [$0]).isUnder(place, in: latest.isEmpty ? pictured : latest) }?.frame
+    }
+
+    /// Whether that has moved what is at this spot.
+    func hasScrolled(_ spot: CGPoint, by place: CGPoint, on display: CGRect) -> Bool {
+        guard let pictured, !pictured.isEmpty else { return NSMouseInRect(place, display, false) }
+        return MarkFooting().standing(on: [spot], in: pictured).isUnder(place, in: latest.isEmpty ? pictured : latest)
+    }
+
+    /// Whether the window that was at this spot in the pictures cannot be seen there any more.
+    func hasLost(_ spot: CGPoint) -> Bool {
+        guard hasLooked, let pictured else { return false }
+        return MarkFooting().standing(on: [spot], in: pictured).states(in: latest) != [.inSight]
+    }
+
+    // MARK: - What moves under kept marks
+
     /// Something was scrolled in the window at this place, so what is marked there is somewhere else. A button in a toolbar is not.
     func scrolled(at place: CGPoint) {
         erase { marks in
@@ -219,7 +247,8 @@ final class MarkKeeper: ObservableObject {
     /// Compares the windows with those that the marks were drawn on. Returns the screens of the last answer without the marks that have lost
     /// theirs, and hides what cannot be seen.
     func look(at windows: [DeskWindow], under screens: [DrawnScreen]) -> [DrawnScreen] {
-        latest = windows
+        (latest, hasLooked) = (windows, true)
+        if pictured?.isEmpty ?? true { pictured = windows }  // the pictures came without them, and nobody has looked before
         let up = Set((kept.map(\.screen) + screens).map(\.layer))
         footings = footings.filter { up.contains($0.key) }
         stand(screens, on: pictured ?? windows)

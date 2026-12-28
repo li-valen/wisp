@@ -4,16 +4,22 @@ import WispCanvas
 /// screen again in between. All of them draw on the same boards.
 extension Drawings {
     /// One reply is complete, and another may follow. Returns the words that were held back at its end.
-    func endReply() -> String { spoken(answer.splitter.lastLines()) }
+    func endReply() -> String {
+        let rest = spoken(answer.splitter.lastLines())
+        wordsEnded()
+        replyEnds()
+        return rest
+    }
 
     /// The next reply is about these pictures, so its marks count in their pixels. One that was not taken anew is empty.
     func lookAnew(at pictures: [CapturedScreen]) {
         lookAway()
+        forgetTheRest()
         removeMarks()
         screens = Self.screens(for: pictures)
         answer.pictures = pictures
         keeper.begins(with: pictures)
-        if answer.isDrawing || marksPlaces { screens.filter { !pictures[$0.id - 1].image.jpeg.isEmpty }.forEach(readPicture) }
+        readPictures()
     }
 
     /// Which window a step changes.
@@ -34,13 +40,15 @@ extension Drawings {
             return
         }
         lookAway()
+        forgetTheRest()
         removeMarks()
+        answer.isPointing = false
         keeper.screenChanged()
         switch window {
         case .front: keeper.stepped(in: nil)
         case let .numbered(number): keeper.stepped(in: number)
         case .none: break
         }
-        (screens, answer.pictures, onPoint, onMark) = ([], [], nil, nil)
+        (screens, answer.pictures, onPoint, onMark, onDraw) = ([], [], nil, nil, nil)
     }
 }

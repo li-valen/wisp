@@ -1,5 +1,6 @@
 import CoreGraphics
 import WispCanvas
+import WispVisuals
 
 /// What the user does with boards, on the screen and on the shelf.
 extension Drawings {
@@ -22,21 +23,22 @@ extension Drawings {
     func close(_ id: OpenBoard.ID) {
         if id == answer.boardID {
             answer.closed = id == answer.drawnID ? .own : .subject
-            if answer.closed == .own { (answer.closedID, answer.lostLines) = (id, lostLines) } else { answer.board = LiveBoard() }
+            if answer.closed == .own { (answer.closedID, answer.lostLines) = (id, lostLines) } else { answer.board = LiveVisual() }
             (answer.boardID, answer.hasUnsettledBoard) = (nil, false)
         }
         boards = boards.filter { $0.id != id }
+        answer.coming = answer.coming.filter { $0.id != id }
         answer.before = answer.before?.filter { $0.id != id }
     }
 
     /// Puts a board from the shelf back on the screen, in a free place. From then on it is like any other. An answer that is
     /// being drawn goes on with its own board. Returns false when that changes nothing, because the board is open already.
     @discardableResult
-    func open(_ board: LiveBoard, id: OpenBoard.ID, isPinned: Bool, lostLines: Int = 0, continues: OpenBoard.ID? = nil) -> Bool {
+    func open(_ board: LiveVisual, id: OpenBoard.ID, isPinned: Bool, lostLines: Int = 0, continues: OpenBoard.ID? = nil) -> Bool {
         guard !boards.contains(where: { $0.id == id }) else { return false }
         let running = answer
         answer = Answer(pointer: pointer(), boardID: id, linked: Linked(continues: continues), isRunning: true, lostLines: lostLines)
-        show(board, isDone: true, isPinned: isPinned)
+        show(board, isDone: true, isPinned: isPinned, isBack: true)
         answer = running
         guard let opened = boards.first(where: { $0.id == id }) else { return false }
         answer.before? += [opened]

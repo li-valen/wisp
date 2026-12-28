@@ -1,5 +1,6 @@
 import CoreGraphics
 import WispCanvas
+import WispVisuals
 
 /// The sizes of sheet that a board is laid out for.
 ///
@@ -16,6 +17,8 @@ struct BoardRoom: Equatable {
 
     private static let largestUsual = CGSize(width: 900, height: 560)
     private static let narrowestUsual: CGFloat = 560
+    /// The smallest paper. A single fact is two small nodes.
+    static let least = CGSize(width: 260, height: 120)
     /// The part of a screen's width that a board starts out with. The rest shows what the user was looking at.
     private static let share: CGFloat = 0.45
 
@@ -40,21 +43,26 @@ struct BoardRoom: Equatable {
     }
 
     /// The sheet that a new board opens with: enough for a usual one of its kind, so that it keeps its size while it fills.
-    func paper(for board: LiveBoard) -> CGSize {
+    func paper(for board: LiveVisual) -> CGSize {
         let width = board.page == nil ? usual.width : min(usual.width, TextPageLayout.widest)
         return CGSize(width: width, height: min(Self.openingHeight(of: board), usual.height))
     }
 
     /// The sheet for this much. One with text grows in a few large steps, or its edge would move with every line.
-    func height(_ height: CGFloat, for board: LiveBoard) -> CGFloat {
+    func height(_ height: CGFloat, for board: LiveVisual) -> CGFloat {
         guard let page = board.page else { return height }
         return ([200, 330].filter { $0 >= TextPageLayout.openingHeight(of: page) } + [usual.height, most.height]).first { $0 >= height } ?? height
     }
 
     /// What a new board should have room for where it opens. A text may get as long as the screen, and its top should stay where it is.
-    func reserve(for board: LiveBoard) -> CGSize { board.page == nil ? usual : CGSize(width: paper(for: board).width, height: most.height) }
+    /// - Parameter whole: The size of a board that is all here. It may still be changed later, but nobody knows how.
+    func reserve(for board: LiveVisual, whole: CGSize? = nil) -> CGSize {
+        if let whole, board.page == nil, !isGrowing { return whole }
+        if let stage = board.stage { return StageRoom.paper(for: stage.kind) }
+        return board.page == nil ? usual : CGSize(width: paper(for: board).width, height: most.height)
+    }
 
-    private static func openingHeight(of board: LiveBoard) -> CGFloat {
+    private static func openingHeight(of board: LiveVisual) -> CGFloat {
         if let page = board.page { return TextPageLayout.openingHeight(of: page) }
         guard !board.hasMath else { return 360 }
         switch board.ink.kind {

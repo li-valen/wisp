@@ -20,12 +20,16 @@ struct BoardPlacement {
     let rooms: [CGRect]
     /// What it should not cover: marks, the pointer, other boards.
     let keepClear: [CGRect]
+    /// How much there is to read under a frame. A letter has about ten.
+    let busy: (CGRect) -> CGFloat
 
     private static let margin: CGFloat = 24
+    /// A place is only better than an earlier one if it hides a line less.
+    private static let line: CGFloat = 400
 
-    init(displays: [Display], keepClear: [CGRect]) {
+    init(displays: [Display], keepClear: [CGRect], busy: @escaping (CGRect) -> CGFloat = { _ in 0 }) {
         rooms = displays.map(Self.room)
-        self.keepClear = keepClear
+        (self.keepClear, self.busy) = (keepClear, busy)
     }
 
     static func room(of display: Display) -> CGRect { display.visibleFrame.insetBy(dx: margin, dy: margin) }
@@ -65,25 +69,37 @@ struct BoardPlacement {
 
     // MARK: - Spots
 
+    /// Of all places that cover nothing of that, the one with the least to read under it. The first display with such a place counts.
     private func clearSpot(for size: CGSize, in rooms: some Sequence<CGRect>) -> CGRect? {
-        rooms.lazy.flatMap { Self.spots(for: size, in: $0) }.first { covered(by: $0) == 0 }
+        rooms.lazy.compactMap { room in quietest((Self.spots(for: size, in: room) + Self.between(for: size, in: room)).filter { covered(by: $0) == 0 }) }.first
     }
 
     private func leastCovering(_ size: CGSize, in room: CGRect) -> CGRect {
-        let middle = CGRect(center: room, size: size).moved(inside: room)
-        return Self.spots(for: size, in: room).min { covered(by: $0) < covered(by: $1) } ?? middle
+        let spots = Self.spots(for: size, in: room), least = spots.map(covered).min() ?? 0
+        return quietest(spots.filter { covered(by: $0) <= least }) ?? CGRect(center: room, size: size).moved(inside: room)
+    }
+
+    private func quietest(_ spots: [CGRect]) -> CGRect? {
+        let words = spots.map { (busy($0) / Self.line).rounded(.down) }
+        return zip(spots, words).first { $0.1 == words.min() }?.0
     }
 
     /// Along the edges, best first: the sides, then the corners, then the top and the bottom.
     private static func spots(for size: CGSize, in room: CGRect) -> [CGRect] {
+        spots(for: size, in: room, [(1, 0.5), (0, 0.5), (1, 1), (0, 1), (1, 0), (0, 0), (0.5, 1), (0.5, 0)])
+    }
+
+    /// Those between these, where something that must stay in view leaves the others no room, or where there is less to read.
+    private static func between(for size: CGSize, in room: CGRect) -> [CGRect] {
+        spots(for: size, in: room, [0.25, 0.75].flatMap { [(1, $0), (0, $0), ($0, 1), ($0, 0)] })
+    }
+
+    /// - Parameter parts: How far to the right and up, from 0 to 1.
+    private static func spots(for size: CGSize, in room: CGRect, _ parts: [(CGFloat, CGFloat)]) -> [CGRect] {
         guard size.width <= room.width, size.height <= room.height else { return [] }
-        let (left, middle, right) = (room.minX, room.midX - size.width / 2, room.maxX - size.width)
-        let (bottom, center, top) = (room.minY, room.midY - size.height / 2, room.maxY - size.height)
-        let origins = [
-            (right, center), (left, center), (right, top), (left, top), (right, bottom), (left, bottom), (middle, top),
-            (middle, bottom),
-        ]
-        return origins.map { CGRect(origin: CGPoint(x: $0.0.rounded(), y: $0.1.rounded()), size: size) }
+        return parts.map { x, y in
+            CGRect(origin: CGPoint(x: (room.minX + (room.width - size.width) * x).rounded(), y: (room.minY + (room.height - size.height) * y).rounded()), size: size)
+        }
     }
 
     private func covered(by frame: CGRect) -> CGFloat {

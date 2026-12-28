@@ -32,14 +32,23 @@ extension AppState {
 
     func companionWentOrCame() {
         drawings.marksPlaces = isHidden
-        if isHidden { overlay?.hide() } else { overlay?.show() }
+        if isHidden {
+            speaker.captions.giveWay()  // first, or it would stand there for a moment without the ember
+            drawings.answer.isPointing = false
+            overlay?.hide()
+        } else {
+            overlay?.show()
+            speaker.captions.look()
+        }
     }
 
     // MARK: - What the companion would have done
 
     /// What went wrong stands on a slip beside the companion, and nowhere else while the panel is closed. What goes wrong for a guest is told to them.
     func sayIfHidden(_ message: String) {
-        if isHidden, door.guest == nil { speaker.enqueue(message) }
+        guard isHidden, door.guest == nil else { return }
+        drawings.hears(aside: message)  // an answer may go on after it
+        speaker.enqueue(message)
     }
 
     /// Beside the companion, and aloud when that is not there.
