@@ -74,7 +74,20 @@ struct ScreenInk {
         let shadow = (1 ... 7).reversed().map { step in
             ScreenSheet.Layer.ink(InkMark.fill(paper(sheet.insetBy(dx: CGFloat(-step) * 1.6, dy: CGFloat(-step) * 1.6).offsetBy(dx: 0, dy: 4)), theme.ink).faded(0.035))
         }
-        return shadow + [.ink(.fill(paper(sheet), theme.paper))] + (image.map { [.words($0, frame)] } ?? [])
+        // Light words cannot be printed on light paper, so they come on a piece of their own page.
+        let ground = image.flatMap(Self.ground), isDark = ground.map { $0.contrast(with: theme.paper) > 3 } ?? false
+        let color = isDark ? ground ?? theme.paper : theme.paper
+        return shadow + [.ink(.fill(paper(sheet), color))] + (image.map { [isDark ? .picture($0, frame, corner: 4) : .words($0, frame)] } ?? [])
+    }
+
+    /// The color of the page in the corner of a picture.
+    private static func ground(of image: CGImage) -> InkColor? {
+        guard let corner = image.cropping(to: CGRect(x: 0, y: 0, width: 2, height: 2)), let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.draw(corner, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        return InkColor(red: Double(bytes[0]) / 255, green: Double(bytes[1]) / 255, blue: Double(bytes[2]) / 255)
     }
 
     /// The earlier picture over the left part, and a line where the two meet.
