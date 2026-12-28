@@ -41,7 +41,11 @@ types it. What the tools promise is adapted from Freefall (THIRD_PARTY.md).
 - If Claude writes on a board of text all the same, that text goes back behind its words (`Drawings.newText`).
 - Wisp keeps no picture. The look after steps goes to those who wait for it, and if nobody does, it is taken when somebody asks for the status (`DoorTask.isLookDue`).
 - An id or a pixel is about the last look of that connection. `OwnSteps.run(seen:)` puts the meaning of its numbers back (`adopt`) and compares window and title as for Claude's first step. After steps the numbers go on.
-- `steps` waits for the screen after each step and lets the companion fly ahead (`OwnSteps(isTask:)`, `DoorStage`), but nothing watches the screens, so the sharing sign stays away.
+- `steps` waits for the screen after each step and lets the companion fly ahead (`OwnSteps(isTask:)`, `DoorStage`), but nothing watches the screens, so the sharing sign stays away. Only a window that the person has covered is kept awake as in a task (WATCH.md), and has the sign for that time.
+- **The person goes on with their own work.** Steps go to the app and window of the look, wherever the person is by then, with all rules of HANDS.md, section 4: behind what they have in front, without their mouse, keyboard and front, and what cannot be done that way waits until their hands have rested
+  for a second. The slip says so then, "Claude Code needs your mouse and keyboard for a second." (`Door.waits`): it can be seen while the companion is hidden, too, and the message in the panel stays the person's. If they have used that window since the look, nothing is done in it, and Claude Code gets a new look.
+- **What the person has in front is no business of a program's while its steps are done behind that.** The look after steps then shows the window of the steps alone, and says where the person is (`ScreenLook.whereabouts`). If nobody can take a picture of it that shows what is there now, there is none, and a pixel is refused.
+  A `look` by itself is about what is in front, with all screens: that is what was asked for.
 
 ## 3. Whose is what
 
@@ -56,7 +60,7 @@ Between `Door.begin` and `Door.leave` a visitor is the `guest`, and what an answ
 | Hints that wait | none. The person's stay, and go on arriving |
 | "Last answer" with its two buttons, "Keep my questions", the message in the panel, Undo for a deleted board, "undo that", the clipboard, "again" | nothing. All of that stays as it is, and so does the text from before a restart. "Your answer", "it", "undo that" and "make it softer" from a guest are for Claude (`isAboutThePerson`). While one is answered, the copy button means the person's answer, and More stays open |
 | Boards | They can draw new ones, and clear or change those. The person's stay as they are, make no room, and are not named to Claude. With the person's next question all of them are the person's |
-| Marks | The person's own, a place that Wisp has pointed at and "Do it for me" are left alone for the 20 seconds that they stand there or could be kept: until then `do` and `steps` are refused. Those of a checked proof stay for minutes. They go with the first step that changes the screen, or when the guest marks something. Kept marks stay, unless a step changes their own window. No guest is told of any mark, and the person's Claude hears of none that was made for a guest (`MarkKeeper.guestComes`) |
+| Marks | The person's own, a place that Wisp has pointed at and "Do it for me" are left alone for the 20 seconds that they stand there or could be kept: until then `do` and `steps` are refused. Those of a checked proof stay for minutes. They go with the first step that changes the screen in front, or when the guest marks something, and stay while steps are done behind what the person has in front (`Drawings.areTheirMarksUp`). Kept marks stay, unless a step changes their own window. No guest is told of any mark, and the person's Claude hears of none that was made for a guest (`MarkKeeper.guestComes`) |
 
 `AppState.tutor`, `proofs`, `conversation`, `record`, `Hands.log`, `Drawings.handover` and `Drawings.that` are the guest's in that time, so nothing in an answer has to ask whose it is. What always means the person, as the panel does, uses `ownTutor`, `ownProofs`,
 `ownConversation`, `ownRecord`, `ownHandover` and `Drawings.ownText`. `AppState.stopReply` ends with `door.leave()`: whatever the person begins finds everything as it was.
@@ -84,7 +88,7 @@ A short command of the person's counts as well, although `phase` stays `.idle`: 
   `GuardedHands` is around the hands of every step and asks `Door.refusal(of:at:reaching:)`. Which app that is: the parents of the process as macOS says, and what macOS told it about its app (`__CFBundleIdentifier`), for tmux and iTerm. In an
   editor with a terminal that means all of the editor.
   **A pixel is only known by the app in front**, but its window can stand beside that, and there the click lands. So right before each step `MacHands.others(reachedBy:at:)` says whose windows are on top at both ends of it, and who has the
-  keyboard. A window that is covered is used without the mouse and gets the step alone, so nobody else counts then. If nobody can tell, nothing is done: a new wrapper of `HandsActing` that forgets to pass this on is noticed at once.
+  keyboard. A window that is covered is used without the mouse and gets the step alone, so nobody else counts then. Where it has to be borrowed the front for a click, the loan itself looks whose window is on top there (`MacHands.checkIsOurs`), and there is none while a panel has the keyboard. If nobody can tell, nothing is done: a new wrapper of `HandsActing` that forgets to pass this on is noticed at once.
 - **`DoorSight` is the one place for password managers and for apps that are never to be looked at.** It is asked about the app in front and the one that steps have led to, before a look goes out and before steps begin, and in `Door.refusal(of:at:)` about the app of each step that sets
   something off, also of a task in words, and about everybody else whom such a step reaches. It goes by `LeftOutApps`, which is empty now. What pictures and lists leave out for everybody is not in those that go through the door either.
 - A locked Mac: nothing, not even the status, and what was seen before does not count any more.
@@ -113,7 +117,7 @@ In WispHandsCore: `Own/OwnLook.swift` (a list for somebody outside, reading thei
 ## 7. Tests
 
 WispDoorTests: real sockets in a folder of the test, and the protocol line by line. WispTests/Door: whole tasks and steps with `NotedHands`; `DoorProcessTests` starts the real program with `WISP_DOOR`; `--filter DoorShots` renders the
-row, the slips and the question. DoorPersonTests and DoorTalkTests: section 3. Together/DoorTogetherTests and DoorBesideTests: the same with the memory, the cost, kept marks, "undo that", the last answer, a restart, an answer that waits and a hidden companion. OwnTaskTests, OwnTaskOnMacTests and GuardOnMacTests: ids, windows, chats and two windows side by side with the real reader and hands on a made-up Mac.
+row, the slips and the question. DoorPersonTests and DoorTalkTests: section 3. Together/DoorTogetherTests and DoorBesideTests: the same with the memory, the cost, kept marks, "undo that", the last answer, a restart, an answer that waits and a hidden companion. DoorBehindTests: a person who is somewhere else. OwnTaskTests, OwnTaskOnMacTests and GuardOnMacTests: ids, windows, chats and two windows side by side with the real reader and hands on a made-up Mac.
 
 `WISP_CLAUDE_CODE=$(which claude) swift test --filter DoorRealClaude` has a real Claude Code use the tools, with an API that `Fixtures/tool-api` plays on 127.0.0.1: no account, no key, no network. Try it with each new Claude Code.
 
