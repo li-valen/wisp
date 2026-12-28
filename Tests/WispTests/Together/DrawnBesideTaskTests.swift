@@ -132,6 +132,18 @@ final class DrawnBesideTaskTests: DoorTogetherCase {
         }
     }
 
+    func testTheBoardGoesAndTheTaskStays() async throws {
+        for (words, isForGuest) in [("Close the board", false), ("Clear that", false), ("Close all boards", true), ("Clear that", true)] {
+            let app = try await working(after: Self.plot, isForGuest: isForGuest, hearing: words), player = try player(app)
+            app.drawings.playAgain(app.drawings.boards[0].id)
+            try await say(words, to: app, isTyped: !isForGuest)
+            try await eventually("“\(words)” was done") { app.drawings.boards.isEmpty }
+            XCTAssertFalse(player.isOpen)
+            try await goesOnToItsEnd(app, words)
+            await app.shutdown()
+        }
+    }
+
     /// The steps of the task are nothing that they have asked for a moment ago. A scroll is.
     func testAgainIsTheScrollOrTheBoardWhicheverCameLast() async throws {
         let app = try await working(after: Self.plot, then: Array(repeating: Self.steps, count: 12)), player = try player(app)

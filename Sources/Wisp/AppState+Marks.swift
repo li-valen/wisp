@@ -34,8 +34,22 @@ extension AppState {
         "\(isOne ? "It stays" : "They stay") until you \(isFixed ? "" : "scroll there or ")press Escape."
     }
 
-    /// Nil without marks, and when "that" is a board or something that was circled on a screen. Claude then gets the sentence.
-    func marksAnswer(to sentence: Sentence) -> OwnAnswer? {
+    /// Nil without marks, and when "that" is a board or something that was circled on a screen. Claude then gets the sentence. Beside a task it is no reason to
+    /// ask Claude, who works on something else.
+    func marksAnswer(to sentence: Sentence) -> OwnAnswer? { answerAboutMarks(to: sentence) ?? (isBesideTask ? answerAboutBoard(to: sentence) : nil) }
+
+    /// "Clear that", and all that Wisp shows is a board.
+    private func answerAboutBoard(to sentence: Sentence) -> OwnAnswer? {
+        guard case let .clear(scope)? = MarkWords.wish(in: sentence.text), let board = boardToClose(sentence) else { return nil }
+        switch scope {
+        case .that: drawings.close(board.id)
+        case .everything: drawings.closeLooseBoards()
+        case .mark, .marks: return nil
+        }
+        return .done
+    }
+
+    private func answerAboutMarks(to sentence: Sentence) -> OwnAnswer? {
         guard drawings.hasAnyMarks || drawings.isOnlyPointing, !sentence.isAboutScreen else { return nil }
         // The pointer has to be somewhere, so a board under it only counts if nothing newer is shown.
         let isAboutBoard = sentence.board != nil && (sentence.isBoardCircled || !(drawings.hasNewMarks || drawings.isOnlyPointing))

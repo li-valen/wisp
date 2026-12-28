@@ -54,14 +54,18 @@ extension AppState {
 
     /// "Close the board": the one that they point at, or else the last one that is not pinned. Nil without one.
     func closeAnswer(to sentence: Sentence) -> OwnAnswer? {
-        guard let wish = CloseWords.wish(in: sentence.text), !sentence.isAboutScreen,
-              let board = sentence.board ?? drawings.lastLooseBoard ?? drawings.boards.last(where: { !$0.isPinned }) else { return nil }
+        guard let wish = CloseWords.wish(in: sentence.text), let board = boardToClose(sentence) else { return nil }
         cancel()
         switch wish {
         case .board: drawings.close(board.id)
         case .all: drawings.closeLooseBoards()
         }
         return .done
+    }
+
+    func boardToClose(_ sentence: Sentence) -> OpenBoard? {
+        guard !sentence.isAboutScreen else { return nil }
+        return sentence.board ?? drawings.lastLooseBoard ?? drawings.boards.last { !$0.isPinned }
     }
 
     /// The boards that fit equally well, and what finds them on the shelf.
