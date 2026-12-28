@@ -45,7 +45,8 @@ extension RiskJudge {
         if name.isAny(of: RiskWords.upgrades) { return true }
         // "Upgrade your account security" is about something else.
         let things = name.words.dropFirst().filter { !RiskWords.beforeUpgraded.contains($0) }
-        return name.firstWord == "upgrade" && !things.isEmpty && things.allSatisfy(RiskWords.upgraded.contains)
+        guard name.firstWord == "upgrade", let last = things.last else { return false }
+        return things.allSatisfy(RiskWords.upgraded.contains) || name.words.count <= 4 && name.words[1] == "to" && RiskWords.plans.contains(last)
     }
 
     private static func bids(_ name: RiskText) -> Bool {

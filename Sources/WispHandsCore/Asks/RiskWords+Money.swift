@@ -42,6 +42,8 @@ extension RiskWords {
         "plan", "account", "subscription", "membership", "pro", "plus", "premium", "max", "team", "teams", "business", "enterprise", "gold", "platinum", "vip", "ultra",
         "unlimited", "family", "annual", "yearly", "paid",
     ]
+    /// Behind the name of a service: "Upgrade to Notion Plus".
+    static let plans: Set<String> = ["pro", "plus", "premium", "max", "team", "teams", "business", "enterprise", "ultra", "unlimited"]
     static let beforeUpgraded: Set<String> = ["to", "now", "my", "your", "our", "the", "this", "a", "an"]
 
     static let bids = texts([

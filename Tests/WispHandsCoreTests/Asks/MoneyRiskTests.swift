@@ -84,11 +84,12 @@ final class MoneyRiskTests: XCTestCase {
     func testUpgrading() {
         assert(.pay, [
             "Upgrade", "Upgrade Now", "Upgrade to Pro", "Upgrade to Premium", "Upgrade plan", "Upgrade my plan", "Upgrade your subscription", "Upgrade to a paid plan",
+            "Upgrade to ChatGPT Plus", "Upgrade to Notion Business", "Upgrade to Acme Pro for $20/month",
             "Jetzt upgraden", "Passer à Premium", "升级会员",
         ])
         assert(nil, [
             "Upgrade notes", "Upgrade available", "Upgrade guide", "Upgrade later", "Upgrade to macOS 27", "Upgrade to version 5", "Upgrade complete", "Upgrade all packages",
-            "Upgrade your account security", "Upgrades", "Upgrading…", "Passer", "立即升级",
+            "Upgrade your account security", "Upgrade to our new pro editor", "Upgrade to Xcode 27", "Upgrades", "Upgrading…", "Passer", "立即升级",
         ])
         for kind in [ElementKind.link, .tab, .row, .cell] { assert(nil, ["Upgrade"], kind: kind) }
         for app in [AskKit.app("System Settings", AskKit.settings), AskKit.app("Notes", "com.apple.Notes"), AskKit.app("Photos", "com.apple.Photos")] {
