@@ -165,6 +165,24 @@ final class GuestDrawingTests: DoorTogetherCase {
         await app.shutdown()
     }
 
+    /// The person's own fills with the voice. As long as it does, nobody else gets a turn, and afterwards all of it stays there.
+    func testThePersonsBoardIsWholeBeforeAGuestComesAndStaysSo() async throws {
+        voice = patient(0.7)
+        let app = try await open()
+        answer(Self.flow.replacingOccurrences(of: "@node b", with: "First you sign in with your name.\n@node b") + "Then the server looks you up.", "@clear\n" + Self.flow + "There.")
+        app.ask("Draw the login")
+        try await eventually("a part of it can be seen") { app.drawings.boards.first?.seen != nil }
+        let early = await call(.ask("Draw it, too"))
+        XCTAssertTrue(early.hasFailed, early.text)
+        try await finish(app)
+        let board = app.drawings.boards.first
+        XCTAssertNil(board?.seen)
+        try await guest(app, "Draw it, too")
+        XCTAssertEqual(app.drawings.boards.count, 2)
+        XCTAssertEqual(app.drawings.boards.first, board, "as it was, before and after the guest")
+        await app.shutdown()
+    }
+
     /// Its steps wait for words that nobody says.
     func testABoardThatMovesPlaysByItself() async throws {
         let app = try await moving()
