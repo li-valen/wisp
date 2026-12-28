@@ -72,7 +72,7 @@ enum StageLine {
         switch ranges.count {
         case 0: view = nil
         case 1: view = kind.isTrueToScale ? StageView(x: ranges[0], y: ranges[0]) : nil
-        default: view = StageView(x: ranges[0], y: ranges[1])
+        default: view = StageView(x: ranges[0], y: ranges[1], below: kind == .plot && ranges.count > 2 ? ranges[2] : nil)
         }
         return .board(kind: kind, title: title, view: view, mark: mark)
     }

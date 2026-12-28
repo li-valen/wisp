@@ -20,9 +20,11 @@ public struct Look: Equatable, Sendable {
     public let isDashed: Bool
     /// For what is only there to compare with.
     public let isFaint: Bool
+    /// On the second plot, if the board has one.
+    public let isBelow: Bool
 
-    public init(tint: Tint? = nil, isDashed: Bool = false, isFaint: Bool = false) {
-        (self.tint, self.isDashed, self.isFaint) = (tint, isDashed, isFaint)
+    public init(tint: Tint? = nil, isDashed: Bool = false, isFaint: Bool = false, isBelow: Bool = false) {
+        (self.tint, self.isDashed, self.isFaint, self.isBelow) = (tint, isDashed, isFaint, isBelow)
     }
 }
 

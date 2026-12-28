@@ -34,6 +34,8 @@ struct NamePlan: Sendable {
         let ink: [CGPoint]
         /// Names keep away from them too, but no slip of paper may ever hide one.
         var dots: [CGPoint] = []
+        /// The plot it belongs to, if there are two.
+        var area: CGRect?
     }
 
     private static let gap: CGFloat = 8
@@ -78,7 +80,7 @@ struct NamePlan: Sendable {
         let options = middle + (name.kind == .fixed ? [] : Self.around(name.spots, size))
         let rated = options.enumerated().map { rank, option -> (spot: Int, way: CGVector, frame: CGRect, cost: CGFloat) in
             let frame = Self.frame(name.spots[option.spot], option.way, size)
-            return (option.spot, option.way, frame, cost(of: frame) + CGFloat(rank) * 0.35)
+            return (option.spot, option.way, frame, cost(of: frame, in: name.area ?? area) + CGFloat(rank) * 0.35)
         }
         guard let best = rated.min(by: { $0.cost < $1.cost }) else { return }
         seats[name.id] = .beside(spot: best.spot, way: best.way)
@@ -95,7 +97,7 @@ struct NamePlan: Sendable {
         }
     }
 
-    private func cost(of frame: CGRect) -> CGFloat {
+    private func cost(of frame: CGRect, in area: CGRect) -> CGFloat {
         func size(_ rect: CGRect) -> CGFloat { rect.isNull ? 0 : rect.width * rect.height }
         let covered = frames.reduce(0) { $0 + size($1.frame.insetBy(dx: -4, dy: -2).intersection(frame)) }
         let outside = size(frame) - size(frame.intersection(area.insetBy(dx: -8, dy: -8)))

@@ -16,12 +16,12 @@ enum ThingReader {
 
     /// The words about how it looks stand at the end, in any order.
     private static func takeLook(_ words: inout ArraySlice<String>) -> Look {
-        var (tint, isDashed, isFaint): (Tint?, Bool, Bool) = (nil, false, false)
+        var (tint, isDashed, isFaint, isBelow): (Tint?, Bool, Bool, Bool) = (nil, false, false, false)
         while let last = words.last {
-            if let next = Tint(rawValue: last) { tint = next } else if last == "dashed" { isDashed = true } else if last == "faint" { isFaint = true } else { break }
+            if let next = Tint(rawValue: last) { tint = next } else if last == "dashed" { isDashed = true } else if last == "faint" { isFaint = true } else if last == "below" { isBelow = true } else { break }
             words = words.dropLast()
         }
-        return Look(tint: tint, isDashed: isDashed, isFaint: isFaint)
+        return Look(tint: tint, isDashed: isDashed, isFaint: isFaint, isBelow: isBelow)
     }
 
     private static func shape(_ id: String, _ words: ArraySlice<String>) throws -> ThingShape {

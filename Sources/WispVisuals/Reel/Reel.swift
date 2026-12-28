@@ -43,7 +43,7 @@ public struct Reel: Equatable, Sendable {
             guard let form = forms.shown[index], form.isWhole else { return nil }
             return Figure(
                 id: thing.id, form: form, before: forms.before[index], label: thing.label, tint: thing.tint, isDashed: thing.look.isDashed,
-                isFaint: thing.look.isFaint, reach: part(of: thing.id, at: time) { $0 == .trace }, presence: part(of: thing.id, at: time) { $0 == .show },
+                isFaint: thing.look.isFaint, isBelow: thing.look.isBelow, reach: part(of: thing.id, at: time) { $0 == .trace }, presence: part(of: thing.id, at: time) { $0 == .show },
                 decimals: decimals(of: thing.id, at: time)
             )
         }

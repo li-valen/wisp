@@ -19,6 +19,7 @@ public extension StageScene {
 
     /// A place on the paper in the numbers of the stage: "x from 0.8 to 1.4, y from 2 to 3". A curve is long, and this says which piece of it.
     func words(forArea area: CGRect) -> String {
+        let room = lower.flatMap { area.midY > $0.room.area.minY ? $0.room : nil } ?? room
         let (low, high) = (room.spot(CGPoint(x: area.minX, y: area.maxY)), room.spot(CGPoint(x: area.maxX, y: area.minY)))
         func range(_ from: Double, _ to: Double) -> String { "from \(Self.rounded(from, to - from)) to \(Self.rounded(to, to - from))" }
         return "x \(range(low.x, high.x)), y \(range(low.y, high.y))"
@@ -29,12 +30,12 @@ public extension StageScene {
         switch figure.form {
         case .line, .path, .graph, .trail, .contour, .span, .outline(_, false):
             return named + ink.flatMap(\.course).enumerated().filter { $0.offset.isMultiple(of: Self.step) }.map(\.element)
-        case let .arrow(from, to): return named + room.points([to, from.mixed(with: to, by: 0.5)])
+        case let .arrow(from, to): return named + brush(of: figure).room.points([to, from.mixed(with: to, by: 0.5)])
         // These are everywhere, so only their name can be meant.
         case .grid, .field, .number: return named
         default:
             let box = ink.map(\.bounds).filter { !$0.isNull }.reduce(CGRect.null) { $0.union($1) }
-            return named + (figure.form.place.map { [room.point($0)] } ?? (box.isNull ? [] : [CGPoint(x: box.midX, y: box.midY)]))
+            return named + (figure.form.place.map { [brush(of: figure).room.point($0)] } ?? (box.isNull ? [] : [CGPoint(x: box.midX, y: box.midY)]))
         }
     }
 

@@ -4,7 +4,7 @@ import WispCanvas
 /// "make it a rotation" or "add the eigenvectors" is asked with, and the names in it are what the answer changes.
 public enum StageText {
     public static func lines(of stage: Stage) -> [String] {
-        let view = stage.view.map { " " + range($0.x) + " " + range($0.y) } ?? ""
+        let view = stage.view.map { " " + ([$0.x, $0.y] + ($0.below.map { [$0] } ?? [])).map(range).joined(separator: " ") } ?? ""
         let mark = stage.mark == .still ? "" : " " + stage.mark.rawValue
         let axes = stage.xName.isEmpty && stage.yName.isEmpty ? [] : ["@axis \(quoted(stage.xName)) \(quoted(stage.yName))"]
         return ["@board \(stage.kind.rawValue) \(quoted(stage.title))" + view + mark] + axes + colored(stage.things).map(line) + stage.steps.map(line)
@@ -16,7 +16,7 @@ public enum StageText {
         things.reduce(into: Stage(kind: .sketch)) { stage, thing in
             let read = stage.applying(.put(thing))
             guard let last = read.things.last, last.tint != thing.tint else { return stage = read }
-            let look = Look(tint: thing.tint, isDashed: thing.look.isDashed, isFaint: thing.look.isFaint)
+            let look = Look(tint: thing.tint, isDashed: thing.look.isDashed, isFaint: thing.look.isFaint, isBelow: thing.look.isBelow)
             stage = stage.applying(.put(Thing(id: thing.id, shape: thing.shape, label: thing.label, look: look)))
         }.things
     }
@@ -37,7 +37,7 @@ public enum StageText {
 
     static func line(_ thing: Thing) -> String {
         joined(["@put", thing.id, words(of: thing.shape), thing.label.isEmpty ? "" : quoted(thing.label), thing.look.tint?.rawValue ?? "",
-                thing.look.isDashed ? "dashed" : "", thing.look.isFaint ? "faint" : ""])
+                thing.look.isDashed ? "dashed" : "", thing.look.isFaint ? "faint" : "", thing.look.isBelow ? "below" : ""])
     }
 
     static func line(_ step: Step) -> String {

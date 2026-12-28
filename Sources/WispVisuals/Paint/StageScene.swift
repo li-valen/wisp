@@ -19,6 +19,8 @@ public struct StageScene: Sendable {
     public let reel: Reel
     public let brush: Brush
     public var room: StageRoom { brush.room }
+    /// The same for the second plot, if the board has one.
+    public let lower: Brush?
 
     private let painters: [any StagePainter]
     private let ground: [InkMark]
@@ -38,22 +40,27 @@ public struct StageScene: Sendable {
     /// `paper` is `StageRoom.paper(for:)` unless a film wants another size.
     public init(_ reel: Reel, paper: CGSize? = nil, theme: CanvasTheme = .light, painters: [any StagePainter]) {
         let (still, stage) = (reel.still, reel.stage)
-        let room = StageRoom(stage, view: stage.view ?? reel.fittingView(), paper: paper ?? StageRoom.paper(for: stage.kind))
-        let brush = Brush(room: room, theme: theme, xName: stage.xName, yName: stage.yName)
+        let (view, paper) = (stage.view ?? reel.fittingView(), paper ?? StageRoom.paper(for: stage.kind))
+        let room = StageRoom(stage, view: view, paper: paper)
+        let brush = Brush(room: room, theme: theme, xName: view.below == nil ? stage.xName : "", yName: stage.yName)
+        let lower = view.below.map { _ in Brush(room: StageRoom(stage, view: view, paper: paper, isBelow: true), theme: theme, xName: stage.xName, yName: "") }
+        /// Everything about a figure is asked of its own plot.
+        func own(_ figure: Figure) -> Brush { figure.isBelow ? lower ?? brush : brush }
         let painters = painters + [PlainPainter()]
         let words = Self.known(still.figures, Self.words)
         let numbers = Self.known(still.figures, NumberRow.init)
-        (self.reel, self.brush, self.painters, self.words, self.numbers) = (reel, brush, painters, words, numbers)
-        let finished = Self.known(still.figures) { Self.marks($0, painters, brush) }
-        let ground = painters.lazy.compactMap { $0.ground(still, brush) }.first ?? []
+        (self.reel, self.brush, self.lower, self.painters, self.words, self.numbers) = (reel, brush, lower, painters, words, numbers)
+        let finished = Self.known(still.figures) { Self.marks($0, painters, own($0)) }
+        let ground = ([brush] + (lower.map { [$0] } ?? [])).flatMap { brush in painters.lazy.compactMap { $0.ground(still, brush) }.first ?? [] }
         (self.ground, axisNumbers) = (ground.filter { !$0.isWords }, ground.filter(\.isWords))
         self.finished = Dictionary(uniqueKeysWithValues: still.figures.map { figure in
-            (figure.id, Self.found(figure, painters, brush) + (finished[figure.id] ?? []))
+            (figure.id, Self.found(figure, painters, own(figure)) + (finished[figure.id] ?? []))
         })
         plan = NamePlan(Self.axisNames(ground, room) + still.figures.map { figure in
             NamePlan.Name(
                 id: figure.id, kind: figure.nameKind, size: words[figure.id]?.size ?? numbers[figure.id]?.size,
-                spots: Self.spots(figure, painters, brush), ink: (finished[figure.id] ?? []).flatMap(\.course), dots: (finished[figure.id] ?? []).flatMap(\.dots)
+                spots: Self.spots(figure, painters, own(figure)), ink: (finished[figure.id] ?? []).flatMap(\.course),
+                dots: (finished[figure.id] ?? []).flatMap(\.dots), area: own(figure).room.area
             )
         }, in: room.page)
         let drawn = (stage.things.filter(\.isMatrix) + stage.things.filter(\.isArea) + stage.things.filter { !$0.isMatrix && !$0.isArea }).map(\.id)
@@ -72,6 +79,9 @@ public struct StageScene: Sendable {
     private static func known<Value>(_ figures: [Figure], _ make: (Figure) -> Value?) -> [String: Value] {
         Dictionary(figures.compactMap { figure in make(figure).map { (figure.id, $0) } }) { first, _ in first }
     }
+
+    /// The plot that a figure is on.
+    func brush(of figure: Figure) -> Brush { figure.isBelow ? lower ?? brush : brush }
 
     // MARK: - What to draw
 
@@ -105,7 +115,7 @@ public struct StageScene: Sendable {
         let lines = drawn[firstMover...].flatMap { id -> [InkMark] in
             guard let figure = known[id] else { return [] }
             guard reel.movers.contains(id) else { return finished[id] ?? [] }
-            return (Self.found(figure, painters, brush) + inked(figure)).map { $0.faded(figure.presence) }
+            return (Self.found(figure, painters, brush(of: figure)) + inked(figure)).map { $0.faded(figure.presence) }
         }
         return lines + axisSlips + figures.flatMap(slip) + axisNumbers + figures.flatMap(name)
     }
@@ -116,7 +126,7 @@ public struct StageScene: Sendable {
     /// The highlighter behind what the voice points at. It goes on `under`, and is nothing for a thing without ink.
     public func highlight(_ id: String, at time: Double = .infinity) -> [InkMark] {
         guard let figure = reel.frame(at: time).figure(id) else { return [] }
-        return Self.marks(figure, painters, brush).map { $0.highlighted(brush.theme.accent) }
+        return inked(figure).map { $0.highlighted(brush.theme.accent) }
     }
 
     // MARK: - One figure
@@ -144,7 +154,7 @@ public struct StageScene: Sendable {
     }
 
     /// Its lines and fills without its name, and without what a matrix left behind.
-    func inked(_ figure: Figure) -> [InkMark] { Self.marks(figure, painters, brush) }
+    func inked(_ figure: Figure) -> [InkMark] { Self.marks(figure, painters, brush(of: figure)) }
 
     /// Where the name or the number of the finished picture is.
     func frame(ofName figure: Figure) -> CGRect? {
@@ -155,8 +165,8 @@ public struct StageScene: Sendable {
     /// Where its name is at this moment. Nil without one, or when its thing has left the paper.
     private func frame(of figure: Figure) -> CGRect? {
         guard let size = words[figure.id]?.size, case let .beside(spot, way)? = plan.seats[figure.id] else { return nil }
-        let spots = Self.spots(figure, painters, brush)
-        guard spots.indices.contains(spot), room.reach.contains(spots[spot]) else { return nil }
+        let spots = Self.spots(figure, painters, brush(of: figure))
+        guard spots.indices.contains(spot), brush(of: figure).room.reach.contains(spots[spot]) else { return nil }
         return NamePlan.frame(spots[spot], way, size)
     }
 
@@ -203,7 +213,7 @@ extension Figure {
     }
 
     func showing(_ form: StageForm) -> Figure {
-        Figure(id: id, form: form, before: nil, label: "", tint: tint, isDashed: isDashed, isFaint: isFaint, reach: reach, presence: presence, decimals: decimals)
+        Figure(id: id, form: form, before: nil, label: "", tint: tint, isDashed: isDashed, isFaint: isFaint, isBelow: isBelow, reach: reach, presence: presence, decimals: decimals)
     }
 }
 

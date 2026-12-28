@@ -143,8 +143,10 @@ public enum MotionMark: String, CaseIterable, Sendable {
 /// What the paper shows, at least.
 public struct StageView: Equatable, Sendable {
     public let x: ClosedRange<Double>, y: ClosedRange<Double>
+    /// How far up and down a second plot goes that stands under the first and shares its x.
+    public let below: ClosedRange<Double>?
 
-    public init(x: ClosedRange<Double>, y: ClosedRange<Double>) { (self.x, self.y) = (x, y) }
+    public init(x: ClosedRange<Double>, y: ClosedRange<Double>, below: ClosedRange<Double>? = nil) { (self.x, self.y, self.below) = (x, y, below) }
 }
 
 /// Caps that keep a runaway stream cheap, next to `CanvasLimits` and `MathLimits`.

@@ -23,15 +23,23 @@ public struct StageRoom: Equatable, Sendable {
     /// as high as wide, or with as much below zero as above.
     private static let alike = 1.2, alikeInGeometry = 2.0
 
-    public init(_ stage: Stage, view: StageView, paper: CGSize) {
+    /// Between the numbers of one plot and the top of the next.
+    private static let gap: CGFloat = 22
+
+    /// `isBelow` asks for the second plot of the board. Both have the same x, so what belongs together stands on one line.
+    public init(_ stage: Stage, view: StageView, paper: CGSize, isBelow: Bool = false) {
         page = InkPage(size: paper, title: stage.title)
-        (kind, self.view) = (stage.kind, view)
-        let area = stage.kind == .plot ? Self.area(in: page.area, for: view) : page.area
+        kind = stage.kind
+        let isPair = view.below != nil
+        let view = StageView(x: view.x, y: isBelow ? view.below ?? view.y : view.y)
+        self.view = view
+        let sheet = isPair ? Self.half(of: page.area, isBelow: isBelow) : page.area
+        let area = stage.kind == .plot ? Self.area(in: sheet, for: view) : sheet
         self.area = area
         func size(_ range: ClosedRange<Double>) -> Double { max(range.upperBound - range.lowerBound, 1e-9) }
         let (across, up) = (area.width / size(view.x), area.height / size(view.y))
         let isGeometry = abs(size(view.x) - size(view.y)) < 1e-6 * size(view.x) || abs(view.y.lowerBound + view.y.upperBound) < 1e-6 * size(view.y)
-        let isAlike = stage.kind.isTrueToScale || max(across, up) < min(across, up) * (isGeometry ? Self.alikeInGeometry : Self.alike)
+        let isAlike = stage.kind.isTrueToScale || !isPair && max(across, up) < min(across, up) * (isGeometry ? Self.alikeInGeometry : Self.alike)
         scale = isAlike ? CGSize(width: min(across, up), height: min(across, up)) : CGSize(width: across, height: up)
         func widened(_ range: ClosedRange<Double>, _ points: CGFloat, _ scale: CGFloat) -> ClosedRange<Double> {
             let (middle, half) = ((range.lowerBound + range.upperBound) / 2, points / scale / 2)
@@ -39,6 +47,11 @@ public struct StageRoom: Equatable, Sendable {
         }
         x = widened(view.x, area.width, scale.width)
         y = widened(view.y, area.height, scale.height)
+    }
+
+    private static func half(of area: CGRect, isBelow: Bool) -> CGRect {
+        let height = (area.height - gap) / 2
+        return CGRect(x: area.minX, y: isBelow ? area.maxY - height : area.minY, width: area.width, height: height)
     }
 
     private static func area(in area: CGRect, for view: StageView) -> CGRect {

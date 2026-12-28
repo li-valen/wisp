@@ -18,6 +18,8 @@ public struct Figure: Equatable, Sendable, Identifiable {
     public let tint: Tint
     public let isDashed: Bool
     public let isFaint: Bool
+    /// On the second plot, if the board has one.
+    public let isBelow: Bool
     /// The part of its length that the pen has drawn.
     public let reach: Double
     /// From 0, not there yet, to 1.
