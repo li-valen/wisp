@@ -37,6 +37,18 @@ final class DoorStepsTests: DoorAppCase {
         await app.shutdown()
     }
 
+    func testAfterStepsOnlyTheScreenThatTheyWereOnComesAlong() async throws {
+        let hands = NotedHands(), top = QuartzSpace.flipped(TwoDisplays.laptop.frame, mainHeight: TaskCamera.mainHeight)
+        hands.front = { WispHandsCore.FrontApp(name: "Notes", bundleID: "com.apple.Notes", window: "Groceries", frame: top.insetBy(dx: 100, dy: 100)) }
+        let app = try openApp(hands)
+        let look = await call(.look)
+        XCTAssertEqual(look.pictures, 2)
+        let end = await call(.steps(["key cmd+n"]))
+        XCTAssertFalse(end.hasFailed, end.text)
+        XCTAssertEqual(end.pictures, 1)
+        await app.shutdown()
+    }
+
     func testAnIdNeedsALookAndCountsOnlyUntilTheNextStep() async throws {
         saysYes = true
         let hands = NotedHands()

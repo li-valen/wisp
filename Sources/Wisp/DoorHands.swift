@@ -21,8 +21,11 @@ extension Door {
             let inFront = await listing.inFront()
             if let refusal = sight.refusal(for: inFront) ?? sight.refusal(for: place) { return refusal }
             async let list = listing.list(in: place)
-            let pictures = TaskCamera.pictures(of: try await state.camera.capture())
-            let look = ScreenLook(pictures: pictures, screens: pictures.map(\.screen), list: try await list)
+            let all = TaskCamera.pictures(of: try await state.camera.capture()), found = try await list
+            // After steps, the screen that they were on says what came of them.
+            let middle = place == nil ? nil : found.app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }
+            let there = middle.map { middle in all.filter { $0.screen.frame.contains(middle) } } ?? []
+            let look = ScreenLook(pictures: there.isEmpty ? all : there, screens: all.map(\.screen), list: found)
             visitor.look = look.withoutPictures
             return DoorReport(parts: Self.parts(of: look))
         } catch { return DoorReport(error.localizedDescription, hasFailed: true) }
