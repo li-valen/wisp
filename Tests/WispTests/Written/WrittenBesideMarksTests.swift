@@ -120,6 +120,15 @@ final class WrittenBesideMarksTests: XCTestCase {
         XCTAssertLessThan(hidden, slip.area * 0.12, "\(slip)", line: line)
     }
 
+    /// The room around a mark is kept for its label. It counted as much as the line, so slips went onto words to keep off nothing.
+    func testAMarkIsAsLargeAsItsLine() throws {
+        let ground = try drawn("@circle 700 460 160 24 \"this one\"").ground, scale = 1512.0 / 1600, screen = TwoDisplays.laptop.frame
+        let circled = CGRect(x: 700 * scale, y: screen.maxY - 484 * scale, width: 160 * scale, height: 24 * scale)
+        let mark = try XCTUnwrap(ground.marks.first { $0.contains(circled) })
+        XCTAssertTrue(circled.insetBy(dx: -12, dy: -12).contains(mark), "\(mark) \(circled)")
+        XCTAssertTrue(ground.rooms.contains { $0.contains(circled.insetBy(dx: -30, dy: -30)) })
+    }
+
     /// A white page with these in black, as places in its picture.
     private func page(on screen: CGRect, with ink: [CGRect]) throws -> WrittenGround.Page {
         let context = try XCTUnwrap(CGContext(

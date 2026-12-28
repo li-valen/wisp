@@ -41,7 +41,8 @@ final class WrittenGroundTests: XCTestCase {
     func testItKeepsOffTheMarkAroundWhatWasAskedAbout() throws {
         let pointer = CGPoint(x: 700, y: 500)
         let (ground, drawings) = try ground(drawing: "@box 730 500 330 44 \"This one\"\n", pointer: pointer)
-        XCTAssertEqual(ground.marks, drawings.screens.flatMap(\.markedAreas))
+        XCTAssertEqual(ground.marks, drawings.screens.flatMap(\.lineAreas))
+        XCTAssertEqual(ground.rooms, drawings.screens.flatMap(\.markedAreas))
         let (mark, slip) = (try XCTUnwrap(ground.marks.first), try places(at: pointer, on: ground).slip)
         XCTAssertLessThan(mark.intersection(slip).area / mark.area, 0.06)
     }
@@ -50,12 +51,13 @@ final class WrittenGroundTests: XCTestCase {
     func testItKeepsOffAMarkThatIsKept() throws {
         let pointer = CGPoint(x: 700, y: 500)
         let (_, drawings) = try ground(drawing: "@box 730 500 330 44 \"This one\"\n", pointer: pointer)
-        let area = drawings.screens.flatMap(\.markedAreas)
+        let (area, room) = (drawings.screens.flatMap(\.lineAreas), drawings.screens.flatMap(\.markedAreas))
         XCTAssertTrue(drawings.keepMarks())
         XCTAssertEqual(drawings.screens.flatMap(\.markedAreas), [])
         var last = WrittenGround()
         let watching = drawings.ground(under: Just(try slip())).sink { last = $0.ground }
         XCTAssertEqual(last.marks, area)
+        XCTAssertEqual(last.rooms, room)
         drawings.wipeMarks()
         XCTAssertEqual(last.marks, [], "They took it away")
         watching.cancel()
