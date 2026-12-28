@@ -6,7 +6,7 @@ struct HearingSection: View {
     @ObservedObject var ears: EarSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: MoreSpace.line) {
             SettingRow(title: "Microphone") {
                 InkMenu(title: "Microphone", value: ears.choice.microphone?.name ?? HearingWords.automatic) { MicrophoneItems(ears: ears) }
             }

@@ -38,6 +38,11 @@ struct MoreButton: View {
     private var hint: String? { shortcuts.hint?.message ?? memory.problem ?? diary.problem ?? door.problem }
 }
 
+/// Between the lines under More, its groups, and its rows that unfold. All of it has to be in sight at once on a 14 inch display.
+enum MoreSpace {
+    static let line: CGFloat = 7, group: CGFloat = 12, fold: CGFloat = 8
+}
+
 /// What is rarely changed, by subject. A setting that takes more than a switch belongs in here.
 struct MoreSection: View {
     @ObservedObject var state: AppState
@@ -45,7 +50,7 @@ struct MoreSection: View {
     let isSettingUp: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: MoreSpace.group) {
             if state.rows.isMemoryFirst { memory }
             talking
             keeping
@@ -57,7 +62,7 @@ struct MoreSection: View {
     }
 
     private var talking: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: MoreSpace.line) {
             ShortcutSection(shortcuts: state.shortcuts, tip: Self.wayBack(isShortcutOn: state.shortcut == .ready, shortcut: state.shortcuts.shortcut))
             HearingSection(ears: state.ears)
             if let voice = state.speaker.natural {
@@ -71,7 +76,7 @@ struct MoreSection: View {
     }
 
     private var keeping: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: MoreSpace.line) {
             SwitchLines(place: .keeping, defaults: state.defaults)
             DiaryRow(diary: state.diary, isConfirming: asks(.deleteQuestions))
             PictureFolderRow(state: state)
@@ -79,7 +84,7 @@ struct MoreSection: View {
     }
 
     private var folded: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: MoreSpace.fold) {
             if !isSettingUp { ConnectionRow(state: state, isOpen: isOpen(.connection)) }
             DoorSection(door: state.door, clipboard: state.clipboard, asksBeforeRisky: state.asksBeforeRisky, isOpen: isOpen(.door))
             SayingsSection(isOpen: isOpen(.sayings))

@@ -11,7 +11,7 @@ struct PresenceSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: MoreSpace.line) {
             line("Show Wisp beside the pointer", isOn: Binding { !state.isHidden } set: { state.showCompanion($0) })
             line("Open at login", isOn: Binding { login.isOn } set: { login.turn(on: $0) })
             if let note = login.note { hint(note) }

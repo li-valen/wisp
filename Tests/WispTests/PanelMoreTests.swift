@@ -42,7 +42,7 @@ final class PanelMoreTests: ShortcutAppCase {
         let app = try app()
         app.isPanelOpen = true
         app.isShowingMore = true
-        XCTAssertLessThan(panel(app).frame.height, 852 - 63, "The natural voice, which is not in here, takes 63 points")
+        XCTAssertLessThan(panel(app).frame.height, 852 - 63 - 20, "The natural voice, which is not in here, takes 63 points, and one more line has to have room")
         app.isPanelOpen = false
         await app.shutdown()
     }

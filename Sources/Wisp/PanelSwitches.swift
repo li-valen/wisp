@@ -7,7 +7,7 @@ struct SwitchLines: View {
     let defaults: UserDefaults
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: MoreSpace.line) {
             ForEach(Switch.at(place), id: \.self) { SwitchRow($0, defaults: defaults) }
         }
     }
