@@ -54,6 +54,20 @@ final class WholeTaskLinkTests: XCTestCase {
         XCTAssertEqual(mac.postedToScreen, [.keyDown(OwnWindow.newWindow), .keyUp(OwnWindow.newWindow)])
     }
 
+    /// They write on while the step waits, in the very window that the task works in until then. To a page that is only opened, that is nothing to look at.
+    func testWhatTheyWriteWhileItWaitsIsNoReasonToLookAgain() async throws {
+        let desk = Desk(), mac = desk.mac
+        let kit = desk.kit { turn, _, write in
+            guard turn == 1 else { return write("There it is.") }
+            mac.personTypes("Dear")
+            for delay in [0.3, 0.6] { DispatchQueue.global().asyncAfter(deadline: .now() + delay) { mac.personTypes(".") } }
+            write("@do open \"https://example.com/trains\"\n")
+        }
+        _ = try await kit.run("When does my train leave?")
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: all done."), kit.model.messages[1])
+        XCTAssertEqual(mac.value(desk.text), "Dear.. Ann")
+    }
+
     /// Somebody who only watches wants to see it where they are.
     func testSomebodyWhoWatchesGetsItInTheirWindow() async throws {
         let desk = Desk()

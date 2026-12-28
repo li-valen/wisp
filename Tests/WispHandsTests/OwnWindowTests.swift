@@ -7,7 +7,7 @@ import XCTest
 final class OwnWindowTests: XCTestCase {
     private let browser = Browser()
 
-    /// The browser is process 7. Its next window has the number 12.
+    /// The browser is process 7. The numbers of its new windows begin at 12.
     private final class Browser: @unchecked Sendable {
         let hold = HoldBench(), poster = HandsTestPoster()
         var shown: Set<Int> = [10, 11], named: Int? = 10, isFullScreen = false
@@ -20,12 +20,14 @@ final class OwnWindowTests: XCTestCase {
         /// Runs in each pause.
         var onSleep: (Browser) -> Void = { _ in }
         private(set) var title = "Mail"
+        private var next = 12
         private var clock: Duration = .zero
         private var later: [(at: Duration, happens: () -> Void)] = []
 
         func after(_ time: Duration?, _ happens: @escaping () -> Void) { if let time { later.append((clock + time, happens)) } }
 
         func note(_ words: String) { hold.note(words) }
+        func forget() { (title, shown) = ("Start Page", [10, 11, 12]); hold.forget() }
 
         private func pause(_ time: Duration) {
             clock += time
@@ -42,11 +44,16 @@ final class OwnWindowTests: XCTestCase {
             note("window \(window)")
         }
 
-        var beside: OwnWindow {
+        private(set) lazy var beside = makeBeside()
+
+        private func makeBeside() -> OwnWindow {
             poster.onPost = { [self] event in
                 guard event == .keyDown(OwnWindow.newWindow) else { return }
                 note("cmd+n")
-                after(windowTime) { self.opens(12, "Start Page") }
+                after(windowTime) {
+                    self.opens(self.next, "Start Page")
+                    self.next += 1
+                }
             }
             let mac = LoanMac(
                 quiet: { [self] in quiet }, sinceInput: { .seconds(5) }, isMenuOpen: { [self] in isMenuOpen }, pointer: { nil }, movePointer: { _ in },
@@ -111,6 +118,22 @@ final class OwnWindowTests: XCTestCase {
         let effect = try await open()
         XCTAssertEqual(effect, .opened(7, window: 13))
         XCTAssertEqual(browser.named, 10)
+    }
+
+    /// As it would be in front, where each page is a tab of the same window.
+    func testTheNextPageOfTheTaskGoesToTheSameWindow() async throws {
+        let gate = InputGate(poster: browser.poster)
+        _ = try await open(gate)
+        browser.forget()
+        let effect = try await open(gate)
+        XCTAssertEqual(effect, .opened(7, window: 12))
+        XCTAssertEqual(browser.hold.order.filter { $0 != "alarm" }, ["tap", "back to 12", "page", "back to 10", "let go"])
+        browser.shown.remove(12)
+        let closed = try await open(gate)
+        XCTAssertEqual(closed, .opened(7, window: 13), "the person has closed it")
+        let other = try await open()
+        XCTAssertEqual(other, .opened(7, window: 14), "another task gets one of its own")
+        XCTAssertEqual(browser.poster.pressed.count, 3)
     }
 
     // MARK: - When it does not work

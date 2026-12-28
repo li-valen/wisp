@@ -1,11 +1,13 @@
 import ApplicationServices
+import Foundation
 import os
 import WispHandsCore
 
 /// Opens a page or folder in the app that the person is using right now, in a new window that ends up behind theirs. macOS alone would add a tab to
 /// the window that they are writing in, over their text.
 ///
-/// Their keys are held back meanwhile, as in a loan, but do not break it off: they come after it, in their own window.
+/// Their keys are held back meanwhile, as in a loan, but do not break it off: they come after it, in their own window. The next page of the same task
+/// goes to the same window.
 struct OwnWindow: Sendable {
     /// Opens a new window in Safari, in browsers on Chromium, in Firefox and in the Finder.
     static let newWindow = KeyChord(.character("n"), .command)
@@ -23,7 +25,15 @@ struct OwnWindow: Sendable {
     let opens: Workspace.Open
     /// What the app shows in front. See `Workspace`.
     let view: @Sendable (pid_t) -> Workspace.View?
-    var sleep = InputRunner.exactSleep
+    let sleep: InputRunner.Sleep
+    private let last = Last()
+
+    init(
+        mac: LoanMac, windows: AppWindows, opens: @escaping Workspace.Open, view: @escaping @Sendable (pid_t) -> Workspace.View?,
+        sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep
+    ) {
+        (self.mac, self.windows, self.opens, self.view, self.sleep) = (mac, windows, opens, view, sleep)
+    }
 
     /// Nil if the app has no window that anything could get into.
     func theirs(in app: pid_t) throws -> AppWindows.Named? {
@@ -36,16 +46,22 @@ struct OwnWindow: Sendable {
         // A full-screen window gets its next one on a desktop of its own, and the whole screen would go there.
         guard !theirs.isFullScreen else { throw HandsFailure.theirWindow }
         guard mac.canLend, !windows.isKeyboardTaken() else { throw NeedsHands() }
-        let before = windows.shown(app)
+        let before = windows.shown(app), own = last.window(in: app, for: gate).flatMap { before.contains($0) && $0 != theirs.number ? $0 : nil }
         let back = Once { await giveBack(theirs, in: app) }
         do {
             return try await mac.holdingKeys(of: app, gate, back, first: { windows.bringUp(app, theirs.number) }) { hold in
-                let runner = InputRunner(gate: gate, sleep: sleep)
-                try await runner.run(InputPlanner.steps(for: .key(Self.newWindow), aim: Aim()))
-                guard let fresh = try await window(of: app, besides: before, gate, hold) else { throw HandsFailure.theirWindow }
+                if let own { windows.bringUp(app, own) } else {
+                    let new = InputPlanner.steps(for: .key(Self.newWindow), aim: Aim())
+                    try await InputRunner(gate: gate, sleep: sleep).run(new)
+                }
+                let others = before.subtracting([own].compactMap { $0 })
+                guard let empty = try await window(of: app, besides: others, gate, hold) else { throw HandsFailure.theirWindow }
                 let opener = try await send(item, to: app, gate, hold)
+                guard opener == app else { return .opened(opener) }
                 // Some browsers are told to open every link in a window of its own.
-                return .opened(opener, window: opener == app ? found(in: app, besides: before) ?? fresh : nil)
+                let window = found(in: app, besides: others) ?? empty
+                last.note(window, in: app, for: gate)
+                return .opened(app, window: window)
             }
         } catch is LoanMac.NothingHeld { throw HandsFailure.theirWindow }
     }
@@ -95,6 +111,19 @@ struct OwnWindow: Sendable {
                 // The task was stopped. They get their window back all the same.
             }
         }
+    }
+}
+
+/// The window that the last page of a task went to. Every task has a gate of its own.
+private final class Last: @unchecked Sendable {  // everything is guarded by `lock`
+    private let lock = NSLock()
+    private weak var gate: InputGate?
+    private var place: (app: pid_t, window: Int)?
+
+    func note(_ window: Int, in app: pid_t, for gate: InputGate) { lock.withLock { (self.gate, place) = (gate, (app, window)) } }
+
+    func window(in app: pid_t, for gate: InputGate) -> Int? {
+        lock.withLock { self.gate === gate && place?.app == app ? place?.window : nil }
     }
 }
 

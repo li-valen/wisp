@@ -126,4 +126,3 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         do { return try probe.desktop.eventTarget()?.pid } catch { return nil }
     }
 }
-

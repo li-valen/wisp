@@ -175,6 +175,7 @@ final class HoldBench: @unchecked Sendable {
     }
 
     func note(_ words: String) { order.append(words) }
+    func forget() { order = [] }
 
     /// Whether the event was held back.
     func feeds(_ type: CGEventType, _ event: CGEvent) -> Bool { keeps?(type, event) ?? false }
