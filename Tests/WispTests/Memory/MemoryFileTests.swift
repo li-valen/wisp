@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class MemoryFileTests: MemoryTestCase {
     private func keep(_ texts: String..., in memory: Memory) throws {
-        for text in texts { try memory.keep(text, in: nil, after: Conversation()) }
+        for text in texts { try memory.keep(text, in: nil) }
     }
 
     private func permissions(of url: URL) throws -> Int {
@@ -16,7 +16,7 @@ final class MemoryFileTests: MemoryTestCase {
     func testItIsThereAfterARestart() throws {
         let memory = memory()
         try keep("I use Arc", "Call me Sam", in: memory)
-        try memory.keep("I sign with Best, Sam", in: Self.mail, after: Conversation())
+        try memory.keep("I sign with Best, Sam", in: Self.mail)
         let next = self.memory()
         XCTAssertEqual(next.kept, memory.kept)
         XCTAssertEqual(next.listed, memory.kept)
@@ -110,6 +110,34 @@ final class MemoryFileTests: MemoryTestCase {
         try memory.forget([.fact("I use Arc")])
         try keep("Call me Sam", in: memory)
         XCTAssertEqual(memory.listed.facts, ["Call me Sam"])
+    }
+
+    /// The old name is there with Undo. There is only one, so bringing it back crosses off the new one.
+    func testTheOldNameCanBeBroughtBackOnTheList() throws {
+        let memory = memory()
+        try keep("Call me Sam", "I use Arc", "Call me Max", in: memory)
+        XCTAssertEqual(memory.listed.facts, ["Call me Sam", "I use Arc", "Call me Max"])
+        XCTAssertEqual(memory.listed.places.map(memory.isCrossedOff), [true, false, false])
+        try memory.bringBack(.fact("Call me Sam"))
+        XCTAssertEqual(memory.listed.places.map(memory.isCrossedOff), [false, false, true])
+        XCTAssertEqual(self.memory().kept.facts, ["Call me Sam", "I use Arc"])
+        try memory.bringBack(.fact("Call me Max"))
+        XCTAssertEqual(self.memory().kept.facts, ["I use Arc", "Call me Max"])
+        memory.closed()
+        XCTAssertEqual(memory.listed.facts, ["I use Arc", "Call me Max"])
+    }
+
+    /// What was crossed off by hand after the new name stays crossed off.
+    func testForgetThatLeavesTheRestAlone() throws {
+        let memory = memory()
+        try keep("Call me Sam", "I use Arc", "Call me Max", in: memory)
+        try memory.forget([.fact("I use Arc")])
+        XCTAssertEqual(try memory.forgetLast(), .fact("Call me Max"))
+        XCTAssertEqual(memory.kept.facts, [])
+        XCTAssertNil(try memory.forgetLast())
+        try keep("I use Arc", "I like tea", "I use Arc", in: memory)
+        XCTAssertEqual(try memory.forgetLast(), .fact("I use Arc"), "Said twice, and forgotten altogether")
+        XCTAssertEqual(memory.kept.facts, ["I like tea"])
     }
 
     func testWithoutAFileNothingIsWritten() throws {

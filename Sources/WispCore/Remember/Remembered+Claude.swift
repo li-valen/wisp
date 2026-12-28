@@ -23,6 +23,11 @@ public extension Remembered {
 
     private static func list(_ lines: [String]) -> String { lines.map { "\n- \($0)" }.joined() }
 
+    /// "The exam is on Friday (said on December 27, 2026)" only helps somebody who knows what day it is.
+    func today(_ day: Date) -> String? {
+        places.contains { TimeWords.parts(of: $0.text).day != nil } ? "Today is \(TimeWords.written(day))." : nil
+    }
+
     // MARK: - Notes for an app
 
     /// What goes in front of a question about an app with notes: the one in front, or one that the question names. Nil for all others.

@@ -31,6 +31,7 @@ final class MemoryShots: ShortcutAppCase {
             name: "many", facts: [long] + (1 ... 10).map { "Fact number \($0) of the twelve" } + ["Donaudampfschifffahrtsgesellschaftskapitänswitwenrente"],
             notes: [(mail, ["I sign with Best, Sam", long]), (code, ["I use tabs", "Explain errors before you fix them"])]
         ),
+        Scene(name: "replaced", facts: ["Call me Sam", "I use Arc", "My exam is on Friday", "Call me Psalm"]),
         Scene(name: "unreadable", file: "no JSON"),
     ]
 
@@ -41,8 +42,8 @@ final class MemoryShots: ShortcutAppCase {
             try Data(text.utf8).write(to: file)
         }
         let memory = Memory(file: file)
-        for fact in scene.facts { try memory.keep(fact, in: nil, after: Conversation()) }
-        for (app, notes) in scene.notes { for note in notes { try memory.keep(note, in: app, after: Conversation()) } }
+        for fact in scene.facts { try memory.keep(fact, in: nil) }
+        for (app, notes) in scene.notes { for note in notes { try memory.keep(note, in: app) } }
         if !scene.crossedOff.isEmpty { try memory.forget(Set(scene.crossedOff)) }
         return memory
     }

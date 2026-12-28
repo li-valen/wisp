@@ -37,6 +37,20 @@ final class MemoryAppTests: MemoryTestCase {
         await app.shutdown()
     }
 
+    /// macOS calls it Google Chrome, and nobody else does.
+    func testTheNoteComesWithTheNameThatPeopleUse() async throws {
+        let app = try app()
+        let words = try await say("Remember that in Chrome I use the work profile", to: app)
+        XCTAssertEqual(words, "Okay, in Google Chrome you use the work profile.")
+        await app.shutdown()
+        let later = try self.app()
+        try await say("Open Chrome and look for flights", to: later)
+        XCTAssertTrue(try sent(0).prompt.contains("- I use the work profile"), "With the first question, before any step is written")
+        try await say("Turn the mail into notes", to: later)
+        XCTAssertFalse(try sent(1).prompt.contains("- I use the work profile"))
+        await later.shutdown()
+    }
+
     /// Claude opens Mail by itself. The note comes with the first look at it, and with each one after that.
     func testInTheMiddleOfATaskTheNoteComesWithItsApp() async throws {
         let app = try await appWithNote()
@@ -101,9 +115,9 @@ final class MemoryAppTests: MemoryTestCase {
     func testAQuestionGetsNoSlower() async throws {
         let app = try await appWithNote()
         for number in 1 ... 9 {
-            for note in 1 ... 5 { try app.memory.keep("Note \(note)", in: KnownApp(name: "App \(number)", bundleID: "app.\(number)"), after: app.conversation) }
+            for note in 1 ... 5 { try app.memory.keep("Note \(note)", in: KnownApp(name: "App \(number)", bundleID: "app.\(number)")) }
         }
-        for number in 1 ... 12 { try app.memory.keep("Fact \(number)", in: nil, after: app.conversation) }
+        for number in 1 ... 12 { try app.memory.keep("Fact \(number)", in: nil) }
         let question = "Can you explain the second line again, but slower and with an example from the lecture notes?"
         func workOut() {
             XCTAssertNil(app.memoryAnswer(to: Sentence(text: question)))

@@ -51,6 +51,7 @@ extension AppState {
         conversation = Conversation()
         lastReply = ""
         hasMemory = false
+        memory.movedOn()
         proofs.close()
         tutor.close()
         forgetBoards()

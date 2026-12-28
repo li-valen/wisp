@@ -71,17 +71,6 @@ final class RememberedTests: XCTestCase {
         XCTAssertEqual(kept.places.count, 3)
     }
 
-    func testFindingWhatToForget() throws {
-        let kept = try filled(["I use Arc", "I use Slack at work", "Call me Sam"], notes: ["I sign with Best, Sam"])
-        XCTAssertEqual(kept.places(named: "I use Arc"), [.fact("I use Arc")])
-        XCTAssertEqual(kept.places(named: "I use slack"), [.fact("I use Slack at work")])
-        XCTAssertEqual(kept.places(named: "my name"), [.fact("Call me Sam")])
-        XCTAssertEqual(kept.places(named: "how I sign in Mail"), [.note("I sign with Best, Sam", app: "Mail")])
-        XCTAssertEqual(kept.places(named: "I use Safari"), [])
-        XCTAssertEqual(kept.places(named: "that I use").count, 2)
-        XCTAssertEqual(kept.places(named: "that"), [], "No word names anything")
-    }
-
     // MARK: - Claude
 
     func testWithoutFactsTheInstructionsStayAsTheyAre() throws {

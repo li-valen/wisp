@@ -32,7 +32,7 @@ final class MemoryQuestionTests: MemoryTestCase {
         XCTAssertTrue(second.system.contains("- I use Arc"))
         try await say("Call me Sam", to: second)
         let words = try await say("Forget that", to: second)
-        XCTAssertEqual(words, "Okay, I forgot that.")
+        XCTAssertEqual(words, "Okay, I forgot your name.")
         XCTAssertFalse(second.system.contains("Sam"))
         try await say("Forget that I use Arc", to: second)
         await second.shutdown()
@@ -62,6 +62,7 @@ final class MemoryQuestionTests: MemoryTestCase {
         await app.shutdown()
     }
 
+    /// None of them goes to Claude with pictures of the screens either, and none stays in the conversation.
     func testAPasswordIsNeitherKeptNorSent() async throws {
         let app = try app()
         let words = try await say("Remember that my password is hunter2", to: app)
@@ -77,7 +78,7 @@ final class MemoryQuestionTests: MemoryTestCase {
         let app = try app()
         var opened = 0
         app.onDoublePress = { opened += 1 }
-        for number in 1 ... 12 { try app.memory.keep("Fact \(number)", in: nil, after: app.conversation) }
+        for number in 1 ... 12 { try app.memory.keep("Fact \(number)", in: nil) }
         let words = try await say("Remember that I use Arc", to: app)
         XCTAssertEqual(words, "I have no room for more. Take something off the list first.")
         XCTAssertEqual(opened, 1)
@@ -97,78 +98,6 @@ final class MemoryQuestionTests: MemoryTestCase {
         XCTAssertEqual(try Data(contentsOf: file), Data("no JSON".utf8))
         try await say("What is this?", to: app)
         XCTAssertEqual(StubAPI.questions.count, 1, "Everything else works")
-        await app.shutdown()
-    }
-
-    // MARK: - Forgetting and telling
-
-    /// Later on, "that" is about something that Claude said.
-    func testForgetThatOnlyMeansWhatWasKeptJustNow() async throws {
-        let app = try app()
-        try await say("Remember that I use Arc", to: app)
-        try await say("What is this?", to: app)
-        try await say("Forget that", to: app)
-        XCTAssertEqual(StubAPI.questions.count, 2)
-        XCTAssertEqual(app.memory.kept.facts, ["I use Arc"])
-        XCTAssertTrue(try sent(1).prompt.contains("nothing was kept or forgotten"), "Claude must not say that it forgot something")
-        await app.shutdown()
-    }
-
-    func testWhenSeveralThingsFitThePersonPicks() async throws {
-        let app = try app()
-        try await say("Remember that I use Arc at home", to: app)
-        try await say("Remember that I use Arc at work", to: app)
-        let words = try await say("Forget that I use Arc", to: app)
-        XCTAssertEqual(words, RememberReply.severalFit)
-        XCTAssertTrue(app.isShowingMore)
-        XCTAssertEqual(app.memory.kept.facts.count, 2)
-        await app.shutdown()
-    }
-
-    func testWhatIsNotOnTheListIsAQuestionForClaude() async throws {
-        let app = try app()
-        try await say("Forget that I use Safari", to: app)
-        XCTAssertEqual(StubAPI.questions.count, 1)
-        XCTAssertTrue(try sent(0).prompt.contains("nothing was kept or forgotten"))
-        await app.shutdown()
-    }
-
-    func testTellingOpensTheList() async throws {
-        let app = try app()
-        var opened = 0
-        app.onDoublePress = { opened += 1 }
-        let nothing = try await say("What do you know about me?", to: app)
-        XCTAssertTrue(nothing.hasPrefix("Nothing yet."), nothing)
-        XCTAssertEqual(opened, 0)
-        try await say("Remember that I use Arc", to: app)
-        try await say("Remember that in Mail I sign with Best, Sam", to: app)
-        let words = try await say("What do you know about me?", to: app)
-        XCTAssertEqual(words, "You use Arc. In Mail, you sign with Best, Sam.")
-        XCTAssertEqual(opened, 1)
-        XCTAssertTrue(app.isShowingMore)
-        XCTAssertEqual(StubAPI.questions.count, 0)
-        await app.shutdown()
-    }
-
-    func testForgettingAllOfItCanBeUndoneOnTheList() async throws {
-        let app = try app()
-        try await say("Remember that I use Arc", to: app)
-        try await say("Call me Sam", to: app)
-        try await say("Forget everything about me", to: app)
-        XCTAssertTrue(app.memory.kept.isEmpty)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
-        app.toggleMemory(.fact("Call me Sam"))
-        XCTAssertEqual(app.memory.kept.facts, ["Call me Sam"])
-        await app.shutdown()
-    }
-
-    func testForgetConversationLeavesItAlone() async throws {
-        let app = try app()
-        try await say("Remember that I use Arc", to: app)
-        try await say("What is this?", to: app)
-        app.clearHistory()
-        XCTAssertEqual(app.memory.kept.facts, ["I use Arc"])
-        XCTAssertTrue(app.system.contains("- I use Arc"))
         await app.shutdown()
     }
 
@@ -195,6 +124,19 @@ final class MemoryQuestionTests: MemoryTestCase {
         await app.shutdown()
     }
 
+
+    /// "On Friday" only means something together with the day on which it was said, and with today.
+    func testADayIsKeptWithTheDayItWasSaidOn() async throws {
+        let app = try app()
+        let words = try await say("Remember that my exam is on Friday", to: app)
+        XCTAssertEqual(words, "Okay, your exam is on Friday.")
+        XCTAssertTrue(app.system.hasSuffix("\n- My exam is on Friday (said on December 27, 2026)"), app.system.suffix(80).description)
+        today += 10 * 86_400
+        try await say("When is my exam?", to: app)
+        XCTAssertTrue(try sent(0).prompt.contains("Today is January 6, 2027."))
+        XCTAssertEqual(try sent(0).system, app.system, "The instructions stay the same from day to day")
+        await app.shutdown()
+    }
     /// Hints that wait must not be cut for a sentence that Wisp answers by itself.
     func testItIsNoQuestionThatCutsTheHintsOff() {
         for soFar in ["what do you know about me", "remember that I use Arc and that I like it", "call me Sam", "from now on answer in French please"] {

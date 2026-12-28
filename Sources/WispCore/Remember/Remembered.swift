@@ -1,3 +1,5 @@
+import Foundation
+
 /// What the person told Wisp to remember: facts for every question, and notes that only count in one app. In their own words, the newest last.
 public struct Remembered: Equatable, Sendable {
     public struct AppNotes: Equatable, Sendable {
@@ -37,10 +39,11 @@ public struct Remembered: Equatable, Sendable {
     }
 
     /// What is there already moves to the end, because the later one counts.
-    public func keeping(_ said: String, in app: KnownApp?) throws -> Remembered {
-        let text = Self.written(said)
-        guard text.count <= Self.longest else { throw Refusal.tooLong }
-        guard !Secrets.isOne(text) else { throw Refusal.secret }
+    /// - Parameter day: Stands behind what would mean nothing without it: "The exam is on Friday (said on December 27, 2026)".
+    public func keeping(_ said: String, in app: KnownApp?, on day: Date = .now) throws -> Remembered {
+        guard said.count <= Self.longest else { throw Refusal.tooLong }
+        guard !Secrets.isOne(said) else { throw Refusal.secret }
+        let text = TimeWords.dated(Self.written(said), day)
         guard let app else {
             let others = facts.filter { !Self.isReplaced($0, by: text) }
             guard others.count < Self.mostFacts else { throw Refusal.full }
@@ -50,21 +53,40 @@ public struct Remembered: Equatable, Sendable {
             guard apps.count < Self.mostApps else { throw Refusal.tooManyApps }
             return Remembered(facts: facts, apps: apps + [AppNotes(app: app, notes: [text])])
         }
-        let others = apps[index].notes.filter { $0.lowercased() != text.lowercased() }
+        let others = apps[index].notes.filter { !Self.isSame($0, text) }
         guard others.count < Self.mostNotes else { throw Refusal.fullFor(app.name) }
         let known = apps[index].app, entry = AppNotes(app: known.said.isEmpty ? known.called(app.said.isEmpty ? app.name : app.said) : known, notes: others + [text])
         return Remembered(facts: facts, apps: apps.enumerated().map { $0 == index ? entry : $1 })
     }
 
-    /// There is one of each.
-    private static let single = ["call me ", "my name is "]
-
-    private static func isReplaced(_ old: String, by new: String) -> Bool {
-        let (old, new) = (old.lowercased(), new.lowercased())
-        return old == new || single.contains { old.hasPrefix($0) && new.hasPrefix($0) }
+    /// The last thing on the list, for all apps or for one.
+    public func last(in app: KnownApp?) -> Place? {
+        guard let app else { return facts.last.map(Place.fact) }
+        return apps.first { $0.app.isSame(as: app) }.flatMap { entry in entry.notes.last.map { .note($0, app: entry.app.name) } }
     }
 
-    // MARK: - Forgetting
+    // MARK: - One of each
+
+    private static let single = ["call me ", "my name is ", "my name's "]
+
+    /// The day on which it was said makes no difference.
+    static func isSame(_ one: String, _ other: String) -> Bool { TimeWords.parts(of: one).said.lowercased() == TimeWords.parts(of: other).said.lowercased() }
+
+    static func isName(_ text: String) -> Bool { single.contains { text.lowercased().hasPrefix($0) } }
+
+    private static func isReplaced(_ old: String, by new: String) -> Bool { isSame(old, new) || isOtherName(old, than: new) }
+
+    private static func isOtherName(_ old: String, than new: String) -> Bool {
+        !isSame(old, new) && single.contains { old.lowercased().hasPrefix($0) && new.lowercased().hasPrefix($0) }
+    }
+
+    /// The name that had to go for this one.
+    public func names(replacedBy place: Place) -> Set<Place> {
+        guard case let .fact(new) = place else { return [] }
+        return Set(facts.filter { Self.isOtherName($0, than: new) }.map(Place.fact))
+    }
+
+    // MARK: - Taking away
 
     public func without(_ places: Set<Place>) -> Remembered {
         Remembered(
@@ -75,23 +97,15 @@ public struct Remembered: Equatable, Sendable {
         )
     }
 
-    /// What "forget that I use Arc" is about: the very same words, or else everything that has all the words that matter.
-    public func places(named text: String) -> [Place] {
-        if let same = places.first(where: { $0.text.lowercased() == text.lowercased() }) { return [same] }
-        let wanted = Self.telling(text)
-        guard !wanted.isEmpty else { return [] }
-        if wanted == ["name"] { return places.filter { place in Self.single.contains { place.text.lowercased().hasPrefix($0) } } }
-        return places.filter { wanted.isSubset(of: Self.telling($0.text + " " + ($0.app ?? ""))) }
-    }
+    /// With this at the end, without asking whether there is room. Only for facts.
+    public func adding(_ place: Place) -> Remembered { place.app == nil ? Remembered(facts: facts + [place.text], apps: apps) : self }
 
-    /// The words that tell one thing from another.
-    private static func telling(_ text: String) -> Set<String> {
-        let empty: Set<String> = ["a", "an", "the", "that", "is", "am", "are", "was", "to", "in", "on", "with", "for", "it", "me", "mine", "how", "what", "about"]
-        return Set(SaidWords(text).small.filter { !empty.contains($0) && !RememberedClause.firstPerson.contains($0) })
-    }
+    /// How it was before the last thing was kept. If that was only said again, it goes altogether.
+    public func undoing(_ place: Place) -> Remembered { without(Set(places.filter { $0.app == place.app && Self.isSame($0.text, place.text) })) }
 }
 
 public extension Remembered.Place {
+    /// As it stands on the list.
     var text: String {
         switch self {
         case let .fact(text), let .note(text, _): text

@@ -17,21 +17,33 @@ extension AppState {
         let kept = memory.kept
         switch wish {
         case let .keep(text, app):
-            try memory.keep(text, in: app, after: conversation)
+            try memory.keep(text, in: app)
             memoryChanged()
             return RememberReply.kept(text, in: app?.name)
         case .unknownApp: return RememberReply.whichApp
-        case .forgetLast:
-            // Later on it is about something that Claude said, and "it" can be anything.
-            guard let last = memory.last, last.conversation == conversation, !memory.isCrossedOff(last.place) else { return nil }
-            return try forget([last.place])
-        case let .forget(text):
-            let found = kept.places(named: text)
-            guard found.count > 1 else { return found.isEmpty ? nil : try forget(found) }
-            showMemory()
-            return RememberReply.severalFit
+        case .forgetLast: return try forgetLast()
+        case let .forget(text, naming): return try forget(text, by: naming)
         case .forgetAll: return kept.isEmpty ? try list() : try forget(kept.places, saying: RememberReply.forgottenAll)
         case .tell: return try list()
+        }
+    }
+
+    /// Later on it is about something that Claude said, and "it" can be anything.
+    private func forgetLast() throws -> String? {
+        guard let place = try memory.forgetLast() else { return nil }
+        memoryChanged()
+        return memory.kept.names(replacedBy: place).first.map { RememberReply.again($0.text) } ?? RememberReply.forgotten([place])
+    }
+
+    private func forget(_ text: String, by naming: RememberWish.Naming) throws -> String? {
+        // After a task that did not end by itself, "forget about the email" is about that.
+        guard naming != .subject || hands.log.note == nil else { return nil }
+        switch memory.kept.found(text, by: naming) {
+        case .nothing: return nil
+        case let .these(places): return try forget(places, saying: RememberReply.forgotten(places))
+        case .unclear:
+            showMemory()
+            return RememberReply.whichOne
         }
     }
 
@@ -41,7 +53,7 @@ extension AppState {
         return RememberReply.list(memory.kept)
     }
 
-    private func forget(_ places: [Remembered.Place], saying words: String = RememberReply.forgotten) throws -> String {
+    private func forget(_ places: [Remembered.Place], saying words: String) throws -> String {
         try memory.forget(Set(places))
         memoryChanged()
         return words
@@ -70,11 +82,12 @@ extension AppState {
 
     // MARK: - With a question
 
-    /// The notes for the app that was in front when the pictures were taken, or that the question names. Looks and changes nothing.
+    /// The notes for the app that was in front when the pictures were taken, or that the question names, and what did not come of the
+    /// question itself. Looks and changes nothing.
     func memoryNote(for question: String, on screens: [CapturedScreen]) -> String? {
         let notes = [
             memory.kept.note(for: question, inFront: screens.lazy.compactMap(\.app).first),
-            RememberWords.asksForMemory(question) ? Remembered.unchanged : nil,
+            memory.today, RememberWords.asksForMemory(question) ? Remembered.unchanged : nil,
         ].compactMap { $0 }
         return notes.isEmpty ? nil : notes.joined(separator: "\n\n")
     }

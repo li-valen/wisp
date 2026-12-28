@@ -27,4 +27,7 @@ public struct AppNames {
     public init(named: @escaping (String) -> KnownApp?, inFront: @escaping () -> KnownApp?) {
         (self.named, self.inFront) = (named, inFront)
     }
+
+    /// Finds none.
+    public static let none = AppNames(named: { _ in nil }, inFront: { nil })
 }

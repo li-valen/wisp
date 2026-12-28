@@ -32,6 +32,8 @@ final class RememberReplyTests: XCTestCase {
         assertReply("Don't use emojis", "Okay, I won't use emojis.")
         assertReply("Sign with Best, Sam", "Okay, in Mail I'll sign with Best, Sam.", in: "Mail")
         assertReply("Give me one step at a time", "Okay, I'll give you one step at a time.")
+        assertReply("Always keep your answers short", "Okay, I'll always keep my answers short.")
+        assertReply("No emojis", "Okay, no emojis.")
     }
 
     /// Better plain than wrong.
@@ -49,6 +51,7 @@ final class RememberReplyTests: XCTestCase {
         XCTAssertEqual(RememberReply.list(kept), "You use Arc. I call you Sam. In Mail, you sign with Best, Sam.")
         XCTAssertEqual(RememberReply.list(try Remembered().keeping("Answer in French", in: nil).keeping("Don't use emojis", in: nil)), "I answer in French. I don't use emojis.")
         XCTAssertEqual(RememberReply.list(try Remembered().keeping("The exam is on January 14", in: nil)), "The exam is on January 14.")
+        XCTAssertEqual(RememberReply.list(try Remembered().keeping("Always be brief", in: nil).keeping("Be formal", in: nil)), "I'm always brief. I'm formal.")
     }
 
     func testManyThingsAreOnlyCounted() throws {

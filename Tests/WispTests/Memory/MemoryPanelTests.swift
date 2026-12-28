@@ -8,8 +8,8 @@ final class MemoryPanelTests: ShortcutAppCase {
     private let mail = KnownApp(name: "Mail", bundleID: "com.apple.mail")
 
     private func open() throws -> (app: AppState, window: NSWindow) {
-        try memory.keep("I use Arc", in: nil, after: Conversation())
-        try memory.keep("I sign with Best, Sam", in: mail, after: Conversation())
+        try memory.keep("I use Arc", in: nil)
+        try memory.keep("I sign with Best, Sam", in: mail)
         let app = try app()
         app.isPanelOpen = true
         app.isShowingMore = true
@@ -59,8 +59,8 @@ final class MemoryPanelTests: ShortcutAppCase {
 
     /// On a laptop the end of the panel is below the edge.
     func testAskingForTheListBringsItIntoSight() async throws {
-        for number in 1 ... 12 { try memory.keep("Fact \(number)", in: nil, after: Conversation()) }
-        for number in 1 ... 20 { try memory.keep("A note", in: KnownApp(name: "App \(number % 10)", bundleID: "app.\(number % 10)"), after: Conversation()) }
+        for number in 1 ... 12 { try memory.keep("Fact \(number)", in: nil) }
+        for number in 1 ... 20 { try memory.keep("A note", in: KnownApp(name: "App \(number % 10)", bundleID: "app.\(number % 10)")) }
         let app = try app()
         app.isPanelOpen = true
         let window = window(PanelView(state: app, mostHeight: 560, onClose: {}, onSizeChange: { _ in }))

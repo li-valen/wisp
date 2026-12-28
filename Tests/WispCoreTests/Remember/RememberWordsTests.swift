@@ -102,12 +102,12 @@ final class RememberWordsTests: XCTestCase {
         for sentence in ["Forget that", "Forget that, please.", "No, forget that", "Actually, forget it", "Don't remember that", "Never mind, forget that"] {
             XCTAssertEqual(wish(sentence), .forgetLast, sentence)
         }
-        XCTAssertEqual(wish("Forget that I use Arc"), .forget("I use Arc"))
-        XCTAssertEqual(wish("You can forget that I use Arc."), .forget("I use Arc"))
-        XCTAssertEqual(wish("Forget my name"), .forget("my name"))
-        XCTAssertEqual(wish("Forget about Arc"), .forget("Arc"))
-        XCTAssertEqual(wish("Stop calling me Sam"), .forget("call me Sam"))
-        XCTAssertEqual(wish("Don't call me Sam anymore"), .forget("call me Sam"))
+        XCTAssertEqual(wish("Forget that I use Arc"), .forget("I use Arc", by: .words))
+        XCTAssertEqual(wish("You can forget that I use Arc."), .forget("I use Arc", by: .words))
+        XCTAssertEqual(wish("Forget my name"), .forget("my name", by: .subject))
+        XCTAssertEqual(wish("Forget about Arc"), .forget("Arc", by: .subject))
+        XCTAssertEqual(wish("Stop calling me Sam"), .forget("call me Sam", by: .words))
+        XCTAssertEqual(wish("Don't call me Sam anymore"), .forget("call me Sam", by: .words))
         for sentence in ["Forget everything about me", "Forget everything you know about me", "Please forget all you know about me."] {
             XCTAssertEqual(wish(sentence), .forgetAll, sentence)
         }

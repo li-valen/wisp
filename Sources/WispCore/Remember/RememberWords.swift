@@ -6,11 +6,22 @@ public enum RememberWish: Equatable, Sendable {
     case unknownApp
     /// "Forget that": what was kept last.
     case forgetLast
-    /// "Forget that I use Arc."
-    case forget(String)
+    case forget(String, by: Naming)
     case forgetAll
     /// "What do you know about me?"
     case tell
+
+    /// How it is said what to forget.
+    public enum Naming: Equatable, Sendable {
+        /// "Forget that I use Arc": all of it.
+        case words
+        /// "Forget about Arc", "forget my email": only what it is about.
+        case subject
+        /// "Stop answering in French": a wish for how Wisp does things.
+        case wish
+        /// "Forget the notes for Mail."
+        case app
+    }
 }
 
 /// Finds the sentences that are for Wisp's memory. Only the person's own whole sentence counts, and the words are English: whoever says
@@ -20,7 +31,9 @@ public enum RememberWish: Equatable, Sendable {
 /// are mostly answers to something that Claude has asked.
 public enum RememberWords {
     private static let fixed: [String: RememberWish] = {
-        let last = ["forget that", "forget it", "forget that one", "forget that again", "forget the last one", "forget the last thing", "don't remember that"]
+        let last = [
+            "forget that", "forget it", "forget that one", "forget that again", "forget the last one", "forget the last thing", "forget the last fact", "forget the last note", "don't remember that",
+        ]
         let all = ["forget everything", "forget all", "forget what"].flatMap { start in
             ["you know about me", "you remember about me", "you remembered about me"].map { "\(start) \($0)" }
         } + ["forget everything about me", "forget all about me", "forget everything i told you to remember", "forget everything i asked you to remember"]
@@ -38,13 +51,7 @@ public enum RememberWords {
         let said = opened(SaidWords(sentence))
         guard let first = said.words.first?.small, beginnings.contains(first) else { return nil }
         if let wish = fixed[said.line] { return wish }
-        // At the very end it says nothing: the recognizer puts it behind whatever was said with a rising voice.
-        guard !sentence.dropLast().contains("?") else { return nil }
-        if let rest = said.after(["forget"]) { return forgetting(rest) }
-        if let name = noName.lazy.compactMap(said.after).first {
-            let name = name.ends(with: ["anymore"]) ? name.dropLast(1) : name
-            return name.isEmpty ? nil : .forget("call me \(name.said)")
-        }
+        if let wish = ForgetWords.wish(in: said, isCalledOff: isCalledOff(sentence)) { return wish }
         return RememberedClause(said, apps: apps)?.wish
     }
 
@@ -52,23 +59,9 @@ public enum RememberWords {
     private static let longest = 600
 
     private static let beginnings: Set<String> = {
-        let words = fixed.keys.map { String($0.prefix { $0 != " " }) } + RememberedClause.starts.compactMap(\.first)
-        return Set(words + (RememberedClause.appStarts + noName).compactMap(\.first) + ["forget"])
+        let words = fixed.keys.map { String($0.prefix { $0 != " " }) }
+        return Set(words + (RememberedClause.starts + RememberedClause.appStarts + ForgetWords.starts).compactMap(\.first))
     }()
-
-    private static let noName = [["stop", "calling", "me"], ["don't", "call", "me"]]
-
-    private static func forgetting(_ rest: SaidWords) -> RememberWish? {
-        if let what = rest.after(["about"]) { return namesSomething(what) ? .forget(what.said) : nil }
-        let what = rest.after(["that"]) ?? rest
-        guard let first = what.words.first?.small, RememberedClause.firstPerson.contains(first), what.count > 1 else { return nil }
-        // "Forget that I asked", "forget my last question".
-        guard Set(what.small).isDisjoint(with: RememberedClause.talking.union(["question", "questions", "answer", "answers"])) else { return nil }
-        return .forget(what.said)
-    }
-
-    /// "Forget about this" is about what Wisp is doing.
-    private static func namesSomething(_ what: SaidWords) -> Bool { what.words.first.map { !["this", "that", "it"].contains($0.small) } ?? false }
 
     // MARK: - Around a wish
 
@@ -79,6 +72,7 @@ public enum RememberWords {
     private static let askings = [
         ["can", "you"], ["could", "you"], ["would", "you"], ["will", "you"], ["you", "can"], ["i", "want", "you", "to"], ["never", "mind"], ["by", "the", "way"],
     ]
+    private static let calledOff = ["never", "mind"]
     private static let closers: Set<String> = ["please", "thanks", "wisp", "okay", "ok"]
 
     /// The sentence without what is only polite.
@@ -95,6 +89,8 @@ public enum RememberWords {
         return said
     }
 
+    private static func isCalledOff(_ sentence: String) -> Bool { SaidWords(sentence).prefix(openers.count).small.has(calledOff) }
+
     // MARK: - While somebody still talks
 
     /// Whether a sentence that is still being said is a wish, or can become one with more words. Nearly every other question has to be a no
@@ -105,13 +101,7 @@ public enum RememberWords {
         let line = said.line
         if askings.contains(where: { $0.joined(separator: " ").hasPrefix(line) }) { return true }
         guard beginnings.contains(where: { $0.hasPrefix(first) || first == $0 }) else { return false }
-        if fixed.keys.contains(where: { $0.hasPrefix(line) }) { return true }
-        if let rest = said.after(["forget"]) {
-            if let what = rest.after(["about"]) { return what.isEmpty || namesSomething(what) }
-            let what = (rest.after(["that"]) ?? rest).words.first?.small
-            return what.map(RememberedClause.firstPerson.contains) ?? true
-        }
-        if noName.contains(where: { said.starts(with: $0) || $0.joined(separator: " ").hasPrefix(line) }) { return true }
+        if fixed.keys.contains(where: { $0.hasPrefix(line) }) || ForgetWords.mayBecome(said) { return true }
         return RememberedClause.mayBegin(said.small[...])
     }
 

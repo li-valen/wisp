@@ -16,8 +16,8 @@ final class MemoryEarlyTests: EarlyTestCase {
     }
 
     private func fill() throws {
-        try memory.keep("Answer in short sentences", in: nil, after: Conversation())
-        try memory.keep("I sign with Best, Sam", in: Self.mail, after: Conversation())
+        try memory.keep("Answer in short sentences", in: nil)
+        try memory.keep("I sign with Best, Sam", in: Self.mail)
     }
 
     // MARK: - The same question

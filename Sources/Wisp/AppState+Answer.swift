@@ -33,6 +33,7 @@ extension AppState {
             isAboutBoard: isAboutBoard(question, marked: marked, pointingAt: pointedAt)
         )
         hasMemory = true
+        memory.movedOn()
         shelf.endUndoDeleting()
         speaker.expectAnswer(to: question)
         aimDrawings(at: screens)

@@ -23,16 +23,17 @@ final class Memory: ObservableObject {
     @Published private(set) var isAskedFor = false
     /// What every question brings along, see `AppState.system`.
     private(set) var instructions = ""
-    /// What "forget that" means: what was kept last, as long as Claude has said nothing since.
-    private(set) var last: (place: Remembered.Place, conversation: Conversation)?
+    /// What "forget that" means, until a question goes to Claude: what was kept last, and all of it before and after that.
+    private(set) var last: (place: Remembered.Place, before: Remembered, after: Remembered)?
 
     private let file: URL?
     /// Made anew for each sentence, because apps come and go.
     private let apps: () -> AppNames
+    private let now: () -> Date
 
     /// Without a file nothing is written, and without apps none is ever looked up, which is what tests get unless they say otherwise.
-    init(file: URL? = nil, apps: @escaping () -> AppNames = { AppNames(named: { _ in nil }, inFront: { nil }) }) {
-        (self.file, self.apps) = (file, apps)
+    init(file: URL? = nil, apps: @escaping () -> AppNames = { .none }, now: @escaping () -> Date = { .now }) {
+        (self.file, self.apps, self.now) = (file, apps, now)
         guard let file, FileManager.default.fileExists(atPath: file.path) else { return }
         do { count(try Remembered(json: try Data(contentsOf: file))) } catch {
             (isReadable, problem) = (false, Trouble.unreadable.errorDescription)
@@ -61,21 +62,37 @@ final class Memory: ObservableObject {
 
     func isCrossedOff(_ place: Remembered.Place) -> Bool { !kept.places.contains(place) }
 
+    /// "Today is December 27, 2026", as long as something on the list was said on a certain day.
+    var today: String? { kept.today(now()) }
+
     // MARK: - Changing
 
-    func keep(_ text: String, in app: KnownApp?, after conversation: Conversation) throws {
-        try change(to: try kept.keeping(text, in: app))
-        let name = app.flatMap { app in kept.apps.first { $0.app.isSame(as: app) }?.app.name }
-        let written = Remembered.written(text)
-        last = (name.map { .note(written, app: $0) } ?? .fact(written), conversation)
+    /// A name that has to go for a new one stays on the list, crossed off. It may have been the right one.
+    func keep(_ text: String, in app: KnownApp?) throws {
+        let (before, next) = (kept, try kept.keeping(text, in: app, on: now()))
+        guard let place = next.last(in: app) else { return }
+        let hasOldName = !before.names(replacedBy: place).isEmpty
+        try change(to: next, listing: hasOldName ? before.undoing(place).adding(place) : next)
+        last = (place, before, next)
     }
+
+    /// "Forget that." What had to go for it is back, unless something was crossed off by hand meanwhile. Nil when there is nothing to forget.
+    func forgetLast() throws -> Remembered.Place? {
+        guard let last, !isCrossedOff(last.place) else { return nil }
+        try change(to: kept == last.after ? last.before.undoing(last.place) : kept.without([last.place]), listing: listed)
+        self.last = nil
+        return last.place
+    }
+
+    /// A question goes to Claude, or the conversation is over. From now on "that" is something else.
+    func movedOn() { last = nil }
 
     func forget(_ places: Set<Remembered.Place>) throws { try change(to: kept.without(places), listing: listed) }
 
-    /// Undoes crossing it off, in its old place.
+    /// Undoes crossing it off, in its old place. There is only one name, so another one goes for it.
     func bringBack(_ place: Remembered.Place) throws {
         let others = Set(listed.places.filter { $0 != place && isCrossedOff($0) })
-        try change(to: listed.without(others), listing: listed)
+        try change(to: listed.without(others.union(kept.names(replacedBy: place))), listing: listed)
     }
 
     /// The list was closed. What was crossed off is now gone from memory, too.
