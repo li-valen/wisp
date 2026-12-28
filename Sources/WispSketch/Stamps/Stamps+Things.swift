@@ -32,8 +32,8 @@ extension Stamp {
 
     static let letter = Stamp(136, .coral, [
         .shape(Route.box(4, 6, 128, 88, 5), .card),
-        .line(Route.corners([(7, 91), (52, 48)]), weight: 0.8),
-        .line(Route.corners([(129, 91), (84, 48)]), weight: 0.8),
+        .line(Route.corners([(7, 91), (46, 53)]), weight: 0.8),
+        .line(Route.corners([(129, 91), (90, 53)]), weight: 0.8),
         .spot(Route.soft([(8, 9), (128, 9), (68, 59)], 5), .card),
         .line(Route.smooth([(6, 10), (34, 34), (60, 56), (68, 59), (76, 56), (102, 34), (130, 10)])),
         .shape(Route.round(68, 56, 10), .accent, weight: 0.9),

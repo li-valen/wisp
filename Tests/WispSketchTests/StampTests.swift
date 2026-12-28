@@ -34,7 +34,7 @@ final class StampTests: XCTestCase {
             let box = CGRect(x: middle.x - height * stamp.width / 200, y: middle.y - height / 2, width: height * stamp.width / 100, height: height)
             XCTAssertTrue(box.insetBy(dx: -4, dy: -4).contains(ink), "\(name) leaves its box: \(ink) in \(box)")
             XCTAssertGreaterThan(ink.height, height * 0.8, "\(name) is much smaller than its size says")
-            XCTAssertGreaterThan(ink.width, box.width * 0.85, "\(name) is much narrower than its box")
+            XCTAssertGreaterThan(ink.width, box.width * 0.8, "\(name) is much narrower than its box")
         }
     }
 

@@ -139,15 +139,16 @@ extension Stamp {
     ])
 
     private static let coil: [Spot] = {
-        let turns = (0 ... 120).map { step -> Spot in
-            let part = Double(step) / 120, turn = part * 12 * Double.pi
-            return Spot(24 + 18 * sin(turn), 9 + 78 * part + 2.25 * (1 - cos(turn)))
+        let turns = (0 ... 150).map { step -> Spot in
+            let part = Double(step) / 150, turn = part * 11 * Double.pi
+            return Spot(24 - 19 * cos(turn), 14 + 72 * part + 5 * sin(turn))
         }
-        return Route.corners([(24, 3), (24, 9)]) + turns + Route.corners([(24, 91), (24, 97)])
+        return Route.corners([(24, 3), (5, 6)]) + turns + Route.corners([(43, 94), (24, 97)])
     }()
 
     static let weight = Stamp(92, .lilac, [
         .shape(Route.round(46, 17, 13), .card),
+        .shape(Route.round(46, 17, 6), .paper, weight: 0.85, isShaded: false),
         .shape(Route.soft([(22, 28), (70, 28), (88, 96), (4, 96)], 6), .accent),
         .line(Route.corners([(30, 78), (62, 78)]), weight: 0.8, from: 50),
     ])
@@ -162,7 +163,7 @@ extension Stamp {
         return .line([middle + way * 32, middle + way * (index.isMultiple(of: 2) ? 48 : 42)], weight: 1.1)
     } + [.shape(Route.round(50, 50, 24), .accent)])
 
-    static let moon = Stamp(84, .apricot, [
+    static let moon = Stamp(72, .apricot, [
         .shape(Route.arc(50, 50, 46, 46, 72, 292, count: 44) + Outline.smooth(Route.corners([(67.2, 7.3), (45, 30), (42, 56), (64.2, 93.7)]), isClosed: false).dropFirst().dropLast(), .accent),
     ])
 
