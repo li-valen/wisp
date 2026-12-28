@@ -23,7 +23,6 @@ extension AppState {
 
     /// The voice is done. What it was ahead of is drawn all the same, but not in the middle of what somebody says.
     func tellTheRest() async throws {
-        try await waitWhilePaused()
         drawings.tellTheRest()
         try await drawings.lastMarks()
     }

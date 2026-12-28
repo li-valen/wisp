@@ -96,9 +96,9 @@ extension Drawings {
         goOn()
     }
 
-    /// Returns once everything is drawn.
+    /// Returns once everything is drawn, and never while the answer waits: whoever goes on then would end it in the middle of a hold.
     func lastMarks() async throws {
-        while !answer.queue.isEmpty || now() < answer.queue.freeAt {
+        while isPaused || !answer.queue.isEmpty || now() < answer.queue.freeAt {
             try await Task.sleep(for: Self.look)
             try Task.checkCancellation()
         }

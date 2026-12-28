@@ -90,6 +90,20 @@ final class CaptionMarksTests: WrittenTestCase {
         XCTAssertFalse(drawings.isShowing)
     }
 
+    /// Nobody knows yet whether the mark belongs to the words before it, which are being said.
+    func testAfterAMarkTheCaptionWaitsForWhatComesNext() {
+        let drawings = drawings()
+        voice = -1
+        _ = drawings.words(in: "One two.\n")
+        XCTAssertEqual(drawings.nextLine, .unknown)
+        _ = drawings.words(in: "@circle 100 100 80 40 \"Share\"\n")
+        XCTAssertEqual(drawings.nextLine, .drawing)
+        _ = drawings.words(in: "Three")
+        XCTAssertEqual(drawings.nextLine, .words)
+        _ = drawings.finish()
+        XCTAssertEqual(drawings.nextLine, .end)
+    }
+
     /// The companion has flown on from the place that it pointed at.
     func testAfterTheMarkThatCameNextNothingIsPointedAt() {
         let drawings = drawings()

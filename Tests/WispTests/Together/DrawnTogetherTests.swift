@@ -124,6 +124,43 @@ final class DrawnTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// The voice is done, and the companion is still on its way to the last mark. Nobody has seen that yet, so it comes after the hold, and until then Wisp listens.
+    func testAHoldWhileTheLastMarkIsOnItsWay() async throws {
+        companion.flight = 3
+        let app = try await wisp(hands, hearing: "Scroll")
+        answer(Self.share + "Here.")
+        app.ask("Where is it?")
+        try await eventually("the voice is done") { app.drawings.isVoiceDone }
+        XCTAssertEqual(companion.drawn, 1)
+        try await listening(app)
+        try await eventually("the answer waits") { app.paused != nil }
+        XCTAssertEqual(marks(app), [], "It is not there yet")
+        try await Task.sleep(for: .milliseconds(3000))
+        XCTAssertEqual(app.phase, .listening)
+        XCTAssertEqual(companion.drawn, 1)
+        app.abandonListening()
+        try await eventually("it comes after all") { self.marks(app) == ["Share"] }
+        XCTAssertEqual(companion.drawn, 2)
+        try await finish(app)
+        XCTAssertEqual(marks(app), ["Share"])
+        await app.shutdown()
+    }
+
+    /// The line is there, and its label is the last thing to come. Holding the keys then ends nothing.
+    func testAHoldRightAfterTheLastMark() async throws {
+        companion.flight = 0.1
+        let app = try await wisp(hands, hearing: "Scroll")
+        answer(Self.share + "Here.")
+        app.ask("Where is it?")
+        try await listening(app)
+        try await Task.sleep(for: .milliseconds(1500))
+        XCTAssertEqual(app.phase, .listening)
+        app.abandonListening()
+        try await finish(app)
+        XCTAssertEqual(marks(app), ["Share"])
+        await app.shutdown()
+    }
+
     /// It was measured in a picture that is not true any more.
     func testAfterAScrollInTheMiddleNothingMoreIsMarked() async throws {
         voice = patient(0.5)
