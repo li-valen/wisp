@@ -170,9 +170,18 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
 Aim (`ElementReader`) reads the target afresh, then `MacHands` acts. Freefall's `Executor.swift` shows the traps; take the
 rules, not the code.
 
-**Two ways.** `MacHands` asks how the window of the task can be reached (`Sight`). In front it is clicked and typed for real, with the person's mouse and keyboard, as the rest of this section says
-(`MacHands+Click`, `MacHands+Keys`). While the person has something else in front, `BehindHands` does it without them, and what cannot be done that way throws `NeedsHands` before anything of it has arrived anywhere. For now
-such a step fails as `.onlyInFront`; later it waits until the person's hands rest, and borrows them for a moment. A step that waits counts as neither done nor failed (`TaskTrace.postponing`).
+**Three ways.** `MacHands` asks how the window of the task can be reached (`Sight`). In front it is clicked and typed for real, with the person's mouse and keyboard, as the rest of this section says
+(`MacHands+Click`, `MacHands+Keys`). While the person has something else in front, `BehindHands` does it without them. What cannot be done that way throws `NeedsHands` before anything of it has arrived anywhere, and gets a loan.
+
+**The loan** (`FrontLoan`). Once the person has touched nothing for a second (`HandsTiming.rest`), and no menu is open, no window of Wisp's has the keyboard and nobody protects typing: note what lies in front, hold back their keys, bring the window of the task forward (`AXMain`, then
+`AXFrontmost`), carry out the step as in front, wait 50 ms so that the app gets the last event, and give back the pointer, their app, the windows that lay over the one of the task, and their keys. That happens after an error, a stop and a cancelled task as well, and `perform` returns only after it. There is
+none across desktops: that would move the whole screen, and a full-screen desktop did not come back in a test.
+- **Their keys** (`KeyHold`): an event tap that keeps every key and click without `HandsEventTag`, on a thread of its own, behind the one of `StopWatcher`, which still hears Esc first. The keys go to the person's app in order, the clicks are dropped. If they press anything, the step ends at its next pause
+  as `.interrupted`, a drag goes back, or it is put off if nothing was posted yet.
+- **A hold always ends.** After 1.5 s it lets go by itself, whatever the code around it does: the alarm is set before the tap is made, runs on a queue of its own, and keeps the hold alive until then; a key that comes later passes even if the alarm is late; macOS takes the tap away if Wisp crashes. The limit
+  also ends the loan at once, and from then on the gate lets nothing more through to the screen (`InputGate.lend`), because that would land in the person's own app. It never begins while typing is protected.
+- **In front** only the pointer is lent: it goes back where it was, unless somebody has moved it since. Keys are not held back there. A long text takes longer than a hold may, so whoever presses something is noticed by its time (`PersonWatch.sinceHeard`), and the step ends at its next pause.
+- `StepRunner.act` waits up to a minute for the hands, with the clock standing still, and then aims anew by the same rule as after a yes. After that it fails as `.onlyInFront`. A step that waits counts as neither done nor failed (`TaskTrace.postponing`).
 
 What works behind, and what does not. All of it was seen on macOS 26.6 with made-up apps, and what is said about Chromium with a real Chrome:
 - **Press, select, take the focus** through accessibility work everywhere, also on another desktop. A row is read back, because some say "ok" and do nothing. **Shortcuts with Command or Control and items of the menu bar never**: those meant for a window answer "ok" and
@@ -321,11 +330,11 @@ quietly, never prompt.
 | FrontApp, Person | an app and the window of it that matters, `Sight`, and `LeftOutApps`, the one place that says which apps no list or picture shows; how long ago the person did something |
 | HandsProtocols, HandsErrors | the parts the loop works with, `HandsEffect`, `NeedsHands`, `WindowWaking`, `HandsTiming`; what the user reads when `run` throws, `ReplyCutOff` |
 | EarlyList, NoHands | the list that no question waits for, also for one that may never be asked; `HandsTools.refusing`, a Mac that cannot be used, which is what tests get |
-| HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepRunner+Place, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; where the task goes on after it; what is known from the steps before; where a step is cut; what a step needs and is called |
+| HandsLoop, HandsTask, ReplyPlayer, StepRunner, StepRunner+Place, StepRunner+Person, StepMemory, StepParts, StepWords | `HandsLoop`, `HandsTools`; one task; one reply; one step; where the task goes on after it; waiting for the person; what is known from the steps before; where a step is cut; what a step needs and is called |
 | TaskTrace | what was carried out and how it ended, and the note for the next question |
 | TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
 | Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerClick | section 5 |
-| AccessNode | `AccessNode`, `AccessDesktop`: the accessibility tree, live or made up |
+| AccessNode | `AccessNode`, `AccessDesktop`, `Arrangement`: the accessibility tree, live or made up, and what lay in front |
 | ElementReader, ElementReader+Place, ElementWalk, ElementAim, ElementMenu, ElementContext, ElementMemory | reading the list, which window it is about, finding a target again, what is around it, which number is which element |
 | NodeLooks, NearbyText, ScreenLayers, PersonalField | names and states, texts beside a control and in a box, what lies on top, which fields ask for personal details |
 | InputEvent, InputGate, InputPlanner, InputRunner | events as data, the only way to the poster, a command as events, posting them with their pauses |
@@ -338,12 +347,14 @@ quietly, never prompt.
 | AXHandle, WebTree, WindowOrder, WindowCalls | one element of the screen, pages in browsers, whose window is on top at a place, two calls that the SDK does not list |
 | MacHands, MacHands+Click, MacHands+Keys | which way a step takes; carrying it out in the window in front |
 | BehindHands, BehindHands+Keys | carrying it out while the person has something else in front |
+| FrontLoan, MacDesktop+Loan | borrowing the front for a step and giving everything back; the windows that takes |
+| KeyHold, KeyHold+Mac | the person's keys, held back meanwhile and handed on; the event tap and the alarm |
 | Typist, KeyWay, ScreenProbe | typing with an eye on the focus, how letters and keys get to the app, looking right before acting |
 | EventPoster, KeyboardLayout, InputMethod | real events, the user's layout, turning off an input method while typing |
 | AppFinder, AppLauncher, Workspace, FrontSwitch | names of apps, bringing one to the front, what macOS does for that, giving the front back |
 | ScreenSettler, ScreenEvents, StopWatcher, MouseRest, PersonWatch | hearing when the screen has reacted; Esc and the mouse; how long that has been still; whose input it was |
 
-Whole tasks are tested in `WholeTaskTests`, `WholeTaskSafetyTests`, `WholeTaskChangeTests`, and with somebody who does something else meanwhile in `WholeTaskWorkplaceTests` and `ChromiumBehindTests`; single steps behind in `BehindHandsTests`. All of them run on `FakeMac`: apps that react to what is
+Whole tasks are tested in `WholeTaskTests`, `WholeTaskSafetyTests`, `WholeTaskChangeTests`, and with somebody who does something else meanwhile in `WholeTaskWorkplaceTests` and `ChromiumBehindTests`; single steps behind in `BehindHandsTests`, and on loan in `FrontLoanTests`. All of them run on `FakeMac`: apps that react to what is
 posted, with several windows, and a person with a mouse and keyboard of their own (`FakeMac+Apps`, `FakeMac+Person`). What the tests of the real macOS have shown is built into it, such as shortcuts that do nothing in an app that is not active. Only the calls to macOS itself are made up there.
 
 ## 8. In Wisp
@@ -439,7 +450,7 @@ steps goes out as soon after its words as it did before there were hands.
 
 Nothing here has run against a real app, a real permission or a real reply of Claude yet; section 8 lists what to try first.
 
-**Behind another window** (section 4) a click or a scroll of the person's still stops the task, Claude still gets a picture of the whole screen and not of the window it works in, and a step that needs the front fails. With live watching on, a pixel and a row of a
+**Behind another window** (section 4) a click or a scroll of the person's still stops the task, and Claude still gets a picture of the whole screen and not of the window it works in. With live watching on, a pixel and a row of a
 list are looked up in the picture of the display, which shows what lies on top, so these mostly fail as `.gone` there. That is what comes next.
 Not known: whether letters sent to Slack, VS Code or Google Docs arrive as they do in Chrome, a workplace on another desktop in Chrome, and one that lies wholly under another window of the same browser.
 

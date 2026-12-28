@@ -250,7 +250,8 @@ complete, then looks again. `lookAhead()` reads the controls of the front window
 question waits for either. `peek()` does the same for a question that may never be asked, and `use(_:)` makes a list count: what `e7` means only
 changes with the list that Claude gets (`ElementListing.preview` and `adopt`).
 A task works in one app and window, the workplace, whatever comes to the front (`ElementListing.work(in:)`). While that is behind, `BehindHands` presses, types and scrolls there without the
-person's mouse and keyboard, and `NeedsHands` says that a step cannot do without them. `LeftOutApps` is the one place that says which apps no list and no picture may show; it is empty so far, and pictures do not ask it yet.
+person's mouse and keyboard. `NeedsHands` says that a step cannot do without them: then `FrontLoan` brings the window forward for a moment, once their hands have rested for a second, and puts everything back. `KeyHold` holds back what they type in that moment and hands it on. It may never last longer
+than 1.5 s, and nothing but its own alarm may be needed for that. `LeftOutApps` is the one place that says which apps no list and no picture may show; it is empty so far, and pictures do not ask it yet.
 `InputGate` is the only way to the mouse and keyboard, and `stop` lets go of everything before it returns. Adapted from Freefall (MIT, see THIRD_PARTY.md).
 
 ## HeadStartCore (pure) and HeadStartMac (macOS): starting before the person has finished talking
