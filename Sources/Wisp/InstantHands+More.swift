@@ -1,3 +1,4 @@
+import WispCore
 import WispHandsCore
 
 /// The short commands that are more than keys, clicks and the wheel: the sound, what was opened behind something, and putting a text where the cursor is.
@@ -25,6 +26,11 @@ extension InstantHands {
 
     /// "Make it softer" with a text there that Wisp has just written. That one is for Claude, who may begin with it early.
     func changesText(_ sentence: String) -> Bool { VolumeWords.isAboutIt(sentence) && state?.hasWrittenAnswer == true && VolumeWords.wish(in: sentence) != nil }
+
+    /// With a formula on a board, "copy your answer" may go on with "as LaTeX", and what is for Claude may always go on.
+    func needsNoMore(_ words: String) -> Bool {
+        InstantWords.needsNoMore(words) && !changesText(words) && (state?.drawings.boards.withMath.isEmpty ?? true || !LaTeXWords.mayBecomeWish(words))
+    }
 
     /// Whether the words so far open an app that is there already. That one can come forward while the keys are still down. Another one has to start, and may
     /// not take the front from somebody who has gone on by then: `AppLauncher` sees to that.

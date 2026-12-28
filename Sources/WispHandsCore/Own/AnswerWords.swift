@@ -34,6 +34,12 @@ public enum AnswerWords {
         return words.contains("answer") && !words.contains(where: ["your", "last"].contains)
     }
 
+    /// Whether it needs no more words. "Type it" does: it may go on with "in French", and then it would stand there already.
+    static func isComplete(_ sentence: String) -> Bool {
+        guard let use = use(in: sentence) else { return false }
+        return use == .copy || InstantWords.ending(InstantWords.plain(sentence)[...]).last.map(["here", "there"].contains) ?? false
+    }
+
     /// Whether one can begin with this word.
     static func mayBegin(with word: String) -> Bool { firstWords.contains(word) }
 

@@ -70,6 +70,20 @@ final class WhoseSentenceTests: InstantTestCase {
         await app.shutdown()
     }
 
+    /// Whoever says "mute" does not want to wait 0.8 seconds longer than for "scroll down". What often goes on still waits: "open Notes and ...".
+    func testWhatNeedsNoMoreWordsIsHeardSooner() async throws {
+        let app = try await app(after: Self.reply)
+        for sentence in ["mute", "Mute.", "unmute", "louder", "a bit louder", "volume up", "volume 40", "turn it down a bit", "copy your answer", "type it here", "Put that in there.", "type your answer here please"] {
+            XCTAssertTrue(app.instant.isComplete(sentence), sentence)
+        }
+        for sentence in ["type it", "insert that", "type your answer", "type hello", "open Notes", "open github.com", "volume", "turn it", "copy your", "make it softer"] { XCTAssertFalse(app.instant.isComplete(sentence), sentence) }
+        StubAPI.script([["@board math \"The kernel\"\n@math \"T(0) = 0\"\nThere."]])
+        try await ask(app, "Draw it")
+        XCTAssertFalse(app.instant.isComplete("copy your answer"), "\u{201C}as LaTeX\u{201D} may still come")
+        XCTAssertTrue(app.instant.isComplete("make it softer"), "The text is not the last answer any more")
+        await app.shutdown()
+    }
+
     /// README tells people to say "make it shorter" to a text. "Softer" is no different, and a circle says what is meant.
     func testMakeItSofterIsAboutTheTextOrWhatIsCircled() async throws {
         let app = try await app(after: Self.reply)

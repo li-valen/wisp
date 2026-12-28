@@ -57,7 +57,7 @@ final class InstantHands {
     }
 
     /// Whether these words need no more, so that nobody has to wait for them.
-    func isComplete(_ words: String) -> Bool { InstantWords.isComplete(words) && !VoiceWords.isBegun(words) && command(in: words) != nil }
+    func isComplete(_ words: String) -> Bool { (InstantWords.isComplete(words) || needsNoMore(words)) && !VoiceWords.isBegun(words) && command(in: words) != nil }
 
     /// What "again" would not repeat is not kept, such as a text.
     func remember(_ command: Command) { last = command.again.repeated(.same) == nil ? nil : (command.again, now()) }

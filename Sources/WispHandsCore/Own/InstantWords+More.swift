@@ -18,6 +18,13 @@ extension InstantWords {
         return TypeWords.text(in: sentence, isSpoken: isSpoken, among: names).map { .type($0) }
     }
 
+    /// Whether one of these needs no more words, as `isComplete` says it of the others. Never "open Notes", which often goes on with "and write a list",
+    /// and never words to type.
+    public static func needsNoMore(_ sentence: String) -> Bool {
+        guard let first = beginning(plain(String(sentence.prefix(start)))).first else { return false }
+        return VolumeWords.mayBegin(with: first) && VolumeWords.wish(in: sentence) != nil || AnswerWords.mayBegin(with: first) && AnswerWords.isComplete(sentence)
+    }
+
     /// Whether a sentence that is still being said is one of them, or can become one with more words. Yes when in doubt.
     public static func mayBecomeWish(_ soFar: String, among names: OpenNames, language: String = "en") -> Bool {
         if mayBecomeWish(soFar) { return true }
