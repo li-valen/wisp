@@ -18,12 +18,16 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         let mayTakeFront: Bool
     }
 
+    /// How long a page may take to scroll to something.
+    private static var scrolling: Duration { .milliseconds(300) }
+
     private(set) var probe: ScreenProbe<Desktop>
     let pauseInputMethod: Typist<Desktop>.PauseInputMethod
     private let findNode: FindNode
     private let apps: any AppOpening
     let loan: FrontLoan<Desktop>
     private let waking: any WindowWaking
+    let letters = LetterChoice<Desktop.Node>()
 
     /// The reader has to be the one that lists the elements, because it knows their numbers.
     init(reader: ElementReader<Desktop>, desktop: Desktop, person: PersonWatch, waking: any WindowWaking = NoWaking()) {
@@ -77,6 +81,20 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         }
     }
 
+    public func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool {
+        do {
+            guard try await probe.answer(probe.desktop.sight) != .inFront, probe.desktop.pagesTakeClicks else { return false }
+            let node = try await node(element)
+            guard let page = try await probe.page(around: node)?.frame else { return false }
+            try gate.check()
+            try node.scrollIntoSight()
+            return try await probe.waits(Self.scrolling) {
+                try await probe.answer(probe.desktop.refresh)
+                return try await probe.answer(node.outline).frame.map { page.contains(CGPoint(x: $0.midX, y: $0.midY)) } ?? false
+            }
+        } catch is AccessError { return false }
+    }
+
     func node(_ id: ElementID) async throws -> Desktop.Node {
         guard let node = await findNode(id) else { throw HandsFailure.gone }
         return node
@@ -96,7 +114,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             }
         }
         do {
-            try await BehindHands(probe: probe, step: step, sight: sight, waking: waking, node: { try await node($0) }).carryOut(command)
+            try await BehindHands(probe: probe, step: step, sight: sight, waking: waking, letters: letters, node: { try await node($0) }).carryOut(command)
             return .done
         } catch is NeedsHands {
             // Bringing it up would move the person's whole screen to another desktop.

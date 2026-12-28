@@ -73,6 +73,17 @@ final class ScreenOrderTests: XCTestCase {
         XCTAssertEqual(WindowOrder.covers(of: 70, in: windows, without: 1), [], "it is on another desktop")
     }
 
+    /// Save panels belong to a process of macOS, here 50. The person may be saving something in their own app.
+    func testThePanelOfAnotherAppDoesNotCount() {
+        let isPanel = { $0 == 50 as pid_t }
+        let theirs = [numbered(1, 50), numbered(2, 50, layer: 3), numbered(3, 9, layer: 25), numbered(4, 3), numbered(5, 2)]
+        XCTAssertFalse(WindowOrder.hasFilePanel(over: 2, in: theirs, isPanel: isPanel))
+        XCTAssertTrue(WindowOrder.hasFilePanel(over: 3, in: theirs, isPanel: isPanel))
+        XCTAssertTrue(WindowOrder.hasFilePanel(over: 2, in: [numbered(4, 3), numbered(1, 50), numbered(5, 2)], isPanel: isPanel), "behind their window")
+        XCTAssertFalse(WindowOrder.hasFilePanel(over: 2, in: [numbered(1, 50, opacity: 0), numbered(5, 2)], isPanel: isPanel), "one that is kept ready")
+        XCTAssertFalse(WindowOrder.hasFilePanel(over: 2, in: [numbered(5, 2)], isPanel: isPanel))
+    }
+
     func testAnOpenMenuOfAnyAppCounts() {
         XCTAssertTrue(WindowOrder.isMenuOpen(in: [numbered(1, 9, layer: 101)], without: 1))
         XCTAssertFalse(WindowOrder.isMenuOpen(in: [numbered(1, 1, layer: 101), numbered(2, 9, layer: 25), numbered(3, 9)], without: 1))

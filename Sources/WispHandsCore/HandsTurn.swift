@@ -76,7 +76,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case windowClosed
     /// It takes the real mouse or keyboard, and those are the person's while the window is not in front.
     case onlyInFront
-    /// A pop-up menu would have the keyboard while Claude thinks.
+    /// A pop-up menu would have the keyboard while Claude thinks. To choose from it in one step works.
     case opensMenu
     /// The person's mouse and keyboard had to be given back in the middle of a step.
     case interrupted
@@ -108,7 +108,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .notAnswering: return "the app is not answering"
         case .windowClosed: return "your window was closed, perhaps by them: don't go on in another one unless you open it"
         case .onlyInFront: return "needs its window in front, and they are busy elsewhere: use ids and typing, or ask them"
-        case .opensMenu: return "its menu would take their keyboard: ask them to choose, or to bring the window to the front"
+        case .opensMenu: return "its menu would take their keyboard: choose in one step, as in type e7 \"Blue\""
         case .interrupted: return "it had to give the keyboard back, maybe half done: look what is there now, then do less at once"
         case .theirCursor: return "they moved the cursor: place it first, with an id, a click or a key such as cmd+down"
         case .theirClipboard: return "they copied something themselves since: type the text instead, or ask them"

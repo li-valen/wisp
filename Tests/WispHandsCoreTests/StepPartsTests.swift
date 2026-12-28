@@ -54,6 +54,11 @@ final class StepPartsTests: XCTestCase {
         XCTAssertEqual(texts("a\nb\nc", in: field, field, send), ["a", "\n", "b", "\n", "c"], "the Return has opened something")
     }
 
+    func testAChoiceFromAPopUpIsNotCut() {
+        let choice = HandCommand.type(text: "Blue\n", into: .element(ElementID(1)))
+        XCTAssertEqual(parts(choice, in: ActionContext(kind: .popup, name: "Color")), [HandStep(choice)])
+    }
+
     func testSearchFieldsAndTerminalsNeedNoSecondLook() {
         XCTAssertEqual(texts("milk\n", in: ActionContext(kind: .search)), ["milk\n"])
         XCTAssertEqual(texts("example.com\n", in: ActionContext(kind: .field, name: "Address and search bar")), ["example.com\n"])

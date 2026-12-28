@@ -176,6 +176,10 @@ extension FakeMac: AccessDesktop {
         try lock.withLock {
             guard let item = items[id] else { throw AccessError.gone }
             guard item.act != nil || item.role == "AXCheckBox" else { throw AccessError.unsupported }
+            if menuPressesHang, item.role == "AXPopUpButton" {
+                activate(id)
+                throw AccessError.busy  // it answers once its menu is closed
+            }
             if owner(of: root(of: id)).flatMap({ apps[$0]?.isChromium }) == true, isInPage(id) { throw AccessError.unsupported }
             // An item that is meant for the window answers "ok" and does nothing while its app is not active.
             if let place, root(of: id) == bar, place.app.name != front { return }
@@ -212,7 +216,8 @@ extension FakeMac: AccessDesktop {
     fileprivate func giveFocus(to id: Int) throws {
         asks()
         try lock.withLock {
-            guard ["AXTextField", "AXTextArea"].contains(items[id]?.role ?? ""), items[id]?.wantsClick == false else { throw AccessError.unsupported }
+            let role = items[id]?.role ?? "", takesIt = ["AXTextField", "AXTextArea"].contains(role) || role == "AXPopUpButton" && isInPage(id)
+            guard takesIt, items[id]?.wantsClick == false else { throw AccessError.unsupported }
             setFocus(to: id)
         }
     }
@@ -256,6 +261,11 @@ struct MacNode: AccessNode {
     func takeFocus() throws { try mac.giveFocus(to: id) }
     func select() throws { try mac.select(id) }
     func selectAll() throws -> Bool { mac.selectAll(in: id) }
+    func scrollIntoSight() throws { try mac.scrollIntoSight(id) }
+    func dismiss() throws {
+        guard mac.lock.withLock({ mac.menu == id }) else { throw AccessError.gone }
+        mac.closeMenu()
+    }
     func shortcutLetter() throws -> String? { try item().letter }
     func isEditable() throws -> Bool { try item().isEditable }
 }

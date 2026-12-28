@@ -231,6 +231,7 @@ final class HandsPromptTests: XCTestCase {
         XCTAssertLessThan(place.lowerBound, list.lowerBound)
         XCTAssertTrue(behind.contains("The controls in the window you work in, in case you act on them."), behind)
         XCTAssertFalse(behind.contains("no picture"))
+        XCTAssertTrue(behind.contains("type the choice: type e7 \"Blue\"."), behind)
         for (look, words) in [
             (look(.behind, isBlind: true), "There is no picture of it this time"), (look(.elsewhere), "They are on another desktop now."),
             (look(.elsewhere, isEmpty: true), "Don't open it again."), (look(.hidden, isBlind: true), "Your window is minimized or hidden"),

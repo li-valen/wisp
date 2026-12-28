@@ -9,10 +9,8 @@ import WispHandsCore
 /// items meant for a window answer "ok" and do nothing, and the next text would go to the wrong place.
 struct BehindHands<Desktop: AccessDesktop>: Sendable {
     typealias Node = Desktop.Node
-    typealias Control = (node: Node, outline: NodeOutline<Node>)
+    typealias Control = ScreenProbe<Desktop>.Control
 
-    /// How far up from a place the control is looked for.
-    private static var levelsToControl: Int { 8 }
     /// How long a row may take to say that it is selected.
     private static var selecting: Duration { .milliseconds(100) }
 
@@ -20,6 +18,7 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
     let step: MacHands<Desktop>.Step
     let sight: Sight
     let waking: any WindowWaking
+    let letters: LetterChoice<Node>
     let node: @Sendable (ElementID) async throws -> Node
 
     func carryOut(_ command: HandCommand) async throws {
@@ -69,7 +68,7 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
 
     /// What lies at the pixel in the window of the task, whatever lies over it.
     private func click(at hit: Node, _ kind: ClickKind) async throws {
-        let (control, path) = try await control(around: hit)
+        let (control, path) = try await probe.control(around: hit)
         if let control {
             // The cursor goes where the click was, and nobody can say where that is in a text.
             if control.outline.kind == .area, try await !takesEvents(hit), try await !isEmpty(control.node) { throw NeedsHands() }
@@ -79,19 +78,6 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
         // Many pages draw a button as a plain box, which takes a press all the same.
         guard kind == .single, try await probe.isInPage(hit),
               try path.contains(where: { try $0.isPressed(through: step.gate) }) else { throw NeedsHands() }
-    }
-
-    /// The control there or the nearest one around it, never past the page, and what was passed on the way.
-    func control(around hit: Node) async throws -> (Control?, path: [Node]) {
-        var path: [Node] = [], next: Node? = hit
-        while let node = next, path.count < Self.levelsToControl {
-            let outline = try await probe.answer(node.outline)
-            if ["AXWebArea", "AXWindow"].contains(outline.role) { break }
-            if outline.kind != nil { return ((node, try await probe.usable(node)), path) }
-            path.append(node)
-            next = try await probe.answer(node.parent)
-        }
-        return (nil, path)
     }
 
     private func press(_ node: Node) throws {

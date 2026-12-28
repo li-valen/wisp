@@ -19,7 +19,7 @@ struct StepParts {
     }
 
     private func cut(_ step: HandStep, in context: ActionContext, hasStayed: Bool) -> (HandStep, HandStep?) {
-        switch step.command {
+        switch step.command.meaning(in: context) {
         case let .key(chord, times) where times > 1 && chord.mayPress && !(hasStayed && hadReturn):
             return (HandStep(.key(chord), risk: step.risk), HandStep(.key(chord, times: times - 1)))
         case let .type(text, target):

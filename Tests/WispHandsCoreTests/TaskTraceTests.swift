@@ -7,6 +7,12 @@ final class TaskTraceTests: XCTestCase {
     private func aim(_ name: String) -> Aim { Aim(context: ActionContext(kind: .button, name: name)) }
     private let click = HandCommand.click(.element(ElementID(1)))
 
+    func testAChoiceIsCalledOne() throws {
+        let aim = Aim(context: ActionContext(kind: .popup, name: "Color"))
+        let trace = TaskTrace().beginning(.type(text: "Blue", into: .element(ElementID(1))), at: aim).ending(hasWorked: true).ended(.stopped(.escape))
+        XCTAssertTrue(try XCTUnwrap(trace.note).contains("1. choose \"Blue\" in \"Color\": done"), trace.note ?? "")
+    }
+
     func testSaysWhatWasDoneAndWhatWasCutOff() throws {
         let trace = TaskTrace()
             .beginning(.open("Notes"), at: Aim()).ending(hasWorked: true)

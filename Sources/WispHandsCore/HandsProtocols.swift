@@ -99,6 +99,8 @@ public protocol HandsActing: Sendable {
     func giveFront(to app: FrontApp) async
     /// Brings the window of the task to the front, because the person wants to see it. It stays there.
     func comeForward() async
+    /// Has a page that is not in front scroll until the element is in sight. False if that is not possible, and then nothing has changed.
+    func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool
 }
 
 extension HandsActing {
@@ -108,6 +110,7 @@ extension HandsActing {
 
     public func giveFront(to app: FrontApp) async {}
     public func comeForward() async {}
+    public func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { false }
 }
 
 /// The step needs the person's mouse, keyboard or front, and nothing of it has arrived anywhere yet. So it may be done another way, or later.
@@ -245,6 +248,8 @@ public enum HandsTiming {
     public static let waitNote: Duration = .seconds(3)
     /// How long the window of a task may take to come to the front when it is borrowed.
     public static let front: Duration = .milliseconds(500)
+    /// How long a pop-up button may take to show its menu.
+    public static let menu: Duration = .milliseconds(250)
     /// How long an app gets to take in the last event before the front is given back.
     public static let afterLoan: Duration = .milliseconds(50)
     /// One call to an app through accessibility.

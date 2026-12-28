@@ -76,7 +76,7 @@ extension MacHands {
     }
 
     /// Pasting is typing: not into a password field.
-    private func checkPaste(_ title: String, letter: String?, _ step: Step) async throws {
+    func checkPaste(_ title: String, letter: String?, _ step: Step) async throws {
         guard PasteItem.isPaste(title: title, letter: letter) else { return }
         _ = try await typist(for: step).place()
     }

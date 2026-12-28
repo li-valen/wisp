@@ -11,6 +11,8 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
         let outline: NodeOutline<Node>
     }
 
+    typealias Control = (node: Node, outline: NodeOutline<Node>)
+
     /// How long a field may take to get the focus. Web pages answer from another process.
     static var focusTime: Duration { .milliseconds(200) }
     private static var questions: Int { 8 }
@@ -20,6 +22,8 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
     private static var keyboardTime: Duration { .milliseconds(200) }
     /// Web pages nest deeply.
     private static var ancestors: Int { 60 }
+    /// How far up from a place the control is looked for.
+    private static var levelsToControl: Int { 8 }
 
     let desktop: Desktop
     let sleep: InputRunner.Sleep
@@ -97,15 +101,35 @@ struct ScreenProbe<Desktop: AccessDesktop>: Sendable {
 
     /// Whether it is a part of a web page.
     func isInPage(_ node: Node) async throws -> Bool {
+        do { return try await page(around: node) != nil } catch is TooDeep { return true }  // nothing else is that deep
+    }
+
+    private struct TooDeep: Error {}
+
+    /// The web page that it is a part of. Pages can hold others, and then it is the innermost.
+    func page(around node: Node) async throws -> NodeOutline<Node>? {
         var current: Node? = node
         for _ in 0..<Self.ancestors {
-            guard let here = current else { return false }
-            let role = try await answer(here.outline).role
-            if role == "AXWebArea" { return true }
-            if role == "AXWindow" { return false }
+            guard let here = current else { return nil }
+            let outline = try await answer(here.outline)
+            if outline.role == "AXWebArea" { return outline }
+            if outline.role == "AXWindow" { return nil }
             current = try await answer(here.parent)
         }
-        return true  // nothing else is that deep
+        throw TooDeep()
+    }
+
+    /// The control that lies there or the nearest one around it, never past the page, and what was passed on the way.
+    func control(around hit: Node) async throws -> (Control?, path: [Node]) {
+        var path: [Node] = [], next: Node? = hit
+        while let node = next, path.count < Self.levelsToControl {
+            let outline = try await answer(node.outline)
+            if ["AXWebArea", "AXWindow"].contains(outline.role) { break }
+            if outline.kind != nil { return ((node, try await usable(node)), path) }
+            path.append(node)
+            next = try await answer(node.parent)
+        }
+        return (nil, path)
     }
 
     /// Whether `node` is `container` or somewhere inside it.

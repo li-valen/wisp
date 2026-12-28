@@ -44,6 +44,8 @@ final class StepRunner {
     var isOftenDisturbed = false
     private var memory = StepMemory()
     private var isWatching = false
+    /// The last step that chose from a pop-up, as Claude wrote it, and what it came to.
+    private var chosen: (command: HandCommand, meaning: HandCommand)?
     /// What the list of the first turn still has to do, if the question went out without waiting for it.
     private var opening: Opening?
 
@@ -132,9 +134,13 @@ final class StepRunner {
 
     func settle(_ moment: SettleMoment) async throws {
         guard isActing else { return }
-        try await parts.settling.settle(moment)
+        guard case let .after(written) = moment else {
+            try await parts.settling.settle(moment)
+            return try checkGate()
+        }
+        let command = chosen.flatMap { $0.command == written ? $0.meaning : nil } ?? written
+        try await parts.settling.settle(.after(command))
         try checkGate()
-        guard case let .after(command) = moment else { return }
         if command.mayCopy { theirs = theirs.copied(parts.person.clipboard(), at: now()) }
         // A wait can take long, and so can an app until it is open. Nobody knows who has brought up what comes up then.
         let isWait = if case .wait = command { true } else { false }
@@ -228,11 +234,12 @@ final class StepRunner {
     private func perform(_ command: HandCommand, at aim: Aim) async throws {
         try checkGate()
         let before = (memory, hasActed, begun), mayTakeFront = await mayTakeFront(for: command)
-        let isBehind = (aim.context.app?.sight ?? .inFront) != .inFront
-        await noteBegun(before: command, isElsewhere: command.standsAlone ? !mayTakeFront : nil, isBehind: isBehind)
+        let isBehind = (aim.context.app?.sight ?? .inFront) != .inFront, meaning = command.meaning(in: aim.context)
+        chosen = meaning == command ? nil : (command, meaning)
+        await noteBegun(before: meaning, isElsewhere: command.standsAlone ? !mayTakeFront : nil, isBehind: isBehind)
         // Noted first, because it may fail with half of the text typed.
         hasActed = true
-        memory.willDo(command, in: aim.context)
+        memory.willDo(meaning, in: aim.context)
         let effect: HandsEffect
         do {
             // Not while an app starts: Stop has to take a click then.
@@ -243,8 +250,8 @@ final class StepRunner {
             (memory, hasActed, begun) = before  // nothing of it has arrived anywhere
             throw error
         }
-        memory.hasDone(command)
-        if command.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
+        memory.hasDone(meaning)
+        if meaning.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
         isOftenDisturbed = false
         parts.stage.waits(for: nil)
         await moveOn(to: effect, of: command)
@@ -288,7 +295,7 @@ final class StepRunner {
         // What the step before has brought up may only be there now.
         if let app = aim.context.app, app.sight != .inFront, await hasMovedOn() { aim = try await find(command) }
         guard isInView(command, aim.context.app) else { throw HandsFailure.gone }
-        try checkIsOurs(command, aim.context)
+        try checkIsOurs(command.meaning(in: aim.context), aim.context)
         return Aim(point: aim.point, end: aim.end, label: aim.label, context: memory.adding(to: aim.context))
     }
 
@@ -297,7 +304,11 @@ final class StepRunner {
         do {
             return try await parts.listing.aim(command, on: screens)
         } catch {
-            guard let failure = HandsFailure(stepError: error), failure.mayPass else { throw error }
+            guard let failure = HandsFailure(stepError: error) else { throw error }
+            if failure == .offScreen, let element = command.element, try await parts.hands.bringIntoSight(element, through: stop.gate) {
+                return try await parts.listing.aim(command, on: screens)
+            }
+            guard failure.mayPass else { throw error }
             try await settle(.endOfTurn)
             return try await parts.listing.aim(command, on: screens)
         }

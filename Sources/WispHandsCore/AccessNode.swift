@@ -19,6 +19,10 @@ public protocol AccessNode: Hashable, Sendable {
     func select() throws
     /// Selects all of its text. True if it was all selected already, so ask again until it is.
     func selectAll() throws -> Bool
+    /// Has whatever is around it scroll until it can be seen.
+    func scrollIntoSight() throws
+    /// Of an open menu: closes it, as Esc does.
+    func dismiss() throws
     /// Whether text can be typed into it although it is no field: a web page itself, as in some editors, or a box on one.
     func isEditable() throws -> Bool
     /// The letter of a menu item's keyboard shortcut, such as "V", or nil.
@@ -28,6 +32,8 @@ public protocol AccessNode: Hashable, Sendable {
 extension AccessNode {
     public func select() throws { throw AccessError.unsupported }
     public func selectAll() throws -> Bool { throw AccessError.unsupported }
+    public func scrollIntoSight() throws { throw AccessError.unsupported }
+    public func dismiss() throws { throw AccessError.unsupported }
     public func isEditable() throws -> Bool { false }
     public func shortcutLetter() throws -> String? { nil }
 }

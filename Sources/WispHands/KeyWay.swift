@@ -10,6 +10,7 @@ struct KeyWay<Desktop: AccessDesktop>: Sendable {
     private static var selecting: Duration { .milliseconds(100) }
 
     let probe: ScreenProbe<Desktop>
+    let gate: InputGate
     let runner: InputRunner
     /// The app the keys are meant for.
     let app: FrontApp?
@@ -20,7 +21,7 @@ struct KeyWay<Desktop: AccessDesktop>: Sendable {
         probe: ScreenProbe<Desktop>, gate: InputGate, app: FrontApp?, target: EventTarget = .screen,
         pressReturn: @escaping PressReturn = { false }
     ) {
-        self.probe = probe
+        (self.probe, self.gate) = (probe, gate)
         runner = InputRunner(gate: gate, sleep: probe.sleep)
         self.app = app
         self.target = target

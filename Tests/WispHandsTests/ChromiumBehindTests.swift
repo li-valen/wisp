@@ -67,6 +67,19 @@ final class ChromiumBehindTests: XCTestCase {
         XCTAssertEqual(result, "Steps: 1 failed (something is in front of it).")
     }
 
+    /// The person has scrolled the page since the list was made.
+    func testWhatIsOutOfSightIsScrolledTo() async throws {
+        let desk = Desk(), bought = CallNotes()
+        let button = desk.mac.add("AXButton", "Add to cart", at: row(200), in: desk.page) { $0.act = { _ in bought.all.append("one") } }
+        let result = try await steps(desk) { message in
+            desk.mac.scroll(desk.page, by: 2_000)
+            return "@do click \(message.id(of: "button \"Add"))\n"
+        }
+        XCTAssertEqual(result, "Steps: all done.")
+        XCTAssertEqual(bought.all, ["one"])
+        XCTAssertEqual(desk.mac.item(button)?.frame?.midY, 480, "the middle of the page")
+    }
+
     /// Its window was used and left, so it has no keys: a click into the field gives it those, without changing the order of the windows.
     func testAFieldIsClickedForItsKeysAndGetsSingleLetters() async throws {
         let desk = Desk(), mac = desk.mac

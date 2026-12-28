@@ -61,6 +61,19 @@ extension HandCommand {
         return false
     }
 
+    /// What it comes to there. On a pop-up button a text is none, but the item to choose. Then the step does what an item of a menu does, and that is
+    /// what it is asked about, waited for and remembered as.
+    func meaning(in context: ActionContext) -> HandCommand {
+        if case let .type(title, _?) = self, context.kind == .popup { return .menu([title]) }
+        return self
+    }
+
+    /// The first of the things it acts on that is from the list.
+    var element: ElementID? {
+        for case let .element(id) in targets { return id }
+        return nil
+    }
+
     /// Never logged.
     var typedText: String {
         if case let .type(text, _) = self { return text }
@@ -122,7 +135,7 @@ extension RiskQuestion {
 
     /// The button or key that does it. Typed text is not shown.
     private static func name(of command: HandCommand, aim: Aim) -> String {
-        switch command {
+        switch command.meaning(in: aim.context) {
         case let .key(chord, _): return chord.spelledOut
         case let .type(text, _) where text.contains(where: \.isNewline): return KeyChord(.named(.enter)).spelledOut
         case .type: return "Typing"

@@ -47,7 +47,7 @@ public enum HandsPrompt {
 
     private static let behind = """
     They are working in another window now, and yours is behind it. Steps still reach it. Prefer ids and typing: shortcuts, menus, drags and pixels \
-    have to wait until they pause. Type rather than copy and paste.
+    have to wait until they pause. To choose in a pop-up, type the choice: type e7 "Blue". Type rather than copy and paste.
     """
     private static let withoutPicture = "There is no picture of it this time, so go by the list."
     private static let elsewhere = "They are on another desktop now. Ids and typing still reach your window, everything else does not."

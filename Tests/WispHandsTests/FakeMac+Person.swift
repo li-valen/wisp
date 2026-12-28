@@ -24,7 +24,8 @@ extension FakeMac {
     func personTypes(_ text: String) {
         lock.withLock {
             touches.input = .now
-            for letter in text where !isHeld(letter) { if let front { insert(String(letter), in: front) } }
+            // An open menu takes them.
+            for letter in text where !isHeld(letter) && menu == nil { if let front { insert(String(letter), in: front) } }
         }
     }
 

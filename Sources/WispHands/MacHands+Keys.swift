@@ -10,6 +10,7 @@ extension MacHands {
         case let .element(id):
             let node = try await node(id)
             let outline = try await probe.usable(node)
+            if outline.kind == .popup { return try await choose(text, in: node, at: .element(id), step) }
             if outline.isPassword { throw HandsFailure.passwordField }
             if try await !probe.takesFocus(node, through: step.gate) {
                 try await checkInSight(node, at: step.aim.point)
@@ -20,6 +21,7 @@ extension MacHands {
         case let .pixel(pixel):
             let kind = step.aim.context.kind
             if kind == .password { throw HandsFailure.passwordField }
+            if kind == .popup { return try await choose(text, in: try await popUp(at: step.aim.point), at: .pixel(pixel), step) }
             // A click on a button or a link does something, but it does not put the cursor into a text.
             if kind?.mayHoldText == false { throw HandsFailure.noFocus }
             try await run(.click(.pixel(pixel)), step)

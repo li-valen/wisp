@@ -107,6 +107,8 @@ final class BehindHandsTests: XCTestCase {
         mac.add("AXPopUpButton", "Country", at: row(100), in: mail) { $0.act = { _ in XCTFail("opened") } }
         await assertFails(.click(one), with: HandsFailure.opensMenu)
         await assertFails(.click(pixel(100)), with: HandsFailure.opensMenu)
+        await assertNeedsHands(.type(text: "Norway", into: one), "in one step it only takes a moment")
+        await assertNeedsHands(.type(text: "Norway", into: pixel(100)))
     }
 
     func testADimmedButtonFailsAsInFront() async {

@@ -10,7 +10,9 @@ extension BehindHands {
     // MARK: - Typing
 
     func type(_ text: String, into target: HandTarget?) async throws {
-        let field = try await field(at: target)
+        let field = try await control(at: target)
+        if let field, field.outline.kind == .popup { return try await choose(text, in: field.node) }
+        if let field { try checkTakesText(field) }
         try await takeKeys(for: field)
         if let field {
             guard try await takesFocus(field) else { throw NeedsHands() }
@@ -26,8 +28,16 @@ extension BehindHands {
         try await typist.type(text, in: field.node, replacing: true) { try await checkArrival(of: text, in: field.node, before: before) }
     }
 
-    /// The field that the target names. Nil without a target.
-    private func field(at target: HandTarget?) async throws -> Control? {
+    /// Its menu would have the person's keyboard, so it waits for their hands. A page of Chromium takes letters instead, also behind.
+    private func choose(_ title: String, in button: Node) async throws {
+        guard try await takesEvents(button) else { throw NeedsHands() }
+        // By its window as a whole: a click would open the menu, and that brings the window up over theirs.
+        try await takeKeys(for: nil)
+        guard try await letters.choose(title, in: button, keys()) else { throw NeedsHands() }
+    }
+
+    /// What the target names. Nil without a target.
+    private func control(at target: HandTarget?) async throws -> Control? {
         let control: Control?
         switch target {
         case nil: return nil
@@ -36,12 +46,15 @@ extension BehindHands {
             control = (node, try await probe.usable(node))
         case .pixel:
             guard let point = step.aim.point, let hit = try await probe.answer({ try probe.desktop.node(at: point) }) else { throw NeedsHands() }
-            control = try await self.control(around: hit).0
+            control = try await probe.control(around: hit).0
         }
         guard let control else { throw NeedsHands() }
+        return control
+    }
+
+    private func checkTakesText(_ control: Control) throws {
         if control.outline.isPassword { throw HandsFailure.passwordField }
         guard control.outline.kind?.mayHoldText == true else { throw HandsFailure.noFocus }
-        return control
     }
 
     private func takesFocus(_ field: Control) async throws -> Bool {

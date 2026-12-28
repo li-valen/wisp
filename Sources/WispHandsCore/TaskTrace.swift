@@ -132,6 +132,9 @@ public struct TaskTrace: Equatable, Sendable {
     // MARK: - Naming steps
 
     private static func words(for command: HandCommand, at aim: Aim) -> String {
+        if case let .menu(titles) = command.meaning(in: aim.context), case .type = command {
+            return "choose \(quoted(titles.last ?? ""))" + named(aim, before: " in ")
+        }
         switch command {
         case let .click(_, kind): return (kind == .single ? "click" : "\(kind) click") + named(aim, before: " ")
         case let .type(text, _):

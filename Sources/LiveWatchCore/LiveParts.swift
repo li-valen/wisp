@@ -91,6 +91,7 @@ private struct NotedHands: HandsActing {
 
     func giveFront(to app: FrontApp) async { await hands.giveFront(to: app) }
     func comeForward() async { await hands.comeForward() }
+    func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { try await hands.bringIntoSight(element, through: gate) }
 }
 
 private struct GatedBrain: HandsBrain {

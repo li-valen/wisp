@@ -51,6 +51,8 @@ final class FakeMac: @unchecked Sendable {
     var order: [Int] = []
     /// The field in which all of the text is selected.
     var selected: Int?
+    /// The letters that a pop-up of a page has got last.
+    var ahead: (button: Int, letters: String, at: ContinuousClock.Instant)?
     var menu: Int?
     /// A window of another app that stays on top of everything.
     var floating: Int?
@@ -92,6 +94,10 @@ final class FakeMac: @unchecked Sendable {
     var isMenuOpen = false, letsHold = true
     /// Runs whenever the open menus are asked for, which each list does once.
     var onList: Action?
+    /// Whether a pop-up button answers a press only once its menu is closed, as real ones do.
+    var menuPressesHang = true
+    /// Runs when a menu has just opened.
+    var onMenu: Action?
     /// How often something was copied.
     var copies = 0
     /// Runs when the window of the task has just come to the front for a step.
@@ -151,21 +157,26 @@ final class FakeMac: @unchecked Sendable {
     func reacts(_ action: @escaping Action) { lock.withLock { onChange = action } }
 
     /// Opens a menu of its own on top of everything, as a pop-up button does.
-    func openMenu(at place: CGPoint, _ choices: [String], chosen: @escaping @Sendable (FakeMac, String) -> Void) {
+    func openMenu(
+        at place: CGPoint, _ choices: [String], hangingFrom button: MacNode? = nil, chosen: @escaping @Sendable (FakeMac, String) -> Void
+    ) {
         lock.withLock {
             let frame = CGRect(x: place.x, y: place.y, width: 200, height: Double(choices.count) * 24)
-            let menu = add("AXMenu", at: frame)
+            let menu = add("AXMenu", at: frame, in: button)
             for (index, choice) in choices.enumerated() {
                 let row = CGRect(x: place.x, y: place.y + Double(index) * 24, width: 200, height: 24)
                 add("AXMenuItem", choice, at: row, in: menu) { $0.act = { chosen($0, choice); $0.closeMenu() } }
             }
             self.menu = menu.id
             changes[""] = .now
+            onMenu?(self)
         }
     }
 
+    /// What hangs from a pop-up button goes with it.
     func closeMenu() {
         lock.withLock {
+            if let menu, items[menu]?.parent != nil { remove(menu) }
             menu = nil
             changes[""] = .now
         }
@@ -298,6 +309,7 @@ final class FakeMac: @unchecked Sendable {
     /// Letters go to what has the focus in the window that the app names as its focused one.
     func insert(_ text: String, in app: String) {
         guard let focus = focus(of: app) else { return }
+        if items[focus]?.role == "AXPopUpButton" { return typeAhead(text, in: focus) }
         let before = selected == focus ? "" : items[focus]?.value ?? ""
         items[focus]?.value = before + text
         selected = nil
@@ -309,6 +321,7 @@ final class FakeMac: @unchecked Sendable {
         let focus = focus(of: app)
         let isArea = focus.flatMap { items[$0]?.role } == "AXTextArea", isActive = app == front
         let isShortcut = !chord.modifiers.isDisjoint(with: [.command, .control])
+        if isActive, menu != nil, chord == KeyChord(.named(.escape)) { return closeMenu() }
         if !isActive, isShortcut || chord == KeyChord(.named(.enter)) && apps[app]?.window.flatMap(sheet) != nil && !isArea { return }
         switch chord {
         case KeyChord(.character("a"), .command): selected = focus
@@ -335,7 +348,7 @@ final class FakeMac: @unchecked Sendable {
     /// The settler hears of it, if it listens to that app.
     func noteChange(of id: Int) { changes[owner(of: root(of: id)) ?? ""] = .now }
 
-    private func react(to id: Int) {
+    func react(to id: Int) {
         noteChange(of: id)
         onChange?(self)
     }
