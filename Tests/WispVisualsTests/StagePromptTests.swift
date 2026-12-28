@@ -10,6 +10,8 @@ final class StagePromptTests: XCTestCase {
     /// The owner's limit, with the five words about notes on a screen. Every word here makes every answer slower.
     func testStaysShort() {
         XCTAssertLessThanOrEqual(words(StagePrompt.rules) + words(StagePrompt.examples) + 5, StagePrompt.mostWords)
+        // Formulas have no blanks, and are read letter by letter all the same.
+        XCTAssertLessThanOrEqual(StagePrompt.rules.count + StagePrompt.examples.count, StagePrompt.mostLetters)
         XCTAssertLessThan(words(StagePrompt.request(for: Stage(kind: .plot))), 260)
     }
 
@@ -17,7 +19,25 @@ final class StagePromptTests: XCTestCase {
         let reel = try reel(StagePrompt.examples.split(separator: "\n").dropFirst().joined(separator: "\n"))
         XCTAssertEqual(MotionChoice(BoardMotion(reel), .arrived, setting: .automatic, reducesMotion: false), .play)
         XCTAssertGreaterThan(reel.beats[0].step.cue, .start, "the step stands behind the first sentence")
-        XCTAssertEqual(reel.movers, ["h", "m", "l"], "what the still picture explains itself with stays")
+        XCTAssertEqual(reel.movers, ["h", "Q", "m", "l"], "what the still picture explains itself with stays")
+        // Something is heard after two lines, and not after all of them.
+        let lines = StagePrompt.examples.split(separator: "\n").dropFirst()
+        XCTAssertLessThanOrEqual(lines.prefix { $0.hasPrefix("@") }.count, 2)
+    }
+
+    /// Pictures in one word are only taught to whoever asks about such things.
+    func testHintsAtGroupsAndSpace() throws {
+        for question in ["Is this subgroup normal?", "What are the cosets of H", "Show me the symmetries of a square", "Is S_3 abelian?"] {
+            XCTAssertTrue(try XCTUnwrap(StagePrompt.hint(for: question), question).contains("d4/r2"), question)
+        }
+        for question in ["Why is the projection the closest point?", "Draw two planes in 3D"] { XCTAssertTrue(try XCTUnwrap(StagePrompt.hint(for: question), question).contains("space:["), question) }
+        for question in ["What is a derivative?", "How does a server work", "Explain this email", "What time is it"] { XCTAssertNil(StagePrompt.hint(for: question), question) }
+        // Whatever it shows can be drawn.
+        let words = try XCTUnwrap(StagePrompt.hint(for: "groups in space")).split { " ,\n".contains($0) }.map(String.init)
+        for word in ["d4", "d4/r2", "z12/4", "s4/v4", "s\\d4", "q8", "v4", "s3"] {
+            XCTAssertTrue(words.contains(word), word)
+            XCTAssertEqual(WrittenWord(word), .group)
+        }
     }
 
     /// Every shape in the list is what it says it is.
