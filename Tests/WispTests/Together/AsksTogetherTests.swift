@@ -111,5 +111,36 @@ final class AsksTogetherTests: TogetherTestCase {
 
     // MARK: - The command in the question
 
+    /// Somebody has typed it, or Claude has: it stands in the window that asks and nowhere else, and is gone with the conversation.
+    func testTheCommandIsNowhereAfterwards() async throws {
+        let line = "sudo dscacheutil -flushcache"
+        let terminal = Self.terminal
+        let hands = TerminalHands(terminal)
+        let app = try await wisp(hands)
+        app.isHidden = true
+        answer("Sure.\n@do type \"\(line)\\n\"\n@do done \"It is empty.\"")
+        try await ask(app, "Make my internet faster")
+        XCTAssertEqual(questions.count, 1)
+        XCTAssertTrue(try XCTUnwrap(questions.first).contains(line))
+        let written = try await files(app)
+        XCTAssertTrue(written.contains("Make my internet faster"))
+        for text in [written, app.report().text, app.notice ?? "", app.lastReply, app.hands.log.note ?? ""] + heard.all { XCTAssertFalse(text.contains("dscacheutil"), text) }
+        XCTAssertNotNil(app.hands.log.lastQuestion)
+        app.clearHistory()
+        XCTAssertNil(app.hands.log.lastQuestion)
+        await app.shutdown()
+    }
 }
 
+/// Text goes into a terminal here.
+private final class TerminalHands: NotedHands, @unchecked Sendable {
+    private let app: WispHandsCore.FrontApp
+
+    init(_ app: WispHandsCore.FrontApp) {
+        self.app = app
+        super.init()
+        front = { app }
+    }
+
+    override func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim { Aim(context: ActionContext(app: app, kind: .area)) }
+}

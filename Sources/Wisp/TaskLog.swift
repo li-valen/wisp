@@ -5,7 +5,7 @@ import WispHandsCore
 @MainActor
 final class TaskLog {
     private(set) var trace = TaskTrace()
-    /// What the person was asked last.
+    /// What the person was asked last. There can be a command in it that somebody has typed.
     private(set) var lastQuestion: RiskQuestion?
 
     /// The step that began last, and the window that it was for.
@@ -19,10 +19,10 @@ final class TaskLog {
 
     /// A question goes to Claude. What came before is told with it. If nothing comes of that, as when they say it again at once, the next
     /// question tells it again.
-    func begin() { (told, trace, lastStep) = (note, TaskTrace(), nil) }
+    func begin() { (told, trace, lastStep, lastQuestion) = (note, TaskTrace(), nil, nil) }
     /// From before Wisp was started again.
     func recall(_ note: String?) { told = note }
-    func forget() { (told, trace, lastStep) = (nil, TaskTrace(), nil) }
+    func forget() { (told, trace, lastStep, lastQuestion) = (nil, TaskTrace(), nil, nil) }
 
     func note(_ news: HandsNews) {
         switch news {
