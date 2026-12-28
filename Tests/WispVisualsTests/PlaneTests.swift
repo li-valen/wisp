@@ -86,6 +86,33 @@ final class PlaneTests: XCTestCase {
         }
     }
 
+    /// What the button, "play it again", the shelf and a circle ask is answered for both in the same words.
+    func testAPlaneAndAStageAnswerTheSameQuestions() throws {
+        let plane = LaidOutVisual.sheet(laidOut(planes[1]))
+        let scene = StageScene(try reel("@board grid \"A\" -2..2 -2..2 play\n@put v arrow 1,1 \"v\"\n@put T matrix 1,1 0,1\n@move apply T"), painters: [])
+        let still = StageScene(try reel("@board grid \"A\" -2..2 -2..2\n@put v arrow 1,1 \"v\""), painters: [])
+        for board in [plane, .stage(scene)] {
+            XCTAssertEqual(board.motion, .plane, "both move, and know how")
+            XCTAssertEqual(board.picture?.length, PlaneMotion.duration)
+            XCTAssertFalse(board.parts.isEmpty)
+        }
+        XCTAssertEqual(LaidOutVisual.stage(still).motion?.isOffered, false)
+        XCTAssertNil(LaidOutVisual.stage(still).picture)
+        XCTAssertNil(LaidOutVisual.sheet(laidOut("@board flow \"A\"\n@node a \"B\"")).motion)
+        XCTAssertNotEqual(LaidOutVisual.stage(still), .stage(scene))
+    }
+
+    /// The finished sheet, for a file, is the picture that a play ends on.
+    func testAPlayEndsOnTheSheetThatIsSaved() throws {
+        let scene = StageScene(try reel("@board grid \"A\" -2..2 -2..2\n@put v arrow 1,1 \"v\"\n@put h 1 \"h\"\n@put P h,-1 \"P\"\n@move run h -1\n@move turn v 90"), painters: [])
+        let saved = try pixels(scene.size) { LaidOutVisual.stage(scene).draw(in: $0, on: scene.size) }
+        func difference(at time: Double) throws -> Double {
+            self.difference(saved, try pixels(scene.size) { scene.drawSheet(in: $0, at: time, displayScale: 1) })
+        }
+        XCTAssertLessThan(try difference(at: scene.length), 0.002)
+        XCTAssertGreaterThan(try difference(at: 0), 0.004)
+    }
+
     func testOnlyAPlaneIsOne() {
         XCTAssertNil(InkPlane(laidOut("@board flow \"A\"\n@node a \"B\"")))
         XCTAssertNil(InkPlane(laidOut("@board text \"A\"\n@text \"B\"")))

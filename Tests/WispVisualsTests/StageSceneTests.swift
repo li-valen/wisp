@@ -95,10 +95,10 @@ final class StageSceneTests: XCTestCase {
     /// The engine's own stage hand shows the still picture, and at rest it is one picture.
     @MainActor
     func testTheEngineShowsTheStillPicture() throws {
-        let still = StageStill(try reel(moving), painters: [])
-        let renderer = ImageRenderer(content: InkSceneView(still, size: still.paper, progress: 1))
-        XCTAssertEqual(renderer.cgImage?.width, Int(still.paper.width))
-        XCTAssertFalse(StageScene(still.reel, painters: []).highlight("u").isEmpty)
+        let scene = try scene(moving)
+        let renderer = ImageRenderer(content: InkSceneView(StageStill(scene), size: scene.size, progress: 1))
+        XCTAssertEqual(renderer.cgImage?.width, Int(scene.size.width))
+        XCTAssertFalse(scene.highlight("u").isEmpty)
     }
 
     func testTheLayersOfAPlayAreThere() throws {

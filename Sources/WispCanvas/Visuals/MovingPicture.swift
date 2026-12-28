@@ -38,7 +38,7 @@ public extension MovingPicture {
 
 /// Wisp's own plane, in the engine's ink and at the engine's pace. Nothing about it is worked out or drawn a second time here.
 ///
-/// `SheetView` shows a plane and moves it when it arrives, as ever. This is for what `SheetView` cannot do: pause, scrub and film.
+/// On the screen, `SheetView` shows a plane and moves it, as ever. This is for a film, and for whatever else needs single frames.
 public struct InkPlane: MovingPicture, @unchecked Sendable {
     private let plane: LaidOutPlane
     private let ink: PlaneInk
