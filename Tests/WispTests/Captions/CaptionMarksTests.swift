@@ -90,4 +90,16 @@ final class CaptionMarksTests: WrittenTestCase {
         XCTAssertFalse(drawings.isShowing)
     }
 
+    /// The companion has flown on from the place that it pointed at.
+    func testAfterTheMarkThatCameNextNothingIsPointedAt() {
+        let drawings = drawings()
+        drawings.onPoint = { [unowned drawings] _ in drawings.showsPlace() }
+        _ = drawings.words(in: "@point 100 100 \"Save\"\nOne two.\n@circle 600 500 80 40 \"Share\"\nThree.\n")
+        XCTAssertTrue(drawings.answer.isPointing)
+        drawings.now = { .now + 5 }
+        voice = 6
+        drawings.tellNext()
+        XCTAssertFalse(drawings.answer.isPointing)
+        XCTAssertTrue(drawings.isShowing)
+    }
 }

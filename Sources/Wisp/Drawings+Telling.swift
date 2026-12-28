@@ -150,6 +150,7 @@ extension Drawings {
                 return answer.queue.skips(job)
             }
             willShow()
+            answer.isPointing = false
             let span = span(of: staging, on: screen, haste, at: now)
             answer.queue.begins(job, until: span.end, hasLabel: staging.hasLabel)
             makeRoom(for: job.place, drawing: (layer, index, span))
