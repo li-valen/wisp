@@ -95,7 +95,7 @@ extension StepRunner {
     func follow(_ moment: Moment = .afterStep) async {
         guard let begun, let view else { return }
         var front = await parts.listing.inFront(), origin = origin(of: front, since: begun)
-        if origin == .step, await hasJustCome(front) {
+        if origin == .step, await hasJustCome(front, since: begun) {
             front = await parts.listing.inFront()
             origin = self.origin(of: front, since: begun)
         }
@@ -120,13 +120,18 @@ extension StepRunner {
         guard let front, begun.front.map({ !front.isSame(as: $0) }) ?? true else { return .nowhere }
         // Something they did half a second before can still be what brings an app up, but not what they pressed to say yes.
         if mayHaveSwitched(since: max(begun.at - HandsTiming.before, theirs.spokeAt)) { return .person }
-        guard let step = begun.step, step.duration(to: front.since ?? now()) <= HandsTiming.effect else { return .itself }
+        guard let step = begun.step, step.duration(to: moment(of: front, since: begun)) <= HandsTiming.effect else { return .itself }
         return .step
     }
 
+    /// When it came to the front, which was not in front before. macOS tells of that a moment later. Until then only the time before is known.
+    private func moment(of front: FrontApp?, since begun: Begun) -> ContinuousClock.Instant {
+        front?.since.flatMap { $0 >= begun.at ? $0 : nil } ?? now()
+    }
+
     /// Whether it was there so shortly that macOS may still have to tell that the desktop has changed with it. Then this returns once it would have.
-    private func hasJustCome(_ front: FrontApp?) async -> Bool {
-        let rest = HandsTiming.desktop - (front?.since.map { $0.duration(to: now()) } ?? .zero)
+    private func hasJustCome(_ front: FrontApp?, since begun: Begun) async -> Bool {
+        let rest = HandsTiming.desktop - moment(of: front, since: begun).duration(to: now())
         guard rest > .zero else { return false }
         do { try await Task.sleep(for: rest) } catch { return false }  // the task was stopped, and nothing of this matters any more
         return true

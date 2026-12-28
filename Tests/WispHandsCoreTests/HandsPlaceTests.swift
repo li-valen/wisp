@@ -33,6 +33,9 @@ final class HandsPlaceTests: XCTestCase {
             }
         }
 
+        /// As far as anybody knows.
+        func came(at seconds: Double) { lock.withLock { came = .milliseconds(Int(seconds * 1000)) } }
+
         // What the loop sees of it.
 
         var now: ContinuousClock.Instant { lock.withLock { start + time } }
@@ -301,6 +304,15 @@ final class HandsPlaceTests: XCTestCase {
             XCTAssertEqual(end.app, isAway ? 3 : 1, "nobody has touched anything since the question: \(isAway)")
             XCTAssertEqual([end.front, Int32(end.gaveBack.count)], [3, 0])
         }
+    }
+
+    /// macOS tells that an app has come to the front a moment after it is there. What is known until then is when it came the time before.
+    func testWhenItCameUpBeforeSaysNothing() async {
+        let end = await end(front: mail) { scene, runner in
+            scene.at(6); scene.bring(safari); scene.came(at: -30)
+            await runner.follow()
+        }
+        XCTAssertEqual(end, End(app: 1, window: 10, front: 3, needsLook: true))
     }
 
     /// It is asked for long after it has come up.
