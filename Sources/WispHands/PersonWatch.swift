@@ -24,6 +24,8 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     private let lock = NSLock()
     private var heard: [Kind: ContinuousClock.Instant] = [:]
     private var switched: ContinuousClock.Instant?
+    /// When the desktop has changed last.
+    private var swiped: ContinuousClock.Instant?
     /// A key that can only have typed something.
     private var typed: ContinuousClock.Instant?
     /// What was known right before the last click that was heard.
@@ -74,7 +76,7 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     /// Another desktop is there. Three fingers do that, and no key or click tells of it.
     func changesDesktop() {
         let now = now()
-        lock.withLock { switched = now }
+        lock.withLock { (switched, swiped) = (now, now) }
     }
 
     /// The click that has just come went to a window of Wisp's own. That uses no app, but their hands do not rest either.
@@ -94,7 +96,7 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
 
     var person: Person {
         Person(
-            quiet: { [self] in isHolding() ? .zero : Kind.allCases.map(since).min() ?? Self.never },
+            quiet: { [self] in isHolding() ? .zero : (Kind.allCases.map(since) + [sinceSwipe()]).min() ?? Self.never },
             sinceInput: { [self] in min(since(.key), since(.click)) }, sinceScroll: { [self] in since(.scroll) },
             sinceSwitch: { [self] in sinceSwitch() }, clipboard: { NSPasteboard.general.changeCount }
         )
@@ -118,6 +120,11 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
             if kind == .click, let own = self.heard[.own], (.zero...Self.delivery).contains((now - counted).duration(to: own)) { return heard }
             return counted + (kind == .move ? Self.moveMargin : Self.margin) < own ? min(counted, heard) : heard
         }
+    }
+
+    private func sinceSwipe() -> Duration {
+        let now = now()
+        return lock.withLock { swiped?.duration(to: now) } ?? Self.never
     }
 
     /// While typing is protected no tap hears a key, and before and after a task there is none, so any that was counted may have been the one. If Wisp has

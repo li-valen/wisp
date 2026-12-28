@@ -84,6 +84,7 @@ final class PersonWatchTests: XCTestCase {
         counters.pass(80)
         XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(80))
         XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
+        XCTAssertEqual(watch.person.quiet(), .milliseconds(80), "their hands were just there")
     }
 
     /// It may have been cmd+tab, right before the first step.

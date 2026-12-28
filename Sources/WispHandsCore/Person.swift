@@ -1,6 +1,6 @@
 /// What is known of the person at the Mac while a task runs: how long ago they did something, and never what it was.
 public struct Person: Sendable {
-    /// Since they did anything, also move the mouse. Zero while a mouse button, Command, Option, Control or Shift is down.
+    /// Since they did anything, also move the mouse or go to another desktop. Zero while a mouse button, Command, Option, Control or Shift is down.
     public let quiet: @Sendable () -> Duration
     /// Since a key or a click.
     public let sinceInput: @Sendable () -> Duration

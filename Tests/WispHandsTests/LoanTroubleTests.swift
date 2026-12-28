@@ -140,6 +140,20 @@ final class LoanTroubleTests: XCTestCase {
         }
     }
 
+    /// They swipe to Pages right before the loan, which waits for that. What they did before a loan has not brought up anything after it.
+    func testALoanWaitsForSomebodyWhoHasJustChangedDesktops() async throws {
+        let desk = Desk(area, new), mac = desk.mac, forward = CallNotes()
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+            guard turn == 1 else { return write("There.") }
+            mac.personSwipes(to: "Pages", toldAfter: 0)
+            try await Task.sleep(for: .milliseconds(20))
+            mac.lock.withLock { mac.onLoan = { mac in forward.all.append(mac.touches.change.map { $0.duration(to: .now) >= HandsTiming.rest } == true ? "rested" : "at once") } }
+            write("@do key cmd+n\n")
+        })
+        _ = try await kit.run("Do it")
+        XCTAssertEqual([forward.all, desk.done.all], [["rested"], ["new"]])
+    }
+
     /// Whoever goes there stays there.
     func testAnAppThatTheyHaveGoneToAfterALoanIsNotSentBack() async throws {
         let desk = Desk(area, new), mac = desk.mac

@@ -20,7 +20,7 @@ extension FakeMac {
             lock.withLock { which(touches) }?.duration(to: .now) ?? .seconds(1_000_000)
         }
         let quiet = { @Sendable (touches: Touches) -> ContinuousClock.Instant? in
-            [touches.input, touches.scroll, touches.move].compactMap { $0 }.max().flatMap { last in touches.rest.map { $0 >= last } == true ? nil : last }
+            [touches.input, touches.scroll, touches.move, touches.change].compactMap { $0 }.max().flatMap { last in touches.rest.map { $0 >= last } == true ? nil : last }
         }
         return Person(
             quiet: { since(quiet) }, sinceInput: { since { $0.input } }, sinceScroll: { since { $0.scroll } },
