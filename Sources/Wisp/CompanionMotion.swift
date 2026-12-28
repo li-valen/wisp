@@ -95,7 +95,7 @@ struct CompanionMotion: Equatable {
     private static let headingSpeed = 80.0
     private static let fadeDuration = 0.14
     /// The hop from the end of a line to the place beside it, in seconds.
-    private static let hop = 0.2
+    static let hop = 0.2
     /// A flight to a mark, in seconds and points per second on top of that.
     private static let shortestFlight = 0.24, flightSpeed = 3500.0
     /// The last part of a flight, in which it takes the pose of a pen.

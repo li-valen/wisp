@@ -16,7 +16,9 @@ extension AppState {
 
     /// Lets the companion draw it. Returns how long it takes until the pen begins, in seconds. A hidden one does nothing, and the mark comes by itself.
     func draw(_ job: PenJob) -> Double {
-        isHidden ? 0 : overlay?.draw(job) ?? 0
+        guard !isHidden, let wait = overlay?.draw(job), wait > 0 else { return 0 }
+        speaker.paper.flies(for: wait + job.pen.length + CompanionMotion.hop)  // a slip comes along, and nobody reads on the way
+        return wait
     }
 
     /// The voice is done. What it was ahead of is drawn all the same, but not in the middle of what somebody says.

@@ -65,6 +65,33 @@ final class DrawnTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// The slip comes along with the companion, and nobody reads on the way.
+    func testTheTimeOfTheFlightAndTheStrokeIsNoTimeToRead() async throws {
+        isMuted.withLock { $0 = true }
+        let app = try await wisp(), clock = ManualClock()
+        app.speaker.paper.clock = clock
+        companion.flight = 0.3
+        app.speaker.enqueue("One.")
+        app.speaker.enqueue("Two.")
+        let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
+        var jobs: [PenJob] = []
+        drawings.voice = { 0 }
+        _ = drawings.begin(question: "Where?", on: TwoDisplays.pictures(), isDrawing: true)
+        drawings.onDraw = { jobs += [$0]; return app.draw($0) }
+        _ = drawings.words(in: Self.share + "Here.\n")
+        let way = 0.3 + (try XCTUnwrap(jobs.first)).pen.length + CompanionMotion.hop, reading = try XCTUnwrap(app.speaker.paper.slip).text.readingTime
+        try await until("it waits") { clock.sleeping == 1 }
+        clock.advance(by: reading + .seconds(way - 0.05))
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertEqual(app.speaker.paper.slip?.text.words, "One.")
+        try await until("it waits on") { clock.sleeping == 1 }
+        clock.advance(by: .seconds(0.06))
+        try await until("the next one") { app.speaker.paper.slip?.text.words == "Two." }
+        app.isHidden = true
+        XCTAssertEqual(app.draw(jobs[0]), 0, "Nothing flies while it is hidden")
+        await app.shutdown()
+    }
+
     // MARK: - An answer that waits
 
     /// Returns while the first mark is there and the second still waits for its words.
