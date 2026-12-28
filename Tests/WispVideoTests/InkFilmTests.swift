@@ -72,8 +72,9 @@ final class InkFilmTests: XCTestCase {
         XCTAssertEqual(heard, whole, accuracy: 0.1)
         XCTAssertEqual(whole, FilmTimeline.lead + 2 + 0.2, accuracy: 0.1)
         let levels = try await loudness(of: asset, sound)
-        XCTAssertLessThan(levels[Int(FilmTimeline.lead * 0.5 * 100)], 0.01)
-        XCTAssertGreaterThan(levels[Int((FilmTimeline.lead + 0.5) * 100)], 0.1)
+        // The first sound is where the steps count it from, to a frame or two.
+        let start = try XCTUnwrap(levels.firstIndex { $0 > 0.1 })
+        XCTAssertEqual(Double(start) / 100, FilmTimeline.lead, accuracy: 0.03)
     }
 
     /// The loudest sample in each hundredth of a second.

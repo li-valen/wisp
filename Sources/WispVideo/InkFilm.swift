@@ -46,17 +46,17 @@ public struct InkFilm: VideoMaker {
         let voice = try await narration?()
         let frames = try FilmFrames(order.picture, scale: order.scale, hasCaptions: voice == nil)
         let workshop = try folder.workshop()
-        let made: URL
-        do {
-            let file = workshop.appending(path: "film.mp4", directoryHint: .notDirectory)
-            try await FilmWriter(frames, FilmTimeline(order, saying: voice), saying: voice, title: order.title, to: file).write(onProgress: onProgress)
-            made = try folder.take(file, title: order.title, type: "mp4")
-        } catch {
-            try FileManager.default.removeItem(at: workshop)
-            throw error
+        defer { Self.clear(workshop) }
+        let file = workshop.appending(path: "film.mp4", directoryHint: .notDirectory)
+        try await FilmWriter(frames, FilmTimeline(order, saying: voice), saying: voice, title: order.title, to: file).write(onProgress: onProgress)
+        return try folder.take(file, title: order.title, type: "mp4")
+    }
+
+    /// macOS clears this place by itself later on, so a problem here is none of the user's.
+    private static func clear(_ workshop: URL) {
+        do { try FileManager.default.removeItem(at: workshop) } catch {
+            Logger(subsystem: "com.valen.wisp", category: "video").error("The workshop of a film stays: \(error.localizedDescription)")
         }
-        try FileManager.default.removeItem(at: workshop)
-        return made
     }
 }
 
@@ -71,19 +71,15 @@ private final class FilmQueue: Sendable {
 
     /// `onWait` is called when another film is in front. A film that is cancelled still has its turn, in which it only says so.
     func add(onWait: () -> Void, film: @escaping @Sendable () async -> Void) -> Task<Void, Never> {
-        let isWaiting = state.withLock { state in
-            defer { state.open += 1 }
-            return state.open > 0
-        }
-        if isWaiting { onWait() }
-        return state.withLock { state in
+        state.withLock { state in
+            if state.open > 0 { onWait() }
             let before = state.last
             let task = Task(priority: .utility) { [self] in
                 await before?.value
                 await film()
                 self.state.withLock { $0.open -= 1 }
             }
-            state.last = task
+            state = State(last: task, open: state.open + 1)
             return task
         }
     }

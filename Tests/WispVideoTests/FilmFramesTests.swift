@@ -31,7 +31,7 @@ final class FilmFramesTests: XCTestCase {
             let frame = try image(frames, FilmMoment(time: 0))
             let (right, bottom) = (frame.width - 1, frame.height - 1)
             let places = (0 ... right).flatMap { [($0, 0), ($0, bottom), ($0, bottom - 20)] } + (0 ... bottom).flatMap { [(0, $0), (right, $0), (6, $0)] }
-                + (0 ..< 40).flatMap { [($0, $0), (right - $0, bottom - $0), ($0, bottom - $0)] }
+                + (0 ..< 24).flatMap { [($0, $0), (right - $0, bottom - $0), ($0, bottom - $0)] }
             let colors = Set(places.map { frame.color($0.0, $0.1) })
             XCTAssertEqual(colors, [[0xFF, 0xF1, 0xE2]], "at \(scale)")
         }

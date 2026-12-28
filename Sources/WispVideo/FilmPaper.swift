@@ -20,6 +20,8 @@ enum FilmPaper {
         even(context, size: size, scale: scale)
         let sheet = RoundedRectangle(cornerRadius: CanvasTheme.cornerRadius, style: .continuous).inset(by: edge)
         context.saveGState()
+        // A soft side would be rounded to a color of its own.
+        context.setShouldAntialias(false)
         context.addRect(CGRect(origin: .zero, size: frame).insetBy(dx: -1, dy: -1))
         context.addPath(sheet.path(in: CGRect(origin: .zero, size: size)).cgPath)
         context.setFillColor(color.cgColor)
