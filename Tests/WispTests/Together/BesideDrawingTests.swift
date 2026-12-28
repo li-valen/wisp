@@ -188,9 +188,10 @@ final class BesideDrawingTests: TogetherTestCase {
         await app.shutdown()
     }
 
-    /// A task and a board that plays from the answer before.
-    func testHoldingTheKeysEndsATaskAndThePlayAndATapTheTaskAlone() async throws {
-        for isTap in [false, true] {
+    /// A task, and a board that plays from the answer before. Whatever stops Wisp ends both, also in the middle of a step.
+    func testTheKeysAndEscapeTwiceEndATaskAndThePlay() async throws {
+        for isEscape in [false, true] {
+            hands.slows = { _ in .zero }
             let app = try await opened(Self.slope, "Sure.\n@do key cmd+n\n")
             try await ask(app, "What is a slope?")
             let player = try XCTUnwrap(app.drawings.boards.last.flatMap { app.drawings.motion.player(for: $0.id) })
@@ -199,12 +200,11 @@ final class BesideDrawingTests: TogetherTestCase {
             app.ask("Make a new message")
             try await eventually("it acts") { app.isActing }
             app.drawings.playAgain(app.drawings.boards[0].id)
-            XCTAssertTrue(player.isOpen)
-            app.beginListening()
-            XCTAssertFalse(app.isActing, "The task is over at once, whatever the keys are for")
-            if !isTap { try await eventually("it listens") { app.phase == .listening && !player.isOpen } }
-            app.abandonListening()
-            hands.slows = { _ in .zero }
+            XCTAssertTrue(player.isOpen, "A task is no reason not to look at a board")
+            if isEscape { hands.watcher.onStop?(.escape) } else { app.beginListening() }
+            try await eventually("both are over") { !app.isActing && !player.isOpen }
+            XCTAssertEqual(app.drawings.boards.count, 1)
+            if isEscape { try await eventually("it says so") { app.phase == .idle && app.notice?.hasPrefix("Stopped.") == true } } else { app.abandonListening() }
             await app.shutdown()
         }
     }
