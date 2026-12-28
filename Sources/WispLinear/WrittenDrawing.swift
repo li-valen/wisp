@@ -17,6 +17,39 @@ protocol WrittenDrawing: Sendable {
     func marks(around middle: CGPoint, _ figure: Figure, _ brush: Brush) -> [InkMark]
 }
 
+enum Written {
+    private struct Key: Hashable, Sendable { let word: String, width: Double, height: Double }
+
+    /// Laid out once for each word and size. A frame only asks where things are.
+    private static let known = Shelf<Key, (any WrittenDrawing)?>(most: 60)
+    /// How much wider than high a picture may get.
+    private static let widest: CGFloat = 1.62
+
+    /// Nil for a name that is a stamp of somebody else.
+    static func drawing(_ word: String, height: Double, in room: StageRoom) -> (any WrittenDrawing)? {
+        let high = min(CGFloat(height) * room.scale.height, room.area.height)
+        let box = CGSize(width: min(high * widest, room.area.width), height: high)
+        return known.value(Key(word: word, width: box.width.rounded(), height: box.height.rounded())) { make(word, box) }
+    }
+
+    private static func make(_ word: String, _ box: CGSize) -> (any WrittenDrawing)? {
+        if let space = SpaceWord(word) { return SpaceDrawing(space, in: box) }
+        if let cycles = CycleWord(word) { return StrandDrawing(cycles, in: box) }
+        guard let picture = GroupWord(word) else { return nil }
+        switch (picture.group.kind, picture.subgroup) {
+        case let (.cyclic(count), _): return ClockDrawing(picture, count: count, in: box)
+        case let (.dihedral(count), nil): return SymmetryDrawing(picture.group, count: count, in: box)
+        default: return ElementTable(picture, in: box)
+        }
+    }
+
+    /// Next to it rather than on it: at the middle of its right side, below it and above it.
+    static func nameSpots(_ drawing: any WrittenDrawing, at spot: Spot, in room: StageRoom) -> [Spot] {
+        let (middle, half) = (room.point(spot), CGSize(width: drawing.size.width / 2, height: drawing.size.height / 2))
+        return [CGPoint(x: middle.x - half.width, y: middle.y), CGPoint(x: middle.x, y: middle.y - half.height), CGPoint(x: middle.x + half.width, y: middle.y)].map(room.spot)
+    }
+}
+
 /// The color of things that belong together. The four markers, and what they give when two of them are mixed.
 struct Hue {
     let tint: InkColor
