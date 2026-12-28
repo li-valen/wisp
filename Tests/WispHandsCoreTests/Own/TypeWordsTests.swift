@@ -1,0 +1,90 @@
+import HeadStartCore
+import XCTest
+@testable import WispHandsCore
+
+/// "Type see you at five": word for word, and only if it is clear that these are the words.
+final class TypeWordsTests: XCTestCase {
+    private func text(_ sentence: String, isSpoken: Bool = true) -> String? { TypeWords.text(in: sentence, isSpoken: isSpoken, among: OpenWordsTests.names) }
+
+    func testWordsAreTypedAsTheyWereSaid() {
+        for (sentence, words) in [
+            ("Type see you at five.", "see you at five"), ("type hello", "hello"), ("Please type I'll be there in ten minutes", "I'll be there in ten minutes"), ("Hey Wisp, type Thanks!", "Thanks!"),
+            ("Type hello Anna, how are you?", "hello Anna, how are you?"), ("type thanks for the update", "thanks for the update"), ("Type that works for me.", "that works for me"),
+            ("Type it is raining", "it is raining"), ("type 42", "42"), ("Type: see you soon", "see you soon"), ("Can you type yes?", "yes"), ("Type let's meet at 5 p.m.", "let's meet at 5 p.m."),
+            ("type thanks and see you soon", "thanks and see you soon"), ("Type well…", "well…"), ("type sounds good, I will send it tomorrow", "sounds good, I will send it tomorrow"),
+            ("Type you're right about that.", "you're right about that"), ("type git status", "git status"), ("Type Grüße aus Köln.", "Grüße aus Köln"), ("type all good", "all good"), ("type 你好", "你好"),
+            ("type no", "no"), ("Type it's fine.", "it's fine"),
+        ] {
+            XCTAssertEqual(text(sentence), words, sentence)
+        }
+    }
+
+    /// The recognizer adds a full stop. A person who types one means it.
+    func testTheFullStopOfATypedCommandStays() {
+        XCTAssertEqual(text("Type see you at five.", isSpoken: false), "see you at five.")
+        XCTAssertEqual(text("type hello  there", isSpoken: false), "hello  there", "nothing of it is tidied up")
+    }
+
+    func testWhatIsInQuotesIsTypedWhateverItSays() {
+        for (sentence, words) in [
+            ("Type \"a reply to Anna\"", "a reply to Anna"), ("type “press enter and send it”.", "press enter and send it"), ("Type 'my name'", "my name"), ("type \"see you.\"", "see you."),
+            ("type «bonjour à tous»", "bonjour à tous"),
+        ] {
+            XCTAssertEqual(text(sentence, isSpoken: false), words, sentence)
+        }
+        for sentence in ["type \"hello\" in the search bar", "type \"a\" and \"b\"", "type \"\"", "type \""] { XCTAssertNil(text(sentence, isSpoken: false), sentence) }
+    }
+
+    /// Somebody who describes a text wants Claude to write it.
+    func testADescriptionIsForClaude() {
+        for sentence in [
+            "Type a reply to Anna", "type the date", "Type my name", "type something nice", "type this in French", "Type an apology", "type what I just said", "Type short reply saying no",
+            "type reply to Anna", "Type Anna's phone number", "type some placeholder text", "type out the answer", "type it", "type that", "type this", "Type each name on its own line", "type all of it", "type it again",
+            "type up the notes", "type your answer", "type", "Type.", "type a", "type quick note for Anna", "type these numbers", "type in the name", "type there",
+        ] {
+            XCTAssertNil(text(sentence), sentence)
+        }
+    }
+
+    /// Words that go on with where they belong, or with what comes next.
+    func testMoreThanTypingIsForClaude() {
+        for sentence in [
+            "Type hello in the search bar", "type hello into the box", "type 42 in the second cell", "type hello and press enter", "type hello and send it", "Type hello, then hit return", "type hello press enter",
+            "type hello in Notes", "type hello into Slack", "type good morning in Spanish", "type hello in all caps", "type hello as the title", "type hello here", "type hello and then open Safari", "type hello new line goodbye",
+            "type thanks in the comment field", "type hello in bold", "type hello at the top", "type x plus one in LaTeX",
+        ] {
+            XCTAssertNil(text(sentence), sentence)
+        }
+    }
+
+    /// Programmers and doctors begin questions with that word, too.
+    func testAQuestionAboutATypeIsForClaude() {
+        for sentence in ["Type of element", "type error in line five", "Type mismatch, what does it mean?", "type inference", "type annotations for this", "What type is this", "Typed text", "types of cells"] {
+            XCTAssertNil(text(sentence), sentence)
+        }
+    }
+
+    /// A line break would be a press of Return, and that can send something.
+    func testNoLineBreakIsTyped() {
+        for sentence in ["type hello\nthere", "type \"hello\nthere\"", "type hello\u{9}there"] { XCTAssertNil(text(sentence, isSpoken: false), sentence) }
+        XCTAssertNil(text("type " + String(repeating: "a", count: LineLimits.typedCharacters + 1)))
+    }
+
+    // MARK: - Half a sentence
+
+    func testEveryBeginningIsNoticed() {
+        for sentence in ["Type see you at five", "Can you type I'll be there in ten minutes", "type that works for me", "Hey Wisp type thanks for the update"] {
+            let words = sentence.split(separator: " ")
+            for count in 0 ... words.count {
+                let soFar = words.prefix(count).joined(separator: " ")
+                XCTAssertTrue(TypeWords.mayBecomeText(soFar, among: OpenWordsTests.names), "“\(soFar)” of “\(sentence)”")
+            }
+        }
+    }
+
+    func testOtherQuestionsAreNotHeldUp() {
+        for sentence in ["Type a reply to Anna", "type the date", "What type is this", "type hello and send it", "Type error in line five", "Why is this", "type something nice"] {
+            XCTAssertFalse(TypeWords.mayBecomeText(sentence, among: OpenWordsTests.names), sentence)
+        }
+    }
+}
