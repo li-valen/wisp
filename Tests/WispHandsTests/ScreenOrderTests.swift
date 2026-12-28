@@ -85,6 +85,15 @@ final class ScreenOrderTests: XCTestCase {
         XCTAssertEqual(WindowOrder.stack(over: 60, in: windows, without: [1]), [])
     }
 
+    /// The browser did not answer when it was asked for it. Then the window in front may be the one that the person writes in.
+    func testAWindowOfWhichOnlyTheNumberIsKnownIsNeverInFront() {
+        let shown = [numbered(1, 9), numbered(2, 9)], all = shown + [numbered(3, 9)]
+        XCTAssertEqual(WindowOrder.sight(of: 1, onScreen: shown, all: { all }), .behind)
+        XCTAssertEqual(WindowOrder.sight(of: 3, onScreen: shown, all: { all }), .elsewhere)
+        XCTAssertEqual(WindowOrder.sight(of: 4, onScreen: shown, all: { all }), .closed)
+        XCTAssertEqual(WindowOrder.sight(of: nil, onScreen: shown, all: { all }), .elsewhere)
+    }
+
     func testWhoHasTheKeyboard() {
         let isPanel = { false }, own = getpid()
         XCTAssertTrue(MacDesktop.isKeyboardTaken(by: own, front: 7, task: 7, isFilePanel: isPanel), "Wisp's own panel")

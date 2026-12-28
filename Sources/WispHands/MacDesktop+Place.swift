@@ -15,21 +15,32 @@ extension MacDesktop {
         let before = task.place.flatMap { $0.pid == pid ? $0 : nil }
         let place = TaskWindow.Place(app: name, process: process, window: nil, number: app.windowNumber)
         guard process != nil else { return task.set(place) }
-        do {
-            let root = try Self.root(of: pid)
-            if let number = app.windowNumber {
-                let found = try window.map(Self.base) ?? Self.windows(root).first { WindowCalls.number(of: $0.element) == number }
-                return task.set(TaskWindow.Place(app: name, process: process, window: found, number: number))
-            }
-            guard let named = try root.handle(kAXFocusedWindowAttribute) else {
-                // On another desktop an app names no window, and the one from before goes on working.
-                return task.set(try before ?? place.with(Self.window(root).map(Self.base)))
-            }
-            task.set(named == before?.window ? before : place.with(try Self.base(of: named)))
-        } catch {
-            // It is busy. The window from before stays, or it is looked for once somebody asks for it.
-            task.set(before ?? place)
+        for _ in 0..<Self.tries {
+            do { return task.set(try self.place(for: place, listed: window, before)) } catch AccessError.busy {
+                Thread.sleep(forTimeInterval: Self.betweenTries)
+            } catch { break }
         }
+        // It does not answer. Its window is looked for once somebody asks for it. If no other one was named, the one from before stays.
+        task.set(app.windowNumber == nil ? before ?? place : place)
+    }
+
+    /// A browser that loads a page does not answer for a moment.
+    private static let tries = 4, betweenTries = 0.05
+
+    private func place(for place: TaskWindow.Place, listed: AXHandle?, _ before: TaskWindow.Place?) throws -> TaskWindow.Place? {
+        let root = try Self.root(of: place.pid)
+        if let number = place.number {
+            return TaskWindow.Place(app: place.app, process: place.process, window: try listed.map(Self.base) ?? Self.window(number, of: root), number: number)
+        }
+        guard let named = try root.handle(kAXFocusedWindowAttribute) else {
+            // On another desktop an app names no window, and the one from before goes on working.
+            return try before ?? place.with(Self.window(root).map(Self.base))
+        }
+        return named == before?.window ? before : place.with(try Self.base(of: named))
+    }
+
+    private static func window(_ number: Int, of root: AXHandle) throws -> AXHandle? {
+        try windows(root).first { WindowCalls.number(of: $0.element) == number }
     }
 
     /// Asks the app only if it is in front: then the person may use another window of it.
@@ -59,7 +70,10 @@ extension MacDesktop {
 
     private func seen(_ place: TaskWindow.Place) throws -> (window: AXHandle?, sight: Sight) {
         let isFront = isFront(place)
-        guard let window = place.window, !place.hasQuit else { return (nil, isFront ? .inFront : try whereabouts(of: place)) }
+        guard let window = place.window, !place.hasQuit else {
+            // With a number it is a certain window, and the one in front may be another.
+            return (nil, isFront && place.number == nil && !place.hasQuit ? .inFront : try whereabouts(of: place))
+        }
         let focused = try Self.root(of: place.pid).handle(kAXFocusedWindowAttribute)
         if let focused, try focused == window || Self.base(of: focused) == window {
             return (focused, isFront ? .inFront : try whereabouts(of: place))
@@ -74,10 +88,16 @@ extension MacDesktop {
         try window.outline().children.first { try Self.role($0) == "AXSheet" }
     }
 
-    /// The place of the task. If its app has named no window so far, it is asked again.
+    /// The place of the task. If its app has named no window so far, or did not answer, it is asked again.
     private func found() throws -> TaskWindow.Place? {
-        guard let place = task.place, place.window == nil, place.number == nil, !place.hasQuit else { return task.place }
-        guard let window = try Self.window(Self.root(of: place.pid)) else { return place }
+        guard let place = task.place, place.window == nil, !place.hasQuit else { return task.place }
+        let root = try Self.root(of: place.pid)
+        if let number = place.number {
+            do { return try Self.window(number, of: root).map { task.found($0, for: place) } ?? place } catch AccessError.busy {
+                return place  // the window server knows where it is, and the next one asks again
+            }
+        }
+        guard let window = try Self.window(root) else { return place }
         return task.found(try Self.base(of: window), for: place)
     }
 
@@ -85,8 +105,7 @@ extension MacDesktop {
     private func whereabouts(of place: TaskWindow.Place) throws -> Sight {
         guard let process = place.process, !place.hasQuit else { return .closed }
         if process.isHidden { return .hidden }
-        // An app that has opened no window here has it on another desktop.
-        guard let window = place.window else { return .elsewhere }
+        guard let window = place.window else { return Self.sight(of: place) }
         do {
             if try window.value(of: kAXMinimizedAttribute) as? Bool == true { return .hidden }
         } catch AccessError.gone {
@@ -94,8 +113,11 @@ extension MacDesktop {
         } catch AccessError.busy {
             // The window server knows where it is all the same.
         }
-        guard let number = place.number else { return .behind }
-        return WindowOrder.windows().contains { $0.number == number } ? .behind : .elsewhere
+        return place.number == nil ? .behind : Self.sight(of: place)
+    }
+
+    private static func sight(of place: TaskWindow.Place) -> Sight {
+        WindowOrder.sight(of: place.number, onScreen: WindowOrder.windows(), all: { WindowOrder.windows(.optionAll) })
     }
 
     // MARK: - What is there

@@ -1,6 +1,7 @@
 // That Open and Save panels belong to a process of macOS comes from Freefall's Executor.swift (MIT, see THIRD_PARTY.md).
 import CoreGraphics
 import Foundation
+import WispHandsCore
 
 /// Which app's window is on top at a place, by what the window server says. That needs no permission: only the owner, the number, the
 /// layer and the frame of a window are read, never its title or picture.
@@ -56,6 +57,14 @@ enum WindowOrder {
 
     private static func isOrdinary(_ window: Window, without own: Set<pid_t>) -> Bool {
         window.layer == 0 && window.opacity > 0 && !own.contains(window.app)
+    }
+
+    /// Where a window is of which only the number is known. Never in front, because nobody can tell that.
+    static func sight(of number: Int?, onScreen windows: [Window], all: () -> [Window]) -> Sight {
+        // An app that has opened no window here has it on another desktop.
+        guard let number else { return .elsewhere }
+        if windows.contains(where: { $0.number == number }) { return .behind }
+        return all().contains { $0.number == number } ? .elsewhere : .closed
     }
 
     /// Apps also have small ones that nobody ever sees.
