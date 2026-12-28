@@ -3,7 +3,7 @@ import WispCanvas
 import WispVisuals
 
 /// A permutation as ribbons from where each number starts to where it goes. Those of one cycle have one color. A product of cycles that share
-/// numbers is done one after the other, from the top down, so that one can follow every number through it.
+/// numbers is done one after the other, from the top down, and there each number has a color, so that one can follow it all the way.
 struct StrandDrawing: WrittenDrawing {
     private enum Metrics {
         static let gap: ClosedRange<CGFloat> = 48 ... 92
@@ -21,7 +21,7 @@ struct StrandDrawing: WrittenDrawing {
     private let steps: [Permutation]
     /// For each number its places from the top to the bottom.
     private let ways: [[Int]]
-    /// The number of its cycle, or nil when it stays.
+    /// By its cycle or by itself. Nil for a number that nothing moves.
     private let colors: [Int?]
     private let gap: CGFloat
     private let step: CGFloat
@@ -31,7 +31,8 @@ struct StrandDrawing: WrittenDrawing {
         steps = word.steps
         let (count, cycles) = (word.count, word.product.cycles)
         ways = (0 ..< count).map { number in word.steps.reduce(into: [number]) { $0.append($1.images[$0[$0.count - 1]]) } }
-        colors = (0 ..< count).map { number in cycles.firstIndex { $0.contains(number) } }
+        let moved = Set(word.factors.flatMap { $0.cycles.flatMap { $0 } }).sorted()
+        colors = (0 ..< count).map { number in word.steps.count > 1 ? moved.firstIndex(of: number) : cycles.firstIndex { $0.contains(number) } }
         let widest = word.steps.count > 1 ? word.steps.map { InkShelf.words($0.name, .tick).size.width }.max() ?? 0 : 0
         factorWidth = widest > 0 ? widest + Metrics.factorGap : 0
         gap = ((box.width - factorWidth * 2 - Token.radius * 2) / CGFloat(max(count - 1, 1))).clamped(to: Metrics.gap)

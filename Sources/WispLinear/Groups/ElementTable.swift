@@ -6,15 +6,18 @@ import WispVisuals
 /// came from the same element of the subgroup, so the rows are seen to be one row, moved.
 struct ElementTable: WrittenDrawing {
     private enum Metrics {
-        static let radius: CGFloat = 17
+        static let radius: CGFloat = 20
+        static let polygonGap: CGFloat = 9
+        static let polygonStretch: CGFloat = 1.1
         static let textHeight: CGFloat = 30
         static let textPad: CGFloat = 20
+        static let textStretch: CGFloat = 1.5
         static let gap: CGFloat = 6
         static let bandPad: CGFloat = 7
         static let bandGap: CGFloat = 10
-        static let nameGap: CGFloat = 12
+        static let nameGap: CGFloat = 14
         static let corner: CGFloat = 9
-        static let mostStretch: CGFloat = 1.35
+        static let mostColumns = 3
     }
 
     private struct Row {
@@ -23,36 +26,36 @@ struct ElementTable: WrittenDrawing {
         let names: [InkWords]
     }
 
-    /// How the rows are put on the paper.
+    /// Where the rows are, from the top left corner of the table. They run down the first column and then down the next.
     private struct Plan {
-        let chip: CGSize
+        let bands: [CGRect]
+        let chips: [[CGRect]]
         let nameWidth: CGFloat
-        /// Chips next to each other, and bands next to each other.
-        let across: Int, columns: Int
-        let lines: Int, rows: Int
+        let size: CGSize
+        let columns: Int
+        /// The most lines that a row takes.
+        let lines: Int
 
-        var band: CGSize {
-            CGSize(
-                width: nameWidth + CGFloat(across) * (chip.width + Metrics.gap) - Metrics.gap + Metrics.bandPad * 2,
-                height: CGFloat(lines) * (chip.height + Metrics.gap) - Metrics.gap + Metrics.bandPad * 2
-            )
-        }
-
-        var size: CGSize {
-            CGSize(width: CGFloat(columns) * (band.width + Metrics.bandGap) - Metrics.bandGap, height: CGFloat(rows) * (band.height + Metrics.bandGap) - Metrics.bandGap)
-        }
-
-        /// From the top left corner of the table. Rows run down the first column and then down the next.
-        func frame(ofBand index: Int) -> CGRect {
-            CGRect(origin: CGPoint(x: CGFloat(index / rows) * (band.width + Metrics.bandGap), y: CGFloat(index % rows) * (band.height + Metrics.bandGap)), size: band)
-        }
-
-        func frame(ofChip chip: Int, inBand band: Int) -> CGRect {
-            let box = frame(ofBand: band)
-            return CGRect(origin: CGPoint(
-                x: box.minX + Metrics.bandPad + nameWidth + CGFloat(chip % across) * (self.chip.width + Metrics.gap),
-                y: box.minY + Metrics.bandPad + CGFloat(chip / across) * (self.chip.height + Metrics.gap)
-            ), size: self.chip)
+        init(_ counts: [Int], chip: CGSize, nameWidth: CGFloat, across: Int, columns: Int) {
+            let left = Metrics.bandPad + nameWidth
+            let width = left + CGFloat(across) * (chip.width + Metrics.gap) - Metrics.gap + Metrics.bandPad
+            let perColumn = (counts.count + columns - 1) / columns
+            let bands = counts.enumerated().reduce(into: [CGRect]()) { bands, row in
+                let (column, isTop) = (CGFloat(row.offset / perColumn), row.offset.isMultiple(of: perColumn))
+                let lines = CGFloat((row.element + across - 1) / across)
+                let top = isTop ? 0 : (bands.last?.maxY ?? 0) + Metrics.bandGap
+                bands.append(CGRect(x: column * (width + Metrics.bandGap), y: top, width: width, height: lines * (chip.height + Metrics.gap) - Metrics.gap + Metrics.bandPad * 2))
+            }
+            chips = zip(counts, bands).map { count, band in
+                (0 ..< count).map { index in
+                    CGRect(origin: CGPoint(
+                        x: band.minX + left + CGFloat(index % across) * (chip.width + Metrics.gap), y: band.minY + Metrics.bandPad + CGFloat(index / across) * (chip.height + Metrics.gap)
+                    ), size: chip)
+                }
+            }
+            (self.bands, self.nameWidth, self.columns) = (bands, nameWidth, columns)
+            size = CGSize(width: bands.map(\.maxX).max() ?? 0, height: bands.map(\.maxY).max() ?? 0)
+            lines = ((counts.max() ?? 1) + across - 1) / across
         }
     }
 
@@ -85,28 +88,26 @@ struct ElementTable: WrittenDrawing {
 
     // MARK: - Where everything goes
 
-    /// The arrangement that fills the room best, with as few columns as possible.
+    /// The arrangement that fits, with as few columns and lines as possible, and then as large as there is room.
     private static func plan(_ rows: [Row], isPolygon: Bool, in box: CGSize) -> (Plan, CGFloat) {
-        let most = rows.map(\.elements.count).max() ?? 1
-        let name = (rows.map(\.name.size.width).max() ?? 0) + Metrics.nameGap
+        let counts = rows.map(\.elements.count)
+        let nameWidth = (rows.map(\.name.size.width).max() ?? 0) + Metrics.nameGap
         let widest = rows.flatMap(\.names).map(\.size.width).max() ?? 0
-        let natural = isPolygon
-            ? CGSize(width: max(Metrics.radius * 2 + 24, widest + 14), height: Metrics.radius * 2 + 40) : CGSize(width: widest + Metrics.textPad, height: Metrics.textHeight)
-        let options = (1 ... 3).flatMap { columns in (1 ... 4).map { lines in (columns, lines) } }.filter { $0.1 == 1 || most / $0.1 >= 2 }.map { columns, lines -> (Plan, CGFloat) in
-            func plan(_ stretch: CGFloat) -> Plan {
-                Plan(
-                    chip: CGSize(width: natural.width * stretch, height: natural.height * stretch), nameWidth: name, across: (most + lines - 1) / lines, columns: columns,
-                    lines: lines, rows: (rows.count + columns - 1) / columns
-                )
-            }
-            let size = plan(1).size
-            let fit = min(box.width / size.width, box.height / size.height)
-            // Only the chips grow, so there is always room for what this gives.
-            let stretch = max(1, min(Metrics.mostStretch, fit))
-            return (plan(stretch), min(fit, Metrics.mostStretch) - CGFloat(columns - 1) * 0.12 - CGFloat(lines - 1) * 0.06)
+        let side = Metrics.radius * 2
+        let natural = isPolygon ? CGSize(width: side + Metrics.polygonGap + widest + 18, height: side + 10) : CGSize(width: widest + Metrics.textPad, height: Metrics.textHeight)
+        func plan(_ across: Int, _ columns: Int, _ stretch: CGFloat) -> Plan {
+            Plan(counts, chip: CGSize(width: natural.width * stretch, height: natural.height * stretch), nameWidth: nameWidth, across: across, columns: columns)
         }
-        let best = options.max { $0.1 < $1.1 } ?? options[0]
-        return (best.0, best.0.chip.height / natural.height)
+        func fit(_ plan: Plan) -> CGFloat { min(box.width / plan.size.width, box.height / plan.size.height) }
+        let most = counts.max() ?? 1
+        let options = (1 ... Metrics.mostColumns).flatMap { columns in (1 ... most).map { across -> (across: Int, columns: Int, stretch: CGFloat, worth: CGFloat) in
+            let first = plan(across, columns, 1)
+            // Only the chips grow, so there is always room for what this gives.
+            let (fit, stretch) = (fit(first), max(1, min(isPolygon ? Metrics.polygonStretch : Metrics.textStretch, fit(first))))
+            return (across, columns, stretch, (fit < 1 ? fit * 3 - 3 : stretch - 1) - CGFloat(columns) * 0.2 - CGFloat(first.lines) * 0.12)
+        } }
+        let best = options.max { $0.worth < $1.worth } ?? options[0]
+        return (plan(best.across, best.columns, best.stretch), best.stretch)
     }
 
     // MARK: - Ink
@@ -122,7 +123,7 @@ struct ElementTable: WrittenDrawing {
     }
 
     private func band(_ row: Int, _ way: CGVector, _ figure: Figure, _ brush: Brush) -> [InkMark] {
-        let (box, part) = (plan.frame(ofBand: row).offsetBy(dx: way.dx, dy: way.dy), part(of: row, figure.reach))
+        let (box, part) = (plan.bands[row].offsetBy(dx: way.dx, dy: way.dy), part(of: row, figure.reach))
         guard part > 0 else { return [] }
         let name = rows[row].name
         let path = CGPath(roundedRect: box, cornerWidth: Metrics.corner + 4, cornerHeight: Metrics.corner + 4, transform: nil)
@@ -135,8 +136,8 @@ struct ElementTable: WrittenDrawing {
         let part = part(of: row, figure.reach)
         guard part > 0 else { return [] }
         return rows[row].elements.indices.flatMap { index -> [InkMark] in
-            let end = plan.frame(ofChip: index, inBand: row)
-            let start = picture.subgroup == nil ? end : plan.frame(ofChip: index, inBand: 0)
+            let end = plan.chips[row][index]
+            let start = picture.subgroup == nil ? end : plan.chips[0][index]
             let corner = start.origin.mixed(with: end.origin, by: part) + way
             return chip(rows[row].elements[index], rows[row].names[index], CGRect(origin: corner, size: end.size), "\(figure.id) \(row) \(index)", brush)
                 .map { $0.faded(Ease.ramp(part, 0, 0.3)) }
@@ -147,10 +148,12 @@ struct ElementTable: WrittenDrawing {
         let marker = Hue.number(colors[element] ?? 0, brush.theme)
         let under = InkMark.fill(CGPath(roundedRect: box, cornerWidth: Metrics.corner, cornerHeight: Metrics.corner, transform: nil), brush.theme.card.mixed(with: marker.tint, by: 0.62))
         guard let corners else { return [under, name.mark(at: CGPoint(x: box.midX, y: box.midY), brush.theme.ink)] }
-        let radius = Metrics.radius * stretch
-        let look = PolygonPose.Look(fill: brush.theme.card, weight: 1.7, dot: 3.6 * stretch, showsAxis: false, seed: seed)
-        let place = CGPoint(x: box.midX, y: box.minY + radius + 8 * stretch)
-        return [under] + PolygonPose(element, count: corners).marks(around: place, radius: radius, at: 1, look, brush)
-            + [name.mark(at: CGPoint(x: box.midX, y: box.maxY - 12 * stretch), brush.theme.ink)]
+        // A square is smaller than the circle through its corners.
+        let radius = Metrics.radius * stretch * (corners == 4 ? 1.12 : 0.96)
+        let look = PolygonPose.Look(fill: brush.theme.card, weight: 1.8, dot: 4 * stretch, showsAxis: false, seed: seed)
+        let left = box.minX + 7 + Metrics.radius * stretch
+        let middle = (left + Metrics.radius * stretch + box.maxX) / 2
+        return [under] + PolygonPose(element, count: corners).marks(around: CGPoint(x: left, y: box.midY), radius: radius, at: 1, look, brush)
+            + [name.mark(at: CGPoint(x: middle, y: box.midY), brush.theme.ink)]
     }
 }
