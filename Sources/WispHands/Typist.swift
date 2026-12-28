@@ -9,6 +9,8 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
     /// How long the focus may take to move on after Tab or Return. A text that was typed before that could end up in a
     /// password field.
     private static var focusMove: Duration { .milliseconds(100) }
+    /// How long an app may take to show the new line.
+    private static var newLine: Duration { .milliseconds(300) }
 
     let keys: KeyWay<Desktop>
     let pauseInputMethod: PauseInputMethod
@@ -92,7 +94,7 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
             held = focus
         }
         if replacing { try await keys.replace(in: target, with: text) }
-        let stretches = InputPlanner.stretches(of: text)
+        let stretches = InputPlanner.stretches(of: text), firstLine = stretches.firstIndex(where: \.isLine)
         for (index, stretch) in stretches.enumerated() {
             try await keys.gate.waitsForRest()
             let focus: Focus?
@@ -103,13 +105,41 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
                 // Return and Tab may also press a button or lead away from it.
                 focus = stretch.key == nil ? try await field() : try await place()
             }
+            let written = index == firstLine ? try await words(in: focus) : ""
             try await keys.press(stretch)
+            if !written.isEmpty { try await checkIsStillThere(written, in: focus) }
             if index == 0, stretch.key == nil { try await afterWords() }
             held = Self.keepsFocus(stretch.key, in: focus?.outline.kind) ? focus : nil
             // After the last Tab as well: the next step has to see where it has led.
             let matters = index < stretches.count - 1 || stretch.key == .tab
             if matters, let focus, Self.movesFocus(stretch.key, in: focus.outline.kind) { try await waitToLeave(focus) }
         }
+    }
+
+    // MARK: - A new line in a chat
+
+    /// What stands in the box by now. Empty if the app does not say.
+    private func words(in box: Focus?) async throws -> String {
+        guard let box else { return "" }
+        var words = ""
+        _ = try await probe.waits(Self.newLine) {
+            try await probe.answer(probe.desktop.refresh)
+            do { words = try await probe.answer(box.node.details).value ?? "" } catch AccessError.gone { return true }
+            return !words.allSatisfy(\.isWhitespace)
+        }
+        return words.allSatisfy(\.isWhitespace) ? "" : words
+    }
+
+    /// Which key only begins a new line differs from app to app. If it has sent what was there, no other line goes after it.
+    private func checkIsStillThere(_ written: String, in box: Focus?) async throws {
+        guard let box else { return }
+        var now = written
+        _ = try await probe.waits(Self.newLine) {
+            try await probe.answer(probe.desktop.refresh)
+            do { now = try await probe.answer(box.node.details).value ?? written } catch AccessError.gone { return true }
+            return now != written
+        }
+        if now.allSatisfy(\.isWhitespace) { throw HandsFailure.sentTooEarly }
     }
 
     /// Whether the focus is still where the text has gone so far, and not in a chat window that has just opened. A page may

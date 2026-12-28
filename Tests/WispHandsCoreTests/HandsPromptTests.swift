@@ -110,7 +110,7 @@ final class HandsPromptTests: XCTestCase {
 
     /// Notes are cut at a length, and the end of these says what to do.
     func testWhatClaudeHasToDoAboutAFailedStepFits() {
-        for failure in [HandsFailure.noName, .unknownLine, .noPicture] {
+        for failure in [HandsFailure.noName, .unknownLine, .noPicture, .sentTooEarly, .unwantedLoss, .strangeAddress, .onlyAsked] {
             let results = [StepResult(number: 1, status: .failed(failure))]
             XCTAssertTrue(HandsPrompt.message(for: turn(2, results: results)).contains("(\(failure.note))"), failure.note)
         }

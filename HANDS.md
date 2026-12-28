@@ -40,7 +40,7 @@ draw line. The prompt and `HandsLoop` have to use the same mark; both take `Step
 - The line may end with one word that says what the step does: `sends`, `deletes`, `pays` or `submits` (section 5), or `safe` for none of these,
   which is needed for things without a name.
 - Strings are in straight double quotes. `\"`, `\\`, `\n` and `\t` are escapes; any other backslash stays as written. In
-  `type`, `\n` is a press of Return and `\t` one of Tab. In the box of a chat, where Return sends, only a `\n` at the very end is one, and those before it begin a new line there (`ChatLines`: Shift+Return, in Messages Option+Return): a draft stays a draft, and a message arrives as one. `type e5 ""` empties a one-line field.
+  `type`, `\n` is a press of Return and `\t` one of Tab. In the box of a chat, where Return sends, only a `\n` at the very end is one, and those before it begin a new line there (`ChatLines`: Shift+Return, in Messages Option+Return): a draft stays a draft, and a message arrives as one. If that key sends as well, the text ends there as `.sentTooEarly`. `type e5 ""` empties a one-line field.
 - Verbs, keys and `T` are read in any case. Too much, too little or out of `LineLimits` makes the line `.unreadable`. Only a count or a wait that is too
   large is taken for the largest one: refusing it would lose the rest of the reply.
 
@@ -574,7 +574,7 @@ Tests cannot tell these. In this order, because each needs the one before:
 55. "Copy your answer" while Wisp copies something from one window into another: what is on the clipboard has to be yours.
 56. "What is a derivative? Show it moving", and when it has moved, something that takes a while in another window. Then "again", "slower", "pause", "animate it", "clear that". Each has to happen on the board at once, and Wisp has to go on behind.
 57. "Where are the share button and the print button? And write a list with ten things in Notes." Between the two marks say "keep that there": the first one stays, and the second one comes with its words.
-58. "Write Anna three lines, but don't send them", in Slack, in WhatsApp and in Messages. **If a line goes out by itself in Messages**, Option+Return is not the key for a new line there: `ChatLines.key`. Then the same with "and send it": it has to arrive as one message.
+58. "Write Anna three lines, but don't send them", in Slack, in WhatsApp and in Messages. **If a line goes out by itself in Messages**, or the lines stand there without a break, Option+Return is not the key for a new line there (somebody has written that macOS 26 has another one): `ChatLines.key`. Then the same with "and send it": it has to arrive as one message.
 59. Ask for something and press Esc twice while the ring still turns. Nothing of it may happen, also with two boards open: one of them stays.
 60. "Open the settings for sound" while you write somewhere else. The right page has to be there at once, and behind your window. **If System Settings comes to the front**, it does that by itself for an address: `LateFront.staysBehind`.
 61. "Close all windows" with a text that was never saved, and "Ask before risky steps" off: the text has to be there still, and Wisp has to say so.

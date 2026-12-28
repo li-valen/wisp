@@ -97,6 +97,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case theirClipboard
     /// It would open in the window that the person is using.
     case theirWindow
+    /// In that chat the key for a new line sends as well.
+    case sentTooEarly
     /// Something would go for good that nobody has asked for, and the question about it is turned off.
     case unwantedLoss
     /// macOS refused. The string is its reason, without anything from the screen.
@@ -129,6 +131,7 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .theirCursor: return "they moved the cursor: place it first, with an id, a click or a key such as cmd+down"
         case .theirClipboard: return "the clipboard is theirs: type the text instead, or ask them"
         case .theirWindow: return "it would open in the window they are using: ask them first"
+        case .sentTooEarly: return "the key for a new line sent the first line: tell them, and write the rest without line breaks"
         case .unwantedLoss: return "it loses something for good, and they didn't ask for that: leave it, and tell them"
         case .system(let reason): return reason
         }

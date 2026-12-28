@@ -80,6 +80,22 @@ final class WholeTaskChatTests: XCTestCase {
         XCTAssertFalse(chat.mac.posted.contains(.keyDown(Self.enter)))
     }
 
+    /// Nobody knows the key of every app, and an update can change it. Then one line has gone out, and no more.
+    func testIfThatKeySendsAsWellNothingMoreGoesOut() async throws {
+        let chat = Chat("Slack", "com.tinyspeck.slackmacgap"), text = written(Self.draft), (box, sent) = (chat.box, chat.sent)
+        chat.mac.apps["Slack"]?.shortcuts[KeyChord(.named(.enter), .shift)] = { mac in
+            sent.all.append(mac.value(box))
+            mac.items[box.id]?.value = ""
+        }
+        let kit = WholeTaskKit(chat.mac, model: ScriptedModel { turn, _, write in write(turn == 1 ? "@do type \(text)\n@do done \"There.\"\n" : "One line went out by itself.") })
+        kit.loop.settings = HandsSettings(askBeforeRisky: false)
+        let outcome = try await kit.run("Write a reply, but don't send it")
+        XCTAssertEqual(outcome, .answered)
+        XCTAssertEqual(sent.all, ["Hi Anna,"])
+        XCTAssertEqual(chat.mac.value(box), "")
+        XCTAssertTrue(kit.model.messages.last?.contains(HandsFailure.sentTooEarly.note) == true)
+    }
+
     /// The first Return takes over the name, and what comes behind it is the message.
     func testBehindTheNameOfSomebodyItIsAMessageAsWell() async throws {
         let chat = Chat("Messages", "com.apple.MobileSMS", line: .option), text = written("Anna\n" + Self.draft + "\n")

@@ -48,6 +48,8 @@ public enum InputPlanner {
         public let steps: [InputStep]
         /// Return or Tab, which may move the focus. Always a stretch of its own.
         public let key: NamedKey?
+        /// Begins a new line where Return would send, see `ChatLines`.
+        public var isLine = false
     }
 
     /// Selects what a one-line field holds, so that typing replaces it, and deletes it when there is nothing to type.
@@ -60,7 +62,7 @@ public enum InputPlanner {
         parts(of: text).flatMap { part -> [Stretch] in
             switch part {
             case let .key(key): return [Stretch(steps: press(KeyChord(.named(key))) + [.pause(betweenKeys)], key: key)]
-            case let .line(chord): return [Stretch(steps: press(chord) + [.pause(betweenKeys)], key: nil)]
+            case let .line(chord): return [Stretch(steps: press(chord) + [.pause(betweenKeys)], key: nil, isLine: true)]
             case let .words(words):
                 let all = pieces(of: words)
                 return stride(from: 0, to: all.count, by: piecesPerStretch).map { start in
