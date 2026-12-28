@@ -117,6 +117,7 @@ final class DoorShots: DoorAppCase {
         let slips = [
             SlipText.question("open the preview and tell me what you see", from: "Claude Code"), SlipText.question(long, from: "Claude Code"),
             SlipText.question("open Notes", from: "Terminal"), SlipText.question("open Notes"),
+            SlipText.waiting(for: .hands, "Claude Code"), SlipText.waiting(for: .window, "Claude Code"),
         ].compactMap { $0 }
         let looks = slips.map { WrittenSlip.Look(slip: .init(text: $0, isQuestion: true), spot: .init(side: .right, offset: .zero)) }
         let ask = RiskQuestion(risk: .send, app: "Mail", name: "Send", window: "Re: Friday")
