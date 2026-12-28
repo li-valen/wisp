@@ -51,10 +51,10 @@ final class MovingTargetTests: WatchedTaskCase {
     /// The loop aims once more when the companion has landed.
     func testAButtonThatMovesWhileTheCompanionFliesIsClickedWhereItIsNow() async throws {
         let mac = mail()
-        stage.onFlight = { [clock] _ in
+        stage.onFlight = { _ in
             Mail.push(mac)
-            // Until the next picture shows it.
-            do { try await clock.sleep(until: clock.now + .milliseconds(60)) } catch { XCTFail("\(error)") }
+            // The next picture shows it. Not a sleep on the made-up clock: a flight has 160 ms of real time.
+            do { try mac.tick() } catch { XCTFail("\(error)") }
         }
         let claude = MadeUpClaude(clock: clock) { turn in
             turn.write("@do click \(try turn.pixel(of: Mail.place(1)))\n@do done \"Done.\"\n")
