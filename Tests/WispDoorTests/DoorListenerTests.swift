@@ -71,7 +71,7 @@ final class DoorListenerTests: DoorTestCase {
         let call = client?.call(.ask("work"), by: sender, patience: nil) { _ in XCTFail("Nobody waits for it") }
         client?.letGo(try XCTUnwrap(call))
         try await eventually("it was let go") { news.all.count == 2 }
-        XCTAssertEqual(news.all, ["ask(\"work\")", "letGo"])
+        XCTAssertEqual(news.all, ["ask(\"work\")", "letGo(1)"])
         client = nil
         try await eventually("it has left") { news.all.last == "left" }
         door.close()

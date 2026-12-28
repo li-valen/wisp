@@ -9,8 +9,8 @@ public enum DoorWish: Codable, Equatable, Sendable {
     /// Lines as in HANDS.md, section 1, without the mark in front of them.
     case steps([String])
     case stop
-    /// Nobody waits any more for what this call was about.
-    case letGo
+    /// Nobody waits any more for the answer to the call with this number.
+    case letGo(Int)
 }
 
 /// Who knocks.

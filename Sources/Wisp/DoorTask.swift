@@ -28,6 +28,10 @@ final class DoorTask {
     /// Whoever wanted it has stopped it, and not the person.
     var isUnwanted = false
     private(set) var report: DoorReport?
+
+    private var began: Int?
+    /// The calls that wait for its end.
+    private var calls: Set<Int> = []
     private var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
 
     var isOver: Bool { report != nil }
@@ -48,6 +52,21 @@ final class DoorTask {
         waiting = [:]
         all.forEach { $0.resume() }
     }
+
+    // MARK: - Whoever waits
+
+    /// The first call is the one that has begun it.
+    func isAwaited(by call: Int) {
+        began = began ?? call
+        calls.insert(call)
+    }
+
+    func hasAnswered(_ call: Int) {
+        calls.remove(call)
+    }
+
+    /// Whether nobody wants it any more now that this call was let go: the one that has begun it, or the last one that waited for it.
+    func isLetGo(by call: Int) -> Bool { calls.remove(call) != nil && (call == began || calls.isEmpty) }
 
     /// Returns at its end, or after that time.
     func wait(atMost limit: Duration?) async {

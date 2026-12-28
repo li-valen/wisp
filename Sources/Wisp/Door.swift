@@ -95,24 +95,29 @@ final class Door: ObservableObject {
         lastVisit = Visit(name: visitor.sender.name, at: .now)
         switch call.wish {
         case .look: Task { answer(await look(for: visitor)) }
-        case let .ask(words): follow(ask(words, for: visitor), patience, answer)
-        case let .steps(lines): follow(carryOut(lines, for: visitor), patience, answer)
-        case .status: follow(visitor.task.map { .success($0) } ?? .failure(noTask), patience, answer)
+        case let .ask(words): follow(ask(words, for: visitor), call, patience, answer)
+        case let .steps(lines): follow(carryOut(lines, for: visitor), call, patience, answer)
+        case .status: follow(visitor.task.map { .success($0) } ?? .failure(noTask), call, patience, answer)
         case .stop:
             guard let task = visitor.task, !task.isOver else { return answer(DoorReport("Nothing of yours is going on.")) }
             stop(visitor)
-            follow(.success(task), Self.stopTime, answer)
-        case .letGo: stop(visitor)
+            follow(.success(task), call, Self.stopTime, answer)
+        case let .letGo(number): if visitor.task?.isLetGo(by: number) == true { stop(visitor) }
         }
     }
 
-    private func follow(_ task: Result<DoorTask, DoorReport>, _ patience: Duration?, _ answer: @escaping @MainActor (DoorReport) -> Void) {
-        Task {
-            switch task {
-            case let .failure(refusal): answer(refusal)
-            case let .success(task):
+    private func follow(
+        _ task: Result<DoorTask, DoorReport>, _ call: DoorCall, _ patience: Duration?,
+        _ answer: @escaping @MainActor (DoorReport) -> Void
+    ) {
+        switch task {
+        case let .failure(refusal): answer(refusal)
+        case let .success(task):
+            task.isAwaited(by: call.id)
+            Task {
                 await task.wait(atMost: patience)
                 answer(task.report ?? DoorWords.goingOn(task))
+                task.hasAnswered(call.id)
             }
         }
     }

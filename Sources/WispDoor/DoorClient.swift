@@ -6,7 +6,7 @@ public protocol DoorCalling: Sendable {
     /// - Returns: The number of the call, for `letGo`.
     @discardableResult
     func call(_ wish: DoorWish, by sender: DoorSender, patience: Double?, _ done: @escaping @Sendable (DoorAnswer) -> Void) -> Int
-    /// Nobody waits for that any more. Whatever Wisp does for it ends, and `done` is not called.
+    /// Nobody waits for that any more, and `done` is not called. What Wisp does for it ends, if nobody else waits for that.
     func letGo(_ call: Int)
 }
 
@@ -49,7 +49,7 @@ public final class DoorClient: DoorCalling, @unchecked Sendable {  // everything
         queue.async { [self] in
             guard let gone = waiting.removeValue(forKey: call), let channel else { return }
             count += 1
-            do { channel.send(try JSONEncoder().encode(DoorCall(id: count, wish: .letGo, sender: gone.sender))) } catch { channel.close() }
+            do { channel.send(try JSONEncoder().encode(DoorCall(id: count, wish: .letGo(call), sender: gone.sender))) } catch { channel.close() }
         }
     }
 
