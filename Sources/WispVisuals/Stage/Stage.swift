@@ -7,6 +7,8 @@ public struct Stage: Equatable, Sendable {
     public let mark: MotionMark
     /// What the paper shows. Nil until it is known: then `framed()` sets it once, and it never changes again by itself.
     public private(set) var view: StageView?
+    /// How far x has to go, when that is all that was said about the view.
+    let across: ClosedRange<Double>?
     /// In the order of arrival, which is also the order they are drawn in.
     public private(set) var things: [Thing] = []
     public private(set) var steps: [Step] = []
@@ -22,8 +24,8 @@ public struct Stage: Equatable, Sendable {
         public let cue: VoicePlace
     }
 
-    public init(kind: StageKind, title: String = "", view: StageView? = nil, mark: MotionMark = .still) {
-        (self.kind, self.title, self.view, self.mark) = (kind, title, view, mark)
+    public init(kind: StageKind, title: String = "", view: StageView? = nil, mark: MotionMark = .still, across: ClosedRange<Double>? = nil) {
+        (self.kind, self.title, self.view, self.mark, self.across) = (kind, title, view, mark, across)
     }
 
     /// What the voice points at when it is here.
@@ -36,7 +38,7 @@ public struct Stage: Equatable, Sendable {
     public func applying(_ command: StageCommand, said: VoicePlace = .start) -> Stage {
         var next = self
         switch command {
-        case let .board(kind, title, view, mark): return Stage(kind: kind, title: title, view: view, mark: mark)
+        case let .board(kind, title, view, mark, across): return Stage(kind: kind, title: title, view: view, mark: mark, across: across)
         case let .put(thing): next.put(thing)
         case let .remove(id): next.remove(id)
         case let .step(step): next.add(step, said)

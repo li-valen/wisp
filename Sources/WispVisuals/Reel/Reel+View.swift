@@ -17,12 +17,15 @@ extension Reel {
         let usual = stage.kind == .plot ? Fit.plot : Fit.grid
         let moments = beats.flatMap { [$0.start, ($0.start + $0.end) / 2, $0.end] } + [length]
         let forms = moments.flatMap { time in frame(at: time).figures.flatMap { [$0.form] + ($0.before.map { [$0] } ?? []) } }
-        let corners = forms.flatMap(Self.corners)
-        let ends = forms.flatMap(Self.graphs).flatMap { [$0.from, $0.to].compactMap { $0 } }
-        guard let across = Self.range(corners.map(\.x) + ends) ?? (forms.flatMap(Self.graphs).isEmpty ? nil : usual.x) else { return usual }
-        let x = Self.aired(across)
-        let heights = forms.flatMap(Self.graphs).flatMap { Self.heights($0, x) }
-        let y = Self.aired(Self.range(corners.map(\.y) + heights) ?? usual.y)
+        let (graphs, corners) = (forms.flatMap(Self.graphs), forms.flatMap(Self.corners))
+        let ends = corners.map(\.x) + graphs.flatMap { [$0.from, $0.to].compactMap { $0 } }
+        let x: ClosedRange<Double>
+        if let across = stage.across { x = across } else {
+            guard let range = Self.range(ends) ?? (graphs.isEmpty ? nil : usual.x) else { return usual }
+            x = Self.aired(range)
+        }
+        let heights = Self.range(corners.map(\.y) + graphs.flatMap { Self.heights($0, x) }) ?? usual.y
+        let y = Self.aired(heights)
         // Vectors start at the origin, so it has to be there.
         return stage.kind == .grid ? StageView(x: Self.around(x, 0), y: Self.around(y, 0)) : StageView(x: x, y: y)
     }

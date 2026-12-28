@@ -74,7 +74,8 @@ enum StageLine {
         case 1: view = kind.isTrueToScale ? StageView(x: ranges[0], y: ranges[0]) : nil
         default: view = StageView(x: ranges[0], y: ranges[1], below: kind == .plot && ranges.count > 2 ? ranges[2] : nil)
         }
-        return .board(kind: kind, title: title, view: view, mark: mark)
+        // One range is x, and y follows from the curves.
+        return .board(kind: kind, title: title, view: view, mark: mark, across: ranges.count == 1 && !kind.isTrueToScale ? ranges[0] : nil)
     }
 
     /// The ranges on a board line that nobody can use. The board is there without them, but Claude has to hear of it.
