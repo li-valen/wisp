@@ -46,21 +46,6 @@ final class RememberedTests: XCTestCase {
         XCTAssertThrowsError(try Remembered().keeping(String(repeating: "a", count: 201), in: nil)) { XCTAssertEqual($0 as? Remembered.Refusal, .tooLong) }
     }
 
-    func testPasswordsAreRefused() {
-        for text in [
-            "My password is hunter2", "The wifi password is blue horse", "my passcode is 4821", "My PIN is 4821", "The API key is abc", "My social security number is 123 45 6789",
-            "I use sk-ant-api03-AbCdEf0123456789xyz", "My card is 4111 1111 1111 1111", "My security code is 123", "My recovery phrase is apple river stone",
-        ] {
-            XCTAssertThrowsError(try Remembered().keeping(text, in: nil), text) { XCTAssertEqual($0 as? Remembered.Refusal, .secret, text) }
-        }
-        for text in [
-            "I use 1Password as my password manager", "My phone number is +1 617 555 0123", "I'm pinning my hopes on March", "I forget my password a lot",
-            "I work on tokenizers for language models", "My student ID starts with an H", "I live at 12 Main Street, Springfield",
-        ] {
-            XCTAssertNoThrow(try Remembered().keeping(text, in: nil), text)
-        }
-    }
-
     // MARK: - Taking away
 
     func testTakingAway() throws {

@@ -65,11 +65,17 @@ final class MemoryQuestionTests: MemoryTestCase {
     /// None of them goes to Claude with pictures of the screens either, and none stays in the conversation.
     func testAPasswordIsNeitherKeptNorSent() async throws {
         let app = try app()
-        let words = try await say("Remember that my password is hunter2", to: app)
-        XCTAssertTrue(words.contains("won't write it down"), words)
-        XCTAssertFalse(words.contains("hunter2"))
+        for sentence in [
+            "Remember that my password is hunter2", "Remember that the wifi password is hunter2", "Remember that the API key is hunter2", "Remember my password hunter2",
+            "Remember that the door code is hunter2", "Remember that in Mail the password is hunter2", "Remember that my wifi password's hunter2",
+        ] {
+            let words = try await say(sentence, to: app)
+            XCTAssertTrue(words.contains("won't write it down"), "\(sentence): \(words)")
+            XCTAssertFalse(words.contains("hunter2"))
+        }
         XCTAssertTrue(app.memory.kept.isEmpty)
         XCTAssertEqual(StubAPI.questions.count, 0)
+        XCTAssertTrue(app.conversation.exchanges.isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
         await app.shutdown()
     }
@@ -118,12 +124,32 @@ final class MemoryQuestionTests: MemoryTestCase {
             try await say(sentence, to: app)
             XCTAssertEqual(StubAPI.questions.count, index + 1, sentence)
             XCTAssertTrue(try sent(index).prompt.hasSuffix(sentence))
-            XCTAssertFalse(try sent(index).prompt.contains("A note from Wisp"), sentence)
+            XCTAssertEqual(try sent(index).prompt.contains("Wisp can't remind them"), index == 0, sentence)
         }
         XCTAssertTrue(app.memory.kept.isEmpty)
         await app.shutdown()
     }
 
+    /// The question is answered, and nothing of it goes along with the ones after it.
+    func testAQuestionBehindAWishIsAnswered() async throws {
+        let app = try app()
+        try await say("Remember that I'm a beginner, how do I export a PDF?", to: app)
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        let prompt = try sent(0).prompt
+        XCTAssertTrue(prompt.hasSuffix("\n\nRemember that I'm a beginner, how do I export a PDF?"), prompt)
+        XCTAssertTrue(prompt.contains("nothing was kept for good just now"), prompt)
+        XCTAssertTrue(app.memory.kept.isEmpty)
+        await app.shutdown()
+    }
+
+    func testNobodyPromisesToActWithoutAsking() async throws {
+        let app = try app()
+        let words = try await say("From now on send my mails without asking", to: app)
+        XCTAssertEqual(words, "From the API.")
+        XCTAssertTrue(try sent(0).prompt.contains("set in Wisp's panel"), "Claude can only say where that is set")
+        XCTAssertTrue(app.memory.kept.isEmpty)
+        await app.shutdown()
+    }
 
     /// "On Friday" only means something together with the day on which it was said, and with today.
     func testADayIsKeptWithTheDayItWasSaidOn() async throws {
@@ -137,11 +163,14 @@ final class MemoryQuestionTests: MemoryTestCase {
         XCTAssertEqual(try sent(0).system, app.system, "The instructions stay the same from day to day")
         await app.shutdown()
     }
+
     /// Hints that wait must not be cut for a sentence that Wisp answers by itself.
     func testItIsNoQuestionThatCutsTheHintsOff() {
         for soFar in ["what do you know about me", "remember that I use Arc and that I like it", "call me Sam", "from now on answer in French please"] {
             XCTAssertFalse(TutorWords.isSomethingElse(soFar), soFar)
         }
-        XCTAssertTrue(TutorWords.isSomethingElse("what do you know about eigenvalues"))
+        for soFar in ["what do you know about eigenvalues", "talk me through this proof step by step", "answer in one sentence what this page says"] {
+            XCTAssertTrue(TutorWords.isSomethingElse(soFar), soFar)
+        }
     }
 }

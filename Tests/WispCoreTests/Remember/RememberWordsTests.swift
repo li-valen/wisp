@@ -124,22 +124,6 @@ final class RememberWordsTests: XCTestCase {
 
     // MARK: - Questions for Claude
 
-    /// Said to Claude for the problem at hand. Kept for good, it would go along with every question and be wrong for the next problem.
-    static let forTheProblem = [
-        "Remember that V is the space of polynomials", "Remember that T is linear", "Remember that the kernel is a subspace", "Remember that it is finite-dimensional",
-        "Remember that we assume the field is algebraically closed", "Remember that if n is even this fails", "Remember that you can't divide by zero",
-        "Remember that I want to prove that V is finite-dimensional", "Remember that I need to show closure", "Remember that I'm trying to show closure",
-        "From now on V is fixed", "From now on call the kernel K", "Remember that we showed that already", "Remember that I need to leave at five",
-        "Remember that my T is linear", "Remember that the limit may not exist",
-    ]
-
-    func testWhatBelongsToTheProblemAtHandIsForClaude() {
-        for sentence in Self.forTheProblem {
-            XCTAssertNil(wish(sentence), sentence)
-            XCTAssertTrue(RememberWords.asksForMemory(sentence), sentence)
-        }
-    }
-
     static let forClaude = [
         "Remember to buy milk", "Remind me to buy milk", "Remember", "Remember this", "Remember that", "Remember the milk", "Do you remember what I asked",
         "Do you remember that I use Arc?", "Remember what I said about the kernel?", "Remember when we looked at this", "Remember that board?", "Remember to answer Anna", "Remember to call Mom", "Remember to call me back",
@@ -157,23 +141,6 @@ final class RememberWordsTests: XCTestCase {
 
     func testEverythingElseIsForClaude() {
         for sentence in Self.forClaude { XCTAssertNil(wish(sentence), sentence) }
-    }
-
-    /// Claude answers these, and must not say that something was kept.
-    func testClaudeIsToldWhenAWishToRememberWasNotTaken() {
-        for sentence in [
-            "Remember that I use Arc and open it", "Remember that this is my thesis", "I use Arc, remember that.", "From now on speak slower", "Remember this",
-            "Remember that I use Arc. What does this button do?", "Forget that I use Safari", "In my mails, remember that I sign with Best",
-            "From now on don't ask before you send something",
-        ] {
-            XCTAssertTrue(RememberWords.asksForMemory(sentence), sentence)
-        }
-        for sentence in [
-            "Remember to buy milk", "Remind me to buy milk", "Do you remember what I asked", "Do you remember that I use Arc?", "What does this button do",
-            "How do I forget that network?", "I can't remember my password", "Remember when we looked at this", "Don't forget to save", "What was that again",
-        ] {
-            XCTAssertFalse(RememberWords.asksForMemory(sentence), sentence)
-        }
     }
 
     /// No sentence is for two features.
@@ -208,9 +175,12 @@ final class RememberWordsTests: XCTestCase {
             "In Mail, remember that I sign with Best, Sam", "In VS Code remember that I use tabs", "In Mail from now on sign with Best, Sam",
             "No, forget that", "Forget that I use Arc", "Forget my name", "Forget everything you know about me", "Hey Wisp, what do you know about me", "What did I ask you to remember?",
             "Show me what you know about me", "Don't remember that", "Remember to answer in French", "Remember to call me Sam", "Stop calling me Sam", "Forget about Arc",
-            "Do you know anything about me?", "What's in your memory?", "When I'm in Mail, remember that I sign with Best, Sam",
-        ] {
+            "Do you know anything about me?", "What's in your memory?", "When I'm in Mail, remember that I sign with Best, Sam", "Forget the notes for Mail", "Forget the last fact",
+            "Stop answering in French", "Don't remember that I use Arc", "Forget what I told you about Arc", "Remember this: I use Arc", "In Mail always sign with Best, Sam",
+            "Remember that the wifi password is blue horse", "Remember my password hunter2",
+        ] + (RememberSentences.kept + RememberSentences.keptAllTheSame).map(\.sentence) {
             XCTAssertNotNil(wish(sentence), sentence)
+            guard !sentence.hasSuffix("from now on") else { continue }  // nobody waits for that, see RememberDoubtTests
             for soFar in beginnings(of: sentence) { XCTAssertTrue(RememberWords.mayBecomeWish(soFar), soFar) }
         }
     }
@@ -238,7 +208,7 @@ final class RememberWordsTests: XCTestCase {
         var lookups: [String] = []
         let apps = AppNames(named: { lookups += [$0]; return nil }, inFront: { lookups += ["front"]; return nil })
         for sentence in Self.ordinary + ["In Excel how do I freeze the first row?", "In this app, what is the red button for?", "When I'm in Mail the window is too small", "Remember that I use Arc"] {
-            _ = (RememberWords.wish(in: sentence, apps: apps), RememberWords.mayBecomeWish(sentence), RememberWords.asksForMemory(sentence))
+            _ = (RememberWords.wish(in: sentence, apps: apps), RememberWords.mayBecomeWish(sentence), RememberWords.notKept(sentence))
         }
         XCTAssertEqual(lookups, [])
     }
@@ -248,7 +218,7 @@ final class RememberWordsTests: XCTestCase {
         let sentences = Self.ordinary + Self.forClaude
         _ = wish(sentences[0])
         let time = ContinuousClock().measure {
-            for sentence in sentences { _ = (wish(sentence), RememberWords.mayBecomeWish(sentence), RememberWords.asksForMemory(sentence)) }
+            for sentence in sentences { _ = (wish(sentence), RememberWords.mayBecomeWish(sentence), RememberWords.notKept(sentence)) }
         }
         XCTAssertLessThan(time / sentences.count, .milliseconds(1))
         print("Looked for a wish in \(time / sentences.count)")

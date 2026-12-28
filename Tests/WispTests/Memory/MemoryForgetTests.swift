@@ -14,7 +14,7 @@ final class MemoryForgetTests: MemoryTestCase {
         try await say("Forget that", to: app)
         XCTAssertEqual(StubAPI.questions.count, 2)
         XCTAssertEqual(app.memory.kept.facts, ["I use Arc"])
-        XCTAssertTrue(try sent(1).prompt.contains("nothing was kept or forgotten"), "Claude must not say that it forgot something")
+        XCTAssertTrue(try sent(1).prompt.contains("nothing was taken off the list"), "Claude must not say that it forgot something")
         await app.shutdown()
     }
 
@@ -33,7 +33,7 @@ final class MemoryForgetTests: MemoryTestCase {
         let app = try app()
         try await say("Forget that I use Safari", to: app)
         XCTAssertEqual(StubAPI.questions.count, 1)
-        XCTAssertTrue(try sent(0).prompt.contains("nothing was kept or forgotten"))
+        XCTAssertTrue(try sent(0).prompt.contains("nothing was taken off the list"))
         await app.shutdown()
     }
 
@@ -153,6 +153,7 @@ final class MemoryForgetTests: MemoryTestCase {
 
         try await say("From now on answer in French", to: app)
         try await say("Stop answering in English", to: app)
+        XCTAssertTrue(try sent(1).prompt.contains("still counts for every question: \"Answer in French\""))
         await app.shutdown()
     }
 

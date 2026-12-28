@@ -71,6 +71,7 @@ final class MemoryEarlyTests: EarlyTestCase {
         for (words, facts) in [
             ("remember that I use Arc", ["Answer in short sentences", "I use Arc"]), ("what do you know about me", ["Answer in short sentences", "I use Arc"]),
             ("in Mail remember that I like tabs", ["Answer in short sentences", "I use Arc"]), ("forget that I use Arc", ["Answer in short sentences"]),
+            ("remember the wifi password is hunter2", ["Answer in short sentences"]), ("stop answering in short sentences", []),
         ] {
             forgetQuestions()
             let (app, pictures) = (try app(words), mac.picturesTaken)
@@ -83,6 +84,29 @@ final class MemoryEarlyTests: EarlyTestCase {
             await app.shutdown()
         }
         XCTAssertEqual(memory.kept.apps.first?.notes.count, 2)
+    }
+
+    /// They only sound like the beginning of a wish, and are asked before the keys are up like any other.
+    func testAnEverydayQuestionGoesOutEarly() async throws {
+        for words in ["talk me through this proof step by step", "answer in one sentence what this page says"] {
+            forgetQuestions()
+            let app = try app(words)
+            try await hold(app) { XCTAssertEqual(StubAPI.questions.count, 1, words) }
+            XCTAssertEqual(StubAPI.questions.count, 1, "\(words): the early one counts")
+            await app.shutdown()
+        }
+        XCTAssertTrue(memory.kept.isEmpty)
+    }
+
+    /// Nobody waits for the end of this, so it has gone out. Nothing is heard of that.
+    func testAWishAtTheEndDropsTheEarlyQuestion() async throws {
+        let app = try app("answer in French from now on"), said = heard.all.count
+        answer("Oui.")
+        try await hold(app)
+        XCTAssertEqual(Array(heard.all.dropFirst(said)), ["Okay, I'll answer in French."])
+        XCTAssertEqual(memory.kept.facts, ["Answer in French"])
+        XCTAssertTrue(app.conversation.exchanges.isEmpty)
+        await app.shutdown()
     }
 
     // MARK: - The plan's process

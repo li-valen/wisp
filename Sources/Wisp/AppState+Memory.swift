@@ -20,6 +20,7 @@ extension AppState {
             try memory.keep(text, in: app)
             memoryChanged()
             return RememberReply.kept(text, in: app?.name)
+        case .secret: throw Remembered.Refusal.secret
         case .unknownApp: return RememberReply.whichApp
         case .forgetLast: return try forgetLast()
         case let .forget(text, naming): return try forget(text, by: naming)
@@ -87,7 +88,7 @@ extension AppState {
     func memoryNote(for question: String, on screens: [CapturedScreen]) -> String? {
         let notes = [
             memory.kept.note(for: question, inFront: screens.lazy.compactMap(\.app).first),
-            memory.today, RememberWords.asksForMemory(question) ? Remembered.unchanged : nil,
+            memory.today, RememberWords.notKept(question).map(memory.kept.note(about:)),
         ].compactMap { $0 }
         return notes.isEmpty ? nil : notes.joined(separator: "\n\n")
     }
