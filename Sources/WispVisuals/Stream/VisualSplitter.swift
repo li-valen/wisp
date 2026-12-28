@@ -83,6 +83,7 @@ public struct VisualSplitter: Sendable {
         guard StageLine.isStage(text) else { return pass(StageLine.plane(text).map { $0 + "\n" } ?? line, into: &pieces) }
         do {
             pieces.append(.stage(try StageLine.command(in: text)))
+            pieces += StageLine.lostRanges(in: text).map { .unread(line: $0, reason: "a range goes from one number to another one, between -10^12 and 10^12") }
         } catch {
             pieces.append(.unread(line: text.filter { $0 != "\r" }, reason: error.localizedDescription))
         }

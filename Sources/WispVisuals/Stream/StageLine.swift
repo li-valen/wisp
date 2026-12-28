@@ -76,6 +76,12 @@ enum StageLine {
         }
         return .board(kind: kind, title: title, view: view, mark: mark)
     }
+
+    /// The ranges on a board line that nobody can use. The board is there without them, but Claude has to hear of it.
+    static func lostRanges(in line: String) -> [String] {
+        guard let tokens = LineToken.tokens(in: line), tokens.first == .word("@board") else { return [] }
+        return tokens.compactMap { if case let .word(word) = $0 { return word } else { return nil } }.filter { $0.contains("..") && StageWords.range($0) == nil }
+    }
 }
 
 /// The words of a line outside of its quotes.
