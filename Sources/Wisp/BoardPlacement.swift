@@ -71,7 +71,7 @@ struct BoardPlacement {
 
     /// Of all places that cover nothing of that, the one with the least to read under it. The first display with such a place counts.
     private func clearSpot(for size: CGSize, in rooms: some Sequence<CGRect>) -> CGRect? {
-        rooms.lazy.compactMap { room in quietest(Self.spots(for: size, in: room).filter { covered(by: $0) == 0 }) }.first
+        rooms.lazy.compactMap { room in quietest((Self.spots(for: size, in: room) + Self.between(for: size, in: room)).filter { covered(by: $0) == 0 }) }.first
     }
 
     private func leastCovering(_ size: CGSize, in room: CGRect) -> CGRect {
@@ -84,20 +84,22 @@ struct BoardPlacement {
         return zip(spots, words).first { $0.1 == words.min() }?.0
     }
 
-    /// Along the edges, best first: the sides, then the corners, then the top and the bottom. Then what lies between these.
+    /// Along the edges, best first: the sides, then the corners, then the top and the bottom.
     private static func spots(for size: CGSize, in room: CGRect) -> [CGRect] {
+        spots(for: size, in: room, [(1, 0.5), (0, 0.5), (1, 1), (0, 1), (1, 0), (0, 0), (0.5, 1), (0.5, 0)])
+    }
+
+    /// Those between these, where something that must stay in view leaves the others no room, or where there is less to read.
+    private static func between(for size: CGSize, in room: CGRect) -> [CGRect] {
+        spots(for: size, in: room, [0.25, 0.75].flatMap { [(1, $0), (0, $0), ($0, 1), ($0, 0)] })
+    }
+
+    /// - Parameter parts: How far to the right and up, from 0 to 1.
+    private static func spots(for size: CGSize, in room: CGRect, _ parts: [(CGFloat, CGFloat)]) -> [CGRect] {
         guard size.width <= room.width, size.height <= room.height else { return [] }
-        let (left, middle, right) = (room.minX, room.midX - size.width / 2, room.maxX - size.width)
-        let (bottom, center, top) = (room.minY, room.midY - size.height / 2, room.maxY - size.height)
-        let between = [0.25, 0.75].flatMap { part -> [(CGFloat, CGFloat)] in
-            let (x, y) = (left + (right - left) * part, bottom + (top - bottom) * part)
-            return [(right, y), (left, y), (x, top), (x, bottom)]
+        return parts.map { x, y in
+            CGRect(origin: CGPoint(x: (room.minX + (room.width - size.width) * x).rounded(), y: (room.minY + (room.height - size.height) * y).rounded()), size: size)
         }
-        let origins: [(CGFloat, CGFloat)] = [
-            (right, center), (left, center), (right, top), (left, top), (right, bottom), (left, bottom), (middle, top),
-            (middle, bottom),
-        ] + between
-        return origins.map { CGRect(origin: CGPoint(x: $0.0.rounded(), y: $0.1.rounded()), size: size) }
     }
 
     private func covered(by frame: CGRect) -> CGFloat {
