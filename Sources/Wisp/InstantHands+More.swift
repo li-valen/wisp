@@ -6,6 +6,8 @@ extension InstantHands {
     static let withoutCursor = "Click where it should go, then say it again."
     static let onlyCopied = "Copied. In a terminal each line would run, so paste it yourself."
     static let copiedAsWell = "It's on your clipboard, too."
+    static let onClipboard = "It's on your clipboard."
+    static let notPasted = "I couldn't paste it. " + onClipboard
 
     // MARK: - The words
 
@@ -70,10 +72,19 @@ extension InstantHands {
         case let .types(text): return try await carryOut(.type(text), at: nil, askedAt: askedAt)
         case let .pastes(text):
             guard state.clipboard.write(text) else { return .says(LaTeXCopy.notWritten.words) }
-            return try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt) ?? .shows(Self.copiedAsWell)
+            return Self.newsAfterCopying(try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt))
         case let .copies(text): return .says(state.clipboard.write(text) ? Self.onlyCopied : LaTeXCopy.notWritten.words)
         case .password: return .says(HandsFailure.passwordField.inFewWords(for: .type("")))
         case .nowhere: return .says(Self.withoutCursor)
+        }
+    }
+
+    /// What was on the clipboard is gone, whether the paste arrived or not.
+    private static func newsAfterCopying(_ news: News?) -> News {
+        switch news {
+        case nil: .shows(copiedAsWell)
+        case .says: .says(notPasted)
+        case let .shows(words): .shows("\(words) \(onClipboard)")
         }
     }
 

@@ -4,10 +4,11 @@ import WispCore
 import XCTest
 @testable import Wisp
 
-/// "Paste it here": what is on the clipboard, and whose it is.
+/// "Paste it here", and a paste that does not arrive: what is on the clipboard, and whose it is.
 @MainActor
 final class PasteCommandTests: InstantTestCase {
     private static let line = "@board text \"To Anna\"\n@text \"Friday works.\"\nIt says yes to Friday."
+    private static let letter = "@board text \"To Anna\"\n@text \"Dear Anna,\"\n@text \"Friday works.\"\nIt says yes to Friday."
     private static let commands = "@board text \"Tests\"\n@code \"cd wisp\"\n@text \"Then:\"\n@code \"swift test\"\nThis runs them."
     private let paste = HandCommand.key(KeyChord(parsing: "cmd+v")!)
     private var copied: [String] = []
@@ -72,6 +73,36 @@ final class PasteCommandTests: InstantTestCase {
         let app = try await app(after: "It is in the File menu.")
         changes += 1
         XCTAssertNil(own("paste it here", app))
+        await app.shutdown()
+    }
+
+    // MARK: - A paste that does not arrive
+
+    /// What they had copied is gone by then, and they can press Command+V themselves.
+    func testWhereTheTextIsAfterAPasteThatFailed() async throws {
+        let app = try await app(after: Self.letter)
+        window.cursor = .text(isOneLine: false)
+        for failure in [HandsFailure.focusLeft, .noFocus, .gone] {
+            window.failure = failure
+            app.notice = nil
+            XCTAssertEqual(own("type it here", app), .done)
+            try await eventually("\(failure)") { app.notice != nil && app.phase == .idle }
+            XCTAssertEqual(app.notice, "I couldn't paste it. It's on your clipboard.")
+        }
+        XCTAssertEqual(copied.last, "Dear Anna,\n\nFriday works.")
+        XCTAssertEqual(window.performed, [])
+        await app.shutdown()
+    }
+
+    /// Esc comes too late for the clipboard.
+    func testWhereTheTextIsAfterAPasteThatWasStopped() async throws {
+        let app = try await app(after: Self.letter)
+        window.cursor = .text(isOneLine: false)
+        window.commandTime = .milliseconds(60)
+        window.onPerform = { [watcher] _ in DispatchQueue.main.async { MainActor.assumeIsolated { watcher.onStop?(.escape) } } }
+        XCTAssertEqual(own("type it here", app), .done)
+        try await eventually("it was stopped") { app.notice != nil && app.phase == .idle }
+        XCTAssertEqual(app.notice, "Stopped. It's on your clipboard.")
         await app.shutdown()
     }
 }
