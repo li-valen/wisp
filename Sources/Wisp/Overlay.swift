@@ -329,6 +329,7 @@ final class Overlay {
         let pose = CompanionModel.Pose(rotation: motion.rotation + sway.turn)
         if model.pose != pose { model.pose = pose }
         if model.isPointing != motion.isAtWork { model.isPointing = motion.isAtWork }
+        if model.isDrawing != motion.isDrawing { model.isDrawing = motion.isDrawing }
         if model.spot != spot { model.spot = spot }
         if let bubble = model.bubble, let placement = bubblePlacement(), placement != bubble.placement {
             model.bubble = bubble.moved(to: placement)

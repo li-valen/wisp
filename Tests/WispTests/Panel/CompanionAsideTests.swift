@@ -3,6 +3,7 @@ import os
 import WispHandsCore
 import XCTest
 @testable import Wisp
+@testable import WispCanvas
 
 /// What hangs beside the ember while Wisp works, for somebody who writes on the line where the pointer is.
 @MainActor
@@ -56,6 +57,28 @@ final class CompanionAsideTests: HandsTestCase {
         try await eventually("it goes aside") { self.isAside }
         hands.isWriting = false
         try await eventually("it is back beside the pointer once that is used") { !self.isAside }
+        await app.shutdown()
+    }
+
+    /// A mark is something that they are to see, also while they write. The companion is the pen, wherever it waits, and goes back there.
+    func testItDrawsAMarkFromTheCornerAndGoesBackThere() async throws {
+        let app = try opened()
+        app.speaker.paper.show(task: SlipText.steps([HandStep(.wait(seconds: 1))], in: "Safari", for: "Claude Code"))
+        hands.isWriting = true
+        try await eventually("it goes aside with its slip") { self.isAside && self.stage?.model.written != nil }
+        let screen = try XCTUnwrap(stage).frame, rest = CGPoint(x: screen.minX + 400, y: screen.maxY - 300)
+        let pen = MarkPen(legs: [MarkPen.Leg(points: [CGPoint(x: rest.x - 100, y: rest.y + 20), CGPoint(x: rest.x, y: rest.y + 20)], window: 0 ... 1)])
+        XCTAssertGreaterThan(app.draw(PenJob(pen: pen, rest: rest, lean: 0, limit: 0.5)), 0)
+        var hadSlip = false
+        try await eventually("it is beside its mark") {
+            if self.stage?.model.isDrawing == true, self.stage?.model.written != nil { hadSlip = true }
+            return self.stage.map { hypot($0.place.x - rest.x, $0.place.y - rest.y) < 2 } ?? false
+        }
+        XCTAssertFalse(hadSlip, "A slip would swing along with the pen")
+        try await eventually("and the slip with it") { self.stage?.model.written?.slip.isTask == true }
+        app.overlay?.returnHome()
+        try await eventually("it waits in the corner again, with its slip") { self.isAside && self.stage?.model.written != nil }
+        app.speaker.paper.show(task: nil)
         await app.shutdown()
     }
 
