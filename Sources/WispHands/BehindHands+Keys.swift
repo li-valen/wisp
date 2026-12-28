@@ -124,7 +124,7 @@ extension BehindHands {
 
     /// Whatever they are addressed to, keys go to the window that the app names as its focused one. If that is another one, the window of the task
     /// takes them, but never from the person: not in the app that they are using, and not on another desktop, where they could be taken along.
-    private func takeKeys(for field: Control?) async throws {
+    func takeKeys(for field: Control?) async throws {
         if try await probe.answer(probe.desktop.hasKeys) { return }
         guard sight == .behind, try await !isTheirApp() else { throw NeedsHands() }
         if let field, field.outline.kind?.isOneLine == true, try await takesEvents(field.node) {

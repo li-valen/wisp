@@ -8,6 +8,7 @@ extension StepRunner {
         var aim = try await find(command)
         // What the step before has brought up may only be there now.
         if let app = aim.context.app, app.sight != .inFront, await hasMovedOn() { aim = try await find(command) }
+        aim = try await withFocus(aim, for: command)
         guard isInView(command, aim.context.app) else { throw HandsFailure.gone }
         try checkIsOurs(command.meaning(in: aim.context), aim.context)
         return Aim(point: aim.point, end: aim.end, label: aim.label, context: memory.adding(to: aim.context))
@@ -28,6 +29,19 @@ extension StepRunner {
         }
     }
 
+    /// Keys go to what has the focus in the window of the task. As long as another window of its app has the keys, the app only names what has the focus
+    /// there, and a Return would be judged by the wrong field. So the window of the task gets the keys first, unless the person uses the other one.
+    /// Then what the step before has typed into is known, and otherwise Claude has to name the thing.
+    private func withFocus(_ aim: Aim, for command: HandCommand) async throws -> Aim {
+        guard aim.context.isFocusElsewhere, command.goesToFocus, aim.context.app?.sight != .closed else { return aim }
+        if try await parts.hands.takeKeys(through: stop.gate) {
+            let again = try await find(command)
+            if !again.context.isFocusElsewhere { return again }
+        }
+        guard let field = typedInto else { throw HandsFailure.noFocus }
+        return try await find(.type(text: command.typedText, into: field))
+    }
+
     // MARK: - What Claude saw
 
     /// The window may show another tab or chat by now, or lie somewhere else.
@@ -44,6 +58,17 @@ extension StepRunner {
     }
 
     func isSameByTitle(_ isSame: Bool, _ doubt: Doubt) -> Bool { isSame || !doubts.insert(doubt).inserted }
+}
+
+private extension HandCommand {
+    /// Whether what it does depends on what has the focus.
+    var goesToFocus: Bool {
+        switch self {
+        case let .type(_, target): return target == nil
+        case let .key(chord, _): return chord.goesToCursor || chord.mayPress
+        case .click, .scroll, .drag, .menu, .open, .focus, .wait, .done: return false
+        }
+    }
 }
 
 private extension HandsFailure {

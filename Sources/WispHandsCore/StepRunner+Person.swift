@@ -157,8 +157,8 @@ extension HandCommand {
     }
 }
 
-private extension KeyChord {
-    var isCopyOrPaste: Bool {
+extension KeyChord {
+    fileprivate var isCopyOrPaste: Bool {
         guard modifiers.contains(.command), case let .character(letter) = key else { return false }
         return "cxv".contains(letter)
     }
@@ -172,7 +172,7 @@ private extension KeyChord {
         }
     }
 
-    var placesCursor: Bool {
+    fileprivate var placesCursor: Bool {
         if case .named(.home) = key { return true }
         if case .named(.end) = key { return true }
         guard modifiers.contains(.command) else { return false }

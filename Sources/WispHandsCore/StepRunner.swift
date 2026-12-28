@@ -38,6 +38,8 @@ final class StepRunner {
     enum Doubt { case firstStep, yes }
     /// How things were before the last step of this reply that may bring something up.
     var begun: Begun?
+    /// Where the step that is being carried out has typed the first part of its text.
+    private(set) var typedInto: HandTarget?
     /// What the person has done meanwhile, as far as steps have to know it.
     var theirs: TheirDoing
     /// Whether the last replies ended because they use the window. Then Wisp says at once that it waits, and waits for longer.
@@ -107,7 +109,7 @@ final class StepRunner {
     }
 
     private func carryOut(_ step: HandStep) async throws {
-        lastPlace = nil
+        (lastPlace, typedInto) = (nil, nil)
         memory.stepBegins()
         try await startActing()
         if case let .wait(seconds) = step.command { return try await wait(seconds) }
@@ -127,6 +129,7 @@ final class StepRunner {
             if let risk { memory.allowed(risk, in: done.context) }
             left = rest
             guard rest != nil else { return }
+            if case let .type(_, target?) = part.command { typedInto = target }
             // An app reacts to Return as to a key, and to letters more quickly.
             try await settle(.after(part.command.pressesReturn ? .key(KeyChord(.named(.enter))) : part.command))
         }

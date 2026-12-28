@@ -29,6 +29,7 @@ extension HandsActing {
     }
 
     public func giveFront(to app: FrontApp) async {}
+    public func takeKeys(through gate: InputGate) async throws -> Bool { true }
     public func comeForward() async {}
     public func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { false }
 }

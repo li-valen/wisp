@@ -3,11 +3,14 @@
 extension ElementReader {
     /// What `RiskJudge` gets to know. The dialog, the personal details and the default button are only looked up for a step that they can
     /// make risky: they cost many calls to the app.
-    /// - Parameter owner: Whose element it is, if it is one of the list. Another app may be in front.
+    /// - Parameters:
+    ///   - owner: Whose element it is, if it is one of the list. Another app may be in front.
+    ///   - place: The app of the task, if it was asked for a moment ago.
     func context(
-        for command: HandCommand, kind: ElementKind?, name: String, around node: Node?, of owner: FrontApp? = nil, _ looks: Looks
+        for command: HandCommand, kind: ElementKind?, name: String, around node: Node?, of owner: FrontApp? = nil, in place: FrontApp? = nil,
+        _ looks: Looks
     ) throws -> ActionContext {
-        let front = try desktop.frontApp()
+        let front = try place ?? desktop.frontApp()
         // The one in front knows best what its window is called by now.
         let isOwnerInFront = owner.flatMap { owner in front.map(owner.isSame) } ?? true
         let app = isOwnerInFront ? front ?? owner : owner

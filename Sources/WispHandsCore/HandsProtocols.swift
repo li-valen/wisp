@@ -81,6 +81,9 @@ public protocol HandsActing: Sendable {
     func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect
     /// A step has brought an app forward, and the person was in this one: they get it back.
     func giveFront(to app: FrontApp) async
+    /// From now on keys that are sent to the app of the task land in its window. False if that is not possible because the person uses another one of the
+    /// same app.
+    func takeKeys(through gate: InputGate) async throws -> Bool
     /// Brings the window of the task to the front, because the person wants to see it. It stays there.
     func comeForward() async
     /// Has a page that is not in front scroll until the element is in sight. False if that is not possible, and then nothing has changed.

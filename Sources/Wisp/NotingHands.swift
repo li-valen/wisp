@@ -33,6 +33,7 @@ struct NotingHands: HandsActing {
     }
 
     func giveFront(to app: WispHandsCore.FrontApp) async { await hands.giveFront(to: app) }
+    func takeKeys(through gate: InputGate) async throws -> Bool { try await hands.takeKeys(through: gate) }
     func comeForward() async { await hands.comeForward() }
     func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { try await hands.bringIntoSight(element, through: gate) }
 }

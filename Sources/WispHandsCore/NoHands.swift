@@ -31,6 +31,7 @@ private struct NoHands: ElementListing, HandsActing, ScreenSettling, EventPostin
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) throws -> HandsEffect { throw reason }
     func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) throws -> HandsEffect { throw reason }
     func giveFront(to app: FrontApp) {}
+    func takeKeys(through gate: InputGate) throws -> Bool { throw reason }
     func comeForward() {}
     func bringIntoSight(_ element: ElementID, through gate: InputGate) throws -> Bool { throw reason }
     func settle(_ moment: SettleMoment) {}

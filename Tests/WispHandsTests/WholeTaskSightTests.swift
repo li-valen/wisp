@@ -102,4 +102,64 @@ final class WholeTaskSightTests: XCTestCase {
         XCTAssertTrue(kit.model.messages[1].contains("Pay now"), kit.model.messages[1])
         XCTAssertEqual(outcome, .done("Yes."))
     }
+
+    // MARK: - Whose window it is
+
+    /// Return is pressed in the chat, and what has the focus in another window of the browser says nothing about that.
+    func testAReturnIsJudgedByTheFieldThatGetsIt() async throws {
+        for isKey in [true, false] {
+            for theirs in [nil, "Safari", "Pages"] {
+                let result = try await pressesReturn(isKey: isKey, theirs: theirs)
+                let what = "key \(isKey), they are in \(theirs ?? "the chat"): \(result.message.prefix(120))"
+                if isKey, theirs == "Safari" {
+                    // Their window keeps its keys, and nothing says where Return would go in the other one.
+                    XCTAssertEqual([result.asked, result.sent], [[], []], what)
+                    XCTAssertTrue(result.message.hasPrefix("Steps: 1 done, 2 failed (no text field had the focus"), what)
+                } else {
+                    XCTAssertEqual(result.asked, ["send"], what)
+                    XCTAssertEqual(result.sent, ["Return in Support"], what)
+                }
+            }
+        }
+    }
+
+    private func pressesReturn(isKey: Bool, theirs: String?) async throws -> (asked: [String], sent: [String], message: String) {
+        let mac = FakeMac(), sent = CallNotes(), asked = CallNotes()
+        let chat = mac.addApp("Safari", "com.apple.Safari", window: "Support", shortcuts: [
+            KeyChord(.named(.enter)): { mac in sent.all.append("Return in \(mac.apps["Safari"]?.window.flatMap { mac.items[$0]?.title } ?? "")") },
+        ])
+        let message = mac.add("AXTextField", "Type a message", at: button, in: chat)
+        let entry = mac.add("AXTextArea", "Entry", at: area, in: mac.openWindow("My diary", in: "Safari"))
+        let letter = mac.add("AXTextArea", "Letter", at: area, in: mac.addApp("Pages", "com.apple.iWork.Pages", window: "Letter"))
+        [entry, letter].forEach(mac.putFocus)
+        mac.personClicks(chat)
+        mac.putFocus(on: message)
+        mac.personRests()
+        let goes: @Sendable () -> Void = {
+            guard let theirs else { return }
+            mac.personClicks(entry)
+            if theirs != "Safari" { mac.personGoes(to: theirs) }
+            mac.personRests()
+        }
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, text, write in
+            guard turn == 1 else { return write("Sent.") }
+            let field = text.id(of: "field \"Type a message\"")
+            guard isKey else {
+                goes()
+                return write("@do type \(field) \"See you at 8\\n\"\n")
+            }
+            write("@do type \(field) \"See you at 8\"\n")
+            try await Task.sleep(for: .milliseconds(400))
+            goes()
+            write("@do key enter\n")
+        })
+        kit.stage.onConfirm = { question in
+            asked.all.append("\(question.risk)")
+            return true
+        }
+        _ = try await kit.run("Tell support see you at 8")
+        XCTAssertEqual(mac.value(message), "See you at 8")
+        XCTAssertEqual([mac.value(entry), mac.value(letter)], ["", ""])
+        return (asked.all, sent.all, kit.model.messages.last ?? "")
+    }
 }

@@ -83,6 +83,14 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         if let pid = app.pid { await loan.fronts.give(to: pid) }
     }
 
+    public func takeKeys(through gate: InputGate) async throws -> Bool {
+        do {
+            let sight = try await probe.answer(probe.desktop.sight)
+            try await behind(Step(aim: Aim(), gate: gate, mayTakeFront: false), sight).takeKeys(for: nil)
+            return true
+        } catch is NeedsHands { return false } catch let error as AccessError { throw Self.failure(from: error) }
+    }
+
     public func comeForward() async {
         loan.late.isOver()
         do { try probe.desktop.comeForward() } catch {
@@ -121,7 +129,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             return .done
         }
         do {
-            try await BehindHands(probe: probe, step: step, sight: sight, waking: waking, letters: letters, node: { try await node($0) }).carryOut(command)
+            try await behind(step, sight).carryOut(command)
             return .done
         } catch is NeedsHands {
             // Bringing it up would move the person's whole screen to another desktop.
@@ -131,6 +139,10 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             guard let window, let app = try await probe.answer(probe.desktop.eventTarget) else { return .done }
             return .opened(app.pid, window: window)
         }
+    }
+
+    private func behind(_ step: Step, _ sight: Sight) -> BehindHands<Desktop> {
+        BehindHands(probe: probe, step: step, sight: sight, waking: waking, letters: letters, node: { try await node($0) })
     }
 
     /// The same hands, whose pauses are those of a loan.
