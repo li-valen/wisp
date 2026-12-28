@@ -2,19 +2,15 @@ import CoreGraphics
 import WispCanvas
 
 /// Where names stand while their things move. Two names that keep clear of each other in the finished picture can meet on the way, and a curve can run
-/// through its own name. So the whole way is looked at first: a name takes the side on which it is least in the way, and where no side is free it is
-/// gone for a moment.
+/// through its own name. So the whole way is looked at first. A name stays on its side as long as that is free, then it is gone for a moment and comes
+/// back on another one, and where no side is free it waits.
 struct NamePlay: Sendable {
     private enum Metrics {
-        static let samples = 12
-        /// Up to this much a name may touch something, and above the second one it is better not to see it.
-        static let fine: CGFloat = 110, most: CGFloat = 190
-    }
-
-    private struct Way: Sendable {
-        let seat: NamePlan.Seat
-        /// How much of the name is there, at even times over the play.
-        let strengths: [Double]
+        static let samples = 14
+        /// Standing in the way costs nothing up to the first of these, and above the second one it is better not to see the name.
+        static let fine: CGFloat = 60, most: CGFloat = 200
+        /// What it costs to change the side, next to being hidden for one of the samples.
+        static let change: CGFloat = 260
     }
 
     private struct Moment {
@@ -25,7 +21,8 @@ struct NamePlay: Sendable {
 
     private let still: [String: NamePlan.Seat]
     private let length: Double
-    private var ways: [String: Way] = [:]
+    /// The seats of a name at even times over the play. Nil while there is none for it.
+    private var ways: [String: [NamePlan.Seat?]] = [:]
 
     init(_ reel: Reel, _ painting: Painting, _ sheet: NameSheet, ink: [String: [InkMark]]) {
         (still, length) = (sheet.plan.seats, reel.length)
@@ -42,40 +39,56 @@ struct NamePlay: Sendable {
         for tag in moving {
             guard let seat = still[tag.id], let size = tag.words?.size else { continue }
             let way = Self.way(of: tag, seat, size, moments, bodies, painting)
-            ways[tag.id] = way.0
-            for (index, frame) in way.frames.enumerated() where way.0.strengths[index] > 0.5 { moments[index].names += frame.map { [$0] } ?? [] }
+            ways[tag.id] = way.map(\.seat)
+            for (index, step) in way.enumerated() { moments[index].names += step.frame.map { [$0] } ?? [] }
         }
     }
 
-    /// The seat that is worst at its worst moment the least. The one of the finished picture is kept if it is good enough.
+    // MARK: - One name
+
+    private typealias Step = (seat: NamePlan.Seat?, frame: CGRect?)
+
+    /// The cheapest way through all samples that ends on the seat of the finished picture.
     private static func way(
         of tag: NameTag, _ seat: NamePlan.Seat, _ size: CGSize, _ moments: [Moment], _ bodies: [CGRect], _ painting: Painting
-    ) -> (Way, frames: [CGRect?]) {
+    ) -> [Step] {
         let names = moments.map { moment -> NamePlan.Name? in
             guard let figure = moment.figures[tag.figure], let shape = tag.shape(of: figure) else { return nil }
             return NamePlan.Name(id: tag.id, kind: tag.kind, size: size, spots: painting.spots(shape), places: painting.places(shape), area: painting.brush(of: figure).room.area)
         }
-        func frames(_ seat: NamePlan.Seat) -> [CGRect?] { names.map { $0.flatMap { $0.frame(at: seat) } } }
-        func costs(_ frames: [CGRect?]) -> [CGFloat] {
-            zip(frames, moments).map { frame, moment in
-                guard let frame else { return 0 }
-                let isOutside = !painting.brush.room.page.area.insetBy(dx: -6, dy: -6).contains(frame)
-                return NamePlan.conflict(frame, moment.names, moment.ink, bodies) + (isOutside ? Metrics.most * 2 : 0)
-            }
+        guard let first = names.lazy.compactMap({ $0 }).first else { return moments.map { _ in (nil, nil) } }
+        let near = first.places.count + 1 + first.spots.count * 8
+        let seats = [seat] + NamePlan.allOptions(for: first).prefix(near).map(\.seat).filter { $0 != seat }
+        let frames = seats.map { seat in names.map { $0?.frame(at: seat) } }
+        let costs = zip(moments.indices, moments).map { index, moment in
+            frames.map { cost(of: $0[index], at: moment, bodies, painting) } + [Metrics.most]
         }
-        let known = frames(seat), own = costs(known)
-        var best = (seat: seat, frames: known, costs: own, worth: worth(own))
-        if own.contains(where: { $0 > Metrics.fine }), let first = names.lazy.compactMap({ $0 }).first {
-            for option in NamePlan.allOptions(for: first).prefix(first.places.count + 1 + first.spots.count * 8) where option.seat != seat {
-                let frames = frames(option.seat), costs = costs(frames)
-                let worth = worth(costs)
-                if worth < best.worth * 0.8 { best = (option.seat, frames, costs, worth) }
-            }
-        }
-        return (Way(seat: best.seat, strengths: best.costs.map { $0 > Metrics.most ? 0 : 1 }), best.frames)
+        return cheapest(costs).enumerated().map { index, place in place < seats.count ? (seats[place], frames[place][index]) : (nil, nil) }
     }
 
-    private static func worth(_ costs: [CGFloat]) -> CGFloat { (costs.max() ?? 0) + costs.reduce(0, +) / CGFloat(max(costs.count, 1)) * 2 }
+    private static func cost(of frame: CGRect?, at moment: Moment, _ bodies: [CGRect], _ painting: Painting) -> CGFloat {
+        guard let frame else { return Metrics.most }
+        let isOutside = !painting.brush.room.page.area.insetBy(dx: -6, dy: -6).contains(frame)
+        return isOutside ? Metrics.most * 4 : max(0, NamePlan.conflict(frame, moment.names, moment.ink, bodies) - Metrics.fine) * 2
+    }
+
+    /// For each sample the place with the lowest sum over all of them, changes included. The last column is that of a name that is not there, and place 0 is
+    /// where it has to be in the end.
+    private static func cheapest(_ costs: [[CGFloat]]) -> [Int] {
+        guard let first = costs.first else { return [] }
+        let hidden = first.count - 1
+        func change(_ from: Int, _ to: Int) -> CGFloat { from == to ? 0 : from == hidden || to == hidden ? Metrics.change / 4 : Metrics.change }
+        var (sums, trails) = (first, [[Int]]())
+        for column in costs.dropFirst() {
+            // From anywhere else one always comes from the cheapest place, or from being hidden.
+            let best = sums.indices.min { sums[$0] < sums[$1] } ?? 0
+            let from = sums.indices.map { place in [place, best, hidden].min { sums[$0] + change($0, place) < sums[$1] + change($1, place) } ?? place }
+            sums = sums.indices.map { sums[from[$0]] + change(from[$0], $0) + column[$0] }
+            trails.append(from)
+        }
+        let last = sums.indices.min { sums[$0] + change($0, 0) < sums[$1] + change($1, 0) } ?? 0
+        return trails.reversed().reduce(into: [last]) { way, from in way.append(from[way[way.count - 1]]) }.reversed()
+    }
 
     /// The places of a name at one moment, and how much of it is at each. `arrived` runs from 0 to 1 at the very end, when it goes to the place that the
     /// finished picture has for it.
@@ -83,9 +96,12 @@ struct NamePlay: Sendable {
         guard let seat = still[id] else { return [] }
         guard let way = ways[id] else { return [(seat, 1)] }
         let place = max(0, min(Double(Metrics.samples), time / max(length, 1e-9) * Double(Metrics.samples)))
-        let index = min(Int(place), Metrics.samples - 1), next = index + 1 < Metrics.samples ? way.strengths[index + 1] : 1
-        let strength = way.strengths[index] + (next - way.strengths[index]) * (place - Double(index))
-        return way.seat == seat ? [(seat, max(strength, arrived))] : [(way.seat, strength * (1 - arrived)), (seat, arrived)]
+        let index = min(Int(place), Metrics.samples - 1), part = place - Double(index)
+        let (now, next) = (way[index], index + 1 < way.count ? way[index + 1] : seat)
+        // It goes in the first half of the time between two samples and comes back in the second half.
+        let own = now == next ? [(now, 1.0)] : [(now, max(0, 1 - part * 2)), (next, max(0, part * 2 - 1))]
+        let rest = own.compactMap { item in item.0.map { (seat: $0, strength: $0 == seat ? max(item.1, arrived) : item.1 * (1 - arrived)) } }
+        return rest.contains { $0.seat == seat } || arrived == 0 ? rest : rest + [(seat, arrived)]
     }
 }
 
