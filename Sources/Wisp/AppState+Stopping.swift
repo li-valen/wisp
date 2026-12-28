@@ -24,7 +24,7 @@ extension AppState {
     func windDown(keepsMarks: Bool) {
         let isForGuest = door.isBeginning || door.isStopping
         if !isForGuest { stepsTask?.cancel() }
-        (isActing, copyWhenDone) = (false, nil)
+        (isActing, copyWhenDone, endNote) = (false, nil, nil)
         if notice != nil, !door.isBeginning { notice = nil }
         keepInterruptedReply()
         record.waitIsOver()

@@ -108,7 +108,7 @@ extension AppState {
             // Not remembered, or Claude would learn to say it. What Wisp did in another app is no copy of its own.
             if !hasActed, let words = copyAnswer(to: question) { note(words) }
             copyAsPromised(answer)
-            if hasActed || result != nil { notice = [result ?? Self.lastSentence(of: answer), hasActed ? whereItIs : nil].compactMap { $0 }.joined(separator: " ") }
+            if hasActed || result != nil { showEnd(result, after: Self.lastSentence(of: answer), at: hasActed ? whereItIs : nil) }
             if hasActed, let whereItIs { sayIfHidden(whereItIs) }
         }
 
@@ -124,6 +124,7 @@ extension AppState {
         try await tellTheRest()
         hands.answerWasHeard()
         phase = .idle
+        endWasHeard()
         drawings.voiceEnded()
         guard target != nil || drawings.hasPointed || drawings.hasMarked || hasActed else { return }
         try await pause(for: Timing.pointLinger)
@@ -195,6 +196,6 @@ extension AppState {
 }
 
 private extension HandsOutcome {
-    /// The sentence that Claude ended a task with.
-    var result: String? { if case let .done(sentence) = self { sentence } else { nil } }
+    /// The sentence that Claude ended a task with, if it did.
+    var result: String? { if case let .done(sentence) = self, !sentence.isEmpty { sentence } else { nil } }
 }

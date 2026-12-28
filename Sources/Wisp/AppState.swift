@@ -40,8 +40,10 @@ final class AppState: ObservableObject {
     @Published var notice: String?
     /// Whether `notice` says that a task waits for the person.
     var isWaitNoticeShown = false
-    /// What the notice at the end of a task says on top of how it ended.
-    var whereItIs: String?
+    /// What the notice at the end of a task says on top of how it ended, and that notice.
+    var whereItIs: String?, endNote: EndNote?
+    /// How a task ended, once it can hang beside the companion.
+    let endNotes = PassthroughSubject<CompanionNote, Never>()
     /// Whether the panel shows the settings that are rarely changed.
     @Published var isShowingMore = false {
         didSet { if oldValue, !isShowingMore { dropSmallQuestions() } }

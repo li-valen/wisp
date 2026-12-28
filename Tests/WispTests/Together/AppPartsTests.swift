@@ -62,7 +62,7 @@ final class AppPartsTests: XCTestCase {
             // A click of Wisp's own closes nothing, and one on a board is no use of the window that a task works in.
             "HandoverSlip": ["OutsideClicks.watch(Self.clicks)"], "AppState": ["hands.watchOwnClicks()"],
             // With the sound off, this is all that anybody gets of an answer.
-            "Overlay": ["aside.onLook = { [weak self] in self?.wake() }", "speaker.shows($0) ? nil : CompanionNote(words: $0, stays: stays)", "state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
+            "Overlay": ["aside.onLook = { [weak self] in self?.wake() }", "words.flatMap { state?.besideCompanion($0) }", "state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
             "WispApp": [
                 "statusItem = StatusItem(state: state)", "shelfWindow = ShelfWindow(state: state)", "diaryWindow = DiaryWindow(state: state)",
                 // Without it, Claude Code would open a second Wisp each time it starts.
