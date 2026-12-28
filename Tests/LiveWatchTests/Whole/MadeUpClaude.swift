@@ -48,6 +48,8 @@ final class MadeUpClaude: HandsBrain, @unchecked Sendable {
     private let script: Script
     /// How long the live view is on before the script begins. Nil if the script brings the first step itself.
     @MainActor var warmUp: Duration?
+    /// Whether it is on. On a busy Mac the made-up time can run ahead of the work that this takes.
+    @MainActor var isLive: () -> Bool = { true }
 
     /// `onTurn` is called before the script, to compare what Claude believes with what is there.
     init(clock: VirtualClock, onTurn: @escaping @Sendable (Turn) throws -> Void = { _ in }, script: @escaping Script) {
@@ -87,6 +89,7 @@ final class MadeUpClaude: HandsBrain, @unchecked Sendable {
         guard turn.number == 1, let warmUp = await warmUp else { return }
         turn.write("@do key cmd+c\n")
         try await turn.pause(warmUp)
+        for _ in 0..<50 where await !isLive() { try await turn.pause(.milliseconds(100)) }
     }
 
     private func pixel(at point: CGPoint) throws -> String {

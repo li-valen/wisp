@@ -58,6 +58,7 @@ class WatchedTaskCase: XCTestCase {
         let camera = MadeUpCamera(mac: mac, pointer: Self.pointer)
         let eyes = LiveEyes(parts: live, camera: camera) { camera.screens }
         self.eyes = eyes
+        claude.isLive = { eyes.isLive }
         eyes.onTrouble = { [weak self] in self?.troubles.append($0) }
         stage.onFirstStep = { eyes.watch() }
         let tools = live.tools
