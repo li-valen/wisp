@@ -40,10 +40,5 @@ struct NotingHands: HandsActing {
 }
 
 extension HandsTools {
-    func noting(_ note: @escaping @MainActor @Sendable (HandsNews) -> Void) -> HandsTools {
-        HandsTools(
-            listing: listing, hands: NotingHands(hands: hands, note: note), settling: settling, watcher: watcher, poster: poster,
-            person: person, clickedWisp: clickedWisp, prepare: prepare
-        )
-    }
+    func noting(_ note: @escaping @MainActor @Sendable (HandsNews) -> Void) -> HandsTools { with(hands: NotingHands(hands: hands, note: note)) }
 }

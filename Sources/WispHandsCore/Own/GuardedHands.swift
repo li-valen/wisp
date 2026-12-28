@@ -28,10 +28,5 @@ public struct GuardedHands: HandsActing {
 
 extension HandsTools {
     /// Goes right around the hands that act, and inside of everything else that is around them.
-    public func guarded(_ refusal: @escaping GuardedHands.Refusal) -> HandsTools {
-        HandsTools(
-            listing: listing, hands: GuardedHands(hands: hands, refusal: refusal), settling: settling, watcher: watcher, poster: poster,
-            person: person, clickedWisp: clickedWisp, prepare: prepare
-        )
-    }
+    public func guarded(_ refusal: @escaping GuardedHands.Refusal) -> HandsTools { with(hands: GuardedHands(hands: hands, refusal: refusal)) }
 }

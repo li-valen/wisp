@@ -158,6 +158,16 @@ public struct HandsTools {
         self.person = person
         self.prepare = prepare
     }
+
+    /// The same with something around some of its parts. Everything else goes along, so that nobody can forget it.
+    public func with(
+        listing: (any ElementListing)? = nil, hands: (any HandsActing)? = nil, settling: (any ScreenSettling)? = nil
+    ) -> HandsTools {
+        HandsTools(
+            listing: listing ?? self.listing, hands: hands ?? self.hands, settling: settling ?? self.settling, watcher: watcher, poster: poster,
+            person: person, clickedWisp: clickedWisp, prepare: prepare
+        )
+    }
 }
 
 /// Everything a task works with.

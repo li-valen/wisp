@@ -32,10 +32,7 @@ public final class LiveParts {
         let listing = TrackedListing(listing: tools.listing, sent: gate, frames: feed, clock: clock)
         let settler = LiveSettler(events: tools.settling, changes: changes, clock: clock) { [listing = tools.listing] in await listing.lastSight() == .inFront }
         (self.feed, self.changes, self.gate, self.listing, self.clock) = (feed, changes, gate, listing, clock)
-        self.tools = HandsTools(
-            listing: listing, hands: NotedHands(hands: tools.hands, settler: settler), settling: settler, watcher: tools.watcher,
-            poster: tools.poster, person: tools.person, clickedWisp: tools.clickedWisp, prepare: tools.prepare
-        )
+        self.tools = tools.with(listing: listing, hands: NotedHands(hands: tools.hands, settler: settler), settling: settler)
     }
 
     /// Claude, with every picture passing the gate on its way out. The loop has to have this one and not `brain` itself, or nobody
