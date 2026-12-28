@@ -123,7 +123,7 @@ final class WrittenQuestionTests: WrittenTestCase {
         try await eventually("the answer begins") { app.speaker.paper.slip == nil }
         try await finish(app)
         XCTAssertEqual(asked.count, 1)
-        XCTAssertEqual(written, [], "With the voice on there is no second text on the screen")
+        XCTAssertEqual(written, [], "The voice is on, and its words go by that")
         XCTAssertEqual(app.lastQuestion, app.conversation.exchanges.last?.user)
         XCTAssertFalse(app.lastQuestion.isEmpty)
         app.clearHistory()
@@ -136,7 +136,7 @@ final class WrittenQuestionTests: WrittenTestCase {
         (StubAPI.answer, StubAPI.pace) = (["", "From the API."], 0.35)
         app.ask("Where is Save?")
         try await finish(app)
-        XCTAssertEqual(slips, [])
+        XCTAssertEqual(asked, [])
         XCTAssertEqual(app.lastQuestion, "Where is Save?")
         await app.shutdown()
     }

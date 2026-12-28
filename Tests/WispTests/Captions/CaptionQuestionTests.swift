@@ -170,18 +170,23 @@ final class CaptionQuestionTests: WrittenTestCase {
 
     // MARK: What Wisp says by itself
 
+    /// It begins a moment after it was asked.
+    private func askWisp(_ app: AppState, _ sentence: String) async throws {
+        app.ask(sentence)
+        try await eventually("it answers") { app.phase != .idle }
+        try await finish(app)
+    }
+
     func testWhatWispSaysByItselfStandsThereOnce() async throws {
         let app = try app(voice: patientVoice(0.4))
         var bubbles: [String] = []
         app.$notice.compactMap { $0 }.sink { [weak app] in if app?.speaker.shows($0) == false { bubbles += [$0] } }.store(in: &watching)
-        app.ask("Hints first.")
-        try await finish(app)
+        try await askWisp(app, "Hints first.")
         XCTAssertEqual(captioned, ["Hints first is on."])
         XCTAssertEqual(bubbles, [], "or the same words would hang there twice")
         XCTAssertEqual(app.notice, "Hints first is on.", "The panel has it all the same")
         app.defaults.set(false, forKey: Switch.captions.rawValue)
-        app.ask("Hints first off")
-        try await finish(app)
+        try await askWisp(app, "Hints first off")
         XCTAssertEqual(captioned.count, 1)
         XCTAssertEqual(bubbles, ["Hints first is off."], "Without captions it stands there as it always did")
         await app.shutdown()
@@ -198,8 +203,7 @@ final class CaptionQuestionTests: WrittenTestCase {
         try await finish(app)
         XCTAssertEqual(captioned, ["It is open until nine."])
         XCTAssertEqual(spoken.count, 3)
-        app.ask("Hints first.")
-        try await finish(app)
+        try await askWisp(app, "Hints first.")
         XCTAssertEqual(captioned.count, 1, "and its first line has what Wisp says by itself")
         app.isPanelOpen = false
         await app.shutdown()
