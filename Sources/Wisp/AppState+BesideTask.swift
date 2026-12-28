@@ -50,8 +50,9 @@ extension AppState {
     func heardInTask(_ soFar: String) {
         stopping?.cancel()
         guard let press, instant.command(in: soFar)?.wish == .stop else { return }
+        let rest = drawings.motion.mayFreeze || drawings.isFilming ? Self.longWordRest : Self.wordRest
         stopping = Task {
-            do { try await pause(for: Self.wordRest) } catch { return }  // there are more words, or other ones
+            do { try await pause(for: rest) } catch { return }  // there are more words, or other ones
             guard isActing, self.press?.startedAt == press.startedAt else { return }
             self.press?.hasStoppedTask = true
             if paused == nil { stopReply(keepsMarks: true) } else { dropPaused() }
@@ -60,7 +61,8 @@ extension AppState {
         }
     }
 
-    private static let wordRest: Duration = .milliseconds(200)
+    /// The long one is for "stop the animation" and "stop the video".
+    private static let wordRest: Duration = .milliseconds(200), longWordRest: Duration = .milliseconds(500)
 
     /// Nil for a sentence that ends the task: "stop", and what is for Claude.
     func besideTask(_ sentence: Sentence) -> Beside? {

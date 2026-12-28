@@ -299,4 +299,18 @@ final class DrawnBesideTaskTests: DoorTogetherCase {
     }
 
     /// "Stop" is the first word of it, and the recognizer hands on one word after the other.
+    func testStopTheAnimationIsNoStopForTheTask() async throws {
+        let app = try await working(after: Self.plot, hearing: "Stop the animation", isHeardLate: true), player = try player(app)
+        app.drawings.playAgain(app.drawings.boards[0].id)
+        app.beginListening()
+        try await eventually("it listens") { app.phase == .listening }
+        app.hear("Stop", isReleased: false)
+        try await Task.sleep(for: .milliseconds(300))
+        app.hear("Stop the animation", isReleased: false)
+        XCTAssertTrue(app.isActing)
+        app.finishListening()
+        try await eventually("it stands still") { player.pausedAt != nil }
+        try await goesOnToItsEnd(app, "stop the animation")
+        await app.shutdown()
+    }
 }
