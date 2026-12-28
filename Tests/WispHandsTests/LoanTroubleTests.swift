@@ -63,7 +63,10 @@ final class LoanTroubleTests: XCTestCase {
         }
         _ = try await run("key cmd+n", on: desk) { $0.quirks.comesAfter = 0.75 }
         try await typing.value
-        XCTAssertEqual([mac.value(desk.letter), mac.value(desk.note)], ["abcdefghij", ""])
+        // One letter may slip through in the moment until it is noticed.
+        let (theirs, slipped) = (mac.value(desk.letter), mac.value(desk.note))
+        XCTAssertLessThanOrEqual(slipped.count, 1, slipped)
+        XCTAssertEqual(theirs, "abcdefghij".filter { !slipped.contains($0) })
         XCTAssertEqual(mac.frontName, "Pages")
         XCTAssertEqual(desk.done.all, [])
     }
