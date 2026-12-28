@@ -26,10 +26,20 @@ extension AppState {
             .store(in: &captions.watching)
     }
 
-    /// The answer stands in the panel once all of it is here, and what Wisp says by itself at once. More hides both.
+    /// What Wisp says by itself stands in the first line of the panel, and an answer at the end, once all of it is here.
     private func isInPanel(_ sentence: String) -> Bool {
-        isPanelOpen && !isShowingMore && (lastReply.hasWords(of: sentence) || notice?.hasWords(of: sentence) == true)
+        guard isPanelOpen else { return false }
+        return notice?.hasWords(of: sentence) == true || (isReplyInSight && lastReply.hasWords(of: sentence))
     }
+
+    /// Not while the panel is as high as the screen, because then its end has to be scrolled to, and a long answer scrolls by itself.
+    private var isReplyInSight: Bool {
+        guard lastReply.count <= Self.lettersInPanel, let panel = drawings.panelFrame() else { return false }
+        return drawings.displays().contains { $0.frame.intersects(panel) && panel.minY > $0.visibleFrame.minY + PanelPlace.margin + 1 }
+    }
+
+    /// What fits into `AnswerText.Cut.height` for certain.
+    private static let lettersInPanel = 380
 
     /// "Captions off", "turn on the captions". Returns nil for a question to Claude: a video has captions, too, so what would change nothing is
     /// not for Wisp.

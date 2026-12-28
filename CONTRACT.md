@@ -449,7 +449,7 @@ Captions.swift        `Speaker.captions`: final class Captions { isWanted, isSho
   // It goes by the voice and never by a clock: `Speaker.voiceMoved` counts the letters that are left, for each piece of the natural voice and each word of the macOS one. A sentence of more than four lines is cut where the voice takes
   // a breath (`SlipText.captions`). The last one stays 1.5 s longer. Everything but keeping the sentence happens after the first sound.
   // The first words of an answer come up at once if more words follow. While the next line is not known they wait up to 0.35 s, and 0.6 s if it has begun as one that draws, or a caption would be gone again after a moment. It gives way before
-  // the mark is there, so the slip never steps aside for it, and comes back 0.6 s after everything has gone, in the middle of a sentence as well. What stands in the open panel gets none. `Speaker.shows(_:)` keeps `notice` from
+  // the mark is there, so the slip never steps aside for it, and comes back 0.6 s after everything has gone, in the middle of a sentence as well. What can be read in the open panel gets none. `Speaker.shows(_:)` keeps `notice` from
   // hanging there twice. A sample of the voice has none, and neither has a hidden companion (`Slip.isCaption`): it can be heard.
 AppState+Captions.swift, Drawings+Captions.swift   extension AppState { connectCaptions(), captionsAnswer(to:) }; extension Drawings { isShowing, nextLine, showsPlace() }
   // UserDefaults "captions", on at first. "Captions off" is a sentence of Wisp's own (`CaptionWords` in WispCore). A video has captions as well, so what would change nothing, or was said with something circled, is for Claude, unless they are called "your captions"

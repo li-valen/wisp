@@ -198,6 +198,7 @@ final class CaptionQuestionTests: WrittenTestCase {
     func testWhatStandsInTheOpenPanelNeedsNoCaption() async throws {
         let app = try app(voice: patientVoice(0.8))
         app.isPanelOpen = true
+        app.drawings.panelFrame = { CGRect(x: 1100, y: 200, width: 320, height: 740) }
         (StubAPI.answer, StubAPI.pace) = ([Self.start, "It is open until nine. ", "On Sundays until six. ", "It is closed on Mondays."], 0.15)
         app.ask("When does it close?")
         try await finish(app)
@@ -205,6 +206,19 @@ final class CaptionQuestionTests: WrittenTestCase {
         XCTAssertEqual(spoken.count, 3)
         try await askWisp(app, "Hints first.")
         XCTAssertEqual(captioned.count, 1, "and its first line has what Wisp says by itself")
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
+    /// Its end is below the edge of the screen then, and the answer is there.
+    func testAPanelThatScrollsDoesNotCount() async throws {
+        let app = try app(voice: patientVoice(0.4))
+        app.isPanelOpen = true
+        app.drawings.panelFrame = { CGRect(x: 1100, y: 78, width: 320, height: 865) }
+        StubAPI.answer = ["It is open until nine. ", "On Sundays until six."]
+        app.ask("When does it close?")
+        try await finish(app)
+        XCTAssertEqual(captioned.count, 2)
         app.isPanelOpen = false
         await app.shutdown()
     }

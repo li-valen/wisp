@@ -8,7 +8,7 @@ struct PanelPlace: Equatable {
     let icon: CGRect?
 
     private static let gapBelowMenuBar: CGFloat = 6
-    private static let margin: CGFloat = 8
+    static let margin: CGFloat = 8
     /// The companion and its label stay this close to what they point at, except sideways.
     private static let pointingRoom = Perch.offset + CompanionMetrics.bubbleHalfHeight
     /// How far the label reaches to its side.
