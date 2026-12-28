@@ -42,6 +42,7 @@ public final class InputGate: @unchecked Sendable {
     }
 
     private let poster: any EventPosting
+    private let rest: HandsRest
     /// Guards everything below, and is held while posting.
     private let lock = NSLock()
     private var held = HeldInput()
@@ -49,8 +50,8 @@ public final class InputGate: @unchecked Sendable {
     private var posted = Posted()
     private var isLent: (@Sendable () -> Bool)?
 
-    public init(poster: any EventPosting) {
-        self.poster = poster
+    public init(poster: any EventPosting, rest: HandsRest = HandsRest()) {
+        (self.poster, self.rest) = (poster, rest)
     }
 
     /// Why it was stopped, or nil while it is open.
@@ -71,6 +72,12 @@ public final class InputGate: @unchecked Sendable {
         let (reason, isLent) = lock.withLock { (reason, isLent) }
         if let reason { throw HandsStopped(reason: reason) }
         if isLent?() == false { throw HandsFailure.interrupted }
+    }
+
+    /// Call it before the next letters of a text: the person may have begun to talk to Wisp. Not in a loan, which cannot last.
+    public func waitsForRest() async throws {
+        guard lock.withLock({ isLent == nil }) else { return }
+        try await rest.waits { try check() }
     }
 
     /// Something was pressed through accessibility.

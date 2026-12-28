@@ -19,7 +19,8 @@ public final class OwnSteps {
     public init(tools: HandsTools, stage: any HandsStage, limits: HandsLimits? = nil, isTask: Bool = false) {
         parts = HandsParts(
             brain: NoBrain(), pictures: NoPictures(), listing: isTask ? tools.listing : PlainListing(listing: tools.listing), hands: tools.hands,
-            settling: isTask ? tools.settling : NoSettling(), watcher: tools.watcher, stage: stage, poster: tools.poster, person: tools.person
+            settling: isTask ? tools.settling : NoSettling(), watcher: tools.watcher, stage: stage, poster: tools.poster, person: tools.person,
+            rest: tools.rest
         )
         (self.limits, self.isTask) = (limits ?? (isTask ? .standard : .ownDoing), isTask)
     }
@@ -46,7 +47,7 @@ public final class OwnSteps {
     ) async throws -> HandsOutcome {
         let before = current
         before?.stop.halt(.app)
-        let stop = TaskStop(gate: InputGate(poster: parts.poster))
+        let stop = TaskStop(gate: InputGate(poster: parts.poster, rest: parts.rest))
         let hands = OpeningHands(hands: parts.hands, onAct: onAct) { [weak self] in self?.opened = $0 }
         let settings = isTask || !isTheirWish ? HandsSettings.forSomebodyElse(asksBeforeRisky: asksBeforeRisky) : .ownDoing(asksBeforeRisky: asksBeforeRisky)
         // Whoever has not looked first knows nothing of what the person does just now.
@@ -147,7 +148,7 @@ private extension HandsParts {
     func with(_ hands: any HandsActing, _ person: Person) -> HandsParts {
         HandsParts(
             brain: brain, pictures: pictures, listing: listing, hands: hands, settling: settling, watcher: watcher, stage: stage, poster: poster,
-            person: person
+            person: person, rest: rest
         )
     }
 }

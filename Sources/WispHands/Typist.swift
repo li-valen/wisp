@@ -94,6 +94,7 @@ struct Typist<Desktop: AccessDesktop>: Sendable {
         if replacing { try await keys.replace(in: target, with: text) }
         let stretches = InputPlanner.stretches(of: text)
         for (index, stretch) in stretches.enumerated() {
+            try await keys.gate.waitsForRest()
             let focus: Focus?
             if let before = held {
                 guard try await isStill(before, in: target) else { throw index > 0 ? HandsFailure.focusLeft : .noFocus }
