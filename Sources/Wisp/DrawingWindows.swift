@@ -108,6 +108,7 @@ final class DrawingWindows {
     /// pointer may be by now.
     private func standBack(_ isActing: Bool) {
         let pointer = NSEvent.mouseLocation
+        if !isActing, drawings.isStoppedByEscape { esc = SilencingEsc(stoppedAt: .now) }
         hovered = isActing ? nil : drawings.boards.last { $0.frame.contains(pointer) }?.id
         takeEscape(isActing: isActing)
     }

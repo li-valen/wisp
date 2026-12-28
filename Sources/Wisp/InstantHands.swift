@@ -116,6 +116,7 @@ final class InstantHands {
                 scroll = found
                 return [found.step(amount)]
             }
+            state.drawings.isStoppedByEscape = end == .stopped(.escape)
             stage.end()  // before the wait below
             if let place = scroll?.wayBack(from: map.place(of: state.camera.pointer())) { try await post([.post(.move(to: place))]) }
             guard end == .done("") else { return news(of: end) }

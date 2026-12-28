@@ -72,6 +72,31 @@ final class EscapeOrderTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// Whoever wants a task to stop often presses it three or four times.
+    func testAThirdPressThatStoppedATaskClosesNothing() async throws {
+        let hands = NotedHands()
+        hands.slows = { _ in .seconds(3) }
+        let app = try await wisp(hands)
+        answer(Self.text, "@do key a\n")
+        try await ask(app, "Write to Anna")
+        app.ask("Type")
+        try await eventually("it types") { !hands.performed.isEmpty }
+        hands.watcher.onStop?(.escape)
+        try await eventually("it has stopped") { !app.isActing && app.phase == .idle }
+        XCTAssertTrue(app.drawings.isStoppedByEscape)
+        var esc = SilencingEsc(stoppedAt: .now)  // as `DrawingWindows` has it then
+        for _ in 0 ..< 3 { esc = app.drawings.escape(over: nil, after: esc) }
+        XCTAssertEqual(app.drawings.boards.count, 1)
+        let start = ContinuousClock.now, stopped = SilencingEsc(stoppedAt: start)
+        XCTAssertFalse(stopped.pressed(hasSilenced: false, at: start + .milliseconds(900)).closes)
+        XCTAssertTrue(stopped.pressed(hasSilenced: false, at: start + .milliseconds(1100)).closes, "Later it is meant for the board again")
+        answer("@do key b\n@do done \"It is there.\"")
+        hands.slows = { _ in .zero }
+        try await ask(app, "Make a new one")
+        XCTAssertFalse(app.drawings.isStoppedByEscape)
+        await app.shutdown()
+    }
+
     /// Whoever wants quiet wants it from all of it, and the finished picture stays for the next press.
     func testWhatMovesEndsWithTheVoiceAndBeforeItsBoard() async throws {
         let app = try await wisp()

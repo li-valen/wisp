@@ -132,7 +132,7 @@ extension AppState {
         // Something is done beside this answer, or they are talking. If that ends the answer, it is cancelled.
         do { try await waitWhileTheyTalk() } catch { return }
         guard !Task.isCancelled else { return }
-        (isActing, whereItIs) = (true, nil)
+        (isActing, whereItIs, drawings.isStoppedByEscape) = (true, nil, false)
         showHowToStop()
         drawings.handover.willAct()
         drawings.arrive()
@@ -267,6 +267,7 @@ extension AppState {
     /// - Parameter words: What Wisp says about it by itself.
     func noteEnd(_ end: HandsOutcome, saying words: String?) {
         record.ended(end)
+        drawings.isStoppedByEscape = end == .stopped(.escape)
         switch end {
         case .answered, .done: hands.log.end(words == nil ? .finished : .nothingDone)
         case let .stopped(reason): hands.log.end(.stopped(reason))

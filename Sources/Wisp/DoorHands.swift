@@ -99,6 +99,7 @@ extension Door {
         let end = try await hands.run(steps, seen: seen, noting: visitor.log)
         // Whatever the person has begun since then is not for this one to end.
         try Task.checkCancellation()
+        state.drawings.isStoppedByEscape = if case .success(.stopped(.escape)) = end.outcome { true } else { false }
         state.isActing = false
         if case let .success(.stopped(reason)) = end.outcome {
             let notice = hands.notice(for: reason, of: visitor.log)
