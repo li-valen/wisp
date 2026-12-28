@@ -170,6 +170,7 @@ extension AppState {
         isWaitNoticeShown = words != nil
         guard notice != words else { return }
         notice = words
+        if wait == .hands, let words { sayIfHidden(words) }  // the mouse is about to move, and nobody would know why
     }
 
     /// They hear that it is open, and would see nothing of it.
