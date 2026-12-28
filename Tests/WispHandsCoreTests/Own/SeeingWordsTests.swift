@@ -15,7 +15,7 @@ final class SeeingWordsTests: XCTestCase {
     func testSomebodyWhoOnlyWantsItDone() {
         for words in [
             "Put milk on my list", "Reply to Ann that I'm late", "Add the exam to my calendar", "Tell Ben the door is open", "Fill in this form", "What is on my list?",
-            "How do I open the settings?", "Start a list with milk", "Write \"open the door\" on my list", "Find out when the shop opens and put it in my notes", "Make it bold", "",
+            "How do I open the settings?", "Start a list with milk", "To do list: add milk", "Write \"open the door\" on my list", "Find out when the shop opens and put it in my notes", "Make it bold", "",
             "Schreib Milch auf meine Liste", "Do it for me", "Yes",
         ] { XCTAssertFalse(SeeingWords.asksToSee(words), words) }
     }

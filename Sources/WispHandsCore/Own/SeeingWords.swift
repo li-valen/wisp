@@ -12,7 +12,7 @@ public enum SeeingWords {
 
     /// Without accents, as `AskedWords` has them.
     private static let verbs = """
-    open|launch|show|display|bring (?:it |that |this |them )?(?:up|back)|bring me|pull (?:it |that |this |them )?up|take me|get me to|let me (?:see|have a look|look)|go (?:back )?to|to|\
+    open|launch|show|display|bring (?:it |that |this |them )?(?:up|back)|bring me|pull (?:it |that |this |them )?up|take me|get me to|let me (?:see|have a look|look)|go (?:back )?to|\
     switch(?: over| back)? to|jump to|start(?: up)?(?! (?:a|an|the|with|by|over|on|to|from|again|new)\\b)|offne|zeige?|zeig mir|starte|geh(?:e)? (?:zu|auf)|wechsle|ruf|\
     ouvre|ouvrir|montre|affiche|lance|va sur|abre|abrir|muestra|muestrame|ensename|lanza|ve a|打开|打開|开启|显示|顯示|让我看|給我看|给我看
     """
