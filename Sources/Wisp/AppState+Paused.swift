@@ -76,7 +76,6 @@ extension AppState {
         record.goesOn()
         phase = speaker.isSpeaking ? .speaking : waiting.phase  // before `paused`, or More would close
         (paused, replyTask) = (nil, waiting.work)
-        phase = speaker.isSpeaking ? .speaking : waiting.phase
         speaker.resume()
     }
 
@@ -87,6 +86,7 @@ extension AppState {
         paused = nil
         // The words may still be about the marks, and `ownAnswer` takes them away once it knows.
         windDown(keepsMarks: true)
+        if phase == .thinking, isShowingMore { isShowingMore = false }  // nobody knew until now
     }
 
     /// Call it with every word that is heard, before anything else is made of them: a question that goes out early has to know what was

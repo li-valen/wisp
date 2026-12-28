@@ -77,9 +77,11 @@ final class PanelConnectionTests: ShortcutAppCase {
         (app.lastQuestion, app.lastReply, app.hasMemory) = ("Where is Save?", "In the File menu.", true)
         let window = panel(app)
         XCTAssertTrue(texts(in: window).contains { $0.contains("Where is Save?") })
-        XCTAssertFalse(texts(in: window).contains(MoreSection.commands))
-        app.isShowingMore = true
-        XCTAssertTrue(texts(in: window).contains(MoreSection.commands))
+        let commands = SayingsSection.doneAtOnce.map { "“\($0)”" }
+        XCTAssertFalse(commands.contains(where: texts(in: window).contains))
+        (app.isShowingMore, app.rows.unfolded) = (true, [.sayings])
+        let shown = texts(in: window)
+        XCTAssertTrue(commands.allSatisfy(shown.contains), "\(shown)")
         app.isPanelOpen = false
         await app.shutdown()
     }

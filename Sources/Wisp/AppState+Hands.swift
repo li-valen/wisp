@@ -48,7 +48,7 @@ extension AppState {
     /// What is marked and pointed at from here on is measured in the new pictures. If Claude has only read a page, there are none, and
     /// everything stays where it is.
     private func lookAgain(at look: ScreenLook, isNew: Bool) {
-        if !speaker.isSpeaking { phase = .thinking }
+        if !speaker.isSpeaking, phase != .thinking { phase = .thinking }  // or More would close once again
         guard isNew else { return }
         let screens = hands.screens(of: look)
         drawings.lookAnew(at: screens)
