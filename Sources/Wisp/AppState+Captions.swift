@@ -32,11 +32,10 @@ extension AppState {
             .store(in: &captions.watching)
     }
 
-    /// What Wisp says by itself stands in the first line of the panel, but for a task: that line says how to stop it. An answer is there at the
-    /// end, once all of it is here.
+    /// What Wisp says by itself stands in the first line of the panel, also during a task. An answer is there at the end, once all of it is here.
     private func isInPanel(_ sentence: String) -> Bool {
         guard isPanelOpen else { return false }
-        return (!isActing && notice?.hasWords(of: sentence) == true) || (isReplyInSight && lastReply.hasWords(of: sentence))
+        return notice?.hasWords(of: sentence) == true || (isReplyInSight && lastReply.hasWords(of: sentence))
     }
 
     /// Not behind More, and not while the panel is as high as the screen, because then its end has to be scrolled to. A long answer scrolls by

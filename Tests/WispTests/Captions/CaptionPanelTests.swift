@@ -42,11 +42,11 @@ final class CaptionPanelTests: ShortcutAppCase {
         await app.shutdown()
     }
 
-    /// The status says how to stop it.
-    func testDuringATaskTheStatusIsNotWhatWispSays() async throws {
+    /// The same line tells what it waits for, and at the end how it went.
+    func testDuringATaskTheStatusIsWhatWispSays() async throws {
         let (app, window) = try appWithItsPanel()
         (app.phase, app.isActing, app.notice) = (.speaking, true, Self.news)
-        assertKnown(Self.news, in: app, window, false, "acting")
+        assertKnown(Self.news, in: app, window, true, "acting")
         app.isActing = false
         app.notice = Self.news
         assertKnown(Self.news, in: app, window, true, "over")

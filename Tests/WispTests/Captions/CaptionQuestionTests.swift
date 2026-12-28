@@ -293,14 +293,14 @@ final class CaptionQuestionTests: WrittenTestCase {
         await app.shutdown()
     }
 
-    /// Its first line says how to stop a task then.
-    func testDuringATaskThePanelDoesNotHaveWhatWispSaysByItself() async throws {
+    /// Or the same words would stand there twice.
+    func testDuringATaskThePanelHasWhatWispSaysByItself() async throws {
         let app = try app()
         app.isPanelOpen = true
         app.notice = "It is there."
         XCTAssertTrue(app.speaker.captions.isInPanel("It is there."))
         app.isActing = true
-        XCTAssertFalse(app.speaker.captions.isInPanel("It is there."))
+        XCTAssertTrue(app.speaker.captions.isInPanel("It is there."))
         app.isActing = false
         app.isPanelOpen = false
         await app.shutdown()
