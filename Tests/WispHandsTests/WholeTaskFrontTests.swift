@@ -115,8 +115,75 @@ final class WholeTaskFrontTests: XCTestCase {
 
     // MARK: - What comes up while Wisp types
 
+    func testATextStopsAsSoonAsAnotherAppIsInFront() async throws {
+        for isSwipe in [false, true] {
+            let mac = FakeMac(), area = area
+            let note = mac.add("AXTextArea", "Note", at: area, in: mac.addApp("Notes", "com.apple.Notes", window: "Groceries"))
+            let chat = mac.add("AXTextArea", "Message", at: area, in: mac.addApp("Messages", "com.apple.MobileSMS", window: "Ann"))
+            [note, chat].forEach(mac.putFocus)
+            let words = String(repeating: "word ", count: 200)
+            let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+                guard turn == 1 else { return write("Hm.") }
+                write("@do type \"\(words)\"\n@do done \"There.\"\n")
+            })
+            mac.reacts { mac in
+                guard mac.items[note.id]?.value?.count ?? 0 >= 100 else { return }
+                mac.onChange = nil
+                if isSwipe { mac.personSwipes(to: "Messages") } else { mac.switchTo("Messages") }
+            }
+            _ = try await kit.run("Write it down")
+            XCTAssertEqual(mac.value(chat), "", "a swipe \(isSwipe)")
+            XCTAssertGreaterThanOrEqual(mac.value(note).count, 100)
+        }
+    }
+
     // MARK: - A click in the middle of a loan
+
+    func testAClickDuringALoanIsDoneAfterIt() async throws {
+        let mac = mac, saved = CallNotes(), save = KeyChord(.character("s"), .command)
+        _ = text("Note", in: mac.addApp("Notes", "com.apple.Notes", window: "Groceries", shortcuts: [save: { _ in saved.all.append("saved") }]))
+        let paper = mac.addApp("Pages", "com.apple.iWork.Pages", window: "Essay")
+        let first = text("First", in: paper, at: CGRect(x: 100, y: 100, width: 800, height: 200))
+        let second = text("Second", in: paper, at: CGRect(x: 100, y: 400, width: 800, height: 200))
+        mac.putFocus(on: first)
+        mac.lock.withLock {
+            mac.onLoan = { mac in
+                mac.onLoan = nil
+                mac.personClicks(second)
+                mac.personTypes("T")
+            }
+        }
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+            guard turn == 1 else { return write("There.") }
+            mac.personGoes(to: "Pages")
+            mac.personTypes("One.")
+            mac.personRests()
+            write("@do key cmd+s\n")
+            try await Task.sleep(for: .milliseconds(500))
+            mac.personTypes("wo.")
+            mac.personRests()
+            write("@do done \"Saved.\"\n")
+        })
+        _ = try await kit.run("Save it")
+        XCTAssertEqual([mac.value(first), mac.value(second)], ["One.", "Two."])
+        XCTAssertEqual(saved.all, ["saved"], "and the step is done all the same")
+    }
 
     // MARK: - The pointer
 
+    /// They read the article beside the table with the wheel, and the next turn of it is for the article.
+    func testThePointerIsBackAfterAScroll() async throws {
+        let mac = mac, place = CGPoint(x: 1000, y: 400)
+        let numbers = mac.addApp("Numbers", "com.apple.iWork.Numbers", window: "Table"), article = mac.addApp("Preview", "com.apple.Preview", window: "Source.pdf")
+        mac.lock.withLock {
+            mac.items[numbers.id]?.frame = CGRect(x: 0, y: 0, width: 700, height: 900)
+            mac.items[article.id]?.frame = CGRect(x: 700, y: 0, width: 700, height: 900)
+        }
+        mac.personMoves(to: place)
+        mac.personRests()
+        let kit = WholeTaskKit(mac, model: ScriptedModel { _, _, write in write("Moment.\n@do scroll down 5\n@do done \"There.\"\n") })
+        _ = try await kit.run("Find the row for June")
+        XCTAssertEqual(mac.pointer, place)
+        XCTAssertGreaterThan(mac.scrolled["Numbers"] ?? 0, 0)
+    }
 }
