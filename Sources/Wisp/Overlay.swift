@@ -265,8 +265,9 @@ final class Overlay {
     }
 
     private func bubblePlacement() -> BubblePlacement? {
-        if case .perched(let perch) = motion.mode, !perch.label.isEmpty { return perch.placement }
-        return screenFrame(near: motion.position).map { BubblePlacement(beside: motion.position, in: $0) }
+        guard let screen = screenFrame(near: motion.position) else { return nil }
+        if case .perched(let perch) = motion.mode { return perch.placement(in: screen) }
+        return BubblePlacement(beside: motion.position, in: screen)
     }
 
     // MARK: - Movement

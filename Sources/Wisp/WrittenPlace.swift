@@ -50,7 +50,7 @@ struct WrittenPlace {
     init(beside perch: Perch, saying words: String?, pointer: CGPoint, in screen: CGRect, on ground: WrittenGround = WrittenGround(), keeping last: Spot? = nil) {
         (center, self.screen, self.last, isPointing) = (perch.center, screen, last, true)
         let name = perch.label.isEmpty ? perch.markLabel : SlipPlacement.label(of: perch)
-        labels = [name, words.map { SlipPlacement.label($0, at: perch.placement, beside: perch.center) }].compactMap { $0 }
+        labels = [name, words.map { SlipPlacement.label($0, at: perch.placement(in: screen), beside: perch.center) }].compactMap { $0 }
         labelSide = labels.first.map { $0.midX > perch.center.x ? .right : .left }
         // What was drawn is on the ground already, with its real size.
         let target = perch.isAfterDrawing ? [] : [Self.box(Layout.target, around: perch.target)]
@@ -192,6 +192,14 @@ extension CompanionMotion {
 extension Perch {
     /// Where it rests once it has drawn what it draws from here.
     var inTheEnd: Perch { job.map(Perch.init(resting:)) ?? self }
+
+    /// Where a message hangs. Beside a mark that is on the side where its label is not, if there is room.
+    func placement(in screen: CGRect) -> BubblePlacement {
+        guard label.isEmpty else { return placement }
+        let side: BubblePlacement.Side? = markLabel.map { $0.midX > center.x ? .left : .right }, reach = CompanionMetrics.bubbleReach
+        let hasRoom = side == .left ? center.x - reach >= screen.minX : center.x + reach <= screen.maxX
+        return BubblePlacement(beside: center, in: screen, side: hasRoom ? side : nil)
+    }
 
     /// What it points at. The tip of the ember is turned to it.
     var target: CGPoint {

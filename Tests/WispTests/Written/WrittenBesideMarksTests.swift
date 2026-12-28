@@ -54,6 +54,24 @@ final class WrittenBesideMarksTests: XCTestCase {
         }
     }
 
+    /// "I'll copy it when it is all there." hangs in the bubble meanwhile, wherever there is room for it.
+    func testAMessageKeepsOffTheLabelAndTheSlipOffBoth() throws {
+        let screen = TwoDisplays.laptop.frame, away = CGPoint(x: -9000, y: -9000), words = "I'll copy it when it is all there."
+        for mark in Self.marks where mark.contains("\"") {
+            let (_, ground, job) = try drawn(mark), perch = Perch(resting: job), label = try XCTUnwrap(job.label)
+            let message = SlipPlacement.label(words, at: perch.placement(in: screen), beside: perch.center)
+            XCTAssertTrue(screen.contains(message), mark)
+            if perch.center.x > 300, perch.center.x < screen.maxX - 300 { XCTAssertFalse(message.intersects(label), "\(mark): \(message) is on \(label)") }
+            for text in Self.texts.flatMap({ SlipText.pieces(of: $0) }) {
+                let motion = CompanionMotion.resting(at: away).departing(toDraw: job, isMotionReduced: false).motion
+                let look = motion.look(of: .init(text: text), saying: words, home: away, in: screen, on: ground, after: nil, pointer: away)
+                let slip = frame(of: look, beside: job.rest)
+                XCTAssertTrue(screen.contains(slip), mark)
+                XCTAssertFalse(slip.intersects(label) || slip.intersects(message), "\(mark): \(slip) is on \(label) or \(message)")
+            }
+        }
+    }
+
     /// It does not hop when the pen begins, or when the ember has come to rest.
     func testItHasOnePlaceForTheWholeWay() throws {
         let (_, ground, job) = try drawn(Self.marks[7]), home = CGPoint(x: 1000, y: 200), text = SlipText.pieces(of: Self.texts[1])[0]
