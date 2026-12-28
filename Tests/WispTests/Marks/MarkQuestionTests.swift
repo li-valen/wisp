@@ -210,7 +210,9 @@ final class MarkQuestionTests: HandsTestCase {
         try await ask(app, "How does that work?")
         let open = try XCTUnwrap(app.drawings.boards.first)
         try await ask(app, "Where is Share?")
-        XCTAssertNil(app.marksAnswer(to: Sentence(text: "Keep that there", board: open, isBoardCircled: true)))
+        for sentence in ["Keep that there", "Remove the Share ring"] {
+            XCTAssertNil(app.marksAnswer(to: Sentence(text: sentence, board: open, isBoardCircled: true)), sentence)
+        }
         XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Keep that there", board: open)), .says(AppState.wordsForKeeping))
         XCTAssertEqual(app.drawings.keeper.kept.count, 1)
         XCTAssertNil(app.ownAnswer(to: Sentence(text: "Clear that", board: open)), "Nothing newer than the board is up")

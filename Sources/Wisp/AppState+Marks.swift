@@ -12,14 +12,14 @@ extension AppState {
     /// Nil without marks, and when "that" is a board or something that was circled on a screen. Claude then gets the sentence.
     func marksAnswer(to sentence: Sentence) -> OwnAnswer? {
         guard drawings.hasAnyMarks || drawings.isOnlyPointing, !sentence.isAboutScreen else { return nil }
-        guard !drawings.eraseMark(namedIn: sentence.text) else {
+        // The pointer has to be somewhere, so a board under it only counts if nothing newer is shown.
+        let isAboutBoard = sentence.board != nil && (sentence.isBoardCircled || !(drawings.hasNewMarks || drawings.isOnlyPointing))
+        if !isAboutBoard, drawings.eraseMark(namedIn: sentence.text) {
             typed.answered()
             phase = .idle  // and no more than that, because the other marks stay
             return .done
         }
         guard let wish = MarkWords.wish(in: sentence.text) else { return nil }
-        // The pointer has to be somewhere, so a board under it only counts if nothing newer is shown.
-        let isAboutBoard = sentence.board != nil && (sentence.isBoardCircled || !(drawings.hasNewMarks || drawings.isOnlyPointing))
         switch wish {
         case .keep:
             guard !isAboutBoard, drawings.keepMarks() else { return nil }
