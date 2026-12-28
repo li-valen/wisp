@@ -124,7 +124,6 @@ public enum HandsFailure: Error, Equatable, Sendable {
 public enum StopReason: Equatable, Sendable {
     /// Esc, twice in a row.
     case escape
-    case talkShortcut
     /// The user said no to a risky step.
     case declined
     /// The user did not answer the question before a risky step in time.

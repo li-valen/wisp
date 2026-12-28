@@ -67,10 +67,10 @@ final class InputGateTests: XCTestCase {
     func testStaysShutAndKeepsTheFirstReason() throws {
         let poster = RecordingPoster()
         let gate = InputGate(poster: poster)
-        try gate.stop(.talkShortcut)
+        try gate.stop(.escape)
         try gate.stop(.app)
-        XCTAssertEqual(gate.stopReason, .talkShortcut)
-        XCTAssertThrowsError(try gate.check()) { XCTAssertEqual($0 as? HandsStopped, HandsStopped(reason: .talkShortcut)) }
+        XCTAssertEqual(gate.stopReason, .escape)
+        XCTAssertThrowsError(try gate.check()) { XCTAssertEqual($0 as? HandsStopped, HandsStopped(reason: .escape)) }
         XCTAssertThrowsError(try gate.post(.text("late")))
         XCTAssertEqual(poster.events, [])
     }

@@ -102,11 +102,11 @@ final class WholeTaskSafetyTests: XCTestCase {
         })
         let running = Task { try await kit.run("Throw it away") }
         await kit.waitUntil("the drag") { mac.posted.contains { if case .drag = $0 { return true } else { return false } } }
-        kit.loop.stop(.talkShortcut)
+        kit.loop.stop(.app)
         let start = CGPoint(x: 250, y: 312)
         XCTAssertEqual(mac.posted.suffix(2), [.drag(.left, to: start), .buttonUp(.left, at: start)])
         let outcome = try await running.value
-        XCTAssertEqual(outcome, .stopped(.talkShortcut))
+        XCTAssertEqual(outcome, .stopped(.app))
         XCTAssertEqual(mac.dropped, [])
     }
 

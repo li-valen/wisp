@@ -17,7 +17,7 @@ final class TaskTraceTests: XCTestCase {
         let trace = TaskTrace()
             .beginning(.open("Notes"), at: Aim()).ending(hasWorked: true)
             .beginning(.type(text: "Shopping list\nMilk"), at: Aim(context: ActionContext(kind: .area, name: "Note")))
-            .ended(.stopped(.talkShortcut)).ending(hasWorked: false)
+            .ended(.stopped(.app)).ending(hasWorked: false)
         let note = try XCTUnwrap(trace.note)
         XCTAssertTrue(note.contains("It was not finished: they stopped it."), note)
         XCTAssertTrue(note.contains("1. open \"Notes\": done\n2. type 18 characters with Return into \"Note\": cut off, part of it may be done"), note)

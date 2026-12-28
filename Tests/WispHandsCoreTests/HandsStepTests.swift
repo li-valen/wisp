@@ -222,9 +222,9 @@ final class HandsStepTests: XCTestCase {
         let loop = kit.loop(ScriptedBrain(["@do click 5 5 sends\n"]), stage: stage)
         let running = Task { try await loop.run() }
         await waitUntil("the question") { kit.log.all.contains("asked") }
-        loop.stop(.talkShortcut)
+        loop.stop(.app)
         let outcome = try await running.value
-        XCTAssertEqual(outcome, .stopped(.talkShortcut))
+        XCTAssertEqual(outcome, .stopped(.app))
         XCTAssertEqual(kit.performed, [])
     }
 
