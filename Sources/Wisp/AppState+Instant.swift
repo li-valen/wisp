@@ -48,7 +48,7 @@ extension AppState {
         case .stop: return sentence.isAboutScreen && InstantWords.pointsAtSomething(sentence.text)
         // Somebody who circles a field wants it in there.
         case .type: return sentence.isAboutScreen
-        case .scroll, .key, .browserKey, .again, .open: return false
+        case .scroll, .key, .browserKey, .again, .open, .volume: return false
         }
     }
 }

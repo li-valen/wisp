@@ -54,3 +54,62 @@ final class TextCommandTests: InstantTestCase {
         await app.shutdown()
     }
 }
+
+/// "Mute", "volume 40", "a bit louder", on a device that is made up.
+@MainActor
+final class VolumeCommandTests: InstantTestCase {
+    private final class Device: @unchecked Sendable {
+        private let lock = NSLock()
+        private var now: SoundLevel
+        init(_ level: SoundLevel) { now = level }
+        var level: SoundLevel { get { lock.withLock { now } } set { lock.withLock { now = newValue } } }
+        var knob: SoundKnob { SoundKnob(level: { self.level }, turn: { self.level = $0; return true }) }
+    }
+
+    private func app(_ device: Device) throws -> AppState {
+        let app = try app()
+        app.instant.knob = device.knob
+        return app
+    }
+
+    private func hear(_ sentence: String, _ words: String, in app: AppState) async throws {
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), .done, sentence)
+        try await eventually("\(sentence): \(words)") { app.notice == words }
+    }
+
+    func testTheVolumeIsTurnedAndShown() async throws {
+        let device = Device(SoundLevel(volume: 0.5, isMuted: false)), app = try app(device)
+        for (sentence, words) in [
+            ("volume 40", "Volume 40%"), ("volume up", "Volume 52%"), ("again", "Volume 64%"), ("a little more", "Volume 70%"), ("Mute", "Muted"), ("volume down a bit", "Muted"), ("unmute", "Volume 64%"), ("full volume", "Volume 100%"),
+            ("a bit quieter", "Volume 94%"),
+        ] { try await hear(sentence, words, in: app) }
+        XCTAssertEqual(device.level, SoundLevel(volume: 0.94, isMuted: false))
+        XCTAssertEqual(heard.all, [], "They hear it themselves")
+        XCTAssertEqual(window.performed, [], "by no key")
+        XCTAssertEqual(StubAPI.questions.count, 0)
+        await app.shutdown()
+    }
+
+    func testADeviceWithoutAMuteSwitchGoesBackToWhereItWas() async throws {
+        let device = Device(SoundLevel(volume: 0.7, isMuted: nil)), app = try app(device)
+        try await hear("mute", "Volume 0%", in: app)
+        try await hear("unmute", "Volume 70%", in: app)
+        await app.shutdown()
+    }
+
+    func testADisplayWithoutAVolumeSaysSo() async throws {
+        let app = try app()
+        try await hear("volume 40", InstantHands.withoutVolume, in: app)
+        try await eventually("it was said") { app.phase == .idle }
+        XCTAssertEqual(heard.all, [InstantHands.withoutVolume])
+        await app.shutdown()
+    }
+
+    /// Only looks. What it says has to agree with what decides whether answers are spoken.
+    func testTheRealOutputCanBeRead() {
+        let level = SoundOutput.level()
+        if level.isMuted == true || level.volume == 0 { XCTAssertTrue(SoundOutput.isSilent()) }
+        XCTAssertTrue((0 ... 1).contains(level.volume ?? 0))
+        print("The sound output: volume \(level.volume.map { "\($0)" } ?? "cannot be changed"), mute \(level.isMuted.map { "\($0)" } ?? "cannot be changed")")
+    }
+}

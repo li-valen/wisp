@@ -1,7 +1,8 @@
 import WispHandsCore
 
-/// The short commands that are more than keys, clicks and the wheel: what was opened behind something, and typing where the cursor is.
+/// The short commands that are more than keys, clicks and the wheel: the sound, what was opened behind something, and typing where the cursor is.
 extension InstantHands {
+    static let withoutVolume = "This sound output has no volume of its own."
     static let withoutCursor = "Click where it should go, then say it again."
 
     // MARK: - The words
@@ -23,6 +24,20 @@ extension InstantHands {
     func news(of wish: OpenWish, openedBy app: Int32?) async -> News? {
         guard let app, let front = await state?.hands.plainTools.listing.inFront()?.pid, front != app else { return nil }
         return .shows("\(wish.name) is open behind this.")
+    }
+
+    // MARK: - The sound
+
+    /// Off the main thread: the first look at the sound system can take 50 ms.
+    func turn(_ wish: VolumeWish) async -> News {
+        let (knob, earlier) = (knob, loudness)
+        let change = await Task.detached(priority: .userInitiated) { () -> (from: SoundLevel, to: SoundLevel)? in
+            let now = knob.level()
+            return wish.applied(to: now, before: earlier).flatMap { knob.turn($0) ? (now, $0) : nil }
+        }.value
+        guard let change else { return .says(Self.withoutVolume) }
+        if let volume = change.from.volume, volume > 0 { loudness = volume }
+        return .shows(change.to.words)
     }
 }
 

@@ -12,7 +12,7 @@ final class AppPartsTests: XCTestCase {
         for part in [
             "liveWithoutEarParts.with(.mac)", "Speaker(natural: NaturalVoice())", "proofs: .live", "BoardShelf(folder: BoardShelf.standardFolder)",
             "Diary(folder: Diary.standardFolder)", "Hearing { SoundOutput.isSilent() }", "early: .real()", "AccessibilityAccess.isGranted", "waking: WindowStream(",
-            "PageReader(MacPages(), told: .saved(in: .standard))", "isBrowserInFront: { FrontApp.isBrowser() }", "confirmRisk: RiskPanel().ask",
+            "PageReader(MacPages(), told: .saved(in: .standard))", "isBrowserInFront: { FrontApp.isBrowser() }", "knob: .mac", "confirmRisk: RiskPanel().ask",
         ] {
             XCTAssertTrue(live.contains(part), part)
         }

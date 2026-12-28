@@ -24,12 +24,14 @@ final class InstantHands {
 
     private(set) weak var state: AppState?
     private let isBrowserInFront: () -> Bool
+    /// The volume of the Mac, and what it was before it was turned to 0.
+    var knob: SoundKnob, loudness: Double?
     private var last: (wish: InstantWish, at: ContinuousClock.Instant)?
     private lazy var stage = InstantStage(state)
     private lazy var steps = state.map { OwnSteps(tools: $0.hands.plainTools, stage: stage) }
     var now: () -> ContinuousClock.Instant = { .now }
 
-    init(isBrowserInFront: @escaping () -> Bool) { self.isBrowserInFront = isBrowserInFront }
+    init(isBrowserInFront: @escaping () -> Bool, knob: SoundKnob = .none) { (self.isBrowserInFront, self.knob) = (isBrowserInFront, knob) }
 
     func connect(to state: AppState) { self.state = state }
 
@@ -63,6 +65,7 @@ final class InstantHands {
     /// - Parameter pointer: Where it was when the keys were let go, in AppKit global coordinates. Nil when the command was typed.
     func carryOut(_ wish: InstantWish, at pointer: CGPoint?, askedAt: ContinuousClock.Instant = .now) async throws -> News? {
         guard let state, let steps else { return nil }
+        if case let .volume(change) = wish { return await turn(change) }
         let map = PointerMap(displays: state.camera.displayFrames())
         if case let .click(kind, _) = wish, let pointer {
             if state.drawings.boards.contains(where: { $0.frame.contains(pointer) }) { return try await clickBoard(kind, at: map.place(of: pointer)) }
@@ -99,7 +102,7 @@ final class InstantHands {
         case let .open(wish): [HandStep(.open(wish.address), isSafe: true)]
         case let .type(text): [HandStep(.type(text: text), isSafe: true)]
         // `carryOut` and `command(in:)` have made something else of these.
-        case .scroll, .browserKey, .again, .stop: []
+        case .scroll, .browserKey, .again, .stop, .volume: []
         }
     }
 
@@ -146,7 +149,7 @@ private final class InstantStage: HandsStage {
         switch wish {
         case .click, .open: needsBoardsAside = false
         case .scroll: isScroll = true
-        case .key, .browserKey, .again, .stop, .type: break
+        case .key, .browserKey, .again, .stop, .type, .volume: break
         }
     }
 

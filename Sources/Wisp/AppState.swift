@@ -114,7 +114,7 @@ final class AppState: ObservableObject {
         (proofs, tutor) = (senses.proofs, senses.tutor)
         (shelf, clipboard) = (senses.shelf, senses.clipboard)
         (hands, confirmRisk) = (Hands(senses.hands, camera: senses.camera, pages: senses.pages), senses.confirmRisk)
-        instant = InstantHands(isBrowserInFront: senses.isBrowserInFront)
+        instant = InstantHands(isBrowserInFront: senses.isBrowserInFront, knob: senses.knob)
         self.connector = connector
         self.defaults = defaults
         ears = EarSettings(defaults: defaults, parts: senses.earParts, dictation: senses.dictation)

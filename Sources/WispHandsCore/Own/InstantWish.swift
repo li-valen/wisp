@@ -15,6 +15,7 @@ public enum InstantWish: Equatable, Sendable {
     case open(OpenWish)
     /// Word for word, where the cursor is.
     case type(String)
+    case volume(VolumeWish)
 }
 
 public enum InstantRepeat: Equatable, Sendable {
@@ -70,6 +71,8 @@ extension InstantWish {
     public func repeated(_ how: InstantRepeat) -> InstantWish? {
         switch (how, self) {
         case (.same, .again), (.same, .stop), (.same, .open), (.same, .type): nil
+        case let (.aLittle, .volume(change)): .volume(change.half)
+        case (.more, .volume(.by)): self
         case (.same, _): self
         case let (.page, .scroll(direction, _)): .scroll(direction, .pages(1))
         case let (.aLittle, .scroll(direction, amount)): .scroll(direction, amount.half)
