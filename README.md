@@ -209,6 +209,12 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   change it before you ask. If you were writing something there, it is put aside: Undo brings it back at once, and otherwise it is there again when you have asked. The arrow shows all of
   the answer and each step, and the buttons beside it copy or delete one. Wisp also still knows the conversation after you quit and open it again, if your last question is less than a day
   old. Forget conversation deletes its questions, says so beforehand and has an Undo. Turning the switch off deletes all of them, after asking.
+- **From Claude Code:** turn on "Let Claude Code use Wisp" under More in the panel, which is off at first, click Copy, and run what was copied once in Terminal. Then start Claude Code again and say, for example, "ask Wisp to open
+  the preview and tell me what you see". Claude Code can give Wisp a task, look at your screens, and send single steps. Nothing is said aloud: the answer goes back to Claude Code. A slip beside the ember says what it wants, and Esc twice or
+  holding the keys stops it, as ever. You come first: while Wisp does something for you, Claude Code has to wait. Risky steps ask you on the screen, with "For Claude Code" in front. Wisp does not click or type in the window that Claude
+  Code runs in, because it could answer its own questions there. In an editor with a terminal, that is the whole editor.
+- **From Terminal:** with the same switch on, `/Applications/Wisp.app/Contents/MacOS/Wisp --do "open Notes and write a list with milk and eggs"` does it and prints the answer. Ctrl+C stops it. Codex, Cursor and others that know MCP can start
+  `/Applications/Wisp.app/Contents/MacOS/Wisp --mcp`.
 
 Wisp listens in the first language in your system settings that macOS can recognize, and answers in the language of the
 question, with a voice for that language if one is installed.
@@ -303,6 +309,7 @@ that window once a second, only to keep it awake, and looks at none of them. Apa
 | Your questions, if you turn on "Keep my questions" | Kept on this Mac, in one file in `~/Library/Application Support/Wisp/questions` that Time Machine leaves out: the last 200 questions as you asked them, when that was, what you heard of the answer, the names of the steps, how it ended and which boards it drew. Never a picture, and of a text that Wisp typed only the length. Where an answer or a name on the screen repeats that text word for word, or a line or a sentence of it, the length stands there instead. An answer that says it in other words, or names only one or two words of it, is kept as it is, and so is one after a restart, because Wisp does not know the text any more. What you say in the question itself is kept as you said it. A question that went out before you let go of the keys and was then dropped is not kept. After a restart the last 10 go to Anthropic with your next question as usual, if the last one is less than a day old. Forget conversation also deletes the questions of that conversation. The panel says beforehand how many that is, and has an Undo until you close it, which puts them back into the list only. One that you delete in the list is gone from the disk at once, with the note about its task, and stays in memory for Undo until you close the list. **With the switch off, as it is at first, there is no such file**, and turning it off deletes it. |
 | The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. The files of the boards never have your question, the answer, pictures or marks. At most 500 stay. Forget conversation also deletes the boards of that conversation, which is the last 10 answers, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are, and pinned ones stay open. The panel says beforehand how many boards that is, and has an Undo until you close it. If the conversation went on after a restart ("Keep my questions"), older boards that it changed before that stay as they are now. A board that you delete on the shelf is gone from the disk at once, and stays in memory for Undo until your next question. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Text you selected in the app in front | Only when you ask for a check and call it a proof, as in "check my proof", and with what you say to go on with that check, such as "next gap" or "I fixed it": to Anthropic with that question, up to 6,000 characters, including what is scrolled out of view, and with "Head start" on also before you let go. Not with "check my work" or "check this solution". Never from a password field, and Wisp never reads the clipboard. With the Claude plan, Claude Code keeps it in memory as long as the pictures. |
+| Pictures of all your screens, the names of what is in the front window, and answers, if you turn on "Let Claude Code use Wisp" | To the program that asks for them: Claude Code sends them on to Anthropic like everything it reads, and may keep them with its conversation. **Any program that runs as you can ask, also without your knowing**, but nothing from a network and no other user: Wisp listens at a file that only you can open, and only while the switch is on. The panel shows who asked last. A task in words also goes to Anthropic from Wisp, like a question of yours, and stays in the same conversation and, if it is kept, in the same list. |
 | Hints that you have not asked for yet | In memory on this Mac only, until you ask for them, ask something else or click Forget conversation. They are not on the shelf, in the panel or in anything you copy. "Another hint" sends nothing, unless the connection was lost before all hints were here: the pictures taken when the keys went up are dropped. With the Claude plan, Claude Code remembers the whole answer that it wrote. |
 | Your voice | Turned into text on this Mac when it supports that for your language. If not, macOS sends the audio to Apple. Anthropic never gets it. |
 | Your Claude plan sign-in | Made and kept by Claude Code. Wisp only asks it whether you are signed in, and never reads the sign-in itself. |
@@ -361,6 +368,7 @@ build/Wisp.app/Contents/MacOS/Wisp --self-test
 without opening Wisp. `ShortcutShots` does the same for the shortcut's row, and `ShelfShots` and `BoardExportTests` for the shelf, the
 buttons above a board, the panel and saved boards. `ProofShots` and `TutorShots` render a checked proof and boards with hints, `HandsShots` the question before a risky step and the panel after a task, and `HandoverShots` the slip
 "Do it for me".
+`DoorShots` renders what you see when Claude Code uses Wisp.
 `WISP_PAGE_PID=<process id of a browser> WISP_PAGE_OUT=<file> swift test --filter PageTrials` reads the page of a real browser as Wisp would, and shows how long that takes. It asks for the text only.
 `scripts/proof-trials.sh` prints what Wisp would send to have each proof in [Trials/proofs](Trials/proofs/EXPECTED.md) checked, without
 sending it. The tests stay offline, too: a small script stands in for Claude Code, and the API
@@ -377,6 +385,7 @@ package, SwiftMath, whose license and fonts are in [THIRD_PARTY.md](THIRD_PARTY.
 `Sources/WispHandsCore` and `Sources/WispHands` click, type and read the controls of other apps; [HANDS.md](HANDS.md) describes them. Their folders `Pages`
 read web pages; [PAGES.md](PAGES.md) describes them.
 `Sources/HeadStartCore` decides what may start before you let go, and `Sources/HeadStartMac` looks up what it needs to know of the Mac.
+`Sources/WispDoor` is how Claude Code and Terminal reach a Wisp that runs; [DOOR.md](DOOR.md) describes it.
 `Sources/LiveWatchCore` and `Sources/LiveWatch` follow the screen while a task is carried out; [WATCH.md](WATCH.md) describes them.
 `Sources/WispCore` holds the parts that need no Mac interface: building requests, reading replies, finding the point
 tag, mapping coordinates, and telling a question from another app's shortcut. `Sources/Wisp` is the app. The icon is
@@ -404,6 +413,7 @@ Claude plan and clear Wisp's permissions, settings, boards and questions as well
 
 ```sh
 CLAUDE_CONFIG_DIR="$HOME/Library/Application Support/Wisp/claude" claude auth logout
+claude mcp remove --scope user wisp
 rm -r "$HOME/Library/Application Support/Wisp"
 tccutil reset All com.valen.wisp
 defaults delete com.valen.wisp
