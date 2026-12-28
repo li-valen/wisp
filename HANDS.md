@@ -559,6 +559,8 @@ Tests cannot tell these. In this order, because each needs the one before:
 49. A click into another paragraph in the very moment in which Wisp needs your keyboard: the cursor has to be there, and your words as well.
 50. "Scroll down" with the pointer on a PDF beside the text that you are typing.
 51. "Open Word" with Word quit, and "volume 40" right after it: Word comes forward once it is there.
+52. "Where is the share button? And put milk on my list" with a browser in front. The mark comes with its words although Notes gets its text behind, and it stays. **If it goes at once**, the window server names another window than the hands: `MarkKeeper.stands(_:in:)`.
+53. "Look up when the library closes" while you write somewhere else: what it finds is on a board, and not only said.
 
 
 ## 9. Speed
