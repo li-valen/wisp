@@ -3,7 +3,7 @@ import XCTest
 
 final class PlaybackTests: XCTestCase {
     private func spoken() throws -> Reel {
-        try reel("@board plot \"A\" 0..1 0..1\n@put h 1\n@put f h*x\nFirst words.\n@do run h 2\nAnd more words.\n@do trace f")
+        try reel("@board plot \"A\" 0..1 0..1\n@put h 1\n@put f h*x\nFirst words.\n@move run h 2\nAnd more words.\n@move trace f")
     }
 
     func testPlaysOnceAndEndsOnThePicture() throws {
@@ -59,8 +59,8 @@ final class PlaybackTests: XCTestCase {
     }
 
     func testGoesOnWhenMoreStepsArrive() throws {
-        let lines = "@board plot \"A\" 0..1 0..1\n@put h 1\n@put f h*x\n@do run h 2"
-        let (first, second) = (try reel(lines), try reel(lines + "\n@do trace f"))
+        let lines = "@board plot \"A\" 0..1 0..1\n@put h 1\n@put f h*x\n@move run h 2"
+        let (first, second) = (try reel(lines), try reel(lines + "\n@move trace f"))
         let running = Playback(first).playing(at: 0, along: .end)
         XCTAssertEqual(running.continuing(in: second, at: 1).time(at: 1), 1, accuracy: 1e-9)
         let over = running.advanced(to: 60, voice: .end).continuing(in: second, at: 60)
@@ -77,7 +77,7 @@ final class PlaybackTests: XCTestCase {
         func choice(_ mark: String, _ steps: String, _ setting: MotionSetting = .automatic, answering: Bool = true, reduces: Bool = false) throws -> MotionChoice {
             MotionChoice(try reel("@board plot \"A\" 0..1 0..1 \(mark)\n@put f x\n\(steps)"), setting: setting, isAnswering: answering, reducesMotion: reduces)
         }
-        let step = "@do trace f"
+        let step = "@move trace f"
         XCTAssertEqual(try choice("play", step), .play)
         XCTAssertEqual(try choice("play", ""), .offer(needsSteps: true))
         XCTAssertEqual(try choice("offer", step), .offer(needsSteps: false))

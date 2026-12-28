@@ -8,11 +8,11 @@ extension Reel {
         /// Curves that shoot up, such as 1/x, do not decide alone how much is shown.
         static let share = 0.06
         static let plot = StageView(x: -5 ... 5, y: -3 ... 3)
-        static let plane = StageView(x: -4 ... 4, y: -3 ... 3)
+        static let grid = StageView(x: -4 ... 4, y: -3 ... 3)
     }
 
     public func fittingView() -> StageView {
-        let usual = stage.kind == .plot ? Fit.plot : Fit.plane
+        let usual = stage.kind == .plot ? Fit.plot : Fit.grid
         let moments = beats.flatMap { [$0.start, ($0.start + $0.end) / 2, $0.end] } + [length]
         let forms = moments.flatMap { time in frame(at: time).figures.flatMap { [$0.form] + ($0.before.map { [$0] } ?? []) } }
         let corners = forms.flatMap(Self.corners)
@@ -21,8 +21,8 @@ extension Reel {
         let x = Self.aired(across, usual.x)
         let heights = forms.flatMap(Self.graphs).flatMap { Self.heights($0, x) }
         let y = Self.aired(Self.range(corners.map(\.y) + heights) ?? usual.y, usual.y)
-        // The plane without its origin would be hard to read.
-        return stage.kind == .plane ? StageView(x: Self.around(x, 0), y: Self.around(y, 0)) : StageView(x: x, y: y)
+        // Vectors start at the origin, so it has to be there.
+        return stage.kind == .grid ? StageView(x: Self.around(x, 0), y: Self.around(y, 0)) : StageView(x: x, y: y)
     }
 
     private static func corners(_ form: StageForm) -> [Spot] {

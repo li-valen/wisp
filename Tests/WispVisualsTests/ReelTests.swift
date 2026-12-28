@@ -12,7 +12,7 @@ final class ReelTests: XCTestCase {
     /// The promise that everything else rests on: whatever the steps are, a play ends on the picture that was there before.
     func testEveryPlayEndsOnTheStillPicture() throws {
         let things = """
-        @board plane "Any" -4..4 -4..4
+        @board grid "Any" -4..4 -4..4
         @put h 0.5 "h"
         @put n 3 "n"
         @put f h*x^2
@@ -34,7 +34,7 @@ final class ReelTests: XCTestCase {
         var random = SeededRandom(seed: 11)
         for _ in 0 ..< 200 {
             let some = (0 ..< Int.random(in: 1 ... 6, using: &random)).compactMap { _ in steps.randomElement(using: &random) }
-            let reel = try reel(things + "\n" + some.map { "@do " + $0 }.joined(separator: "\n"))
+            let reel = try reel(things + "\n" + some.map { "@move " + $0 }.joined(separator: "\n"))
             XCTAssertEqual(reel.beats.count, some.count)
             XCTAssertLessThanOrEqual(reel.length, StageLimits.seconds + 1e-9)
             for end in [reel.length, .infinity] { XCTAssertEqual(looks(reel.frame(at: end)), looks(still), "\(some)") }
@@ -56,9 +56,9 @@ final class ReelTests: XCTestCase {
 
     /// What is not among the movers is painted only once, so it must really never change.
     func testOnlyTheMoversChange() throws {
-        let things = "@board plane \"M\" -4..4 -4..4\n@put h 1\n@put f h*x\n@put P 1,f(1)\n@put Q 2,2\n@put l line P Q\n@put m line Q 0,0\n@put u arrow 1,1\n@put T matrix 2,0 0,1\n@put w arrow T(u)"
+        let things = "@board grid \"M\" -4..4 -4..4\n@put h 1\n@put f h*x\n@put P 1,f(1)\n@put Q 2,2\n@put l line P Q\n@put m line Q 0,0\n@put u arrow 1,1\n@put T matrix 2,0 0,1\n@put w arrow T(u)"
         for (step, movers) in [("run h 2", Set(["h", "f", "P", "l"])), ("slide Q 0,0", ["Q", "l", "m"]), ("trace l", ["l"]), ("turn u 90", ["u", "w"]), ("apply T", ["f", "P", "Q", "l", "m", "u", "T"])] {
-            let reel = try reel(things + "\n@do " + step)
+            let reel = try reel(things + "\n@move " + step)
             XCTAssertEqual(reel.movers, movers, step)
             for part in stride(from: 0.0, through: 1, by: 0.1) {
                 for figure in reel.frame(at: part * reel.length).figures where !reel.movers.contains(figure.id) {
@@ -69,7 +69,7 @@ final class ReelTests: XCTestCase {
     }
 
     func testANumberTakesEverythingAlong() throws {
-        let reel = try reel("@board plot \"Limit\" 0..3 0..9\n@put f x^2\n@put h 0.1\n@put Q 1+h,f(1+h)\n@put m (f(1+h)-f(1))/h \"slope\"\n@put g f'(x)\n@do run h 2")
+        let reel = try reel("@board plot \"Limit\" 0..3 0..9\n@put f x^2\n@put h 0.1\n@put Q 1+h,f(1+h)\n@put m (f(1+h)-f(1))/h \"slope\"\n@put g f'(x)\n@move run h 2")
         XCTAssertEqual(number(reel, "h", at: 0), 2)
         assertEqual(place(reel, "Q", at: 0), Spot(3, 9))
         XCTAssertEqual(number(reel, "m", at: 0) ?? 0, 4, accuracy: 1e-12)
@@ -81,7 +81,7 @@ final class ReelTests: XCTestCase {
     }
 
     func testCountersStayWhole() throws {
-        let reel = try reel("@board plot \"Count\" 0..1 0..1\n@put n 8 \"n\"\n@put a 2 \"a\"\n@put s sum(k,1,n,1)\n@do run n 1\n@do run a 1 with")
+        let reel = try reel("@board plot \"Count\" 0..1 0..1\n@put n 8 \"n\"\n@put a 2 \"a\"\n@put s sum(k,1,n,1)\n@move run n 1\n@move run a 1 with")
         for part in stride(from: 0.0, through: 1, by: 0.05) {
             let count = try XCTUnwrap(number(reel, "n", at: part * reel.length))
             XCTAssertEqual(count, count.rounded())
@@ -98,8 +98,8 @@ final class ReelTests: XCTestCase {
         @board sketch "Square" -3..3 -3..3
         @put s polygon 2,2 1,2 1,1 2,1
         @put A 2,2
-        @do turn s A 90
-        @do flip s A 0,0 1,1
+        @move turn s A 90
+        @move flip s A 0,0 1,1
         """)
         // Before the flip over the diagonal A is where it is, since it lies on it. A quarter turn before that it was at 2,1.
         assertEqual(place(reel, "A", at: 0), Spot(2, 1))
@@ -109,7 +109,7 @@ final class ReelTests: XCTestCase {
     }
 
     func testAMatrixCarriesWhatWasThereBefore() throws {
-        let reel = try reel("@board plane \"Map\" -4..4 -4..4\n@put u arrow 1,2\n@put T matrix 1,1 0,1\n@put w arrow T(u)\n@put d det(T) \"det\"\n@do apply T")
+        let reel = try reel("@board grid \"Map\" -4..4 -4..4\n@put u arrow 1,2\n@put T matrix 1,1 0,1\n@put w arrow T(u)\n@put d det(T) \"det\"\n@move apply T")
         assertEqual(place(reel, "u", at: 0), Spot(1, 2))
         assertEqual(place(reel, "u"), Spot(3, 2))
         assertEqual(place(reel, "w", at: 0), Spot(3, 2), "what comes after the matrix stays")
@@ -119,15 +119,15 @@ final class ReelTests: XCTestCase {
     }
 
     func testTwoMatricesFollowEachOther() throws {
-        let reel = try reel("@board plane \"Two\" -4..4 -4..4\n@put u arrow 1,0\n@put A matrix 0,-1 1,0\n@put B matrix 2,0 0,1\n@do apply A\n@do apply B")
+        let reel = try reel("@board grid \"Two\" -4..4 -4..4\n@put u arrow 1,0\n@put A matrix 0,-1 1,0\n@put B matrix 2,0 0,1\n@move apply A\n@move apply B")
         assertEqual(place(reel, "u", at: reel.beats[0].end), Spot(0, 1))
         assertEqual(place(reel, "u"), Spot(0, 1), "B(A(u)), and A comes first")
-        XCTAssertEqual(reel.still.figures.filter { if case .plane = $0.form { return true } else { return false } }.map(\.id), ["B"])
-        XCTAssertEqual(reel.still.figure("B")?.form, .plane(LinearMap(0, -2, 1, 0)))
+        XCTAssertEqual(reel.still.figures.filter { if case .grid = $0.form { return true } else { return false } }.map(\.id), ["B"])
+        XCTAssertEqual(reel.still.figure("B")?.form, .grid(LinearMap(0, -2, 1, 0)))
     }
 
     func testVectorsAddUp() throws {
-        let reel = try reel("@board plane \"Sum\" -4..4 -4..4\n@put u arrow 2,1\n@put v arrow -1,2\n@put a 2\n@put w arrow a*u-v/2\n@put s u+v\n@put l len(u)\n@put d dot(u,v)\n@put e1 det(u,v)\n@put T matrix 0,-1 1,0\n@put p T(1,0)+(2,3)\n@put q T((0,a))")
+        let reel = try reel("@board grid \"Sum\" -4..4 -4..4\n@put u arrow 2,1\n@put v arrow -1,2\n@put a 2\n@put w arrow a*u-v/2\n@put s u+v\n@put l len(u)\n@put d dot(u,v)\n@put e1 det(u,v)\n@put T matrix 0,-1 1,0\n@put p T(1,0)+(2,3)\n@put q T((0,a))")
         assertEqual(place(reel, "p"), Spot(2, 4))
         assertEqual(place(reel, "q"), Spot(-2, 0))
         XCTAssertEqual(reel.still.figure("w")?.before, .arrow(from: .origin, to: Spot(4.5, 1)))
@@ -137,13 +137,13 @@ final class ReelTests: XCTestCase {
     }
 
     func testAPlaceOnAPathAndItsVelocity() throws {
-        let reel = try reel("@board plane \"Path\" -4..4 -4..4\n@put c 2cos(t),sin(t)\n@put a pi/2\n@put P c(a)\n@put v arrow P P+c'(a)")
+        let reel = try reel("@board grid \"Path\" -4..4 -4..4\n@put c 2cos(t),sin(t)\n@put a pi/2\n@put P c(a)\n@put v arrow P P+c'(a)")
         assertEqual(place(reel, "P"), Spot(0, 1))
         assertEqual(place(reel, "v"), Spot(-2, 1))
     }
 
     func testOneShapeGrowsOutOfAnother() throws {
-        let reel = try reel("@board sketch \"Same\" -2..2 -2..2\n@put q polygon 1,1 -1,1 -1,-1 1,-1\n@put o circle 0,0 1\n@do morph o q")
+        let reel = try reel("@board sketch \"Same\" -2..2 -2..2\n@put q polygon 1,1 -1,1 -1,-1 1,-1\n@put o circle 0,0 1\n@move morph o q")
         guard case let .outline(start, true)? = reel.frame(at: 0).figure("o")?.form else { return XCTFail("no outline") }
         for spot in start { XCTAssertEqual(max(abs(spot.x), abs(spot.y)), 1, accuracy: 0.05) }
         let sizes = stride(from: 0.0, through: 0.99, by: 0.1).compactMap { part -> Double? in
@@ -154,9 +154,9 @@ final class ReelTests: XCTestCase {
     }
 
     func testSaysWhatCannotBeDrawnAndDrawsTheRest() throws {
-        let stage = try stage("@board plot \"Broken\" 0..1 0..1\n@put a b+1\n@put b a+1\n@put f g(x)\n@put c x\n@put P f(1)\n@put q 1/0\n@do run f 2\n@do trace nobody\n@do trace c")
+        let stage = try stage("@board plot \"Broken\" 0..1 0..1\n@put a b+1\n@put b a+1\n@put f g(x)\n@put c x\n@put P f(1)\n@put q 1/0\n@move run f 2\n@move trace nobody\n@move trace c")
         let reel = Reel(stage)
-        XCTAssertEqual(Set(reel.problems.map(\.id)), ["a", "b", "f", "P", "@do run f 2", "@do trace nobody"])
+        XCTAssertEqual(Set(reel.problems.map(\.id)), ["a", "b", "f", "P", "@move run f 2", "@move trace nobody"])
         XCTAssertTrue(reel.problems.allSatisfy { !$0.reason.isEmpty })
         XCTAssertEqual(reel.beats.map(\.index), [2])
         XCTAssertNotNil(reel.still.figure("c"))
@@ -170,7 +170,7 @@ final class ReelTests: XCTestCase {
     }
 
     func testFindsAViewThatHoldsTheWholePlay() throws {
-        let stage = try stage("@board plot \"Fit\"\n@put h 0.1\n@put f x^2 0..2\n@put Q 1+h,f(1+h)\n@do run h 3")
+        let stage = try stage("@board plot \"Fit\"\n@put h 0.1\n@put f x^2 0..2\n@put Q 1+h,f(1+h)\n@move run h 3")
         let view = try XCTUnwrap(stage.view)
         XCTAssertTrue(view.x.contains(4) && view.y.contains(16) && view.x.contains(0))
         let wild = try XCTUnwrap(try self.view("@board plot \"Wild\"\n@put f 1/x"))

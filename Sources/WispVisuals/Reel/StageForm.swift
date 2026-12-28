@@ -20,14 +20,14 @@ public enum StageForm: Equatable, Sendable {
     case graph(Graph)
     case trail(Trail)
     /// Where a formula in x and y is zero.
-    case contour(PlaneFormula)
-    case field(PlaneFormula, PlaneFormula)
+    case contour(SpotFormula)
+    case field(SpotFormula, SpotFormula)
     /// Between a graph and another one, or the axis.
     case area(Graph, Graph?)
     case bars([Bar])
     case text(Spot)
-    /// The plane itself, as far as all the matrices on the board have moved it.
-    case plane(LinearMap)
+    /// The squares of the paper, as far as all the matrices on the board have moved them.
+    case grid(LinearMap)
     /// The line through the origin along this vector.
     case span(Spot)
     /// A small drawing by name, its middle, its height and how far it is turned.
@@ -91,7 +91,7 @@ public struct Trail: Equatable, Sendable {
 }
 
 /// A formula in x and y, at one moment.
-public struct PlaneFormula: Equatable, Sendable {
+public struct SpotFormula: Equatable, Sendable {
     let program: Program
     let slots: [Double]
 
@@ -128,7 +128,7 @@ public extension StageForm {
         case var .trail(trail):
             trail.placement = move.after(trail.placement)
             return .trail(trail)
-        case .number, .contour, .field, .area, .bars, .plane: return nil
+        case .number, .contour, .field, .area, .bars, .grid: return nil
         }
     }
 
@@ -140,7 +140,7 @@ public extension StageForm {
         case .polygon, .blob, .line, .path, .outline:
             let spots = corners
             return spots.isEmpty ? nil : spots.reduce(.origin, +) / Double(spots.count)
-        case .number, .graph, .trail, .contour, .field, .area, .bars, .plane: return nil
+        case .number, .graph, .trail, .contour, .field, .area, .bars, .grid: return nil
         }
     }
 
@@ -153,7 +153,7 @@ public extension StageForm {
         case let .oval(center, first, second): return [center + first, center + second, center - first, center - second]
         case let .angle(first, corner, last): return [first, corner, last]
         case let .bars(bars): return bars.flatMap { [Spot($0.from, 0), Spot($0.to, $0.height)] }
-        case .number, .graph, .trail, .contour, .field, .area, .plane, .span: return []
+        case .number, .graph, .trail, .contour, .field, .area, .grid, .span: return []
         }
     }
 }

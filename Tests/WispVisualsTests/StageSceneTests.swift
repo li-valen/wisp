@@ -7,15 +7,15 @@ final class StageSceneTests: XCTestCase {
     private func scene(_ answer: String) throws -> StageScene { StageScene(try reel(answer), theme: .light, painters: []) }
 
     private let moving = """
-    @board plane "Shear" -3..3 -2..2
+    @board grid "Shear" -3..3 -2..2
     @put q polygon -2,-1 -1,-1 -1,0 coral
     @put s polygon 0,0 1,0 1,1 0,1 "area 1"
     @put u arrow 1,0 "u"
     @put T matrix 1,1 0,1
     @put h 2 "h"
     @put w arrow T(u) "w"
-    @do apply T
-    @do run h 1
+    @move apply T
+    @move run h 1
     """
 
     func testThePlayEndsOnTheStillInk() throws {
@@ -30,8 +30,8 @@ final class StageSceneTests: XCTestCase {
     func testNothingThatIsThereMovesWhenMoreArrives() throws {
         let answers = [
             "@board plot \"Grow\" -3..3 -2..6\n@put f x^2 \"x^2\"\n@put h 0.5 \"h\"\n@put P 1,f(1) \"P\"\n@put g 4-x \"4-x\"\n@put m f(2)-h \"a longer name\"\n@put k exp(x) \"e^x\"\n"
-                + "@put l line P 2,5 \"l\"\n@put j x/2 \"j\"\n@put a area f 0..1 \"A\"\n@do run h 2\n@do slide P -2,4",
-            moving + "\n@put o circle 0,0 1.4 \"circle\"\n@put z arrow -1,1 \"z\"\n@do turn u 40",
+                + "@put l line P 2,5 \"l\"\n@put j x/2 \"j\"\n@put a area f 0..1 \"A\"\n@move run h 2\n@move slide P -2,4",
+            moving + "\n@put o circle 0,0 1.4 \"circle\"\n@put z arrow -1,1 \"z\"\n@move turn u 40",
         ]
         for answer in answers {
             let lines = answer.components(separatedBy: "\n")
@@ -50,7 +50,7 @@ final class StageSceneTests: XCTestCase {
     }
 
     func testNamesKeepTheirSideWhileTheirThingMoves() throws {
-        let scene = try scene("@board sketch \"A\" -3..3 -2..2\n@put P 1,1 \"$P$\"\n@do slide P -2,-1")
+        let scene = try scene("@board sketch \"A\" -3..3 -2..2\n@put P 1,1 \"$P$\"\n@move slide P -2,-1")
         let ways = [0.0, 0.5, 1].map { part -> CGVector in
             let marks = scene.moving(at: part * scene.reel.length)
             return CGVector(dx: marks[1].bounds.midX - marks[0].bounds.midX, dy: marks[1].bounds.midY - marks[0].bounds.midY)
@@ -66,7 +66,7 @@ final class StageSceneTests: XCTestCase {
     }
 
     func testCirclesAreRoundWhereTheyShouldBe() throws {
-        for kind in [StageKind.plane, .sketch] {
+        for kind in [StageKind.grid, .sketch] {
             let room = StageRoom(Stage(kind: kind), view: StageView(x: 0 ... 10, y: 0 ... 1), paper: StageRoom.paper(for: kind))
             XCTAssertEqual(room.scale.width, room.scale.height)
             XCTAssertTrue(room.x.contains(0) && room.x.contains(10) && room.y.contains(0) && room.y.contains(1))
@@ -105,7 +105,7 @@ final class StageSceneTests: XCTestCase {
         let reel = try reel(moving)
         for theme in [CanvasTheme.light, .dark] {
             let marks = StageScene(reel, theme: theme, painters: []).still.flatMap(\.marks)
-            XCTAssertNotNil(InkStill(of: marks, in: StageRoom.paper(for: .plane), displayScale: 2))
+            XCTAssertNotNil(InkStill(of: marks, in: StageRoom.paper(for: .grid), displayScale: 2))
         }
     }
 }

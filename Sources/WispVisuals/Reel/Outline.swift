@@ -24,7 +24,7 @@ public enum Outline {
             let spots = trail.spots(at: (0 ... count * 2).map { trail.from + (trail.to - trail.from) * Double($0) / Double(count * 2) }).filter(\.isFinite)
             let isClosed = spots.first.map { $0.distance(to: spots[spots.count - 1]) < 1e-6 } ?? false
             return (even(isClosed ? Array(spots.dropLast()) : spots, isClosed: isClosed), isClosed)
-        case .number, .dot, .angle, .graph, .contour, .field, .area, .bars, .text, .plane, .span, .stamp: return nil
+        case .number, .dot, .angle, .graph, .contour, .field, .area, .bars, .text, .grid, .span, .stamp: return nil
         }
     }
 

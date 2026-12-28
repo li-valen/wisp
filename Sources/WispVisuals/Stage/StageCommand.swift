@@ -6,7 +6,7 @@ public enum StageCommand: Equatable, Sendable {
     case put(Thing)
     /// `@put id gone`
     case remove(id: String)
-    /// `@do motion ... "caption" pace`
+    /// `@move motion ... "caption" pace`
     case step(Step)
     /// The engine's `@focus` and `@axis`, when a stage is open.
     case focus(id: String)

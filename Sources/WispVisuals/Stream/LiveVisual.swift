@@ -59,7 +59,7 @@ public struct LiveVisual: Equatable, Sendable {
 
     /// A line for another kind of board has no meaning here, and Claude should know that it did nothing.
     private var misplaced: LiveVisual {
-        let line = Unread(line: "a line for another kind of board", reason: "a stage takes @put, @do, @focus and @axis")
+        let line = Unread(line: "a line for another kind of board", reason: "a stage takes @put, @move, @focus and @axis")
         return LiveVisual(sheet, stage, said, unread + [line])
     }
 

@@ -62,8 +62,8 @@ enum Recipe: Equatable, Sendable {
         case let .trail(across, up, span):
             let (from, to) = span?.ends(slots) ?? (0, 2 * .pi)
             return .trail(Trail(across: across, up: up, slots: slots, from: from, to: to))
-        case let .contour(program): return .contour(PlaneFormula(program: program, slots: slots))
-        case let .field(across, up): return .field(PlaneFormula(program: across, slots: slots), PlaneFormula(program: up, slots: slots))
+        case let .contour(program): return .contour(SpotFormula(program: program, slots: slots))
+        case let .field(across, up): return .field(SpotFormula(program: across, slots: slots), SpotFormula(program: up, slots: slots))
         case let .arrow(from, to): return .arrow(from: from?.spot(slots) ?? .origin, to: to.spot(slots))
         case let .course(course, places): return Self.form(course, places.map { $0.spot(slots) })
         case let .circle(center, radius):
@@ -78,7 +78,7 @@ enum Recipe: Equatable, Sendable {
         case let .text(place): return .text(place.spot(slots))
         case let .matrix(entries):
             let values = entries.map { $0.value(slots: slots) }
-            return .plane(LinearMap(values[0], values[1], values[2], values[3]))
+            return .grid(LinearMap(values[0], values[1], values[2], values[3]))
         case let .span(place): return .span(place.spot(slots))
         case let .stamp(name, place, size): return .stamp(name, place.spot(slots), size: size?.value(slots: slots) ?? 1, angle: 0)
         }

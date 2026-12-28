@@ -65,7 +65,7 @@ public struct StageScene: Sendable {
     public var under: [InkMark] {
         let still = reel.still
         let traces = still.figures.filter { reel.movers.contains($0.id) }.flatMap { figure -> [InkMark] in
-            guard case .plane = figure.form else { return marks(figure).map { $0.faded(Self.trace) } }
+            guard case .grid = figure.form else { return marks(figure).map { $0.faded(Self.trace) } }
             return []  // a second grid would only be in the way
         }
         return ground + layer(still, reel.stage.things[..<span.lowerBound]) + traces

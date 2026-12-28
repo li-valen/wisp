@@ -4,7 +4,7 @@ import XCTest
 
 final class StageLineTests: XCTestCase {
     private let everything = """
-    @board plane "All of it" -4..4 -3..3 play
+    @board grid "All of it" -4..4 -3..3 play
     @axis "time, s" "height, m"
     @put h 0.5 "h"
     @put f x^2-h "$f$" 0..2 dashed
@@ -27,14 +27,14 @@ final class StageLineTests: XCTestCase {
     @put T matrix 2,1 0,1
     @put L span T(u)
     @put k stamp sun 1,2 h
-    @do trace f c slow
-    @do show P "here it is"
-    @do slide u 0,0 fast with
-    @do turn g b 90 P
-    @do flip g 0,0 1,1
-    @do run h 2
-    @do apply T
-    @do morph b from g
+    @move trace f c slow
+    @move show P "here it is"
+    @move slide u 0,0 fast with
+    @move turn g b 90 P
+    @move flip g 0,0 1,1
+    @move run h 2
+    @move apply T
+    @move morph b from g
     """
 
     func testReadsEveryLineAndWritesItBack() throws {
@@ -48,7 +48,7 @@ final class StageLineTests: XCTestCase {
     }
 
     func testTheResultDoesNotDependOnWhereTheAnswerIsCut() {
-        let answer = "Look here.\n  " + everything.replacingOccurrences(of: "\n@do", with: "\nWords, and more.\r\n@do") + "\n@node a \"x\"\n@math \"a = b\"\nThe end."
+        let answer = "Look here.\n  " + everything.replacingOccurrences(of: "\n@move", with: "\nWords, and more.\r\n@move") + "\n@node a \"x\"\n@math \"a = b\"\nThe end."
         let whole = visual(answer)
         XCTAssertEqual(whole.unread.count, 2, "a node and a line of math have no place on a stage")
         for size in [1, 2, 3, 7, 50] {
@@ -65,7 +65,7 @@ final class StageLineTests: XCTestCase {
 
     func testNeverSpeaksALineAboutAStage() {
         var splitter = VisualSplitter()
-        let pieces = splitter.feed("One.\n@put f x^\n@do dance f\n@put\nTwo. @ three\n") + splitter.finish()
+        let pieces = splitter.feed("One.\n@put f x^\n@move dance f\n@put\nTwo. @ three\n") + splitter.finish()
         let words = pieces.compactMap { if case let .speech(text) = $0 { return text } else { return nil } }.joined()
         XCTAssertEqual(words, "One.\nTwo. @ three\n")
         XCTAssertEqual(pieces.filter { if case .unread = $0 { return true } else { return false } }.count, 3)
@@ -79,14 +79,14 @@ final class StageLineTests: XCTestCase {
             ("@put P \"P\" 1,2 coral", "@put P 1,2 \"P\" coral"),
         ]
         for (written, meant) in pairs { XCTAssertEqual(try StageLine.command(in: written), try StageLine.command(in: meant), written) }
-        XCTAssertEqual(try StageLine.command(in: "@do run h from 2 to 0.1"), try StageLine.command(in: "@do run h 2"))
-        XCTAssertEqual(try StageLine.command(in: "@do turn s by 90 around P"), try StageLine.command(in: "@do turn s 90 P"))
+        XCTAssertEqual(try StageLine.command(in: "@move run h from 2 to 0.1"), try StageLine.command(in: "@move run h 2"))
+        XCTAssertEqual(try StageLine.command(in: "@move turn s by 90 around P"), try StageLine.command(in: "@move turn s 90 P"))
     }
 
     func testSaysWhyALineIsLeftOut() {
         for line in [
             "@put", "@put 1 2", "@put f", "@put x 3", "@put pi 3", "@put sin 3", "@put a circle 0,0", "@put a polygon 0,0 1,1", "@put a matrix 1,2", "@put a line 1,2,3 0,0",
-            "@put a area f", "@put P 1,2 \"a\" \"b\"", "@put P 1,2 \"a", "@do", "@do turn s", "@do slide P", "@do wobble f", "@do run 3 h", "@do flip s", "@put e x^2",
+            "@put a area f", "@put P 1,2 \"a\" \"b\"", "@put P 1,2 \"a", "@move", "@move turn s", "@move slide P", "@move wobble f", "@move run 3 h", "@move flip s", "@put e x^2",
         ] {
             XCTAssertThrowsError(try StageLine.command(in: line), line) { XCTAssertFalse($0.localizedDescription.isEmpty) }
         }
@@ -124,18 +124,18 @@ final class StageLineTests: XCTestCase {
     }
 
     func testThingsKeepTheirColorsWhenOthersGo() throws {
-        let before = try stage("@board plane \"A\"\n@put u arrow 1,0\n@put v arrow 0,1\n@put w arrow 1,1")
+        let before = try stage("@board grid \"A\"\n@put u arrow 1,0\n@put v arrow 0,1\n@put w arrow 1,1")
         XCTAssertEqual(before.things.map(\.tint), [.coral, .sage, .lilac])
         let after = before.applying(.remove(id: "u")).applying(try StageLine.command(in: "@put v arrow 0,2"))
         XCTAssertEqual(after.things.map(\.tint), [.sage, .lilac])
     }
 
     func testALaterAnswerReplacesTheStepsAndNothingElse() throws {
-        let first = try stage("@board plot \"A\" 0..1 0..1\n@put h 1\n@put f x\n@do run h 2\n@do trace f")
+        let first = try stage("@board plot \"A\" 0..1 0..1\n@put h 1\n@put f x\n@move run h 2\n@move trace f")
         let kept = first.expectingAnswer()
         XCTAssertEqual(kept.steps.count, 2)
         XCTAssertFalse(kept.hasNewSteps)
-        let next = kept.taking(stepsFrom: [try StageLine.command(in: "@do show f"), try StageLine.command(in: "@put f x^2")])
+        let next = kept.taking(stepsFrom: [try StageLine.command(in: "@move show f"), try StageLine.command(in: "@put f x^2")])
         XCTAssertEqual(next.steps.map(\.motion), [.show(["f"])])
         XCTAssertEqual(next.things, first.things)
         XCTAssertTrue(next.hasNewSteps)

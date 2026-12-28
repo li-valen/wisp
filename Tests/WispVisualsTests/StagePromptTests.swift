@@ -21,7 +21,7 @@ final class StagePromptTests: XCTestCase {
             XCTAssertTrue(rules.contains(word), word)
         }
         let lines = rules.components(separatedBy: "\n").flatMap { $0.components(separatedBy: ". ") }
-        for line in lines where line.hasPrefix("@do ") {
+        for line in lines where line.hasPrefix("@move ") {
             let command = line.split(separator: " ").prefix(while: { !["moves", "lets", "turns", "comes", "draws", "grows"].contains($0) }).joined(separator: " ")
             XCTAssertNoThrow(try StageLine.command(in: command), command)
         }
@@ -33,7 +33,7 @@ final class StagePromptTests: XCTestCase {
     }
 
     func testAsksForStepsWithTheStage() throws {
-        let request = StagePrompt.request(for: try stage("@board plane \"A\" 0..1 0..1 offer\n@put u arrow 1,1"))
-        XCTAssertTrue(request.contains("@put u arrow 1,1") && request.contains("@do"))
+        let request = StagePrompt.request(for: try stage("@board grid \"A\" 0..1 0..1 offer\n@put u arrow 1,1"))
+        XCTAssertTrue(request.contains("@put u arrow 1,1") && request.contains("@move"))
     }
 }

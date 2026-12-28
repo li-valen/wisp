@@ -14,7 +14,7 @@ public struct PlainPainter: StagePainter {
     public func ground(_ frame: StageFrame, _ brush: Brush) -> [InkMark]? {
         guard brush.room.kind != .sketch else { return [] }
         let room = brush.room
-        let grid = room.kind == .plane ? gridLines(room).map { InkMark.pen(.line($0, .thin, seed: "grid"), brush.theme.hairline).faded(0.55) } : []
+        let grid = room.kind == .grid ? gridLines(room).map { InkMark.pen(.line($0, .thin, seed: "grid"), brush.theme.hairline).faded(0.55) } : []
         let axes = (room.y.contains(0) ? [[Spot(room.x.lowerBound, 0), Spot(room.x.upperBound, 0)]] : [])
             + (room.x.contains(0) ? [[Spot(0, room.y.lowerBound), Spot(0, room.y.upperBound)]] : [])
         return grid + axes.map { .pen(.line(room.points($0), StageStroke.Grip(weight: 1.6, wobble: 0.5), seed: "axis"), brush.theme.softInk) }
@@ -46,7 +46,7 @@ public struct PlainPainter: StagePainter {
         case let .trail(trail): return open(trail.spots(at: steps(trail.from, trail.to)).filter(\.isFinite), figure, brush)
         case let .area(top, bottom): return area(top, bottom, figure, brush)
         case let .bars(bars): return bars.flatMap { closed(room.points([Spot($0.from, 0), Spot($0.from, $0.height), Spot($0.to, $0.height), Spot($0.to, 0)]), figure, brush) }
-        case let .plane(map): return plane(map, figure, brush)
+        case let .grid(map): return movedGrid(map, figure, brush)
         case let .span(along): return span(along, figure, brush)
         case let .stamp(_, spot, size, _):
             return closed(room.points([Spot(-1, -1), Spot(1, -1), Spot(1, 1), Spot(-1, 1)].map { spot + $0 * size / 2 }), figure, brush)
@@ -110,12 +110,12 @@ public struct PlainPainter: StagePainter {
     }
 
     /// The grid as the map leaves it.
-    private func plane(_ map: LinearMap, _ figure: Figure, _ brush: Brush) -> [InkMark] {
+    private func movedGrid(_ map: LinearMap, _ figure: Figure, _ brush: Brush) -> [InkMark] {
         let reach = Double(12)
         let lines = stride(from: -reach, through: reach, by: 1).flatMap { [[Spot($0, -reach), Spot($0, reach)], [Spot(-reach, $0), Spot(reach, $0)]] }
         let color = brush.theme.lilac.ink
         return lines.flatMap { brush.room.visible(brush.room.points($0.map(map.callAsFunction))) }
-            .map { .pen(.line($0, StageStroke.Grip(weight: 1.2, wobble: 0), seed: "plane"), color).faded(0.5) }
+            .map { .pen(.line($0, StageStroke.Grip(weight: 1.2, wobble: 0), seed: "moved grid"), color).faded(0.5) }
     }
 
     private func span(_ along: Spot, _ figure: Figure, _ brush: Brush) -> [InkMark] {

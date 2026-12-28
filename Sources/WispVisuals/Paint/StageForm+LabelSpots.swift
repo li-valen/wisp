@@ -23,7 +23,7 @@ public extension StageForm {
                 return Spot(x, (top.height(at: x) + (bottom?.height(at: x) ?? 0)) / 2)
             }
         case let .bars(bars): return bars.isEmpty ? [] : [bars[bars.count / 2]].map { Spot(($0.from + $0.to) / 2, $0.height) }
-        case let .plane(map): return [map(Spot(1, 1)), map(Spot(2, 1))]
+        case let .grid(map): return [map(Spot(1, 1)), map(Spot(2, 1))]
         case let .span(along):
             guard along.length > 1e-9 else { return [.origin] }
             let far = min(room.x.upperBound / max(abs(along.x), 1e-9), room.y.upperBound / max(abs(along.y), 1e-9))

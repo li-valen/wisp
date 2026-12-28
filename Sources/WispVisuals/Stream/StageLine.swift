@@ -16,7 +16,7 @@ enum StageLine {
     static func isStage(_ line: String) -> Bool {
         let words = line.split(maxSplits: 2) { $0 == " " || $0 == "\t" || $0 == "\r" }
         guard let name = words.first else { return false }
-        return name == "@put" || name == "@do" || (name == "@board" && words.count > 1 && StageKind(rawValue: String(words[1])) != nil)
+        return name == "@put" || name == "@move" || (name == "@board" && words.count > 1 && StageKind(rawValue: String(words[1])) != nil)
     }
 
     static func command(in line: String) throws -> StageCommand {
@@ -28,7 +28,7 @@ enum StageLine {
             switch words.first {
             case "@board": return try board(words.dropFirst(), title: texts.first ?? "")
             case "@put": return try ThingReader.command(words.dropFirst(), text: texts.first)
-            case "@do": return .step(try StepReader.step(words.dropFirst(), caption: texts.first ?? ""))
+            case "@move": return .step(try StepReader.step(words.dropFirst(), caption: texts.first ?? ""))
             default: throw StageLineError("there is no such line")
             }
         } catch let error as FormulaError {

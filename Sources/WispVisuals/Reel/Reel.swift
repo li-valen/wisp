@@ -74,7 +74,7 @@ public struct Reel: Equatable, Sendable {
         let maps = drawn.indices.filter { drawn[$0].isMatrix && (applied.contains(drawn[$0].thing.id) || movers.contains(drawn[$0].thing.id)) }
         if let first = maps.first, let last = maps.last {
             movers.formUnion(drawn[...last].filter(\.isCarried).map(\.thing.id))
-            // Later maps show the plane after the earlier ones, so they move along.
+            // Later maps show the grid after the earlier ones, so they move along.
             movers.formUnion(drawn[first...].filter(\.isMatrix).map(\.thing.id))
         }
         return movers.union(entrances)
@@ -111,7 +111,7 @@ extension StageForm {
     /// False while a formula in it has no value, such as a dot at 1/0.
     var isWhole: Bool {
         switch self {
-        case let .plane(map): return [map.a, map.b, map.c, map.d].allSatisfy(\.isFinite)
+        case let .grid(map): return [map.a, map.b, map.c, map.d].allSatisfy(\.isFinite)
         case let .span(along): return along.isFinite
         case let .oval(center, first, second): return center.isFinite && first.isFinite && second.isFinite
         case let .stamp(_, spot, size, _): return spot.isFinite && size.isFinite && size > 0

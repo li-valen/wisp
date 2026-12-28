@@ -122,8 +122,9 @@ public struct Stage: Equatable, Sendable {
 public enum StageKind: String, CaseIterable, Sendable {
     /// Two axes with numbers. Across and up have scales of their own.
     case plot
-    /// The plane with its grid, for vectors and matrices. A square is a square.
-    case plane
+    /// Squared paper around the origin, for vectors and what is made of them. A square is a square. What one matrix does to the plane is
+    /// not a stage: that is Wisp's own board `plane`.
+    case grid
     /// Blank paper for everything else. A circle is round.
     case sketch
 
@@ -139,7 +140,7 @@ public enum MotionMark: String, CaseIterable, Sendable {
     case play
 }
 
-/// The part of the plane that the paper shows, at least.
+/// What the paper shows, at least.
 public struct StageView: Equatable, Sendable {
     public let x: ClosedRange<Double>, y: ClosedRange<Double>
 

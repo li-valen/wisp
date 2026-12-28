@@ -30,7 +30,7 @@ public enum StageText {
     }
 
     static func line(_ step: Step) -> String {
-        joined(["@do", words(of: step.motion), step.caption.isEmpty ? "" : quoted(step.caption), step.pace?.rawValue ?? "", step.isTogether ? "with" : ""])
+        joined(["@move", words(of: step.motion), step.caption.isEmpty ? "" : quoted(step.caption), step.pace?.rawValue ?? "", step.isTogether ? "with" : ""])
     }
 
     private static func words(of shape: ThingShape) -> String {

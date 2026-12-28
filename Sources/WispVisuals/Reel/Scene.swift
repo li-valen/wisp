@@ -50,7 +50,7 @@ struct Scene {
     private func write(_ form: StageForm, _ actor: Actor, into slots: inout [Double]) {
         switch form {
         case let .number(value): slots[actor.slot] = value
-        case let .plane(map): (slots[actor.slot], slots[actor.slot + 1], slots[actor.slot + 2], slots[actor.slot + 3]) = (map.a, map.b, map.c, map.d)
+        case let .grid(map): (slots[actor.slot], slots[actor.slot + 1], slots[actor.slot + 2], slots[actor.slot + 3]) = (map.a, map.b, map.c, map.d)
         default:
             guard actor.recipe.slotCount == 2 else { return }
             let place = form.place ?? Spot(.nan, .nan)
@@ -58,14 +58,14 @@ struct Scene {
         }
     }
 
-    /// A matrix moves everything that was put on the board before it, and the planes of earlier ones. Formulas still see the places
+    /// A matrix moves everything that was put on the board before it, and the grids of earlier ones. Formulas still see the places
     /// from before, since `T(u)` is about the vector u and not about where T has taken it.
     private func carry(_ forms: inout Forms, _ beats: [Beat], _ parts: [Double]) {
         var later = LinearMap.identity
         var hasMap = false
         for index in order.reversed() {
             let actor = actors[index]
-            if case let .plane(map)? = forms.shown[index] {
+            if case let .grid(map)? = forms.shown[index] {
                 let part = zip(beats, parts).first { $0.0.action == .apply && $0.0.targets.contains(actor.thing.id) && $0.1 < 1 }?.1 ?? 1
                 later = later.after(map.part(part))
                 hasMap = true
@@ -74,14 +74,14 @@ struct Scene {
                 forms.shown[index] = form.placed(by: Placement(map: later))
             }
         }
-        showPlane(later, &forms)
+        showGrid(later, &forms)
     }
 
-    /// There is one plane, however many matrices move it. The last of them shows it.
-    private func showPlane(_ map: LinearMap, _ forms: inout Forms) {
-        let matrices = order.filter { if case .plane? = forms.shown[$0] { return true } else { return false } }
+    /// There is one moved grid, however many matrices move it. The last of them shows it.
+    private func showGrid(_ map: LinearMap, _ forms: inout Forms) {
+        let matrices = order.filter { if case .grid? = forms.shown[$0] { return true } else { return false } }
         matrices.dropLast().forEach { forms.shown[$0] = nil }
-        matrices.last.map { forms.shown[$0] = .plane(map) }
+        matrices.last.map { forms.shown[$0] = .grid(map) }
     }
 }
 

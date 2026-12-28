@@ -10,7 +10,7 @@ public enum StagePrompt {
     A stage is a board with numbers, for curves, geometry, vectors and pictures. The two ranges say what it shows across and up, \
     the start of a movement included.
     @board plot "title" -3..3 -1..9 has axes, for curves and limits
-    @board plane "title" -4..4 -3..3 has a grid, for vectors and matrices
+    @board grid "title" -4..4 -3..3 has a grid, for vectors and matrices
     @board sketch "title" 0..10 0..7 is blank, for geometry and pictures
     @put id what "label" puts one thing on it. The label can be left out. What goes there has no blanks inside its parts:
     0.1 is a number, shown when it has a label. 1,2 is a dot. x^2-1 is a curve. x^2+y^2=1 is an equation. \
@@ -31,9 +31,9 @@ public enum StagePrompt {
     limit closing in, a symmetry turning a square. End it with offer when moving would help but is not needed, and send no steps.
     With play, send one to three steps, each right before the sentence that explains it. A step says how a thing gets to its place \#
     in the finished picture. It never changes that picture.
-    @do apply T moves the plane by a matrix. @do run h 2 lets the number h go from 2 to its value, with all that uses it
-    @do turn s 90 turns it by degrees, counterclockwise, around its middle or a place after the 90. @do flip s A B turns over the line A B
-    @do slide P 0,0 comes from there. @do trace f draws it. @do show A B lets things appear. @do morph g f grows g out of f
+    @move apply T moves the plane by a matrix. @move run h 2 lets the number h go from 2 to its value, with all that uses it
+    @move turn s 90 turns it by degrees, counterclockwise, around its middle or a place after the 90. @move flip s A B turns over the line A B
+    @move slide P 0,0 comes from there. @move trace f draws it. @move show A B lets things appear. @move morph g f grows g out of f
     A last word slow or fast sets the pace, and with starts it together with the step before.
     """#
 
@@ -48,17 +48,17 @@ public enum StagePrompt {
     @put l 1+m*(x-1) sage
     @put s line P 2.5,f(2.5) faint
     Take two points on the curve and the line through them.
-    @do run h 1.5 slow
+    @move run h 1.5 slow
     Now let the second one slide into the first. The line settles down, and its slope closes in on two. That number is the derivative.
 
     Asked what a shear does to area:
-    @board plane "A shear keeps area" -2..4 -1..3 play
+    @board grid "A shear keeps area" -2..4 -1..3 play
     @put s polygon 0,0 1,0 1,1 0,1 "area 1"
     @put u arrow 1,0 "u"
     @put v arrow 0,1 "v"
     @put T matrix 1,1 0,1
     Here are the unit square and the two basis vectors.
-    @do apply T
+    @move apply T
     The shear leaves u alone and pushes v over. The square leans, but its base and height stay, so the area is still one.
     """#
 
@@ -67,7 +67,7 @@ public enum StagePrompt {
         """
         \(StageText.note(for: stage))
 
-        Show how this comes about. Answer with one to four @do lines and nothing else. No voice explains them, so end each with a \
+        Show how this comes about. Answer with one to four @move lines and nothing else. No voice explains them, so end each with a \
         caption of at most eight words in quotes. The picture itself stays as it is.
         """
     }

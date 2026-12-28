@@ -121,7 +121,7 @@ enum ThingReader {
     }
 }
 
-/// Reads what comes after `@do`.
+/// Reads what comes after `@move`.
 enum StepReader {
     /// Small words that people put in between, and that say nothing new.
     private static let fillers: Set<String> = ["from", "by", "about", "around", "to"]
