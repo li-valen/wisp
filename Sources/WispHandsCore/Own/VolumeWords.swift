@@ -84,6 +84,14 @@ public enum VolumeWords {
         }
     }
 
+    /// Whether it says that it is about the sound. "Turn it down" with a ring around an invitation does not.
+    public static func namesSound(_ sentence: String) -> Bool { !sounds.isDisjoint(with: InstantWords.plain(sentence)) }
+    private static let sounds: Set<String> = ["volume", "sound", "audio", "mute", "unmute", "speaker", "speakers"]
+
+    /// "Make it softer", "make that a bit louder": also said about a text.
+    public static func isAboutIt(_ sentence: String) -> Bool { its.next(in: InstantWords.beginning(InstantWords.plain(sentence))) != nil }
+    private static let its = Phrases("make it|this|that")
+
     // MARK: - The phrases
 
     private typealias Rule = @Sendable (inout PhraseReader) -> VolumeWish?
@@ -101,7 +109,9 @@ public enum VolumeWords {
     private static let verbs = Phrases<Int>([
         ("turn up the? volume|sound", 1), ("turn down the? volume|sound", -1), ("raise|increase the? volume|sound", 1), ("lower|decrease|reduce the? volume|sound", -1),
     ])
-    private static let comparisons = Phrases<Int>([("louder", 1), ("quieter|softer", -1)])
+    private static let comparisons = Phrases<Int>([("louder", 1), ("quieter", -1)])
+    /// Alone it can be about anything that somebody has written.
+    private static let softer = Phrases<Int>([("softer", -1)])
     private static let makeIt = Phrases("make it|this|that", "make the sound|volume", "turn it")
     private static let to = Phrases("to", "at"), by = Phrases("by"), percent = Phrases("percent|points|point")
     private static let small = Phrases("a? little|tiny? bit", "a little", "slightly", "a? bit"), large = Phrases("a lot", "much", "way", "far")
@@ -135,9 +145,8 @@ public enum VolumeWords {
         let start = reader
         if reader.take(volume) != nil, let way = reader.take(ways) { return .by(way * amount(&reader)) }
         reader.goBack(to: start)
-        _ = reader.take(makeIt)
-        let before = size(&reader)
-        guard let way = reader.take(comparisons) else { return nil }
+        let isIt = reader.take(makeIt) != nil, before = size(&reader)
+        guard let way = reader.take(comparisons) ?? (isIt ? reader.take(softer) : nil) else { return nil }
         return .by(way * (before ?? size(&reader) ?? VolumeWish.step))
     }
 

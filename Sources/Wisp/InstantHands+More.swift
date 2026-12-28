@@ -21,7 +21,10 @@ extension InstantHands {
     var language: String { state?.headStart.settings.language ?? "en" }
 
     /// Whether it would take what was said so far, or could with more words. Does nothing.
-    func mayTake(_ soFar: String) -> Bool { InstantWords.mayBecomeWish(soFar, among: names, language: language) }
+    func mayTake(_ soFar: String) -> Bool { InstantWords.mayBecomeWish(soFar, among: names, language: language) && !changesText(soFar) }
+
+    /// "Make it softer" with a text there that Wisp has just written. That one is for Claude, who may begin with it early.
+    func changesText(_ sentence: String) -> Bool { VolumeWords.isAboutIt(sentence) && state?.hasWrittenAnswer == true && VolumeWords.wish(in: sentence) != nil }
 
     /// Whether the words so far open an app that is there already. That one can come forward while the keys are still down. Another one has to start, and may
     /// not take the front from somebody who has gone on by then: `AppLauncher` sees to that.

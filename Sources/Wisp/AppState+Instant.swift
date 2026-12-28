@@ -60,7 +60,11 @@ extension AppState {
         case .stop: return sentence.isAboutScreen && InstantWords.pointsAtSomething(sentence.text)
         // Somebody who circles a field wants it in there.
         case .type: return sentence.isAboutScreen
-        case .scroll, .key, .browserKey, .again, .open, .volume, .answer: return false
+        // "Turn it down" with a ring around an invitation, "make it softer" after a draft or with the pointer on one.
+        case .volume:
+            let isAboutText = instant.changesText(sentence.text) || sentence.board?.isText == true && VolumeWords.isAboutIt(sentence.text)
+            return !VolumeWords.namesSound(sentence.text) && (sentence.isAboutScreen || isAboutText)
+        case .scroll, .key, .browserKey, .again, .open, .answer: return false
         }
     }
 }

@@ -70,6 +70,28 @@ final class WhoseSentenceTests: InstantTestCase {
         await app.shutdown()
     }
 
+    /// README tells people to say "make it shorter" to a text. "Softer" is no different, and a circle says what is meant.
+    func testMakeItSofterIsAboutTheTextOrWhatIsCircled() async throws {
+        let app = try await app(after: Self.reply)
+        let aboutText = ["make it softer", "Make that softer", "make this a little softer", "make it louder", "make it a bit quieter"]
+        for sentence in aboutText {
+            XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), sentence)
+            XCTAssertFalse(app.mayAnswerItself(sentence), "\(sentence): Claude can begin early")
+        }
+        for sentence in ["volume down", "make the sound softer", "turn it down", "a bit louder", "mute"] {
+            XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), .done, "\(sentence), with a text open")
+        }
+        app.drawings.close(app.drawings.boards[0].id)
+        for sentence in aboutText + ["turn it down", "louder"] {
+            XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence, isAboutScreen: true, pointer: pointer)), "\(sentence), with a circle")
+            XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), .done, sentence)
+        }
+        for sentence in ["turn the volume down", "mute", "make the sound louder"] {
+            XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence, isAboutScreen: true, pointer: pointer)), .done, "\(sentence), with a circle")
+        }
+        await app.shutdown()
+    }
+
     /// Writing and reading aloud are work for Claude, but for the one sentence about the voice.
     func testWriteAndReadBackAreForClaude() async throws {
         let app = try await app(after: Self.reply)

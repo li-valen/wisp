@@ -6,7 +6,7 @@ final class VolumeWordsTests: XCTestCase {
         let up = VolumeWish.by(VolumeWish.step), down = VolumeWish.by(-VolumeWish.step), bit = VolumeWish.by(VolumeWish.step / 2)
         for (sentence, wish) in [
             ("Mute", .mute), ("mute the sound", .mute), ("Mute my Mac, please.", .mute), ("turn off the sound", .mute), ("turn the sound off", .mute), ("sound off", .mute), ("Unmute", .unmute), ("turn the sound back on", .unmute),
-            ("volume up", up), ("Turn the volume up", up), ("turn up the volume", up), ("turn it up", up), ("louder", up), ("Make it louder", up), ("raise the volume", up), ("volume down", down), ("turn it down", down), ("quieter", down),
+            ("volume up", up), ("Turn the volume up", up), ("turn up the volume", up), ("turn it up", up), ("louder", up), ("Make it louder", up), ("make it softer", down), ("make the sound a bit softer", .by(-VolumeWish.step / 2)), ("raise the volume", up), ("volume down", down), ("turn it down", down), ("quieter", down),
             ("lower the volume", down), ("a bit louder", bit), ("a little louder please", bit), ("volume up a bit", bit), ("turn it up a little", bit), ("a lot louder", .by(VolumeWish.step * 2)), ("volume up by 10", .by(10)),
             ("volume down by 5 percent", .by(-5)), ("volume 40", .to(40)), ("Volume 40%", .to(40)), ("set the volume to 40 percent", .to(40)), ("volume at forty five", .to(45)), ("volume to twenty", .to(20)), ("turn the volume down to 15", .to(15)),
             ("volume zero", .to(0)), ("40 percent volume", .to(40)), ("full volume", .to(100)), ("volume to the max", .to(100)), ("turn it all the way up", .to(100)), ("half volume", .to(50)), ("Can you turn the volume down a bit?", .by(-VolumeWish.step / 2)),
@@ -19,6 +19,7 @@ final class VolumeWordsTests: XCTestCase {
         for sentence in [
             "mute it", "mute this tab", "mute Anna", "volume", "volume 140", "what is the volume", "the volume of a sphere", "volume of this cone", "turn it", "turn it off", "turn on dark mode", "louder than what", "how do I mute this",
             "volume 40 for this video", "turn it upside down", "up", "down", "40 percent", "quiet", "sound", "turn up at five", "stop the music", "volume?",
+            "softer", "a bit softer", "a little softer", "much softer",
         ] {
             XCTAssertNil(VolumeWords.wish(in: sentence), sentence)
         }
