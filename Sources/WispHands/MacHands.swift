@@ -28,7 +28,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     /// The reader has to be the one that lists the elements, because it knows their numbers.
     init(reader: ElementReader<Desktop>, desktop: Desktop, person: PersonWatch, waking: any WindowWaking = NoWaking()) {
         self.init(
-            desktop: desktop, node: { await reader.node(for: $0) }, apps: AppLauncher(sinceInput: person.person.sinceInput), fronts: .live, waking: waking,
+            desktop: desktop, node: { await reader.node(for: $0) }, apps: AppLauncher(sinceInput: person.person.sinceInput, fronts: .live), fronts: .live, waking: waking,
             pauseInputMethod: { try await InputMethod.pause() }
         )
     }

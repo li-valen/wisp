@@ -230,6 +230,17 @@ final class AppOpeningTests: XCTestCase {
         var titles: [String] = []
         /// Runs at each look, with its number.
         var onLook: (Desk, Int) -> Void = { _, _ in }
+        /// Whether an app has to start for it, and which ones were called to the front then: politely, and by opening them once more.
+        var starts = false, called: [pid_t] = [], broughtAt: [Int] = []
+        /// Whether an app comes when it is called.
+        var comes = true
+
+        private var fronts: FrontSwitch {
+            FrontSwitch(front: { [self] in front }, activate: { [self] app in
+                called.append(app)
+                if comes { front = app }
+            }, push: { _ in }, sleep: { _ in })
+        }
 
         func launcher(_ finder: AppFinder, opener: pid_t? = nil, titles: [String] = []) -> AppLauncher {
             self.titles = titles
@@ -243,8 +254,11 @@ final class AppOpeningTests: XCTestCase {
                     return front
                 }, comesToFront: { _ in true }, keyboardApp: { [self] in front }, opener: { _ in opener },
                 view: { [self] _ in Workspace.View(window: nil, title: self.titles.count > 1 ? self.titles.removeFirst() : self.titles.first ?? "") },
-                hasWindow: { [self] in windows.contains($0) }
-            ), sleep: { _ in }, sinceInput: { [self] in input })
+                hasWindow: { [self] in windows.contains($0) }, hasToStart: { [self] _ in starts }, bring: { [self] app in
+                    broughtAt.append(looks)
+                    front = app
+                }
+            ), sleep: { _ in }, sinceInput: { [self] in input }, fronts: fronts)
         }
     }
 
@@ -260,10 +274,55 @@ final class AppOpeningTests: XCTestCase {
     /// Finding the app takes a moment.
     func testSomebodyWhoBeginsToTypeRightBeforeItKeepsTheFront() async throws {
         let desk = Desk()
-        (desk.windows, desk.input) = ([7], .milliseconds(50))
+        (desk.windows, desk.input) = ([7], .zero)
         let effect = try await desk.launcher(finder()).open(.app("Notes"), mayComeForward: true, through: gate())
         XCTAssertEqual(effect, .opened(7))
         XCTAssertEqual(desk.activated, [false])
+    }
+
+    /// "Open Notes" in the panel ends with Return, and that is no sign that they do something else.
+    func testTheReturnThatHasAskedForItDoesNotHoldItBack() async throws {
+        let desk = Desk()
+        desk.input = .milliseconds(50)
+        desk.onLook = { desk, look in if look == 2 { desk.front = 7 } }
+        _ = try await desk.launcher(finder()).open(.app("Notes"), mayComeForward: true, through: gate())
+        XCTAssertEqual(desk.activated, [true])
+    }
+
+    // MARK: - An app that has to start first
+
+    /// Whoever types somewhere else by the time that it is there goes on typing there.
+    func testAnAppStartsBehindAndIsCalledOnceItIsThere() async throws {
+        let desk = Desk()
+        desk.starts = true
+        let effect = try await desk.launcher(finder()).open(.app("Notes"), mayComeForward: true, through: gate())
+        XCTAssertEqual(effect, .opened(7))
+        XCTAssertEqual(desk.activated, [false])
+        XCTAssertEqual(desk.called, [7])
+        XCTAssertEqual(desk.broughtAt, [])
+        XCTAssertEqual(desk.front, 7)
+    }
+
+    func testSomebodyWhoTypesWhileItStartsKeepsTheFront() async throws {
+        let desk = Desk()
+        (desk.starts, desk.input) = (true, .zero)
+        desk.onLook = { desk, look in if look == 9 { desk.windows = [7] } }
+        let effect = try await desk.launcher(finder()).open(.app("Notes"), mayComeForward: true, through: gate())
+        XCTAssertEqual(effect, .opened(7))
+        XCTAssertEqual(desk.activated, [false])
+        XCTAssertEqual(desk.called, [])
+        XCTAssertEqual(desk.front, 1)
+    }
+
+    /// macOS may ignore the polite way.
+    func testAnAppThatDoesNotComeIsOpenedOnceMore() async throws {
+        let desk = Desk()
+        (desk.starts, desk.comes) = (true, false)
+        let effect = try await desk.launcher(finder()).open(.app("Notes"), mayComeForward: true, through: gate())
+        XCTAssertEqual(effect, .opened(7))
+        XCTAssertEqual(desk.activated, [false], "a page would be there twice")
+        XCTAssertEqual(desk.called, [7])
+        XCTAssertEqual(desk.broughtAt, [2 + AppLauncher.looksForKeyboard], "after half a second, and once")
     }
 
     func testARunningAppIsWaitedForUntilItIsInFront() async throws {
