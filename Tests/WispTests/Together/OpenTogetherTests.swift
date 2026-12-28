@@ -182,6 +182,7 @@ final class OpenTogetherTests: TogetherTestCase {
             XCTAssertEqual(LastAnswerButtons.copyName(isOnBoard: app.hasWrittenAnswer), "Copy the text")
             if index < 2 { try await say(use, app) } else { try await ask(app, use) }
             XCTAssertEqual(app.drawings.boards.count, 1, "They see what they got")
+            XCTAssertNil(app.copyFromPanel())
             XCTAssertEqual(copied.last, "Friday works.", use)
             await app.shutdown()
         }
@@ -190,4 +191,22 @@ final class OpenTogetherTests: TogetherTestCase {
 
     // MARK: - A task that is over
 
+    /// Why it is over is said once, and not again with a button that is clicked later.
+    func testWhatHasStoppedATaskIsNotShownAgainByAButton() async throws {
+        let app = try await app()
+        hands.slows = { if case .key = $0 { .seconds(30) } else { .zero } }
+        answer("Sure.\n@do key cmd+n\n@do done \"It is in Notes.\"")
+        app.ask("Make a note")
+        try await eventually("it acts") { self.hands.performed.count == 1 }
+        hands.slows = { _ in .zero }
+        try await say("open github.com", app)
+        XCTAssertEqual(app.notice, "Stopped.")
+        app.isPanelOpen = true
+        app.isPanelOpen = false
+        XCTAssertNil(app.notice)
+        app.insertLastAnswer()
+        try await eventually("it was typed") { self.hands.performed.count == 3 && app.phase == .idle }
+        XCTAssertNil(app.notice)
+        await app.shutdown()
+    }
 }

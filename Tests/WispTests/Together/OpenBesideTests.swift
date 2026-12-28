@@ -68,6 +68,19 @@ final class OpenBesideTests: TogetherTestCase {
 
     // MARK: - Copying
 
+    /// The panel still shows the answer before. Whoever clicks there now wants the one that they are waiting for.
+    func testTheButtonInThePanelWaitsAsWell() async throws {
+        let app = try await app()
+        try await write(app)
+        XCTAssertEqual(app.copyFromPanel(), AppState.wordsForLater)
+        XCTAssertEqual(copied, [])
+        try await finish(app)
+        XCTAssertEqual(copied.map { $0.components(separatedBy: "\n").count }, [30])
+        XCTAssertNil(app.copyFromPanel())
+        XCTAssertEqual(copied.count, 2)
+        await app.shutdown()
+    }
+
     // MARK: - What ends it
 
     /// What is there of it goes to the cursor, and nobody has to find out later that it is only a part of the text.
@@ -97,5 +110,18 @@ final class OpenBesideTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// The button does the same. Its answer is the one that was going on, and not the one before.
+    func testTheOtherButtonEndsTheAnswerFirst() async throws {
+        let app = try await app()
+        answer("It is in the File menu.")
+        try await ask(app, "Where is Save?")
+        try await talking(app)
+        app.insertLastAnswer()
+        try await eventually("it was typed") { self.hands.performed.count == 1 }
+        try await finish(app)
+        XCTAssertTrue(try XCTUnwrap(hands.performed.first).contains("First this."), hands.performed.first ?? "")
+        XCTAssertNil(app.notice)
+        await app.shutdown()
+    }
 }
 

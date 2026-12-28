@@ -42,7 +42,7 @@ struct LastAnswerButtons: View {
     }
 
     private func copy() {
-        let problem = state.copyLastAnswer()
+        let problem = state.copyFromPanel()
         if let problem { state.notice = problem }
         (isCopied, copies) = (problem == nil, copies + 1)
         Announcer.announce(problem ?? "Copied")

@@ -37,6 +37,8 @@ extension AppState {
         return piece == .answer && !lastReply.isEmpty ? HandedText(whole: lastReply) : nil
     }
 
+    // MARK: - Copying
+
     /// Returns what went wrong or is missing.
     func copyLastAnswer(pointingAt board: OpenBoard? = nil) -> String? {
         if let sheets = sheets(for: .answer, at: board) { return copyText(of: sheets) }
@@ -44,11 +46,28 @@ extension AppState {
         return clipboard.write(lastReply) ? nil : LaTeXCopy.notWritten.words
     }
 
-    /// Puts it where the cursor is in the app in front.
+    /// The button in the panel. While an answer arrives, that one is meant, and all of it.
+    func copyFromPanel() -> String? {
+        guard draft == nil else {
+            copyWhenDone = Sentence(text: Self.wordsForCopying)
+            return Self.wordsForLater
+        }
+        ownDeed = .elsewhere
+        return copyLastAnswer()
+    }
+
+    /// What somebody would say in place of the click.
+    private static let wordsForCopying = "Copy your answer"
+
+    // MARK: - At the cursor
+
+    /// The button in the panel. Puts it where the cursor is in the app in front.
     func insertLastAnswer() {
+        let askedAt = ContinuousClock.now
+        cancel()  // first, because an answer that still arrives is over with that
+        stopNews = nil
         guard let text = handedText(for: .answer) else { return notice = Self.withoutAnswer }
-        cancel()
-        put(text, for: Sentence(text: "", askedAt: ContinuousClock.now), by: instant.insert)
+        put(text, for: Sentence(text: "", askedAt: askedAt), by: instant.insert)
     }
 
     /// Nil if it means nothing here, and then it is for Claude.
