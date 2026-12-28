@@ -26,6 +26,9 @@ final class InstantHands {
 
     private(set) weak var state: AppState?
     private let isBrowser: (pid_t?) -> Bool
+    /// How many commands are being carried out, or asked about.
+    private var atWork = 0
+    var isAtWork: Bool { atWork > 0 }
     /// The volume of the Mac, and what it was before it was turned to 0.
     var knob: SoundKnob, loudness: Double?
     private var last: (wish: InstantWish, at: ContinuousClock.Instant)?
@@ -79,6 +82,8 @@ final class InstantHands {
         onChange: @escaping @MainActor @Sendable () -> Void = {}
     ) async throws -> News? {
         guard let state, let steps else { return nil }
+        atWork += 1
+        defer { atWork -= 1 }
         if case let .volume(change) = wish { return await turn(change) }
         if !wish.isScroll, let askedIn, hasChangedTab(askedIn, since: askedAt) { return .shows(Self.otherTab) }
         let map = PointerMap(displays: state.camera.displayFrames())

@@ -6,6 +6,7 @@ import WispHandsCore
 /// Short commands that need no Claude: "scroll down a bit", "next tab", "click", "again", "stop", "open Notes", "type see you at five", "volume 40".
 /// `InstantWords` knows the sentences, `InstantHands` does them.
 extension AppState {
+    static let wordsForStopped = "Stopped."
     static let wordsWithoutPointer = "Point at it and say click."
 
     /// Takes the sentence if that is all there is to do. It is the last feature in `knownSentences`, so what it leaves goes to Claude.
@@ -16,6 +17,7 @@ extension AppState {
         }
         if command.wish == .stop {
             cancel()  // Nothing is left of what it could stop, but for a sentence that comes from nowhere.
+            if sentence.hasStoppedCommand { showNews(Self.wordsForStopped) }
             return .done
         }
         if case .click = command.wish, sentence.pointer == nil { return .says(Self.wordsWithoutPointer) }
@@ -99,7 +101,7 @@ extension AppState {
         case let .click(_, mayMeanShown): return sentence.isAboutScreen || mayMeanShown && drawings.handover.takes(HandoverWords.onTheSlip) != nil
         // "Cancel this", with a ring around an order, or with nothing going on that it could stop.
         case .stop:
-            let hasStopped = sentence.hasStoppedTask || sentence.hasStoppedAnswer
+            let hasStopped = sentence.hasStoppedTask || sentence.hasStoppedAnswer || sentence.hasStoppedCommand
             return sentence.isAboutScreen && InstantWords.pointsAtSomething(sentence.text) || !hasStopped && InstantWords.cancelsThat(sentence.text)
         case .key: return isUndoElsewhere(sentence)
         // Somebody who circles a field wants it in there.

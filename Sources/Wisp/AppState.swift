@@ -222,14 +222,15 @@ final class AppState: ObservableObject {
         guard !question.isEmpty, !isShutDown else { return }
         // A guest's words say nothing of what the person has just done with their hands.
         let askedAt = door.guest == nil ? ContinuousClock.now : .now - HandsTiming.rest
-        let (askedIn, hadTask, hadAnswer) = (frontPlace, isActing, isAnswering)
+        let (askedIn, hadTask, hadAnswer, hadCommand) = (frontPlace, isActing, isAnswering, instant.isAtWork)
         if doBesideAnswer(typed: Sentence(text: question, askedAt: askedAt, askedIn: askedIn)) { return }
         stopEverything(keepsMarks: true)
         record.begin(isSpoken: false)
         // The pointer is where the list was, and not on what lay under it. A guest has none.
         let pointedAt = typed.isFromList || door.guest != nil ? nil : drawings.boardAtPointer
         let sentence = Sentence(
-            text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer, askedAt: askedAt, askedIn: askedIn
+            text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer, hasStoppedCommand: hadCommand,
+            askedAt: askedAt, askedIn: askedIn
         )
         switch ownAnswer(to: sentence) {
         case .done: return
@@ -275,7 +276,7 @@ final class AppState: ObservableObject {
         let displays = problem == nil ? Task { try await camera.find() } : nil
         press = Press(
             way: way, startedAt: .now, problem: problem, takeover: takeover, displays: displays, before: isAnswering ? .idle : phase,
-            hasStoppedTask: wasActing, hasStoppedAnswer: isAnswering
+            hasStoppedTask: wasActing, hasStoppedAnswer: isAnswering, hasStoppedCommand: instant.isAtWork
         )
         if problem != nil, way == .click { finishListening() }  // which says it
         guard problem == nil else { return }
@@ -319,7 +320,7 @@ final class AppState: ObservableObject {
             let sentence = Sentence(
                 text: question, board: pointedAt, parts: traced.parts(on: pointedAt), isAboutScreen: traced.isOnScreen,
                 isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer,
-                isSpoken: true, askedAt: askedAt, askedIn: askedIn
+                hasStoppedCommand: press.hasStoppedCommand, isSpoken: true, askedAt: askedAt, askedIn: askedIn
             )
             if paused != nil, try await doBesideAnswer(sentence) { return }
             dropPaused()

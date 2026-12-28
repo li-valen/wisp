@@ -16,6 +16,8 @@ struct Press {
     let hasStoppedTask: Bool
     /// Whether it ended or paused an answer. "Cancel that" is about nothing of Wisp's otherwise.
     let hasStoppedAnswer: Bool
+    /// Whether a short command was being carried out, or asked about.
+    let hasStoppedCommand: Bool
 
     /// - Parameter keys: The name of the shortcut.
     func nothingHeard(keys: String) -> String {

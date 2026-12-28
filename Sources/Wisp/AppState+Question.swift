@@ -18,6 +18,8 @@ struct Sentence {
     var pointer: CGPoint?
     /// Holding the keys, or Return, has stopped what Wisp was doing, or what it was saying or writing.
     var hasStoppedTask = false, hasStoppedAnswer = false
+    /// Or a short command that was not done yet. Nothing else says that one was going on.
+    var hasStoppedCommand = false
     /// It was said and not typed. Then a full stop at its end comes from the recognizer.
     var isSpoken = false
     /// When the keys were let go, or Return was pressed. What the person does after that is something else.
