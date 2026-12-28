@@ -37,7 +37,8 @@ struct MovedGrid: Equatable {
             return Self.offsets(range, gap).map { offset in
                 let place = Double(offset)
                 let ends = isUpright ? (Spot(place, -limit), Spot(place, limit)) : (Spot(-limit, place), Spot(limit, place))
-                return Line(isUpright: isUpright, offset: offset, from: ends.0, to: ends.1, thickness: Self.thickness(of: offset, gap))
+                let thickness = offset == 0 ? Self.thickness(ofAxis: isUpright, map) : Self.thickness(of: offset, gap)
+                return Line(isUpright: isUpright, offset: offset, from: ends.0, to: ends.1, thickness: thickness)
             }
         }
     }
@@ -78,9 +79,16 @@ struct MovedGrid: Equatable {
     }
 
     private static func thickness(of offset: Int, _ gap: Double) -> CGFloat {
-        guard offset != 0 else { return 1 }
         let step = steps.last { Double(offset).truncatingRemainder(dividingBy: $0) == 0 } ?? 1
         return CGFloat(Ease.smooth((step * gap - Metrics.close) / (Metrics.clear - Metrics.close)))
+    }
+
+    /// Where both axes come to lie on one line, only the longer one is drawn, or the two hands would make a braid.
+    private static func thickness(ofAxis isUpright: Bool, _ map: LinearMap) -> CGFloat {
+        let (first, second) = (Spot(map.a, map.c), Spot(map.b, map.d))
+        let isShorter = isUpright ? second.length <= first.length : first.length < second.length
+        guard isShorter, first.length > 0, second.length > 0 else { return isShorter ? 0 : 1 }
+        return CGFloat(Ease.smooth(abs(map.determinant) / (first.length * second.length) / 0.12))
     }
 
     /// Whether every single step can be seen, so that nobody needs numbers to know what a square is.

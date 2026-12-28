@@ -45,7 +45,7 @@ enum SquaredPaper {
 
     private static func paths(_ map: LinearMap, _ room: StageRoom) -> (cells: CGPath, axes: CGPath) {
         let (cells, middle) = (CGMutablePath(), CGMutablePath())
-        for line in MovedGrid(map, in: room).lines {
+        for line in MovedGrid(map, in: room).lines where line.thickness > 0 {
             let (from, to) = (room.point(map(line.from)), room.point(map(line.to)))
             let hand = line.offset == 0 ? axes[line.isUpright ? 1 : 0] : hands[((line.offset * 2 + (line.isUpright ? 1 : 0)) % hands.count + hands.count) % hands.count]
             hand.add(to: line.offset == 0 ? middle : cells, from: from, to: to, within: room.reach, thickness: line.thickness)
