@@ -39,20 +39,6 @@ final class DiaryRowTests: ShortcutAppCase {
         await app.shutdown()
     }
 
-    /// As VoiceOver presses it.
-    private func press(_ label: String, in window: NSWindow) {
-        func find(_ element: Any, _ depth: Int = 0) -> NSObject? {
-            guard depth < 40, let element = element as? NSObject else { return nil }
-            func ask(_ name: String) -> Any? { element.responds(to: NSSelectorFromString(name)) ? element.value(forKey: name) : nil }
-            let isButton = (ask("accessibilityRole") as? String) == "AXButton"
-            if isButton, ask("accessibilityLabel") as? String == label || ask("accessibilityTitle") as? String == label { return element }
-            return (ask("accessibilityChildren") as? [Any] ?? []).lazy.compactMap { find($0, depth + 1) }.first
-        }
-        _ = texts(in: window)  // the elements are only made when somebody asks for them
-        guard let button = window.contentView.flatMap({ find($0) }) else { return XCTFail("there is no button \(label)") }
-        button.perform(NSSelectorFromString("accessibilityPerformPress"))
-    }
-
     /// The same line and the same row that boards have.
     func testForgetConversationSaysHowManyQuestionsGoAndBringsThemBack() async throws {
         let app = try app()

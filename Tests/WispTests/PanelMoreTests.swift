@@ -45,6 +45,23 @@ final class PanelMoreTests: ShortcutAppCase {
         await app.shutdown()
     }
 
+    /// The arrow is below the part that scrolls, on the line above Quit. A click on it needs a real panel.
+    func testWhereItGoesOnAnArrowLeadsOn() async throws {
+        let app = try app()
+        app.isPanelOpen = true
+        app.isShowingMore = true
+        let window = window(PanelView(state: app, mostHeight: 560, onClose: {}, onSizeChange: { _ in }))
+        func offset() throws -> CGFloat {
+            func scroller(_ view: NSView) -> NSScrollView? { (view as? NSScrollView) ?? view.subviews.lazy.compactMap(scroller).first }
+            return try XCTUnwrap(window.contentView.flatMap(scroller)).contentView.bounds.minY
+        }
+        XCTAssertEqual(try offset(), 0)
+        press("Scroll down", in: window)
+        try await eventually("it has scrolled") { try offset() > 100 }
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
     /// It names sentences that nobody would guess, so they have to work.
     func testTheSentencesInThePanelAreUnderstood() {
         for sentence in SayingsSection.asked {
