@@ -80,6 +80,40 @@ final class BoardWindowTests: XCTestCase {
 
     // MARK: - Escape
 
+    /// Escape closes the old board while Wisp thinks. The next one still moves with its words and not before.
+    func testEscapeWhileWispThinksTakesNothingFromTheNextBoard() async throws {
+        let drawings = desk(), windows = UnseenWindows(drawings)
+        _ = try answered("@board flow \"Old\"\n@node a \"One\"\nSo.\n", on: drawings)
+        var voice = 0
+        drawings.voice = { voice }
+        _ = drawings.begin(question: "How?", on: TwoDisplays.pictures(), isDrawing: true)
+        _ = drawings.escape(over: nil, after: SilencingEsc())
+        XCTAssertEqual(drawings.boards.count, 0)
+        _ = drawings.words(in: StageBoardTests.slope) + drawings.finish()
+        drawings.voiceMoved()
+        let moves = try await windows.waits(1) { drawings.motion.isOpen }
+        XCTAssertFalse(moves, "nobody has said a word yet")
+        voice = 10_000
+        drawings.voiceMoved()
+        let movesThen = try await windows.waits(2) { drawings.motion.isOpen }
+        XCTAssertTrue(movesThen)
+        drawings.motion.quiet()
+        windows.close()
+    }
+
+    /// The same press still ends what moves, and it does not begin again by itself.
+    func testEscapeEndsWhatMovesWhileTheNextAnswerIsThoughtAbout() async throws {
+        let drawings = desk(), windows = UnseenWindows(drawings), board = try answered(StageBoardTests.slope, on: drawings)
+        _ = try await windows.waits(3) { drawings.motion.isOpen }
+        _ = drawings.begin(question: "And?", on: TwoDisplays.pictures(), isDrawing: true)
+        XCTAssertTrue(drawings.motion.isOpen)
+        _ = drawings.escape(over: nil, after: SilencingEsc())
+        XCTAssertFalse(drawings.motion.isOpen)
+        XCTAssertEqual(drawings.boards.map(\.id), [board.id], "one press does one thing")
+        XCTAssertTrue(drawings.motion.isAnswering)
+        windows.close()
+    }
+
     // MARK: - Four connections that nothing else notices
 
     /// After "pause" the pointer must hold a play no longer than ever.

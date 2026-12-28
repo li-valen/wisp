@@ -127,6 +127,16 @@ public final class MotionDesk: ObservableObject {
         return wasOpen
     }
 
+    /// Ends only what moves now, because the answer goes on: what it still brings waits for its words. Returns whether anything did move.
+    @discardableResult
+    public func endMoving() -> Bool {
+        let wasOpen = isOpen
+        players.values.forEach { $0.end() }
+        if plane != nil { planeEndedAt = clock.now }
+        endPlane()
+        return wasOpen
+    }
+
     /// Whether "pause" means something here. Whoever says it has ended the movement by beginning to talk.
     public var mayFreeze: Bool { plane != nil || clock.now - planeEndedAt < Self.memory || players.values.contains(where: \.mayFreeze) }
 
