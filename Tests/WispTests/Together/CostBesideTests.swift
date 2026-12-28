@@ -97,6 +97,7 @@ final class CostBesideTests: TogetherTestCase {
         XCTAssertEqual(value("Beside the pointer"), "shown")
         app.isHidden = true
         XCTAssertEqual([value("Beside the pointer"), value("Listens with"), value("List of questions")], ["hidden", "the Mac's microphone", "on"])
+        XCTAssertEqual(value("Claude Code uses Wisp"), "off")
         await app.shutdown()
     }
 }
