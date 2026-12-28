@@ -4,10 +4,7 @@ import Combine
 @MainActor
 final class TypedQuestion: ObservableObject {
     /// Between two words. After that somebody has stopped for a moment.
-    static let pause: Duration = .seconds(1)
-    /// So long a task waits for somebody who goes on typing.
-    static let longestWait: Duration = .seconds(10)
-    static let pollTime: Duration = .milliseconds(100)
+    private static let pause: Duration = .seconds(1)
 
     @Published var text = "" {
         didSet { changedAt = .now }

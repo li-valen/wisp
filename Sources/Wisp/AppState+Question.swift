@@ -80,7 +80,7 @@ extension AppState {
     func ownAnswer(to sentence: Sentence) -> OwnAnswer? {
         if door.guest != nil { return answerForGuest(to: sentence) }
         defer { drawings.wordsAreKnown() }
-        stopNews = sentence.hasStoppedTask ? (stoppedLog ?? hands.log).words(forStopBy: .talkShortcut) : nil
+        stopNews = sentence.hasStoppedTask ? (stoppedLog ?? hands.log).wordsForStop : nil
         for feature in knownSentences {
             guard let own = feature.answer(sentence) else { continue }
             if !feature.isInFront { ownDeed = .elsewhere }

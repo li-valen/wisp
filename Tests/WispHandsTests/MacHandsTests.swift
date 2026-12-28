@@ -234,18 +234,18 @@ final class MacHandsTests: XCTestCase {
     func testAStopIsTheReasonWhateverElseGoesWrongThen() async {
         let button = place(HandsTestNode("AXButton"))
         button.onPress = { [bench] in
-            try bench.gate.stop(.mouse)
+            try bench.gate.stop(.app)
             throw AccessError.gone
         }
-        await bench.assertFails(.click(one), HandsStopped(reason: .mouse))
+        await bench.assertFails(.click(one), HandsStopped(reason: .app))
     }
 
     func testStoppingADragTakesItBack() async {
         bench.onSleep = { [bench] in
-            if bench.poster.events.count > 4 { try bench.gate.stop(.mouse) }
+            if bench.poster.events.count > 4 { try bench.gate.stop(.app) }
         }
         let target = HandTarget.pixel(PicturePixel(x: 1, y: 1))
-        let events = await bench.assertFails(.drag(from: target, to: target), HandsStopped(reason: .mouse))
+        let events = await bench.assertFails(.drag(from: target, to: target), HandsStopped(reason: .app))
         XCTAssertEqual(events.suffix(2), [
             .drag(.left, to: HandsTestBench.point), .buttonUp(.left, at: HandsTestBench.point),
         ])

@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import WispHandsCore
+import WispHandsFakes
 
 /// A Mac with one Send button, and more if a test wants them. Notes what it was asked to do, and does nothing.
 class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @unchecked Sendable {
@@ -21,7 +22,14 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
     var front: @Sendable () -> WispHandsCore.FrontApp? = { nil }
     /// Whose windows lie where a step acts, besides that one.
     var beside: @Sendable (Aim) -> [WispHandsCore.FrontApp]? = { _ in [] }
+    /// How the window of the task can be reached.
+    var place: @Sendable () -> Sight = { .inFront }
+    /// Whether the person types and clicks all the time.
+    var isBusy = false
     @MainActor let watcher = NotedWatcher()
+    private var app: WispHandsCore.FrontApp {
+        WispHandsCore.FrontApp(name: Self.mail.name, bundleID: Self.mail.bundleID, window: Self.mail.window, sight: place())
+    }
 
     init(
         commandTime: Duration = .zero, readTime: Duration = .zero, controls: Int = 1,
@@ -35,7 +43,12 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
     var reads: Int { lock.withLock { looks } }
 
     @MainActor
-    var tools: HandsTools { HandsTools(listing: self, hands: self, settling: self, watcher: watcher, poster: self) }
+    var tools: HandsTools { HandsTools(listing: self, hands: self, settling: self, watcher: watcher, poster: self, person: person) }
+
+    private var person: Person {
+        let since: @Sendable () -> Duration = { [self] in isBusy ? .zero : .seconds(1_000_000) }
+        return Person(quiet: since, sinceInput: since, sinceScroll: { .seconds(1_000_000) }, sinceSwitch: since, clipboard: { 0 })
+    }
 
     /// For the list of controls and for the settler alike.
     func begin() {}
@@ -49,14 +62,17 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
                 frame: CGRect(x: 10, y: number * 10, width: 60, height: 8)
             )
         }
-        return ElementList(app: front() ?? Self.mail, elements: buttons)
+        return ElementList(app: front() ?? app, elements: buttons)
     }
 
     func inFront() -> WispHandsCore.FrontApp? { front() }
 
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
-        Aim(point: CGPoint(x: 40, y: 20), label: "Send", context: ActionContext(app: Self.mail, kind: .button, name: "Send"))
+        Aim(point: CGPoint(x: 40, y: 20), label: "Send", context: ActionContext(app: app, kind: .button, name: "Send"))
     }
+
+    func sight() async -> Sight { place() }
+    func comeForward() async { lock.withLock { notes.append("come forward") } }
 
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect {
         try gate.check()

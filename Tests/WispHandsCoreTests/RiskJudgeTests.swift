@@ -83,6 +83,17 @@ final class RiskJudgeTests: XCTestCase {
         XCTAssertEqual(judge(.click(target, .right), ActionContext(kind: .item, name: "Send")), .send, "a menu item takes either button")
     }
 
+    /// On a pop-up button a text is the item to choose, and that does what it would in a menu.
+    func testAChoiceFromAPopUpIsJudgedAsAnItemOfAMenu() {
+        let button = ActionContext(app: app("Mail"), kind: .popup, name: "Action")
+        for (choice, risk) in [("Delete Forever", Risk.delete), ("Send Now", .send), ("Blue", nil), ("Next\nBlue", nil)] as [(String, Risk?)] {
+            XCTAssertEqual(judge(.type(text: choice, into: target), button), risk, choice)
+        }
+        XCTAssertNil(judge(.type(text: "Delete Forever"), button), "without a target it is a text")
+        XCTAssertNil(judge(.type(text: "Delete Forever", into: target), ActionContext(kind: .field, name: "Subject")))
+        XCTAssertEqual(RiskJudge.needs(.type(text: "Blue\n", into: target), in: button), RiskJudge.Needs())
+    }
+
     func testAHeadlineIsNotAButton() {
         let headline = "Lawmakers say Americans should buy less and send more to savings"
         for kind in [ElementKind.link, nil] {

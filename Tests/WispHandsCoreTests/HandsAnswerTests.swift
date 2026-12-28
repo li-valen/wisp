@@ -1,5 +1,6 @@
 import XCTest
 @testable import WispHandsCore
+import WispHandsFakes
 
 /// Answers that must not act, that keep something back, or that came to an end too early, and lists that are late.
 @MainActor
@@ -17,6 +18,24 @@ final class HandsAnswerTests: XCTestCase {
         XCTAssertEqual(kit.log.all, [], "nothing was read, watched or done")
         let turns = await brain.turns
         XCTAssertEqual(turns.count, 1)
+    }
+
+    /// README says when Wisp looks at the clipboard's counter: with a question that may lead to something to do.
+    func testAnAnswerThatMustNotActAsksNothingAboutThePerson() async throws {
+        for canAct in [true, false] {
+            let log = CallLog(), clipboard: @Sendable () -> Int = {
+                log.add("clipboard")
+                return 0
+            }
+            let person = Person(quiet: { .zero }, sinceInput: { .zero }, sinceScroll: { .zero }, sinceSwitch: { .zero }, clipboard: clipboard)
+            let loop = HandsLoop(
+                brain: ScriptedBrain(["It is blue."]), pictures: FakePictures(log: kit.log), listing: FakeListing(log: kit.log), hands: FakeHands(log: kit.log),
+                settling: InstantSettling(log: kit.log), watcher: kit.watcher, stage: kit.stage, poster: kit.poster, person: person,
+                settings: HandsSettings(), mark: .plain
+            )
+            _ = try await loop.run("What color is this?", pictures: LoopKit.onePicture, canAct: canAct)
+            XCTAssertEqual(log.all, canAct ? ["clipboard"] : [])
+        }
     }
 
     func testAListThatWasReadAheadIsNotSentWithIt() async throws {

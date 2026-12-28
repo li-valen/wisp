@@ -27,11 +27,23 @@ public struct HandsStopped: Error, Equatable, Sendable {
 /// Make a new gate for every task. A gate that was stopped stays shut, so work left over from a stopped task cannot act in
 /// the next one.
 public final class InputGate: @unchecked Sendable {
+    /// What was done so far that the person could see, and that must not be done twice.
+    public struct Posted: Sendable {
+        public fileprivate(set) var count = 0
+        public fileprivate(set) var last: ContinuousClock.Instant?
+        /// Where the last click, drag or move has put the person's pointer. Nil if none has.
+        public fileprivate(set) var pointer: CGPoint?
+        /// How often something was pressed through accessibility.
+        public fileprivate(set) var presses = 0
+    }
+
     private let poster: any EventPosting
-    /// Guards the two properties below, and is held while posting.
+    /// Guards everything below, and is held while posting.
     private let lock = NSLock()
     private var held = HeldInput()
     private var reason: StopReason?
+    private var posted = Posted()
+    private var isLent: (@Sendable () -> Bool)?
 
     public init(poster: any EventPosting) {
         self.poster = poster
@@ -42,18 +54,51 @@ public final class InputGate: @unchecked Sendable {
         lock.withLock { reason }
     }
 
-    /// Call it before anything that acts without posting events, such as opening an app or pressing through accessibility.
+    public var toScreen: Posted { lock.withLock { posted } }
+
+    /// The front is borrowed for as long as this says yes. After that nothing more goes to the screen, because it would land in the person's own
+    /// app, and nothing is pressed, because an app that is not active answers "ok" and may do nothing. Until this is called with nil. What is held
+    /// down can still be let go of.
+    public func lend(while isLent: (@Sendable () -> Bool)?) { lock.withLock { self.isLent = isLent } }
+
+    /// Call it before anything that acts without posting events, such as opening an app or pressing through accessibility. Never holds the lock
+    /// while that acts: an app may take long to answer, and `stop` has to return at once.
     public func check() throws {
-        if let reason = stopReason { throw HandsStopped(reason: reason) }
+        let (reason, isLent) = lock.withLock { (reason, isLent) }
+        if let reason { throw HandsStopped(reason: reason) }
+        if isLent?() == false { throw HandsFailure.interrupted }
     }
+
+    /// Something was pressed through accessibility.
+    public func notesPress() { lock.withLock { posted.presses += 1 } }
 
     public func post(_ event: InputEvent, to target: EventTarget = .screen) throws {
         try lock.withLock {
             if let reason { throw HandsStopped(reason: reason) }
+            if target == .screen, isLent?() == false { throw HandsFailure.interrupted }
             // Noted first: if posting fails, letting go of something that is not held does no harm.
             held = held.after(event, to: target)
+            if target == .screen { note(event) }
             try poster.post(event, to: target)
         }
+    }
+
+    /// Lets go of what a plan holds that broke off, also when the front is not borrowed any more. After a stop that has been done.
+    func letGo(of held: HeldInput) throws {
+        try lock.withLock {
+            for (event, target) in held.releases where reason == nil {
+                self.held = self.held.after(event, to: target)
+                if target == .screen { note(event) }
+                try poster.post(event, to: target)
+            }
+        }
+    }
+
+    /// Holding the lock.
+    private func note(_ event: InputEvent) {
+        posted.count += 1
+        posted.last = .now
+        posted.pointer = event.place ?? posted.pointer
     }
 
     /// Shuts the gate and lets go of everything. Safe from any thread and more than once; the first reason stays.
@@ -63,6 +108,7 @@ public final class InputGate: @unchecked Sendable {
             reason = reason ?? newReason
             let releases = held.releases
             held = HeldInput()
+            for (event, target) in releases where target == .screen { note(event) }
             let errors = releases.compactMap { event, target -> Error? in
                 do { try poster.post(event, to: target) } catch { return error }
                 return nil

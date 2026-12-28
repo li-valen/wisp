@@ -29,7 +29,7 @@ final class DiaryWindow {
         place.opened(panel)
         panel.makeKeyAndOrderFront(nil)
         panel.startSearching()
-        outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.hide() }
+        outsideClicks = OutsideClicks.watch { [weak self] in self?.hide() }
     }
 
     private func remove() {

@@ -14,6 +14,17 @@ public protocol HandsBrain: Sendable {
 public protocol PictureTaking: Sendable {
     /// Of every screen, the one with the pointer first, or of one screen by its number. Numbers never change during a task.
     func pictures(of screen: Int?) async throws -> [HandsPicture]
+    /// Of one screen with nothing in it but this window, whatever lies over it. Everything has the place that it has on the screen. None if the
+    /// window is not found, and never the whole screen instead.
+    /// - Parameter window: The window server's number.
+    func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture]
+    /// Throws if the person has ended the recording, which is as good as Stop. Only asked when no picture of a whole screen is due.
+    func isStillAllowed() async throws
+}
+
+extension PictureTaking {
+    public func isStillAllowed() async throws {}
+    public func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture] { [] }
 }
 
 /// Lists what can be acted on, and checks a target right before it is used. It works off the main thread.
@@ -29,8 +40,9 @@ public protocol ElementListing: Sendable {
     func adopt(_ list: ElementList) async
     /// Finds where the command acts and what is there now. Throws `HandsFailure` when it must not or cannot run.
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim
-    /// The app that the person has in front: its name, bundle id and process. Asks that app for nothing. Nil when it is not known, as while
-    /// an app quits. A listing that wraps another one passes this and everything below on, also what has a default.
+    /// The app that the person has in front: its name, bundle id and process, and since when. Asks that app for nothing. Nil when it is not known, as
+    /// while an app quits. A listing that wraps another one passes this and everything below on. None of it has a default here, or nobody would notice
+    /// if one does not: those that the tests need are in Tests/WispHandsFakes.
     func inFront() async -> FrontApp?
     /// The app and window that the task works in, with title and frame. Without a task it is what is in front.
     func workplace() async -> FrontApp?
@@ -39,28 +51,23 @@ public protocol ElementListing: Sendable {
     func work(in app: FrontApp?) async
     /// How the window that the task works in can be reached. Cheap enough for every step.
     func sight() async -> Sight
+    /// The same, as somebody has found it a moment ago. That costs the app no question, for whoever only wants to know which way to look.
+    func lastSight() async -> Sight
+    /// Whether what the person types and clicks goes to that window right now, and not to another one or to Wisp.
+    func isUsed() async -> Bool
+    /// Whether a picture of that window would show what is there now. An app may sleep while others cover its window, so this wakes it first.
+    /// Without that the picture would be as old as the moment in which it was covered, and say nothing about it.
+    func canBeSeen() async -> Bool
     /// Whether the person was in the app that the task works in since then.
     func hasVisited(since moment: ContinuousClock.Instant) async -> Bool
+    /// Whether they have typed something in the window of the task since then, and are somewhere else by now.
+    func hasTyped(since moment: ContinuousClock.Instant) async -> Bool
+    /// The number of the window that this app names as the one with its keys. That can be another one than the task's. Nil when nobody can say.
+    func namedWindow() async -> Int?
     /// Whether the user is asked before risky steps. If not, `aim` leaves out what only that question needs.
     func judges(_ asksBeforeRisky: Bool) async
     /// The first step is about to be aimed. Some apps only show then what is in their windows.
     func taskBegins() async
-}
-
-extension ElementListing {
-    public func inFront() async -> FrontApp? { nil }
-    public func workplace() async -> FrontApp? { await inFront() }
-    public func work(in app: FrontApp?) async {}
-    public func sight() async -> Sight { .inFront }
-    public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { false }
-    public func judges(_ asksBeforeRisky: Bool) async {}
-    public func taskBegins() async {}
-    // For stand-ins whose numbers never change.
-    public func preview(isNew: Bool) async throws -> ElementList {
-        if isNew { await begin() }
-        return try await read()
-    }
-    public func adopt(_ list: ElementList) async {}
 }
 
 /// Carries out one command. Posts only through the gate, and checks it before everything else it does.
@@ -69,26 +76,25 @@ public protocol HandsActing: Sendable {
     /// app is in front. Throws `HandsFailure`, `HandsStopped` or `CancellationError`. Never gets `wait` or `done`: those are
     /// the loop's.
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) async throws -> HandsEffect
-    /// The same for somebody who may be busy with something else. Whoever wraps other hands passes this on, or nobody is asked any more.
+    /// The same for somebody who may be busy with something else. Whoever wraps other hands passes on this and everything below.
     /// - Parameter mayTakeFront: For `open` and `focus`, whether the app may come forward and stay there. For all others, whether the person's
     ///   hands are at rest, so that their mouse, keyboard and front may be borrowed for a moment. Without that it throws `NeedsHands` where it
     ///   needs them.
     func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect
-    /// A step has brought an app forward, and the person was in this one: they get it back.
+    /// A step has brought an app forward, and the person was in this one: they get it back. With the number of a window, they were in that one, and
+    /// another one of the same app has come up: then it gets its keys back.
     func giveFront(to app: FrontApp) async
+    /// From now on keys that are sent to the app of the task land in its window. False if that is not possible because the person uses another one of the
+    /// same app.
+    func takeKeys(through gate: InputGate) async throws -> Bool
+    /// Brings the window of the task to the front, because the person wants to see it. It stays there.
+    func comeForward() async
+    /// Has a page that is not in front scroll until the element is in sight. False if that is not possible, and then nothing has changed.
+    func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool
     /// Whoever gets a step besides the app that it is for: the windows at its places are on top there, whoever is in front, and the keyboard can
     /// be in another app's panel. Nobody while the window of the task is not in front, because then a step is sent to its app alone. Nil when
     /// that cannot be found out.
     func others(reachedBy command: HandCommand, at aim: Aim) async -> [FrontApp]?
-}
-
-extension HandsActing {
-    public func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect {
-        try await perform(command, aim: aim, through: gate)
-    }
-
-    public func giveFront(to app: FrontApp) async {}
-    public func others(reachedBy command: HandCommand, at aim: Aim) async -> [FrontApp]? { nil }
 }
 
 /// The step needs the person's mouse, keyboard or front, and nothing of it has arrived anywhere yet. So it may be done another way, or later.
@@ -116,11 +122,11 @@ public struct NoWaking: WindowWaking {
 public enum HandsEffect: Equatable, Sendable {
     /// The next step can go on from here.
     case done
-    /// This process has opened it, and the next step can go on there.
-    case opened(Int32)
+    /// This process has opened it, and the next step can go on there: in the window with that number, or without one in the window that it names now.
+    case opened(Int32, window: Int? = nil)
     /// Something was opened, but nothing of it is there yet: an app that lives in the menu bar, or a page the server has not
-    /// sent. The next step would hit what was there before, so Claude looks first. With the process that will show it, if that is known.
-    case notInSight(Int32?)
+    /// sent. The next step would hit what was there before, so Claude looks first. With the process that will show it and the window, if that is known.
+    case notInSight(Int32?, window: Int? = nil)
 }
 
 /// Knows when the screen has reacted, from the events macOS sends, not by comparing pictures.
@@ -145,19 +151,20 @@ public enum SettleMoment: Equatable, Sendable {
     case endOfTurn
 }
 
-/// Watches for Esc and the mouse while a task is acting, and never at other times.
+/// Watches for Esc while a task is acting, and never at other times.
 @MainActor
 public protocol StopWatching: AnyObject {
     /// Throws when macOS does not let Wisp listen. Wisp must not act then: the user could not stop it.
     func start(_ onStop: @escaping @MainActor (StopReason) -> Void) throws
     func stop()
-    /// How long the mouse has not moved.
-    var stillness: @Sendable () -> Duration { get }
 }
 
-extension StopWatching {
-    /// For stand-ins without a mouse.
-    public var stillness: @Sendable () -> Duration { { .seconds(60) } }
+/// What a task waits for while the person goes on with their own work.
+public enum HandsWait: Equatable, Sendable {
+    /// They use the window that the task works in.
+    case window
+    /// A step needs their mouse and keyboard for a moment.
+    case hands
 }
 
 /// What the user sees and hears.
@@ -170,9 +177,8 @@ public protocol HandsStage: AnyObject {
     var isHoldingBack: Bool { get }
     /// The reply of one turn is complete, so nothing more belongs to its last line.
     func replyEnded()
-    /// Called before the first step of a task, and before Wisp looks where it goes. Whatever of Wisp's takes the keyboard has to
-    /// be gone when this returns, or typed text could land there. May wait for somebody who is typing there. Never called for an answer
-    /// without steps.
+    /// Called before the first step of a task, and before Wisp looks where it goes. Whatever of Wisp's has the keyboard goes, unless the person is
+    /// typing there: then what Wisp types is sent to the app of the task alone. Never called for an answer without steps.
     func willAct() async
     /// A step did not happen, and Claude is told why.
     func stepFailed(_ failure: HandsFailure)
@@ -181,12 +187,25 @@ public protocol HandsStage: AnyObject {
     func approach(_ aim: Aim, for command: HandCommand) async
     /// Asks before a risky step. False for no, for no answer in time and when the task is cancelled.
     func confirm(_ question: RiskQuestion) async -> Bool
+    /// The same. `question.isCovered` says that they cannot see what they would allow, and `show` brings it to the front.
+    func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool
+    /// The person's mouse and keyboard are lent to this step now, or no longer. Meanwhile no window of Wisp's may take a click or a key. Returns once
+    /// macOS knows that.
+    func lends(_ isLending: Bool, for aim: Aim) async
+    /// The task waits for the person, already for a while. Nil once it goes on.
+    func waits(for wait: HandsWait?)
+    /// The task is over, and what it has opened lies behind what the person has in front.
+    func staysBehind(_ app: String)
 }
 
 extension HandsStage {
     public func willAct() async {}
     public func stepFailed(_ failure: HandsFailure) {}
     public var isHoldingBack: Bool { false }
+    public func waits(for wait: HandsWait?) {}
+    public func staysBehind(_ app: String) {}
+    public func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool { await confirm(question) }
+    public func lends(_ isLending: Bool, for aim: Aim) async {}
 }
 
 /// How long things may take. Everything here is time the user waits.
@@ -195,8 +214,6 @@ public enum HandsTiming {
     public static let flight: Duration = .milliseconds(160)
     /// Without an answer to `confirm` by then the step is left out, and the task ends. Long, because they may be busy somewhere else.
     public static let confirm: Duration = .seconds(120)
-    /// After a yes: the question has to go away. Then `RestingHand` waits for the mouse.
-    public static let afterAnswer: Duration = .milliseconds(250)
     /// How long an app may take to come to the front.
     public static let launch: Duration = .seconds(8)
     /// How long a page or folder may take to show up in an app that was already there.
@@ -206,6 +223,32 @@ public enum HandsTiming {
     public static let field: Duration = .milliseconds(1500)
     /// How long before a step something that the person did can still be what brings another app up.
     public static let before: Duration = .milliseconds(500)
+    /// How long after a step an app that comes to the front still comes from it.
+    public static let effect: Duration = .seconds(2)
+    /// How long macOS may take to tell that the desktop has changed, once another app is in front because of it. Not measured.
+    public static let desktop: Duration = .milliseconds(150)
+    /// How long the person has to have touched nothing before Wisp borrows their mouse, keyboard or front.
+    public static let rest: Duration = .seconds(1)
+    /// The same for a click or a scroll in the window that is in front anyway.
+    public static let shortRest: Duration = .milliseconds(150)
+    /// The same, once they have come between again and again.
+    public static let longRest: Duration = .seconds(3)
+    /// How long a step waits for that, and a task for somebody who uses its window.
+    public static let patience: Duration = .seconds(60)
+    /// Whoever has touched nothing for that long is not what a step waits for. Typing may be protected all day, as by a terminal.
+    public static let noUse: Duration = .seconds(5)
+    /// Until Wisp says that it waits.
+    public static let waitNote: Duration = .seconds(3)
+    /// How long the window of a task may take to come to the front when it is borrowed.
+    public static let front: Duration = .milliseconds(500)
+    /// How long a window may take to come up in the very app that the person uses, while their keys are held.
+    public static let newWindow: Duration = .milliseconds(250)
+    /// How long an app that did not come forward in time may still do it.
+    public static let late: Duration = .seconds(5)
+    /// How long a pop-up button may take to show its menu.
+    public static let menu: Duration = .milliseconds(250)
+    /// How long an app gets to take in the last event before the front is given back.
+    public static let afterLoan: Duration = .milliseconds(50)
     /// One call to an app through accessibility.
     public static let accessCall: Duration = .milliseconds(250)
 

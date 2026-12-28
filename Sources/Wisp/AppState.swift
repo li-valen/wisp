@@ -22,7 +22,7 @@ final class AppState: ObservableObject {
     /// Whether Claude was asked anything since the last `clearHistory()`. A question that was stopped before its first word
     /// leaves no answer, but Claude Code still remembers it with its pictures.
     @Published var hasMemory = false
-    /// Whether the answer under way has begun to use the Mac. Then Wisp's own windows stand back.
+    /// Whether the answer under way has begun to use the Mac.
     @Published var isActing = false {
         didSet { if isActing != oldValue { actingChanged() } }
     }
@@ -38,6 +38,10 @@ final class AppState: ObservableObject {
     /// What Wisp said by itself last, such as what came of a copy, and how a task ended. It is shown as well, for whoever has the sound off,
     /// until something else happens. What Wisp says by itself is neither in `lastReply` nor in the conversation.
     @Published var notice: String?
+    /// Whether `notice` says that a task waits for the person.
+    var isWaitNoticeShown = false
+    /// What the notice at the end of a task says on top of how it ended.
+    var whereItIs: String?
     /// Whether the panel shows the settings that are rarely changed.
     @Published var isShowingMore = false {
         didSet { if oldValue, !isShowingMore { dropSmallQuestions() } }
@@ -74,7 +78,7 @@ final class AppState: ObservableObject {
     /// Does short commands without Claude, see AppState+Instant.swift.
     let instant: InstantHands
     /// Asks the person before a risky step.
-    let confirmRisk: @MainActor (RiskQuestion) async -> Bool
+    let confirmRisk: Senses.ConfirmRisk
     /// The question field of the panel.
     let typed = TypedQuestion()
     /// What is circled while the keys are held.
@@ -86,7 +90,7 @@ final class AppState: ObservableObject {
     var onDoublePress: (() -> Void)?
     /// Called when the shortcut has been down for long enough to be a question.
     var onHold: (() -> Void)?
-    /// Called before Wisp first clicks or types for an answer. Whatever of Wisp's has the keyboard has to be gone then.
+    /// Called before Wisp first clicks or types for an answer. The panel goes then, unless somebody is typing in it.
     var onAct: (() -> Void)?
     /// Called at each step of a question, for the speed bench.
     var onMilestone: ((Milestone) -> Void)?
@@ -180,6 +184,7 @@ final class AppState: ObservableObject {
         self.overlay = overlay
         overlay.show()
         drawingWindows = DrawingWindows(drawings)
+        hands.watchOwnClicks()
         trail.window = TrailWindow(trail)
         loadKey()
         refreshSetup()

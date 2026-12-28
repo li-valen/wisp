@@ -3,6 +3,7 @@ import HeadStartCore
 import LiveWatchCore
 import LiveWatchFakes
 import WispHandsCore
+import WispHandsFakes
 import XCTest
 
 /// Looks that HeadStart takes while the last step still settles, over the pictures of the live screen.

@@ -3,6 +3,7 @@ import Foundation
 import LiveWatchCore
 import LiveWatchFakes
 import WispHandsCore
+import WispHandsFakes
 import XCTest
 
 /// HANDS.md's reader over an app that a test can scroll. As the real one it goes by the app's own objects, and takes the

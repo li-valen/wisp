@@ -1,11 +1,11 @@
 /// What is known of the person at the Mac while a task runs: how long ago they did something, and never what it was.
 public struct Person: Sendable {
-    /// Since they did anything, also move the mouse. Zero while a mouse button, Command, Option, Control or Shift is down.
+    /// Since they did anything, also move the mouse or go to another desktop. Zero while a mouse button, Command, Option, Control or Shift is down.
     public let quiet: @Sendable () -> Duration
     /// Since a key or a click.
     public let sinceInput: @Sendable () -> Duration
     public let sinceScroll: @Sendable () -> Duration
-    /// Since something that can change apps: a click, a key with Command, or Return.
+    /// Since something that can change apps: a click, Return, a key with Command, Control or Option, a function key, or another desktop.
     public let sinceSwitch: @Sendable () -> Duration
     /// How often the clipboard has changed, and never what is on it.
     public let clipboard: @Sendable () -> Int
@@ -25,4 +25,14 @@ public struct Person: Sendable {
     /// Nobody has touched anything for a very long time.
     public static let away = Person(quiet: { long }, sinceInput: { long }, sinceScroll: { long }, sinceSwitch: { long }, clipboard: { 0 })
     private static let long: Duration = .seconds(1_000_000)
+}
+
+/// macOS tells that the person has gone to another desktop a moment after another app is in front because of that.
+public enum DesktopNews {
+    /// Returns once it would have told. After a stop as well: whoever gives a front back before that may pull them away from where they have gone.
+    public static func arrive(within time: Duration) async {
+        await Task {
+            do { try await Task.sleep(for: time) } catch { return }  // a task of its own, so nobody cancels it
+        }.value
+    }
 }

@@ -10,8 +10,10 @@ extension BehindHands {
     // MARK: - Typing
 
     func type(_ text: String, into target: HandTarget?) async throws {
-        let field = try await field(at: target)
-        try await takeKeys(for: field)
+        let field = try await control(at: target)
+        if let field, field.outline.kind == .popup { return try await choose(text, in: field.node) }
+        if let field { try checkTakesText(field) }
+        try await field == nil ? takeKeysForFocus(.type(text: text)) : takeKeys(for: field)
         if let field {
             guard try await takesFocus(field) else { throw NeedsHands() }
         } else if try await probe.focus() == nil {
@@ -26,8 +28,16 @@ extension BehindHands {
         try await typist.type(text, in: field.node, replacing: true) { try await checkArrival(of: text, in: field.node, before: before) }
     }
 
-    /// The field that the target names. Nil without a target.
-    private func field(at target: HandTarget?) async throws -> Control? {
+    /// Its menu would have the person's keyboard, so it waits for their hands. A page of Chromium takes letters instead, also behind.
+    private func choose(_ title: String, in button: Node) async throws {
+        guard try await takesEvents(button) else { throw NeedsHands() }
+        // By its window as a whole: a click would open the menu, and that brings the window up over theirs.
+        try await takeKeys(for: nil)
+        guard try await letters.choose(title, in: button, keys()) else { throw NeedsHands() }
+    }
+
+    /// What the target names. Nil without a target.
+    private func control(at target: HandTarget?) async throws -> Control? {
         let control: Control?
         switch target {
         case nil: return nil
@@ -36,12 +46,15 @@ extension BehindHands {
             control = (node, try await probe.usable(node))
         case .pixel:
             guard let point = step.aim.point, let hit = try await probe.answer({ try probe.desktop.node(at: point) }) else { throw NeedsHands() }
-            control = try await self.control(around: hit).0
+            control = try await probe.control(around: hit).0
         }
         guard let control else { throw NeedsHands() }
+        return control
+    }
+
+    private func checkTakesText(_ control: Control) throws {
         if control.outline.isPassword { throw HandsFailure.passwordField }
         guard control.outline.kind?.mayHoldText == true else { throw HandsFailure.noFocus }
-        return control
     }
 
     private func takesFocus(_ field: Control) async throws -> Bool {
@@ -70,7 +83,7 @@ extension BehindHands {
     func press(_ chord: KeyChord, _ command: HandCommand) async throws {
         let isSelectAll = chord == KeyChord(.character("a"), .command)
         guard isSelectAll || chord.isPlain || chord.movesInText else { throw NeedsHands() }
-        try await takeKeys(for: nil)
+        try await takeKeysForFocus(command)
         if case let .named(key) = chord.key, chord.modifiers.isEmpty, try await pressesDialogButton(for: key) { return }
         let keys = try await keys()
         if !chord.isPlain {
@@ -95,12 +108,21 @@ extension BehindHands {
         }
         let button = try await probe.answer(key == .enter ? probe.desktop.defaultButton : probe.desktop.cancelButton)
         guard let button else { return false }
+        try await checkIsNotTheirApp()
         _ = try await probe.usable(button)
         guard try button.isPressed(through: step.gate) else { throw NeedsHands() }
         return true
     }
 
     // MARK: - Where keys go
+
+    /// For what goes to whatever has the focus. While another window of the app had the keys, that could not be known, so a Return is aimed at and judged
+    /// once more.
+    private func takeKeysForFocus(_ command: HandCommand) async throws {
+        if try await probe.answer(probe.desktop.hasKeys) { return }
+        try await takeKeys(for: nil)
+        if command.pressesFocus { throw NeedsHands() }
+    }
 
     private func keys() async throws -> KeyWay<Desktop> {
         guard let app = try await probe.answer(probe.desktop.eventTarget) else { throw NeedsHands() }
@@ -111,7 +133,7 @@ extension BehindHands {
 
     /// Whatever they are addressed to, keys go to the window that the app names as its focused one. If that is another one, the window of the task
     /// takes them, but never from the person: not in the app that they are using, and not on another desktop, where they could be taken along.
-    private func takeKeys(for field: Control?) async throws {
+    func takeKeys(for field: Control?) async throws {
         if try await probe.answer(probe.desktop.hasKeys) { return }
         guard sight == .behind, try await !isTheirApp() else { throw NeedsHands() }
         if let field, field.outline.kind?.isOneLine == true, try await takesEvents(field.node) {

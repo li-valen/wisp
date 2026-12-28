@@ -113,7 +113,7 @@ final class HandsQuestionTests: HandsTestCase {
     /// Every test that forgets to say who answers gets a no, and no test can ever open the real window or click.
     func testTheDefaultsNeitherAskNorAct() async throws {
         let senses = Senses()
-        let isAllowed = await senses.confirmRisk(RiskQuestion(risk: .pay, app: "Safari", name: "Pay"))
+        let isAllowed = await senses.confirmRisk(RiskQuestion(risk: .pay, app: "Safari", name: "Pay")) {}
         XCTAssertFalse(isAllowed)
         let tools = try senses.hands()
         XCTAssertThrowsError(try tools.watcher.start { _ in })
@@ -165,22 +165,19 @@ final class HandsQuestionTests: HandsTestCase {
         await app.shutdown()
     }
 
-    func testTheMouseAndEscapeStopIt() async throws {
-        for (reason, notice) in [(StopReason.mouse, "Stopped, because you used the mouse."), (.escape, "Stopped.")] {
-            StubAPI.reset()
-            StubAPI.script([["Sure, typing it.\n\(StepMark.ofThisLaunch.text) key a\n\(StepMark.ofThisLaunch.text) key b\n"]])
-            let hands = NotedHands(commandTime: .seconds(30))
-            let app = try app(hands)
-            app.ask("Type")
-            try await eventually("it acts") { hands.performed.count == 1 }
-            hands.watcher.onStop?(reason)
-            try await eventually("it stopped") { app.phase == .idle && app.notice == notice }
-            XCTAssertFalse(app.isActing || app.speaker.isSpeaking)
-            XCTAssertEqual(hands.performed.count, 1)
-            XCTAssertEqual(app.conversation.exchanges.map(\.assistant), ["Sure, typing it."], "What was said is remembered")
-            XCTAssertEqual(StubAPI.questions.count, 1)
-            await app.shutdown()
-        }
+    func testEscapeStopsIt() async throws {
+        answer("Sure, typing it.\n@do key a\n@do key b\n")
+        let hands = NotedHands(commandTime: .seconds(30))
+        let app = try app(hands)
+        app.ask("Type")
+        try await eventually("it acts") { hands.performed.count == 1 }
+        hands.watcher.onStop?(.escape)
+        try await eventually("it stopped") { app.phase == .idle && app.notice == "Stopped." }
+        XCTAssertFalse(app.isActing || app.speaker.isSpeaking)
+        XCTAssertEqual(hands.performed.count, 1)
+        XCTAssertEqual(app.conversation.exchanges.map(\.assistant), ["Sure, typing it."], "What was said is remembered")
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        await app.shutdown()
     }
 
     func testThePanelsStopAndANewQuestionStopIt() async throws {

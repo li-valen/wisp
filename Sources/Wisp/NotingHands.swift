@@ -33,13 +33,17 @@ struct NotingHands: HandsActing {
     }
 
     func giveFront(to app: WispHandsCore.FrontApp) async { await hands.giveFront(to: app) }
+    func takeKeys(through gate: InputGate) async throws -> Bool { try await hands.takeKeys(through: gate) }
+    func comeForward() async { await hands.comeForward() }
+    func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { try await hands.bringIntoSight(element, through: gate) }
+    func others(reachedBy command: HandCommand, at aim: Aim) async -> [WispHandsCore.FrontApp]? { await hands.others(reachedBy: command, at: aim) }
 }
 
 extension HandsTools {
     func noting(_ note: @escaping @MainActor @Sendable (HandsNews) -> Void) -> HandsTools {
         HandsTools(
             listing: listing, hands: NotingHands(hands: hands, note: note), settling: settling, watcher: watcher, poster: poster,
-            person: person, prepare: prepare
+            person: person, clickedWisp: clickedWisp, prepare: prepare
         )
     }
 }

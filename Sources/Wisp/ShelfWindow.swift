@@ -24,14 +24,14 @@ final class ShelfWindow {
         // While a board is open, macOS hands Escape to the boards and not to this window, so they ask here first.
         state.drawings.closesShelf = { [weak self] in self?.panel?.model.handle(.close) ?? false }
         state.$phase.sink { [weak self] in if $0 == .listening { self?.hide() } }.store(in: &watches)
-        // It has the keyboard, so what Wisp types would land in its search field. That goes for a short command as well, which is no task.
+        // It has the keyboard, so what Wisp types would land in its search field. That goes for a short command as well, which is no task. Afterwards it
+        // can be opened again.
         state.drawings.$isActing.sink { [weak self] in if $0 { self?.hide() } }.store(in: &watches)
+        state.drawings.$isLending.removeDuplicates().sink { [weak self] in self?.panel?.ignoresMouseEvents = $0 }.store(in: &watches)
     }
 
     func show(search: String) {
         hide()
-        // Also while Wisp asks before a risky step: the keyboard belongs to the app in front again right after that.
-        guard !state.isActing else { return }
         willShow()
         let room = state.drawings.room
         let pictures = self.pictures.flatMap { $0.room == room ? $0 : nil } ?? ShelfPictures(room: room)
@@ -44,7 +44,7 @@ final class ShelfWindow {
         place.opened(panel)
         panel.makeKeyAndOrderFront(nil)
         panel.startSearching()
-        outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.hide() }
+        outsideClicks = OutsideClicks.watch { [weak self] in self?.hide() }
     }
 
     func hide() {

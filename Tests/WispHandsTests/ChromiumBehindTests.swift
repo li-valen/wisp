@@ -67,6 +67,19 @@ final class ChromiumBehindTests: XCTestCase {
         XCTAssertEqual(result, "Steps: 1 failed (something is in front of it).")
     }
 
+    /// The person has scrolled the page since the list was made.
+    func testWhatIsOutOfSightIsScrolledTo() async throws {
+        let desk = Desk(), bought = CallNotes()
+        let button = desk.mac.add("AXButton", "Add to cart", at: row(200), in: desk.page) { $0.act = { _ in bought.all.append("one") } }
+        let result = try await steps(desk) { message in
+            desk.mac.scroll(desk.page, by: 2_000)
+            return "@do click \(message.id(of: "button \"Add"))\n"
+        }
+        XCTAssertEqual(result, "Steps: all done.")
+        XCTAssertEqual(bought.all, ["one"])
+        XCTAssertEqual(desk.mac.item(button)?.frame?.midY, 480, "the middle of the page")
+    }
+
     /// Its window was used and left, so it has no keys: a click into the field gives it those, without changing the order of the windows.
     func testAFieldIsClickedForItsKeysAndGetsSingleLetters() async throws {
         let desk = Desk(), mac = desk.mac
@@ -99,12 +112,12 @@ final class ChromiumBehindTests: XCTestCase {
         XCTAssertTrue(result.hasPrefix("Steps: 1 failed (its menu would take their keyboard"), result)
     }
 
-    /// A click would take the keys from the window that they are using.
+    /// A click would take the keys from the window that they are using, so it waits for a pause and is done in front.
     func testNothingIsClickedWhileTheyUseAnotherWindowOfTheBrowser() async throws {
-        let mac = FakeMac()
+        let mac = FakeMac(), clicked = CallNotes()
         let window = mac.addApp("Google Chrome", "com.google.Chrome", window: "Shop", isChromium: true)
         let page = mac.add("AXWebArea", at: CGRect(x: 0, y: 80, width: 1200, height: 800), in: window)
-        mac.add("AXButton", "Add to cart", at: row(200), in: page) { $0.act = { _ in XCTFail("clicked") } }
+        mac.add("AXButton", "Add to cart", at: row(200), in: page) { $0.act = { clicked.all.append("from \($0.frontName ?? "")") } }
         let theirs = mac.openWindow("Mail", in: "Google Chrome")
         mac.personClicks(window)
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
@@ -113,7 +126,9 @@ final class ChromiumBehindTests: XCTestCase {
             write("@do click \(message.id(of: "button"))\n")
         })
         _ = try await kit.run("Buy it")
-        XCTAssertEqual(mac.posted, [])
-        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 failed (needs its window in front"), kit.model.messages[1])
+        XCTAssertEqual(clicked.all, ["from Google Chrome"])
+        XCTAssertEqual(mac.posted, mac.postedToScreen, "nothing was sent to the browser while they used it")
+        XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: all done."), kit.model.messages[1])
+        XCTAssertEqual(mac.apps["Google Chrome"]?.window, theirs.id, "their window has the keys again")
     }
 }

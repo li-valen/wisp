@@ -17,7 +17,9 @@ struct Workspace: Sendable {
     typealias Answer = @Sendable (Result<pid_t, any Error>) -> Void
 
     /// The second value says whether it may come to the front.
-    let open: @MainActor @Sendable (Item, Bool, @escaping Answer) -> Void
+    typealias Open = @MainActor @Sendable (Item, Bool, @escaping Answer) -> Void
+
+    let open: Open
     let frontApp: @MainActor @Sendable () -> pid_t?
     /// False for an app that lives in the menu bar only. Some change that after their launch.
     let comesToFront: @MainActor @Sendable (pid_t) -> Bool
@@ -41,8 +43,8 @@ extension Workspace {
     static let live = Workspace(
         open: { open($0, activates: $1, $2) }, frontApp: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
         comesToFront: { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular },
-        keyboardApp: { MacDesktop.keyboardProcess() }, opener: { opener(of: $0) }, view: { view(of: $0) }, hasWindow: { WindowOrder.hasWindow($0, in: WindowOrder.windows(.optionAll)) },
-        hasToStart: { hasToStart($0) }, bring: { bring($0) }
+        keyboardApp: { MacDesktop.keyboardProcess() }, opener: { opener(of: $0) }, view: { view(of: $0) },
+        hasWindow: { WindowOrder.hasWindow($0, in: WindowOrder.windows(.optionAll)) }, hasToStart: { hasToStart($0) }, bring: { bring($0) }
     )
 
     @MainActor

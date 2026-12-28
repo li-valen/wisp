@@ -65,6 +65,37 @@ final class HandsSeamTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// They can be closed and moved while Wisp works. Only a step that may use the real mouse finds nothing of Wisp's in its way.
+    func testBoardsTakeClicksDuringATaskAndNotWhileAStepUsesTheMouse() async throws {
+        answer(Self.board + "Look.\n@do key cmd+n\n@do open \"Notes\"\n@do done \"There.\"")
+        let hands = NotedHands()
+        let app = try app(hands)
+        var changes: [String] = []
+        let watch = app.drawings.$isLending.sink { changes += [$0 ? "lent after \(hands.performed.count)" : "back after \(hands.performed.count)"] }
+        defer { watch.cancel() }
+        try await ask(app, "Make a new message")
+        XCTAssertEqual(hands.performed.count, 2)
+        XCTAssertEqual(changes.prefix(3), ["back after 0", "lent after 0", "back after 1"])
+        XCTAssertFalse(changes.contains("lent after 1"), "Stop has to work while an app starts")
+        XCTAssertTrue(app.drawings.covers([try XCTUnwrap(app.drawings.boards.first).frame.origin]))
+        XCTAssertFalse(app.drawings.covers([]))
+        await app.shutdown()
+    }
+
+    /// It would sit on whatever the person has in front.
+    func testNothingIsMarkedWhileTheWindowOfTheTaskIsBehind() async throws {
+        answer("@do key cmd+n\n", "@circle 100 100 80 40 \"Here\"\n" + Self.board + "This one.")
+        let hands = NotedHands()
+        hands.place = { [unowned hands] in hands.performed.isEmpty ? .inFront : .behind }
+        let app = try app(hands)
+        try await ask(app, "Make a new message")
+        XCTAssertFalse(app.drawings.screens.hasMarks)
+        XCTAssertEqual(places, [])
+        XCTAssertEqual(app.drawings.boards.count, 1, "a board is no mark")
+        XCTAssertEqual(app.lastReply, "This one.")
+        await app.shutdown()
+    }
+
     /// Whichever window of Wisp's is over the place, it must not take the click or the key.
     func testEscapeIsLeftAloneWhileWispActs() {
         let board = OpenBoard(

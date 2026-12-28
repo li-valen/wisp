@@ -33,8 +33,10 @@ struct CommandCard: View {
 }
 
 extension RiskQuestionView {
-    init(_ question: RiskQuestion, onAnswer: @escaping (Bool) -> Void) {
-        self.init(text: Self.unbroken(question.words), command: question.note.command, more: question.note.moreCommands, onAnswer: onAnswer)
+    init(_ question: RiskQuestion, onShow: (() -> Void)? = nil, onAnswer: @escaping (Bool) -> Void) {
+        self.init(
+            text: Self.unbroken(question.words), command: question.note.command, more: question.note.moreCommands, onShow: onShow, onAnswer: onAnswer
+        )
     }
 
     /// The last two words belong together: "ahead?" alone in a line says nothing.

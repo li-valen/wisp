@@ -87,6 +87,32 @@ final class WholeTaskWorkplaceTests: XCTestCase {
         let peek = try await reader.preview(isNew: true)
         XCTAssertEqual(peek.app?.name, "Pages")
         XCTAssertEqual(peek.elements.map(\.name), ["Letter"])
+        let place = await reader.workplace()
+        XCTAssertEqual(place?.name, "Mail", "a task that still runs keeps its window")
+    }
+
+    /// The person begins to ask something while a task goes on.
+    func testAQuestionThatMayNeverBeAskedLeavesTheTaskWhereItIs() async throws {
+        let desk = desk(), mac = desk.mac, opened = CallNotes()
+        desk.opens { _ in opened.all.append("opened") }
+        let loop = LoopBox()
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            guard turn < 3 else { return write("It is open.") }
+            mac.personGoes(to: "Pages")
+            await loop.peek()
+            write("@do click \(message.id(of: "button \"Open\""))\n")
+        })
+        loop.loop = kit.loop
+        _ = try await kit.run("Open it")
+        XCTAssertEqual(kit.model.messages.map(Self.app), Array(repeating: "Mail, window \"Inbox\"", count: 3))
+        XCTAssertEqual(opened.all.count, 2)
+    }
+
+    @MainActor
+    private final class LoopBox {
+        var loop: HandsLoop?
+        /// Reads what is in front, for a question.
+        func peek() async { await loop?.peek().isRead(within: .seconds(5)) }
     }
 
     /// Somebody who types elsewhere would otherwise keep every step waiting for its full time.
@@ -150,7 +176,8 @@ final class WholeTaskWorkplaceTests: XCTestCase {
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
             guard turn == 1 else { return write("There it is.") }
             mac.personGoes(to: "Pages")
-            mac.personRests()
+            // Or that could be what brings the next app up.
+            try await Task.sleep(for: HandsTiming.before)
             mac.personTypes("Dear Ann")
             write("@do click \(message.id(of: "button \"Open\""))\n")
         })
@@ -167,7 +194,7 @@ final class WholeTaskWorkplaceTests: XCTestCase {
         desk.opens { _ in }
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
             guard turn == 1 else { return write("It is open.") }
-            write("@do click \(message.id(of: "button \"Open\""))\n@do type \"Hello\"\n")
+            write("@do click \(message.id(of: "button \"Open\""))\n")
         })
         kit.stage.onApproach = { aim in if aim.point != nil { mac.personGoes(to: "Pages") } }
         _ = try await kit.run("Open it")
@@ -206,6 +233,31 @@ final class WholeTaskWorkplaceTests: XCTestCase {
         XCTAssertEqual(Self.app(in: kit.model.messages[1]), "Mail, window \"Account\"")
         XCTAssertEqual(kit.model.messages[1].id(of: "button \"Continue\""), "e2")
         XCTAssertEqual(mac.frontName, "Pages")
+    }
+
+    /// The app names the window that they use, and that has not come from the step.
+    func testAStepBehindAnotherWindowOfTheAppLeavesTheTaskWhereItIs() async throws {
+        let desk = desk(), mac = desk.mac, opened = CallNotes()
+        let other = mac.openWindow("Re: Rent", in: "Mail")
+        mac.personClicks(desk.mail)
+        desk.opens { _ in opened.all.append("opened") }
+        for theirs in ["Mail", "Pages"] {
+            mac.personClicks(desk.mail)
+            mac.personRests()
+            let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+                guard turn < 3 else { return write("It is open.") }
+                if turn == 1 {
+                    mac.personClicks(other)
+                    mac.personGoes(to: theirs)
+                    mac.personRests()
+                }
+                write("@do click \(message.id(of: "button \"Open\""))\n")
+            })
+            _ = try await kit.run("Open it")
+            XCTAssertEqual(kit.model.messages.map(Self.app), Array(repeating: "Mail, window \"Inbox\"", count: 3), theirs)
+            XCTAssertEqual(mac.apps["Mail"]?.window, other.id)
+        }
+        XCTAssertEqual(opened.all.count, 4)
     }
 
     /// It is there long after the screen seemed quiet. The next step still goes to it, as it does where only the app in front counts.
@@ -257,6 +309,7 @@ final class WholeTaskWorkplaceTests: XCTestCase {
         mac.personRests()
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
             guard turn == 1 else { return write("You closed it.") }
+            mac.personPresses(KeyChord(.character("w"), .command))
             mac.closeWindow(desk.mail)
             mac.putFocus(on: field)
             write("@do type \"Hello\"\n")

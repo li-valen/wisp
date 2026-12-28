@@ -34,7 +34,7 @@ final class OwnStepsOnMacTests: XCTestCase {
     private func pixel(_ x: Double, _ y: Double) -> HandTarget { .pixel(PicturePixel(x: x, y: y)) }
 
     private func button(_ title: String, at x: Double) {
-        let window = mac.frontWindow() ?? mac.addApp("Mail", "com.apple.mail", window: "Inbox")
+        let window = (try? mac.frontWindow()) ?? mac.addApp("Mail", "com.apple.mail", window: "Inbox")
         mac.add("AXButton", title, at: CGRect(x: x, y: 100, width: 80, height: 30), in: window) { [notes] in $0.act = { _ in notes.add(title) } }
     }
 
@@ -187,8 +187,8 @@ private struct OwnedDesktop: AccessDesktop {
     let mac: FakeMac
     let owner: Owner
 
-    func frontApp() -> FrontApp? { mac.frontApp() }
-    func frontWindow() -> MacNode? { mac.frontWindow() }
+    func frontApp() throws -> FrontApp? { try mac.frontApp() }
+    func frontWindow() throws -> MacNode? { try mac.frontWindow() }
     func openMenus() -> [MacNode] { mac.openMenus() }
     func menuBar() -> MacNode? { mac.menuBar() }
     func focusedNode() -> MacNode? { mac.focusedNode() }

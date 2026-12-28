@@ -14,6 +14,8 @@ question. So:
 - It ends with the task, whatever has ended that: `AppState.isActing` goes back, and the return of `Hands.run` ends it once more. It never lingers for the
   voice or the companion. Turning the switch "Watch the screen during tasks" off ends it at once as well, and the task goes on.
 - With the switch off, or when the stream fails, tasks work as they do without any of this, with single pictures.
+- **While the person has something else in front**, all of it runs on, so that the sign neither goes nor comes back, and nothing goes by it: the pictures of the display show what they do. A look is then a single picture by the camera of the window that the task works in
+  and nothing else (`PictureTaking.pictures(of:only:)`), settling goes by the app's reports alone, and a pixel or a row is aimed at as the hands do without all this. Once the window is in front again, it counts again.
 - While the window that the task works in is covered, a second, very small stream keeps it awake (section 2, `WindowStream`). It begins with the first look or step behind another window, and ends when the
   window is in front again or the task is over. With the switch off there is none.
 
@@ -144,6 +146,8 @@ For this the log goes back 23 seconds: ten that are remembered, ten that a wait 
 So: never past `HandsTiming`'s limit, no more than `still` where nothing moves after a scroll, and with the feed off exactly what
 the events say. Reaching the end is not an error. `begin` and `end` go to `events`; ChangeWatch itself runs as long as the feed.
 
+While something else is in front of the task's window, none of this is asked (`isInFront`), or somebody who scrolls through a page of their own would hold up every step. In a page of Chromium, which does not report that it has changed by itself, the look waits until two lists 100 ms apart are the same (`ElementReader.quiet`).
+
 ## 5. TargetTrack: things that move
 
 `TrackedListing.aim`, for every pixel in a command (both ends of a drag). `640 312` belongs to the picture Claude has, and the
@@ -151,6 +155,7 @@ page may have scrolled since. As long as `SentPictures.isOpen` is false, before 
 does all of it alone: nothing is refused here, and nothing is read a second time.
 
 1. `sent.picture(number:)`. None: leave the pixel as it is.
+   While something else is in front of the task's window, the listing underneath does it alone as well. Only step 6 is left, without any pictures.
 2. **Its display is gone, or lies elsewhere, or has another size: `.gone`.** macOS would move such a click to the nearest edge,
    where a hot corner or the Dock may be. While the feed is off nothing is known about that, and the pixel stays as it is.
 3. Find what that picture shows there in the picture of now, first at the same place, then elsewhere on the display. If the list
@@ -196,8 +201,10 @@ and after that it no longer notices a change that Claude does not know of. `Elem
 nothing. Where that is missing, `ToldElements` remembers what was learnt and refuses a button with a namesake that it cannot vouch
 for.
 
-A listing that wraps another one has to pass on all of its protocol, also what has a default: `inFront`, `workplace`, `work(in:)`, `sight`, `hasVisited`, `judges` and `taskBegins`, and with
-HeadStart `preview` and `adopt`. Nothing fails without them, but the task would work in whatever the person has in front. The same goes for whoever wraps the hands: `perform` with `mayTakeFront`, and `giveFront` (`HandsWrapperTests`).
+A listing that wraps another one has to pass on all of its protocol, and so does whoever wraps the hands. Without `workplace` the task would work in whatever the person has in front, without `namedWindow` in their own window of the same app, and without `mayTakeFront` it would
+take their mouse unasked. So neither protocol has a default in Sources, and the compiler names what is missing. The tests get theirs from `Tests/WispHandsFakes`.
+
+`aim` and the settler only want to know which way to look, so they go by `lastSight`, which costs the app nothing if somebody has asked a moment ago. The aim itself says once more whether the window is in front.
 
 `TargetFollower` does the same continuously, so that a label or a drawing stays on its thing while the user scrolls. It
 always looks for the first look, not the last one, or small errors add up. `.lost` means hide it; it may come back.
@@ -336,7 +343,7 @@ In `Sources/Wisp`: `TaskWatch.swift` (the switch, the log, the feed of this Mac)
    still start does not wait for them.
 
 - `.endedByUser`, when the person ends the recording in the menu bar, is a Stop: the task ends at the next look at the latest, and nothing
-  takes any picture for it. The mouse on its way there mostly stops it before that.
+  takes any picture for it.
 - With `.kept` a task must stay with one `claude` process. If the process is replaced in the middle, the task has to end.
 
     log stream --predicate 'subsystem == "com.valen.wisp" AND category == "live screen"'
@@ -395,9 +402,10 @@ late a frame arrives. That has to be looked at in the app before `frameWait` and
 
 ## 12. Known limits
 
-- **A window behind another one:** `TrackedListing` looks up a pixel or a row in the picture of the display, and that shows what lies on top. So these mostly fail as `.gone` there, and `LiveSettler` waits for the person's own scrolling to end. Both, and a picture of the window alone for Claude, come next.
+- While the person has something else in front, up to 30 pictures a second are still compared in memory, for nothing. If the Mac gets warm, let `LiveEyes` stop comparing meanwhile.
+- **A window behind another one:** a row that its app has used again for a namesake is only noticed by the hands' own reader. With the switch off, or if macOS refuses `WindowStream`, Claude gets no picture of a covered window: it would be as old as the moment in which it was covered. One over which nothing lies, as on a second display, is awake without any stream.
 - `WindowStream` together with LiveScreen's streams was never run for longer than a few seconds, and not at all on another desktop, with a second display or for a window with a sheet.
-- Only what can be seen is watched: a change behind a window or on another Space is none. Neither is one between two colors of the
+- Only what can be seen is watched: in the live view, a change behind a window or on another Space is none. Neither is one between two colors of the
   same brightness, as only gray is compared. Protected video is black in the pictures.
 - Nothing is watched before the first step. What moved while Claude was thinking about the question is only noticed by a later step.
 - Video or a game next to the target makes the first three seconds of every task slower, until it counts as moving by itself.

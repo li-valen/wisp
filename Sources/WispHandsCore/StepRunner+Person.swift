@@ -1,0 +1,194 @@
+// Getting along with the person at the Mac, who goes on with their own work.
+extension StepRunner {
+    /// Thrown when they kept using the window of the task for too long.
+    struct WindowIsInUse: Error {}
+
+    /// Between two looks at what they do.
+    private static let betweenLooks: Duration = .milliseconds(200)
+
+    // MARK: - What they are doing
+
+    /// For `open` and `focus`, whether the app may come forward and stay there. For all others, whether their hands are at rest.
+    func mayTakeFront(for command: HandCommand, isInFront: Bool) async -> Bool {
+        command.standsAlone ? await !hasGoneOn() : parts.person.quiet() >= Self.rest(for: command, isInFront: isInFront)
+    }
+
+    /// How long they have to have touched nothing for this step. In the window in front a click only takes a moment, and somebody who watches may have a
+    /// hand on the mouse.
+    private static func rest(for command: HandCommand, isInFront: Bool) -> Duration {
+        isInFront && command.isShortWithTheMouse ? HandsTiming.shortRest : HandsTiming.rest
+    }
+
+    /// Whether they have gone on with something else since the question. A window that lies over the one of the task is no sign of it if nobody has
+    /// touched anything: then it has come up by itself.
+    func hasGoneOn() async -> Bool {
+        // In this order: what they did to ask lies only a few milliseconds before the question.
+        let age = theirs.askedAt.duration(to: now())
+        if parts.person.sinceInput() < age { return true }
+        guard parts.person.sinceSwitch() < age else { return false }
+        return ![.inFront, .closed].contains(await parts.listing.sight())
+    }
+
+    /// Whether they have done anything at all since the question. If not, nobody says that they did.
+    var haveTouchedAnything: Bool {
+        min(parts.person.sinceInput(), parts.person.sinceSwitch()) < theirs.askedAt.duration(to: now())
+    }
+
+    /// Whether they were in the window of the task since then and pressed or clicked something.
+    func haveUsedWindow(since begin: ContinuousClock.Instant) async -> Bool {
+        let age = begin.duration(to: now())
+        guard parts.person.sinceInput() < age else { return false }
+        if await parts.listing.isUsed() { return true }
+        // Somebody who uses another window of the app is in it all the time.
+        guard let front = await parts.listing.inFront(), let view, !front.isSame(as: view) else { return false }
+        return await parts.listing.hasVisited(since: begin)
+    }
+
+    // MARK: - Waiting
+
+    /// Call it before a step and before a look. If they use the very window that the task works in, it waits until they pause. After that Claude has
+    /// to see what they did, and `needsLook` says so.
+    /// - Returns: Whether they did.
+    @discardableResult
+    func makeRoom() async throws -> Bool {
+        let person = parts.person, age = theirs.seenAt.duration(to: now()), sinceInput = person.sinceInput()
+        guard min(sinceInput, person.sinceScroll()) < age else { return false }
+        // Whoever they are typing for, it can be heard from here on that they want Wisp to stop.
+        try await startActing()
+        guard await parts.listing.isUsed() else { return await noteWhatTheyLeft() }
+        if sinceInput < age { theirs = theirs.withCursor(isTheirs: true) }
+        needsLook = true
+        try await wait(for: .window, atMost: limits.patience, orThrow: WindowIsInUse()) {
+            guard await parts.listing.isUsed() else { return .zero }
+            return (isOftenDisturbed ? HandsTiming.longRest : HandsTiming.rest) - min(person.sinceInput(), person.sinceScroll())
+        }
+        return true
+    }
+
+    /// They were in the window, wrote something and went on. Nobody has to be waited for, but Claude has not seen it, and the cursor is where they left it.
+    private func noteWhatTheyLeft() async -> Bool {
+        guard await parts.listing.hasTyped(since: theirs.seenAt) else { return false }
+        (theirs, needsLook) = (theirs.withCursor(isTheirs: true), true)
+        return true
+    }
+
+    /// Returns once they have touched nothing for a second. If they go on for too long, the step fails, and Claude tries another way or asks them.
+    /// - Parameter begin: When the step was tried first.
+    func waitForHands(since begin: ContinuousClock.Instant, for command: HandCommand, isInFront: Bool) async throws {
+        let age = begin.duration(to: now()), left = limits.patience - age, rest = Self.rest(for: command, isInFront: isInFront)
+        let failure: HandsFailure = command.standsAlone ? .theirWindow : isInFront && parts.person.quiet() < HandsTiming.rest ? .mouseMoves : .onlyInFront
+        if min(age, parts.person.quiet()) >= HandsTiming.noUse { throw failure }
+        // Also if they rest already: a menu may be open, or Wisp's own panel has the keyboard. After a short rest the next move may be about to come.
+        if rest == HandsTiming.rest || parts.person.quiet() >= rest { try await Task.sleep(for: Self.betweenLooks) }
+        try await wait(for: .hands, atMost: left, since: begin, orThrow: failure) { rest - parts.person.quiet() }
+    }
+
+    /// The task's time stands still meanwhile. After a few seconds, or at once if this happens again and again, Wisp says what it waits for.
+    private func wait(
+        for wait: HandsWait, atMost limit: Duration, since: ContinuousClock.Instant? = nil, orThrow error: any Error, _ missing: () async -> Duration
+    ) async throws {
+        clock.pause()
+        defer { clock.start() }
+        let begin = now(), noted = since ?? begin
+        while true {
+            try checkGate()
+            guard begin.duration(to: now()) < limit else { throw error }
+            let time = await missing()
+            guard time > .zero else { break }
+            if isOftenDisturbed || noted.duration(to: now()) >= HandsTiming.waitNote { parts.stage.waits(for: wait) }
+            try await Task.sleep(for: min(time, Self.betweenLooks))
+        }
+        // With somebody who comes between all the time it stays, until a step has worked.
+        if !isOftenDisturbed { parts.stage.waits(for: nil) }
+    }
+
+    /// Wisp's own windows let everything through while a step may use the real mouse and keyboard.
+    func lending<Value>(_ isLending: Bool, for aim: Aim, _ step: () async throws -> Value) async throws -> Value {
+        guard isLending else { return try await step() }
+        await parts.stage.lends(true, for: aim)
+        do {
+            let value = try await step()
+            await parts.stage.lends(false, for: aim)
+            return value
+        } catch {
+            await parts.stage.lends(false, for: aim)
+            throw error
+        }
+    }
+
+    // MARK: - What is theirs
+
+    /// A text without a target goes to wherever the cursor is, and the clipboard holds whatever was copied last.
+    func checkIsOurs(_ command: HandCommand, _ context: ActionContext) throws {
+        if theirs.isCursorTheirs, command.goesToCursor(on: context) { throw HandsFailure.theirCursor }
+        noteClipboard()
+        if theirs.clipboard.isTheirs, command.usesClipboard(on: context) { throw HandsFailure.theirClipboard }
+    }
+
+    /// Before a step, right after it and once the screen has settled: the less time lies in between, the surer it is who has copied something.
+    func noteClipboard() { theirs = theirs.found(parts.person.clipboard(), at: now(), sinceInput: parts.person.sinceInput()) }
+}
+
+extension HandCommand {
+    /// Whether it does something where the cursor is.
+    func goesToCursor(on context: ActionContext) -> Bool {
+        switch self {
+        case let .type(_, target): return target == nil
+        case let .key(chord, _): return chord.goesToCursor
+        case let .menu(titles): return PasteItem.isPaste(title: titles.last ?? "", letter: context.letter)
+        case .click, .scroll, .drag, .open, .focus, .wait, .done: return false
+        }
+    }
+
+    /// Whether the cursor is where Wisp has put it afterwards. Opening an app leaves it where it was.
+    var placesCursor: Bool {
+        switch self {
+        case .click, .drag: return true
+        case let .type(_, target): return target != nil
+        case let .key(chord, _): return chord.placesCursor
+        case .scroll, .menu, .open, .focus, .wait, .done: return false
+        }
+    }
+
+    /// Whether the mouse is needed for a moment only, if at all.
+    var isShortWithTheMouse: Bool {
+        switch self {
+        case .click, .scroll, .type: return true
+        case .drag, .key, .menu, .open, .focus, .wait, .done: return false
+        }
+    }
+
+    func usesClipboard(on context: ActionContext) -> Bool {
+        let title: String
+        switch self {
+        case let .key(chord, _): return chord.modifiers.isSubset(of: [.command, .shift, .option]) && chord.isCopyOrPaste
+        case let .menu(titles): title = titles.last ?? ""
+        case .click where context.kind == .item: title = context.name
+        case .click, .type, .scroll, .drag, .open, .focus, .wait, .done: return false
+        }
+        return PasteItem.isPaste(title: title, letter: context.letter) || PasteItem.isCopy(title: title, letter: context.letter)
+    }
+}
+
+extension KeyChord {
+    fileprivate var isCopyOrPaste: Bool {
+        guard modifiers.contains(.command), case let .character(letter) = key else { return false }
+        return "cxv".contains(letter)
+    }
+
+    var goesToCursor: Bool {
+        if modifiers.contains(.control) { return false }
+        guard !modifiers.contains(.command) else { return [.character("v"), .character("x"), .named(.delete)].contains(key) }
+        switch key {
+        case .character: return true
+        case let .named(key): return [.enter, .tab, .space, .delete, .forwardDelete, .left, .right, .up, .down].contains(key)
+        }
+    }
+
+    fileprivate var placesCursor: Bool {
+        if case .named(.home) = key { return true }
+        if case .named(.end) = key { return true }
+        guard modifiers.contains(.command) else { return false }
+        return [.character("a"), .named(.left), .named(.right), .named(.up), .named(.down)].contains(key)
+    }
+}

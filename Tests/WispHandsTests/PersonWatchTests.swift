@@ -71,9 +71,81 @@ final class PersonWatchTests: XCTestCase {
         counters.pass(100)
         XCTAssertEqual(watch.person.sinceInput(), .milliseconds(110))
         XCTAssertGreaterThan(watch.person.sinceSwitch(), .seconds(1_000), "a letter changes no app")
+        XCTAssertNotNil(watch.lastTyped)
         watch.hears(.key, maySwitch: true)
         counters.pass(20)
         XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(20))
+    }
+
+    /// Three fingers on the trackpad are neither a key nor a click.
+    func testAnotherDesktopMayBeAnotherAppButIsNoInput() {
+        let watch = counters.watch
+        watch.changesDesktop()
+        counters.pass(80)
+        XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(80))
+        XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
+        XCTAssertEqual(watch.person.quiet(), .milliseconds(80), "their hands were just there")
+    }
+
+    /// It may have been cmd+tab, right before the first step.
+    func testAKeyFromBeforeTheTapMayHaveChangedApps() {
+        let watch = counters.watch
+        counters.count(.key)
+        counters.pass(200)
+        watch.listens(true)
+        counters.pass(100)
+        XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(300))
+    }
+
+    /// Nobody hears cmd+tab any more then, or the Return in Spotlight. What the tap has heard is known.
+    func testAfterATaskAnyKeyMayHaveChangedApps() {
+        let watch = counters.watch
+        watch.listens(true)
+        watch.posts()
+        counters.pass(300)
+        watch.hears(.key)
+        counters.count(.key)
+        counters.pass(10)
+        watch.listens(false)
+        counters.pass(200)
+        XCTAssertGreaterThan(watch.person.sinceSwitch(), .seconds(1_000), "that was a letter")
+        for kind in [PersonWatch.Kind.key, .modifier] {
+            counters.count(kind)
+            counters.pass(50)
+            XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(50), "\(kind)")
+        }
+    }
+
+    /// To close a board. The window of the task was not used by that, and no app has come up.
+    func testAClickOnSomethingOfWispsIsNoUseOfTheTasksWindow() {
+        let watch = counters.watch
+        watch.listens(true)
+        watch.hears(.click, maySwitch: true)
+        counters.pass(2_000)
+        watch.hears(.click, maySwitch: true)
+        counters.pass(5)
+        watch.clickWasForWisp()
+        counters.pass(10)
+        XCTAssertEqual([watch.person.sinceInput(), watch.person.sinceSwitch()], [.milliseconds(2_015), .milliseconds(2_015)], "the click before")
+        XCTAssertEqual(watch.person.quiet(), .milliseconds(10), "their hands do not rest")
+        counters.pass(1_000)
+        watch.hears(.click, maySwitch: true)
+        counters.pass(300)
+        watch.clickWasForWisp()
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(300), "that was another click")
+    }
+
+    /// Before the first step there is no tap.
+    func testAClickOnSomethingOfWispsIsNotCountedEither() {
+        let watch = counters.watch
+        counters.count(.click)
+        counters.pass(8)
+        watch.clickWasForWisp()
+        counters.pass(500)
+        XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
+        counters.count(.click)
+        counters.pass(100)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(100))
     }
 
     func testAKeyAfterWispsLastOneIsTheirs() {
@@ -99,6 +171,18 @@ final class PersonWatchTests: XCTestCase {
         XCTAssertEqual(watch.person.sinceSwitch(), .zero, "Wisp's own hides theirs, so nobody can tell")
     }
 
+    /// macOS may count a move of Wisp's a little late when the Mac is busy, and the next click would wait for a second.
+    func testAMoveRightAfterWispsOwnIsNotTheirsYet() {
+        let watch = counters.watch
+        watch.posts()
+        counters.pass(60)
+        counters.count(.move)
+        XCTAssertGreaterThan(watch.person.quiet(), .seconds(1_000))
+        counters.pass(60)
+        counters.count(.move)
+        XCTAssertEqual(watch.person.quiet(), .zero, "they go on moving it")
+    }
+
     func testAHeldButtonOrModifierIsNoRest() {
         let watch = counters.watch
         counters.change { $0.isHolding = true }
@@ -113,5 +197,33 @@ final class PersonWatchTests: XCTestCase {
         counters.pass(40)
         XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
         XCTAssertEqual(watch.person.quiet(), .milliseconds(40))
+    }
+
+    /// While the Mac is busy, macOS may count an event of Wisp's own long after it was posted.
+    func testWhileTheTapListensOnlyWhatItHearsCounts() {
+        let watch = counters.watch
+        counters.count(.click)
+        counters.pass(100)
+        watch.listens(true)
+        counters.pass(100)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(200), "that was before it listened")
+        watch.posts()
+        counters.pass(300)
+        counters.count(.key)
+        counters.pass(10)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(510), "a late key of Wisp's")
+        watch.hears(.key)
+        counters.pass(10)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(10))
+        XCTAssertEqual(watch.sinceHeard(), .milliseconds(10))
+        counters.change { $0.isProtected = true }
+        counters.pass(100)
+        counters.count(.key)
+        counters.pass(5)
+        XCTAssertEqual(watch.person.sinceInput(), .milliseconds(5), "no tap hears a key then")
+        counters.change { $0.isProtected = false }
+        watch.listens(false)
+        counters.count(.scroll)
+        XCTAssertEqual(watch.person.sinceScroll(), .zero)
     }
 }

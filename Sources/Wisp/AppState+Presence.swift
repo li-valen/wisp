@@ -50,7 +50,7 @@ extension AppState {
 
     /// Why a task has stopped.
     /// - Parameter log: What was done for it. Whoever it was for may have gone by now.
-    func showStop(by reason: StopReason, of log: TaskLog? = nil) { show((log ?? stoppedLog ?? hands.log).words(forStopBy: reason)) }
+    func showStop(of log: TaskLog? = nil) { show((log ?? stoppedLog ?? hands.log).wordsForStop) }
 
     /// Sends the companion to the lower edge of a board, where its label hides nothing. The board may be on another display, and it
     /// stays where the user is used to seeing it.

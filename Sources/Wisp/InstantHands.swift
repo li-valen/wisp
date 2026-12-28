@@ -140,8 +140,7 @@ final class InstantHands {
         return switch end {
         case .stopped(.declined): .shows("Okay, I left it.")
         case .stopped(.unanswered): state.map { .shows($0.hands.log.words(forNoAnswerTo: stage.question)) }
-        case .stopped(.escape), .stopped(.talkShortcut): .shows("Stopped.")
-        // Such as their own hand on the mouse, which they know of.
+        case .stopped(.escape): .shows("Stopped.")
         default: nil
         }
     }
@@ -183,17 +182,18 @@ private final class InstantStage: HandsStage {
         if isScroll, !state.drawings.boards.isEmpty { try? await Task.sleep(for: Self.boardTime) }
     }
 
-    func confirm(_ question: RiskQuestion) async -> Bool {
+    func confirm(_ question: RiskQuestion) async -> Bool { await confirm(question) {} }
+
+    func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool {
         guard let state else { return false }
         let question = state.door.signed(question)
         self.question = question
         state.cues.play(.ask)
         Announcer.announce(question.text)
-        let isYes = await state.confirmRisk(question)
-        // The panel may be open again.
-        if isYes { state.onAct?() }
-        return isYes
+        return await state.confirmRisk(question, show)
     }
+
+    func lends(_ isLending: Bool, for aim: Aim) async { await state?.lends(isLending, for: aim) }
 
     func approach(_ aim: Aim, for command: HandCommand) {}
     func hear(_ text: String) {}

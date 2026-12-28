@@ -29,9 +29,13 @@ final class AppPartsTests: XCTestCase {
                 "$0.esc = $0.drawings.escape(over: $0.hovered, after: $0.esc)", "drawings.$isActing.removeDuplicates()",
                 // Marks that are kept, those whose window is covered, and the frame around a board while the companion is hidden.
                 "drawings.keeper.$kept.sink", "drawings.keeper.$hidden.sink", "drawings.$outline.sink", "self?.drawings.looked(at: $0)",
+                // While a step uses the real mouse, nothing of Wisp's may get its clicks.
+                "drawings.$isLending.removeDuplicates()", "$0.letsThrough = isLending", "window.letsThrough = drawings.isLending",
             ],
+            // A click of Wisp's own closes nothing, and one on a board is no use of the window that a task works in.
+            "HandoverSlip": ["OutsideClicks.watch(Self.clicks)"], "AppState": ["hands.watchOwnClicks()"],
             // With the sound off, this is all that anybody gets of an answer.
-            "Overlay": ["state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
+            "Overlay": ["CompanionNote(words: $0, stays: stays)", "state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
             "WispApp": [
                 "statusItem = StatusItem(state: state)", "shelfWindow = ShelfWindow(state: state)", "diaryWindow = DiaryWindow(state: state)",
                 // Without it, Claude Code would open a second Wisp each time it starts.
@@ -39,14 +43,20 @@ final class AppPartsTests: XCTestCase {
             ],
             "AppState+HeadStart": ["speaker.paper.show(heard: sentence.text)"],
             // The panel goes for a hold and for a task, and nothing is put under it.
-            "StatusItem": ["state.onHold = { [weak self] in self?.hidePanel() }", "state.onAct = { [weak self] in self?.hidePanel() }", "state.drawings.panelFrame = {"],
+            "StatusItem": [
+                "state.onHold = { [weak self] in self?.hidePanel() }", "state.drawings.panelFrame = {",
+                "state.onAct = { [weak self] in if let self, !self.panel.isBeingTypedIn { self.hidePanel() } }", "self?.panel.ignoresMouseEvents = $0", "OutsideClicks.watch {",
+            ],
             // A slip flies along with the ember, and nobody reads on the way.
             "AppState+Hands": ["speaker.paper.flies(for: flight)"],
             "AppState+Answer": ["speaker.paper.flies(for: overlay?.fly("],
             "PanelMore": ["VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary, ", "DoorSection(door: state.door, "],
             "RiskPanel": ["self.place.opened(window)", "place.closed()"],
-            "DiaryWindow": ["place.opened(panel)", "place.closed()"],
-            "ShelfWindow": ["place.opened(panel)", "place.closed()", "state.drawings.$isActing.sink { [weak self] in if $0 { self?.hide() } }"],
+            "DiaryWindow": ["place.opened(panel)", "place.closed()", "OutsideClicks.watch {"],
+            "ShelfWindow": [
+                "place.opened(panel)", "place.closed()", "state.drawings.$isActing.sink { [weak self] in if $0 { self?.hide() } }",
+                "self?.panel?.ignoresMouseEvents = $0", "OutsideClicks.watch {",
+            ],
         ] {
             let text = try source(file)
             for line in lines { XCTAssertTrue(text.contains(line), "\(file): \(line)") }

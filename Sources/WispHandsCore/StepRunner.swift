@@ -1,11 +1,16 @@
 import CoreGraphics
-import WispCore
 
 /// Carries out the steps of one task, one after the other: aims, asks if the step is risky, shows it, acts.
 @MainActor
 final class StepRunner {
     /// Wisp cannot act at all, as without the permission. No other way that Claude could try would help, so the task ends.
     struct CannotStart: Error { let reason: any Error }
+
+    /// Nothing of the step was done yet, and something is there that Claude has to see first. That is no failure.
+    struct HasToLook: Error {
+        /// Whether the person has used the window meanwhile. Otherwise another window or app has come up.
+        var isTheirDoing = true
+    }
 
     /// Where the last step acted. Nil when it had no place, such as a key.
     private(set) var lastPlace: CGPoint?
@@ -17,33 +22,37 @@ final class StepRunner {
     private(set) var isActing = false
     let parts: HandsParts
     let now: @Sendable () -> ContinuousClock.Instant
+    let limits: HandsLimits
+    let stop: TaskStop
+    let clock: TaskClock
     private let settings: HandsSettings
-    private let answerTime: Duration
-    private let stop: TaskStop
-    private let clock: TaskClock
     /// Every screen, as in the pictures Claude is looking at.
-    private var screens: [ScreenFrame] = []
-    /// The numbers of those that Claude got a picture of this time.
-    private var pictured: Set<Int> = []
+    private(set) var screens: [ScreenFrame] = []
+    /// The numbers of those that Claude got a picture of this time. Nil if it knows them all, because nothing on them has changed.
+    private(set) var pictured: Set<Int>?
     /// The app and window in that picture. A pixel only means something there, whatever a step has brought up since.
-    private var seen: FrontApp?
+    private(set) var seen: FrontApp?
     /// Whether a step has done something since Claude looked. Titles may be different because of it.
-    private var hasActed = false
+    private(set) var hasActed = false
     /// When a step has failed because the window was called something else. Some pages change their title all the time, "Messenger" and "Anna
     /// messaged you", so that counts once in a task before the first step of a reply, and once after a yes. After that Claude has looked
     /// again, and the app decides.
-    private var doubts: Set<Doubt> = []
-    private enum Doubt { case firstStep, yes }
-    /// How things were before the last step of this reply that may bring something up.
+    var doubts: Set<Doubt> = []
+    enum Doubt { case firstStep, yes }
+    /// How things were before the last step that may bring something up, or when Claude looked after it.
     var begun: Begun?
-    private var memory = StepMemory()
+    /// Where the step that is being carried out has typed the first part of its text.
+    private(set) var typedInto: HandTarget?
+    /// What the last step has opened, if that lies behind what the person has gone on with.
+    private var openedBehind: FrontApp?
+    /// What the person has done meanwhile, as far as steps have to know it.
+    var theirs: TheirDoing
+    /// Whether the last replies ended because they use the window. Then Wisp says at once that it waits, and waits for longer.
+    var isOftenDisturbed = false
+    var memory = StepMemory()
     private var isWatching = false
-    /// Whether a step is on its way right now. The mouse only gets in the way of one.
-    private var isStepping = false
-    /// While the question before a risky step is open and until the hand has rested after it, the mouse is theirs.
-    private var isAsking = false
-    /// The mouse was used while nothing was being done. Counts once there is another step.
-    private var heldStop: StopReason?
+    /// The last step that chose from a pop-up, as Claude wrote it, and what it came to.
+    private var chosen: (command: HandCommand, meaning: HandCommand)?
     /// What the list of the first turn still has to do, if the question went out without waiting for it.
     private var opening: Opening?
 
@@ -54,16 +63,18 @@ final class StepRunner {
         let late: EarlyList?
     }
 
+    /// - Parameter canAct: Whether there can be a step at all. Without one, nothing is asked about the person.
     init(
-        parts: HandsParts, settings: HandsSettings, answerTime: Duration, stop: TaskStop, clock: TaskClock,
+        parts: HandsParts, settings: HandsSettings, limits: HandsLimits, stop: TaskStop, clock: TaskClock, canAct: Bool = true,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.parts = parts
         self.now = now
-        self.answerTime = answerTime
+        self.limits = limits
         self.settings = settings
         self.stop = stop
         self.clock = clock
+        theirs = TheirDoing(at: now(), clipboard: canAct ? parts.person.clipboard() : 0)
     }
 
     func checkGate() throws {
@@ -73,10 +84,19 @@ final class StepRunner {
     /// Call it before the first step of each reply, with what Claude answers to.
     func begin(on look: ScreenLook) {
         screens = look.screens
-        pictured = Set(look.pictures.map(\.screen.number))
-        (view, seen) = (look.list.app, look.list.app)
-        (needsLook, begun, hasActed) = (false, nil, false)
+        pictured = look.pictures.isEmpty && !look.isBlind ? nil : Set(look.pictures.map(\.screen.number))
+        // An app that was busy just then says nothing about itself, and is still the one of the task.
+        view = look.list.app ?? view
+        (seen, needsLook, hasActed) = (view, false, false)
+        theirs = theirs.seen(at: look.takenAt)
+        beginsWithQuestion(at: look.takenAt)
         memory.saw(look.list)
+    }
+
+    /// What was in front when they asked. What comes up before the first step counts as well.
+    private func beginsWithQuestion(at moment: ContinuousClock.Instant) {
+        guard begun == nil, let view else { return }
+        begun = Begun(at: moment, step: nil, front: view, isElsewhere: false, other: nil, isSeen: true)
     }
 
     /// The question has gone out before the reader was ready for it.
@@ -90,6 +110,7 @@ final class StepRunner {
         guard view == nil, let late = opening.late else { return }
         let list = await late.finished()
         (view, seen) = (list.app, list.app)
+        beginsWithQuestion(at: theirs.seenAt)
         memory.saw(list)
     }
 
@@ -97,9 +118,6 @@ final class StepRunner {
     /// failed step: Claude would do it a second time.
     /// - Parameter isDoubted: Whether it may come from a page that Claude has read, so that the person has to say yes to it.
     func run(_ step: HandStep, isDoubted: Bool = false) async throws {
-        isStepping = true
-        defer { isStepping = false }
-        if let heldStop { stop.halt(heldStop) }
         try checkGate()
         do { try await carryOut(step, isDoubted: isDoubted) } catch HandsFailure.gone {
             throw await parts.listing.sight() == .closed ? HandsFailure.windowClosed : .gone
@@ -107,7 +125,7 @@ final class StepRunner {
     }
 
     private func carryOut(_ step: HandStep, isDoubted: Bool) async throws {
-        lastPlace = nil
+        (lastPlace, typedInto) = (nil, nil)
         memory.stepBegins()
         try await startActing()
         if case let .wait(seconds) = step.command { return try await wait(seconds) }
@@ -116,7 +134,7 @@ final class StepRunner {
         var left: HandStep? = step
         var isAllowed = !settings.askBeforeRisky, isDoubted = isDoubted && !isAllowed
         while let all = left {
-            let first = try await aim(all.command)
+            let first = try await aim(all, isFirst: all == step)
             let (part, rest) = isAllowed ? (all, nil) : cutter.next(of: all, in: first.context)
             if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
             let concern = isAllowed ? nil : concern(of: part, in: first.context)
@@ -126,54 +144,58 @@ final class StepRunner {
             let question = concern != nil || isDoubted ? RiskQuestion(concern, command: asked, aim: first, typed: memory.typed(before: first.context)) : nil
             isDoubted = false
             let last = try await ready(part, first, question, isFirst: all == step)
-            await noteBegun(before: part.command)
-            try await act(part.command, at: last)
-            if let concern { memory.allowed(concern, in: last.context) }
+            let done = try await act(part, last, concern: concern, isFirst: all == step)
+            if let concern { memory.allowed(concern, in: done.context) }
             left = rest
             guard rest != nil else { return }
+            if case let .type(_, target?) = part.command { typedInto = target }
             // An app reacts to Return as to a key, and to letters more quickly.
             try await settle(.after(part.command.pressesReturn ? .key(KeyChord(.named(.enter))) : part.command))
         }
     }
 
+    private func aim(_ step: HandStep, isFirst: Bool) async throws -> Aim {
+        do { return try await aim(step.command) } catch let look as HasToLook {
+            throw isFirst ? look : HandsFailure.focusLeft
+        }
+    }
+
     func settle(_ moment: SettleMoment) async throws {
         guard isActing else { return }
-        try await parts.settling.settle(moment)
+        guard case let .after(written) = moment else {
+            try await parts.settling.settle(moment)
+            return try checkGate()
+        }
+        let command = chosen.flatMap { $0.command == written ? $0.meaning : nil } ?? written
+        try await parts.settling.settle(.after(command))
         try checkGate()
-        guard case let .after(command) = moment else { return }
+        noteClipboard()
         // A wait can take long, and so can an app until it is open. Nobody knows who has brought up what comes up then.
         let isWait = if case .wait = command { true } else { false }
-        if isWait || command.mayBringSomethingUp { await follow(isWait: isWait || command.standsAlone) }
+        if isWait || command.mayBringSomethingUp { await follow(isWait || command.standsAlone ? .afterWait : .afterStep) }
+    }
+
+    /// They have asked for something to be opened, and it lies behind what they have gone on with. Once their hands rest it comes forward, but not over a
+    /// window of the very app that they are using. Otherwise they are told where it is.
+    func showWhatWasOpened() async {
+        guard let openedBehind, await parts.listing.sight() == .behind else { return }
+        let isInTheirApp = await parts.listing.inFront()?.isSame(as: openedBehind) ?? false
+        if !isInTheirApp, parts.person.quiet() >= HandsTiming.rest { return await parts.hands.comeForward() }
+        parts.stage.staysBehind(openedBehind.name)
     }
 
     func end() async {
         stopWatching()
+        parts.stage.waits(for: nil)
         guard isActing else { return }
         isActing = false
         await parts.settling.end()
         await parts.listing.work(in: nil)
     }
 
-    // MARK: - What Claude saw
-
-    /// The window may show another tab or chat by now, or lie somewhere else.
-    private func isInView(_ command: HandCommand, _ app: FrontApp?) -> Bool {
-        if command.hasPixel, let seen {
-            guard let app, app.isSame(as: seen), app.frame == nil || seen.frame == nil || app.frame == seen.frame else { return false }
-        }
-        guard let view else { return true }
-        // An element is found wherever its app is.
-        guard let app, app.isSame(as: view) else { return !command.needsWhatClaudeSaw }
-        // But some apps have one field for the messages of all their chats, so for a text the title counts there as well.
-        guard command.needsWhatClaudeSaw || command.isTyping, !hasActed else { return true }
-        return isSameByTitle(app.showsSame(as: view), .firstStep)
-    }
-
-    private func isSameByTitle(_ isSame: Bool, _ doubt: Doubt) -> Bool { isSame || !doubts.insert(doubt).inserted }
-
     // MARK: - Watching for a stop
 
-    private func startActing() async throws {
+    func startActing() async throws {
         guard !isActing else { return }
         do { try startWatching() } catch { throw CannotStart(reason: error) }
         isActing = true
@@ -189,14 +211,8 @@ final class StepRunner {
         await parts.settling.begin()
     }
 
-    /// Between two steps the mouse is in nobody's way: somebody who sees that it has worked reaches for it. Then the task only stops if
-    /// there is anything left to do.
     private func startWatching() throws {
-        try parts.watcher.start { [weak self, stop] reason in
-            guard let self, reason == .mouse else { return stop.halt(reason) }
-            if self.isAsking { return }
-            if self.isStepping { stop.halt(reason) } else { self.heldStop = reason }
-        }
+        try parts.watcher.start { [stop] in stop.halt($0) }
         isWatching = true
     }
 
@@ -214,14 +230,54 @@ final class StepRunner {
         if let seconds { try await Task.sleep(for: .seconds(seconds)) }
     }
 
-    private func act(_ command: HandCommand, at aim: Aim) async throws {
+    /// Returns where that was in the end: a step that needs the person's hands waits for them, and meanwhile things move.
+    private func act(_ step: HandStep, _ first: Aim, concern: Concern?, isFirst: Bool) async throws -> Aim {
+        let begin = now()
+        var aim = first
+        while true {
+            do {
+                try await perform(step.command, at: aim)
+                return aim
+            } catch is NeedsHands { try await waitForHands(since: begin, for: step.command, isInFront: aim.isInFront) }
+            // To what is only opened, it makes no difference what they do there.
+            if !step.command.standsAlone, await haveUsedWindow(since: begin) {
+                (theirs, needsLook) = (theirs.withCursor(isTheirs: true), true)
+                throw isFirst ? HasToLook() : HandsFailure.interrupted
+            }
+            aim = try await self.aim(step, isFirst: isFirst)
+            // As after a yes: it may have taken a minute.
+            guard isStillRight(step, first.context, aim.context, concern) else { throw HandsFailure.gone }
+            lastPlace = aim.end ?? aim.point ?? lastPlace
+        }
+    }
+
+    private func perform(_ command: HandCommand, at aim: Aim) async throws {
         try checkGate()
+        let before = (memory, hasActed, begun), mayTakeFront = await mayTakeFront(for: command, isInFront: aim.isInFront)
+        let meaning = command.meaning(in: aim.context), hasGoneOn = command.standsAlone && !mayTakeFront
+        chosen = meaning == command ? nil : (command, meaning)
+        await noteBegun(before: meaning, isElsewhere: command.standsAlone ? hasGoneOn : nil, isBehind: !aim.isInFront)
         // Noted first, because it may fail with half of the text typed.
         hasActed = true
-        memory.willDo(command, in: aim.context)
-        let effect = try await parts.hands.perform(command, aim: aim, mayTakeFront: true, through: stop.gate)
-        memory.hasDone(command)
-        await moveOn(to: effect, of: command)
+        memory.willDo(meaning, in: aim.context)
+        let effect: HandsEffect
+        do {
+            // Not while an app starts: Stop has to take a click then.
+            effect = try await lending(mayTakeFront && !command.standsAlone, for: aim) {
+                try await parts.hands.perform(command, aim: aim, mayTakeFront: mayTakeFront, through: stop.gate)
+            }
+        } catch let error as NeedsHands {
+            (memory, hasActed, begun) = before  // nothing of it has arrived anywhere
+            throw error
+        }
+        memory.hasDone(meaning, in: aim.context)
+        if meaning.mayBringSomethingUp { noteEnd() }
+        if meaning.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
+        noteClipboard()
+        isOftenDisturbed = false
+        parts.stage.waits(for: nil)
+        await moveOn(to: effect, of: command, hasGoneOn: hasGoneOn)
+        openedBehind = hasGoneOn ? view : nil
     }
 
     /// Shows and asks. While the user thinks and the companion flies, things move, vanish or turn into something else, so it
@@ -237,7 +293,7 @@ final class StepRunner {
         if let question { try await ask(question) }
         guard question != nil || step.command.hasTarget else { return first }
 
-        let last = try await aim(step.command)
+        let last = try await aim(step, isFirst: isFirst)
         guard isStillRight(step, first.context, last.context, question?.concern) else { throw HandsFailure.gone }
         lastPlace = last.end ?? last.point ?? lastPlace
         // What was marked before the question may go now, and the ember is there already.
@@ -253,31 +309,6 @@ final class StepRunner {
             return (concern != .risk(.send) || last.hasSameDraft(as: first)) && isSameByTitle(last.showsSame(as: first), .yes)
         }
         return now == nil && (!step.command.hasPixel || last.isSameThing(as: first))
-    }
-
-    // MARK: - Aiming
-
-    private func aim(_ command: HandCommand) async throws -> Aim {
-        if case let .key(chord, _) = command, chord.isForMacOSOnly { throw HandsFailure.forMacOSOnly }
-        // The same number would mean a place that Claude did not see this time.
-        let unseen = Set(screens.map(\.number)).subtracting(pictured)
-        guard pictured.isEmpty || unseen.isDisjoint(with: command.pixelScreens) else { throw HandsFailure.noPicture }
-        var aim = try await find(command)
-        // What the step before has brought up may only be there now.
-        if let app = aim.context.app, app.sight != .inFront, await hasMovedOn() { aim = try await find(command) }
-        guard isInView(command, aim.context.app) else { throw HandsFailure.gone }
-        return Aim(point: aim.point, end: aim.end, label: aim.label, context: memory.adding(to: aim.context))
-    }
-
-    /// Tries once more when the screen is quiet: the step before may only now have lit up a button or finished a page.
-    private func find(_ command: HandCommand) async throws -> Aim {
-        do {
-            return try await parts.listing.aim(command, on: screens)
-        } catch {
-            guard let failure = HandsFailure(stepError: error), failure.mayPass else { throw error }
-            try await settle(.endOfTurn)
-            return try await parts.listing.aim(command, on: screens)
-        }
     }
 
     private func show(_ aim: Aim, for command: HandCommand) async {
@@ -302,14 +333,13 @@ final class StepRunner {
         if part.command.pressesReturn, context.line == nil, RiskJudge.isTerminal(context) { throw HandsFailure.unknownLine }
     }
 
-    /// Returns after a yes, once the hand is off the mouse. Meanwhile nothing acts, so the mouse may go to the answer without stopping the
-    /// task, and the task's time stands still. Esc stops it as ever.
+    /// Returns after a yes. Meanwhile the task's time stands still, and Esc stops it as ever.
     private func ask(_ question: RiskQuestion) async throws {
-        isAsking = true
-        defer { isAsking = false }
+        let hasGoneOn = await hasGoneOn()
         clock.pause()
         let stage = parts.stage
-        let answer = await outcome(within: answerTime) { await stage.confirm(question) }
+        let hands = parts.hands
+        let answer = await outcome(within: limits.answer) { await stage.confirm(question) { await hands.comeForward() } }
         guard answer == true else {
             let reason: StopReason = answer == nil ? .unanswered : .declined
             // If the task was stopped in the meantime, that reason stays.
@@ -317,20 +347,11 @@ final class StepRunner {
             throw HandsStopped(reason: reason)
         }
         clock.start()
-        try await Task.sleep(for: HandsTiming.afterAnswer)
-        try await RestingHand.wait(on: ContinuousClock(), still: parts.watcher.stillness)
+        // The click on it is no sign that they do something else, and what they did before it was no secret to them.
+        theirs = theirs.answered(at: now(), hadGoneOn: hasGoneOn)
     }
 }
 
-private extension HandsFailure {
-    /// Whether it may be over as soon as the screen is quiet.
-    var mayPass: Bool {
-        switch self {
-        case .gone, .dimmed: return true
-        // Listing asks a busy app again by itself, and the others stay as they are.
-        case .unreadable, .covered, .offScreen, .noPicture, .noName, .unknownLine, .passwordField, .onlyAsked, .noFocus, .focusLeft, .noSuchApp,
-             .noSuchMenu, .refusedAddress, .notAnswering, .windowClosed, .onlyInFront,
-             .opensMenu, .theirWindow, .system: return false
-        }
-    }
+extension Aim {
+    var isInFront: Bool { (context.app?.sight ?? .inFront) == .inFront }
 }

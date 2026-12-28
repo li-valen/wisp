@@ -15,59 +15,75 @@ final class WholeTaskChangeTests: XCTestCase {
 
     // MARK: - Another app in front
 
+    /// Notes with a note, and Pages with a letter that the person writes. Notes is where the task begins.
+    private struct Desk {
+        let mac = FakeMac(), closed = CallNotes()
+        let note, letter: MacNode
+
+        init() {
+            let close = { @Sendable [closed] (mac: FakeMac) in closed.all.append("closed in \(mac.acting ?? "")") }
+            let shortcuts = [KeyChord(.character("w"), .command): close], place = CGRect(x: 100, y: 100, width: 800, height: 700)
+            note = mac.add("AXTextArea", "Note", at: place, in: mac.addApp("Notes", "com.apple.Notes", window: "Groceries", shortcuts: shortcuts))
+            letter = mac.add("AXTextArea", "Letter", at: place, in: mac.addApp("Pages", "com.apple.iWork.Pages", window: "Letter", shortcuts: shortcuts)) {
+                $0.value = "Dear Ann"
+            }
+            mac.putFocus(on: note)
+            mac.putFocus(on: letter)
+        }
+    }
+
     /// The person goes on writing in Pages from the first word on, and Wisp in Notes. Neither gets anything of the other.
     func testTheTaskGoesOnInNotesWhileThePersonWritesInPages() async throws {
-        let mac = FakeMac()
-        let closed = CallNotes()
-        let place = CGRect(x: 100, y: 100, width: 800, height: 700)
-        let note = mac.add("AXTextArea", "Note", at: place, in: mac.addApp("Notes", "com.apple.Notes", window: "Groceries"))
-        let pages = mac.addApp("Pages", "com.apple.iWork.Pages", window: "Letter", shortcuts: [
-            KeyChord(.character("w"), .command): { _ in closed.all.append("closed") },
-        ])
-        let letter = mac.add("AXTextArea", "Letter", at: place, in: pages) { $0.value = "Dear Ann" }
-        mac.putFocus(on: note)
-        mac.putFocus(on: letter)
-        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+        let desk = Desk(), mac = desk.mac
+        let kit = WholeTaskKit(mac, limits: HandsLimits(patience: .milliseconds(500)), model: ScriptedModel { turn, message, write in
             XCTAssertTrue(message.contains("App: Notes"), message)
             guard turn == 1 else { return write("It is there.") }
             mac.personGoes(to: "Pages")
             mac.personTypes(",")
             write("@do type \"Milk\\nEggs\"\n@do key cmd+w\n@do done \"It is there.\"\n")
         })
+        let writing = Task { [mac] in
+            var count = 0
+            while !Task.isCancelled {
+                if mac.frontName == "Pages" {
+                    mac.personTypes("x")
+                    count += 1
+                }
+                do { try await Task.sleep(for: .milliseconds(20)) } catch { break }
+            }
+            return count
+        }
         let outcome = try await kit.run("Add milk and eggs")
-        mac.personTypes(" how are you?")
+        writing.cancel()
+        let typed = await writing.value
         XCTAssertEqual(outcome, .answered)
-        XCTAssertEqual(mac.value(note), "Milk\nEggs")
-        XCTAssertEqual(mac.value(letter), "Dear Ann, how are you?")
-        XCTAssertEqual(closed.all, [], "a shortcut would close their letter")
+        XCTAssertEqual(mac.value(desk.note), "Milk\nEggs")
+        XCTAssertEqual(mac.value(desk.letter), "Dear Ann," + String(repeating: "x", count: typed))
+        XCTAssertEqual(desk.closed.all, [], "a shortcut would close their letter")
         XCTAssertEqual(mac.postedToScreen, [], "their keyboard and mouse were left alone")
         XCTAssertEqual([mac.frontName], ["Pages"])
         XCTAssertTrue(
-            kit.model.messages[1].hasPrefix("Steps: 1 done, 2 failed (needs its window in front, and they are busy elsewhere"), kit.model.messages[1]
+            kit.model.messages.last?.hasPrefix("Steps: 1 done, 2 failed (needs its window in front, and they are busy elsewhere") == true,
+            "\(kit.model.messages)"
         )
     }
 
-    func testAPixelIsNotClickedInAnotherWindowThanTheOneInThePicture() async throws {
-        for change in ["another app", "a window that was moved"] {
-            let mac = FakeMac()
-            let game = mac.addApp("Game", "com.example.game", window: "Game")
-            let mail = mac.addApp("Mail", "com.apple.mail", window: "Inbox")
-            let archived = CallNotes()
-            mac.add("AXButton", "Archive", at: CGRect(x: 600, y: 300, width: 100, height: 30), in: mail) {
-                $0.act = { _ in archived.all.append("archived") }
-            }
-            let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
-                guard turn == 1 else { return write("It is not there any more.") }
-                if change == "another app" { mac.switchTo("Mail") } else {
-                    mac.change(game) { $0.frame = $0.frame?.offsetBy(dx: 50, dy: 0) }
-                }
-                write("@do click 640 312\n@do done \"It runs.\"\n")
-            })
-            let outcome = try await kit.run("Press Play")
-            XCTAssertEqual(outcome, .answered, change)
-            XCTAssertEqual(mac.posted, [], change)
-            XCTAssertEqual(archived.all, [], change)
-        }
+    func testAShortcutWaitsForAPauseAndGoesToTheAppOfTheTask() async throws {
+        let desk = Desk(), mac = desk.mac
+        let kit = WholeTaskKit(mac, model: ScriptedModel { _, _, write in
+            mac.personGoes(to: "Pages")
+            mac.personTypes(",")
+            write("@do type \"Milk\"\n@do key cmd+w\n@do done \"It is there.\"\n")
+        })
+        let begin = ContinuousClock.now
+        let outcome = try await kit.run("Add milk and close it")
+        mac.personTypes(" how are you?")
+        XCTAssertEqual(outcome, .done("It is there."))
+        XCTAssertGreaterThan(begin.duration(to: .now), HandsTiming.rest)
+        XCTAssertEqual(desk.closed.all, ["closed in Notes"])
+        XCTAssertEqual([mac.value(desk.note), mac.value(desk.letter)], ["Milk", "Dear Ann, how are you?"])
+        XCTAssertEqual(mac.frontName, "Pages")
+        XCTAssertEqual(mac.loans, ["hold", "forward", "front Pages", "windows", "let go"])
     }
 
     // MARK: - The same button for another row

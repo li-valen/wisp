@@ -1,0 +1,55 @@
+/// What the person at the Mac has done while a task runs, as far as its steps have to know it: only when, and never what.
+struct TheirDoing {
+    /// How often the clipboard had changed at that moment, and whether that was their doing. What is on it, nobody reads.
+    struct Clipboard: Equatable {
+        let count: Int
+        let at: ContinuousClock.Instant
+        var isTheirs = false
+    }
+
+    /// What they do from then on is news for Claude: since its last picture, or since they said yes to a question.
+    private(set) var seenAt: ContinuousClock.Instant
+    /// Since then they have gone on with something else if they touched anything: since the question, or their yes.
+    private(set) var askedAt: ContinuousClock.Instant
+    /// What they pressed before that was meant for Wisp: the question, or the last yes.
+    private(set) var spokeAt: ContinuousClock.Instant
+    /// Whether the cursor in the window of the task is where they have put it.
+    private(set) var isCursorTheirs = false
+    private(set) var clipboard: Clipboard
+    private var hasBegun = false
+
+    init(at moment: ContinuousClock.Instant, clipboard: Int) {
+        (seenAt, askedAt, spokeAt, self.clipboard) = (moment, moment, moment, Clipboard(count: clipboard, at: moment))
+    }
+
+    private func changed(_ change: (inout TheirDoing) -> Void) -> TheirDoing {
+        var next = self
+        change(&next)
+        return next
+    }
+
+    /// Claude gets this look. The first one belongs to the question.
+    func seen(at moment: ContinuousClock.Instant) -> TheirDoing {
+        changed {
+            if hasBegun { return $0.seenAt = moment }
+            ($0.seenAt, $0.askedAt, $0.spokeAt, $0.hasBegun) = (moment, moment, moment, true)
+        }
+    }
+
+    /// They said yes. That click is no sign that they do something else, unless they did before.
+    func answered(at moment: ContinuousClock.Instant, hadGoneOn: Bool) -> TheirDoing {
+        changed {
+            ($0.seenAt, $0.spokeAt) = (moment, moment)
+            if !hadGoneOn { $0.askedAt = moment }
+        }
+    }
+
+    func withCursor(isTheirs: Bool) -> TheirDoing { changed { $0.isCursorTheirs = isTheirs } }
+
+    /// Before a step, right after it, and once the screen has settled. Whoever has pressed or clicked something since the last time may have copied it,
+    /// also while a step of Wisp's was on its way. If nobody has, it was Wisp: an app may take its time to copy.
+    func found(_ count: Int, at moment: ContinuousClock.Instant, sinceInput: Duration) -> TheirDoing {
+        let isTheirs = count == clipboard.count ? clipboard.isTheirs : sinceInput < clipboard.at.duration(to: moment)
+        return changed { $0.clipboard = Clipboard(count: count, at: moment, isTheirs: isTheirs) }
+    }
+}

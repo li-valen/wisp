@@ -26,6 +26,8 @@ final class ReplyPlayer {
     /// What Claude wants to read. The next turn brings it.
     private(set) var wish: PageWish?
     private var hasAskedToRead = false
+    /// Whether it ended before any step, because the person uses the window.
+    private(set) var isDisturbed = false
 
     init(
         brain: any HandsBrain, stage: any HandsStage, runner: StepRunner, stepLimit: Int, mark: StepMark, canAct: Bool = true,
@@ -142,11 +144,20 @@ final class ReplyPlayer {
             if case let .done(sentence) = step.command { return try finish(saying: sentence) }
             let leave = reading?.leave(for: step.command) ?? .free
             guard leave != .refused else { return fail(.onlyAsked) }
-            overlap?.stepBegins()
             do {
+                // The person has done something in the window of the task.
+                if !step.command.standsAlone, try await mustLook() {
+                    close()
+                    return nil
+                }
+                overlap?.stepBegins()
                 try await runner.run(step, isDoubted: leave == .doubted)
             } catch let refusal as StepRunner.CannotStart {
                 throw refusal.reason
+            } catch let look as StepRunner.HasToLook {
+                isDisturbed = look.isTheirDoing && stepsDone == 0
+                close()
+                return nil
             } catch {
                 guard let failure = HandsFailure(stepError: error) else { throw error }
                 return fail(failure)
@@ -158,6 +169,12 @@ final class ReplyPlayer {
         }
         try Task.checkCancellation()
         return stepsRead == 0 ? .answered : nil
+    }
+
+    private func mustLook() async throws -> Bool {
+        if runner.needsLook { return true }
+        if try await runner.makeRoom(), stepsDone == 0 { isDisturbed = true }
+        return runner.needsLook
     }
 
     private func fail(_ reason: HandsFailure) -> HandsOutcome? {

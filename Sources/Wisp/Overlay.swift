@@ -24,12 +24,13 @@ final class Overlay {
     /// Hidden, the windows go once the last slip has faded.
     private var leaving: Task<Void, Never>?
     private static let fade: Duration = .milliseconds(200)
-    /// Whether the bubble has something that Wisp said by itself. It stays for as long as it takes to read, also when the voice is done.
-    private var hasNotice = false
+    /// What Wisp has said by itself last. It is there for as long as it takes to read, also when the voice is done, or until it is taken back.
+    private var note: CompanionNote?
+    private var hasNotice: Bool { note != nil }
     /// While Wisp acts, the companion flies from step to step, and what it has to say comes along. The names of the buttons wait until that was
     /// read: nobody misses one, and "press Esc twice" would be gone at once.
     private var isActing = false
-    private var isReading: Bool { isActing && hasNotice && noteTimeout != nil }
+    private var isReading: Bool { isActing && hasNotice && (noteTimeout != nil || note?.stays == true) }
     /// In points. A flight this short is not worth waiting for.
     private static let nearby = 6.0
     /// The way there, and long enough to see where it is.
@@ -58,7 +59,7 @@ final class Overlay {
         isShown = true
         model.isAway = false
         putUp()
-        if case .failed(let message) = model.phase { showNote(message) }
+        if case .failed(let message) = model.phase { show(CompanionNote(words: message)) }
     }
 
     func hide() {
@@ -104,6 +105,8 @@ final class Overlay {
         homeward?.cancel()
         clearBubble()
         motion = motion.headingHome()
+        // Wisp still waits for them.
+        if isShown, let left = note?.afterReading { setBubble(left) }
         wake()
     }
 
@@ -116,7 +119,10 @@ final class Overlay {
             .store(in: &subscriptions)
         state.$notice
             // What stands on a written slip already is not shown twice.
-            .sink { [weak self, paper = state.speaker.paper] words in self?.noticeChanged(to: words.flatMap { paper.hasSaid($0) ? nil : $0 }) }
+            .sink { [weak self, weak state, paper = state.speaker.paper] words in
+                let stays = state?.isWaitNoticeShown ?? false
+                self?.noticeChanged(to: words.flatMap { paper.hasSaid($0) ? nil : CompanionNote(words: $0, stays: stays) })
+            }
             .store(in: &subscriptions)
         state.drawings.ground(under: state.speaker.paper.$slip)
             .sink { [weak self] slip, ground in
@@ -161,19 +167,19 @@ final class Overlay {
         model.phase = phase
         if phase != .listening { model.level = 0 }
         if case .failed(let message) = phase {
-            hasNotice = false
+            note = nil
             returnHome()
-            showNote(message)
+            show(CompanionNote(words: message))
         } else if !motion.isPerched, !(hasNotice && (phase == .idle || isActing)) {
             clearBubble()
         }
     }
 
-    private func noticeChanged(to words: String?) {
-        guard hasNotice || words != nil else { return }
+    private func noticeChanged(to next: CompanionNote?) {
+        guard hasNotice || next != nil else { return }
         clearBubble()
-        hasNotice = words != nil
-        if let words { showNote(words) }
+        note = next
+        if let next { show(next) }
     }
 
     private func levelChanged(to level: Double) {
@@ -183,24 +189,21 @@ final class Overlay {
 
     // MARK: - Bubble
 
-    /// Shows a message beside the companion for as long as it takes to read.
-    private func showNote(_ message: String) {
+    /// Shows a message beside the companion for as long as it takes to read. Of one that stays, a small sign is left.
+    private func show(_ note: CompanionNote) {
         guard isShown else { return }
-        setBubble(message)
+        setBubble(note.words)
         noteTimeout = Task { [weak self] in
             do {
-                try await Task.sleep(for: .seconds(Self.readingTime(for: message)))
+                try await Task.sleep(for: .seconds(note.readingTime))
             } catch {
                 return // Cancelled: something newer took over the bubble.
             }
             // The timer can run out just before the cancellation, and then the bubble is no longer this one.
             guard !Task.isCancelled else { return }
             self?.clearBubble()
+            if let left = note.afterReading { self?.setBubble(left) }
         }
-    }
-
-    private static func readingTime(for text: String) -> Double {
-        min(max(1.5 + Double(text.count) * 0.06, 3), 9)
     }
 
     private func setBubble(_ text: String) {

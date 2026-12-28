@@ -135,7 +135,7 @@ extension FakeMac {
     }
 
     func bringForward(_ name: String) {
-        if let front, front != name { touches.left[front] = .now }
+        if let front, front != name { (touches.left[front], frontSince) = (.now, .now) }
         front = name
         let own = apps[name]?.windows ?? []
         order = order.filter(own.contains) + order.filter { !own.contains($0) }
@@ -152,21 +152,14 @@ extension FakeMac {
 
 extension FakeMac: WindowWaking {
     func wake(_ window: Int) async -> Bool {
-        lock.withLock { awake = [window] }
-        return true
+        lock.withLock {
+            guard letsWake else { return false }
+            awake = [window]
+            return true
+        }
     }
 
     func rest() async { lock.withLock { awake = [] } }
-
-    /// How Wisp gives the front back. That is no change that the person has made.
-    var fronts: FrontSwitch {
-        FrontSwitch(front: { [self] in lock.withLock { front.flatMap { apps[$0]?.pid } } }, activate: { _ in }, push: { [self] pid in
-            lock.withLock {
-                gaveBack += apps.values.filter { $0.pid == pid }.map(\.name)
-                if let name = gaveBack.last { bringForward(name) }
-            }
-        }, sleep: { _ in })
-    }
 }
 
 extension FakeMac: AppOpening {

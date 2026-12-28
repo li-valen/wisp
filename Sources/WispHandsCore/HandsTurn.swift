@@ -80,8 +80,16 @@ public enum HandsFailure: Error, Equatable, Sendable {
     case windowClosed
     /// It takes the real mouse or keyboard, and those are the person's while the window is not in front.
     case onlyInFront
-    /// A pop-up menu would have the keyboard while Claude thinks.
+    /// Its window was in front all the time, but a click has to wait until the mouse rests for a moment.
+    case mouseMoves
+    /// A pop-up menu would have the keyboard while Claude thinks. To choose from it in one step works.
     case opensMenu
+    /// The person's mouse and keyboard had to be given back in the middle of a step.
+    case interrupted
+    /// It goes to wherever the cursor is, and the person has put it there.
+    case theirCursor
+    /// The person has copied something since: Wisp neither pastes that nor puts something else in its place.
+    case theirClipboard
     /// It would open in the window that the person is using.
     case theirWindow
     /// macOS refused. The string is its reason, without anything from the screen.
@@ -105,9 +113,13 @@ public enum HandsFailure: Error, Equatable, Sendable {
         case .noSuchMenu: return "no such menu item"
         case .refusedAddress: return "only http, https and mailto addresses open"
         case .notAnswering: return "the app is not answering"
-        case .windowClosed: return "your window was closed, perhaps by them: don't go on in another one unless you open it"
+        case .windowClosed: return "your window was closed: don't go on in another one unless you open it"
         case .onlyInFront: return "needs its window in front, and they are busy elsewhere: use ids and typing, or ask them"
-        case .opensMenu: return "its menu would take their keyboard: ask them to choose, or to bring the window to the front"
+        case .mouseMoves: return "they kept moving the mouse, and a click there would disturb them: use an id or a key"
+        case .opensMenu: return "its menu would take their keyboard: choose in one step, as in type e7 \"Blue\""
+        case .interrupted: return "it had to give the keyboard back, maybe half done: look what is there now, then do less at once"
+        case .theirCursor: return "they moved the cursor: place it first, with an id, a click or a key such as cmd+down"
+        case .theirClipboard: return "they copied something themselves since: type the text instead, or ask them"
         case .theirWindow: return "it would open in the window they are using: ask them first"
         case .system(let reason): return reason
         }
@@ -120,9 +132,6 @@ public enum HandsFailure: Error, Equatable, Sendable {
 public enum StopReason: Equatable, Sendable {
     /// Esc, twice in a row.
     case escape
-    case talkShortcut
-    /// The user moved, clicked or scrolled.
-    case mouse
     /// The user said no to a risky step.
     case declined
     /// The user did not answer the question before a risky step in time.
@@ -158,21 +167,27 @@ public struct HandsLimits: Equatable, Sendable {
     public let time: Duration
     public let stepsPerTurn: Int
     public let failedTurnsInARow: Int
+    /// How many turns may end in a row because the person used the window, without a step in between.
+    public let disturbedTurnsInARow: Int
     /// How old a list from `HandsLoop.lookAhead` may be. Wisp has the words at most 2.5 s after the end of the question, and the pictures
     /// soon after.
     public let lookAge: Duration
     /// How long the question before a risky step waits for an answer.
     public let answer: Duration
+    /// How long a step waits until the person's hands rest, and a task until they are done in its window.
+    public let patience: Duration
 
     public init(
         turns: Int = 30, time: Duration = .seconds(300), stepsPerTurn: Int = 25, failedTurnsInARow: Int = 3,
-        lookAge: Duration = .seconds(10), answer: Duration = HandsTiming.confirm
+        disturbedTurnsInARow: Int = 3, lookAge: Duration = .seconds(10), answer: Duration = HandsTiming.confirm, patience: Duration = HandsTiming.patience
     ) {
         self.turns = turns
         self.time = time
         self.stepsPerTurn = stepsPerTurn
         self.failedTurnsInARow = failedTurnsInARow
+        self.disturbedTurnsInARow = disturbedTurnsInARow
         self.lookAge = lookAge
         self.answer = answer
+        self.patience = patience
     }
 }

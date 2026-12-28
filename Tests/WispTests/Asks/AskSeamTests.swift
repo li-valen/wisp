@@ -1,4 +1,5 @@
 import WispHandsCore
+import WispHandsFakes
 import XCTest
 @testable import Wisp
 
@@ -132,7 +133,7 @@ final class AskSeamTests: HandsTestCase {
             log.answered(question, isYes: true)
             log.note(.began(.click(.element(ElementID(1))), Aim(label: name)))
             log.note(.ended(hasWorked: true))
-            XCTAssertEqual(log.words(forStopBy: .escape), words, name)
+            XCTAssertEqual(log.wordsForStop, words, name)
         }
     }
 

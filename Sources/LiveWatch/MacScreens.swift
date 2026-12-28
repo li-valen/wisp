@@ -1,6 +1,7 @@
 import AppKit
 import LiveWatchCore
 import ScreenCaptureKit
+import WispHandsCore
 
 /// The displays of this Mac.
 struct MacScreens: ScreenFinding {
@@ -18,10 +19,11 @@ struct MacScreens: ScreenFinding {
         }
         let ownProcess = ProcessInfo.processInfo.processIdentifier
         let ownApps = content.applications.filter { $0.processID == ownProcess }
+        let leftOut = content.applications.filter { LeftOutApps.contains($0.bundleIdentifier) }
         // The first screen is the one with the menu bar.
         return await Self.screenIDs().compactMap { id in
             guard let display = content.displays.first(where: { $0.displayID == id }) else { return nil }
-            let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
+            let filter = SCContentFilter(display: display, excludingApplications: ownApps + leftOut, exceptingWindows: [])
             return MacDisplay(display: Self.display(id, filter, pictureSize), hidesWisp: !ownApps.isEmpty, filter: filter)
         }
     }

@@ -19,6 +19,10 @@ public protocol AccessNode: Hashable, Sendable {
     func select() throws
     /// Selects all of its text. True if it was all selected already, so ask again until it is.
     func selectAll() throws -> Bool
+    /// Has whatever is around it scroll until it can be seen.
+    func scrollIntoSight() throws
+    /// Of an open menu: closes it, as Esc does.
+    func dismiss() throws
     /// Whether text can be typed into it although it is no field: a web page itself, as in some editors, or a box on one.
     func isEditable() throws -> Bool
     /// The letter of a menu item's keyboard shortcut, such as "V", or nil.
@@ -28,8 +32,15 @@ public protocol AccessNode: Hashable, Sendable {
 extension AccessNode {
     public func select() throws { throw AccessError.unsupported }
     public func selectAll() throws -> Bool { throw AccessError.unsupported }
+    public func scrollIntoSight() throws { throw AccessError.unsupported }
+    public func dismiss() throws { throw AccessError.unsupported }
     public func isEditable() throws -> Bool { false }
     public func shortcutLetter() throws -> String? { nil }
+}
+
+/// Whether whoever asks wants to know what is in front, although a task may work somewhere else at that moment. For a new question.
+public enum Workplace {
+    @TaskLocal public static var isLeftOut = false
 }
 
 /// Where the tree is entered. Whatever says "front" here means the app and window of `work(in:window:)`, from that call on.
@@ -56,15 +67,23 @@ public protocol AccessDesktop: Sendable {
     // The workplace of a task. Without these it is whatever is in front.
 
     /// From now on it is this app, and of its windows the one of `window`, else the one with the number, else the one that it names as focused
-    /// now. Nil ends it.
+    /// now. Nil ends it. It does not count while `Workplace.isLeftOut`.
     func work(in app: FrontApp?, window: Node?)
     func sight() throws -> Sight
+    /// The same, or what somebody has found a moment ago. See `ElementListing`.
+    func lastSight() throws -> Sight
+    /// Whether its app is the one in front. Asks no app, so this is known also while it hangs.
+    var isAppInFront: Bool { get }
     /// Whether it belongs to the window of the task, or to a sheet on it.
     func isInWorkplace(_ node: Node) throws -> Bool
-    /// The app that the person has in front, by name, bundle id and process. Asks that app for nothing.
+    /// The app that the person has in front, by name, bundle id and process, and since when. Asks that app for nothing.
     func personsApp() throws -> FrontApp?
+    /// The number of the window that the app of the task names as the one with its keys, whichever that is. Nil when it names none.
+    func namedWindow() throws -> Int?
     /// When the person was in the app of the task last. Now, if they are.
     func lastVisit() -> ContinuousClock.Instant?
+    /// When they typed the last letter there, if they have left it since.
+    func lastTyping() -> ContinuousClock.Instant?
 
     // For steps in it while it is not in front.
 
@@ -80,14 +99,24 @@ public protocol AccessDesktop: Sendable {
     func cancelButton() throws -> Node?
     /// Whether an Open or Save panel lies over it. Those belong to a process of macOS: neither a press nor a key gets there, and nobody says so.
     func hasFilePanel() -> Bool
-    /// The number of its window, if others may cover it. Nil in front, and when it is hidden or gone.
+    /// The number of its window, if something lies over a part of it, so that its app may sleep. Nil in front, and when it is hidden or gone.
     func coveredWindow() throws -> Int?
-    /// Brings up to date what the app says about a page that is not in front. Afterwards its frames are right, also after it has scrolled.
+    /// Whether nothing lies over it, as on a second screen. Its app is awake then.
+    func isInTheOpen() throws -> Bool
+    /// Brings up to date what the app says about a page that is not in front. Not needed in front. Afterwards its frames are right, also after it has scrolled.
     func refresh() throws
+
+    // For a step that borrows the front.
+
+    /// What the person has in front now, to be put back when the window of the task has been there.
+    func arrangement() throws -> Arrangement
+    /// Brings the window of the task to the front. The person's app is not active any more then.
+    func comeForward() throws
 
     /// What Return presses in the front window or sheet. Nil when it says nothing about that, as pages do.
     func defaultButton() throws -> Node?
-    /// Whether a window of Wisp's own has the keyboard, although another app is in front. What is typed would land in it.
+    /// Whether a window of Wisp's own has the keyboard although another app is in front, or a panel such as Spotlight's. What is typed would land in it.
+    /// Not an Open or Save panel: that belongs to the app.
     func isKeyboardTaken() throws -> Bool
 
     // The reader works without these, only slower in long web pages, with fewer names in forms and without noticing a window that has
@@ -115,9 +144,13 @@ public protocol AccessDesktop: Sendable {
 extension AccessDesktop {
     public func work(in app: FrontApp?, window: Node?) {}
     public func sight() throws -> Sight { .inFront }
+    public func lastSight() throws -> Sight { try sight() }
+    public var isAppInFront: Bool { true }
     public func isInWorkplace(_ node: Node) throws -> Bool { true }
     public func personsApp() throws -> FrontApp? { try frontApp() }
+    public func namedWindow() throws -> Int? { nil }
     public func lastVisit() -> ContinuousClock.Instant? { nil }
+    public func lastTyping() -> ContinuousClock.Instant? { nil }
     public func eventTarget() throws -> ProcessTarget? { nil }
     public var pagesTakeClicks: Bool { false }
     public func hasKeys() throws -> Bool { true }
@@ -125,7 +158,10 @@ extension AccessDesktop {
     public func cancelButton() throws -> Node? { nil }
     public func hasFilePanel() -> Bool { false }
     public func coveredWindow() throws -> Int? { nil }
+    public func isInTheOpen() throws -> Bool { false }
     public func refresh() throws {}
+    public func arrangement() throws -> Arrangement { Arrangement(app: nil) {} }
+    public func comeForward() throws { throw AccessError.unsupported }
     public func defaultButton() throws -> Node? { nil }
     public func isKeyboardTaken() throws -> Bool { false }
     public func windowOwners() -> WindowOwners? { nil }
@@ -135,6 +171,22 @@ extension AccessDesktop {
     public func screens() -> [CGRect] { [] }
     public func controls(in page: Node) throws -> [Node] { [] }
     public func label(of node: Node) throws -> Node? { nil }
+}
+
+/// What lay in front at one moment.
+public struct Arrangement: Sendable {
+    /// The person's app.
+    public let app: Int32?
+    /// The number of their window, if they use another one of the app that the task works in.
+    public let window: Int?
+    /// Gives the keys back to that window. One short call, for when there is no time for more.
+    public let returnKeys: @Sendable () -> Void
+    /// Puts their windows back over the one of the task, in their old order. Their app has to be in front again.
+    public let putBack: @Sendable () -> Void
+
+    public init(app: Int32?, window: Int? = nil, returnKeys: @escaping @Sendable () -> Void = {}, putBack: @escaping @Sendable () -> Void) {
+        (self.app, self.window, self.returnKeys, self.putBack) = (app, window, returnKeys, putBack)
+    }
 }
 
 /// The windows at one moment, as far as a click has to know them: which process gets it.

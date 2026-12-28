@@ -26,6 +26,10 @@ struct OpeningHands: HandsActing {
     }
 
     func giveFront(to app: FrontApp) async { await hands.giveFront(to: app) }
+    func takeKeys(through gate: InputGate) async throws -> Bool { try await hands.takeKeys(through: gate) }
+    func comeForward() async { await hands.comeForward() }
+    func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { try await hands.bringIntoSight(element, through: gate) }
+    func others(reachedBy command: HandCommand, at aim: Aim) async -> [FrontApp]? { await hands.others(reachedBy: command, at: aim) }
 }
 
 extension HandsEffect {
@@ -33,8 +37,8 @@ extension HandsEffect {
     public var opener: Int32? {
         switch self {
         case .done: nil
-        case let .opened(app): app
-        case let .notInSight(app): app
+        case let .opened(app, _): app
+        case let .notInSight(app, _): app
         }
     }
 }

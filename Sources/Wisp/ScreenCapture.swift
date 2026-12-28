@@ -4,6 +4,7 @@ import LiveWatchCore
 import ScreenCaptureKit
 import UniformTypeIdentifiers
 import WispCore
+import WispHandsCore
 
 /// One display as Claude sees it, and where that display sits in AppKit's global, bottom-left space.
 struct CapturedScreen: Sendable {
@@ -60,6 +61,9 @@ struct Shot: Sendable {
     /// The same display without the mouse pointer in its pictures. Nil when there is none in them anyway, as in a stand-in.
     var withoutPointer: (@Sendable () -> Shot)?
 
+    /// Takes the same display with nothing in it but the window with that number. Nil if it is not found. It is looked up anew each time.
+    var takeWindow: Window?
+    typealias Window = @Sendable (Int) async throws -> CGImage?
     typealias Sharp = @Sendable (Int) async throws -> CGImage
     typealias Part = @Sendable (CGRect) async throws -> CGImage
 }
@@ -171,10 +175,15 @@ enum ScreenCapture {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let ownProcess = ProcessInfo.processInfo.processIdentifier
         let ownApps = content.applications.filter { $0.processID == ownProcess }
+        let leftOut = content.applications.filter { LeftOutApps.contains($0.bundleIdentifier) }
         return NSScreen.screens.compactMap { screen in
             guard let display = content.displays.first(where: { $0.displayID == screen.wispDisplayID }) else { return nil }
-            let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
-            return shot(of: filter, at: screen.frame, hidesWisp: !ownApps.isEmpty)
+            let filter = SCContentFilter(display: display, excludingApplications: ownApps + leftOut, exceptingWindows: [])
+            var shot = shot(of: filter, at: screen.frame, hidesWisp: !ownApps.isEmpty)
+            shot.takeWindow = { number in
+                try await readingErrors { try await WindowPicture.take(of: number, on: display, size: pictureSize(of: filter)) }
+            }
+            return shot
         }
     }
 
@@ -191,11 +200,7 @@ enum ScreenCapture {
     }
 
     private nonisolated static func picture(of filter: SCContentFilter, maxEdge: Int = usualEdge, showsPointer: Bool) async throws -> CGImage {
-        let scale = CGFloat(filter.pointPixelScale)
-        let size = pictureSize(for: PixelSize(
-            width: Int((filter.contentRect.width * scale).rounded()),
-            height: Int((filter.contentRect.height * scale).rounded())
-        ), maxEdge: maxEdge)
+        let size = pictureSize(of: filter, maxEdge: maxEdge)
         return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration(for: size, showsPointer: showsPointer))
     }
 
@@ -206,6 +211,13 @@ enum ScreenCapture {
         configuration.showsCursor = showsPointer
         configuration.colorSpaceName = CGColorSpace.sRGB
         return configuration
+    }
+
+    private nonisolated static func pictureSize(of filter: SCContentFilter, maxEdge: Int = usualEdge) -> PixelSize {
+        let scale = CGFloat(filter.pointPixelScale)
+        return pictureSize(for: PixelSize(
+            width: Int((filter.contentRect.width * scale).rounded()), height: Int((filter.contentRect.height * scale).rounded())
+        ), maxEdge: maxEdge)
     }
 
     /// The size a display with this many pixels is sent at. Even, unless it is a sharper one: a live picture always is, because two pixels

@@ -1,5 +1,6 @@
 import CoreGraphics
 @testable import WispHandsCore
+import WispHandsFakes
 import XCTest
 @testable import Wisp
 

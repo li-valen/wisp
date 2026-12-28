@@ -20,6 +20,9 @@ public struct GuardedHands: HandsActing {
     }
 
     public func giveFront(to app: FrontApp) async { await hands.giveFront(to: app) }
+    public func takeKeys(through gate: InputGate) async throws -> Bool { try await hands.takeKeys(through: gate) }
+    public func comeForward() async { await hands.comeForward() }
+    public func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { try await hands.bringIntoSight(element, through: gate) }
     public func others(reachedBy command: HandCommand, at aim: Aim) async -> [FrontApp]? { await hands.others(reachedBy: command, at: aim) }
 }
 
@@ -28,7 +31,7 @@ extension HandsTools {
     public func guarded(_ refusal: @escaping GuardedHands.Refusal) -> HandsTools {
         HandsTools(
             listing: listing, hands: GuardedHands(hands: hands, refusal: refusal), settling: settling, watcher: watcher, poster: poster,
-            person: person, prepare: prepare
+            person: person, clickedWisp: clickedWisp, prepare: prepare
         )
     }
 }

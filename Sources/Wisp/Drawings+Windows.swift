@@ -35,4 +35,10 @@ final class WindowPlace {
 extension Drawings {
     /// Everything of Wisp's that is no board. Nothing new is put there.
     var windowFrames: [CGRect] { [panelFrame()].compactMap { $0 } + ownWindows.values }
+
+    /// Whether something of Wisp's that takes clicks lies at one of these places.
+    func covers(_ places: [CGPoint]) -> Bool {
+        let own = boards.map(\.frame) + windowFrames
+        return places.contains { place in own.contains { $0.contains(place) } }
+    }
 }

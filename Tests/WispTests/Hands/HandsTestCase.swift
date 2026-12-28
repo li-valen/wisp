@@ -59,9 +59,10 @@ class HandsTestCase: PlanTestCase {
             cues: cues ?? SoundCues(), drawings: Drawings(displays: { TwoDisplays.all }, pointer: { CGPoint(x: 700, y: 500) }), tutor: Tutor(window: { 7 }),
             clipboard: clipboard ?? Clipboard(write: { _ in true }), door: door ?? Door(), keyboard: shortcutKeys, hands: tools ?? { hands.tools }, pages: pages,
             isBrowserInFront: { [weak self] in self?.isBrowserInFront ?? false },
-            confirmRisk: { [weak self] question in
+            confirmRisk: { [weak self] question, show in
                 self?.questions += [question.text]
                 self?.onAsked()
+                if question.isCovered { await show() }
                 return self?.saysYes ?? false
             }
         ), defaults: defaults)

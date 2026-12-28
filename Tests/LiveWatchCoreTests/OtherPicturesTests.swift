@@ -37,6 +37,18 @@ final class OtherPicturesTests: XCTestCase {
         _ = try await live.brain(claude).reply(to: HandsTurn(number: 2, request: "Do it", look: look))
     }
 
+    /// What is known of the person goes along with other pictures and numbers.
+    func testWhatIsKnownOfThePersonReachesClaude() async throws {
+        let live = parts(), task = try await acting(live)
+        var look = ScreenLook(pictures: [], screens: screens, list: ElementList(app: nil, elements: []), takenAt: .now - .seconds(9))
+        (look.isBlind, look.isCursorTheirs, look.isTheirDoing) = (true, true, false)
+        _ = try await live.brain(claude).reply(to: HandsTurn(number: 2, request: "Do it", look: look))
+        let turns = await claude.turns, sent = try XCTUnwrap(turns.last?.look)
+        XCTAssertEqual([sent.isBlind, sent.isCursorTheirs, sent.isTheirDoing], [true, true, false])
+        XCTAssertEqual(sent.takenAt, look.takenAt)
+        await task.end()
+    }
+
     /// The screens as the hands know them after a look.
     private func updated(_ screens: [ScreenFrame], from pictures: [HandsPicture]) -> [ScreenFrame] {
         screens.map { screen in pictures.first { $0.screen.number == screen.number }?.screen ?? screen }

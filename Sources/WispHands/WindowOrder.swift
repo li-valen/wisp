@@ -1,6 +1,7 @@
 // That Open and Save panels belong to a process of macOS comes from Freefall's Executor.swift (MIT, see THIRD_PARTY.md).
 import CoreGraphics
 import Foundation
+import WispHandsCore
 
 /// Which app's window is on top at a place, by what the window server says. That needs no permission: only the owner, the number, the
 /// layer and the frame of a window are read, never its title or picture.
@@ -38,12 +39,44 @@ enum WindowOrder {
         }
     }
 
+    /// The ordinary windows of others that lie over the one with that number, from front to back.
+    static func covers(of number: Int, in windows: [Window], without own: pid_t) -> [Window] {
+        guard let index = windows.firstIndex(where: { $0.number == number }) else { return [] }
+        return windows[..<index].filter { isOrdinary($0, without: [own]) && $0.frame.intersects(windows[index].frame) }
+    }
+
+    /// Those that have to be raised again once that window was in front, from front to back: whatever lies over it, and over those in turn. A window that
+    /// is raised comes right behind those of the app in front, so whatever lay over it and is not raised after it would end up below it.
+    /// - Parameter own: Wisp, and the app that the person goes back to: another window of that would come up over the one they write in.
+    static func stack(over number: Int, in windows: [Window], without own: Set<pid_t>) -> [Window] {
+        guard let index = windows.firstIndex(where: { $0.number == number }) else { return [] }
+        return windows[..<index].reversed().reduce(into: [windows[index]]) { stack, window in
+            if isOrdinary(window, without: own), stack.contains(where: { $0.frame.intersects(window.frame) }) { stack.append(window) }
+        }.dropFirst().reversed()
+    }
+
+    private static func isOrdinary(_ window: Window, without own: Set<pid_t>) -> Bool {
+        window.layer == 0 && window.opacity > 0 && !own.contains(window.app)
+    }
+
+    /// Where a window is of which only the number is known. Never in front, because nobody can tell that.
+    static func sight(of number: Int?, onScreen windows: [Window], all: () -> [Window]) -> Sight {
+        // An app that has opened no window here has it on another desktop.
+        guard let number else { return .elsewhere }
+        if windows.contains(where: { $0.number == number }) { return .behind }
+        return all().contains { $0.number == number } ? .elsewhere : .closed
+    }
+
     /// Apps also have small ones that nobody ever sees.
     static func hasWindow(_ app: pid_t, in windows: [Window]) -> Bool {
         windows.contains { $0.app == app && $0.layer == 0 && $0.opacity > 0 && $0.frame.width >= smallest && $0.frame.height >= smallest }
     }
 
     private static let smallest = 60.0
+
+    static func isMenuOpen(in windows: [Window], without own: pid_t) -> Bool {
+        windows.contains { $0.layer == Int(CGWindowLevelForKey(.popUpMenuWindow)) && $0.opacity > 0 && $0.app != own }
+    }
 
     /// The process that shows them for all apps. Its windows belong to no app that accessibility could be asked about.
     static let filePanels = "com.apple.appkit.xpc.openAndSavePanelService"

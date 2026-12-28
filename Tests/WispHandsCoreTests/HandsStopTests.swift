@@ -29,10 +29,10 @@ final class HandsStopTests: XCTestCase {
         let loop = kit.loop(brain, hands: holdingHands(kit))
         let running = Task { try await loop.run() }
         await waitUntil("the key going down") { kit.poster.events == [.keyDown(hold)] }
-        loop.stop(.talkShortcut)
+        loop.stop(.app)
         XCTAssertEqual(kit.poster.events, [.keyDown(hold), .keyUp(hold)])
         let outcome = try await running.value
-        XCTAssertEqual(outcome, .stopped(.talkShortcut))
+        XCTAssertEqual(outcome, .stopped(.app))
         XCTAssertEqual(kit.performed.count, 1)
         XCTAssertFalse(kit.stage.heard.contains("Ready."))
         assertAllOff(kit)
@@ -183,11 +183,11 @@ final class HandsStopTests: XCTestCase {
     func testAStopThatCameFirstIsTheReason() async throws {
         let stop = TaskStop(gate: InputGate(poster: kit.poster))
         let clock = TaskClock(limit: .milliseconds(5), stop: stop)
-        stop.halt(.mouse)
+        stop.halt(.app)
         clock.start()
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertFalse(clock.isOver)
-        XCTAssertEqual(stop.gate.stopReason, .mouse)
+        XCTAssertEqual(stop.gate.stopReason, .app)
     }
 
     func testWorkThatTakesTooLongIsLeftBehind() async {

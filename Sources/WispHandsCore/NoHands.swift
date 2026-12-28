@@ -14,8 +14,28 @@ private struct NoHands: ElementListing, HandsActing, ScreenSettling, EventPostin
     /// For the list of controls and for the settler alike.
     func begin() {}
     func read() -> ElementList { .nothing }
+    func preview(isNew: Bool) -> ElementList { .nothing }
+    func adopt(_ list: ElementList) {}
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) throws -> Aim { throw reason }
+    func inFront() -> FrontApp? { nil }
+    func workplace() -> FrontApp? { nil }
+    func work(in app: FrontApp?) {}
+    func sight() -> Sight { .inFront }
+    func lastSight() -> Sight { .inFront }
+    func isUsed() -> Bool { false }
+    func canBeSeen() -> Bool { true }
+    func hasVisited(since moment: ContinuousClock.Instant) -> Bool { false }
+    func hasTyped(since moment: ContinuousClock.Instant) -> Bool { false }
+    func namedWindow() -> Int? { nil }
+    func judges(_ asksBeforeRisky: Bool) {}
+    func taskBegins() {}
     func perform(_ command: HandCommand, aim: Aim, through gate: InputGate) throws -> HandsEffect { throw reason }
+    func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) throws -> HandsEffect { throw reason }
+    func giveFront(to app: FrontApp) {}
+    func takeKeys(through gate: InputGate) throws -> Bool { throw reason }
+    func comeForward() {}
+    func bringIntoSight(_ element: ElementID, through gate: InputGate) throws -> Bool { throw reason }
+    func others(reachedBy command: HandCommand, at aim: Aim) -> [FrontApp]? { nil }
     func settle(_ moment: SettleMoment) {}
     func end() {}
     func post(_ event: InputEvent) throws { throw reason }

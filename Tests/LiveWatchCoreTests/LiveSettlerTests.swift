@@ -69,6 +69,16 @@ final class LiveSettlerTests: XCTestCase {
         }
     }
 
+    /// What the pictures show then is the person, who scrolls through something else.
+    func testBehindOnlyTheReportsCount() async throws {
+        let events = FakeEventSettling(log: log, clock: clock, duration: .zero)
+        let settler = LiveSettler(events: events, changes: NotedChanges(log: log, clock: clock), clock: clock) { false }
+        await settler.begin()
+        for moment in [SettleMoment.after(click), .after(.wait()), .endOfTurn] { try await settler.settle(moment) }
+        XCTAssertEqual(log.all.filter { $0.hasPrefix("settle") }.count, 3)
+        XCTAssertFalse(log.all.contains { $0.hasPrefix("quiet") || $0.hasPrefix("appearance") }, "\(log.all)")
+    }
+
     func testOtherStepsOnlyWaitUntilItIsQuiet() async throws {
         for command in [HandCommand.scroll(.down), .wait()] {
             let last = try await asked(.after(command)).last

@@ -131,7 +131,7 @@ final class DoorHands {
         switch reason {
         case .declined: "Okay, I left it and stopped there."
         case .unanswered: log.words(forNoAnswerTo: log.lastQuestion)
-        default: log.words(forStopBy: reason)
+        case .escape, .app: log.wordsForStop
         }
     }
 }
@@ -156,16 +156,19 @@ private final class DoorStage: HandsStage {
 
     func approach(_ aim: Aim, for command: HandCommand) async { await state?.approach(aim, for: command) }
 
-    func confirm(_ question: RiskQuestion) async -> Bool {
+    func lends(_ isLending: Bool, for aim: Aim) async { await state?.lends(isLending, for: aim) }
+    func waits(for wait: HandsWait?) { state?.waits(for: wait) }
+
+    func confirm(_ question: RiskQuestion) async -> Bool { await confirm(question) {} }
+
+    func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool {
         guard let state, let door, let log = door.guest?.log else { return false }
         let question = door.signed(question)
         state.cues.play(.ask)
         log.asked(question)
         Announcer.announce(question.text)
-        let isYes = await door.asking { await state.confirmRisk(question) }
+        let isYes = await door.asking { await state.confirmRisk(question, show) }
         log.answered(question, isYes: isYes)
-        // The panel may be open again.
-        if isYes, state.isActing { state.onAct?() }
         return isYes
     }
 

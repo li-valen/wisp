@@ -1,6 +1,8 @@
 import Foundation
+import LiveWatchFakes
 import WispHandsCore
 import XCTest
+@testable import LiveWatchCore
 @testable import WispHands
 
 /// Stands in for Claude. Its script sees only what Claude would: the text of the turn. What it writes arrives in small pieces.
@@ -11,6 +13,7 @@ final class ScriptedModel: HandsBrain, @unchecked Sendable {
 
     private let lock = NSLock()
     private var asked: [String] = []
+    private var shown: [[String]] = []
     private let pieceLength: Int
     private let script: Script
 
@@ -19,12 +22,17 @@ final class ScriptedModel: HandsBrain, @unchecked Sendable {
         self.script = script
     }
 
+    /// What the pictures of each turn are called.
+    var pictures: [[String]] { lock.withLock { shown } }
     /// The text of each turn.
     var messages: [String] { lock.withLock { asked } }
 
     func reply(to turn: HandsTurn) -> AsyncThrowingStream<String, Error> {
         let message = HandsPrompt.message(for: turn)
-        lock.withLock { asked.append(message) }
+        lock.withLock {
+            asked.append(message)
+            shown.append(turn.look.pictures.map(\.label))
+        }
         return AsyncThrowingStream { [script, pieceLength] continuation in
             let writing = Task {
                 do {
@@ -63,10 +71,17 @@ final class MacStage: HandsStage {
         XCTFail("Nobody expected a question")
         return false
     }
+    var onFailure: () -> Void = {}
     private(set) var heard = ""
+    private(set) var waits: [HandsWait?] = []
+    /// What was opened and stayed behind, as the person was told.
+    private(set) var behind: [String] = []
 
+    func staysBehind(_ app: String) { behind.append(app) }
+    func waits(for wait: HandsWait?) { if waits.last ?? nil != wait { waits.append(wait) } }
     func hear(_ text: String) { heard += text }
     func replyEnded() {}
+    func stepFailed(_ failure: HandsFailure) { onFailure() }
     func approach(_ aim: Aim, for command: HandCommand) async { await onApproach(aim) }
     func confirm(_ question: RiskQuestion) async -> Bool { await onConfirm(question) }
 }
@@ -83,6 +98,9 @@ struct NoCamera: PictureTaking {
     static let pictures = [HandsPicture(jpeg: Data([0xFF]), label: "The only screen", screen: FakeMac.screen)]
 
     func pictures(of screen: Int?) -> [HandsPicture] { Self.pictures }
+    func pictures(of screen: Int, only window: Int) -> [HandsPicture] {
+        [HandsPicture(jpeg: Data([0xFF]), label: "Window \(window)", screen: FakeMac.screen)]
+    }
 }
 
 /// The whole package on a made-up Mac, with a made-up Claude, user and watcher.
@@ -94,28 +112,32 @@ final class WholeTaskKit {
     let model: ScriptedModel
     let loop: HandsLoop
 
-    /// `sleep` stands for the pauses between events, `settling` for waiting until the screen has reacted.
+    /// `sleep` stands for the pauses between events, `settling` for waiting until the screen has reacted. `isWatched`: with the parts of the live view
+    /// around the reader and the settler, as in the app, but without a picture.
     init(
-        _ mac: FakeMac, settling: (any ScreenSettling)? = nil,
-        sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep, model: ScriptedModel
+        _ mac: FakeMac, settling: (any ScreenSettling)? = nil, isWatched: Bool = false,
+        sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep, limits: HandsLimits = .standard, apps: (any AppOpening)? = nil,
+        camera: any PictureTaking = NoCamera(), model: ScriptedModel
     ) {
         self.mac = mac
         self.model = model
         let reader = ElementReader(desktop: mac, waking: mac)
         let hands = MacHands(
-            desktop: mac, node: { await reader.node(for: $0) }, apps: mac, fronts: mac.fronts, waking: mac,
+            desktop: mac, node: { await reader.node(for: $0) }, apps: apps ?? mac, fronts: mac.fronts, lender: mac.lender, waking: mac,
             pauseInputMethod: { [mac] in
                 mac.lock.withLock { mac.inputMethodPauses += 1 }
                 return nil
             }, sleep: sleep
         )
+        var listing: any ElementListing = reader, settler = settling ?? ScreenSettler(events: MacEvents(mac: mac))
+        if isWatched {
+            listing = TrackedListing(listing: reader, sent: FakeSentPictures([]), frames: FakeFeed())
+            settler = LiveSettler(events: settler, changes: FakeChanges()) { await reader.lastSight() == .inFront }
+        }
         loop = HandsLoop(
-            brain: model, pictures: NoCamera(), stage: stage,
-            tools: HandsTools(
-                listing: reader, hands: hands, settling: settling ?? ScreenSettler(events: MacEvents(mac: mac)),
-                watcher: watcher, poster: mac, person: mac.person
-            ),
-            settings: HandsSettings(), mark: .plain
+            brain: model, pictures: camera, stage: stage,
+            tools: HandsTools(listing: listing, hands: hands, settling: settler, watcher: watcher, poster: mac, person: mac.person),
+            settings: HandsSettings(), limits: limits, mark: .plain
         )
     }
 

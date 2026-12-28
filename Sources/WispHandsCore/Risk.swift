@@ -44,6 +44,10 @@ public struct ActionContext: Equatable, Sendable {
     var line: String?
     /// Whether it is something to press that says nothing about itself, such as an icon without a name.
     var isUnnamed = false
+    /// Of the shortcut of a menu item, such as "V".
+    var letter: String?
+    /// Whether what has the focus is in another window of the app than the one of the task, so that nothing is known about it.
+    var isFocusElsewhere = false
     /// Whether this task has typed a text in the same app since it last sent something there.
     private(set) var hasTyped = false
     /// What has the focus, for typing and keys.
@@ -65,6 +69,9 @@ public struct ActionContext: Equatable, Sendable {
 
     // A yes for the one is a yes for the other only in the same chat, tab or document. While the question is open, the person may go to another
     // one, where the field has the same name. What is not known on both sides says nothing.
+
+    /// Whether that is what had the focus when the step was aimed at. True if nothing is known about it.
+    public func hadFocus(_ element: some Hashable & Sendable) -> Bool { focus.map { $0 == FocusMark(element) } ?? true }
 
     func hasSameFocus(as other: ActionContext) -> Bool { focus.flatMap { focus in other.focus.map { $0 == focus } } ?? true }
     /// Some apps have one field and one title for all their chats, and only the text in it is another one. What has just been typed may
@@ -116,11 +123,14 @@ public struct RiskQuestion: Equatable, Sendable {
     public internal(set) var window: String
     /// Where it happens, in Quartz points, so that the question comes up on that screen. Nil when that is not known.
     public let place: CGPoint?
+    /// Whether something else lies in front of it, so that they cannot see what they would allow.
+    public let isCovered: Bool
     public var note = RiskNote()
     /// Another program that wants it. Nil for the person's own tasks.
     public var asker: String?
 
-    public init(risk: Risk?, app: String, name: String, window: String = "", place: CGPoint? = nil) {
+    public init(risk: Risk?, app: String, name: String, window: String = "", place: CGPoint? = nil, isCovered: Bool = false) {
+        self.isCovered = isCovered
         self.risk = risk
         self.app = app
         self.name = name

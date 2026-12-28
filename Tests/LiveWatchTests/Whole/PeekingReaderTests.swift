@@ -1,6 +1,7 @@
 import CoreGraphics
 import LiveWatchCore
 import WispHandsCore
+import WispHandsFakes
 import XCTest
 
 /// The hands' reader with what LiveWatch adds to it. Without that, the look that settles one question makes it blind for the

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import WispHandsCore
 @testable import WispHands
 
@@ -19,11 +20,14 @@ extension FakeMac: EventPosting {
 }
 
 extension FakeMac: AccessDesktop {
-    /// Everything that a real app would be asked. Each one is a trip to it.
-    fileprivate func asks() { lock.withLock { trips += 1 } }
+    /// Everything that a real app would be asked. Each one is a trip to it, and `trips` is how many `MacDesktop` makes of it for a window in front.
+    /// They were counted once with a real window.
+    fileprivate func asks(_ trips: Int = 1) { lock.withLock { self.trips += trips } }
 
-    func frontApp() -> FrontApp? {
-        asks()
+    func frontApp() throws -> FrontApp? {
+        asks(2)
+        noteSight()
+        if isHanging { throw AccessError.busy }
         return lock.withLock {
             guard let app = place?.app ?? front.flatMap({ apps[$0] }) else { return nil }
             let sight = whereabouts()
@@ -31,13 +35,14 @@ extension FakeMac: AccessDesktop {
             let shown = window.flatMap { items[sheet(on: $0) ?? $0] }
             return FrontApp(
                 name: app.name, bundleID: app.bundleID, window: window.flatMap { items[$0]?.title } ?? "", frame: shown?.frame, pid: app.pid,
-                windowNumber: window, sight: sight
+                windowNumber: window ?? place?.window, sight: sight
             )
         }
     }
 
-    func frontWindow() -> MacNode? {
+    func frontWindow() throws -> MacNode? {
         asks()
+        if isHanging { throw AccessError.busy }
         return node(lock.withLock {
             guard place != nil else { return front.flatMap { apps[$0]?.window }.map { sheet(on: $0) ?? $0 } }
             return whereabouts() == .closed ? nil : place?.window.map { sheet(on: $0) ?? $0 }
@@ -45,14 +50,15 @@ extension FakeMac: AccessDesktop {
     }
 
     func openMenus() -> [MacNode] {
-        asks()
+        asks(wasSeenInFront ? 7 : 8)
+        lock.withLock { onList?(self) }
         return [node(lock.withLock { whereabouts() == .inFront ? menu : nil })].compactMap { $0 }
     }
 
     func menuBar() -> MacNode? { asks(); return node(lock.withLock { bar }) }
 
     func focusedNode() -> MacNode? {
-        asks()
+        asks(3)
         return node(lock.withLock {
             guard let place else { return isOwnPanelOpen ? nil : front.flatMap(focus) }
             guard let app = apps[place.app.name] else { return nil }
@@ -60,14 +66,25 @@ extension FakeMac: AccessDesktop {
         })
     }
 
-    func isKeyboardTaken() -> Bool { asks(); return lock.withLock { isOwnPanelOpen } }
+    func isKeyboardTaken() -> Bool { asks(); return lock.withLock { isOwnPanelOpen || quirks.isSpotlightOpen } }
 
     func node(at point: CGPoint) -> MacNode? {
+        if !wasSeenInFront { asks() }
         asks()
         return node(lock.withLock {
             guard let place, whereabouts() != .inFront else { return hit(point) }
             return place.window.flatMap { hit(point, in: $0) }
         })
+    }
+
+    /// The window of another app that floats over everything belongs to nobody here.
+    func windowOwners() -> WindowOwners? {
+        WindowOwners { [self] point in
+            lock.withLock {
+                let top = ([floating].compactMap { $0 } + order).first { items[$0]?.frame?.contains(point) == true }
+                return top.map { owner(of: $0).flatMap { apps[$0]?.pid } ?? 0 }
+            }
+        }
     }
 
     func screens() -> [CGRect] { [Self.screen.frame] }
@@ -85,8 +102,9 @@ extension FakeMac: AccessDesktop {
     // MARK: - The place of a task
 
     func work(in app: FrontApp?, window: MacNode?) {
-        asks()
+        asks(2)
         lock.withLock {
+            seenInFrontAt = nil
             guard let app else { return place = nil }
             guard let now = apps.values.first(where: { $0.pid == app.pid }) else {
                 let gone = App(name: app.name, bundleID: app.bundleID, pid: app.pid ?? 0)
@@ -98,8 +116,26 @@ extension FakeMac: AccessDesktop {
         }
     }
 
-    func sight() -> Sight {
+    var isAppInFront: Bool { lock.withLock { place == nil || place?.app.name == front } }
+
+    /// As the window server would say.
+    func isInTheOpen() -> Bool {
+        lock.withLock {
+            guard let window = place?.window, let index = order.firstIndex(of: window), let frame = items[window]?.frame else { return false }
+            return !order[..<index].contains { items[$0]?.frame?.intersects(frame) == true }
+        }
+    }
+
+    /// Whether somebody has found the window in front a moment ago. Nobody asks again then.
+    private var wasSeenInFront: Bool { lock.withLock { isAppInFront && seenInFrontAt.map { $0 + .milliseconds(100) > .now } ?? false } }
+    private func noteSight() { lock.withLock { seenInFrontAt = whereabouts() == .inFront ? .now : nil } }
+
+    func lastSight() throws -> Sight { wasSeenInFront ? .inFront : try sight() }
+
+    func sight() throws -> Sight {
         asks()
+        noteSight()
+        if isHanging { throw AccessError.busy }
         return lock.withLock(whereabouts)
     }
 
@@ -140,23 +176,30 @@ extension FakeMac: AccessDesktop {
 
     func takeKeys() { lock.withLock { if let place, let window = place.window { apps[place.app.name]?.window = window } } }
 
-    func defaultButton() -> MacNode? { asks(); return dialogButton(\.defaultButton) }
-    func cancelButton() -> MacNode? { asks(); return dialogButton(\.cancelButton) }
+    func defaultButton() -> MacNode? { asks(2); return dialogButton(\.defaultButton) }
+    func cancelButton() -> MacNode? { asks(2); return dialogButton(\.cancelButton) }
 
     private func dialogButton(_ which: KeyPath<Item, Int?>) -> MacNode? {
-        frontWindow().flatMap { window in node(lock.withLock { items[window.id]?[keyPath: which] }) }
+        node(lock.withLock {
+            (place?.window ?? front.flatMap { apps[$0]?.window }).flatMap { items[sheet(on: $0) ?? $0]?[keyPath: which] }
+        })
     }
 
     func hasFilePanel() -> Bool { lock.withLock { isFilePanelOpen } }
 
     func coveredWindow() -> Int? {
-        lock.withLock { place.flatMap { $0.app.name != front && [.behind, .elsewhere].contains(whereabouts()) ? $0.window : nil } }
+        lock.withLock { place.flatMap { $0.app.name != front && !isInTheOpen() && [.behind, .elsewhere].contains(whereabouts()) ? $0.window : nil } }
     }
 
-    func refresh() { lock.withLock { if place?.app.isChromium == true, coveredWindow() != nil { refreshes += 1 } } }
+    func refresh() { lock.withLock { if place?.app.isChromium == true { refreshes += 1 } } }
 
     func personsApp() -> FrontApp? {
-        lock.withLock { front.flatMap { apps[$0] }.map { FrontApp(name: $0.name, bundleID: $0.bundleID, pid: $0.pid) } }
+        lock.withLock { front.flatMap { apps[$0] }.map { FrontApp(name: $0.name, bundleID: $0.bundleID, pid: $0.pid, since: frontSince) } }
+    }
+
+    func namedWindow() -> Int? {
+        asks(2)
+        return lock.withLock { place.flatMap { apps[$0.app.name]?.window } }
     }
 
     func apps(at places: [CGPoint]) -> [FrontApp]? {
@@ -173,6 +216,10 @@ extension FakeMac: AccessDesktop {
         lock.withLock { place.flatMap { $0.app.name == front ? .now : touches.left[$0.app.name] } }
     }
 
+    func lastTyping() -> ContinuousClock.Instant? {
+        lock.withLock { place.flatMap { $0.app.name == front ? nil : touches.typed[$0.app.name] } }
+    }
+
     private func node(_ id: Int?) -> MacNode? { id.map { MacNode(mac: self, id: $0) } }
 
     fileprivate func pressThroughAccessibility(_ id: Int) throws {
@@ -180,6 +227,10 @@ extension FakeMac: AccessDesktop {
         try lock.withLock {
             guard let item = items[id] else { throw AccessError.gone }
             guard item.act != nil || item.role == "AXCheckBox" else { throw AccessError.unsupported }
+            if menuPressesHang, item.role == "AXPopUpButton" {
+                activate(id)
+                throw AccessError.busy  // it answers once its menu is closed
+            }
             if owner(of: root(of: id)).flatMap({ apps[$0]?.isChromium }) == true, isInPage(id) { throw AccessError.unsupported }
             // An item that is meant for the window answers "ok" and does nothing while its app is not active.
             if let place, root(of: id) == bar, place.app.name != front { return }
@@ -216,7 +267,8 @@ extension FakeMac: AccessDesktop {
     fileprivate func giveFocus(to id: Int) throws {
         asks()
         try lock.withLock {
-            guard ["AXTextField", "AXTextArea"].contains(items[id]?.role ?? "") else { throw AccessError.unsupported }
+            let role = items[id]?.role ?? "", takesIt = ["AXTextField", "AXTextArea"].contains(role) || role == "AXPopUpButton" && isInPage(id)
+            guard takesIt, items[id]?.wantsClick == false else { throw AccessError.unsupported }
             setFocus(to: id)
         }
     }
@@ -236,6 +288,8 @@ struct MacNode: AccessNode {
     private func item() throws -> FakeMac.Item {
         mac.asks()
         guard let item = mac.item(self) else { throw AccessError.gone }
+        if mac.isHanging, mac.isInWorkplace(self) { throw AccessError.busy }
+        if item.role == "AXMenuItem", mac.quirks.itemTime > 0 { Thread.sleep(forTimeInterval: mac.quirks.itemTime) }
         return item
     }
 
@@ -260,6 +314,11 @@ struct MacNode: AccessNode {
     func takeFocus() throws { try mac.giveFocus(to: id) }
     func select() throws { try mac.select(id) }
     func selectAll() throws -> Bool { mac.selectAll(in: id) }
+    func scrollIntoSight() throws { try mac.scrollIntoSight(id) }
+    func dismiss() throws {
+        guard mac.lock.withLock({ mac.menu == id }) else { throw AccessError.gone }
+        mac.closeMenu()
+    }
     func shortcutLetter() throws -> String? { try item().letter }
     func isEditable() throws -> Bool { try item().isEditable }
 }
@@ -278,6 +337,6 @@ struct MacEvents: ScreenEvents {
         return true
     }
 
-    func hasWindow() -> Bool { mac.frontWindow() != nil }
+    func hasWindow() -> Bool { mac.lock.withLock { mac.place?.window ?? mac.front.flatMap { mac.apps[$0]?.window } } != nil }
     private func follow() { mac.lock.withLock { mac.heard = mac.place?.app.name ?? mac.front } }
 }

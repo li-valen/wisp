@@ -17,21 +17,23 @@ final class RiskPanel {
     init(over drawings: Drawings) { place = WindowPlace(.question, in: drawings) }
 
     /// False for no, and when the task is stopped meanwhile.
-    func ask(_ question: RiskQuestion) async -> Bool {
+    /// - Parameter showWindow: Brings the window that it is about to the front. The question stays.
+    func ask(_ question: RiskQuestion, showWindow: @escaping @MainActor () async -> Void) async -> Bool {
         close(with: false)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { answer in
                 guard !Task.isCancelled else { return answer.resume(returning: false) }
                 self.answer = answer
-                show(question)
+                show(question, showWindow)
             }
         } onCancel: {
             Task { @MainActor in self.close(with: false) }
         }
     }
 
-    private func show(_ question: RiskQuestion) {
-        let window = RiskWindow(RiskQuestionView(question) { [weak self] in self?.clicked(isYes: $0) })
+    private func show(_ question: RiskQuestion, _ showWindow: @escaping @MainActor () async -> Void) {
+        let onShow: (() -> Void)? = question.isCovered ? { Task { await showWindow() } } : nil
+        let window = RiskWindow(RiskQuestionView(question, onShow: onShow) { [weak self] in self?.clicked(isYes: $0) })
         self.window = window
         let pointer = NSEvent.mouseLocation
         let place = Self.place(of: question, pointer: pointer, mainHeight: TaskCamera.mainHeight)
@@ -114,6 +116,8 @@ struct RiskQuestionView: View {
 
     let text: String
     var command = "", more = 0
+    /// Nil if the window that it is about can be seen.
+    var onShow: (() -> Void)?
     let onAnswer: (Bool) -> Void
 
     var body: some View {
@@ -125,6 +129,7 @@ struct RiskQuestionView: View {
             }
             if !command.isEmpty { CommandCard(command: command, more: more) }
             HStack(spacing: 8) {
+                if let onShow { Button("Show me", action: onShow).buttonStyle(PillStyle(seed: "Show me")) }
                 Spacer()
                 Button("No") { onAnswer(false) }.buttonStyle(PillStyle(seed: "No"))
                 Button("Go ahead") { onAnswer(true) }.buttonStyle(PillStyle(isProminent: true, seed: "Go ahead"))

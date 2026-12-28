@@ -40,6 +40,33 @@ final class VideoTests: WatchedTaskCase {
         XCTAssertLessThan(time, .milliseconds(500), "the label came after 80")
     }
 
+    /// They scroll through something of their own that lies over the window of the task.
+    func testThePersonScrollsElsewhereAndAClickSettlesAsFast() async throws {
+        var times: [Bool: Duration] = [:]
+        for isBehind in [false, true] {
+            let mac = mac()
+            mac.add(MadeUpMac.Thing(id: 3, name: "Like", frame: like, parent: 1) { mac in
+                mac.after(.milliseconds(80)) {
+                    $0.change(3) { $0.name = "You like this" }
+                    $0.report()
+                }
+            })
+            let claude = MadeUpClaude(clock: clock) { turn in
+                guard turn.number > 1 else {
+                    if isBehind { mac.isBehind = true }
+                    if isBehind { mac.add(MadeUpMac.Thing(id: 9, role: "AXImage", frame: CGRect(x: 0, y: 0, width: 1200, height: 750), isVideo: true)) }
+                    return turn.write("@do click \(turn.id(of: "button \"Like\""))\n")
+                }
+                turn.write("@do done \"Done.\"\n")
+            }
+            try await run(claude, on: mac, watched: .milliseconds(500))
+            XCTAssertEqual(mac.clicked.count, 1)
+            XCTAssertTrue(claude.turns[1].message.contains("You like this"))
+            times[isBehind] = mac.clicks[0].at.duration(to: claude.turns[1].at)
+        }
+        XCTAssertLessThanOrEqual(try XCTUnwrap(times[true]), try XCTUnwrap(times[false]))
+    }
+
     /// Until then nobody can know that it always moves. It costs time, but nothing else.
     func testBeforeThatItCostsNoMoreThanTheLimits() async throws {
         let mac = player()

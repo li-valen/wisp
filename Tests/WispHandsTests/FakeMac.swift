@@ -25,6 +25,8 @@ final class FakeMac: @unchecked Sendable {
         var label: Int?
         /// Whether it says yes to everything, and letters that are sent to its app vanish.
         var isDeaf = false
+        /// Whether it only takes the focus from a real click.
+        var wantsClick = false
         /// Of a window or a sheet: what Return and Esc press.
         var defaultButton: Int?, cancelButton: Int?
         /// What a click or a press sets off, on top of what every control of its kind does.
@@ -43,8 +45,8 @@ final class FakeMac: @unchecked Sendable {
     let lock = NSRecursiveLock()
     var items: [Int: Item] = [:]
     var apps: [String: App] = [:]
-    /// The app in front.
-    var front: String?
+    /// The app in front, and since when. Nil if it was there from the beginning.
+    var front: String?, frontSince: ContinuousClock.Instant?
     /// The windows on the screen, from front to back.
     var order: [Int] = []
     /// The app of a panel that has the keyboard over the app in front, as a terminal can have one.
@@ -53,6 +55,8 @@ final class FakeMac: @unchecked Sendable {
     var isWindowServerDeaf = false
     /// The field in which all of the text is selected.
     var selected: Int?
+    /// The letters that a pop-up of a page has got last.
+    var ahead: (button: Int, letters: String, at: ContinuousClock.Instant)?
     var menu: Int?
     /// A window of another app that stays on top of everything.
     var floating: Int?
@@ -64,7 +68,11 @@ final class FakeMac: @unchecked Sendable {
     /// When something last changed, in each app by its name, and "" for what the whole screen shows.
     var changes: [String: ContinuousClock.Instant] = [:]
     /// The app and window that the task works in.
-    var place: (app: App, window: Int?)?
+    var place: (app: App, window: Int?)? {
+        get { Workplace.isLeftOut ? nil : workplaceNow }
+        set { workplaceNow = newValue }
+    }
+    private var workplaceNow: (app: App, window: Int?)?
     /// The app that the settler listens to.
     var heard: String?
     /// Windows on another desktop, and minimized ones.
@@ -72,8 +80,8 @@ final class FakeMac: @unchecked Sendable {
     var touches = Touches()
     /// Whether an Open or Save panel lies over the window of the task.
     var isFilePanelOpen = false
-    /// The windows that are kept awake.
-    var awake: Set<Int> = []
+    /// The windows that are kept awake, and whether macOS allows that.
+    var awake: Set<Int> = [], letsWake = true
     /// How often an input method would have been switched off, for the whole Mac.
     var inputMethodPauses = 0
     /// How often an app behind was asked to say again what is in its page.
@@ -84,14 +92,34 @@ final class FakeMac: @unchecked Sendable {
     var shownPages: [String] = []
     /// The apps that Wisp has put in front again, by name.
     var gaveBack: [String] = []
+    /// The person's pointer.
+    var pointer = CGPoint(x: 1500, y: 950)
+    /// Gets their keys and clicks while Wisp holds them back.
+    var holding: KeyHold.Keeps?
+    /// What was borrowed and given back, in order.
+    var loans: [String] = []
+    /// Whether a menu of another app is open, and whether macOS lets Wisp hold back keys.
+    var isMenuOpen = false, letsHold = true
+    /// Runs whenever the open menus are asked for, which each list does once.
+    var onList: Action?
+    /// Whether a pop-up button answers a press only once its menu is closed, as real ones do.
+    var menuPressesHang = true
+    /// Runs when a menu has just opened.
+    var onMenu: Action?
+    /// How often something was copied.
+    var copies = 0
+    /// Runs when the window of the task has just come to the front for a step.
+    var onLoan: Action?
     var links: [URL] = []
     var drops: [String] = []
     /// Whether a window of Wisp's own has the keyboard, as its panel does.
     var isOwnPanelOpen = false
     /// Runs after every change of a text or a control.
     var onChange: Action?
-    /// How often an app was asked for something through accessibility.
-    var trips = 0
+    /// How often an app was asked for something through accessibility, and when it has said last that the window of the task is in front.
+    var trips = 0, seenInFrontAt: ContinuousClock.Instant?
+
+    var quirks = Quirks()
 
     /// How long an app takes to open.
     let launchTime: Duration
@@ -139,21 +167,26 @@ final class FakeMac: @unchecked Sendable {
     func reacts(_ action: @escaping Action) { lock.withLock { onChange = action } }
 
     /// Opens a menu of its own on top of everything, as a pop-up button does.
-    func openMenu(at place: CGPoint, _ choices: [String], chosen: @escaping @Sendable (FakeMac, String) -> Void) {
+    func openMenu(
+        at place: CGPoint, _ choices: [String], hangingFrom button: MacNode? = nil, chosen: @escaping @Sendable (FakeMac, String) -> Void
+    ) {
         lock.withLock {
             let frame = CGRect(x: place.x, y: place.y, width: 200, height: Double(choices.count) * 24)
-            let menu = add("AXMenu", at: frame)
+            let menu = add("AXMenu", at: frame, in: button)
             for (index, choice) in choices.enumerated() {
                 let row = CGRect(x: place.x, y: place.y + Double(index) * 24, width: 200, height: 24)
                 add("AXMenuItem", choice, at: row, in: menu) { $0.act = { chosen($0, choice); $0.closeMenu() } }
             }
             self.menu = menu.id
             changes[""] = .now
+            onMenu?(self)
         }
     }
 
+    /// What hangs from a pop-up button goes with it.
     func closeMenu() {
         lock.withLock {
+            if let menu, items[menu]?.parent != nil { remove(menu) }
             menu = nil
             changes[""] = .now
         }
@@ -207,6 +240,10 @@ final class FakeMac: @unchecked Sendable {
     /// To what the real ones do: a click goes to what is on top there, a key to the app in front.
     func react(to event: InputEvent) {
         switch event {
+        case let .move(place), let .buttonDown(_, place, _), let .buttonUp(_, place, _), let .drag(_, place): pointer = place
+        case .keyDown, .keyUp, .text, .scroll: break
+        }
+        switch event {
         case let .buttonDown(.left, place, _): pressed = (hit(place), place)
         case let .buttonUp(.left, place, _):
             defer { pressed = nil }
@@ -236,7 +273,7 @@ final class FakeMac: @unchecked Sendable {
             apps[app.name]?.window = window
             click(item)
         case let .scroll(down, _, _):
-            guard let window = target.window, !app.isChromium || awake.contains(window) else { return }
+            guard let window = target.window, !app.isChromium || awake.contains(window) || isInTheOpen() else { return }
             scrolled[app.name, default: 0] += down
         case .buttonDown, .buttonUp, .move, .drag, .keyUp: break
         }
@@ -282,6 +319,7 @@ final class FakeMac: @unchecked Sendable {
     /// Letters go to what has the focus in the window that the app names as its focused one.
     func insert(_ text: String, in app: String) {
         guard let focus = focus(of: app) else { return }
+        if items[focus]?.role == "AXPopUpButton" { return typeAhead(text, in: focus) }
         let before = selected == focus ? "" : items[focus]?.value ?? ""
         items[focus]?.value = before + text
         selected = nil
@@ -293,9 +331,11 @@ final class FakeMac: @unchecked Sendable {
         let focus = focus(of: app)
         let isArea = focus.flatMap { items[$0]?.role } == "AXTextArea", isActive = app == front
         let isShortcut = !chord.modifiers.isDisjoint(with: [.command, .control])
+        if isActive, menu != nil, chord == KeyChord(.named(.escape)) { return closeMenu() }
         if !isActive, isShortcut || chord == KeyChord(.named(.enter)) && apps[app]?.window.flatMap(sheet) != nil && !isArea { return }
         switch chord {
         case KeyChord(.character("a"), .command): selected = focus
+        case KeyChord(.character("c"), .command): copies += 1
         case KeyChord(.named(.enter)) where isArea: insert("\n", in: app)
         case KeyChord(.named(.tab)) where !isArea: focusNext(in: app)
         case KeyChord(.named(.delete)) where focus != nil && selected == focus: insert("", in: app)
@@ -318,7 +358,7 @@ final class FakeMac: @unchecked Sendable {
     /// The settler hears of it, if it listens to that app.
     func noteChange(of id: Int) { changes[owner(of: root(of: id)) ?? ""] = .now }
 
-    private func react(to id: Int) {
+    func react(to id: Int) {
         noteChange(of: id)
         onChange?(self)
     }

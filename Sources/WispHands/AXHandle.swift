@@ -73,6 +73,10 @@ public struct AXHandle: AccessNode, @unchecked Sendable {  // AXUIElement is an 
         try Self.check(AXUIElementPerformAction(element, kAXPressAction as CFString))
     }
 
+    public func scrollIntoSight() throws { try Self.check(AXUIElementPerformAction(element, "AXScrollToVisible" as CFString)) }
+
+    public func dismiss() throws { try Self.check(AXUIElementPerformAction(element, kAXCancelAction as CFString)) }
+
     public func select() throws { try set(kAXSelectedAttribute, to: kCFBooleanTrue) }
 
     /// Not with cmd+a: an app that is not in front does nothing with that.

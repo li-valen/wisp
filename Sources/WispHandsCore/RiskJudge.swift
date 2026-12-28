@@ -14,7 +14,7 @@ public enum RiskJudge {
     }
 
     private static func risks(of command: HandCommand, in context: ActionContext, typed: String) -> Set<Risk> {
-        switch command {
+        switch command.meaning(in: context) {
         case .click(_, .right) where context.kind != .item:
             return []
         case .click:
@@ -192,7 +192,7 @@ public enum RiskJudge {
     }
 
     static func needs(_ command: HandCommand, in context: ActionContext) -> Needs {
-        switch command {
+        switch command.meaning(in: context) {
         case .click(_, .right) where context.kind != .item: return Needs()
         case .click: return needsOfPress(in: context)
         case .key(KeyChord(.named(.space)), _) where pressable.contains(context.kind): return needsOfPress(in: context)

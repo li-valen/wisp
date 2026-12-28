@@ -9,10 +9,8 @@ import WispHandsCore
 /// items meant for a window answer "ok" and do nothing, and the next text would go to the wrong place.
 struct BehindHands<Desktop: AccessDesktop>: Sendable {
     typealias Node = Desktop.Node
-    typealias Control = (node: Node, outline: NodeOutline<Node>)
+    typealias Control = ScreenProbe<Desktop>.Control
 
-    /// How far up from a place the control is looked for.
-    private static var levelsToControl: Int { 8 }
     /// How long a row may take to say that it is selected.
     private static var selecting: Duration { .milliseconds(100) }
 
@@ -20,6 +18,7 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
     let step: MacHands<Desktop>.Step
     let sight: Sight
     let waking: any WindowWaking
+    let letters: LetterChoice<Node>
     let node: @Sendable (ElementID) async throws -> Node
 
     func carryOut(_ command: HandCommand) async throws {
@@ -59,8 +58,9 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
         guard kind == .single, let control = outline.kind else { throw NeedsHands() }
         switch control {
         case .item where PasteItem.isPaste(title: step.aim.context.name, letter: try await probe.answer(node.shortcutLetter)): throw NeedsHands()
-        case .button, .link, .checkbox, .switch, .radio, .tab, .item, .disclosure: try press(node)
-        case .row, .cell: try await probe.isInPage(node) ? press(node) : await select(node)
+        case .button, .link, .item: try await pressOnce(node)
+        case .checkbox, .switch, .radio, .tab, .disclosure: try press(node)
+        case .row, .cell: try await probe.isInPage(node) ? pressOnce(node) : await select(node)
         case .field, .search, .area, .combo, .password:
             guard try await probe.takesFocus(node, through: step.gate) else { throw NeedsHands() }
         case .slider, .stepper, .popup: throw NeedsHands()
@@ -69,7 +69,7 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
 
     /// What lies at the pixel in the window of the task, whatever lies over it.
     private func click(at hit: Node, _ kind: ClickKind) async throws {
-        let (control, path) = try await control(around: hit)
+        let (control, path) = try await probe.control(around: hit)
         if let control {
             // The cursor goes where the click was, and nobody can say where that is in a text.
             if control.outline.kind == .area, try await !takesEvents(hit), try await !isEmpty(control.node) { throw NeedsHands() }
@@ -77,25 +77,25 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
         }
         if try await takesEvents(hit) { return try await sendClick(kind) }
         // Many pages draw a button as a plain box, which takes a press all the same.
+        try await checkIsNotTheirApp()
         guard kind == .single, try await probe.isInPage(hit),
               try path.contains(where: { try $0.isPressed(through: step.gate) }) else { throw NeedsHands() }
     }
 
-    /// The control there or the nearest one around it, never past the page, and what was passed on the way.
-    func control(around hit: Node) async throws -> (Control?, path: [Node]) {
-        var path: [Node] = [], next: Node? = hit
-        while let node = next, path.count < Self.levelsToControl {
-            let outline = try await probe.answer(node.outline)
-            if ["AXWebArea", "AXWindow"].contains(outline.role) { break }
-            if outline.kind != nil { return ((node, try await probe.usable(node)), path) }
-            path.append(node)
-            next = try await probe.answer(node.parent)
-        }
-        return (nil, path)
-    }
-
     private func press(_ node: Node) throws {
         guard try node.isPressed(through: step.gate) else { throw NeedsHands() }
+    }
+
+    /// Something that may open a window.
+    private func pressOnce(_ node: Node) async throws {
+        try await checkIsNotTheirApp()
+        try press(node)
+    }
+
+    /// The person's app is the active one, so a window that comes up in it has their keys at once and keeps them. In a loan their keys are held, and
+    /// their window gets them back.
+    func checkIsNotTheirApp() async throws {
+        if try await isTheirApp() { throw NeedsHands() }
     }
 
     private func select(_ node: Node) async throws {
@@ -113,9 +113,7 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
             throw NeedsHands()  // beside the window of the task
         }
         // Asleep, a page of Chromium does nothing with the wheel and does not say so.
-        if probe.desktop.pagesTakeClicks {
-            guard let window = try await probe.answer(probe.desktop.coveredWindow), await waking.wake(window) else { throw NeedsHands() }
-        }
+        if probe.desktop.pagesTakeClicks, let window = try await probe.answer(probe.desktop.coveredWindow), await !waking.wake(window) { throw NeedsHands() }
         try await send(InputPlanner.stepsForProcess(for: command, aim: step.aim))
     }
 

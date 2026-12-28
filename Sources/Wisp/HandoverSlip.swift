@@ -127,7 +127,7 @@ final class SlipWindow {
     /// Mouse events need no permission. Only clicks in other apps arrive here, and nothing of them is looked at.
     private func watchClicks(isOn: Bool) {
         if isOn, monitor == nil {
-            monitor = NSEvent.addGlobalMonitorForEvents(matching: Self.clicks) { [weak handover] _ in handover?.clickedElsewhere() }
+            monitor = OutsideClicks.watch(Self.clicks) { [weak handover] in handover?.clickedElsewhere() }
         } else if !isOn, let monitor {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil

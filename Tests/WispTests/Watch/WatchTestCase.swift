@@ -4,6 +4,7 @@ import LiveWatchCore
 import LiveWatchFakes
 import WispCore
 import WispHandsCore
+import WispHandsFakes
 import XCTest
 @testable import Wisp
 
@@ -69,7 +70,7 @@ class WatchTestCase: PlanTestCase {
             hands: {
                 HandsTools(listing: listing ?? tools.listing, hands: hands, settling: hands, watcher: tools.watcher, poster: hands)
             },
-            pages: pages, confirmRisk: { [weak self] _ in self?.saysYes ?? false }
+            pages: pages, confirmRisk: { [weak self] _, _ in self?.saysYes ?? false }
         ), defaults: defaults)
         app.permissions.pictureAttempted(isAllowed: true)
         app.connectShortcut()

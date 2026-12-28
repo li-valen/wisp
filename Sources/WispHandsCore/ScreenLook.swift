@@ -71,17 +71,33 @@ public struct HandsPicture: Sendable {
 /// The screen at one moment, as Claude gets it at the start of a turn.
 public struct ScreenLook: Sendable {
     /// Of every screen in the first turn, later only of the one in use.
-    public let pictures: [HandsPicture]
+    public private(set) var pictures: [HandsPicture]
     /// Every screen of the task, also those without a picture this time.
-    public let screens: [ScreenFrame]
+    public private(set) var screens: [ScreenFrame]
     public let list: ElementList
+    /// When that was. What the person did later, Claude has not seen.
+    public var takenAt: ContinuousClock.Instant
+    /// Whether there is no picture although something may have changed, because nobody can see the window of the task.
+    public var isBlind = false
+    /// Whether the cursor in the window of the task is where the person has put it.
+    public var isCursorTheirs = false
+    /// Whether the person has done anything since they asked. If not, whatever lies over the window of the task has come up by itself.
+    public var isTheirDoing = true
     /// The list as text, if that was written ahead of time.
     var written: WrittenList?
 
-    public init(pictures: [HandsPicture], screens: [ScreenFrame], list: ElementList) {
+    public init(pictures: [HandsPicture], screens: [ScreenFrame], list: ElementList, takenAt: ContinuousClock.Instant = .now) {
         self.pictures = pictures
         self.screens = screens
         self.list = list
+        self.takenAt = takenAt
+    }
+
+    /// The same moment with other pictures and numbers. Everything else that is known of it stays.
+    public func with(_ pictures: [HandsPicture], on screens: [ScreenFrame]) -> ScreenLook {
+        var next = self
+        (next.pictures, next.screens, next.written) = (pictures, screens, nil)
+        return next
     }
 
     static func withoutList(_ pictures: [HandsPicture]) -> ScreenLook {

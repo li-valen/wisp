@@ -73,7 +73,7 @@ class TogetherTestCase: HandsTestCase {
             }), door: door ?? Door(),
             hearing: Hearing { [isMuted] in isMuted.withLock { $0 } }, keyboard: keyboard.keyboard,
             hands: { hands.tools }, pages: pages,
-            confirmRisk: { [weak self] question in
+            confirmRisk: { [weak self] question, _ in
                 self?.questions += [question.text]
                 self?.onAsked()
                 return self?.saysYes ?? false

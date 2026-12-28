@@ -1,11 +1,13 @@
 import WispHandsCore
 
 /// Waits until the screen has reacted: by the events, as HANDS.md does, and then by the pictures for what sends no events.
-/// Never longer than `HandsTiming` allows, and with the feed off no longer than the events.
+/// Never longer than `HandsTiming` allows, and with the feed off no longer than the events. While something else is in front of the window that the
+/// task works in, the pictures show what the person does, and only the events count.
 public actor LiveSettler: ScreenSettling {
     let events: any ScreenSettling
     let changes: any ChangeWatching
     let clock: any WatchClock
+    private let isInFront: @Sendable () async -> Bool
     /// When the last step was carried out.
     private(set) var step: ContinuousClock.Instant
     /// When the last one was that does something to the screen, so no wait.
@@ -13,7 +15,12 @@ public actor LiveSettler: ScreenSettling {
     /// When the step that is being carried out began.
     private var began: ContinuousClock.Instant?
 
-    public init(events: any ScreenSettling, changes: any ChangeWatching, clock: any WatchClock = SystemWatchClock()) {
+    /// - Parameter isInFront: Whether the window of the task is.
+    public init(
+        events: any ScreenSettling, changes: any ChangeWatching, clock: any WatchClock = SystemWatchClock(),
+        isInFront: @escaping @Sendable () async -> Bool = { true }
+    ) {
+        self.isInFront = isInFront
         self.events = events
         self.changes = changes
         self.clock = clock
@@ -34,7 +41,7 @@ public actor LiveSettler: ScreenSettling {
         let begin = noted(moment)
         let (step, acted) = (step, acted)  // another call must not move them while this one waits
         try await events.settle(moment)
-        guard moment.looksAtPictures else { return }
+        guard moment.looksAtPictures, await isInFront() else { return }
         if moment.needsFirstSign { try await waitForReaction(since: begin, until: step + WatchTiming.firstSign) }
         let times = HandsTiming.settle(moment.counted)
         let limit = step + times.limit
@@ -48,6 +55,9 @@ public actor LiveSettler: ScreenSettling {
     public func end() async {
         await events.end()
     }
+
+    /// When the pictures have shown a change of the task's window last.
+    func lastSeen() async -> ContinuousClock.Instant? { await isInFront() ? await changes.lastChange(since: step) : nil }
 
     /// Returns when the step began.
     private func noted(_ moment: SettleMoment) -> ContinuousClock.Instant {

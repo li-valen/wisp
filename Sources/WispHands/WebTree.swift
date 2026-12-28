@@ -16,22 +16,25 @@ final class WebTree: @unchecked Sendable {
     private static let firstBuild: Duration = .milliseconds(300)
 
     /// A process, and not the next one that gets its number.
-    private struct Process: Hashable {
+    struct Process: Hashable {
         let pid: pid_t
         let launched: Date?
+
+        init(_ app: NSRunningApplication) { (pid, launched) = (app.processIdentifier, app.launchDate) }
+        init(pid: pid_t, launched: Date?) { (self.pid, self.launched) = (pid, launched) }
     }
 
     private let lock = NSLock()
     /// When each process was asked for its tree.
     private var asked: [Process: ContinuousClock.Instant] = [:]
     private var built: Set<Process> = []
-    private var chromium: [pid_t: Bool] = [:]
+    private var chromium: [Process: Bool] = [:]
 
     /// Asks the app to build the tree. Returns at once, and does nothing for apps without web pages.
     func wake(_ app: NSRunningApplication, isForTask: Bool = false) throws {
         guard let bundle = app.bundleURL, Self.showsPages(bundleID: app.bundleIdentifier, bundle: bundle) else { return }
         guard isForTask || Self.isBrowser(app.bundleIdentifier) else { return }
-        let process = Process(pid: app.processIdentifier, launched: app.launchDate)
+        let process = Process(app)
         let root = try MacDesktop.root(of: app)
         _ = try root.value(of: kAXRoleAttribute)
         guard lock.withLock({ asked[process] == nil }) else { return }
@@ -46,7 +49,7 @@ final class WebTree: @unchecked Sendable {
 
     /// Waits until the window shows its page, but only the first time and only briefly. Blocks the thread.
     func waitForPage(of app: NSRunningApplication, in window: AXHandle) throws {
-        let process = Process(pid: app.processIdentifier, launched: app.launchDate)
+        let process = Process(app)
         guard let start = lock.withLock({ built.contains(process) ? nil : asked[process] }) else { return }
         let end = max(start + Self.firstBuild, .now + .milliseconds(20))
         while try !Self.hasPage(window, until: end), ContinuousClock.now < end {
@@ -58,12 +61,18 @@ final class WebTree: @unchecked Sendable {
     /// Built on Chromium without Electron's framework. Not tried in the real app.
     private static let others: Set<String> = ["com.microsoft.teams2"]
 
-    /// The same for a running process, looked up once.
-    func showsPages(_ pid: pid_t) -> Bool {
-        if let known = lock.withLock({ chromium[pid] }) { return known }
-        let app = NSRunningApplication(processIdentifier: pid)
-        let isOne = app?.bundleURL.map { Self.showsPages(bundleID: app?.bundleIdentifier, bundle: $0) } ?? false
-        lock.withLock { chromium[pid] = isOne }
+    /// The same for a running process, looked up once. One that macOS does not know yet is looked up again.
+    func showsPages(_ pid: pid_t) -> Bool { NSRunningApplication(processIdentifier: pid).map(showsPages) ?? false }
+
+    func showsPages(_ app: NSRunningApplication) -> Bool {
+        guard let bundle = app.bundleURL else { return false }
+        return showsPages(Process(app)) { Self.showsPages(bundleID: app.bundleIdentifier, bundle: bundle) }
+    }
+
+    func showsPages(_ process: Process, _ look: () -> Bool) -> Bool {
+        if let known = lock.withLock({ chromium[process] }) { return known }
+        let isOne = look()
+        lock.withLock { chromium[process] = isOne }
         return isOne
     }
 

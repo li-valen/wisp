@@ -30,11 +30,11 @@ public final class LiveParts {
             cursors: { await changes.cursors(on: $0) }, pointer: pointer
         )
         let listing = TrackedListing(listing: tools.listing, sent: gate, frames: feed, clock: clock)
-        let settler = LiveSettler(events: tools.settling, changes: changes, clock: clock)
+        let settler = LiveSettler(events: tools.settling, changes: changes, clock: clock) { [listing = tools.listing] in await listing.lastSight() == .inFront }
         (self.feed, self.changes, self.gate, self.listing, self.clock) = (feed, changes, gate, listing, clock)
         self.tools = HandsTools(
             listing: listing, hands: NotedHands(hands: tools.hands, settler: settler), settling: settler, watcher: tools.watcher,
-            poster: tools.poster, person: tools.person, prepare: tools.prepare
+            poster: tools.poster, person: tools.person, clickedWisp: tools.clickedWisp, prepare: tools.prepare
         )
     }
 
@@ -90,6 +90,10 @@ private struct NotedHands: HandsActing {
     }
 
     func giveFront(to app: FrontApp) async { await hands.giveFront(to: app) }
+    func takeKeys(through gate: InputGate) async throws -> Bool { try await hands.takeKeys(through: gate) }
+    func comeForward() async { await hands.comeForward() }
+    func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { try await hands.bringIntoSight(element, through: gate) }
+    func others(reachedBy command: HandCommand, at aim: Aim) async -> [FrontApp]? { await hands.others(reachedBy: command, at: aim) }
 }
 
 private struct GatedBrain: HandsBrain {

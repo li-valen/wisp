@@ -25,6 +25,8 @@ struct AppLauncher: AppOpening {
     /// How long ago the person pressed or clicked something.
     var sinceInput: @Sendable () -> Duration = { .seconds(60) }
     var fronts = FrontSwitch.none
+    /// For a page or folder in the very app that they are using. Without it, that is not opened.
+    var beside: OwnWindow?
 
     func open(_ request: OpenRequest, mayComeForward: Bool, through gate: InputGate) async throws -> HandsEffect {
         let isAwaited = isAwaited(mayComeForward), bringUp = { try await bringUp($0, called: $1, isAwaited: isAwaited, through: gate) }
@@ -64,12 +66,15 @@ struct AppLauncher: AppOpening {
     ) async throws -> HandsEffect {
         let opener = await workspace.opener(item)
         // It would add a tab to the window that they are writing in, over their text.
-        if !isAwaited(), let opener, await workspace.frontApp() == opener { throw HandsFailure.theirWindow }
+        if !isAwaited(), let opener, await workspace.frontApp() == opener {
+            guard let beside else { throw HandsFailure.theirWindow }
+            if let theirs = try beside.theirs(in: opener) { return try await beside.open(item, beside: theirs, in: opener, through: gate) }
+        }
         let before = opener.flatMap(workspace.view)
         // Until an app in the menu bar shows something, the task stays where it is: everything else on the screen can still be used.
         let effect = try await openAndWait(item, isAwaited: isAwaited, through: gate)
         // An app that was there already still shows what it showed before, and the next step would hit that.
-        guard case let .opened(app) = effect, app == opener, let before, before.title != title else { return effect }
+        guard case let .opened(app, _) = effect, app == opener, let before, before.title != title else { return effect }
         for _ in 0..<Self.looksAtPage {
             try gate.check()
             if let now = workspace.view(app), now != before { return .opened(app) }
@@ -125,7 +130,7 @@ struct AppLauncher: AppOpening {
     }
 
     /// macOS puts names and addresses into its messages, so only the number goes on.
-    private static func opened(_ answer: Result<pid_t, any Error>?) throws -> pid_t? {
+    static func opened(_ answer: Result<pid_t, any Error>?) throws -> pid_t? {
         switch answer {
         case nil: return nil
         case let .success(app): return app

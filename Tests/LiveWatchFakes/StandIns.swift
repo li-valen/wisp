@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import LiveWatchCore
 import WispHandsCore
+import WispHandsFakes
 
 // Stand-ins for the parts the others are building, and for the two protocols of HANDS.md that LiveWatch wraps.
 
@@ -116,10 +117,13 @@ public struct FakeListing: ElementListing {
     public let log: CallLog
     public let list: ElementList
     public let context: ActionContext
+    /// How the window of the task can be reached.
+    public let place: Sight
 
     public init(
-        log: CallLog, list: ElementList = ElementList(app: nil, elements: []), context: ActionContext = ActionContext()
+        log: CallLog, list: ElementList = ElementList(app: nil, elements: []), context: ActionContext = ActionContext(), sight: Sight = .inFront
     ) {
+        place = sight
         self.log = log
         self.list = list
         self.context = context
@@ -129,8 +133,11 @@ public struct FakeListing: ElementListing {
     public func inFront() async -> FrontApp? { list.app }
     public func workplace() async -> FrontApp? { FrontApp(name: "Workplace", bundleID: "") }
     public func work(in app: FrontApp?) async { log.add("work in \(app?.name ?? "nothing")") }
-    public func sight() async -> Sight { .behind }
+    public func sight() async -> Sight { place }
+    public func isUsed() async -> Bool { place != .inFront }
+    public func canBeSeen() async -> Bool { place == .inFront }
     public func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { true }
+    public func namedWindow() async -> Int? { 4711 }
     public func judges(_ asksBeforeRisky: Bool) async { log.add("asks \(asksBeforeRisky)") }
     public func taskBegins() async { log.add("task begins") }
 

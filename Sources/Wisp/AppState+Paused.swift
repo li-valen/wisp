@@ -62,7 +62,7 @@ extension AppState {
         } else if replyTask == nil {
             goOn()
         }
-        if press.hasStoppedTask { showStop(by: .talkShortcut) }
+        if press.hasStoppedTask { showStop() }
     }
 
     // MARK: - Going on

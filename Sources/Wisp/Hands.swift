@@ -24,6 +24,7 @@ final class Hands {
         _ = loop
         return plain ?? .refusing(HandsFailure.system("there are no hands"))
     }
+    private var clickedWisp: @Sendable () -> Void = {}
     /// What was done for the last answer, and how it ended.
     var log: TaskLog { link.log }
     /// Whether macOS gave Wisp what it needs to click and type. The permission is another matter.
@@ -42,7 +43,7 @@ final class Hands {
         do {
             let made = try makeTools().guarded { [link] in await link.state?.door.refusal(of: $0, at: $1, reaching: $2) }
             // What they type has to be known again all the same: a later answer may repeat it.
-            (hasTools, plain) = (true, made.noting { [link] in link.state?.diary.note($0) })
+            (hasTools, plain, clickedWisp) = (true, made.noting { [link] in link.state?.diary.note($0) }, made.clickedWisp)
             return made.noting { [link] in link.note($0) }
         } catch { return .refusing(error) }
     }
@@ -65,6 +66,14 @@ final class Hands {
         state.drawings.keeper.desk = state.camera.windows
         loop.pages = pages
         loop.openConnection = { [weak state] in state?.openConnection() }
+    }
+
+    /// From now on a click on one of Wisp's own boards is no use of the window that a task works in. Once, when Wisp starts.
+    func watchOwnClicks() {
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
+            self?.clickedWisp()
+            return event
+        }
     }
 
     /// Call it when the person begins to ask: Chrome and some other apps need a moment before their window can be read.
@@ -213,7 +222,13 @@ final class HandsLink: HandsBrain, HandsStage {
     func stepFailed(_ failure: HandsFailure) { log.failed(failure) }
     func willAct() async { await state?.willAct() }
     func approach(_ aim: Aim, for command: HandCommand) async { await state?.approach(aim, for: command) }
-    func confirm(_ question: RiskQuestion) async -> Bool { await state?.confirm(question) ?? false }
+    func confirm(_ question: RiskQuestion) async -> Bool { await confirm(question) {} }
+    func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool {
+        await state?.confirm(question, show: show) ?? false
+    }
+    func lends(_ isLending: Bool, for aim: Aim) async { await state?.lends(isLending, for: aim) }
+    func waits(for wait: HandsWait?) { state?.waits(for: wait) }
+    func staysBehind(_ app: String) { state?.staysBehind(app) }
 }
 
 // MARK: - Pictures
@@ -261,6 +276,21 @@ final class TaskCamera: PictureTaking {
             pictures += [Self.picture(of: taken, number: number)]
         }
         return pictures
+    }
+
+    func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture] {
+        guard screens.indices.contains(screen - 1) else { return [] }
+        getReady()
+        let shots = try await camera.usableShots(from: displays)
+        displays = Task { shots }
+        let frame = screens[screen - 1].displayFrame
+        guard let shot = shots.first(where: { $0.displayFrame == frame }) else { throw ScreenCaptureError.noDisplay }
+        guard let picture = try await shot.takeWindow?(window) else { return [] }
+        let label = ScreenCapture.label(number: screen, of: screens.count, hasCursor: false) + ", " + HandsPrompt.onlyWindow
+        let only = Shot(displayFrame: frame, hidesWisp: true) { picture }
+        let taken = try await ScreenCapture.develop(only, label: label, hasCursor: false)
+        screens = screens.enumerated().map { $0 == screen - 1 ? taken.withoutPicture : $1 }
+        return [Self.picture(of: taken, number: screen)]
     }
 
     func screens(with pictures: [HandsPicture]) -> [CapturedScreen] {

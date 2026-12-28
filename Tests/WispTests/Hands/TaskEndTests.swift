@@ -106,7 +106,7 @@ final class TaskEndTests: HandsTestCase {
 
     // MARK: - What the person is told
 
-    /// The mail is gone, and the hand goes to the mouse. "Stopped" alone would make them send it twice.
+    /// The mail is gone. "Stopped" alone would make them send it twice.
     func testAStopAfterSomethingWasSentSaysSo() async throws {
         answer("@do click e1\n@do key a\n")
         saysYes = true
@@ -115,9 +115,9 @@ final class TaskEndTests: HandsTestCase {
         let app = try app(hands)
         app.ask("Send it, and then type")
         try await eventually("it types") { hands.performed.count == 2 }
-        hands.watcher.onStop?(.mouse)
+        hands.watcher.onStop?(.escape)
         try await isStopped(app)
-        XCTAssertEqual(app.notice, "Stopped, because you used the mouse. It was already sent.")
+        XCTAssertEqual(app.notice, "Stopped. It was already sent.")
         await app.shutdown()
     }
 
@@ -206,7 +206,7 @@ final class TaskEndTests: HandsTestCase {
             app.hands.log.asked(RiskQuestion(risk: risk, app: "Mail", name: "Send"))
             XCTAssertEqual(app.lastWords(for: .stopped(.unanswered)), words)
         }
-        XCTAssertNil(app.lastWords(for: .stopped(.mouse)))
+        XCTAssertNil(app.lastWords(for: .stopped(.escape)))
     }
 
     /// The sentence before it is heard to its end, and a sound says that Wisp waits.

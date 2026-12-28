@@ -62,6 +62,19 @@ extension HandCommand {
         return false
     }
 
+    /// What it comes to there. On a pop-up button a text is none, but the item to choose. Then the step does what an item of a menu does, and that is
+    /// what it is asked about, waited for and remembered as.
+    func meaning(in context: ActionContext) -> HandCommand {
+        if case let .type(title, _?) = self, context.kind == .popup { return .menu([title]) }
+        return self
+    }
+
+    /// The first of the things it acts on that is from the list.
+    var element: ElementID? {
+        for case let .element(id) in targets { return id }
+        return nil
+    }
+
     /// Never logged.
     var typedText: String {
         if case let .type(text, _) = self { return text }
@@ -76,6 +89,9 @@ extension HandCommand {
         }
     }
 
+    /// Whether a Return or Space in it presses whatever has the focus then. That is what it is judged by.
+    public var pressesFocus: Bool { pressesReturn || beginsWithPress }
+
     /// Whether it types more than Return and Tab.
     var typesWords: Bool { typedText.contains { !$0.isNewline && $0 != "\t" } }
 
@@ -89,10 +105,10 @@ extension HandCommand {
     }
 
     /// Whether it can put something on the line of a terminal that Wisp does not know: an earlier command, a paste, or what Tab adds.
-    var fillsInUnknown: Bool {
+    func fillsInUnknown(on context: ActionContext) -> Bool {
         switch self {
         case let .type(text, _): return text.contains("\t")
-        case let .menu(titles): return PasteItem.isPaste(title: titles.last ?? "", letter: nil)
+        case let .menu(titles): return PasteItem.isPaste(title: titles.last ?? "", letter: context.letter)
         case let .key(chord, _):
             switch chord.key {
             case .named(.up), .named(.down), .named(.tab): return true
@@ -119,13 +135,13 @@ extension RiskQuestion {
         self.init(
             risk: risk, app: Self.short(app?.name ?? ""), name: address ?? Self.name(of: command, aim: aim),
             window: risk == .send ? Self.short(app?.window ?? "") : "",
-            place: aim.point ?? app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }
+            place: aim.point ?? app?.frame.map { CGPoint(x: $0.midX, y: $0.midY) }, isCovered: (app?.sight ?? .inFront) != .inFront
         )
     }
 
     /// The button or key that does it. Typed text is not shown.
     private static func name(of command: HandCommand, aim: Aim) -> String {
-        switch command {
+        switch command.meaning(in: aim.context) {
         case let .key(chord, _): return chord.spelledOut
         case let .type(text, _) where text.contains(where: \.isNewline): return KeyChord(.named(.enter)).spelledOut
         case .type: return "Typing"

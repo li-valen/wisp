@@ -47,8 +47,8 @@ final class TaskLog {
     // MARK: - What Wisp says
 
     /// The person stopped it. Whatever cannot be taken back is said, or somebody would do it a second time.
-    func words(forStopBy reason: StopReason) -> String {
-        [reason == .mouse ? "Stopped, because you used the mouse." : "Stopped.", whatIsDone].compactMap { $0 }.joined(separator: " ")
+    var wordsForStop: String {
+        ["Stopped.", whatIsDone].compactMap { $0 }.joined(separator: " ")
     }
 
     private var whatIsDone: String? {
@@ -94,8 +94,12 @@ private extension HandsFailure {
         case .notAnswering: "the app did not answer"
         case .windowClosed: "the window I worked in was closed"
         case .onlyInFront: "it needed its window in front"
+        case .mouseMoves: "the mouse never rested long enough for a click"
         case .opensMenu: "somebody has to choose from a menu"
         case .permissionQuestion: "macOS asks something that only you can answer"
+        case .interrupted: "I had to give your keyboard back"
+        case .theirCursor: "you had moved the cursor"
+        case .theirClipboard: "you had copied something yourself"
         case .theirWindow: "it would have opened in the window you are using"
         case .system: "macOS did not let me"
         case .unreadable, .offScreen, .noPicture, .noName, .unknownLine, .onlyAsked: nil

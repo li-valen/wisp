@@ -284,7 +284,7 @@ final class HandoverTests: HandoverTestCase {
 
         begin("Do it for me")
         handover.willAct()
-        _ = handover.reading(Self.stream(""), isFirst: true, before: "@do")
+        handover.replyBegan(isFirst: true)
         XCTAssertFalse(handover.isOnlyClaim)
         handover.replyEnded()
         XCTAssertTrue(handover.isOnlyClaim)
@@ -299,49 +299,13 @@ final class HandoverTests: HandoverTestCase {
         answer("How do I export this?", Self.twoSteps)
         begin("Do it for me")
         handover.tried(hasWorked: true)
-        _ = handover.reading(Self.stream(""), isFirst: true, before: "@do")
+        handover.replyBegan(isFirst: true)
         handover.replyEnded()
         XCTAssertTrue(handover.isOnlyClaim)
         XCTAssertEqual(handover.ending(after: "It is there."), "I didn't change anything.")
         handover.tried(hasWorked: true)
-        _ = handover.reading(Self.stream(""), isFirst: false, before: "@do")
+        handover.replyBegan(isFirst: false)
         handover.replyEnded()
         XCTAssertFalse(handover.isOnlyClaim, "The replies of one task belong together")
-    }
-
-    // MARK: The hand on the mouse
-
-    func testOnlyAClickOnTheSlipWaitsForTheHand() async throws {
-        let began = ContinuousClock.now
-        // The pointer moved last when the slip was clicked.
-        handover.still = { began.duration(to: .now) }
-        handover.onAccept = { [unowned self] in begin($0) }
-        answer("How do I export this?", Self.twoSteps)
-        handover.accept()
-        let clicked = try await read(handover.reading(Self.stream("Sure.\n@do click e1\n"), isFirst: true, before: "@do"))
-        XCTAssertEqual(clicked, "Sure.\n@do click e1\n")
-        XCTAssertGreaterThanOrEqual(began.duration(to: .now), .milliseconds(250))
-
-        handover.still = {
-            XCTFail("Nobody clicked")
-            return .zero
-        }
-        answer("How do I export this?", Self.twoSteps)
-        begin("Do it for me")
-        let spoken = try await read(handover.reading(Self.stream("@do click e1\n"), isFirst: true, before: "@do"))
-        XCTAssertEqual(spoken, "@do click e1\n")
-    }
-
-    private static func stream(_ text: String) -> AsyncThrowingStream<String, Error> {
-        AsyncThrowingStream { continuation in
-            continuation.yield(text)
-            continuation.finish()
-        }
-    }
-
-    private func read(_ stream: AsyncThrowingStream<String, Error>) async throws -> String {
-        var text = ""
-        for try await piece in stream { text += piece }
-        return text
     }
 }

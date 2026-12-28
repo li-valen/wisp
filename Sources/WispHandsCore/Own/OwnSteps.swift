@@ -66,7 +66,7 @@ public final class OwnSteps {
         _ parts: HandsParts, _ onStep: @MainActor (FrontApp?) -> Void, _ stop: TaskStop
     ) async throws -> HandsOutcome {
         let clock = TaskClock(limit: limits.time, stop: stop)
-        let runner = StepRunner(parts: parts, settings: settings, answerTime: limits.answer, stop: stop, clock: clock)
+        let runner = StepRunner(parts: parts, settings: settings, limits: limits, stop: stop, clock: clock)
         clock.start()
         var failure: (any Error)?
         do {
@@ -117,7 +117,16 @@ private struct PlainListing: ElementListing {
     func workplace() async -> FrontApp? { await listing.workplace() }
     func work(in app: FrontApp?) async { await listing.work(in: app) }
     func sight() async -> Sight { await listing.sight() }
+    func lastSight() async -> Sight { await listing.lastSight() }
+    func isUsed() async -> Bool { await listing.isUsed() }
+    func canBeSeen() async -> Bool { await listing.canBeSeen() }
     func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { await listing.hasVisited(since: moment) }
+    func hasTyped(since moment: ContinuousClock.Instant) async -> Bool { await listing.hasTyped(since: moment) }
+    func namedWindow() async -> Int? { await listing.namedWindow() }
+    // Nobody lists anything here, and a page that has to be asked for it is not.
+    func preview(isNew: Bool) async throws -> ElementList { .nothing }
+    func adopt(_ list: ElementList) async {}
+    func taskBegins() async {}
 }
 
 private struct NoBrain: HandsBrain {

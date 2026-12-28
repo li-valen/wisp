@@ -42,16 +42,18 @@ extension ElementReader {
         switch command {
         case .click(let target, _):
             return try at(spot(target, false), command, looks)
-        case .type(_, let target?):
+        case .type(let text, let target?):
             let spot = try spot(target, false)
             guard spot.facts?.kind != .password else { throw HandsFailure.passwordField }
-            return try at(spot, command, looks)
+            // What a Return does there is judged as if it had the focus already.
+            return try at(spot, command, looks, isFocus: text.first?.isNewline == true)
         case .type(_, nil), .key:
             return try atFocus(command, looks)
         case .drag(let from, let to):
             let start = try at(spot(from, true), command, looks)
             let end = try spot(to, true)
             try checkIsNoQuestion(end, command)
+            try checkIsInWindow(end.point, of: start.context.app, command)
             return Aim(point: start.point, end: end.point, label: start.label, context: start.context)
         case .scroll(_, _, let target?):
             return try at(spot(target, true), command, looks)
@@ -168,24 +170,44 @@ extension ElementReader {
 
     // MARK: - Aims
 
-    private func at(_ spot: Spot, _ command: HandCommand, _ looks: Looks) throws -> Aim {
+    private func at(_ spot: Spot, _ command: HandCommand, _ looks: Looks, isFocus: Bool = false) throws -> Aim {
         // The other end of a drag is a pixel, and that belongs to whatever is in front.
         try checkIsNoQuestion(spot, command)
         let owner = command.hasPixel ? nil : spot.owner
         var context = try context(for: command, kind: spot.facts?.kind, name: spot.name, around: spot.node, of: owner, looks)
+        try checkIsInWindow(spot.point, of: context.app, command)
         context.isUnnamed = spot.isUnnamed
+        if context.kind == .item, let node = spot.node { context.letter = try letter(of: node) }
+        if isFocus { (context.focus, context.draft) = (spot.node.map { FocusMark($0) }, spot.facts?.value) }
         return Aim(point: spot.point, label: Self.label(spot.name), context: try hosted(context, command, by: spot.node, looks))
     }
 
+    /// While something else is in front, a pixel beside the window of the task belongs to whatever lies there, and the picture of Claude's is no proof of
+    /// that any more.
+    private func checkIsInWindow(_ point: CGPoint, of app: FrontApp?, _ command: HandCommand) throws {
+        guard command.hasPixel, let app, app.sight != .inFront, let frame = app.frame, !frame.contains(point) else { return }
+        throw HandsFailure.gone
+    }
+
+    /// Of a menu item's shortcut. Some apps do not say.
+    func letter(of item: Node) throws -> String? {
+        do { return try item.shortcutLetter() } catch let error as AccessError where ![.busy, .notAllowed].contains(error) { return nil }
+    }
+
     private func atFocus(_ command: HandCommand, _ looks: Looks) throws -> Aim {
-        let node = try desktop.focusedNode()
+        let app = try desktop.frontApp()
+        var node = try desktop.focusedNode()
+        // Behind, the app may name what has the focus in another window, which the person uses or has used.
+        let isElsewhere = try (app?.sight ?? .inFront) != .inFront && node.map { try !desktop.isInWorkplace($0) } ?? false
+        if isElsewhere { node = nil }
         let kind = try node.flatMap { try looks.outline(of: $0).kind }
         if command.putsInLetters, kind == .password || desktop.isTypingProtected && kind?.isText != true {
             throw HandsFailure.passwordField
         }
         let facts = try node.flatMap { node in try kind.map { try looks.facts(of: node, kind: $0) } }
         let name = try facts?.name ?? (command.beginsWithPress ? node.map { try plainName(of: $0, looks) } : nil) ?? ""
-        var context = try context(for: command, kind: kind, name: name, around: node, looks)
+        var context = try context(for: command, kind: kind, name: name, around: node, in: app, looks)
+        context.isFocusElsewhere = isElsewhere
         context.isUnnamed = facts != nil && !name.hasLetters
         context.focus = node.map { FocusMark($0) }
         context.draft = kind?.isText == true ? facts?.value : nil

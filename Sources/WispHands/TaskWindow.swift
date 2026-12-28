@@ -19,23 +19,51 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
         }
     }
 
+    private let lastTyped: @Sendable () -> ContinuousClock.Instant?
     private let lock = NSLock()
     private var current: Place?
     /// When its app last stopped being in front.
     private var leftAt: ContinuousClock.Instant?
-    private var changes: (any NSObjectProtocol)?
+    /// When Wisp has borrowed the front for it last.
+    private var lentAt: ContinuousClock.Instant?
+    /// When each app has come to the front last, as far as somebody has seen it.
+    private var arrivals: [pid_t: ContinuousClock.Instant] = [:]
+    /// When its window was last found to be the one in front.
+    private var inFrontAt: ContinuousClock.Instant?
+    /// When the person typed the last letter in its app before they left.
+    private var typedAt: ContinuousClock.Instant?
+    private var changes: [any NSObjectProtocol] = []
 
-    /// Nil without a task.
-    var place: Place? { lock.withLock { current } }
+    /// - Parameter lastTyped: When the person typed their last letter, wherever that was.
+    init(lastTyped: @escaping @Sendable () -> ContinuousClock.Instant? = { nil }) { self.lastTyped = lastTyped }
+
+    /// Nil without a task, and for a question that is about what is in front.
+    var place: Place? { Workplace.isLeftOut ? nil : lock.withLock { current } }
     var left: ContinuousClock.Instant? { lock.withLock { leftAt } }
+    var typed: ContinuousClock.Instant? { lock.withLock { typedAt } }
 
     func set(_ place: Place?) {
         lock.withLock {
-            if place?.pid != current?.pid { leftAt = nil }
-            current = place
+            if place?.pid != current?.pid { (leftAt, typedAt) = (nil, nil) }
+            (current, inFrontAt) = (place, nil)
             watch(isOn: place != nil)
         }
     }
+
+    /// It comes to the front for a moment now. That is no visit of the person's.
+    func comesForward() { lock.withLock { (lentAt, inFrontAt) = (.now, nil) } }
+
+    /// The app says that this is where the window is.
+    func notes(_ sight: Sight, of place: Place, at now: ContinuousClock.Instant = .now) {
+        lock.withLock { if place.pid == current?.pid, place.number == current?.number { inFrontAt = sight == .inFront ? now : nil } }
+    }
+
+    func wasInFront(within time: Duration, of now: ContinuousClock.Instant = .now) -> Bool {
+        lock.withLock { inFrontAt.map { $0 + time > now } ?? false }
+    }
+
+    /// When that app came to the front. Nil if nobody has seen it.
+    func came(_ app: pid_t) -> ContinuousClock.Instant? { lock.withLock { arrivals[app] } }
 
     /// The app has named a window by now. Not if the task has moved on in the meantime.
     func found(_ window: AXHandle, for place: Place) -> Place {
@@ -50,18 +78,34 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     /// Holding the lock.
     private func watch(isOn: Bool) {
         let center = NSWorkspace.shared.notificationCenter
-        if isOn, changes == nil {
-            changes = center.addObserver(forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: nil) { [weak self] note in
-                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-                self?.wentBehind(app?.processIdentifier)
+        if isOn, changes.isEmpty {
+            let hears = { [weak self] (name: Notification.Name, act: @escaping @Sendable (TaskWindow, pid_t?) -> Void) in
+                center.addObserver(forName: name, object: nil, queue: nil) { note in
+                    let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                    if let self { act(self, app?.processIdentifier) }
+                }
             }
-        } else if !isOn, let changes {
-            center.removeObserver(changes)
-            self.changes = nil
+            changes = [
+                hears(NSWorkspace.didDeactivateApplicationNotification) { $0.wentBehind($1) },
+                hears(NSWorkspace.didActivateApplicationNotification) { $0.cameForward($1) },
+            ]
+        } else if !isOn {
+            changes.forEach(center.removeObserver)
+            (changes, arrivals) = ([], [:])
         }
     }
 
-    private func wentBehind(_ app: pid_t?) {
-        lock.withLock { if let app, app == current?.pid { leftAt = .now } }
+    func cameForward(_ app: pid_t?, at now: ContinuousClock.Instant = .now) { lock.withLock { if let app { arrivals[app] = now } } }
+
+    func wentBehind(_ app: pid_t?, at now: ContinuousClock.Instant = .now) {
+        lock.withLock {
+            guard let app, app == current?.pid else { return }
+            inFrontAt = nil
+            // macOS tells of it a moment after the loan.
+            if let lentAt, lentAt + KeyHold.limit + HandsTiming.front > now { return }
+            leftAt = now
+            // What they typed before it came to the front went somewhere else. If nobody saw it come, it was there from the beginning.
+            if let last = lastTyped(), arrivals[app].map({ last >= $0 }) ?? true { typedAt = last }
+        }
     }
 }

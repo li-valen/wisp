@@ -32,7 +32,7 @@ class DiaryTestCase: HandsTestCase {
                 return true
             }),
             hands: { hands.tools }, pages: pages,
-            confirmRisk: { [weak self] _ in
+            confirmRisk: { [weak self] _, _ in
                 self?.onAsked()
                 return self?.saysYes ?? false
             }

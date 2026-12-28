@@ -106,7 +106,8 @@ public final class HandsLoop {
         )
         current = task
         defer { if current === task { current = nil } }
-        let work = task.begin(request, pictures: pictures, list: takeAhead(), after: earlier)
+        let ahead = takeAhead()
+        let work = task.begin(request, pictures: pictures, list: ahead?.list, takenAt: ahead?.since ?? .now, after: earlier)
         let stop = task.stop
         let outcome = try await withTaskCancellationHandler {
             try await work.value
@@ -119,9 +120,9 @@ public final class HandsLoop {
     }
 
     /// The list of `lookAhead`, once, and only if it belongs to this question.
-    private func takeAhead() -> EarlyList? {
+    private func takeAhead() -> (list: EarlyList, since: ContinuousClock.Instant)? {
         defer { ahead = nil }
-        return ahead.flatMap { $0.since.duration(to: .now) <= limits.lookAge ? $0.list : nil }
+        return ahead.flatMap { $0.since.duration(to: .now) <= limits.lookAge ? $0 : nil }
     }
 
     /// Once this returns, nothing is held down and nothing more is posted. Without a task it does nothing.
@@ -139,13 +140,16 @@ public struct HandsTools {
     public let poster: any EventPosting
     /// Whoever uses the Mac meanwhile.
     public let person: Person
+    /// Tell it when a click of theirs has gone to a window of Wisp's own, as to close a board: that is no use of the window that a task works in.
+    public let clickedWisp: @Sendable () -> Void
     /// What `HandsLoop.getReady` does. Must not block.
     public let prepare: @Sendable () -> Void
 
     public init(
         listing: any ElementListing, hands: any HandsActing, settling: any ScreenSettling, watcher: any StopWatching,
-        poster: any EventPosting, person: Person = .away, prepare: @escaping @Sendable () -> Void = {}
+        poster: any EventPosting, person: Person = .away, clickedWisp: @escaping @Sendable () -> Void = {}, prepare: @escaping @Sendable () -> Void = {}
     ) {
+        self.clickedWisp = clickedWisp
         self.listing = listing
         self.hands = hands
         self.settling = settling

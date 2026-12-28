@@ -72,9 +72,22 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
     public func preview(isNew: Bool) async throws -> ElementList {
         // Every call below can wait for the app, and the next step would wait behind them.
         try Task.checkCancellation()
-        // A new question is about what is in front, also while a task that was stopped for it still ends.
-        if isNew { desktop.work(in: nil, window: nil) } else { await wake() }
-        let before = isNew ? ElementMemory<Node>() : memory
+        guard isNew else {
+            await wake()
+            return try await look(isNew: false, after: memory)
+        }
+        // A new question is about what is in front, also while a task still works somewhere else or has yet to end.
+        return try await Workplace.$isLeftOut.withValue(true) { try await look(isNew: true, after: ElementMemory()) }
+    }
+
+    private func look(isNew: Bool, after before: ElementMemory<Node>) async throws -> ElementList {
+        let list = try await lookOnce(isNew: isNew, after: before)
+        guard let app = list.app, ![.inFront, .closed].contains(app.sight), desktop.pagesTakeClicks, !leavesOut(app.bundleID) else { return list }
+        return try await quiet(list) { try await self.lookOnce(isNew: isNew, after: before) }
+    }
+
+    /// Title, place and controls are read together, or the title could be of the page before.
+    private func lookOnce(isNew: Bool, after before: ElementMemory<Node>) async throws -> ElementList {
         var app: FrontApp?
         do {
             app = try desktop.frontApp()
@@ -110,6 +123,20 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         memory.missing([])
     }
 
+    /// Chromium reports what is typed, the focus and the title, but not that a page has changed by itself. In front the pictures show that. Behind,
+    /// two lists have to be the same.
+    private func quiet(_ list: ElementList, _ readAgain: () async throws -> ElementList) async throws -> ElementList {
+        let end = now() + HandsTiming.settle(.endOfTurn).limit
+        var list = list
+        while now() < end {
+            try await Task.sleep(for: ListLimits.betweenLists)
+            let next = try await readAgain()
+            if next == list { return next }
+            list = next
+        }
+        return list
+    }
+
     private func list(_ app: FrontApp, isNew: Bool, after before: ElementMemory<Node>) async throws -> ElementList {
         if !isNew { try desktop.showPage() }
         let window = try desktop.frontWindow()
@@ -119,8 +146,10 @@ public actor ElementReader<Desktop: AccessDesktop>: ElementListing {
         // A browser that was never asked before is still building the tree of the page.
         while walk.hasEmptyPage, !walk.found.contains(where: \.isInPage), now() < end {
             try await Task.sleep(for: .milliseconds(20))
-            looks = looksForList(until: end)
-            walk = try self.walk(window, looks)
+            let nextLooks = looksForList(until: end), next = try self.walk(window, nextLooks)
+            // The page may simply be empty. Then the time is over in the middle of a walk, and what the one before has found counts.
+            if next.isCut, next.found.count < walk.found.count { break }
+            (looks, walk) = (nextLooks, next)
         }
         let kept = ElementWalk.listed(walk.found)
         var next = before

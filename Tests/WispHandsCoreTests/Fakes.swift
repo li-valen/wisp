@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import WispHandsFakes
 @testable import WispHandsCore
 
 // Stand-ins for everything `HandsLoop` works with. None of them touches the Mac.

@@ -1,6 +1,7 @@
 import HeadStartCore
 import WispCore
 import WispHandsCore
+import WispHandsFakes
 import XCTest
 @testable import Wisp
 

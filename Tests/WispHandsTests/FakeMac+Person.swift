@@ -1,12 +1,17 @@
+import CoreGraphics
 import WispHandsCore
 @testable import WispHands
 
 /// Somebody who uses a `FakeMac` with their own mouse and keyboard while a task runs: everything goes to the app in front.
 extension FakeMac {
     struct Touches {
-        var input, scroll, change: ContinuousClock.Instant?
+        var input, scroll, move, change: ContinuousClock.Instant?
+        /// From then on their hands count as rested. What they did before that is not forgotten.
+        var rest: ContinuousClock.Instant?
         /// When each app stopped being in front.
         var left: [String: ContinuousClock.Instant] = [:]
+        /// When they last typed something in each.
+        var typed: [String: ContinuousClock.Instant] = [:]
     }
 
     /// What the package knows of them.
@@ -14,16 +19,39 @@ extension FakeMac {
         let since = { @Sendable [self] (which: @Sendable (Touches) -> ContinuousClock.Instant?) -> Duration in
             lock.withLock { which(touches) }?.duration(to: .now) ?? .seconds(1_000_000)
         }
+        let quiet = { @Sendable (touches: Touches) -> ContinuousClock.Instant? in
+            [touches.input, touches.scroll, touches.move, touches.change].compactMap { $0 }.max().flatMap { last in touches.rest.map { $0 >= last } == true ? nil : last }
+        }
         return Person(
-            quiet: { min(since { $0.input }, since { $0.scroll }) }, sinceInput: { since { $0.input } }, sinceScroll: { since { $0.scroll } },
-            sinceSwitch: { since { $0.change } }, clipboard: { 0 }
+            quiet: { since(quiet) }, sinceInput: { since { $0.input } }, sinceScroll: { since { $0.scroll } },
+            sinceSwitch: { since { $0.change } }, clipboard: { [self] in lock.withLock { copies } }
         )
     }
 
     func personTypes(_ text: String) {
         lock.withLock {
             touches.input = .now
-            if let front { insert(text, in: front) }
+            // An open menu takes them.
+            for letter in text where !isHeld(letter) && menu == nil {
+                if quirks.isSpotlightOpen { quirks.searched.append(letter) } else if let front {
+                    insert(String(letter), in: front)
+                    touches.typed[front] = .now
+                }
+            }
+        }
+    }
+
+    private func isHeld(_ letter: Character) -> Bool {
+        guard let holding, !isTypingProtectedForAll, let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true) else { return false }
+        let units = Array(String(letter).utf16)
+        event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+        return holding(.keyDown, event)
+    }
+
+    func personMoves(to place: CGPoint) {
+        lock.withLock {
+            touches.move = .now
+            pointer = place
         }
     }
 
@@ -39,6 +67,8 @@ extension FakeMac {
     func personClicks(_ node: MacNode) {
         lock.withLock {
             (touches.input, touches.change) = (.now, .now)
+            let press = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left)
+            if let holding, let press, holding(.leftMouseDown, press) { return }
             bringUp(root(of: node.id))
             if ["AXTextField", "AXTextArea"].contains(items[node.id]?.role) { setFocus(to: node.id) }
         }
@@ -54,6 +84,6 @@ extension FakeMac {
         }
     }
 
-    /// They have touched nothing for a long time.
-    func personRests() { lock.withLock { (touches.input, touches.scroll, touches.change) = (nil, nil, nil) } }
+    /// They have touched nothing for a while since what they did last. So no test has to wait for that.
+    func personRests() { lock.withLock { touches.rest = .now } }
 }

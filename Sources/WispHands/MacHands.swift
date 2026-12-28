@@ -6,7 +6,7 @@ import WispHandsCore
 /// Everything that acts goes through the gate, and nothing acts twice to make sure.
 ///
 /// Here is how a step gets to the window of the task. In front it is clicked and typed for real: MacHands+Click and MacHands+Keys. While the
-/// person has something else in front, `BehindHands` does it without their mouse and keyboard.
+/// person has something else in front, `BehindHands` does it without their mouse and keyboard, and `FrontLoan` borrows them for what is left.
 public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     typealias FindNode = @Sendable (ElementID) async -> Desktop.Node?
 
@@ -16,31 +16,41 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         let gate: InputGate
         /// Whether the person's hands are at rest, so that a click may go where they could be clicking themselves.
         let mayTakeFront: Bool
+        /// Whether the window is only in front for this step. Then something else may lie over a place than when it was aimed at.
+        var isLent = false
+
+        var lent: Step { Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront, isLent: true) }
     }
 
-    let probe: ScreenProbe<Desktop>
+    /// How long a page may take to scroll to something.
+    private static var scrolling: Duration { .milliseconds(300) }
+
+    private(set) var probe: ScreenProbe<Desktop>
     let pauseInputMethod: Typist<Desktop>.PauseInputMethod
     private let findNode: FindNode
     private let apps: any AppOpening
-    private let fronts: FrontSwitch
+    let loan: FrontLoan<Desktop>
     private let waking: any WindowWaking
+    let letters = LetterChoice<Desktop.Node>()
 
     /// The reader has to be the one that lists the elements, because it knows their numbers.
     init(reader: ElementReader<Desktop>, desktop: Desktop, person: PersonWatch, waking: any WindowWaking = NoWaking()) {
+        let lender = LoanMac.live(person), beside = OwnWindow(mac: lender, windows: .live, opens: Workspace.live.open, view: Workspace.live.view)
         self.init(
-            desktop: desktop, node: { await reader.node(for: $0) }, apps: AppLauncher(sinceInput: person.person.sinceInput, fronts: .live), fronts: .live, waking: waking,
+            desktop: desktop, node: { await reader.node(for: $0) },
+            apps: AppLauncher(sinceInput: person.person.sinceInput, fronts: .live, beside: beside), fronts: .live, lender: lender, waking: waking,
             pauseInputMethod: { try await InputMethod.pause() }
         )
     }
 
     init(
-        desktop: Desktop, node: @escaping FindNode, apps: any AppOpening, fronts: FrontSwitch = .none, waking: any WindowWaking = NoWaking(),
-        pauseInputMethod: @escaping Typist<Desktop>.PauseInputMethod, sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep
+        desktop: Desktop, node: @escaping FindNode, apps: any AppOpening, fronts: FrontSwitch = .none, lender: LoanMac = .none,
+        waking: any WindowWaking = NoWaking(), pauseInputMethod: @escaping Typist<Desktop>.PauseInputMethod, sleep: @escaping InputRunner.Sleep = InputRunner.exactSleep
     ) {
         probe = ScreenProbe(desktop: desktop, sleep: sleep)
         findNode = node
         self.apps = apps
-        self.fronts = fronts
+        loan = FrontLoan(probe: probe, fronts: fronts, mac: lender)
         self.waking = waking
         self.pauseInputMethod = pauseInputMethod
     }
@@ -53,12 +63,14 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         do {
             try gate.check()
             switch command {
-            case let .open(text): return try await apps.open(try OpenRequest.reading(text), mayComeForward: mayTakeFront, through: gate)
-            case let .focus(name): return try await apps.focus(name, mayComeForward: mayTakeFront, through: gate)
+            case let .open(text):
+                let request = try OpenRequest.reading(text)
+                return try await opens(mayTakeFront) { try await apps.open(request, mayComeForward: mayTakeFront, through: gate) }
+            case let .focus(name):
+                return try await opens(mayTakeFront) { try await apps.focus(name, mayComeForward: mayTakeFront, through: gate) }
             case .wait, .done: return .done
             case .click, .type, .key, .scroll, .drag, .menu:
-                try await reach(command, Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront))
-                return .done
+                return try await reach(command, Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront))
             }
         } catch {
             try gate.check()  // after a stop that is the reason, whatever went wrong because of it
@@ -66,8 +78,45 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         }
     }
 
+    private func opens(_ mayComeForward: Bool, _ open: () async throws -> HandsEffect) async throws -> HandsEffect {
+        await loan.late.decides()
+        guard mayComeForward else { return try await loan.late.staysBehind(open) }
+        loan.late.isOver()
+        return try await open()
+    }
+
     public func giveFront(to app: FrontApp) async {
-        if let pid = app.pid { await fronts.give(to: pid) }
+        guard let pid = app.pid else { return }
+        if let window = app.windowNumber { loan.fronts.give(window, of: pid) } else { await loan.fronts.give(to: pid) }
+    }
+
+    public func takeKeys(through gate: InputGate) async throws -> Bool {
+        do {
+            let sight = try await probe.answer(probe.desktop.sight)
+            try await behind(Step(aim: Aim(), gate: gate, mayTakeFront: false), sight).takeKeys(for: nil)
+            return true
+        } catch is NeedsHands { return false } catch let error as AccessError { throw Self.failure(from: error) }
+    }
+
+    public func comeForward() async {
+        loan.late.isOver()
+        do { try probe.desktop.comeForward() } catch {
+            // It has quit or been closed. The question stays, and the step finds out.
+        }
+    }
+
+    public func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool {
+        do {
+            guard try await probe.answer(probe.desktop.sight) != .inFront, probe.desktop.pagesTakeClicks else { return false }
+            let node = try await node(element)
+            guard let page = try await probe.page(around: node).frame else { return false }
+            try gate.check()
+            try node.scrollIntoSight()
+            return try await probe.waits(Self.scrolling) {
+                try await probe.answer(probe.desktop.refresh)
+                return try await probe.answer(node.outline).frame.map { page.contains(CGPoint(x: $0.midX, y: $0.midY)) } ?? false
+            }
+        } catch is AccessError { return false }
     }
 
     func node(_ id: ElementID) async throws -> Desktop.Node {
@@ -77,20 +126,38 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
 
     // MARK: - Where the window is
 
-    private func reach(_ command: HandCommand, _ step: Step) async throws {
-        let sight = try await probe.answer(probe.desktop.sight)
+    private func reach(_ command: HandCommand, _ step: Step) async throws -> HandsEffect {
+        var sight = try await probe.answer(probe.desktop.sight)
+        if sight == .inFront, await loan.late.decides() { sight = try await probe.answer(probe.desktop.sight) }
         if sight == .closed { throw HandsFailure.gone }
-        // A window of Wisp's own can have the keyboard, although the app is in front. Then the keys have to be sent there.
-        if sight == .inFront {
-            let isFree = command.usesKeys ? try await probe.isKeyboardFree() : true
-            if isFree { return try await carryOut(command, step) }
+        // A window of Wisp's own can have the keyboard, although the app is in front. Then the keys have to be sent there, and a click elsewhere would
+        // close Wisp's panel in the middle of a question.
+        if sight == .inFront, try await probe.isKeyboardFree() {
+            try await loan.inPlace(step.gate, returnsPointer: !command.isLongMove) { try await pausing($0).carryOut(command, step) }
+            return .done
         }
         do {
-            try await BehindHands(probe: probe, step: step, sight: sight, waking: waking, node: { try await node($0) }).carryOut(command)
-        } catch is NeedsHands where [.elsewhere, .hidden].contains(sight) {
+            try await behind(step, sight).carryOut(command)
+            return .done
+        } catch is NeedsHands {
             // Bringing it up would move the person's whole screen to another desktop.
-            throw HandsFailure.onlyInFront
+            if [.elsewhere, .hidden].contains(sight) { throw HandsFailure.onlyInFront }
+            guard sight == .behind, step.mayTakeFront, try await !probe.answer(probe.desktop.isKeyboardTaken) else { throw NeedsHands() }
+            let window = try await loan.run(step.gate) { try await pausing($0).carryOut(command, step.lent) }
+            guard let window, let app = try await probe.answer(probe.desktop.eventTarget) else { return .done }
+            return .opened(app.pid, window: window)
         }
+    }
+
+    private func behind(_ step: Step, _ sight: Sight) -> BehindHands<Desktop> {
+        BehindHands(probe: probe, step: step, sight: sight, waking: waking, letters: letters, node: { try await node($0) })
+    }
+
+    /// The same hands, whose pauses are those of a loan.
+    private func pausing(_ sleep: @escaping InputRunner.Sleep) -> MacHands {
+        var hands = self
+        hands.probe = probe.with(sleep)
+        return hands
     }
 
     /// In front.
@@ -111,10 +178,19 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
 
     /// Posts what `InputPlanner` makes of it. It makes nothing of a command that lacks its place.
     func run(_ command: HandCommand, _ step: Step, beforeLast: () async throws -> Void = {}) async throws {
-        if command.usesMouse, !step.mayTakeFront { throw NeedsHands() }
+        if command.usesMouse {
+            guard step.mayTakeFront else { throw NeedsHands() }
+            for point in [step.aim.point, step.aim.end] { try checkIsOurs(point, step) }
+        }
         let steps = InputPlanner.steps(for: command, aim: step.aim)
         guard !steps.isEmpty else { throw HandsFailure.offScreen }
         try await InputRunner(gate: step.gate, sleep: probe.sleep).run(steps, beforeLast: beforeLast)
+    }
+
+    /// In a loan, whether the window on top there belongs to the app of the task. Beside its window lies whatever the person has there by now.
+    func checkIsOurs(_ point: CGPoint?, _ step: Step) throws {
+        guard step.isLent, let point, let windows = probe.desktop.windowOwners(), let own = step.aim.context.app?.pid else { return }
+        if windows.owner(point) != own { throw HandsFailure.covered }
     }
 
     // MARK: - Errors
@@ -132,11 +208,11 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
 }
 
 private extension HandCommand {
-    /// Whether it goes to whatever has the keyboard.
-    var usesKeys: Bool {
+    /// Whether something may still go by the pointer once its last event is out.
+    var isLongMove: Bool {
         switch self {
-        case .type, .key: return true
-        case .click, .scroll, .drag, .menu, .open, .focus, .wait, .done: return false
+        case .drag, .scroll: return true
+        case .click, .type, .key, .menu, .open, .focus, .wait, .done: return false
         }
     }
 

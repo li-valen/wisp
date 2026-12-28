@@ -11,6 +11,9 @@ public enum MenuPath {
         return beginnings.count == 1 ? beginnings[0] : nil
     }
 
+    /// Whether they are the same, in any case and with or without "…". A beginning does not count: nobody sees what was chosen instead.
+    public static func isSame(_ one: String, _ other: String) -> Bool { !plain(one).isEmpty && plain(one) == plain(other) }
+
     private static func plain(_ title: String) -> String {
         let line = oneLine(title)
         let dots = ["…", "..."].first(where: line.hasSuffix)?.count ?? 0

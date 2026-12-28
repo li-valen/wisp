@@ -4,6 +4,7 @@ import Foundation
 @testable import LiveWatchCore
 import LiveWatchFakes
 import WispHandsCore
+import WispHandsFakes
 import XCTest
 
 /// Whole tasks: the real `LiveScreen` with all of its parts, and the hands' real reader and loop, on a `MadeUpMac`. Made up are
@@ -60,6 +61,7 @@ class WatchedTaskCase: XCTestCase {
         let camera = MadeUpCamera(mac: mac, pointer: Self.pointer)
         let eyes = LiveEyes(parts: live, camera: camera) { camera.screens }
         self.eyes = eyes
+        claude.isLive = { eyes.isLive }
         eyes.onTrouble = { [weak self] in self?.troubles.append($0) }
         stage.onFirstStep = { eyes.watch() }
         let tools = live.tools
@@ -178,6 +180,12 @@ private struct CountedPictures: PictureTaking {
     func pictures(of screen: Int?) async throws -> [HandsPicture] {
         try await work.during { try await pictures.pictures(of: screen) }
     }
+
+    func pictures(of screen: Int, only window: Int) async throws -> [HandsPicture] {
+        try await work.during { try await pictures.pictures(of: screen, only: window) }
+    }
+
+    func isStillAllowed() async throws { try await pictures.isStillAllowed() }
 }
 
 private struct CountedListing: ElementListing {
@@ -189,7 +197,15 @@ private struct CountedListing: ElementListing {
     func workplace() async -> FrontApp? { await work.during { await listing.workplace() } }
     func work(in app: FrontApp?) async { await work.during { await listing.work(in: app) } }
     func sight() async -> Sight { await work.during { await listing.sight() } }
+    func lastSight() async -> Sight { await work.during { await listing.lastSight() } }
+    func isUsed() async -> Bool { await work.during { await listing.isUsed() } }
+    func canBeSeen() async -> Bool { await work.during { await listing.canBeSeen() } }
     func hasVisited(since moment: ContinuousClock.Instant) async -> Bool { await work.during { await listing.hasVisited(since: moment) } }
+    func hasTyped(since moment: ContinuousClock.Instant) async -> Bool { await work.during { await listing.hasTyped(since: moment) } }
+    func namedWindow() async -> Int? { await work.during { await listing.namedWindow() } }
+    func taskBegins() async { await work.during { await listing.taskBegins() } }
+    func preview(isNew: Bool) async throws -> ElementList { try await work.during { try await listing.preview(isNew: isNew) } }
+    func adopt(_ list: ElementList) async { await listing.adopt(list) }
     func judges(_ asksBeforeRisky: Bool) async { await listing.judges(asksBeforeRisky) }
     func read() async throws -> ElementList { try await work.during { try await listing.read() } }
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) async throws -> Aim {

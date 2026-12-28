@@ -133,4 +133,6 @@ public enum ListLimits {
     static let besideTime: Duration = .milliseconds(30)
     /// For what there was no time for, once Claude has the list.
     static let restTime: Duration = .milliseconds(500)
+    /// Between two lists that have to be the same.
+    static let betweenLists: Duration = .milliseconds(100)
 }

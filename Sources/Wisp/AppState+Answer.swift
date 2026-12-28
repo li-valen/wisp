@@ -66,7 +66,7 @@ extension AppState {
         try Task.checkCancellation()
         let words = lastWords(for: end)
         noteEnd(end, saying: words)
-        if case let .stopped(reason) = end, words == nil { return stopped(by: reason) }
+        if case .stopped = end, words == nil { return stoppedByThem() }
         if let words { play(words + "\n") }
         try await complete(question, on: screens, showing: words ?? end.result)
     }
@@ -107,7 +107,7 @@ extension AppState {
             // Not remembered, or Claude would learn to say it. What Wisp did in another app is no copy of its own.
             if !hasActed, let words = copyAnswer(to: question) { note(words) }
             copyAsPromised(answer)
-            if hasActed || result != nil { notice = result ?? Self.lastSentence(of: answer) }
+            if hasActed || result != nil { notice = [result ?? Self.lastSentence(of: answer), hasActed ? whereItIs : nil].compactMap { $0 }.joined(separator: " ") }
         }
 
         warmNextHeadStart()

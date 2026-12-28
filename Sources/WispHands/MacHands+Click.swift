@@ -42,7 +42,12 @@ extension MacHands {
     func drag(_ from: HandTarget, _ to: HandTarget, _ step: Step) async throws {
         try checkQuestion(at: step.aim.point, step.aim.end)
         if case let .element(id) = from { try await checkInSight(try await node(id), at: step.aim.point) }
-        guard case let .element(id) = to, let end = step.aim.end else { return try await run(.drag(from: from, to: to), step) }
+        guard case let .element(id) = to, let end = step.aim.end else {
+            return try await run(.drag(from: from, to: to), step) {
+                try await checkPointer(step)
+                try checkIsOurs(step.aim.end, step)
+            }
+        }
         let target = try await node(id)
         try await checkInSight(target, at: end)
         var known = [try await probe.root(of: target)]
@@ -50,10 +55,16 @@ extension MacHands {
             known.append(try await probe.root(of: thing))
         }
         try await run(.drag(from: from, to: to), step) {
+            try await checkPointer(step)
             guard let cover = try await probe.cover(of: target, at: end) else { return }
             let root = try await probe.root(of: cover)
             if !known.contains(root) { throw HandsFailure.covered }
         }
+    }
+
+    /// If the person has moved the mouse, it would be let go wherever that is by now.
+    private func checkPointer(_ step: Step) async throws {
+        if let placed = step.gate.toScreen.pointer, await !loan.isAt(placed) { throw HandsFailure.interrupted }
     }
 
     // MARK: - Menus
@@ -70,7 +81,7 @@ extension MacHands {
     }
 
     /// Pasting is typing: not into a password field.
-    private func checkPaste(_ title: String, letter: String?, _ step: Step) async throws {
+    func checkPaste(_ title: String, letter: String?, _ step: Step) async throws {
         guard PasteItem.isPaste(title: title, letter: letter) else { return }
         _ = try await typist(for: step).place()
     }
@@ -97,8 +108,10 @@ extension AccessNode {
         try gate.check()
         do {
             try press()
+            gate.notesPress()
             return true
         } catch AccessError.busy {
+            gate.notesPress()
             return true
         } catch AccessError.unsupported {
             return false
