@@ -107,18 +107,18 @@ final class PausedTogetherTests: TogetherTestCase {
     /// It is the same page with the same title, and everything on it is somewhere else.
     func testZoomingTakesKeptMarksOfTheWindowInFront() async throws {
         let app = try await wisp(hands)
-        let window = DeskWindow(number: 7, process: 100, frame: TwoDisplays.laptop.frame, title: "Prices")
+        let window = DeskWindow(number: 7, process: 100, frame: CGRect(x: 0, y: 0, width: 1512, height: 940), title: "Prices")
         desk.withLock { $0 = [window] }
         answer(Self.mark + "Here.")
         try await ask(app, "Where is Share?")
-        app.drawings.looked(at: [window])
         try await ask(app, "Keep that there")
         app.drawings.looked(at: [window])
-        try await ask(app, "Next tab")
+        app.ask("Next tab")
+        try await eventually("it was done") { self.hands.performed.count == 1 }
         XCTAssertEqual(marks(app), ["Share"])
-        try await ask(app, "Zoom in")
+        app.ask("Zoom in")
+        try await eventually("it was done, too") { self.hands.performed.count == 2 }
         XCTAssertEqual(marks(app), [])
-        XCTAssertEqual(hands.performed.count, 2)
         await app.shutdown()
     }
 
@@ -149,12 +149,43 @@ final class PausedTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
-    /// The fact is a few seconds old, and the key is what came last.
+    private func press(_ keys: String..., in app: AppState) async throws {
+        for words in keys {
+            let before = hands.performed.count
+            app.ask(words)
+            try await eventually("\(words) was done") { self.hands.performed.count == before + 1 }
+        }
+    }
+
+    /// The fact is a few seconds old, and the key is what came last, whether or not Wisp still says that it has kept the fact.
     func testUndoThatAfterAKeyIsAboutTheKey() async throws {
         let app = try await wisp(hands)
-        for words in ["Remember that I use Arc", "Press command B", "Undo that"] { try await ask(app, words) }
-        XCTAssertEqual(hands.performed.count, 2)
-        XCTAssertEqual(app.memory.kept.places.count, 1)
+        for isLater in [true, false] {
+            app.ask("Remember that I use Arc")
+            try await eventually("it says so") { app.phase == .speaking }
+            if isLater { try await finish(app) }
+            try await press("Press command B", "Undo that", in: app)
+            XCTAssertEqual(app.memory.kept.places.count, 1)
+            app.cancel()
+        }
+        await app.shutdown()
+    }
+
+    /// In the middle of an answer the key goes back. Once that has written something, this is what came last.
+    func testUndoThatAfterAKeyBesideAnAnswer() async throws {
+        let app = try await wisp(hands)
+        try await talking(app)
+        try await press("Press command B", "Undo that", in: app)
+        try await goesOn(app)
+        app.cancel()
+        (StubAPI.answer, StubAPI.pace) = (["First ", "this. ", "@board text \"To Anna\"\n", "@text \"Friday works.\"\n", "It says yes."], 0.4)
+        app.ask("Write to Anna")
+        try await eventually("it talks") { app.phase == .speaking }
+        try await press("Press command B", in: app)
+        try await finish(app)
+        XCTAssertEqual(app.drawings.boards.count, 1)
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Undo that", pointer: pointer)))
+        XCTAssertEqual(hands.performed.count, 3)
         await app.shutdown()
     }
 

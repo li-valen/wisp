@@ -68,10 +68,12 @@ final class TalkByClickTests: EarlyTestCase {
         try await eventually("it talks") { app.phase == .speaking }
         app.clickMicrophone()
         XCTAssertEqual(app.phase, .listening)
-        XCTAssertFalse(app.speaker.isSpeaking)
+        XCTAssertNotNil(app.paused, "It is silent, and over as soon as the words are a question")
+        let said = heard.all
         try await pass(700)
         app.clickMicrophone()
         try await finish(app)
+        XCTAssertEqual(heard.all, said + ["The second."])
         XCTAssertEqual(app.lastReply, "The second.")
         await app.shutdown()
     }
