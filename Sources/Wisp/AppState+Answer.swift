@@ -139,7 +139,7 @@ extension AppState {
     }
 
     private func remember(_ exchange: Exchange) {
-        (lastQuestion, lastReply) = (exchange.user, exchange.assistant)
+        (lastQuestion, lastReply) = (Secrets.isOne(exchange.user) ? "" : exchange.user, exchange.assistant)  // it stands in the panel
         record.settle()
         // What is held back of it may have been refused just now, and then none of it is sent again.
         if !tutor.isTakenBack { conversation = conversation.adding(exchange) }

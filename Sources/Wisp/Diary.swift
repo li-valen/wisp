@@ -110,10 +110,10 @@ final class Diary: ObservableObject {
     /// Whether the end of an answer has still to be written down. Ask before anything is put together for that.
     var isWaiting: Bool { page != nil }
 
-    /// A question goes out to Claude.
+    /// A question goes out to Claude. One with a password in it goes into no file, and neither does its answer.
     func begin(_ question: String) {
         guard isOn else { return }
-        (page, deletedNote) = (Page(question: question, date: .now), nil)
+        (page, deletedNote) = (Secrets.isOne(question) ? nil : Page(question: question, date: .now), nil)
     }
 
     /// What was typed is remembered, to take it out of this answer and of those that come after it.

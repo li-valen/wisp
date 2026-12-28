@@ -297,7 +297,7 @@ final class AppState: ObservableObject {
             case let .says(words): try await tell(words, answering: question)
             case nil:
                 tutor.cut()  // now, and not after the pictures: winding it down takes time
-                speaker.paper.show(heard: question)
+                if !Secrets.isOne(question) { speaker.paper.show(heard: question) }  // others may see the screen
                 try await respond(to: try await opening(for: question, about: look))
             }
         }
