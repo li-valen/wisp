@@ -10,14 +10,15 @@ extension AppState {
     }
 
     func stopReply(keepsMarks: Bool = false) {
-        [replyTask, paused?.work, stepsTask].forEach { $0?.cancel() }  // which lets go of every key and button before it returns
+        [replyTask, paused?.work].forEach { $0?.cancel() }  // which lets go of every key and button before it returns
         (replyTask, paused) = (nil, nil)
         headStart.stopAnswer()
         windDown(keepsMarks: keepsMarks)
     }
 
-    /// Takes away what an answer that was stopped has left.
+    /// Takes away what an answer that was stopped has left. Nobody waits any more for the steps of one of its boards either.
     func windDown(keepsMarks: Bool) {
+        stepsTask?.cancel()
         (isActing, copyWhenDone) = (false, nil)
         if notice != nil { notice = nil }
         keepInterruptedReply()

@@ -174,6 +174,27 @@ final class MotionTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// It is only recognized after the release, so the answer waits, and the steps of its board are still being fetched.
+    func testAQuestionThatIsHeardLateEndsTheFetching() async throws {
+        voice = patient(1.4, canPause: true)
+        let app = try await wisp(hearing: "Why is that?", isHeardLate: true, isSilent: true)
+        answer(Self.slope, "Because of this.")
+        app.ask("What is a slope?")
+        try await eventually("all of it is here") { app.phase == .speaking && app.draft == nil }
+        let steps = Task<Void, Never> { try? await Task.sleep(for: .seconds(30)) }
+        defer { steps.cancel() }
+        app.stepsTask = steps
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertNotNil(app.paused)
+        XCTAssertFalse(steps.isCancelled, "it may be no question")
+        app.finishListening()
+        try await eventually("the next question is out") { StubAPI.questions.count == 2 }
+        XCTAssertTrue(steps.isCancelled)
+        try await finish(app)
+        await app.shutdown()
+    }
+
     /// Claude's lines are here within two seconds, and the voice comes to the place long after the board. "Again" means the board all the same.
     func testAgainIsAboutTheBoardAlsoAfterAPlaceBeforeIt() async throws {
         for mark in ["@circle 300 300 80 40 \"Here\"", "@point 300 300 \"Here\""] {
