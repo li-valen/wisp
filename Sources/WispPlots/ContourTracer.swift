@@ -14,7 +14,7 @@ struct ContourTracer {
         static let nothing = 0.004
         static let error: CGFloat = 0.12
         static let depth = 4
-        static let longestEnd: CGFloat = 14
+        static let longestEnd: CGFloat = 160
     }
 
     /// The way of the curve through one square, from one of its sides to another.

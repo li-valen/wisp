@@ -12,8 +12,8 @@ extension CurveTracer {
         /// lose their digits.
         static let near = 0.05, further = 0.4
         static let mostTests = 80
-        /// With more steps than this, the rings would hide the curve.
-        static let mostMarks = 24
+        /// With more or shorter pieces than this, the rings would hide the curve.
+        static let mostPieces = 14, shortest: CGFloat = 24
     }
 
     /// The end of one piece and the start of the next one, as far as there are any.
@@ -37,7 +37,8 @@ extension CurveTracer {
             close()
             if let after = gap.after { piece.append(after) }
             curve.rings += gap.rings
-            curve.stops += gap.stops
+            // A value between the two sides of a jump is met from both.
+            curve.stops += gap.stops.filter { stop in !curve.stops.contains { $0.distance(to: stop) < 1 } }
         }
         for index in samples.indices {
             let (sample, last) = (samples[index], index > 0 ? samples[index - 1] : nil)
@@ -53,7 +54,8 @@ extension CurveTracer {
             piece.append(sample.place)
         }
         close()
-        return curve.rings.count + curve.stops.count > Break.mostMarks ? TracedCurve(pieces: curve.pieces) : curve
+        let isShort = curve.pieces.dropFirst().dropLast().contains { $0[0].distance(to: $0[$0.count - 1]) < Break.shortest }
+        return isShort || curve.pieces.count > Break.mostPieces ? TracedCurve(pieces: curve.pieces) : curve
     }
 
     // MARK: - The kinds of break

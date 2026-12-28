@@ -5,8 +5,8 @@ import XCTest
 
 final class ContourTracerTests: XCTestCase {
     private func contour(_ equation: String, file: StaticString = #filePath, line: UInt = #line) throws -> (curve: TracedCurve, room: StageRoom, value: (Spot) -> Double) {
-        let scene = try board("e " + equation, file: file, line: line)
-        guard case let .contour(formula)? = scene.reel.still.figure("e")?.form else { throw NoCurve() }
+        let scene = try board("q " + equation, file: file, line: line)
+        guard case let .contour(formula)? = scene.reel.still.figure("q")?.form else { throw NoCurve() }
         return (ContourTracer(formula, in: scene.room).trace(), scene.room, { formula.value(at: $0) })
     }
 

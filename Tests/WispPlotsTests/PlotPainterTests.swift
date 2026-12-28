@@ -43,7 +43,7 @@ final class PlotPainterTests: XCTestCase {
     }
 
     func testNothingIsDrawnOffThePaper() throws {
-        let scene = try board("f 1/x", "g tan(x) dashed", "c 5cos(t),5sin(t) 0..2pi", "a area f 0.01..1", "b bars f 0.1..3 9", "e x*y=1", "F x,y", "P 9,9", "h exp(9x)", "s sin(x)*40", "r area f s -4..4", "n floor(x)")
+        let scene = try board("f 1/x", "g tan(x) dashed", "c 5cos(t),5sin(t) 0..2pi", "a area f 0.01..1", "b bars f 0.1..3 9", "q x*y=1", "F x,y", "P 9,9", "h exp(9x)", "s sin(x)*40", "r area f s -4..4", "n floor(x)")
         let room = scene.room.reach.insetBy(dx: -4, dy: -4)
         for mark in scene.still.filter({ $0.id != "@ground" }).flatMap(\.marks) where !mark.bounds.isNull { XCTAssertTrue(room.contains(mark.bounds), "\(mark.bounds) is not in \(room)") }
     }
@@ -82,8 +82,8 @@ final class PlotPainterTests: XCTestCase {
     // MARK: - Names
 
     func testEquationsAndFieldsHaveNames() throws {
-        let scene = try board("e x^2+y^2=4 \"circle\"", "F -y,x \"wind\"", "f x^2 \"f\"")
-        for id in ["e", "F", "f"] { XCTAssertFalse(scene.ink("@name " + id).isEmpty, id) }
+        let scene = try board("q x^2+y^2=4 \"circle\"", "F -y,x \"wind\"", "f x^2 \"f\"")
+        for id in ["q", "F", "f"] { XCTAssertFalse(scene.ink("@name " + id).isEmpty, id) }
     }
 
     func testANameGlidesAlongWithoutJumps() throws {
@@ -106,7 +106,7 @@ final class PlotPainterTests: XCTestCase {
         @put f sin(a*x)/a "f"
         @put s area f 0..a*pi
         @put b bars f 0..pi 8
-        @put e x^2+y^2=a*4 "e"
+        @put q x^2+y^2=a*4 "q"
         @put F a*y,-x
         @put c a*cos(3t),sin(2t) 0..2pi dashed
         @move run a 2.5
@@ -120,8 +120,8 @@ final class PlotPainterTests: XCTestCase {
     }
 
     func testNothingTrembles() throws {
-        let scene = try stageScene("@board plot \"A\" -4..4 -3..3\n@put a 1\n@put f sin(x)+a/1000\n@put e x^2+y^2=4+a/1000\n@move run a 0")
-        for id in ["f", "e"] {
+        let scene = try stageScene("@board plot \"A\" -4..4 -3..3\n@put a 1\n@put f sin(x)+a/1000\n@put q x^2+y^2=4+a/1000\n@move run a 0")
+        for id in ["f", "q"] {
             let courses = [0.0, 0.3, 0.5, 0.8, 1].map { part -> [CGPoint] in
                 scene.reel.frame(at: scene.length * part).figure(id).flatMap { PlotPainter().marks($0, scene.brush) }?.flatMap(\.course) ?? []
             }
