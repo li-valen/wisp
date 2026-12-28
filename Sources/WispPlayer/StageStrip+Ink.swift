@@ -30,7 +30,7 @@ extension StageStrip {
 
     private func button(_ offer: StripFace.Offer, _ theme: CanvasTheme) -> [InkMark] {
         let pill = frame(of: .play), radius = pill.height / 2
-        let glyph = CGPoint(x: pill.minX + radius + 3, y: pill.midY)
+        let glyph = CGPoint(x: pill.minX + radius + 2.5, y: pill.midY)
         let paper = InkMark.fill(CGPath(roundedRect: pill, cornerWidth: radius, cornerHeight: radius, transform: nil), theme.card)
         let edge = InkMark.pen(.loop(Self.outline(pill, radius: radius), Pen.frame, seed: "pill"), theme.softInk).faded(0.75)
         return [paper] + shade(.play, pill, theme) + [edge]
@@ -77,12 +77,12 @@ extension StageStrip {
     // MARK: - Signs
 
     private func play(at middle: CGPoint, _ color: InkColor) -> [InkMark] {
-        let corners = [(-3.4, -4.8), (5, 0), (-3.4, 4.8)].map { CGPoint(x: middle.x + $0.0, y: middle.y + $0.1) }
+        let corners = [(-2.9, -4.3), (4.4, 0.2), (-2.7, 4.4)].map { CGPoint(x: middle.x + $0.0, y: middle.y + $0.1) }
         let shape = CGMutablePath()
         shape.addLines(between: corners)
         shape.closeSubpath()
-        // The pen around it makes the corners round.
-        return [.fill(shape, color), .pen(.loop(corners, Pen.glyph, seed: "play"), color)]
+        let edge = shape.copy(strokingWithWidth: 2, lineCap: .round, lineJoin: .round, miterLimit: 1)
+        return [.fill(shape, color), .fill(edge, color)]
     }
 
     private func pause(at middle: CGPoint, _ color: InkColor) -> [InkMark] {
@@ -92,33 +92,36 @@ extension StageStrip {
         }
     }
 
-    /// Most of a circle, with an arrowhead at its end.
+    /// Back to the start: most of a circle, from the left around the bottom to the top, with the head of an arrow there.
     private func again(at middle: CGPoint, _ color: InkColor) -> [InkMark] {
-        let radius = 4.9
+        let radius = 4.8, (from, to) = (1.12 * Double.pi, -0.5 * Double.pi)
         let arc = (0 ... 20).map { step -> CGPoint in
-            let angle = -0.62 * .pi + Double(step) / 20 * 1.62 * .pi
+            let angle = from + (to - from) * Double(step) / 20
             return CGPoint(x: middle.x + cos(angle) * radius, y: middle.y + sin(angle) * radius)
         }
-        // At the start, so that it goes back and not on.
-        let tip = arc[0], back = CGPoint(x: tip.x + 3.4, y: tip.y - 0.9)
-        return [.pen(.line(arc, Pen.glyph, seed: "again"), color)] + StageStroke.head(at: CGPoint(x: tip.x - 1, y: tip.y + 0.4), from: back, length: 5, Pen.glyph).map { .pen($0, color) }
+        let tip = CGPoint(x: middle.x - 3.2, y: middle.y - radius)
+        let head = CGMutablePath()
+        head.addLines(between: [tip, CGPoint(x: middle.x + 0.7, y: tip.y - 3), CGPoint(x: middle.x + 0.7, y: tip.y + 3)])
+        head.closeSubpath()
+        let edge = head.copy(strokingWithWidth: 0.8, lineCap: .round, lineJoin: .round, miterLimit: 1)
+        return [.pen(.line(arc, Pen.glyph, seed: "again"), color), .fill(head, color), .fill(edge, color)]
     }
 
     private static func dot(_ middle: CGPoint, _ radius: CGFloat) -> CGPath {
         CGPath(ellipseIn: CGRect(x: middle.x - radius, y: middle.y - radius, width: radius * 2, height: radius * 2), transform: nil)
     }
 
-    /// Around a box with round ends, from its top left corner.
+    /// Around a box with round ends. It begins along the top, where the end of the stroke lies on its start and nobody sees it.
     private static func outline(_ box: CGRect, radius: CGFloat) -> [CGPoint] {
         let corners: [(CGPoint, CGFloat)] = [
             (CGPoint(x: box.maxX - radius, y: box.minY + radius), -0.5), (CGPoint(x: box.maxX - radius, y: box.maxY - radius), 0),
             (CGPoint(x: box.minX + radius, y: box.maxY - radius), 0.5), (CGPoint(x: box.minX + radius, y: box.minY + radius), 1),
         ]
-        return corners.flatMap { middle, turn in
+        return [CGPoint(x: box.minX + radius, y: box.minY)] + corners.flatMap { middle, turn in
             (0 ... 6).map { step in
                 let angle = (turn + CGFloat(step) / 12) * .pi
                 return CGPoint(x: middle.x + cos(angle) * radius, y: middle.y + sin(angle) * radius)
             }
-        }
+        }.dropLast()
     }
 }

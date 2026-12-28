@@ -108,7 +108,7 @@ final class PlayerShots: PlayerTestCase {
         @board plot "How the terms of a Taylor polynomial add up, one after the other" -7..7 -3..3 play
         @put f sin(x) "\\sin x"
         @put n 3 "n"
-        @put e 0.000123 "largest error on this interval"
+        @put d 0.000123 "largest error on this interval"
         @put p sum(k,0,n,(-1)^k*x^(2k+1)/(2k+1)!) "$T_{2n+1}$" sage
         @move run n 0 slow "One more term each time, and it stays with the curve for longer"
         """),

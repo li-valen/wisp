@@ -221,7 +221,7 @@ final class StagePlayerTests: PlayerTestCase {
         await pass(2.5)
         XCTAssertFalse(player.isOpen)
         XCTAssertFalse(clock.isWaited && clock.isRunning)
-        let unasked = try open(Self.spoken, screen: FakeScreen())
+        let other = FakeScreen(), unasked = try open(Self.spoken, screen: other)
         desk.voiceEnded()
         await pass(1)
         XCTAssertFalse(unasked.isOpen, "nothing plays by itself")

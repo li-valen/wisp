@@ -7,7 +7,7 @@ import WispVisuals
 struct StageStrip: Equatable, Sendable {
     /// The room that `StageScene` keeps free for it.
     static let width: CGFloat = 150
-    private static let height: CGFloat = 26
+    private static let height: CGFloat = 24
     private static let glyph: CGFloat = 26
     private static let speed: CGFloat = 32
     private static let trackAir: CGFloat = 8
@@ -65,5 +65,5 @@ struct StageStrip: Equatable, Sendable {
     /// Where the words of a button begin.
     func wordStart(in pill: CGRect, hasGlyph: Bool) -> CGFloat { pill.minX + Self.pad + (hasGlyph ? Self.glyphRoom : 0) }
 
-    static func words(_ text: String) -> InkWords { InkWords(text, .label) }
+    static func words(_ text: String) -> InkWords { InkWords(text, .tick) }
 }

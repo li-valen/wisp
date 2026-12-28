@@ -1,3 +1,4 @@
+import AppKit
 import WispVisuals
 import XCTest
 @testable import WispPlayer
@@ -39,7 +40,7 @@ final class MotionDeskTests: PlayerTestCase {
 
     func testAPlaneAndAStageEndEachOther() async throws {
         var ended = 0
-        let plane = UUID(), player = try open(Self.offered, screen: FakeScreen())
+        let plane = UUID(), screen = FakeScreen(), player = try open(Self.offered, screen: screen)
         player.play()
         desk.planeBegins(plane, seconds: 1.9) { ended += 1 }
         XCTAssertFalse(player.isOpen)
@@ -83,12 +84,12 @@ final class MotionDeskTests: PlayerTestCase {
 
     /// Without a display that asks for frames, as for a window that nobody can see.
     func testItIsOverAlsoWhenNoFrameEverComes() async throws {
-        let id = UUID(), blind = BlindClock()
+        let id = UUID(), blind = BlindClock(), screen = FakeScreen()
         let desk = MotionDesk(clock: blind)
         desk.setting = { .automatic }
         desk.reducesMotion = { false }
         let player = desk.show(try scene(Self.offered), for: id, .none)
-        player.attach(FakeScreen())
+        player.attach(screen)
         player.play()
         XCTAssertTrue(desk.isOpen)
         blind.pass(30)
