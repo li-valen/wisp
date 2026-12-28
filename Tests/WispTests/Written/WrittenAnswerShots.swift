@@ -1,5 +1,6 @@
 import Combine
 import SwiftUI
+import WispCanvas
 import WispCore
 import XCTest
 @testable import Wisp
@@ -61,6 +62,33 @@ final class WrittenAnswerShots: ShortcutAppCase {
         (model.isMotionReduced, model.pose, model.phase) = (true, .init(rotation: motion.rotation), .speaking)
         model.written = motion.look(of: slip, saying: nil, home: home, in: frame, on: ground, after: nil, pointer: pointer)
         try save(desk(drawings, model, ember: home, pointer: pointer, panel: panel, at: panelFrame), file)
+    }
+
+    /// With the voice, or with the reading, the ember draws the mark and rests beside it. So it, the label, the mark and the slip are all in one place.
+    func testRenderSentencesBesideTheEmberThatHasDrawn() async throws {
+        guard let path = ProcessInfo.processInfo.environment["WISP_SHOTS"] else { throw XCTSkip("Set WISP_SHOTS to a folder") }
+        let folder = URL(filePath: path), frame = TwoDisplays.laptop.frame
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let page = try XCTUnwrap(ImageRenderer(content: FakeApp(size: frame.size, isDark: false)).cgImage)
+        for (name, line) in [
+            ("loop", "@circle 420 408 180 26 \"the total\""), ("highlighter", "@marker 420 408 380 26 \"this one\""), ("chart", "@box 860 300 420 260 \"by week\""),
+            ("corner", "@circle 1440 930 50 30 \"next\""), ("bare", "@circle 420 408 180 26"),
+        ] {
+            let drawings = Drawings(displays: { [TwoDisplays.laptop] }, pointer: { CGPoint(x: 500, y: 560) })
+            drawings.voice = { 0 }
+            _ = drawings.begin(question: "What is this?", on: TwoDisplays.pictures(), isDrawing: true)
+            drawings.screens = drawings.screens.map { $0.with(texture: ScreenTexture(page, size: frame.size)) }
+            var jobs: [PenJob] = []
+            drawings.onDraw = { jobs += [$0]; return 0 }
+            _ = drawings.words(in: line + "\n" + Self.total + "\n") + drawings.finish()
+            let job = try XCTUnwrap(jobs.first), slip = WrittenVoice.Slip(text: try XCTUnwrap(SlipText.pieces(of: Self.total).first))
+            var ground = WrittenGround()
+            drawings.ground(under: Just(slip)).sink { ground = $0.ground }.cancel()
+            let (motion, model, pointer) = (CompanionMotion.resting(at: .zero).departing(toDraw: job, isMotionReduced: false).motion, CompanionModel(), CGPoint(x: 560, y: 300))
+            (model.isMotionReduced, model.isPointing, model.pose, model.phase) = (true, true, .init(rotation: job.lean), .speaking)
+            model.written = motion.look(of: slip, saying: nil, home: pointer, in: frame, on: ground, after: nil, pointer: pointer)
+            try save(desk(drawings, model, ember: job.rest, pointer: pointer, panel: nil, at: nil), folder.appending(path: "written-beside-\(name).png"))
+        }
     }
 
     private func panelPicture() async throws -> NSImage {
