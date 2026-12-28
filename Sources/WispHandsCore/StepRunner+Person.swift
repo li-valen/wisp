@@ -19,12 +19,13 @@ extension StepRunner {
         isInFront && command.isShortWithTheMouse ? HandsTiming.shortRest : HandsTiming.rest
     }
 
-    /// Whether they have gone on with something else since the question. If the window of the task is gone, macOS has put something else in front,
-    /// and not they.
+    /// Whether they have gone on with something else since the question. A window that lies over the one of the task is no sign of it if nobody has
+    /// touched anything: then it has come up by itself.
     func hasGoneOn() async -> Bool {
         // In this order: what they did to ask lies only a few milliseconds before the question.
         let age = theirs.askedAt.duration(to: now())
         if parts.person.sinceInput() < age { return true }
+        guard parts.person.sinceSwitch() < age else { return false }
         return ![.inFront, .closed].contains(await parts.listing.sight())
     }
 

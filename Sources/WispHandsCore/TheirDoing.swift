@@ -11,13 +11,15 @@ struct TheirDoing {
     private(set) var seenAt: ContinuousClock.Instant
     /// Since then they have gone on with something else if they touched anything: since the question, or their yes.
     private(set) var askedAt: ContinuousClock.Instant
+    /// What they pressed before that was meant for Wisp: the question, or the last yes.
+    private(set) var spokeAt: ContinuousClock.Instant
     /// Whether the cursor in the window of the task is where they have put it.
     private(set) var isCursorTheirs = false
     private(set) var clipboard: Clipboard
     private var hasBegun = false
 
     init(at moment: ContinuousClock.Instant, clipboard: Int) {
-        (seenAt, askedAt, self.clipboard) = (moment, moment, Clipboard(count: clipboard, at: moment))
+        (seenAt, askedAt, spokeAt, self.clipboard) = (moment, moment, moment, Clipboard(count: clipboard, at: moment))
     }
 
     private func changed(_ change: (inout TheirDoing) -> Void) -> TheirDoing {
@@ -28,12 +30,18 @@ struct TheirDoing {
 
     /// Claude gets this look. The first one belongs to the question.
     func seen(at moment: ContinuousClock.Instant) -> TheirDoing {
-        changed { if hasBegun { $0.seenAt = moment } else { ($0.seenAt, $0.askedAt, $0.hasBegun) = (moment, moment, true) } }
+        changed {
+            if hasBegun { return $0.seenAt = moment }
+            ($0.seenAt, $0.askedAt, $0.spokeAt, $0.hasBegun) = (moment, moment, moment, true)
+        }
     }
 
     /// They said yes. That click is no sign that they do something else, unless they did before.
     func answered(at moment: ContinuousClock.Instant, hadGoneOn: Bool) -> TheirDoing {
-        changed { if hadGoneOn { $0.seenAt = moment } else { ($0.seenAt, $0.askedAt) = (moment, moment) } }
+        changed {
+            ($0.seenAt, $0.spokeAt) = (moment, moment)
+            if !hadGoneOn { $0.askedAt = moment }
+        }
     }
 
     func withCursor(isTheirs: Bool) -> TheirDoing { changed { $0.isCursorTheirs = isTheirs } }

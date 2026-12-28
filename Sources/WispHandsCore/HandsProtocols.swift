@@ -213,6 +213,8 @@ public enum HandsTiming {
     public static let field: Duration = .milliseconds(1500)
     /// How long before a step something that the person did can still be what brings another app up.
     public static let before: Duration = .milliseconds(500)
+    /// How long after a step an app that comes to the front still comes from it.
+    public static let effect: Duration = .seconds(2)
     /// How long the person has to have touched nothing before Wisp borrows their mouse, keyboard or front.
     public static let rest: Duration = .seconds(1)
     /// The same for a click or a scroll in the window that is in front anyway.

@@ -11,7 +11,7 @@ final class HandsPlaceTests: XCTestCase {
         private let lock = NSRecursiveLock()
         private let start = ContinuousClock.now
         private var time: Duration = .zero
-        private var front: FrontApp?
+        private var front: FrontApp?, came: Duration?
         private var focused: [Int32: Int] = [1: 10, 2: 20, 3: 30]
         private var place: FrontApp?
         private var left: [Int32: Duration] = [:]
@@ -29,7 +29,7 @@ final class HandsPlaceTests: XCTestCase {
         func bring(_ app: FrontApp?) {
             lock.withLock {
                 if let old = front?.pid { left[old] = time }
-                front = app
+                (front, came) = (app, time)
             }
         }
 
@@ -41,7 +41,7 @@ final class HandsPlaceTests: XCTestCase {
         var person: Person {
             let since = { @Sendable [self] (moment: Duration?) in moment.map { time - $0 } ?? .seconds(1_000_000) }
             return Person(
-                quiet: { .zero }, sinceInput: { [self] in lock.withLock { since(input) } }, sinceScroll: { .zero },
+                quiet: { .zero }, sinceInput: { [self] in lock.withLock { since(input) } }, sinceScroll: { .seconds(1_000_000) },
                 sinceSwitch: { [self] in lock.withLock { since(change) } }, clipboard: { 0 }
             )
         }
@@ -56,7 +56,9 @@ final class HandsPlaceTests: XCTestCase {
         }
 
         // Async, or a call from here would get the protocol's own version.
-        func inFront() async -> FrontApp? { lock.withLock { front } }
+        func inFront() async -> FrontApp? {
+            lock.withLock { front.map { FrontApp(name: $0.name, bundleID: $0.bundleID, pid: $0.pid, since: came.map { start + $0 }) } }
+        }
         func workplace() async -> FrontApp? { lock.withLock { place } }
         func work(in app: FrontApp?) async {
             lock.withLock {
@@ -64,6 +66,9 @@ final class HandsPlaceTests: XCTestCase {
                     FrontApp(name: app.name, bundleID: app.bundleID, pid: app.pid, windowNumber: app.windowNumber ?? focused[app.pid ?? 0])
                 }
             }
+        }
+        func sight() async -> Sight {
+            lock.withLock { front?.pid == place?.pid && focused[place?.pid ?? 0] == place?.windowNumber ? .inFront : .behind }
         }
         func namedWindow() async -> Int? { lock.withLock { focused[place?.pid ?? 0] } }
         func hasVisited(since moment: ContinuousClock.Instant) async -> Bool {
@@ -84,8 +89,12 @@ final class HandsPlaceTests: XCTestCase {
     }
 
     /// A click in Mail, and what happens after it.
-    /// - Parameter theirs: Another window of Mail that they use, or did before.
-    private func end(front: FrontApp, theirs: Int? = nil, _ happens: (Scene, StepRunner) async -> Void) async -> End {
+    /// - Parameters:
+    ///   - theirs: Another window of Mail that they use, or did before.
+    ///   - isAfterAYes: Whether they have clicked on "Go ahead" for it.
+    private func end(
+        front: FrontApp, theirs: Int? = nil, isAfterAYes: Bool = false, _ happens: (Scene, StepRunner) async -> Void
+    ) async -> End {
         let scene = Scene(front: front), kit = LoopKit()
         let stop = TaskStop(gate: InputGate(poster: kit.poster))
         let parts = HandsParts(
@@ -99,6 +108,11 @@ final class HandsPlaceTests: XCTestCase {
         await scene.work(in: mail)
         runner.begin(on: ScreenLook(pictures: [], screens: [], list: await scene.read()))
         if let theirs { scene.names(theirs, in: mail) }
+        if isAfterAYes {
+            scene.clicks()
+            scene.at(0.01)
+            runner.theirs = runner.theirs.answered(at: scene.now, hadGoneOn: false)
+        }
         await runner.noteBegun(before: .click(.element(ElementID(1))), isBehind: theirs != nil || front.pid != mail.pid)
         await happens(scene, runner)
         return End(
@@ -150,7 +164,7 @@ final class HandsPlaceTests: XCTestCase {
         let end = await end(front: mail) { scene, runner in
             scene.at(0.6); await runner.follow()
             scene.at(5); scene.bring(safari)
-            scene.at(10); await runner.follow(isWait: true)
+            scene.at(10); await runner.follow(.afterWait)
         }
         XCTAssertEqual(end, End(app: 3, window: 30, front: 3, needsLook: true))
     }
@@ -247,6 +261,63 @@ final class HandsPlaceTests: XCTestCase {
         XCTAssertEqual(end, End(app: 1, window: 11, front: 1))
     }
 
+    // MARK: - Long after the step
+
+    /// A call, or a swipe that nobody has told of. The task stays where it is, and nobody is pulled back.
+    func testWhatComesUpLongAfterTheStepIsNotItsDoing() async {
+        for moment in [StepRunner.Moment.afterStep, .beforeStep] {
+            for front in [mail, pages] {
+                let end = await end(front: front) { scene, runner in
+                    scene.at(2.5); scene.bring(safari)
+                    scene.at(2.6); await runner.follow(moment)
+                }
+                XCTAssertEqual(end, End(app: 1, window: 10, front: 3, needsLook: true))
+            }
+        }
+    }
+
+    /// Claude looks next, and nobody has touched anything: then it is where the task goes on. Somebody who types keeps it to themselves.
+    func testBeforeALookItIsTakenIfNobodyIsThere() async {
+        for isTyping in [false, true] {
+            let end = await end(front: mail) { scene, runner in
+                scene.at(3); scene.bring(safari)
+                if isTyping { scene.types() }
+                scene.at(3.5); await runner.follow(.beforeLook)
+            }
+            XCTAssertEqual(end, End(app: isTyping ? 1 : 3, window: isTyping ? 10 : 30, front: 3, needsLook: true))
+        }
+    }
+
+    /// It is asked for long after it has come up.
+    func testWhenItCameUpCounts() async {
+        let end = await end(front: pages) { scene, runner in
+            scene.at(0.9); scene.bring(safari); scene.types()
+            scene.at(4); await runner.follow()
+        }
+        XCTAssertEqual(end, End(app: 3, window: 30, front: 2, gaveBack: [2]))
+    }
+
+    /// Their click on "Go ahead" lies right before the step.
+    func testAYesIsNoChangeOfApps() async {
+        let end = await end(front: mail, isAfterAYes: true) { scene, runner in
+            scene.at(0.4); scene.bring(safari)
+            scene.at(0.6); await runner.follow()
+        }
+        XCTAssertEqual(end, End(app: 3, window: 30, front: 3))
+    }
+
+    // MARK: - Since Claude has looked
+
+    /// Going somewhere else holds nothing up once Claude has looked.
+    func testTheirOwnChangeAfterALookIsNoReasonToLookAgain() async {
+        let end = await end(front: mail) { scene, runner in
+            await runner.noteLook(isBehind: false)
+            scene.at(1); scene.clicks(); scene.bring(pages)
+            scene.at(1.2); await runner.follow(.beforeStep)
+        }
+        XCTAssertEqual(end, End(app: 1, window: 10, front: 2))
+    }
+
     // MARK: - Opening
 
     /// They have gone on before Wisp opened something: it stays the app of the task, and they keep theirs.
@@ -254,7 +325,7 @@ final class HandsPlaceTests: XCTestCase {
         let end = await end(front: mail) { scene, runner in
             await runner.moveOn(to: .opened(3), of: .open("Safari"))
             scene.at(0.5); scene.clicks(); scene.bring(pages)
-            scene.at(1); await runner.follow(isWait: true)
+            scene.at(1); await runner.follow(.afterWait)
         }
         XCTAssertEqual(end, End(app: 3, window: 30, front: 2, needsLook: true))
     }
@@ -263,7 +334,7 @@ final class HandsPlaceTests: XCTestCase {
     func testAWindowOfItsOwnStaysTheOneOfTheTask() async {
         let end = await end(front: safari) { scene, runner in
             await runner.moveOn(to: .opened(3, window: 31), of: .open("https://example.com"))
-            scene.at(1); await runner.follow(isWait: true)
+            scene.at(1); await runner.follow(.afterWait)
             scene.at(2); await runner.follow()
         }
         XCTAssertEqual(end, End(app: 3, window: 31, front: 3))

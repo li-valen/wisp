@@ -14,8 +14,8 @@ final class TheirDoingTests: XCTestCase {
 
     func testAYesCountsForNothingUnlessTheyHadGoneOnBefore() {
         let watching = begun.answered(at: at(5), hadGoneOn: false), busy = begun.answered(at: at(5), hadGoneOn: true)
-        XCTAssertEqual([watching.seenAt, watching.askedAt], [at(5), at(5)])
-        XCTAssertEqual([busy.seenAt, busy.askedAt], [at(5), at(1)])
+        XCTAssertEqual([watching.seenAt, watching.askedAt, watching.spokeAt], [at(5), at(5), at(5)])
+        XCTAssertEqual([busy.seenAt, busy.askedAt, busy.spokeAt], [at(5), at(1), at(5)])
     }
 
     func testWhoseCopyItIs() {

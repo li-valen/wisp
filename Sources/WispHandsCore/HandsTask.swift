@@ -159,9 +159,10 @@ final class HandsTask {
         await runner.finishOpening()
         // Nobody wants to be looked at in the middle of a word.
         try await runner.makeRoom()
-        // A link takes longer to bring up the browser than a step waits.
-        await runner.follow()
+        // A link takes longer to bring up the browser than a step waits, and longer than a look sometimes.
+        await runner.follow(.beforeLook)
         let takenAt = ContinuousClock.now, isInFront = await parts.listing.sight() == .inFront
+        await runner.noteLook(isBehind: !isInFront)
         if isInFront, let look = try await lookInFront(on: screens, at: takenAt) { return look }
         return try await lookBehind(on: screens, at: takenAt)
     }

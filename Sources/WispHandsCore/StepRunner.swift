@@ -36,7 +36,7 @@ final class StepRunner {
     /// again, and the app decides.
     var doubts: Set<Doubt> = []
     enum Doubt { case firstStep, yes }
-    /// How things were before the last step of this reply that may bring something up.
+    /// How things were before the last step that may bring something up, or when Claude looked after it.
     var begun: Begun?
     /// Where the step that is being carried out has typed the first part of its text.
     private(set) var typedInto: HandTarget?
@@ -80,9 +80,16 @@ final class StepRunner {
         screens = look.screens
         pictured = look.pictures.isEmpty && !look.isBlind ? nil : Set(look.pictures.map(\.screen.number))
         (view, seen) = (look.list.app, look.list.app)
-        (needsLook, begun, hasActed) = (false, nil, false)
+        (needsLook, hasActed) = (false, false)
         theirs = theirs.seen(at: look.takenAt)
+        beginsWithQuestion(at: look.takenAt)
         memory.saw(look.list)
+    }
+
+    /// What was in front when they asked. What comes up before the first step counts as well.
+    private func beginsWithQuestion(at moment: ContinuousClock.Instant) {
+        guard begun == nil, let view else { return }
+        begun = Begun(at: moment, step: nil, front: view, isElsewhere: false, other: nil, isSeen: true)
     }
 
     /// The question has gone out before the reader was ready for it.
@@ -96,6 +103,7 @@ final class StepRunner {
         guard view == nil, let late = opening.late else { return }
         let list = await late.finished()
         (view, seen) = (list.app, list.app)
+        beginsWithQuestion(at: theirs.seenAt)
         memory.saw(list)
     }
 
@@ -147,7 +155,7 @@ final class StepRunner {
         noteClipboard()
         // A wait can take long, and so can an app until it is open. Nobody knows who has brought up what comes up then.
         let isWait = if case .wait = command { true } else { false }
-        if isWait || command.mayBringSomethingUp { await follow(isWait: isWait || command.standsAlone) }
+        if isWait || command.mayBringSomethingUp { await follow(isWait || command.standsAlone ? .afterWait : .afterStep) }
     }
 
     func end() async {

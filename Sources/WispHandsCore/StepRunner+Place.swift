@@ -1,14 +1,38 @@
-// Where the task works on after a step: in the same app and window, or in what the step has brought up.
+// Where the task works on after a step: in the same app and window, or in what has come up since.
 extension StepRunner {
+    /// How things were at one moment, to see later what has come up since.
     struct Begun {
         let at: ContinuousClock.Instant
+        /// When the last step began that can bring something up. Nil if there was none yet.
+        let step: ContinuousClock.Instant?
         /// What the person had in front.
         let front: FrontApp?
         /// Whether that was something else than the window of the task, so that they get it back.
         let isElsewhere: Bool
         /// The window that the app of the task named then, if that was another one than the task's: one that the person uses or has used.
         let other: Int?
+        /// Whether Claude has looked at that moment. What comes up after it, Claude does not know.
+        let isSeen: Bool
     }
+
+    /// Where another app comes from that is in front now.
+    private enum Origin {
+        /// It is the one from before, or nobody can say, as while an app quits.
+        case nowhere
+        case step
+        /// Nobody has done anything that brings one up.
+        case itself
+        /// They could have changed apps themselves, or it cannot be told.
+        case person
+    }
+
+    enum Moment {
+        case afterStep, beforeStep, beforeLook
+        /// It took long until now, as while an app opens. Whoever has brought something up, Claude looks first.
+        case afterWait
+    }
+
+    // MARK: - Noting
 
     /// Call it right before a step.
     /// - Parameters:
@@ -16,12 +40,24 @@ extension StepRunner {
     ///   - isBehind: Whether the window of the task is not in front. They may use another one of the same app then, and only then it can name another one.
     func noteBegun(before command: HandCommand, isElsewhere: Bool? = nil, isBehind: Bool = false) async {
         guard command.mayBringSomethingUp else { return }
+        begun = await noted(step: now(), isElsewhere: isElsewhere, isBehind: isBehind, isSeen: false)
+    }
+
+    /// Claude gets to see how things are now.
+    func noteLook(isBehind: Bool) async {
+        begun = await noted(step: begun?.step, isElsewhere: nil, isBehind: isBehind, isSeen: true)
+    }
+
+    private func noted(step: ContinuousClock.Instant?, isElsewhere: Bool?, isBehind: Bool, isSeen: Bool) async -> Begun {
         let at = now(), front = await parts.listing.inFront(), named = await isBehind ? parts.listing.namedWindow() : nil
-        begun = Begun(
-            at: at, front: front, isElsewhere: isElsewhere ?? (isBehind || front.flatMap { front in view.map { !front.isSame(as: $0) } } ?? false),
-            other: named.flatMap { $0 == view?.windowNumber ? nil : $0 }
+        return Begun(
+            at: at, step: step, front: front,
+            isElsewhere: isElsewhere ?? (isBehind || front.flatMap { front in view.map { !front.isSame(as: $0) } } ?? false),
+            other: named.flatMap { $0 == view?.windowNumber ? nil : $0 }, isSeen: isSeen
         )
     }
+
+    // MARK: - What was opened
 
     /// What was opened is where the task works from now on. Hands that do not say which process that is have it in front.
     func moveOn(to effect: HandsEffect, of command: HandCommand) async {
@@ -31,8 +67,6 @@ extension StepRunner {
         case .done: break
         case let .opened(app, window):
             await work(in: FrontApp(name: "", bundleID: "", pid: app, windowNumber: window))
-            // It lies behind their own window of that app, and that is the one the app names by now.
-            if window != nil { begun = nil }
         case let .notInSight(app, window):
             await work(in: app.map { FrontApp(name: "", bundleID: "", pid: $0, windowNumber: window) })
             needsLook = true
@@ -44,34 +78,67 @@ extension StepRunner {
         await parts.listing.work(in: app)
         view = await parts.listing.workplace() ?? view
         theirs = theirs.withCursor(isTheirs: false)
+        // It lies behind their own window of that app, and that is the one the app names by now.
+        if app.windowNumber != nil { begun = await noted(step: begun?.step, isElsewhere: true, isBehind: true, isSeen: false) }
     }
 
-    /// Looks what the last step that may bring something up has brought up. Another app comes from the step, unless the person could have
-    /// changed apps themselves: typing and moving the mouse cannot do that. Another window of the same app does as well, unless they were in
-    /// that app since and touched something, or the app has named it all the time.
-    /// - Parameter isWait: Whether it took long until now. Then nobody knows who has brought up another app, and Claude looks first.
-    func follow(isWait: Bool = false) async {
+    // MARK: - What has come up
+
+    /// Looks what has come up since the last step that can do that, or since Claude looked.
+    /// - *Another app* comes from the step if it was there soon after it, unless the person could have changed apps themselves. One that comes later is
+    ///   taken only when Claude is about to look, and only if nobody has touched anything: then nobody else uses the Mac.
+    /// - *Another window of the same app* is taken, unless they were in that app since and pressed something that can bring one up, or the app has
+    ///   named it all the time.
+    func follow(_ moment: Moment = .afterStep) async {
         guard let begun, let view else { return }
-        let age = begun.at.duration(to: now()), front = await parts.listing.inFront()
-        // Nil in front: nobody can say, as while an app quits. Then everything stays.
-        let hasChanged = front.map { front in begun.front.map { !front.isSame(as: $0) } ?? true } ?? false
-        let isOurs = hasChanged && parts.person.sinceSwitch() > age + HandsTiming.before
-        let isElsewhere = front.map { !$0.isSame(as: view) } ?? false
-        if hasChanged, isElsewhere, !isOurs || isWait { needsLook = true }
-        if let front, isOurs, isElsewhere {
+        let front = await parts.listing.inFront(), origin = origin(of: front, since: begun)
+        if origin == .nowhere, await parts.listing.sight() == .inFront { return }
+        let isElsewhere = front.map { !$0.isSame(as: view) } ?? false, named = await parts.listing.namedWindow()
+        if let front, isElsewhere, await takes(origin, moment, begun) {
             await parts.listing.work(in: front.withoutWindow)
-        } else if await mayBeNew(begun, isOurs: isOurs, age: age) {
+        } else if await mayBeNew(named, origin, begun) {
             await parts.listing.work(in: view.withoutWindow)
         }
-        if isOurs { await giveBack(begun, now: front) }
+        if origin == .step { await giveBack(begun, now: front) }
         self.view = await parts.listing.workplace() ?? view
+        let isUnknown = isElsewhere && origin != .nowhere && (moment == .afterWait || origin != .step && !begun.isSeen)
+        if isUnknown || begun.isSeen && hasMoved(from: view) { needsLook = true }
+    }
+
+    private func origin(of front: FrontApp?, since begun: Begun) -> Origin {
+        guard let front, begun.front.map({ !front.isSame(as: $0) }) ?? true else { return .nowhere }
+        // Something they did half a second before can still be what brings an app up, but not what they pressed to say yes.
+        if mayHaveSwitched(since: max(begun.at - HandsTiming.before, theirs.spokeAt)) { return .person }
+        guard let step = begun.step, step.duration(to: front.since ?? now()) <= HandsTiming.effect else { return .itself }
+        return .step
+    }
+
+    private func takes(_ origin: Origin, _ moment: Moment, _ begun: Begun) async -> Bool {
+        if origin == .step { return true }
+        guard origin == .itself, [.afterWait, .beforeLook].contains(moment), areHandsOff(since: begun.at) else { return false }
+        // Once the window of the task is gone, macOS puts something else in front, and nobody has asked for that.
+        return await parts.listing.sight() != .closed
     }
 
     /// Whether the window that the app of the task names now can come from the step.
-    private func mayBeNew(_ begun: Begun, isOurs: Bool, age: Duration) async -> Bool {
-        if let other = begun.other, await parts.listing.namedWindow() == other { return false }
-        if isOurs || parts.person.sinceInput() >= age { return true }
+    private func mayBeNew(_ named: Int?, _ origin: Origin, _ begun: Begun) async -> Bool {
+        if let other = begun.other, named == other { return false }
+        if origin == .step { return true }
+        if !mayHaveSwitched(since: begun.at) { return true }
         return await !parts.listing.hasVisited(since: begun.at)
+    }
+
+    /// Typing, scrolling and moving the mouse bring nothing up.
+    private func mayHaveSwitched(since moment: ContinuousClock.Instant) -> Bool { parts.person.sinceSwitch() <= moment.duration(to: now()) }
+
+    private func areHandsOff(since moment: ContinuousClock.Instant) -> Bool {
+        let person = parts.person
+        return min(person.sinceInput(), person.sinceScroll(), person.sinceSwitch()) > moment.duration(to: now())
+    }
+
+    private func hasMoved(from before: FrontApp) -> Bool {
+        guard let view else { return false }
+        return !view.isSame(as: before) || view.windowNumber.map { $0 != before.windowNumber } ?? false
     }
 
     /// Whether the task works in another window or app by now than it did.
@@ -85,6 +152,9 @@ extension StepRunner {
     /// the moment in which the app of the task was in front would count as a visit of theirs.
     private func giveBack(_ begun: Begun, now front: FrontApp?) async {
         if begun.isElsewhere, let theirs = begun.front { await parts.hands.giveFront(to: theirs) }
-        self.begun = Begun(at: now(), front: begun.isElsewhere ? begun.front : front, isElsewhere: begun.isElsewhere, other: begun.other)
+        self.begun = Begun(
+            at: now(), step: begun.step, front: begun.isElsewhere ? begun.front : front, isElsewhere: begun.isElsewhere, other: begun.other,
+            isSeen: begun.isSeen
+        )
     }
 }
