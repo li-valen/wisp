@@ -64,6 +64,8 @@ struct PenQueue {
     private(set) var waiting: [Job] = []
     /// The sentence of what was drawn last.
     private(set) var sentence = 0
+    /// What was begun last, until it is taken back.
+    private var latest: Job?
     /// When the stroke is done that is being drawn.
     private(set) var freeAt = Date.distantPast
     private var isHurried = false
@@ -112,7 +114,7 @@ struct PenQueue {
     }
 
     /// Nothing waits any more.
-    mutating func clears() { waiting = [] }
+    mutating func clears() { (waiting, latest) = ([], nil) }
 
     /// What to do now.
     /// - Parameter voice: How much was said so far, with all but the end of the sentence that is being said. Nil once the voice is done:
@@ -131,7 +133,14 @@ struct PenQueue {
 
     mutating func begins(_ job: Job, until end: Date, hasLabel: Bool = true) {
         waiting = waiting.filter { $0 != job }
-        (sentence, freeAt, isHurried, self.hasLabel) = (job.place, end, false, hasLabel)
+        (sentence, freeAt, isHurried, self.hasLabel, latest) = (job.place, end, false, hasLabel, job)
+    }
+
+    /// Nobody has seen yet what was begun last, so it waits once more. Nil if there is nothing.
+    mutating func takesBack() -> Job? {
+        guard let job = latest else { return nil }
+        (waiting, latest, freeAt) = ([job] + waiting, nil, .distantPast)
+        return job
     }
 
     /// It is not drawn at all.

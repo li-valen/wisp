@@ -64,4 +64,102 @@ final class DrawnTogetherTests: TogetherTestCase {
         XCTAssertEqual(companion.drawn, 2)
         await app.shutdown()
     }
+
+    // MARK: - An answer that waits
+
+    /// Returns while the first mark is there and the second still waits for its words.
+    private func talking(_ app: AppState) async throws {
+        (StubAPI.answer, StubAPI.pace) = ([Self.share + "It is up here. ", "Then you click it. ", "A list comes up.\n", Self.export, "In that you choose this one. ", "And that is all."], 0.05)
+        app.ask("How does it work?")
+        try await eventually("the first mark is there and all of it has arrived") { self.marks(app) == ["Share"] && app.draft == nil }
+        XCTAssertEqual(app.drawings.screens.first?.waiting.count, 1)
+    }
+
+    private func listening(_ app: AppState) async throws {
+        app.beginListening()
+        try await eventually("it listens") { app.phase == .listening }
+    }
+
+    func testWhatHasNotComeYetComesWithItsWordsAfterAHoldThatWasNoQuestion() async throws {
+        voice = patient(0.7, canPause: true)
+        // That may still become a command, and then the keys are let go.
+        let app = try await wisp(hands, hearing: "Scroll")
+        try await talking(app)
+        try await listening(app)
+        try await Task.sleep(for: .milliseconds(1200))
+        XCTAssertEqual(marks(app), ["Share"], "It stays, and nothing else comes")
+        app.abandonListening()
+        try await eventually("the second mark", within: 10) { self.marks(app) == ["Export"] }
+        XCTAssertTrue(heard.all.contains("In that you choose this one."), "\(heard.all)")
+        XCTAssertFalse(heard.all.contains("And that is all."), "\(heard.all)")
+        try await finish(app)
+        XCTAssertEqual(companion.drawn, 2, "None was drawn twice")
+        await app.shutdown()
+    }
+
+    /// It was measured in a picture that is not true any more.
+    func testAfterAScrollInTheMiddleNothingMoreIsMarked() async throws {
+        voice = patient(0.5)
+        let app = try await wisp(hands, hearing: "Scroll down")
+        try await talking(app)
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(700))
+        app.finishListening()
+        try await eventually("it scrolled") { self.hands.performed.count == 1 }
+        XCTAssertEqual(marks(app), [])
+        try await finish(app)
+        XCTAssertEqual(heard.all.last, "And that is all.", "The answer goes on")
+        XCTAssertEqual(companion.drawn, 1)
+        XCTAssertFalse(app.drawings.screens.hasMarks)
+        await app.shutdown()
+    }
+
+    /// Neither the shelf nor a question brings up what belonged to an answer that is over.
+    func testWhatWaitsGoesWithItsAnswer() async throws {
+        voice = patient(0.6)
+        let app = try await wisp(hands, hearing: "Show my boards")
+        try await talking(app)
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(700))
+        app.finishListening()
+        try await finish(app)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(marks(app), [])
+        XCTAssertTrue(app.drawings.answer.queue.isEmpty)
+        XCTAssertEqual(companion.drawn, 1)
+        await app.shutdown()
+    }
+
+    // MARK: - Kept, cleared, and two displays
+
+    /// Only what was seen is kept, and what came before it on another display has made room.
+    func testKeepingOneOfSeveralOnTwoDisplays() async throws {
+        voice = patient(0.6)
+        let app = try await wisp()
+        answer(two.replacingOccurrences(of: "\"Export\"", with: "\"Export\" s2"), "@circle 300 300 80 40 \"Home\"\nHere it is.\n@circle 900 300 80 40 \"Back\" s2\nAnd here.")
+        try await ask(app, "Where is it?")
+        XCTAssertEqual(marks(app), ["Export"])
+        try await ask(app, "Keep that there")
+        XCTAssertEqual(app.drawings.keeper.kept.map { $0.screen.id }, [2])
+        app.ask("And the others?")
+        try await eventually("the first one") { self.marks(app) == ["Export", "Home"] }
+        try await eventually("the next one takes its place, on the other display") { self.marks(app) == ["Export", "Back"] }
+        try await finish(app)
+        XCTAssertEqual(marks(app), ["Export", "Back"])
+        app.ask("Clear that")
+        XCTAssertEqual(marks(app), ["Export"], "The newest goes first")
+        await app.shutdown()
+    }
+
+    func testClearThatInTheMiddleTakesTheMarkAndWhatStillWaits() async throws {
+        voice = patient(0.6)
+        let app = try await wisp()
+        try await talking(app)
+        app.ask("Clear that")
+        XCTAssertEqual(marks(app), [])
+        try await Task.sleep(for: .milliseconds(1500))
+        XCTAssertEqual(marks(app), [])
+        XCTAssertEqual(companion.drawn, 1)
+        await app.shutdown()
+    }
 }

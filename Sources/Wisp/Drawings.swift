@@ -47,7 +47,7 @@ final class Drawings: ObservableObject {
     var given: (() -> Int)?
     /// Reads the words on a picture. Nil in tests.
     let reader: Reader?
-    var isVoiceDone = false
+    var isVoiceDone = false, isPaused = false
     var following: Task<Void, Never>?
     var now: () -> Date = { .now }
     /// Wisp's own panel while it is open, which a board should not cover.
@@ -133,7 +133,7 @@ final class Drawings: ObservableObject {
     ) -> String? {
         hiding?.cancel()
         following?.cancel()
-        (following, isVoiceDone) = (nil, false)
+        (following, isVoiceDone, isPaused) = (nil, false, false)
         earlier = earlier ?? answer
         lookAway()
         let about = subject(of: question, isDrawing: isDrawing, circled: circled)
@@ -187,6 +187,7 @@ final class Drawings: ObservableObject {
     func stop(keepsMarks: Bool = false) {
         hiding?.cancel()
         if outline != nil { outline = nil }
+        isPaused = false
         forgetTheRest()
         settleBoard()
         noteEnd(isWhole: false)

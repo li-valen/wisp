@@ -40,6 +40,7 @@ extension AppState {
         guard let work = replyTask else { return }
         (paused, replyTask) = (PausedAnswer(work: work, phase: phase), nil)
         speaker.pause()
+        drawings.pause()
     }
 
     // MARK: - No question after all
@@ -77,6 +78,7 @@ extension AppState {
         phase = speaker.isSpeaking ? .speaking : waiting.phase  // before `paused`, or More would close
         (paused, replyTask) = (nil, waiting.work)
         speaker.resume()
+        drawings.goesOn()
     }
 
     /// It is over after all. Whatever has stopped it goes on.

@@ -56,6 +56,34 @@ extension Drawings {
         goOn()
     }
 
+    // MARK: - Somebody talks in the middle of it
+
+    /// The answer waits, and may go on. What can be seen stays. What the companion was only flying to comes again, and nothing else until then.
+    func pause() {
+        guard isTold else { return }
+        isPaused = true
+        following?.cancel()
+        following = nil
+        let now = now()
+        if screens.contains(where: { $0.isDrawing(at: now) }) {
+            // The companion flies home, so its line does not go on without it for long.
+            screens = screens.map { $0.hurried(to: now.addingTimeInterval(PenQueue.Pace.stopping), at: now, keepsLabel: true) }
+            onHurry?(PenQueue.Pace.stopping)
+        } else if now < answer.queue.freeAt, let job = answer.queue.takesBack() {
+            if case let .mark(layer, index) = job.kind { screens = screens.map { $0.layer == layer ? $0.cued(index, MarkCue(sentence: job.place)) : $0 } }
+            answer.rest = nil
+            keeper.leavesPoint()
+            keeper.changed(to: screens)
+        }
+    }
+
+    /// Nobody asked for anything else, so the rest comes with its words.
+    func goesOn() {
+        guard isPaused else { return }
+        isPaused = false
+        goOn()
+    }
+
     /// Returns once everything is drawn.
     func lastMarks() async throws {
         while !answer.queue.isEmpty || now() < answer.queue.freeAt {
@@ -79,7 +107,7 @@ extension Drawings {
 
     /// Does what is due now, and looks again and again for as long as something waits.
     func goOn() {
-        guard isTold else { return }
+        guard isTold, !isPaused else { return }
         tellNext()
         guard following == nil, !answer.queue.isEmpty else { return }
         following = Task { [weak self] in
@@ -94,6 +122,7 @@ extension Drawings {
     }
 
     func tellNext() {
+        guard !isPaused else { return }
         let now = now()
         switch answer.queue.next(voice: heard, at: now) {
         case .none, .wait: return
@@ -171,6 +200,8 @@ extension DrawnScreen {
     var waiting: Set<Int> { left.filter { cues.indices.contains($0) && cues[$0].pen == nil } }
     /// Whether something of it is drawn or being drawn, so that nothing may move any more.
     var isBegun: Bool { cues.isEmpty ? !marks.isEmpty : cues.contains { $0.pen != nil } }
+    /// Whether the pen is on one of its lines, and not still on the way there.
+    func isDrawing(at now: Date) -> Bool { cues.contains { cue in cue.pen.map { $0.start <= now && now < $0.end } ?? false } }
     /// Without the marks that have made room for others, and without those that never came. They are not shown any more, whoever holds it.
     var seenOnly: DrawnScreen { erasing(left.subtracting(seen)) }
 

@@ -96,7 +96,7 @@ extension Drawings {
     func resume(isDrawing: Bool) {
         hiding?.cancel()
         lookAway()
-        (screens, onPoint, onMark, onDraw, isVoiceDone) = ([], nil, nil, nil, false)
+        (screens, onPoint, onMark, onDraw, isVoiceDone, isPaused) = ([], nil, nil, nil, false, false)
         let last = answer
         let id = last.boardID ?? last.closedID
         let open = boards.first { $0.id == id }

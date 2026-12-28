@@ -130,4 +130,17 @@ final class PenQueueTests: XCTestCase {
         _ = queue.ends()
         XCTAssertEqual(queue.words(at: second), "Then this")
     }
+
+    // MARK: Other ways to come
+
+    func testWhatIsTakenBackComesFirstOnceMore() throws {
+        var queue = queue()
+        XCTAssertNil(queue.takesBack())
+        let (job, _) = try XCTUnwrap(begun(queue.next(voice: 15, at: start)))
+        queue.begins(job, until: at(0.8))
+        XCTAssertEqual(queue.takesBack(), job)
+        XCTAssertNil(queue.takesBack(), "only once")
+        XCTAssertEqual(try XCTUnwrap(begun(queue.next(voice: 15, at: at(0.2)))).0, job, "at once, because the pen is free")
+        XCTAssertEqual(queue.waiting.count, 3)
+    }
 }
