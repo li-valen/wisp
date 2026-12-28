@@ -20,11 +20,9 @@ struct ScreenInk {
     private func shape(_ image: CGImage?) -> [ScreenSheet.Layer] {
         let target = plan.target
         switch plan.shape {
-        case .spotlight:
-            // Just outside of where the light ends, and dark is all that is around it.
-            return glowing([Dimming.edge(of: target, wider: 2.6)], MarkLook.thinWeight, .coral, wobble: 0)
+        case .spotlight: return []  // light and dark are all of it
         case let .bracket(route): return glowing([route], MarkLook.weight, isClosed: false)
-        case let .zoom(slip): return cone(slip) + glowing([ring(target, 7)], MarkLook.thinWeight) + print(image, slip)
+        case let .zoom(slip): return glowing([ring(target, 7)], MarkLook.thinWeight) + larger(image, slip)
         case let .before(slip): return glowing([ring(target, 9)], MarkLook.thinWeight) + print(image, slip) + arrow(from: slip, to: target)
         case let .split(x): return split(image, at: x)
         case let .after(slip, words):
@@ -69,25 +67,14 @@ struct ScreenInk {
         return slip(frame.insetBy(dx: -5, dy: -5), corner: Self.corner).map(ScreenSheet.Layer.ink) + picture + [.ink(line)]
     }
 
-    /// The light that widens from the small area to the large one, between the two sides that face each other.
-    private func cone(_ slip: CGRect) -> [ScreenSheet.Layer] {
-        let target = plan.target.insetBy(dx: -3, dy: -3)
-        let isAside = slip.minX >= target.maxX || slip.maxX <= target.minX
-        let sides: [[CGPoint]] = if isAside {
-            [(target.minY + 4, slip.minY + 6), (target.maxY - 4, slip.maxY - 6)].map { near, far in
-                let isRight = slip.minX >= target.maxX
-                return [CGPoint(x: isRight ? target.maxX : target.minX, y: near), CGPoint(x: isRight ? slip.minX : slip.maxX, y: far)]
-            }
-        } else {
-            [(target.minX + 4, slip.minX + 6), (target.maxX - 4, slip.maxX - 6)].map { near, far in
-                let isBelow = slip.minY >= target.maxY
-                return [CGPoint(x: near, y: isBelow ? target.maxY : target.minY), CGPoint(x: far, y: isBelow ? slip.minY : slip.maxY)]
-            }
+    /// The words again on plain paper, which lies on the page with a soft shadow and has no line around it.
+    private func larger(_ image: CGImage?, _ frame: CGRect) -> [ScreenSheet.Layer] {
+        let sheet = frame.insetBy(dx: -8, dy: -6)
+        func paper(_ frame: CGRect) -> CGPath { CGPath(roundedRect: frame, cornerWidth: Self.corner, cornerHeight: Self.corner, transform: nil) }
+        let shadow = (1 ... 7).reversed().map { step in
+            ScreenSheet.Layer.ink(InkMark.fill(paper(sheet.insetBy(dx: CGFloat(-step) * 1.6, dy: CGFloat(-step) * 1.6).offsetBy(dx: 0, dy: 4)), theme.ink).faded(0.035))
         }
-        let light = InkMark.fill(CGPath.ring(sides[0] + sides[1].reversed()), theme.paper).faded(0.6)
-        return [.ink(light)] + sides.enumerated().map { index, side in
-            .ink(InkMark.pen(.line(side, StageStroke.Grip(weight: 1.6, wobble: 0.5), seed: "\(seed) side \(index)"), theme.ink))
-        }
+        return shadow + [.ink(.fill(paper(sheet), theme.paper))] + (image.map { [.words($0, frame)] } ?? [])
     }
 
     /// The earlier picture over the left part, and a line where the two meet.

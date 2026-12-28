@@ -14,6 +14,8 @@ public struct ScreenSheet: Sendable {
     enum Layer: @unchecked Sendable {
         case ink(InkMark)
         case picture(CGImage, CGRect, corner: CGFloat)
+        /// Printed on the paper under it, so that white is the color of the paper.
+        case words(CGImage, CGRect)
     }
 
     public let ground: ScreenGround
@@ -69,16 +71,21 @@ public struct ScreenSheet: Sendable {
     private static func draw(_ layer: Layer, in context: CGContext) {
         switch layer {
         case let .ink(mark): mark.draw(in: context)
-        case let .picture(image, frame, corner):
-            context.saveGState()
-            context.addPath(NodeShape.rounded(radius: corner).path(in: frame))
-            context.clip()
-            context.interpolationQuality = .high
-            context.translateBy(x: frame.minX, y: frame.maxY)
-            context.scaleBy(x: 1, y: -1)
-            context.draw(image, in: CGRect(origin: .zero, size: frame.size))
-            context.restoreGState()
+        case let .picture(image, frame, corner): draw(image, frame, corner: corner, .normal, in: context)
+        case let .words(image, frame): draw(image, frame, corner: 4, .multiply, in: context)
         }
+    }
+
+    private static func draw(_ image: CGImage, _ frame: CGRect, corner: CGFloat, _ blend: CGBlendMode, in context: CGContext) {
+        context.saveGState()
+        context.addPath(NodeShape.rounded(radius: corner).path(in: frame))
+        context.clip()
+        context.interpolationQuality = .high
+        context.setBlendMode(blend)
+        context.translateBy(x: frame.minX, y: frame.maxY)
+        context.scaleBy(x: 1, y: -1)
+        context.draw(image, in: CGRect(origin: .zero, size: frame.size))
+        context.restoreGState()
     }
 }
 
@@ -89,12 +96,12 @@ extension ScreenSheet: Equatable {
     }
 }
 
-/// The dark around the spotlights, cut out by hand. Its edge is only as soft as that of a paper cut.
+/// The dark around the spotlights. The page can still be read in it, and it begins softly, without a line.
 struct Dimming {
-    private static let strength = 0.5
-    private static let steps = 4
-    private static let edge: CGFloat = 0.6
-    /// The hand that cuts strays like the one that draws, only more.
+    private static let strength = 0.28
+    private static let steps = 14
+    private static let edge: CGFloat = 1.6
+    /// The light is not cut with a ruler.
     private static let cut = StageStroke.Grip(weight: 1, wobble: 2.4)
     static let ink = CanvasTheme.brandPlum
 

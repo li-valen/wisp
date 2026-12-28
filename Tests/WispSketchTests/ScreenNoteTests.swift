@@ -1,5 +1,5 @@
 import CoreGraphics
-import WispCanvas
+@testable import WispCanvas
 import XCTest
 @testable import WispSketch
 @testable import WispVisuals
@@ -95,8 +95,24 @@ final class ScreenNoteTests: XCTestCase {
         let image = try picture(ground.size, scale: 1) { dimming.draw(in: $0) }
         XCTAssertEqual(try strength(image, at: MadeUpScreen.button.center), 0)
         XCTAssertEqual(try strength(image, at: MadeUpScreen.formula.center), 0)
-        XCTAssertEqual(try strength(image, at: CGPoint(x: 20, y: 20)), 0.5, accuracy: 0.02)
-        XCTAssertEqual(try strength(image, at: CGPoint(x: dimming.near.minX + 1, y: dimming.near.maxY - 2)), 0.5, accuracy: 0.02, "no edge can be seen")
+        XCTAssertEqual(try strength(image, at: CGPoint(x: 20, y: 20)), 0.28, accuracy: 0.02, "the page can still be read")
+        XCTAssertEqual(try strength(image, at: CGPoint(x: dimming.near.minX + 1, y: dimming.near.maxY - 2)), 0.28, accuracy: 0.02, "no edge can be seen")
+        // It gets dark little by little, over some twenty points.
+        let below = sheet.lights[1].maxY, dark = try stride(from: 0, through: 30, by: 2).map { try strength(image, at: CGPoint(x: MadeUpScreen.formula.midX, y: below + CGFloat($0))) }
+        XCTAssertEqual(dark, dark.sorted())
+        XCTAssertFalse(zip(dark, dark.dropFirst()).contains { $1 - $0 > 0.06 }, "\(dark)")
+        XCTAssertLessThan(dark[5], 0.2)
+    }
+
+    /// Nothing but the light and its label: no line around it, and an enlarged part has no frame, no rim and no lines to its words.
+    func testNotesHaveNoFrames() throws {
+        func lines(_ note: ScreenNote) throws -> Int {
+            let sheet = ScreenSheet([note], on: ground) { _, _ in try? MadeUpScreen(isDark: false).image(scale: 1) }
+            XCTAssertEqual(sheet.plans.count, 1)
+            return sheet.layers.filter { if case let .ink(mark) = $0, case .pen = mark.content { true } else { false } }.count
+        }
+        XCTAssertEqual(try lines(ScreenNote(.spotlight, MadeUpScreen.table, label: "One")), 0)
+        XCTAssertEqual(try lines(ScreenNote(.zoom, MadeUpScreen.formula, label: "Two")), MarkLook.layers(.coral).count, "one line around the words, with its glow")
     }
 
     /// It has to be there within a tenth of a second of its line. This is a build for tests on a Mac that may be busy, so the app is several times
