@@ -51,6 +51,8 @@ public struct InkMark: Sendable {
                 context.fillPath()
             }
         case let .words(words, corner):
+            // Letters rounded to quarter pixels would shiver as they move, and stand elsewhere once math was drawn, which turns this off as well.
+            context.setAllowsFontSubpixelQuantization(false)
             words.text.draw(in: context, at: corner, scale: words.scale, color: color.cgColor)
         }
         context.restoreGState()
