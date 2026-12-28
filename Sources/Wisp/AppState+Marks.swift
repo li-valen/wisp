@@ -11,33 +11,42 @@ extension AppState {
 
     /// Nil without marks, and when "that" is a board or something that was circled on a screen. Claude then gets the sentence.
     func marksAnswer(to sentence: Sentence) -> OwnAnswer? {
-        guard drawings.hasAnyMarks, !sentence.isAboutScreen else { return nil }
+        guard drawings.hasAnyMarks || drawings.isOnlyPointing, !sentence.isAboutScreen else { return nil }
         guard !drawings.eraseMark(namedIn: sentence.text) else {
             typed.answered()
             phase = .idle  // and no more than that, because the other marks stay
             return .done
         }
         guard let wish = MarkWords.wish(in: sentence.text) else { return nil }
-        // The pointer has to be somewhere, so a board under it only counts if nothing newer is marked.
-        let isAboutBoard = sentence.board != nil && (sentence.isBoardCircled || !drawings.hasNewMarks)
+        // The pointer has to be somewhere, so a board under it only counts if nothing newer is shown.
+        let isAboutBoard = sentence.board != nil && (sentence.isBoardCircled || !(drawings.hasNewMarks || drawings.isOnlyPointing))
         switch wish {
         case .keep:
             guard !isAboutBoard, drawings.keepMarks() else { return nil }
             let newest = drawings.keeper.newest.map(\.screen)
             return .says(Self.wordsForKeeping(isOne: newest.flatMap(\.shown).count == 1, isFixed: newest.allSatisfy(\.isFixed)))
-        case .clear(.mark): drawings.wipeNewest()
-        case .clear(.marks): drawings.wipeMarks()
-        case .clear(.everything):
-            drawings.closeLooseBoards()
-            drawings.wipeMarks()
-        case .clear(.that):
+        case let .clear(scope): return !(scope == .that && isAboutBoard) && clear(scope) ? .done : nil
+        }
+    }
+
+    /// Returns false if nothing that is marked can be meant.
+    private func clear(_ scope: MarkWish.Scope) -> Bool {
+        guard drawings.hasAnyMarks else { return false }
+        switch scope {
+        case .that:
+            // Whatever came last: a board, or a place that was only pointed at, is not for Wisp to clear.
             let board = drawings.lastLooseBoard
-            guard !isAboutBoard, board == nil || drawings.hasNewMarks else { return nil }
+            guard drawings.hasNewMarks || (board == nil && !drawings.isOnlyPointing) else { return false }
             if let board { drawings.close(board.id) }
             drawings.wipeNewest()
+        case .mark: drawings.wipeNewest()
+        case .marks: drawings.wipeMarks()
+        case .everything:
+            drawings.closeLooseBoards()
+            drawings.wipeMarks()
         }
         cancel()
-        return .done
+        return true
     }
 
     /// "Do it for me" wants no place from before, whether or not something was shown for it, and a check of a proof looks with fresh eyes.

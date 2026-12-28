@@ -297,6 +297,21 @@ final class MarkQuestionTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// The companion points at a field, and then "clear that" is about what is in it.
+    func testClearThatAfterAPointIsForClaude() async throws {
+        try start()
+        answer(Self.ring, "@point 830 320 \"Name\"\nIn this field.")
+        try await ask(app, "Where is Share?")
+        app.ask("Keep that there")
+        try await finish(app)
+        try await ask(app, "Where do I type the name?")
+        for sentence in ["Clear that", "Clear it"] { XCTAssertNil(app.marksAnswer(to: Sentence(text: sentence)), sentence) }
+        XCTAssertEqual(app.drawings.keeper.kept.count, 1)
+        XCTAssertEqual(app.marksAnswer(to: Sentence(text: "Clear the marks")), .done)
+        XCTAssertFalse(app.drawings.hasAnyMarks)
+        await app.shutdown()
+    }
+
     // MARK: What Claude is told
 
     func testYouMarkedTheWrongOneSaysWhichThatWas() async throws {

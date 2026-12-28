@@ -49,7 +49,7 @@ final class MarkPointTests: MarkTestCase {
         let button = CGRect(x: Self.spot.x - 30, y: Self.spot.y - 10, width: 84, height: 28)
         keeper.fit = { MarkFit(controls: [button, TwoDisplays.laptop.frame.insetBy(dx: 500, dy: 200)], window: TwoDisplays.laptop.frame) }
         answer(Self.point, on: [chrome])
-        XCTAssertTrue(drawings.hasAnyMarks)
+        XCTAssertTrue(drawings.isOnlyPointing)
         XCTAssertTrue(drawings.keepMarks())
         XCTAssertEqual(keptLabels, [["Share"]])
         let ring = try ring(in: XCTUnwrap(keeper.kept.first).screen)
@@ -96,9 +96,9 @@ final class MarkPointTests: MarkTestCase {
         answer(Self.point)
         drawings.voiceEnded()
         for _ in 0 ..< 200 where clock.sleeping == 0 { try await Task.sleep(for: .milliseconds(5)) }
-        XCTAssertTrue(drawings.hasAnyMarks)
+        XCTAssertTrue(drawings.isOnlyPointing)
         clock.advance(by: .seconds(20))
-        for _ in 0 ..< 200 where drawings.hasAnyMarks { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0 ..< 200 where drawings.isOnlyPointing { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertFalse(drawings.keepMarks())
         for end in [{ self.drawings.stop() }, { self.drawings.forget() }, { self.drawings.screenChanges() }, { self.drawings.desktopChanged() }] as [() -> Void] {
             answer(Self.point)

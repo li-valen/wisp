@@ -6,14 +6,16 @@ import WispCore
 extension Drawings {
     /// All that is marked now, by whichever answer.
     var allMarked: [DrawnScreen] { keeper.kept.filter(\.isInSight).map(\.screen) + screens }
-    /// Whether the last answer still shows something, a place that the companion pointed at included.
-    var hasNewMarks: Bool { screens.contains(where: keeper.canSee) || keeper.pointed != nil }
+    /// Whether marks of the last answer can be seen.
+    var hasNewMarks: Bool { screens.contains(where: keeper.canSee) }
     var hasAnyMarks: Bool { hasNewMarks || keeper.isShowing }
+    /// What the companion pointed at is gone soon, so it can be kept, but there is nothing to clear: "clear that" then means the field there.
+    var isOnlyPointing: Bool { !hasNewMarks && keeper.pointed != nil }
 
     /// What the last answer shows stays until the person takes it away. What was only pointed at gets a ring. Returns false if there is
     /// nothing, and true again if it was kept a moment ago.
     func keepMarks() -> Bool {
-        guard hasNewMarks else { return keeper.hasJustKept }
+        guard hasNewMarks || isOnlyPointing else { return keeper.hasJustKept }
         hiding?.cancel()
         handover.takeAway()
         keeper.keep(screens + [ringForPoint()].compactMap { $0 })
@@ -64,7 +66,9 @@ extension Drawings {
     }
 
     /// Whether these words may be, or become, a wish about the marks that can be seen.
-    func mayMeanMarks(_ soFar: String) -> Bool { hasAnyMarks && MarkWords.mayBecomeWish(soFar, among: named.map(\.name)) }
+    func mayMeanMarks(_ soFar: String) -> Bool {
+        (hasAnyMarks || isOnlyPointing) && MarkWords.mayBecomeWish(soFar, among: named.map(\.name))
+    }
 
     /// "Clear the Share ring". Returns false if no such mark can be seen. The others stay as they are.
     func eraseMark(namedIn sentence: String) -> Bool {
