@@ -22,10 +22,13 @@ public struct StageScene: Sendable {
 
     private let painters: [any StagePainter]
     private let ground: [InkMark]
+    /// The numbers along the axes. They lie over the curves, and names keep away from them.
+    private let axisNumbers: [InkMark]
     private let words: [String: InkWords]
     private let numbers: [String: NumberRow]
     private let plan: NamePlan
-    /// Every id in the order they are drawn in: that of their arrival, but moved squares lie under everything, as they do on Wisp's plane.
+    /// Every id in the order they are drawn in: that of their arrival, but moved squares lie under everything, as they do on Wisp's plane,
+    /// and the marker of an area lies under all lines.
     private let drawn: [String]
     /// Where the first one that moves is among those.
     private let firstMover: Int
@@ -42,18 +45,28 @@ public struct StageScene: Sendable {
         let numbers = Self.known(still.figures, NumberRow.init)
         (self.reel, self.brush, self.painters, self.words, self.numbers) = (reel, brush, painters, words, numbers)
         let finished = Self.known(still.figures) { Self.marks($0, painters, brush) }
-        ground = painters.lazy.compactMap { $0.ground(still, brush) }.first ?? []
+        let ground = painters.lazy.compactMap { $0.ground(still, brush) }.first ?? []
+        (self.ground, axisNumbers) = (ground.filter { !$0.isWords }, ground.filter(\.isWords))
         self.finished = Dictionary(uniqueKeysWithValues: still.figures.map { figure in
             (figure.id, Self.found(figure, painters, brush) + (finished[figure.id] ?? []))
         })
-        plan = NamePlan(still.figures.map { figure in
+        plan = NamePlan(Self.axisNames(ground, room) + still.figures.map { figure in
             NamePlan.Name(
                 id: figure.id, kind: figure.nameKind, size: words[figure.id]?.size ?? numbers[figure.id]?.size,
                 spots: Self.spots(figure, painters, brush), ink: (finished[figure.id] ?? []).flatMap(\.course)
             )
         }, in: room.page)
-        let drawn = (stage.things.filter(\.isMatrix) + stage.things.filter { !$0.isMatrix }).map(\.id)
+        let drawn = (stage.things.filter(\.isMatrix) + stage.things.filter(\.isArea) + stage.things.filter { !$0.isMatrix && !$0.isArea }).map(\.id)
         (self.drawn, firstMover) = (drawn, drawn.firstIndex(where: reel.movers.contains) ?? drawn.count)
+    }
+
+    /// The numbers of the axes as names that are there already, and on a plot the axes as lines that no name should lie on.
+    private static func axisNames(_ ground: [InkMark], _ room: StageRoom) -> [NamePlan.Name] {
+        let lines = room.kind == .plot ? ground.flatMap(\.course) : []
+        return [NamePlan.Name(id: "@axes", kind: .fixed, size: nil, spots: [], ink: lines)] + ground.filter(\.isWords).enumerated().map { index, number in
+            let frame = number.bounds.insetBy(dx: 3, dy: 3)
+            return NamePlan.Name(id: "@number \(index)", kind: .fixed, size: frame.size, spots: [CGPoint(x: frame.midX, y: frame.midY)], ink: [])
+        }
     }
 
     private static func known<Value>(_ figures: [Figure], _ make: (Figure) -> Value?) -> [String: Value] {
@@ -66,7 +79,7 @@ public struct StageScene: Sendable {
     public var still: [InkGroup] {
         let figures = reel.still.figures
         return [InkGroup(id: "@ground", marks: ground)] + drawn.compactMap { id in finished[id].map { InkGroup(id: id, marks: $0) } }
-            + [InkGroup(id: "@slips", marks: figures.flatMap(slip))] + figures.map { InkGroup(id: "@name " + $0.id, marks: name($0)) }
+            + [InkGroup(id: "@slips", marks: axisSlips + figures.flatMap(slip)), InkGroup(id: "@numbers", marks: axisNumbers)] + figures.map { InkGroup(id: "@name " + $0.id, marks: name($0)) }
     }
 
     /// Everything at one moment, in order. For films and single pictures.
@@ -94,7 +107,7 @@ public struct StageScene: Sendable {
             guard reel.movers.contains(id) else { return finished[id] ?? [] }
             return (Self.found(figure, painters, brush) + inked(figure)).map { $0.faded(figure.presence) }
         }
-        return lines + figures.flatMap(slip) + figures.flatMap(name)
+        return lines + axisSlips + figures.flatMap(slip) + axisNumbers + figures.flatMap(name)
     }
 
     /// Where a caption may stand, in the strip under the picture. The last `NamePlan.controls` points of that strip are for buttons.
@@ -152,7 +165,12 @@ public struct StageScene: Sendable {
             return row.marks(figure, at: frame.origin, brush).map { $0.faded(figure.presence) }
         }
         guard let words = words[figure.id], let frame = frame(of: figure) else { return [] }
-        return [.words(words, at: frame.origin, brush.ink(figure)).faded(Self.presence(ofName: figure))]
+        return [.words(words, at: frame.origin, brush.nameInk(figure)).faded(Self.presence(ofName: figure))]
+    }
+
+    /// Paper under the numbers that a line of the finished picture runs through.
+    private var axisSlips: [InkMark] {
+        axisNumbers.enumerated().filter { plan.crossed.contains("@number \($0.offset)") }.map { .slip($0.element.bounds.insetBy(dx: 1, dy: 4), brush) }
     }
 
     private func slip(_ figure: Figure) -> [InkMark] {
@@ -169,6 +187,7 @@ public struct StageScene: Sendable {
 
 private extension Thing {
     var isMatrix: Bool { if case .matrix = shape { return true } else { return false } }
+    var isArea: Bool { if case .area = shape { return true } else { return false } }
 }
 
 extension Figure {

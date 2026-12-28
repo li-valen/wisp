@@ -41,6 +41,12 @@ public struct Brush: Equatable, Sendable {
         return figure.isFaint ? theme.paper.mixed(with: ink, by: 0.42) : ink
     }
 
+    /// For its name. Words have to be read, also those of something faint.
+    public func nameInk(_ figure: Figure) -> InkColor {
+        guard figure.tint == .ink else { return marker(figure.tint).ink }
+        return figure.isFaint ? theme.softInk : theme.ink
+    }
+
     /// For what is inside of a shape. Thin enough that lines and grids under it can still be seen.
     public func wash(_ figure: Figure) -> InkColor {
         let tint = figure.tint == .ink ? theme.apricot.tint : marker(figure.tint).tint

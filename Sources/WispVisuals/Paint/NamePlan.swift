@@ -101,7 +101,7 @@ struct NamePlan: Sendable {
     }
 
     private func crossings(_ frame: CGRect) -> CGFloat {
-        let inner = frame.insetBy(dx: -1, dy: 2)
+        let inner = frame.insetBy(dx: -4, dy: -1)
         return ink.reduce(0) { $0 + (inner.contains($1) ? 1 : 0) }
     }
 
