@@ -128,13 +128,13 @@ extension HandCommand {
         }
     }
 
-    /// Whether the cursor is where Wisp has put it afterwards.
+    /// Whether the cursor is where Wisp has put it afterwards. Opening an app leaves it where it was.
     var placesCursor: Bool {
         switch self {
-        case .click, .drag, .open, .focus: return true
+        case .click, .drag: return true
         case let .type(_, target): return target != nil
         case let .key(chord, _): return chord.placesCursor
-        case .scroll, .menu, .wait, .done: return false
+        case .scroll, .menu, .open, .focus, .wait, .done: return false
         }
     }
 

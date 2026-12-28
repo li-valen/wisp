@@ -60,24 +60,27 @@ extension StepRunner {
     // MARK: - What was opened
 
     /// What was opened is where the task works from now on. Hands that do not say which process that is have it in front.
-    func moveOn(to effect: HandsEffect, of command: HandCommand) async {
+    /// - Parameter hasGoneOn: Whether the person has gone on with something else. If that is the very app, it is where they have put the cursor.
+    func moveOn(to effect: HandsEffect, of command: HandCommand, hasGoneOn: Bool = false) async {
         needsLook = false
         switch effect {
-        case .done where command.standsAlone: await work(in: await parts.listing.inFront()?.withoutWindow)
+        case .done where command.standsAlone: await work(in: await parts.listing.inFront()?.withoutWindow, hasGoneOn: hasGoneOn)
         case .done: break
         case let .opened(app, window):
-            await work(in: FrontApp(name: "", bundleID: "", pid: app, windowNumber: window))
+            await work(in: FrontApp(name: "", bundleID: "", pid: app, windowNumber: window), hasGoneOn: hasGoneOn)
         case let .notInSight(app, window):
-            await work(in: app.map { FrontApp(name: "", bundleID: "", pid: $0, windowNumber: window) })
+            await work(in: app.map { FrontApp(name: "", bundleID: "", pid: $0, windowNumber: window) }, hasGoneOn: hasGoneOn)
             needsLook = true
         }
     }
 
-    private func work(in app: FrontApp?) async {
+    private func work(in app: FrontApp?, hasGoneOn: Bool) async {
         guard let app else { return }
         await parts.listing.work(in: app)
         view = await parts.listing.workplace() ?? view
-        theirs = theirs.withCursor(isTheirs: false)
+        let front = await parts.listing.inFront(), isTheirs = hasGoneOn && app.windowNumber == nil && front?.isSame(as: app) == true
+        theirs = theirs.withCursor(isTheirs: isTheirs)
+        needsLook = needsLook || isTheirs
         // It lies behind their own window of that app, and that is the one the app names by now.
         if app.windowNumber != nil { begun = await noted(step: begun?.step, isElsewhere: true, isBehind: true, isSeen: false) }
     }

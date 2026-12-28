@@ -38,10 +38,10 @@ final class TheirDoingTests: XCTestCase {
         for line in ["type e5 \"a\"", "key cmd+down", "key escape", "key cmd+s", "click e5", "key pagedown", "scroll down"] {
             XCTAssertFalse(try command("@do \(line)\n").goesToCursor(on: ActionContext()), line)
         }
-        for line in ["type e5 \"a\"", "key cmd+down", "key end", "key cmd+a", "click e5", "open \"Notes\""] {
+        for line in ["type e5 \"a\"", "key cmd+down", "key end", "key cmd+a", "click e5"] {
             XCTAssertTrue(try command("@do \(line)\n").placesCursor, line)
         }
-        for line in ["type \"a\"", "key down", "key cmd+c", "scroll down"] { XCTAssertFalse(try command("@do \(line)\n").placesCursor, line) }
+        for line in ["type \"a\"", "key down", "key cmd+c", "scroll down", "open \"Notes\"", "focus \"Notes\""] { XCTAssertFalse(try command("@do \(line)\n").placesCursor, line) }
     }
 
     func testWhatPastesAndWhatCopies() {

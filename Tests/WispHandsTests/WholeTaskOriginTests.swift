@@ -196,4 +196,27 @@ final class WholeTaskOriginTests: XCTestCase {
             XCTAssertEqual(Self.app(in: kit.model.messages.last), "Mail, window \"Re: Offer\"", "the task goes on there")
         }
     }
+
+    /// They have gone to Pages and read what they wrote. Naming that app does not put the cursor anywhere.
+    func testATextDoesNotGoToTheirCursorBecauseTheirAppWasNamed() async throws {
+        let desk = Desk(area, button), mac = desk.mac
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
+            switch turn {
+            case 1:
+                mac.personClicks(desk.letter)
+                mac.personTypes("Dear Ann, I wanted to")
+                write("@do click \(message.id(of: "button \"New\""))\n")
+            case 2:
+                try await Task.sleep(for: .milliseconds(300))
+                write("@do focus \"Pages\"\n@do type \"Milk and eggs\"\n@do done \"Written.\"\n")
+            case 3: write("@do type \"Milk and eggs\"\n@do done \"Written.\"\n")
+            default: write("That is where you are writing.")
+            }
+        })
+        let outcome = try await kit.run("Write the list")
+        XCTAssertEqual(outcome, .answered)
+        XCTAssertEqual(mac.value(desk.letter), "Dear Ann, I wanted to")
+        XCTAssertTrue(kit.model.messages[2].hasPrefix("Steps: 1 done, 2-3 not run.\n\nThey typed or clicked in your window"), kit.model.messages[2])
+        XCTAssertTrue(kit.model.messages[3].hasPrefix("Steps: 1 failed (they moved the cursor"), kit.model.messages[3])
+    }
 }

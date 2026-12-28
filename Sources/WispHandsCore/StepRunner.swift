@@ -237,9 +237,9 @@ final class StepRunner {
     private func perform(_ command: HandCommand, at aim: Aim) async throws {
         try checkGate()
         let before = (memory, hasActed, begun), mayTakeFront = await mayTakeFront(for: command, isInFront: aim.isInFront)
-        let isBehind = (aim.context.app?.sight ?? .inFront) != .inFront, meaning = command.meaning(in: aim.context)
+        let meaning = command.meaning(in: aim.context), hasGoneOn = command.standsAlone && !mayTakeFront
         chosen = meaning == command ? nil : (command, meaning)
-        await noteBegun(before: meaning, isElsewhere: command.standsAlone ? !mayTakeFront : nil, isBehind: isBehind)
+        await noteBegun(before: meaning, isElsewhere: command.standsAlone ? hasGoneOn : nil, isBehind: !aim.isInFront)
         // Noted first, because it may fail with half of the text typed.
         hasActed = true
         memory.willDo(meaning, in: aim.context)
@@ -258,7 +258,7 @@ final class StepRunner {
         noteClipboard()
         isOftenDisturbed = false
         parts.stage.waits(for: nil)
-        await moveOn(to: effect, of: command)
+        await moveOn(to: effect, of: command, hasGoneOn: hasGoneOn)
     }
 
     /// Asks and shows. While the user thinks and the companion flies, things move, vanish or turn into something else, so it
