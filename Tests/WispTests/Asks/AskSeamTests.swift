@@ -75,6 +75,19 @@ final class AskSeamTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// Nobody has paid when a page with plans has opened.
+    func testWhatIsSaidAfterAYesThatOnlyMayCost() {
+        for (name, words) in [("Upgrade", "Stopped. Part of it is done."), ("Start free trial", "Stopped. Part of it is done."), ("Buy now", "Stopped. It was already paid.")] {
+            let log = TaskLog()
+            var question = RiskQuestion(risk: .pay, app: "Safari", name: name)
+            question.note.mayCost = name != "Buy now"
+            log.answered(question, isYes: true)
+            log.note(.began(.click(.element(ElementID(1))), Aim(label: name)))
+            log.note(.ended(hasWorked: true))
+            XCTAssertEqual(log.words(forStopBy: .escape), words, name)
+        }
+    }
+
     // MARK: - What macOS asks
 
     /// Claude hears why, and tells them.
