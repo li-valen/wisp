@@ -20,6 +20,8 @@ let package = Package(
         // A made-up Mac and Claude with a clock that a test moves by hand, for the tests and the simulation.
         .target(name: "HeadStartFakes", dependencies: ["HeadStartCore"]),
         .target(name: "LiveWatchCore", dependencies: ["WispHandsCore"]),
+        // How other programs of this user reach a running Wisp: no app code, because `Wisp --mcp` is only this.
+        .target(name: "WispDoor"),
         .target(name: "LiveWatch", dependencies: ["LiveWatchCore"]),
         // A made-up feed and a clock for the tests, not in the app.
         .target(name: "LiveWatchFakes", dependencies: ["LiveWatchCore"], path: "Tests/LiveWatchFakes"),
