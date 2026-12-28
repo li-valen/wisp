@@ -146,6 +146,7 @@ struct FormulaCompiler {
         } else {
             try emit(left, names)
         }
+        if operation == .power, let (top, bottom) = right.fraction, bottom > 1, !bottom.isMultiple(of: 2) { return try add(.root(top: top, bottom: bottom)) }
         try emit(right, names)
         try add(Self.step(for: operation))
     }

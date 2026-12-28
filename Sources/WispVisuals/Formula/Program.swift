@@ -11,6 +11,8 @@ public struct Program: Equatable, Sendable {
         case local(Int)
         case store(Int)
         case add, subtract, multiply, divide, power, negate, factorial
+        /// A power such as 2/3 with an odd number below the line: the real root, so there is one for negative numbers too.
+        case root(top: Int, bottom: Int)
         case one(Function), two(Function)
         /// Takes the two ends from the stack, runs the steps after it for each whole number between them, and leaves the sum.
         case sum(local: Int, length: Int)
@@ -77,6 +79,7 @@ private struct Runner {
             case .divide: combine(&top) { $0 / $1 }
             case .power: combine(&top, Self.power)
             case .negate: memory[top - 1] = -memory[top - 1]
+            case let .root(first, second): memory[top - 1] = Self.root(memory[top - 1], first, second)
             case .factorial: memory[top - 1] = Self.factorial(memory[top - 1])
             case let .one(function): memory[top - 1] = function.value(memory[top - 1])
             case let .two(function): combine(&top) { function.value($0, $1) }
@@ -117,6 +120,12 @@ private struct Runner {
     private static func power(_ base: Double, _ exponent: Double) -> Double {
         if exponent == 2 { return base * base }
         return exponent == 3 ? base * base * base : pow(base, exponent)
+    }
+
+    /// The odd root has the sign of its number, and an even power of it has none.
+    private static func root(_ base: Double, _ top: Int, _ bottom: Int) -> Double {
+        let size = pow(abs(base), Double(top) / Double(bottom))
+        return base < 0 && !top.isMultiple(of: 2) ? -size : size
     }
 
     private static func factorial(_ value: Double) -> Double {

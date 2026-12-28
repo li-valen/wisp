@@ -96,6 +96,14 @@ final class FormulaTests: XCTestCase {
         XCTAssertNoThrow(try slope((1 ... 15).map { "(x-\($0))" }.joined()))
     }
 
+    func testOddRootsReachBelowZero() throws {
+        for (source, x, result) in [("x^(1/3)", -8.0, -2.0), ("x^(2/3)", -8, 4), ("x^(-1/3)", -8, -0.5), ("x^(4/6)", -8, 4), ("x^(5/3)", -8, -32), ("(-8)^(1/3)", 0, -2), ("x^(2/3)", 8, 4)] {
+            XCTAssertEqual(try value(source, x: x), result, accuracy: 1e-12, source)
+        }
+        for source in ["x^(1/2)", "x^(3/4)", "x^0.333", "x^(2/4)"] { XCTAssertTrue(try value(source, x: -8).isNaN, source) }
+        XCTAssertEqual(try slope("x^(2/3)").value(at: -8, slots: []), -1.0 / 3, accuracy: 1e-9)
+    }
+
     /// A line that is cut, doubled or mixed up must never bring Wisp down.
     func testSurvivesAnything() {
         var random = SeededRandom(seed: 7)
