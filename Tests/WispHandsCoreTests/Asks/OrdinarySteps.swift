@@ -44,7 +44,7 @@ enum OrdinarySteps {
         "Resend code", "Upload", "Download", "Download PDF", "Print", "Export", "Import", "Connect", "Disconnect", "Refresh", "Reload", "Retry", "Run", "Run all cells", "Restart runtime",
         "Deploy preview", "Merge pull request", "Close issue", "New issue", "Assign to me", "Approve", "Request changes", "Signature", "Design", "Assign", "Signal", "Bidirectional", "Start",
         "Start quiz", "Start lesson", "Start meeting", "Join", "Join meeting", "Leave", "Finish", "Complete lesson", "Book", "Reserve", "Check availability", "Upgrade notes", "Upgrade available",
-        "Trial 3 of 10", "End trial", "Charge", "Fully charged", "Order", "Order by name", "Transfer", "Subscribe", "Unsubscribe", "Donation history", "Tip", "Tips", "Pledge", "Give feedback",
+        "Trial 3 of 10", "End trial", "Charge", "Fully charged", "Order", "Order by name", "Transfer", "Pay and transfer", "Pay & Transfer", "Subscribe", "Unsubscribe", "Donation history", "Tip", "Tips", "Pledge", "Give feedback",
         "Install", "Install extension", "Update", "Update now", "Confirm", "Confirm email", "Translate", "Archive", "Delete", "Move to Trash", "Undo", "Redo", "Zoom in", "Zoom out",
     ]
     private static let pages =

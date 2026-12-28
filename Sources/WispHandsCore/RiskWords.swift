@@ -105,7 +105,7 @@ enum RiskWords {
     // MARK: - What only looks like a risk
 
     static let harmless = moreHarmless + texts([
-        "send to back", "send backward", "send backwards", "enviar al fondo", "enviar atrás", "purchase history",
+        "send to back", "send backward", "send backwards", "enviar al fondo", "enviar atrás", "purchase history", "pay and transfer", "pay transfer",
         "no enviar", "no eliminar", "no borrar", "支付宝", "支付寶", "待付款", "已发送", "已發送", "已傳送", "已发布", "已發佈",
         "发布会", "发布时间", "发布日期", "取消订阅", "取消訂閱", "取消付款", "取消支付", "取消发送", "取消傳送", "不发送", "不删除",
     ])
