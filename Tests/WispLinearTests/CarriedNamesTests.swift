@@ -52,6 +52,14 @@ final class CarriedNamesTests: XCTestCase {
         XCTAssertEqual(try scene.ink("u").count, 4)
     }
 
+    /// Whoever writes "Tv" on the vector v means what became of it, and "det T" in the square is about its image.
+    func testANameOfTheResultBelongsToTheResult() throws {
+        let board = "@board grid \"A\" -2..5 -2..4 play\n@put s polygon 0,0 1,0 1,1 0,1 \"\\\\det T\"\n@put v arrow 1,0 \"Tv\"\n@put e arrow 0,1 \"T e_1\"\n@put w arrow 1,1 \"w=u+v\"\n@put T matrix 2,1 1,2\n@move apply T"
+        let tags = try scene(board).names.tags
+        XCTAssertEqual(tags.filter(\.isResult).map(\.figure), ["s", "v", "e"])
+        XCTAssertEqual(tags.filter { $0.figure == "w" }.map(\.label), ["w=u+v", "$T\\,w$"])
+    }
+
     /// "area 5" is only true at the end. On the way the number is that of the shape.
     func testAnAreaGrowsWithItsShape() throws {
         let scene = try scene("@board grid \"Area\" -1..6 -1..5 play\n@put s polygon 0,0 1,0 1,1 0,1 \"area 5\"\n@put T matrix 2,1 -1,2\n@move apply T")

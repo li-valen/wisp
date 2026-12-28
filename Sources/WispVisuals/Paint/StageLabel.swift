@@ -35,9 +35,9 @@ public enum StageLabel {
         return formula(label).map { "$\($0)$" } ?? label
     }
 
-    /// `zw`, when both z and w are on the board. Alone, two letters are a word.
+    /// `zw` or `Tv`, when both letters are on the board. Alone, two letters are a word.
     static func text(_ label: String, among names: Set<String>) -> String {
-        let isProduct = (2 ... 3).contains(label.count) && label.allSatisfy { $0.isLetter && $0.isLowercase && names.contains(String($0)) }
+        let isProduct = (2 ... 3).contains(label.count) && label.allSatisfy { $0.isLetter && names.contains(String($0)) }
         return isProduct && !names.contains(label) ? "$\(label)$" : label
     }
 

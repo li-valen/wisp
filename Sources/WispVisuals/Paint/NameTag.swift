@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import WispCanvas
 
 /// A name or a number on a stage, and what it stands next to.
@@ -99,16 +100,24 @@ extension NameTag {
             if area.isRight(for: new) { return [tag(.thing, figure.label, area: area)] }
             if area.isRight(for: old) { return [tag(.start, figure.label), tag(.image, area.word + " " + StageNumber.text(new, decimals: StageNumber.decimals(for: new)), id: image)] }
         }
-        if figure.form.isClosed, figure.label.contains(where: \.isNumber), StageLabel.math(figure.label) == nil { return [tag(.thing, figure.label, isResult: true)] }
+        if isAboutResult(figure, maps) { return [tag(.thing, figure.label, isResult: true)] }
         let isTaken = figures.contains { $0.id != figure.id && $0.isNamed(at: figure, in: room) }
         return [tag(.start, figure.label)] + (isTaken ? [] : name(of: figure, after: maps).map { [tag(.image, $0, id: image)] } ?? [])
+    }
+
+    /// Whether a name can only be meant for what the matrices have made: `Tv` on the vector v itself, `det T` in the square, or words with a number on a shape.
+    private static func isAboutResult(_ figure: Figure, _ maps: [String?]) -> Bool {
+        guard let own = StageLabel.math(figure.label) else { return figure.form.isClosed && figure.label.contains(where: \.isNumber) }
+        let isMapped = maps.compactMap { $0 }.contains { own.hasPrefix($0) && own.count > $0.count && !own.dropFirst($0.count).allSatisfy { "'_{}0123456789".contains($0) } }
+        return isMapped || own.contains("\\det")
     }
 
     /// `T v`, or the coordinates when one of them has no name that math can be made of. Nil for what has no single place.
     private static func name(of figure: Figure, after maps: [String?]) -> String? {
         let letters = maps.compactMap { $0 }
         let place = figure.form.place
-        if letters.count == maps.count, let own = StageLabel.math(figure.label), figure.form.isClosed || figure.isArrowOrDot {
+        // Of `w = u+2v` the name is w.
+        if letters.count == maps.count, let own = StageLabel.math(figure.label)?.split(separator: "=").first.map({ $0.trimmingCharacters(in: .whitespaces) }), figure.form.isClosed || figure.isArrowOrDot {
             let isSum = own.contains { "+-=<>".contains($0) }
             return "$" + letters.reversed().joined(separator: "\\,") + (isSum ? "(\(own))" : "\\," + own) + "$"
         }
