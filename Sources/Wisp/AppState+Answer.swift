@@ -87,6 +87,7 @@ extension AppState {
         let hasActed = isActing
         isActing = false
         take(drawings.finish())
+        if drawings.hasDrawnLast, ownDeed == .inFront { ownDeed = nil }  // a key that was pressed meanwhile is not what came last
         replyEnded()  // "done" and what Wisp says itself come after the last reply
         connector.answerEnded()
         let reply = answering

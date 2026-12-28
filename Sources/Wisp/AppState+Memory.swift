@@ -6,7 +6,8 @@ import WispHandsCore
 extension AppState {
     /// Nil for a question to Claude.
     func memoryAnswer(to sentence: Sentence) -> OwnAnswer? {
-        if memory.hasJustChanged, !sentence.isAboutScreen, RememberWords.isUndo(sentence.text) { return undoMemory() }
+        // Unless a key was pressed for them since.
+        if memory.hasJustChanged, ownDeed != .inFront, !sentence.isAboutScreen, RememberWords.isUndo(sentence.text) { return undoMemory() }
         guard let wish = memory.wish(in: sentence.text) else { return nil }
         do { return try words(for: wish).map(OwnAnswer.says) } catch let refusal as Remembered.Refusal {
             if refusal.isAboutRoom { showMemory() }
@@ -91,6 +92,7 @@ extension AppState {
     /// The plan's process was started with the old instructions. Another one is started now, so that the next question does not wait for it.
     /// In the middle of an answer it has to stay: the next hold sees to it.
     private func memoryChanged() {
+        ownDeed = .elsewhere
         if canAsk, draft == nil, !isActing { connector.warm(model: model, system: system) }
     }
 

@@ -104,6 +104,7 @@ extension AppState {
         guard let command = commandBeside(sentence) else { return false }
         headStart.stopAnswer()
         instant.remember(command)
+        if command.again.isUndoneByKey { ownDeed = .inFront }
         // What the answer has marked moves away under the marks, and what it would mark from here on has moved already.
         drawings.screenChanges()
         overlay?.returnHome()
