@@ -51,6 +51,8 @@ final class StepRunner {
     var mayHaveChangedTab = false
     /// A yes to a step that could not be done then, because it needed their hands. Nothing of it has arrived anywhere.
     private var unusedYes: UnusedYes?
+    /// What the step under way sets off, with the question turned off.
+    private var unaskedRisk: Risk?
     /// Whether they have copied something that a step of Wisp's has replaced.
     private var hasCopied = false
     private let clipboardBefore: Int
@@ -158,7 +160,10 @@ final class StepRunner {
             // A name in a chat leads on to the message, so what comes behind it is aimed at anew also if nobody is asked.
             let (part, rest) = isAllowed && !RiskJudge.isRecipient(first.context) ? (whole, nil) : cutter.next(of: whole, in: first.context)
             if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
-            let concern = isAllowed ? nil : concern(of: part, in: first.context)
+            let found = isAllowed && settings.askBeforeRisky ? nil : concern(of: part, in: first.context)
+            // With the question turned off nobody is asked, but Wisp knows what it has done.
+            let concern = settings.askBeforeRisky ? found : nil
+            unaskedRisk = concern == nil ? found.flatMap { risk(of: $0, in: first.context) } : nil
             // One yes is for the whole step.
             isAllowed = isAllowed || concern != nil
             let asked = concern == nil ? step.command : part.command
@@ -169,7 +174,7 @@ final class StepRunner {
             let last = try await ready(part, first, question, concern, isFirst: all == step)
             unusedYes = concern.map { UnusedYes(command: part.command, concern: $0, context: last.context) } ?? unusedYes
             let done = try await act(part, last, concern: concern, isFirst: all == step)
-            if let concern { memory.allowed(concern, in: done.context) }
+            if let found { memory.allowed(found, in: done.context) }
             left = rest
             guard rest != nil else { return }
             if case let .type(_, target?) = part.command { typedInto = target }
@@ -231,7 +236,7 @@ final class StepRunner {
         // Before anybody listens to the app or asks it for its page.
         let place = if let view { view } else { await parts.listing.inFront() }
         await parts.listing.work(in: place)
-        await parts.listing.judges(settings.askBeforeRisky)
+        await parts.listing.judges(settings.askBeforeRisky || !ShortDoing.isOn)
         await parts.listing.taskBegins()
         await parts.hands.taskBegins(at: theirs.askedAt) { [weak self, sentBack] app, moment in
             sentBack.note(app, at: moment)
@@ -297,7 +302,7 @@ final class StepRunner {
         do {
             // Not while an app starts: Stop has to take a click then.
             effect = try await lending(mayTakeFront && !command.standsAlone, for: aim) {
-                try await parts.hands.perform(command, aim: aim.with(theirHands), mayTakeFront: mayTakeFront, through: stop.gate)
+                try await parts.hands.perform(command, aim: aim.with(theirHands, unaskedRisk), mayTakeFront: mayTakeFront, through: stop.gate)
             }
         } catch let error as NeedsHands {
             (memory, hasActed, begun, unusedYes) = before  // nothing of it has arrived anywhere
@@ -348,9 +353,9 @@ final class StepRunner {
 extension Aim {
     var isInFront: Bool { (context.app?.sight ?? .inFront) == .inFront }
 
-    func with(_ hands: TheirHands) -> Aim {
+    func with(_ hands: TheirHands, _ risk: Risk?) -> Aim {
         var next = self
-        next.theirHands = hands
+        (next.theirHands, next.unaskedRisk) = (hands, risk)
         return next
     }
 }

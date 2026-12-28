@@ -119,6 +119,8 @@ public struct Aim: Equatable, Sendable {
     /// Whether the person is asked about it next. Until they say yes nothing changes on the screen.
     public internal(set) var isAskedAbout = false
     public internal(set) var theirHands = TheirHands()
+    /// What it sets off, if nobody was asked about that. Afterwards it cannot be taken back.
+    public internal(set) var unaskedRisk: Risk?
 
     public init(point: CGPoint? = nil, end: CGPoint? = nil, label: String = "", context: ActionContext = ActionContext()) {
         self.point = point

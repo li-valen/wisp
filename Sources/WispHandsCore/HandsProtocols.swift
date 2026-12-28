@@ -64,7 +64,8 @@ public protocol ElementListing: Sendable {
     func hasTyped(since moment: ContinuousClock.Instant) async -> Bool
     /// The number of the window that this app names as the one with its keys. That can be another one than the task's. Nil when nobody can say.
     func namedWindow() async -> Int?
-    /// Whether the user is asked before risky steps. If not, `aim` leaves out what only that question needs.
+    /// Whether it matters what a step sets off: for the question before a risky one, and in every task, because Wisp says afterwards what cannot be taken back.
+    /// If not, `aim` leaves out what only that needs.
     func judges(_ asksBeforeRisky: Bool) async
     /// The first step is about to be aimed. Some apps only show then what is in their windows.
     func taskBegins() async

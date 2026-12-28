@@ -20,6 +20,8 @@ public struct TaskTrace: Equatable, Sendable {
     private struct Step: Equatable {
         let words: String
         var state: State
+        /// What it sets off, if nobody was asked about that.
+        var risk: Risk?
     }
 
     /// Enough to know a task by. The last ones say where it stopped.
@@ -43,7 +45,10 @@ public struct TaskTrace: Equatable, Sendable {
     // MARK: - While it goes on. Nothing counts once it is over, because a step that was stopped reports back later.
 
     public func beginning(_ command: HandCommand, at aim: Aim) -> TaskTrace {
-        changed { $0.steps = ($0.steps + [Step(words: Self.words(for: command, at: aim), state: .underWay)]).suffix(Self.mostSteps) }
+        changed {
+            let step = Step(words: Self.words(for: command, at: aim), state: .underWay, risk: aim.unaskedRisk)
+            $0.steps = ($0.steps + [step]).suffix(Self.mostSteps)
+        }
     }
 
     /// The step that has begun was carried out, or failed on the way.
@@ -51,7 +56,7 @@ public struct TaskTrace: Equatable, Sendable {
         guard steps.last?.state == .underWay else { return self }
         return changed {
             $0.steps[$0.steps.count - 1].state = hasWorked ? .done : .failed
-            if hasWorked, let risk = $0.allowed { $0.doneRisk = risk }
+            if hasWorked, let risk = $0.allowed ?? $0.steps.last?.risk { $0.doneRisk = risk }
             $0.allowed = nil
         }
     }

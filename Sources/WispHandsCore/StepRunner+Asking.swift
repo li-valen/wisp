@@ -18,6 +18,12 @@ extension StepRunner {
         }.map(Concern.change)
     }
 
+    /// What cannot be taken back once the step is done. After "Upgrade" or "Start free trial" nobody has paid yet.
+    func risk(of concern: Concern, in context: ActionContext) -> Risk? {
+        guard case let .risk(risk) = concern else { return nil }
+        return risk == .pay && RiskJudge.onlyMayCost(context.name, in: context) ? nil : risk
+    }
+
     /// Wisp cannot tell what it would do, so Claude has to say it, who sees the thing. That costs a look, and asks the person nothing.
     func checkIsKnown(_ part: HandStep, of step: HandStep, in context: ActionContext) throws {
         guard step.risk == nil, !step.isSafe else { return }

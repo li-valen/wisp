@@ -147,6 +147,26 @@ final class HandsStepTests: XCTestCase {
         XCTAssertEqual(kit.stage.questions, [])
     }
 
+    /// Whoever stops the task afterwards has to hear it, or they send it twice.
+    func testWithoutAQuestionItIsStillKnownWhatAStepSetsOff() async throws {
+        for (name, line, risk) in [("Send", "@do click 5 5", Risk?.some(.send)), ("Pay now", "@do click 5 5", .pay), ("Next", "@do click 5 5", nil), ("", "@do click 5 5 submits", .submit)] {
+            for asks in [true, false] {
+                let kit = LoopKit(), risks = AimedRisks()
+                let hands = ScriptedHands(log: kit.log) { _, aim, _ in risks.note(aim.unaskedRisk) }
+                let brain = ScriptedBrain(["\(line)\n@do done \"There.\""])
+                _ = try await kit.loop(brain, listing: FakeListing(log: kit.log, context: context(name)), hands: hands, settings: HandsSettings(askBeforeRisky: asks)).run()
+                XCTAssertEqual(risks.all, [asks ? nil : risk], "\(name) \(asks)")
+            }
+        }
+    }
+
+    private final class AimedRisks: @unchecked Sendable {
+        private let lock = NSLock()
+        private var noted: [Risk?] = []
+        var all: [Risk?] { lock.withLock { noted } }
+        func note(_ risk: Risk?) { lock.withLock { noted.append(risk) } }
+    }
+
     func testAYesIsOnlyForWhatWasAskedAbout() async throws {
         let (first, second) = (context("Send"), context("Delete All"))
         let listing = ScriptedListing { [point] _, earlier in Aim(point: point, context: earlier == 0 ? first : second) }

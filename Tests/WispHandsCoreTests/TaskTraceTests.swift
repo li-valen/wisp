@@ -45,6 +45,15 @@ final class TaskTraceTests: XCTestCase {
         XCTAssertNil(next.doneRisk, "the yes was for the other one")
     }
 
+    /// The question can be turned off. Then nobody has said yes, and it is sent all the same.
+    func testKnowsItAlsoIfNobodyWasAsked() {
+        var send = aim("Send")
+        send.unaskedRisk = .send
+        XCTAssertEqual(TaskTrace().beginning(click, at: send).ending(hasWorked: true).beginning(click, at: aim("Next")).ending(hasWorked: true).doneRisk, .send)
+        XCTAssertNil(TaskTrace().beginning(click, at: send).ending(hasWorked: false).doneRisk)
+        XCTAssertNil(TaskTrace().beginning(click, at: send).postponing().beginning(click, at: aim("Next")).ending(hasWorked: true).doneRisk)
+    }
+
     /// They said yes, and by then the button was gone, so nothing was pressed. What works after that was not the mail.
     func testAYesThatCameToNothingSentNothing() {
         let question = RiskQuestion(risk: .send, app: "Mail", name: "Send")
