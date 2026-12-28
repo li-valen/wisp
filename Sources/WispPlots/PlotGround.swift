@@ -25,8 +25,19 @@ struct PlotGround {
     private struct Placed {
         let words: InkWords
         let frame: CGRect
+        /// Where a number can be as well, when a curve runs through it.
+        var elsewhere: [CGPoint] = []
 
         init(_ words: InkWords, x: CGFloat, y: CGFloat) { (self.words, frame) = (words, CGRect(origin: CGPoint(x: x, y: y), size: words.size)) }
+
+        /// On the other side of its axis, and then on both sides a little further out along it.
+        func movable(across: CGFloat, outward way: CGVector) -> Placed {
+            var next = self
+            let (here, there) = (frame.origin, way.dx == 0 ? CGPoint(x: across, y: frame.minY) : CGPoint(x: frame.minX, y: across))
+            let step = way.dx == 0 ? frame.height / 2 + 4 : frame.width / 2 + 6
+            next.elsewhere = [there] + [here, there].map { CGPoint(x: $0.x + way.dx * step, y: $0.y + way.dy * step) }
+            return next
+        }
     }
 
     private let brush: Brush
@@ -50,7 +61,7 @@ struct PlotGround {
         let names = names
         func isClear(_ number: Placed) -> Bool { !names.contains { $0.frame.insetBy(dx: -6, dy: -2).intersects(number.frame) } }
         let words = names.map { ($0, brush.theme.ink) } + (numbersAcross + numbersUp + origin).filter(isClear).map { ($0, brush.theme.softInk) }
-        return [dots] + axes + ticks + words.map { .words($0.0.words, at: $0.0.frame.origin, $0.1) }
+        return [dots] + axes + ticks + words.map { .words($0.0.words, at: $0.0.frame.origin, $0.1, or: $0.0.elsewhere) }
     }
 
     // MARK: - Lines
@@ -115,7 +126,8 @@ struct PlotGround {
             let words = tick.words
             let left = x - words.size.width / 2
             guard left >= Metrics.margin, left + words.size.width <= brush.room.page.size.width - Metrics.margin else { return nil }
-            return Placed(words, x: left, y: top(words))
+            let other = isUnder ? corner.y - Metrics.numberGap - words.size.height : corner.y + Metrics.numberGap
+            return Placed(words, x: left, y: top(words)).movable(across: other, outward: CGVector(dx: x < corner.x ? -1 : 1, dy: 0))
         }
     }
 
@@ -126,7 +138,8 @@ struct PlotGround {
             let top = y - words.size.height / 2
             // The lowest one stays out of the strip under the picture.
             guard top + words.size.height <= brush.room.page.area.maxY + 5 else { return nil }
-            return Placed(words, x: isLeft ? corner.x - way - words.size.width : corner.x + way, y: top)
+            let (left, right) = (corner.x - way - words.size.width, corner.x + way)
+            return Placed(words, x: isLeft ? left : right, y: top).movable(across: isLeft ? right : left, outward: CGVector(dx: 0, dy: y < corner.y ? -1 : 1))
         }
     }
 
@@ -134,7 +147,9 @@ struct PlotGround {
     private var origin: [Placed] {
         guard isUnder, isLeft, corner == zero else { return [] }
         let words = InkWords("0", .tick)
-        return [Placed(words, x: corner.x - Metrics.numberGap - words.size.width, y: top(words))]
+        var zero = Placed(words, x: corner.x - Metrics.numberGap - words.size.width, y: top(words))
+        zero.elsewhere = [CGPoint(x: corner.x + Metrics.numberGap, y: top(words))]
+        return [zero]
     }
 
     // MARK: - Names of the axes
