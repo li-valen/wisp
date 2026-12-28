@@ -30,7 +30,7 @@ public enum HandsPrompt {
     /// Where the person is and what they have done, as far as the next steps have to know it. Nil as long as they only watch. This is Wisp's own word,
     /// so it stands outside of the list.
     static func whereabouts(_ look: ScreenLook) -> String? {
-        let lines = [place(of: look), look.isCursorTheirs ? cursorIsTheirs : nil].compactMap { $0 }
+        let lines = [place(of: look), look.isTabTheirs ? tabIsTheirs : look.isCursorTheirs ? cursorIsTheirs : nil].compactMap { $0 }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
@@ -56,6 +56,11 @@ public enum HandsPrompt {
     private static let outOfReach = "It is open on another desktop, where you cannot reach it. Ask them to go there. Don't open it again."
     private static let hidden = "Your window is minimized or hidden, so there is no picture. Ids and typing still reach it."
     private static let cursorIsTheirs = "They typed or clicked in your window, so the cursor is where they left it. Place it before you type."
+
+    private static let tabIsTheirs = """
+    They have gone to another tab or document in your window, and work there now. Leave that alone and don't switch back: open what you need with open, \
+    which gets a window of its own.
+    """
 
     /// Goes behind the number of the screen, when the person has something else in front.
     public static let onlyWindow = "only the window you work in, the rest is left out"

@@ -45,6 +45,10 @@ final class StepRunner {
     var movedAt: ContinuousClock.Instant?
     /// The window that a step has brought up behind theirs, in the app that they use. Nobody but Wisp has been in it.
     var broughtUp: Int?
+    /// What the window of the task showed when it was last Claude's to use, and whether the person has it show something else now.
+    var shown: FrontApp?, isTabTheirs = false
+    /// Whether a step since the last look can have changed that.
+    var mayHaveChangedTab = false
     /// Which app has come up by itself in the middle of what they were typing, and is behind again.
     let sentBack = SentBack()
     /// Where the step that is being carried out has typed the first part of its text.
@@ -89,6 +93,8 @@ final class StepRunner {
 
     /// Call it before the first step of each reply, with what Claude answers to.
     func begin(on look: ScreenLook) {
+        if shown == nil { shown = look.list.app }
+        mayHaveChangedTab = false
         screens = look.screens
         pictured = look.pictures.isEmpty && !look.isBlind ? nil : Set(look.pictures.map(\.screen.number))
         // An app that was busy just then says nothing about itself, and is still the one of the task.
@@ -279,6 +285,7 @@ final class StepRunner {
         if meaning.placesCursor { theirs = theirs.withCursor(isTheirs: false) }
         noteClipboard()
         isOftenDisturbed = false
+        if meaning.mayBringSomethingUp { mayHaveChangedTab = true }
         parts.stage.waits(for: nil)
         await moveOn(to: effect, of: command, hasGoneOn: hasGoneOn)
         // They may also have gone on while it was opening.

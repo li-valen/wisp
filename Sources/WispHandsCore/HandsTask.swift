@@ -169,13 +169,16 @@ final class HandsTask {
         try stop.gate.check()
         await runner.finishOpening()
         // Nobody wants to be looked at in the middle of a word.
-        try await runner.makeRoom()
+        let hasUsed = try await runner.makeRoom()
         // A link takes longer to bring up the browser than a step waits, and longer than a look sometimes.
         await runner.follow(.beforeLook)
         let takenAt = ContinuousClock.now, isInFront = await parts.listing.sight() == .inFront
         await runner.noteLook(isBehind: !isInFront)
-        if isInFront, let look = try await lookInFront(on: screens, at: takenAt) { return look }
-        return try await lookBehind(on: screens, at: takenAt)
+        let ahead = isInFront ? try await lookInFront(on: screens, at: takenAt) : nil
+        var look = if let ahead { ahead } else { try await lookBehind(on: screens, at: takenAt) }
+        runner.noteTab(in: look.list.app, hasUsed: hasUsed)
+        look.isTabTheirs = runner.isTabTheirs
+        return look
     }
 
     /// Nil if something else is in front by the time the pictures are there. They could show that, and are thrown away.

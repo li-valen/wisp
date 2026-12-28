@@ -156,8 +156,18 @@ extension StepRunner {
 
     // MARK: - What is theirs
 
+    /// Every look but the first.
+    /// - Parameter hasUsed: Whether they have used the window since the look before. A page can change its title by itself, and so can a step.
+    func noteTab(in app: FrontApp?, hasUsed: Bool) {
+        guard let app else { return }
+        let isSameWindow = shown.map { $0.isIn(sameWindowAs: app) } ?? false, isSame = shown.map(app.showsSame) ?? true
+        isTabTheirs = isSameWindow && !isSame && (isTabTheirs || hasUsed && !mayHaveChangedTab)
+        if !isTabTheirs { shown = app }
+    }
+
     /// A text without a target goes to wherever the cursor is, and the clipboard holds whatever was copied last.
     func checkIsOurs(_ command: HandCommand, _ context: ActionContext) throws {
+        if isTabTheirs, command.changesTab(on: context) { throw HandsFailure.theirTab }
         if theirs.isCursorTheirs, command.goesToCursor(on: context) { throw HandsFailure.theirCursor }
         noteClipboard()
         if theirs.clipboard.isTheirs, command.usesClipboard(on: context) { throw HandsFailure.theirClipboard }
@@ -211,21 +221,49 @@ extension HandCommand {
     }
 
     func usesClipboard(on context: ActionContext) -> Bool {
-        let title: String
+        if case let .key(chord, _) = self { return chord.usesClipboard("cxv") }
+        return itemTitle(on: context).map { PasteItem.isPaste(title: $0, letter: context.letter) || PasteItem.isCopy(title: $0, letter: context.letter) } ?? false
+    }
+
+    /// Whether it puts something else on the clipboard.
+    func copies(on context: ActionContext) -> Bool {
+        if case let .key(chord, _) = self { return chord.usesClipboard("cx") }
+        return itemTitle(on: context).map { PasteItem.isCopy(title: $0, letter: context.letter) } ?? false
+    }
+
+    private func itemTitle(on context: ActionContext) -> String? {
         switch self {
-        case let .key(chord, _): return chord.modifiers.isSubset(of: [.command, .shift, .option]) && chord.isCopyOrPaste
-        case let .menu(titles): title = titles.last ?? ""
-        case .click where context.kind == .item: title = context.name
-        case .click, .type, .scroll, .drag, .open, .focus, .wait, .done: return false
+        case let .menu(titles): return titles.last ?? ""
+        case .click where context.kind == .item: return context.name
+        case .click, .key, .type, .scroll, .drag, .open, .focus, .wait, .done: return nil
         }
-        return PasteItem.isPaste(title: title, letter: context.letter) || PasteItem.isCopy(title: title, letter: context.letter)
+    }
+
+    private static func isAddressBar(_ context: ActionContext) -> Bool { RiskJudge.isBrowser(context) && RiskJudge.isSearch(context) }
+
+    /// Whether it shows something else in the window, or closes what is there.
+    func changesTab(on context: ActionContext) -> Bool {
+        switch self {
+        case .click: return context.kind == .tab
+        case let .key(chord, _): return chord.changesTab || chord.mayPress && Self.isAddressBar(context)
+        case let .type(text, _): return Self.isAddressBar(context) && text.contains(where: \.isNewline)
+        case .scroll, .drag, .menu, .open, .focus, .wait, .done: return false
+        }
     }
 }
 
 extension KeyChord {
-    fileprivate var isCopyOrPaste: Bool {
-        guard modifiers.contains(.command), case let .character(letter) = key else { return false }
-        return "cxv".contains(letter)
+    fileprivate func usesClipboard(_ letters: String) -> Bool {
+        guard modifiers.contains(.command), modifiers.isSubset(of: [.command, .shift, .option]), case let .character(letter) = key else { return false }
+        return letters.contains(letter)
+    }
+
+    /// cmd+1 to 9, cmd+t, cmd+w, cmd+l, cmd+[ and ], and ctrl+tab.
+    fileprivate var changesTab: Bool {
+        switch key {
+        case let .character(letter): return modifiers.contains(.command) && !modifiers.contains(.control) && "123456789twr[]".contains(letter)
+        case let .named(key): return key == .tab && modifiers.contains(.control) || [.left, .right].contains(key) && modifiers == [.command, .option]
+        }
     }
 
     var goesToCursor: Bool {

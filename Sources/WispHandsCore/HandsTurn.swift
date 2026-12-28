@@ -125,6 +125,8 @@ public enum HandsFailure: Error, Equatable, Sendable {
         }
     }
 
+    /// It would change what the person has in their window now.
+    public static let theirTab = HandsFailure.system("that would change the tab they work in: open what you need with open")
     public static let forMacOSOnly = HandsFailure.system("only macOS gets that shortcut: use open, focus or a menu")
 }
 

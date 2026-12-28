@@ -81,6 +81,8 @@ public struct ScreenLook: Sendable {
     public var isBlind = false
     /// Whether the cursor in the window of the task is where the person has put it.
     public var isCursorTheirs = false
+    /// Whether they have gone to another tab, chat or document in the window of the task.
+    public var isTabTheirs = false
     /// Whether the person has done anything since they asked. If not, whatever lies over the window of the task has come up by itself.
     public var isTheirDoing = true
     /// The list as text, if that was written ahead of time.
