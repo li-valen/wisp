@@ -107,7 +107,8 @@ public protocol AccessDesktop: Sendable {
 
     /// What Return presses in the front window or sheet. Nil when it says nothing about that, as pages do.
     func defaultButton() throws -> Node?
-    /// Whether a window of Wisp's own has the keyboard, although another app is in front. What is typed would land in it.
+    /// Whether a window of Wisp's own has the keyboard although another app is in front, or a panel such as Spotlight's. What is typed would land in it.
+    /// Not an Open or Save panel: that belongs to the app.
     func isKeyboardTaken() throws -> Bool
 
     // The reader works without these, only slower in long web pages, with fewer names in forms and without noticing a window that has

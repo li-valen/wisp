@@ -85,4 +85,16 @@ final class LoanTroubleTests: XCTestCase {
         let end = try XCTUnwrap(mac.loans.firstIndex(of: "let go"))
         XCTAssertEqual(Array(mac.loans[end...].prefix(2)), ["let go", "front Pages"])
     }
+
+    /// They have pressed cmd+space and think about what to look for.
+    func testSpotlightKeepsTheKeyboard() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        _ = try await run("key cmd+n", on: desk, limits: HandsLimits(patience: .milliseconds(900))) { mac in
+            mac.quirks.isSpotlightOpen = true
+            for delay in [0.2, 0.4] { DispatchQueue.global().asyncAfter(deadline: .now() + delay) { mac.personTypes("a") } }
+        }
+        XCTAssertEqual(mac.quirks.searched, "aa")
+        XCTAssertEqual([mac.value(desk.letter), mac.value(desk.note)], ["", ""])
+        XCTAssertEqual(mac.loans, [])
+    }
 }

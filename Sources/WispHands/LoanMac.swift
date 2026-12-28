@@ -1,5 +1,4 @@
-import CoreGraphics
-import Foundation
+import AppKit
 import WispHandsCore
 
 /// What a loan needs of macOS. Closures, so that no test borrows anything.
@@ -10,25 +9,30 @@ struct LoanMac: Sendable {
     let sinceSwitch: @Sendable () -> Duration
     /// Whether a menu is open. It would close, and the person may be about to choose from it.
     let isMenuOpen: @Sendable () -> Bool
+    /// Whether somebody else has the keyboard than the app in front, as Spotlight does. It would close, and what they look for would stand in their text.
+    let isKeyboardElsewhere: @Sendable () -> Bool
     /// Nil when nobody can say.
     let pointer: @Sendable () -> CGPoint?
     let movePointer: @Sendable (CGPoint) -> Void
     let keys: KeyHold.Mac
 
     /// Whether the person would hardly notice it now.
-    var canLend: Bool { quiet() >= HandsTiming.rest && !keys.isProtected() && !isMenuOpen() }
+    var canLend: Bool { quiet() >= HandsTiming.rest && !keys.isProtected() && !isMenuOpen() && !isKeyboardElsewhere() }
 
     /// Lends nothing.
     static let none = LoanMac(
-        quiet: { .seconds(60) }, sinceInput: { .seconds(60) }, sinceSwitch: { .seconds(60) }, isMenuOpen: { false },
+        quiet: { .seconds(60) }, sinceInput: { .seconds(60) }, sinceSwitch: { .seconds(60) }, isMenuOpen: { false }, isKeyboardElsewhere: { false },
         pointer: { nil }, movePointer: { _ in }, keys: .none
     )
 
     static func live(_ person: PersonWatch) -> LoanMac {
         LoanMac(
             quiet: person.person.quiet, sinceInput: { person.sinceHeard() }, sinceSwitch: person.person.sinceSwitch,
-            isMenuOpen: { WindowOrder.isMenuOpen(in: WindowOrder.windows(), without: getpid()) },
-            pointer: { CGEvent(source: nil)?.location }, movePointer: { place in
+            isMenuOpen: { WindowOrder.isMenuOpen(in: WindowOrder.windows(), without: getpid()) }, isKeyboardElsewhere: {
+                // Nil: nobody can say, and then it is taken to be with the app in front.
+                guard let app = MacDesktop.keyboardProcess(), let front = NSWorkspace.shared.frontmostApplication else { return false }
+                return app != front.processIdentifier
+            }, pointer: { CGEvent(source: nil)?.location }, movePointer: { place in
                 // It tells no app, and macOS would leave the mouse without effect for a moment after it.
                 CGWarpMouseCursorPosition(place)
                 CGAssociateMouseAndMouseCursorPosition(1)

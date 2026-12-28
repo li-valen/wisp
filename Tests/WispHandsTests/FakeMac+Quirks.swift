@@ -14,6 +14,10 @@ extension FakeMac {
         var protecting: String?
         /// An app that is asked to come forward says that it is busy, and does so after this time.
         var comesAfter: Double?
+        /// Spotlight is open. It has the keyboard, and the app in front stays in front.
+        var isSpotlightOpen = false
+        /// What was typed there.
+        var searched = ""
     }
 
     /// Holding the lock.

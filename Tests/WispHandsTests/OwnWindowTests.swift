@@ -11,7 +11,7 @@ final class OwnWindowTests: XCTestCase {
     private final class Browser: @unchecked Sendable {
         let hold = HoldBench(), poster = HandsTestPoster()
         var shown: Set<Int> = [10, 11], named: Int? = 10, isFullScreen = false
-        var quiet: Duration = .seconds(5), isMenuOpen = false, isKeyboardTaken = false
+        var quiet: Duration = .seconds(5), isMenuOpen = false, isKeyboardTaken = false, isSpotlightOpen = false
         /// How long the new window takes, and the page in it. Nil if it never comes.
         var windowTime: Duration? = .milliseconds(200), pageTime: Duration? = .milliseconds(30)
         /// What a page opens by itself, if the browser is set to that.
@@ -57,7 +57,7 @@ final class OwnWindowTests: XCTestCase {
             }
             let mac = LoanMac(
                 quiet: { [self] in quiet }, sinceInput: { .seconds(5) }, sinceSwitch: { .seconds(5) }, isMenuOpen: { [self] in isMenuOpen },
-                pointer: { nil }, movePointer: { _ in }, keys: hold.mac
+                isKeyboardElsewhere: { [self] in isSpotlightOpen }, pointer: { nil }, movePointer: { _ in }, keys: hold.mac
             )
             let windows = AppWindows(
                 named: { [self] _ in named.map { AppWindows.Named(number: $0, isFullScreen: isFullScreen) } }, shown: { [self] _ in shown },
@@ -157,9 +157,10 @@ final class OwnWindowTests: XCTestCase {
     func testItWaitsUntilTheirHandsRest() async {
         let causes: [(String, (Browser) -> Void)] = [
             ("they type", { $0.quiet = .milliseconds(300) }), ("a menu", { $0.isMenuOpen = true }), ("a password", { $0.hold.isProtected = true }),
-            ("Wisp's panel", { $0.isKeyboardTaken = true }),
+            ("Wisp's panel", { $0.isKeyboardTaken = true }), ("Spotlight", { $0.isSpotlightOpen = true }),
         ]
         for (name, cause) in causes {
+            browser.isSpotlightOpen = false
             (browser.quiet, browser.isMenuOpen, browser.hold.isProtected, browser.isKeyboardTaken) = (.seconds(5), false, false, false)
             cause(browser)
             await assertFails(NeedsHands(), name)

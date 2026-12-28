@@ -77,7 +77,16 @@ public struct MacDesktop: AccessDesktop {
 
     public func isKeyboardTaken() throws -> Bool {
         _ = try Self.callTime.get()
-        return try Self.appWithKeyboard()?.pid() == getpid()
+        guard let app = try Self.appWithKeyboard()?.pid() else { return false }
+        return Self.isKeyboardTaken(by: app, front: Self.frontProcess()?.processIdentifier, task: task.place?.pid) {
+            NSRunningApplication(processIdentifier: app)?.bundleIdentifier == WindowOrder.filePanels
+        }
+    }
+
+    /// A panel such as Spotlight's takes the keyboard, and the app in front stays in front. An app from the menu bar can be the one of the task.
+    static func isKeyboardTaken(by app: pid_t, front: pid_t?, task: pid_t?, isFilePanel: () -> Bool) -> Bool {
+        if app == getpid() { return true }
+        return front != nil && ![front, task].contains(app) && !isFilePanel()
     }
 
     public func windowOwners() -> WindowOwners? {

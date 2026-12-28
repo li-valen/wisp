@@ -66,7 +66,7 @@ extension FakeMac: AccessDesktop {
         })
     }
 
-    func isKeyboardTaken() -> Bool { asks(); return lock.withLock { isOwnPanelOpen } }
+    func isKeyboardTaken() -> Bool { asks(); return lock.withLock { isOwnPanelOpen || quirks.isSpotlightOpen } }
 
     func node(at point: CGPoint) -> MacNode? {
         if !wasSeenInFront { asks() }

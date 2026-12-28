@@ -25,7 +25,11 @@ extension FakeMac {
         lock.withLock {
             touches.input = .now
             // An open menu takes them.
-            for letter in text where !isHeld(letter) && menu == nil { if let front { insert(String(letter), in: front) } }
+            for letter in text where !isHeld(letter) && menu == nil {
+                if quirks.isSpotlightOpen { quirks.searched.append(letter) } else if let front {
+                    insert(String(letter), in: front)
+                }
+            }
         }
     }
 

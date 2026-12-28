@@ -21,7 +21,7 @@ extension FakeMac {
         let person = person
         return LoanMac(
             quiet: person.quiet, sinceInput: person.sinceInput, sinceSwitch: person.sinceSwitch,
-            isMenuOpen: { [self] in lock.withLock { isMenuOpen || menu != nil } },
+            isMenuOpen: { [self] in lock.withLock { isMenuOpen || menu != nil } }, isKeyboardElsewhere: { [self] in lock.withLock { quirks.isSpotlightOpen } },
             pointer: { [self] in lock.withLock { pointer } }, movePointer: { [self] place in
                 lock.withLock {
                     pointer = place
@@ -84,6 +84,7 @@ extension FakeMac {
                 DispatchQueue.global().asyncAfter(deadline: .now() + time) { [self] in lock.withLock { bringUp(window) } }
                 throw AccessError.busy
             }
+            quirks.isSpotlightOpen = false  // it closes once another app comes forward
             bringUp(window)
             onLoan?(self)
         }

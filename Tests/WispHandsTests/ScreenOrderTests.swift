@@ -85,6 +85,15 @@ final class ScreenOrderTests: XCTestCase {
         XCTAssertEqual(WindowOrder.stack(over: 60, in: windows, without: [1]), [])
     }
 
+    func testWhoHasTheKeyboard() {
+        let isPanel = { false }, own = getpid()
+        XCTAssertTrue(MacDesktop.isKeyboardTaken(by: own, front: 7, task: 7, isFilePanel: isPanel), "Wisp's own panel")
+        XCTAssertFalse(MacDesktop.isKeyboardTaken(by: 7, front: 7, task: 7, isFilePanel: isPanel))
+        XCTAssertTrue(MacDesktop.isKeyboardTaken(by: 9, front: 7, task: 7, isFilePanel: isPanel), "Spotlight")
+        XCTAssertFalse(MacDesktop.isKeyboardTaken(by: 9, front: 7, task: 7, isFilePanel: { true }), "a name for the file goes there")
+        XCTAssertFalse(MacDesktop.isKeyboardTaken(by: 9, front: 7, task: 9, isFilePanel: isPanel), "an app from the menu bar")
+    }
+
     /// Save panels belong to a process of macOS, here 50. The person may be saving something in their own app.
     func testThePanelOfAnotherAppDoesNotCount() {
         let isPanel = { $0 == 50 as pid_t }
