@@ -13,6 +13,10 @@ extension Reel {
         static let near = 10.0
         /// Relative to its numbers, a range smaller than this is one number.
         static let nothing = 1e-9
+        /// The paper for a sketch, in points, and how high the largest drawing on it may get. A single one would fill all of it otherwise.
+        static let paper = (width: 584.0, height: 363.0), drawing = 150.0
+        /// Below a drawing, for its name.
+        static let name = 0.35
     }
 
     public func fittingView() -> StageView {
@@ -29,7 +33,25 @@ extension Reel {
         let heights = Self.range(corners.map(\.y) + graphs.flatMap { Self.heights($0, x) }) ?? usual.y
         let y = Self.aired(isWaiting ? surrounded(heights, usual.y, isEndless: false) : heights)
         // Vectors start at the origin, so it has to be there.
-        return stage.kind == .grid ? StageView(x: Self.around(x, 0), y: Self.around(y, 0)) : StageView(x: x, y: y)
+        switch stage.kind {
+        case .grid: return StageView(x: Self.around(x, 0), y: Self.around(y, 0))
+        case .plot: return StageView(x: x, y: y)
+        case .sketch: return composed(x, y, forms)
+        }
+    }
+
+    /// Everything in the middle of the paper, as large as it gets while the drawings on it still look like drawings.
+    private func composed(_ x: ClosedRange<Double>, _ y: ClosedRange<Double>, _ forms: [StageForm]) -> StageView {
+        let sizes = forms.compactMap { form -> Double? in
+            if case let .stamp(name, _, size, _) = form, WrittenWord(name) == nil { return size } else { return nil }
+        }
+        let scale = min(Fit.paper.width / (x.upperBound - x.lowerBound), Fit.paper.height / (y.upperBound - y.lowerBound))
+        let wider = max(1, (sizes.max() ?? 0) * scale / Fit.drawing)
+        func grown(_ range: ClosedRange<Double>) -> ClosedRange<Double> {
+            let (middle, half) = ((range.lowerBound + range.upperBound) / 2, (range.upperBound - range.lowerBound) / 2 * wider)
+            return middle - half ... middle + half
+        }
+        return StageView(x: grown(x), y: grown(y))
     }
 
     /// It is going to move, but nobody knows how yet: steps come after the words that settle the view.
@@ -48,7 +70,7 @@ extension Reel {
     private static func corners(_ form: StageForm) -> [Spot] {
         switch form {
         case let .trail(trail): return trail.spots(at: (0 ... Fit.samples).map { trail.from + (trail.to - trail.from) * Double($0) / Double(Fit.samples) }).filter(\.isFinite)
-        case let .stamp(_, spot, size, _): return [spot - Spot(size, size) / 2, spot + Spot(size, size) / 2]
+        case let .stamp(_, spot, size, _): return [spot - Spot(size, size * (1 + Fit.name)) / 2, spot + Spot(size, size) / 2]
         case let .path(spots): return Outline.smooth(spots, isClosed: false)
         case let .blob(spots): return Outline.smooth(spots, isClosed: true)
         case let .area(graph, _): return [Spot(graph.from ?? 0, 0)]
