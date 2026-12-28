@@ -15,7 +15,7 @@ final class OpenRequestTests: XCTestCase {
 
     func testRefusesOtherAddresses() {
         let refused = [
-            "file:///etc/hosts", "javascript:alert(1)", "ftp://example.com", "x-apple.systempreferences:com.apple", "https:",
+            "file:///etc/hosts", "javascript:alert(1)", "ftp://example.com", "https:",
             "https://", "https:///path", "https://ann@example.com", "https://ann:secret@example.com", "https://@example.com",
             "https://good.example\\@bad.example", "https://exa%20mple.com", "localhost:3000", "https://example.com/\u{7}",
             "mailto:ann@example.com?attach=/etc/hosts", "https://example.com/" + String(repeating: "a", count: 2_000),
@@ -25,6 +25,19 @@ final class OpenRequestTests: XCTestCase {
                 XCTAssertEqual($0 as? HandsFailure, .refusedAddress, address)
             }
         }
+    }
+
+    /// Claude knows them by heart, and it saves the way through the list.
+    func testReadsPagesOfTheSystemSettings() throws {
+        for page in ["com.apple.Sound-Settings.extension", "com.apple.settings.PrivacySecurity.extension?Privacy_Camera"] {
+            let address = "x-apple.systempreferences:" + page
+            XCTAssertEqual(try OpenRequest.reading(address), try link(address))
+            XCTAssertTrue(HandCommand.open(address).opensApp, "It stays behind if it is only needed")
+        }
+        for page in ["", "//com.apple.Sound", "com.apple.Sound?a=b", "com.apple.Sound?a?b", "com.apple.Sound#x", "../com.apple", "com apple"] {
+            XCTAssertThrowsError(try OpenRequest.reading("x-apple.systempreferences:" + page), page)
+        }
+        XCTAssertFalse(HandCommand.open("https://example.com").opensApp)
     }
 
     func testReadsFolders() throws {

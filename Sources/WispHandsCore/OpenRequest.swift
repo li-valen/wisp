@@ -3,7 +3,7 @@ import Foundation
 
 /// What an "@do open" line asks for. Only its text is read here, so whether a folder or an app exists is not known yet.
 public enum OpenRequest: Equatable, Sendable {
-    /// A web or mail address.
+    /// A web or mail address, or a page of the System Settings.
     case link(URL)
     /// A path that starts with "/" or "~".
     case folder(String)
@@ -54,8 +54,13 @@ public enum OpenRequest: Equatable, Sendable {
     private static func link(_ text: String) throws -> URL {
         guard text.count <= LineLimits.urlCharacters, text.rangeOfCharacter(from: .controlCharacters) == nil,
               let url = URL(string: text), let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.user == nil, parts.password == nil, isAllowed(parts) else { throw HandsFailure.refusedAddress }
+              parts.user == nil, parts.password == nil, isAllowed(parts) || isSettingsPage(text) else { throw HandsFailure.refusedAddress }
         return url
+    }
+
+    /// Such as "x-apple.systempreferences:com.apple.Sound-Settings.extension", with one word behind "?" for a part of it. It only shows the page.
+    private static func isSettingsPage(_ text: String) -> Bool {
+        text.range(of: "^x-apple\\.systempreferences:[a-z0-9.-]+(?:\\?[a-z0-9_-]+)?$", options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     private static func isAllowed(_ parts: URLComponents) -> Bool {
@@ -79,8 +84,11 @@ extension HandCommand {
         switch self {
         case .focus: return true
         case let .open(text):
-            guard case let .app(name)? = try? OpenRequest.reading(text) else { return false }
-            return (try? OpenRequest.site(named: name)) == nil
+            switch try? OpenRequest.reading(text) {
+            case let .app(name)?: return (try? OpenRequest.site(named: name)) == nil
+            case let .link(url)?: return url.scheme?.lowercased() == "x-apple.systempreferences"
+            case .folder?, nil: return false
+            }
         case .click, .type, .key, .scroll, .drag, .menu, .wait, .done: return false
         }
     }
