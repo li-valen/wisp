@@ -99,6 +99,9 @@ extension InstantWish {
         }
     }
 
+    /// Nothing on the screen changes with it.
+    public var isAboutSound: Bool { if case .volume = self { true } else { false } }
+
     /// Whether all of a page moves on it, although it stays the same page.
     public var isZoom: Bool { if case let .key(chord, _) = self { Self.zooms.contains(chord) } else { false } }
 

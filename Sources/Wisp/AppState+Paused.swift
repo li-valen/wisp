@@ -105,14 +105,18 @@ extension AppState {
         headStart.stopAnswer()
         instant.remember(command)
         noteDeed(command.again)
-        // What the answer has marked moves away under the marks, and what it would mark from here on has moved already.
-        drawings.screenChanges(.none)
-        takeMarksAlong(with: command.wish, at: sentence.pointer)
-        overlay?.returnHome()
-        hasMovedPage = true
+        if !command.wish.isAboutSound {
+            // What the answer has marked moves away under the marks, and what it would mark from here on has moved already.
+            drawings.screenChanges(.none)
+            takeMarksAlong(with: command.wish, at: sentence.pointer)
+            overlay?.returnHome()
+            hasMovedPage = true
+        }
         let news = try await instant.carryOut(command.wish, at: sentence.pointer, askedAt: sentence.askedAt)
         goOn()
-        if let news { showNews(news.words) }
+        guard let news else { return true }
+        // How loud it is they hear, because Wisp talks on.
+        if command.wish.isAboutSound, case .shows = news { notice = news.words } else { showNews(news.words) }
         return true
     }
 
@@ -130,8 +134,9 @@ extension AppState {
               let command = instant.command(in: sentence.text) else { return nil }
         switch command.wish {
         case .scroll: return command
-        case .key: return isAboutSomethingElse(command.wish, sentence) ? nil : command
-        case .browserKey, .click, .again, .stop, .open, .type, .volume, .answer: return nil
+        // "A bit louder" is mostly said while Wisp talks. "Make it softer" can be about what it writes.
+        case .key, .volume: return isAboutSomethingElse(command.wish, sentence) ? nil : command
+        case .browserKey, .click, .again, .stop, .open, .type, .answer: return nil
         }
     }
 
