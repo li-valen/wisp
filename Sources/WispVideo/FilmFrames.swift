@@ -8,6 +8,7 @@ import WispVisuals
 struct FilmFrames {
     /// What an encoder and a player can take.
     private static let sides: ClosedRange<CGFloat> = 2 ... 8192
+    private static let leastCaption: CGFloat = 60
 
     /// In pixels, and even, or H.264 cannot store them.
     let width: Int, height: Int
@@ -65,7 +66,7 @@ struct FilmFrames {
         }
         traces?.draw(in: context, strength: picture.traceStrength(at: moment.time))
         picture.draw(in: context, at: moment.time)
-        if hasCaptions { picture.caption(at: moment.time).forEach { $0.draw(in: context) } }
+        if hasCaptions { caption(at: moment.time).forEach { $0.draw(in: context) } }
         context.restoreGState()
 
         guard moment.finished > 0 else { return }
@@ -80,4 +81,12 @@ struct FilmFrames {
         CGAffineTransform(a: scale, b: 0, c: 0, d: -scale, tx: 0, ty: height)
     }
 
+    /// The words of the step that runs. A film has no controls, so they get the room of those as well and stay on one line.
+    private func caption(at time: Double) -> [InkMark] {
+        guard let stage = picture as? StageScene else { return picture.caption(at: time) }
+        let (text, start, foot) = (stage.reel.frame(at: time).caption, stage.captionFrame.minX, stage.room.page.foot)
+        guard !text.isEmpty, foot.maxX - start > Self.leastCaption else { return [] }
+        let words = InkWords(text, .label, width: foot.maxX - start)
+        return [.words(words, at: CGPoint(x: start, y: foot.midY - words.size.height / 2), CanvasTheme.light.softInk)]
+    }
 }
