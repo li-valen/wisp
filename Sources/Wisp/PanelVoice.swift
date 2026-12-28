@@ -7,26 +7,28 @@ struct VoiceSection: View {
     var onChoice: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Picker("Voice", selection: name) {
-                ForEach(VoiceName.allCases, id: \.self) { Text($0.displayName).tag(VoiceName?.some($0)) }
-                Divider()
-                Text("macOS voice").tag(VoiceName?.none)
-            }
-            .pickerStyle(.menu)
-            HStack(spacing: 8) {
-                Text("Speed")
-                Slider(value: speed, in: VoiceStyle.speeds, step: VoiceStyle.speedStep)
-                    .accessibilityLabel("Speed")
-                    .accessibilityValue(pace)
-                Text(pace).monospacedDigit().accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 8) {
+            SettingRow(title: "Voice") { InkMenu(title: "Voice", value: voice.style.name?.displayName ?? Self.macVoice) { voices } }
+            SettingRow(title: "Speed") {
+                HStack(spacing: 8) {
+                    InkSlider(title: "Speed", value: speed, range: VoiceStyle.speeds, step: VoiceStyle.speedStep, reading: pace)
+                    Text(pace).monospacedDigit().accessibilityHidden(true)
+                }
             }
             if case let .unsupported(reason) = voice.status { Text("\(reason) \(VoiceNotice.meanwhile)").panelCaption() }
         }
     }
 
-    private var name: Binding<VoiceName?> {
-        Binding { voice.style.name } set: { choose(VoiceStyle(name: $0, speed: voice.style.speed)) }
+    private static let macVoice = "macOS voice"
+
+    @ViewBuilder private var voices: some View {
+        ForEach(VoiceName.allCases, id: \.self) { line($0.displayName, $0) }
+        Divider()
+        line(Self.macVoice, nil)
+    }
+
+    private func line(_ title: String, _ name: VoiceName?) -> some View {
+        MenuLine(title: title, isChosen: voice.style.name == name) { choose(VoiceStyle(name: name, speed: voice.style.speed)) }
     }
 
     private var speed: Binding<Double> {

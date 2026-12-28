@@ -120,6 +120,11 @@ struct PillFace: ViewModifier {
     }
 }
 
+extension View {
+    /// A button that is no more than an underlined word.
+    func panelLink() -> some View { buttonStyle(.plain).font(Theme.captionFont).underline() }
+}
+
 extension Text {
     func panelCaption() -> some View { modifier(PanelCaption()) }
 }

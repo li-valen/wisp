@@ -262,3 +262,14 @@ private final class TypingScene {
         settle()
     }
 }
+
+/// The line for the speed.
+final class InkSliderTests: XCTestCase {
+    @MainActor
+    func testItStandsAtStepsAndStaysOnItsLine() {
+        func value(_ share: Double) -> Double { InkSlider.value(at: share, of: VoiceStyle.speeds, step: VoiceStyle.speedStep) }
+        XCTAssertEqual([-1, 0, 0.5, 1, 7].map(value), [0.8, 0.8, 1.15, 1.5, 1.5])
+        XCTAssertEqual(value(0.51), 1.15)
+        XCTAssertEqual(value(0.56), 1.2)
+    }
+}

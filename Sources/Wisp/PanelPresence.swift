@@ -27,7 +27,7 @@ struct PresenceSection: View {
         HStack(alignment: .firstTextBaseline) {
             Text(note).panelCaption()
             Spacer()
-            Button("Open Settings", action: login.openSettings).buttonStyle(.plain).font(Theme.captionFont).underline()
+            Button("Open Settings", action: login.openSettings).panelLink()
                 .accessibilityLabel("Open the login items in System Settings")
         }
     }

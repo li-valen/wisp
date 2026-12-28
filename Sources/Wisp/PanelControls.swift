@@ -80,37 +80,102 @@ struct InkSwitchStyle: ToggleStyle {
     }
 }
 
-/// The model picker: a system menu behind an inked box.
+/// A line with a knob, inked like the switches: sage up to where it stands.
+struct InkSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    /// What VoiceOver says it stands at.
+    let reading: String
+
+    private static let track: CGFloat = 6
+    private static let knob: CGFloat = 15
+
+    var body: some View {
+        GeometryReader { room in
+            let place = share * (room.size.width - Self.knob)
+            ZStack(alignment: .leading) {
+                InkPatch(radius: Self.track / 2).fill(Theme.ink.card.color).frame(height: Self.track)
+                InkPatch(radius: Self.track / 2).fill(Theme.sage).frame(width: place + Self.knob / 2, height: Self.track)
+                InkFrame(radius: Self.track / 2, pen: Pen(weight: 1.2, wobble: 0.4), seed: title).fill(Theme.ink.ink.color).frame(height: Self.track)
+                InkDot(color: Theme.ink.card.color, side: Self.knob).offset(x: place)
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { move(to: $0.location.x, of: room.size.width) })
+        }
+        .frame(height: 20)
+        // VoiceOver gets the system's own slider, which it can move.
+        .accessibilityRepresentation {
+            Slider(value: $value, in: range, step: step) { Text(title) }.accessibilityValue(reading)
+        }
+    }
+
+    private var share: Double { (value - range.lowerBound) / (range.upperBound - range.lowerBound) }
+
+    private func move(to x: CGFloat, of width: CGFloat) {
+        let next = Self.value(at: (x - Self.knob / 2) / max(width - Self.knob, 1), of: range, step: step)
+        if next != value { value = next }
+    }
+
+    /// The step that is nearest to a place on the line.
+    static func value(at share: Double, of range: ClosedRange<Double>, step: Double) -> Double {
+        let steps = (min(max(share, 0), 1) * (range.upperBound - range.lowerBound) / step).rounded()
+        // Whole hundredths, or a step would not be the number that is saved.
+        return min(((range.lowerBound + steps * step) * 100).rounded() / 100, range.upperBound)
+    }
+}
+
+// MARK: - Menus
+
+/// The model picker.
 struct ModelMenu: View {
     @Binding var model: ClaudeModel
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text("Model").accessibilityHidden(true)
-            Menu {
-                Picker("Model", selection: $model) {
-                    ForEach(ClaudeModel.allCases, id: \.self) { Text($0.displayName).tag($0) }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } label: {
-                HStack(spacing: 6) {
-                    Text(model.displayName).frame(maxWidth: .infinity, alignment: .leading)
-                    InkGlyphView(glyph: .updown, side: 15)
-                }
+        InkMenu(title: "Model", value: model.displayName) {
+            ForEach(ClaudeModel.allCases, id: \.self) { item in
+                MenuLine(title: item.displayName, isChosen: item == model) { model = item }
             }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .buttonStyle(InkMenuStyle())
-            .accessibilityLabel("Model")
-            .accessibilityValue(model.displayName)
         }
+        .help("The model that answers")
     }
+}
+
+/// A system menu behind an inked box.
+struct InkMenu<Content: View>: View {
+    let title: String
+    let value: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Menu { content } label: {
+            HStack(spacing: 6) {
+                Text(value).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+                InkGlyphView(glyph: .updown, side: 15)
+            }
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(InkMenuStyle(seed: title))
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
+    }
+}
+
+/// With a tick if it is the chosen one. Pickers would put lines around each group of their own.
+struct MenuLine: View {
+    let title: String
+    let isChosen: Bool
+    let choose: () -> Void
+
+    var body: some View { Toggle(title, isOn: Binding { isChosen } set: { _ in choose() }) }
 }
 
 struct InkMenuStyle: ButtonStyle {
     /// Gives each box a line of its own.
-    var seed = "model"
+    let seed: String
     private static let radius: CGFloat = 8
 
     func makeBody(configuration: Configuration) -> some View {

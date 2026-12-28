@@ -7,23 +7,19 @@ struct HearingSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
-                GridRow {
-                    Text("Microphone").accessibilityHidden(true)
-                    InkMenu(title: "Microphone", value: ears.choice.microphone?.name ?? HearingWords.automatic) { MicrophoneItems(ears: ears) }
+            SettingRow(title: "Microphone") {
+                InkMenu(title: "Microphone", value: ears.choice.microphone?.name ?? HearingWords.automatic) { MicrophoneItems(ears: ears) }
+            }
+            if let missing = HearingWords.missing(ears) { Text(missing).panelCaption() }
+            SettingRow(title: "Language") {
+                InkMenu(title: "Language", value: ears.choice.language.map(ListeningLanguage.name(ofID:)) ?? HearingWords.automatic) {
+                    LanguageItems(ears: ears)
                 }
-                if let missing = HearingWords.missing(ears) { Text(missing).panelCaption() }
-                GridRow {
-                    Text("Language").accessibilityHidden(true)
-                    InkMenu(title: "Language", value: ears.choice.language.map(ListeningLanguage.name(ofID:)) ?? HearingWords.automatic) {
-                        LanguageItems(ears: ears)
-                    }
-                }
+                .help(HearingWords.whereItStays(ears.way))
             }
             SpeechWayNote(ears: ears)
         }
-        .onAppear(perform: ears.shown)
-        .onDisappear(perform: ears.hidden)
+        .onAppear(perform: ears.shown)  // and `EarSettings.follow` notices when More is closed
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in ears.look() }
     }
 }
@@ -63,44 +59,13 @@ struct LanguageItems: View {
     }
 }
 
-/// With a tick if it is the chosen one. Pickers would put lines around each group of their own.
-private struct MenuLine: View {
-    let title: String
-    let isChosen: Bool
-    let choose: () -> Void
-
-    var body: some View { Toggle(title, isOn: Binding { isChosen } set: { _ in choose() }) }
-}
-
-/// A system menu behind an inked box.
-private struct InkMenu<Content: View>: View {
-    let title: String
-    let value: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        Menu { content } label: {
-            HStack(spacing: 6) {
-                Text(value).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
-                InkGlyphView(glyph: .updown, side: 15)
-            }
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(InkMenuStyle(seed: title))
-        .accessibilityLabel(title)
-        .accessibilityValue(value)
-    }
-}
-
-/// Where the sound goes, and how to keep it on this Mac.
+/// Says so when the sound leaves this Mac, and how to keep it here.
 private struct SpeechWayNote: View {
     @ObservedObject var ears: EarSettings
 
     var body: some View {
         switch ears.way {
-        case nil: EmptyView()
-        case .onThisMac: Text(HearingWords.onThisMac).panelCaption()
+        case nil, .onThisMac: EmptyView()
         case .notAtAll: ShortcutNote(text: HearingWords.notAtAll(ears.choice.language)) { FailedMark() }
         case .throughApple(let language):
             VStack(alignment: .leading, spacing: 8) {
@@ -120,6 +85,12 @@ private struct SpeechWayNote: View {
 enum HearingWords {
     static let automatic = "Automatic"
     static let onThisMac = "Your voice stays on this Mac."
+
+    /// As a tooltip, because nothing has to be done about it.
+    static func whereItStays(_ way: SpeechWay?) -> String {
+        if case .onThisMac? = way { return onThisMac }
+        return ""
+    }
 
     static func automaticMicrophone(_ standard: InputMicrophone?) -> String {
         standard.map { "\(automatic) (\(item($0)))" } ?? automatic

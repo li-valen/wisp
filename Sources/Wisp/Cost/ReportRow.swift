@@ -12,7 +12,7 @@ struct ReportRow: View {
             Text(words).panelCaption()
             Spacer()
             Button("Copy a report") { outcome = state.copyReport() ? .copied : .failed }
-                .buttonStyle(.plain).font(Theme.captionFont).underline().help(Report.contents)
+                .panelLink().help(Report.contents)
         }
     }
 
