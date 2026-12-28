@@ -154,6 +154,28 @@ final class LoanTroubleTests: XCTestCase {
         XCTAssertEqual(mac.frontName, "Mail")
     }
 
+    /// The window took its time to come, and so the browser that the shortcut opens is there more than two seconds after the step has begun.
+    func testWhatALoanBringsUpHasItsTimeFromTheEndOfTheLoan() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        mac.addApp("Safari", "com.apple.Safari", window: "News")
+        mac.lock.withLock {
+            mac.apps["Mail"]?.shortcuts[new] = { mac in DispatchQueue.global().asyncAfter(deadline: .now() + 1.8) { mac.switchTo("Safari") } }
+        }
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+            guard turn == 1 else { return write("There it is.") }
+            mac.personGoes(to: "Pages")
+            mac.personRests()
+            mac.quirks.comesAfter = 0.4
+            try await Task.sleep(for: .milliseconds(700))
+            write("@do key cmd+n\n")
+            try await Task.sleep(for: .milliseconds(2_700))
+            write("@do key down\n")
+        })
+        _ = try await kit.run("Open the page")
+        XCTAssertEqual([mac.frontName ?? "", "\(mac.gaveBack)"], ["Pages", "[\"Pages\", \"Pages\"]"], "after the loan, and after the browser")
+        XCTAssertTrue(kit.model.messages[1].contains("App: Safari"), kit.model.messages[1])
+    }
+
     /// "Busy" only says that it has the request. Then it is there in time.
     func testAnAppThatIsBusyForAMomentIsWaitedFor() async throws {
         let desk = Desk(area, new), mac = desk.mac
