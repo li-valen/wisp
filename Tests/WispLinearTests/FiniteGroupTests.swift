@@ -4,7 +4,7 @@ import XCTest
 final class FiniteGroupTests: XCTestCase {
     private let kinds: [(FiniteGroup.Kind, Int)] = [
         (.cyclic(2), 2), (.cyclic(12), 12), (.cyclic(24), 24), (.dihedral(3), 6), (.dihedral(4), 8), (.dihedral(6), 12), (.symmetric(3), 6), (.symmetric(4), 24),
-        (.alternating(3), 3), (.alternating(4), 12),
+        (.alternating(3), 3), (.alternating(4), 12), (.quaternion, 8), (.klein, 4), (.product(2, 2), 4), (.product(2, 4), 8),
     ]
 
     func testEveryGroupIsOne() {
@@ -30,9 +30,26 @@ final class FiniteGroupTests: XCTestCase {
         XCTAssertEqual(s.images[0], 0)
     }
 
+    func testTheQuaternionsMultiplyAsTheyShould() throws {
+        let group = FiniteGroup(.quaternion)
+        func product(_ a: String, _ b: String) throws -> String { group.name(try XCTUnwrap(group.element(a)).after(try XCTUnwrap(group.element(b)))) }
+        for (a, b, c) in [("i", "j", "k"), ("j", "k", "i"), ("k", "i", "j"), ("j", "i", "-k"), ("i", "i", "-1"), ("-1", "-1", "1"), ("-i", "j", "-k"), ("-i", "-j", "k")] {
+            XCTAssertEqual(try product(a, b), c, "\(a) \(b)")
+        }
+    }
+
+    func testReadsOtherWaysToWriteAGroup() throws {
+        for (word, other) in [("z/6", "z6"), ("c6", "z6"), ("k4", "v4"), ("sym3", "s3"), ("dih4", "d4")] {
+            XCTAssertEqual(try XCTUnwrap(GroupWord(word), word).group, try XCTUnwrap(GroupWord(other)).group, word)
+        }
+        let square = FiniteGroup(.dihedral(4))
+        XCTAssertEqual(square.element("sr"), square.element("r3s"))
+        XCTAssertEqual(try XCTUnwrap(GroupWord("s4/d4")).subgroup?.count, 8)
+    }
+
     /// Cosets cover everything once, and all of them are as large as the subgroup.
     func testCosetsCutTheGroupIntoEqualPieces() throws {
-        for word in ["z12/4", "z24/6", "d4/r2", "d4/s", "s\\d4", "d6/r3,s", "s3/(1,2)", "(1,2)\\s3", "s4/v4", "s4/a4", "s4/s3", "a4/v4", "s4/(1,2,3,4)"] {
+        for word in ["z12/4", "z24/6", "d4/r2", "d4/s", "s\\d4", "d6/r3,s", "s3/(1,2)", "(1,2)\\s3", "s4/v4", "s4/a4", "s4/s3", "a4/v4", "s4/(1,2,3,4)", "s4/d4", "d4/sr", "z/12/4", "q8/i", "q8/-1", "v4/a"] {
             let picture = try XCTUnwrap(GroupWord(word), word)
             let subgroup = try XCTUnwrap(picture.subgroup, word)
             let cosets = picture.cosets
