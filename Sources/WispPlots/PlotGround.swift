@@ -40,8 +40,8 @@ struct PlotGround {
     init(_ brush: Brush) {
         self.brush = brush
         let room = brush.room
-        across = AxisTicks(room.x, length: room.area.width, isUpright: false)
-        up = AxisTicks(room.y, length: room.area.height, isUpright: true)
+        across = AxisTicks(room.x, length: room.area.width, isUpright: false, asked: room.view.x)
+        up = AxisTicks(room.y, length: room.area.height, isUpright: true, asked: room.view.y)
         zero = room.point(.origin)
         corner = CGPoint(x: room.x.contains(0) ? zero.x : room.area.minX, y: room.y.contains(0) ? zero.y : room.area.maxY)
     }

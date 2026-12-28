@@ -67,6 +67,8 @@ public struct InkMark: Sendable {
         }
     }
 
+    public var isWords: Bool { if case .words = content { return true } else { return false } }
+
     /// The center line of a stroke. Empty for everything else.
     public var course: [CGPoint] {
         guard case let .pen(stroke, _) = content else { return [] }

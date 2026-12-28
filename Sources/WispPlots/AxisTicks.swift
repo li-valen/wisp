@@ -23,11 +23,12 @@ struct AxisTicks {
     let range: ClosedRange<Double>
     let ticks: [Tick]
 
-    init(_ range: ClosedRange<Double>, length: CGFloat, isUpright: Bool) {
+    /// `asked` is what the board was made for, if more than that can be seen.
+    init(_ range: ClosedRange<Double>, length: CGFloat, isUpright: Bool, asked: ClosedRange<Double>? = nil) {
         self.range = range
         let size = max(range.upperBound - range.lowerBound, 1e-12)
         let least = size / Double(max(length, 1)) * Double(isUpright ? Room.up : Room.across)
-        let isInPi = Self.isInPi(range)
+        let isInPi = Self.isInPi(asked ?? range)
         let steps = isInPi ? TickStep.parts(ofPiFrom: least, over: size) : TickStep.round(from: least)
         var found: [Tick] = []
         for step in steps.prefix(Room.mostTries) {
