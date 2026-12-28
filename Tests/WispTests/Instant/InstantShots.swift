@@ -1,4 +1,5 @@
 import AppKit
+import HeadStartCore
 import SwiftUI
 import WispHandsCore
 import XCTest
@@ -13,6 +14,8 @@ final class InstantShots: InstantTestCase {
         "That's the end.", "That's the top.", "That didn't scroll.", "Okay, I left it.", "Stopped.", AppState.wordsWithoutPointer,
         "That's as far as it goes.", "Another window came up.", "Nothing there takes keys.",
         "Passwords are yours to type.", "I didn't send it, because you didn't answer.",
+        "Volume 40%", "Muted", InstantHands.withoutVolume, "Notes is open behind this.", "scholar.google.com is open behind this.", "You're typing in that window, so I didn't open it.", "I can't find that app.",
+        InstantHands.withoutCursor, InstantHands.copiedAsWell, InstantHands.onlyCopied, "The cursor went elsewhere, so only a part of it is there.", AppState.withoutAnswer,
     ]
 
     private func folder() throws -> URL {
@@ -28,7 +31,7 @@ final class InstantShots: InstantTestCase {
             let model = CompanionModel()
             model.isMotionReduced = true
             model.bubble = CompanionModel.Bubble(text: words, placement: BubblePlacement(beside: CGPoint(x: x, y: 500), in: screen))
-            return CompanionView(model: model).frame(width: 560, height: 60).clipped()
+            return CompanionView(model: model).frame(width: 560, height: 74).clipped()
         }
         let sheet = VStack(spacing: 10) {
             ForEach(Self.words, id: \.self) { words in
@@ -72,7 +75,8 @@ final class InstantPanelTests: XCTestCase {
     @MainActor
     func testTheCommandsInThePanelAreUnderstood() {
         let named = MoreSection.commands.matches(of: #/“([^”]+)”/#).map { String($0.1) }
-        XCTAssertEqual(named.count, 7)
-        for sentence in named { XCTAssertNotNil(InstantWords.wish(in: sentence), sentence) }
+        XCTAssertEqual(named.count, 11)
+        let names = OpenNames(apps: { [AppName(name: "Notes", isRunning: true)] }, folders: { [] })
+        for sentence in named { XCTAssertNotNil(InstantWords.wish(in: sentence, isSpoken: true, among: names), sentence) }
     }
 }

@@ -1,8 +1,8 @@
 import WispCore
 import WispHandsCore
 
-/// Short commands that need no Claude: "scroll down a bit", "next tab", "press command T", "click", "again", "stop". `InstantWords` knows the
-/// sentences, `InstantHands` does them.
+/// Short commands that need no Claude: "scroll down a bit", "next tab", "click", "again", "stop", "open Notes", "type see you at five", "volume 40".
+/// `InstantWords` knows the sentences, `InstantHands` does them.
 extension AppState {
     static let wordsWithoutPointer = "Point at it and say click."
 
@@ -57,6 +57,7 @@ extension AppState {
 extension MoreSection {
     /// What is done without Claude. Each of them has to work.
     static let commands = """
-    “Scroll down a bit”, “next\u{A0}tab”, “zoom\u{A0}in”, “press\u{A0}command\u{A0}T”, “click”, “again” and “stop” happen at once, without Claude.
+    “Open\u{A0}Notes”, “scroll down a bit”, “next\u{A0}tab”, “press\u{A0}command\u{A0}T”, “click”, “again”, “type see you at five”, “volume\u{A0}40”, \
+    “copy your answer”, “type it here” and “stop” happen at once, without Claude.
     """
 }
