@@ -77,3 +77,27 @@ final class MovingScreen: NSView, PlayerScreen {
         CATransaction.commit()
     }
 }
+
+struct MovingScreenView: NSViewRepresentable {
+    let player: StagePlayer
+
+    func makeNSView(context _: Context) -> MovingScreen {
+        let screen = MovingScreen()
+        hand(screen)
+        return screen
+    }
+
+    /// The card may show another board now.
+    func updateNSView(_ screen: MovingScreen, context _: Context) { hand(screen) }
+
+    private func hand(_ screen: MovingScreen) {
+        guard player.projection.screen !== screen else { return }
+        screen.onChange = { [weak player] in player?.screenChanged() }
+        player.attach(screen)
+    }
+
+    static func dismantleNSView(_ screen: MovingScreen, coordinator _: ()) {
+        screen.onChange = nil
+        screen.clear()
+    }
+}
