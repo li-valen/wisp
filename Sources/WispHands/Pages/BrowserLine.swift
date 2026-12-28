@@ -4,7 +4,8 @@ import WispHandsCore
 /// Asks a browser by Apple event and waits for its answer, never on the main thread and never for good.
 ///
 /// macOS asks the person once for each browser whether Wisp may. That happens here, the first time somebody asks about the code of a page, and
-/// not before. Never while a task goes on: they would have to use the mouse, and that stops a task.
+/// not before. Never while a task goes on: the question would come up in the middle of
+/// what they are doing somewhere else.
 struct BrowserLine: Sendable {
     /// Whether Wisp may ask this process. With `true` macOS shows its question, and this returns once it is answered.
     let permission: @Sendable (pid_t, Bool) -> OSStatus

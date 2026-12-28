@@ -671,7 +671,7 @@ watcher. The tools (`Hands.plainTools`) note nothing for the task, so `TaskTrace
   its places are those of before. Opening and typing end the answer. In the middle of a task all of them are done beside it (section 6).
 - Marks go, and "undo that" is about the command, once it really changes something (`onChange` of `InstantHands.carryOut`): not while Wisp asks about it, and not after a no.
   `OpeningHands` calls it right before each step (`onAct` of `OwnSteps.run`), and not `approach`, which nobody waits for on a busy Mac.
-- "Undo that" is Command+Z only if the last thing was done in the app in front (`AppState.isUndoElsewhere`): not after a board, a copy, a switch, the volume or something that was opened,  not after a text that did not get there, not after a task in another window, and not in another app than the one in which it was done (`AppState.deedApp`). "Undo" and "press command Z" always are.
+- "Undo that" is Command+Z only if the last thing was done in the app in front (`AppState.isUndoElsewhere`): not after a board, a copy, a switch, the volume or something that was opened,  not after a text that did not get there, not after a task in another window, and not in another app than the one in which it was done (`AppState.deedPlace`). "Undo" and "press command Z" always are.
 - "Cancel this" stops something only if something was going on, also a command that asks, waits or opens something (`Sentence.hasStoppedCommand`). Otherwise it is about what is in front, and Claude gets it.
 - Boards let the wheel through while a step is on its way (`InstantStage.lends`), and leave Escape to the app in front (`Drawings.isActing`). A click on a board that is meant for the board, and is posted without an aim, or the app behind it would be asked about.
 

@@ -42,7 +42,7 @@ table cells together ("20" and "5" become "205") and neither has addresses. The 
 `BrowserLine`, `BrowserEvent`, `PageScript`. One Apple event: "do JavaScript" in Safari, "execute" in Chromium. The script is a constant in the app, and `PageQuestion` hands it a place (parts of the visible page, from 0 to 1)
 or a name, with every character but letters, digits and blanks as `\uXXXX`. It answers with at most 12,000 characters, which Swift checks again, and changes nothing.
 - A place is measured in the `AXScrollArea` around the page. The page itself is as large as all of its text, and grows when it is pinched. With that, zoom, toolbars and scrolling need no special care.
-- macOS asks once for each browser, the first time (`AEDeterminePermissionToAutomateTarget`), for 25 s at most, and never once a task acts: the click on Allow would stop it. The event itself is sent so that it can never ask.
+- macOS asks once for each browser, the first time (`AEDeterminePermissionToAutomateTarget`), for 25 s at most, and never once a task acts: the question would come up in the middle of what they are doing somewhere else. The event itself is sent so that it can never ask.
 - The browser's setting cannot be clicked by Wisp: Chrome drops a click that does not come from the hardware.
 - `PageAdvice`: what the person has to turn on, one thing at a time, each told once (`SettingsTold`, in the app's settings) until it has worked. It counts once the answer was heard to its end (`answerWasHeard`), and is the
   same for all readings of one answer. The text goes along in any case.

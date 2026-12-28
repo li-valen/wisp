@@ -190,7 +190,7 @@ final class PageLoopTests: XCTestCase {
         XCTAssertEqual(pages.asked, ["text of \(PageOwner.app(safari))"])
     }
 
-    /// Clicking Allow would count as taking the mouse, and that ends a task.
+    /// They are busy with something else then, and nobody waits for that question.
     func testMacOSAsksNothingInTheMiddleOfATask() async throws {
         _ = try await loop(ScriptedBrain(["@do read html\n", "@do click e1\n@do read html\n", "Done."])).run("Buy it")
         XCTAssertEqual(pages.mayAsk, [true, false])
