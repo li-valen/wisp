@@ -15,7 +15,7 @@ struct RiskText {
         let folded = String(String.UnicodeScalarView(visible)).folding(
             options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil
         )
-        self.init(words: folded.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        self.init(words: folded.split { !$0.isLetter && !$0.isNumber }.map { LookalikeLetters.read(String($0)) })
     }
 
     private init(words: [String]) {

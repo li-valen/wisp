@@ -107,4 +107,15 @@ final class MoneyRiskTests: XCTestCase {
         for name in goingOn { XCTAssertTrue(reads(name), name) }
         for name in ["Next", "Save", "Search", "$4.99", "Upgrade", "Sign", "Open", "Continue shopping"] { XCTAssertFalse(reads(name), name) }
     }
+
+    // MARK: - Letters that only look like others
+
+    func testLettersOfOtherAlphabetsAreReadAsTheyLook() {
+        assert(.send, ["Ѕеnd", "Sеnd mеssаgе"])
+        assert(.pay, ["Рау now", "Вuу nоw", "𝗕𝘂𝘆 𝗻𝗼𝘄", "𝐏𝐚𝐲"])
+        assert(.delete, ["Dеlеtе fоrеvеr"])
+        assert(.send, ["Отправить"])
+        assert(.pay, ["Купить"])
+        assert(nil, ["Отмена", "Далее", "Ακύρωση", "Сору", "Меню", "Рост", "Search"])
+    }
 }
