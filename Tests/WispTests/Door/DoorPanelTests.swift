@@ -23,6 +23,32 @@ final class DoorPanelTests: ShortcutAppCase {
         await app.shutdown()
     }
 
+    /// Whoever unlocks the Mac may be somebody else.
+    func testALockedMacShowsNothingAndForgetsWhatWasSeen() async throws {
+        let app = try app(), address = DoorAddress(folder: FileManager.default.temporaryDirectory.appending(path: "door-\(UUID().uuidString.prefix(8))"))
+        defer { try? FileManager.default.removeItem(at: address.folder) }
+        let door = Door(at: address), client = DoorClient(at: address)
+        door.connect(to: app)
+        door.turn(on: true)
+        func call(_ wish: DoorWish) async -> DoorAnswer {
+            await withCheckedContinuation { waiter in client.call(wish, by: DoorSender(name: "x"), patience: 5) { waiter.resume(returning: $0) } }
+        }
+        let look = await call(.look)
+        XCTAssertFalse(look.hasFailed, look.text)
+        let session = NSWorkspace.shared.notificationCenter
+        session.post(name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        for wish in [DoorWish.look, .ask("Open Notes"), .steps(["key cmd+n"])] {
+            let answer = await call(wish)
+            XCTAssertTrue(answer.hasFailed)
+            XCTAssertEqual(answer.text, "The Mac is locked.")
+        }
+        session.post(name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
+        let steps = await call(.steps(["click 10 10"]))
+        XCTAssertTrue(steps.text.contains("Look first."), steps.text)
+        door.close()
+        await app.shutdown()
+    }
+
     func testTheCommandNamesThisCopyOfWisp() {
         XCTAssertEqual(
             DoorRow.command(for: "/Applications/Wisp.app/Contents/MacOS/Wisp"),
