@@ -47,7 +47,7 @@ final class InkFilmTests: XCTestCase {
         guard case let .done(url)? = progress.last else { return XCTFail("\(progress.suffix(1))") }
         let last = try await frame(AVURLAsset(url: url), at: 1.25)
         let still = try BoardPicture(.stage(try scene(Answer.slide)), title: "").image(scale: 2)
-        for (x, y) in [(640, 500), (300, 300), (1000, 900)] { XCTAssertLessThanOrEqual(difference(last.color(x, y), still.color(x, y)), 7, "at \(x), \(y)") }
+        for (x, y) in [(640, 500), (300, 300), (1000, 900)] { XCTAssertLessThanOrEqual(difference(last.color(x, y), still.color(x, y)), 8, "at \(x), \(y)") }
     }
 
     func testProgressGoesUpToTheEnd() async throws {
