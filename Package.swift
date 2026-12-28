@@ -46,7 +46,7 @@ let package = Package(
         .testTarget(name: "WispPlotsTests", dependencies: ["WispPlots", "WispVisuals"]),
         .testTarget(name: "WispLinearTests", dependencies: ["WispLinear", "WispVisuals"]),
         .testTarget(name: "WispSketchTests", dependencies: ["WispSketch", "WispVisuals"]),
-        .testTarget(name: "WispPlayerTests", dependencies: ["WispPlayer", "WispVisuals"]),
+        .testTarget(name: "WispPlayerTests", dependencies: ["WispPlayer", "WispVisuals", "WispPlots", "WispLinear", "WispSketch"]),
         .testTarget(name: "WispVideoTests", dependencies: ["WispVideo", "WispVisuals"]),
         .testTarget(name: "WispHandsCoreTests", dependencies: ["WispHandsCore"]),
         .testTarget(name: "WispHandsTests", dependencies: ["WispHands", "WispHandsCore"]),
