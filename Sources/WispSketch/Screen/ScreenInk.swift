@@ -69,17 +69,28 @@ struct ScreenInk {
     /// A picture on a slip, like a print with a border.
     private func print(_ image: CGImage?, _ frame: CGRect) -> [ScreenSheet.Layer] {
         let picture = image.map { [ScreenSheet.Layer.picture($0, frame, corner: Pen.corner - 3)] } ?? []
-        let line = InkMark.pen(.loop(ring(frame, Pen.corner - 3), StageStroke.Grip(weight: 1.2, wobble: 0.5), seed: seed + " print"), theme.ink)
+        let line = InkMark.pen(.loop(ring(frame, Pen.corner - 3), StageStroke.Grip(weight: 1, wobble: 0.5), seed: seed + " print"), theme.ink)
         return slip(frame.insetBy(dx: -5, dy: -5), corner: Pen.corner).map(ScreenSheet.Layer.ink) + picture + [.ink(line)]
     }
 
-    /// The light that widens from the small area to the large one.
+    /// The light that widens from the small area to the large one, between the two sides that face each other.
     private func cone(_ slip: CGRect) -> [ScreenSheet.Layer] {
-        let hull = Self.hull(ring(plan.target, 7) + ring(slip, Pen.corner))
-        let path = CGPath.ring(hull)
-        let sides = Self.longSides(hull)
-        return [.ink(InkMark.fill(path, theme.paper).faded(0.42))] + sides.enumerated().map { index, side in
-            .ink(InkMark.pen(.line(side, StageStroke.Grip(weight: 1.5, wobble: 0.6), seed: "\(seed) side \(index)"), theme.ink).faded(0.85))
+        let target = plan.target.insetBy(dx: -3, dy: -3)
+        let isAside = slip.minX >= target.maxX || slip.maxX <= target.minX
+        let sides: [[CGPoint]] = if isAside {
+            [(target.minY + 4, slip.minY + 6), (target.maxY - 4, slip.maxY - 6)].map { near, far in
+                let isRight = slip.minX >= target.maxX
+                return [CGPoint(x: isRight ? target.maxX : target.minX, y: near), CGPoint(x: isRight ? slip.minX : slip.maxX, y: far)]
+            }
+        } else {
+            [(target.minX + 4, slip.minX + 6), (target.maxX - 4, slip.maxX - 6)].map { near, far in
+                let isBelow = slip.minY >= target.maxY
+                return [CGPoint(x: near, y: isBelow ? target.maxY : target.minY), CGPoint(x: far, y: isBelow ? slip.minY : slip.maxY)]
+            }
+        }
+        let light = InkMark.fill(CGPath.ring(sides[0] + sides[1].reversed()), theme.paper).faded(0.6)
+        return [.ink(light)] + sides.enumerated().map { index, side in
+            .ink(InkMark.pen(.line(side, StageStroke.Grip(weight: 1.6, wobble: 0.5), seed: "\(seed) side \(index)"), theme.ink))
         }
     }
 
@@ -120,25 +131,5 @@ struct ScreenInk {
             let part = CGFloat(step) / 200, lift = sin(part * .pi)
             return CGPoint(x: start.x + (end.x - start.x) * part + side.dx * lift, y: start.y + (end.y - start.y) * part + side.dy * lift)
         }.filter { !first.contains($0) && !last.contains($0) }
-    }
-
-    /// The outer points of some points, in order, by Andrew's rule.
-    static func hull(_ points: [CGPoint]) -> [CGPoint] {
-        let sorted = points.sorted { ($0.x, $0.y) < ($1.x, $1.y) }
-        func chain(_ points: [CGPoint]) -> [CGPoint] {
-            points.reduce(into: []) { chain, point in
-                while chain.count > 1, cross(chain[chain.count - 2], chain[chain.count - 1], point) <= 0 { chain.removeLast() }
-                chain.append(point)
-            }
-        }
-        return chain(sorted).dropLast() + chain(sorted.reversed()).dropLast()
-    }
-
-    private static func cross(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint) -> CGFloat { (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) }
-
-    /// The two sides that join the frames. All others are a side or a corner of one of them.
-    private static func longSides(_ hull: [CGPoint]) -> [[CGPoint]] {
-        let sides = zip(hull, hull.dropFirst() + hull.prefix(1)).map { [$0, $1] }
-        return Array(sides.filter { $0[0].x != $0[1].x && $0[0].y != $0[1].y }.sorted { hypot($0[0].x - $0[1].x, $0[0].y - $0[1].y) > hypot($1[0].x - $1[1].x, $1[0].y - $1[1].y) }.prefix(2))
     }
 }

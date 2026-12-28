@@ -117,7 +117,7 @@ struct ScreenPlan: Sendable {
         let words = InkWords(note.label, .label, width: max(160, min(area.width, 360)))
         let size = CGSize(width: words.size.width + 28, height: words.size.height + 22)
         // Below the words is where a hand would write the better ones.
-        let sides = Self.places(area, size, gap: 40)
+        let sides = Self.places(area, size, gap: 54)
         guard let slip = ground.best([sides[2], sides[3], sides[0], sides[1]], sparing: area.insetBy(dx: -8, dy: -8)) else { return nil }
         self.init(note, area, .after(slip: slip, words: words), [])
     }
