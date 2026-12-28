@@ -33,9 +33,17 @@ struct AreaInk {
             path.closeSubpath()
         }
         let sides = [runs.first?.first, runs.last?.last].compactMap { $0 }.filter { abs($0.top - $0.bottom) > Metrics.shortest && isInside($0.x) }
-        return [.fill(path, brush.wash(figure))] + sides.map { side in
-            .pen(.line([CGPoint(x: side.x, y: side.bottom), CGPoint(x: side.x, y: side.top)], Metrics.side, seed: figure.id), brush.ink(figure).opacity(0.7))
-        }
+        let uprights = sides.map { [CGPoint(x: $0.x, y: $0.bottom), CGPoint(x: $0.x, y: $0.top)] }
+        let levels = runs.flatMap { run in [level(run, \.top), level(run, \.bottom)].compactMap { $0 } }
+        return [.fill(path, brush.wash(figure))] + (uprights + levels).map { .pen(.line($0, Metrics.side, seed: figure.id), brush.ink(figure).opacity(0.7)) }
+    }
+
+    /// An edge that is as high everywhere has no curve on it that shows where the area ends. The axis is there already, and so is the edge of the paper.
+    private func level(_ run: [Strip], _ edge: KeyPath<Strip, CGFloat>) -> [CGPoint]? {
+        guard let first = run.first, let last = run.last, run.allSatisfy({ abs($0[keyPath: edge] - first[keyPath: edge]) < 0.05 }) else { return nil }
+        let (y, room) = (first[keyPath: edge], brush.room)
+        guard y > room.area.minY + 1, y < room.area.maxY - 1, abs(y - room.point(.origin).y) > 1.5 else { return nil }
+        return [CGPoint(x: first.x, y: y), CGPoint(x: last.x, y: y)]
     }
 
     private func inset(_ run: [Strip]) -> [Strip] {
@@ -79,6 +87,8 @@ struct BarInk {
         static let divider: CGFloat = 1.3
         /// Thin bars have thinner lines between them, so that very many become an area.
         static let dividerShare: CGFloat = 0.12
+        /// More bars than this are one area with a fine edge.
+        static let mostDivided = 100
     }
 
     /// Drawn once, and laid between two ends for each bar. More than one, or all bars would sway alike.
@@ -100,7 +110,7 @@ struct BarInk {
             inside.closeSubpath()
         }
         let width = abs(first.to - first.from) * room.scale.width
-        for (index, (left, right)) in zip(bars, bars.dropFirst()).enumerated() where left.height * right.height > 0 {
+        for (index, (left, right)) in zip(bars, bars.dropFirst()).enumerated() where left.height * right.height > 0 && bars.count <= Metrics.mostDivided {
             let height = abs(left.height) < abs(right.height) ? left.height : right.height
             Self.hands[index % Self.hands.count].add(
                 to: dividers, from: room.point(Spot(right.from, 0)), to: room.point(Spot(right.from, height)), within: room.reach,
