@@ -118,7 +118,7 @@ final class Diary: ObservableObject {
 
     /// What was typed is remembered, to take it out of this answer and of those that come after it.
     func note(_ news: HandsNews) {
-        if isOn, case let .began(.type(text, _), _) = news { newlyTyped += [text] }
+        if isOn, case let .began(command, _) = news, let text = command.writes { newlyTyped += [text] }
     }
 
     private func readTyped() -> TypedText {

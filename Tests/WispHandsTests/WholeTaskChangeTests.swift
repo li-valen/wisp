@@ -193,7 +193,7 @@ final class WholeTaskChangeTests: XCTestCase {
         XCTAssertEqual(sent.all, ["sent"])
     }
 
-    /// One question for one step, however many messages are in it.
+    /// One question for one message, however many lines are in it.
     func testAChatAsksOnceAndShowsTheMessageFirst() async throws {
         let mac = FakeMac()
         let sent = CallNotes()
@@ -203,6 +203,7 @@ final class WholeTaskChangeTests: XCTestCase {
                 sent.all.append(mac.value(field))
                 mac.change(field) { $0.value = "" }
             },
+            KeyChord(.named(.enter), .shift): { mac in mac.insert("\n", in: "Slack") },
         ])
         // The name of the channel must not make it a search field.
         XCTAssertEqual(mac.add("AXTextField", "Message to search-team", at: row(800, width: 900), in: window), field)
@@ -212,13 +213,13 @@ final class WholeTaskChangeTests: XCTestCase {
         var asked = 0
         kit.stage.onConfirm = { _ in
             asked += 1
-            XCTAssertEqual(mac.value(field), "Hi all")
+            XCTAssertEqual(mac.value(field), "Hi all\nSee you")
             return true
         }
         let outcome = try await kit.run("Tell the team")
         XCTAssertEqual(outcome, .done("Sent."))
         XCTAssertEqual(asked, 1)
-        XCTAssertEqual(sent.all, ["Hi all", "See you"])
+        XCTAssertEqual(sent.all, ["Hi all\nSee you"])
     }
 
     /// While the question is open, the person looks at another chat. The app has one field for all of them and one title, so only what is

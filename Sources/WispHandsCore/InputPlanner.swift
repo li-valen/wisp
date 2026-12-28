@@ -60,6 +60,7 @@ public enum InputPlanner {
         parts(of: text).flatMap { part -> [Stretch] in
             switch part {
             case let .key(key): return [Stretch(steps: press(KeyChord(.named(key))) + [.pause(betweenKeys)], key: key)]
+            case let .line(chord): return [Stretch(steps: press(chord) + [.pause(betweenKeys)], key: nil)]
             case let .words(words):
                 let all = pieces(of: words)
                 return stride(from: 0, to: all.count, by: piecesPerStretch).map { start in
@@ -70,9 +71,16 @@ public enum InputPlanner {
         }
     }
 
+    /// What the first letters are, before any key.
+    public static func firstWords(of text: String) -> Substring {
+        text.prefix { key(for: $0) == nil && ChatLines.key(for: $0) == nil }.prefix(charactersPerStretch)
+    }
+
     private enum Part {
         case words(String)
         case key(NamedKey)
+        /// A new line where Return would send.
+        case line(KeyChord)
     }
 
     /// Other control characters are left out: apps take some of them for keys, such as U+0003 for Enter.
@@ -80,13 +88,13 @@ public enum InputPlanner {
         var parts: [Part] = []
         var words = ""
         for character in text {
-            guard let key = key(for: character) else {
+            guard let key = key(for: character).map(Part.key) ?? ChatLines.key(for: character).map(Part.line) else {
                 if character.unicodeScalars.first?.properties.generalCategory != .control { words.append(character) }
                 continue
             }
             if !words.isEmpty { parts.append(.words(words)) }
             words = ""
-            parts.append(.key(key))
+            parts.append(key)
         }
         return words.isEmpty ? parts : parts + [.words(words)]
     }

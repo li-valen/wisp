@@ -154,8 +154,9 @@ final class StepRunner {
         var left: HandStep? = step
         var isAllowed = !settings.askBeforeRisky, isDoubted = isDoubted && !isAllowed
         while let all = left {
-            let first = try await aim(all, isFirst: all == step)
-            let (part, rest) = isAllowed ? (all, nil) : cutter.next(of: all, in: first.context)
+            let first = try await aim(all, isFirst: all == step), whole = all.holdingLines(in: first.context)
+            // A name in a chat leads on to the message, so what comes behind it is aimed at anew also if nobody is asked.
+            let (part, rest) = isAllowed && !RiskJudge.isRecipient(first.context) ? (whole, nil) : cutter.next(of: whole, in: first.context)
             if !isAllowed { try checkIsKnown(part, of: step, in: first.context) }
             let concern = isAllowed ? nil : concern(of: part, in: first.context)
             // One yes is for the whole step.

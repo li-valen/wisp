@@ -69,7 +69,7 @@ extension BehindHands {
     private func checkArrival(of text: String, in field: Node, before: String) async throws {
         // On another desktop a page of Chromium may sleep, and then it still says what it said before.
         if sight != .behind, probe.desktop.pagesTakeClicks { return }
-        let words = text.prefix { !$0.isNewline && $0 != "\t" }.prefix(InputPlanner.charactersPerStretch)
+        let words = InputPlanner.firstWords(of: text)
         let hasArrived = try await probe.waits(Self.arriving) {
             try await probe.answer(probe.desktop.refresh)
             let now = try await probe.answer(field.details).value ?? ""
