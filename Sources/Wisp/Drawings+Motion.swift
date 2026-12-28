@@ -171,6 +171,13 @@ extension Drawings {
     }
 }
 
+extension Drawings {
+    /// The board that moves or is paused now, or else the newest one that can move.
+    var movedLast: OpenBoard? {
+        boards.first { $0.id == motion.openID } ?? boards.last { $0.laidOut.motion?.isOffered == true } ?? boards.last(where: \.canMove)
+    }
+}
+
 extension OpenBoard {
     /// Whether something on it can move, also if Claude has to say first how.
     var canMove: Bool { laidOut.scene != nil || laidOut.replayed != nil }

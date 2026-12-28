@@ -186,6 +186,8 @@ public final class MotionDesk: ObservableObject {
     }
 
     private var plane: PlaneTurn? { current as? PlaneTurn }
+    /// The board on which something moves or is paused.
+    public var openID: UUID? { plane?.id ?? (current as? StagePlayer)?.id }
 
     private func endPlane() {
         guard let plane else { return }

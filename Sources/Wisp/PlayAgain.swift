@@ -40,14 +40,20 @@ extension AppState {
     /// on a screen, "that" is there.
     func replayAnswer(to sentence: Sentence) -> OwnAnswer? {
         guard PlayAgain.isAsked(in: sentence.text), !sentence.isAboutScreen else { return nil }
+        // Beside a task: a scroll came after whatever moved, and that is to be done again.
+        if isBesideTask, sentence.board == nil, drawings.shownMotion == nil, instant.command(in: sentence.text, askedIn: sentence.askedIn?.app) != nil { return nil }
         return shownMotion(sentence).map(play)
     }
 
     /// The one that moves and that "again" and "slower" are about: under the pointer, or else what was shown last.
     private func shownMotion(_ sentence: Sentence) -> OpenBoard? {
         let shown = drawings.boards.first { $0.id == drawings.shownMotion }
-        return [sentence.board, shown].compactMap { $0 }.first { $0.laidOut.motion?.isOffered == true }
+        return [sentence.board, shown, movedLast].compactMap { $0 }.first { $0.laidOut.motion?.isOffered == true }
     }
+
+    /// What Wisp does for a task is nothing that they have asked to see, so a board that moves is meant all the same. Nil without a task: then Claude knows
+    /// what came last.
+    private var movedLast: OpenBoard? { isBesideTask ? drawings.movedLast : nil }
 
     /// "Animate it", "pause", "slower", "make a video". Nil when nothing that can move is meant, because Claude may still have something to say.
     func motionAnswer(to sentence: Sentence) -> OwnAnswer? {
@@ -56,18 +62,22 @@ extension AppState {
         case .stop:
             guard drawings.motion.mayFreeze else { return nil }
             cancel()
+            instant.forget()
             drawings.motion.freeze()
             return .done
         case .stopVideo: return stopFilm()
         case .slower, .faster: return shownMotion(sentence).map { play($0, slower: request == .slower) }
-        case .play: return drawings.moving(sentence.board).map(play)
-        case .video, .silentVideo: return drawings.moving(sentence.board).map { film($0, isSilent: request == .silentVideo) }
+        case .play: return moving(sentence).map(play)
+        case .video, .silentVideo: return moving(sentence).map { film($0, isSilent: request == .silentVideo) }
         }
     }
+
+    private func moving(_ sentence: Sentence) -> OpenBoard? { drawings.moving(sentence.board) ?? movedLast }
 
     private func play(_ board: OpenBoard) -> OwnAnswer {
         guard drawings.motion.setting() != .never else { return .says(Reply.off) }
         cancel()
+        instant.forget()
         drawings.playAgain(board.id)
         return .done
     }
@@ -76,6 +86,7 @@ extension AppState {
         guard drawings.motion.setting() != .never else { return .says(Reply.off) }
         guard let player = drawings.motion.player(for: board.id) else { return .says(Reply.oneSpeed) }
         cancel()
+        instant.forget()
         drawings.noteMotion(on: board.id)
         player.replay(slower: slower)
         return .done
