@@ -41,4 +41,13 @@ extension HandsEffect {
         case let .notInSight(app, _): app
         }
     }
+
+    /// The number of the window that it is in, if that is one of its own behind the one that the person uses in the same app.
+    public var window: Int? {
+        switch self {
+        case .done: nil
+        case let .opened(_, window): window
+        case let .notInSight(_, window): window
+        }
+    }
 }

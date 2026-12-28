@@ -74,6 +74,16 @@ final class OpenFrontTests: EarlyTestCase {
         await app.shutdown()
     }
 
+    /// They write in the browser that opens the page. It has a window of its own then, and nobody would see it.
+    func testAPageBehindTheirOwnWindowIsSaidToBeThere() async throws {
+        let app = try app()
+        front.front = { FrontApp(name: "Safari", bundleID: "com.apple.Safari", pid: 7) }
+        front.effect = .opened(7, window: 9)
+        app.ask("open github.com")
+        try await showsNotice("github.com is open behind this.", in: app)
+        await app.shutdown()
+    }
+
     func testWhatIsInFrontNeedsNoWords() async throws {
         let app = try app()
         front.front = { FrontApp(name: "Notes", bundleID: "com.apple.Notes", pid: 7) }
