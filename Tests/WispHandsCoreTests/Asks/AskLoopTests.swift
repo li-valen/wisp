@@ -136,6 +136,9 @@ final class AskLoopTests: XCTestCase {
         XCTAssertEqual(asked(RiskNote(isAgain: true), .send).text, "For Claude Code: “Return” in Terminal sends this again. Go ahead?")
         XCTAssertEqual(asked(RiskNote(), .send).text, "For Claude Code: “Return” in Terminal sends this. Go ahead?")
         XCTAssertEqual(asked(sudo, by: nil).words, "This command in Terminal runs with administrator rights, and you didn't ask for that. Go ahead?")
+        let plain = asked(two).withoutCommand
+        XCTAssertEqual(plain.text, "For Claude Code: “Return” in Terminal runs with administrator rights. Go ahead?")
+        XCTAssertEqual(plain.words, plain.text)
     }
 
     // MARK: - The question

@@ -50,6 +50,12 @@ extension RiskQuestion {
         return "\(sender)These commands\(place) \(verb.dropLast())\(ending.dropFirst(verb.count)). Go ahead?"
     }
 
+    /// The command can be something that the person has typed, so nobody but them gets it.
+    public var withoutCommand: RiskQuestion {
+        var next = self
+        (next.note.command, next.note.moreCommands) = ("", 0)
+        return next
+    }
 
     /// Stands in front of everything that is asked for another program.
     var sender: String { asker.map { "For \($0): " } ?? "" }

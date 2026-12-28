@@ -34,7 +34,7 @@ enum DoorWords {
     }
 
     static func goingOn(_ task: DoorTask) -> DoorReport {
-        let question = task.log.openQuestion.map { " It waits for their answer to a question on the screen: \($0.text)" } ?? ""
+        let question = task.log.openQuestion.map { " It waits for their answer to a question on the screen: \($0.withoutCommand.text)" } ?? ""
         return report("Wisp is still working on it.\(question) Ask for the status to go on waiting.", task.trace)
     }
 
