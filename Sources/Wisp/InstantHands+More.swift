@@ -1,0 +1,45 @@
+import WispHandsCore
+
+/// The short commands that are more than keys, clicks and the wheel: what was opened behind something.
+extension InstantHands {
+    // MARK: - The words
+
+    /// What can be opened by name. Apps are in memory, and folders are looked up when a sentence begins with opening something.
+    var names: OpenNames { OpenNames(apps: { [weak state] in state?.early.mac?.apps() ?? [] }, folders: { [weak state] in state?.early.mac?.folders() ?? [] }) }
+    var language: String { state?.headStart.settings.language ?? "en" }
+
+    /// Whether it would take what was said so far, or could with more words. Does nothing.
+    func mayTake(_ soFar: String) -> Bool { InstantWords.mayBecomeWish(soFar, among: names, language: language) }
+
+    /// Whether the words so far open an app that is there already. That one can come forward while the keys are still down. Another one has to start, and may
+    /// not take the front from somebody who has gone on by then: `AppLauncher` sees to that.
+    func opensRunningApp(_ soFar: String) -> Bool { OpenWords.wish(in: soFar, isSpoken: true, among: names, language: language)?.app?.isRunning == true }
+
+    // MARK: - Opening
+
+    /// Nothing if it is in front, where they see it.
+    func news(of wish: OpenWish, openedBy app: Int32?) async -> News? {
+        guard let app, let front = await state?.hands.plainTools.listing.inFront()?.pid, front != app else { return nil }
+        return .shows("\(wish.name) is open behind this.")
+    }
+}
+
+extension HandsFailure {
+    /// For somebody who has just asked for it and looks at the screen.
+    func inFewWords(for wish: InstantWish) -> String {
+        switch (self, wish) {
+        case (.passwordField, _): "Passwords are yours to type."
+        case (.noFocus, _), (.focusLeft, _): "Nothing there takes keys."
+        case (.gone, _): "Another window came up."
+        case (.covered, _): "Something is in front of it."
+        case (.dimmed, _): "That one is dimmed."
+        case (.offScreen, _), (.noPicture, _): "That's off the screen."
+        case (.notAnswering, _): "That app isn't answering."
+        case (.noSuchApp, _): "I can't find that app."
+        case (.theirWindow, _): "You're typing in that window, so I didn't open it."
+        case (Self.forMacOSOnly, _): "That one is yours to press."
+        case (.system, .scroll): "There's no window to scroll."
+        default: "That didn't work."
+        }
+    }
+}

@@ -264,7 +264,7 @@ final class AppState: ObservableObject {
         let traced = Traced(marks, on: drawings.boards)
         let pointedAt = traced.boards.last ?? drawings.boardAtPointer  // now, like the pictures
         let look = lookAtRelease(marked: traced, pointingAt: pointedAt, found: press.displays)
-        run { [self, pointer = camera.pointer()] in
+        run { [self, pointer = camera.pointer(), askedAt = ContinuousClock.now] in
             defer { look.cancel() }  // the pictures are dropped if there turns out to be no question
             let transcript = try await dictation.finish(isWhole: instant.isComplete)
             try Task.checkCancellation()
@@ -274,7 +274,7 @@ final class AppState: ObservableObject {
                 return fail("Wisp did not hear any words. Keep \(shortcutName) down while you talk.")
             }
             let own = ownAnswer(to: Sentence(
-                text: question, board: pointedAt, isAboutScreen: traced.isOnScreen, pointer: pointer, hasStoppedTask: press.hasStoppedTask
+                text: question, board: pointedAt, isAboutScreen: traced.isOnScreen, pointer: pointer, hasStoppedTask: press.hasStoppedTask, askedAt: askedAt
             ))
             if own != nil { headStart.stopAnswer() }  // the live words may have sounded like a question
             switch own {

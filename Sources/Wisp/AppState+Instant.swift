@@ -8,7 +8,7 @@ extension AppState {
 
     /// Takes the sentence if that is all there is to do. It is the last feature in `knownSentences`, so what it leaves goes to Claude.
     func instantAnswer(to sentence: Sentence) -> OwnAnswer? {
-        guard let command = instant.command(in: sentence.text), !isAboutSomethingElse(command.wish, sentence) else {
+        guard let command = instant.command(in: sentence.text, isSpoken: sentence.pointer != nil), !isAboutSomethingElse(command.wish, sentence) else {
             instant.forget()
             return nil
         }
@@ -18,13 +18,17 @@ extension AppState {
         drawings.lookAway()
         instant.remember(command)
         run { [self] in
-            switch try await instant.carryOut(command.wish, at: sentence.pointer) {
-            case let .says(words): try await tell(words, answering: sentence.text)
-            case let .shows(words): notice = words
-            case nil: break
-            }
+            try await pass(on: try await instant.carryOut(command.wish, at: sentence.pointer, askedAt: sentence.askedAt), answering: sentence.text)
         }
         return .done
+    }
+
+    func pass(on news: InstantHands.News?, answering question: String) async throws {
+        switch news {
+        case let .says(words): try await tell(words, answering: question)
+        case let .shows(words): notice = words
+        case nil: break
+        }
     }
 
     /// Everything was stopped before the sentence got here.
@@ -42,7 +46,7 @@ extension AppState {
         case let .click(_, mayMeanShown): return sentence.isAboutScreen || mayMeanShown && drawings.handover.takes(HandoverWords.onTheSlip) != nil
         // "Cancel this", with a ring around an order.
         case .stop: return sentence.isAboutScreen && InstantWords.pointsAtSomething(sentence.text)
-        case .scroll, .key, .browserKey, .again: return false
+        case .scroll, .key, .browserKey, .again, .open: return false
         }
     }
 }

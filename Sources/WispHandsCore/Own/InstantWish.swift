@@ -12,6 +12,7 @@ public enum InstantWish: Equatable, Sendable {
     /// About the last one of these.
     case again(InstantRepeat)
     case stop
+    case open(OpenWish)
 }
 
 public enum InstantRepeat: Equatable, Sendable {
@@ -66,7 +67,7 @@ extension InstantWish {
     /// What "again" and its like mean after this one. Nil if they mean nothing then.
     public func repeated(_ how: InstantRepeat) -> InstantWish? {
         switch (how, self) {
-        case (.same, .again), (.same, .stop): nil
+        case (.same, .again), (.same, .stop), (.same, .open): nil
         case (.same, _): self
         case let (.page, .scroll(direction, _)): .scroll(direction, .pages(1))
         case let (.aLittle, .scroll(direction, amount)): .scroll(direction, amount.half)

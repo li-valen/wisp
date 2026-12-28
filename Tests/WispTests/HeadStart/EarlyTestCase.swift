@@ -26,6 +26,7 @@ class EarlyTestCase: PlanTestCase {
         @MainActor var page = 0.0
         @MainActor var selection = "Let v be in the kernel."
         @MainActor var apps: [AppName] = []
+        @MainActor var folders: [OpenNames.Folder] = []
         @MainActor var opened: [String] = []
         @MainActor var opensAt: ((String) -> Void)?
     }
@@ -97,7 +98,7 @@ class EarlyTestCase: PlanTestCase {
         let mac = mac
         return EarlyMac(
             mark: { ScreenMark(front: mac.front, displays: [TwoDisplays.laptop.frame], pointer: mac.pointer, inputs: mac.inputs) },
-            keyPresses: { _ in mac.keyPresses }, apps: { mac.apps },
+            keyPresses: { _ in mac.keyPresses }, apps: { mac.apps }, folders: { mac.folders },
             bringForward: { app in
                 mac.opened += [app.name]
                 mac.front = app.name
