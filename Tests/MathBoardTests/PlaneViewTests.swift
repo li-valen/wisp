@@ -26,6 +26,17 @@ final class PlaneViewTests: XCTestCase {
         XCTAssertEqual(show.end.timeIntervalSince(start), lead + 1.6, accuracy: 1e-9)
     }
 
+    /// The finished plane is there first, and makes way for the start. It never winds back.
+    func testGoesOnFromTheFinishedPicture() {
+        let plane = plane("@matrix 2 1 1 3"), end = PlaneInk(plane, .light).picture(at: 1, displayScale: 1)
+        let show = PlaneShow(plane, after: nil, resting: end, displayScale: 1, isStill: false, at: start)
+        XCTAssertNotNil(show.old)
+        XCTAssertEqual(moment(show, 0), 0)
+        XCTAssertEqual(show.arrival(at: start).old, 1)
+        XCTAssertEqual(show.arrival(at: start.addingTimeInterval(PlaneShow.fade)).old, 0)
+        XCTAssertEqual(moment(show, 60), 1)
+    }
+
     func testWhatComesLaterJoinsInAndANewMatrixStartsAnew() {
         let first = show(plane("@matrix 2 1 1 3"))
         let focused = show(plane("@matrix 2 1 1 3\n@focus eigen"), after: first, at: 1)

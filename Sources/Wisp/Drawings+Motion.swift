@@ -18,7 +18,7 @@ extension Drawings {
         if !wasComplete, answer.board.stage?.isComplete == true { showStage() }
     }
 
-    /// A picture that nobody said a word about gets its frame at the end.
+    /// A picture that nobody said a word about gets them at the end.
     func endStage() {
         guard let stage = answer.board.stage, !stage.isComplete else { return }
         answer.board = answer.board.finished()
@@ -48,8 +48,10 @@ extension Drawings {
         // A highlight on a plane moves nothing.
         guard board.laidOut.replayed != nil, plane.matrix != known?.matrix || plane.vectors != known?.vectors else { return }
         guard case .play = MotionChoice(.plane, .arrived, setting: motion.setting(), reducesMotion: false) else { return replace(board.resting(true)) }
-        // With Reduce Motion its end is there at once.
-        if !motion.reducesMotion() { startPlane(board) }
+        // Its end is there at once, as the finished picture of every other board is. With Reduce Motion that is all.
+        replace(board.resting(true))
+        guard !motion.reducesMotion() else { return }
+        motion.planeArrives(id, seconds: Self.planeSeconds, begin: { [weak self] in self?.restPlane(id, false) }, end: { [weak self] in self?.restPlane(id) })
     }
 
     /// Boards went back to what they were before, and what plays a stage has to know. Nothing begins to move because of it.
@@ -61,12 +63,12 @@ extension Drawings {
     }
 
     private func startPlane(_ board: OpenBoard) {
-        replace(board.resting(false))
-        motion.planeBegins(board.id, seconds: Self.planeSeconds) { [weak self] in self?.restPlane(board.id) }
+        let id = board.id
+        motion.planeBegins(id, seconds: Self.planeSeconds, begin: { replace(board.resting(false)) }, end: { [weak self] in self?.restPlane(id) })
     }
 
-    private func restPlane(_ id: OpenBoard.ID) {
-        if let board = boards.first(where: { $0.id == id }) { replace(board.resting(true)) }
+    private func restPlane(_ id: OpenBoard.ID, _ isAtRest: Bool = true) {
+        if let board = boards.first(where: { $0.id == id }) { replace(board.resting(isAtRest)) }
     }
 
     // MARK: - When somebody asks

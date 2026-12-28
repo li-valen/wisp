@@ -190,8 +190,8 @@ final class StageBoardTests: XCTestCase {
 
     func testAPlaneMovesByTheSameSetting() throws {
         answer(Self.plane)
-        XCTAssertEqual(drawings.boards.map(\.isAtRest), [false])
-        XCTAssertTrue(drawings.motion.isOpen)
+        XCTAssertEqual(drawings.boards.map(\.isAtRest), [true], "the finished picture is there first")
+        XCTAssertTrue(drawings.motion.isOpen && drawings.motion.isMoving, "and its movement is about to begin")
         let id = drawings.boards[0].id
         drawings.clicked(id)
         XCTAssertEqual(drawings.boards.map(\.isAtRest), [true], "a click ends it")
