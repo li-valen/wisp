@@ -39,6 +39,7 @@ public struct SketchPainter: StagePainter {
         let room = brush.room
         let names = NameSpots(figure.label, room)
         switch figure.form {
+        case let .dot(spot): return room.kind == .sketch ? names.outward(from: room.point(spot), radius: Body.dotRadius) : nil
         case let .line(spots): return names.along(joined(room.points(spots), figure, room), at: [0.5, 0.25, 0.75])
         case let .path(spots): return names.along(joined(room.points(Outline.smooth(spots, isClosed: false)), figure, room), at: [0.5, 0.3, 0.7])
         case let .arrow(from, to):
@@ -71,9 +72,9 @@ public struct SketchPainter: StagePainter {
         }
     }
 
-    /// Outside of a circle, at its upper right first, so that its middle stays free.
+    /// Outside of a circle, on top of it first, so that its middle stays free and no neighbor beside it is named by mistake.
     private func ovalSpots(_ center: Spot, _ first: Spot, _ second: Spot, _ names: NameSpots) -> [Spot] {
-        names.centered(at: [45, 135, 315, 225, 90, 270].map { degrees in
+        names.centered(at: [90, 45, 135, 315, 225, 270].map { degrees in
             let turn = degrees * Double.pi / 180
             let (edge, middle) = (names.room.point(center + first * cos(turn) + second * sin(turn)), names.room.point(center))
             let length = max(hypot(edge.x - middle.x, edge.y - middle.y), 0.001)

@@ -137,15 +137,16 @@ extension StampInk {
 
     static func nameSpots(_ name: String, at middle: CGPoint, height: CGFloat, _ names: NameSpots) -> [Spot] {
         if let way = Brace.ways[name] {
-            return names.centered(at: [5, 14].map { names.beside(Brace.tip(at: middle, length: height, way: way), toward: way, air: $0) })
+            let tip = Brace.tip(at: middle, length: height, way: way), back = CGVector(dx: -way.dx, dy: -way.dy)
+            return names.centered(at: [names.beside(tip, toward: way), names.beside(tip, toward: back, air: Brace.depth + 5)], of: middle)
         }
-        guard hasNameBelow(name) else { return names.centered(at: [middle]) }
+        guard hasNameBelow(name) else { return names.centered(at: [middle], of: middle) }
         let size = size(of: name, label: "", height: height)
         let (below, above) = (middle.y + size.height / 2 + nameGap + names.size.height / 2, middle.y - size.height / 2 - nameGap - names.size.height / 2)
         let aside = size.width / 2 + nameGap + names.size.width / 2
         return names.centered(at: [
             CGPoint(x: middle.x, y: below), CGPoint(x: middle.x, y: above), CGPoint(x: middle.x + aside, y: middle.y), CGPoint(x: middle.x - aside, y: middle.y),
-        ])
+        ], of: middle)
     }
 }
 

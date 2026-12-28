@@ -51,6 +51,30 @@ final class SketchPainterTests: XCTestCase {
         XCTAssertEqual(try scene.name("K").midY, bounds(try scene.ink("K")).midY, accuracy: 4)
     }
 
+    /// Also when the shape that they are the corners of comes later.
+    func testCornersAreNamedOutsideOfTheirFigure() throws {
+        let scene = try scene(board("@put A 2,1 \"A\"\n@put B 8,1 \"B\"\n@put C 5,5 \"C\"\n@put t polygon A B C"))
+        let ring = CGPath.ring(scene.room.points([Spot(2, 1), Spot(8, 1), Spot(5, 5)]))
+        for id in ["A", "B", "C"] {
+            let name = try scene.name(id)
+            XCTAssertTrue(ring.intersection(CGPath(rect: name, transform: nil)).isEmpty, id)
+        }
+    }
+
+    func testANameNeverFallsOffThePaper() throws {
+        for y in [0.05, 5.95] {
+            let scene = try scene(board("@put q stamp bracedown 5,\(y) 4 \"three\"\n@put s stamp house 1,\(y) 1 \"home\"\n@put d 9.98,\(y) \"a dot\""))
+            for id in ["q", "s", "d"] { XCTAssertTrue(scene.room.area.insetBy(dx: -6, dy: -6).contains(try scene.name(id)), "\(id) at \(y)") }
+        }
+    }
+
+    func testCirclesSideBySideAreNamedApart() throws {
+        let scene = try scene(board("@put A circle 3.8,3 2.2 \"Even\"\n@put B circle 6.2,3 2.2 \"Divisible by three\""))
+        let (first, second) = (try scene.name("A"), try scene.name("B"))
+        XCTAssertFalse(first.intersects(second))
+        XCTAssertFalse(first.intersects(bounds(try scene.ink("B"))))
+    }
+
     func testNothingLeavesThePaper() throws {
         let scene = try scene(board("@put p polygon -5,-5 20,1 3,20\n@put s stamp house 10,6 4\n@put c circle 0,0 9 dashed\n@put l path -9,3 4,4 30,1\n@put b stamp brace 0,0 8"))
         for id in ["p", "s", "c", "l", "b"] {

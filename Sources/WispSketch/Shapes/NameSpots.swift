@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import WispCanvas
 import WispVisuals
 
@@ -19,8 +20,27 @@ struct NameSpots {
         size = label.isEmpty ? .zero : CanvasTheme.measure(label, .note, Self.widest)
     }
 
-    func centered(at middles: [CGPoint]) -> [Spot] {
-        middles.map { room.spot(CGPoint(x: $0.x - size.width / 2 - Self.gap.width, y: $0.y + size.height / 2 + Self.gap.height)) }
+    /// A name that would leave the paper moves back onto it. `thing` is where its thing is: once that has left, the name goes with it.
+    func centered(at middles: [CGPoint], of thing: CGPoint? = nil) -> [Spot] {
+        let isHere = thing.map(room.reach.contains) ?? true
+        return middles.map { middle in
+            let corner = CGPoint(x: middle.x - size.width / 2, y: middle.y + size.height / 2), area = room.area
+            let inside = CGPoint(x: max(area.minX, min(corner.x, area.maxX - size.width)), y: max(area.minY + size.height - 4, min(corner.y, area.maxY + 2)))
+            let kept = isHere ? inside : corner
+            return room.spot(CGPoint(x: kept.x - Self.gap.width, y: kept.y + Self.gap.height))
+        }
+    }
+
+    /// Around a point, first on the side that is away from the middle of the paper. Corners of a figure are named outside of it that way,
+    /// whatever comes later. A point in the middle has its name at the upper right.
+    func outward(from point: CGPoint, radius: CGFloat) -> [Spot] {
+        let area = room.area, lean = 0.12
+        let way = CGVector(dx: (point.x - area.midX) / area.width * 2 + lean, dy: (point.y - area.midY) / area.height * 2 - lean)
+        let start = atan2(way.dy, way.dx)
+        return centered(at: [0, 45, -45, 90, -90, 180].map { degrees in
+            let turn = start + degrees * .pi / 180
+            return beside(point, toward: CGVector(dx: cos(turn), dy: sin(turn)), air: radius + 2)
+        }, of: point)
     }
 
     /// The middle of the name when it stands on this side of a point, with some air between.
