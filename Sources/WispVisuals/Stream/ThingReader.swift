@@ -24,10 +24,24 @@ enum ThingReader {
 
     /// `polygon(A,B,C)` was meant as `polygon A B C`.
     private static func opened(_ words: ArraySlice<String>) -> ArraySlice<String> {
-        guard let first = words.first, let start = first.firstIndex(of: "("), first.last == ")", shapes.contains(String(first[..<start])) else { return words }
-        let inside = StageWords.split(String(first[first.index(after: start)...].dropLast()))
-        return ([String(first[..<start])] + inside + words.dropFirst())[...]
+        guard let first = words.first else { return words }
+        if let name = others[first] { return [name] + words.dropFirst() }
+        guard let start = first.firstIndex(of: "("), first.last == ")", case let name = String(first[..<start]), shapes.contains(others[name] ?? name) else { return words }
+        let shape = others[name] ?? name, inside = StageWords.split(String(first[first.index(after: start)...].dropLast()))
+        return ([shape] + (rows.contains(shape) ? paired(inside) : inside) + words.dropFirst())[...]
     }
+
+    /// `polygon(h,0,1+h,0,1+h,2)` has a coordinate between every two commas. `polygon(A,B,C,D)` has places there.
+    private static func paired(_ words: [String]) -> [String] {
+        guard words.count.isMultiple(of: 2), words.contains(where: { Double($0) != nil }), !words.contains(where: { $0.contains(",") }) else { return words }
+        return stride(from: 0, to: words.count, by: 2).map { words[$0] + "," + words[$0 + 1] }
+    }
+
+    /// Those that are made of places and nothing else.
+    private static let rows: Set<String> = ["arrow", "line", "path", "polygon", "blob", "angle"]
+
+    /// What else Claude calls some of them.
+    private static let others = ["segment": "line", "vector": "arrow", "triangle": "polygon"]
 
     private static let shapes: Set<String> = ["arrow", "line", "path", "polygon", "blob", "text", "span", "angle", "circle", "matrix", "area", "bars", "stamp"]
     /// What it is, behind a formula that says so already, as the instructions have it.
@@ -36,12 +50,18 @@ enum ThingReader {
     /// The words about how it looks stand at the end, in any order.
     private static func takeLook(_ words: inout ArraySlice<String>) -> Look {
         var (tint, isDashed, isFaint, isBelow): (Tint?, Bool, Bool, Bool) = (nil, false, false, false)
+        // `sage, dashed`
+        if let last = words.last, last.contains(","), case let several = StageWords.split(last), several.allSatisfy({ isLook($0) || $0.isEmpty }) {
+            words = words.dropLast() + several.filter { !$0.isEmpty }
+        }
         while let last = words.last {
             if let next = Tint(rawValue: last) { tint = next } else if last == "dashed" { isDashed = true } else if last == "faint" { isFaint = true } else if last == "below" { isBelow = true } else if !kinds.contains(last) || words.count == 1 { break }
             words = words.dropLast()
         }
         return Look(tint: tint, isDashed: isDashed, isFaint: isFaint, isBelow: isBelow)
     }
+
+    private static func isLook(_ word: String) -> Bool { Tint(rawValue: word) != nil || ["dashed", "faint", "below"].contains(word) }
 
     private static func shape(_ id: String, _ words: ArraySlice<String>) throws -> ThingShape {
         guard let first = words.first else { throw StageLineError("it does not say what \(id) is") }

@@ -12,7 +12,10 @@ final class MeantLinesTests: XCTestCase {
             // Copied from the instructions, where it says what a line makes.
             ("@put a 1/n 1..20 dots \"1/n\"", "@put a 1/n 1..20 \"1/n\""), ("@put f x^2 curve coral", "@put f x^2 coral"), ("@put P 1,2 dot", "@put P 1,2"),
             ("@put a 1/n 1..20 (dots) sage", "@put a 1/n 1..20 sage"), ("@put c cos(t),sin(t) 0..2pi path", "@put c cos(t),sin(t) 0..2pi"),
-            ("@put h 2 number \"h\"", "@put h 2 \"h\""),
+            ("@put h 2 number \"h\"", "@put h 2 \"h\""), ("@put a sin(x) \"wave one\" sage, dashed", "@put a sin(x) \"wave one\" sage dashed"),
+            ("@put s segment C P dashed", "@put s line C P dashed"), ("@put s triangle(A,B,C)", "@put s polygon A B C"),
+            ("@put tri polygon(h,0,1.5+h,0,1.5+h,2.5) coral", "@put tri polygon h,0 1.5+h,0 1.5+h,2.5 coral"), ("@put l line(1.5,0,1.5,2.5)", "@put l line 1.5,0 1.5,2.5"),
+            ("@put q polygon(A,B,C,D)", "@put q polygon A B C D"), ("@put a area(f,g,0,2)", "@put a area f g 0..2"),
             ("@put t1 polygon(A,B,C) sage", "@put t1 polygon A B C sage"), ("@put t1 polygon(A, B, C)", "@put t1 polygon A B C"),
             ("@put l line((0,3),(7,3))", "@put l line 0,3 7,3"), ("@put l line (0,3) (7,3)", "@put l line 0,3 7,3"), ("@put c circle((0,0),2)", "@put c circle 0,0 2"),
             ("@put c circle(A,2)", "@put c circle A 2"), ("@put P (1,2)", "@put P 1,2"),
