@@ -79,8 +79,9 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     }
 
     private func opens(_ mayComeForward: Bool, _ open: () async throws -> HandsEffect) async throws -> HandsEffect {
+        guard mayComeForward else { return try await loan.late.staysBehind(open) }
         loan.late.isOver()
-        return mayComeForward ? try await open() : try await loan.late.staysBehind(open)
+        return try await open()
     }
 
     public func giveFront(to app: FrontApp) async {

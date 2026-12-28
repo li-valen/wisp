@@ -34,7 +34,7 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     ///   are done: what was dragged would be dropped somewhere else.
     func inPlace(_ gate: InputGate, returnsPointer: Bool, _ work: Work) async throws {
         let (pointer, before, begin) = (returnsPointer ? mac.pointer() : nil, gate.toScreen, ContinuousClock.now)
-        late.isOver()  // what comes up from here on may be what the step is for
+        late.isOver()  // what comes up from here on may be what this step is for
         let sleep: InputRunner.Sleep = { [probe, mac] time in
             try await probe.sleep(time)
             if mac.sinceInput() < begin.duration(to: .now) { throw HandsFailure.interrupted }
@@ -57,7 +57,7 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         let (pointer, posted, own) = (mac.pointer(), gate.toScreen, ownApp())
         let back = Once { await giveBack(before, pointer, gate, since: posted.count) }
         guard let theirs = before.app else { throw NeedsHands() }  // nobody knows who would get their keys
-        late.isOver()
+        if let own { late.isOver(own) }
         do {
             return try await mac.holdingKeys(of: theirs, gate, back, first: { returnKeys(before, own) }) { hold in
                 try await carryOut(work, holding: hold)

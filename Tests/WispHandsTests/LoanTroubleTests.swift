@@ -90,6 +90,24 @@ final class LoanTroubleTests: XCTestCase {
         XCTAssertEqual(mac.frontName, "Pages")
     }
 
+    /// The task has gone on in another app by then.
+    func testAnAppThatComesTooLateIsSentBackAlsoOnceTheTaskHasOpenedAnother() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        mac.addApp("Preview", "com.apple.Preview", window: "Offer.pdf")
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+            if turn == 1 {
+                mac.personGoes(to: "Pages")
+                mac.personRests()
+                mac.quirks.comesAfter = 1.3
+            }
+            write(turn == 1 ? "@do key cmd+n\n" : turn == 2 ? "@do open \"Preview\"\n@do key down\n" : "There.")
+        })
+        _ = try await kit.run("Do it")
+        try await Task.sleep(for: .seconds(1.2))
+        XCTAssertEqual(mac.frontName, "Pages")
+        XCTAssertTrue(mac.gaveBack.contains("Pages"))
+    }
+
     /// They press and click on in their own window meanwhile. That is no sign that they have gone to Mail.
     func testAnAppThatComesTooLateIsSentBackAlsoAfterAClickOfTheirs() async throws {
         let desk = Desk(area, new), mac = desk.mac

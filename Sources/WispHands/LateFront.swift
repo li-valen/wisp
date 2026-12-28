@@ -3,14 +3,20 @@ import WispHandsCore
 
 /// Sends an app back that comes to the front although nobody wants it there: one that was asked to and did not come in time, or one that was opened
 /// behind and brings itself up once it has started. It would take the person's keyboard in the middle of a word.
-final class LateFront: @unchecked Sendable {  // `watching` is guarded by `lock`
+final class LateFront: @unchecked Sendable {  // `watches` and `count` are guarded by `lock`
     private static let betweenLooks: Duration = .milliseconds(10)
+
+    private struct Watch {
+        let number: Int
+        let task: Task<Void, Never>
+    }
 
     private let fronts: FrontSwitch
     /// How long ago the person did something that can change apps.
     private let sinceSwitch: @Sendable () -> Duration
     private let lock = NSLock()
-    private var watching: Task<Void, Never>?
+    private var watches: [pid_t: Watch] = [:]
+    private var count = 0
 
     init(_ fronts: FrontSwitch, sinceSwitch: @escaping @Sendable () -> Duration) { (self.fronts, self.sinceSwitch) = (fronts, sinceSwitch) }
 
@@ -32,23 +38,30 @@ final class LateFront: @unchecked Sendable {  // `watching` is guarded by `lock`
     ///   - after: What else has to go back then.
     func watch(_ app: pid_t, for limit: Duration, theirs: pid_t, toldWithin time: Duration = .zero, after: @escaping @Sendable () -> Void = {}) {
         let begin = ContinuousClock.now
-        begins(Task {
+        begins(app) { [self] in
             var (theirs, seen) = (theirs, begin)
             while begin.duration(to: .now) < limit {
                 let now = fronts.front()
                 if now != app { (theirs, seen) = (now ?? theirs, .now) } else {
                     // Whoever has gone there themselves stays there.
-                    guard await hasComeByItself(since: seen - HandsTiming.before, toldWithin: time) else { return }
+                    guard await hasComeByItself(since: seen - HandsTiming.before, toldWithin: time), !Task.isCancelled else { return }
                     await fronts.give(to: theirs)
                     after()
                 }
                 do { try await Task.sleep(for: Self.betweenLooks) } catch { return }
             }
-        })
+        }
     }
 
-    /// From now on it may be in front: another step borrows it, or it was opened to stay there.
-    func isOver() { begins(nil) }
+    /// From now on that app may be in front, or without one any: a step borrows the front for it, or they want to see it.
+    func isOver(_ app: pid_t? = nil) {
+        lock.withLock {
+            for (watched, watch) in watches where app == nil || app == watched {
+                watch.task.cancel()
+                watches[watched] = nil
+            }
+        }
+    }
 
     /// Whether they have done nothing since then that can change apps.
     private func hasComeByItself(since moment: ContinuousClock.Instant, toldWithin time: Duration) async -> Bool {
@@ -58,12 +71,15 @@ final class LateFront: @unchecked Sendable {  // `watching` is guarded by `lock`
         return sinceSwitch() > moment.duration(to: .now)
     }
 
-    private func begins(_ next: Task<Void, Never>?) {
-        let old = lock.withLock {
-            defer { watching = next }
-            return watching
+    private func begins(_ app: pid_t, _ work: @escaping @Sendable () async -> Void) {
+        lock.withLock {
+            watches[app]?.task.cancel()
+            count += 1
+            watches[app] = Watch(number: count, task: Task { [self, count] in
+                await work()
+                lock.withLock { if watches[app]?.number == count { watches[app] = nil } }
+            })
         }
-        old?.cancel()
     }
 }
 
