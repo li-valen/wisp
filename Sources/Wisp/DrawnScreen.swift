@@ -72,6 +72,11 @@ struct DrawnScreen: Equatable, Identifiable {
 
     static let labelRoom: CGFloat = 36
 
+    /// How much there is to read in a part of the desktop. Zero until the picture was looked at.
+    func words(in area: CGRect) -> CGFloat {
+        texture?.edges(in: CGRect(x: area.minX - displayFrame.minX, y: displayFrame.maxY - area.maxY, width: area.width, height: area.height)) ?? 0
+    }
+
     /// Nil for a command that draws nothing on a screen.
     func area(of mark: DrawCommand) -> CGRect? {
         let labelRoom = Self.labelRoom

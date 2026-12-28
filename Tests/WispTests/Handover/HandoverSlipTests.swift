@@ -105,6 +105,20 @@ final class HandoverSlipTests: XCTestCase {
         XCTAssertNoThrow(try place([ShownMark(label: "Share", area: CGRect(x: 664, y: 464, width: 72, height: 72), kind: .point, control: button)]))
     }
 
+    /// A word in the best place is left alone when there is a free place near, and a page that is full of words changes nothing.
+    func testItKeepsOffWhatCanBeRead() throws {
+        let mark = point(700, 500), best = try place([mark])
+        func found(_ words: @escaping (CGRect) -> CGFloat) throws -> CGRect {
+            try XCTUnwrap(SlipPlacement.frame(for: [mark], on: TwoDisplays.all, clearOf: [], pointer: Self.farAway, words: words))
+        }
+        let word = CGRect(x: best.midX, y: best.midY, width: 40, height: 10)
+        let free = try found { $0.intersects(word) ? 150 : 0 }
+        XCTAssertFalse(free.intersects(word))
+        XCTAssertLessThan(hypot(free.midX - best.midX, free.midY - best.midY), 120)
+        XCTAssertEqual(try found { _ in 600 }, best)
+        XCTAssertEqual(try found { $0.intersects(word) ? 20 : 0 }, best, "That is only the border of something")
+    }
+
     /// Only one that is on something is ever in the way. A page that is as large as the window has room for a slip.
     func testAPageIsNoControl() throws {
         let page = CGRect(x: 0, y: 0, width: 1728, height: 1000)
@@ -115,7 +129,7 @@ final class HandoverSlipTests: XCTestCase {
     func testWithoutARoomThatIsFreeThereIsNoSlip() {
         let everything = ShownMark(label: "", area: TwoDisplays.laptop.frame, kind: .mark)
         XCTAssertNil(SlipPlacement.frame(for: [everything], on: TwoDisplays.all, clearOf: [], pointer: Self.farAway))
-        XCTAssertNil(SlipPlacement.frame(for: [point(700, 500)], on: TwoDisplays.all, clearOf: [], pointer: Self.farAway) { _ in 1 })
+        XCTAssertNil(SlipPlacement.frame(for: [point(700, 500)], on: TwoDisplays.all, clearOf: [], pointer: Self.farAway, ink: { _ in 1 }))
     }
 
     func testTheOutermostPixelsBelongToTheirDisplay() throws {

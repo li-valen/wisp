@@ -139,9 +139,10 @@ final class Handover: ObservableObject {
         if question.scope == .all, !question.hasShown { shown = nil }
         guard offer == .coming, canAct(), !hasBoard, !place().hasLeft(question.place) else { return takeAway() }
         let inks = screens.compactMap(MarkInk.init)
-        let spot = SlipPlacement.frame(for: question.marks, on: displays, clearOf: others, pointer: pointer) { area in
-            inks.reduce(0) { $0 + $1.covered(in: area) }
-        }
+        let spot = SlipPlacement.frame(
+            for: question.marks, on: displays, clearOf: others, pointer: pointer, ink: { area in inks.reduce(0) { $0 + $1.covered(in: area) } },
+            words: { area in screens.reduce(0) { $0 + $1.words(in: area) } }
+        )
         guard let spot else { return takeAway() }
         offer = .there(spot)
         hiding = Task { [weak self, linger] in

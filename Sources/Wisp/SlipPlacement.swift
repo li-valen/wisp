@@ -13,6 +13,8 @@ enum SlipPlacement {
     private static let handRoom: CGFloat = 90
     /// How far from a mark, nearest first. The label of the mark can be on any side of it.
     private static let distances: [CGFloat] = [14, 48, 82]
+    /// So much to read may be covered before the next best place is taken. A short word has about 150.
+    private static let rankCost: CGFloat = 25
     /// A numbered pin marks a spot. What it stands on is mostly this large, such as a button.
     private static let smallestMark: CGFloat = 32
 
@@ -21,8 +23,10 @@ enum SlipPlacement {
     /// - Parameters:
     ///   - others: What it only covers if there is no other place, such as boards.
     ///   - ink: How much of an area is covered by what is drawn.
+    ///   - words: How much there is to read in an area. It covers as little of that as it can.
     static func frame(
-        for marks: [ShownMark], on displays: [Display], clearOf others: [CGRect], pointer: CGPoint, ink: (CGRect) -> CGFloat = { _ in 0 }
+        for marks: [ShownMark], on displays: [Display], clearOf others: [CGRect], pointer: CGPoint, ink: (CGRect) -> CGFloat = { _ in 0 },
+        words: (CGRect) -> CGFloat = { _ in 0 }
     ) -> CGRect? {
         guard let mark = marks.last(where: { $0.kind == .point }) ?? marks.last(where: { $0.kind == .mark }) ?? marks.last,
               let display = displays.first(where: { $0.holds(CGPoint(x: mark.area.midX, y: mark.area.midY)) }) else { return nil }
@@ -32,8 +36,10 @@ enum SlipPlacement {
         let places = wishes.map { CGRect(origin: $0, size: HandoverSlip.size).moved(inside: room) }.filter { place in
             !taken.contains { $0.intersects(place) } && ink(place) == 0
         }
-        // The first one of several that are equally good.
-        return places.min { covered(by: $0, others) < covered(by: $1, others) }
+        let costs = places.enumerated().map { rank, place in
+            (place: place, others: covered(by: place, others), words: words(place) + CGFloat(rank) * rankCost)
+        }
+        return costs.min { ($0.others, $0.words) < ($1.others, $1.words) }?.place
     }
 
     /// The companion's label bubble, as `CompanionView` draws it.
