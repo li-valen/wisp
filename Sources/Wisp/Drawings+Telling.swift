@@ -81,9 +81,9 @@ extension Drawings {
             // The companion flies home, so its line does not go on without it for long.
             screens = screens.map { $0.hurried(to: now.addingTimeInterval(PenQueue.Pace.stopping), at: now, keepsLabel: true) }
             onHurry?(PenQueue.Pace.stopping)
-        } else if now < answer.queue.freeAt, let job = answer.queue.takesBack() {
+        } else if now < (answer.isPointing ? answer.arrival : answer.queue.freeAt), let job = answer.queue.takesBack() {
             if case let .mark(layer, index) = job.kind { screens = screens.map { $0.layer == layer ? $0.cued(index, MarkCue(sentence: job.place)) : $0 } }
-            answer.rest = nil
+            (answer.rest, answer.isPointing) = (nil, false)
             keeper.leavesPoint()
             keeper.changed(to: screens)
         }
