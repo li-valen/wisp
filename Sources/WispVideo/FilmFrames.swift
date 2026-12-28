@@ -30,8 +30,7 @@ struct FilmFrames {
         (self.picture, self.scale, self.hasCaptions, self.width, self.height) = (picture, scale, hasCaptions, Int(width), Int(height))
         context.concatenate(Self.upright(scale, height: height))
         picture.drawPaper(in: context)
-        FilmPaper.widen(picture.size, to: CGSize(width: width / scale, height: height / scale), in: context)
-        FilmPaper.tone(context, size: picture.size, scale: scale)
+        FilmPaper.lay(in: context, size: picture.size, frame: CGSize(width: width / scale, height: height / scale), scale: scale)
         picture.back(displayScale: scale)?.draw(in: context)
         guard let base = context.makeImage() else { throw SaveProblem.noPicture }
         picture.draw(in: context, at: picture.length)
