@@ -9,14 +9,14 @@ extension AppState {
     /// Takes the sentence if that is all there is to do. It is the last feature in `knownSentences`, so what it leaves goes to Claude.
     func instantAnswer(to sentence: Sentence) -> OwnAnswer? {
         guard let command = instant.command(in: sentence.text), !isAboutSomethingElse(command.wish, sentence) else {
-            instant.forget()
+            if door.guest == nil { instant.forget() }
             return nil
         }
         if command.wish == .stop { return stopped(saidIn: sentence) }
         if case .click = command.wish, sentence.pointer == nil { return .says(Self.wordsWithoutPointer) }
         cancel()
         drawings.lookAway()
-        instant.remember(command)
+        if door.guest == nil { instant.remember(command) }
         run { [self] in
             switch try await instant.carryOut(command.wish, at: sentence.pointer) {
             case let .says(words): try await tell(words, answering: sentence.text)

@@ -209,6 +209,24 @@ final class DoorPersonTests: DoorAppCase {
         await app.shutdown()
     }
 
+    // MARK: - What Wisp does by itself
+
+    /// "Again" is about what the person has done last.
+    func testAgainIsStillAboutTheirOwnCommand() async throws {
+        answer("Owls.")
+        let hands = NotedHands()
+        let app = try opened(hands)
+        try await ask(app, "press command T")
+        try await eventually("it was pressed") { hands.performed.count == 1 }
+        _ = await call(.ask("What is on the screen?"))
+        _ = await call(.ask("press command W"))
+        try await over(app)
+        try await ask(app, "again")
+        try await eventually("once more") { hands.performed.count == 3 }
+        XCTAssertEqual(hands.performed[2], hands.performed[0])
+        await app.shutdown()
+    }
+
     // MARK: - What stands in the panel
 
     func testADeletedBoardAndAMessageAreStillThere() async throws {
