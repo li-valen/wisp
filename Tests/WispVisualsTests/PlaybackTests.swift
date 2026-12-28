@@ -120,6 +120,7 @@ final class PlaybackTests: XCTestCase {
         }
         XCTAssertEqual(MotionRequest("Make a video"), .video)
         XCTAssertEqual(MotionRequest("Pause."), .stop)
+        XCTAssertEqual(MotionRequest("Save the video"), .video)
         for sentence in ["animate how a determinant changes", "play some music", "", "why does it stop there", "please", "stop", "show me"] + playAgain {
             XCTAssertNil(MotionRequest(sentence), sentence)
         }

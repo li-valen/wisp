@@ -85,7 +85,7 @@ public enum MotionRequest: Equatable, Sendable {
           "show me it moving", "make it move", "let it move"], MotionRequest.play),
         (["stop the animation", "stop it", "stop moving", "pause", "pause it", "pause the animation", "freeze"], .stop),
         (["make a video", "make it a video", "make a video of it", "make a video of this", "make a video of that", "save it as a video", "save a video",
-          "save this as a video"], .video),
+          "save this as a video", "save the video", "save a video of it", "save a video of this", "save a video of that"], .video),
         (["make a silent video", "make a video without sound", "make a video without the voice", "make a silent video of this"], .silentVideo),
         (["stop the video", "cancel the video", "stop making the video"], .stopVideo),
     ].flatMap { texts, request in texts.map { ($0, request) } })
