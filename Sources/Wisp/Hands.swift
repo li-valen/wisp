@@ -146,6 +146,7 @@ final class Hands {
             loop.settings.asked = AskedChanges(in: page.words, after: state.conversation.exchanges.last, onBoards: state.drawings.commands)
         }
         defer { loop.settings.asked = .nothing }  // nobody's words are kept for longer than their task
+        await link.state?.door.hands.isOver()  // both use the same watcher, and borrow the same front
         let answer = watch?.begin(remembersTurns: remembersTurns)
         // However it ends. What was known of the screens goes with it, and nothing is watched while the voice still talks.
         defer { if let answer { watch?.eyes.end(answer) } }

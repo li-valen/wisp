@@ -110,6 +110,7 @@ final class InstantHands {
     /// A task may just be ending, and uses the same mouse until then. An answer that waits for this has not begun to use it.
     private static func earlierSteps(of state: AppState) async {
         if state.paused == nil { await state.hands.isOver() }
+        await state.door.hands.isOver()
     }
 
     /// Whoever points at something or names a key knows what it does. So nothing without a name has to be explained first, and what is known to be risky

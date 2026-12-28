@@ -24,6 +24,9 @@ public final class OwnSteps {
         (self.limits, self.isTask) = (limits ?? (isTask ? .standard : .ownDoing), isTask)
     }
 
+    /// Returns once whatever goes on has let go of the watcher, the workplace and the front. After a stop that can take a moment.
+    public func isOver() async { _ = await current?.work.result }
+
     /// Returns `.done` once all of them are carried out, and what stopped them otherwise. Throws like `HandsLoop.run`, and the `HandsFailure` of a step.
     /// - Parameters:
     ///   - screens: A pixel of a step is one of these. No picture has to belong to them.

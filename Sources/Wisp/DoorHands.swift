@@ -106,10 +106,17 @@ final class DoorHands {
         OwnSteps(tools: state.hands.plainTools.noting { [weak door] in door?.guest?.log.note($0) }, stage: DoorStage(state, door), isTask: true)
     }
 
+    /// Nil until there were any.
+    private var begun: OwnSteps?
+
     init(_ door: Door) { self.door = door }
+
+    /// Returns once steps that were stopped have given back what they had borrowed.
+    func isOver() async { await begun?.isOver() }
 
     func run(_ steps: [HandStep], seen: ScreenLook?, noting log: TaskLog) async throws -> End {
         guard let state = door?.state, let own = self.steps else { throw CancellationError() }
+        begun = own
         log.begin()
         var count = 0, place = seen?.list.app
         do {

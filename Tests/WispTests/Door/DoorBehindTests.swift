@@ -37,6 +37,23 @@ final class DoorBehindTests: DoorAppCase {
         await app.shutdown()
     }
 
+    /// Both use the same watcher: whatever lets go of it last would leave the person without Esc.
+    func testTheirOwnCommandWaitsUntilEverythingIsGivenBack() async throws {
+        hands.slows = { _ in .milliseconds(500) }
+        hands.givesBack(within: .milliseconds(400))
+        let app = try opened()
+        let running = begin(.steps(["key cmd+n"]))
+        try await eventually("it acts") { self.hands.performed.count == 1 }
+        app.ask("press command T")
+        _ = await running.value
+        try await eventually("theirs is under way") { self.hands.performed.count == 2 }
+        XCTAssertNotNil(hands.watcher.onStop)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertNotNil(hands.watcher.onStop, "Esc can still stop it")
+        try await eventually("it is done") { self.hands.places.count == 1 && app.phase == .idle }
+        await app.shutdown()
+    }
+
     /// A board of the person's could lie right where the click goes.
     func testWindowsOfWispLetThroughWhatGoesToTheAppBehind() async throws {
         hands.slows = { _ in .milliseconds(300) }
