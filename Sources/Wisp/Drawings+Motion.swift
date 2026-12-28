@@ -1,0 +1,119 @@
+import WispCanvas
+import WispPlayer
+import WispVisuals
+
+/// Boards that move: what begins by itself, what a click does, and where one is left. `MotionDesk` plays the stages, and Wisp's plane moves
+/// in its own view. Only one of them does at a time.
+extension Drawings {
+    /// Until a plane has come, moved and settled.
+    private static let planeSeconds = PlaneMotion.duration + 0.5
+
+    // MARK: - While an answer arrives
+
+    /// More words of the answer. The first ones after a picture say that it is complete, so it gets its frame.
+    func said(_ words: String) {
+        answer.words += words
+        let known = answer.board.stage?.view
+        answer.board = answer.board.applying(.speech(words))
+        if let stage = answer.board.stage, stage.view != known { showStage() }
+    }
+
+    /// A picture that nobody said a word about gets its frame at the end.
+    func endStage() {
+        guard let stage = answer.board.stage, stage.view == nil else { return }
+        answer.board = answer.board.finished()
+        showStage()
+    }
+
+    private func showStage() {
+        guard answer.closed == nil, answer.board.hasContent else { return }
+        show(answer.board, isDone: false)
+        if let id = answer.boardID { look(at: id) }
+    }
+
+    /// A board has come, or has more on it now.
+    /// - Parameters:
+    ///   - old: The same board before that.
+    ///   - isBack: It came from the shelf.
+    func present(_ id: OpenBoard.ID, after old: OpenBoard?, isBack: Bool) {
+        guard let board = boards.first(where: { $0.id == id }) else { return }
+        if let scene = board.laidOut.scene { return _ = motion.show(scene, for: id, isBack ? .reopened : .arrived) }
+        let (plane, known) = (board.board.math.plane, old?.board.math.plane)
+        // A highlight on a plane moves nothing.
+        guard board.laidOut.replayed != nil, plane.matrix != known?.matrix || plane.vectors != known?.vectors else { return }
+        guard case .play = MotionChoice(.plane, .arrived, setting: motion.setting(), reducesMotion: false) else { return replace(board.resting(true)) }
+        startPlane(board)
+    }
+
+    private func startPlane(_ board: OpenBoard) {
+        replace(board.resting(false))
+        motion.planeBegins(board.id, seconds: Self.planeSeconds) { [weak self] in self?.restPlane(board.id) }
+    }
+
+    private func restPlane(_ id: OpenBoard.ID) {
+        if let board = boards.first(where: { $0.id == id }) { replace(board.resting(true)) }
+    }
+
+    // MARK: - When somebody asks
+
+    /// Plays what moves on a board, from its start. That is then what "again" means. Nothing else on the paper changes.
+    func playAgain(_ id: OpenBoard.ID) {
+        guard motion.setting() != .never, let board = boards.first(where: { $0.id == id }) else { return }
+        if let player = motion.player(for: id) {
+            shownMotion = id
+            return player.replay()
+        }
+        guard let plane = board.laidOut.replayed else { return }
+        shownMotion = id
+        startPlane(board.showing(board.board, plane, paper: board.paper, in: board.frame))
+    }
+
+    /// A click on the paper ends what moves there, and plays it again when nothing does.
+    func clicked(_ id: OpenBoard.ID) {
+        if let player = motion.player(for: id) {
+            player.click()
+            return noteMotion(on: id)
+        }
+        if !motion.end(id) { playAgain(id) }
+    }
+
+    /// The way to a picture that somebody wants to see move. Returns false when that is no way at all. The picture stays as it is.
+    func take(_ steps: [StageCommand], for id: OpenBoard.ID) -> Bool {
+        guard let board = boards.first(where: { $0.id == id }), let stage = board.board.stage?.taking(stepsFrom: steps), stage.hasNewSteps else { return false }
+        let scene = StageScene(stage, in: board.room.most)
+        guard scene.length > 0 else { return false }
+        let moving = board.showing(LiveVisual(stage: stage), .stage(scene), paper: board.paper, in: board.frame)
+        replace(moving)
+        if answer.boardID == id { answer.board = moving.board }
+        motion.show(scene, for: id, .none)
+        onKeep?([moving])
+        return true
+    }
+
+    /// Movement was turned on or off in the panel.
+    func motionChanged() {
+        motion.settingChanged()
+        boards = boards  // the cards get their button, or lose it
+    }
+
+    /// Whoever clicks on what moves means that board from then on.
+    func noteMotion(on id: OpenBoard.ID) {
+        if boards.first(where: { $0.id == id })?.laidOut.motion?.isOffered == true { shownMotion = id }
+    }
+
+    func pauseMotion() {
+        guard let id = boards.map(\.id).first(where: { motion.player(for: $0)?.isOpen == true }) else { return _ = motion.quiet() }
+        motion.player(for: id)?.pause()
+    }
+
+    /// The board that somebody means who wants to see it move: the one that was circled or is under the pointer, or else the one that moved
+    /// or was shown last.
+    func moving(_ pointedAt: OpenBoard?) -> OpenBoard? {
+        [pointedAt, boards.first { $0.id == shownMotion }, boards.first { $0.id == answer.drawnID }].compactMap { $0 }.first(where: \.canMove)
+    }
+}
+
+extension OpenBoard {
+    /// Whether something on it can move, also if Claude has to say first how.
+    var canMove: Bool { laidOut.scene != nil || laidOut.replayed != nil }
+}

@@ -1,10 +1,11 @@
 import WispCanvas
 import WispVisuals
 
-/// Asking to see the motion of a plane once more. Wisp does that itself, so it takes no question to Claude.
+/// Asking to see once more how something moves, on a plane or on a stage. Wisp does that itself, so it takes no question to Claude.
+/// `MotionRequest` has the other sentences about movement.
 ///
-/// The same words can also mean the thing Wisp just pointed at, or what it said. So they only count when a plane was the last thing
-/// that Wisp showed. Otherwise they go to Claude, who knows what was said and can send the matrix again.
+/// The same words can also mean the thing Wisp just pointed at, or what it said. So they only count when a board that moves was the last
+/// thing that Wisp showed. Otherwise they go to Claude, who knows what was said.
 enum PlayAgain {
     private static let requests: Set<String> = [
         "play it again", "play that again", "play again", "play it once more", "play it one more time", "show it again", "show that again",
@@ -29,35 +30,58 @@ enum PlayAgain {
 }
 
 extension AppState {
-    /// Moves a plane once more when that is what was asked for: the one that was circled or is under the pointer, or else the one that was
-    /// shown last. Returns nil for every other sentence. With something circled on a screen, "that" is there.
+    private enum Reply {
+        static let off = "Movement is turned off. You find it in my panel, under More."
+        static let nothing = "Nothing moves on this board."
+    }
+
+    /// Shows once more how something moves when that is what was asked for. Returns nil for every other sentence. With something circled
+    /// on a screen, "that" is there.
     func replayAnswer(to sentence: Sentence) -> OwnAnswer? {
         guard PlayAgain.isAsked(in: sentence.text), !sentence.isAboutScreen else { return nil }
-        let shown = drawings.boards.first { $0.id == drawings.shownPlane }
-        guard let board = [sentence.board, shown].compactMap({ $0 }).first(where: { $0.laidOut.replayed != nil }) else { return nil }
+        let shown = drawings.boards.first { $0.id == drawings.shownMotion }
+        guard let board = [sentence.board, shown].compactMap({ $0 }).first(where: { $0.laidOut.motion?.isOffered == true }) else { return nil }
+        return play(board)
+    }
+
+    /// "Animate it", "pause", "make a video". Nil when nothing that can move is meant, because Claude may still have something to say.
+    func motionAnswer(to sentence: Sentence) -> OwnAnswer? {
+        guard let request = MotionRequest(sentence.text), !sentence.isAboutScreen else { return nil }
+        if request == .stop {
+            guard drawings.motion.isOpen else { return nil }
+            drawings.pauseMotion()
+            return .done
+        }
+        guard let board = drawings.moving(sentence.board) else { return nil }
+        return request == .play ? play(board) : film(board)
+    }
+
+    private func play(_ board: OpenBoard) -> OwnAnswer {
+        guard drawings.motion.setting() != .never else { return .says(Reply.off) }
         cancel()
         drawings.playAgain(board.id)
+        return .done
+    }
+
+    private func film(_ board: OpenBoard) -> OwnAnswer? {
+        guard let onFilm = drawings.onFilm else { return nil }
+        guard board.laidOut.picture != nil else { return .says(Reply.nothing) }
+        cancel()
+        onFilm(board)
         return .done
     }
 }
 
 extension Drawings {
-    /// Wisp shows or does something else now, so "again" does not mean a plane any more. Whatever Wisp learns to do has to call this.
-    func lookAway() { shownPlane = nil }
+    /// Wisp shows or does something else now, so "again" does not mean a movement any more. Whatever Wisp learns to do has to call this.
+    func lookAway() { shownMotion = nil }
 
-    /// Whether a plane is open that could move again.
-    var hasPlane: Bool { boards.contains { $0.laidOut.replayed != nil } }
+    /// Whether a board is open on which something could move.
+    var hasMotion: Bool { boards.contains(where: \.canMove) }
 
-    /// Wisp shows this board now. When it is a plane, "again" means that one.
+    /// Wisp shows this board now. When something moves on it, "again" means that.
     func look(at id: OpenBoard.ID) {
-        shownPlane = boards.first { $0.id == id }?.laidOut.replayed == nil ? nil : id
-    }
-
-    /// Moves the plane on a board once more, which is then the one that "again" means. Nothing else on the paper changes.
-    func playAgain(_ id: OpenBoard.ID) {
-        guard let board = boards.first(where: { $0.id == id }), let plane = board.laidOut.replayed else { return }
-        shownPlane = id
-        replace(board.showing(board.board, plane, paper: board.paper, in: board.frame))
+        shownMotion = boards.first { $0.id == id }?.laidOut.motion?.isOffered == true ? id : nil
     }
 
     /// Call it after an answer drew something on a board. Claude sends the matrix of an open plane again to show the motion again.

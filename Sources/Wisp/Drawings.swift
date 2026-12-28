@@ -23,7 +23,9 @@ final class Drawings: ObservableObject {
     @Published var boards: [OpenBoard] = [] {
         didSet {
             let gone = oldValue.map(\.id).filter { id in !boards.contains { $0.id == id } }
-            if !gone.isEmpty { closedIDs = closedIDs.filter { !gone.contains($0) } + gone }
+            guard !gone.isEmpty else { return }
+            closedIDs = closedIDs.filter { !gone.contains($0) } + gone
+            motion.keep(boards.map(\.id))
         }
     }
     /// The boards that left the screen, whoever closed them, the last one at the end. Some may be open again.
@@ -49,10 +51,14 @@ final class Drawings: ObservableObject {
     var onKeep: (([OpenBoard]) -> Void)?
     /// Copies or saves a board, and returns what went wrong.
     var onExport: ((OpenBoard, BoardExport.Way) async -> String?)?
+    /// Makes a film of what moves on a board, in the background. Nil as long as Wisp cannot do that.
+    var onFilm: ((OpenBoard) -> Void)?
     /// Closes the shelf if it is open, because Escape is for whatever is in front.
     var closesShelf: () -> Bool = { false }
-    /// The plane that "again" means now, see PlayAgain.swift. Nothing else sets it.
-    var shownPlane: OpenBoard.ID?
+    /// The board that moved or can move, and that "again" means now, see PlayAgain.swift. Nothing else sets it.
+    var shownMotion: OpenBoard.ID?
+    /// Plays what moves on the boards, one at a time.
+    let motion = MotionDesk()
     /// How long marks stay is counted on this one.
     var clock: any Clock<Duration> = ContinuousClock()
     var frontApp: () -> pid_t? = { FrontApp.process() }
@@ -114,6 +120,7 @@ final class Drawings: ObservableObject {
             underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isGrowing: isGrowing, isReading: isReading, isRunning: true
         )
         marksTakeEscape = marksStay
+        motion.answerBegins()
         if isDrawing { screens.forEach(readPicture) }
         return about.note
     }
@@ -136,7 +143,9 @@ final class Drawings: ObservableObject {
     /// The words that were held back at the end of the answer. The board then takes its final size.
     func finish() -> String {
         let rest = spoken(answer.splitter.lastLines())
+        endStage()
         settleBoard()
+        motion.answerEnded()
         answer.pictures = []
         answer.isRunning = false
         dropTextures()
@@ -149,6 +158,7 @@ final class Drawings: ObservableObject {
     ///   and as long as ever if this was no question.
     func stop(keepsLastingMarks: Bool = false) {
         hiding?.cancel()
+        motion.quiet()
         settleBoard()
         answer.isRunning = false
         let staying = keepsLastingMarks && hasLastingMarks ? answer : nil
@@ -180,6 +190,7 @@ final class Drawings: ObservableObject {
             before: boards, isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines(isLookedFor: true), isRunning: true,
             lostLines: open == nil ? last.lostLines : 0
         )
+        motion.answerBegins()
     }
 
     /// The answer was taken back, and with it everything it drew, cleared or moved.
@@ -207,7 +218,9 @@ final class Drawings: ObservableObject {
         for line in lines {
             for piece in line.pieces {
                 switch piece {
-                case let .speech(text): words += text
+                case let .speech(text):
+                    words += text
+                    said(text)
                 case let .draw(command): draw(command.onWholeScreen(parts()))
                 case let .math(command): draw(command)
                 case .stage: drawOnBoard(piece)
@@ -324,6 +337,7 @@ extension Drawings {
             keep(new)
         }
         (answer.hasDrawn, answer.hasUnsettledBoard, answer.drawnID) = (true, !isDone, answer.boardID)
+        if let id = answer.boardID { present(id, after: open, isBack: isBack) }
     }
 
     /// Tells the shelf about boards that changed. What an answer draws waits for its end, because a refused one takes it back.

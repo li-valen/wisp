@@ -152,9 +152,9 @@ final class TutorSeamTests: TutorTestCase {
     /// After a hint that only talks, "again" is not about the plane from before.
     func testAHintEndsWhatAgainMeans() async throws {
         let app = try await ladder(Self.planeRungs[0] + "@hold\nThink of the columns.\n@hold\nThat is all.\n")
-        XCTAssertNotNil(app.drawings.shownPlane)
+        XCTAssertNotNil(app.drawings.shownMotion)
         try await say(app, "Another hint")
-        XCTAssertNil(app.drawings.shownPlane)
+        XCTAssertNil(app.drawings.shownMotion)
         await app.shutdown()
     }
 

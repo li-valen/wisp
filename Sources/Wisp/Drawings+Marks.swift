@@ -33,6 +33,7 @@ extension Drawings {
     /// Call this when the voice is done, which can be long after the answer arrived.
     func voiceEnded() {
         hiding?.cancel()
+        motion.voiceEnded()
         offerToDoIt()
         guard screens.hasMarks else { return }
         hiding = Task { [weak self, clock, marksStay = answer.marksStay] in

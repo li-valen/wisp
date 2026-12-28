@@ -1,6 +1,7 @@
 import CoreGraphics
 import WispCore
 import WispHandsCore
+import WispVisuals
 
 /// A whole sentence, spoken or typed, that nobody has answered yet.
 struct Sentence {
@@ -49,8 +50,10 @@ extension AppState {
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
             // "Write your answers", "talk to me again".
             KnownSentences(answer: voiceAnswer, mayTake: VoiceWords.mayBecomeWish),
-            // "Play it again", while a plane was the last thing that Wisp showed.
-            KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
+            // "Play it again", while a board that moves was the last thing that Wisp showed.
+            KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasMotion && PlayAgain.mayBeAsked(in: $0) },
+            // "Animate it", "pause", "make a video".
+            KnownSentences(answer: motionAnswer) { [drawings] in drawings.hasMotion && MotionRequest.mayBecome($0) },
             // "Scroll down", "next tab", "press command T", "click", "again", "stop". Last, so that "again" can belong to a plane.
             KnownSentences(answer: instantAnswer, mayTake: InstantWords.mayBecomeWish),
         ]
