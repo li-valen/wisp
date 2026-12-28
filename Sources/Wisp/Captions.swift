@@ -45,8 +45,8 @@ final class Captions {
     /// commas are not.
     private var place: Int?
     private var breath = BreathGroups.longest
-    /// The letters of the slip that stands there, or that the panel has.
-    private var shown: Range<Int>?
+    /// The letters of the slip that stands there, or of the one that the panel makes needless, with its sentence.
+    private var shown: (letters: Range<Int>, inPanel: String?)?
     private var hasGivenWay = false
     private var looks = 0
     private var isPaused = false
@@ -107,7 +107,9 @@ final class Captions {
     func look() {
         guard let place, !isPaused else { return }
         guard let shown else { return comeUp() }
-        if !isWanted() || isShowing() { giveWay() } else if !shown.contains(place) { putUp() }
+        if !isWanted() || isShowing() { return giveWay() }
+        let hasLeftPanel = shown.inPanel.map { !isInPanel($0) } ?? false
+        if hasLeftPanel || !shown.letters.contains(place) { putUp() }
     }
 
     /// Whether these words stand there, or will once the voice gets to them.
@@ -130,8 +132,9 @@ final class Captions {
     /// At once, in the place of the slip before.
     private func putUp() {
         guard let place, let line = line(at: place) else { return }
-        (shown, looks) = (line.letters, 0)
-        if isInPanel(line.sentence) { paper.takeDownCaption() } else { paper.putUp(caption: line.slip) }
+        let inPanel = isInPanel(line.sentence) ? line.sentence : nil
+        (shown, looks) = ((line.letters, inPanel), 0)
+        if inPanel != nil { paper.takeDownCaption() } else { paper.putUp(caption: line.slip) }
     }
 
     /// The slip with this letter. Nil after the last one.

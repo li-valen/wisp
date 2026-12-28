@@ -21,7 +21,7 @@ extension AppState {
         drawings.onDraw = { [weak captions] in captions?.giveWay() }
         // One moment later, because these are announced before they have changed.
         let settings = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).map { _ in }
-        drawings.objectWillChange.merge(with: settings).receive(on: DispatchQueue.main)
+        drawings.objectWillChange.merge(with: settings, $isShowingMore.map { _ in }).receive(on: DispatchQueue.main)
             .sink { [weak captions] in captions?.look() }
             .store(in: &captions.watching)
     }
@@ -32,9 +32,10 @@ extension AppState {
         return notice?.hasWords(of: sentence) == true || (isReplyInSight && lastReply.hasWords(of: sentence))
     }
 
-    /// Not while the panel is as high as the screen, because then its end has to be scrolled to, and a long answer scrolls by itself.
+    /// Not behind More, and not while the panel is as high as the screen, because then its end has to be scrolled to. A long answer scrolls by
+    /// itself.
     private var isReplyInSight: Bool {
-        guard lastReply.count <= Self.lettersInPanel, let panel = drawings.panelFrame() else { return false }
+        guard !isShowingMore, lastReply.count <= Self.lettersInPanel, let panel = drawings.panelFrame() else { return false }
         return drawings.displays().contains { $0.frame.intersects(panel) && panel.minY > $0.visibleFrame.minY + PanelPlace.margin + 1 }
     }
 

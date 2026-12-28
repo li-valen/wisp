@@ -264,11 +264,16 @@ final class CaptionsTests: CaptionsTestCase {
         XCTAssertEqual(shown, "Open the File menu.", "It is not taken away in the middle of a sentence")
         try voice(at: "Then choose Export.")
         XCTAssertNil(shown)
-        inPanel = ""
         captions.look()
         XCTAssertNil(shown)
+        inPanel = ""
+        captions.look()
+        XCTAssertEqual(shown, "Then choose Export.", "The panel was closed, and Wisp still talks")
+        inPanel = "Open the File menu. Then choose Export. Pick PDF."
+        captions.look()
+        XCTAssertEqual(shown, "Then choose Export.")
         try voice(at: "Pick PDF.")
-        XCTAssertEqual(shown, "Pick PDF.", "The panel was closed")
+        XCTAssertNil(shown)
     }
 
     func testItKnowsWhatItSays() throws {

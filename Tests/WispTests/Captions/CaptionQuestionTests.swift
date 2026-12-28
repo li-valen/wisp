@@ -238,6 +238,36 @@ final class CaptionQuestionTests: WrittenTestCase {
         await app.shutdown()
     }
 
+    private func answerInThePanel(_ words: String...) async throws -> AppState {
+        let app = try app(voice: patientVoice(3))
+        app.isPanelOpen = true
+        app.drawings.panelFrame = { CGRect(x: 1100, y: 200, width: 320, height: 740) }
+        StubAPI.answer = words
+        app.ask("When does it close?")
+        try await eventually("it is read there") { !app.lastReply.isEmpty && !self.spoken.isEmpty }
+        try await Task.sleep(for: .milliseconds(100))
+        return app
+    }
+
+    /// Whoever clicks into a document closes it.
+    func testClosingThePanelBringsTheWordsUp() async throws {
+        let app = try await answerInThePanel("It is open until nine.")
+        XCTAssertNil(shown(app))
+        app.isPanelOpen = false
+        XCTAssertEqual(shown(app), "It is open until nine.", "in the middle of the last sentence")
+        await app.shutdown()
+    }
+
+    /// The settings can stand where the answer was.
+    func testMoreInThePanelBringsThemUpAsWell() async throws {
+        let app = try await answerInThePanel("It is open until nine.")
+        XCTAssertNil(shown(app))
+        app.isShowingMore = true
+        try await eventually("the words are there") { self.shown(app) == "It is open until nine." }
+        app.isPanelOpen = false
+        await app.shutdown()
+    }
+
     /// Its end is below the edge of the screen then, and the answer is there.
     func testAPanelThatScrollsDoesNotCount() async throws {
         let app = try app(voice: patientVoice(0.4))

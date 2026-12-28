@@ -80,6 +80,7 @@ final class AppState: ObservableObject {
             if isPanelOpen != oldValue { isShowingMore = isPanelOpen && shortcuts.needsUser }
             refreshSetup()
             guard !isPanelOpen else { return }
+            speaker.captions.look()
             shelf.endUndo()
             diary.endUndoForgetting()
             if phase == .idle { notice = nil }
