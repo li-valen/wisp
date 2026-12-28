@@ -111,7 +111,7 @@ extension StagePlayer {
         projection.last = max(projection.last, wall)
         let wasOpen = show.isOpen
         show = show.advanced(to: wall, along: desk.voice)
-        if wasOpen, !show.isOpen { return close() }
+        if wasOpen, !show.isOpen { return close(isThere: true) }
         desk.phaseChanged()
         paint(at: wall)
         keepTime(at: wall)

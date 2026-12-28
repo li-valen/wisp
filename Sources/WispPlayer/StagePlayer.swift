@@ -229,11 +229,12 @@ public final class StagePlayer: ObservableObject {
     }
 
     /// The finished picture comes back. The layers stay a moment longer, until what lies under them has settled.
-    func close() {
+    /// - Parameter isThere: The last frame is that picture already, so nothing has to make way for it. Mixing the two would only cost a frame.
+    func close(isThere: Bool = false) {
         desk.leaveTurn(self)
         pointer.changedAt = wall
         refresh()
-        startFade(Show.fade)
+        if !isThere { startFade(Show.fade) }
         goOn()
         uncoverRest(after: MotionDesk.settling)
     }
