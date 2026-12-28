@@ -65,6 +65,17 @@ final class DictationTests: XCTestCase {
         XCTAssertGreaterThan(usual, .milliseconds(950))
     }
 
+    /// A language that this Mac does not know goes to Apple and back. Then nobody can say when a word was still on its way, also not after a command.
+    func testACommandThatIsHeardByAppleWaitsForItsLastWord() async throws {
+        var script = SpokenScript(finalLag: .milliseconds(800), finalText: "Scroll down to the comments", timedWords: [.init("Scroll", 0...300), .init("down", 300...600)])
+        script.isOnDevice = false
+        let dictation = Dictation(ears: ScriptedEars(script))
+        try dictation.start()
+        try await Task.sleep(for: .milliseconds(700))
+        let text = try await dictation.finish(isWhole: { $0 == "Scroll down" })
+        XCTAssertEqual(text, "Scroll down to the comments")
+    }
+
     func testTheFinalTextWinsWhenItComesFirst() async throws {
         let script = SpokenScript(voiceEnds: .milliseconds(500), finalLag: .milliseconds(20), finalText: "The final text.")
         let (text, wait) = try await listen(ScriptedEars(script), hold: .milliseconds(480))
