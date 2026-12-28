@@ -109,6 +109,17 @@ final class MarkLabelTests: XCTestCase {
         XCTAssertLessThan(second([0, 0]).overlap(with: ring), 1)
     }
 
+    /// In a check of a proof, and for somebody whom nobody tells which one is meant. Both the mark and its label stand there for minutes.
+    func testWhatStaysIsInTheWayOfAllThatComeLater() {
+        let marks: [DrawCommand] = (0 ..< 4).map { .circle(around: CGRect(x: 300, y: 260 - CGFloat($0) * 34, width: 100, height: 20), label: "Number \($0)") }
+        let cues = marks.indices.map { MarkCue(sentence: $0 * 40, stays: true) }
+        let placed = placed(marks, cues: cues)
+        for (first, second) in placed.indices.flatMap({ first in placed.indices.filter { $0 > first }.map { (placed[first], placed[$0]) } }) {
+            XCTAssertLessThan(first.tag.frame.overlap(with: second.tag.frame), 1, "two labels")
+            XCTAssertLessThan(first.shape.anchor.overlap(with: second.tag.frame), 1, "a label over a mark")
+        }
+    }
+
     func testNothingMovesWhenAnotherOneComes() {
         var random = SeededRandom(seed: 8)
         let marks = (0 ..< 8).map { _ in randomMark(&random, "Here it is") }

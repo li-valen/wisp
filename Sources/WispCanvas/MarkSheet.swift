@@ -42,7 +42,7 @@ struct MarkSheet: InkSource {
             let others = placed.filter { isUp($0.shape.index, when: mark.offset) }
             let zones = taken + others.flatMap(\.shape.zones)
             // Of marks that take turns, only one has a label at a time.
-            let tags = cues.isEmpty ? others.compactMap { $0.tag.text == nil ? nil : $0.tag.frame } : []
+            let tags = others.filter { cue(of: $0.shape.index)?.stays ?? true }.compactMap { $0.tag.text == nil ? nil : $0.tag.frame }
             let ground = MarkGround(bounds: bounds, texture: texture, taken: zones + tags)
             guard let shape = MarkShape(mark.element, index: mark.offset, scale: scale, ground: ground, isControl: controls.contains(mark.offset)) else { return }
             placed.append(place(shape, avoiding: zones, tags))
@@ -64,7 +64,7 @@ struct MarkSheet: InkSource {
     /// Whether an earlier mark is still there when another one comes.
     private func isUp(_ index: Int, when next: Int) -> Bool {
         guard cues.indices.contains(index), cues.indices.contains(next) else { return true }
-        return marks[index].buildsPicture || cues[index].sentence == cues[next].sentence
+        return marks[index].buildsPicture || cues[index].stays || cues[index].sentence == cues[next].sentence
     }
 
     private func cue(of index: Int) -> MarkCue? { cues.indices.contains(index) ? cues[index] : nil }

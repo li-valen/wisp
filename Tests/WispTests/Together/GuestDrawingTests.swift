@@ -52,6 +52,7 @@ final class GuestDrawingTests: DoorTogetherCase {
         XCTAssertEqual(marks(app), ["Share", "Export"])
         let cues = app.drawings.screens.flatMap(\.cues)
         XCTAssertEqual(cues.map(\.hasLabel), [true, true], "\(cues)")
+        XCTAssertEqual(cues.map(\.stays), [true, true], "so the label of one keeps off the other")
         await app.shutdown()
     }
 

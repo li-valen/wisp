@@ -36,7 +36,7 @@ extension Drawings {
         answer.layers.insert(screen.layer)
         let taken = screen.marks.isEmpty ? keeper.room(on: screen.displayFrame) : screen.taken
         let isFixed = command.isFixed(on: screen, by: keeper.fit())
-        let cue = isTold ? MarkCue(sentence: sentence ?? answer.queue.letters) : nil
+        let cue = isTold ? MarkCue(sentence: sentence ?? answer.queue.letters, stays: marksStayTogether) : nil
         let drawn = note.map { DrawnNote(note: $0, sent: now()) }
         screens = screens.map { $0.id == screen.id ? $0.adding(command, isFixed: isFixed, isControl: isControl, cue: cue, note: drawn).avoiding(taken) : $0 }
         keeper.drew(on: screens, isTold: !answer.marksStay)

@@ -32,7 +32,7 @@ extension Drawings {
     var heard: Int? { isVoiceDone || aside != nil ? nil : voice.map { $0() - answer.voiceStart } }
 
     /// Whether marks stay beside those that come after them: while somebody thinks about them, or if no words tell which one is meant.
-    private var marksStayTogether: Bool { answer.marksStay || aside != nil }
+    var marksStayTogether: Bool { answer.marksStay || aside != nil }
 
     /// Whether a mark or a place comes in a moment, with the words that are being said now.
     var isAboutToShow: Bool { answer.queue.hasDue(voice: heard) }
@@ -64,7 +64,7 @@ extension Drawings {
         screens = screens.map { screen in
             moved.reduce(screen) { screen, job in
                 guard job.place == place, case let .mark(layer, index) = job.kind, layer == screen.layer else { return screen }
-                return screen.cued(index, MarkCue(sentence: place))
+                return screen.cued(index, with: place)
             }
         }
         goOn()
@@ -93,7 +93,7 @@ extension Drawings {
             screens = screens.map { $0.hurried(to: now.addingTimeInterval(PenQueue.Pace.stopping), at: now, keepsLabel: true) }
             onHurry?(PenQueue.Pace.stopping)
         } else if now < (answer.isPointing ? answer.arrival : answer.queue.freeAt), let job = answer.queue.takesBack() {
-            if case let .mark(layer, index) = job.kind { screens = screens.map { $0.layer == layer ? $0.cued(index, MarkCue(sentence: job.place)) : $0 } }
+            if case let .mark(layer, index) = job.kind { screens = screens.map { $0.layer == layer ? $0.cued(index, with: job.place) : $0 } }
             (answer.rest, answer.isPointing) = (nil, false)
             keeper.leavesPoint()
             keeper.changed(to: screens)
@@ -217,9 +217,9 @@ extension Drawings {
     /// What was marked before goes, unless both belong to the same words or build one picture. Only one label stands there at a time.
     private func makeRoom(for sentence: Int, drawing: (layer: UUID, index: Int, span: InkSpan)? = nil) {
         screens = screens.map { screen in
-            let left = marksStayTogether ? screen : screen.makingRoom(for: sentence)
+            let left = screen.makingRoom(for: sentence)
             guard let drawing, drawing.layer == screen.layer else { return left }
-            return left.cued(drawing.index, MarkCue(sentence: sentence, pen: drawing.span))
+            return left.cued(drawing.index, with: sentence, pen: drawing.span)
         }
     }
 }
@@ -237,15 +237,15 @@ extension DrawnScreen {
     /// Without the marks that have made room for others, and without those that never came. They are not shown any more, whoever holds it.
     var seenOnly: DrawnScreen { erasing(left.subtracting(seen)) }
 
-    func cued(_ index: Int, _ cue: MarkCue) -> DrawnScreen {
+    func cued(_ index: Int, with sentence: Int, pen: InkSpan? = nil) -> DrawnScreen {
         guard cues.indices.contains(index) else { return self }
-        return with(cues: cues.enumerated().map { $0.offset == index ? cue : $0.element })
+        return with(cues: cues.enumerated().map { $0.offset == index ? $0.element.told(with: sentence, pen: pen) : $0.element })
     }
 
     func makingRoom(for sentence: Int) -> DrawnScreen {
         with(cues: zip(cues, marks).map { cue, mark in
             var next = cue
-            guard cue.isSeen else { return cue }
+            guard cue.isSeen, !cue.stays else { return cue }
             next.hasLabel = false
             next.isGone = cue.sentence != sentence && !mark.buildsPicture
             return next

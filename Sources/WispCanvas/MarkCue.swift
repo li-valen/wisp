@@ -31,11 +31,16 @@ public struct MarkCue: Equatable, Sendable {
     /// It has made room for the next one.
     public var isGone = false
     public var hasLabel = true
+    /// It never makes room, and neither does its label, so all that come later keep off both.
+    public let stays: Bool
     public var isSeen: Bool { pen != nil && !isGone }
     /// When its label comes. Nil while its words have not been said.
     public var labelStart: Date? { pen?.end.addingTimeInterval(MarkBrush.labelWait) }
 
-    public init(sentence: Int, pen: InkSpan? = nil) { (self.sentence, self.pen) = (sentence, pen) }
+    public init(sentence: Int, pen: InkSpan? = nil, stays: Bool = false) { (self.sentence, self.pen, self.stays) = (sentence, pen, stays) }
+
+    /// The same mark with other words, or drawn with them.
+    public func told(with sentence: Int, pen: InkSpan? = nil) -> MarkCue { MarkCue(sentence: sentence, pen: pen, stays: stays) }
 }
 
 public extension DrawCommand {
