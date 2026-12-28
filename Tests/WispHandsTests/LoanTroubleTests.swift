@@ -71,6 +71,35 @@ final class LoanTroubleTests: XCTestCase {
         XCTAssertEqual(desk.done.all, [])
     }
 
+    /// They press and click on in their own window meanwhile. That is no sign that they have gone to Mail.
+    func testAnAppThatComesTooLateIsSentBackAlsoAfterAClickOfTheirs() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        let using = Task.detached {
+            while !mac.lock.withLock({ mac.loans.contains("let go") }) { try await Task.sleep(for: .milliseconds(2)) }
+            mac.personClicks(desk.letter)
+        }
+        _ = try await run("key cmd+n", on: desk) { $0.quirks.comesAfter = 1.4 }
+        try await using.value
+        try await Task.sleep(for: .milliseconds(1_400))
+        XCTAssertEqual(mac.frontName, "Pages")
+        mac.personTypes("x")
+        XCTAssertEqual([mac.value(desk.letter), mac.value(desk.note)], ["x", ""])
+    }
+
+    /// Whoever goes there stays there.
+    func testAnAppThatTheyHaveGoneToAfterALoanIsNotSentBack() async throws {
+        let desk = Desk(area, new), mac = desk.mac
+        let using = Task.detached {
+            while !mac.lock.withLock({ mac.loans.contains("let go") }) { try await Task.sleep(for: .milliseconds(2)) }
+            try await Task.sleep(for: .milliseconds(100))
+            mac.personGoes(to: "Mail")
+        }
+        _ = try await run("key cmd+n", on: desk) { $0.quirks.comesAfter = 9 }
+        try await using.value
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(mac.frontName, "Mail")
+    }
+
     /// "Busy" only says that it has the request. Then it is there in time.
     func testAnAppThatIsBusyForAMomentIsWaitedFor() async throws {
         let desk = Desk(area, new), mac = desk.mac

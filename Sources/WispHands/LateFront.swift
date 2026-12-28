@@ -6,20 +6,30 @@ import WispHandsCore
 final class LateFront: @unchecked Sendable {  // `watching` is guarded by `lock`
     private static let betweenLooks: Duration = .milliseconds(10)
 
+    private let fronts: FrontSwitch
+    /// How long ago the person did something that can change apps.
+    private let sinceSwitch: @Sendable () -> Duration
     private let lock = NSLock()
     private var watching: Task<Void, Never>?
 
+    init(_ fronts: FrontSwitch, sinceSwitch: @escaping @Sendable () -> Duration) { (self.fronts, self.sinceSwitch) = (fronts, sinceSwitch) }
+
     /// - Parameters:
-    ///   - isThere: Whether it is in front.
-    ///   - sinceSwitch: How long ago the person did something that can change apps. If they have gone there themselves, it stays.
-    func watch(
-        for time: Duration, isThere: @escaping @Sendable () -> Bool, sinceSwitch: @escaping @Sendable () -> Duration,
-        _ sendBack: @escaping @Sendable () async -> Void
-    ) {
+    ///   - theirs: What the person has in front, until something else is seen there.
+    ///   - time: How long macOS may take to tell that they have gone to another desktop, if the app can be on one.
+    ///   - after: What else has to go back then.
+    func watch(_ app: pid_t, for limit: Duration, theirs: pid_t, toldWithin time: Duration = .zero, after: @escaping @Sendable () -> Void = {}) {
         let begin = ContinuousClock.now
         begins(Task {
-            while begin.duration(to: .now) < time, sinceSwitch() > begin.duration(to: .now) {
-                if isThere() { return await sendBack() }
+            var (theirs, seen) = (theirs, begin)
+            while begin.duration(to: .now) < limit {
+                let now = fronts.front()
+                if now != app { (theirs, seen) = (now ?? theirs, .now) } else {
+                    // Whoever has gone there themselves stays there.
+                    guard await hasComeByItself(since: seen - HandsTiming.before, toldWithin: time) else { return }
+                    await fronts.give(to: theirs)
+                    after()
+                }
                 do { try await Task.sleep(for: Self.betweenLooks) } catch { return }
             }
         })
@@ -27,6 +37,14 @@ final class LateFront: @unchecked Sendable {  // `watching` is guarded by `lock`
 
     /// From now on it may be in front: another step borrows it, or it was opened to stay there.
     func isOver() { begins(nil) }
+
+    /// Whether they have done nothing since then that can change apps.
+    private func hasComeByItself(since moment: ContinuousClock.Instant, toldWithin time: Duration) async -> Bool {
+        do { if time > .zero { try await Task.sleep(for: time) } } catch {
+            // The task was stopped. They get their app back all the same.
+        }
+        return sinceSwitch() > moment.duration(to: .now)
+    }
 
     private func begins(_ next: Task<Void, Never>?) {
         let old = lock.withLock {

@@ -19,7 +19,12 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     let fronts: FrontSwitch
     let mac: LoanMac
     /// Sends the app of a loan back that comes forward after it.
-    let late = LateFront()
+    let late: LateFront
+
+    init(probe: ScreenProbe<Desktop>, fronts: FrontSwitch, mac: LoanMac) {
+        (self.probe, self.fronts, self.mac) = (probe, fronts, mac)
+        late = LateFront(fronts, sinceSwitch: mac.sinceSwitch)
+    }
 
     // MARK: - The window is in front already
 
@@ -143,10 +148,7 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     /// that any more.
     private func sendBackIfLate(to before: Arrangement) {
         guard let theirs = before.app, let own = ownApp(), theirs != own else { return }
-        late.watch(for: HandsTiming.late, isThere: { [fronts] in fronts.front() == own }, sinceSwitch: mac.sinceSwitch) { [fronts] in
-            await fronts.give(to: theirs)
-            before.putBack()
-        }
+        late.watch(own, for: HandsTiming.late, theirs: theirs, after: before.putBack)
     }
 
     /// The app has to have got the last event, or a shortcut would find it no longer active and do nothing.
