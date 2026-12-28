@@ -88,8 +88,13 @@ self_test() {
     || fail "the self-test failed or took over $SELF_TEST_SECONDS seconds"
 }
 
+# Not the ones that Claude Code has started: `Wisp --mcp` opens no app, and goes on until Claude Code is quit.
+is_running() {
+  pgrep -x "$APP_NAME" | while read -r id; do ps -o args= -p "$id"; done | grep -vqE -- ' --(mcp|do)( |$)'
+}
+
 check_installable() {
-  if pgrep -xq "$APP_NAME"; then
+  if is_running; then
     fail "$APP_NAME is running. Quit it from its menu bar panel, then run this again."
   fi
   [[ -e "$INSTALLED_APP" ]] || return 0
