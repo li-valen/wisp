@@ -206,7 +206,7 @@ public enum RiskJudge {
         guard pressable.contains(context.kind) else { return Needs() }
         let (raw, name) = (RiskText(context.name), RiskText(context.name).withoutHarmless())
         let asks = name.hasAny(RiskWords.confirm) || name.isAny(of: RiskWords.goAhead) || name.hasAny(RiskWords.subscribe)
-            || raw.hasPhrase(of: RiskWords.givesUp) || goesOn(name)
+            || raw.hasPhrase(of: RiskWords.givesUp) || goesOn(name) || SystemItems.needsDialog(context)
         return Needs(dialog: asks, details: name.hasAny(RiskWords.submit))
     }
 
