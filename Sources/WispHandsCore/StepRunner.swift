@@ -63,8 +63,9 @@ final class StepRunner {
         let late: EarlyList?
     }
 
+    /// - Parameter canAct: Whether there can be a step at all. Without one, nothing is asked about the person.
     init(
-        parts: HandsParts, settings: HandsSettings, limits: HandsLimits, stop: TaskStop, clock: TaskClock,
+        parts: HandsParts, settings: HandsSettings, limits: HandsLimits, stop: TaskStop, clock: TaskClock, canAct: Bool = true,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.parts = parts
@@ -73,7 +74,7 @@ final class StepRunner {
         self.settings = settings
         self.stop = stop
         self.clock = clock
-        theirs = TheirDoing(at: now(), clipboard: parts.person.clipboard())
+        theirs = TheirDoing(at: now(), clipboard: canAct ? parts.person.clipboard() : 0)
     }
 
     func checkGate() throws {
