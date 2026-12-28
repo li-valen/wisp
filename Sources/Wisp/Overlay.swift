@@ -302,7 +302,8 @@ final class Overlay {
         return motion.isMoving(home: home) || isSwaying || sway.isMoving
     }
 
-    private var isSwaying: Bool { motion.isPerched && model.phase == .speaking && !model.isMotionReduced }
+    /// Not while somebody reads a slip, which would float along.
+    private var isSwaying: Bool { motion.isPerched && model.phase == .speaking && model.written == nil && !model.isMotionReduced }
 
     private func render() {
         let place = CGPoint(x: motion.position.x, y: motion.position.y + sway.offset)
