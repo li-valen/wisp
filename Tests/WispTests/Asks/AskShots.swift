@@ -1,0 +1,42 @@
+import SwiftUI
+import WispHandsCore
+import XCTest
+@testable import Wisp
+
+/// Renders the questions that this part adds, without a window. Set WISP_SHOTS to a folder to get the picture.
+@MainActor
+final class AskShots: XCTestCase {
+    private func question(_ risk: Risk?, _ app: String, _ name: String, window: String = "", _ note: RiskNote) -> RiskQuestion {
+        var question = RiskQuestion(risk: risk, app: app, name: name, window: window)
+        question.note = note
+        return question
+    }
+
+    func testRenderTheQuestions() throws {
+        guard let path = ProcessInfo.processInfo.environment["WISP_SHOTS"] else { throw XCTSkip("Set WISP_SHOTS to a folder") }
+        try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+        let brew = #"/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.co…HEAD/install.sh)""#
+        let questions = [
+            question(nil, "Notes", "Restart…", RiskNote(change: .restart)), question(nil, "Notes", "Log Out Anna Bell…", RiskNote(change: .logOut)),
+            question(nil, "Terminal", "Return", RiskNote(change: .administrator, command: "sudo dscacheutil -flushcache")),
+            question(nil, "Terminal", "Return", RiskNote(change: .script, command: brew)),
+            question(nil, "System Settings", "zoom.us", RiskNote(change: .access)),
+            question(.delete, "Terminal", "Return", RiskNote(command: "rm -rf build")),
+            question(.submit, "Safari", "Sign here", window: "Lease Agreement 2027 - Docusign", RiskNote(isSigning: true)),
+            question(.send, "Mail", "Send", window: "Re: Saturday", RiskNote(isAgain: true)),
+            question(.pay, "App Store", "$4.99", RiskNote()), question(.pay, "Google Chrome", "Start free trial", RiskNote()),
+        ]
+        let columns = [questions.prefix(5), questions.suffix(5)]
+        let sheet = HStack(alignment: .top, spacing: 16) {
+            ForEach(0..<2) { column in
+                VStack(spacing: 16) { ForEach(Array(columns[column]), id: \.text) { RiskQuestionView(text: $0.text) { _ in } } }
+            }
+        }
+        .padding(20).background(Color(white: 0.4))
+        let renderer = ImageRenderer(content: sheet)
+        renderer.scale = 2
+        let image = try XCTUnwrap(renderer.cgImage)
+        let png = try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        try png.write(to: URL(filePath: path).appending(path: "asks.png"))
+    }
+}
