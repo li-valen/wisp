@@ -8,6 +8,8 @@ extension FakeMac {
         var input, scroll, move, change: ContinuousClock.Instant?
         /// Of the keys and clicks in `input`, the last of each.
         var key, click: ContinuousClock.Instant?
+        /// When Wisp has copied something for them.
+        var copy: ContinuousClock.Instant?
         /// From then on their hands count as rested. What they did before that is not forgotten.
         var rest: ContinuousClock.Instant?
         /// When each app stopped being in front.
@@ -27,7 +29,7 @@ extension FakeMac {
         return Person(
             quiet: { since { quiet($0, [$0.input, $0.scroll, $0.move, $0.change]) } }, mouseQuiet: { since { quiet($0, [$0.click, $0.scroll, $0.move]) } },
             sinceInput: { since { $0.input } }, sinceTyping: { since { $0.key } }, sinceScroll: { since { $0.scroll } },
-            sinceSwitch: { since { $0.change } }, clipboard: { [self] in lock.withLock { copies } }
+            sinceSwitch: { since { $0.change } }, clipboard: { [self] in lock.withLock { copies } }, sinceCopied: { since { $0.copy } }
         )
     }
 
@@ -88,6 +90,19 @@ extension FakeMac {
             (touches.input, touches.key, touches.change) = (.now, .now, .now)
             bringForward(app)
             if let window = apps[app]?.window { order = [window] + order.filter { $0 != window } }
+        }
+    }
+
+    /// Other hands of Wisp's have done it for them.
+    func didForThem(_ deed: Person.Deed) {
+        lock.withLock {
+            switch deed {
+            case .scroll: touches.scroll = .now
+            case .copy: touches.copy = .now
+            case .click: (touches.input, touches.click, touches.change) = (.now, .now, .now)
+            case .letters: (touches.input, touches.key) = (.now, .now)
+            case .shortcut: (touches.input, touches.key, touches.change) = (.now, .now, .now)
+            }
         }
     }
 

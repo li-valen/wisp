@@ -6,7 +6,7 @@ import XCTest
 
 /// Captions with marks that are kept or covered, an answer that waits while something is said in the middle of it, and a task that was stopped.
 @MainActor
-final class CaptionsTogetherTests: TogetherTestCase {
+final class CaptionsTogetherTests: DoorTogetherCase {
     private static let mark = "@circle 100 100 80 40 \"Share\"\n"
     private static let place = "@point 800 450 \"Save\"\n"
     private static let stopped = "Stopped. Part of it is done."
@@ -177,15 +177,33 @@ final class CaptionsTogetherTests: TogetherTestCase {
         await app.shutdown()
     }
 
-    // MARK: - A task that was stopped
+    // MARK: - Beside a task
 
-    /// That it is over stands in front of what the sentence has to say, and all of that is in the bubble.
-    func testWhatHangsInTheBubbleWithTheEndOfATaskHasNoCaption() async throws {
+    /// It goes on, and what else was done for them is only shown.
+    func testWhatIsToldBesideATaskIsInTheBubbleAndOnNoSlip() async throws {
         voice = patient(0.3)
         let app = try await wisp(hands)
         hands.slows = { if case .key = $0 { .seconds(30) } else { .zero } }
-        answer("Sure.\n@do open \"Notes\"\n@do key cmd+n\n@do done \"It is in Notes.\"")
+        answer("Sure.\n@do key cmd+n\n@do done \"It is there.\"")
         app.ask("Make a note")
+        try await eventually("it acts") { self.hands.performed.count == 1 && self.heard.all == ["Sure."] }
+        let before = captioned.count
+        app.ask("Remember that I use Arc")
+        try await eventually("it goes on") { app.notice == "Okay, you use Arc." && app.paused == nil }
+        XCTAssertFalse(app.speaker.shows("Okay, you use Arc."), "so it hangs there")
+        XCTAssertEqual([captioned.count, heard.all.count], [before, 1])
+        XCTAssertTrue(app.isActing)
+        app.cancel()
+        await app.shutdown()
+    }
+
+    /// Claude Code's is over then. That stands in front of what the sentence has to say, and all of that is in the bubble.
+    func testWhatHangsInTheBubbleWithTheEndOfATaskHasNoCaption() async throws {
+        voice = patient(0.3)
+        let app = try await open(hands)
+        hands.slows = { if case .key = $0 { .seconds(30) } else { .zero } }
+        answer("Sure.\n@do open \"Notes\"\n@do key cmd+n\n@do done \"It is in Notes.\"")
+        let running = begin(.ask("Make a note"))
         try await eventually("it acts") { self.hands.performed.count == 2 }
         let before = captioned.count
         try await askWisp(app, "Remember that I use Arc")
@@ -195,6 +213,7 @@ final class CaptionsTogetherTests: TogetherTestCase {
         XCTAssertEqual(heard.all.last, "Okay, you use Arc.")
         try await askWisp(app, "Remember that Anna works at Google")
         XCTAssertEqual(captioned.count, before + 1, "This has nothing to do with the task")
+        _ = await running.value
         await app.shutdown()
     }
 }

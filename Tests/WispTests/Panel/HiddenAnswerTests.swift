@@ -176,13 +176,13 @@ final class HiddenAnswerTests: HandsTestCase {
         await app.shutdown()
     }
 
-    func testAShortcutThatStoppedATaskIsSaidAloudToo() async throws {
+    func testAShortcutThatLeavesATaskAloneSaysNothing() async throws {
         let app = try hidden(NotedHands(commandTime: .milliseconds(400)))
         try await startTyping(app)
         app.beginListening()
         app.abandonListening()  // another app's shortcut
-        XCTAssertTrue(heard.all.last?.hasPrefix("Stopped.") ?? false, "\(heard.all)")
-        XCTAssertEqual(app.notice, heard.all.last)
+        XCTAssertTrue(app.isActing)
+        XCTAssertEqual(heard.all, [])
         await app.shutdown()
     }
 

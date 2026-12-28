@@ -26,6 +26,8 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     private var switched: ContinuousClock.Instant?
     /// When the desktop has changed last.
     private var swiped: ContinuousClock.Instant?
+    /// When Wisp has copied something for them beside a task.
+    private var copied: ContinuousClock.Instant?
     /// A key that can only have typed something.
     private var typed: ContinuousClock.Instant?
     /// What was known right before the last click that was heard.
@@ -57,6 +59,19 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
             if kind == .click { beforeClick = (heard[.click], switched) }
             heard[kind] = now
             if maySwitch { switched = now } else if kind == .key { typed = now }
+        }
+    }
+
+    /// Wisp has just done that for them with other hands than those of the task. Its tag says that it was nobody.
+    func didForThem(_ deed: Person.Deed) {
+        switch deed {
+        case .letters: hears(.key)
+        case .scroll: hears(.scroll)
+        case .shortcut: hears(.key, maySwitch: true)
+        case .click: hears(.click, maySwitch: true)
+        case .copy:
+            let now = now()
+            lock.withLock { copied = now }
         }
     }
 
@@ -100,7 +115,11 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
             quiet: { [self] in isHolding() || isDragging() ? .zero : (Kind.allCases.map(since) + [sinceSwipe()]).min() ?? Self.never },
             mouseQuiet: { [self] in isDragging() ? .zero : [Kind.click, .own, .scroll, .move].map(since).min() ?? Self.never },
             sinceInput: { [self] in min(since(.key), since(.click)) }, sinceTyping: { [self] in since(.key) }, sinceScroll: { [self] in since(.scroll) },
-            sinceSwitch: { [self] in sinceSwitch() }, clipboard: { NSPasteboard.general.changeCount }
+            sinceSwitch: { [self] in sinceSwitch() }, clipboard: { NSPasteboard.general.changeCount },
+            sinceCopied: { [self] in
+                let now = now()
+                return lock.withLock { copied?.duration(to: now) } ?? Self.never
+            }
         )
     }
 

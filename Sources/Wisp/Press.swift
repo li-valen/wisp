@@ -12,8 +12,8 @@ struct Press {
     let displays: Task<[Shot], Error>?
     /// What is shown again when this turns out to be no question: nothing, or why the last one failed.
     let before: AppState.Phase
-    /// Whether it ended something that Wisp was doing. If this turns out to be another app's shortcut, somebody has to say so.
-    let hasStoppedTask: Bool
+    /// Whether it has ended a task by now, as with "stop". If the rest turns out to be another app's shortcut, somebody has to say so.
+    var hasStoppedTask = false
     /// Whether it ended or paused an answer. "Cancel that" is about nothing of Wisp's otherwise.
     let hasStoppedAnswer: Bool
     /// Whether a short command was being carried out, or asked about.

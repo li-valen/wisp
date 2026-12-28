@@ -29,7 +29,7 @@ final class HandsTask {
         self.limits = limits
         self.mark = mark
         self.canAct = canAct
-        stop = TaskStop(gate: InputGate(poster: parts.poster))
+        stop = TaskStop(gate: InputGate(poster: parts.poster, rest: parts.rest))
         clock = TaskClock(limit: limits.time, stop: stop)
         runner = StepRunner(parts: parts, settings: settings, limits: limits, stop: stop, clock: clock, canAct: canAct)
     }

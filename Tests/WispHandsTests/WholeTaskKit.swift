@@ -131,25 +131,44 @@ final class WholeTaskKit {
     ) {
         self.mac = mac
         self.model = model
-        let reader = ElementReader(desktop: mac, waking: mac)
+        let (reader, hands) = Self.hands(on: mac, apps: apps, sleep)
         self.reader = reader
-        let hands = MacHands(
-            desktop: mac, node: { await reader.node(for: $0) }, apps: apps ?? mac, fronts: mac.fronts, lender: mac.lender, waking: mac,
-            pauseInputMethod: { [mac] in
-                mac.lock.withLock { mac.inputMethodPauses += 1 }
-                return nil
-            }, sleep: sleep
-        )
         var listing: any ElementListing = reader, settler = settling ?? ScreenSettler(events: MacEvents(mac: mac))
         if isWatched {
             listing = TrackedListing(listing: reader, sent: FakeSentPictures([]), frames: FakeFeed())
             settler = LiveSettler(events: settler, changes: FakeChanges()) { await reader.lastSight() == .inFront }
         }
-        tools = HandsTools(listing: listing, hands: hands, settling: settler, watcher: watcher, poster: mac, person: mac.person)
+        tools = HandsTools(listing: listing, hands: hands, settling: settler, watcher: watcher, poster: mac, person: mac.person, didForThem: { [mac] in mac.didForThem($0) }, letsStay: { hands.mayStay() })
         loop = HandsLoop(
             brain: model, pictures: camera, stage: stage, tools: tools,
             settings: HandsSettings(), limits: limits, mark: .plain
         )
+    }
+
+    private static func hands(on mac: FakeMac, apps: (any AppOpening)?, _ sleep: @escaping InputRunner.Sleep) -> (ElementReader<FakeMac>, MacHands<FakeMac>) {
+        let reader = ElementReader(desktop: mac, waking: mac)
+        return (reader, MacHands(
+            desktop: mac, node: { await reader.node(for: $0) }, apps: apps ?? mac, fronts: mac.fronts, lender: mac.lender, waking: mac,
+            pauseInputMethod: { [mac] in
+                mac.lock.withLock { mac.inputMethodPauses += 1 }
+                return nil
+            }, sleep: sleep
+        ))
+    }
+
+    /// They hold the keys and say it, and the task goes on once it is done. As in the app, it is done with hands of its own.
+    func says(_ command: HandCommand, countsAs deed: Person.Deed) async throws -> HandsOutcome {
+        tools.rest.isOn = true
+        defer { tools.rest.isOn = false }
+        try await Task.sleep(for: .milliseconds(100))
+        try await tools.rest.isAtRest()
+        let (reader, hands) = Self.hands(on: mac, apps: nil, InputRunner.exactSleep)
+        let own = OwnSteps(tools: HandsTools(
+            listing: reader, hands: hands, settling: ScreenSettler(events: MacEvents(mac: mac)), watcher: MacWatcher(), poster: mac, person: mac.person
+        ), stage: MacStage())
+        return try await FakeMac.$hands.withValue(1) {
+            try await own.run(on: [FakeMac.screen], asksBeforeRisky: true, onAct: { [tools] in tools.didForThem(deed) }) { _ in [HandStep(command, isSafe: true)] }
+        }
     }
 
     func run(_ request: String) async throws -> HandsOutcome {

@@ -164,7 +164,9 @@ extension StepRunner {
                 await parts.hands.giveFront(to: view.with(window: other))
             }
         }
-        if origin == .step { await giveBack(begun, now: front) }
+        // A call or a reminder stays where they see it, also if it came in the very moment of a step.
+        let kind = front.flatMap { ComingApps.kind(of: $0.name, $0.bundleID) }, isForThem = isElsewhere && (kind == .call || kind == .reminder)
+        if origin == .step, !isForThem { await giveBack(begun, now: front) }
         self.view = await parts.listing.workplace() ?? view
         let isUnknown = isElsewhere && origin != .nowhere && (moment == .afterWait || origin != .step && !begun.isSeen)
         if isUnknown || begun.isSeen && hasMoved(from: view) { needsLook = true }

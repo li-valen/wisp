@@ -4,7 +4,7 @@ import WispHandsCore
 import XCTest
 @testable import Wisp
 
-/// Holding the keys ends a task, whatever is said then. Somebody who only wanted to scroll has to hear of it.
+/// "Stop" ends a task, and they hear how far it got. What leaves one alone is in BesideTaskTests.
 @MainActor
 final class StoppedTaskTests: DiaryTestCase {
     private static let stopped = "Stopped. Part of it is done."
@@ -31,7 +31,7 @@ final class StoppedTaskTests: DiaryTestCase {
     }
 
     func testASpokenCommandSaysThatTheTaskIsOver() async throws {
-        for words in ["Scroll down", "Show my boards", "Stop"] {
+        for words in ["Cancel that", "Stop"] {
             let hands = NotedHands()
             let app = try await working(hands, hearing: words)
             let notices = try await shown(app) {
@@ -49,7 +49,7 @@ final class StoppedTaskTests: DiaryTestCase {
     }
 
     func testATypedCommandSaysSoToo() async throws {
-        for words in ["Scroll down", "Stop", "Show my boards"] {
+        for words in ["Stop", "never mind"] {
             let hands = NotedHands()
             let app = try await working(hands)
             // The panel closes before the first step, and takes what was shown before with it.
@@ -63,10 +63,14 @@ final class StoppedTaskTests: DiaryTestCase {
         }
     }
 
-    /// What the sentence itself has to say comes after it, and only that is said aloud.
+    /// What the sentence itself has to say comes after it, and only that is said aloud. Somebody else's task ends with any word of the person's.
     func testBothAreShown() async throws {
         let app = try await working(NotedHands())
-        _ = try await shown(app) { app.ask("Write your answers") }
+        app.stoppedLog = app.hands.log
+        app.cancel()
+        let words = app.ownAnswer(to: Sentence(text: "Write your answers", hasStoppedTask: true))
+        XCTAssertEqual(words, .says("Okay, I'll write my answers."))
+        try await app.tell("Okay, I'll write my answers.", answering: "Write your answers")
         XCTAssertEqual(app.notice, "\(Self.stopped) Okay, I'll write my answers.")
         XCTAssertFalse(heard.all.contains { $0.contains("Part of it") })
         await app.shutdown()

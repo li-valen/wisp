@@ -26,29 +26,32 @@ final class WholeTaskFrontTests: XCTestCase {
         return count
     }
 
-    // MARK: - What comes up while they type
+    // MARK: - What comes up while they type (what else may come, and stays there: WholeTaskCallTests)
 
     /// A link that starts an app, which takes three seconds. Nobody goes by that any more, but they are in the middle of a sentence.
     func testAnAppThatComesLateGoesBackAtOnce() async throws {
         let mac = mac, link = CGRect(x: 100, y: 20, width: 120, height: 24)
-        mac.add("AXLink", "Open in Zoom", at: link, in: mac.addApp("Safari", "com.apple.Safari", window: "Meeting")) {
-            $0.act = { mac in DispatchQueue.global().asyncAfter(deadline: .now() + 3) { mac.switchTo("Zoom") } }
+        mac.add("AXLink", "Open in Figma", at: link, in: mac.addApp("Safari", "com.apple.Safari", window: "Drawing")) {
+            $0.act = { mac in
+                mac.apps["Figma"]?.launched = .now
+                DispatchQueue.global().asyncAfter(deadline: .now() + 3) { mac.switchTo("Figma") }
+            }
         }
         let essay = text("Essay", in: mac.addApp("Pages", "com.apple.iWork.Pages", window: "Essay"))
-        let chat = text("Chat", in: mac.addApp("Zoom", "us.zoom.xos", window: "Meeting"))
+        let chat = text("Comment", in: mac.addApp("Figma", "com.figma.Desktop", window: "Drawing"))
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
             guard turn == 1 else { return write("It starts.") }
             mac.personGoes(to: "Pages")
             try await Task.sleep(for: .milliseconds(600))
-            write("@do click \(message.id(of: "link \"Open in Zoom\""))\n@do wait 4\n")
+            write("@do click \(message.id(of: "link \"Open in Figma\""))\n@do wait 4\n")
         })
         let writer = Task { try await Task.sleep(for: .milliseconds(300)); return try await write(for: .seconds(6)) }
-        _ = try await kit.run("Open the meeting")
+        _ = try await kit.run("Open the drawing")
         let count = try await writer.value
         XCTAssertLessThanOrEqual(mac.value(chat).count, 3)
         XCTAssertGreaterThanOrEqual(mac.value(essay).count, count - 3)
         XCTAssertEqual(mac.frontName, "Pages")
-        XCTAssertEqual(kit.stage.wentBack, [mac.apps["Zoom"]?.pid], "They are told, because it may be a call")
+        XCTAssertEqual(kit.stage.wentBack, [mac.apps["Figma"]?.pid], "They are told")
     }
 
     /// The same soon after the click: then the task goes on there, and nobody is told of it.

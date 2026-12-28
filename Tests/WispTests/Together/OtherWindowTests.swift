@@ -53,8 +53,11 @@ final class OtherWindowTests: TogetherTestCase {
         answer("Sure.\n@do key cmd+n\n")
         app.ask("Make a mail")
         try await eventually("it acts") { app.isActing }
-        try await talk(app)
-        XCTAssertFalse(app.isActing, "Holding the keys stops a task, whatever is said")
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(600))
+        app.finishListening()
+        try await eventually("it is kept") { !app.memory.kept.isEmpty }
+        XCTAssertTrue(app.isActing)
         XCTAssertEqual(app.memory.kept.places.map(\.app), ["Safari"])
         await app.shutdown()
     }

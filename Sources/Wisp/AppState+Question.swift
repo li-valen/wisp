@@ -17,7 +17,7 @@ struct Sentence {
     var isBoardCircled = false
     /// Where the pointer was when the keys were let go. Nil when it was typed.
     var pointer: CGPoint?
-    /// Holding the keys, or Return, has stopped what Wisp was doing, or what it was saying or writing.
+    /// It has ended what Wisp was doing, or holding the keys has stopped what it was saying or writing.
     var hasStoppedTask = false, hasStoppedAnswer = false
     /// Or a short command that was not done yet. Nothing else says that one was going on.
     var hasStoppedCommand = false
@@ -59,6 +59,8 @@ extension AppState {
         [
             // "Show my boards", "bring back the rank nullity board".
             KnownSentences(answer: shelfAnswer) { [shelf] in ShelfPhrase.mayBecome($0, in: shelf.entries) },
+            // "Close the board".
+            KnownSentences(answer: closeAnswer) { [drawings] in !drawings.boards.isEmpty && CloseWords.mayBecomeWish($0) },
             // "Copy that as LaTeX".
             KnownSentences(answer: latexAnswer) { [self] in mayCopyLaTeX && LaTeXWords.mayBecomeWish($0) },
             // "Copy that board", "copy the reply". LaTeX comes first, because it has more words.
@@ -102,6 +104,22 @@ extension AppState {
             return own
         }
         stopNews = nil
+        return nil
+    }
+
+    /// The same beside a task, which goes on: none of these needs its hands, its voice or Claude. Whatever they stop first, that is not stopped, see `cancel()`.
+    func ownAnswerBeside(_ sentence: Sentence) -> OwnAnswer? {
+        let before = phase
+        isBesideTask = true
+        defer {
+            isBesideTask = false
+            if phase != before { phase = before }
+        }
+        for feature in knownSentences.dropLast() {
+            guard let own = feature.answer(sentence) else { continue }
+            ownDeed = .elsewhere
+            return own
+        }
         return nil
     }
 
@@ -168,7 +186,7 @@ extension AppState {
         if let words { sayIfHidden(words) }
     }
 
-    /// Whoever only wanted to scroll has to hear that the task is over, which every hold of the keys ends. So that stands in front.
+    /// Whoever only wanted to scroll has to hear that a task of Claude Code's is over, which every word of theirs ends. So that stands in front.
     private func news(with words: String?) -> String? {
         let all = [stopNews, words].compactMap { $0 }
         return all.isEmpty ? nil : all.joined(separator: " ")

@@ -70,6 +70,10 @@ extension AppState {
 
     /// Drawing it takes a tenth of a second, which would stop everything that moves.
     private func copyPicture(of board: OpenBoard, answering question: String, saying words: String) -> OwnAnswer {
+        guard !isBesideTask else {
+            Task { tellBeside(await export(board, .copy) ?? words) }
+            return .done
+        }
         cancel()
         run { [self] in try await tell(await export(board, .copy) ?? words, answering: question) }
         return .done

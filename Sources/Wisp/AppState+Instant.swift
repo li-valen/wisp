@@ -57,11 +57,17 @@ extension AppState {
         if command.wish.isAboutSound { noteDeed(command.again) }
         let news = try await instant.carryOut(command.wish, at: sentence.pointer, askedAt: sentence.askedAt, askedIn: sentence.askedIn) { [self] in
             onChange()
+            countAsTheirs(command.wish)
             takeMarksAlong(with: command.wish, at: sentence.pointer)
             noteDeed(command.again, in: sentence.askedIn)
         }
         noteFailure(news, of: command.again)
         return news
+    }
+
+    /// For whatever waits meanwhile it is as if they had done it with their own hands: it looks what is there now, or leaves alone what is theirs.
+    func countAsTheirs(_ wish: InstantWish) {
+        if paused != nil, let deed = wish.deed { hands.didForThem(deed) }
     }
 
     /// Marks that are kept go with what is under them. A scroll is where the pointer is, and a click, a zoom or a text in the window in front.
@@ -78,7 +84,7 @@ extension AppState {
     }
 
     /// "Open the login flow". Several boards can have that title.
-    private func openBoard(called title: String) {
+    func openBoard(called title: String) {
         let found = shelf.entries.filter { $0.title == title }
         if found.count == 1, reopen(found[0]) { return }
         shelf.onShow?(title)
@@ -95,8 +101,6 @@ extension AppState {
     }
 
     func isAboutSomethingElse(_ wish: InstantWish, _ sentence: Sentence) -> Bool {
-        // What Claude does goes on until they say stop.
-        if isActing { return wish != .stop }
         if door.guest != nil { return isAboutThePerson(wish, sentence) }
         switch wish {
         // What was circled, or what Wisp has just pointed at.
@@ -115,6 +119,7 @@ extension AppState {
         case .scroll, .browserKey, .again, .open, .answer: return false
         }
     }
+
     /// Whether a guest says something that Wisp would answer from what the person was shown, has copied or has done. "Your answer" is not theirs, "undo
     /// that" would take back what the person has typed, and "make it softer" is about something that only Claude can tell.
     private func isAboutThePerson(_ wish: InstantWish, _ sentence: Sentence) -> Bool {
@@ -123,6 +128,19 @@ extension AppState {
         case .key: InstantWords.undoesThat(sentence.text)
         case .volume: !VolumeWords.namesSound(sentence.text)
         case .scroll, .browserKey, .click, .again, .stop, .open, .type: false
+        }
+    }
+}
+
+private extension InstantWish {
+    /// What they would have done with their hands. Nil for what no app notices.
+    var deed: Person.Deed? {
+        switch self {
+        case .scroll: .scroll
+        case .key, .browserKey, .answer(.paste): .shortcut
+        case .click, .open: .click
+        case .type, .answer(.insert): .letters
+        case .again, .stop, .volume, .answer(.copy): nil
         }
     }
 }

@@ -145,7 +145,8 @@ final class StepRunner {
     private func carryOut(_ step: HandStep, isDoubted: Bool) async throws {
         (lastPlace, typedInto) = (nil, nil)
         memory.stepBegins()
-        try await startActing()
+        try await rests()
+        try await begins(with: step.command)
         if case let .wait(seconds) = step.command { return try await wait(seconds) }
 
         var cutter = StepParts()
@@ -173,6 +174,14 @@ final class StepRunner {
             // An app reacts to Return as to a key, and to letters more quickly.
             try await settle(.after(part.command.pressesReturn ? .key(KeyChord(.named(.enter))) : part.command))
         }
+    }
+
+    /// It can take a while until the first step may be done: an app has to show its page, or they have begun to talk to Wisp. Whoever has asked for the step a
+    /// moment ago means whatever is there now.
+    private func begins(with command: HandCommand) async throws {
+        guard !isActing else { return }
+        try await startActing()
+        if !ShortDoing.isOn, !command.standsAlone, try await makeRoom() { throw HasToLook() }
     }
 
     private func aim(_ step: HandStep, isFirst: Bool) async throws -> Aim {
@@ -254,8 +263,8 @@ final class StepRunner {
         var aim = first
         while true {
             do {
-                try await perform(step.command, at: aim)
-                return aim
+                if try await parts.rest.unlessOn(for: step.command, { try await perform(step.command, at: aim) }) != nil { return aim }
+                try await rests()
             } catch is NeedsHands { try await waitForHands(since: begin, for: step.command, isInFront: aim.isInFront) }
             // To what is only opened, it makes no difference what they do there.
             if !step.command.standsAlone, await haveUsedWindow(since: begin) {
@@ -309,6 +318,7 @@ final class StepRunner {
     /// aims again right before acting. Looking is quick and safe to repeat. Acting is never repeated.
     /// - Parameter concern: What makes it risky, also if they have said yes to that already.
     private func ready(_ step: HandStep, _ first: Aim, _ question: RiskQuestion?, _ concern: Concern?, isFirst: Bool) async throws -> Aim {
+        try await rests()  // nothing flies off or is asked in the middle of what they say
         if isFirst {
             // The title in the menu bar says nothing about where the app is.
             if case .menu = step.command {} else { lastPlace = first.end ?? first.point }

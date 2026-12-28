@@ -49,7 +49,8 @@ extension AppState {
     /// What may be done for the words so far. A sentence that Wisp answers by itself never goes out early, and as long as this can still
     /// become one, it waits. Only for an answer that may act, an app is opened, or if that is all that was asked for.
     func earlyLeave(for soFar: String) -> EarlyLeave {
-        guard !mayAnswerItself(soFar) else { return EarlyLeave(mayAsk: false, mayOpen: instant.opensRunningApp(soFar) && !mayAnswerWithoutHands(soFar)) }
+        // As long as a task goes on, only all of the words tell whether they end it, and Claude would have to know that.
+        guard !isActing, !mayAnswerItself(soFar) else { return EarlyLeave(mayAsk: false, mayOpen: instant.opensRunningApp(soFar) && !mayAnswerWithoutHands(soFar)) }
         let isCheck = proofs.following(soFar) != nil
         return EarlyLeave(mayAsk: true, mayOpen: mayAct(on: soFar, check: isCheck ? "" : nil, latex: LaTeXWords.wish(in: soFar)))
     }

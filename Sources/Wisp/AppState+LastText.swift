@@ -63,11 +63,12 @@ extension AppState {
 
     /// The button in the panel. Puts it where the cursor is in the app in front.
     func insertLastAnswer() {
-        let askedAt = ContinuousClock.now, askedIn = frontPlace
+        let sentence = Sentence(text: "", askedAt: .now, askedIn: frontPlace)
+        if doBesideTask(typed: { handedText(for: .answer).map { putting($0, for: sentence, by: instant.insert) } }) { return }
         cancel()  // first, because an answer that still arrives is over with that
         stopNews = nil
         guard let text = handedText(for: .answer) else { return notice = Self.withoutAnswer }
-        put(text, for: Sentence(text: "", askedAt: askedAt, askedIn: askedIn), by: instant.insert)
+        put(putting(text, for: sentence, by: instant.insert), for: sentence)
     }
 
     /// Nil if it means nothing here, and then it is for Claude.
@@ -77,32 +78,45 @@ extension AppState {
         case .copy:
             noteDeed(.answer(use))
             return .says(copyLastAnswer(pointingAt: sentence.board) ?? "Copied.")
-        case let .insert(piece):
-            guard let text = handedText(for: piece, pointingAt: sentence.board) else { return piece == .answer ? .says(Self.withoutAnswer) : nil }
+        case .insert, .paste:
+            guard let work = putting(use, for: sentence) else { return use == .insert(.answer) ? .says(Self.withoutAnswer) : nil }
             cancel()
-            put(text, for: sentence, by: instant.insert)
-        case .paste:
-            guard let text = handedText(for: .text, pointingAt: sentence.board) else { return nil }
-            let isPointedAt = sentence.board?.isText == true, isTheirs = !isPointedAt && instant.hasNewerCopy
-            cancel()
-            put(isTheirs ? text.withoutGap : text, for: sentence, by: isPointedAt ? instant.insert : instant.paste)
+            put(work, for: sentence)
+            return .done
         }
-        return .done
+    }
+
+    /// What it takes to put it where the cursor is. Nil without a text.
+    func putting(_ use: AnswerUse, for sentence: Sentence) -> Beside? {
+        switch use {
+        case .copy: return nil
+        case let .insert(piece): return handedText(for: piece, pointingAt: sentence.board).map { putting($0, for: sentence, by: instant.insert) }
+        case .paste:
+            let isPointedAt = sentence.board?.isText == true, isTheirs = !isPointedAt && instant.hasNewerCopy
+            return handedText(for: .text, pointingAt: sentence.board).map {
+                putting(isTheirs ? $0.withoutGap : $0, for: sentence, by: isPointedAt ? instant.insert : instant.paste)
+            }
+        }
     }
 
     private typealias Way = @MainActor (HandedText, Sentence, @escaping @MainActor @Sendable () -> Void) async throws -> InstantHands.News?
 
     /// Everything else is over by now.
-    private func put(_ text: HandedText, for sentence: Sentence, by way: @escaping Way) {
-        drawings.lookAway()
+    private func put(_ work: @escaping Beside, for sentence: Sentence) {
+        runCommand { [self] in try await pass(on: try await work(), answering: sentence.text) }
+    }
+
+    private func putting(_ text: HandedText, for sentence: Sentence, by way: @escaping Way) -> Beside {
         let wish = InstantWish.answer(.insert(.answer))
-        runCommand { [self] in
+        return { [self] in
+            drawings.lookAway()
             let news = try await way(text, sentence) { [self] in
+                countAsTheirs(wish)
                 takeMarksAlong(with: wish, at: sentence.pointer)
                 noteDeed(wish, in: sentence.askedIn)
             }
             noteFailure(news, of: wish)
-            try await pass(on: news.adding(text.missing), answering: sentence.text)
+            return news.adding(text.missing)
         }
     }
 }

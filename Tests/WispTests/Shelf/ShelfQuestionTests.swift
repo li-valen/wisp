@@ -47,6 +47,24 @@ final class ShelfQuestionTests: ShelfTestCase {
         await app.shutdown()
     }
 
+    /// The one that they point at, or else the newest. A pinned one only goes if they point at it.
+    func testABoardIsClosedByName() async throws {
+        let app = try await app()
+        for title in ["A", "B", "C", "D"] { try await ask(app, "And then?", answer: "@board flow \"\(title)\"\n@node a \"One\"\nSo.") }
+        let titles = { app.drawings.boards.map(\.board.title) }
+        app.drawings.togglePin(app.drawings.boards[0].id)
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Close the board.", isSpoken: true)), .done)
+        XCTAssertEqual(titles(), ["A", "B", "C"])
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Close this board", board: app.drawings.boards[1])), .done)
+        XCTAssertEqual(titles(), ["A", "C"])
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Close all boards")), .done)
+        XCTAssertEqual(titles(), ["A"])
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Close the board")), "Claude may know which one they mean")
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Close the board", board: app.drawings.boards[0])), .done)
+        XCTAssertEqual(titles(), [])
+        await app.shutdown()
+    }
+
     func testARefusedAnswerLeavesTheShelfAsItWas() {
         let drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })
         var kept: [[OpenBoard]] = []

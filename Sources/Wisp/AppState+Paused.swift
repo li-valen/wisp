@@ -11,14 +11,13 @@ struct PausedAnswer {
 /// its voice and what still arrives. As soon as the words cannot become such a command any more, the answer is over.
 extension AppState {
     static let wordsForLater = "I'll copy it when it is all there."
-    static let wordsForMovedPage = "Things have moved, so I stopped. Ask me again."
-    private static let poll: Duration = .milliseconds(30)
+    static let poll: Duration = .milliseconds(30)
 
     /// Whether Wisp is saying or writing something, or about to.
     var isAnswering: Bool { phase == .thinking || phase == .speaking }
-    /// Whether that could go on after a pause. A task never does, nor does what is for a guest: the person comes first. And before a question is on its way
-    /// there is nothing to wait for.
-    private var canPause: Bool { !isActing && door.guest == nil && replyTask != nil && (draft != nil || phase == .speaking) }
+    /// Whether that could go on after a pause. What is for a guest does not: the person comes first. And before a question is on its way there is nothing to
+    /// wait for.
+    var canPause: Bool { door.guest == nil && replyTask != nil && (draft != nil || phase == .speaking) }
 
     // MARK: - Waiting
 
@@ -32,14 +31,17 @@ extension AppState {
             overlay?.returnHome()
             drawings.answer.isPointing = false  // and it does not fly back if this was no question
         } else {
+            if isActing { press?.hasStoppedTask = true }
             stopReply(keepsMarks: true)
         }
         trail.fade()
         phase = .listening
     }
 
-    private func pauseAnswer() {
+    /// If one waits already, what was done beside it last is over.
+    func pauseAnswer() {
         guard let work = replyTask else { return }
+        guard paused == nil else { return work.cancel() }
         (paused, replyTask) = (PausedAnswer(work: work, phase: phase), nil)
         speaker.pause()
         drawings.pause()
@@ -90,6 +92,7 @@ extension AppState {
     /// It is over after all. Whatever has stopped it goes on.
     func dropPaused() {
         guard let waiting = paused else { return }
+        if isActing { stoppedLog = hands.log }
         waiting.work.cancel()
         paused = nil
         // The words may still be about the marks, and `ownAnswer` takes them away once it knows.
@@ -100,6 +103,7 @@ extension AppState {
     /// Call it with every word that is heard, before anything else is made of them: a question that goes out early has to know what was
     /// answered until then.
     func heardWhilePaused(_ soFar: String) {
+        if isActing { return heardInTask(soFar) }
         guard paused != nil, !instant.mayTake(soFar), !(isWritingText && CopyWords.mayBecomeWish(soFar)) else { return }
         dropPaused()
     }
@@ -108,16 +112,12 @@ extension AppState {
 
     /// Does it beside the answer, which then goes on. False for every other sentence.
     func doBesideAnswer(_ sentence: Sentence) async throws -> Bool {
+        if isActing { return try await doBesideTask(sentence) }
         if copiesLater(sentence) { return true }
         guard let command = commandBeside(sentence) else { return false }
         headStart.stopAnswer()
         instant.remember(command)
-        let news = try await carryOut(command, for: sentence) { [self] in
-            // What the answer has marked moves away under the marks, and what it would mark from here on has moved already.
-            drawings.screenChanges(.none)
-            overlay?.returnHome()
-            hasMovedPage = true
-        }
+        let news = try await carryOut(command, for: sentence) { [self] in pageMoves() }
         try Task.checkCancellation()  // the next command may be here, and then the answer waits for that one
         guard news != .shows(Self.wordsForStopped) else {  // with Escape, and whoever wants quiet wants it from all of it
             cancel()
@@ -131,10 +131,18 @@ extension AppState {
         return true
     }
 
+    /// What the answer has marked moves away under the marks, and what it would mark from here on has moved already.
+    func pageMoves() {
+        drawings.screenChanges(.none)
+        overlay?.returnHome()
+        hasMovedPage = true
+    }
+
     /// The same for a typed one. Nobody has held the keys, so nothing waits yet.
     func doBesideAnswer(typed sentence: Sentence) -> Bool {
+        if isActing { return doBesideTask { besideTask(sentence) } }
         guard canPause, !isHeld, isLater(sentence) || commandBeside(sentence) != nil else { return false }
-        if paused == nil { pauseAnswer() } else { replyTask?.cancel() }  // the command before this one
+        pauseAnswer()
         typed.answered()
         run { [self] in _ = try await doBesideAnswer(sentence) }
         return true
@@ -154,10 +162,10 @@ extension AppState {
 
     private var isWritingText: Bool { draft != nil && drawings.isWritingText }
 
-    /// "Copy that" while Wisp writes it, and "copy your answer" as long as that still arrives.
-    private func isLater(_ sentence: Sentence) -> Bool {
+    /// "Copy that" while Wisp writes it, and "copy your answer" as long as that still arrives. In the middle of a task that is the one before.
+    func isLater(_ sentence: Sentence) -> Bool {
         guard draft != nil, !sentence.isAboutScreen, sentence.parts.isEmpty, sentence.board.map(drawings.wasJustWritten) ?? true else { return false }
-        return isWritingText && CopyWords.wish(in: sentence.text) != nil || AnswerWords.use(in: sentence.text) == .copy
+        return isWritingText && CopyWords.wish(in: sentence.text) != nil || !isActing && AnswerWords.use(in: sentence.text) == .copy
     }
 
     private func copiesLater(_ sentence: Sentence) -> Bool {
@@ -180,7 +188,7 @@ extension AppState {
     }
 }
 
-private extension InstantHands.News {
+extension InstantHands.News {
     /// An answer is being spoken, so these are only shown.
     var words: String { switch self { case let .says(words), let .shows(words): words } }
 }

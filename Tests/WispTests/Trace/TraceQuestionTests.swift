@@ -45,6 +45,26 @@ final class TraceQuestionTests: TraceTestCase {
         XCTAssertEqual(requested.parts, [])
     }
 
+    /// In the middle of a task, and nobody has understood a word. The line would stay there until the task is over.
+    func testALineBesideATaskGoesOnceNothingComesOfIt() async throws {
+        let pointer = ScriptedPointer([.around(CGRect(x: 300, y: 300, width: 160, height: 120))])
+        var script = SpokenScript()
+        (script.timedWords, script.finalText) = ([], "")
+        let app = try app(pointer, hearing: script)
+        app.run { try await Task.sleep(for: .seconds(20)) }
+        (app.draft, app.phase, app.isActing) = (ReplyDraft(question: "Do it"), .thinking, true)
+        pointer.start()
+        app.beginListening()
+        try await eventually("it was circled") { app.trail.hasMarks }
+        try await Task.sleep(for: .milliseconds(300))
+        app.finishListening()
+        try await eventually("the task goes on") { app.paused == nil }
+        XCTAssertTrue(app.isActing)
+        XCTAssertEqual(app.trail.marks, [])
+        app.cancel()
+        await app.shutdown()
+    }
+
     func testTwoMarksOnTheSecondDisplayAreNamedInTheirOrder() async throws {
         let first = CGRect(x: 3200, y: 500, width: 160, height: 120), second = CGRect(x: 1900, y: 100, width: 320, height: 90)
         let pointer = ScriptedPointer([

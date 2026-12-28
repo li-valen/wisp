@@ -52,6 +52,18 @@ extension AppState {
         return .done
     }
 
+    /// "Close the board": the one that they point at, or else the last one that is not pinned. Nil without one.
+    func closeAnswer(to sentence: Sentence) -> OwnAnswer? {
+        guard let wish = CloseWords.wish(in: sentence.text), !sentence.isAboutScreen,
+              let board = sentence.board ?? drawings.lastLooseBoard ?? drawings.boards.last(where: { !$0.isPinned }) else { return nil }
+        cancel()
+        switch wish {
+        case .board: drawings.close(board.id)
+        case .all: drawings.closeLooseBoards()
+        }
+        return .done
+    }
+
     /// The boards that fit equally well, and what finds them on the shelf.
     private func boards(for request: ShelfPhrase) -> (found: [ShelfEntry], search: String) {
         switch request {

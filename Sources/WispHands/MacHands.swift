@@ -69,12 +69,14 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
                 let request = try OpenRequest.reading(text)
                 // Whoever waits and has that very app in front is looking at it already.
                 let comes = if mayTakeFront { true } else { aim.theirHands.areWaiting ? await apps.isInFront(request) : false }
-                return try await opens(comes) { try await apps.open(request, mayComeForward: comes, through: gate) }
+                return try await opens(command, aim, comes) { try await apps.open(request, mayComeForward: comes, through: gate) }
             case let .focus(name):
-                return try await opens(mayTakeFront) { try await apps.focus(name, mayComeForward: mayTakeFront, through: gate) }
+                return try await opens(command, aim, mayTakeFront) { try await apps.focus(name, mayComeForward: mayTakeFront, through: gate) }
             case .wait, .done: return .done
             case .click, .type, .key, .scroll, .drag, .menu:
-                return try await starting.during { try await reach(command, Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront)) }
+                return try await starting.during {
+                    try await loan.keeper.during(command, at: aim) { try await reach(command, Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront)) }
+                }
             }
         } catch {
             try gate.check()  // after a stop that is the reason, whatever went wrong because of it
@@ -82,19 +84,25 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         }
     }
 
-    private func opens(_ mayComeForward: Bool, _ open: () async throws -> HandsEffect) async throws -> HandsEffect {
+    private func opens(_ command: HandCommand, _ aim: Aim, _ mayComeForward: Bool, _ open: () async throws -> HandsEffect) async throws -> HandsEffect {
         starting.isOver()
         await loan.late.decides()
-        guard mayComeForward else { return try await loan.late.staysBehind(open) }
-        loan.late.isOver()
-        return try await loan.late.comesForward(sinceUse: loan.mac.sinceUse, open)
+        if mayComeForward { loan.late.isOver() }
+        let effect = try await loan.keeper.during(command, at: aim) {
+            try await mayComeForward ? loan.late.comesForward(sinceUse: loan.mac.sinceUse, open) : loan.late.staysBehind(open)
+        }
+        loan.keeper.opened(effect.opener)
+        return effect
     }
 
     /// An app that is still starting stays behind.
     func dropStarting() { starting.isOver() }
 
     /// Whatever was opened behind may come to the front from now on.
-    func mayStay() { loan.late.isOver() }
+    func mayStay() {
+        loan.late.isOver()
+        loan.keeper.letsStay()
+    }
 
     public func giveFront(to app: FrontApp) async {
         guard let pid = app.pid else { return }

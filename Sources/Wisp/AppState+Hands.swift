@@ -129,16 +129,8 @@ extension AppState {
     /// The first step is about to be done. From here on Escape belongs to the app in front and to whoever wants Wisp to stop.
     func willAct() async {
         // Something is done beside this answer, or they are talking. If that ends the answer, it is cancelled.
-        do { try await waitWhilePaused() } catch { return }
+        do { try await waitWhileTheyTalk() } catch { return }
         guard !Task.isCancelled else { return }
-        guard !isHeld else {  // the keys went down a moment ago
-            stopReply(keepsMarks: true)
-            return phase = .listening
-        }
-        guard !hasMovedPage else {  // it would click where things were before
-            cancel()
-            return show(Self.wordsForMovedPage)
-        }
         (isActing, whereItIs) = (true, nil)
         showHowToStop()
         drawings.handover.willAct()
@@ -172,6 +164,7 @@ extension AppState {
         case nil: nil
         }
         guard isActing || wait == nil, words != nil || isWaitNoticeShown else { return }
+        if words != nil, let newsStays, .now < newsStays { return }  // this comes several times a second
         isWaitNoticeShown = words != nil
         guard notice != words else { return }
         notice = words
@@ -272,8 +265,15 @@ extension AppState {
     /// The person stopped it. Wisp falls silent, and only shows that it did.
     func stoppedByThem() {
         let log = hands.log
-        cancel()
+        endAfterStop()
         showStop(of: log)
+    }
+
+    /// Whoever has begun to talk by now, as after Esc Esc, is heard all the same.
+    func endAfterStop() {
+        guard isHeld else { return cancel() }
+        stopReply(keepsMarks: true)
+        phase = .listening
     }
 }
 

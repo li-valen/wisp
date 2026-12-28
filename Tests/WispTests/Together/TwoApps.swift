@@ -12,7 +12,7 @@ final class TwoApps: NotedHands, @unchecked Sendable {
     private static let frame = CGRect(x: 100, y: 100, width: 600, height: 400)
 
     private struct Scene {
-        var front = TwoApps.inbox, work: App?, touched: ContinuousClock.Instant?, places: [Int32?] = [], needsHands = 0, stays = 0,
+        var front = TwoApps.inbox, work: [Bool: App] = [:], touched: ContinuousClock.Instant?, places: [Int32?] = [], needsHands = 0, stays = 0,
             returning: Duration = .zero, fronts: [Bool] = [], rested: [Duration] = [], reading: Duration = .zero, dropped = 0
     }
     private let scene = OSAllocatedUnfairLock(initialState: Scene())
@@ -46,7 +46,10 @@ final class TwoApps: NotedHands, @unchecked Sendable {
         return HandsTools(
             listing: self, hands: self, settling: self, watcher: watcher, poster: self,
             person: Person(quiet: since, sinceInput: since, sinceScroll: { .seconds(1_000) }, sinceSwitch: since, clipboard: { 0 }),
-            letsStay: { [scene] in scene.withLock { $0.stays += 1 } }, dropsStarting: { [scene] in scene.withLock { $0.dropped += 1 } }
+            didForThem: { [self] deed in
+                didForThem(deed)
+                personTypes()
+            }, letsStay: { [scene] in scene.withLock { $0.stays += 1 } }, dropsStarting: { [scene] in scene.withLock { $0.dropped += 1 } }
         )
     }
 
@@ -57,13 +60,15 @@ final class TwoApps: NotedHands, @unchecked Sendable {
         )
     }
 
+    /// The hands of a short command beside a task know another app and window than those of the task.
+    private static var isBeside: Bool { ShortDoing.isOn }
     /// Where the steps are done.
-    private var workedIn: App { seen(scene.withLock { $0.work ?? $0.front }) }
+    private var workedIn: App { seen(scene.withLock { $0.work[Self.isBeside] ?? $0.front }) }
 
     override func inFront() -> App? { scene.withLock { $0.front } }
     override func workplace() async -> App? { workedIn }
     override func work(in app: App?) async {
-        scene.withLock { scene in scene.work = app.map { app in [Self.inbox, Self.list].first { $0.pid == app.pid } ?? app } }
+        scene.withLock { scene in scene.work[Self.isBeside] = app.map { app in [Self.inbox, Self.list].first { $0.pid == app.pid } ?? app } }
     }
     override func sight() async -> Sight { workedIn.sight }
     /// A new question is about what is in front, also while something else still works somewhere.

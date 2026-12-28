@@ -96,6 +96,14 @@ enum InstantLists {
         ("scroll? another|next full? page|screen", .page), ("scroll? one more full? page|screen", .page),
     ])
 
+    // MARK: - Nothing
+
+    /// What people say to somebody who works for them and shall go on.
+    static let goingOn = Phrases(
+        "hm|hmm|uhm|umm|erm|mhm|ah|oh", "yes|yeah|yep|sure|right|good|great|nice|perfect|cool|fine|alright", "all right", "thanks|danke|merci|gracias", "thank you",
+        "go on|ahead", "go for it", "keep going|working", "keep at it", "continue|proceed", "carry on", "do it|that", "weiter", "mach weiter"
+    )
+
     // MARK: - Stopping
 
     /// "No, stop" and "wait, stop" are said to somebody who is in the middle of something. Before other commands these mean something else.

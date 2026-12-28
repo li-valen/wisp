@@ -18,6 +18,8 @@ struct FrontSwitch: Sendable {
     let named: @Sendable (pid_t) -> Int?
     /// Has an app that need not be in front name another one of its windows, which then lies over the others.
     let giveKeys: @Sendable (pid_t, Int) throws -> Void
+    /// What macOS knows of an app. Nil if it has quit.
+    var running: @Sendable (pid_t) -> RunningApp? = { _ in nil }
     var sleep = InputRunner.exactSleep
 
     static let none = FrontSwitch(front: { nil }, push: { _ in }, activate: { _ in }, bringUp: { _, _ in }, named: { _ in nil }, giveKeys: { _, _ in })
@@ -25,7 +27,12 @@ struct FrontSwitch: Sendable {
         front: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
         push: { try MacDesktop.root(of: $0).set(kAXFrontmostAttribute, to: kCFBooleanTrue) },
         activate: { NSRunningApplication(processIdentifier: $0)?.activate() }, bringUp: { try MacDesktop.bringUp($1, of: $0) },
-        named: { MacDesktop.namedWindow(of: $0) }, giveKeys: { try MacDesktop.giveKeys(to: $1, of: $0) }
+        named: { MacDesktop.namedWindow(of: $0) }, giveKeys: { try MacDesktop.giveKeys(to: $1, of: $0) }, running: { pid in
+            NSRunningApplication(processIdentifier: pid).map { app in
+                let age = app.launchDate.map { Date.now.timeIntervalSince($0) }
+                return RunningApp(name: app.localizedName ?? "", bundleID: app.bundleIdentifier ?? "", launched: age.map { .now - .seconds($0) })
+            }
+        }
     )
 
     /// Another window of the app in front has come up over theirs.

@@ -49,7 +49,7 @@ extension InstantHands {
     /// Nothing if it is in front, where they see it. A page for the very browser that they use has a window behind theirs.
     /// - Parameter sight: Where it is, if it is not in front.
     func news(of wish: OpenWish, after effect: HandsEffect?, in sight: Sight?) async -> News? {
-        guard let effect, let app = effect.opener, let front = await state?.hands.plainTools.listing.inFront()?.pid, front != app || effect.window != nil else { return nil }
+        guard let effect, let app = effect.opener, let front = await tools?.listing.inFront()?.pid, front != app || effect.window != nil else { return nil }
         // A page that the server has not sent yet has a window all the same.
         let isWithoutWindow = if case .notInSight = effect { wish.app != nil } else { false }
         return .shows(isWithoutWindow ? "\(wish.name) is open, but has no window yet." : (sight ?? .behind).words(for: wish.name, isForGuest: state?.door.guest != nil))
@@ -86,11 +86,11 @@ extension InstantHands {
     /// Puts a text where the cursor is, as if they had typed or pasted it. Nothing is pressed after it, so nothing is sent.
     /// - Parameter sentence: "Here" is where the cursor was when they said it. Whoever has gone somewhere else since has to say it there.
     func insert(_ text: HandedText, for sentence: Sentence, onChange: @escaping @MainActor @Sendable () -> Void = {}) async throws -> News? {
-        guard let state else { return nil }
+        guard let state, let tools else { return nil }
         guard state.permissions.accessibility else { throw AccessError.notAllowed }
         state.onAct?()
         state.onCommand?()
-        let listing = state.hands.plainTools.listing, place = try await place(in: listing), front = await listing.inFront()
+        let listing = tools.listing, place = try await place(in: listing), front = await listing.inFront()
         if let place = sentence.askedIn, front?.pid.map({ $0 != place.app }) == true || state.hasLeft(place) { return .says(Self.withoutCursor) }
         switch CursorWay(for: text.whole, code: text.code, at: place, in: front) {
         case let .types(text): return try await carryOut(.type(text), at: nil, askedAt: sentence.askedAt, askedIn: sentence.askedIn, onChange: onChange)
@@ -115,7 +115,7 @@ extension InstantHands {
     /// "Paste it here": what is on the clipboard, if that came after the answer, and otherwise the text.
     func paste(_ text: HandedText, for sentence: Sentence, onChange: @escaping @MainActor @Sendable () -> Void = {}) async throws -> News? {
         guard let state, hasNewerCopy else { return try await insert(text, for: sentence, onChange: onChange) }
-        if state.clipboard.hasOwnLines, await state.hands.plainTools.listing.inFront()?.isTerminal == true { return .says(Self.onlyCopied) }
+        if state.clipboard.hasOwnLines, await tools?.listing.inFront()?.isTerminal == true { return .says(Self.onlyCopied) }
         return try await pastes(for: sentence, onChange)
     }
 

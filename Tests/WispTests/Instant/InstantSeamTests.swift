@@ -109,10 +109,11 @@ final class InstantSeamTests: InstantTestCase {
 
     // MARK: - While Claude works
 
-    func testDuringATaskOnlyStopCounts() async throws {
+    func testDuringATaskOnlyStopEndsIt() async throws {
         let app = try app()
         app.isActing = true
-        for sentence in ["scroll down", "click", "next tab"] { XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), sentence) }
+        for sentence in ["scroll down", "click", "next tab", "volume 40", "okay"] { XCTAssertNotNil(app.besideTask(Sentence(text: sentence, pointer: pointer)), sentence) }
+        for sentence in ["stop", "cancel that", "what is this"] { XCTAssertNil(app.besideTask(Sentence(text: sentence, pointer: pointer)), sentence) }
         XCTAssertTrue(app.isActing)
         XCTAssertEqual(app.ownAnswer(to: Sentence(text: "stop", pointer: pointer)), .done)
         XCTAssertFalse(app.isActing)

@@ -18,12 +18,12 @@ public final class HandsLoop {
     public init(
         brain: any HandsBrain, pictures: any PictureTaking, listing: any ElementListing, hands: any HandsActing,
         settling: any ScreenSettling, watcher: any StopWatching, stage: any HandsStage, poster: any EventPosting, person: Person = .away,
-        settings: HandsSettings, limits: HandsLimits = .standard, mark: StepMark = .ofThisLaunch,
+        rest: HandsRest = HandsRest(), settings: HandsSettings, limits: HandsLimits = .standard, mark: StepMark = .ofThisLaunch,
         prepare: @escaping @Sendable () -> Void = {}
     ) {
         parts = HandsParts(
             brain: brain, pictures: pictures, listing: listing, hands: hands, settling: settling, watcher: watcher,
-            stage: stage, poster: poster, person: person
+            stage: stage, poster: poster, person: person, rest: rest
         )
         self.settings = settings
         self.limits = limits
@@ -38,8 +38,8 @@ public final class HandsLoop {
     ) {
         self.init(
             brain: brain, pictures: pictures, listing: tools.listing, hands: tools.hands, settling: tools.settling,
-            watcher: tools.watcher, stage: stage, poster: tools.poster, person: tools.person, settings: settings, limits: limits,
-            mark: mark, prepare: tools.prepare
+            watcher: tools.watcher, stage: stage, poster: tools.poster, person: tools.person, rest: tools.rest, settings: settings,
+            limits: limits, mark: mark, prepare: tools.prepare
         )
     }
 
@@ -140,6 +140,11 @@ public struct HandsTools {
     public let poster: any EventPosting
     /// Whoever uses the Mac meanwhile.
     public let person: Person
+    /// Turn it on while they talk to Wisp.
+    public let rest: HandsRest
+    /// Tell it when other tools than these have done something for them, as "scroll down" in the middle of a task. For the task it is as if they had done it
+    /// with their own hands.
+    public let didForThem: @Sendable (Person.Deed) -> Void
     /// Tell it when a click of theirs has gone to a window of Wisp's own, as to close a board: that is no use of the window that a task works in.
     public let clickedWisp: @Sendable () -> Void
     /// Call it before something that the person has just named is brought to the front in another way. Otherwise an app that a task has opened behind a
@@ -152,9 +157,11 @@ public struct HandsTools {
 
     public init(
         listing: any ElementListing, hands: any HandsActing, settling: any ScreenSettling, watcher: any StopWatching,
-        poster: any EventPosting, person: Person = .away, clickedWisp: @escaping @Sendable () -> Void = {},
+        poster: any EventPosting, person: Person = .away, rest: HandsRest = HandsRest(),
+        didForThem: @escaping @Sendable (Person.Deed) -> Void = { _ in }, clickedWisp: @escaping @Sendable () -> Void = {},
         letsStay: @escaping @Sendable () -> Void = {}, dropsStarting: @escaping @Sendable () -> Void = {}, prepare: @escaping @Sendable () -> Void = {}
     ) {
+        (self.rest, self.didForThem) = (rest, didForThem)
         (self.clickedWisp, self.letsStay, self.dropsStarting) = (clickedWisp, letsStay, dropsStarting)
         self.listing = listing
         self.hands = hands
@@ -167,11 +174,11 @@ public struct HandsTools {
 
     /// The same with something around some of its parts. Everything else goes along, so that nobody can forget it.
     public func with(
-        listing: (any ElementListing)? = nil, hands: (any HandsActing)? = nil, settling: (any ScreenSettling)? = nil
+        listing: (any ElementListing)? = nil, hands: (any HandsActing)? = nil, settling: (any ScreenSettling)? = nil, rest: HandsRest? = nil
     ) -> HandsTools {
         HandsTools(
             listing: listing ?? self.listing, hands: hands ?? self.hands, settling: settling ?? self.settling, watcher: watcher, poster: poster,
-            person: person, clickedWisp: clickedWisp, letsStay: letsStay, dropsStarting: dropsStarting, prepare: prepare
+            person: person, rest: rest ?? self.rest, didForThem: didForThem, clickedWisp: clickedWisp, letsStay: letsStay, dropsStarting: dropsStarting, prepare: prepare
         )
     }
 }
@@ -187,4 +194,5 @@ struct HandsParts {
     let stage: any HandsStage
     let poster: any EventPosting
     let person: Person
+    var rest = HandsRest()
 }

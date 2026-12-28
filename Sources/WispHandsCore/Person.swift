@@ -13,18 +13,29 @@ public struct Person: Sendable {
     public let sinceSwitch: @Sendable () -> Duration
     /// How often the clipboard has changed, and never what is on it.
     public let clipboard: @Sendable () -> Int
+    /// Since Wisp has put something there for them, beside a task.
+    public let sinceCopied: @Sendable () -> Duration
+
+    /// What Wisp has done for them, as far as a task has to know it that goes on beside it.
+    public enum Deed: Sendable {
+        case letters, scroll
+        /// Something was put on the clipboard. That is no use of any window.
+        case copy
+        /// A key with Command and the like, and a click: both can bring another app or window up.
+        case shortcut, click
+    }
 
     /// Without `mouseQuiet` or `sinceTyping`, nobody can tell the mouse from the keys.
     public init(
         quiet: @escaping @Sendable () -> Duration, mouseQuiet: (@Sendable () -> Duration)? = nil, sinceInput: @escaping @Sendable () -> Duration,
         sinceTyping: (@Sendable () -> Duration)? = nil, sinceScroll: @escaping @Sendable () -> Duration, sinceSwitch: @escaping @Sendable () -> Duration,
-        clipboard: @escaping @Sendable () -> Int
+        clipboard: @escaping @Sendable () -> Int, sinceCopied: (@Sendable () -> Duration)? = nil
     ) {
         (self.quiet, self.mouseQuiet) = (quiet, mouseQuiet ?? quiet)
         (self.sinceInput, self.sinceTyping) = (sinceInput, sinceTyping ?? sinceInput)
         self.sinceScroll = sinceScroll
         self.sinceSwitch = sinceSwitch
-        self.clipboard = clipboard
+        (self.clipboard, self.sinceCopied) = (clipboard, sinceCopied ?? { Self.long })
     }
 
     /// Nobody has touched anything for a very long time.

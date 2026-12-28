@@ -65,11 +65,20 @@ extension StepRunner {
 
     // MARK: - Waiting
 
+    /// Returns once they do not talk to Wisp any more, nor have it do something in between. The task's time stands still meanwhile.
+    func rests() async throws {
+        guard parts.rest.isOn else { return }
+        clock.pause()
+        defer { clock.start() }
+        try await parts.rest.isOver { try stop.gate.check() }
+    }
+
     /// Call it before a step and before a look. If they use the very window that the task works in, it waits until they pause. After that Claude has
     /// to see what they did, and `needsLook` says so.
     /// - Returns: Whether they did.
     @discardableResult
     func makeRoom() async throws -> Bool {
+        try await rests()
         // What they did before the task went on to this window was somewhere else.
         let person = parts.person, age = max(theirs.seenAt, movedAt ?? theirs.seenAt).duration(to: now()), sinceInput = person.sinceInput()
         guard min(sinceInput, person.sinceScroll()) < age else { return false }
@@ -176,7 +185,10 @@ extension StepRunner {
     }
 
     /// Before a step, right after it and once the screen has settled: the less time lies in between, the surer it is who has copied something.
-    func noteClipboard() { theirs = theirs.found(parts.person.clipboard(), at: now(), sinceInput: parts.person.sinceInput()) }
+    func noteClipboard() {
+        let person = parts.person
+        theirs = theirs.found(person.clipboard(), at: now(), sinceInput: min(person.sinceInput(), person.sinceCopied()))
+    }
 }
 
 extension HandCommand {

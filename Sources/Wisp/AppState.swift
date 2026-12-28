@@ -126,12 +126,15 @@ final class AppState: ObservableObject {
     var draft: ReplyDraft?
     var answering: Answering?
     let cues: any CuePlaying
-    var press: Press?
+    var press: Press? { didSet { talkChanged() } }
     var isShutDown = false
     var shownProblem: Problem?
     var replyTask: Task<Void, Never>?
     /// See AppState+Paused.swift.
-    var paused: PausedAnswer?, copyWhenDone: Sentence?, hasMovedPage = false
+    var paused: PausedAnswer? { didSet { talkChanged() } }
+    var copyWhenDone: Sentence?, hasMovedPage = false
+    /// See AppState+BesideTask.swift.
+    var isBesideTask = false, newsStays: ContinuousClock.Instant?, stopping: Task<Void, Never>?
     /// See AppState+Undo.swift, and `showNews`.
     var ownDeed: OwnDeed?, stopNews: String?
     /// Where it was done. Nil if nobody knows, or if it was in no app.
@@ -179,6 +182,8 @@ final class AppState: ObservableObject {
         connectMotion()
         connectVoice(senses.hearing)
         connectMarks()
+        // They have asked for it, so a task that goes on does not paste it for something of its own.
+        clipboard.noting { [weak self] in if self?.isActing == true { self?.hands.didForThem(.copy) } }
     }
 
     // MARK: - Lifecycle
@@ -228,11 +233,11 @@ final class AppState: ObservableObject {
         // A guest's words say nothing of what the person has just done with their hands.
         let askedAt = door.guest == nil ? ContinuousClock.now : .now - HandsTiming.rest
         let (askedIn, hadTask, hadAnswer, hadCommand, opening) = (frontPlace, isActing, isAnswering, instant.isAtWork, instant.opening)
-        if doBesideAnswer(typed: Sentence(text: question, askedAt: askedAt, askedIn: askedIn)) { return }
-        stopEverything(keepsMarks: true)
-        record.begin(isSpoken: false)
         // The pointer is where the list was, and not on what lay under it. A guest has none.
         let pointedAt = typed.isFromList || door.guest != nil ? nil : drawings.boardAtPointer
+        if doBesideAnswer(typed: Sentence(text: question, board: hadTask ? pointedAt : nil, askedAt: askedAt, askedIn: askedIn)) { return }
+        stopEverything(keepsMarks: true)
+        record.begin(isSpoken: false)
         let sentence = Sentence(
             text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer, hasStoppedCommand: hadCommand,
             stillOpening: opening, askedAt: askedAt, askedIn: askedIn
@@ -250,8 +255,9 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// Stops listening, thinking, speaking and pointing.
+    /// Stops listening, thinking, speaking and pointing. Whatever answers a sentence by itself calls it first. Beside a task it stops nothing.
     func cancel() {
+        guard !isBesideTask else { return }
         stopEverything()
         typed.answered()
         phase = .idle
@@ -260,12 +266,11 @@ final class AppState: ObservableObject {
     /// Opens the microphone at once, so that no word is lost. What Wisp says or shows only pauses or stays, because until the keys have
     /// been down for a moment this may be a shortcut for another app, or the first of two taps. That includes a question that was asked
     /// just now and is still being turned into text, and the reason why one failed. Marks stay until the words are known.
-    /// After that the answer still waits for the first words, see AppState+Paused.swift. Only what Wisp does on the Mac ends at once, whatever the
-    /// keys turn out to be for. A click is always meant, so then nothing waits for a longer hold.
+    /// After that the answer still waits for the first words, see AppState+Paused.swift, and a task for all of them, see AppState+BesideTask.swift. What Wisp
+    /// does on the Mac rests at once, whatever the keys turn out to be for. A click is always meant, so then nothing waits for a longer hold.
     func beginListening(by way: Press.Way = .keys) {
         guard !isShutDown, !isTalking else { return }
-        let wasActing = isActing
-        if wasActing { cancel() }
+        hands.isResting = true  // first, because opening the microphone takes a moment
         let isAnswering = self.isAnswering
         if isAnswering || speaker.isSpeaking { speaker.pause() }  // a failure can be read out, too, see `sayIfHidden`
         refreshSetup()
@@ -281,12 +286,12 @@ final class AppState: ObservableObject {
         let displays = problem == nil ? Task { try await camera.find() } : nil
         press = Press(
             way: way, startedAt: .now, problem: problem, takeover: takeover, displays: displays, before: isAnswering ? .idle : phase,
-            hasStoppedTask: wasActing, hasStoppedAnswer: isAnswering, hasStoppedCommand: instant.isAtWork, stillOpening: instant.opening
+            hasStoppedAnswer: isAnswering && !isActing, hasStoppedCommand: instant.isAtWork, stillOpening: instant.opening
         )
         if problem != nil, way == .click { finishListening() }  // which says it
         guard problem == nil else { return }
         trail.begin()
-        connector.warm(model: model, system: system)
+        if !isActing { connector.warm(model: model, system: system) }  // a task keeps its process, which has its pictures
         hands.getReady()
         cues.play(.listen)
         if way == .click { takeOver() } else if !isAnswering { phase = .listening }
@@ -297,17 +302,17 @@ final class AppState: ObservableObject {
     var isHeld: Bool { press != nil }
 
     func finishListening() {
-        guard let press else { return }  // stopped while the keys were down
+        guard let press = pressAtRelease() else { return }  // stopped while the keys were down
         mark(.released)
         let (isHold, isClick) = (press.startedAt.duration(to: .now) >= Timing.shortestQuestion, press.way == .click)
         guard isHold || isClick else { return finishTap(press) }
         // The circle of the last question fades, and this one's stays until the answer begins.
-        if paused == nil || trail.isMarking { stopReply(keepsMarks: true) }
+        if !hasTaskWaiting, paused == nil || trail.isMarking { stopReply(keepsMarks: true) }
         typed.answered()
         let marks = trail.finish()
         endPress()
         record.begin(isSpoken: true, besideAnswer: paused != nil)
-        if let problem = press.problem { return fail(problem) }
+        if let problem = press.problem { return hasTaskWaiting ? leaveTaskAlone(saying: problem.message) : fail(problem) }
         if !isClick { onHold?() }  // the timer can be a moment later than the keys
         cues.play(.heard)
         phase = .thinking
@@ -318,16 +323,17 @@ final class AppState: ObservableObject {
         let look = lookAtRelease(with: list, marked: traced, pointingAt: pointedAt, found: press.displays)
         run { [self, pointer = drawings.isPointerOnPanel ? nil : camera.pointer(), askedAt = ContinuousClock.now, askedIn = frontPlace] in
             defer { look.cancel() }  // the pictures are dropped if there turns out to be no question
-            let transcript = try await dictation.finish { [instant] in instant.isComplete($0, askedIn: askedIn?.app) }
-            try Task.checkCancellation()
+            guard let transcript = try await transcript(askedIn: askedIn?.app) else { return }
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-            let sentence = Sentence(
+            var sentence = Sentence(
                 text: question, board: pointedAt, parts: traced.parts(on: pointedAt), isAboutScreen: traced.isOnScreen,
                 isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer,
                 hasStoppedCommand: press.hasStoppedCommand, stillOpening: press.stillOpening, isSpoken: true, askedAt: askedAt, askedIn: askedIn
             )
+            if question.isEmpty, hasTaskWaiting { return leaveTaskAlone(saying: press.nothingHeard(keys: shortcutName)) }
             if paused != nil, try await doBesideAnswer(sentence) { return }
+            if hasTaskWaiting { sentence.hasStoppedTask = true }
             dropPaused()
             if isWaiting { hands.use(list) }
             guard !question.isEmpty else {

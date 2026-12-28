@@ -71,8 +71,8 @@ Command+Z takes back what came last, whoever wanted it. So "undo that" is for Cl
 ## 4. Who comes first
 
 One thing at a time (`Door.refusal(for:)`). While Wisp does something, or the person talks to it or is typing in the panel, `do` and `steps` are refused with a sentence that says so, and nothing is queued: Claude Code can
-wait, and an order from five minutes ago is a surprise. The person never waits: holding the keys, a typed question, Esc twice, Stop and a lock end what goes on for somebody at the door, and that one hears it. An answer for a guest does not pause for a
-short command as the person's own do (`canPause`): it is over.
+wait, and an order from five minutes ago is a surprise. The person never waits: talking to Wisp, a typed question, Esc twice, Stop and a lock end what goes on for somebody at the door, and that one hears it. An answer for a guest does not pause for a
+short command as the person's own do (`canPause`): it is over once the keys have been down for a third of a second. A tap of them only has its hands rest, as in the person's own tasks.
 
 A short command of the person's counts as well, although `phase` stays `.idle`: an app may have to start, or a question before Return waits for a yes. `AppState.runCommand` says so (`commandAtWork`). An answer of theirs that waits is `.listening` or busy.
 
