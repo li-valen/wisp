@@ -76,6 +76,10 @@ public protocol HandsActing: Sendable {
     func perform(_ command: HandCommand, aim: Aim, mayTakeFront: Bool, through gate: InputGate) async throws -> HandsEffect
     /// A step has brought an app forward, and the person was in this one: they get it back.
     func giveFront(to app: FrontApp) async
+    /// Whoever gets a step besides the app that it is for: the windows at its places are on top there, whoever is in front, and the keyboard can
+    /// be in another app's panel. Nobody while the window of the task is not in front, because then a step is sent to its app alone. Nil when
+    /// that cannot be found out.
+    func others(reachedBy command: HandCommand, at aim: Aim) async -> [FrontApp]?
 }
 
 extension HandsActing {
@@ -84,6 +88,7 @@ extension HandsActing {
     }
 
     public func giveFront(to app: FrontApp) async {}
+    public func others(reachedBy command: HandCommand, at aim: Aim) async -> [FrontApp]? { nil }
 }
 
 /// The step needs the person's mouse, keyboard or front, and nothing of it has arrived anywhere yet. So it may be done another way, or later.

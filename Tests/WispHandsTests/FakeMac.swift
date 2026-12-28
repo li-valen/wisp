@@ -47,6 +47,10 @@ final class FakeMac: @unchecked Sendable {
     var front: String?
     /// The windows on the screen, from front to back.
     var order: [Int] = []
+    /// The app of a panel that has the keyboard over the app in front, as a terminal can have one.
+    var panelWithKeys: String?
+    /// Whether it does not say whose window is where.
+    var isWindowServerDeaf = false
     /// The field in which all of the text is selected.
     var selected: Int?
     var menu: Int?
