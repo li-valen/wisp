@@ -127,14 +127,13 @@ final class DoorStepsTests: DoorAppCase {
         let away = await call(.steps(["scroll down 3", "open \"Notes\""]))
         XCTAssertFalse(away.hasFailed, "Looking and leaving do no harm: \(away.text)")
 
-        answer("Sure.\n@do type \"yes\"\n", "I can't type there.")
+        answer("Sure.\n@do type \"yes\"\n", "I can't type there.", "Sure.\n@do type \"yes\"\n@do done \"Typed.\"")
         let task = await call(.ask("Type yes into the terminal"))
         XCTAssertEqual(task.text.components(separatedBy: "\n")[0], "Sure. I can't type there.")
         XCTAssertTrue(try sent(1).prompt.contains("only the person clicks and types there"), "Claude hears why")
         XCTAssertEqual(hands.performed.count, 2)
         try await finish(app)
 
-        answer("Sure.\n@do type \"yes\"\n@do done \"Typed.\"")
         try await ask(app, "Type yes")
         XCTAssertEqual(hands.performed.count, 3, "For the person themselves it types there as ever")
         await app.shutdown()
@@ -153,27 +152,28 @@ final class DoorStepsTests: DoorAppCase {
 
     /// Password managers and "never look at that" will say no here.
     func testAnAppThatIsLeftOutIsNeitherSeenNorUsed() async throws {
-        let hands = OneApp(Self.terminal)
-        let app = try openApp(hands, sight: DoorSight { $0.bundleID == "com.mitchellh.ghostty" })
+        let safe = WispHandsCore.FrontApp(name: "Safe", bundleID: "com.example.safe", window: "Passwords")
+        let hands = OneApp(safe)
+        let app = try openApp(hands, sight: DoorSight { $0.bundleID == "com.example.safe" })
         let look = await call(.look)
         XCTAssertTrue(look.hasFailed)
         XCTAssertEqual(look.pictures, 0)
-        XCTAssertTrue(look.text.hasPrefix("Ghostty is in front, and Wisp hands out nothing of it."), look.text)
+        XCTAssertTrue(look.text.hasPrefix("Safe is in front, and Wisp hands out nothing of it."), look.text)
         let steps = await call(.steps(["scroll down 3"]))
         XCTAssertEqual(steps.text, look.text)
         XCTAssertEqual(hands.performed, [])
         XCTAssertEqual(app.phase, .idle)
 
-        // In front is something harmless, but the step goes there.
-        hands.front = { WispHandsCore.FrontApp(name: "Notes", bundleID: "com.apple.Notes") }
-        let there = await call(.steps(["key cmd+c"]))
+        // In front is something harmless, and the steps lead there.
+        hands.front = { [weak hands] in hands?.performed.isEmpty == false ? safe : WispHandsCore.FrontApp(name: "Notes", bundleID: "com.apple.Notes") }
+        let there = await call(.steps(["open \"Safe\"", "key cmd+c"]))
         XCTAssertTrue(there.text.contains("Wisp leaves that app alone"), there.text)
         answer("Sure.\n@do key cmd+c\n", "I can't.")
         _ = await call(.ask("Copy the password"))
         XCTAssertTrue(try sent(1).prompt.contains("Wisp leaves that app alone"))
-        XCTAssertEqual(hands.performed, [])
+        XCTAssertEqual(hands.performed.count, 1, "Only the opening")
         await app.shutdown()
-        XCTAssertNil(DoorSight().refusal(for: Self.terminal), "Nothing is left out so far")
+        XCTAssertNil(DoorSight().refusal(for: safe), "Nothing is left out so far")
     }
 
     func testThePersonStopsTheStepsAsTheyStopATask() async throws {
