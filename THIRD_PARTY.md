@@ -125,6 +125,13 @@ The short commands without Claude do, too:
 | `WispHandsCore/Own/InstantWords.swift`, `InstantLists.swift`, `SpokenChord.swift`, and their tests | `instant.py` (which sentences count, their amounts and keys, which of them only in a browser), `audio/utterance.py` (the words that stop), `tests/test_instant.py`, `tests/test_instant_shortcuts.py` |
 | `WispHandsCore/Own/BrowserNames.swift` | `instant.py` (the names of browsers) |
 
+And what other programs are offered:
+
+| Here | From `src/freefall` |
+| --- | --- |
+| `WispDoor/McpTools.swift` | `mcp/__init__.py` (the tools and what they promise: one task at a time, a limit of steps for one call that is refused as a whole, an unknown task after a restart), `cli.py` (a task from the command line) |
+| `WispDoor/DoorSocket.swift` | `server/__init__.py`, `private_dir.py` (a socket file in a folder that only its owner can open) |
+
 Add a line for every file that takes more from it, to the table that fits.
 
 ### MIT license of Freefall
