@@ -193,9 +193,9 @@ final class WholeTaskPersonTests: XCTestCase {
             write("@do scroll down 1\n")
             _ = Task {
                 try await Task.sleep(for: .milliseconds(20))
-                for letter in "Bread and butter" {
-                    mac.personTypes(String(letter))
-                    try await Task.sleep(for: .milliseconds(60))
+                for part in ["Bre", "ad ", "and", " bu", "tter"] {
+                    mac.personTypes(part)
+                    try await Task.sleep(for: .milliseconds(300))  // the screen is quiet in between
                 }
             }
             try await Task.sleep(for: .milliseconds(200))

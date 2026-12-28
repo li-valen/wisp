@@ -137,10 +137,14 @@ final class DoorBehindTests: DoorAppCase {
             XCTAssertTrue(early.text.hasPrefix("Wisp is still working on it."), early.text)
             try await over(app)
             hands.personGoes(to: TwoApps.list)
-            hands.readsSlowly(.milliseconds(500))
+            hands.readsSlowly(.milliseconds(asksEarly ? 1_500 : 500))
             // Before their question, so that it begins first, or while Claude thinks about it.
             let first = asksEarly ? begin(.status) : nil
-            if asksEarly { try await eventually("it looks") { app.door.isLookingBehind } }
+            if asksEarly {
+                try await eventually("it looks") { app.door.isLookingBehind }
+                try await Task.sleep(for: .milliseconds(200))
+                hands.readsSlowly(.milliseconds(50))  // and their own list is there long before that
+            }
             app.ask("Write milk and eggs into my list")
             let second = asksEarly ? nil : begin(.status)
             try await eventually("the first is written", within: 8) { self.hands.places.count > before + 1 }

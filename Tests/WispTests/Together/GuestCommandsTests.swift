@@ -73,7 +73,7 @@ final class GuestCommandsTests: DoorAppCase {
 
     /// They have said "press Return" themselves and see the line. Of a guest they know nothing.
     func testAGuestsReturnBehindSudoAsks() async throws {
-        let (app, hands) = try opened(line: "sudo rm /etc/hosts")
+        let (app, hands) = try opened(line: "sudo ls /private")
         saysYes = false
         let end = await call(.ask("press Return"))
         try await over(app)
