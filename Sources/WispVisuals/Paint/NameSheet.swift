@@ -127,7 +127,7 @@ struct NameSheet: Sendable {
 
     /// The names at one moment, and the paper around them. What does not move is only looked up.
     func marks(
-        at time: Double, _ figures: [String: Figure], arrived: Double, _ reel: Reel, _ painting: Painting
+        at time: Double, _ figures: [String: Figure], _ play: NamePlay, arrived: Double, _ reel: Reel, _ painting: Painting
     ) -> (halos: [InkMark], words: [InkMark]) {
         var (paper, words) = (axisHalos, [InkMark]())
         for tag in tags {
@@ -139,12 +139,12 @@ struct NameSheet: Sendable {
                 words += (marks[tag.id] ?? []).map { $0.faded(presence) }
                 continue
             }
-            if let seat = plan.seats[tag.id] {
+            for (seat, strength) in play.seats(of: tag.id, at: time, arrived: arrived) where strength > 0.004 {
                 guard let text = tag.words(figure, isDone: arrived >= 1), let frame = Self.frame(of: tag, figure, seat, text.size, painting) else {
                     if case let .row(frame) = seat { words += (rows[tag.id]?.marks(figure, at: frame.origin, painting.brush) ?? []).map { $0.faded(presence) } }
                     continue
                 }
-                words += inked(tag, figure, seat, at: frame.origin, painting.brush(of: figure), words: text).map { $0.faded(presence) }
+                words += inked(tag, figure, seat, at: frame.origin, painting.brush(of: figure), words: text).map { $0.faded(presence * strength) }
             }
         }
         return (paper, words)

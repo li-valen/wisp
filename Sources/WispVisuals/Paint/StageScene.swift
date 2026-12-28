@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import WispCanvas
 
 /// A stage as ink. It paints what never moves once, and the rest for each frame.
@@ -17,6 +18,8 @@ public struct StageScene: Sendable {
     public let reel: Reel
     let painting: Painting
     let names: NameSheet
+    /// The seats of names while things move, worked out when they are needed first.
+    let play: Later<NamePlay>
     private let ground: [InkMark]
     /// Every id in the order they are drawn in: the squares of a matrix, areas, filled shapes, drawings, lines, and dots on top. Among equals, that of their
     /// arrival.
@@ -39,6 +42,7 @@ public struct StageScene: Sendable {
         let names = NameSheet(reel, painting, ink: finished, axes: ground)
         (self.reel, self.painting, self.finished, self.names) = (reel, painting, finished, names)
         self.ground = ground.filter { !$0.isWords }
+        play = Later { NamePlay(reel, painting, names, ink: finished) }
         let layers = Dictionary(uniqueKeysWithValues: still.figures.map { ($0.id, $0.form.layer) })
         drawn = (0 ... StageForm.lastLayer).flatMap { layer in stage.things.map(\.id).filter { layers[$0] == layer } }
         firstMover = drawn.firstIndex(where: reel.movers.contains) ?? drawn.count
@@ -81,9 +85,12 @@ public struct StageScene: Sendable {
             guard reel.movers.contains(id) else { return finished[id] ?? [] }
             return (painting.found(figure) + painting.marks(figure)).map { $0.faded(figure.presence) }
         }
-        let named = names.marks(at: time, known, arrived: 1 - traceStrength(at: time), reel, painting)
+        let named = names.marks(at: time, known, play.value, arrived: 1 - traceStrength(at: time), reel, painting)
         return lines + named.halos + names.axisNumbers + named.words
     }
+
+    /// Works out ahead of time what the first frame of a play would have to wait for. On any thread.
+    public func getReady() { if length > 0 { _ = play.value } }
 
     /// Where a caption may stand, in the strip under the picture. The last `NamePlan.controls` points of that strip are for buttons.
     public var captionFrame: CGRect { names.plan.captionFrame }
@@ -131,6 +138,24 @@ private extension StageForm {
         case let .trail(trail): return trail.isCounted ? 5 : 4
         case .arrow, .line, .path, .outline(_, false), .angle, .contour, .span: return 4
         case .dot, .text, .number: return 5
+        }
+    }
+}
+
+/// Something that takes a while and that most never ask for. Made once, on whichever thread asks first.
+final class Later<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private let make: @Sendable () -> Value
+    private var known: Value?
+
+    init(_ make: @escaping @Sendable () -> Value) { self.make = make }
+
+    var value: Value {
+        lock.withLock {
+            if let known { return known }
+            let value = make()
+            known = value
+            return value
         }
     }
 }
