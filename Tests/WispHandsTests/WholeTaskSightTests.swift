@@ -112,10 +112,15 @@ final class WholeTaskSightTests: XCTestCase {
 
     // MARK: - In the middle of a look
 
-    /// They press cmd+tab while the picture is taken.
+    /// They press cmd+tab while the picture is taken, and the list is there already.
     func testAPictureOfWhatTheyHaveGoneToIsThrownAway() async throws {
-        let desk = Desk(area, button), mac = desk.mac
-        let camera = MacCamera(mac: mac) { $0.personGoes(to: "Pages") }
+        let desk = Desk(area, button), mac = desk.mac, lists = CallNotes()
+        mac.onList = { _ in lists.all.append("list") }
+        let camera = MacCamera(mac: mac) { mac in
+            while mac.lock.withLock({ lists.all.count < 2 }) { usleep(1_000) }
+            usleep(30_000)
+            mac.personGoes(to: "Pages")
+        }
         let kit = WholeTaskKit(mac, camera: camera, model: ScriptedModel { turn, message, write in
             write(turn == 1 ? "@do click \(message.id(of: "button \"Save\""))\n" : "It is saved.")
         })
