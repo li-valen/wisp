@@ -71,14 +71,17 @@ final class AskLoopTests: XCTestCase {
     /// One question for one step, about the worst of it.
     func testARiskThatIsThereAnywayIsAskedAboutAlone() async throws {
         try await run("@do type \"sudo rm -rf build\\n\"\n@do done \"Done.\"", asked: "Clean up", in: terminal)
-        XCTAssertEqual(questions, ["“sudo rm -rf build” in Terminal deletes something for good. Go ahead?"])
+        try await run("@do type \"ls\\nsudo purge\\nrm -rf build\\n\"\n@do done \"Done.\"", asked: "Clean up", in: terminal)
+        XCTAssertEqual(questions, [
+            "“sudo rm -rf build” in Terminal deletes something for good. Go ahead?", "“sudo purge; rm -rf build” in Terminal deletes something for good. Go ahead?",
+        ], "the yes is for all of them")
     }
 
     func testALongCommandLosesItsMiddle() async throws {
         let path = String(repeating: "very-long-folder/", count: 20)
         try await run("@do type \"sudo cat /\(path)notes.txt | tee “copy”.txt\\n\"\n@do done \"Done.\"", in: terminal)
         let text = try XCTUnwrap(questions.first)
-        XCTAssertLessThan(text.count, 190)
+        XCTAssertLessThan(text.count, 260)
         XCTAssertTrue(text.hasPrefix("“sudo cat /very-long-folder/"), text)
         XCTAssertTrue(text.contains("notes.txt | tee copy.txt” in Terminal runs with"), "nothing in it ends the quote: \(text)")
     }

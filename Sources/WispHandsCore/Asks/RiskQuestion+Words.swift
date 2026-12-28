@@ -26,7 +26,7 @@ extension RiskQuestion {
         note.isSigning = risk == .submit && RiskJudge.signs(RiskText(aim.context.name).withoutHarmless(), in: aim.context)
         // Ten documents can wait to be signed.
         if note.isSigning { window = Self.short(aim.context.app?.window ?? "") }
-        if RiskJudge.isTerminal(aim.context) { note.command = Self.cut(RiskJudge.riskyLine(of: command, in: aim.context, typed: typed)) }
+        if RiskJudge.isTerminal(aim.context) { note.command = Self.cut(RiskJudge.riskyCommands(of: command, in: aim.context, typed: typed)) }
     }
 
     /// Long ones lose their middle: the address begins with whose it is, and the end says what becomes of it.
@@ -36,7 +36,7 @@ extension RiskQuestion {
         return line.prefix(longestCommand * 2 / 3) + "…" + line.suffix(longestCommand / 3)
     }
 
-    private static let longestCommand = 90
+    private static let longestCommand = 160
 
     // MARK: - In words
 
@@ -71,13 +71,13 @@ extension RiskQuestion {
 extension RiskJudge {
     /// What a change of the Mac is about: the command that is run, or the name of what is pressed.
     static func thing(of command: HandCommand, in context: ActionContext, typed: String) -> String {
-        isTerminal(context) ? riskyLine(of: command, in: context, typed: typed) : context.name
+        isTerminal(context) ? riskyCommands(of: command, in: context, typed: typed) : context.name
     }
 
-    /// The first line that makes the step worth a question.
-    static func riskyLine(of command: HandCommand, in context: ActionContext, typed: String) -> String {
-        let lines = command.isTyping ? enteredLines(of: command, typed: typed) : [typed]
+    /// The commands that make the step worth a question. One yes is for all of them, so all of them are named.
+    static func riskyCommands(of command: HandCommand, in context: ActionContext, typed: String) -> String {
         let isRisky = { (line: String) in ShellLine.deletesForGood(line) || !ShellCommands.changes(of: line).isEmpty }
-        return lines.first(where: isRisky) ?? context.line.flatMap { isRisky($0) ? $0 : nil } ?? ""
+        let entered = (command.isTyping ? enteredLines(of: command, typed: typed) : [typed]).filter(isRisky)
+        return (entered.isEmpty ? [context.line].compactMap { $0 }.filter(isRisky) : entered).joined(separator: "; ")
     }
 }
