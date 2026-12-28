@@ -117,11 +117,13 @@ A feature brings files of its own and joins at these places. Later ones go into 
   second. `StepRunner.finishOpening` is where the first step catches up.
 - In the middle of a task nothing warms or replaces the plan's process. `AppState.openConnection` is for the key only.
 - No prompt but `HandsPrompt` may name `@do`, and no new draw command may be "do" with something after it.
-- **Somebody at the door.** A question or steps can come from another program (DOOR.md). It goes the ways that are there, so a new feature mostly has nothing to do. But whatever speaks goes through `AppState.say`, or it is heard although
+- **Somebody at the door.** A question or steps can come from another program (DOOR.md). It goes the ways that are there, so a new feature mostly has nothing to do. But whatever speaks goes through `AppState.say`, `showNews` or `sayIfHidden`, or it is heard although
   nobody at the Mac has asked, and whatever asks the person something says for whom (`Door.signed`, `Door.asking`). Everything that acts takes its tools from `Hands`, or the window with Claude Code is not guarded. What nobody may see or use
   belongs into `LeftOutApps` or `DoorSight`, and nowhere else. `Door.isAsking` is false for everything that the person wants.
   **What an answer remembers is the person's only if `door.guest` is nil.** Something new that an answer leaves behind (a list, a note, an Undo) says that in one line, or gives each `DoorVisitor` one of its own. A board that is drawn asks `isAside`
-  before it changes, clears or replaces another one.
+  before it changes, clears or replaces another one. What the panel shows uses the person's own (`ownRecord`, `ownTutor`, `ownProofs`).
+  **A guest's words are not the person's.** Nothing that they ask for is `AskedChanges`, nothing that the person was shown, has copied or wants to be remembered is told to them, and a sentence that points at such a thing is for Claude (`isAboutThePerson`, `answerForGuest`).
+  Work that has no `phase` of its own goes through `runCommand`, or a guest cuts it off.
 - A new way to end an answer for good calls `tutor.begin`, `tutor.cut` or `tutor.close`: stopping the voice does not stop the hints that
   still arrive.
 - When the keys go down nothing is taken away yet, neither a message nor marks: that is `takeOver()`, once the hold is long enough for a question. An answer only waits then, see above. A click on

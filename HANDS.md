@@ -547,6 +547,7 @@ Quotes and questions are for Claude, but not "can you scroll down?".
 - "No" and "wait" count for nothing in front of a word that stops. In front of any other command they are for Claude.
 
 **Somebody else's steps.** With `isTask` the same class carries out what Claude Code has written (DOOR.md): it waits for the screen after each step and for the person, asks an app for its page, and `seen` is the look that the steps are about.
+What changes the Mac itself then asks, as if nobody had wanted it, and so does a short command that a guest has said (`isTheirWish: false`). An app that such steps open comes to the front as with Claude's, and not by when somebody asked (`OpeningHands`).
 
 **The steps.** `OwnSteps.run` gives a `StepRunner` of its own what it needs, so aiming, risk, stopping and all checks of section 4 are the same. Three parts stand in: a settler that does not wait, a listing that asks no app to show its page
 (`taskBegins` can take 300 ms), and no brain. It begins with `listing.begin()`: the reader still knows the windows of the last question, and would refuse a click as `.gone`. It waits for a task that is just ending (`HandsLoop.isOver`), because both use the same
