@@ -128,8 +128,10 @@ extension AppState {
 
     /// Says something that does not come from Claude, and shows it, too: with the sound off, nobody would know what came of a copy.
     func note(_ words: String) {
+        let all = news(with: words)
+        if stopNews != nil { speaker.captions.inBubble = all }  // or the same words would stand there twice
         say(words)
-        notice = news(with: words)
+        notice = all
     }
 
     /// Only shows it, beside the companion and in the panel. While that is hidden, it is said.
