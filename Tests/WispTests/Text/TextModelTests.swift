@@ -60,7 +60,7 @@ final class TextModelTests: XCTestCase {
         XCTAssertEqual(lines.map { TextLine(reading: model[$0.number] ?? "") }, lines.map(\.content), name)
         XCTAssertEqual(Set(boards.map(\.board.title)).count, boards.count, name)
         for sheet in sheets {
-            guard case let .text(page) = sheet.laidOut else { return XCTFail(name) }
+            guard case let .sheet(.text(page)) = sheet.laidOut else { return XCTFail(name) }
             XCTAssertTrue(page.isReadable, "\(name): \(page.em)")
             XCTAssertLessThanOrEqual(sheet.board.page?.lines.count ?? 0, TextLimits.lines)
         }

@@ -12,12 +12,13 @@ enum TextNote {
     /// - Parameters:
     ///   - staying: All boards that are open, this one included.
     ///   - isAbout: Whether anything says that the question is about this one.
-    static func note(for board: OpenBoard, among staying: [OpenBoard], isAbout: Bool) -> String {
+    ///   - step: Where the person left the movement on it.
+    static func note(for board: OpenBoard, among staying: [OpenBoard], isAbout: Bool, leftAt step: Int? = nil) -> String {
         let sheets = ContinuedText.sheets(of: board, among: staying)
         let others = staying.filter { other in !sheets.contains { $0.id == other.id } && !isLaterSheet(other, among: staying) }.map(\.board.title)
         let whole = ContinuedText.whole(sheets)
         guard !isAbout, let page = whole.page, page.lines.reduce(0, { $0 + $1.content.text.utf8.count }) > shortest else {
-            return BoardText.note(for: whole, besides: others)
+            return BoardText.note(for: whole, besides: others, leftAt: step)
         }
         let beginning = whole.writing(TextPage(lines: Array(page.lines.prefix(linesOfBeginning))))
         return BoardText.note(as: BoardText.lines(of: beginning).map(shortened), ways: missing + " " + BoardText.buttons, besides: others)

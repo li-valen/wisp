@@ -1,4 +1,4 @@
-import WispCanvas
+import WispVisuals
 
 /// The command that a line of an answer starts with, read in as many parts as the line comes in.
 struct CommandName {
@@ -21,7 +21,7 @@ struct CommandName {
     }
 }
 
-extension ReplyPiece {
+extension VisualPiece {
     var isDrawn: Bool { if case .speech = self { false } else { true } }
 }
 

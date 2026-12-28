@@ -1,6 +1,7 @@
 import WispCanvas
 import WispCore
 import WispHandsCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
@@ -13,7 +14,7 @@ final class TextAnswerTests: XCTestCase {
             switch piece {
             case let .speech(text): result.0 += text
             case let .math(command): result.1 += [command]
-            case .draw: XCTFail("a draw line in \(answer)")
+            case .draw, .stage, .unread: XCTFail("a draw line in \(answer)")
             }
         }
     }

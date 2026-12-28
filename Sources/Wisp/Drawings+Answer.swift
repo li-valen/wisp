@@ -1,5 +1,6 @@
 import Foundation
 import WispCanvas
+import WispVisuals
 
 /// What `Drawings` remembers while an answer arrives.
 extension Drawings {
@@ -38,7 +39,9 @@ extension Drawings {
         var pictures: [CapturedScreen] = []
         var pointer = CGPoint.zero
         var pointedAt: [CGRect] = []
-        var board = LiveBoard()
+        var board = LiveVisual()
+        /// All that it has said so far. A step of a stage waits for the words before it.
+        var words = ""
         /// The open board that this answer draws on, or would change.
         var boardID: OpenBoard.ID?
         /// The board that it drew on last.
@@ -73,12 +76,13 @@ extension Drawings {
     }
 }
 
-extension ReplyPiece {
+extension VisualPiece {
     /// The title of the board that this line starts, or nil for any other line.
     var newTitle: String? {
         switch self {
         case let .draw(.board(_, title)), let .math(.board(_, title)): return title
-        case .speech, .draw, .math: return nil
+        case let .stage(.board(_, title, _, _)): return title
+        case .speech, .draw, .math, .stage, .unread: return nil
         }
     }
 }

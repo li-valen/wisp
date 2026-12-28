@@ -1,4 +1,5 @@
 import WispCanvas
+import WispVisuals
 import XCTest
 @testable import Wisp
 
@@ -32,8 +33,8 @@ final class BoardTests: XCTestCase {
     /// Claude gets the LaTeX of a board of math, as it wrote it.
     func testABoardOfMathAsTextIsItsOwnLines() {
         let lines = ["@board math \"The kernel\"", "@math \"T(u + v) = T(u) + T(v)\" \"$T$ is linear\"", "@math \"= 0\"", "@focus 2"]
-        var splitter = ReplySplitter()
-        let board = (splitter.feed(lines.joined(separator: "\n")) + splitter.finish()).reduce(LiveBoard()) { $0.applying($1) }
+        var splitter = AnswerSplitter()
+        let board = (splitter.feed(lines.joined(separator: "\n")) + splitter.finish()).reduce(LiveVisual()) { $0.applying($1) }
         XCTAssertTrue(board.hasContent)
         XCTAssertEqual(BoardText.lines(of: board), lines)
         for question in ["Why is the second line true?", "What does linear mean here and why does it matter for this"] {
@@ -46,17 +47,17 @@ final class BoardTests: XCTestCase {
         for question in [
             "Add a step after this", "What does the second one mean?", "Why does the server do that?", "Explain the decision box again",
             "Can you make it simpler", "Was passiert auf der Server Seite genau und warum dauert das lange",
-        ] { XCTAssertTrue(isAbout(LiveBoard(ink: login), question), question) }
+        ] { XCTAssertTrue(isAbout(LiveVisual(ink: login), question), question) }
         for question in [
             "Who won the match yesterday?", "Where is the Safari download folder?", "How do I print a page on my Mac in black and white?",
-        ] { XCTAssertFalse(isAbout(LiveBoard(ink: login), question), question) }
+        ] { XCTAssertFalse(isAbout(LiveVisual(ink: login), question), question) }
     }
 
-    private func isAbout(_ board: LiveBoard, _ question: String) -> Bool { BoardQuestion.subject(of: question, among: [board]) != nil }
+    private func isAbout(_ board: LiveVisual, _ question: String) -> Bool { BoardQuestion.subject(of: question, among: [board]) != nil }
 
     func testTheTitleCountsMoreThanWhatIsOnABoard() {
-        let token = LiveBoard(ink: board(["@board flow \"Token\"", "@node a \"After the login\"", "@node b \"What does it hold?\""]))
-        let signIn = LiveBoard(ink: board(["@board flow \"Login\"", "@node a \"Token is made\""]))
+        let token = LiveVisual(ink: board(["@board flow \"Token\"", "@node a \"After the login\"", "@node b \"What does it hold?\""]))
+        let signIn = LiveVisual(ink: board(["@board flow \"Login\"", "@node a \"Token is made\""]))
         for boards in [[token, signIn], [signIn, token]] {
             func title(_ question: String) -> String? { BoardQuestion.subject(of: question, among: boards).map { boards[$0].title } }
             XCTAssertEqual(title("Change the first step of the login"), "Login")
@@ -67,14 +68,14 @@ final class BoardTests: XCTestCase {
     }
 
     func testClaudeHearsOfTheOtherBoards() {
-        let note = BoardText.note(for: LiveBoard(ink: login), besides: ["Say \"hi\"", "", "Token"])
-        XCTAssertTrue(note.hasPrefix(BoardText.note(for: LiveBoard(ink: login)) + "\nAlso open: \"Say \\\"hi\\\"\", \"Token\"."), note)
-        XCTAssertFalse(BoardText.note(for: LiveBoard(ink: login)).contains("Also open"))
+        let note = BoardText.note(for: LiveVisual(ink: login), besides: ["Say \"hi\"", "", "Token"])
+        XCTAssertTrue(note.hasPrefix(BoardText.note(for: LiveVisual(ink: login)) + "\nAlso open: \"Say \\\"hi\\\"\", \"Token\"."), note)
+        XCTAssertFalse(BoardText.note(for: LiveVisual(ink: login)).contains("Also open"))
     }
 
     /// "Save this board" is a click for the person, and Claude has to know which one.
     func testClaudeHearsWhatTheButtonsAboveABoardDo() {
-        let note = BoardText.note(for: LiveBoard(ink: login))
+        let note = BoardText.note(for: LiveVisual(ink: login))
         for word in ["save it as a picture", "copy it", "LaTeX", "pin it", "close it"] { XCTAssertTrue(note.contains(word), word) }
         XCTAssertLessThanOrEqual(BoardText.buttons.split(separator: " ").count, 30)
     }

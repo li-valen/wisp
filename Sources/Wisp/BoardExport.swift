@@ -3,13 +3,14 @@ import ImageIO
 import UniformTypeIdentifiers
 import WispCanvas
 import WispCore
+import WispVisuals
 
 /// A board on its paper, ready to be drawn into a file.
 struct BoardSheet: Sendable {
     /// As it is read, for the name of the file.
     let title: String
     let date: Date
-    let laidOut: LaidOutSheet
+    let laidOut: LaidOutVisual
     let paper: CGSize
 }
 
@@ -39,7 +40,7 @@ enum BoardExport {
     // MARK: - Pictures
 
     /// The sheet with `scale` pixels for each point. The corners outside of the paper are clear.
-    static func image(of laidOut: LaidOutSheet, on paper: CGSize, scale: CGFloat) throws -> CGImage {
+    static func image(of laidOut: LaidOutVisual, on paper: CGSize, scale: CGFloat) throws -> CGImage {
         let (width, height) = (Int((paper.width * scale).rounded()), Int((paper.height * scale).rounded()))
         guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,

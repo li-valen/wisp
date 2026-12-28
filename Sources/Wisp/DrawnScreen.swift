@@ -1,6 +1,7 @@
 import Foundation
 import WispCanvas
 import WispCore
+import WispVisuals
 
 /// The marks on one screen, in the pixels of the picture Claude got of it.
 struct DrawnScreen: Equatable, Identifiable {
@@ -60,8 +61,8 @@ extension [DrawnScreen] {
 /// A board in its window.
 struct OpenBoard: Equatable, Identifiable {
     let id: UUID
-    let board: LiveBoard
-    let laidOut: LaidOutSheet
+    let board: LiveVisual
+    let laidOut: LaidOutVisual
     /// The size of its sheet. It only ever grows, and only when something new has no room.
     let paper: CGSize
     /// What it is laid out for, for as long as it is open.
@@ -77,7 +78,7 @@ struct OpenBoard: Equatable, Identifiable {
     /// The board whose text goes on on this one, see `ContinuedText`.
     var continues: UUID?
 
-    func showing(_ board: LiveBoard, _ laidOut: LaidOutSheet, paper: CGSize, in frame: CGRect) -> OpenBoard {
+    func showing(_ board: LiveVisual, _ laidOut: LaidOutVisual, paper: CGSize, in frame: CGRect) -> OpenBoard {
         OpenBoard(
             id: id, board: board, laidOut: laidOut, paper: paper, room: room, frame: frame, isPinned: isPinned, isHandPlaced: isHandPlaced,
             lostLines: lostLines, continues: continues

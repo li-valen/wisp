@@ -1,5 +1,6 @@
 import Foundation
 import WispCanvas
+import WispVisuals
 
 /// An open board as text for Claude, who gets no picture of it. These are the draw lines that would make the same board, so
 /// a change such as "add a step after this" can name its nodes.
@@ -11,18 +12,28 @@ enum BoardText {
     static let changingText = "A line sent again with its number is replaced, and removed if it is \"\"."
 
     /// What goes in front of a question while a board is open. `others` are the titles of the boards beside it.
-    static func note(for board: LiveBoard, besides others: [String] = []) -> String {
-        note(as: lines(of: board), ways: board.page == nil ? buttons : changingText + " " + buttons, besides: others)
+    /// - Parameter step: Where the person left the movement on a stage.
+    static func note(for board: LiveVisual, besides others: [String] = [], leftAt step: Int? = nil) -> String {
+        if let stage = board.stage {
+            return StageText.note(for: stage, unread: board.unread, problems: board.problems, stoppedAt: step) + "\n" + buttons + besides(others)
+        }
+        return note(as: lines(of: board), ways: board.page == nil ? buttons : changingText + " " + buttons, besides: others)
     }
 
     static func note(as lines: [String], ways: String, besides others: [String]) -> String {
         let note = "The board that is open now, as draw lines:\n" + lines.joined(separator: "\n") + "\n" + ways
-        let titles = others.filter { !$0.isEmpty }.map(quoted)
-        guard !titles.isEmpty else { return note }
-        return note + "\nAlso open: \(titles.joined(separator: ", ")). To change one of these, draw all of it again, with that title in @board."
+        return note + besides(others)
     }
 
-    static func lines(of board: LiveBoard) -> [String] { board.hasMath ? board.math.drawLines : lines(of: board.ink) }
+    private static func besides(_ others: [String]) -> String {
+        let titles = others.filter { !$0.isEmpty }.map(quoted)
+        guard !titles.isEmpty else { return "" }
+        return "\nAlso open: \(titles.joined(separator: ", ")). To change one of these, draw all of it again, with that title in @board."
+    }
+
+    static func lines(of board: LiveVisual) -> [String] {
+        board.stage.map(StageText.lines) ?? (board.hasMath ? board.math.drawLines : lines(of: board.ink))
+    }
 
     static func lines(of board: Board) -> [String] {
         let axis = board.xAxis.isEmpty && board.yAxis.isEmpty ? [] : ["@axis \(quoted(board.xAxis)) \(quoted(board.yAxis))"]
@@ -58,7 +69,7 @@ enum BoardQuestion {
     private static let boardWords: Set<String> = [
         "board", "diagram", "drawing", "chart", "graph", "timeline", "tree", "cycle", "flow", "flowchart", "comparison",
         "step", "steps", "node", "nodes", "box", "boxes", "arrow", "arrows", "bar", "bars", "column", "columns", "branch",
-        "line", "lines", "matrix", "equation", "formula", "proof", "map", "maps", "object",
+        "line", "lines", "curve", "plot", "grid", "picture", "animation", "matrix", "equation", "formula", "proof", "map", "maps", "object",
         "add", "insert", "remove", "change", "rename", "move", "swap", "replace", "connect", "expand", "simplify", "simpler",
     ]
     private static let followUps: Set<String> = [
@@ -78,7 +89,7 @@ enum BoardQuestion {
 
     /// The place of that board in the list. The one that the question names comes first, by its title or else by what is on it.
     /// Otherwise it is the one under the pointer, or the newest. Nil when the question seems to be about none.
-    static func subject(of question: String, among boards: [LiveBoard], underPointer: Int? = nil) -> Int? {
+    static func subject(of question: String, among boards: [LiveVisual], underPointer: Int? = nil) -> Int? {
         let asked = words(in: question)
         let scores = boards.map { score(of: $0, in: Set(asked)) }
         if let best = scores.max(), best > 0 { return scores.lastIndex(of: best) }
@@ -90,8 +101,8 @@ enum BoardQuestion {
     }
 
     /// How well the words of a question name a board.
-    private static func score(of board: LiveBoard, in asked: Set<String>) -> Int {
-        let contents = names(on: board.ink) + board.math.spokenNames
+    private static func score(of board: LiveVisual, in asked: Set<String>) -> Int {
+        let contents = board.stage.map(StageText.names) ?? (names(on: board.ink) + board.math.spokenNames)
         return telling([board.title]).intersection(asked).count * titleWeight + telling(contents).intersection(asked).count
     }
 

@@ -1,6 +1,7 @@
 import WispCanvas
 import WispCore
 import WispHandsCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
@@ -68,7 +69,7 @@ final class HandsSeamTests: HandsTestCase {
     /// Whichever window of Wisp's is over the place, it must not take the click or the key.
     func testEscapeIsLeftAloneWhileWispActs() {
         let board = OpenBoard(
-            id: UUID(), board: LiveBoard(), laidOut: SheetLayout.layout(LiveBoard(), in: CGSize(width: 100, height: 100)),
+            id: UUID(), board: LiveVisual(), laidOut: .sheet(SheetLayout.layout(LiveBoard(), in: CGSize(width: 100, height: 100))),
             paper: CGSize(width: 100, height: 100), room: BoardRoom(on: CGSize(width: 800, height: 600), isGrowing: false), frame: .zero
         )
         XCTAssertTrue(DrawingWindows.takesEscape(for: [board], isPointerOnBoard: true, isForMarks: true, isPanelTyping: false))

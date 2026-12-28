@@ -1,17 +1,18 @@
 import CoreGraphics
 import WispCanvas
+import WispVisuals
 
 /// A board shows one kind of thing. Claude sometimes puts a command under a chart, or goes on with a chart after a text. That gets a
 /// board of its own beside the one at hand, or it would be there and nobody could see it.
 extension Drawings {
     /// Turns to the board that can show this line, and begins one if there is none. False when that one was closed, so the line has no place.
-    func findPlace(for piece: ReplyPiece) -> Bool {
+    func findPlace(for piece: VisualPiece) -> Bool {
         guard answer.closed == nil, answer.board.hasContent else { return true }
         if case let .draw(.focus(id)) = piece {
             if let sheet = sheetsAtHand.first(where: { $0.page?.lines.contains { $0.id == id } == true }) { turn(to: sheet) }
             return true
         }
-        guard let isText = piece.isText, isText != (answer.board.page != nil) else { return true }
+        guard !isAtHome(piece) else { return true }
         let (here, newBoards) = (answer.boardID, answer.newBoards)
         if let other = answer.linked.other {
             guard let board = boards.first(where: { $0.id == other }) else { return false }
@@ -24,7 +25,12 @@ extension Drawings {
         return true
     }
 
-    private func begin(for piece: ReplyPiece, titled title: String) {
+    private func isAtHome(_ piece: VisualPiece) -> Bool {
+        guard answer.board.takes(piece) else { return false }
+        return piece.isText.map { $0 == (answer.board.page != nil) } ?? true
+    }
+
+    private func begin(for piece: VisualPiece, titled title: String) {
         switch piece {
         case .math(.text): drawOnBoard(.math(.board(kind: .text, title: title)))
         case .math(.math): drawOnBoard(.math(.board(kind: .math, title: title)))
@@ -33,7 +39,9 @@ extension Drawings {
         case .draw(.bar), .draw(.dot), .draw(.axis): drawOnBoard(.draw(.board(kind: .chart, title: title)))
         case .draw(.col), .draw(.item): drawOnBoard(.draw(.board(kind: .compare, title: title)))
         // The text may have come first on a board that was meant to be a timeline.
-        case .draw, .speech: drawOnBoard(.draw(.board(kind: answer.board.ink.kind, title: title)))
+        // A thing without a board of its own: vectors beside a plane, and anything else on blank paper.
+        case .stage: drawOnBoard(.stage(.board(kind: answer.board.math.kind == .plane ? .grid : .sketch, title: title, view: nil, mark: .still)))
+        case .draw, .speech, .unread: drawOnBoard(.draw(.board(kind: answer.board.ink.kind, title: title)))
         }
     }
 
@@ -74,12 +82,12 @@ private extension BoardPlacement {
     func isClear(_ frame: CGRect) -> Bool { keepClear.allSatisfy { !$0.intersects(frame) } }
 }
 
-private extension ReplyPiece {
+private extension VisualPiece {
     /// Whether it writes, or draws something else. Nil for a line that suits any board.
     var isText: Bool? {
         switch self {
         case .math(.text): true
-        case .math(.board), .speech: nil
+        case .math(.board), .speech, .stage, .unread: nil
         case .math: false
         case .draw(.node), .draw(.edge), .draw(.group), .draw(.bar), .draw(.dot), .draw(.axis), .draw(.col), .draw(.item): false
         case .draw: nil

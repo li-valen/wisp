@@ -1,33 +1,34 @@
 import WispCanvas
+import WispVisuals
 
 /// What one line of an answer gave, or a part of a line.
 struct AnswerLine: Equatable {
-    let pieces: [ReplyPiece]
+    let pieces: [VisualPiece]
     /// The line was math for a board, and nothing of it can be drawn: it is malformed, too long, or one too many.
     let isLostMath: Bool
 }
 
 /// Splits an answer into words and draw commands while it streams in.
 ///
-/// `ReplySplitter` knows a draw line by the "@" at its start. Claude sometimes puts one right behind a sentence, a bullet or
+/// `VisualSplitter` knows a draw line by the "@" at its start. Claude sometimes puts one right behind a sentence, a bullet or
 /// another draw line, and that would be read out. So this starts a new line before every command first. Where the answer was
 /// cut into pieces never changes the result.
 struct AnswerSplitter {
-    static let commands: Set<String> = [
+    static let commands = StageLineName.all.union([
         "point", "circle", "box", "arrow", "underline", "step", "board", "node", "edge", "group", "focus", "clear",
         "col", "item", "bar", "dot", "axis", "math", "obj", "map", "commute", "matrix", "vector",
         "text", "code",
-    ]
+    ])
 
-    private var splitter = ReplySplitter()
+    private var splitter = VisualSplitter()
     private var name = CommandName()
     private var line = Line()
     private var string = StringOverLines()
     /// The end of the text so far, if it could still become a command, such as "@poi".
     private var held = ""
 
-    mutating func feed(_ chunk: String) -> [ReplyPiece] { lines(in: chunk).flatMap(\.pieces) }
-    mutating func finish() -> [ReplyPiece] { lastLines().flatMap(\.pieces) }
+    mutating func feed(_ chunk: String) -> [VisualPiece] { lines(in: chunk).flatMap(\.pieces) }
+    mutating func finish() -> [VisualPiece] { lastLines().flatMap(\.pieces) }
 
     /// The same as `feed`, line by line, to tell which ones get lost. The math package drops those without a word.
     mutating func lines(in chunk: String) -> [AnswerLine] { read(separated(chunk)) }
@@ -50,7 +51,7 @@ struct AnswerSplitter {
     }
 
     /// The splitter keeps a draw line to itself until it is complete, so all of it is in the last pieces.
-    private mutating func ended(_ pieces: [ReplyPiece]) -> AnswerLine {
+    private mutating func ended(_ pieces: [VisualPiece]) -> AnswerLine {
         defer { name = CommandName() }
         return AnswerLine(pieces: pieces, isLostMath: name.isMath && !pieces.contains(where: \.isDrawn))
     }

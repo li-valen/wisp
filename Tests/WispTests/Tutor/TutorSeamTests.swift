@@ -1,5 +1,6 @@
 @testable import WispCanvas
 import WispCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
@@ -238,11 +239,11 @@ final class TutorSeamTests: TutorTestCase {
     }
 
     private func notes(_ open: OpenBoard) throws -> [CGFloat] {
-        guard case let .lines(lines) = open.laidOut else { throw XCTSkip("No lines") }
+        guard case let .sheet(.lines(lines)) = open.laidOut else { throw XCTSkip("No lines") }
         return lines.rows.compactMap(\.note?.frame.minX)
     }
 }
 
-private extension LaidOutSheet {
-    var plays: Int? { if case let .plane(plane) = self { plane.plays } else { nil } }
+private extension LaidOutVisual {
+    var plays: Int? { if case let .sheet(.plane(plane)) = self { plane.plays } else { nil } }
 }

@@ -1,4 +1,5 @@
 import WispCanvas
+import WispVisuals
 
 /// Asking to see the motion of a plane once more. Wisp does that itself, so it takes no question to Claude.
 ///
@@ -60,8 +61,8 @@ extension Drawings {
     }
 
     /// Call it after an answer drew something on a board. Claude sends the matrix of an open plane again to show the motion again.
-    func drew(_ piece: ReplyPiece, on id: OpenBoard.ID, wasOpen: Bool) {
-        guard boards.first(where: { $0.id == id })?.laidOut.replayed != nil else { return }
+    func drew(_ piece: VisualPiece, on id: OpenBoard.ID, wasOpen: Bool) {
+        guard boards.first(where: { $0.id == id })?.laidOut.motion?.isOffered == true else { return }
         look(at: id)
         if wasOpen, case .math(.matrix) = piece { playAgain(id) }
     }

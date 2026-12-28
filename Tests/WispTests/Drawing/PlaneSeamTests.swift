@@ -1,12 +1,13 @@
 import WispCanvas
 import WispCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
 /// A plane beside the other things that Wisp does by itself: the shelf, LaTeX, and what "again" means after them.
 @MainActor
 final class PlaneSeamTests: LaTeXTestCase {
-    private func plane(on app: AppState) throws -> LaidOutSheet { try XCTUnwrap(app.drawings.boards.first { $0.laidOut.replayed != nil }).laidOut }
+    private func plane(on app: AppState) throws -> LaidOutVisual { try XCTUnwrap(app.drawings.boards.first { $0.laidOut.replayed != nil }).laidOut }
 
     func testItIsPlayedAgainWithoutAWordToClaude() async throws {
         let app = try app()

@@ -126,7 +126,7 @@ final class BoardShelfTests: XCTestCase {
                 return (entries.count, entries.filter { $0.matches("kernel basis") }.count)
             }
             XCTAssertEqual(found.0, 500)
-            XCTAssertEqual(found.1, 500 / ShelfFixture.all.count)
+            XCTAssertEqual(found.1, (0 ..< 500).filter { $0 % ShelfFixture.all.count == 2 }.count)
             best = min(best, time)
         }
         print("500 boards read and searched in \(best)")

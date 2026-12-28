@@ -20,11 +20,11 @@ public enum ShelfPhrase: Equatable, Sendable {
     static let articles = owners.union(["that", "this", "a", "an"])
     /// "Open a board" and "open a new chart" ask for one that is not there yet.
     private static let unmade: Set<String> = ["a", "an", "new", "blank", "empty", "another"]
-    static let nouns: Set<String> = ["board", "diagram", "chart", "flowchart", "drawing", "graph", "timeline", "tree", "sheet"]
+    static let nouns: Set<String> = ["board", "diagram", "chart", "flowchart", "drawing", "graph", "timeline", "tree", "sheet", "plot", "sketch"]
     /// Diagram, drawing, graph and sheet are said about any board.
     static let kinds = [
         "chart": "chart", "flowchart": "flow", "flow": "flow", "timeline": "timeline", "tree": "tree", "cycle": "cycle", "comparison": "compare",
-        "math": "math", "plane": "plane",
+        "math": "math", "plane": "plane", "plot": "plot", "grid": "grid", "sketch": "sketch",
     ]
     private static let last: Set<String> = ["last", "latest", "previous", "last one"]
     private static let pointers: Set<String> = ["it", "that", "this", "that one", "this one"]

@@ -1,11 +1,12 @@
 import WispCanvas
 import WispCore
+import WispVisuals
 import XCTest
 @testable import Wisp
 
 /// A board that went into a file has to come back as the same drawing.
 final class BoardLinesTests: XCTestCase {
-    private func layout(_ board: LiveBoard) -> LaidOutSheet { BoardSizing.sheet(of: board, in: BoardRoom(on: BoardSizing.laptop)).laidOut }
+    private func layout(_ board: LiveVisual) -> LaidOutVisual { BoardSizing.sheet(of: board, in: BoardRoom(on: BoardSizing.laptop)).laidOut }
 
     private func survives(_ text: String, _ name: String) throws {
         let board = ShelfFixture.board(text)
@@ -54,7 +55,7 @@ final class BoardLinesTests: XCTestCase {
 
     func testTheTitleIsReadableAndTheKindIsWhatIsSeen() {
         XCTAssertEqual(ShelfFixture.entry(ShelfFixture.diagram).title, "Kill the kernel K first")
-        XCTAssertEqual(ShelfFixture.all.map { ShelfFixture.entry($0.1).kind }, ["flow", "chart", "math", "diagram", "plane", "text"])
+        XCTAssertEqual(ShelfFixture.all.map { ShelfFixture.entry($0.1).kind }, ["flow", "chart", "math", "diagram", "plane", "text", "plot", "grid"])
     }
 
     func testLinesThatAreNoBoardGiveNothing() {

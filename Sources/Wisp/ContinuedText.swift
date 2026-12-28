@@ -1,6 +1,7 @@
 import Foundation
 import WispCanvas
 import WispCore
+import WispVisuals
 
 /// A board that a text may stand on, on the screen or on the shelf.
 protocol TextSheet: Identifiable where ID == UUID {
@@ -41,10 +42,10 @@ enum ContinuedText {
     static func page(of sheets: [some TextSheet]) -> TextPage { TextPage(lines: sheets.compactMap(\.page).flatMap(\.lines)) }
 
     /// The text as if one board had room for all of it, for Claude, who has nothing to do with sheets.
-    static func whole(_ sheets: [OpenBoard]) -> LiveBoard {
-        guard sheets.count > 1 else { return sheets.first?.board ?? LiveBoard() }
+    static func whole(_ sheets: [OpenBoard]) -> LiveVisual {
+        guard sheets.count > 1 else { return sheets.first?.board ?? LiveVisual() }
         let focused = sheets.compactMap(\.board.math.focusedID).last
-        return LiveBoard(math: MathBoard(kind: .text, title: sheets[0].board.title, focusedID: focused, page: page(of: sheets)))
+        return LiveVisual(math: MathBoard(kind: .text, title: sheets[0].board.title, focusedID: focused, page: page(of: sheets)))
     }
 
     /// "Reply (2)" after "Reply", or the next number that is not `taken`.

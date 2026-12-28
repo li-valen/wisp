@@ -296,7 +296,7 @@ final class DrawingsTests: XCTestCase {
     }
 
     /// Where the nodes of the engine's own board are.
-    private func nodes(of board: OpenBoard) -> [CGRect] { if case let .ink(laidOut) = board.laidOut { laidOut.nodes.map(\.frame) } else { [] } }
+    private func nodes(of board: OpenBoard) -> [CGRect] { if case let .sheet(.ink(laidOut)) = board.laidOut { laidOut.nodes.map(\.frame) } else { [] } }
 
     func testABoardOfMathIsABoardLikeAnyOther() throws {
         answer("Why?", "@board math \"The kernel\"\n@math \"T(0) = 0\" \"so $0 \\in \\ker T$\"\nZero is in it.\n@math \"T(u + v) = 0\"\nSo are sums.")

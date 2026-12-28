@@ -1,5 +1,6 @@
 import WispCanvas
 import WispCore
+import WispVisuals
 
 /// What the person marked while asking, in words for Claude. It goes in front of the question.
 ///
@@ -8,8 +9,8 @@ struct TraceNote {
     enum Place: Equatable {
         /// In pixels of the picture of this screen, which is counted from 1.
         case screen(Int, x: Int, y: Int, width: Int, height: Int, isLine: Bool)
-        /// Without parts it is the whole board.
-        case board(title: String, parts: [BoardPart])
+        /// Without parts it is the whole board, or what is in an area of a stage.
+        case board(title: String, parts: [BoardPart], area: String? = nil)
         /// One loop around several of them.
         case boards(titles: [String])
     }
@@ -38,7 +39,7 @@ struct TraceNote {
     }
 
     /// A circled board that the question is not about in the first place. The one it is about goes in front of this.
-    static func reading(_ board: LiveBoard) -> String {
+    static func reading(_ board: LiveVisual) -> String {
         "This board was circled as well. Its draw lines are only for reading, and new ones go on the board above:\n"
             + BoardText.lines(of: board).joined(separator: "\n")
     }
@@ -47,9 +48,9 @@ struct TraceNote {
         switch place {
         case let .screen(screen, x, y, width, height, isLine):
             return "\(x) \(y) \(width) \(height) on screen \(screen)" + (isLine ? ", a line of text" : "")
-        case let .board(title, parts):
-            guard !parts.isEmpty else { return all(of: title) }
-            return "on the board \(ReplySplitter.quoted(title)): " + list(parts.map(words))
+        case let .board(title, parts, area):
+            let found = (parts.isEmpty ? [] : [list(parts.map(words))]) + (area.map { ["around \($0)"] } ?? [])
+            return found.isEmpty ? all(of: title) : "on the board \(ReplySplitter.quoted(title)): " + found.joined(separator: ", ")
         case let .boards(titles): return list(titles.map(all))
         }
     }
