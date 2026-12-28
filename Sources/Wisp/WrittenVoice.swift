@@ -18,11 +18,13 @@ final class WrittenVoice: ObservableObject {
     private enum Stage {
         case empty
         /// The question is only shown if the answer lets wait for itself. For one that is there at once it would only flicker.
-        case heard(String, from: String?)
+        case heard(String)
         case question
         case reading(SlipText)
         /// All of it was read. The last sentence stays a while for whoever looked elsewhere, and nothing waits for that.
         case read
+        /// Somebody else has Wisp do this. It says so until that is over, because nobody hears anything of it.
+        case task(SlipText)
     }
 
     private enum Pace {
@@ -55,19 +57,26 @@ final class WrittenVoice: ObservableObject {
 
     // MARK: - The question
 
-    /// - Parameters:
-    ///   - question: What the person said, as it was understood.
-    ///   - sender: Who asks, if it is not the person.
-    func show(heard question: String, from sender: String? = nil) {
-        if case .empty = stage { stage = .heard(question, from: sender) }
+    /// - Parameter question: What the person said, as it was understood.
+    func show(heard question: String) {
+        if case .empty = stage { stage = .heard(question) }
     }
 
     /// The first word of the answer is here.
     func answerBegins() {
         switch stage {
         case .heard, .question: clear()
-        case .empty, .reading, .read: break
+        case .empty, .reading, .read, .task: break
         }
+    }
+
+    // MARK: - A task for somebody else
+
+    var task: SlipText? { if case let .task(text) = stage { text } else { nil } }
+
+    /// - Parameter text: Who wants it, and what. Nil takes it away.
+    func show(task text: SlipText?) {
+        if let text { stage = .task(text) } else if task != nil { clear() }
     }
 
     // MARK: - The answer
@@ -147,14 +156,15 @@ final class WrittenVoice: ObservableObject {
         guard !isPaused else { return }
         switch stage {
         case .empty, .question: return
-        case let .heard(question, sender): after(Pace.question) { $0.putUp(question, from: sender) }
+        case let .heard(question): after(Pace.question) { $0.putUp(question) }
         case .reading: after(due - time()) { $0.turn() }
         case .read: after(Pace.last) { $0.clear() }
+        case let .task(text): if slip?.text != text { after(Pace.question) { $0.slip = Slip(text: text, isQuestion: true) } }
         }
     }
 
-    private func putUp(_ question: String, from sender: String?) {
-        slip = SlipText.question(question, from: sender).map { Slip(text: $0, isQuestion: true) }
+    private func putUp(_ question: String) {
+        slip = SlipText.question(question).map { Slip(text: $0, isQuestion: true) }
         stage = .question
     }
 

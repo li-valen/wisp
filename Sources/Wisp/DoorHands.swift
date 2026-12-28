@@ -67,23 +67,24 @@ extension Door {
         let inFront = await state.hands.plainTools.listing.inFront()
         try Task.checkCancellation()
         if let refusal = sight.refusal(for: inFront) ?? sight.refusal(for: seen?.list.app) {
-            task.finish(refusal)
+            finish(task, refusal)
             return state.cancel()
         }
+        state.speaker.paper.show(task: SlipText.steps(steps, in: inFront?.name, for: visitor.sender.name))
         let end = try await hands.run(steps, seen: seen, noting: visitor.log)
         // Whatever the person has begun since then is not for this one to end.
         try Task.checkCancellation()
         state.isActing = false
         if case let .success(.stopped(reason)) = end.outcome {
             let notice = hands.notice(for: reason, of: visitor.log)
-            task.finish(DoorWords.steps(end, of: steps.count))
+            finish(task, DoorWords.steps(end, of: steps.count))
             state.cancel()
             return state.notice = notice
         }
         task.place = end.place
         let look = task.isAwaited ? await newLook(for: visitor, in: end.place).parts : nil
         try Task.checkCancellation()
-        task.finish(DoorWords.steps(end, of: steps.count), look: look)
+        finish(task, DoorWords.steps(end, of: steps.count), look: look)
         state.phase = .idle
         state.leaveThePoint()
     }
@@ -160,7 +161,7 @@ private final class DoorStage: HandsStage {
         state.cues.play(.ask)
         log.asked(question)
         Announcer.announce(question.text)
-        let isYes = await state.confirmRisk(question)
+        let isYes = await door.asking { await state.confirmRisk(question) }
         log.answered(question, isYes: isYes)
         // The panel may be open again.
         if isYes, state.isActing { state.onAct?() }

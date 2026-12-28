@@ -222,6 +222,7 @@ final class Door: ObservableObject {
         if let current, current.trace?.hasDone == true { news = (DoorWords.news(of: current, for: guest.sender.name), .now) }
         self.guest = nil
         state?.drawings.guestGoes()
+        state?.speaker.paper.show(task: nil)
     }
 
     /// What Claude is told with the person's next question, if somebody else has just used the Mac: "go on with that" can mean it. Looking it up

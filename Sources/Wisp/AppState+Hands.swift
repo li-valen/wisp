@@ -178,7 +178,7 @@ extension AppState {
         cues.play(.ask)
         hands.log.asked(question)
         Announcer.announce(question.text)
-        let isYes = await confirmRisk(question)
+        let isYes = await door.asking { await confirmRisk(question) }
         hands.log.answered(question, isYes: isYes)
         // The mouse was free meanwhile, so the panel may be open again. It would get what Wisp types now.
         if isYes, isActing { onAct?() }
