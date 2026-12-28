@@ -259,6 +259,7 @@ public final class StagePlayer: ObservableObject {
         next.lit = lit
         if !show.isOpen { (next.face, next.hovered) = (restingFace, pointer.hovered) }
         if next != rest { rest = next }
+        desk.phaseChanged()
     }
 }
 

@@ -27,6 +27,8 @@ struct Show: Equatable, Sendable {
     /// Whether anything but the finished picture is on the paper.
     var isOpen: Bool { phase != .still }
     var isRunning: Bool { phase == .running }
+    /// Whether it goes on by itself: it runs, waits for the voice, or is only held.
+    var isUnderWay: Bool { phase == .running || phase == .waiting || isHeld }
     /// Whether it needs a new picture for every frame. Still pictures only need one now and then.
     var needsFrames: Bool { isRunning && pictures == nil }
     var speed: Speed { clock.speed }

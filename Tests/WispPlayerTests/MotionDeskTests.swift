@@ -60,6 +60,41 @@ final class MotionDeskTests: PlayerTestCase {
         XCTAssertFalse(desk.isOpen)
     }
 
+    /// Wisp's plane is there as the finished picture first, too, and whatever ends a movement ends this one before it has begun.
+    func testAPlaneIsSeenBeforeItMoves() async throws {
+        var (begun, ended) = (0, 0)
+        let plane = UUID()
+        func arrive() { desk.planeArrives(plane, seconds: 1.9, begin: { begun += 1 }, end: { ended += 1 }) }
+        arrive()
+        await pass(MotionDesk.firstLook - 0.05)
+        XCTAssertEqual([begun, ended], [0, 0])
+        await pass(0.1)
+        XCTAssertEqual([begun, ended], [1, 0])
+        XCTAssertTrue(desk.isMoving)
+        await pass(2)
+        XCTAssertFalse(desk.isOpen || desk.isMoving)
+        arrive()
+        await pass(0.2)
+        XCTAssertTrue(desk.quiet())
+        await pass(1)
+        XCTAssertEqual([begun, ended], [1, 1])
+    }
+
+    /// Escape is only taken from other apps while something moves. What was paused can stay so for an hour.
+    func testAPausedPlayDoesNotKeepEscape() async throws {
+        let screen = FakeScreen(), player = try open(Self.offered, screen: screen)
+        player.play()
+        await pass(0.3)
+        XCTAssertTrue(desk.isMoving)
+        player.pause()
+        XCTAssertTrue(desk.isOpen)
+        XCTAssertFalse(desk.isMoving)
+        player.toggle()
+        XCTAssertTrue(desk.isMoving)
+        player.end()
+        XCTAssertFalse(desk.isMoving)
+    }
+
     func testAClosedBoardLeavesNothingBehind() async throws {
         let id = UUID(), screen = FakeScreen()
         try open(Self.offered, id: id, screen: screen).play()

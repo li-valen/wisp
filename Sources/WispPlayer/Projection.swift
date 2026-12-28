@@ -73,6 +73,7 @@ extension StagePlayer {
 
     /// Shows this moment, and asks for the next one if there is one.
     func goOn() {
+        desk.phaseChanged()
         paint(at: wall)
         keepTime(at: wall)
     }
@@ -111,6 +112,7 @@ extension StagePlayer {
         let wasOpen = show.isOpen
         show = show.advanced(to: wall, along: desk.voice)
         if wasOpen, !show.isOpen { return close() }
+        desk.phaseChanged()
         paint(at: wall)
         keepTime(at: wall)
     }

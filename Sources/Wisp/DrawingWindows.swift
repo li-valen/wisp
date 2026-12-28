@@ -31,7 +31,7 @@ final class DrawingWindows {
         drawings.$isPanelTyping.sink { [weak self] in self?.takeEscape(isPanelTyping: $0) }.store(in: &subscriptions)
         drawings.$isActing.removeDuplicates().sink { [weak self] in self?.standBack($0) }.store(in: &subscriptions)
         drawings.$isTalking.removeDuplicates().sink { [weak self] in self?.takeEscape(isTalking: $0) }.store(in: &subscriptions)
-        drawings.motion.$isOpen.removeDuplicates().sink { [weak self] in self?.takeEscape(isMoving: $0) }.store(in: &subscriptions)
+        drawings.motion.$isMoving.removeDuplicates().sink { [weak self] in self?.takeEscape(isMoving: $0) }.store(in: &subscriptions)
         drawings.$marksTakeEscape.sink { [weak self] in self?.takeEscape(forMarks: $0) }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.drawings.displaysChanged() }.store(in: &subscriptions)
@@ -119,14 +119,14 @@ final class DrawingWindows {
         escape.set(isOn: Self.takesEscape(
             for: open ?? drawings.boards, isPointerOnBoard: hovered != nil, isForMarks: isForMarks,
             isPanelTyping: isPanelTyping ?? drawings.isPanelTyping, isActing: isActing ?? drawings.isActing,
-            isTalking: isTalking ?? drawings.isTalking, isMoving: isMoving ?? drawings.motion.isOpen
+            isTalking: isTalking ?? drawings.isTalking, isMoving: isMoving ?? drawings.motion.isMoving
         ))
     }
 
     /// A pinned board can stay for hours, and the app in front needs its Escape key. So that board only takes it while the
     /// pointer is on it, and the marks of a proof check, which stay for minutes, only for a while. Wisp's own panel comes before all
     /// of them, or Escape would close a board and leave the panel open. While Wisp acts, none of them gets it. While it talks, it is always
-    /// taken, and silences Wisp before it closes anything. The same goes for a movement, which it ends.
+    /// taken, and silences Wisp before it closes anything. The same goes for a movement, which it ends, but not for one that was paused.
     static func takesEscape(
         for open: [OpenBoard], isPointerOnBoard: Bool, isForMarks: Bool = false, isPanelTyping: Bool, isActing: Bool = false,
         isTalking: Bool = false, isMoving: Bool = false

@@ -24,8 +24,11 @@ public final class MotionDesk: ObservableObject {
     /// So long after a question has begun, "pause" can still mean what moved then.
     static let memory = 10.0
 
-    /// Whether anything moves or is paused. Escape then ends that before it closes a board.
+    /// Whether anything moves or is paused.
     @Published public private(set) var isOpen = false
+    /// Whether anything moves by itself, or waits for the voice. Escape then ends that before it closes a board. What was paused can stay so for an hour,
+    /// and the app in front needs that key.
+    @Published public private(set) var isMoving = false
     public var setting: () -> MotionSetting = { .automatic }
     public var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     /// Asks Claude how a stage moves. Returns false when that is not possible now.
@@ -113,10 +116,29 @@ public final class MotionDesk: ObservableObject {
     // MARK: - One at a time
 
     /// A plane moves by itself, see `SheetView`. While it does, nothing else may.
-    /// - Parameter end: Shows the end of its movement at once.
-    public func planeBegins(_ id: UUID, seconds: Double, end: @escaping () -> Void) {
+    /// - Parameters:
+    ///   - begin: Starts it from its start.
+    ///   - end: Shows the end of its movement at once.
+    public func planeBegins(_ id: UUID, seconds: Double, begin: () -> Void = {}, end: @escaping () -> Void) {
         let turn = PlaneTurn(id: id, onEnd: end)
         take(turn)
+        begin()
+        finish(turn, after: seconds)
+    }
+
+    /// A plane has come. Like every other board it is there as the finished picture first, and moves after a moment. Whatever ends a movement also ends
+    /// this one before it has begun.
+    public func planeArrives(_ id: UUID, seconds: Double, begin: @escaping () -> Void, end: @escaping () -> Void) {
+        let turn = PlaneTurn(id: id, onEnd: end)
+        take(turn)
+        turn.isOver = clock.after(Self.firstLook) { [weak self, weak turn] in
+            guard let self, let turn, current === turn else { return }
+            begin()
+            finish(turn, after: seconds)
+        }
+    }
+
+    private func finish(_ turn: PlaneTurn, after seconds: Double) {
         turn.isOver = clock.after(seconds) { [weak self, weak turn] in
             if let turn { self?.leaveTurn(turn) }
         }
@@ -148,12 +170,20 @@ public final class MotionDesk: ObservableObject {
         if let current, current !== next { current.end() }
         current = next
         if !isOpen { isOpen = true }
+        phaseChanged()
     }
 
     func leaveTurn(_ performer: any Performer) {
         guard current === performer else { return }
         current = nil
         isOpen = false
+        phaseChanged()
+    }
+
+    /// The one whose turn it is was paused, or goes on.
+    func phaseChanged() {
+        let now = plane != nil || (current as? StagePlayer)?.show.isUnderWay == true
+        if now != isMoving { isMoving = now }
     }
 
     // MARK: - What to do about a movement
