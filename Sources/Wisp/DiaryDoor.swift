@@ -3,7 +3,8 @@ import WispCore
 
 /// When the list of questions opens and when it goes, and what a click in it does. It knows no window, so tests can use it.
 ///
-/// The list has the keyboard while it is open. So it makes way for a question and for a task, and Escape closes it before anything else.
+/// The list has the keyboard while it is open. So it makes way for a question and for the first step of a task, and Escape closes it before anything else.
+/// Later in a task it can be opened again.
 @MainActor
 final class DiaryDoor {
     /// Nil while the list is closed.
@@ -30,7 +31,6 @@ final class DiaryDoor {
 
     func open() {
         close()
-        guard !state.isActing else { return }
         let model = DiaryModel(state: state)
         model.onClose = { [weak self] in self?.close() }
         model.onAsk = { [weak self] in self?.ask($0) }

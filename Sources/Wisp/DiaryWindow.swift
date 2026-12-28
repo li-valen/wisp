@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The window with the questions. Like the shelf it takes the keyboard without making Wisp the active app, and makes way for whatever
@@ -12,11 +13,13 @@ final class DiaryWindow {
     private var door: DiaryDoor?
     private var panel: DiaryPanel?
     private var outsideClicks: Any?
+    private var lending: AnyCancellable?
 
     init(state: AppState, willShow: @escaping () -> Void, onAsk: @escaping () -> Void) {
         self.willShow = willShow
         place = WindowPlace(.questions, in: state.drawings)
         door = DiaryDoor(state: state, onOpen: { [weak self] in self?.show($0) }, onClose: { [weak self] in self?.remove() }, onAsk: onAsk)
+        lending = state.drawings.$isLending.removeDuplicates().sink { [weak self] in self?.panel?.ignoresMouseEvents = $0 }
     }
 
     func hide() { door?.close() }

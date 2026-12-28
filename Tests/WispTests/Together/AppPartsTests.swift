@@ -52,7 +52,7 @@ final class AppPartsTests: XCTestCase {
             "AppState+Answer": ["speaker.paper.flies(for: overlay?.fly("],
             "PanelMore": ["VoiceSection(voice: voice, onChoice: state.playSample)", "HearingSection(ears: state.ears)", "DiaryRow(diary: state.diary, ", "DoorSection(door: state.door, "],
             "RiskPanel": ["self.place.opened(window)", "place.closed()"],
-            "DiaryWindow": ["place.opened(panel)", "place.closed()", "OutsideClicks.watch {"],
+            "DiaryWindow": ["place.opened(panel)", "place.closed()", "OutsideClicks.watch {", "self?.panel?.ignoresMouseEvents = $0"],
             "ShelfWindow": [
                 "place.opened(panel)", "place.closed()", "state.drawings.$isActing.sink { [weak self] in if $0 { self?.hide() } }",
                 "self?.panel?.ignoresMouseEvents = $0", "OutsideClicks.watch {",

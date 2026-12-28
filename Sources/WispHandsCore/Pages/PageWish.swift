@@ -40,7 +40,7 @@ public enum PageOwner: Equatable, Sendable {
 public protocol PageReading: Sendable {
     /// - Parameters:
     ///   - place: Where the element is that `wish` is about, in Quartz points. Nil if it names none.
-    ///   - mayAsk: Whether macOS may ask the person if Wisp may use their browser. Not while a task goes on: the click for it would stop that.
+    ///   - mayAsk: Whether macOS may ask the person if Wisp may use their browser. Not while a task goes on: they are busy with something else then.
     func read(_ wish: PageWish, of owner: PageOwner, at place: CGPoint?, mayAsk: Bool) async -> PageNote
     /// Another answer begins, and what the person was to be told with the last one may not have been said.
     func answerBegins()

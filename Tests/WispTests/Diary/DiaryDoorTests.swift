@@ -92,16 +92,18 @@ final class DiaryDoorTests: DiaryTestCase {
         await app.shutdown()
     }
 
-    func testItStaysClosedDuringATask() async throws {
+    /// The first step may need the keyboard. After that Wisp works in a window of its own, and they can read here meanwhile.
+    func testItCanBeOpenedAgainDuringATask() async throws {
         let app = try await appWithQuestions()
         let door = door(app)
+        door.open()
         app.isActing = true
-        app.diary.onShow?()
         XCTAssertNil(door.model)
-        XCTAssertEqual(opened, 0)
-        app.isActing = false
         app.diary.onShow?()
         XCTAssertNotNil(door.model)
+        app.isActing = false
+        XCTAssertNotNil(door.model)
+        XCTAssertEqual([opened, closed], [2, 1])
         await app.shutdown()
     }
 
@@ -137,12 +139,9 @@ final class DiaryDoorTests: DiaryTestCase {
     /// The window only does what the door says. It is made here and never shown.
     func testTheWindowListensToTheDoor() async throws {
         let app = try await appWithQuestions()
-        app.isActing = true
-        var shown = 0
-        let window = DiaryWindow(state: app, willShow: { shown += 1 }, onAsk: {})
+        XCTAssertNil(app.diary.onShow)
+        let window = DiaryWindow(state: app, willShow: { XCTFail("Nobody has asked for it") }, onAsk: {})
         XCTAssertNotNil(app.diary.onShow)
-        app.diary.onShow?()
-        XCTAssertEqual(shown, 0, "not during a task")
         window.hide()
         await app.shutdown()
     }

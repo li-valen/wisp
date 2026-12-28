@@ -56,7 +56,7 @@ final class TypedQuestion: ObservableObject {
         place(last)
     }
 
-    /// Nobody is typing this, so no task waits for it.
+    /// Nobody is typing this, so nobody at the door has to wait for it.
     private func place(_ words: String) {
         text = words
         changedAt = .now - Self.pause
