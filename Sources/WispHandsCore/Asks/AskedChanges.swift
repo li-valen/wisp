@@ -15,15 +15,16 @@ public struct AskedChanges: Equatable, Sendable {
     /// - Parameter last: What was said before. "Yes" and "go on" are about that: Claude may have asked whether it shall restart the Mac.
     public init(in words: String, after last: Exchange? = nil) { self.init(words: words, last: last, isTheirOwnDoing: false) }
 
-    /// - Parameter thing: What the step is about: the command, or the name of the switch.
+    /// - Parameter thing: What the step is about: the commands, or the name of the switch.
     func includes(_ change: MacChange, for thing: String) -> Bool {
         if isTheirOwnDoing { return true }
-        let earlier = last.map { [AskedWords($0.user), AskedWords(offer: $0.assistant)] } ?? []
-        if AskedWords(words).ask(for: change, about: thing, after: earlier) { return true }
+        let now = AskedWords(words), question = last.map { AskedWords($0.user) }, answer = last.map { AskedWords($0.assistant) }
+        guard !now.forbids(change, thing) else { return false }
+        if now.orders(change, thing, after: [question, answer].compactMap { $0 }) { return true }
+        let offer = answer?.offer, isYes = AskedWords.isYes(words)
+        if isYes, question?.orders(change, thing) == true || answer?.offers(change, thing, about: question) == true { return true }
         // "Do it for me" is about all that was shown, unless Claude has asked something: then it is about that.
-        if let shown = last?.assistant, !shown.contains("?"), HandoverWords.scope(of: words, after: .howTo) != nil, AskedWords(shown: shown).ask(for: change, about: thing) {
-            return true
-        }
-        return AskedWords.isOnlyYes(words) && earlier.contains { $0.ask(for: change, about: thing) }
+        let isHandingOver = HandoverWords.scope(of: words, after: .howTo) != nil
+        return isHandingOver && offer == nil && answer?.speaks(of: change, thing) == true
     }
 }

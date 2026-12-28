@@ -2,84 +2,129 @@ import Foundation
 import WispCore
 
 /// Reads whether a sentence asks for something that changes the Mac itself: "restart my Mac", "update everything and then shut it down", "run it with
-/// sudo". When in doubt it says no, and Wisp asks one question.
+/// sudo". An order, a ban, a complaint and a report can have the same words in them, so an order only counts where one begins. When in doubt it says
+/// no, and Wisp asks one question.
 struct AskedWords {
-    /// Each sentence, cut where another wish can begin. Questions such as "how do I restart my Mac?" ask for nothing.
-    private let parts: [String]
-    private let all: String
-
-    init(_ words: String) { self.init(Self.sentences(in: Self.plain(words)).filter { !Self.question.matches($0) }) }
-
-    /// What Claude has offered to do: "Shall I restart your Mac now?"
-    init(offer answer: String) {
-        let question = Self.plain(answer).split(separator: "?", omittingEmptySubsequences: false).dropLast().last.map(String.init) ?? ""
-        let last = Self.sentences(in: question).last ?? ""
-        self.init([Self.offering.replacing(in: last, with: "")])
+    /// A piece of a sentence, from where another wish can begin.
+    struct Part {
+        let words: String
+        /// Without "can you please" and the like in front.
+        let core: String
+        /// "How do I restart my Mac?" asks for nothing.
+        let isQuestion: Bool
     }
 
-    /// What Claude has explained: "Open the Apple menu and choose Restart."
-    init(shown answer: String) { self.init(Self.sentences(in: Self.plain(answer))) }
+    let parts: [Part]
+    /// What an answer asks at its end.
+    let offer: AskedOffer?
 
-    private init(_ sentences: [String]) {
-        parts = sentences.flatMap { Self.joining.replacing(in: $0, with: "\n").split(separator: "\n").map(Self.trimmed) }.filter { !$0.isEmpty }
-        all = sentences.joined(separator: " ")
+    init(_ text: String) {
+        let sentences = Self.sentences(in: Self.plain(text))
+        parts = sentences.flatMap(Self.parts)
+        offer = AskedOffer(endOf: sentences)
     }
 
-    /// Whether it only agrees to what was said before.
-    static func isOnlyYes(_ words: String) -> Bool {
-        yes.matches(plain(words).split { !$0.isLetter && !$0.isNumber }.joined(separator: " "))
+    /// Whether they say that it must not happen. Then no other word of theirs counts.
+    func forbids(_ change: MacChange, _ thing: String) -> Bool { parts.contains { !$0.isQuestion && Self.isBan($0, change, thing) } }
+
+    /// - Parameter earlier: What was said before, the last at the end. "It" can be about that as well.
+    func orders(_ change: MacChange, _ thing: String, after earlier: [AskedWords] = []) -> Bool {
+        let before = earlier.flatMap(\.parts)
+        return parts.indices.contains { index in
+            guard !parts[index].isQuestion else { return false }
+            if Self.isOrder(parts[index], change, thing, after: before + parts[..<index]) { return true }
+            // "Just restart it, my Mac is stuck."
+            return index == 0 && parts.count > 1 && Self.isOrder(parts[0], change, thing, after: [parts[1]])
+        }
     }
 
-    /// - Parameter earlier: What "it" can be about as well.
-    func ask(for change: MacChange, about thing: String, after earlier: [AskedWords] = []) -> Bool {
-        let isAboutMac = { ([self] + earlier).contains { Self.mac.matches($0.all) } }
+    /// Whether it says anywhere that this happens or has to happen, as in "your Mac needs a restart".
+    func speaks(of change: MacChange, _ thing: String) -> Bool { parts.contains { Self.speaks($0, change, thing) } }
+
+    /// Whether this is what the last question in the answer offers.
+    /// - Parameter question: What they had said before it.
+    func offers(_ change: MacChange, _ thing: String, about question: AskedWords?) -> Bool {
+        guard let offer else { return false }
+        if offer.isOnlyGoingAhead { return AskedWords(offer.before).speaks(of: change, thing) }
+        return offer.words.map { AskedWords($0).orders(change, thing, after: [question, AskedWords(offer.before)].compactMap { $0 }) } ?? false
+    }
+
+    // MARK: - One part
+
+    private static func isOrder(_ part: Part, _ change: MacChange, _ thing: String, after before: [Part]) -> Bool {
+        // "My Mac needs a restart, do it."
+        if goesAhead.matches(part.core), let last = before.last, speaks(last, change, thing) { return true }
         switch change {
-        case .restart: return hasOrder(Self.restart) || (hasOrder(Self.restartIt) || Self.offAndOn.matches(all)) && isAboutMac()
-        case .shutDown: return hasOrder(Self.shutDown) || hasOrder(Self.shutItDown) && isAboutMac()
-        case .logOut: return hasOrder(Self.logOut)
-        case .administrator: return Self.administrator.matches(all)
-        case .script: return Self.script.matches(all) || Self.installing.matches(all) && names(oneOf: Self.pieces(ofAddress: thing))
-        case .access: return Self.permission.matches(all) || names(oneOf: thing.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        case .restart: return restart.matches(part.core) || restartIt.matches(part.core) && isAboutMac(before)
+        case .shutDown: return shutDown.matches(part.core) || shutItDown.matches(part.core) && isAboutMac(before)
+        case .logOut: return logOut.matches(part.core)
+        case .administrator: return administrator.matches(part.core)
+        case .script:
+            return script.matches(part.words) || installing.matches(part.words) && AskedNames(part.words).hasOne(of: AskedNames.pieces(ofAddress: thing))
+        case .access: return permission.matches(part.words) || allows.matches(part.core) || AskedNames(part.words).hasOne(of: AskedNames.pieces(of: thing))
         }
     }
 
-    // MARK: - Pieces
-
-    private func hasOrder(_ order: WordPattern) -> Bool {
-        parts.contains { !Self.negation.matches($0) && !Self.dictation.matches($0) && order.matches($0) }
-    }
-
-    /// "Install Homebrew" asks for the script that comes from there.
-    private func names(oneOf pieces: [String]) -> Bool {
-        let said = all.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-        // "Oh my zsh" is one word in its address.
-        let (joined, words) = (said.joined(), said.filter { $0.count > 1 && !Self.anywhere.contains($0) })
-        return pieces.contains { piece in
-            guard piece.count > 1, !Self.anywhere.contains(piece) else { return false }
-            return words.contains { $0 == piece || $0.count > 3 && piece.contains($0) } || piece.count > 4 && joined.contains(piece)
+    private static func isBan(_ part: Part, _ change: MacChange, _ thing: String) -> Bool {
+        switch change {
+        case .restart: return noRestart.matches(part.words)
+        case .shutDown: return noShutDown.matches(part.words)
+        case .logOut: return noLogOut.matches(part.words)
+        case .administrator: return noAdministrator.matches(part.words) || noCommand.matches(part.words)
+        case .script:
+            return noScript.matches(part.words) || noCommand.matches(part.words)
+                || noInstalling.matches(part.words) && AskedNames(part.words).hasOne(of: AskedNames.pieces(ofAddress: thing))
+        case .access: return forbidding.matches(part.words) && (permission.matches(part.words) || AskedNames(part.words).hasOne(of: AskedNames.pieces(of: thing)))
         }
     }
 
-    private static func pieces(ofAddress line: String) -> [String] {
-        line.lowercased().split(whereSeparator: \.isWhitespace).filter { $0.contains(".") || $0.contains("/") }
-            .flatMap { $0.split { !$0.isLetter && !$0.isNumber } }.map(String.init)
+    private static func speaks(_ part: Part, _ change: MacChange, _ thing: String) -> Bool {
+        guard !isBan(part, change, thing) else { return false }
+        switch change {
+        case .restart: return aRestart.matches(part.words)
+        case .shutDown: return aShutdown.matches(part.words)
+        case .logOut: return aLogout.matches(part.words)
+        case .administrator: return anAdministrator.matches(part.words)
+        case .script: return aScript.matches(part.words) || AskedNames(part.words).hasOne(of: AskedNames.pieces(ofAddress: thing))
+        case .access: return permission.matches(part.words) || AskedNames(part.words).hasOne(of: AskedNames.pieces(of: thing))
+        }
     }
 
-    /// In every address, or in every wish.
-    private static let anywhere: Set<String> = [
-        "http", "https", "www", "com", "org", "net", "io", "dev", "sh", "raw", "githubusercontent", "github", "install", "installer", "script", "main", "master", "head", "latest",
-        "get", "bin", "bash", "zsh", "curl", "wget", "setup", "the", "and", "my", "me", "for", "on", "in", "it", "to", "please", "mac", "app", "us", "download", "from", "with",
-    ]
-
-    /// Lowercase, without accents and quoted parts, with "dont" for "don't".
-    private static func plain(_ words: String) -> String {
-        let folded = quoted.replacing(in: words, with: " ").folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-        return String(folded.filter { !"'’`".contains($0) }.map { $0.isLetter || $0.isNumber || ".?!;:,\n".contains($0) ? $0 : " " })
+    /// Whether "it" is the Mac: that was the last thing spoken of. "My Mac is slow. Slack hangs. Restart it." is about Slack.
+    private static func isAboutMac(_ before: [Part]) -> Bool {
+        for part in before.reversed() {
+            if mac.matches(part.words) { return true }
+            guard goesOnAboutIt.matches(part.core) else { return false }
+        }
+        return false
     }
 
+    // MARK: - Cutting
+
+    private static func parts(of sentence: String) -> [Part] {
+        // "Tell Anna to save her work and restart the computer" is all for Anna, and "Tell Anna: restart the computer" as well.
+        let pieces = tellsToDo.matches(sentence) ? [sentence]
+            : (dictates.matches(sentence) ? linking : joining).replacing(in: sentence, with: "\n").split(separator: "\n").map(trimmed)
+        let asksNothing = question.matches(openings.replacing(in: sentence, with: "")) || wantsInVain.matches(sentence)
+        return pieces.map { trimmed($0.filter { $0 != "?" }[...]) }.map {
+            Part(words: $0, core: trimmed(openings.replacing(in: $0, with: "")[...]), isQuestion: asksNothing || question.matches($0))
+        }.filter { !$0.core.isEmpty }
+    }
+
+    /// Lowercase, without accents, with "dont" for "don't". What stands in quotes is a text, unless it is to be run.
+    static func plain(_ text: String) -> String {
+        let said = runsQuoted.matches(text.lowercased()) ? text : quoted.replacing(in: text, with: " ")
+        let folded = said.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        let line = String(folded.filter { !"'’`".contains($0) }.map { $0.isLetter || $0.isNumber || ".?!;:,\n".contains($0) ? $0 : " " })
+        // Or the "and" in it would cut it in two, and the first half turns the Mac off.
+        return offAndOn.replacing(in: line, with: "offandon")
+    }
+
+    /// Each with its question mark, if it has one.
     private static func sentences(in text: String) -> [String] {
-        ends.replacing(in: text, with: "\n").split(separator: "\n").map(trimmed).filter { !$0.isEmpty }
+        let asked = questionMarks.replacing(in: text, with: "?\n")
+        return ends.replacing(in: asked, with: "\n").split(separator: "\n").map(trimmed).filter { $0.contains { $0.isLetter } }
     }
 
-    private static func trimmed(_ text: Substring) -> String { text.split(separator: " ").joined(separator: " ") }
+    static func trimmed(_ text: Substring) -> String { text.split(separator: " ").joined(separator: " ") }
 }
