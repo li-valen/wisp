@@ -124,6 +124,16 @@ final class DoorTaskTests: DoorAppCase {
 
     // MARK: - One at a time
 
+    func testAWholeBookIsRefusedAtOnce() async throws {
+        let app = try openApp()
+        let end = await call(.ask(String(repeating: "and so on ", count: 6000)))
+        XCTAssertTrue(end.hasFailed)
+        XCTAssertTrue(end.text.contains("too long"), end.text)
+        XCTAssertEqual(StubAPI.questions.count, 0)
+        XCTAssertNil(app.door.guest)
+        await app.shutdown()
+    }
+
     func testASecondTaskIsRefusedWhileOneRuns() async throws {
         answer("On it.\n@do key cmd+n\n@do done \"There.\"")
         let hands = NotedHands(commandTime: .milliseconds(600))
