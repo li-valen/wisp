@@ -38,6 +38,19 @@ struct SlipText: Equatable {
         return stride(from: 0, to: lines.count, by: mostLines).map { SlipText(Array(lines[$0 ..< min($0 + mostLines, lines.count)])) }
     }
 
+    /// What the voice says. A sentence that needs several slips is cut where the voice takes a breath, so that each one can come up with the
+    /// first word on it.
+    /// - Parameter length: How much the voice says in one breath, see `BreathGroups`.
+    static func captions(of sentence: String, breath length: Int) -> [SlipText] {
+        let text = sentence.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if let whole = fitted(text) { return text.isEmpty ? [] : [whole] }
+        let slips = breaths(in: text, longest: length).reduce(into: [String]()) { slips, breath in
+            let longer = slips.last.map { ($0.hasSuffix(goesOn) ? String($0.dropLast(goesOn.count)) : $0) + " " + breath }
+            if let longer, fitted(longer) != nil { slips[slips.count - 1] = longer } else { slips += [breath] }
+        }.map(fitted)
+        return slips.contains(nil) ? pieces(of: text) : slips.compactMap { $0 }
+    }
+
     /// The person's own words. They only stand there until the answer begins, so there is one slip, and the end of a long one is left out.
     static func question(_ words: String) -> SlipText? {
         let text = words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -61,6 +74,8 @@ struct SlipText: Equatable {
     /// How many letters four lines take, tried from the longest on.
     private static let lengths = [112, 100, 88, 76, 64]
 
+    private static let goesOn = " …"
+
     /// `BreathGroups` ends an open part with a comma for the voice. On paper it gets its own words back, and a sign that more comes.
     private static func breaths(in text: String, longest: Int) -> [String] {
         var words = text.split(separator: " ")[...]
@@ -69,7 +84,7 @@ struct SlipText: Equatable {
             defer { words = words.dropFirst(count) }
             let own = words.prefix(count).joined(separator: " ")
             let isOpen = words.count > count && own.last.map { $0.isLetter || $0.isNumber } == true
-            return isOpen ? own + " …" : own
+            return isOpen ? own + goesOn : own
         }
     }
 
