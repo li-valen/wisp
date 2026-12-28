@@ -23,6 +23,37 @@ final class SketchShots: XCTestCase {
         try shoot("@board sketch \"Sizes\" 0..12 0..6.6\n" + sizes.joined(separator: "\n"), "stamps-sizes")
     }
 
+    func testLongWordsAndOddSizes() throws {
+        try shoot(#"""
+        @board sketch "Names of every length, and things of every size" 0..12 0..7
+        @put a stamp person 1.4,4.7 2 "The person who asked for all of this last Tuesday"
+        @put b stamp microbe 5.6,5 1 "Staphylococcus aureus"
+        @put c stamp mitochondrion 9.7,5 1 "Mitochondrion"
+        @put d stamp thermostat 9.7,2.4 0.8
+        @put e stamp coin 5.4,2.2 0.45 "1,250,000"
+        @put f stamp house 1.6,1.8 1 "$x^2$"
+        @put g arrow a b "sends 12,000 letters"
+        @put h arrow b c "$\alpha$"
+        @put i arrow e d dashed
+        @put j arrow f e "0.00012"
+        @put k arrow d d "again"
+        """#, "board-long")
+    }
+
+    func testFreeLines() throws {
+        try shoot(#"""
+        @board sketch "Free lines, layers and braces" 0..12 0..7
+        @put a blob 0.8,3.4 1.6,5.6 4,5.8 5,4 4,2.2 1.8,2 "Outer" lilac
+        @put b blob 2,3.2 2.6,4.4 4,4.1 3.8,2.9 sage dashed "Inner"
+        @put p path 6,5.8 7,4.6 8,5.8 9,4.6 10,5.8 11,4.6 coral "a wave"
+        @put q polygon 6.2,1.2 8.2,1.2 7.2,3.2 apricot faint
+        @put r polygon 7,1.2 9,1.2 8,3.2 coral
+        @put s circle 10.4,2.2 0.9 ink dashed "only a line"
+        @put t stamp braceleft 5.5,2.2 2 "2"
+        @put u line b q
+        """#, "board-free")
+    }
+
     /// The answers of `StageShots`, with arrows that know what they join.
     func testBoards() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources/StageShots/Fixtures+Sketch.swift")

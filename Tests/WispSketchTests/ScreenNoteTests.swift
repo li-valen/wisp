@@ -98,6 +98,20 @@ final class ScreenNoteTests: XCTestCase {
         XCTAssertEqual(try strength(image, at: CGPoint(x: dimming.near.minX + 1, y: dimming.near.maxY - 2)), 0.5, accuracy: 0.02, "no edge can be seen")
     }
 
+    /// It has to be there within a tenth of a second of its line. This is a build for tests, so the app is several times faster.
+    func testIsReadyInNoTime() throws {
+        let image = try MadeUpScreen(isDark: false).image()
+        let notes = [ScreenNote(.spotlight, MadeUpScreen.table, label: "One"), ScreenNote(.zoom, MadeUpScreen.formula, label: "Two"), ScreenNote(.bracket, MadeUpScreen.loop, label: "Three")]
+        let times = try (0 ..< 5).map { _ in
+            try ContinuousClock().measure {
+                let sheet = ScreenSheet(notes, on: ground) { _, _ in image }
+                _ = try picture(ground.size) { sheet.draw(in: $0) }
+            }
+        }.sorted()
+        print("MEASURE three notes, worked out and drawn at 2x: \(times[2])")
+        XCTAssertLessThan(times[2], .milliseconds(100))
+    }
+
     private func strength(_ image: CGImage, at point: CGPoint) throws -> Double {
         let data = try XCTUnwrap(image.dataProvider?.data as Data?)
         return Double(data[Int(point.y) * image.bytesPerRow + Int(point.x) * 4 + 3]) / 255
