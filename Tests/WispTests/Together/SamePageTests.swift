@@ -7,20 +7,21 @@ import XCTest
 /// Works in the shop that the person looks at.
 final class ShopInFront: NotedHands, @unchecked Sendable {
     nonisolated(unsafe) var kind = ElementKind.button
+    nonisolated(unsafe) var (app, name) = ("Safari", "Add to cart")
     /// What the window is called from each look on. The last one stays.
     nonisolated(unsafe) var titles = ["Kettles"]
     /// Where on the desktop a step acts, as the list has it: the lower right corner, where no test marks anything.
     static let place = CGPoint(x: 1300, y: 900)
 
     private var shop: WispHandsCore.FrontApp {
-        WispHandsCore.FrontApp(name: "Safari", bundleID: "com.apple.Safari", window: titles[min(max(reads, 1), titles.count) - 1], windowNumber: 7)
+        WispHandsCore.FrontApp(name: app, bundleID: "com.example.\(app)", window: titles[min(max(reads, 1), titles.count) - 1], windowNumber: 7)
     }
     override func read() async throws -> ElementList {
         _ = try await super.read()
-        return ElementList(app: shop, elements: [ScreenElement(id: ElementID(1), kind: kind, name: "Add to cart", frame: CGRect(x: Self.place.x - 50, y: Self.place.y - 10, width: 100, height: 20))])
+        return ElementList(app: shop, elements: [ScreenElement(id: ElementID(1), kind: kind, name: name, frame: CGRect(x: Self.place.x - 50, y: Self.place.y - 10, width: 100, height: 20))])
     }
     override func aim(_ command: HandCommand, on screens: [ScreenFrame]) -> Aim {
-        Aim(point: Self.place, label: "Add to cart", context: ActionContext(app: shop, kind: kind, name: "Add to cart"))
+        Aim(point: Self.place, label: name, context: ActionContext(app: shop, kind: kind, name: name))
     }
 }
 
@@ -93,6 +94,23 @@ final class SamePageTests: TogetherTestCase {
             // Return is a step of its own there.
             try await eventually("it was typed") { self.hands.performed.count > before + (kind == .field && !stay ? 1 : 0) }
             if stay { XCTAssertTrue(app.drawings.screens.hasMarks, "\(kind) \(text)") } else { try await eventually("they go: \(kind) \(text)") { !app.drawings.screens.hasMarks } }
+            app.cancel()
+            await app.shutdown()
+        }
+    }
+
+    /// Whatever stands in a chat moves up once a message is sent. A draft of several lines moves nothing.
+    func testAMessageThatIsSentTakesThemAndADraftDoesNot() async throws {
+        for (kind, name, step, stay) in [
+            (ElementKind.area, "Message", "type e1 \"Hi Anna\\nFriday works.\"", true), (.area, "Message", "type e1 \"Hi Anna\\nFriday works.\\n\"", false), (.button, "Send", "click e1", false),
+        ] {
+            StubAPI.reset()
+            (hands.kind, hands.app, hands.name) = (kind, "Messages", name)
+            let app = try await opened(), before = hands.performed.count
+            StubAPI.script([[(Self.marked + "@do \(step)\n@do done \"It is there.\"").replacingOccurrences(of: "@do ", with: StepMark.ofThisLaunch.text + " ")]])
+            app.ask("What does she want? Answer her")
+            try await eventually("it was done") { self.hands.performed.count > before }
+            if stay { XCTAssertTrue(app.drawings.screens.hasMarks, step) } else { try await eventually("they go: \(step)") { !app.drawings.screens.hasMarks } }
             app.cancel()
             await app.shutdown()
         }

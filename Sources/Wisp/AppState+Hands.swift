@@ -224,7 +224,7 @@ extension AppState {
     /// What is marked goes with what it is about: with all of the page, or only where a button is pressed or a text goes in.
     func screenChanges(with command: HandCommand, at target: CGPoint?, _ context: ActionContext) {
         let window = context.app?.windowNumber, isInFront = isInFront(command, context)
-        if isInFront, let window, command.staysOnPage(at: context.kind) {
+        if isInFront, let window, command.staysOnPage(in: context) {
             let touched = target.map { hands.control(at: $0) ?? CGRect(origin: $0, size: .zero) } ?? .null
             if drawings.touches(touched, in: UInt32(window)) { return }
         }
@@ -317,8 +317,10 @@ private extension HandCommand {
     }
 
     /// Whether the page is the same afterwards. A link, a tab, a row, a menu or a key can lead anywhere, and so can Return in a field and what a search finds.
-    func staysOnPage(at kind: ElementKind?) -> Bool {
-        switch (self, kind) {
+    /// What sends, pays or deletes something leaves another page as well: in a chat all of it moves up.
+    func staysOnPage(in context: ActionContext) -> Bool {
+        guard RiskJudge.risk(of: HandStep(self), in: context, typed: "") == nil else { return false }
+        return switch (self, context.kind) {
         case (.click(_, .right), _), (_, nil): false
         case let (.click, kind?): [.button, .checkbox, .switch, .radio, .slider, .stepper, .field, .area].contains(kind)
         case let (.type(text, _), kind?): kind == .area || kind == .field && !text.contains(where: \.isNewline)
