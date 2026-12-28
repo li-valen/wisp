@@ -132,6 +132,7 @@ public final class StagePlayer: ObservableObject {
             return look = clock.after(left) { [weak self] in self?.beginIfDue() }
         }
         turn = .taken
+        pointer.isUnasked = true
         open(step == 0 ? fresh().begun(at: wall, along: desk.voice) : show.continuing(in: reel, at: wall + Show.fade))
     }
 
@@ -140,6 +141,7 @@ public final class StagePlayer: ObservableObject {
     /// From the start, or from where it was paused. Without steps it asks for them first.
     public func play() {
         guard reel.length > 0 else { return ask() }
+        pointer.isUnasked = false
         if turn.isDue { turn = .taken }
         if show.startsOver { return open((show.isOpen ? show : fresh()).played(at: wall, along: desk.voice)) }
         show = show.played(at: wall, along: desk.voice)

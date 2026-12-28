@@ -201,6 +201,35 @@ final class StagePlayerTests: PlayerTestCase {
 
     // MARK: - Hover to hold
 
+    /// What began by itself runs through, wherever the pointer is. A small move of the hand must not take the finished picture away for good.
+    func testAPlayThatNobodyAskedForIsNotHeld() async throws {
+        let player = try open(Self.spoken, screen: screen)
+        desk.voiceEnded()
+        await pass(MotionDesk.firstLook + 0.3)
+        XCTAssertTrue(player.show.isRunning)
+        for step in 0 ..< 4 {
+            player.pointerMoved(to: CGPoint(x: 200 + step, y: 200))
+            await pass(0.3)
+        }
+        XCTAssertFalse(player.show.isHeld)
+        await pass(8)
+        XCTAssertFalse(player.isOpen)
+    }
+
+    /// And one that is held goes on after a while.
+    func testNothingIsHeldForGood() async throws {
+        let player = try open(Self.offered, screen: screen)
+        player.play()
+        await pass(0.3)
+        player.pointerMoved(to: CGPoint(x: 200, y: 200))
+        await pass(MotionDesk.dwell + 0.05)
+        XCTAssertTrue(player.show.isHeld)
+        await pass(MotionDesk.longestHold + 0.1)
+        XCTAssertFalse(player.show.isHeld)
+        await pass(10)
+        XCTAssertFalse(player.isOpen)
+    }
+
     func testThePointerHoldsItWhenItComesToRestOnThePicture() async throws {
         let player = try open(Self.offered, screen: screen)
         player.play()

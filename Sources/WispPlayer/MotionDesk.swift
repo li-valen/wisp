@@ -18,6 +18,8 @@ public final class MotionDesk: ObservableObject {
     static let settling = 0.35
     /// The pointer rests on the picture for so long before that holds it.
     static let dwell = 0.15
+    /// And it holds it for no longer than this. A hand that was put down on the desk must not stop a play for good.
+    static let longestHold = 2.0
     static let pictureFade = 0.2
     static let retry = 0.01
     static let regret = 3.0

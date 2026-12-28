@@ -7,8 +7,10 @@ struct Pointer {
     var hovered: StripButton?
     /// On the picture, and not on the strip under it.
     var isOver = false
-    /// A pointer that was there when it began holds nothing, or a click on the paper would stop what it starts.
+    /// Only what somebody started can be held. What began by itself runs through, wherever the pointer happens to be. And a pointer that was there when it
+    /// began holds nothing, or a click on the paper would stop what it starts.
     var mayHold = true
+    var isUnasked = false
     var isScrubbing = false
     /// When what is under the pointer changed last by itself.
     var changedAt = -Double.infinity
@@ -27,7 +29,7 @@ extension StagePlayer {
         }
         pointer.isOver = place.map(isOnPicture) ?? false
         guard pointer.isOver else { return letGo() }
-        guard pointer.mayHold, show.isRunning else { return }
+        guard pointer.mayHold, !pointer.isUnasked, show.isRunning else { return }
         // It has to come to rest. Whoever only crosses the picture holds nothing.
         pointer.dwelling?.cancel()
         pointer.dwelling = clock.after(MotionDesk.dwell) { [weak self] in self?.hold() }
@@ -43,6 +45,10 @@ extension StagePlayer {
         guard pointer.isOver, pointer.mayHold, show.isRunning else { return }
         show = show.held(at: wall)
         goOn()
+        pointer.dwelling = clock.after(MotionDesk.longestHold) { [weak self] in
+            self?.letGo()
+            self?.pointer.mayHold = false
+        }
     }
 
     private func letGo() {
