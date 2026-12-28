@@ -115,7 +115,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   them away at its end (`wordsAreKnown`). The slip of a handover still goes with the hold.
 - What opens the microphone without the keys goes through `beginListening(by:)` with a `Press.Way` of its own, so that there is one microphone, one head start and one way to end them. `onHold` is
   only for the keys, because it closes the panel. The keys end such a talk when they are let go, and another app's shortcut does not. Whatever closes the panel drops it (`isPanelOpen`).
-- What Wisp shows beside the companion only is not seen while `AppState.isHidden`. A failure, why a task stopped and what a short command shows is said aloud then (`show`, `sayIfHidden`). What is said is written without the ember if nobody could hear it (`Overlay.write`), but not the person's own words. A place that it would fly to is marked with the pen
+- What Wisp shows beside the companion only is not seen while `AppState.isHidden`. A failure, why a task stopped and what a short command shows is said aloud then (`show`, `showNews`, `sayIfHidden`), once each: `note` has said its words already. What is said is written without the ember if nobody could hear it (`Overlay.write`), but not the person's own words. A place that it would fly to is marked with the pen
   (`Drawings.marksPlaces`, `pointOut`), and what is shown once ever waits until it can be seen.
 - On Wisp's own panel the pointer is on nothing, because no picture shows the panel (`Drawings.isPointerOnPanel`). Whatever asks where the pointer is for a question asks that first, and the early look has the same rule, or
   no early answer would ever be used.
