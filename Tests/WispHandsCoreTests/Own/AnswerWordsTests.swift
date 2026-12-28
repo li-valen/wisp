@@ -34,4 +34,31 @@ final class AnswerWordsTests: XCTestCase {
         }
         for sentence in ["Copy the second paragraph", "type a reply", "Put the title in bold", "insert a table"] { XCTAssertFalse(AnswerWords.mayBecomeUse(sentence), sentence) }
     }
+
+    // MARK: - How it gets to the cursor
+
+    private let notes = FrontApp(name: "Notes", bundleID: "com.apple.Notes"), terminal = FrontApp(name: "Terminal", bundleID: "com.apple.Terminal")
+
+    func testOneLineIsTypedAndSeveralArePasted() {
+        XCTAssertEqual(CursorWay(for: "Friday works.", at: .text(isOneLine: false), in: notes), .types("Friday works."))
+        XCTAssertEqual(CursorWay(for: "\n Friday works. \n", at: .unknown, in: notes), .types("Friday works."))
+        let letter = "Dear Anna,\n\nFriday works.\n"
+        XCTAssertEqual(CursorWay(for: letter, at: .text(isOneLine: false), in: notes), .pastes("Dear Anna,\n\nFriday works."))
+        XCTAssertEqual(CursorWay(for: letter, at: .unknown, in: notes), .pastes("Dear Anna,\n\nFriday works."), "An app that says nothing gets it all the same")
+        XCTAssertEqual(CursorWay(for: letter, at: .text(isOneLine: true), in: notes), .types("Dear Anna, Friday works."), "A field of one line has no room for more")
+        XCTAssertEqual(CursorWay(for: "a\tb", at: .text(isOneLine: false), in: notes), .pastes("a\tb"), "Tab would lead away from the field")
+    }
+
+    /// Each line would run there as soon as it is in.
+    func testSeveralLinesAreNotPastedIntoATerminal() {
+        XCTAssertEqual(CursorWay(for: "cd wisp\nswift test", at: .text(isOneLine: false), in: terminal), .copies("cd wisp\nswift test"))
+        XCTAssertEqual(CursorWay(for: "swift test", at: .text(isOneLine: false), in: terminal), .types("swift test"))
+        XCTAssertEqual(CursorWay(for: "Run the tests:\n\nswift test", code: "swift test", at: .unknown, in: terminal), .types("swift test"), "The words around it are no command")
+        XCTAssertEqual(CursorWay(for: "Run the tests:\n\nswift test", code: "swift test", at: .unknown, in: notes), .pastes("Run the tests:\n\nswift test"))
+    }
+
+    func testNothingIsDoneWhereNoTextGoes() {
+        XCTAssertEqual(CursorWay(for: "Friday\nworks", at: .elsewhere, in: notes), .nowhere)
+        XCTAssertEqual(CursorWay(for: "Friday works", at: .password, in: notes), .password)
+    }
 }

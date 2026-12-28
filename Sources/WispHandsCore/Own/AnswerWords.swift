@@ -42,3 +42,38 @@ public enum AnswerWords {
         ("type|insert|paste|put the|that|this command|code|snippet in? here|there?", .insert(.code)),
     ])
 }
+
+/// How a finished text gets to where the cursor is.
+public enum CursorWay: Equatable, Sendable {
+    /// One line. The clipboard stays as it is.
+    case types(String)
+    /// Several. Typed, each would end with a press of Return: that sends in many chats, and many editors go on with a list or an indent by themselves.
+    case pastes(String)
+    /// In a terminal each line would run as soon as it is there. So it is theirs to paste.
+    case copies(String)
+    case password, nowhere
+
+    /// - Parameter code: The commands in it. The words around them are nothing for a terminal.
+    public init(for text: String, code: String? = nil, at place: CursorPlace, in app: FrontApp?) {
+        let isTerminal = RiskJudge.isTerminal(ActionContext(app: app))
+        let text = (isTerminal ? code ?? text : text).trimmingCharacters(in: .whitespacesAndNewlines)
+        let isOneLine = text.rangeOfCharacter(from: .newlines.union(.controlCharacters)) == nil
+        switch place {
+        case .password: self = .password
+        case .elsewhere: self = .nowhere
+        case _ where isOneLine: self = .types(text)
+        case .text(isOneLine: true): self = .types(text.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+        case .text, .unknown: self = isTerminal ? .copies(text) : .pastes(text)
+        }
+    }
+}
+
+/// What has the cursor.
+public enum CursorPlace: Equatable, Sendable {
+    case text(isOneLine: Bool)
+    case password
+    /// A button, a list or a page, where nothing can be typed.
+    case elsewhere
+    /// The app does not say.
+    case unknown
+}
