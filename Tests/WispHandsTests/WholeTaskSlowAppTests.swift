@@ -68,6 +68,20 @@ final class WholeTaskSlowAppTests: XCTestCase {
         XCTAssertEqual(mac.frontName, "Pages")
     }
 
+    /// They have clicked into their letter right before it is opened. That click was not for the app that comes up now.
+    func testAClickRightBeforeItIsOpenedIsNoReasonToLetItStay() async throws {
+        let letter = letter
+        for (start, then) in [(0.05, 0.0), (0.05, 0.2)] {
+            let kit = WholeTaskKit(mac, apps: Pushy(mac: mac, start: .seconds(start), then: .seconds(then)), model: ScriptedModel { [mac] _, _, write in
+                mac.personClicks(letter)
+                write("@do open \"Word\"\n@do done \"It is open.\"\n")
+            })
+            _ = try await kit.run("Open Word")
+            try await Task.sleep(for: .milliseconds(600))
+            XCTAssertEqual(mac.frontName, "Pages", "\(then)")
+        }
+    }
+
     /// They get back what they had in front last, and not what it was when it began to open.
     func testTheyGetBackWhatTheyHadLast() async throws {
         _ = try await task(start: 0.1, then: 1.2, "") { mac in

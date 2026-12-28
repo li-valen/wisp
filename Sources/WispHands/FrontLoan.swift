@@ -55,8 +55,11 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         await late.decides()
         guard mac.canLend else { throw NeedsHands() }
         let before = try await probe.answer(probe.desktop.arrangement)
-        let (pointer, posted, own) = (mac.pointer(), gate.toScreen, ownApp())
-        let back = Once { await giveBack(before, pointer, gate, since: posted.count) }
+        let (pointer, posted, own, begin) = (mac.pointer(), gate.toScreen, ownApp(), ContinuousClock.now)
+        let back = Once {
+            await giveBack(before, pointer, gate, since: posted.count)
+            watch(before, since: begin)
+        }
         guard let theirs = before.app else { throw NeedsHands() }  // nobody knows who would get their keys
         if let own { late.isOver(own) }
         do {
@@ -129,11 +132,14 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
         await untilTakenIn(gate, since: posted)
         await giveBack(pointer, gate, since: posted)
         // Not if another app has come up: that is for whoever follows the step.
-        let own = ownApp()
-        if let app = before.app, let own, fronts.front() == own { await fronts.give(to: app) }
+        if let app = before.app, let own = ownApp(), fronts.front() == own { await fronts.give(to: app) }
         before.putBack()
-        // An app that was only busy still brings its window up once it has worked off what came before, also for a request that is not needed any more.
-        if let theirs = before.app, let own, theirs != own { late.watch(own, for: HandsTiming.late, theirs: theirs, after: before.putBack) }
+    }
+
+    /// An app that was only busy still brings its window up once it has worked off what came before, also for a request that is not needed any more.
+    private func watch(_ before: Arrangement, since begin: ContinuousClock.Instant) {
+        guard let theirs = before.app, let own = ownApp(), theirs != own else { return }
+        late.watch(own, for: HandsTiming.late, since: begin, theirs: theirs, after: before.putBack)
     }
 
     /// The time has run out, and the keys that were held go out next: with one short call, because the app of the task may hang.

@@ -28,19 +28,23 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
             guard await hasComeByItself(since: begin, toldWithin: HandsTiming.desktop) else { return effect }
             await fronts.give(to: theirs)
         }
-        watch(app, for: HandsTiming.launch, theirs: theirs, toldWithin: HandsTiming.desktop)
+        watch(app, for: HandsTiming.launch, since: begin, theirs: theirs, toldWithin: HandsTiming.desktop)
         return effect
     }
 
     /// - Parameters:
+    ///   - moment: Whatever they had pressed by then has brought up what it could.
     ///   - theirs: What the person has in front, until something else is seen there.
     ///   - time: How long macOS may take to tell that they have gone to another desktop, if the app can be on one.
     ///   - after: What else has to go back then.
-    func watch(_ app: pid_t, for limit: Duration, theirs: pid_t, toldWithin time: Duration = .zero, after: @escaping @Sendable () -> Void = {}) {
+    func watch(
+        _ app: pid_t, for limit: Duration, since moment: ContinuousClock.Instant, theirs: pid_t, toldWithin time: Duration = .zero,
+        after: @escaping @Sendable () -> Void = {}
+    ) {
         let begin = ContinuousClock.now
         begins(app) { [self] in
             // When something else was in front last, and until when whatever they pressed has brought that up.
-            var (theirs, seen, used) = (theirs, begin, begin - HandsTiming.before)
+            var (theirs, seen, used) = (theirs, begin, moment)
             while begin.duration(to: .now) < limit {
                 let now = fronts.front()
                 if now != app {
