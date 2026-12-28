@@ -6,7 +6,7 @@ extension AppState {
     private static let copied = "Copied.", copiedPart = "Copied that part.", copiedWhole = "Copied the whole board."
 
     /// Whether there is a board that could be meant.
-    var mayCopyBoard: Bool { !drawings.boards.isEmpty }
+    var mayCopyBoard: Bool { !drawings.boards.isEmpty || recalledText != nil }
 
     /// "Copy that board", "copy the reply". Nil when no board is meant, and in doubt: what was on the clipboard before is gone afterwards.
     func boardCopyAnswer(to sentence: Sentence) -> OwnAnswer? {
@@ -26,6 +26,7 @@ extension AppState {
     /// Without pointing, "the board" is any board. "That", "the reply" and "my email" can be on the screen just as well, so they need a text
     /// that the last answer wrote or that was brought back since. The one from before a restart opens, so that they see what they got.
     private func lastBoard(for wish: CopyWords.Wish) -> OpenBoard? {
+        if let text = recalledText { return openRecalled(text) }
         return wish == .board ? drawings.broughtBack ?? drawings.boards.last : drawings.shownText
     }
 

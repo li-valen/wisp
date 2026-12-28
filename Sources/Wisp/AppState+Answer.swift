@@ -48,7 +48,10 @@ extension AppState {
         let extras = marked.closeUps + pictures(of: covered, for: question)
         (draft, answering) = (ReplyDraft(question: question), Answering(closeUps: extras, model: model, system: system, early: early))
         let mayAct = !isForMore && mayAct(on: question, check: check, latex: latex)
-        let request = prompt(for: question, board: board, marked: marked, check: check, page: pageNote?.text, on: screens)
+        let request = prompt(
+            for: question, board: board ?? recalledNote(for: question), marked: marked, check: check, page: pageNote?.text, on: screens
+        )
+        expectChange()
         // Only now, because this uses up what was shown and done before.
         drawings.handover.begin(
             question, isHandover: isHandover(question, marked: marked, check: check),

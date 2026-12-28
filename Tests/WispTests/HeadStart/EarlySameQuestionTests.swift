@@ -59,6 +59,14 @@ final class EarlySameQuestionTests: EarlyTestCase {
         try await assertSameQuestion("make this sound more formal", board: "@board text \"To Anna\"\n@text \"Hi Anna,\"\nThere.", says: "@text 1 \"Hi Anna,\"")
     }
 
+    /// From before Wisp was started again. It is closed, and no picture shows it.
+    func testAQuestionAboutATextThatIsClosed() async throws {
+        try await assertSameQuestion("make this sound more formal", says: "It is closed, and opens again when you change it:\n@board text \"Reply to Anna\"") { app in
+            app.shelf.keep(ShelfFixture.entry(ShelfFixture.text))
+            app.recalled = RecalledTalk(began: .distantPast, last: .distantPast)
+        }
+    }
+
     func testAProblemWithHintsFirst() async throws {
         try await assertSameQuestion("how do I do exercise seven", says: "Tutor mode is on.") { $0.defaults.set(true, forKey: Switch.hintsFirst.rawValue) }
     }

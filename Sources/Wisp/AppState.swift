@@ -105,6 +105,8 @@ final class AppState: ObservableObject {
     var replyTask: Task<Void, Never>?
     /// See AppState+Undo.swift, and `show`.
     var ownDeed: OwnDeed?, stopNews: String?
+    /// See AppState+Recalled.swift.
+    var recalled: RecalledTalk?
     var setupTask: Task<Void, Never>?
     private var setupChanges: AnyCancellable?
 

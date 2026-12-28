@@ -9,9 +9,17 @@ struct WhatIsMeant {
     var rewritten: Rewritten?
     /// The boards whose answer was stopped in the middle, so there is less on them than Claude meant to write.
     var cutOff: Set<OpenBoard.ID> = []
+    /// See AppState+Recalled.swift.
+    var closed: ClosedText?
 
     /// Something of the next answer is here.
-    var afterNextAnswer: WhatIsMeant { WhatIsMeant(cutOff: cutOff) }
+    var afterNextAnswer: WhatIsMeant { WhatIsMeant(cutOff: cutOff, closed: closed) }
+}
+
+/// A text from before Wisp was started again. It opens with the first line that belongs on it.
+struct ClosedText {
+    let title: String
+    let open: () -> OpenBoard?
 }
 
 extension Drawings {
@@ -41,5 +49,21 @@ extension Drawings {
         guard answer.isRunning else { return }
         if isWhole { return that.cutOff.subtract(answer.changed.map(\.id)) }
         if !answer.hasGoneOn, let last = answer.drawnID, answer.changed.contains(where: { $0.id == last && $0.isText }) { that.cutOff.insert(last) }
+    }
+
+    // MARK: - A text that is closed
+
+    /// Opens the text from before the start for a line that changes it, and goes on there. A new text leaves it closed.
+    func openClosedText(for command: MathCommand) {
+        guard let text = that.closed, answer.isDrawing else { return }
+        let isMeant = switch command {
+        case .text: answer.boardID == nil && answer.board == LiveBoard()
+        case let .board(kind, title): kind == .text && title == text.title
+        default: false
+        }
+        guard isMeant else { return }
+        that.closed = nil
+        guard let board = text.open() else { return }
+        if case .text = command { turn(to: board) }
     }
 }

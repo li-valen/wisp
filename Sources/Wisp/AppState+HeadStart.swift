@@ -65,8 +65,9 @@ extension AppState {
         let subject = drawings.subject(of: question, isDrawing: isDrawing, circled: marked.boards.map(\.id))
         let mayAct = mayAct(on: question, check: check, latex: LaTeXWords.wish(in: question))
         let turn = Hands.firstTurn(
-            prompt(for: question, board: subject.note, marked: marked, check: check, page: pageNote?.text, on: screens), on: screens,
-            list: mayAct ? now.list : nil
+            prompt(
+                for: question, board: subject.note ?? recalledNote(for: question), marked: marked, check: check, page: pageNote?.text, on: screens
+            ), on: screens, list: mayAct ? now.list : nil
         )
         let extras = marked.closeUps + pictures(of: now.covered, for: question)
         return screenQuestion(for: turn, Answering(closeUps: extras, model: model, system: system))
