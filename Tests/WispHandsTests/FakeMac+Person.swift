@@ -6,6 +6,8 @@ import WispHandsCore
 extension FakeMac {
     struct Touches {
         var input, scroll, move, change: ContinuousClock.Instant?
+        /// From then on their hands count as rested. What they did before that is not forgotten.
+        var rest: ContinuousClock.Instant?
         /// When each app stopped being in front.
         var left: [String: ContinuousClock.Instant] = [:]
     }
@@ -15,8 +17,11 @@ extension FakeMac {
         let since = { @Sendable [self] (which: @Sendable (Touches) -> ContinuousClock.Instant?) -> Duration in
             lock.withLock { which(touches) }?.duration(to: .now) ?? .seconds(1_000_000)
         }
+        let quiet = { @Sendable (touches: Touches) -> ContinuousClock.Instant? in
+            [touches.input, touches.scroll, touches.move].compactMap { $0 }.max().flatMap { last in touches.rest.map { $0 >= last } == true ? nil : last }
+        }
         return Person(
-            quiet: { min(since { $0.input }, since { $0.scroll }, since { $0.move }) }, sinceInput: { since { $0.input } }, sinceScroll: { since { $0.scroll } },
+            quiet: { since(quiet) }, sinceInput: { since { $0.input } }, sinceScroll: { since { $0.scroll } },
             sinceSwitch: { since { $0.change } }, clipboard: { [self] in lock.withLock { copies } }
         )
     }
@@ -76,6 +81,6 @@ extension FakeMac {
         }
     }
 
-    /// They have touched nothing for a long time.
-    func personRests() { lock.withLock { (touches.input, touches.scroll, touches.move, touches.change) = (nil, nil, nil, nil) } }
+    /// They have touched nothing for a while since what they did last. So no test has to wait for that.
+    func personRests() { lock.withLock { touches.rest = .now } }
 }

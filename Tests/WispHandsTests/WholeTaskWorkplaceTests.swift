@@ -176,7 +176,8 @@ final class WholeTaskWorkplaceTests: XCTestCase {
         let kit = WholeTaskKit(mac, model: ScriptedModel { turn, message, write in
             guard turn == 1 else { return write("There it is.") }
             mac.personGoes(to: "Pages")
-            mac.personRests()
+            // Or that could be what brings the next app up.
+            try await Task.sleep(for: HandsTiming.before)
             mac.personTypes("Dear Ann")
             write("@do click \(message.id(of: "button \"Open\""))\n")
         })
