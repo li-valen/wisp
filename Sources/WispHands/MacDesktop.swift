@@ -82,15 +82,18 @@ public struct MacDesktop: AccessDesktop {
         _ = try Self.callTime.get()
         guard let app = try Self.appWithKeyboard()?.pid() else { return false }
         return Self.isKeyboardTaken(by: app, front: Self.frontProcess()?.processIdentifier, task: task.place?.pid) {
-            NSRunningApplication(processIdentifier: app)?.bundleIdentifier == WindowOrder.filePanels
+            Self.isService(NSRunningApplication(processIdentifier: app)?.bundleURL)
         }
     }
 
     /// A panel such as Spotlight's takes the keyboard, and the app in front stays in front. An app from the menu bar can be the one of the task.
-    static func isKeyboardTaken(by app: pid_t, front: pid_t?, task: pid_t?, isFilePanel: () -> Bool) -> Bool {
+    static func isKeyboardTaken(by app: pid_t, front: pid_t?, task: pid_t?, isService: () -> Bool) -> Bool {
         if app == getpid() { return true }
-        return front != nil && ![front, task].contains(app) && !isFilePanel()
+        return front != nil && ![front, task].contains(app) && !isService()
     }
+
+    /// Whether it only shows something for the app in front, as Open and Save panels and the share sheet are shown.
+    static func isService(_ bundle: URL?) -> Bool { ["xpc", "appex"].contains(bundle?.pathExtension ?? "") }
 
     public func windowOwners() -> WindowOwners? {
         let windows = WindowOrder.windows(), screens = screens(), own = getpid()

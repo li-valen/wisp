@@ -95,12 +95,22 @@ final class ScreenOrderTests: XCTestCase {
     }
 
     func testWhoHasTheKeyboard() {
-        let isPanel = { false }, own = getpid()
-        XCTAssertTrue(MacDesktop.isKeyboardTaken(by: own, front: 7, task: 7, isFilePanel: isPanel), "Wisp's own panel")
-        XCTAssertFalse(MacDesktop.isKeyboardTaken(by: 7, front: 7, task: 7, isFilePanel: isPanel))
-        XCTAssertTrue(MacDesktop.isKeyboardTaken(by: 9, front: 7, task: 7, isFilePanel: isPanel), "Spotlight")
-        XCTAssertFalse(MacDesktop.isKeyboardTaken(by: 9, front: 7, task: 7, isFilePanel: { true }), "a name for the file goes there")
-        XCTAssertFalse(MacDesktop.isKeyboardTaken(by: 9, front: 7, task: 9, isFilePanel: isPanel), "an app from the menu bar")
+        let isService = { false }, own = getpid()
+        XCTAssertTrue(MacDesktop.isKeyboardTaken(by: own, front: 7, task: 7, isService: isService), "Wisp's own panel")
+        XCTAssertFalse(MacDesktop.isKeyboardTaken(by: 7, front: 7, task: 7, isService: isService))
+        XCTAssertTrue(MacDesktop.isKeyboardTaken(by: 9, front: 7, task: 7, isService: isService), "Spotlight")
+        XCTAssertFalse(MacDesktop.isKeyboardTaken(by: 9, front: 7, task: 7, isService: { true }), "a name for the file goes there")
+        XCTAssertFalse(MacDesktop.isKeyboardTaken(by: 9, front: 7, task: 9, isService: isService), "an app from the menu bar")
+    }
+
+    /// The share sheet and the like are windows of a process of macOS, and their keys are for the app in front. Spotlight is an app of its own.
+    func testWhatMacOSShowsForTheAppInFrontIsNoOtherApp() {
+        let system = "/System/Library/"
+        for path in ["PrivateFrameworks/ShareKit.framework/Versions/A/PlugIns/ShareSheetUI.appex", "Frameworks/AppKit.framework/XPCServices/Panels.xpc"] {
+            XCTAssertTrue(MacDesktop.isService(URL(fileURLWithPath: system + path)), path)
+        }
+        XCTAssertFalse(MacDesktop.isService(URL(fileURLWithPath: system + "CoreServices/Spotlight.app")))
+        XCTAssertFalse(MacDesktop.isService(nil))
     }
 
     /// Save panels belong to a process of macOS, here 50. The person may be saving something in their own app.

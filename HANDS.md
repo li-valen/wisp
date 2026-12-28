@@ -240,7 +240,7 @@ which puts text and frames right in about 10 ms (`refresh`). A window over which
     because "Reply" may still be opening it, then `.noFocus`. An app that does not say where the focus is gets the text.
   - Every 200 characters the focus has to be where it was, else `.focusLeft`. Only Tab, and Return outside a text area, may move it
     on. The same field drawn anew and its suggestions are fine: a row or box of a page counts as one as long as the field says that it still has the focus.
-  - Never while a window of Wisp's own has the keyboard, or a panel such as Spotlight's. The app in front is still in front then. It gets 200 ms to have the keyboard back. After that the step is done as from behind, text, keys, clicks and the wheel alike: a real click elsewhere would close Wisp's panel in the middle of a question.
+  - Never while a window of Wisp's own has the keyboard, or a panel such as Spotlight's. What a service of macOS shows for the app in front is part of that app, such as a Save panel or the share sheet (`MacDesktop.isService`). The app in front is still in front then. It gets 200 ms to have the keyboard back. After that the step is done as from behind, text, keys, clicks and the wheel alike: a real click elsewhere would close Wisp's panel in the middle of a question.
   - At a pixel: not on a button, link or row, and not if the focus is known to be somewhere else after the click.
 - **password**: typing or character keys fail as `.passwordField` when the focus is in a password field, or when typing is
   protected (`isTypingProtected`) and the focus is not known to be an ordinary field. Keys such as Return and Tab may pass.
