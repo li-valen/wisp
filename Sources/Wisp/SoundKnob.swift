@@ -11,7 +11,7 @@ struct SoundKnob: Sendable {
 
     /// For tests, so that none ever changes the sound of the Mac that it runs on.
     static let none = SoundKnob(level: { SoundLevel(volume: nil, isMuted: nil) }, turn: { _ in false })
-    static let mac = SoundKnob(level: SoundOutput.level, turn: SoundOutput.turn)
+    static let mac = SoundKnob(level: { SoundOutput.level() }, turn: { SoundOutput.turn(to: $0) })
 }
 
 extension SoundOutput {
@@ -47,7 +47,7 @@ extension SoundOutput {
     }
 
     private static func write<Value>(_ property: AudioObjectPropertySelector, of device: AudioObjectID, _ value: Value) -> Bool {
-        var (address, value) = (address(property), value)
-        return AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<Value>.size), &value) == noErr
+        var address = address(property)
+        return withUnsafeBytes(of: value) { bytes in bytes.baseAddress.map { AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(bytes.count), $0) == noErr } ?? false }
     }
 }
