@@ -154,9 +154,9 @@ final class Door: ObservableObject {
         state?.cancel()
     }
 
-    /// Whether what Wisp does now is for somebody at the door.
+    /// Whether what Wisp does now is for somebody at the door. False as soon as they have their answer, or anything else has begun.
     var isAsking: Bool {
-        guard let current else { return false }
+        guard let current, !current.isOver else { return false }
         return isBeginning || current.work != nil && current.work == state?.replyTask
     }
 }

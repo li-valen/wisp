@@ -52,6 +52,9 @@ final class DoorTaskTests: DoorAppCase {
         let second = await call(.ask("How many owls?"))
         XCTAssertEqual(second.text, "Two owls.")
         try await finish(app)
+        XCTAssertFalse(app.door.isAsking)
+        app.note("Copied.")  // such as after a click on the panel
+        XCTAssertEqual(heard.all, ["Copied."], "What comes later is for the person again")
         await app.shutdown()
     }
 
