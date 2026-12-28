@@ -115,7 +115,8 @@ extension ElementReader {
     private func checkOwner(at point: CGPoint) throws -> Int32? {
         guard let now = desktop.windowOwners() else { return nil }
         // Behind, there is always something over it, and only the window of the task is asked.
-        if let then = memory.windows, then.owner(point) != now.owner(point), try desktop.sight() == .inFront { throw HandsFailure.gone }
+        // What the last question has seen is nothing to a short command.
+        if !ShortDoing.isOn, let then = memory.windows, then.owner(point) != now.owner(point), try desktop.sight() == .inFront { throw HandsFailure.gone }
         return now.owner(point)
     }
 

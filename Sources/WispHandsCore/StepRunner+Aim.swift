@@ -35,6 +35,8 @@ extension StepRunner {
     /// Then what the step before has typed into is known, and otherwise Claude has to name the thing.
     private func withFocus(_ aim: Aim, for command: HandCommand) async throws -> Aim {
         guard aim.context.isFocusElsewhere, command.goesToFocus, aim.context.app?.sight != .closed else { return aim }
+        // They know where the cursor is in the window that they have left. Letters go there in a loan, and nothing is pressed by them.
+        if ShortDoing.isOn, case .type = command, !command.pressesReturn { return aim }
         if try await parts.hands.takeKeys(through: stop.gate) {
             let again = try await find(command)
             if !again.context.isFocusElsewhere { return again }

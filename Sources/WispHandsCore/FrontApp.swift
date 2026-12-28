@@ -37,6 +37,11 @@ public struct FrontApp: Equatable, Sendable {
         return bundleID == other.bundleID && name == other.name
     }
 
+    /// The same window, as far as anybody knows its number.
+    func isIn(sameWindowAs other: FrontApp) -> Bool {
+        isSame(as: other) && (windowNumber == nil || other.windowNumber == nil || windowNumber == other.windowNumber)
+    }
+
     /// Whether it shows the same chat, tab or document as well, as far as the title says. Only its letters count, because many titles
     /// count unread mail or time. A title without any may be the phone number of a chat, and then all of it counts. Without a title on
     /// either side nothing is known, and the app decides.
@@ -64,6 +69,12 @@ public enum Sight: Equatable, Sendable {
     case hidden
     /// The window is gone.
     case closed
+}
+
+/// Set for a short command, such as "press Return", which somebody has said a moment ago. It comes between the steps of an answer that knows its numbers, so
+/// it uses the reader without telling it anything. And nobody has asked for a task, so no window is woken: for that macOS shows its sign of sharing.
+public enum ShortDoing {
+    @TaskLocal public static var isOn = false
 }
 
 /// The one place that says which apps are left out of every list and picture that Wisp makes.

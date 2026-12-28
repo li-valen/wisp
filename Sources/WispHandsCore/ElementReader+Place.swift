@@ -31,6 +31,10 @@ extension ElementReader {
             await rest()
             return nil
         }
+        if ShortDoing.isOn {
+            refresh()
+            return false
+        }
         isAwake = true
         let isUp = await waking.wake(covered)
         refresh()

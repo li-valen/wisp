@@ -58,13 +58,14 @@ public final class OwnSteps {
             await earlier()
             opened = nil
             clock.start()
-            return try await ending(runner, stop, clock) {
-                // The windows of the last question would refuse a click as gone.
-                await parts.listing.begin()
-                if let seen { await parts.listing.adopt(seen.list) }
-                let app = await place(askedIn)
-                runner.begin(on: seen ?? ScreenLook(pictures: [], screens: screens, list: ElementList(app: app, elements: []), takenAt: askedAt))
-                try await carryOut(steps, in: app, by: runner, onStep)
+            return try await ShortDoing.$isOn.withValue(!isTask) {
+                try await ending(runner, stop, clock) {
+                    if isTask { await parts.listing.begin() }
+                    if let seen { await parts.listing.adopt(seen.list) }
+                    let app = await place(askedIn)
+                    runner.begin(on: seen ?? ScreenLook(pictures: [], screens: screens, list: ElementList(app: app, elements: []), takenAt: askedAt))
+                    try await carryOut(steps, in: app, by: runner, onStep)
+                }
             }
         }
         stop.cancels(work)

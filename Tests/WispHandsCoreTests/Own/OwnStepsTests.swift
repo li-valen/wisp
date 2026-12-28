@@ -34,7 +34,7 @@ final class OwnStepsTests: XCTestCase {
         let watcher = CountingWatcher(log: kit.log)
         let end = try await own(FakeListing(log: kit.log), watcher: watcher).run([HandStep(.key(KeyChord(.character("t"), .command)))], on: [FakePictures.screen])
         XCTAssertEqual(end, .done(""))
-        XCTAssertEqual(kit.log.all.map { $0.hasPrefix("perform") ? "perform" : $0 }, ["begin listing", "watch", "perform", "stop watching"])
+        XCTAssertEqual(kit.log.all.map { $0.hasPrefix("perform") ? "perform" : $0 }, ["watch", "perform", "stop watching"])
         XCTAssertEqual(kit.stage.heard, "")
         XCTAssertEqual(watcher.starts, 1)
     }
