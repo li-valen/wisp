@@ -62,6 +62,18 @@ final class OpenWordsTests: XCTestCase {
         }
     }
 
+    /// "Open the GitHub page" while looking at a project means the page of that project.
+    func testThePageOfSomethingIsNotTheFrontPageOfASite() {
+        for sentence in ["open the GitHub page", "Go to the GitHub page.", "open the Wikipedia page", "open the Instagram page", "open my GitHub page", "open GitHub page", "open the Google Docs web page"] {
+            XCTAssertNil(address(sentence), sentence)
+            XCTAssertFalse(OpenWords.mayBecomeWish(sentence, among: Self.names), "\(sentence): Claude can begin early")
+        }
+        for (sentence, page) in [("open the GitHub homepage", "https://github.com"), ("open my GitHub", "https://github.com"), ("open the github.com page", "https://github.com"), ("open the Wikipedia site", "https://wikipedia.org")] {
+            XCTAssertEqual(address(sentence), page, sentence)
+            XCTAssertTrue(OpenWords.mayBecomeWish(sentence, among: Self.names), sentence)
+        }
+    }
+
     func testNoOtherAddressIsOpened() {
         for sentence in [
             "open file:///etc/passwd", "open javascript:alert(1)", "open https://user:pass@example.com", "open mailto:a@b.com?attach=/etc/passwd", "open readme.md", "open main.py", "open node.js",

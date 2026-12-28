@@ -54,7 +54,7 @@ public enum OpenWords {
         // First as the app that comes forward while the person still talks, or the two could mean different ones.
         if phrase.kinds.contains(.app), let app = ClearlyNamedApp.only(in: phrase.text, among: names.apps(), language: language) { return .app(app) }
         for kind in phrase.kinds {
-            switch OpenThings(kind, names).called(phrase.object, isKindSaid: phrase.noun != nil) {
+            switch OpenThings(kind, names, isPage: phrase.isPage).called(phrase.object, isKindSaid: phrase.noun != nil) {
             case let .one(wish): return wish
             case .several: return nil
             case .none: continue
@@ -70,7 +70,10 @@ public enum OpenWords {
     public static func mayBecomeWish(_ soFar: String, among names: OpenNames, language: String = "en") -> Bool {
         guard let phrase = OpenPhrase(soFar, isSpoken: true, language: language) else { return OpenPhrase.mayBegin(soFar, language: language) }
         if phrase.object.isEmpty && phrase.noun == nil || phrase.link != nil || phrase.mayBecomeAddress { return true }
-        return phrase.allKinds.contains { OpenThings($0, names).mayBeCalled(phrase.said) }
+        return phrase.allKinds.contains { kind in
+            let things = OpenThings(kind, names, isPage: phrase.isPage)
+            return things.beginWith(phrase.said) || (kind == .site || !phrase.isPage) && things.mayBeCalled(phrase.said)
+        }
     }
 }
 
@@ -114,6 +117,8 @@ struct OpenPhrase {
     let noun: Kind?
     /// "Open the preview", "open the screenshot": there are apps of these names, but this is a button or a file.
     let isOnScreen: Bool
+    /// "The GitHub page" is the one of something, such as a project, and only a site if an address was said.
+    let isPage: Bool
     /// An address with a path or a scheme, or the path of a folder.
     let link: String?
     /// The whole sentence without what is only polite.
@@ -130,6 +135,7 @@ struct OpenPhrase {
         let noun = [2, 1].lazy.compactMap { count in Self.nouns.next(in: name.suffix(count)).flatMap { $0.length == count ? $0 : nil } }.first
         (self.verb, self.link, self.said, self.noun) = (verb, link, said, noun?.value)
         isOnScreen = noun == nil && rest.first == "the" && name.count == 1 && name.first.map(Self.things.contains) ?? false
+        isPage = noun != nil && name.last == "page"
         object = Self.joiningAddress(in: name.dropLast(noun?.length ?? 0))
         text = InstantWords.ending(words).joined(separator: " ")
     }

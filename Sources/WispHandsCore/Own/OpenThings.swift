@@ -20,12 +20,13 @@ struct OpenThings {
     private let kind: OpenPhrase.Kind
     private let things: [Thing]
 
-    init(_ kind: OpenPhrase.Kind, _ names: OpenNames) {
+    /// - Parameter isPage: "The GitHub page", which is not the front page of that site.
+    init(_ kind: OpenPhrase.Kind, _ names: OpenNames, isPage: Bool = false) {
         self.kind = kind
         things = switch kind {
         case .app: names.apps().flatMap(Self.keys)
         case .folder: Self.usualFolders + names.folders().map { Thing(key: Self.letters(SpokenWords($0.name).words[...]), wish: OpenWish(address: $0.path, name: $0.name), needsKind: true) }
-        case .site: KnownSites.all.flatMap { site in site.keys.map { Thing(key: $0, wish: OpenWish(address: site.address, name: site.name)) } }
+        case .site: isPage ? [] : KnownSites.all.flatMap { site in site.keys.map { Thing(key: $0, wish: OpenWish(address: site.address, name: site.name)) } }
         case .board: names.boards().map { Thing(key: Self.letters(SpokenWords($0).words[...]), wish: OpenWish(address: "", name: $0, isBoard: true)) }.filter { !$0.key.isEmpty }
         }
     }
@@ -41,11 +42,15 @@ struct OpenThings {
         return isOne ? .one(best.first { $0.wish.app?.isRunning == true }?.wish ?? first.wish) : .several
     }
 
+    /// Whether one of the names begins with these words.
+    func beginWith(_ words: ArraySlice<String>) -> Bool {
+        let all = Self.letters(words)
+        return things.contains { $0.key.hasPrefix(all) }
+    }
+
     /// - Parameter words: What was said after "open" so far, and perhaps more than the name.
     func mayBeCalled(_ words: ArraySlice<String>) -> Bool {
-        let all = Self.letters(words)
-        if things.contains(where: { $0.key.hasPrefix(all) }) { return true }
-        return (1 ... max(words.count, 1)).contains { count in
+        (1 ... max(words.count, 1)).contains { count in
             guard words.dropFirst(count).allSatisfy(Self.wordsAfter.contains) else { return false }
             let name = words.prefix(count), said = Self.letters(name)
             return things.contains { $0.key == said } || kind == .site && name.count == 1 && Self.link(to: name.first ?? "") != nil
