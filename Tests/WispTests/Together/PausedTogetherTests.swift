@@ -213,7 +213,7 @@ final class PausedTogetherTests: TogetherTestCase {
         try await press("Press command B", "Undo that", in: app)
         try await goesOn(app)
         app.cancel()
-        (StubAPI.answer, StubAPI.pace) = (["First ", "this. ", "@board text \"To Anna\"\n", "@text \"Friday works.\"\n", "It says yes."], 0.4)
+        (StubAPI.answer, StubAPI.pace) = (["First ", "this. "] + Array(repeating: "And this. ", count: 5) + ["\n@board text \"To Anna\"\n", "@text \"Friday works.\"\n", "It says yes."], 0.4)
         app.ask("Write to Anna")
         try await eventually("it talks") { app.phase == .speaking }
         try await press("Press command B", in: app)

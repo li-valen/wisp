@@ -40,13 +40,16 @@ final class HandsSeamTests: HandsTestCase {
 
     /// What was marked before a step may be somewhere else now.
     func testAStepTakesTheMarksAwayAndLeavesTheBoards() async throws {
+        // A mark waits a moment for its picture, and a step would be quicker.
         answer("@circle 100 100 80 40 \"Here\"\n" + Self.board + "Look.\n@do key cmd+n\n@point 10 20 \"Gone\"\n")
+        StubAPI.pace = 0.15
         let hands = NotedHands(commandTime: .seconds(30))
         let app = try app(hands)
         app.ask("Make a new message")
         try await eventually("it acts") { hands.performed.count == 1 }
         XCTAssertFalse(app.drawings.screens.hasMarks)
-        XCTAssertEqual(app.drawings.boards.count, 1)
+        // The step can be quicker than the voice, and a board still comes with its words.
+        try await eventually("the board is there") { app.drawings.boards.count == 1 }
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(places.count, 1, "Only the circle, and nothing that was seen before the step")
         app.cancel()

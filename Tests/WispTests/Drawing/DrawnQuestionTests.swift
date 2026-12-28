@@ -165,7 +165,9 @@ final class DrawnQuestionTests: PlanTestCase {
         XCTAssertTrue(reply.hasPrefix(Self.words[0]), reply)
         XCTAssertFalse(reply.contains("@") || reply.contains("Click Share"), reply)
         try await Task.sleep(for: .milliseconds(600))
-        XCTAssertEqual(app.drawings.boards, board, "Nothing of the old answer is drawn any more")
+        // What was seen in part is there as a whole.
+        XCTAssertEqual(app.drawings.boards.map(\.board), board.map(\.board), "Nothing of the old answer is drawn any more")
+        XCTAssertFalse(app.drawings.boards.contains { $0.seen != nil })
         app.cancel()
         await app.shutdown()
     }
