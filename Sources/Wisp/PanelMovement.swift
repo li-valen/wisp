@@ -13,28 +13,29 @@ struct MovementRow: View {
         _saved = AppStorage(MotionSetting.key, store: defaults)
     }
 
+    /// As high as a switch. With a box around it, as for the voice, all of More would not fit on a 14 inch display.
     var body: some View {
         HStack(spacing: 10) {
-            Text(Self.title).accessibilityHidden(true)
+            Text(Self.title).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
             Menu {
-                Picker(Self.title, selection: setting) {
-                    ForEach(MotionSetting.allCases, id: \.self) { Text($0.title).tag($0) }
+                ForEach(MotionSetting.allCases, id: \.self) { choice in
+                    MenuLine(title: choice.title, isChosen: setting.wrappedValue == choice) { setting.wrappedValue = choice }
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
             } label: {
-                HStack(spacing: 6) {
-                    Text(setting.wrappedValue.title).frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 4) {
+                    Text(setting.wrappedValue.title).panelCaption()
                     InkGlyphView(glyph: .updown, side: 15)
                 }
+                .contentShape(Rectangle())
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
-            .buttonStyle(InkMenuStyle(seed: Self.title))
+            .buttonStyle(.plain)
+            .fixedSize()
             .accessibilityLabel(Self.title)
             .accessibilityValue(setting.wrappedValue.title)
         }
-        .help("A few boards can move, such as a matrix that bends the plane. The finished picture is always there first.")
+        .help("Boards such as a matrix that bends the plane can move. The finished picture is always there first. You can also say “animate it”, “pause” or “play it again”.")
     }
 
     private var setting: Binding<MotionSetting> {
