@@ -50,7 +50,7 @@ A feature brings files of its own and joins at these places. Later ones go into 
   (`HandoverActingTests.testNoSentenceBelongsToTwo`), and while a hint waits nothing was shown that could be handed over. A circle comes before
   `Handover`: "do this for me" then means what was circled. So does a check of a proof. A handover in turn gets no hints (`wantsHints`).
 - **Opening something without a task** goes through `InstantHands` with `Sentence.askedAt`. An app only comes to the front if the person has pressed and clicked nothing since then, and one that has to start does so behind
-  what they use and is called once it is there (`AppLauncher`, `OpeningHands`). Nobody else may open anything with `activates`, but for the head start with an app that is running already.
+  what they use and is called once it is there (`AppLauncher`, `OpeningHands`). Only the head start opens anything else, for a sentence that goes on: "open Notes and ...".
 - What the person had typed for them (`InstantWish.type`) may be in no log, no notice and nothing that is kept, also when it did not work.
 - An answer that only explains can be handed over ("do it for me"), if something on a screen was marked for it. A new kind of question or answer that Wisp must
   not offer to carry out says so in `mayAct`, or with `counts` in `Handover.begin`, or calls `holdsBack()`.

@@ -522,4 +522,6 @@ and Wisp says that it is there. That is why `CursorReading` looks first whether 
 **The volume** is turned by CoreAudio (`SoundKnob`), not by keys: no app can press those. `VolumeWish.applied(to:)` works out the new level. Louder also turns the sound on, quieter does not. Without a mute switch, mute is 0, and unmute goes back to what it was.
 
 **Try this first in the real app.** 1. "Scroll down", "a little more", "to the top" in Safari, Chrome, Finder and Notes, with the pointer on a sidebar and on the text. 2. "Next tab", "back", "press command T" in Chrome. 3. "Click" on a link, an icon and on Send. 4. "Scroll
-down to the comments", said quickly: **if it only scrolls**, `SpeechEnd.shortLag` is too short. 5. "Scroll down" at the end of a page: the slip has to say so, and nowhere else.
+down to the comments", said quickly: **if it only scrolls**, `SpeechEnd.shortLag` is too short. 5. "Scroll down" at the end of a page: the slip has to say so, and nowhere else. 6. "Open Notes" with Notes hidden, then with Notes quit: **if it
+stays behind**, macOS ignores both ways of `AppLauncher.call`. "Open Slack" while you go on typing elsewhere: every letter has to arrive there. 7. "Type see you at five" in a chat, and "type it here" with a letter of several paragraphs: nothing may be sent. 8. "Volume 40" on the
+speakers, with headphones and on a display.

@@ -140,7 +140,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
   Other folders are found by name if they are in your home folder or in Developer, Projects or Code there. "Open the login flow" brings back a board with that title. An app comes to the front unless you have
   gone on typing or clicked somewhere else since you asked: then it opens behind that, and Wisp says so. A name that Wisp does not know is for Claude.
 - **Type for you, word for word:** "type see you at five" puts just these words where the cursor is and presses nothing after them. "Type a reply to Anna" is for Claude, who writes one. If your words
-  sound like that, put them in quotes in the panel. Nothing goes into a password field, and Wisp keeps no copy.
+  sound like that, put them in quotes in the panel. Nothing goes into a password field, and the words are not kept with your questions.
 - **Volume:** "mute", "unmute", "volume up", "a bit quieter", "volume 40". It turns the volume of whatever the sound comes out of. Some displays have none, and then Wisp says so.
 - **Use the last answer:** "copy your answer", or "type your answer here" with the cursor where it should go. If the answer wrote a text on a board, that text is meant, and "type it here" does the same. One
   line is typed. Several lines are pasted, so they replace what was on your clipboard. In a terminal each line would run, so there Wisp only copies them. The two small buttons beside "Last answer" in the
@@ -184,7 +184,7 @@ are the same every time, are kept by Anthropic for five minutes, so questions th
 - **In writing:** ask for steps, a list, a reply, a translation or a command, for example "write me a reply to this", and it stands on a sheet
   of paper while Wisp says one sentence. Say "make it shorter" or "change Friday to Monday" to change it. "Copy that" puts the text on your
   clipboard, and so does the copy button above it. "Copy the command" leaves out the words around it, and takes the last
-  one if there are several. "Type it here" lets Wisp write it where your cursor is. A long text goes on on a second sheet to the right, and "copy that"
+  one if there are several. "Type it here" puts it where your cursor is. A long text goes on on a second sheet to the right, and "copy that"
   and the button take both. If you asked something else since, point at the sheet or say "copy that board". "Bring back the reply" opens the
   last text that you closed.
 - **Boards in your notes:** say "copy that board", or use the buttons above it, which copy it, as a picture and a PDF, or save it as a picture in `~/Pictures/Wisp`.
