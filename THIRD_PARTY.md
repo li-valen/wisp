@@ -128,6 +128,15 @@ The short commands without Claude do, too:
 | `WispHandsCore/Own/InstantWords.swift`, `InstantLists.swift`, `SpokenChord.swift`, and their tests | `instant.py` (which sentences count, their amounts and keys, which of them only in a browser), `audio/utterance.py` (the words that stop), `tests/test_instant.py`, `tests/test_instant_shortcuts.py` |
 | `WispHandsCore/Own/BrowserNames.swift` | `instant.py` (the names of browsers) |
 
+What Wisp remembers about the person follows it, too, written anew:
+
+| Here | From |
+| --- | --- |
+| `WispCore/Remember/Remembered.swift` | `FreefallCore/Memory.swift` and `src/freefall/app_notes.py` (how many facts and notes, and how long) |
+| `WispCore/Remember/RememberWords.swift`, `RememberedClause.swift`, `StyleWords.swift` | `FreefallCore/Memory.swift` (which sentences ask for it: "remember that", "call me", "always", "never") |
+| `WispCore/Remember/Secrets.swift` | `FreefallCore/Memory.swift` (what looks like a password or a key) |
+| `Wisp/Memory.swift` | `FreefallCore/Memory.swift` (a private file that is replaced as a whole) |
+
 Add a line for every file that takes more from it, to the table that fits.
 
 ### MIT license of Freefall

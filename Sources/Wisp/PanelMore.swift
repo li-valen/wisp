@@ -19,7 +19,7 @@ struct MoreSection: View {
             Button { state.isShowingMore.toggle() } label: { row }
                 .buttonStyle(.plain)
                 .accessibilityLabel("More settings")
-                .accessibilityValue(state.isShowingMore ? "Open" : shortcuts.hint?.message ?? "Closed")
+                .accessibilityValue(state.isShowingMore ? "Open" : hint ?? "Closed")
             if state.isShowingMore { settings }
         }
         .onChange(of: shortcuts.needsUser, initial: true) { _, isNeeded in
@@ -27,11 +27,13 @@ struct MoreSection: View {
         }
     }
 
+    private var hint: String? { shortcuts.hint?.message ?? state.memory.problem }
+
     private var row: some View {
         HStack(spacing: 8) {
             Text("More").frame(maxWidth: .infinity, alignment: .leading)
             // Something in there is worth knowing, but nothing is broken.
-            if !state.isShowingMore, let hint = shortcuts.hint { InkDot(color: Theme.apricot).help(hint.message) }
+            if !state.isShowingMore, let hint { InkDot(color: Theme.apricot).help(hint) }
             InkGlyphView(glyph: .down, side: 17).rotationEffect(.degrees(state.isShowingMore ? 180 : 0))
         }
         .contentShape(Rectangle())
@@ -43,6 +45,7 @@ struct MoreSection: View {
             Text(Self.wayBack(isShortcutOn: state.shortcut == .ready, shortcut: shortcuts.shortcut)).panelCaption()
         }
         HearingSection(ears: state.ears)
+        MemorySection(state: state)
         Text(Self.sentences).panelCaption()
         Text(Self.commands).panelCaption()
         PresenceSection(state: state)

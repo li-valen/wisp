@@ -89,6 +89,8 @@ The pictures, then this text (`HandsPrompt.message(for:)`):
   the names of links, rows and cells are cut to 24 characters first, then those go, the last ones first. What lies on top, fields
   and what has the focus stay longest, then buttons: the form is often at the bottom of a long page.
 - An element keeps its id for the whole task and no id is used twice, so an old id is never wrong, only gone.
+- In the app, what the person asked to be remembered for one app stands in front of all this, from the second turn on and as long as the list is of that app
+  (`AppState.withMemory`), unless it is in the request already.
 - Turn 1 has a picture of every screen, later turns only of the screen of the last step and the one of the front window. If the app
   says nothing about its window, all of them. Those of turn 1 are always single pictures of the camera. The later ones come from the live view
   if there is one (WATCH.md), and otherwise from the camera, too.
@@ -348,6 +350,7 @@ quietly, never prompt.
 | BehindHands, BehindHands+Keys | carrying it out while the person has something else in front |
 | Typist, KeyWay, ScreenProbe | typing with an eye on the focus, how letters and keys get to the app, looking right before acting |
 | EventPoster, KeyboardLayout, InputMethod | real events, the user's layout, turning off an input method while typing |
+| SpokenApps | which app a name in a sentence means, such as "in VS Code". Stricter than `AppFinder`, which it uses. For Wisp's memory, not for steps |
 | AppFinder, AppLauncher, Workspace, FrontSwitch | names of apps, bringing one to the front, what macOS does for that, giving the front back |
 | Pages | reading web pages: PAGES.md |
 | ScreenSettler, ScreenEvents, StopWatcher, MouseRest, PersonWatch | hearing when the screen has reacted; Esc and the mouse; how long that has been still; whose input it was |

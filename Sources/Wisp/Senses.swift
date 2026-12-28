@@ -24,6 +24,8 @@ struct Senses {
     var shelf = BoardShelf()
     /// Off, and in memory only.
     var diary = Diary()
+    /// What the person told Wisp to remember. In memory only and without apps, so that no test reads or writes theirs.
+    var memory = Memory()
     var clipboard = Clipboard.general
     /// Whether the sound is on. Always, so that no test depends on the Mac that it runs on.
     var hearing = Hearing { false }
@@ -49,7 +51,7 @@ struct Senses {
         Senses(
             loginItem: LoginItem(.mac),
             speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
-            diary: Diary(folder: Diary.standardFolder),
+            diary: Diary(folder: Diary.standardFolder), memory: .live,
             hearing: Hearing { SoundOutput.isSilent() },
             early: .real(), hands: {
                 try .mac(

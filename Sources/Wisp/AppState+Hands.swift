@@ -33,7 +33,7 @@ extension AppState {
     func screenQuestion(for turn: HandsTurn, _ answering: Answering) -> ScreenQuestion {
         let isFirst = turn.number == 1
         return ScreenQuestion(
-            prompt: HandsPrompt.message(for: turn),
+            prompt: withMemory(HandsPrompt.message(for: turn), for: turn),
             images: turn.look.pictures.map(ScreenImage.init) + (isFirst || turn.hasOnlyRead ? answering.closeUps : []),
             history: conversation.exchanges + turn.earlier.map { Exchange(user: $0.message, assistant: $0.reply) },
             model: answering.model, isFollowUp: !isFirst, system: answering.system

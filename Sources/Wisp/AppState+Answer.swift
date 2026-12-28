@@ -5,8 +5,9 @@ import WispHandsCore
 /// An answer from Claude, from the question that goes out to the last word.
 extension AppState {
     func captureScreens(found displays: Task<[Shot], Error>? = nil) async throws -> [CapturedScreen] {
+        let app = memory.appInFront()  // now, like the pictures
         do {
-            let screens = try await camera.capture(found: displays, isPointing: !drawings.isPointerOnPanel)
+            let screens = try await camera.capture(found: displays, isPointing: !drawings.isPointerOnPanel).inFront(app)
             mark(.pictures)
             hands.pictured(screens)
             permissions.pictureAttempted(isAllowed: true)
@@ -34,6 +35,7 @@ extension AppState {
         )
         let pageNote = try await pageNote(for: question, in: page, covered: covered, marked: marked, pointingAt: pointedAt, check: check)
         hasMemory = true
+        memory.movedOn()
         shelf.endUndoDeleting()
         speaker.expectAnswer(to: question)
         aimDrawings(at: screens)

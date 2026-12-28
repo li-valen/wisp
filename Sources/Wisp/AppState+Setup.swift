@@ -12,9 +12,11 @@ extension AppState {
     var asksBeforeRisky: Bool { Switch.askBeforeRisky.isOn(in: defaults) }
     /// Whether a task may use the live view, for which macOS shows its sign. Asked again whenever a setting changes.
     var watchesTasks: Bool { Switch.watchTasks.isOn(in: defaults) }
-    /// The same for every question, and only different after a switch in the panel: the `claude` process that is started ahead of time has it.
+    /// The same for every question, and only different after a switch in the panel or when something is to be remembered: the `claude`
+    /// process that is started ahead of time has it.
     var system: String {
         VoicePrompt.system(isDrawing: isDrawing) + "\n\n" + HandsPrompt.instructions(asksBeforeRisky: asksBeforeRisky) + TaskWatch.instructions
+            + memory.instructions
     }
 
     func setupProblem(for purpose: Problem.Purpose) -> Problem? {
@@ -50,6 +52,7 @@ extension AppState {
         conversation = Conversation()
         (lastQuestion, lastReply) = ("", "")
         hasMemory = false
+        memory.movedOn()
         proofs.close()
         tutor.close()
         diary.forgetConversation()

@@ -12,6 +12,8 @@ struct CapturedScreen: Sendable {
     let hasCursor: Bool
     /// Takes the same display again, large enough to read small print. See `Shot.takeSharp`.
     var takeSharp: Shot.Sharp?
+    /// What was in front then. Only known while something is to be remembered for single apps, see `Memory`.
+    var app: KnownApp?
 
     /// Where it is and how large its picture was, for finding places on it later.
     var withoutPicture: CapturedScreen {

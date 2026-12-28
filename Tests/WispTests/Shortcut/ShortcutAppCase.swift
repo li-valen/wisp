@@ -8,6 +8,7 @@ import XCTest
 class ShortcutAppCase: PlanTestCase {
     var fake = FakeKeyboard()
     var ears = ScriptedEars()
+    var memory = Memory()
 
     override func setUp() async throws {
         StubAPI.reset()
@@ -37,7 +38,7 @@ class ShortcutAppCase: PlanTestCase {
             camera: Camera(
                 find: { [Shot(displayFrame: frame, hidesWisp: true) { picture }] }, displayFrames: { [frame] }, pointer: { .zero }
             ),
-            keyboard: fake.keyboard
+            memory: memory, keyboard: fake.keyboard
         ), defaults: defaults)
         app.connectShortcut()
         return app
