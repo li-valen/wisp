@@ -25,7 +25,7 @@ enum DoorWords {
 
     /// For Claude, with the next question of the person: what they have seen Wisp do without having asked for it.
     static func news(of task: DoorTask, for name: String) -> String {
-        let words = task.words.map { $0.count > longestTask ? $0.prefix(longestTask) + "…" : $0 }
+        let words = task.words.map { Secrets.isOne($0) ? "Something with a password in it." : $0.count > longestTask ? $0.prefix(longestTask) + "…" : $0 }
         let steps = (task.trace?.diarySteps ?? []).map { "\($0.words): \(self.words(for: $0.state))" }
         return ForeignText.wrapped(([words].compactMap { $0 } + steps).joined(separator: "\n"), as: "task", note: """
         A note from Wisp: since then \(name), a program that they let use you, had this done on their Mac. It only matters if they mean it now. This \

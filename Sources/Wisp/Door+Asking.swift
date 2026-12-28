@@ -12,7 +12,7 @@ extension Door {
         begin(task, for: visitor) { state.ask(words) }
         // Wisp answers some things by itself, and those are over at once.
         guard state.phase == .thinking else { return .success(task) }
-        state.speaker.paper.show(task: SlipText.question(words, from: visitor.sender.name))
+        state.speaker.paper.show(task: SlipText.task(words, for: visitor.sender.name))
         state.connector.warmGuest(visitor.id, model: state.model, system: state.systemForWhoeverAsks)
         return .success(task)
     }

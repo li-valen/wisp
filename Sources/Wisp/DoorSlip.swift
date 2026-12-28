@@ -1,7 +1,13 @@
 import Foundation
+import WispCore
 import WispHandsCore
 
 extension SlipText {
+    /// Who wants what. As with the person's own words, others may see the screen, so a password is not on it.
+    static func task(_ words: String, for sender: String) -> SlipText? {
+        Secrets.isOne(words) ? pieces(of: "\(sender) uses Wisp").first : question(words, from: sender)
+    }
+
     /// Who carries out steps and where, for the slip beside the ember. What they type is not on it.
     /// - Parameter front: The app that the person has in front.
     static func steps(_ steps: [HandStep], in front: String?, for sender: String) -> SlipText? {
