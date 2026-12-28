@@ -19,7 +19,7 @@ struct NameSheet: Sendable {
     /// Halos by tag, for those that move.
     private var halosByTag: [String: InkMark] = [:]
 
-    init(_ reel: Reel, _ painting: Painting, ink: [String: [InkMark]], axes: [InkMark]) {
+    init(_ reel: Reel, _ painting: Painting, ink: [String: [InkMark]], axes: [InkMark], deeds: Deeds) {
         let (stage, room, figures) = (reel.stage, painting.brush.room, reel.still.figures)
         let named = figures.filter { stage.round(of: $0.id) < stage.round }
         rows = Dictionary(uniqueKeysWithValues: named.compactMap { figure in NumberRow(figure).map { (figure.id, $0) } })
@@ -42,7 +42,9 @@ struct NameSheet: Sendable {
             tags += new
             plan.seat(new.compactMap { tag in name(tag, figures, painting, ink) }, ink: map, bodies: bodies)
         }
-        map.add(lines(stage.round))
+        map.add(lines(stage.round) + deeds.lines)
+        // What was done to a shape is written like the numbers of the axes: it is there from the start, and stays.
+        axisNumbers += deeds.words
         inkAll(figures, painting, map)
     }
 

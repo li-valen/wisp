@@ -39,9 +39,10 @@ public struct StageScene: Sendable {
         let painting = Painting(stage, view: stage.view ?? reel.fittingView(), paper: paper ?? StageRoom.paper(for: stage.kind), theme, painters + [PlainPainter()])
         let ground = painting.ground(still)
         let finished = Dictionary(uniqueKeysWithValues: still.figures.map { ($0.id, painting.found($0) + painting.marks($0)) })
-        let names = NameSheet(reel, painting, ink: finished, axes: ground)
+        let deeds = Deeds(reel, painting)
+        let names = NameSheet(reel, painting, ink: finished, axes: ground, deeds: deeds)
         (self.reel, self.painting, self.finished, self.names) = (reel, painting, finished, names)
-        self.ground = ground.filter { !$0.isWords }
+        self.ground = ground.filter { !$0.isWords } + deeds.lines
         play = Later { NamePlay(reel, painting, names, ink: finished) }
         let layers = Dictionary(uniqueKeysWithValues: still.figures.map { ($0.id, $0.form.layer) })
         drawn = (0 ... StageForm.lastLayer).flatMap { layer in stage.things.map(\.id).filter { layers[$0] == layer } }
