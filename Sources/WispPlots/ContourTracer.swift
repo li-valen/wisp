@@ -6,14 +6,16 @@ import WispVisuals
 struct ContourTracer {
     private enum Fine {
         /// The side of a square, in points.
-        static let cell: CGFloat = 8
+        static let cell: CGFloat = 10
         /// The net lies a little askew to round numbers, or a straight line could run right through its knots.
         static let askew: CGFloat = 0.381
         static let halvings = 24
         /// A value this much smaller than those around it is zero.
         static let nothing = 0.004
         static let error: CGFloat = 0.12
-        static let depth = 4
+        static let depth = 5
+        /// How far a curve may stick out between two of its places, next to the way between them. Corners do, through the side of a square.
+        static let tip: CGFloat = 1.3
         static let longestEnd: CGFloat = 160
     }
 
@@ -102,7 +104,7 @@ struct ContourTracer {
     /// The curve between two of its places that are close to each other.
     private func bend(_ from: CGPoint, _ to: CGPoint, _ depth: Int) -> [CGPoint] {
         let length = from.distance(to: to)
-        guard depth > 0, length > 0.5, let middle = pulled(from.moved(toward: to, by: 0.5), along: from, to, by: length / 2) else { return [] }
+        guard depth > 0, length > 0.5, let middle = pulled(from.moved(toward: to, by: 0.5), along: from, to, by: length * Fine.tip) else { return [] }
         guard middle.distance(fromLine: from, to) > Fine.error else { return [middle] }
         return bend(from, middle, depth - 1) + [middle] + bend(middle, to, depth - 1)
     }

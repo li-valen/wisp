@@ -32,10 +32,19 @@ final class ContourTracerTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(lengths.max()), 14)
     }
 
+    /// Wherever the corner lies in the net that the tracer throws over the paper.
     func testCornersAreSharp() throws {
-        let (curve, room, _) = try contour("abs(x)+abs(y)=2")
-        for corner in [Spot(2, 0), Spot(0, 2), Spot(-2, 0), Spot(0, -2)] {
-            XCTAssertLessThan(try XCTUnwrap(curve.pieces[0].map { $0.distance(to: room.point(corner)) }.min()), 1.2)
+        for size in stride(from: 1.2, to: 2.6, by: 0.11) {
+            for (equation, corners) in [
+                ("abs(x)+abs(y)=\(size)", [Spot(size, 0), Spot(0, size), Spot(-size, 0), Spot(0, -size)]),
+                ("max(abs(x),abs(y))=\(size)", [Spot(size, size), Spot(-size, size), Spot(-size, -size), Spot(size, -size)]),
+            ] {
+                let (curve, room, _) = try contour(equation)
+                XCTAssertEqual(curve.pieces.count, 1, equation)
+                for corner in corners {
+                    XCTAssertLessThan(try XCTUnwrap(curve.pieces[0].map { $0.distance(to: room.point(corner)) }.min()), 1.5, "\(equation) \(corner)")
+                }
+            }
         }
     }
 
