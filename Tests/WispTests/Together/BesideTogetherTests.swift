@@ -1,0 +1,64 @@
+import WispCore
+import WispHandsCore
+import XCTest
+@testable import Wisp
+
+/// The person goes on with something else while Wisp does what they have asked for.
+@MainActor
+final class BesideTogetherTests: HandsTestCase {
+    private let hands = TwoApps()
+
+    private func opened(hearing words: String? = nil) throws -> AppState {
+        var script = SpokenScript()
+        if let words { (script, script.finalText) = (EarlyTestCase.script(words), words) }
+        let app = try app(hands, hearing: script)
+        app.drawings.frontApp = { [hands] in hands.pid }
+        app.defaults.set(true, forKey: AppState.stopHintKey)
+        return app
+    }
+
+    private func done(_ count: Int, _ app: AppState) async throws {
+        try await eventually("\(count) were done") { self.hands.performed.count == count && app.phase == .idle && app.commandAtWork == nil }
+    }
+
+    // MARK: - Short commands
+
+    func testATextGoesToTheAppInWhichItWasAskedFor() async throws {
+        let app = try opened()
+        app.ask("type hello there")
+        hands.personGoes(to: TwoApps.list)
+        try await done(1, app)
+        XCTAssertEqual(hands.places, [100])
+        app.ask("type hello there")
+        try await done(2, app)
+        XCTAssertEqual(hands.places, [100, 200], "Now they have asked in Notes")
+        await app.shutdown()
+    }
+
+    /// The last words are still being recognized, and they are in Notes already.
+    func testSoDoesOneThatWasSaid() async throws {
+        let app = try opened(hearing: "type hello there")
+        app.beginListening()
+        try await Task.sleep(for: .milliseconds(600))
+        app.finishListening()
+        hands.personGoes(to: TwoApps.list)
+        try await done(1, app)
+        XCTAssertEqual(hands.places, [100])
+        await app.shutdown()
+    }
+
+    func testNobodyIsKeptWaitingForAShortCommandForLong() async throws {
+        let app = try opened()
+        hands.needsHands(1_000)
+        let begin = ContinuousClock.now
+        app.ask("press command N")
+        try await eventually("they are told", within: 8) { app.notice != nil && app.phase == .idle }
+        XCTAssertEqual(app.notice, "You were busy somewhere else, so I left it.")
+        XCTAssertLessThan(begin.duration(to: .now), .seconds(5))
+        XCTAssertEqual(hands.performed, [])
+        await app.shutdown()
+    }
+
+    // MARK: - What they hear and see
+
+}

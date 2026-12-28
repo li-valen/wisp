@@ -213,13 +213,16 @@ final class AppState: ObservableObject {
     func ask(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isShutDown else { return }
-        let (askedAt, hadTask, hadAnswer) = (ContinuousClock.now, isActing, isAnswering)
-        if doBesideAnswer(typed: Sentence(text: question, askedAt: askedAt)) { return }
+        let (askedAt, askedIn, hadTask, hadAnswer) = (ContinuousClock.now, drawings.frontApp(), isActing, isAnswering)
+        if doBesideAnswer(typed: Sentence(text: question, askedAt: askedAt, askedIn: askedIn)) { return }
         stopEverything(keepsMarks: true)
         record.begin(isSpoken: false)
         // The pointer is where the list was, and not on what lay under it. A guest has none.
         let pointedAt = typed.isFromList || door.guest != nil ? nil : drawings.boardAtPointer
-        switch ownAnswer(to: Sentence(text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer, askedAt: askedAt)) {
+        let sentence = Sentence(
+            text: question, board: pointedAt, hasStoppedTask: hadTask, hasStoppedAnswer: hadAnswer, askedAt: askedAt, askedIn: askedIn
+        )
+        switch ownAnswer(to: sentence) {
         case .done: return
         case let .says(words): return runCommand { [self] in try await tell(words, answering: question) }
         case nil: tutor.cut()
@@ -298,7 +301,7 @@ final class AppState: ObservableObject {
         // Looking ahead ends whatever still goes on, and an answer that waits may go on.
         let isWaiting = paused != nil, list = isWaiting ? hands.peek() : hands.lookAhead()
         let look = lookAtRelease(with: list, marked: traced, pointingAt: pointedAt, found: press.displays)
-        run { [self, pointer = drawings.isPointerOnPanel ? nil : camera.pointer(), askedAt = ContinuousClock.now] in
+        run { [self, pointer = drawings.isPointerOnPanel ? nil : camera.pointer(), askedAt = ContinuousClock.now, askedIn = drawings.frontApp()] in
             defer { look.cancel() }  // the pictures are dropped if there turns out to be no question
             let transcript = try await dictation.finish(isWhole: instant.isComplete)
             try Task.checkCancellation()
@@ -307,7 +310,7 @@ final class AppState: ObservableObject {
             let sentence = Sentence(
                 text: question, board: pointedAt, parts: traced.parts(on: pointedAt), isAboutScreen: traced.isOnScreen,
                 isBoardCircled: !traced.boards.isEmpty, pointer: pointer, hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer,
-                isSpoken: true, askedAt: askedAt
+                isSpoken: true, askedAt: askedAt, askedIn: askedIn
             )
             if paused != nil, try await doBesideAnswer(sentence) { return }
             dropPaused()

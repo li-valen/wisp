@@ -69,9 +69,11 @@ final class InstantHands {
     /// Returns once it is done, and nil if there is nothing to tell. Throws when Wisp must not act at all.
     /// - Parameters:
     ///   - pointer: Where it was when the keys were let go, in AppKit global coordinates. Nil when the command was typed.
+    ///   - askedIn: The app that was in front then, see `Sentence`.
     ///   - onChange: Called right before something changes on the screen, and never if they say no to that.
     func carryOut(
-        _ wish: InstantWish, at pointer: CGPoint?, askedAt: ContinuousClock.Instant = .now, onChange: @escaping @MainActor @Sendable () -> Void = {}
+        _ wish: InstantWish, at pointer: CGPoint?, askedAt: ContinuousClock.Instant = .now, askedIn: pid_t? = nil,
+        onChange: @escaping @MainActor @Sendable () -> Void = {}
     ) async throws -> News? {
         guard let state, let steps else { return nil }
         if case let .volume(change) = wish { return await turn(change) }
@@ -86,7 +88,7 @@ final class InstantHands {
         do {
             let end = try await steps.run(
                 on: map.screens, asksBeforeRisky: state.asksBeforeRisky, isTheirWish: state.door.guest == nil, askedAt: askedAt,
-                after: { await Self.earlierSteps(of: state) }, onAct: onChange
+                askedIn: wish.isScroll ? nil : askedIn, after: { await Self.earlierSteps(of: state) }, onAct: onChange
             ) { [self] app in
                 guard case let .scroll(direction, amount) = wish else { return known(wish, at: pointer.map(map.place).flatMap(map.target)) }
                 // Not where the keys were let go: that would pull back a pointer that has moved on.
