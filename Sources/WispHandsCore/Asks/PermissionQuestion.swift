@@ -2,7 +2,7 @@
 
 /// "“Zoom” would like to access the camera", "“Tool” is an app downloaded from the internet": macOS asks the person, so nobody else answers, whatever
 /// the switch says and whoever wants it. A page or an app that asks something in a window of its own is no concern of this.
-enum PermissionQuestion {
+package enum PermissionQuestion {
     private static let hosts: Set<String> = [
         "com.apple.UserNotificationCenter", "com.apple.coreservices.uiagent", "com.apple.accessibility.universalAccessAuthWarn", "com.apple.CoreLocationAgent",
         "com.apple.SecurityAgent", "com.apple.LocalAuthentication.UIAgent",
@@ -12,6 +12,9 @@ enum PermissionQuestion {
     private static let answers = RiskWords.texts([
         "allow", "don't allow", "erlauben", "nicht erlauben", "autoriser", "ne pas autoriser", "permitir", "no permitir", "允许", "不允许", "允許", "不允許",
     ])
+
+    /// Whether such a question lies there, whatever is said about the place. Not for notifications, where only some of them ask something.
+    package static func isShown(by host: String?) -> Bool { host.map(hosts.contains) ?? false }
 
     /// Whether the step would answer one. Scrolling and waiting change nothing.
     static func isAnswered(by command: HandCommand, name: String, host: String) -> Bool {

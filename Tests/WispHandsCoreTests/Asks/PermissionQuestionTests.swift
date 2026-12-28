@@ -12,13 +12,20 @@ final class PermissionQuestionTests: XCTestCase {
         var focus: TreeNode?
         var menus: [TreeNode] = []
         var hosts: [TreeNode: String] = [:]
+        /// Whose window is on top everywhere.
+        var owner: Int32?
+        var place = Sight.inFront
+        var isMute = false
 
         func frontApp() -> FrontApp? { app }
         func frontWindow() -> TreeNode? { window }
         func openMenus() -> [TreeNode] { menus }
         func menuBar() -> TreeNode? { nil }
         func focusedNode() -> TreeNode? { focus }
-        func node(at point: CGPoint) -> TreeNode? { top }
+        func node(at point: CGPoint) throws -> TreeNode? { if isMute { throw AccessError.unsupported } else { return top } }
+        func sight() -> Sight { place }
+        func windowOwners() -> WindowOwners? { owner.map { owner in WindowOwners { _ in owner } } }
+        func bundleID(of process: Int32) -> String? { process == 99 ? "com.apple.UserNotificationCenter" : "com.example.other" }
         func host(of node: TreeNode, unless app: Int32?) -> String? { hosts[node] }
         var isTypingProtected: Bool { false }
     }
@@ -51,6 +58,30 @@ final class PermissionQuestionTests: XCTestCase {
             }
         }
         XCTAssertLessThanOrEqual(HandsFailure.permissionQuestion.note.count, 100, "Claude gets no more of it")
+    }
+
+    /// The process that asks may say nothing about its window. Then the button of the app below it is found, or nothing at all, and the click would still
+    /// land on the question.
+    func testWhoseWindowIsOnTopCountsAsWell() async {
+        let join = tree.add("AXButton", "Join"), window = tree.window()
+        let desks = [
+            Desk(app: notes, window: window, top: join, owner: 99), Desk(app: notes, window: window, top: join, owner: 99, isMute: true),
+            Desk(app: notes, window: window, top: join, owner: 99, place: .behind),
+        ]
+        for (index, desk) in desks.enumerated() {
+            for asks in [true, false] {
+                for command in [HandCommand.click(pixel), .click(pixel, .right), .drag(from: pixel, to: pixel), .type(text: "a", into: pixel)] {
+                    let found = await failure(command, desk, asks: asks)
+                    XCTAssertEqual(found, .permissionQuestion, "\(index), \(command)")
+                }
+                let scroll = await failure(.scroll(.down, at: pixel), desk, asks: asks)
+                XCTAssertNil(scroll)
+            }
+        }
+        for owner in [nil, 7, 8] as [Int32?] {
+            let found = await failure(.click(pixel), Desk(app: notes, window: window, top: join, owner: owner))
+            XCTAssertNil(found)
+        }
     }
 
     /// The same words in a window of an app or on a page are not macOS's.

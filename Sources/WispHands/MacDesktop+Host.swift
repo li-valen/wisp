@@ -7,6 +7,8 @@ extension MacDesktop {
     public func host(of node: AXHandle, unless app: Int32?) -> String? {
         // An element that cannot say it is gone, and the step finds that out by itself.
         guard let pid = try? node.pid(), pid != app else { return nil }
-        return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+        return bundleID(of: pid)
     }
+
+    public func bundleID(of process: Int32) -> String? { NSRunningApplication(processIdentifier: process)?.bundleIdentifier }
 }

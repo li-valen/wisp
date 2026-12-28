@@ -11,6 +11,13 @@ extension ElementReader {
         return next
     }
 
+    /// The hit test may find nothing of the process that asks, and then the button of the app below it, or none. What lies on top there gets the click all
+    /// the same. Behind, that would be a click on something nobody can see, so it is left as well.
+    func checkIsNoQuestion(_ spot: Spot, _ command: HandCommand) throws {
+        guard command.answers, PermissionQuestion.isShown(by: spot.top.flatMap(desktop.bundleID)) else { return }
+        throw HandsFailure.permissionQuestion
+    }
+
     /// An item hangs from its menu, and that from the title in the menu bar.
     private func isInAppleMenu(_ node: Node, _ looks: Looks) throws -> Bool {
         do {
@@ -22,6 +29,17 @@ extension ElementReader {
     }
 }
 
+private extension HandCommand {
+    /// Whether it could answer something that lies at its place.
+    var answers: Bool {
+        switch self {
+        case .click, .type, .drag: return true
+        case .key, .open, .scroll, .wait, .menu, .focus, .done: return false
+        }
+    }
+}
+
 extension AccessDesktop {
     public func host(of node: Node, unless app: Int32?) -> String? { nil }
+    public func bundleID(of process: Int32) -> String? { nil }
 }
