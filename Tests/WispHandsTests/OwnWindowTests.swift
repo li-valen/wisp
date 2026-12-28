@@ -17,8 +17,8 @@ final class OwnWindowTests: XCTestCase {
         /// What a page opens by itself, if the browser is set to that.
         var pageWindow: Int?
         var answer: Result<pid_t, any Error> = .success(7)
-        /// Runs in each pause.
-        var onSleep: (Browser) -> Void = { _ in }
+        /// Runs in each pause, and whenever somebody looks at what the browser shows.
+        var onSleep: (Browser) -> Void = { _ in }, onView: (Browser) -> Void = { _ in }
         private(set) var title = "Mail"
         private var next = 12
         private var clock: Duration = .zero
@@ -70,7 +70,10 @@ final class OwnWindowTests: XCTestCase {
                 note(activates ? "in front" : "page")
                 reply(answer)
                 after(pageTime) { if let window = self.pageWindow { self.opens(window, "Form") } else { self.title = "Form" } }
-            }, view: { [self] _ in Workspace.View(window: nil, title: title) }, sleep: { [self] in pause($0) })
+            }, view: { [self] _ in
+                onView(self)
+                return Workspace.View(window: nil, title: title)
+            }, sleep: { [self] in pause($0) })
         }
     }
 
@@ -200,5 +203,12 @@ final class OwnWindowTests: XCTestCase {
         XCTAssertEqual(effect, .opened(7, window: 12))
         XCTAssertEqual(Array(browser.hold.order.drop { $0 != "typed" }.prefix(4)), ["typed", "let go", "back to 10", "down 4 to 7"])
         XCTAssertEqual(browser.named, 10)
+    }
+
+    /// Wisp's main thread was busy between finding the window and sending the page.
+    func testAPageIsNotSentWhenTheTimeForItIsOver() async throws {
+        browser.onView = { $0.hold.advance(by: .milliseconds(1_000)) }
+        await assertFails(HandsFailure.theirWindow)
+        XCTAssertFalse(browser.hold.order.contains("page"), "it would become a tab over what they write")
     }
 }

@@ -87,6 +87,8 @@ struct OwnWindow: Sendable {
         let empty = view(app), answer = OSAllocatedUnfairLock<Result<pid_t, any Error>?>(initialState: nil)
         try await MainActor.run {
             try gate.check()
+            // Asked again right here: the main thread may have been busy.
+            guard hold.left > Self.page else { throw HandsFailure.theirWindow }
             opens(item, false) { result in answer.withLock { $0 = result } }
         }
         while hold.left > .zero {
