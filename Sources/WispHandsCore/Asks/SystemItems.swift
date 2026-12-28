@@ -51,7 +51,7 @@ enum SystemItems {
         "시스템 종료", "выключить", "wyłącz", "sistemi kapat",
     ])
     private static let logsOut = RiskWords.texts([
-        "log out", "logout", "abmelden", "fermer la session", "cerrar sesión", "退出登录", "登出", "注销", "encerrar sessão", "log uit", "ログアウト", "로그아웃",
+        "log out", "logout", "abmelden", "fermer la session", "cerrar sesión", "退出登录", "登出", "注销", "finalizar sessão", "terminar sessão", "log uit", "ログアウト", "로그아웃",
         "завершить сеанс", "wyloguj", "oturumu kapat",
     ])
 }

@@ -30,7 +30,7 @@ final class MacChangeTests: XCTestCase {
     }
 
     func testTheWindowsOfMacOS() {
-        for (name, change) in [("Restart", MacChange.restart), ("Shut Down", .shutDown), ("Log Out", .logOut), ("Neustart", .restart), ("Redémarrer", .restart), ("重新启动", .restart)] {
+        for (name, change) in [("Restart", MacChange.restart), ("Shut Down", .shutDown), ("Log Out", .logOut), ("Neustart", .restart), ("Redémarrer", .restart), ("重新启动", .restart), ("Finalizar Sessão…", .logOut)] {
             XCTAssertEqual(click(name, in: login), [change], name)
         }
         XCTAssertEqual(click("Cancel", in: login), [])
@@ -75,7 +75,7 @@ final class MacChangeTests: XCTestCase {
         func turn(_ window: String, _ kind: ElementKind = .switch, _ id: String = AskKit.settings) -> [MacChange] {
             changes(.click(AskKit.target), ActionContext(app: AskKit.app("System Settings", id, window: window), kind: kind, name: "zoom.us"))
         }
-        for window in ["Microphone", "Camera", "Accessibility", "Full Disk Access", "Files & Folders", "Screen & System Audio Recording", "Kamera"] { XCTAssertEqual(turn(window), [.access], window) }
+        for window in ["Microphone", "Camera", "Accessibility", "Full Disk Access", "Files & Folders", "Screen & System Audio Recording", "Kamera", "Caméra", "录屏与系统录音"] { XCTAssertEqual(turn(window), [.access], window) }
         for window in ["Bluetooth", "Wi-Fi", "Focus", "Notifications", "Sound", "VoiceOver", "General", "Displays", "", "Privacy & Security"] { XCTAssertEqual(turn(window), [], window) }
         var page = ActionContext(app: AskKit.app("System Settings", AskKit.settings, window: "Microphone"), kind: .switch, name: "zoom.us")
         page.extras.host = "com.apple.settings.PrivacySecurity.extension"
