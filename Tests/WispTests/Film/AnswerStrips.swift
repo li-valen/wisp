@@ -7,7 +7,7 @@ import XCTest
 ///     WISP_STRIPS=<folder> WISP_ANSWERS=<folder> swift test --filter AnswerStrips
 ///
 /// The second folder holds one text for each answer: "page: article.png" (a picture beside it, or a whole path), "width: 1600" (the screen in
-/// points, if the picture has more pixels), "sent: 1600" (how wide the picture was that Claude saw, if another one) and then the draw lines and sentences as Claude writes them. A sentence can begin with the second
+/// points, if the picture has more pixels), "sent: 1600" (how wide the picture was that Claude saw, if another one), "then: 260 560" (where the pointer goes at the end) and then the draw lines and sentences as Claude writes them. A sentence can begin with the second
 /// at which it is said, as in "[2.5] Here it is." Each answer gives three pictures: `<name>-start.png`, its first two seconds in steps of 0.15,
 /// close up, `<name>-sentences.png`, the whole screen near the end of each sentence and once the voice is done, and `<name>-close.png`, the
 /// same sentences close up.
@@ -19,6 +19,7 @@ final class AnswerStrips: XCTestCase {
         let page: URL
         let width: CGFloat?
         let sent: CGFloat?
+        let later: CGPoint?
         let answer: String
 
         init(_ file: URL) throws {
@@ -29,7 +30,9 @@ final class AnswerStrips: XCTestCase {
             self.page = page.hasPrefix("/") ? URL(filePath: page) : file.deletingLastPathComponent().appending(path: page)
             width = value("width").flatMap(Double.init).map { CGFloat($0) }
             sent = value("sent").flatMap(Double.init).map { CGFloat($0) }
-            answer = lines.filter { line in !["page:", "width:", "sent:"].contains { line.hasPrefix($0) } }.joined(separator: "\n")
+            let place = value("then")?.split(separator: " ").compactMap { Double($0) } ?? []
+            later = place.count == 2 ? CGPoint(x: place[0], y: place[1]) : nil
+            answer = lines.filter { line in !["page:", "width:", "sent:", "then:"].contains { line.hasPrefix($0) } }.joined(separator: "\n")
         }
     }
 
@@ -46,7 +49,7 @@ final class AnswerStrips: XCTestCase {
             let script = try Script(file)
             let page = try XCTUnwrap(NSImage(contentsOf: script.page)?.cgImage(forProposedRect: nil, context: nil, hints: nil), script.page.path)
             func film() async throws -> AnswerFilm {
-                let film = try AnswerFilm(script.answer, over: page, width: script.width, sent: script.sent, isMotionReduced: isCalm)
+                let film = try AnswerFilm(script.answer, over: page, width: script.width, sent: script.sent, then: script.later, isMotionReduced: isCalm)
                 try await film.getReady()
                 return film
             }
