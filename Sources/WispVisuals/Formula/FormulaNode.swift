@@ -17,11 +17,12 @@ indirect enum FormulaNode: Equatable, Sendable {
     /// `sum(k,1,n,1/k^2)`
     case sum(String, from: FormulaNode, to: FormulaNode, FormulaNode)
 
-    /// Names that are not bound by a sum, those of functions on the board included, and those built in left out.
+    /// Names that are not bound by a sum, those of functions on the board included, and those built in left out. `e` is among them, because
+    /// something on the board may be called that.
     var freeNames: Set<String> {
         switch self {
         case .number: return []
-        case let .name(name): return FormulaWords.constants[name] == nil ? [name] : []
+        case let .name(name): return FormulaWords.constants[name] == nil || name == FormulaWords.epsilon ? [name] : []
         case let .call(name, arguments):
             return arguments.reduce(FormulaWords.isBuiltIn(name) ? [] : [name]) { $0.union($1.freeNames) }
         case let .derivative(name, _, argument): return argument.freeNames.union([name])
@@ -47,7 +48,10 @@ indirect enum FormulaNode: Equatable, Sendable {
 enum FormulaWords {
     /// The running coordinates. Nothing on a board can be called x or y. A number may be called t, and then t is that number.
     static let across = "x", up = "y", along = "t"
-    static let constants: [String: Double] = ["pi": .pi, "e": 2.718_281_828_459_045]
+    static let constants: [String: Double] = ["pi": .pi, epsilon: 2.718_281_828_459_045]
+    /// Euler's number, unless the board had a number or a place of this name before any formula used it. Then it is that, as an epsilon or the
+    /// identity of a group is often called.
+    static let epsilon = "e"
     static let variables: Set<String> = [across, up, along]
     static let sum = "sum"
     /// Functions of vectors: `dot(u,v)`, `det(u,v)` or `det(T)`, `len(u)`.
@@ -59,7 +63,7 @@ enum FormulaWords {
 
     /// Whether something that formulas refer to may have this name.
     static func isFree(_ name: String) -> Bool {
-        name != across && name != up && constants[name] == nil && !isBuiltIn(name)
+        name != across && name != up && (constants[name] == nil || name == epsilon) && !isBuiltIn(name)
     }
 }
 

@@ -150,12 +150,12 @@ struct FormulaCompiler {
 
     private mutating func emit(name: String, _ names: Names) throws {
         if let local = names.locals[name] { return try add(.local(local)) }
+        if case let .number(slot)? = scope.meanings[name] { return try add(.slot(slot)) }
         if let constant = FormulaWords.constants[name] { return try add(.push(constant)) }
         switch scope.meanings[name] {
-        case let .number(slot): try add(.slot(slot))
         case .place: throw FormulaError.notANumber(name)
         case .matrix, .curve, .path: throw FormulaError.wrongArguments(name)
-        case nil: throw FormulaError.unknownName(name)
+        case .number, nil: throw FormulaError.unknownName(name)
         }
     }
 

@@ -34,7 +34,7 @@ public struct Formula: Equatable, Sendable {
     /// The value of a formula without names, such as `2pi`.
     public var constant: Double? {
         // No value is a proper answer here, and whoever needs the reason compiles it with its board.
-        guard names.isEmpty, let program = try? FormulaCompiler.number(node, in: FormulaScope()) else { return nil }
+        guard names.isSubset(of: [FormulaWords.epsilon]), let program = try? FormulaCompiler.number(node, in: FormulaScope()) else { return nil }
         let value = program.value(slots: [])
         return value.isFinite ? value : nil
     }

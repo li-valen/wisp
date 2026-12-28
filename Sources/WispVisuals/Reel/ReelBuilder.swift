@@ -17,12 +17,14 @@ struct ReelBuilder {
     private(set) var scope = FormulaScope()
 
     private let stage: Stage
+    private let hasEpsilon: Bool
     private var state: [String: Progress] = [:]
 
     private enum Progress { case started, done }
 
     init(_ stage: Stage) {
         self.stage = stage
+        hasEpsilon = Self.hasEpsilon(stage)
         stage.things.forEach { make($0) }
     }
 
@@ -39,7 +41,7 @@ struct ReelBuilder {
         do {
             let recipe = try Recipe(thing, in: scope)
             let actor = Actor(thing: thing, recipe: recipe, slot: slotCount, needs: needs, isCounter: StageNumber.isCounter(thing, stage.steps))
-            scope.meanings[thing.id] = recipe.meaning(of: thing, slot: slotCount, in: scope)
+            if thing.id != FormulaWords.epsilon || hasEpsilon { scope.meanings[thing.id] = recipe.meaning(of: thing, slot: slotCount, in: scope) }
             slotCount += recipe.slotCount
             actors.append(actor)
         } catch {
@@ -51,11 +53,18 @@ struct ReelBuilder {
         problems.append(StageProblem(id: id, reason: error.localizedDescription))
     }
 
+    /// Whether `e` was put on the board before a formula used it as Euler's number. What stands in a picture never changes its meaning.
+    private static func hasEpsilon(_ stage: Stage) -> Bool {
+        let first = stage.things.first { $0.id == FormulaWords.epsilon || $0.shape.names.contains(FormulaWords.epsilon) }
+        return first.map { $0.id == FormulaWords.epsilon && !$0.shape.names.contains(FormulaWords.epsilon) } ?? false
+    }
+
     private func needs(of thing: Thing) -> Set<String> {
         let sources = stage.steps.compactMap { step -> String? in
             guard case let .morph(id, from) = step.motion, id == thing.id else { return nil }
             return from
         }
-        return thing.shape.names.union(sources).intersection(stage.things.map(\.id))
+        let builtIn: Set<String> = hasEpsilon ? [] : [FormulaWords.epsilon]
+        return thing.shape.names.subtracting(builtIn).union(sources).intersection(stage.things.map(\.id))
     }
 }
