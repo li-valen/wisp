@@ -156,6 +156,23 @@ final class EscapeOrderTests: TogetherTestCase {
         await app.shutdown()
     }
 
+    /// A text waits a moment for the rest of it before it opens. Nobody has seen anything of it by then.
+    func testATextThatIsStillToOpenDoesNotComeUpWithTheStop() async throws {
+        let app = try await wisp()
+        (StubAPI.answer, StubAPI.pace) = (["I said yes.\n"], 0.8)
+        app.ask("What should I answer?")
+        try await eventually("Claude thinks about it") { StubAPI.questions.count == 1 }
+        _ = app.drawings.words(in: "@board text \"To Anna\"\n@text \"Hi Anna,\"\n")
+        XCTAssertNotNil(app.drawings.answer.textSince)
+        XCTAssertEqual(app.phase, .thinking)
+        var esc = SilencingEsc()
+        for _ in 1 ... 2 { esc = app.drawings.escape(over: nil, after: esc) }
+        XCTAssertEqual(app.phase, .idle)
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertEqual(app.drawings.boards.count, 0)
+        await app.shutdown()
+    }
+
     // MARK: - The panel
 
     /// The panel has the keyboard, so it comes before all of them: a talk first, then the panel, and nothing on the screen.

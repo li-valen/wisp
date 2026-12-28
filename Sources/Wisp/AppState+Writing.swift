@@ -55,6 +55,7 @@ extension AppState {
     /// Nothing was done or said yet, so nothing of it is left.
     private func giveUpThinking() -> Bool {
         guard phase == .thinking, !isActing, door.guest == nil else { return false }
+        drawings.answer.textSince = nil  // or a text that waits for the rest of it would open now
         endAfterStop()
         show("Stopped.")
         return true
