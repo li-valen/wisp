@@ -21,12 +21,12 @@ public enum StagePrompt {
     If it merely helps: offer. One matrix: @board plane.
     """#
 
-    /// The first words come right after the first curve. Nobody hears anything while lines are being written.
+    /// The first sentence comes before the board, as in every other example of one. Nobody hears anything while lines are being written.
     public static let examples = #"""
     Asked for a derivative:
+    Take a curve and two points on it.
     @board plot "Closing in" -1..3 -1..7 play
     @put f x^2 "x^2"
-    Take a curve and two points on it.
     @put h 0.01 "h"
     @put P 1,f(1)
     @put Q 1+h,f(1+h)

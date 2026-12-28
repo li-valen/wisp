@@ -20,9 +20,9 @@ final class StagePromptTests: XCTestCase {
         XCTAssertEqual(MotionChoice(BoardMotion(reel), .arrived, setting: .automatic, reducesMotion: false), .play)
         XCTAssertGreaterThan(reel.beats[0].step.cue, .start, "the step stands behind the first sentence")
         XCTAssertEqual(reel.movers, ["h", "Q", "m", "l"], "what the still picture explains itself with stays")
-        // Something is heard after two lines, and not after all of them.
+        // Something is heard before the first line is drawn.
         let lines = StagePrompt.examples.split(separator: "\n").dropFirst()
-        XCTAssertLessThanOrEqual(lines.prefix { $0.hasPrefix("@") }.count, 2)
+        XCTAssertFalse(try XCTUnwrap(lines.first).hasPrefix("@"))
     }
 
     /// Pictures in one word are only taught to whoever asks about such things.
