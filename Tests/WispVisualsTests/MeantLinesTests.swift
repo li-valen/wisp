@@ -27,13 +27,20 @@ final class MeantLinesTests: XCTestCase {
         XCTAssertEqual(formula.source, "(x+1)*(x-1)")
     }
 
-    /// The ceiling that the voice talks about, and not the words "supremum = 1" under the plot.
+    /// The ceiling that the voice talks about, and not the words "supremum = 1" under the plot. It moves with the number that it is made of.
     func testADashedNumberIsALineAcrossTheBoard() throws {
-        let stage = try stage("@board plot \"One minus one over n\" 0..20 0..1.2\n@put a 1-1/n 1..20\n@put L 1 \"supremum\" dashed\nSo.\n")
-        guard case .equation? = stage.things.last?.shape else { return XCTFail("\(stage.things)") }
-        XCTAssertEqual(Reel(stage).problems, [])
-        XCTAssertEqual(try WispVisualsTests.stage(StageText.lines(of: stage).joined(separator: "\n")), stage)
-        guard case let .put(thing) = try command("@put h 1 \"h\""), case .formula = thing.shape else { return XCTFail("any other is a number") }
+        let stage = try stage("@board plot \"One over n\" 0..20 0..1.2 play\n@put a 1/n 1..20\n@put L 1 \"supremum\" dashed\n@put h 0.1 \"height\"\n@put c h \"your target\" dashed sage\nSo.\n@move run h 0.5\nDown.\n")
+        let reel = Reel(stage)
+        XCTAssertEqual(reel.problems, [])
+        func height(_ id: String, at time: Double) -> Double? {
+            guard case let .contour(line)? = reel.frame(at: time).figure(id)?.form else { return nil }
+            return -line.value(at: Spot(3, 0))
+        }
+        XCTAssertEqual(height("L", at: reel.length), 1)
+        XCTAssertEqual(try XCTUnwrap(height("c", at: 0)), 0.5, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(height("c", at: reel.length)), 0.1, accuracy: 1e-9)
+        guard case .number? = reel.still.figure("h")?.form else { return XCTFail("any other is a number") }
+        XCTAssertEqual(try WispVisualsTests.stage(StageText.lines(of: stage).joined(separator: "\n")).things, stage.things)
     }
 
     // MARK: - Names that formulas need

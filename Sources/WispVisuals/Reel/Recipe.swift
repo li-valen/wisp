@@ -136,7 +136,10 @@ extension Recipe {
         func number(_ formula: Formula) throws -> Program { try FormulaCompiler.number(formula.node, in: scope) }
         func place(_ place: Place) throws -> PlaceProgram { try PlaceProgram(place, in: scope) }
         switch thing.shape {
-        case let .formula(formula, span): self = try Self.written(formula, span, in: scope)
+        case let .formula(formula, span):
+            let recipe = try Self.written(formula, span, in: scope)
+            // Nobody asks for a dashed number, but for the line across the board at that height.
+            if case .number = recipe, thing.look.isDashed { self = try Self.level(formula, in: scope) } else { self = recipe }
         case let .pair(across, up, span): self = try Self.pair(across, up, span, in: scope)
         case let .equation(formula): self = .contour(try FormulaCompiler.number(formula.node, over: [FormulaWords.across, FormulaWords.up], in: scope))
         case let .arrow(from, to): self = .arrow(try from.map(place), try place(to))
@@ -176,6 +179,10 @@ extension Recipe {
         guard span != nil, variables(in: names, scope).isEmpty else { return nil }
         let counters = names.intersection(StageNumber.counters)
         return counters.count == 1 ? counters.first : nil
+    }
+
+    private static func level(_ formula: Formula, in scope: FormulaScope) throws -> Recipe {
+        .contour(try FormulaCompiler.number(.binary(.minus, .name(FormulaWords.up), formula.node), over: [FormulaWords.across, FormulaWords.up], in: scope))
     }
 
     private static func written(_ formula: Formula, _ span: StageSpan?, in scope: FormulaScope) throws -> Recipe {

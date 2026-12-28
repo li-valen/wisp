@@ -10,14 +10,8 @@ enum ThingReader {
         // A formula in quotes, when there is nothing else, was meant as one.
         let isQuoted = rest.isEmpty
         if isQuoted, let text { rest = [text.filter { $0 != " " }] }
-        let shape = try drawn(id, try shape(id, opened(rest)), look)
+        let shape = try shape(id, opened(rest))
         return .put(Thing(id: try name(id, for: shape), shape: shape, label: isQuoted ? "" : text ?? "", look: look))
-    }
-
-    /// Nobody asks for a dashed number, but for the line across the board at that height.
-    private static func drawn(_ id: String, _ shape: ThingShape, _ look: Look) throws -> ThingShape {
-        guard look.isDashed, case let .formula(formula, nil) = shape, formula.constant != nil else { return shape }
-        return try equation(id, "y=" + formula.source, over: nil)
     }
 
     /// A text at the end of an axis is easily called x, and then no formula could say x any more. It gets a name that none says. A number of that name
