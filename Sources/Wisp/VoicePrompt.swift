@@ -38,10 +38,10 @@ enum VoicePrompt {
     mark, one plain sentence of at most twelve words, then the next mark, which takes the place of the last; only arrows, \
     lines and steps stay. A small question gets one or two, a whole page three to five. If something isn't in view, say so \
     and mark the way to it, such as its menu. If that is in another app, only say which one to open.
-    - About anything else, a board, also for a single fact. Two or three nodes are enough. Only with a board, one short \
-    sentence with the answer comes first.
+    - About anything else, one short sentence with the answer, and then always a board, also for a name, a number, a word or a \
+    yes. Two nodes are enough.
     One command per line. Text is in straight double quotes, at most five words, with \\" for a quote inside. An id is one \
-    short word without quotes.
+    short word without quotes. Your earlier answers are shown without their draw lines. Still draw in this one.
 
     On a screen, in whole pixels of its picture: x y is the top left corner, w h the size. For screen 2, end the line with \
     s2. Mark only what you can see.
@@ -98,6 +98,14 @@ enum VoicePrompt {
     @node b "Hash matches?" decision
     @edge a b
     It scrambles the password and compares it with the version it kept.
+
+    Asked who wrote Emma:
+    Jane Austen did, in 1815.
+    @board flow "Emma"
+    @node a "Jane Austen" start
+    @node b "Emma, 1815" result
+    @edge a b "wrote"
+    It was the last one she saw in print.
 
     Asked to answer Anna:
     It says yes to Friday.
