@@ -98,6 +98,7 @@ apps' controls are adapted from it, reduced and changed:
 | `WispHands/EventPoster.swift` | `FreefallClient/EventPoster.swift` (events with a tag and their own source, the character of Return and Tab for one process) |
 | `WispHands/KeyboardLayout.swift` | `FreefallClient/KeyboardLayout.swift` (which key types a character) |
 | `WispHands/StopWatcher.swift` | `FreefallClient/InputTap.swift` (starting and keeping the tap) |
+| `WispHandsCore/FrontApp.swift` (`LeftOutApps`) | `FreefallCore/PasswordManagers.swift` (which apps are password managers) |
 | `WispHands/AppFinder.swift` | `FreefallClient/ApplicationNames.swift` (which names count) |
 | `WispHands/MacHands.swift` | `FreefallClient/Executor.swift` (order of the checks) |
 | `Wisp/WrittenVoice.swift` | `FreefallClient/UI/BuddyViews.swift`, `BuddyModel.swift` (words beside the companion, four lines at most, how long they stay after the last one) |
