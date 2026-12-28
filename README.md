@@ -51,8 +51,9 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
      and click Save. The key has to belong to a single workspace. One that covers the whole organization does not work in
      Wisp.
 
-     Wisp asks Anthropic whether it knows the key before it saves it. One that is refused stays in the field. Without a connection the key is saved all the same,
-     and Wisp says that it is unchecked. Whether there is credit only shows with your first question.
+     Wisp asks Anthropic whether it knows the key before it saves it. One that is refused, or that covers the whole organization, stays in the field. Without a connection,
+     or if Anthropic turns the check down for something else, such as your region, the key is saved all the same, and Wisp says why it is unchecked. Whether there is
+     credit only shows with your first question.
 
    Until you choose, Wisp uses the API key if you saved one, and otherwise the plan. Your first question settles it.
 
