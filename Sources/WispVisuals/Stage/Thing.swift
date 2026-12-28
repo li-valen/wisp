@@ -42,6 +42,11 @@ public struct Place: Equatable, Sendable {
 
     public let source: String
     let value: Value
+    /// Where that is, unless it depends on something.
+    var constant: Spot? {
+        guard case let .pair(across, up) = value, let x = across.constant, let y = up.constant else { return nil }
+        return Spot(x, y)
+    }
     /// As two numbers, and not by the name of something.
     var isWritten: Bool { if case .pair = value { true } else { false } }
 

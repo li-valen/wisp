@@ -141,7 +141,7 @@ extension Recipe {
         case let .equation(formula): self = .contour(try FormulaCompiler.number(formula.node, over: [FormulaWords.across, FormulaWords.up], in: scope))
         case let .arrow(from, to): self = .arrow(try from.map(place), try place(to))
         case let .line(places): self = .course(.line, try places.map(place))
-        case let .path(places): self = .course(.path, try places.map(place))
+        case let .path(places): self = .course(Self.isStraight(places) ? .line : .path, try places.map(place))
         case let .polygon(places): self = .course(.polygon, try places.map(place))
         case let .blob(places): self = .course(.blob, try places.map(place))
         case let .circle(center, radius): self = .circle(try place(center), try number(radius))
@@ -155,6 +155,15 @@ extension Recipe {
         case let .span(along): self = .span(try place(along))
         case let .stamp(name, at, size): self = .stamp(name, try place(at), try size.map(number))
         }
+    }
+
+    /// A path is drawn smooth, like one that somebody walks. One that ends where it began goes around a shape with corners, and one that only runs
+    /// across and up has corners as well, as the sign of a right angle does.
+    private static func isStraight(_ places: [Place]) -> Bool {
+        if places.count > 3, places.first?.source == places.last?.source { return true }
+        let spots = places.compactMap(\.constant), ways = zip(spots, spots.dropFirst()).map { $1 - $0 }
+        guard spots.count == places.count, ways.count > 1 else { return false }
+        return ways.allSatisfy { $0.x == 0 || $0.y == 0 }
     }
 
     /// The variables that a formula runs over. t is only one while nothing on the board is called t.

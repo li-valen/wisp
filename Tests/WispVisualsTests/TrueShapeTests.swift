@@ -32,4 +32,13 @@ final class TrueShapeTests: XCTestCase {
         XCTAssertFalse(late.hasTrueUnits)
     }
 
+    /// The big square of a moving proof was an egg, and the sign of a right angle a hook.
+    func testAPathWithCornersIsDrawnWithCorners() throws {
+        func isStraight(_ path: String) throws -> Bool {
+            let reel = try reel("@board sketch \"A\" -1..6 -1..6\n@put A 5,5\n@put p path \(path)\nSo.\n")
+            if case .line? = reel.frame(at: reel.length).figure("p")?.form { return true } else { return false }
+        }
+        for path in ["0,0 5,0 5,5 0,5 0,0", "0.3,0 0.3,0.3 0,0.3", "0,0 1,0 1,1 2,1 2,2", "A 0,5 2,2 A"] { XCTAssertTrue(try isStraight(path), path) }
+        for path in ["0,0 1,1 2,0 3,1", "0,0 1,2 3,3"] { XCTAssertFalse(try isStraight(path), path) }
+    }
 }
