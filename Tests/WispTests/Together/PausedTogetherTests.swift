@@ -126,10 +126,13 @@ final class PausedTogetherTests: TogetherTestCase {
     func testAnOldTagPointsAtNothingOnceThePageHasMoved() async throws {
         let app = try await wisp(hands)
         for hasMoved in [false, true] {
-            (StubAPI.answer, StubAPI.pace) = (["First this. ", "Then that. ", "And then ", "it is here. ", "[POINT:800,450:Save:screen1]"], 0.4)
+            (StubAPI.answer, StubAPI.pace) = (Array(repeating: "And so on. ", count: hasMoved ? 16 : 1) + ["It is here. [POINT:800,450:Save:screen1]"], 0.3)
             app.ask("Where is it?")
             try await eventually("it talks") { app.phase == .speaking }
-            if hasMoved { try await press("Scroll down", in: app) }
+            if hasMoved {
+                try await press("Scroll down", in: app)
+                XCTAssertNotNil(app.draft, "the tag is still to come")
+            }
             try await finish(app)
             XCTAssertEqual(companion.calls, ["fly to Save"], "moved: \(hasMoved)")
         }
