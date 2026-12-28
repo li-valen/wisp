@@ -11,7 +11,13 @@ extension AppState {
 
     /// Nil without marks, and when "that" is a board or something that was circled on a screen. Claude then gets the sentence.
     func marksAnswer(to sentence: Sentence) -> OwnAnswer? {
-        guard drawings.hasAnyMarks, !sentence.isAboutScreen, let wish = MarkWords.wish(in: sentence.text) else { return nil }
+        guard drawings.hasAnyMarks, !sentence.isAboutScreen else { return nil }
+        guard !drawings.eraseMark(namedIn: sentence.text) else {
+            typed.answered()
+            phase = .idle  // and no more than that, because the other marks stay
+            return .done
+        }
+        guard let wish = MarkWords.wish(in: sentence.text) else { return nil }
         // The pointer has to be somewhere, so a board under it only counts if nothing newer is marked.
         let isAboutBoard = sentence.board != nil && (sentence.isBoardCircled || !drawings.hasNewMarks)
         switch wish {
@@ -19,6 +25,7 @@ extension AppState {
             guard !isAboutBoard, drawings.keepMarks() else { return nil }
             let newest = drawings.keeper.newest.map(\.screen)
             return .says(Self.wordsForKeeping(isOne: newest.flatMap(\.shown).count == 1, isFixed: newest.allSatisfy(\.isFixed)))
+        case .clear(.mark): drawings.wipeNewest()
         case .clear(.marks): drawings.wipeMarks()
         case .clear(.everything):
             drawings.closeLooseBoards()

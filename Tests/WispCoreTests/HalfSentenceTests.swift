@@ -61,6 +61,7 @@ final class HalfSentenceTests: XCTestCase {
         for sentence in [
             "Keep that there", "Okay, can you keep that there please?", "Leave it on the screen", "Keep all the marks where they are", "Pin those circles", "Don't clear that",
             "Do not remove the marks", "Clear that", "Clear all of it now", "Take the marks away", "Remove your marks, please", "Wipe the screen",
+            "Keep that one there until I'm done", "Let that stay for a bit", "Get rid of all the marks", "Take that off the screen", "Keep both of them on my screen",
         ] {
             XCTAssertNotNil(MarkWords.wish(in: sentence), sentence)
             for soFar in beginnings(of: sentence) { XCTAssertTrue(MarkWords.mayBecomeWish(soFar), soFar) }

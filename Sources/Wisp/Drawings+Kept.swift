@@ -32,6 +32,12 @@ extension Drawings {
         return isMarked ? nil : ring.avoiding(keeper.room(on: ring.displayFrame) + beside.flatMap(\.room))
     }
 
+    /// The words of a question are known now, and nobody wanted to keep the marks. Taking a single one away leaves the others.
+    func wordsAreKnown() {
+        if !hasErasedOne { removeMarks() }
+        hasErasedOne = false
+    }
+
     // MARK: - Taking away
 
     /// The person wants none of them any more.
@@ -46,6 +52,32 @@ extension Drawings {
         guard hasNewMarks else { return keeper.wipeNewest() }
         removeMarks()
         keeper.wiped()
+    }
+
+    private typealias NamedMark = (screen: DrawnScreen, place: Int, name: MarkName)
+    /// Every mark that can be seen, the newest first.
+    private var named: [NamedMark] {
+        let seen = screens.filter(keeper.canSee) + keeper.kept.filter(\.isInSight).map(\.screen).reversed()
+        return seen.flatMap { screen in
+            screen.left.sorted(by: >).compactMap { place in screen.marks[place].name.map { (screen, place, $0) } }
+        }
+    }
+
+    /// Whether these words may be, or become, a wish about the marks that can be seen.
+    func mayMeanMarks(_ soFar: String) -> Bool { hasAnyMarks && MarkWords.mayBecomeWish(soFar, among: named.map(\.name)) }
+
+    /// "Clear the Share ring". Returns false if no such mark can be seen. The others stay as they are.
+    func eraseMark(namedIn sentence: String) -> Bool {
+        let named = named
+        guard let index = MarkWords.erased(by: sentence, among: named.map(\.name)) else { return false }
+        let (screen, place) = (named[index].screen, named[index].place)
+        keeper.erase { $0.screen.layer == screen.layer ? [place] : [] }
+        if screens.contains(where: { $0.layer == screen.layer }) {
+            screens = screens.map { $0.layer == screen.layer ? $0.erasing([place]) : $0 }
+            keeper.changed(to: screens)
+        }
+        hasErasedOne = true
+        return true
     }
 
     /// The board that the last answer drew on, if it is still open and may be closed.

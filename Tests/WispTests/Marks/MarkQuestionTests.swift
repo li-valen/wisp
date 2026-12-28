@@ -177,6 +177,126 @@ final class MarkQuestionTests: HandsTestCase {
         await app.shutdown()
     }
 
+    /// An old mark is still up, and the sentence answers what Claude said.
+    func testAnAnswerToClaudeIsNotTakenForTheMarks() async throws {
+        try start()
+        answer(Self.ring, "I would cut the second sentence.")
+        try await ask(app, "Where is Share?")
+        app.ask("Keep that there")
+        try await finish(app)
+        try await ask(app, "How is this text?")
+        app.drawings.keeper.now = { .now + .seconds(60) }
+        for sentence in [
+            "No, keep it", "Keep it", "Keep this", "Keep that", "Leave it on", "Keep it on", "Keep it up", "Leave it there", "Don't delete that", "Keep the lines", "Keep that box",
+        ] { XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence)), sentence) }
+        XCTAssertEqual(app.drawings.keeper.kept.count, 1)
+        await app.shutdown()
+    }
+
+    /// "Should Bluetooth stay on?" with a fresh ring on its switch.
+    func testLeaveItOnIsAboutTheSwitch() async throws {
+        try start()
+        answer(Self.ring + " Should it stay on?")
+        try await ask(app, "Where is Bluetooth?")
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Leave it on")))
+        await app.shutdown()
+    }
+
+    /// The pointer has to be somewhere. Only a circle around a board says that the board is meant.
+    func testAPointerThatRestsOnABoardDoesNotCostTheMarks() async throws {
+        let board = "@board flow \"Steps\"\n@node a \"One\"\n@node b \"Two\"\n"
+        try start()
+        answer(board + "There.", Self.ring, Self.ring)
+        try await ask(app, "How does that work?")
+        let open = try XCTUnwrap(app.drawings.boards.first)
+        try await ask(app, "Where is Share?")
+        XCTAssertNil(app.marksAnswer(to: Sentence(text: "Keep that there", board: open, isBoardCircled: true)))
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Keep that there", board: open)), .says(AppState.wordsForKeeping))
+        XCTAssertEqual(app.drawings.keeper.kept.count, 1)
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Clear that", board: open)), "Nothing newer than the board is up")
+        try await ask(app, "Where is Share now?")
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Clear that", board: open)), .done)
+        XCTAssertEqual([app.drawings.boards.count, app.drawings.keeper.kept.count, marks], [1, 1, 0])
+        await app.shutdown()
+    }
+
+    func testOneMarkGoesAndTheOthersStay() async throws {
+        try start()
+        answer(Self.ring + "\n@circle 100 300 90 32 \"Send\"")
+        try await ask(app, "Where is Share?")
+        XCTAssertTrue(app.mayAnswerItself("Clear the Sha"))
+        XCTAssertFalse(app.mayAnswerItself("Clear the downloads"), "Nothing is held up")
+        app.ask("Clear the Share ring")
+        XCTAssertEqual(app.phase, .idle)
+        XCTAssertEqual(app.drawings.screens[0].shown.compactMap { $0.shown?.0 }, ["Send"])
+        app.ask("Clear that")
+        XCTAssertFalse(app.drawings.hasAnyMarks)
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        await app.shutdown()
+    }
+
+    /// Text goes away when it is scrolled, and a button of the toolbar does not.
+    func testTheWordsAreTrue() async throws {
+        try start()
+        answer("@underline 100 700 90 \"Here\"\nThere.", Self.ring, Self.ring + "\n@circle 100 300 90 32 \"Send\"")
+        for (question, words) in [
+            ("Where does it say so?", "It stays until you scroll there or press Escape."), ("Where is Share?", "It stays until you press Escape."),
+            ("Which two?", "They stay until you scroll there or press Escape."),
+        ] {
+            try await ask(app, question)
+            app.ask("Keep that there")
+            try await finish(app)
+            XCTAssertEqual(app.notice, words)
+        }
+        await app.shutdown()
+    }
+
+    /// Opening another app changes nothing under a kept mark, and a click in its window does.
+    func testAStepTakesKeptMarksOnlyWhereItHappens() async throws {
+        for (step, left) in [(HandCommand.open("Notes"), 1), (.focus(app: "Notes"), 1), (.click(.element(ElementID(1))), 0)] {
+            StubAPI.reset()
+            try start()
+            answer("@underline 800 700 90 \"Here\"\nThere.")
+            try await ask(app, "Where does it say so?")
+            app.ask("Keep that there")
+            try await finish(app)
+            let window = DeskWindow(number: 7, process: 1, frame: TwoDisplays.laptop.frame)
+            app.drawings.looked(at: [window])
+            app.isActing = true
+            await app.approach(Aim(point: nil, label: ""), for: step)
+            app.isActing = false
+            XCTAssertEqual(app.drawings.keeper.kept.count, left, "\(step)")
+            await app.shutdown()
+        }
+    }
+
+    // MARK: What was only pointed at
+
+    func testYouMarkedTheWrongOneAfterAPoint() async throws {
+        try start()
+        answer(Self.ring, "@point 100 300 \"Send\"\nHere.", "Sorry, there.")
+        try await ask(app, "Where is Share?")
+        try await ask(app, "And Send?")
+        try await ask(app, "You marked the wrong one")
+        let prompt = try sent(2).prompt
+        XCTAssertTrue(prompt.contains("What you marked last.") && prompt.contains("@point 100 300 \"Send\"") && !prompt.contains("@circle"), prompt)
+        await app.shutdown()
+    }
+
+    func testKeepThatThereAfterAPoint() async throws {
+        try start("Keep", "that", "there")
+        answer("@point 830 320 \"Share\"\nHere.")
+        try await ask(app, "Where is Share?")
+        try await say()
+        try await finish(app)
+        let kept = try XCTUnwrap(app.drawings.keeper.kept.first?.screen)
+        let place = try XCTUnwrap(kept.markedAreas.first).insetBy(dx: DrawnScreen.labelRoom, dy: DrawnScreen.labelRoom)
+        XCTAssertEqual(place.width, Self.guess.width, accuracy: 0.5, "Right around its button")
+        XCTAssertEqual(StubAPI.questions.count, 1)
+        XCTAssertEqual(app.notice, AppState.wordsForKeeping)
+        await app.shutdown()
+    }
+
     // MARK: What Claude is told
 
     func testYouMarkedTheWrongOneSaysWhichThatWas() async throws {

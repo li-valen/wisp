@@ -73,6 +73,8 @@ final class Drawings: ObservableObject {
     var answer = Answer()
     /// The answer before, until something of the new one is here. A question that comes to nothing leaves it as it was.
     private var earlier: Answer?
+    /// The words that are known now only took a single mark away.
+    var hasErasedOne = false
     /// Removes the marks after a while.
     var hiding: Task<Void, Never>?
 

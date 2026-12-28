@@ -42,7 +42,7 @@ extension AppState {
             // "Another hint", "show me", "hints first".
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
             // "Keep that there", "clear that", while something is marked.
-            KnownSentences(answer: marksAnswer) { [drawings] in drawings.hasAnyMarks && MarkWords.mayBecomeWish($0) },
+            KnownSentences(answer: marksAnswer) { [drawings] in drawings.mayMeanMarks($0) },
             // "Play it again", while a plane was the last thing that Wisp showed.
             KnownSentences(answer: replayAnswer) { [drawings] in drawings.hasPlane && PlayAgain.mayBeAsked(in: $0) },
         ]
@@ -50,7 +50,7 @@ extension AppState {
 
     /// Nil for a question to Claude. Every feature is asked once at most, because taking a sentence already does something.
     func ownAnswer(to sentence: Sentence) -> OwnAnswer? {
-        defer { drawings.removeMarks() }  // the words are known now, and nobody wanted to keep them
+        defer { drawings.wordsAreKnown() }
         for feature in knownSentences {
             if let own = feature.answer(sentence) { return own }
         }

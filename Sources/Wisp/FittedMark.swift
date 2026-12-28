@@ -36,6 +36,19 @@ extension DrawCommand {
         target.map { fit.isFixed(at: shown.onDesktop(CGRect(origin: $0, size: .zero)).origin) } ?? false
     }
 
+    /// What "the Share ring" or "number two" is. Nil for a line on a board.
+    var name: MarkName? {
+        switch self {
+        case let .circle(_, label, _), let .point(_, label, _): return MarkName(label, .ring)
+        case let .box(_, label, _): return MarkName(label, .frame)
+        case let .step(number, _, label, _): return MarkName(label, .pin(number))
+        case let .arrow(_, _, label, _): return MarkName(label, .arrow)
+        case let .underline(_, _, label, _), let .pen(_, label, _): return MarkName(label, .line)
+        case let .marker(_, label, _): return MarkName(label, .highlight)
+        case .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear: return nil
+        }
+    }
+
     /// The line that draws this in a picture of another size. Nil for a line on a board.
     func line(across: CGFloat, down: CGFloat, screen number: Int) -> String? {
         func at(_ points: CGPoint...) -> String { points.map { "\(Int(($0.x * across).rounded())) \(Int(($0.y * down).rounded()))" }.joined(separator: " ") }
