@@ -37,7 +37,10 @@ final class InstantHands {
     /// When the last answer was there, and how often the clipboard had changed by then.
     var answered: (at: ContinuousClock.Instant, change: Int)?
     private lazy var stage = InstantStage(state)
-    private lazy var steps = state.map { OwnSteps(tools: $0.hands.plainTools, stage: stage) }
+    private lazy var alone = state.map { OwnSteps(tools: $0.hands.plainTools, stage: stage) }
+    private lazy var beside = state.map { OwnSteps(tools: $0.hands.besideTools, stage: stage) }
+    /// While something waits, its hands know which window it is about. So these are others.
+    var tools: HandsTools? { state.map { $0.paused == nil ? $0.hands.plainTools : $0.hands.besideTools } }
     var now: () -> ContinuousClock.Instant = { .now }
 
     init(isBrowser: @escaping (pid_t?) -> Bool, knob: SoundKnob = .none) { (self.isBrowser, self.knob) = (isBrowser, knob) }
@@ -83,7 +86,7 @@ final class InstantHands {
         _ wish: InstantWish, at pointer: CGPoint?, askedAt: ContinuousClock.Instant = .now, askedIn: FrontPlace? = nil,
         onChange: @escaping @MainActor @Sendable () -> Void = {}
     ) async throws -> News? {
-        guard let state, let steps else { return nil }
+        guard let state, let tools, let steps = state.paused == nil ? alone : beside else { return nil }
         atWork += 1
         defer { atWork -= 1 }
         if case let .volume(change) = wish { return await turn(change) }
@@ -95,6 +98,7 @@ final class InstantHands {
         }
         stage.begin(wish)
         opening = if case let .open(wish) = wish { wish.name } else { nil }
+        if opening != nil, state.paused != nil { state.hands.letsStay() }  // a task may have it behind their window
         defer {
             stage.end()
             opening = nil
@@ -108,7 +112,7 @@ final class InstantHands {
                 guard case let .scroll(direction, amount) = wish else { return known(wish, at: pointer.map(map.place).flatMap(map.target)) }
                 // Not where the keys were let go: that would pull back a pointer that has moved on.
                 let now = map.place(of: state.camera.pointer())
-                let found = await InstantScroll.find(direction, from: now, isTyped: pointer == nil, in: app, on: map, by: state.hands.plainTools.listing)
+                let found = await InstantScroll.find(direction, from: now, isTyped: pointer == nil, in: app, on: map, by: tools.listing)
                 scroll = found
                 return [found.step(amount)]
             }
@@ -123,9 +127,9 @@ final class InstantHands {
         }
     }
 
-    /// A task may just be ending, and uses the same mouse until then. An answer that waits for this has not begun to use it.
+    /// A task may just be ending, and uses the same mouse until then. One that waits for this finishes its step.
     private static func earlierSteps(of state: AppState) async {
-        if state.paused == nil { await state.hands.isOver() }
+        if state.paused == nil { await state.hands.isOver() } else { await state.hands.isAtRest() }
         await state.door.hands.isOver()
         await state.door.hasLooked()
     }
@@ -151,8 +155,8 @@ final class InstantHands {
     }
 
     private func post(_ events: [InputStep]) async throws {
-        guard let state else { return }
-        try await InputRunner(gate: InputGate(poster: state.hands.plainTools.poster)).run(events)
+        guard let tools else { return }
+        try await InputRunner(gate: InputGate(poster: tools.poster)).run(events)
     }
 
     private func news(of end: HandsOutcome) -> News? {
@@ -209,6 +213,7 @@ private final class InstantStage: HandsStage {
         guard let state else { return false }
         let question = state.door.signed(question)
         self.question = question
+        guard state.hands.log.openQuestion == nil else { return false }  // it would take the place of the one that a task waits for
         state.cues.play(.ask)
         Announcer.announce(question.text)
         return await state.confirmRisk(question, show)

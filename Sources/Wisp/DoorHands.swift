@@ -103,7 +103,7 @@ extension Door {
         if case let .success(.stopped(reason)) = end.outcome {
             let notice = hands.notice(for: reason, of: visitor.log)
             finish(task, DoorWords.steps(end, of: steps.count))
-            state.cancel()
+            state.endAfterStop()
             return state.notice = notice
         }
         task.place = end.place
@@ -183,7 +183,9 @@ private final class DoorStage: HandsStage {
     /// Unlike for Claude's steps, nothing watches the screens, so macOS shows no sign.
     func willAct() async {
         guard let state else { return }
-        guard !state.isHeld else { return state.takeOver() }  // the keys went down a moment ago
+        // They may only have tapped the keys. If they talk, this is over.
+        do { try await state.waitWhileTheyTalk() } catch { return }
+        guard !Task.isCancelled else { return }
         state.isActing = true
         state.showHowToStop()
         state.trail.fade()

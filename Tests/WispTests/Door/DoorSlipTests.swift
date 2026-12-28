@@ -76,7 +76,7 @@ final class DoorSlipTests: DoorAppCase {
         let running = begin(.steps(["key cmd+n"]))
         try await eventually("the slip is there") { self.slip(app) != nil }
         app.beginListening()
-        XCTAssertNil(slip(app))
+        try await eventually("they talk, and it is gone") { self.slip(app) == nil }
         _ = await running.value
         app.abandonListening()
         await app.shutdown()

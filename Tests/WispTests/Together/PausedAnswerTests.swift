@@ -114,16 +114,20 @@ final class PausedAnswerTests: DiaryTestCase {
         await app.shutdown()
     }
 
-    /// Its places are those of before, so nothing is clicked any more.
+    /// Its places are those of before, so Claude looks again before anything is clicked.
     func testAnAnswerDoesNotActOnAPageThatMoved() async throws {
         let app = try await app(hearing: "Scroll down")
-        (StubAPI.answer, StubAPI.pace) = (["Sure, ", "I will ", "send it ", "now, ", "one ", "moment.\n", "\(StepMark.ofThisLaunch.text) click e1\n"], 0.4)
+        StubAPI.pace = 0.4
+        StubAPI.script([["Sure, ", "I will ", "send it ", "now, ", "one ", "moment.\n", "\(StepMark.ofThisLaunch.text) click e1\n"], ["It is further down."]])
         app.ask("Send it")
         try await eventually("it begins") { app.draft?.interrupted != nil || StubAPI.questions.count == 1 }
         try await hold(app)
-        try await eventually("it stopped", within: 10) { app.notice == AppState.wordsForMovedPage }
-        XCTAssertEqual(app.phase, .idle)
+        try await eventually("it is over", within: 10) { app.phase == .idle }
         XCTAssertEqual(hands.performed.count, 1, "only the scroll")
+        XCTAssertEqual(StubAPI.questions.count, 2)
+        let prompt = try sent(1).prompt
+        XCTAssertTrue(prompt.hasPrefix("Steps: 1 not run."), prompt)
+        XCTAssertEqual(app.lastReply, "Sure, I will send it now, one moment. It is further down.")
         await app.shutdown()
     }
 

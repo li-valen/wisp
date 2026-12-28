@@ -102,6 +102,22 @@ extension AppState {
         return nil
     }
 
+    /// The same beside a task, which goes on: none of these needs its hands, its voice or Claude. Whatever they stop first, that is not stopped, see `cancel()`.
+    func ownAnswerBeside(_ sentence: Sentence) -> OwnAnswer? {
+        let before = phase
+        isBesideTask = true
+        defer {
+            isBesideTask = false
+            if phase != before { phase = before }
+        }
+        for feature in knownSentences.dropLast() {
+            guard let own = feature.answer(sentence) else { continue }
+            ownDeed = .elsewhere
+            return own
+        }
+        return nil
+    }
+
     /// Whoever comes in through the door can have the shelf and the short commands. They change no switch, no hint, no mark and no fact of the person's, and
     /// their words are not about what the person was shown.
     private func answerForGuest(to sentence: Sentence) -> OwnAnswer? {

@@ -41,6 +41,13 @@ public enum InstantWords {
     /// "Undo that", and not "undo" or "press command Z", which name what to do.
     public static func undoesThat(_ sentence: String) -> Bool { wish(in: sentence) == .key(InstantWish.undo) && pointsAtSomething(sentence) }
 
+    /// Whether it is nothing that a task would have to end for: "um", "okay, thanks", "yes, go on".
+    public static func leavesTaskAlone(_ sentence: String) -> Bool {
+        var reader = PhraseReader(plain(sentence)[...])
+        while reader.take(InstantLists.before) != nil || reader.take(InstantLists.goingOn) != nil {}
+        return reader.isAtEnd && !sentence.contains("?")
+    }
+
     // MARK: - Reading
 
     typealias Rule = @Sendable (inout PhraseReader) -> InstantWish?

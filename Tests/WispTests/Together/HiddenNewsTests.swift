@@ -31,48 +31,45 @@ final class HiddenNewsTests: TogetherTestCase {
         app.finishListening()
     }
 
-    // MARK: - A task that is over
+    // MARK: - Beside a task, and one that is over
 
-    func testWhyATaskStoppedIsSaidBeforeWhatTheSentenceHasToSay() async throws {
-        let app = try await away()
-        try await working(app)
-        try await ask(app, "Remember that I use Arc")
-        XCTAssertEqual(heard.all.suffix(3), ["Sure.", Self.stopped, "Okay, you use Arc."])
-        XCTAssertEqual(app.notice, "\(Self.stopped) Okay, you use Arc.")
-        await app.shutdown()
-    }
-
-    /// The command is done a moment later, and the panel would show both once more then.
-    func testItIsSaidOnceBesideACommand() async throws {
-        let app = try await away()
-        for words in ["Scroll down", "Show my boards", "Stop"] {
+    /// What there is to tell of something that was done beside it, and nothing of the task itself.
+    func testWhatIsDoneBesideATaskIsSaidAndTheTaskGoesOn() async throws {
+        for isHidden in [true, false] {
+            let app = try await away()
+            app.isHidden = isHidden
             try await working(app)
             let said = heard.all.count
-            app.ask(words)
-            try await Task.sleep(for: .milliseconds(300))
-            try await finish(app)
-            XCTAssertEqual(Array(heard.all.dropFirst(said)), [Self.stopped], words)
+            for (words, news) in [("Scroll down", String?.none), ("Remember that I use Arc", "Okay, you use Arc."), ("Show my boards", nil)] {
+                app.ask(words)
+                try await Task.sleep(for: .milliseconds(300))
+                XCTAssertTrue(app.isActing, words)
+                if let news { XCTAssertEqual(app.notice, news) }
+            }
+            XCTAssertEqual(Array(heard.all.dropFirst(said)), isHidden ? ["Okay, you use Arc."] : [])
+            app.cancel()
+            await app.shutdown()
             StubAPI.reset()
         }
+    }
+
+    func testWhyATaskStoppedIsSaidOnce() async throws {
+        let app = try await away()
+        try await working(app)
+        let said = heard.all.count
+        app.ask("Stop")
+        try await finish(app)
+        XCTAssertEqual(Array(heard.all.dropFirst(said)), [Self.stopped])
         await app.shutdown()
     }
 
-    func testAHoldThatWasNoQuestionSaysItToo() async throws {
+    func testATapOfTheKeysSaysNothing() async throws {
         let app = try await away()
         try await working(app)
         app.beginListening()
         app.abandonListening()
-        XCTAssertEqual(heard.all.last, Self.stopped)
-        await app.shutdown()
-    }
-
-    /// With the companion there, it is only shown.
-    func testWithTheCompanionItIsNotSaid() async throws {
-        let app = try await wisp(hands)
-        try await working(app)
-        try await ask(app, "Remember that I use Arc")
-        XCTAssertFalse(heard.all.contains(Self.stopped))
-        XCTAssertEqual(app.notice, "\(Self.stopped) Okay, you use Arc.")
+        XCTAssertEqual(heard.all.last, "Sure.")
+        XCTAssertTrue(app.isActing)
         await app.shutdown()
     }
 
@@ -81,7 +78,7 @@ final class HiddenNewsTests: TogetherTestCase {
         isMuted.withLock { $0 = true }
         let app = try await away()
         try await working(app)
-        try await ask(app, "Scroll down")
+        try await ask(app, "Stop")
         try await eventually("it is written") { self.written.last == Self.stopped }
         XCTAssertFalse(heard.all.contains(Self.stopped))
         await app.shutdown()
@@ -115,18 +112,6 @@ final class HiddenNewsTests: TogetherTestCase {
         try await finish(app)
         XCTAssertEqual(heard.all.last, "And there.")
         XCTAssertEqual(marks(app), [], "Nor is anything of the rest marked, because it is measured in the old picture")
-        await app.shutdown()
-    }
-
-    func testThatThingsHaveMovedIsSaid() async throws {
-        let app = try await away(hearing: "Scroll down")
-        (StubAPI.answer, StubAPI.pace) = (["Sure, ", "I will ", "send it ", "now, ", "one ", "moment.\n", "\(StepMark.ofThisLaunch.text) click e1\n"], 0.4)
-        app.ask("Send it")
-        try await eventually("it begins") { app.draft != nil }
-        try await hold(app)
-        try await eventually("it stopped", within: 10) { app.notice == AppState.wordsForMovedPage }
-        XCTAssertEqual(heard.all.last, AppState.wordsForMovedPage)
-        XCTAssertEqual(hands.performed.count, 1, "only the scroll")
         await app.shutdown()
     }
 

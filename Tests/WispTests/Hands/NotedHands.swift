@@ -43,12 +43,19 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
     var reads: Int { lock.withLock { looks } }
 
     @MainActor
-    var tools: HandsTools { HandsTools(listing: self, hands: self, settling: self, watcher: watcher, poster: self, person: person) }
+    var tools: HandsTools {
+        HandsTools(listing: self, hands: self, settling: self, watcher: watcher, poster: self, person: person, didForThem: { [self] in didForThem($0) })
+    }
 
     private var person: Person {
-        let since: @Sendable () -> Duration = { [self] in isBusy ? .zero : .seconds(1_000_000) }
+        let since: @Sendable () -> Duration = { [self] in isBusy ? .zero : lock.withLock { touched }.map { $0.duration(to: .now) } ?? .seconds(1_000_000) }
         return Person(quiet: since, sinceInput: since, sinceScroll: { .seconds(1_000_000) }, sinceSwitch: since, clipboard: { 0 })
     }
+
+    /// What was done for the person beside a task, and when that was last.
+    private var deeds: [Person.Deed] = [], touched: ContinuousClock.Instant?
+    var doneForThem: [Person.Deed] { lock.withLock { deeds } }
+    func didForThem(_ deed: Person.Deed) { lock.withLock { (deeds, touched) = (deeds + [deed], deed == .copy ? touched : .now) } }
 
     /// For the list of controls and for the settler alike.
     func begin() {}
@@ -101,8 +108,10 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
 /// The person at the mouse and the Escape key.
 @MainActor
 final class NotedWatcher: StopWatching {
-    private(set) var onStop: ((StopReason) -> Void)?
+    /// In the app a short command beside a task has a watcher of its own.
+    private var all: [@MainActor (StopReason) -> Void] = []
+    var onStop: ((StopReason) -> Void)? { all.last }
 
-    func start(_ onStop: @escaping @MainActor (StopReason) -> Void) { self.onStop = onStop }
-    func stop() { onStop = nil }
+    func start(_ onStop: @escaping @MainActor (StopReason) -> Void) { all += [onStop] }
+    func stop() { all = all.dropLast() }
 }

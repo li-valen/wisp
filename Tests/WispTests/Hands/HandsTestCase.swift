@@ -48,7 +48,7 @@ class HandsTestCase: PlanTestCase {
 
     func app(
         _ hands: NotedHands, tools: (@MainActor () throws -> HandsTools)? = nil, hearing script: SpokenScript = SpokenScript(),
-        clipboard: Clipboard? = nil, cues: (any CuePlaying)? = nil, pages: any PageReading = NoPages()
+        clipboard: Clipboard? = nil, cues: (any CuePlaying)? = nil, pages: any PageReading = NoPages(), asking: (@MainActor () async -> Bool)? = nil
     ) throws -> AppState {
         let defaults = try settings()
         let connector = Connector(
@@ -70,6 +70,7 @@ class HandsTestCase: PlanTestCase {
                 self?.questions += [question.text]
                 self?.onAsked()
                 if question.isCovered { await show() }
+                if let asking { return await asking() }
                 return self?.saysYes ?? false
             }
         ), defaults: defaults)

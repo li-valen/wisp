@@ -66,7 +66,7 @@ final class StoppedCommandTests: HandsTestCase {
     /// Its first step waits for a slow app when a command comes in between.
     func testAnAnswerThatWantsToActWaitsForTheCommandBesideIt() async throws {
         hands.readsSlowly(.milliseconds(700))
-        answer("Sure, here it goes, and this is a longer sentence.\n@do key cmd+n\n@do done \"There.\"")
+        answer("Sure, here it goes, and this is a longer sentence.\n@do key cmd+n\n@do done \"There.\"", "There is one already.")
         let app = try opened()
         app.ask("Make a new note")
         try await eventually("its first step waits for the list") { self.hands.watcher.onStop != nil }
@@ -74,7 +74,7 @@ final class StoppedCommandTests: HandsTestCase {
         app.ask("press command B")
         XCTAssertNotNil(app.paused)
         try await eventually("Wisp is not busy for good", within: 8) { app.phase == .idle && app.commandAtWork == nil && app.paused == nil }
-        XCTAssertEqual(app.notice, AppState.wordsForMovedPage, "The key has changed what the answer was about")
+        XCTAssertEqual(StubAPI.questions.count, 2, "The key has changed what the answer was about, so Claude looks again")
         XCTAssertEqual(hands.places.count, 1)
         XCTAssertNil(app.draft)
         await app.shutdown()

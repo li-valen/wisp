@@ -223,7 +223,10 @@ final class DoorStepsTests: DoorAppCase {
         let next = begin(.steps(["key cmd+n", "key cmd+s"]))
         try await eventually("it acts again") { hands.performed.count == 3 }
         app.beginListening()
-        XCTAssertFalse(app.isActing, "At the press, and not only once it is a question")
+        app.abandonListening()
+        XCTAssertTrue(app.isActing, "That was only a tap")
+        app.beginListening()
+        try await eventually("they talk") { !app.isActing }
         let cut = await next.value
         XCTAssertTrue(cut.text.hasPrefix("The person stopped it."), cut.text)
         app.abandonListening()

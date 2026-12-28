@@ -132,7 +132,8 @@ final class HandsQuestionTests: HandsTestCase {
 
     // MARK: - Stopping
 
-    func testTheTalkShortcutStopsATaskAtOnce() async throws {
+    /// What it is about says whether it ends: BesideTaskTests.
+    func testTheTalkShortcutOnlyHasATaskWait() async throws {
         answer("@do key a\n@do key b\n@do done \"Typed.\"")
         let hands = NotedHands(commandTime: .seconds(30))
         let app = try app(hands)
@@ -140,28 +141,13 @@ final class HandsQuestionTests: HandsTestCase {
         try await eventually("it acts") { hands.performed.count == 1 }
         XCTAssertTrue(app.isActing && app.drawings.isActing)
         app.beginListening()
-        XCTAssertFalse(app.isActing || app.drawings.isActing)
-        XCTAssertEqual(app.phase, .listening)
-        try await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(hands.performed.count, 1)
-        XCTAssertNil(hands.watcher.onStop, "Nobody listens to the mouse any more")
-        await app.shutdown()
-    }
-
-    /// Until the keys were down for a moment, an answer that talks only pauses. One that begins to act right then ends.
-    func testNothingBeginsWhileTheKeysAreDown() async throws {
-        (StubAPI.answer, StubAPI.pace) = (["Sure. ", "\(StepMark.ofThisLaunch.text) key a\n"], 0.15)
-        let hands = NotedHands()
-        let app = try app(hands)
-        app.ask("Type")
-        try await eventually("it talks") { app.phase == .speaking }
-        app.beginListening()
-        try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(app.phase, .listening)
-        XCTAssertEqual(hands.performed, [])
-        XCTAssertFalse(app.isActing)
+        try await eventually("it listens") { app.phase == .listening }
+        XCTAssertTrue(app.isActing && app.drawings.isActing)
+        XCTAssertNotNil(hands.watcher.onStop, "Esc still stops it")
         app.abandonListening()
-        XCTAssertEqual(app.phase, .idle)
+        XCTAssertEqual(app.phase, .thinking)
+        XCTAssertTrue(app.isActing)
+        app.cancel()
         await app.shutdown()
     }
 

@@ -200,6 +200,16 @@ final class InstantWordsTests: XCTestCase {
         }
     }
 
+    // MARK: - In the middle of a task
+
+    /// Whatever has a word in it that means something else ends the task, so in doubt it is no.
+    func testWhatLeavesATaskAlone() {
+        for sentence in ["Um.", "Okay, thanks.", "Yes, go on!", "Uh, keep going", "Thank you.", "mhm", "Go ahead, please"] { XCTAssertTrue(InstantWords.leavesTaskAlone(sentence), sentence) }
+        for sentence in ["Okay?", "Go on with the second one", "Good, now stop", "No", "Wait", "That is wrong", "Right click"] {
+            XCTAssertFalse(InstantWords.leavesTaskAlone(sentence), sentence)
+        }
+    }
+
     // MARK: - Heard sooner
 
     /// Nothing can follow these that would make them something else, so nobody has to wait long for more words.

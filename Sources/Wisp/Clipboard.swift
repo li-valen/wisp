@@ -10,7 +10,13 @@ struct Clipboard {
     private let own = Own()
 
     /// The last change that Wisp has made, and whether it was several lines. Never what it was.
-    private final class Own { var last: (change: Int, hasLines: Bool)? }
+    private final class Own {
+        var last: (change: Int, hasLines: Bool)?
+        var onWrite: () -> Void = {}
+    }
+
+    /// Called after each change that Wisp has made.
+    func noting(_ onWrite: @escaping () -> Void) { own.onWrite = onWrite }
 
     static let general = Clipboard(.general)
 
@@ -40,6 +46,7 @@ struct Clipboard {
     private func write(_ item: NSPasteboardItem, hasLines: Bool = false) -> Bool {
         guard put(item) else { return false }
         own.last = (changes(), hasLines)
+        own.onWrite()
         return true
     }
 }

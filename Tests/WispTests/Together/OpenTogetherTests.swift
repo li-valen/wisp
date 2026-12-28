@@ -214,13 +214,13 @@ final class OpenTogetherTests: TogetherTestCase {
         app.ask("Make a note")
         try await eventually("it acts") { self.hands.performed.count == 1 }
         hands.slows = { _ in .zero }
-        try await say("open github.com", app)
+        app.ask("stop")
         XCTAssertEqual(app.notice, "Stopped.")
         app.isPanelOpen = true
         app.isPanelOpen = false
         XCTAssertNil(app.notice)
         app.insertLastAnswer()
-        try await eventually("it was typed") { self.hands.performed.count == 3 && app.phase == .idle }
+        try await eventually("it was typed") { self.hands.performed.count == 2 && app.phase == .idle }
         XCTAssertNil(app.notice)
         await app.shutdown()
     }
