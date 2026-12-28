@@ -6,6 +6,7 @@ import WispHandsCore
 extension AppState {
     /// Nil for a question to Claude.
     func memoryAnswer(to sentence: Sentence) -> OwnAnswer? {
+        if memory.hasJustChanged, !sentence.isAboutScreen, RememberWords.isUndo(sentence.text) { return undoMemory() }
         guard let wish = memory.wish(in: sentence.text) else { return nil }
         do { return try words(for: wish).map(OwnAnswer.says) } catch let refusal as Remembered.Refusal {
             if refusal.isAboutRoom { showMemory() }
@@ -24,7 +25,9 @@ extension AppState {
         case .unknownApp: return RememberReply.whichApp
         case .forgetLast: return try forgetLast()
         case let .forget(text, naming): return try forget(text, by: naming)
-        case .forgetAll: return kept.isEmpty ? try list() : try forget(kept.places, saying: RememberReply.forgottenAll)
+        case .forgetAll:
+            let isLeft = !diary.book.entries.isEmpty
+            return kept.isEmpty ? try list() : try forget(kept.places, saying: isLeft ? RememberReply.forgottenButQuestions : RememberReply.forgottenAll)
         case .tell: return try list()
         }
     }
@@ -46,6 +49,17 @@ extension AppState {
             showMemory()
             return RememberReply.whichOne
         }
+    }
+
+    /// "Undo that" right after something was kept or forgotten. Command and Z would take back what the person has written instead.
+    private func undoMemory() -> OwnAnswer {
+        do {
+            // Something else may have been forgotten since.
+            if memory.last?.after == memory.kept, let words = try forgetLast() { return .says(words) }
+            try memory.undo()
+            memoryChanged()
+            return .says(RememberReply.broughtBack)
+        } catch { return .says(error.localizedDescription) }
     }
 
     private func list() throws -> String {

@@ -25,6 +25,10 @@ final class Memory: ObservableObject {
     private(set) var instructions = ""
     /// What "forget that" means, until a question goes to Claude: what was kept last, and all of it before and after that.
     private(set) var last: (place: Remembered.Place, before: Remembered, after: Remembered)?
+    /// What counted until a moment ago, for "undo that".
+    private var earlier: (kept: Remembered, at: Date)?
+    /// Later than this, "undo that" is about the app in front.
+    private static let undoTime: TimeInterval = 15
 
     private let file: URL?
     /// Made anew for each sentence, because apps come and go.
@@ -85,7 +89,16 @@ final class Memory: ObservableObject {
     }
 
     /// A question goes to Claude, or the conversation is over. From now on "that" is something else.
-    func movedOn() { last = nil }
+    func movedOn() { (last, earlier) = (nil, nil) }
+
+    var hasJustChanged: Bool { earlier.map { now().timeIntervalSince($0.at) < Self.undoTime } ?? false }
+
+    /// Takes back the last change, whatever it was.
+    func undo() throws {
+        guard let earlier else { return }
+        try change(to: earlier.kept)
+        (last, self.earlier) = (nil, nil)
+    }
 
     func forget(_ places: Set<Remembered.Place>) throws { try change(to: kept.without(places), listing: listed) }
 
@@ -126,6 +139,7 @@ final class Memory: ObservableObject {
             problem = trouble.errorDescription
             throw trouble
         }
+        earlier = (kept, now())
         count(next, listing: listing)
         if problem != nil { problem = nil }
     }

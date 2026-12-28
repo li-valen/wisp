@@ -3,6 +3,9 @@ import Foundation
 /// What Wisp says about its memory. It says back what it has understood, because a misheard word would otherwise stay for good.
 public enum RememberReply {
     public static let forgottenAll = "Okay, I forgot all of it."
+    /// The person's own list of questions is a thing of its own.
+    public static let forgottenButQuestions = "Okay, I forgot all of it. Your list of questions is still there."
+    public static let broughtBack = "Okay, it's back."
     public static let whichOne = "I'm not sure which one you mean. Here's the list, take your pick."
     public static let whichApp = "I can't tell which app you mean. Say its name."
     static let nothing = "Nothing yet. Say “remember that I use Arc”, and I'll keep it."

@@ -63,6 +63,9 @@ public enum RememberWords {
         return wish
     }
 
+    /// "Undo that", which is about the memory only right after a change there. A bare "undo" is a key.
+    public static func isUndo(_ sentence: String) -> Bool { ["undo that", "undo it", "undo this"].contains(opened(SaidWords(sentence)).line) }
+
     /// Whoever writes more than this does not want it kept. Up to here Wisp says that it is too long.
     private static let longest = 600
 

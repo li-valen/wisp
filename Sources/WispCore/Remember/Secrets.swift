@@ -2,7 +2,7 @@ import Foundation
 
 /// Passwords, codes and keys. They must not end up in a file, in front of every question or in a question at all. The idea is Freefall's, see
 /// THIRD_PARTY.md.
-enum Secrets {
+public enum Secrets {
     private static let codes = "security|recovery|backup|verification|access|entry|door|gate|alarm|garage|safe|lock|unlock|login"
     private static let places = "door|gate|house|home|apartment|flat|building|garage|alarm|safe|lock|bike|phone|laptop|suitcase|locker|office|entrance|elevator|card"
     private static let names = #"\b(?:pass ?words?|pass ?codes?|passphrases?|pins?|pin (?:codes?|numbers?)|(?:api|secret|access|private|recovery|license) keys?|access tokens?"#
@@ -34,7 +34,7 @@ enum Secrets {
     private static let card = WordPattern(#"(?<![\d+])(?:\d[ -]?){12,18}\d(?!\d)"#)
     private static let shortestKey = 20
 
-    static func isOne(_ text: String) -> Bool {
+    public static func isOne(_ text: String) -> Bool {
         [told, behind, before, alone, login, lock, card].contains { $0.matches(text) } || text.split(whereSeparator: \.isWhitespace).contains(where: isKey)
     }
 
