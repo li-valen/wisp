@@ -31,8 +31,18 @@ final class SigningRiskTests: XCTestCase {
         for title in ["Please DocuSign: Lease.pdf - Google Chrome", "Lease.pdf | Dropbox Sign", "Docusign | Sign Documents"] {
             let page = AskKit.app("Google Chrome", window: title)
             assert(.submit, ["Finish", "Fertigstellen", "Terminer"], in: page)
-            assert(nil, ["Finish Later", "Next", "Start"], in: page)
+            assert(nil, ["Finish Later", "Next", "Start", "Done", "Complete"], in: page)
+        }
+        for title in ["Lease.pdf - Docusign", "Docusign", "Docusign eSignature - Safari", "Acrobat Sign: Lease.pdf"] {
+            assert(.submit, ["Finish"], in: AskKit.app("Safari", "com.apple.Safari", window: title))
         }
         assert(nil, ["Finish"], in: AskKit.app("Google Chrome", window: "Lesson 3 - Duolingo"))
+        // Mail, news and surveys can be about such a service.
+        for title in [
+            "Completed: Complete with Docusign: Lease.pdf - Gmail", "Inbox - Please DocuSign: Lease.pdf - anna@example.com - Gmail - Google Chrome", "DocuSign Stock Price - Google Finance - Google Chrome",
+            "Docusign careers survey", "How to finish a form in Docusign | Help", "Dropbox Sign vs. Docusign compared - Blog",
+        ] {
+            assert(nil, ["Finish", "Done", "Complete"], in: AskKit.app("Google Chrome", window: title))
+        }
     }
 }

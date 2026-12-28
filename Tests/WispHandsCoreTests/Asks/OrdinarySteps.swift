@@ -51,6 +51,10 @@ enum OrdinarySteps {
         press(shopButtons, [.button, nil], in: page("Desk lamps | Shop")) + press(shopLinks, [.link], in: page("Desk lamps | Shop"))
         + press(shopButtons + shopLinks, [.tab, .row, .cell, .checkbox, .radio], in: page("Desk lamps | Shop"))
         + press(pageButtons, [.button, .link, nil, .tab], in: page("Lesson 3 | School")) + press(["Finish", "Done", "Complete"], [.button], in: page("Quiz | School"))
+        + ["Completed: Complete with Docusign: Lease.pdf - Gmail", "DocuSign Stock Price - Google Finance", "Docusign careers survey"].flatMap {
+            press(["Done", "Finish", "Complete", "Next", "Archive"], [.button], in: page($0))
+        }
+        + press(["Done", "Complete", "Next", "Start", "Zoom in", "Download"], [.button], in: page("Lease.pdf - Docusign"))
         + press(pricedButtons, [.button], in: page("Flights to Rome"))
 
     // MARK: - Apps

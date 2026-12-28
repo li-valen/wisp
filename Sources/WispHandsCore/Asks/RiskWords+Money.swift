@@ -96,5 +96,10 @@ extension RiskWords {
     static let signingServices = texts([
         "docusign", "dropbox sign", "hellosign", "pandadoc", "acrobat sign", "adobe sign", "signnow", "signwell", "yousign", "skribble", "signaturit",
     ])
-    static let finishing = texts(["finish", "complete", "done", "fertigstellen", "beenden", "terminer", "finalizar", "terminar", "完成"])
+    static let finishing = texts(["finish", "fertigstellen", "beenden", "terminer", "finalizar", "terminar", "完成"])
+    /// What else such a service is called by in a title.
+    static let inServiceNames: Set<String> = [
+        "docusign", "dropbox", "sign", "hellosign", "pandadoc", "acrobat", "adobe", "signnow", "signwell", "yousign", "skribble", "signaturit",
+        "esignature", "esign", "signing", "signature", "signatures", "electronic", "electronically", "document", "documents", "agreements", "please", "complete", "review", "with", "via", "by", "and",
+    ]
 }
