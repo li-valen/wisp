@@ -24,7 +24,7 @@ func stageScene(_ answer: String, file: StaticString = #filePath, line: UInt = #
 }
 
 func brush(x: ClosedRange<Double> = -4 ... 4, y: ClosedRange<Double> = -3 ... 3, axes: (String, String) = ("", ""), kind: StageKind = .plot) -> Brush {
-    let room = StageRoom(Stage(kind: kind), view: StageView(x: x, y: y), paper: StageRoom.paper(for: kind))
+    let room = StageRoom(Stage(kind: kind, title: "Test"), view: StageView(x: x, y: y), paper: StageRoom.paper(for: kind))
     return Brush(room: room, theme: .light, xName: axes.0, yName: axes.1)
 }
 

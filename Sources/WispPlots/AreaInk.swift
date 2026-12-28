@@ -100,9 +100,9 @@ struct BarInk {
             inside.closeSubpath()
         }
         let width = abs(first.to - first.from) * room.scale.width
-        for ((left, right), hand) in zip(zip(bars, bars.dropFirst()), bars.indices.map { Self.hands[$0 % Self.hands.count] }) where left.height * right.height > 0 {
+        for (index, (left, right)) in zip(bars, bars.dropFirst()).enumerated() where left.height * right.height > 0 {
             let height = abs(left.height) < abs(right.height) ? left.height : right.height
-            hand.add(
+            Self.hands[index % Self.hands.count].add(
                 to: dividers, from: room.point(Spot(right.from, 0)), to: room.point(Spot(right.from, height)), within: room.reach,
                 thickness: min(1, width * Metrics.dividerShare / Metrics.divider)
             )

@@ -21,7 +21,7 @@ final class PlotPainterTests: XCTestCase {
         for (x, y) in views {
             let brush = brush(x: x, y: y, axes: ("time in seconds", "height"))
             let marks = PlotGround(brush).marks
-            let words = marks.filter(\.isWords).map { $0.bounds.insetBy(dx: 3, dy: 3) }
+            let words = marks.filter(\.isText).map { $0.bounds.insetBy(dx: 3, dy: 3) }
             XCTAssertGreaterThan(words.count, 5, "\(x) \(y)")
             for (index, frame) in words.enumerated() {
                 XCTAssertTrue(CGRect(origin: .zero, size: brush.room.page.size).insetBy(dx: 7, dy: 7).contains(frame), "\(x) \(y)")
@@ -137,7 +137,7 @@ final class PlotPainterTests: XCTestCase {
 
 private extension InkMark {
     /// Words have a frame but no line, and are the only marks on the ground besides the dots without one.
-    var isWords: Bool { course.isEmpty && bounds.height < 40 }
+    var isText: Bool { course.isEmpty && bounds.height < 40 }
 }
 
 private extension CGPoint {

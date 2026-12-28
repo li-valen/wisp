@@ -56,7 +56,10 @@ struct PlotGround {
     // MARK: - Lines
 
     private var axes: [InkMark] {
-        let ends = [("x axis", CGPoint(x: area.minX, y: corner.y), CGPoint(x: area.maxX, y: corner.y)), ("y axis", CGPoint(x: corner.x, y: area.maxY), CGPoint(x: corner.x, y: area.minY))]
+        let ends = [
+            ("x axis", CGPoint(x: area.minX, y: corner.y), CGPoint(x: area.maxX, y: corner.y)),
+            ("y axis", CGPoint(x: corner.x, y: area.maxY), CGPoint(x: corner.x, y: area.minY)),
+        ]
         return ends.flatMap { seed, from, to -> [InkMark] in
             let head = StageStroke.head(at: to, from: from, length: Metrics.head, StageStroke.Grip(weight: 1.7, wobble: 0, exit: 0.6, taper: 5))
             return ([StageStroke.line([from, to], Metrics.axis, seed: seed)] + head).map { .pen($0, brush.theme.softInk) }
@@ -85,7 +88,9 @@ struct PlotGround {
         let path = CGMutablePath()
         let columns = across.ticks.map { brush.room.point(Spot($0.value, 0)).x }.filter { abs($0 - corner.x) > 1 }
         let rows = up.ticks.map { brush.room.point(Spot(0, $0.value)).y }.filter { abs($0 - corner.y) > 1 }
-        for x in columns { for y in rows { path.addEllipse(in: CGRect(x: x - Metrics.dot, y: y - Metrics.dot, width: Metrics.dot * 2, height: Metrics.dot * 2)) } }
+        for x in columns {
+            for y in rows { path.addPath(CurveInk.disc(CGPoint(x: x, y: y), Metrics.dot)) }
+        }
         return .fill(path, brush.theme.paper.mixed(with: brush.theme.ink, by: Metrics.dotInk))
     }
 
@@ -135,9 +140,13 @@ struct PlotGround {
     // MARK: - Names of the axes
 
     private var names: [Placed] {
-        func words(_ name: String) -> InkWords? { name.isEmpty ? nil : InkWords(name.count == 1 && name.first?.isLetter == true ? "$\(name)$" : name, .label, width: Metrics.nameWidth) }
+        func words(_ name: String) -> InkWords? {
+            // A single letter is math.
+            let text = name.count == 1 && name.first?.isLetter == true ? "$\(name)$" : name
+            return name.isEmpty ? nil : InkWords(text, .label, width: Metrics.nameWidth)
+        }
         let right = words(brush.xName).map { words in
-            Placed(words, x: area.maxX + 6 - words.size.width, y: isUnder ? corner.y - Metrics.numberGap - 4 - words.size.height : corner.y - Metrics.numberGap - words.size.height)
+            Placed(words, x: area.maxX + 6 - words.size.width, y: corner.y - Metrics.numberGap - (isUnder ? 4 : 0) - words.size.height)
         }
         let above = words(brush.yName).map { words -> Placed in
             let hasRoom = corner.x + 12 + words.size.width <= area.maxX

@@ -11,7 +11,7 @@ struct PlotSpots {
         static let parts = [0.94, 0.8, 0.62, 0.42, 0.24, 0.06]
         static let pathSamples = 96
         /// Up and to the right first, on paper, where down is more.
-        static let ways = [CGVector(dx: 1, dy: -1), CGVector(dx: -1, dy: -1), CGVector(dx: 1, dy: 1), CGVector(dx: -1, dy: 1), CGVector(dx: 1, dy: 0), CGVector(dx: 0, dy: -1)]
+        static let ways = [(1.0, -1.0), (-1, -1), (1, 1), (-1, 1), (1, 0), (0, -1)].map { CGVector(dx: $0, dy: $1) }
     }
 
     let room: StageRoom
@@ -35,7 +35,8 @@ struct PlotSpots {
         let places = (0 ... Metrics.samples).map { from + (to - from) * Double($0) / Double(Metrics.samples) }
         let shown = zip(places, graph.heights(at: places)).map { room.area.contains(room.point(graph.placement(Spot($0, $1)))) }
         let runs = places.indices.split { !shown[$0] }
-        guard let longest = runs.map(\.count).max(), let run = runs.last(where: { $0.count + 1 >= longest }), let first = run.first, let last = run.last else { return nil }
+        guard let longest = runs.map(\.count).max(), let run = runs.last(where: { $0.count + 1 >= longest }),
+              let first = run.first, let last = run.last else { return nil }
         return (first > 0 ? edge(graph, in: places[first], out: places[first - 1]) : places[first],
                 last < places.count - 1 ? edge(graph, in: places[last], out: places[last + 1]) : places[last])
     }

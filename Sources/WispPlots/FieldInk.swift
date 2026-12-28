@@ -67,7 +67,8 @@ struct FieldInk {
         let head = min(Metrics.head, size * 0.6), wing = head / Metrics.head * Metrics.width / 2
         let back = CGPoint(x: tip.x - way.dx * head, y: tip.y - way.dy * head)
         let path = CGMutablePath()
-        path.addLines(between: [tip, CGPoint(x: back.x - way.dy * wing, y: back.y + way.dx * wing), CGPoint(x: back.x + way.dy * wing, y: back.y - way.dx * wing)])
+        let wings = [wing, -wing].map { CGPoint(x: back.x - way.dy * $0, y: back.y + way.dx * $0) }
+        path.addLines(between: [tip] + wings)
         path.closeSubpath()
         return [.pen(.line([tail, back], Metrics.shaft, seed: figure.id), ink), .fill(path, ink)]
     }

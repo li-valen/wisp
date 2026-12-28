@@ -68,7 +68,8 @@ struct ContourTracer {
                     ((first + width) * 2, (column, row + 1), (column + 1, row + 1)), (first * 2 + 1, (column, row), (column, row + 1)),
                 ]
                 for (from, to) in pairs(signs, middle: knot(column, row).moved(toward: knot(column + 1, row + 1), by: 0.5)) {
-                    guard let start = crossing(sides[from].0, sides[from].1, sides[from].2), let end = crossing(sides[to].0, sides[to].1, sides[to].2) else { continue }
+                    guard let start = crossing(sides[from].0, sides[from].1, sides[from].2),
+                          let end = crossing(sides[to].0, sides[to].1, sides[to].2) else { continue }
                     ways.append(Way(from: sides[from].0, to: sides[to].0, route: [start] + bend(start, end, Fine.depth) + [end]))
                 }
             }

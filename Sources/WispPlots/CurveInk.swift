@@ -65,11 +65,14 @@ struct CurveInk {
     }
 
     private func ring(_ place: CGPoint, _ ink: InkColor) -> [InkMark] {
-        let edge = CGPath(ellipseIn: Self.box(place, Metrics.ring), transform: nil).copy(strokingWithWidth: 1.7, lineCap: .round, lineJoin: .round, miterLimit: 1)
+        let edge = CGPath(ellipseIn: Self.box(place, Metrics.ring), transform: nil)
+            .copy(strokingWithWidth: 1.7, lineCap: .round, lineJoin: .round, miterLimit: 1)
         return [.fill(Self.disc(place, Metrics.ring), brush.theme.paper), .fill(edge, ink)]
     }
 
     static func disc(_ center: CGPoint, _ radius: CGFloat) -> CGPath { CGPath(ellipseIn: box(center, radius), transform: nil) }
 
-    private static func box(_ center: CGPoint, _ radius: CGFloat) -> CGRect { CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2) }
+    private static func box(_ center: CGPoint, _ radius: CGFloat) -> CGRect {
+        CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+    }
 }
