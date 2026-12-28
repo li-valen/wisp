@@ -471,7 +471,8 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 | TaskWatch.swift | the live view while a task is carried out: WATCH.md |
 | AppState+Hands.swift | what the loop asks of the app: Claude, words and drawings, standing back, flying there, the question, the end |
 | Answering.swift | what stays the same for all replies of one answer |
-| Drawings+Hands.swift | marks go with the first step in their window, and in front with any step, boards stay, new pictures for the next reply |
+| Drawings+Hands.swift | which marks go with a step: those in its window, and only the one on the very thing if a button is pressed or a field is filled in; boards stay; new pictures for the next reply |
+| EndNote.swift | how a task ended: in the panel at once, and beside the ember what nobody has just heard or read |
 | RiskPanel.swift, Asks/RiskWindow+Button.swift, Asks/CommandCard.swift | the question before a risky step, away from the pointer and off the button, with the command that it is about |
 | NotingHands.swift, TaskLog.swift | whether a command was really carried out; what Wisp says about how a task ended, and what Claude hears about it with the next question |
 | PageAhead.swift | the page that comes along with a question about all of it: PAGES.md |
@@ -482,7 +483,7 @@ posted, with several windows, and a person with a mouse and keyboard of their ow
 The order of a reply: `Tutor` takes out what is held back (`@hold`), then `HandsSplitter` the steps, then `AnswerSplitter` the draw lines. So
 nothing that is held back ever gets as far as the hands, and when it is told later, `Tutor.next` leaves its steps out for good.
 
-At the first task ever, "Press Esc twice to stop me." hangs beside the ember: the panel, which says so, is closed then. How a task ended is shown there as well, because the sound may be off. When the sound is off, what Claude says during a task stands on slips of paper on the other side of the ember
+At the first task ever, "Press Esc twice to stop me." hangs beside the ember: the panel, which says so, is closed then. How a task ended is in the panel at once. Beside the ember it only hangs if it was said long before, once the voice and the marks are done, and so does what is not said: where something is that was opened. When the sound is off, what Claude says during a task stands on slips of paper on the other side of the ember
 (`WrittenVoice`), steps do not wait for it, and what stands there already is not shown twice.
 
 While Wisp acts (`AppState.isActing`), Escape is not taken by a board, because a step may press it and the user stops Wisp with it. `Keyboard.keyPressesByHand` leaves out what Wisp types,
@@ -501,85 +502,88 @@ button is looked for.
 
 ### Try this first in the real app
 
-Tests cannot tell these. In this order, because each needs the one before:
+Tests cannot tell these. **The ten that say the most**, each with what should happen:
 
-1. "Open Notes and write a list with milk and eggs." Then the same with Notes already open, and with the question typed in the panel.
-2. Esc twice in the middle of a long text. A drag while you move the mouse. Control+Option while it types: it has to pause at once, and to type on after a tap. Then hold them and say something: if
-   that is lost, `Keyboard.keyPressesByHand` counts what Wisp types.
-3. A click on a row in Finder and on a text field. **If it says that something is in front of it, the companion's own window or an
-   invisible one of another app is in the way**: look at `MacDesktop.node(at:)` and `WindowOrder.apps`.
-4. Dragging a file onto a folder in Finder. **If the file goes back and it says that something is in front**, macOS names the picture of the
-   file under the pointer as a window: then take the second look out of `MacHands.drag`.
-5. A form in Safari and one in Chrome, with a pop-up menu. Are the fields in the list with their names? Is the menu, once open?
-6. "Reply" in Gmail, a text in Google Docs, and one in Slack. **If it says that no text field had the focus while the cursor blinks**, the
-   browser names the page and not the field: look at `Typist.takesText` and `AXHandle.isEditable`.
-7. A web address with the browser already in front, and a folder with Finder in front. The step after it should wait for the new page
-   and not for the whole three seconds of `HandsTiming.page`.
-8. "Send this" in Mail: a Return typed somewhere else must not answer the question, one click on "Go ahead" has to, and the next step has to land in Mail again. Then with the switch off.
-9. Typing, and `key c` in Gmail, with a Pinyin or Japanese input method and with a Russian layout.
-10. Both connections. `HandsPrompt` has never been read by a real Claude: does it say one sentence first, use ids, write the mark with
-   its ending, and end with `done`? Does "how do I ..." still only point and explain?
-11. Time per step in a slow app (Slack, Word). `ListLimits.readTime` and `HandsTiming` are guesses until then.
-12. A click on something that lies under a board, and Esc as a step while a board is open. The board has to let both through.
-13. A task in VS Code or Slack. Their page is only asked for with the first step (`WebTree`), so the first steps go by pixel, and "Post this in Slack" has to ask before it sends. The new Teams
-   is asked for its page as well (`com.microsoft.teams2`), which nobody has tried.
-14. "How do I export this as a PDF?" in Preview, then a click on the slip "Do it for me", and once more with the words. Does the slip hang under the companion's label and
-   off the button? Does the first click elsewhere take it away, also one on a menu? Does Claude start from the new pictures, and do only one step for "do the next step"?
-15. "Write a numbered list" in Notes and in Google Docs, and a Python function in VS Code. **If the numbers or indents are doubled**, the line about lists in `HandsPrompt` is not enough.
-   Then a line of LaTeX in Overleaf: every backslash has to be there.
-16. A chat and a mail in a browser: "tell Anna I'm late" in WhatsApp Web, and a mail in Gmail with several paragraphs. The first has to ask before Return, the second only before it is sent. If the first does not ask, look at the title of the window
-   and the role of the field (`RiskPlaces`). Both once in Safari and once in Chrome, which name the box differently. Then a document in Google Docs with "teams" in its name: no question there. In Messages, choosing the name must not ask.
-17. Typing "@" and a name in Slack: the list of names must not end the text (`Typist.showsSuggestion`).
-18. The click on "Go ahead", and moving the hand away right after it. Then a no, and "did it go out?".
-19. With an API key: whether `usage.cache_read_input_tokens` is more than 0 from the second question on.
-20. **A loan.** "Press cmd+n in Notes" while another window is in front, hands off. Does Notes flash and go? Is everything back, also the window beside your text? Is the pointer free at once? Then the same, and begin to type in that very moment: is every letter in your own window, in order? If the rest of
+1. **"Open Notes and write a list with milk and eggs"**, hands off. Notes comes to the front, a new note has the three lines within a few seconds, and one sentence says that it is done. macOS shows its sharing sign only for that time. The same with Notes already open, and with the question typed in the panel.
+2. **"Put milk on my list"**, and go on writing in another app, also after a thought of two seconds. Nobody asks which list. The milk gets there while Notes stays behind, and every letter of yours is in your own text. The ember waits in the lower right corner, says there that it is done, and is back once the mouse moves.
+   "Open Notes and put milk on it", hands off, does bring Notes forward. **If Notes comes up over your text**, look at `LateFront`.
+3. **"Look up when the library closes today, and tell me"**, and go on writing. The page opens behind your window. The answer is said and stands on a board that covers neither your lines nor the ember, and the browser stays where it is.
+4. **"Which one is the cheapest? Put it in the cart"**, with a shop in front. The ring is at the price while Wisp speaks of it, and stays there although the button is pressed meanwhile. The same with "Where is the share button? And put milk on my list": the mark comes with its words although Notes gets its text behind.
+   **If a mark goes at once**, the window server names another window than the hands: `MarkKeeper.stands(_:in:)`.
+5. **"Write Anna three lines, but don't send them"**, in WhatsApp, Slack and Messages, and then **"send it"**. First one draft with three lines, and then one message. With "Ask before risky steps" on, a question that names the chat comes before that, and with it off the message goes out at once. **If a line goes out by itself in Messages**, or the lines stand
+   there without a break, Option+Return is not the key for a new line there (somebody has written that macOS 26 has another one): `ChatLines.key`.
+6. While Wisp fills in a form behind your window: **"volume 40"**, **"scroll down"**, **"press command S"**, **"open Calculator"**, and a tap of the keys. Each is done at once in the window that you see, and Wisp goes on. Then **"stop"**: it is over before the keys are up, and a note says whether something was sent or done.
+7. Ask for something, and press **Esc twice while the ring still turns**. "Stopped." comes up, and nothing of it is said or done. With two boards open, one of them stays, however often you press within a second.
+8. **"How do I export this as a PDF?"** in Preview, and then **"do it for me"**, or a click on the slip that hangs there. First Wisp only shows where, then it looks anew and does it. The slip is under the label and off the button, and the first click elsewhere takes it away, also one on a menu. "Do the next step" does only one.
+9. **"What is a derivative? Show it moving"**, and when it has moved, something that takes Wisp a while in another window. Meanwhile **"again"**, **"slower"**, **"pause"**, **"animate it"**, **"clear that"**: each happens on the board at once, and Wisp goes on behind. After that **"speak slower"** and **"say that again"**: the slider under More has moved, and the last answer
+   comes once more in the new pace.
+10. In Claude Code, with "Let Claude Code use Wisp" on: **"ask Wisp to show me where I can print and export here"**. The ember draws one ring after the other, both stay with their names, nobody says a word, and Claude Code gets the answer. A plot of yours that moves goes on.
+
+**Then these.** In this order, because many need the one before:
+
+11. **A loan.** "Press cmd+n in Notes" while another window is in front, hands off. Does Notes flash and go? Is everything back, also the window beside your text? Is the pointer free at once? Then the same, and begin to type in that very moment: is every letter in your own window, in order? If the rest of
     this list is to hold, these two have to.
-21. "Open Notes and write a list with milk and eggs", and go on typing in another window from the first word on. Does Notes stay behind? Does the text get into Notes, and nothing of it into your app? The same with a form in Chrome behind another window: a click, a text, a scroll. Does Claude see the text?
-22. Text in Google Docs behind another window, and in Slack and VS Code. **If it does not arrive**, text in a page has to become a loan there: `BehindHands.type`.
-23. Write in the very field that Wisp writes in. Then a task in a window that you keep using. Does it wait, and does it say so?
-24. "Send this to ..." in Mail while you write in another app, once with "Show me".
-25. A task with shortcuts while you keep typing elsewhere for half a minute. Is the message clear, and the flash bearable when you pause?
-26. Swipe to a full-screen app in the middle of a task and back. A link that Wisp opens while you are in one.
-27. A link while you write in the same browser, once in Safari and once in Chrome. Is there a new window behind yours with the page in it, and nothing of it in yours? **If your window does not come back to the front of the browser**, look at `AppWindows.bringUp`. The same with a folder and a Finder window: is an empty
+12. Esc twice in the middle of a long text. A drag while you move the mouse. Control+Option while it types: it has to pause at once, and to type on after a tap. Then hold them and say something: if
+   that is lost, `Keyboard.keyPressesByHand` counts what Wisp types.
+13. "Open the settings for sound" while you write somewhere else. The right page has to be there at once, and behind your window. **If System Settings comes to the front**, it does that by itself for an address: `LateFront.staysBehind`.
+14. "Close all windows" with a text that was never saved, and "Ask before risky steps" off: the text has to be there still, and Wisp has to say so.
+15. "What do you see?" with 1Password or Passwords open beside a page: Claude has to know that something is left out, and nothing of it.
+16. A click on a row in Finder and on a text field. **If it says that something is in front of it, the companion's own window or an
+   invisible one of another app is in the way**: look at `MacDesktop.node(at:)` and `WindowOrder.apps`.
+17. Dragging a file onto a folder in Finder. **If the file goes back and it says that something is in front**, macOS names the picture of the
+   file under the pointer as a window: then take the second look out of `MacHands.drag`.
+18. A form in Safari and one in Chrome, with a pop-up menu. Are the fields in the list with their names? Is the menu, once open?
+19. "Reply" in Gmail, a text in Google Docs, and one in Slack. **If it says that no text field had the focus while the cursor blinks**, the
+   browser names the page and not the field: look at `Typist.takesText` and `AXHandle.isEditable`.
+20. A web address with the browser already in front, and a folder with Finder in front. The step after it should wait for the new page
+   and not for the whole three seconds of `HandsTiming.page`.
+21. "Send this" in Mail: a Return typed somewhere else must not answer the question, one click on "Go ahead" has to, and the next step has to land in Mail again. Then with the switch off.
+22. Typing, and `key c` in Gmail, with a Pinyin or Japanese input method and with a Russian layout.
+23. Both connections. The real Claude has read these instructions on 28 December for about 120 requests, with pictures of made-up pages and nobody to carry out a step: it says one sentence first, uses ids, writes the mark with its ending and ends with `done`. Does that hold with your own windows? Does "how do I ..." still only point and explain?
+24. Time per step in a slow app (Slack, Word). `ListLimits.readTime` and `HandsTiming` are guesses until then.
+25. A click on something that lies under a board, and Esc as a step while a board is open. The board has to let both through.
+26. A task in VS Code or Slack. Their page is only asked for with the first step (`WebTree`), so the first steps go by pixel, and "Post this in Slack" has to ask before it sends. The new Teams
+   is asked for its page as well (`com.microsoft.teams2`), which nobody has tried.
+27. "Write a numbered list" in Notes and in Google Docs, and a Python function in VS Code. **If the numbers or indents are doubled**, the line about lists in `HandsPrompt` is not enough.
+   Then a line of LaTeX in Overleaf: every backslash has to be there.
+28. A chat and a mail in a browser: "tell Anna I'm late" in WhatsApp Web, and a mail in Gmail with several paragraphs. The first has to ask before Return, the second only before it is sent. If the first does not ask, look at the title of the window
+   and the role of the field (`RiskPlaces`). Both once in Safari and once in Chrome, which name the box differently. Then a document in Google Docs with "teams" in its name: no question there. In Messages, choosing the name must not ask.
+29. Typing "@" and a name in Slack: the list of names must not end the text (`Typist.showsSuggestion`).
+30. The click on "Go ahead", and moving the hand away right after it. Then a no, and "did it go out?".
+31. With an API key: whether `usage.cache_read_input_tokens` is more than 0 from the second question on.
+32. "Open Notes and write a list with milk and eggs", and go on typing in another window from the first word on. Does Notes stay behind? Does the text get into Notes, and nothing of it into your app? The same with a form in Chrome behind another window: a click, a text, a scroll. Does Claude see the text?
+33. Text in Google Docs behind another window, and in Slack and VS Code. **If it does not arrive**, text in a page has to become a loan there: `BehindHands.type`.
+34. Write in the very field that Wisp writes in. Then a task in a window that you keep using. Does it wait, and does it say so?
+35. "Send this to ..." in Mail while you write in another app, once with "Show me".
+36. A task with shortcuts while you keep typing elsewhere for half a minute. Is the message clear, and the flash bearable when you pause?
+37. Swipe to a full-screen app in the middle of a task and back. A link that Wisp opens while you are in one.
+38. A link while you write in the same browser, once in Safari and once in Chrome. Is there a new window behind yours with the page in it, and nothing of it in yours? **If your window does not come back to the front of the browser**, look at `AppWindows.bringUp`. The same with a folder and a Finder window: is an empty
     window left over? Copy something of your own while Wisp copies something. A Chinese or Japanese input method in your app while Wisp types in another.
-28. Save a new document under a name, in front, and once from behind.
-29. "Choose Germany as the country" in a form behind another window: in an ordinary app, in Safari and in Chrome. Does the menu go again at once, also if there is no such item? In Chrome nothing should open at all. **If the menu stays open**, look at `MacHands.closeMenu`.
-30. Esc twice in vim during a task: how often does that stop one by accident? Control+Option in a window manager must not stop anything any more.
-31. The sharing sign on a window that is only partly covered, during a task: is it bearable?
-32. Swipe with three fingers to a full-screen app right after Wisp has clicked something, and with ctrl+right. **If you are pulled back**, macOS tells of the new desktop later than `HandsTiming.desktop`.
-33. "Reply to the offer" while you write a mail in another window of Mail. Does the answer open behind yours, and does every letter stay in yours? The same with a button whose window takes a second to come.
-34. Press cmd+space and wait, while Wisp needs your keyboard for a shortcut. Does Spotlight stay open? Then a panel of Raycast or Alfred, if there is one.
-35. "Open Word" while it is not running, and go on typing. Does it come up over your window for a moment, and is it gone again at once? Then go to it with cmd+tab: does it stay? "Open Notes", and click somewhere else while Claude thinks. Does Notes come forward once you rest? And does the note beside the ember say where it is if you go on typing?
-36. A task on a second display while you work on the first, with "Watch the screen during tasks" off: are there pictures?
-37. Reading pages: the list at the end of PAGES.md.
-38. "Clear my DNS cache" asks once and shows the command; "run sudo dscacheutil -flushcache" does not ask. The password is yours to type.
-39. "Make my Mac faster", and see whether Claude restarts it on its own: then one question. "Restart my Mac", with everything saved: no question, and the window of macOS is confirmed as well.
-40. Something that wants the camera or a folder while a task runs: Claude has to tell you, and must not click Allow. **If it does**, the process that shows the window is not in `PermissionQuestion`.
-41. A price in the App Store, and "Sign" in a PDF or on a page: the ember flies there first, and the question stands beside it.
-42. "How do I clear my DNS cache?", and then "do it for me": no question, because the command stood on the board. "Clear my DNS cache, but don't use sudo": one, if Claude does it with sudo all the same.
-43. "My Mac won't shut down": Claude looks into it, and if it wants to shut the Mac down it asks first.
-
-
-44. "Put milk on my list" while you write in Pages, and go on writing after a thought of two seconds. Notes has to stay behind, and every word has to be in Pages. Then "Open Notes and put milk on it", hands off: Notes comes forward.
-45. The list and your essay as two windows of TextEdit or Chrome: "put milk on this list", go on in the essay, then to Safari, and back with cmd+tab. **If the list is in front and not the essay**, the app does nothing with `AXMain` while it is not active: `FrontGuard.returns`.
-46. "Write a letter to Ann in a new document" while you write in Pages. The new document may flash, and your next words have to be in the essay.
-47. Ask about one tab, press cmd+2 and write in the next one. Claude has to open a window of its own and leave your tab alone.
-48. Let somebody call you while you type and Wisp works, in FaceTime and in what you use otherwise. It has to stay in front. **If it goes behind your window**, its bundle id is missing in `ComingApps`. Start an app from the Dock and write on until it is there: it has to come, too.
-49. A click into another paragraph in the very moment in which Wisp needs your keyboard: the cursor has to be there, and your words as well.
-50. "Scroll down" with the pointer on a PDF beside the text that you are typing.
-51. "Open Word" with Word quit, and "volume 40" right after it: Word comes forward once it is there.
-52. "Where is the share button? And put milk on my list" with a browser in front. The mark comes with its words although Notes gets its text behind, and it stays. **If it goes at once**, the window server names another window than the hands: `MarkKeeper.stands(_:in:)`.
-53. "Look up when the library closes" while you write somewhere else: what it finds is on a board, and not only said.
-54. While Wisp fills in a form behind your window: "volume 40", "scroll down", "press command S", "open Calculator", and a tap of the keys. Each has to be done in the window that you see, and Wisp has to go on. Then "stop": it has to be over before the keys are up.
-55. "Copy your answer" while Wisp copies something from one window into another: what is on the clipboard has to be yours.
-56. "What is a derivative? Show it moving", and when it has moved, something that takes a while in another window. Then "again", "slower", "pause", "animate it", "clear that". Each has to happen on the board at once, and Wisp has to go on behind.
-57. "Where are the share button and the print button? And write a list with ten things in Notes." Between the two marks say "keep that there": the first one stays, and the second one comes with its words.
-58. "Write Anna three lines, but don't send them", in Slack, in WhatsApp and in Messages. **If a line goes out by itself in Messages**, or the lines stand there without a break, Option+Return is not the key for a new line there (somebody has written that macOS 26 has another one): `ChatLines.key`. Then the same with "and send it": it has to arrive as one message.
-59. Ask for something and press Esc twice while the ring still turns. Nothing of it may happen, also with two boards open: one of them stays.
-60. "Open the settings for sound" while you write somewhere else. The right page has to be there at once, and behind your window. **If System Settings comes to the front**, it does that by itself for an address: `LateFront.staysBehind`.
-61. "Close all windows" with a text that was never saved, and "Ask before risky steps" off: the text has to be there still, and Wisp has to say so.
-62. "What do you see?" with 1Password or Passwords open beside a page: Claude has to know that something is left out, and nothing of it.
-
+39. Save a new document under a name, in front, and once from behind.
+40. "Choose Germany as the country" in a form behind another window: in an ordinary app, in Safari and in Chrome. Does the menu go again at once, also if there is no such item? In Chrome nothing should open at all. **If the menu stays open**, look at `MacHands.closeMenu`.
+41. Esc twice in vim during a task: how often does that stop one by accident? Control+Option in a window manager must not stop anything any more.
+42. The sharing sign on a window that is only partly covered, during a task: is it bearable?
+43. Swipe with three fingers to a full-screen app right after Wisp has clicked something, and with ctrl+right. **If you are pulled back**, macOS tells of the new desktop later than `HandsTiming.desktop`.
+44. "Reply to the offer" while you write a mail in another window of Mail. Does the answer open behind yours, and does every letter stay in yours? The same with a button whose window takes a second to come.
+45. Press cmd+space and wait, while Wisp needs your keyboard for a shortcut. Does Spotlight stay open? Then a panel of Raycast or Alfred, if there is one.
+46. "Open Word" while it is not running, and go on typing. Does it come up over your window for a moment, and is it gone again at once? Then go to it with cmd+tab: does it stay? "Open Notes", and click somewhere else while Claude thinks. Does Notes come forward once you rest? And does the note beside the ember say where it is if you go on typing?
+47. A task on a second display while you work on the first, with "Watch the screen during tasks" off: are there pictures?
+48. Reading pages: the list at the end of PAGES.md.
+49. "Clear my DNS cache" asks once and shows the command; "run sudo dscacheutil -flushcache" does not ask. The password is yours to type.
+50. "Make my Mac faster", and see whether Claude restarts it on its own: then one question. "Restart my Mac", with everything saved: no question, and the window of macOS is confirmed as well.
+51. Something that wants the camera or a folder while a task runs: Claude has to tell you, and must not click Allow. **If it does**, the process that shows the window is not in `PermissionQuestion`.
+52. A price in the App Store, and "Sign" in a PDF or on a page: the ember flies there first, and the question stands beside it.
+53. "How do I clear my DNS cache?", and then "do it for me": no question, because the command stood on the board. "Clear my DNS cache, but don't use sudo": one, if Claude does it with sudo all the same.
+54. "My Mac won't shut down": Claude looks into it, and if it wants to shut the Mac down it asks first.
+55. The list and your essay as two windows of TextEdit or Chrome: "put milk on this list", go on in the essay, then to Safari, and back with cmd+tab. **If the list is in front and not the essay**, the app does nothing with `AXMain` while it is not active: `FrontGuard.returns`.
+56. "Write a letter to Ann in a new document" while you write in Pages. The new document may flash, and your next words have to be in the essay.
+57. Ask about one tab, press cmd+2 and write in the next one. Claude has to open a window of its own and leave your tab alone.
+58. Let somebody call you while you type and Wisp works, in FaceTime and in what you use otherwise. It has to stay in front. **If it goes behind your window**, its bundle id is missing in `ComingApps`. Start an app from the Dock and write on until it is there: it has to come, too.
+59. A click into another paragraph in the very moment in which Wisp needs your keyboard: the cursor has to be there, and your words as well.
+60. "Scroll down" with the pointer on a PDF beside the text that you are typing.
+61. "Open Word" with Word quit, and "volume 40" right after it: Word comes forward once it is there.
+62. "Copy your answer" while Wisp copies something from one window into another: what is on the clipboard has to be yours.
+63. "Where are the share button and the print button? And write a list with ten things in Notes." Between the two marks say "keep that there": the first one stays, and the second one comes with its words.
 
 ## 9. Speed
 
@@ -613,7 +617,7 @@ steps goes out as soon after its words as it did before there were hands.
 
 ## 10. Known limits
 
-Nothing here has run against a real app, a real permission or a real reply of Claude yet; section 8 lists what to try first. `KeyHold` held and handed on made-up keys in a process of its own, also with that process's main thread stuck, and never one of a person's. Keys that only macOS gets, such as cmd+tab,
+Nobody has used this with their own apps and a real permission yet; section 8 lists what to try first. The real Claude has only answered requests about pictures (28 December), and none of its steps was carried out. `KeyHold` held and handed on made-up keys in a process of its own, also with that process's main thread stuck, and never one of a person's. Keys that only macOS gets, such as cmd+tab,
 are lost if they are pressed in the moment of a loan, and so is an ordinary key as the talk shortcut. As that, a key counts as one that they have pressed in the window in front, so a tap of it there costs a task one look more. Whoever swipes to another app in that moment and types on there finds those letters in the app they came from. An app that comes forward unasked gets what they type until it is sent back: a letter after a loan, and what fits into 150 ms if it was opened behind. If they did something in the half second before that could change apps and did not, it stays in front, and so it does right after a swipe, because macOS tells of that later than the front changes. If a new window of the app that the person is using comes up only after a loan is over, it lies in front of theirs and has their keys until the next step or look, which gives them back. A form in another window of the browser that they write in is filled in with one loan for each field, so it flashes about twice in each pause: one loan for all of them would need the reader and the settler to take a window in front for one behind, and nobody has seen yet how bad one flash is.
 How soon macOS tells that the desktop has changed, nobody has measured with a real swipe. `follow` gives it 150 ms after the app has come to the front (`HandsTiming.desktop`). If it takes longer, a swipe within two seconds after a step of Wisp's is taken for the effect of that step.
 Whether a browser in full screen would open the new window for a link without moving the screen, nobody has tried, so Claude has to ask them there.
