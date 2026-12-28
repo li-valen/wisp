@@ -9,7 +9,7 @@ final class VoiceWordsTests: XCTestCase {
     ]
     static let talking = [
         "Talk to me again.", "Okay, talk to me again", "Speak to me again, please", "You can talk again", "Speak your answers", "Say your answers out loud",
-        "Could you talk to me again?", "Turn speak answers on", "Answer out loud from now on",
+        "Could you talk to me again?", "Turn speak answers on", "Answer out loud from now on", "Stop writing your answers", "Don't write your answers",
     ]
     static let forClaude = [
         "Write your answers to exercise 3 into Notes", "Write", "Write a reply to this", "Write the answers down here", "Talk to me about eigenvalues", "Talk to me",
@@ -31,7 +31,7 @@ final class VoiceWordsTests: XCTestCase {
 
     /// The first ones count only if they change something: Wisp may be talking already, and then "speak again" means "say that once more".
     func testSomeOfThemMayMeanSomethingElse() {
-        for sentence in ["Write your answers.", "Can you write your answers now?", "Speak again.", "Talk again", "Can you speak again?", "Say your answers again"] {
+        for sentence in ["Write your answers.", "Can you write your answers now?", "Speak again.", "Talk again", "Can you speak again?", "Say your answers again", "Stop writing your answers"] {
             XCTAssertNotNil(VoiceWords.wish(in: sentence), sentence)
             XCTAssertTrue(VoiceWords.mayMeanSomethingElse(sentence), sentence)
         }

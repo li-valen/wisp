@@ -27,7 +27,7 @@ public enum VoiceWords {
         (.speak, [
             "talk again", "speak again", "start talking again", "start speaking again", "speak your answers", "speak your answers again",
             "say your answers", "say your answers again", "say your answers out loud", "read your answers out loud", "answer out loud",
-            "answer out loud again", "answer aloud",
+            "answer out loud again", "answer aloud", "stop writing your answers", "don't write your answers",
         ]),
     ]
 
