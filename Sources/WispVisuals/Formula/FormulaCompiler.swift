@@ -22,9 +22,7 @@ struct FormulaCompiler {
     enum Sort { case number, place }
 
     private static let mostSteps = 1500
-    /// Steps that are run for one value, sums included.
-    private static let mostWork = 6000
-    private static let mostLocals = 60
+    private static let mostLocals = 160
     private static let mostCalls = 12
 
     /// The variables of the formula itself take the first locals.
@@ -37,32 +35,37 @@ struct FormulaCompiler {
     private let scope: FormulaScope
     private var operations: [Program.Operation] = []
     private var localCount: Int
+    /// Steps that are run for one value, with sums as far as their ends are written out. `Program.Budget` looks after the others.
     private var work = 0
     private var repeats = 1
+    private let budget: Program.Budget
 
     // MARK: - Entrances
 
-    static func number(_ node: FormulaNode, over variables: [String] = [], in scope: FormulaScope) throws -> Program {
-        try program(over: variables, in: scope) { try $0.emit(node, $1) }
+    /// `budget` is that of a number, a curve or a field, by how many variables there are, unless it is given.
+    static func number(_ node: FormulaNode, over variables: [String] = [], in scope: FormulaScope, budget: Program.Budget? = nil) throws -> Program {
+        try program(over: variables, in: scope, budget ?? [.number, .curve, .field][min(variables.count, 2)]) { try $0.emit(node, $1) }
     }
 
     /// The two coordinates of a place such as `u+v` or `T(u)`.
     static func place(_ node: FormulaNode, in scope: FormulaScope) throws -> (Program, Program) {
-        (try program(over: [], in: scope) { try $0.emit(node, part: 0, $1) }, try program(over: [], in: scope) { try $0.emit(node, part: 1, $1) })
+        (try program(over: [], in: scope, .number) { try $0.emit(node, part: 0, $1) }, try program(over: [], in: scope, .number) { try $0.emit(node, part: 1, $1) })
     }
 
     static func sort(of node: FormulaNode, in scope: FormulaScope) throws -> Sort {
-        try FormulaCompiler(scope: scope, localCount: 0).sort(of: node, Names(locals: [:]))
+        try FormulaCompiler(scope: scope, localCount: 0, budget: .number).sort(of: node, Names(locals: [:]))
     }
 
-    private static func program(over variables: [String], in scope: FormulaScope, _ work: (inout FormulaCompiler, Names) throws -> Void) throws -> Program {
-        var compiler = FormulaCompiler(scope: scope, localCount: variables.count)
+    private static func program(
+        over variables: [String], in scope: FormulaScope, _ budget: Program.Budget, _ work: (inout FormulaCompiler, Names) throws -> Void
+    ) throws -> Program {
+        var compiler = FormulaCompiler(scope: scope, localCount: variables.count, budget: budget)
         let locals = Dictionary(uniqueKeysWithValues: variables.enumerated().map { ($1, $0) })
         try work(&compiler, Names(locals: locals))
-        return Program(operations: compiler.operations, localCount: compiler.localCount, stackSize: compiler.operations.count + 2)
+        return Program(operations: compiler.operations, localCount: compiler.localCount, stackSize: compiler.operations.count + 2, budget: budget)
     }
 
-    private init(scope: FormulaScope, localCount: Int) { (self.scope, self.localCount) = (scope, localCount) }
+    private init(scope: FormulaScope, localCount: Int, budget: Program.Budget) { (self.scope, self.localCount, self.budget) = (scope, localCount, budget) }
 
     // MARK: - Numbers or places
 
@@ -104,7 +107,7 @@ struct FormulaCompiler {
     private mutating func add(_ operation: Program.Operation) throws {
         operations.append(operation)
         work += repeats
-        guard operations.count <= Self.mostSteps, work <= Self.mostWork else { throw FormulaError.tooLong }
+        guard operations.count <= Self.mostSteps, work <= budget.rawValue else { throw FormulaError.tooLong }
     }
 
     private mutating func newLocal() throws -> Int {
@@ -214,19 +217,24 @@ struct FormulaCompiler {
         try emit(from, names)
         try emit(to, names)
         let local = try newLocal()
+        // One that reads nothing else that changes from value to value only has to add what is new, as in the partial sums of a series.
+        let isSteady = body.freeNames.subtracting([index]).isDisjoint(with: names.locals.keys)
+        let kept = isSteady ? try (0 ..< 4).map { _ in try newLocal() }.first : nil
         let start = operations.count
-        try add(.sum(local: local, length: 0))
+        try add(.sum(local: local, length: 0, kept: kept))
         let before = repeats
-        repeats *= Self.terms(from, to)
+        repeats *= try Self.terms(from, to)
         try emit(body, Names(locals: names.locals.merging([index: local]) { $1 }, calls: names.calls))
         repeats = before
-        operations[start] = .sum(local: local, length: operations.count - start - 1)
+        operations[start] = .sum(local: local, length: operations.count - start - 1, kept: kept)
     }
 
-    /// As many as there are when both ends are written out. A count that moves can be as high as allowed.
-    private static func terms(_ from: FormulaNode, _ to: FormulaNode) -> Int {
-        guard case let (.number(first), .number(last)) = (from, to), abs(first) < 1e6, abs(last) < 1e6 else { return Program.mostTerms / 2 }
-        return max(1, min(Program.mostTerms, Int(last - first) + 1))
+    /// As many as there are when both ends are written out.
+    private static func terms(_ from: FormulaNode, _ to: FormulaNode) throws -> Int {
+        guard case let (.number(first), .number(last)) = (from, to), abs(first) < 1e9, abs(last) < 1e9 else { return 1 }
+        let count = max(1, Int(last - first) + 1)
+        guard count <= Program.mostTerms else { throw FormulaError.tooManyTerms }
+        return count
     }
 
     /// `len(u)`, `dot(u,v)`, `det(u,v)`, `det(T)`

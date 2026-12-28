@@ -40,7 +40,7 @@ final class DotRowTests: XCTestCase {
     func testDotsWithoutAValueAreLeftOutAndThereAreNeverTooMany() throws {
         let scene = try stageScene("@board plot \"A\" -3..900 0..1\n@put a 1/n -3..3\n@put b 1/n 1..900")
         XCTAssertEqual(dots(scene, "a").map(\.x), [-3, -2, -1, 1, 2, 3])
-        XCTAssertLessThan(dots(scene, "b").count, 302)
+        XCTAssertLessThan(dots(scene, "b").count, 1002)
     }
 
     func testThePenSetsOneAfterTheOther() throws {

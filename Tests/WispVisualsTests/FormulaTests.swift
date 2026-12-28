@@ -30,23 +30,23 @@ final class FormulaTests: XCTestCase {
     }
 
     func testHasNoValueWhereThereIsNone() throws {
-        for source in ["sqrt(-1)", "ln(0)", "ln(-1)", "0/0", "(-1)!", "1.5!", "asin(2)", "sum(k,1,1000,k)"] { XCTAssertTrue(try value(source).isNaN, source) }
+        for source in ["sqrt(-1)", "ln(0)", "ln(-1)", "0/0", "(-1)!", "1.5!", "asin(2)"] { XCTAssertTrue(try value(source).isNaN, source) }
         XCTAssertFalse(try value("1/x").isFinite)
     }
 
     func testRefusesWhatWouldTakeTooLong() {
         let deep = String(repeating: "(", count: 70) + "1" + String(repeating: ")", count: 70)
         let costly = "sum(i,1,99,sum(j,1,99,sum(k,1,99,i*j*k)))"
-        for source in [deep, costly, String(repeating: "1+", count: 100) + "1"] { XCTAssertThrowsError(try value(source), source) }
+        for source in [deep, costly, "sum(k,1,1001,k)", String(repeating: "1+", count: 100) + "1"] { XCTAssertThrowsError(try value(source), source) }
     }
 
     func testDerivativesAgreeWithTheSlope() throws {
         let sources = [
             "x^3-2x", "sin(2x)", "cos(x)^2", "tan(x)", "exp(-x^2)", "ln(x)", "x^x", "2^x", "sqrt(x)", "1/x", "x/(1+x^2)", "atan(x)", "asin(x/3)", "acos(x/3)", "abs(x-3)",
-            "sinh(x)*cosh(x)", "tanh(x)", "sum(k,0,5,x^k/k!)", "max(x,x^2)", "min(x,x^2)", "sec(x)+csc(x)+cot(x)", "cbrt(x)", "log2(x)*log10(x)", "atan2(x,2)", "x^0.5", "mod(x,5)",
+            "sinh(x)*cosh(x)", "tanh(x)", "sum(k,0,5,x^k/k!)", "max(x,x^2)", "min(x,x^2)", "sec(x)+csc(x)+cot(x)", "cbrt(x)", "log2(x)*log10(x)", "atan2(x,2)", "x^0.5", "mod(x,5)", "x^(1/3)", "x^(-2/3)", "|x-3|*x",
         ]
         for source in sources {
-            let slope = try FormulaCompiler.number(Formula(source).node.derivative(by: "x"), over: ["x"], in: FormulaScope())
+            let slope = try slope(source)
             for x in [0.4, 1.3, 2.2] {
                 let step = 1e-5
                 let measured = try (value(source, x: x + step) - value(source, x: x - step)) / (2 * step)
@@ -55,17 +55,12 @@ final class FormulaTests: XCTestCase {
         }
     }
 
-    func testReadsBarsAsAnAbsoluteValue() throws {
-        for (source, result) in [("|x|", 3.0), ("|x-1|/2", 2), ("2|x|", 6), ("||x|-5|", 2), ("|x|+|x+1|", 5), ("|x|^2", 9), ("x|x|", -9), ("|x||x|", 9), ("sqrt(|x|+1)", 2), ("-|x|", -3), ("|2x|", 6)] {
-            XCTAssertEqual(try value(source, x: -3), result, accuracy: 1e-12, source)
-        }
-        for source in ["|x", "x|", "||", "|)x(|"] { XCTAssertThrowsError(try value(source), source) }
-    }
-
     private func slope(_ source: String, order: Int = 1) throws -> Program {
         let scope = FormulaScope(meanings: ["f": .curve(try Formula(source).node, over: "x")])
         return try FormulaCompiler.number(.derivative("f", order: order, .name("x")), over: ["x"], in: scope)
     }
+
+    // MARK: - Corners, roots and long sums
 
     func testThereIsNoSlopeAtACornerOrAJump() throws {
         let sources = [
@@ -87,6 +82,43 @@ final class FormulaTests: XCTestCase {
         XCTAssertEqual(try slope("x^2*abs(x)", order: 2).value(at: 0, slots: []), 0, accuracy: 1e-6)
     }
 
+    func testOddRootsReachBelowZero() throws {
+        for (source, x, result) in [("x^(1/3)", -8.0, -2.0), ("x^(2/3)", -8, 4), ("x^(-1/3)", -8, -0.5), ("x^(4/6)", -8, 4), ("x^(5/3)", -8, -32), ("(-8)^(1/3)", 0, -2), ("x^(2/3)", 8, 4)] {
+            XCTAssertEqual(try value(source, x: x), result, accuracy: 1e-12, source)
+        }
+        for source in ["x^(1/2)", "x^(3/4)", "x^0.333", "x^(2/4)"] { XCTAssertTrue(try value(source, x: -8).isNaN, source) }
+        XCTAssertEqual(try slope("x^(2/3)").value(at: -8, slots: []), -1.0 / 3, accuracy: 1e-9)
+    }
+
+    func testReadsBarsAsAnAbsoluteValue() throws {
+        for (source, result) in [("|x|", 3.0), ("|x-1|/2", 2), ("2|x|", 6), ("||x|-5|", 2), ("|x|+|x+1|", 5), ("|x|^2", 9), ("x|x|", -9), ("|x||x|", 9), ("sqrt(|x|+1)", 2), ("-|x|", -3), ("|2x|", 6)] {
+            XCTAssertEqual(try value(source, x: -3), result, accuracy: 1e-12, source)
+        }
+        for source in ["|x", "x|", "||", "|)x(|"] { XCTAssertThrowsError(try value(source), source) }
+    }
+
+    func testAddsUpAThousandTerms() throws {
+        XCTAssertEqual(try value("sum(k,1,1000,k)"), 500_500)
+        // The factorial of 200 is beyond all numbers, and the terms with it are nothing.
+        XCTAssertEqual(try value("sum(k,0,200,x^k/k!)", x: 2), exp(2), accuracy: 1e-12)
+        let scope = FormulaScope(meanings: ["n": .number(slot: 0)])
+        let sum = try FormulaCompiler.number(Formula("sum(k,1,n,1/k)").node, in: scope)
+        XCTAssertFalse(sum.isTooLong(slots: [1000]))
+        XCTAssertTrue(sum.isTooLong(slots: [1001]) && sum.value(slots: [1001]).isNaN)
+        let nested = try FormulaCompiler.number(Formula("sum(i,1,n,sum(j,1,n,sum(k,1,n,i*j*k)))").node, in: scope)
+        XCTAssertTrue(nested.isTooLong(slots: [500]))
+    }
+
+    /// Partial sums go on from the one before, and that must not change them.
+    func testPartialSumsAreTheSameOneByOneAndTogether() throws {
+        for source in ["sum(k,1,x,1/k^2)", "sum(k,1,x,1/k)-ln(x)", "sum(k,0,x,sum(j,0,k,1/(j+1)))", "sum(k,1,x,x/k)"] {
+            let program = try FormulaCompiler.number(Formula(source).node, over: ["x"], in: FormulaScope(), budget: .number)
+            for places in [(1 ... 60).map(Double.init), [40, 3, 41, 7.5, 80, 1]] as [[Double]] {
+                XCTAssertEqual(program.values(at: places, slots: []), places.map { program.value(at: $0, slots: []) }, source)
+            }
+        }
+    }
+
     /// The third derivative of forty factors is refused, and quickly.
     func testALongDerivativeIsRefusedAtOnce() throws {
         let source = (1 ... 40).map { "(x-\($0))" }.joined()
@@ -96,18 +128,10 @@ final class FormulaTests: XCTestCase {
         XCTAssertNoThrow(try slope((1 ... 15).map { "(x-\($0))" }.joined()))
     }
 
-    func testOddRootsReachBelowZero() throws {
-        for (source, x, result) in [("x^(1/3)", -8.0, -2.0), ("x^(2/3)", -8, 4), ("x^(-1/3)", -8, -0.5), ("x^(4/6)", -8, 4), ("x^(5/3)", -8, -32), ("(-8)^(1/3)", 0, -2), ("x^(2/3)", 8, 4)] {
-            XCTAssertEqual(try value(source, x: x), result, accuracy: 1e-12, source)
-        }
-        for source in ["x^(1/2)", "x^(3/4)", "x^0.333", "x^(2/4)"] { XCTAssertTrue(try value(source, x: -8).isNaN, source) }
-        XCTAssertEqual(try slope("x^(2/3)").value(at: -8, slots: []), -1.0 / 3, accuracy: 1e-9)
-    }
-
     /// A line that is cut, doubled or mixed up must never bring Wisp down.
     func testSurvivesAnything() {
         var random = SeededRandom(seed: 7)
-        let pieces = ["x", "y", "2", ".5", "e", "pi", "(", ")", "+", "-", "*", "/", "^", "!", ",", "'", "sin", "sum", "k", "f", " ", "=", "é", "√", "1e9", "²", "dot(", "atan2("]
+        let pieces = ["x", "y", "2", ".5", "e", "pi", "(", ")", "+", "-", "*", "/", "^", "!", ",", "'", "sin", "sum", "k", "f", " ", "=", "é", "√", "1e9", "²", "dot(", "atan2(", "|", "/3)"]
         for _ in 0 ..< 20_000 {
             let source = (0 ..< Int.random(in: 1 ... 14, using: &random)).map { _ in pieces.randomElement(using: &random) ?? "" }.joined()
             // Most of these are nonsense, and the only wrong answer is a crash.

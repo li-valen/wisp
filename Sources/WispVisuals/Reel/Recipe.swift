@@ -50,7 +50,8 @@ enum Recipe: Equatable, Sendable {
     case span(PlaceProgram)
     case stamp(String, PlaceProgram, Program?)
 
-    private static let mostBars = 100
+    /// The numbers beside the picture add up as many terms, and both have to be about the same bars.
+    static let mostBars = Program.mostTerms
 
     // MARK: - At one moment
 
@@ -106,8 +107,8 @@ enum Recipe: Equatable, Sendable {
     }
 
     private static func bars(_ program: Program, _ ends: (Double, Double), _ count: Double, _ rule: BarRule, _ slots: [Double]) -> [StageForm.Bar] {
-        guard count.isFinite, ends.0.isFinite, ends.1.isFinite else { return [] }
-        let number = max(1, min(mostBars, Int(max(-1e6, min(1e6, count)).rounded(.down))))
+        guard count.isFinite, count < Double(mostBars) + 1, ends.0.isFinite, ends.1.isFinite else { return [] }
+        let number = max(1, Int(max(0, count).rounded(.down)))
         let width = (ends.1 - ends.0) / Double(number)
         let offset = rule == .left ? 0 : rule == .mid ? 0.5 : 1
         let heights = program.values(at: (0 ..< number).map { ends.0 + (Double($0) + offset) * width }, slots: slots)
@@ -170,7 +171,7 @@ extension Recipe {
 
     private static func written(_ formula: Formula, _ span: StageSpan?, in scope: FormulaScope) throws -> Recipe {
         if let span, let counter = counter(in: formula.names, span, scope) {
-            return .terms(try FormulaCompiler.number(formula.node, over: [counter], in: scope), nil, try SpanProgram(span, in: scope))
+            return .terms(try FormulaCompiler.number(formula.node, over: [counter], in: scope, budget: .number), nil, try SpanProgram(span, in: scope))
         }
         let variables = variables(in: formula.names, scope)
         guard variables.count <= 1, variables.first != FormulaWords.up else {
@@ -187,7 +188,7 @@ extension Recipe {
 
     private static func pair(_ across: Formula, _ up: Formula, _ span: StageSpan?, in scope: FormulaScope) throws -> Recipe {
         if let span, let counter = counter(in: across.names.union(up.names), span, scope) {
-            let programs = try [across, up].map { try FormulaCompiler.number($0.node, over: [counter], in: scope) }
+            let programs = try [across, up].map { try FormulaCompiler.number($0.node, over: [counter], in: scope, budget: .number) }
             return .terms(programs[0], programs[1], try SpanProgram(span, in: scope))
         }
         let variables = variables(in: across.names.union(up.names), scope)

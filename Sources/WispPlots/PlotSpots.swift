@@ -50,7 +50,7 @@ struct PlotSpots {
 
     // MARK: - Rows of dots
 
-    private static let mostTerms = 300
+    private static let mostTerms = 1000
 
     private static func counts(_ from: Double, _ to: Double) -> [Double] {
         let (low, high) = (min(from, to).rounded(.up), max(from, to).rounded(.down))

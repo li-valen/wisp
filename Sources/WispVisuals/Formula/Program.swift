@@ -14,15 +14,20 @@ public struct Program: Equatable, Sendable {
         /// A power such as 2/3 with an odd number below the line: the real root, so there is one for negative numbers too.
         case root(top: Int, bottom: Int)
         case one(Function), two(Function)
-        /// Takes the two ends from the stack, runs the steps after it for each whole number between them, and leaves the sum.
-        case sum(local: Int, length: Int)
+        /// Takes the two ends from the stack, runs the steps after it for each whole number between them, and leaves the sum. `kept` is where a
+        /// sum that only depends on its ends keeps itself, so that the next longer one only adds what is new.
+        case sum(local: Int, length: Int, kept: Int?)
     }
 
-    static let mostTerms = 100
+    static let mostTerms = 1000
+
+    /// How many steps one value may take in sums. A curve needs hundreds of values for one picture, and an equation thousands.
+    enum Budget: Int, Sendable { case number = 120_000, curve = 8000, field = 1500 }
 
     let operations: [Operation]
     let localCount: Int
     let stackSize: Int
+    let budget: Budget
 
     /// The value for x (or t) and y, with the numbers of the board as they are now. Not finite where there is none.
     public func value(at first: Double = 0, _ second: Double = 0, slots: [Double]) -> Double {
@@ -34,12 +39,20 @@ public struct Program: Equatable, Sendable {
         withRunner(slots) { runner in places.map { runner.value($0, 0) } }
     }
 
+    /// Whether there is no value there because a sum in it is too long, and not because there is none.
+    func isTooLong(at first: Double = 0, _ second: Double = 0, slots: [Double]) -> Bool {
+        withRunner(slots) { runner in
+            _ = runner.value(first, second)
+            return runner.isExhausted
+        }
+    }
+
     private func withRunner<Result>(_ slots: [Double], _ work: (Runner) -> Result) -> Result {
         operations.withUnsafeBufferPointer { operations in
             slots.withUnsafeBufferPointer { slots in
-                withUnsafeTemporaryAllocation(of: Double.self, capacity: localCount + stackSize) { memory in
+                withUnsafeTemporaryAllocation(of: Double.self, capacity: localCount + stackSize + 1) { memory in
                     memory.initialize(repeating: 0)
-                    return work(Runner(operations: operations, slots: slots, memory: memory, localCount: localCount))
+                    return work(Runner(operations: operations, slots: slots, memory: memory, localCount: localCount, budget: Double(budget.rawValue)))
                 }
             }
         }
@@ -49,13 +62,18 @@ public struct Program: Equatable, Sendable {
 private struct Runner {
     let operations: UnsafeBufferPointer<Program.Operation>
     let slots: UnsafeBufferPointer<Double>
-    /// The locals first, then the stack.
+    /// The locals first, then the stack, and at the very end the steps that sums have taken.
     let memory: UnsafeMutableBufferPointer<Double>
     let localCount: Int
+    let budget: Double
+
+    private var steps: Int { memory.count - 1 }
+    var isExhausted: Bool { memory[steps] > budget }
 
     func value(_ first: Double, _ second: Double) -> Double {
         if localCount > 0 { memory[0] = first }
         if localCount > 1 { memory[1] = second }
+        memory[steps] = 0
         var top = localCount
         run(0 ..< operations.count, &top)
         return memory[top - 1]
@@ -83,8 +101,8 @@ private struct Runner {
             case .factorial: memory[top - 1] = Self.factorial(memory[top - 1])
             case let .one(function): memory[top - 1] = function.value(memory[top - 1])
             case let .two(function): combine(&top) { function.value($0, $1) }
-            case let .sum(local, length):
-                addUp(local, index ..< index + length, &top)
+            case let .sum(local, length, kept):
+                addUp(local, index ..< index + length, kept, &top)
                 index += length
             }
         }
@@ -101,18 +119,26 @@ private struct Runner {
     }
 
     /// More terms than allowed give no value at all. Leaving some out would be a wrong sum.
-    private func addUp(_ local: Int, _ body: Range<Int>, _ top: inout Int) {
+    private func addUp(_ local: Int, _ body: Range<Int>, _ kept: Int?, _ top: inout Int) {
         top -= 2
         let (from, to) = (memory[top].rounded(.up), memory[top + 1].rounded(.down))
-        guard from.isFinite, to.isFinite, to - from < Double(Program.mostTerms) else { return push(.nan, &top) }
+        guard from.isFinite, to.isFinite else { return push(.nan, &top) }
+        guard to - from < Double(Program.mostTerms) else {
+            memory[steps] = .infinity
+            return push(.nan, &top)
+        }
         var (total, term) = (0.0, from)
+        if let kept, memory[kept] == 1, memory[kept + 1] == from, memory[kept + 2] <= to { (total, term) = (memory[kept + 3], memory[kept + 2] + 1) }
         while term <= to {
+            memory[steps] += Double(body.count)
+            guard !isExhausted else { return push(.nan, &top) }
             memory[local] = term
             run(body, &top)
             top -= 1
             total += memory[top]
             term += 1
         }
+        if let kept, to >= from { (memory[kept], memory[kept + 1], memory[kept + 2], memory[kept + 3]) = (1, from, to, total) }
         push(total, &top)
     }
 
@@ -129,7 +155,9 @@ private struct Runner {
     }
 
     private static func factorial(_ value: Double) -> Double {
-        guard value >= 0, value <= 170, value == value.rounded() else { return .nan }
+        guard value >= 0, value == value.rounded() else { return .nan }
+        // Larger than any number there is here. Under a line it makes nothing, which is what is missing from the sum.
+        guard value <= 170 else { return .infinity }
         return value < 2 ? 1 : (2 ... Int(value)).reduce(1) { $0 * Double($1) }
     }
 }
