@@ -88,9 +88,12 @@ self_test() {
     || fail "the self-test failed or took over $SELF_TEST_SECONDS seconds"
 }
 
-# Not the ones that Claude Code has started: `Wisp --mcp` opens no app, and goes on until Claude Code is quit.
+# Not the ones that Claude Code has started: `Wisp --mcp` opens no app, and goes on until Claude Code is quit. All lines first and no pipe: with
+# pipefail, a grep that has seen enough makes whoever still writes fail, and so does a program that has just ended.
 is_running() {
-  pgrep -x "$APP_NAME" | while read -r id; do ps -o args= -p "$id"; done | grep -vqE -- ' --(mcp|do)( |$)'
+  local id all=""
+  for id in $(pgrep -x "$APP_NAME"); do all+="$(ps -o args= -p "$id")"$'\n'; done
+  grep -vqE -- ' --(mcp|do)( |$)|^$' <<< "$all"
 }
 
 check_installable() {
