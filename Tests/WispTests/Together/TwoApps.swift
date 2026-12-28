@@ -63,8 +63,10 @@ final class TwoApps: NotedHands, @unchecked Sendable {
         scene.withLock { scene in scene.work = app.map { app in [Self.inbox, Self.list].first { $0.pid == app.pid } ?? app } }
     }
     override func sight() async -> Sight { workedIn.sight }
-    override func read() async throws -> ElementList {
-        let place = workedIn
+    /// A new question is about what is in front, also while something else still works somewhere.
+    override func preview(isNew: Bool) async throws -> ElementList { try await list(of: isNew ? seen(scene.withLock { $0.front }) : workedIn) }
+    override func read() async throws -> ElementList { try await list(of: workedIn) }
+    private func list(of place: App) async throws -> ElementList {
         try await Task.sleep(for: scene.withLock { $0.reading })
         return ElementList(app: seen(place), elements: [ScreenElement(id: ElementID(1), kind: .button, name: "Send", frame: CGRect(x: 120, y: 120, width: 60, height: 20))])
     }

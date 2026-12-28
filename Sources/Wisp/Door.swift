@@ -32,6 +32,11 @@ final class Door: ObservableObject {
     /// How many lists are being read of windows that the person need not have in front. Until that is over, steps are about such a window.
     var looksBehind = 0
     var isLookingBehind: Bool { looksBehind > 0 }
+
+    /// Returns once no such list is being read, or whoever waits was stopped as well.
+    func hasLooked() async {
+        while isLookingBehind { do { try await Task.sleep(for: .milliseconds(5)) } catch { return } }
+    }
     private var listener: DoorListener?
     private var visitors: [DoorGuest.ID: DoorVisitor] = [:]
     /// Whoever Wisp answers now, until the last of that has gone. Nil for the person.
@@ -151,7 +156,8 @@ final class Door: ObservableObject {
     private func report(of task: DoorTask, for visitor: DoorVisitor) async -> DoorReport {
         guard var report = task.report else { return DoorWords.goingOn(task) }
         report.parts += task.look
-        guard task.isLookDue, let state, !state.isActing, state.commandAtWork == nil else { return report }
+        // It would take the window away from whatever the person has going on. The next one who asks gets it.
+        guard task.isLookDue, let state, !isBusy, !state.isActing, !state.isHeld, state.phase != .listening else { return report }
         task.takesLook()
         report.parts += await newLook(for: visitor, in: task.place).parts
         return report

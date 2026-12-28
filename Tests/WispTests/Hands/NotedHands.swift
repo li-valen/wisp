@@ -65,6 +65,8 @@ class NotedHands: ElementListing, HandsActing, ScreenSettling, EventPosting, @un
         return ElementList(app: front() ?? app, elements: buttons)
     }
 
+    func preview(isNew: Bool) async throws -> ElementList { try await read() }
+
     func inFront() -> WispHandsCore.FrontApp? { front() }
     func workplace() async -> WispHandsCore.FrontApp? { front() }
     func work(in app: WispHandsCore.FrontApp?) async {}

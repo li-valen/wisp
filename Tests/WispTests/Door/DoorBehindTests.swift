@@ -125,6 +125,43 @@ final class DoorBehindTests: DoorAppCase {
         await app.shutdown()
     }
 
+    /// They ask for something in Notes and go on in Mail, where Claude Code's steps were done. Its look of that window is still due.
+    func testTheLookThatIsLeftDoesNotTakeTheWindowFromTheirTask() async throws {
+        for asksEarly in [true, false] {
+            StubAPI.reset()
+            answer("Sure.\n@do type \"Milk\"\n@do wait 0.8\n@do type \"Eggs\"\n@do done \"There.\"", "@do type \"Eggs\"\n@do done \"There.\"")
+            hands.personGoes(to: TwoApps.inbox)
+            let app = try opened(), before = hands.places.count
+            _ = await call(.look)
+            let early = await call(.steps(["wait 0.3", "key cmd+n"]), patience: 0)
+            XCTAssertTrue(early.text.hasPrefix("Wisp is still working on it."), early.text)
+            try await over(app)
+            hands.personGoes(to: TwoApps.list)
+            hands.readsSlowly(.milliseconds(500))
+            // Before their question, so that it begins first, or while Claude thinks about it.
+            let first = asksEarly ? begin(.status) : nil
+            if asksEarly { try await eventually("it looks") { app.door.isLookingBehind } }
+            app.ask("Write milk and eggs into my list")
+            let second = asksEarly ? nil : begin(.status)
+            try await eventually("the first is written", within: 8) { self.hands.places.count > before + 1 }
+            XCTAssertFalse(app.door.isLookingBehind)
+            hands.personGoes(to: TwoApps.inbox)
+            try await finish(app)
+            _ = await (first?.value, second?.value)
+            let places = hands.places.dropFirst(before + 1)
+            XCTAssertGreaterThanOrEqual(places.count, 2)
+            XCTAssertTrue(places.allSatisfy { $0 == 200 }, "asked before it \(asksEarly): \(places)")
+            hands.readsSlowly(.zero)
+            // It is still there for whoever asks again.
+            if !asksEarly {
+                let late = await call(.status)
+                XCTAssertGreaterThan(late.pictures, 0)
+            }
+            await app.shutdown()
+            if FileManager.default.fileExists(atPath: address.folder.path) { try FileManager.default.removeItem(at: address.folder) }
+        }
+    }
+
     /// The look that is left would take the window away from what they have just asked for.
     func testNobodyLooksBehindWhileTheirCommandIsUnderWay() async throws {
         let app = try opened()

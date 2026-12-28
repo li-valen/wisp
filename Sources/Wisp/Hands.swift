@@ -227,7 +227,10 @@ final class HandsLink: HandsBrain, HandsStage {
         if case let .ended(hasWorked) = news { state?.drawings.handover.tried(hasWorked: hasWorked) }
     }
     func stepFailed(_ failure: HandsFailure) { log.failed(failure) }
-    func willAct() async { await state?.willAct() }
+    func willAct() async {
+        await state?.door.hasLooked()  // from here on the reader is about the window of this task
+        await state?.willAct()
+    }
     func approach(_ aim: Aim, for command: HandCommand) async { await state?.approach(aim, for: command) }
     func confirm(_ question: RiskQuestion) async -> Bool { await confirm(question) {} }
     func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool {
