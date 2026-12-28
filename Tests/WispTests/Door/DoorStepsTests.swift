@@ -101,7 +101,7 @@ final class DoorStepsTests: DoorAppCase {
         XCTAssertEqual(questions, ["For Claude Code: “Send” in Mail (Inbox) sends this. Go ahead?"])
         XCTAssertEqual(cues.played, [.ask])
         XCTAssertTrue(no.hasFailed)
-        XCTAssertTrue(no.text.hasPrefix("Step 2 of 3 was not done, because they said no. That is final: don't try another way, ask them. Step 1 is done."), no.text)
+        XCTAssertTrue(no.text.hasPrefix("Step 2 of 3 was not done, because the person said no. That is final: don't try another way, ask them. Step 1 is done."), no.text)
         XCTAssertEqual(no.pictures, 0)
         XCTAssertEqual(hands.performed.count, 1)
         XCTAssertEqual(app.notice, "Okay, I left it and stopped there.")

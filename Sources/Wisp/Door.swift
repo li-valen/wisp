@@ -130,9 +130,9 @@ final class Door: ObservableObject {
         let reason: String? = if state.shortcut == .locked {
             DoorWords.locked
         } else if state.isHeld || state.phase == .listening {
-            "They are talking to Wisp right now. Try again in a moment."
+            "The person is talking to Wisp right now. Try again in a moment."
         } else if state.drawings.isPanelTyping, state.typed.isBeingTyped {
-            "They are typing a question to Wisp right now. Try again in a moment."
+            "The person is typing a question to Wisp right now. Try again in a moment."
         } else if isBusy {
             visitor.task?.isOver == false ? "Your last task still goes on. Ask for its status, or stop it first." : "Wisp is busy with something else. Try again in a moment."
         } else { nil }

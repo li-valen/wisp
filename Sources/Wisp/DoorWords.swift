@@ -27,7 +27,7 @@ enum DoorWords {
     /// Claude has said how it went.
     static func answered(_ answer: String, _ trace: TaskTrace) -> DoorReport {
         switch trace.end {
-        case .stopped(.declined): report("They said no to a step. \(isFinal)\n\(answer)", trace, hasFailed: true)
+        case .stopped(.declined): report("The person said no to a step. \(isFinal)\n\(answer)", trace, hasFailed: true)
         case .stopped, .gaveUp, .broke, .nothingDone: report(answer, trace, hasFailed: true)
         case .finished, nil: report(answer, trace)
         }
@@ -90,7 +90,7 @@ enum DoorWords {
     private static func trouble(_ end: DoorHands.End) -> String? {
         switch end.outcome {
         case let .failure(failure): "failed: \(failure.note)."
-        case .success(.stopped(.declined)): "was not done, because they said no. \(isFinal)"
+        case .success(.stopped(.declined)): "was not done, because the person said no. \(isFinal)"
         case .success(.stopped(.unanswered)): "was not done, because nobody answered the question on the screen. Ask them."
         case .success(.stopped): "was stopped by the person. Ask them before you go on."
         case .success: nil

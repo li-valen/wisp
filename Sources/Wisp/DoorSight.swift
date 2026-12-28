@@ -14,7 +14,7 @@ struct DoorSight {
     @MainActor
     func refusal(for app: FrontApp?) -> DoorReport? {
         guard let app, leavesOut(app) else { return nil }
-        return DoorReport("\(app.name) is in front, and Wisp hands out nothing of it. Ask them to bring another app to the front.", hasFailed: true)
+        return DoorReport("\(app.name) is in front, and Wisp hands out nothing of it. Ask the person to bring another app to the front.", hasFailed: true)
     }
 
     typealias FrontApp = WispHandsCore.FrontApp

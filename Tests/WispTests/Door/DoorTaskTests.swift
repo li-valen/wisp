@@ -153,11 +153,11 @@ final class DoorTaskTests: DoorAppCase {
         app.drawings.isPanelTyping = true
         app.typed.text = "where is"
         let typing = await call(.ask("Do something"))
-        XCTAssertTrue(typing.text.hasPrefix("They are typing"), typing.text)
+        XCTAssertTrue(typing.text.hasPrefix("The person is typing"), typing.text)
         app.drawings.isPanelTyping = false
         app.beginListening()
         let talking = await call(.steps(["key cmd+n"]))
-        XCTAssertTrue(talking.text.hasPrefix("They are talking"), talking.text)
+        XCTAssertTrue(talking.text.hasPrefix("The person is talking"), talking.text)
         XCTAssertEqual(app.phase, .listening)
         app.abandonListening()
         await app.shutdown()
@@ -190,7 +190,7 @@ final class DoorTaskTests: DoorAppCase {
         let no = await call(.ask("Send it"))
         XCTAssertEqual(questions, ["For Claude Code: “Send” in Mail (Inbox) sends this. Go ahead?"])
         XCTAssertTrue(no.hasFailed)
-        XCTAssertTrue(no.text.hasPrefix("They said no to a step. That is final: don't try another way, ask them."), no.text)
+        XCTAssertTrue(no.text.hasPrefix("The person said no to a step. That is final: don't try another way, ask them."), no.text)
         XCTAssertEqual(hands.performed, [])
         _ = await status?.value
         saysYes = true
