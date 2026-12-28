@@ -68,15 +68,15 @@ struct ShownCommand {
     private static let most = 5
     private static let room = 180
 
-    static func text(of commands: [ShownCommand]) -> String {
+    /// Each in a line of its own, and how many have no room.
+    static func text(of commands: [ShownCommand]) -> (lines: String, more: Int) {
         let pieces = commands.filter(\.isRisky).flatMap(\.pieces)
         let places = pieces.indices.filter { pieces[$0] != gap }
-        guard let last = places.count > most ? places[most - 1] : pieces.indices.last else { return "" }
-        let text = pieces[...last].reduce("") { text, piece in
-            if piece == gap { return text.hasSuffix(gap) ? text : text.isEmpty ? gap : text + " " + gap }
-            return text + (text.isEmpty ? "" : text.hasSuffix(gap) ? " " : "\n") + ShortCommand(piece).text(in: room / min(places.count, most))
+        let lines = places.prefix(most).map { place in
+            let isAfterGap = place > 0 && pieces[place - 1] == gap, isLast = place == places.last && place < pieces.count - 1
+            return (isAfterGap ? gap + " " : "") + ShortCommand(pieces[place]).text(in: room / min(places.count, most)) + (isLast ? " " + gap : "")
         }
-        return places.count > most ? text + "\nand \(places.count - most) more" : text
+        return (lines.joined(separator: "\n"), max(places.count - most, 0))
     }
 }
 

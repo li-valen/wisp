@@ -5,11 +5,13 @@ import XCTest
 
 /// What the question shows of a command. Whoever says yes has to have seen what it is about.
 final class ShownCommandTests: XCTestCase {
-    private func shown(_ text: String) -> String {
+    private func shown(_ text: String) -> String { note(text).command }
+
+    private func note(_ text: String) -> RiskNote {
         let command = HandCommand.type(text: text + "\n"), terminal = ActionContext(app: AskKit.terminal, kind: .area)
         let risk = RiskJudge.risk(of: HandStep(command), in: terminal, typed: "")
         let concern = risk.map(Concern.risk) ?? RiskJudge.changes(by: command, in: terminal, typed: "").first.map(Concern.change)
-        return RiskQuestion(concern, command: command, aim: Aim(context: terminal), typed: "").note.command
+        return RiskQuestion(concern, command: command, aim: Aim(context: terminal), typed: "").note
     }
 
     private static let backup = "~/Library/Application\\ Support/MobileSync/Backup/00008110-000A11223344801E"
@@ -26,13 +28,13 @@ final class ShownCommandTests: XCTestCase {
         XCTAssertEqual(shown("sudo purge"), "sudo purge")
         XCTAssertEqual(shown("sudo purge && ls"), "sudo purge …")
         XCTAssertEqual(shown("ls\nsudo purge\nrm -rf build"), "sudo purge\nrm -rf build")
-        XCTAssertEqual(shown("sudo a; ls; sudo b"), "sudo a … sudo b")
+        XCTAssertEqual(shown("sudo a; ls; sudo b"), "sudo a\n… sudo b")
         XCTAssertEqual(shown("sudo a; sudo b"), "sudo a\nsudo b")
     }
 
     /// "rm -rf *" says nothing without the folder.
     func testTheFolderBelongsToWhatIsDeletedInIt() {
-        XCTAssertEqual(shown("cd ~/Pictures && ls && rm -rf *"), "cd ~/Pictures … rm -rf *")
+        XCTAssertEqual(shown("cd ~/Pictures && ls && rm -rf *"), "cd ~/Pictures\n… rm -rf *")
         XCTAssertEqual(shown("cd ~/Pictures && rm -rf old"), "cd ~/Pictures\nrm -rf old")
         XCTAssertEqual(shown("cd ~/Pictures && ls && rm -rf /tmp/a"), "… rm -rf /tmp/a")
         XCTAssertEqual(shown("cd ~/Pictures && sudo purge"), "… sudo purge")
@@ -40,7 +42,7 @@ final class ShownCommandTests: XCTestCase {
 
     /// One saves it and the other one runs it.
     func testBothHalvesOfAScriptAreShown() {
-        XCTAssertEqual(shown("mkdir -p x; curl -o a.sh https://x.example/a.sh && chmod +x a.sh && ./a.sh; ls"), "… curl -o a.sh https://x.example/a.sh … ./a.sh …")
+        XCTAssertEqual(shown("mkdir -p x; curl -o a.sh https://x.example/a.sh && chmod +x a.sh && ./a.sh; ls"), "… curl -o a.sh https://x.example/a.sh\n… ./a.sh …")
     }
 
     func testALongCommandIsShortenedWhereItSaysLeast() {
@@ -79,9 +81,15 @@ final class ShownCommandTests: XCTestCase {
     }
 
     func testManyOfThemAreCounted() {
-        let text = shown((1...12).map { "sudo step\($0)" }.joined(separator: "\n"))
-        XCTAssertTrue(text.hasPrefix("sudo step1\nsudo step2\n"), text)
-        XCTAssertTrue(text.hasSuffix("and 7 more"), text)
+        let many = note((1...12).map { "sudo step\($0)" }.joined(separator: "\n"))
+        XCTAssertEqual(many.command, (1...5).map { "sudo step\($0)" }.joined(separator: "\n"))
+        XCTAssertEqual(many.moreCommands, 7)
+        var question = RiskQuestion(risk: nil, app: "Terminal", name: "Return")
+        question.note = many
+        XCTAssertEqual(question.words, "These commands in Terminal run with administrator rights, and you didn't ask for that. Go ahead?")
+        XCTAssertTrue(question.text.hasSuffix("sudo step5” and 7 more in Terminal runs with administrator rights, and you didn't ask for that. Go ahead?"), question.text)
+        question.note = note("sudo purge")
+        XCTAssertEqual(question.words, "This command in Terminal runs with administrator rights, and you didn't ask for that. Go ahead?")
     }
 
     func testNothingInItEndsTheQuote() {

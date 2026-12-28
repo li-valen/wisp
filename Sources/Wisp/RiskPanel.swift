@@ -107,7 +107,7 @@ struct RiskQuestionView: View {
     private static let margin: CGFloat = 18
 
     let text: String
-    var command = ""
+    var command = "", more = 0
     let onAnswer: (Bool) -> Void
 
     var body: some View {
@@ -117,7 +117,7 @@ struct RiskQuestionView: View {
                     .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
                 Text(verbatim: text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
-            if !command.isEmpty { CommandCard(command: command) }
+            if !command.isEmpty { CommandCard(command: command, more: more) }
             HStack(spacing: 8) {
                 Spacer()
                 Button("No") { onAnswer(false) }.buttonStyle(PillStyle(seed: "No"))

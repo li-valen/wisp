@@ -11,9 +11,11 @@ public struct RiskNote: Equatable, Sendable {
     public var mayCost = false
     /// The command that Return would run in a terminal, or several, each in a line of its own. Only shown: neither Claude nor the list of questions gets it.
     public var command = ""
+    /// How many more there are than it shows.
+    public var moreCommands = 0
 
-    public init(change: MacChange? = nil, isAgain: Bool = false, isSigning: Bool = false, mayCost: Bool = false, command: String = "") {
-        (self.change, self.isAgain, self.isSigning, self.mayCost, self.command) = (change, isAgain, isSigning, mayCost, command)
+    public init(change: MacChange? = nil, isAgain: Bool = false, isSigning: Bool = false, mayCost: Bool = false, command: String = "", moreCommands: Int = 0) {
+        (self.change, self.isAgain, self.isSigning, self.mayCost, self.command, self.moreCommands) = (change, isAgain, isSigning, mayCost, command, moreCommands)
     }
 }
 
@@ -32,7 +34,9 @@ extension RiskQuestion {
         note.mayCost = risk == .pay && RiskJudge.onlyMayCost(aim.context.name, in: aim.context)
         // Ten documents can wait to be signed.
         if note.isSigning { window = Self.short(aim.context.app?.window ?? "") }
-        if RiskJudge.isTerminal(aim.context) { note.command = ShownCommand.text(of: RiskJudge.commands(of: command, in: aim.context, typed: typed)) }
+        if RiskJudge.isTerminal(aim.context) {
+            (note.command, note.moreCommands) = ShownCommand.text(of: RiskJudge.commands(of: command, in: aim.context, typed: typed))
+        }
     }
 
     // MARK: - In words
@@ -40,12 +44,18 @@ extension RiskQuestion {
     /// The question without the command, for whoever shows that beside it. `text` has all of it in one sentence.
     public var words: String {
         guard !note.command.isEmpty, let ending else { return text }
-        return "This command\(app.isEmpty ? "" : " in \(app)") \(ending). Go ahead?"
+        let place = app.isEmpty ? "" : " in \(app)"
+        guard note.command.contains("\n"), let verb = ending.split(separator: " ").first else { return "This command\(place) \(ending). Go ahead?" }
+        // "runs", "deletes" and all the others lose their "s".
+        return "These commands\(place) \(verb.dropLast())\(ending.dropFirst(verb.count)). Go ahead?"
     }
 
     /// What the step is called, and where it is.
     var what: String {
-        if !note.command.isEmpty { return "“\(note.command.replacingOccurrences(of: "\n", with: "; "))”" + (app.isEmpty ? "" : " in \(app)") }
+        if !note.command.isEmpty {
+            let more = note.moreCommands == 0 ? "" : " and \(note.moreCommands) more"
+            return "“\(note.command.replacingOccurrences(of: "\n", with: "; "))”" + more + (app.isEmpty ? "" : " in \(app)")
+        }
         if note.change?.isAboutTheWholeMac == true { return "“\(name)”" }
         return "“\(name)”" + (app.isEmpty ? "" : " in \(app)") + (window.isEmpty ? "" : " (\(window))")
     }
