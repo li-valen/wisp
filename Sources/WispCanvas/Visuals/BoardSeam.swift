@@ -6,3 +6,11 @@ public extension BoardPart {
         self.init(kind: .figure, id: id, text: LabelVoice.unmarked(words), frame: frame, middles: middles)
     }
 }
+
+public extension LiveBoard {
+    /// Nothing is drawn on it yet but its title.
+    var isBare: Bool {
+        ink.nodes.isEmpty && ink.columns.isEmpty && ink.bars.isEmpty && ink.dots.isEmpty && math.lines.isEmpty && math.objects.isEmpty
+            && math.plane.matrix == nil && math.page.isEmpty
+    }
+}

@@ -92,6 +92,36 @@ final class StageLineTests: XCTestCase {
         }
     }
 
+    /// The commands of Wisp's splitter, those of the marks on a screen that are about to come, and what stands behind "@do" in the
+    /// instructions for the hands.
+    func testNoOtherLineHasTheseNames() {
+        let drawing = "point circle box arrow underline step board node edge group focus clear col item bar dot axis math obj map commute matrix vector text code pen marker"
+        let acting = "do click double right type key open focus menu scroll drag wait done"
+        let known = Set((drawing + " " + acting).split(separator: " ").map(String.init))
+        XCTAssertTrue(StageLineName.all.isDisjoint(with: known))
+        XCTAssertFalse(StageLineName.all.contains { $0.hasPrefix("do") }, "a line that begins with @do is one that acts")
+        let kinds = BoardKind.allCases.map(\.rawValue) + MathBoardKind.allCases.map(\.rawValue)
+        XCTAssertTrue(Set(StageKind.allCases.map(\.rawValue)).isDisjoint(with: kinds))
+    }
+
+    /// Nothing that acts on the Mac is ever taken for a movement.
+    func testALineThatActsIsNotOurs() {
+        for line in ["@do7k click 640 312", "@do turn s 90"] {
+            XCTAssertFalse(StageLine.isStage(line), line)
+            XCTAssertEqual(visual("@board plot \"A\" 0..1 0..1\n@put f x\n" + line).stage?.steps, [])
+        }
+    }
+
+    /// A whole letter can stand in one line.
+    func testALongTextArrivesWhole() {
+        let letter = String(repeating: "Friday works. ", count: 60)
+        let answer = "@board text \"To Anna\"\n" + (0 ..< 12).map { "@text \"\(letter)\($0)\"" }.joined(separator: "\n") + "\n@code \"" + String(repeating: "x", count: 6000) + "\"\nYes to Friday."
+        var splitter = ReplySplitter()
+        let expected = (splitter.feed(answer) + splitter.finish()).reduce(LiveBoard()) { $0.applying($1) }
+        XCTAssertEqual(visual(answer).sheet, expected)
+        XCTAssertEqual(expected.math.page.lines.count, 13)
+    }
+
     func testOtherBoardsStillWork() {
         let live = visual("@board plot \"A\"\n@put f x\n@board flow \"B\"\n@node a \"Start\" start\n@focus a")
         XCTAssertNil(live.stage)

@@ -1,6 +1,6 @@
 /// One line of the stream that is about a stage, next to the engine's `DrawCommand` and `MathCommand`.
 public enum StageCommand: Equatable, Sendable {
-    /// `@board plot|plane|sketch "title" -3..3 -1..9 play`
+    /// `@board plot|grid|sketch "title" -3..3 -1..9 play`
     case board(kind: StageKind, title: String = "", view: StageView? = nil, mark: MotionMark = .still)
     /// `@put id shape "label" look`
     case put(Thing)

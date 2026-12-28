@@ -9,14 +9,40 @@ public struct StageLineError: Error, Equatable, Sendable, LocalizedError {
     init(_ reason: String) { self.reason = reason }
 }
 
+/// The names of the lines that only stages have. Whoever looks for draw lines in the middle of a sentence has to know them.
+public enum StageLineName {
+    public static let put = "put", move = "move"
+    public static let all: Set<String> = [put, move]
+}
+
 /// Reads the lines of the stream that belong to a stage. All that is quoted is for people, and all that is not is names, numbers
 /// and formulas.
 enum StageLine {
     /// Whether a line that starts with "@" is for this reader and not for those of the engine.
     static func isStage(_ line: String) -> Bool {
         let words = line.split(maxSplits: 2) { $0 == " " || $0 == "\t" || $0 == "\r" }
-        guard let name = words.first else { return false }
-        return name == "@put" || name == "@move" || (name == "@board" && words.count > 1 && StageKind(rawValue: String(words[1])) != nil)
+        guard let name = words.first, name.first == "@" else { return false }
+        return StageLineName.all.contains(String(name.dropFirst())) || (name == "@board" && words.count > 1 && StageKind(rawValue: String(words[1])) != nil)
+    }
+
+    /// The board line of Wisp's own plane as the engine reads it: with its title and nothing else. Ranges and marks are for stages, but a plane
+    /// must not get lost because of them. Nil for every other line, and for one that is right already.
+    static func plane(_ line: String) -> String? {
+        guard let tokens = LineToken.tokens(in: line), tokens.starts(with: [.word("@board"), .word("plane")]), tokens.count > 2 else { return nil }
+        let titles = tokens.compactMap { token -> String? in if case let .text(text) = token { return text } else { return nil } }
+        guard tokens.count > 2 + titles.count || titles.count > 1 else { return nil }
+        return "@board plane " + ReplySplitter.quoted(titles.first ?? "")
+    }
+
+    /// `@vector 1 2 "v"`, which is a line of Wisp's plane, as an arrow on squared paper. Nil for every other line.
+    static func arrow(for line: String, number: Int) -> Thing? {
+        guard let tokens = LineToken.tokens(in: line), case let words = tokens.compactMap({ if case let .word(word) = $0 { return word } else { return nil } }),
+              words.count == 3, words[0] == "@vector" else { return nil }
+        let label = tokens.compactMap { token -> String? in if case let .text(text) = token { return text } else { return nil } }.first ?? ""
+        let id = StageWords.isName(label) && FormulaWords.isFree(label) ? label : "v\(number)"
+        // The engine has read both numbers before, so nothing is lost if they were no place.
+        guard let tip = try? StageWords.place(words[1] + "," + words[2]) else { return nil }
+        return Thing(id: id, shape: .arrow(from: nil, to: tip), label: label)
     }
 
     static func command(in line: String) throws -> StageCommand {

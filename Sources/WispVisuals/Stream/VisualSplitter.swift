@@ -19,8 +19,8 @@ public enum VisualPiece: Equatable, Sendable {
 public struct VisualSplitter: Sendable {
     private enum LineState { case start, passing, held, overlong }
 
-    /// Bytes in a draw line, well above any real one.
-    private static let maxDrawLine = 4096
+    /// Bytes in a draw line. As many as the engine takes, because a whole letter can be one.
+    private static let maxDrawLine = 16_384
     private static let (at, newline) = (UInt8(ascii: "@"), UInt8(ascii: "\n"))
     private static let blanks: Set<UInt8> = [UInt8(ascii: " "), UInt8(ascii: "\t"), UInt8(ascii: "\r")]
 
@@ -77,7 +77,7 @@ public struct VisualSplitter: Sendable {
     private mutating func endLine(into pieces: inout [VisualPiece]) {
         defer { line = "" }
         let text = line.last == "\n" ? String(line.dropLast()) : line
-        guard StageLine.isStage(text) else { return pass(line, into: &pieces) }
+        guard StageLine.isStage(text) else { return pass(StageLine.plane(text).map { $0 + "\n" } ?? line, into: &pieces) }
         do {
             pieces.append(.stage(try StageLine.command(in: text)))
         } catch {
