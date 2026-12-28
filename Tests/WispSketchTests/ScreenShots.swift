@@ -2,6 +2,7 @@ import CoreGraphics
 import SwiftUI
 import XCTest
 @testable import WispSketch
+@testable import WispVisuals
 @testable import WispCanvas
 
 /// Notes over a made up screen, to look at:  WISP_SHOTS=<folder> swift test --filter ScreenShots
@@ -37,7 +38,7 @@ final class ScreenShots: XCTestCase {
             let screen = MadeUpScreen(isDark: isDark), earlier = MadeUpScreen(isDark: isDark, total: "39.95")
             let (now, then) = (try screen.image(scale: 4), try earlier.image(scale: 4))
             let texture = try XCTUnwrap(ScreenTexture(now, size: MadeUpScreen.size))
-            let place = ScreenGround(size: MadeUpScreen.size) { texture.edges(in: $0) }
+            let place = ScreenGround(size: MadeUpScreen.size, busy: { texture.reading(in: $0) })
             let sheet = ScreenSheet(notes, on: place) { note, area in
                 (note.kind == .before ? then : now).cropping(to: CGRect(x: area.minX * 4, y: area.minY * 4, width: area.width * 4, height: area.height * 4))
             }
