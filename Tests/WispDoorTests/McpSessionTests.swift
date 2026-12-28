@@ -143,4 +143,14 @@ final class McpSessionTests: DoorTestCase {
         XCTAssertEqual(Set(try answers().compactMap { $0["id"] as? Int }).count, 500)
         listener.close()
     }
+
+    func testTheProgramKnowsWhatItIsStartedFor() {
+        XCTAssertNil(DoorCommand(["Wisp"]))
+        XCTAssertNil(DoorCommand(["Wisp", "--self-test"]))
+        XCTAssertNil(DoorCommand(["Wisp", "-psn_0_1", "--mcp"]), "Only as the first word")
+        XCTAssertEqual(DoorCommand(["Wisp", "--mcp"]), .mcp)
+        XCTAssertEqual(DoorCommand(["Wisp", "--do", "open", "Notes"]), .ask("open Notes"))
+        XCTAssertEqual(DoorCommand(["Wisp", "--do", " "]), .usage)
+        XCTAssertEqual(DoorCommand(["Wisp", "--do"]), .usage)
+    }
 }

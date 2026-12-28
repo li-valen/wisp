@@ -1,6 +1,7 @@
 import AppKit
 import WispCanvas
 import WispCore
+import WispDoor
 import WispHandsCore
 import WispMath
 
@@ -14,6 +15,7 @@ enum WispApp {
         if CommandLine.arguments.contains("--self-test") {
             exit(SelfTest.run() ? EXIT_SUCCESS : EXIT_FAILURE)
         }
+        if let command = DoorCommand(CommandLine.arguments) { exit(command.run(version: SelfTest.version)) }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         app.delegate = delegate
@@ -66,6 +68,7 @@ enum SelfTest {
     private static let placeholderKey = "sk-ant-self-test"
     private static let bundleID = "com.valen.wisp"
     private static let apiAddress = "https://api.anthropic.com/v1/messages"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
 
     /// Prints OK, or every problem found, and returns whether the app passed.
     static func run() -> Bool {
