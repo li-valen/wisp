@@ -105,11 +105,16 @@ public final class VirtualClock: WatchClock, @unchecked Sendable {
         }
     }
 
-    /// A real millisecond, because the others may be on another thread, where yielding does not wait for them.
+    /// Returns once nobody in this process computes any more, after a real millisecond at least: the others may be on another thread, where
+    /// yielding does not wait for them. On a busy Mac a fixed time is not enough even to get a core, and time that goes on meanwhile makes a
+    /// slow Mac look like a slow Wisp.
     private func letOthersRun() async {
-        for _ in 0..<5 { await Task.yield() }
-        await withCheckedContinuation { continuation in
-            DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(1)) { continuation.resume() }
-        }
+        let giveUp = ContinuousClock.now + .seconds(2)
+        repeat {
+            for _ in 0..<5 { await Task.yield() }
+            await withCheckedContinuation { continuation in
+                DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(1)) { continuation.resume() }
+            }
+        } while OwnThreads.areComputing && ContinuousClock.now < giveUp
     }
 }
