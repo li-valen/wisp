@@ -29,7 +29,7 @@ public extension StageScene {
         let named = name.map { [CGPoint(x: $0.midX, y: $0.midY)] } ?? []
         switch figure.form {
         case .line, .path, .graph, .trail, .contour, .span, .outline(_, false):
-            return named + ink.flatMap(\.course).enumerated().filter { $0.offset.isMultiple(of: Self.step) }.map(\.element)
+            return named + ink.flatMap(\.course).enumerated().filter { $0.offset.isMultiple(of: Self.step) }.map(\.element) + ink.flatMap(\.dots)
         case let .arrow(from, to): return named + brush(of: figure).room.points([to, from.mixed(with: to, by: 0.5)])
         // These are everywhere, so only their name can be meant.
         case .grid, .field, .number: return named
@@ -57,6 +57,8 @@ private extension StageForm {
         switch self {
         case .number: return "number"
         case .dot: return "dot"
+        case let .graph(graph) where graph.isCounted: return "dots"
+        case let .trail(trail) where trail.isCounted: return "dots"
         case .arrow: return "arrow"
         case .line, .span: return "line"
         case .path, .trail, .outline(_, false): return "path"
