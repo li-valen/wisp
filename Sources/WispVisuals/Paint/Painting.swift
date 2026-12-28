@@ -48,6 +48,11 @@ struct Painting: Sendable {
         return bounds.isNull ? nil : bounds
     }
 
+    func problem(_ figure: Figure) -> String? {
+        let brush = brush(of: figure)
+        return painters.lazy.compactMap { $0.problem(figure, brush) }.first
+    }
+
     func hidesTrace(_ figure: Figure, during motion: Motion) -> Bool { painters.contains { $0.hidesTrace(figure, during: motion) } }
 
     /// What color the paper has here, with the washes of the shapes that cover it.

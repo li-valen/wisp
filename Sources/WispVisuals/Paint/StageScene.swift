@@ -16,6 +16,8 @@ public struct StageScene: Sendable {
     static let leaving = 0.3
 
     public let reel: Reel
+    /// What cannot be read, worked out or drawn. For Claude, with the next question.
+    public let problems: [StageProblem]
     let painting: Painting
     let names: NameSheet
     /// The seats of names while things move, worked out when they are needed first.
@@ -43,6 +45,7 @@ public struct StageScene: Sendable {
         let names = NameSheet(reel, painting, ink: finished, axes: ground, deeds: deeds)
         (self.reel, self.painting, self.finished, self.names) = (reel, painting, finished, names)
         self.ground = ground.filter { !$0.isWords } + deeds.lines
+        problems = reel.problems + still.figures.compactMap { figure in painting.problem(figure).map { StageProblem(id: figure.id, reason: $0) } }
         play = Later { NamePlay(reel, painting, names, ink: finished) }
         let layers = Dictionary(uniqueKeysWithValues: still.figures.map { ($0.id, $0.form.layer) })
         drawn = (0 ... StageForm.lastLayer).flatMap { layer in stage.things.map(\.id).filter { layers[$0] == layer } }

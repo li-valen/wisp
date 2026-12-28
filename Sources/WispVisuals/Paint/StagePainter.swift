@@ -20,6 +20,9 @@ public protocol StagePainter: Sendable {
     /// Where the middle of the name may be, best first, for a painter that knows it exactly. They are tried before `labelSpots`.
     func labelPlaces(_ figure: Figure, _ brush: Brush) -> [Spot]?
 
+    /// Why a figure cannot be drawn although it could be read, such as a group that nobody knows. For Claude. Its marks are then empty.
+    func problem(_ figure: Figure, _ brush: Brush) -> String?
+
     /// Whether the finished picture of a figure, which shows through while it comes about, would only be in the way of this motion.
     func hidesTrace(_ figure: Figure, during motion: Motion) -> Bool
 }
@@ -28,6 +31,7 @@ public extension StagePainter {
     func ground(_: StageFrame, _: Brush) -> [InkMark]? { nil }
     func labelSpots(_: Figure, _: Brush) -> [Spot]? { nil }
     func labelPlaces(_: Figure, _: Brush) -> [Spot]? { nil }
+    func problem(_: Figure, _: Brush) -> String? { nil }
     func hidesTrace(_: Figure, during _: Motion) -> Bool { false }
 }
 

@@ -54,6 +54,9 @@ enum Written {
         }
     }
 
+    /// Whether there is a picture for this word at all.
+    static func isKnown(_ word: String) -> Bool { SpaceWord(word) != nil || CycleWord(word) != nil || GroupWord(word) != nil }
+
     /// Next to it rather than on it: above it where there is room, and otherwise at its left side.
     static func nameSpots(_ word: String, at spot: Spot, height: Double, in room: StageRoom) -> [Spot]? {
         guard let drawing = drawing(word, height: height, isNamed: true, in: room) else { return nil }

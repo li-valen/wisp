@@ -47,6 +47,16 @@ final class WrittenDrawingTests: XCTestCase {
         }
     }
 
+    /// A group that nobody knows is no box with a code in it.
+    func testAnUnknownGroupIsReportedAndNotDrawn() throws {
+        for word in ["s5", "z30", "d4/x", "q16", "gl2", "space:[1,2]", "(1,2,2)"] {
+            let scene = StageScene(try reel("@board sketch \"A\" -4..4 -3..3\n@put s stamp \(word) 0,0 3"), painters: [WrittenPainter()])
+            XCTAssertEqual(scene.problems.map(\.id), ["s"], word)
+            XCTAssertEqual(try scene.ink("s").count, 0, word)
+        }
+        for word in ["person", "co2", "h2o", "tcp/ip", "box"] { XCTAssertNil(WrittenWord(word), word) }
+    }
+
     /// "apply T", "turn" and "flip" are what the instructions teach, so on these pictures they show what the picture has to show.
     func testEveryTaughtMovementMovesThem() throws {
         for (word, move) in [("space:[0,-1,0;1,0,0;0,0,1]v(1,1,1)", "apply s"), ("d4", "turn s 90"), ("d4", "flip s 0,0 0,1"), ("(1,2,3)", "apply s"), ("d4/r2", "turn s 90")] {
