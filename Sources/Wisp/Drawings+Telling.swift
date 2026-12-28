@@ -108,7 +108,7 @@ extension Drawings {
         switch job.kind {
         case let .mark(layer, index):
             guard let sent = screens.first(where: { $0.layer == layer }), sent.left.contains(index) else { return answer.queue.skips(job) }  // it was taken away meanwhile
-            let screen = sent
+            let screen = aim(index, on: sent, at: job.place)
             // A highlighter without any words under it is left out, and the companion stays where it is.
             guard let area = screen.area(of: screen.marks[index]), let staging = MarksLayer(screen: screen).marks.staging(of: index) else {
                 screens = screens.map { $0.layer == layer ? $0.erasing([index]) : $0 }
@@ -120,7 +120,8 @@ extension Drawings {
             keeper.changed(to: screens)  // Claude only hears of what was seen
             keeper.leavesPoint()
             onMark?(CGPoint(x: area.midX, y: area.midY))
-        case let .point(target):
+        case let .point(sent):
+            let target = aim(sent, at: job.place)
             answer.queue.begins(job, until: now.addingTimeInterval(min(Self.pointTime, haste.flight * 2)))
             makeRoom(for: job.place)
             answer.rest = nil

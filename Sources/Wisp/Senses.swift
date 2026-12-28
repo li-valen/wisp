@@ -28,10 +28,10 @@ struct Senses {
 
     /// What the app uses. The default speaker, which tests get, has no natural voice, so that no test can ever fetch it. The default
     /// shelf has no folder, so that nothing else would keep boards, and the default desk for proofs never sees what the user selected.
-    /// Only here are there hands that really click and type, and only here an app is really opened early.
+    /// Only here the words on the pictures are read. Only here are there hands that really click and type, and only here an app is really opened early.
     static var live: Senses {
         Senses(
-            speaker: Speaker(natural: NaturalVoice()), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
+            speaker: Speaker(natural: NaturalVoice()), drawings: Drawings(reader: { ScreenReader.words(on: $0) }), proofs: .live, shelf: BoardShelf(folder: BoardShelf.standardFolder),
             early: .real(), hands: { try .mac(isAllowed: { AccessibilityAccess.isGranted }) }, confirmRisk: RiskPanel().ask
         )
     }

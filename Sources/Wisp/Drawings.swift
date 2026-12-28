@@ -43,6 +43,8 @@ final class Drawings: ObservableObject {
     var voice: (() -> Int)?
     /// All that it was given so far, in the same letters. Something may be left to say from before an answer.
     var given: (() -> Int)?
+    /// Reads the words on a picture. Nil in tests.
+    let reader: Reader?
     var isVoiceDone = false
     var following: Task<Void, Never>?
     var now: () -> Date = { .now }
@@ -95,8 +97,9 @@ final class Drawings: ObservableObject {
 
     init(
         displays: @escaping @MainActor () -> [Display] = { Display.all() },
-        pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation }
+        pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation }, reader: Reader? = nil
     ) {
+        self.reader = reader
         self.displays = displays
         self.pointer = pointer
     }
@@ -202,7 +205,7 @@ final class Drawings: ObservableObject {
     // MARK: - Drawing
 
     private func draw(_ sent: DrawCommand) {
-        let command = sent.fitted(to: keeper.fit(), on: screens)
+        let fit = keeper.fit(), command = sent.fitted(to: fit, on: screens)
         if case let .point(at, label, screen) = command {
             answer.hasPointed = true
             lookAway()
@@ -217,7 +220,7 @@ final class Drawings: ObservableObject {
             return
         }
         guard answer.isDrawing else { return }
-        if let screen = command.screen { mark(command, onScreen: screen) } else { drawOnBoard(.draw(command)) }
+        if let screen = command.screen { mark(command, onScreen: screen, isControl: sent.isOnControl(by: fit, on: screens)) } else { drawOnBoard(.draw(command)) }
     }
 
     /// A line for a board, with or without math.

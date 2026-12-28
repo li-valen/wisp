@@ -21,6 +21,12 @@ extension DrawCommand {
         }
     }
 
+    /// Whether `fitted(to:on:)` puts it on a control.
+    func isOnControl(by fit: MarkFit, on screens: [DrawnScreen]) -> Bool {
+        guard let place, let shown = screens.first(where: { $0.id == screen }) else { return false }
+        return fit.control(for: shown.onDesktop(place)) != nil
+    }
+
     /// The place that it is about, in pixels. Nil for a line on a graph, which is about all of its places, and for one on a board.
     private var target: CGPoint? {
         switch self {
