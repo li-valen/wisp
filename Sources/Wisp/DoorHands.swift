@@ -194,6 +194,7 @@ private final class DoorStage: HandsStage {
 
     func lends(_ isLending: Bool, for aim: Aim) async { await state?.lends(isLending, for: aim) }
     func waits(for wait: HandsWait?) { state?.waits(for: wait) }
+    func wentBack(_ app: Int32) { state?.wentBack(app) }
 
     func confirm(_ question: RiskQuestion) async -> Bool { await confirm(question) {} }
 

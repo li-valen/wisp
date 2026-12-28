@@ -85,6 +85,7 @@ extension StepRunner {
         guard let app else { return }
         await parts.listing.work(in: app)
         view = await parts.listing.workplace() ?? view
+        movedAt = now()
         let front = await parts.listing.inFront(), isTheirs = hasGoneOn && app.windowNumber == nil && front?.isSame(as: app) == true
         theirs = theirs.withCursor(isTheirs: isTheirs)
         needsLook = needsLook || isTheirs
@@ -112,7 +113,10 @@ extension StepRunner {
     ///   named it all the time.
     func follow(_ moment: Moment = .afterStep) async {
         guard let begun, let view else { return }
-        var front = await parts.listing.inFront(), origin = origin(of: front, since: begun)
+        var front = await parts.listing.inFront()
+        // It has gone back already, and is what the step has brought up all the same.
+        if let back = sentBack.app(since: begun.at), origin(of: back, since: begun) == .step { front = back }
+        var origin = origin(of: front, since: begun)
         while origin == .step, await hasJustCome(front, since: begun) {
             let before = front
             front = await parts.listing.inFront()
@@ -124,6 +128,7 @@ extension StepRunner {
         let isElsewhere = front.map { !$0.isSame(as: view) } ?? false, named = await parts.listing.namedWindow()
         if let front, isElsewhere, await takes(origin, moment, begun) {
             await parts.listing.work(in: front.withoutWindow)
+            movedAt = now()
         } else if await mayBeNew(named, origin, begun) {
             await parts.listing.work(in: view.withoutWindow)
             // It has come up in the very app that they use, and has their keys now.
@@ -135,6 +140,12 @@ extension StepRunner {
         self.view = await parts.listing.workplace() ?? view
         let isUnknown = isElsewhere && origin != .nowhere && (moment == .afterWait || origin != .step && !begun.isSeen)
         if isUnknown || begun.isSeen && hasMoved(from: view) { needsLook = true }
+    }
+
+    /// Not if a step has brought it up: then it is a part of the task.
+    func tellWhatWentBack() {
+        guard isActing, let begun, let app = sentBack.app(since: begun.at), origin(of: app, since: begun) != .step, let pid = app.pid else { return }
+        parts.stage.wentBack(pid)
     }
 
     private func origin(of front: FrontApp?, since begun: Begun) -> Origin {

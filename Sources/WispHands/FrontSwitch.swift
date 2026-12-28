@@ -14,13 +14,18 @@ struct FrontSwitch: Sendable {
     let activate: @Sendable (pid_t) -> Void
     /// Gives the keys to one of the windows of an app, by its number.
     let bringUp: @Sendable (pid_t, Int) throws -> Void
+    /// The number of the window that an app names as the one with its keys, whether or not it is in front. Nil when it does not say.
+    let named: @Sendable (pid_t) -> Int?
+    /// Has an app that need not be in front name another one of its windows, which then lies over the others.
+    let giveKeys: @Sendable (pid_t, Int) throws -> Void
     var sleep = InputRunner.exactSleep
 
-    static let none = FrontSwitch(front: { nil }, push: { _ in }, activate: { _ in }, bringUp: { _, _ in })
+    static let none = FrontSwitch(front: { nil }, push: { _ in }, activate: { _ in }, bringUp: { _, _ in }, named: { _ in nil }, giveKeys: { _, _ in })
     static let live = FrontSwitch(
         front: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
         push: { try MacDesktop.root(of: $0).set(kAXFrontmostAttribute, to: kCFBooleanTrue) },
-        activate: { NSRunningApplication(processIdentifier: $0)?.activate() }, bringUp: { try MacDesktop.bringUp($1, of: $0) }
+        activate: { NSRunningApplication(processIdentifier: $0)?.activate() }, bringUp: { try MacDesktop.bringUp($1, of: $0) },
+        named: { MacDesktop.namedWindow(of: $0) }, giveKeys: { try MacDesktop.giveKeys(to: $1, of: $0) }
     )
 
     /// Another window of the app in front has come up over theirs.

@@ -67,7 +67,8 @@ extension StepRunner {
     /// - Returns: Whether they did.
     @discardableResult
     func makeRoom() async throws -> Bool {
-        let person = parts.person, age = theirs.seenAt.duration(to: now()), sinceInput = person.sinceInput()
+        // What they did before the task went on to this window was somewhere else.
+        let person = parts.person, age = max(theirs.seenAt, movedAt ?? theirs.seenAt).duration(to: now()), sinceInput = person.sinceInput()
         guard min(sinceInput, person.sinceScroll()) < age else { return false }
         // Whoever they are typing for, it can be heard from here on that they want Wisp to stop.
         try await startActing()

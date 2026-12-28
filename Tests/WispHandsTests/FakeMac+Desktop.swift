@@ -220,6 +220,8 @@ extension FakeMac: AccessDesktop {
         lock.withLock { place.flatMap { $0.app.name == front ? nil : touches.typed[$0.app.name] } }
     }
 
+    func forgetTyping() { lock.withLock { if let place { touches.typed[place.app.name] = nil } } }
+
     private func node(_ id: Int?) -> MacNode? { id.map { MacNode(mac: self, id: $0) } }
 
     fileprivate func pressThroughAccessibility(_ id: Int) throws {

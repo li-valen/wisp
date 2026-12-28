@@ -34,4 +34,6 @@ extension HandsActing {
     public func comeForward() async {}
     public func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { false }
     public func others(reachedBy command: HandCommand, at aim: Aim) async -> [FrontApp]? { nil }
+    public func taskBegins(at moment: ContinuousClock.Instant, onReturn: @escaping @Sendable (Int32, ContinuousClock.Instant) -> Void) async {}
+    public func taskEnds() async {}
 }

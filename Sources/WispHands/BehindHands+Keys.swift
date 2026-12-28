@@ -136,6 +136,7 @@ extension BehindHands {
     func takeKeys(for field: Control?) async throws {
         if try await probe.answer(probe.desktop.hasKeys) { return }
         guard sight == .behind, try await !isTheirApp() else { throw NeedsHands() }
+        if let app = try await probe.answer(probe.desktop.eventTarget), keeper.notes(app.pid, giving: app.window) { probe.desktop.forgetTyping() }
         if let field, field.outline.kind?.isOneLine == true, try await takesEvents(field.node) {
             // This leaves the order of the windows as it is.
             try await sendClick(.single)

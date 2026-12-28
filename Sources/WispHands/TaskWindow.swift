@@ -42,6 +42,8 @@ final class TaskWindow: @unchecked Sendable {  // everything mutable is guarded 
     var left: ContinuousClock.Instant? { lock.withLock { leftAt } }
     var typed: ContinuousClock.Instant? { lock.withLock { typedAt } }
 
+    func forgetTyping() { lock.withLock { typedAt = nil } }
+
     func set(_ place: Place?) {
         lock.withLock {
             if place?.pid != current?.pid { (leftAt, typedAt) = (nil, nil) }

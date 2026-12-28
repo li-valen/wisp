@@ -77,6 +77,10 @@ final class MacStage: HandsStage {
     /// What was opened and stayed behind, as the person was told, and where the last one is.
     private(set) var behind: [String] = [], sight: Sight?
 
+    /// What came up while they typed and went back, by its process.
+    private(set) var wentBack: [Int32?] = []
+
+    func wentBack(_ app: Int32) { wentBack.append(app) }
     func isOutOfSight(_ app: String, _ sight: Sight) {
         behind.append(app)
         self.sight = sight

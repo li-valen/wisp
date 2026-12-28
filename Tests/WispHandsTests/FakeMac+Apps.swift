@@ -135,7 +135,11 @@ extension FakeMac {
     }
 
     func bringForward(_ name: String) {
-        if let front, front != name { (touches.left[front], frontSince) = (.now, .now) }
+        if let front, front != name {
+            // A loan is no visit of theirs.
+            if front == lent { lent = nil } else { touches.left[front] = .now }
+            frontSince = .now
+        }
         front = name
         let own = apps[name]?.windows ?? []
         order = order.filter(own.contains) + order.filter { !own.contains($0) }

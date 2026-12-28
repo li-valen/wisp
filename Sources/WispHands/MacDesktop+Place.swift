@@ -256,6 +256,7 @@ extension MacDesktop {
     }
 
     public func lastTyping() -> ContinuousClock.Instant? { task.typed }
+    public func forgetTyping() { task.forgetTyping() }
 
     // MARK: - Pieces
 

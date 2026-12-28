@@ -212,6 +212,7 @@ private final class InstantStage: HandsStage {
 
     func approach(_ aim: Aim, for command: HandCommand) {}
     func isOutOfSight(_ app: String, _ sight: Sight) { self.sight = sight }
+    func wentBack(_ app: Int32) { state?.wentBack(app) }
     func hear(_ text: String) {}
     func replyEnded() {}
 }

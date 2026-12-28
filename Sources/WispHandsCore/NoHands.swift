@@ -36,6 +36,8 @@ private struct NoHands: ElementListing, HandsActing, ScreenSettling, EventPostin
     func comeForward() {}
     func bringIntoSight(_ element: ElementID, through gate: InputGate) throws -> Bool { throw reason }
     func others(reachedBy command: HandCommand, at aim: Aim) -> [FrontApp]? { nil }
+    func taskBegins(at moment: ContinuousClock.Instant, onReturn: @escaping @Sendable (Int32, ContinuousClock.Instant) -> Void) {}
+    func taskEnds() {}
     func settle(_ moment: SettleMoment) {}
     func end() {}
     func post(_ event: InputEvent) throws { throw reason }

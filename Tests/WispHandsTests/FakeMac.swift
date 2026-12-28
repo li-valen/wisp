@@ -96,6 +96,8 @@ final class FakeMac: @unchecked Sendable {
     var pointer = CGPoint(x: 1500, y: 950)
     /// Gets their keys and clicks while Wisp holds them back.
     var holding: KeyHold.Keeps?
+    /// The app that Wisp has in front for a moment.
+    var lent: String?
     /// What was borrowed and given back, in order.
     var loans: [String] = []
     /// Whether a menu of another app is open, and whether macOS lets Wisp hold back keys.

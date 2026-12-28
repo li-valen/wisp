@@ -20,10 +20,12 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     let mac: LoanMac
     /// Sends an app back that comes forward unasked.
     let late: LateFront
+    let keeper: FrontGuard
 
     init(probe: ScreenProbe<Desktop>, fronts: FrontSwitch, mac: LoanMac) {
         (self.probe, self.fronts, self.mac) = (probe, fronts, mac)
-        late = LateFront(fronts, sinceSwitch: mac.sinceSwitch)
+        late = LateFront(fronts, sinceSwitch: mac.sinceSwitch, sinceTyping: mac.sinceTyping)
+        keeper = FrontGuard(fronts, mac) { [desktop = probe.desktop] app in mac.pointer().map { desktop.windowOwners()?.owner($0) == app } ?? false }
     }
 
     // MARK: - The window is in front already
@@ -54,6 +56,10 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     /// Throws `NeedsHands` as long as nothing has arrived anywhere. Returns once everything is back.
     /// - Returns: The window that the step has brought up, if the person uses the app of the task themselves. That names theirs again by then.
     func run(_ gate: InputGate, _ work: Work) async throws -> Int? {
+        try await keeper.borrows { try await lent(gate, work) }
+    }
+
+    private func lent(_ gate: InputGate, _ work: Work) async throws -> Int? {
         try gate.check()
         await late.decides()
         guard mac.canLend else { throw NeedsHands() }
@@ -64,7 +70,11 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
             watch(before, since: begin)
         }
         guard let theirs = before.app else { throw NeedsHands() }  // nobody knows who would get their keys
-        if let own { late.isOver(own) }
+        if let own {
+            late.isOver(own)
+            // In their own app that window has its keys back with everything else.
+            if own != theirs, keeper.notes(own, giving: try await probe.answer(probe.desktop.eventTarget)?.window) { probe.desktop.forgetTyping() }
+        }
         do {
             return try await mac.holdingKeys(of: theirs, gate, back, first: { returnKeys(before, own) }) { hold in
                 try await carryOut(work, holding: hold)

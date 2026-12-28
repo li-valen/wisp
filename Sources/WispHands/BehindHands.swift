@@ -19,6 +19,7 @@ struct BehindHands<Desktop: AccessDesktop>: Sendable {
     let sight: Sight
     let waking: any WindowWaking
     let letters: LetterChoice<Node>
+    let keeper: FrontGuard
     let node: @Sendable (ElementID) async throws -> Node
 
     func carryOut(_ command: HandCommand) async throws {

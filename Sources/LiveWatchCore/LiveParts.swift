@@ -91,6 +91,10 @@ private struct NotedHands: HandsActing {
     func comeForward() async { await hands.comeForward() }
     func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { try await hands.bringIntoSight(element, through: gate) }
     func others(reachedBy command: HandCommand, at aim: Aim) async -> [FrontApp]? { await hands.others(reachedBy: command, at: aim) }
+    func taskBegins(at moment: ContinuousClock.Instant, onReturn: @escaping @Sendable (Int32, ContinuousClock.Instant) -> Void) async {
+        await hands.taskBegins(at: moment, onReturn: onReturn)
+    }
+    func taskEnds() async { await hands.taskEnds() }
 }
 
 private struct GatedBrain: HandsBrain {

@@ -41,6 +41,10 @@ final class StepRunner {
     enum Doubt { case firstStep, yes }
     /// How things were before the last step that may bring something up, or when Claude looked after it.
     var begun: Begun?
+    /// When the task went on to another app or window than the one that Claude saw.
+    var movedAt: ContinuousClock.Instant?
+    /// Which app has come up by itself in the middle of what they were typing, and is behind again.
+    let sentBack = SentBack()
     /// Where the step that is being carried out has typed the first part of its text.
     private(set) var typedInto: HandTarget?
     /// What the last step has opened, if that lies behind what the person has gone on with.
@@ -87,7 +91,7 @@ final class StepRunner {
         pictured = look.pictures.isEmpty && !look.isBlind ? nil : Set(look.pictures.map(\.screen.number))
         // An app that was busy just then says nothing about itself, and is still the one of the task.
         view = look.list.app ?? view
-        (seen, needsLook, hasActed) = (view, false, false)
+        (seen, needsLook, hasActed, movedAt) = (view, false, false, nil)
         theirs = theirs.seen(at: look.takenAt)
         beginsWithQuestion(at: look.takenAt)
         memory.saw(look.list)
@@ -206,6 +210,7 @@ final class StepRunner {
         guard isActing else { return }
         isActing = false
         await parts.settling.end()
+        await parts.hands.taskEnds()
         await parts.listing.work(in: nil)
     }
 
@@ -224,6 +229,10 @@ final class StepRunner {
         await parts.listing.work(in: place)
         await parts.listing.judges(settings.askBeforeRisky)
         await parts.listing.taskBegins()
+        await parts.hands.taskBegins(at: theirs.askedAt) { [weak self, sentBack] app, moment in
+            sentBack.note(app, at: moment)
+            Task { @MainActor in self?.tellWhatWentBack() }
+        }
         await parts.settling.begin()
     }
 

@@ -24,6 +24,10 @@ public struct GuardedHands: HandsActing {
     public func comeForward() async { await hands.comeForward() }
     public func bringIntoSight(_ element: ElementID, through gate: InputGate) async throws -> Bool { try await hands.bringIntoSight(element, through: gate) }
     public func others(reachedBy command: HandCommand, at aim: Aim) async -> [FrontApp]? { await hands.others(reachedBy: command, at: aim) }
+    public func taskBegins(at moment: ContinuousClock.Instant, onReturn: @escaping @Sendable (Int32, ContinuousClock.Instant) -> Void) async {
+        await hands.taskBegins(at: moment, onReturn: onReturn)
+    }
+    public func taskEnds() async { await hands.taskEnds() }
 }
 
 extension HandsTools {

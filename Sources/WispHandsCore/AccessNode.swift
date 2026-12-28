@@ -84,6 +84,8 @@ public protocol AccessDesktop: Sendable {
     func lastVisit() -> ContinuousClock.Instant?
     /// When they typed the last letter there, if they have left it since.
     func lastTyping() -> ContinuousClock.Instant?
+    /// Another window of the app had the keys until now, so that letter was not for the one of the task.
+    func forgetTyping()
 
     // For steps in it while it is not in front.
 
@@ -151,6 +153,7 @@ extension AccessDesktop {
     public func namedWindow() throws -> Int? { nil }
     public func lastVisit() -> ContinuousClock.Instant? { nil }
     public func lastTyping() -> ContinuousClock.Instant? { nil }
+    public func forgetTyping() {}
     public func eventTarget() throws -> ProcessTarget? { nil }
     public var pagesTakeClicks: Bool { false }
     public func hasKeys() throws -> Bool { true }

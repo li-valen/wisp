@@ -239,6 +239,7 @@ final class HandsLink: HandsBrain, HandsStage {
     func lends(_ isLending: Bool, for aim: Aim) async { await state?.lends(isLending, for: aim) }
     func waits(for wait: HandsWait?) { state?.waits(for: wait) }
     func isOutOfSight(_ app: String, _ sight: Sight) { state?.isOutOfSight(app, sight) }
+    func wentBack(_ app: Int32) { state?.wentBack(app) }
 }
 
 // MARK: - Pictures

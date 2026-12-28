@@ -82,6 +82,15 @@ extension FakeMac {
         if ["AXTextField", "AXTextArea"].contains(items[id]?.role) { setFocus(to: id) }
     }
 
+    /// With cmd+tab as macOS does it: the app comes back with the window that it names by now.
+    func personReturns(to app: String) {
+        lock.withLock {
+            (touches.input, touches.key, touches.change) = (.now, .now, .now)
+            bringForward(app)
+            if let window = apps[app]?.window { order = [window] + order.filter { $0 != window } }
+        }
+    }
+
     func personScrolls() { lock.withLock { touches.scroll = .now } }
 
     /// With cmd+tab.

@@ -178,6 +178,9 @@ extension AppState {
     /// They hear that it is open, and would see nothing of it.
     func isOutOfSight(_ app: String, _ sight: Sight) { if isActing { whereItIs = sight.words(for: app) } }
 
+    /// It may be a call, so they are told at once.
+    func wentBack(_ app: Int32) { showNews(Sight.behind.words(for: FrontApp.name(of: app) ?? "Another app")) }
+
     /// Once ever, at the first task that can be seen: nobody can know it, and the panel is closed then.
     func showHowToStop() {
         guard !isHidden, !defaults.bool(forKey: Self.stopHintKey) else { return }

@@ -14,7 +14,10 @@ extension FakeMac {
                 loans.append("front \(name)")
                 bringForward(name)
             }
-        }, activate: { _ in }, bringUp: { [self] _, window in lock.withLock { if items[window] != nil { bringUp(window) } } }, sleep: { _ in })
+        }, activate: { _ in }, bringUp: { [self] _, window in lock.withLock { if items[window] != nil { bringUp(window) } } },
+        named: { [self] pid in lock.withLock { apps.values.first { $0.pid == pid }?.window } }, giveKeys: { [self] pid, window in
+            lock.withLock { if let name = apps.values.first(where: { $0.pid == pid })?.name, items[window] != nil { apps[name]?.window = window } }
+        }, sleep: { _ in })
     }
 
     var lender: LoanMac {
@@ -66,6 +69,7 @@ extension FakeMac {
             let keysBack = { @Sendable [self] in lock.withLock { if let theirs, front == theirs.name { apps[theirs.name]?.window = theirs.window } } }
             return Arrangement(app: theirs?.pid, window: theirs?.name == place?.app.name ? theirs?.window : nil, returnKeys: keysBack) { [self] in
                 lock.withLock {
+                    lent = nil
                     loans.append("windows")
                     keysBack()
                     // Each comes right behind those of the app in front.
@@ -87,6 +91,7 @@ extension FakeMac {
                 DispatchQueue.global().asyncAfter(deadline: .now() + time) { [self] in lock.withLock { bringUp(window) } }
                 throw AccessError.busy
             }
+            lent = place?.app.name
             quirks.isSpotlightOpen = false  // it closes once another app comes forward
             bringUp(window)
             onLoan?(self)

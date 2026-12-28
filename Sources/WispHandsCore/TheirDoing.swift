@@ -1,3 +1,17 @@
+import Foundation
+
+/// The app that has come up last in the middle of what they were typing. It is behind again, but a step may have brought it up.
+final class SentBack: @unchecked Sendable {  // `last` is guarded by `lock`
+    private let lock = NSLock()
+    private var last: (app: Int32, at: ContinuousClock.Instant)?
+
+    func note(_ app: Int32, at moment: ContinuousClock.Instant) { lock.withLock { last = (app, moment) } }
+
+    func app(since moment: ContinuousClock.Instant) -> FrontApp? {
+        lock.withLock { last.flatMap { $0.at >= moment ? FrontApp(name: "", bundleID: "", pid: $0.app, since: $0.at) : nil } }
+    }
+}
+
 /// What the person at the Mac has done while a task runs, as far as its steps have to know it: only when, and never what.
 struct TheirDoing {
     /// How often the clipboard had changed at that moment, and whether that was their doing. What is on it, nobody reads.

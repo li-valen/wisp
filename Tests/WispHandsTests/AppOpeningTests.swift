@@ -239,7 +239,7 @@ final class AppOpeningTests: XCTestCase {
             FrontSwitch(front: { [self] in front }, push: { [self] app in
                 called.append(app)
                 if comes { front = app }
-            }, activate: { _ in }, bringUp: { _, _ in }, sleep: { _ in })
+            }, activate: { _ in }, bringUp: { _, _ in }, named: { _ in nil }, giveKeys: { _, _ in }, sleep: { _ in })
         }
 
         func launcher(_ finder: AppFinder, opener: pid_t? = nil, titles: [String] = []) -> AppLauncher {

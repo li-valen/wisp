@@ -95,6 +95,13 @@ public protocol HandsActing: Sendable {
     /// be in another app's panel. Nobody while the window of the task is not in front, because then a step is sent to its app alone. Nil when
     /// that cannot be found out.
     func others(reachedBy command: HandCommand, at aim: Aim) async -> [FrontApp]?
+    /// The first step is about to be done. From here on an app that comes up by itself in the middle of a word of the person's goes back at once.
+    /// - Parameters:
+    ///   - moment: What they typed until then was the question.
+    ///   - onReturn: Hears which app that was, by its process, and when it had come.
+    func taskBegins(at moment: ContinuousClock.Instant, onReturn: @escaping @Sendable (Int32, ContinuousClock.Instant) -> Void) async
+    /// All of it is over. Each app in which Wisp has used another window gives its keys back to the one that had them.
+    func taskEnds() async
 }
 
 /// The step needs the person's mouse, keyboard or front, and nothing of it has arrived anywhere yet. So it may be done another way, or later.
@@ -196,6 +203,8 @@ public protocol HandsStage: AnyObject {
     func waits(for wait: HandsWait?)
     /// The task is over, and what it has opened is not in front of the person: behind that, on another desktop, or hidden.
     func isOutOfSight(_ app: String, _ sight: Sight)
+    /// An app has come up by itself, such as a call, while they were typing, and lies behind their window again.
+    func wentBack(_ app: Int32)
 }
 
 extension HandsStage {
@@ -204,6 +213,7 @@ extension HandsStage {
     public var isHoldingBack: Bool { false }
     public func waits(for wait: HandsWait?) {}
     public func isOutOfSight(_ app: String, _ sight: Sight) {}
+    public func wentBack(_ app: Int32) {}
     public func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool { await confirm(question) }
     public func lends(_ isLending: Bool, for aim: Aim) async {}
 }
@@ -245,6 +255,10 @@ public enum HandsTiming {
     public static let newWindow: Duration = .milliseconds(250)
     /// How long an app that did not come forward in time may still do it.
     public static let late: Duration = .seconds(5)
+    /// The same for one that has to start and has not come up yet. Only somebody who is typing then gets their front back.
+    public static let start: Duration = .seconds(60)
+    /// Whoever has typed a letter within that time is in the middle of a text.
+    public static let typing: Duration = .seconds(2)
     /// How long a pop-up button may take to show its menu.
     public static let menu: Duration = .milliseconds(250)
     /// How long an app gets to take in the last event before the front is given back.

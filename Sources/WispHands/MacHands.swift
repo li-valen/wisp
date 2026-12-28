@@ -92,6 +92,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
 
     public func giveFront(to app: FrontApp) async {
         guard let pid = app.pid else { return }
+        loan.keeper.expects(pid)
         if let window = app.windowNumber { loan.fronts.give(window, of: pid) } else { await loan.fronts.give(to: pid) }
     }
 
@@ -103,8 +104,17 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         } catch is NeedsHands { return false } catch let error as AccessError { throw Self.failure(from: error) }
     }
 
+    public func taskBegins(at moment: ContinuousClock.Instant, onReturn: @escaping @Sendable (Int32, ContinuousClock.Instant) -> Void) async {
+        loan.keeper.begins(at: moment, onReturn: onReturn)
+    }
+
+    public func taskEnds() async { await loan.keeper.ends() }
+
     public func comeForward() async {
         loan.late.isOver()
+        do { loan.keeper.expects(try probe.desktop.eventTarget()?.pid) } catch {
+            // It hangs, and so it does not come.
+        }
         do { try probe.desktop.comeForward() } catch {
             // It has quit or been closed. The question stays, and the step finds out.
         }
@@ -150,14 +160,24 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             // Bringing it up would move the person's whole screen to another desktop.
             if [.elsewhere, .hidden].contains(sight) { throw HandsFailure.onlyInFront }
             guard sight == .behind, step.mayTakeFront, try await !probe.answer(probe.desktop.isKeyboardTaken) else { throw NeedsHands() }
-            let window = try await loan.run(step.gate) { try await pausing($0).carryOut(command, step.lent) }
-            guard let window, let app = try await probe.answer(probe.desktop.eventTarget) else { return .done }
-            return .opened(app.pid, window: window)
+            return try await lent(command, step.lent)
         }
     }
 
+    private func lent(_ command: HandCommand, _ step: Step) async throws -> HandsEffect {
+        let window = try await loan.run(step.gate) { try await pausing($0).carryOut(command, step) }
+        guard let window, let app = try await probe.answer(probe.desktop.eventTarget) else { return .done }
+        return .opened(app.pid, window: window)
+    }
+
+    /// As in a loan: their keys are held back, and go to their own window again before anything of what they have typed goes out.
+    private func inTheirWindow(_ command: HandCommand, _ step: Step) async throws -> HandsEffect {
+        guard step.mayTakeFront else { throw NeedsHands() }
+        return try await lent(command, step)
+    }
+
     private func behind(_ step: Step, _ sight: Sight) -> BehindHands<Desktop> {
-        BehindHands(probe: probe, step: step, sight: sight, waking: waking, letters: letters, node: { try await node($0) })
+        BehindHands(probe: probe, step: step, sight: sight, waking: waking, letters: letters, keeper: loan.keeper, node: { try await node($0) })
     }
 
     /// The same hands, whose pauses are those of a loan.

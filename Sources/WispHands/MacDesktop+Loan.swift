@@ -50,9 +50,21 @@ extension MacDesktop {
 
     /// Gives the keys back to a window of an app that is in front, over all others of it.
     static func bringUp(_ number: Int, of app: pid_t) throws {
-        let window = try windows(root(of: app)).first { WindowCalls.number(of: $0.element) == number }
+        let window = try window(number, of: app)
         window?.takeKeys()
         try window?.raise()
+    }
+
+    static func giveKeys(to number: Int, of app: pid_t) throws { try window(number, of: app)?.takeKeys() }
+
+    private static func window(_ number: Int, of app: pid_t) throws -> AXHandle? {
+        try windows(root(of: app)).first { WindowCalls.number(of: $0.element) == number }
+    }
+
+    static func namedWindow(of app: pid_t) -> Int? {
+        do { return try root(of: app).handle(kAXFocusedWindowAttribute).flatMap { WindowCalls.number(of: try base(of: $0).element) } } catch {
+            return nil  // it is busy or has quit
+        }
     }
 }
 
