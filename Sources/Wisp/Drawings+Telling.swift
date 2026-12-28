@@ -34,6 +34,10 @@ extension Drawings {
     /// Whether a mark or a place comes in a moment, with the words that are being said now.
     var isAboutToShow: Bool { answer.queue.hasDue(voice: heard) }
 
+    /// Whether the words that are there now have to wait for their mark, so that they come up beside it.
+    var isBeforeMark: Bool { answer.queue.hasFirstDue(voice: heard) }
+    func holdWords() { if holdsWords != isBeforeMark { holdsWords.toggle() } }
+
     /// Call it with each piece of the answer, before that is drawn.
     func tells(_ piece: VisualPiece) {
         if case let .speech(words) = piece { answer.queue.says(words) }

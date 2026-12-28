@@ -109,10 +109,15 @@ final class Drawings: ObservableObject {
     let displays: @MainActor () -> [Display]
     let pointer: () -> CGPoint
     var answer = Answer() {
-        didSet { if isAhead == answer.queue.isEmpty { isAhead = !answer.queue.isEmpty } }
+        didSet {
+            if isAhead == answer.queue.isEmpty { isAhead = !answer.queue.isEmpty }
+            if isAhead || holdsWords { holdWords() }
+        }
     }
     /// Whether something still waits for its words. The windows and scrolling are watched then, also if nothing is marked yet.
     @Published private(set) var isAhead = false
+    /// Whether a mark comes in a moment with the words that are there now. Written ones wait for it, see `WrittenGround.isBeforeMark`.
+    @Published var holdsWords = false
     /// The answer before, until something of the new one is here. A question that comes to nothing leaves it as it was.
     var earlier: Answer?
     /// See Drawings+That.swift.

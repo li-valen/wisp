@@ -33,9 +33,11 @@ extension Drawings {
         if let id = answer.boardID { look(at: id) }
     }
 
-    /// The voice may be further by now, see `Speaker.place`. A step comes with its words, as a mark does.
+    /// The voice may be further by now, see `Speaker.place`. A step comes with its words, and so does a mark.
     func voiceMoved() {
         if let heard { motion.voiceReached(VoicePlace(letters: answer.queue.claudes(heard))) }
+        if !answer.queue.isEmpty { goOn() }
+        holdWords()
     }
 
     /// The steps of a stage wait for these words, in a film of it as well.

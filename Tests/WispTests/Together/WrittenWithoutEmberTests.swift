@@ -53,6 +53,30 @@ final class WrittenWithoutEmberTests: WrittenTestCase {
         await app.shutdown()
     }
 
+    /// The voice gets the beginning of an answer up to its first comma, and a mark waits for a whole sentence. Meanwhile the words stand nowhere, or they would
+    /// come up beside the pointer, go, and come back beside the mark.
+    func testWordsThatBelongToAMarkComeUpBesideItAndNowhereBefore() async throws {
+        let app = try app(isMuted: true), overlay = hidden(app)
+        app.isHidden = false
+        StubAPI.pace = 0.05
+        StubAPI.answer = ["@circle 300 300 160 24 \"this one\"\n", "For most desks, I would ", "get the one ", "in the ", "middle, ", "because it ", "is the cheapest.", "\n",
+                          "@circle 300 700 160 24 \"that one\"\n", "And this is the other one.\n"]
+        var looks: [String] = []
+        let model = try XCTUnwrap(stages.last?.model)
+        let watch = model.$written.sink { look in
+            let words = look?.slip.text.words ?? "-", marks = app.drawings.screens.first?.seen.count ?? 0
+            if looks.last != "\(marks) \(words)" { looks += ["\(marks) \(words)"] }
+        }
+        app.ask("Which one should I buy?")
+        try await finish(app)
+        watch.cancel()
+        let shown = looks.filter { !$0.hasSuffix(" -") && !$0.contains("Which one") }
+        XCTAssertFalse(shown.isEmpty)
+        XCTAssertFalse(shown.contains { $0.hasPrefix("0") }, "before its mark: \(looks)")
+        withExtendedLifetime(overlay) {}
+        await app.shutdown()
+    }
+
     /// It comes up beside the finished mark, and with the whole time to read it.
     func testNoSlipSwingsAlongWithThePen() async throws {
         let app = try app(isMuted: true), overlay = hidden(app), drawings = Drawings(displays: { TwoDisplays.all }, pointer: { .zero })

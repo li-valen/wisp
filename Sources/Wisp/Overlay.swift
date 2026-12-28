@@ -242,7 +242,7 @@ final class Overlay {
         let slip = isShown || newest?.isQuestion == false ? newest : nil, wasWritten = model.written != nil
         if slip != nil { putUp() }
         var look: WrittenSlip.Look?
-        if let slip, !motion.isDrawing, let home = home(), let screen = screenFrame(near: motion.goal(home: home)) {
+        if let slip, !motion.isDrawing, !ground.isBeforeMark, let home = home(), let screen = screenFrame(near: motion.goal(home: home)) {
             let ground = ground.with(circled: circled)
             let message = model.bubble.flatMap { $0.tint == nil ? $0.text : nil }
             look = motion.look(of: slip, saying: message, home: home, in: screen, on: ground, after: model.written)

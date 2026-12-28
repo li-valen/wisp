@@ -140,6 +140,9 @@ struct PenQueue {
     /// - Parameter voice: As in `next(voice:at:)`.
     func hasDue(voice: Int?) -> Bool { waiting.contains { $0.kind != .wipe && $0.place <= voice ?? .max } }
 
+    /// The same, as long as nothing of these words was drawn.
+    func hasFirstDue(voice: Int?) -> Bool { hasDue(voice: voice) && (freeAt == .distantPast || !waiting.contains { $0.place == sentence }) }
+
     /// What to do now.
     /// - Parameter voice: How much was said so far, with all but the end of the sentence that is being said. Nil once the voice is done:
     ///   then nothing can be late.

@@ -62,7 +62,8 @@ final class WrittenVoice: ObservableObject {
 
     var isReading: Bool { if case .reading = stage { true } else { false } }
     /// What has not been read to its end. The first of it stands there if `isReading`.
-    var unread: [String] { (isReading ? slip.map { [$0.text.words] } ?? [] : []) + row.map(\.words) }
+    var unread: [String] { (now.map { [$0.words] } ?? []) + row.map(\.words) }
+    private var now: SlipText? { if case let .reading(text) = stage { text } else { nil } }
 
     // MARK: - The question
 
@@ -157,8 +158,8 @@ final class WrittenVoice: ObservableObject {
         row.removeFirst()
         // When the Mac is muted, the sentence that was being said stands there already.
         let isThere = slip?.isCaption == true && slip?.text == next
+        begin(next)  // before the slip, so that whoever hears of that knows already which words these are
         slip = Slip(id: isThere ? slip?.id ?? UUID() : UUID(), text: next)
-        begin(next)
         onTurn?()
     }
 
