@@ -15,7 +15,7 @@ extension Drawings {
     /// - Parameter hovered: The board under the pointer.
     func escape(over hovered: OpenBoard.ID?, after last: SilencingEsc) -> SilencingEsc {
         guard !closesShelf() else { return last }
-        if last.isSecond(), onGivingUp() { return SilencingEsc().pressed(hasSilenced: true).next }
+        if last.isSecond(), onGivingUp() { return SilencingEsc(stoppedAt: .now) }
         // An answer that is still thought about, or that waits, goes on, and its steps come with their words as ever.
         let hasStopped = answer.isRunning || isPaused ? motion.endMoving() : motion.quiet()
         let press = last.pressed(hasSilenced: onSilence() || hasStopped)

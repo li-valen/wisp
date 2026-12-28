@@ -4,11 +4,11 @@ import WispHandsCore
 struct SilencingEsc {
     /// Whoever presses it twice, as for stopping a task, means the voice and no board. Two presses that are meant take longer.
     private static let doublePress: Duration = .milliseconds(350)
-    /// So long after a task was stopped with it, further presses still mean the task.
+    /// So long after a task or a question was stopped with it, further presses still mean that.
     private static let echo: Duration = .seconds(1)
     private let silencedAt: ContinuousClock.Instant?, pressedAt: ContinuousClock.Instant?, stoppedAt: ContinuousClock.Instant?
 
-    /// - Parameter stoppedAt: When it has stopped a task last.
+    /// - Parameter stoppedAt: When it has stopped a task or a question last.
     init(silencedAt: ContinuousClock.Instant? = nil, pressedAt: ContinuousClock.Instant? = nil, stoppedAt: ContinuousClock.Instant? = nil) {
         (self.silencedAt, self.pressedAt, self.stoppedAt) = (silencedAt, pressedAt, stoppedAt)
     }

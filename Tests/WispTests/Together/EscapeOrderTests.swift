@@ -149,6 +149,7 @@ final class EscapeOrderTests: TogetherTestCase {
         XCTAssertEqual(app.notice, "Stopped.")
         _ = app.drawings.escape(over: nil, after: last)
         XCTAssertEqual(app.drawings.boards.count, 1, "And whoever hits the key once more loses nothing")
+        XCTAssertFalse(last.pressed(hasSilenced: false, at: .now + .milliseconds(700)).closes, "also a moment later, as after a task")
         try await Task.sleep(for: .milliseconds(1_000))
         XCTAssertEqual([app.isActing, app.speaker.isSpeaking], [false, false])
         try await eventually("the key is given back") { !app.drawings.isTalking }
