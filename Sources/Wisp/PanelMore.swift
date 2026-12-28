@@ -86,7 +86,8 @@ struct MoreSection: View {
     private var memory: some View { MemorySection(state: state, isOpen: isOpen(.memory)) }
 
     private func isOpen(_ fold: PanelRows.Fold) -> Binding<Bool> {
-        Binding { state.rows.unfolded.contains(fold) } set: { state.rows.unfolded = $0 ? state.rows.unfolded.union([fold]) : state.rows.unfolded.subtracting([fold]) }
+        let others = state.rows.unfolded.subtracting([fold])
+        return Binding { state.rows.unfolded.contains(fold) } set: { state.rows.unfolded = $0 ? others.union([fold]) : others }
     }
 
     private func asks(_ question: PanelRows.Question) -> Binding<Bool> {

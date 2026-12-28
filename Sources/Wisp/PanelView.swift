@@ -101,9 +101,13 @@ struct PanelView: View {
 }
 
 private struct PanelFooter: View {
+    private static let looks = """
+    It takes pictures of your screens while you hold the keys or talk here, with a typed question, and while it does something for you.
+    """
+
     var body: some View {
         HStack {
-            Text("Wisp looks only when you ask.").panelCaption()
+            Text("Wisp looks only when you ask.").panelCaption().help(Self.looks)
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }.buttonStyle(PillStyle(seed: "Quit"))
         }
