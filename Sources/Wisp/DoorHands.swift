@@ -93,7 +93,7 @@ extension Door {
         try Task.checkCancellation()
         if let refusal = sight.refusal(for: inFront) ?? sight.refusal(for: seen?.list.app) {
             finish(task, refusal)
-            return state.cancel()
+            return state.door.stops { state.cancel() }
         }
         state.speaker.paper.show(task: SlipText.steps(steps, in: (seen?.list.app ?? inFront)?.name, for: visitor.sender.name))
         let end = try await hands.run(steps, seen: seen, noting: visitor.log)
