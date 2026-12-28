@@ -55,7 +55,7 @@ extension RiskWords {
     static let onlyJoins: Set<String> = ["i", "and", "und", "et", "y", "si"]
 
     static let charges = texts([
-        "be charged", "ll be charged", "is charged", "are charged", "charge you", "charge your", "charges your", "be billed", "billed", "be debited", "due today", "due now",
+        "be charged", "ll be charged", "card is charged", "account is charged", "you are charged", "charge you", "charge your", "charges your", "be billed", "billed", "be debited", "due today", "due now",
         "abgebucht", "belastet", "berechnet", "debitee", "debite", "preleve", "prelevee", "facture", "facturee", "cobrara", "cobraran", "cobraremos", "cargara", "扣款", "扣除", "收取",
         "addebitato", "addebiteremo", "cobrado", "afgeschreven", "請求されます", "списано", "списана",
     ])
