@@ -73,6 +73,8 @@ The pictures, then this text (`HandsPrompt.message(for:)`):
     </controls-1>
 
 - The first turn has no `Steps` line. It ends with the user's request, which has Wisp's own notes in front of it.
+- From the second turn on, and only when it applies, a line between `Steps:` and the list says where the person is and what that means for the next steps (`HandsPrompt.whereabouts`): their window lies over the one of the task, they are on another desktop, it is hidden or closed, or the cursor is
+  where they have put it. The list is then that of "the window you work in". The instructions know nothing of it: they are the same for every question, to the letter.
 - The question does not wait for the list. If it is not here by then, the first turn has none, and Claude goes by the picture or
   looks again. The steps still know which app was in front (`EarlyList`).
 - One line per element: id, kind, name, `="value"`, place, states. Leave out what is empty. The place is the middle in
@@ -126,7 +128,7 @@ that word, one on a thing without a name with that or `safe`, and do not ask in 
      `e7` could click Tuesday for Monday. A listing that wraps another one has to pass both on.
 2. Read the reply. Text goes to `stage.hear` at once. Steps go into a queue that is worked off, in order, while the reply is
    still being written. `stage.replyEnded()` when it is complete.
-3. Before the first step of the task: `watcher.start`, `stage.willAct`, which may wait for somebody who is typing in Wisp's panel, `listing.work(in:)` with the app and window of the question, `listing.taskBegins`, `settling.begin`, in this order:
+3. Before the first step of the task: `watcher.start`, `stage.willAct`, `listing.work(in:)` with the app and window of the question, `listing.taskBegins`, `settling.begin`, in this order:
    the last two are about that app. If the watcher throws, as without the
    permission, the task ends with that error and nothing is done. `willAct` is also what turns the live view on, and no step waits for that.
 4. Each step: aim, ask if risky, `stage.approach` (cut off after `HandsTiming.flight`), aim again if it has a target or was
@@ -271,7 +273,7 @@ because nobody said no. Wisp says that it stopped there, and the next question t
 
 The question never has the keyboard: the user may be typing somewhere else, and a Return for that must not say yes. So yes and no are clicks and nothing
 else. A click on "Go ahead" counts once the question was there for a second (`AnswerClick`), and it comes up beside the pointer and never under it
-(`RiskWindow.origin`). Esc twice stops the task there as everywhere. Names in the question have no quotes and no signs that turn the text around, so a page cannot change what it says.
+(`RiskWindow.origin`). If something else lies in front of the window that it is about (`RiskQuestion.isCovered`), "Show me" brings that to the front, where it stays, and the question remains. Esc twice stops the task there as everywhere. Names in the question have no quotes and no signs that turn the text around, so a page cannot change what it says.
 
 `RiskJudge` only looks at steps that set something off: clicks, menu items, key chords, and `\n` in typed text, which counts
 as Return. A question too many is a mistake as well. Matching is by whole words, in English, German, French, Spanish and
@@ -376,9 +378,13 @@ nothing that is held back ever gets as far as the hands, and when it is told lat
 
 At the first task ever, "Press Esc twice to stop me." hangs beside the ember: the panel, which says so, is closed then. How a task ended is shown there as well, because the sound may be off.
 
-While Wisp acts (`AppState.isActing`), its own windows stand back. The panel and the shelf close, boards let clicks through, and Escape is not
-taken by a board, because a step may press it and the user stops Wisp with it. `Keyboard.keyPressesByHand` leaves out what Wisp types,
-or the keys that are held to stop it would look like another app's shortcut.
+While Wisp acts (`AppState.isActing`), Escape is not taken by a board, because a step may press it and the user stops Wisp with it. `Keyboard.keyPressesByHand` leaves out what Wisp types,
+or the keys that are held to stop it would look like another app's shortcut. The panel closes with the first step, unless something is being typed in it, and so does the shelf. Both can be opened again, for Stop for example, and boards can be closed and moved. While one of Wisp's windows has the
+keyboard, a step is carried out as if the window of the task were behind, and one that needs the real mouse or keyboard waits. Only while such a step is on its way (`HandsStage.lends`, `Drawings.isLending`) does everything of Wisp's let clicks through; if something lies at its place, it waits 20 ms, because
+macOS has to know that. Not while an app starts: Stop has to work then.
+
+While the person has something else in front, the companion stays with them and no step waits for its flight, and nothing is marked, because a mark would sit on their own window. If a step or a task waits for them for longer than three seconds, a notice beside the companion says so (`AppState.waits`), and
+nothing is spoken: they are busy.
 
 **What was handed over.** "Do it for me" is a request like any other, with a note about what Wisp has just shown: new pictures, a new list, the same
 questions before risky steps. One thing is different. Claude can say "it is on your desktop" without a step that worked, so `HandsLink.hear` leaves out the sentence of
@@ -418,7 +424,16 @@ Tests cannot tell these. In this order, because each needs the one before:
 17. Typing "@" and a name in Slack: the list of names must not end the text (`Typist.showsSuggestion`).
 18. The click on "Go ahead", and moving the hand away right after it. Then a no, and "did it go out?".
 19. With an API key: whether `usage.cache_read_input_tokens` is more than 0 from the second question on.
-20. "Open Notes and write a list with milk and eggs", then cmd+tab to another app and go on typing there. Does the text get into Notes, and does nothing of it land in your app? The same with a form in Chrome behind another window.
+20. **A loan.** "Press cmd+n in Notes" while another window is in front, hands off. Does Notes flash and go? Is everything back, also the window beside your text? Is the pointer free at once? Then the same, and begin to type in that very moment: is every letter in your own window, in order? If the rest of
+    this list is to hold, these two have to.
+21. "Open Notes and write a list with milk and eggs", and go on typing in another window from the first word on. Does Notes stay behind? Does the text get into Notes, and nothing of it into your app? The same with a form in Chrome behind another window: a click, a text, a scroll. Does Claude see the text?
+22. Text in Google Docs behind another window, and in Slack and VS Code. **If it does not arrive**, text in a page has to become a loan there: `BehindHands.type`.
+23. Write in the very field that Wisp writes in. Then a task in a window that you keep using. Does it wait, and does it say so?
+24. "Send this to ..." in Mail while you write in another app, once with "Show me".
+25. A task with shortcuts while you keep typing elsewhere for half a minute. Is the message clear, and the flash bearable when you pause?
+26. Swipe to a full-screen app in the middle of a task and back. A link that Wisp opens while you are in one.
+27. Copy something of your own while Wisp copies something. A Chinese or Japanese input method in your app while Wisp types in another.
+28. Save a new document under a name, in front, and once from behind.
 
 
 ## 9. Speed
@@ -447,7 +462,8 @@ steps goes out as soon after its words as it did before there were hands.
 
 ## 10. Known limits
 
-Nothing here has run against a real app, a real permission or a real reply of Claude yet; section 8 lists what to try first.
+Nothing here has run against a real app, a real permission or a real reply of Claude yet; section 8 lists what to try first. `KeyHold` held and handed on made-up keys in a process of its own, also with that process's main thread stuck, and never one of a person's. Keys that only macOS gets, such as cmd+tab,
+are lost if they are pressed in the moment of a loan, and so is an ordinary key as the talk shortcut. Nothing is chosen from a pop-up behind, and a link for the very browser that the person is using is not opened (`.theirWindow`): Claude has to ask them.
 
 **Behind another window**, not known: whether letters sent to Slack, VS Code or Google Docs arrive as they do in Chrome, a workplace on another desktop in Chrome, and one that lies wholly under another window of the same browser.
 
