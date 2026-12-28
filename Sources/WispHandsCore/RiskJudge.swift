@@ -75,6 +75,7 @@ public enum RiskJudge {
         let sends = name.hasAny(RiskWords.send) || name.hasOrder(RiskWords.sendingOrders)
             || (publishes(in: context) && name.begins(with: RiskWords.publishing))
         let submits = (context.hasPersonalDetails || context.hadPersonalDetails) && name.hasAny(RiskWords.submit)
+            || !context.extras.hasSigned && signs(name, in: context)
         let checks: [(Risk, Bool)] = [(.pay, pays), (.delete, deletes), (.send, sends), (.submit, submits)]
         return Set(checks.filter(\.1).map(\.0))
     }

@@ -48,6 +48,7 @@ public struct ActionContext: Equatable, Sendable {
     var focus: FocusMark?
     /// How the text begins that stands in it, or nil without one. Never logged, shown or told.
     var draft: String?
+    var extras = ActionExtras()
 
     public init(
         app: FrontApp? = nil, kind: ElementKind? = nil, name: String = "", dialog: String = "",

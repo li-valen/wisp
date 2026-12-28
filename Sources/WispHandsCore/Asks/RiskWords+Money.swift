@@ -1,6 +1,6 @@
 // Which buttons spend money, which dialogs say so and which sign comes from Freefall's safety/gate.py (MIT, see THIRD_PARTY.md).
 
-/// Words for prices, trials, upgrades, bids and charges.
+/// Words for prices, trials, upgrades, bids, charges and signatures.
 extension RiskWords {
     // MARK: - Buttons that spend money
 
@@ -68,4 +68,28 @@ extension RiskWords {
     /// Leaving a plan names its price as well.
     static let leaving = texts(["cancel", "kundigen", "resilier", "annuler", "cancelar", "取消", "退订"])
     static let trial = texts(["free trial", "trial ends", "probeabo", "testphase", "essai gratuit", "prueba gratuita", "prueba gratis", "免费试用", "免費試用"])
+
+    // MARK: - Signing
+
+    /// The whole name, without "and".
+    static let signing = texts([
+        "sign", "adopt sign", "adopt initial", "accept sign", "agree sign", "confirm sign", "approve sign", "finish sign", "finish signing", "complete signing", "click to sign",
+        "tap to sign", "e sign", "esign", "sign electronically", "apply signature",
+        "unterschreiben", "jetzt unterschreiben", "dokument unterschreiben", "unterzeichnen", "signieren", "jetzt signieren", "signer", "signer le document",
+        "signer maintenant", "signer electroniquement", "firmar", "firmar ahora", "firmar documento", "firmar el documento", "firma ora", "firmare", "assinar documento",
+        "assinar contrato", "ondertekenen", "onderteken", "署名する", "서명하기", "подписать", "подписать документ", "podpisz", "imzala", "签署", "簽署", "立即签署", "立即簽署",
+        "确认签署", "確認簽署",
+    ])
+    /// What is signed. "Sign in", "Sign Language" and "Sign to Run Locally" are something else.
+    static let signed: Set<String> = [
+        "here", "now", "document", "documents", "contract", "contracts", "agreement", "form", "forms", "lease", "pdf", "petition", "letter", "waiver", "offer", "electronically", "it",
+        "date", "return", "continue", "finish", "accept", "confirm", "all",
+    ]
+    static let beforeSigned: Set<String> = ["the", "this", "your", "my", "our", "and", "a", "an"]
+
+    /// Services for signatures, by the title of the page. There a button without that word hands the document in.
+    static let signingServices = texts([
+        "docusign", "dropbox sign", "hellosign", "pandadoc", "acrobat sign", "adobe sign", "signnow", "signwell", "yousign", "skribble", "signaturit",
+    ])
+    static let finishing = texts(["finish", "complete", "done", "fertigstellen", "beenden", "terminer", "finalizar", "terminar", "完成"])
 }
