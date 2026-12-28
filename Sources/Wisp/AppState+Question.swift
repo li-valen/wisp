@@ -109,11 +109,10 @@ extension AppState {
 
     /// The same beside a task, which goes on: none of these needs its hands, its voice or Claude. Whatever they stop first, that is not stopped, see `cancel()`.
     func ownAnswerBeside(_ sentence: Sentence) -> OwnAnswer? {
-        let before = phase
         isBesideTask = true
         defer {
             isBesideTask = false
-            if phase != before { phase = before }
+            drawings.hasErasedOne = false  // the other marks go with the next question
         }
         for feature in knownSentences.dropLast() {
             guard let own = feature.answer(sentence) else { continue }

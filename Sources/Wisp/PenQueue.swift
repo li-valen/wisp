@@ -170,6 +170,12 @@ struct PenQueue {
         return job
     }
 
+    /// The marks of one layer that still wait are on another one now, at the same places in its list.
+    mutating func moves(from old: UUID, to new: UUID) {
+        func moved(_ job: Job) -> Job { if case .mark(old, let index) = job.kind { Job(place: job.place, kind: .mark(new, index)) } else { job } }
+        (waiting, latest) = (waiting.map(moved), latest.map(moved))
+    }
+
     /// It is not drawn at all.
     mutating func skips(_ job: Job) { drops { $0 == job } }
     mutating func drops(_ isGone: (Job) -> Bool) { waiting = waiting.filter { !isGone($0) } }

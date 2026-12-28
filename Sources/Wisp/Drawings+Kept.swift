@@ -21,7 +21,7 @@ extension Drawings {
         handover.takeAway()
         keeper.keep(staying + [markForPoint()].compactMap { $0 })
         keeper.stopPointing()
-        screens = screens.map { $0.cleared() }
+        dropSeen()
         letGoOfPictures()
         (answer.marksStay, marksTakeEscape) = (false, false)
         return true
@@ -46,6 +46,7 @@ extension Drawings {
     /// The person wants none of them any more.
     func wipeMarks() {
         let wereUp = hasNewMarks
+        changesMarks { $0.map { $0.cleared() } }
         removeMarks()
         keeper.wipe(isWithLast: wereUp)
     }
@@ -53,8 +54,23 @@ extension Drawings {
     /// The newest that can be seen: what the last answer marked, or else what was kept last.
     func wipeNewest() {
         guard hasNewMarks else { return keeper.wipeNewest() }
-        removeMarks()
+        handover.takeAway()
+        keeper.stopPointing()
         keeper.wiped()
+        dropSeen()
+        letGoOfPictures()
+    }
+
+    /// What was seen goes, or is kept from now on. What still waits for its words comes with them all the same, on a layer of its own: beside a task the answer
+    /// goes on.
+    private func dropSeen() {
+        let next = screens.map(\.waitingOnly).map { $0.hasMarks ? $0.avoiding(keeper.room(on: $0.displayFrame)) : $0 }
+        for (old, new) in zip(screens, next) where new.hasMarks {
+            answer.queue.moves(from: old.layer, to: new.layer)
+            answer.layers.insert(new.layer)
+        }
+        changesMarks { _ in next }
+        if next.hasMarks { keeper.drew(on: next, isTold: !answer.marksStay) }
     }
 
     private typealias NamedMark = (screen: DrawnScreen, place: Int, name: MarkName)
@@ -78,7 +94,7 @@ extension Drawings {
         let (screen, place) = (named[index].screen, named[index].place)
         keeper.erase { $0.screen.layer == screen.layer ? [place] : [] }
         if screens.contains(where: { $0.layer == screen.layer }) {
-            screens = screens.map { $0.layer == screen.layer ? $0.erasing([place]) : $0 }
+            changesMarks { $0.map { $0.layer == screen.layer ? $0.erasing([place]) : $0 } }
             keeper.changed(to: screens)
         }
         hasErasedOne = true

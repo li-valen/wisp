@@ -191,4 +191,53 @@ final class TellingTests: XCTestCase {
         XCTAssertEqual(flown.count, 1)
         XCTAssertEqual(seen, ["Second"], "It is there when the person is back")
     }
+
+    // MARK: - Taken away in the middle
+
+    /// Something is kept or cleared beside a task, and the answer goes on.
+    func testWhatWaitsComesAfterTheOthersWereKeptOrCleared() throws {
+        for isKept in [true, false] {
+            (time, voice, flown) = (time + 100, 0, [])
+            begin()
+            answer(Self.ring, Self.words[0], Self.box, Self.words[1])
+            var homes = 0
+            drawings.onCovered = { homes += 1 }
+            pass(1, voice: 0)
+            XCTAssertEqual(seen, ["First"])
+            if isKept { XCTAssertTrue(drawings.keepMarks()) } else { drawings.wipeNewest() }
+            XCTAssertEqual([seen.count, drawings.keeper.kept.count, homes], [0, isKept ? 1 : 0, 1], "The companion does not stay beside nothing")
+            pass(2, voice: 13)
+            XCTAssertEqual([seen, labels], [["Second"], ["Second"]])
+            XCTAssertEqual(flown.count, 2)
+            let screen = try XCTUnwrap(drawings.screens.first), note = try XCTUnwrap(drawings.keeper.note(on: TwoDisplays.pictures()))
+            XCTAssertEqual(screen.taken, drawings.keeper.room(on: screen.displayFrame), "Its label keeps off what is kept")
+            XCTAssertNotEqual(screen.layer, drawings.keeper.kept.first?.screen.layer)
+            XCTAssertTrue(note.contains("\"Second\"") && !note.contains("wiped"), note)
+            XCTAssertEqual(note.contains("\"First\""), isKept, note)
+            drawings.wipeMarks()
+        }
+    }
+
+    func testAllOfThemAreAlsoThoseThatWait() {
+        begin()
+        answer(Self.ring, Self.words[0], Self.box, Self.words[1])
+        var homes = 0
+        drawings.onCovered = { homes += 1 }
+        pass(1, voice: 0)
+        drawings.wipeMarks()
+        pass(2, voice: 13)
+        XCTAssertEqual([seen.count, flown.count, homes], [0, 1, 1])
+    }
+
+    func testTheCompanionGoesHomeWhenItsMarkIsCleared() {
+        begin()
+        answer(Self.ring, Self.words[0], Self.box, Self.words[1])
+        var homes = 0
+        drawings.onCovered = { homes += 1 }
+        pass(1, voice: 0)
+        XCTAssertTrue(drawings.eraseMark(namedIn: "Clear the First ring"))
+        XCTAssertEqual(homes, 1)
+        pass(2, voice: 13)
+        XCTAssertEqual(seen, ["Second"])
+    }
 }

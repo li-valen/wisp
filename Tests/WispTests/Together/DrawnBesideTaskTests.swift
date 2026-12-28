@@ -218,6 +218,29 @@ final class DrawnBesideTaskTests: DoorTogetherCase {
         await app.shutdown()
     }
 
+    // MARK: - Marks that wait for their words
+
+    func testWhatWaitsForItsWordsStillComes() async throws {
+        let left: [(String, isTyped: Bool, [String])] = [
+            ("Volume 40", false, ["Export"]), ("Captions off", false, ["Export"]), ("Close the board", true, ["Export"]), ("Clear that", false, ["Export"]),
+            ("Clear the Share ring", true, ["Export"]), ("Keep that there", true, ["Share", "Export"]), ("Clear the marks", false, []),
+        ]
+        for (words, isTyped, labels) in left {
+            let app = try await marked(hearing: words, after: words == "Close the board" ? Self.still : nil, then: ["The red one."])
+            try await say(words, to: app, isTyped: isTyped)
+            try await goesOn(app, words)
+            if words.hasPrefix("Clear") { try await eventually("“\(words)” was done") { self.marks(app) == [] } }
+            if words == "Close the board" { XCTAssertEqual(app.drawings.boards.count, 0) }
+            try await eventually("all of it was said, \(words)") { self.heard.all.last == Self.end }
+            XCTAssertEqual(marks(app), labels, words)
+            XCTAssertEqual(companion.drawn, labels.isEmpty ? 1 : 2, words)
+            try await isDone(app, words, questions: words == "Close the board" ? 2 : 1)
+            try await ask(app, "Which one is it?")
+            XCTAssertEqual(marks(app), words == "Keep that there" ? ["Share"] : [], "The next question takes the others, \(words)")
+            await app.shutdown()
+        }
+    }
+
     // MARK: - Undo that
 
     /// What was done last for them is what they mean, and not what Wisp does behind their window.

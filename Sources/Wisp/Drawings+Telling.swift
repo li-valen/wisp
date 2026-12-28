@@ -236,6 +236,13 @@ extension DrawnScreen {
     func isDrawing(at now: Date) -> Bool { cues.contains { cue in cue.pen.map { $0.start <= now && now < $0.end } ?? false } }
     /// Without the marks that have made room for others, and without those that never came. They are not shown any more, whoever holds it.
     var seenOnly: DrawnScreen { erasing(left.subtracting(seen)) }
+    /// Only those that nobody has seen yet, on another layer.
+    var waitingOnly: DrawnScreen {
+        guard !waiting.isEmpty else { return cleared() }
+        var next = erasing(left.subtracting(waiting))
+        next.layer = UUID()
+        return next
+    }
 
     func cued(_ index: Int, with sentence: Int, pen: InkSpan? = nil) -> DrawnScreen {
         guard cues.indices.contains(index) else { return self }

@@ -41,7 +41,7 @@ extension AppState {
         let isAboutBoard = sentence.board != nil && (sentence.isBoardCircled || !(drawings.hasNewMarks || drawings.isOnlyPointing))
         if !isAboutBoard, drawings.eraseMark(namedIn: sentence.text) {
             typed.answered()
-            phase = .idle  // and no more than that, because the other marks stay
+            if !isBesideTask { phase = .idle }  // and no more than that, because the other marks stay
             return .done
         }
         guard let wish = MarkWords.wish(in: sentence.text) else { return nil }
