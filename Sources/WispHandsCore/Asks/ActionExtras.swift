@@ -7,6 +7,8 @@ struct ActionExtras: Equatable, Sendable {
     var hasSigned = false
     /// Whether the very same button or key has sent something here before, and nothing was typed since.
     var hasSent = false
+    /// The files that this task has downloaded in a terminal, by name, with the line that did it.
+    var downloads: [String: String] = [:]
 }
 
 /// What the person has said yes to in one task.
@@ -14,6 +16,7 @@ struct GivenYes: Equatable {
     private var changes: Set<MacChange> = []
     private var sent: [ActionContext] = []
     private var signed: [FrontApp] = []
+    private var downloads: [String: String] = [:]
 
     func given(for concern: Concern, in context: ActionContext) -> GivenYes {
         var next = self
@@ -26,10 +29,21 @@ struct GivenYes: Equatable {
         return next
     }
 
+    /// A step is about to be done.
+    /// - Parameter typed: What stands on the line of a terminal before it.
+    func doing(_ command: HandCommand, in context: ActionContext, typed: String) -> GivenYes {
+        var next = self
+        if command.pressesReturn, RiskJudge.isTerminal(context) {
+            next.downloads = RiskJudge.commands(of: command, in: context, typed: typed).reduce(downloads) { $0.adding(downloadsOf: $1.line) }
+        }
+        return next
+    }
+
     /// - Parameter hasTyped: Whether there is something new to send.
     func adding(to context: ActionContext, hasTyped: Bool) -> ActionContext {
-        guard !sent.isEmpty || !signed.isEmpty else { return context }
+        guard !sent.isEmpty || !signed.isEmpty || !downloads.isEmpty else { return context }
         var next = context
+        next.extras.downloads = downloads
         next.extras.hasSigned = context.app.map { app in signed.contains { $0.showsSame(as: app) } } ?? false
         next.extras.hasSent = !hasTyped && sent.contains { $0.isSamePlace(as: context) && $0.showsSame(as: context) }
         return next

@@ -32,18 +32,26 @@ extension RiskJudge {
 
     // MARK: - Terminals
 
-    /// The lines that the step sends off.
+    /// The lines that the step sends off, each with what was downloaded before it.
     static func commands(of command: HandCommand, in context: ActionContext, typed: String) -> [ShownCommand] {
         let entered = command.isTyping ? enteredLines(of: command, typed: typed) : [typed]
         // Somebody else's line, or one from the history.
         let lines = entered + (context.line.map { entered.contains($0) || $0.isEmpty ? [] : [$0] } ?? [])
-        return lines.map { ShownCommand($0) }
+        return lines.reduce(into: (commands: [ShownCommand](), saved: context.extras.downloads)) { found, line in
+            found.commands.append(ShownCommand(line, after: found.saved))
+            found.saved = found.saved.adding(downloadsOf: line)
+        }.commands
     }
 
     /// The lines that a text with Return in it sends off, together with what stood there before.
     static func enteredLines(of command: HandCommand, typed: String) -> [String] {
         (typed + command.typedText).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).dropLast().map(String.init)
     }
+}
+
+extension [String: String] {
+    /// The files that the line saves from the internet, by name, with the line.
+    func adding(downloadsOf line: String) -> [String: String] { ShellCommands.downloads(of: line).reduce(into: self) { $0[$1] = line } }
 }
 
 private extension ActionContext {

@@ -41,6 +41,7 @@ struct StepMemory {
     }
 
     mutating func willDo(_ command: HandCommand, in context: ActionContext) {
+        yes = yes.doing(command, in: context, typed: typed(before: context))
         if !command.typedText.isEmpty { (typed, typedInto) = (typed(before: context) + command.typedText, context) }
         if command.typesWords, !RiskJudge.isSearch(context) { typedIn.insert(context.app?.bundleID ?? "") }
     }

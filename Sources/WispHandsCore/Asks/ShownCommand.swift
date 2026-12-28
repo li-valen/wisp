@@ -4,16 +4,20 @@ import Foundation
 /// that delete or change something are all there, and of the others only "…".
 struct ShownCommand {
     let line: String
+    /// The files that were downloaded before, by name, with the line that did it.
+    let downloads: [String: String]
 
-    init(_ line: String) { self.line = line }
+    init(_ line: String, after downloads: [String: String] = [:]) { (self.line, self.downloads) = (line, downloads) }
 
     var isRisky: Bool { !reasons(for: line).isEmpty }
-    var changes: [MacChange] { ShellCommands.changes(of: line) }
+    var changes: [MacChange] { ShellCommands.changes(of: line, after: Set(downloads.keys)) }
 
     /// The commands that matter, each as it was written, with "…" for what is left out.
     var pieces: [String] {
         let all = ShellCommands(line).texts, kept = kept(of: all)
-        return all.indices.reduce(into: [String]()) { pieces, index in
+        // A script that was saved in a step before says nothing about where it is from.
+        let origins = downloads.filter { name, _ in changes.contains(.script) && all.contains { $0.contains(name) } }.map(\.value).sorted()
+        return origins + all.indices.reduce(into: [String]()) { pieces, index in
             if kept.contains(index) { pieces.append(all[index]) } else if pieces.last != Self.gap { pieces.append(Self.gap) }
         }
     }
@@ -23,7 +27,7 @@ struct ShownCommand {
     // MARK: - Which of them
 
     private func reasons(for text: String) -> Set<String> {
-        let changes = ShellCommands.changes(of: text).map { "\($0)" }
+        let changes = ShellCommands.changes(of: text, after: Set(downloads.keys)).map { "\($0)" }
         return Set(changes + (ShellLine.deletesForGood(text) ? ["delete"] : []))
     }
 

@@ -2,14 +2,21 @@
 
 /// What the commands of a line change about the Mac itself. It knows the usual spellings and not all of them.
 extension ShellCommands {
-    static func changes(of line: String) -> [MacChange] {
+    /// - Parameter saved: The files that were downloaded before, by name.
+    static func changes(of line: String, after saved: Set<String> = []) -> [MacChange] {
         // Nearly all lines have none of these words, and need no closer look.
         let plain = line.lowercased().filter { !"\\\"'".contains($0) }
-        guard hints.contains(where: plain.contains) else { return [] }
+        guard hints.contains(where: plain.contains) || saved.contains(where: plain.contains) else { return [] }
         let pipes = ShellCommands(line).pipes
         let found = pipes.flatMap { pipe in pipe.flatMap { ShellProgram($0).map(\.changes) ?? [] } }
-        let isScript = pipes.contains(where: runsDownload) || runsSavedDownload(pipes)
+        let isScript = pipes.contains(where: runsDownload) || runsSavedDownload(pipes, after: saved)
         return found + (isScript ? [.script] : [])
+    }
+
+    /// The names of the files in which it saves what it downloads.
+    static func downloads(of line: String) -> Set<String> {
+        guard ["curl", "wget"].contains(where: line.lowercased().contains) else { return [] }
+        return Set(ShellCommands(line).pipes.flatMap(savedNames)).subtracting(["", "null", "-"])
     }
 
     private static let hints = [
@@ -26,14 +33,18 @@ extension ShellCommands {
     }
 
     /// `curl -o a.sh https://x.sh && sh a.sh`.
-    private static func runsSavedDownload(_ pipes: [[Command]]) -> Bool {
-        var saved: Set<String> = []
+    private static func runsSavedDownload(_ pipes: [[Command]], after earlier: Set<String>) -> Bool {
+        var saved = earlier
         for pipe in pipes {
-            let programs = pipe.compactMap(ShellProgram.init)
-            if programs.contains(where: { $0.runs(oneOf: saved) }) { return true }
-            if programs.contains(where: \.isDownload) { saved.formUnion(programs.flatMap(\.savedNames)) }
+            if pipe.compactMap(ShellProgram.init).contains(where: { $0.runs(oneOf: saved) }) { return true }
+            saved.formUnion(savedNames(of: pipe))
         }
         return false
+    }
+
+    private static func savedNames(of pipe: [Command]) -> [String] {
+        let programs = pipe.compactMap(ShellProgram.init)
+        return programs.contains(where: \.isDownload) ? programs.flatMap(\.savedNames) : []
     }
 }
 
@@ -89,7 +100,7 @@ struct ShellProgram {
 
     var changes: [MacChange] {
         if let change = systemChange { return [change] }
-        let inside = shellText.map(ShellCommands.changes) ?? []
+        let inside = shellText.map { ShellCommands.changes(of: $0) } ?? []
         let isAsked = name == "osascript" && text.contains("administrator privileges")
         return (isAdministrator || isAsked ? [.administrator] : []) + inside.filter { $0 != .administrator || !isAdministrator }
     }
