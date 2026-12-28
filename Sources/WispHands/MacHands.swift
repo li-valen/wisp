@@ -79,6 +79,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     }
 
     private func opens(_ mayComeForward: Bool, _ open: () async throws -> HandsEffect) async throws -> HandsEffect {
+        await loan.late.decides()
         guard mayComeForward else { return try await loan.late.staysBehind(open) }
         loan.late.isOver()
         return try await open()
@@ -126,7 +127,8 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
     // MARK: - Where the window is
 
     private func reach(_ command: HandCommand, _ step: Step) async throws -> HandsEffect {
-        let sight = try await probe.answer(probe.desktop.sight)
+        var sight = try await probe.answer(probe.desktop.sight)
+        if sight == .inFront, await loan.late.decides() { sight = try await probe.answer(probe.desktop.sight) }
         if sight == .closed { throw HandsFailure.gone }
         // A window of Wisp's own can have the keyboard, although the app is in front. Then the keys have to be sent there, and a click elsewhere would
         // close Wisp's panel in the middle of a question.

@@ -53,6 +53,19 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
         }
     }
 
+    /// Call it before anything goes by what is in front. An app that may have come by itself is gone again when this returns, or stays because the person
+    /// wants it there.
+    /// - Returns: Whether there was one.
+    @discardableResult
+    func decides() async -> Bool {
+        var hasWaited = false
+        while let front = fronts.front(), lock.withLock({ watches[front] != nil }) {
+            hasWaited = true
+            do { try await Task.sleep(for: Self.betweenLooks) } catch { break }  // the task was stopped, and does nothing more
+        }
+        return hasWaited
+    }
+
     /// From now on that app may be in front, or without one any: a step borrows the front for it, or they want to see it.
     func isOver(_ app: pid_t? = nil) {
         lock.withLock {

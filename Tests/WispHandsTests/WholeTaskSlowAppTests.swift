@@ -93,15 +93,33 @@ final class WholeTaskSlowAppTests: XCTestCase {
         }
     }
 
+    /// It has come up in this very moment. The step must not take it for the window in front: what it types would go wherever the keyboard is next.
+    func testAStepDoesNotGoByAnAppThatIsAboutToGoBack() async throws {
+        let gate = InputGate(poster: mac), field = text, hands = hands { _ in field }
+        _ = try await hands.perform(.open("Word"), aim: Aim(), mayTakeFront: false, through: gate)
+        mac.work(in: mac.apps["Word"].map { FrontApp(name: $0.name, bundleID: $0.bundleID, pid: $0.pid) }, window: nil)
+        for step in [HandCommand.type(text: "Milk"), .focus(app: "Word")] {
+            mac.switchTo("Word")
+            _ = try await hands.perform(step, aim: Aim(), mayTakeFront: false, through: gate)
+            XCTAssertEqual(mac.frontName, "Pages", "\(step)")
+        }
+        XCTAssertEqual([mac.value(letter), mac.value(text)], ["", "Milk"])
+        XCTAssertEqual(mac.postedToScreen, [])
+    }
+
+    private func hands(_ node: @escaping @Sendable (ElementID) async -> MacNode?) -> MacHands<FakeMac> {
+        MacHands(
+            desktop: mac, node: node, apps: Pushy(mac: mac, start: .zero, then: .seconds(9)), fronts: mac.fronts, lender: mac.lender,
+            pauseInputMethod: { nil }
+        )
+    }
+
     /// A step in front brings up the very app that was opened behind a moment ago. Now it is wanted there.
     func testWhatAStepInFrontBringsUpStaysThere() async throws {
         let button = mac.add("AXButton", "Show the text", at: CGRect(x: 100, y: 20, width: 120, height: 24), in: MacNode(mac: mac, id: mac.root(of: message.id))) {
             $0.act = { $0.switchTo("Word") }
         }
-        let gate = InputGate(poster: mac), hands = MacHands(
-            desktop: mac, node: { _ in button }, apps: Pushy(mac: mac, start: .zero, then: .seconds(9)), fronts: mac.fronts, lender: mac.lender,
-            pauseInputMethod: { nil }
-        )
+        let gate = InputGate(poster: mac), hands = hands { _ in button }
         _ = try await hands.perform(.open("Word"), aim: Aim(), mayTakeFront: false, through: gate)
         mac.bringUp(mac.root(of: message.id))
         try await Task.sleep(for: .milliseconds(100))

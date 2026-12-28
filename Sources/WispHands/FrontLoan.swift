@@ -52,6 +52,7 @@ struct FrontLoan<Desktop: AccessDesktop>: Sendable {
     /// - Returns: The window that the step has brought up, if the person uses the app of the task themselves. That names theirs again by then.
     func run(_ gate: InputGate, _ work: Work) async throws -> Int? {
         try gate.check()
+        await late.decides()
         guard mac.canLend else { throw NeedsHands() }
         let before = try await probe.answer(probe.desktop.arrangement)
         let (pointer, posted, own) = (mac.pointer(), gate.toScreen, ownApp())
