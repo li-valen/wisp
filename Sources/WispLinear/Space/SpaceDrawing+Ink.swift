@@ -43,7 +43,15 @@ extension SpaceDrawing {
         let paths = image == nil ? [] : vectors.flatMap { pen.path(from: $0.tip, to: map($0.tip)) }
         let after = vectors.flatMap { pen.arrow(Pointer(name: $0.name, tip: map($0.tip), color: nil)) }
         return half(false) + pen.floor(floor, axes) + pen.upright(axes.z) + pen.cube(.identity, side, isStart: true) + half(true) + beads(pen, map)
-            + pen.cube(map, side, isStart: false) + pen.columns(map, side) + before + paths + after + pen.origin()
+            + pen.cube(map, side, isStart: false) + inFront(pen) + pen.columns(map, side) + before + paths + after + pen.origin()
+    }
+
+    /// The part of the line in the middle of a turn that has left the cube on the side of whoever looks at it.
+    private func inFront(_ pen: SpacePen) -> [InkMark] {
+        guard case let .line(end)? = hinge else { return [] }
+        let tip = simd_dot(end, pen.camera.toward) < 0 ? -end : end
+        guard simd_reduce_min(tip) >= 0, tip.z > 0 else { return [] }
+        return pen.stay(from: tip * min(1, side / simd_reduce_max(tip)), to: tip)
     }
 
     /// A few places of what is lost, on their way to zero.

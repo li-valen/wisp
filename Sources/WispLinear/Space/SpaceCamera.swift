@@ -7,7 +7,7 @@ struct Lookout: Equatable, Sendable {
     let around: Double, above: Double
 
     static let usual = Lookout(degrees: 27, 23)
-    private static let others = [Lookout(degrees: 38, 23), Lookout(degrees: 50, 23), Lookout(degrees: 16, 23), Lookout(degrees: 32, 32), Lookout(degrees: 45, 32), Lookout(degrees: 60, 26), Lookout(degrees: 18, 34)]
+    private static let others = [Lookout(degrees: 38, 23), Lookout(degrees: 50, 23), Lookout(degrees: 14, 20), Lookout(degrees: 32, 32), Lookout(degrees: 45, 32), Lookout(degrees: 60, 26), Lookout(degrees: 18, 34)]
 
     init(degrees around: Double, _ above: Double) { (self.around, self.above) = (around * .pi / 180, above * .pi / 180) }
 
@@ -21,7 +21,7 @@ struct Lookout: Equatable, Sendable {
             let long = lines.map { 0.7 * simd_length(simd_cross(simd_normalize($0), place.toward)) }
             return min(0.36, (flat + long).min() ?? 1)
         }
-        return ([usual] + others).enumerated().max { clear($0.element) - Double($0.offset) * 0.012 < clear($1.element) - Double($1.offset) * 0.012 }?.element ?? usual
+        return ([usual] + others).enumerated().max { clear($0.element) - Double($0.offset) * 0.008 < clear($1.element) - Double($1.offset) * 0.008 }?.element ?? usual
     }
 }
 

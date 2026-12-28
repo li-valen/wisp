@@ -125,6 +125,9 @@ struct SpacePen {
         }
     }
 
+    /// Part of a line that stays.
+    func stay(from start: Place3, to end: Place3) -> [InkMark] { stroke(start, end, Weight.line, theme.lilac.ink, "line") }
+
     /// At even distances from the origin outward, as on Wisp's plane.
     private func dots(_ from: Place3, _ to: Place3, _ color: InkColor) -> InkMark {
         let (first, last, path) = (point(from), point(to), CGMutablePath())

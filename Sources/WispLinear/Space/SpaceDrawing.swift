@@ -127,7 +127,7 @@ struct SpaceDrawing: WrittenDrawing {
         switch base.count {
         case 1:
             let far = tips.map { simd_reduce_max(simd_abs($0)) }.max() ?? 0
-            return .line(base[0] / simd_reduce_max(simd_abs(base[0])) * max(2, far + 0.6))
+            return .line(base[0] / simd_reduce_max(simd_abs(base[0])) * max(2.2, far + 0.6))
         case 2:
             let normal = simd_normalize(simd_cross(base[0], base[1]))
             return .patch(SpacePatch(base[0], base[1], holding: tips.filter { abs(simd_dot($0, normal)) < 1e-6 }))
