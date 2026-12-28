@@ -4,6 +4,12 @@ import WispCore
 import XCTest
 @testable import Wisp
 
+extension NSPasteboard {
+    /// `withUniqueName` takes the time for a name, so two test processes that ask in the same moment get the same pasteboard, and each finds
+    /// what the other one wrote, or nothing.
+    static func ofItsOwn() -> NSPasteboard { NSPasteboard(name: Name("wisp-test-\(UUID().uuidString)")) }
+}
+
 /// Whole questions about LaTeX with a scripted Claude. The pasteboard is one of the test's own, never the user's.
 @MainActor
 class LaTeXTestCase: PlanTestCase {
@@ -34,18 +40,15 @@ class LaTeXTestCase: PlanTestCase {
 
     let heard = Heard()
     /// Made when it is needed: there is an instance for every test in every process, and macOS drops pasteboards when there are too many.
-    private(set) lazy var pasteboard = NSPasteboard.withUniqueName()
+    private(set) lazy var pasteboard = NSPasteboard.ofItsOwn()
     /// Where the mouse pointer is.
     var pointer = CGPoint(x: 700, y: 500)
 
     override func setUp() async throws {
         StubAPI.reset()
         SilentSynthesizer.onSpeak = { [heard] in heard.add($0) }
-        // macOS refuses a write now and then while several suites run on this Mac.
-        try await eventually("the pasteboard took it") {
-            pasteboard.clearContents()
-            return pasteboard.setString(Self.before, forType: .string)
-        }
+        pasteboard.clearContents()
+        XCTAssertTrue(pasteboard.setString(Self.before, forType: .string))
     }
 
     override func tearDown() async throws {
@@ -55,14 +58,7 @@ class LaTeXTestCase: PlanTestCase {
         try await super.tearDown()
     }
 
-    /// On a busy Mac the pasteboard sometimes answers with nothing although something is there, so it is asked more than once.
-    var pasted: String? {
-        for _ in 0 ..< 5 {
-            if let text = pasteboard.string(forType: .string) { return text }
-            Thread.sleep(forTimeInterval: 0.02)
-        }
-        return nil
-    }
+    var pasted: String? { pasteboard.string(forType: .string) }
 
     func settings() throws -> UserDefaults { try XCTUnwrap(UserDefaults(suiteName: folder.appending(path: "settings").path)) }
 
