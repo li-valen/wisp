@@ -24,25 +24,25 @@ final class StepRunner {
     let clock: TaskClock
     private let settings: HandsSettings
     /// Every screen, as in the pictures Claude is looking at.
-    private var screens: [ScreenFrame] = []
+    private(set) var screens: [ScreenFrame] = []
     /// The numbers of those that Claude got a picture of this time. Nil if it knows them all, because nothing on them has changed.
-    private var pictured: Set<Int>?
+    private(set) var pictured: Set<Int>?
     /// The app and window in that picture. A pixel only means something there, whatever a step has brought up since.
-    private var seen: FrontApp?
+    private(set) var seen: FrontApp?
     /// Whether a step has done something since Claude looked. Titles may be different because of it.
-    private var hasActed = false
+    private(set) var hasActed = false
     /// When a step has failed because the window was called something else. Some pages change their title all the time, "Messenger" and "Anna
     /// messaged you", so that counts once in a task before the first step of a reply, and once after a yes. After that Claude has looked
     /// again, and the app decides.
-    private var doubts: Set<Doubt> = []
-    private enum Doubt { case firstStep, yes }
+    var doubts: Set<Doubt> = []
+    enum Doubt { case firstStep, yes }
     /// How things were before the last step of this reply that may bring something up.
     var begun: Begun?
     /// What the person has done meanwhile, as far as steps have to know it.
     var theirs: TheirDoing
     /// Whether the last replies ended because they use the window. Then Wisp says at once that it waits, and waits for longer.
     var isOftenDisturbed = false
-    private var memory = StepMemory()
+    var memory = StepMemory()
     private var isWatching = false
     /// The last step that chose from a pop-up, as Claude wrote it, and what it came to.
     private var chosen: (command: HandCommand, meaning: HandCommand)?
@@ -156,23 +156,6 @@ final class StepRunner {
         await parts.listing.work(in: nil)
     }
 
-    // MARK: - What Claude saw
-
-    /// The window may show another tab or chat by now, or lie somewhere else.
-    private func isInView(_ command: HandCommand, _ app: FrontApp?) -> Bool {
-        if command.hasPixel, let seen {
-            guard let app, app.isSame(as: seen), app.frame == nil || seen.frame == nil || app.frame == seen.frame else { return false }
-        }
-        guard let view else { return true }
-        // An element is found wherever its app is.
-        guard let app, app.isSame(as: view) else { return !command.needsWhatClaudeSaw }
-        // But some apps have one field for the messages of all their chats, so for a text the title counts there as well.
-        guard command.needsWhatClaudeSaw || command.isTyping, !hasActed else { return true }
-        return isSameByTitle(app.showsSame(as: view), .firstStep)
-    }
-
-    private func isSameByTitle(_ isSame: Bool, _ doubt: Doubt) -> Bool { isSame || !doubts.insert(doubt).inserted }
-
     // MARK: - Watching for a stop
 
     func startActing() async throws {
@@ -284,36 +267,6 @@ final class StepRunner {
         return now == nil && (!step.command.hasPixel || last.isSameThing(as: first))
     }
 
-    // MARK: - Aiming
-
-    private func aim(_ command: HandCommand) async throws -> Aim {
-        if case let .key(chord, _) = command, chord.isForMacOSOnly { throw HandsFailure.forMacOSOnly }
-        // The same number would mean a place that Claude did not see this time.
-        let unseen = pictured.map(Set(screens.map(\.number)).subtracting) ?? []
-        guard unseen.isDisjoint(with: command.pixelScreens) else { throw HandsFailure.noPicture }
-        var aim = try await find(command)
-        // What the step before has brought up may only be there now.
-        if let app = aim.context.app, app.sight != .inFront, await hasMovedOn() { aim = try await find(command) }
-        guard isInView(command, aim.context.app) else { throw HandsFailure.gone }
-        try checkIsOurs(command.meaning(in: aim.context), aim.context)
-        return Aim(point: aim.point, end: aim.end, label: aim.label, context: memory.adding(to: aim.context))
-    }
-
-    /// Tries once more when the screen is quiet: the step before may only now have lit up a button or finished a page.
-    private func find(_ command: HandCommand) async throws -> Aim {
-        do {
-            return try await parts.listing.aim(command, on: screens)
-        } catch {
-            guard let failure = HandsFailure(stepError: error) else { throw error }
-            if failure == .offScreen, let element = command.element, try await parts.hands.bringIntoSight(element, through: stop.gate) {
-                return try await parts.listing.aim(command, on: screens)
-            }
-            guard failure.mayPass else { throw error }
-            try await settle(.endOfTurn)
-            return try await parts.listing.aim(command, on: screens)
-        }
-    }
-
     private func show(_ aim: Aim, for command: HandCommand) async {
         let stage = parts.stage
         await outcome(within: HandsTiming.flight) { await stage.approach(aim, for: command) }
@@ -348,18 +301,5 @@ final class StepRunner {
         clock.start()
         // The click on it is no sign that they do something else, and what they did before it was no secret to them.
         theirs = theirs.answered(at: now(), hadGoneOn: hasGoneOn)
-    }
-}
-
-private extension HandsFailure {
-    /// Whether it may be over as soon as the screen is quiet.
-    var mayPass: Bool {
-        switch self {
-        case .gone, .dimmed: return true
-        // Listing asks a busy app again by itself, and the others stay as they are.
-        case .unreadable, .covered, .offScreen, .noPicture, .noName, .unknownLine, .passwordField, .noFocus, .focusLeft, .noSuchApp,
-             .noSuchMenu, .refusedAddress, .notAnswering, .windowClosed, .onlyInFront,
-             .opensMenu, .interrupted, .theirCursor, .theirClipboard, .theirWindow, .system: return false
-        }
     }
 }
