@@ -37,9 +37,9 @@ extension AppState {
 
     // MARK: - What the companion would have done
 
-    /// What went wrong stands on a slip beside the companion, and nowhere else while the panel is closed.
+    /// What went wrong stands on a slip beside the companion, and nowhere else while the panel is closed. What goes wrong for a guest is told to them.
     func sayIfHidden(_ message: String) {
-        if isHidden { speaker.enqueue(message) }
+        if isHidden, door.guest == nil { speaker.enqueue(message) }
     }
 
     /// Beside the companion, and aloud when that is not there.

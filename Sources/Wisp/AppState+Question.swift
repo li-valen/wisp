@@ -147,8 +147,9 @@ extension AppState {
         if door.guest == nil { notice = news(with: words) }
     }
 
-    /// Only shows it, beside the companion and in the panel. While that is hidden, it is said.
+    /// Only shows it, beside the companion and in the panel. While that is hidden, it is said. A guest gets it back as the answer.
     func showNews(_ words: String?) {
+        if let words, door.hears(words) { return }
         notice = news(with: words)
         if let words { sayIfHidden(words) }
     }
