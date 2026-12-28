@@ -24,6 +24,10 @@ public struct ScreenNote: Equatable, Sendable {
     /// Counted from 1.
     public let screen: Int
 
+    /// What Claude is told of, behind `@marker` in the same line of the prompt: three words of the 220. The names say what they do. `after` and
+    /// `before` can be read as well, but are for the app to start.
+    public static let taught = ["@spotlight", "@bracket", "@zoom"]
+
     /// For whoever looks for draw lines in the middle of a sentence.
     public static let names = Set(Kind.allCases.map(\.rawValue))
 

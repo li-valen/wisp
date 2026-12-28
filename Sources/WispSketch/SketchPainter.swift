@@ -8,9 +8,9 @@ import WispVisuals
 /// Made with the reel, it knows which things an arrow joins. Then it has to come before the painter of vectors:
 /// `[SketchPainter(reel), PlotPainter(), LinearPainter()]`.
 public struct SketchPainter: StagePainter {
-    /// The names of the small drawings, for the prompt. The last word says that there are many more, which costs less than naming them: a name
-    /// that is not known is still a box with that word in it.
-    public static let stamps: [String] = ["person", "computer", "server", "book", "cell", "house", "etc"]
+    /// The names of the small drawings, for the prompt. The last word says that there are more, which costs less than naming all sixty. A name
+    /// that has no drawing is a box with that word in it, so a guess never goes wrong. `ScreenNote.taught` has the words that are left.
+    public static let stamps: [String] = ["person", "server", "cell", "etc"]
 
     private let links: Links
     private let angles: Angles
