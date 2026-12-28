@@ -10,7 +10,8 @@ import XCTest
 /// points, if the picture has more pixels), "sent: 1600" (how wide the picture was that Claude saw, if another one), "then: 260 560" (where the pointer goes at the end) and then the draw lines and sentences as Claude writes them. A sentence can begin with the second
 /// at which it is said, as in "[2.5] Here it is." Each answer gives three pictures: `<name>-start.png`, its first two seconds in steps of 0.15,
 /// close up, `<name>-sentences.png`, the whole screen near the end of each sentence and once the voice is done, and `<name>-close.png`, the
-/// same sentences close up.
+/// same sentences close up. With "guest: Show them the button" Claude Code has asked that, so nothing is said: then there is only `<name>-guest.png`, the
+/// whole screen twice a second.
 /// `WISP_CALM=1` shows it as with reduced motion.
 @MainActor
 final class AnswerStrips: XCTestCase {
@@ -20,6 +21,7 @@ final class AnswerStrips: XCTestCase {
         let width: CGFloat?
         let sent: CGFloat?
         let later: CGPoint?
+        let guest: String?
         let answer: String
 
         init(_ file: URL) throws {
@@ -31,8 +33,9 @@ final class AnswerStrips: XCTestCase {
             width = value("width").flatMap(Double.init).map { CGFloat($0) }
             sent = value("sent").flatMap(Double.init).map { CGFloat($0) }
             let place = value("then")?.split(separator: " ").compactMap { Double($0) } ?? []
+            guest = value("guest")
             later = place.count == 2 ? CGPoint(x: place[0], y: place[1]) : nil
-            answer = lines.filter { line in !["page:", "width:", "sent:", "then:"].contains { line.hasPrefix($0) } }.joined(separator: "\n")
+            answer = lines.filter { line in !["page:", "width:", "sent:", "then:", "guest:"].contains { line.hasPrefix($0) } }.joined(separator: "\n")
         }
     }
 
@@ -49,9 +52,13 @@ final class AnswerStrips: XCTestCase {
             let script = try Script(file)
             let page = try XCTUnwrap(NSImage(contentsOf: script.page)?.cgImage(forProposedRect: nil, context: nil, hints: nil), script.page.path)
             func film() async throws -> AnswerFilm {
-                let film = try AnswerFilm(script.answer, over: page, width: script.width, sent: script.sent, then: script.later, isMotionReduced: isCalm)
+                let film = try AnswerFilm(script.answer, over: page, width: script.width, sent: script.sent, then: script.later, isMotionReduced: isCalm, for: script.guest)
                 try await film.getReady()
                 return film
+            }
+            guard script.guest == nil else {
+                try save(twiceASecond(of: try await film()), columns: 3, folder.appending(path: "\(script.name)-guest.png"))
+                continue
             }
             try save(start(of: try await film(), named: try await film()), columns: 4, folder.appending(path: "\(script.name)-start.png"))
             try save(sentences(of: try await film()), columns: 2, folder.appending(path: "\(script.name)-sentences.png"))
@@ -69,6 +76,13 @@ final class AnswerStrips: XCTestCase {
         return try (0 ..< 16).map { index in
             film.run(to: first + Double(index) * Self.step)
             return (try film.picture(of: part, scale: 1.25), String(format: "%.2f s", film.time))
+        }
+    }
+
+    private func twiceASecond(of film: AnswerFilm) throws -> [Moment] {
+        try (1 ... 15).map { index in
+            film.run(to: Double(index) * 0.5)
+            return (try film.picture(scale: 0.6), String(format: "%.1f s", film.time))
         }
     }
 

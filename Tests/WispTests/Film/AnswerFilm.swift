@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import WispCore
 import WispSketch
@@ -39,6 +40,8 @@ final class AnswerFilm {
     private var sway = EmberSway()
     private var layers: [UUID: (sheet: MarkSheet, motion: InkMotion)] = [:]
     private let isMotionReduced: Bool
+    /// What stands beside the companion while Claude Code is answered. Nil for an answer to the person, which is said.
+    private let task: SlipText?
     /// How long the voice of the whole answer takes.
     var length: Double { sentences.last?.end ?? 0 }
 
@@ -46,11 +49,12 @@ final class AnswerFilm {
     ///   - answer: Draw lines and sentences, as Claude writes them. A sentence can begin with the second at which it is said, as in "[2.5] Here".
     ///   - width: How wide the screen is in points.
     ///   - sent: How wide the picture was that Claude saw. The places in the answer are its pixels. Nil if it was `page`.
-    init(_ answer: String, over page: CGImage, width: CGFloat? = nil, sent: CGFloat? = nil, pointer: CGPoint = CGPoint(x: 260, y: 560), then later: CGPoint? = nil, isMotionReduced: Bool = false) throws {
+    ///   - task: What Claude Code has asked, if the answer is for that.
+    init(_ answer: String, over page: CGImage, width: CGFloat? = nil, sent: CGFloat? = nil, pointer: CGPoint = CGPoint(x: 260, y: 560), then later: CGPoint? = nil, isMotionReduced: Bool = false, for task: String? = nil) throws {
         self.page = page
         let pixels = sent ?? CGFloat(page.width)
         self.sent = PixelSize(width: Int(pixels), height: Int((pixels * CGFloat(page.height) / CGFloat(page.width)).rounded()))
-        self.isMotionReduced = isMotionReduced
+        (self.isMotionReduced, self.task) = (isMotionReduced, task.flatMap { SlipText.task($0, for: "Claude Code") })
         size = CGSize(width: width ?? CGFloat(page.width), height: ((width ?? CGFloat(page.width)) * CGFloat(page.height) / CGFloat(page.width)).rounded())
         display = Display(frame: CGRect(origin: .zero, size: size), visibleFrame: CGRect(origin: .zero, size: size))
         (lines, sentences) = Self.read(answer)
@@ -61,6 +65,7 @@ final class AnswerFilm {
         drawings.now = { [weak self, origin] in origin.addingTimeInterval(self?.time ?? 0) }  // it can outlive the film for a moment
         drawings.voice = { [weak self] in self?.place ?? 0 }
         let picture = ScreenImage(jpeg: try XCTUnwrap(NSBitmapImageRep(cgImage: page).representation(using: .jpeg, properties: [.compressionFactor: 0.9])), label: "Screen", size: self.sent)
+        if self.task != nil { drawings.guestComes(Handover()) }
         _ = drawings.begin(question: "What is this?", on: [CapturedScreen(image: picture, displayFrame: display.frame, hasCursor: true)], isDrawing: true)
         drawings.onDraw = { [weak self] job in
             guard let self else { return 0 }
@@ -211,7 +216,15 @@ final class AnswerFilm {
     private func drawCompanion(in context: CGContext, scale: CGFloat) throws {
         let model = CompanionModel()
         (model.isMotionReduced, model.isPointing, model.pose) = (true, companion.isAtWork, .init(rotation: companion.rotation + sway.turn))
-        model.phase = time < length ? .speaking : .idle
+        let hasEnded = arrived == lines.count && drawings.answer.queue.isEmpty && drawings.now() >= drawings.answer.queue.freeAt
+        model.phase = task == nil ? time < length ? .speaking : .idle : hasEnded ? .idle : .thinking
+        model.isDrawing = companion.isDrawing
+        if let task, !companion.isDrawing, !hasEnded {
+            let slip = WrittenVoice.Slip(text: task, isQuestion: true, isTask: true), home = CompanionMotion.home(beside: drawings.pointer(), in: display.frame)
+            var ground = WrittenGround()
+            drawings.ground(under: Just(slip)).sink { ground = $0.ground }.cancel()
+            model.written = companion.look(of: slip, saying: nil, home: home, in: display.frame, on: ground, after: nil, pointer: drawings.pointer())
+        }
         if case let .perched(perch) = companion.mode, let spot = perch.spot {
             model.spot = .init(offset: CGSize(width: spot.x - perch.center.x, height: perch.center.y - spot.y), tint: perch.tint)
             model.bubble = .init(text: perch.label, placement: perch.placement, tint: perch.tint)
