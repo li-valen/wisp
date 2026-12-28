@@ -9,7 +9,6 @@ extension Drawings {
         guard let screen = screens.first(where: { $0.id == number }),
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command),
               !screen.lostGround.contains(where: { $0.contains(CGPoint(x: area.midX, y: area.midY)) }) else { return }
-        onDraw()
         put(command, on: screen)
         answer.hasDrawn = true
         handover.show(command, at: area)
@@ -20,6 +19,8 @@ extension Drawings {
 
     /// Adds it to the marks of this answer, clear of those that are kept.
     func put(_ command: DrawCommand, on screen: DrawnScreen) {
+        onDraw()
+        answer.layers.insert(screen.layer)
         let taken = screen.marks.isEmpty ? keeper.room(on: screen.displayFrame) : screen.taken
         let isFixed = command.isFixed(on: screen, by: keeper.fit())
         screens = screens.map { $0.id == screen.id ? $0.adding(command, isFixed: isFixed).avoiding(taken) : $0 }

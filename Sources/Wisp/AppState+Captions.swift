@@ -23,7 +23,9 @@ extension AppState {
         drawings.onDraw = { [weak captions] in captions?.giveWay() }
         // One moment later, because these are announced before they have changed. More can take the place of the answer in the panel.
         let settings = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).map { _ in }
-        drawings.objectWillChange.merge(with: settings, $isShowingMore.map { _ in }).receive(on: DispatchQueue.main)
+        // Marks go out of sight with their window.
+        let others = $isShowingMore.map { _ in }.merge(with: drawings.keeper.$hidden.map { _ in })
+        drawings.objectWillChange.merge(with: settings, others).receive(on: DispatchQueue.main)
             .sink { [weak captions] in captions?.look() }
             .store(in: &captions.watching)
     }
