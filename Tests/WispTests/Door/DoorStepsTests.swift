@@ -32,6 +32,7 @@ final class DoorStepsTests: DoorAppCase {
         XCTAssertEqual(hands.performed.count, 3)
         XCTAssertEqual(app.phase, .idle)
         XCTAssertFalse(app.isActing || app.drawings.isActing)
+        XCTAssertEqual(app.notice, "Press Esc twice to stop me.", "Told once ever, and nobody else tells them")
         XCTAssertEqual(heard.all, [])
         XCTAssertEqual(StubAPI.questions.count, 0)
         await app.shutdown()

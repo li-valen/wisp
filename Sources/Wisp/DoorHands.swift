@@ -149,6 +149,7 @@ private final class DoorStage: HandsStage {
         guard let state else { return }
         guard !state.isHeld else { return state.takeOver() }  // the keys went down a moment ago
         state.isActing = true
+        state.showHowToStop()
         state.trail.fade()
         state.onAct?()
     }

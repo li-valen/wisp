@@ -142,7 +142,7 @@ extension AppState {
     }
 
     /// Once ever, at the first task: nobody can know it, and the panel is closed then.
-    private func showHowToStop() {
+    func showHowToStop() {
         guard !defaults.bool(forKey: Self.stopHintKey) else { return }
         defaults.set(true, forKey: Self.stopHintKey)
         notice = "Press Esc twice to stop me."

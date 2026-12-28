@@ -251,6 +251,7 @@ final class DoorPersonTests: DoorAppCase {
         try await ask(app, "Draw how the login works")
         app.deleteBoard(try XCTUnwrap(app.shelf.entries.first?.id))
         app.notice = "I didn't send it, because you didn't answer."
+        app.defaults.set(true, forKey: AppState.stopHintKey)  // which is told once ever
         for words in ["What is on the screen?", "Make a new message"] {
             _ = await call(.ask(words))
             try await over(app)
