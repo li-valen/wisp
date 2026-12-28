@@ -108,7 +108,11 @@ final class Drawings: ObservableObject {
     let keeper = MarkKeeper()
     let displays: @MainActor () -> [Display]
     let pointer: () -> CGPoint
-    var answer = Answer()
+    var answer = Answer() {
+        didSet { if isAhead == answer.queue.isEmpty { isAhead = !answer.queue.isEmpty } }
+    }
+    /// Whether something still waits for its words. The windows and scrolling are watched then, also if nothing is marked yet.
+    @Published private(set) var isAhead = false
     /// The answer before, until something of the new one is here. A question that comes to nothing leaves it as it was.
     var earlier: Answer?
     /// See Drawings+That.swift.

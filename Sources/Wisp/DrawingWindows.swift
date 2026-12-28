@@ -38,6 +38,9 @@ final class DrawingWindows {
         drawings.$isActing.removeDuplicates().sink { [weak self] in self?.standBack($0) }.store(in: &subscriptions)
         drawings.$isTalking.removeDuplicates().sink { [weak self] in self?.takeEscape(isTalking: $0) }.store(in: &subscriptions)
         drawings.motion.$isMoving.removeDuplicates().sink { [weak self] in self?.takeEscape(isMoving: $0) }.store(in: &subscriptions)
+        drawings.$isAhead.removeDuplicates().sink { [weak self] isAhead in
+            self.map { $0.look(after: $0.drawings.screens, kept: $0.drawings.keeper.kept, isAhead: isAhead) }
+        }.store(in: &subscriptions)
         drawings.$marksTakeEscape.sink { [weak self] in self?.takeEscape(forMarks: $0) }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.drawings.displaysChanged() }.store(in: &subscriptions)
@@ -59,9 +62,15 @@ final class DrawingWindows {
     private func show(_ screens: [DrawnScreen], kept: [KeptMarks]? = nil, hidden: Set<UUID>? = nil) {
         let (kept, hidden) = (kept ?? drawings.keeper.kept, hidden ?? drawings.keeper.hidden)
         marks.show(screens, kept: kept, hidden: hidden)
-        watch.set(isOn: screens.hasMarks || !kept.isEmpty)
+        look(after: screens, kept: kept)
         takeEscape(on: screens.filter { !hidden.contains($0.layer) }, keeping: kept)
-        scrolling.set(isOn: drawings.hasLastingMarks(on: screens) || !kept.isEmpty)
+    }
+
+    /// For as long as something is marked, or waits for its words, it matters whether the windows move and whether somebody scrolls in them.
+    private func look(after screens: [DrawnScreen], kept: [KeptMarks], isAhead: Bool? = nil) {
+        let isNeeded = screens.hasMarks || !kept.isEmpty || isAhead ?? drawings.isAhead
+        watch.set(isOn: isNeeded)
+        scrolling.set(isOn: isNeeded)
     }
 
     // MARK: - Boards

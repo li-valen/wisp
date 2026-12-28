@@ -1,5 +1,6 @@
 import Foundation
 import WispCanvas
+import WispCore
 import WispVisuals
 
 /// The marks on the screens. They belong to the pictures that they were measured in, so they go soon after the voice. Only those of
@@ -80,21 +81,58 @@ extension Drawings {
     /// Those of a check do not, and neither does the slip of a handover.
     func desktopChanged() {
         handover.takeAway()
-        if answer.marksStay || !keeper.followsAll(screens) { removeMarks() }
+        if answer.marksStay || !keeper.followsAll(screens) { goesAway() }
     }
 
-    /// The text has moved from under the marks that stay on this screen, and a gap must not be shown at another line.
+    /// All that is marked is out of sight at once, in the middle of an answer as well.
+    private func goesAway() {
+        changesMarks { $0.map { $0.cleared() } }
+        removeMarks()
+    }
+
+    /// Something was scrolled by hand. What is marked in that window is somewhere else now, and so is all that the answer would still show there:
+    /// Claude has measured it in the picture. A button in a toolbar has not moved. In a check of a proof everything on that screen goes.
     func scrolled(at place: CGPoint) {
         keeper.scrolled(at: place)
-        let left = screens.cleared(at: place)
-        if answer.marksStay, left != screens { screens = left }
+        guard !answer.marksStay else { return changesMarks { $0.cleared(at: place) } }
+        changesMarks { screens in
+            screens.map { screen in
+                let moved = zip(screen.marks.indices, screen.middles).filter { keeper.hasScrolled($1, by: place, on: screen.displayFrame) }.map(\.0)
+                let ground = answer.isRunning ? keeper.ground(under: place, on: screen.displayFrame) : nil
+                return screen.erasing(Set(moved).subtracting(screen.fixed)).losing(ground.map { screen.lostGround.contains($0) ? [] : [$0] } ?? [])
+            }
+        }
+        keeper.changed(to: screens)
+        answer.queue.drops { job in
+            switch job.kind {
+            case let .mark(layer, index): return !screens.contains { $0.layer == layer && $0.left.contains(index) }
+            case let .point(target): return spot(of: target).map { keeper.hasScrolled($0, by: place, on: $1) } ?? false
+            case .wipe: return false
+            }
+        }
+    }
+
+    /// Where a place that the companion is to point at was in the pictures, and on which display.
+    func spot(of target: PointTarget) -> (CGPoint, CGRect)? {
+        guard let screen = screens.first(where: { $0.id == target.screen ?? 1 }) else { return nil }
+        let area = screen.area(of: .point(at: CGPoint(x: target.x, y: target.y), label: target.label, screen: screen.id))
+        return area.map { (CGPoint(x: $0.midX, y: $0.midY), screen.displayFrame) }
+    }
+
+    /// Other marks than before, because something has changed under them. The companion does not stay beside something that cannot be seen any more.
+    func changesMarks(_ change: ([DrawnScreen]) -> [DrawnScreen]) {
+        let (wereSeen, next) = (hasNewMarks, change(screens))
+        if next != screens { screens = next }
+        guard wereSeen, !hasNewMarks else { return }
+        answer.rest = nil
+        onCovered?()
     }
 
     /// Another app probably covers what is marked. What the answer still marks from here on stays no longer than usual.
     func appActivated(_ app: pid_t) {
         handover.appActivated(app)
         guard answer.marksStay, let marked = answer.app, app != marked else { return answer.app = app }
-        removeMarks()
+        goesAway()
         answer.marksStay = false
     }
 }

@@ -166,6 +166,23 @@ final class MarkKeeper: ObservableObject {
         })
     }
 
+    // MARK: - What moves under an answer
+
+    /// What a scroll at this place moves of what is in the pictures: a window, or all of the display as long as nobody knows the windows. Nil if
+    /// that is a window that has only come since.
+    func ground(under place: CGPoint, on display: CGRect) -> CGRect? {
+        guard let pictured, !pictured.isEmpty else { return NSMouseInRect(place, display, false) ? display : nil }
+        return pictured.first { MarkFooting().standing(on: [CGPoint(x: $0.frame.midX, y: $0.frame.midY)], in: [$0]).isUnder(place, in: latest.isEmpty ? pictured : latest) }?.frame
+    }
+
+    /// Whether that has moved what is at this spot.
+    func hasScrolled(_ spot: CGPoint, by place: CGPoint, on display: CGRect) -> Bool {
+        guard let pictured, !pictured.isEmpty else { return NSMouseInRect(place, display, false) }
+        return MarkFooting().standing(on: [spot], in: pictured).isUnder(place, in: latest.isEmpty ? pictured : latest)
+    }
+
+    // MARK: - What moves under kept marks
+
     /// Something was scrolled in the window at this place, so what is marked there is somewhere else. A button in a toolbar is not.
     func scrolled(at place: CGPoint) {
         erase { marks in
@@ -210,6 +227,7 @@ final class MarkKeeper: ObservableObject {
     /// theirs, and hides what cannot be seen.
     func look(at windows: [DeskWindow], under screens: [DrawnScreen]) -> [DrawnScreen] {
         latest = windows
+        if pictured?.isEmpty ?? true { pictured = windows }  // the pictures came without them, and nobody has looked before
         let up = Set((kept.map(\.screen) + screens).map(\.layer))
         footings = footings.filter { up.contains($0.key) }
         stand(screens, on: pictured ?? windows)

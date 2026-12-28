@@ -168,7 +168,8 @@ struct PenQueue {
     }
 
     /// It is not drawn at all.
-    mutating func skips(_ job: Job) { waiting = waiting.filter { $0 != job } }
+    mutating func skips(_ job: Job) { drops { $0 == job } }
+    mutating func drops(_ isGone: (Job) -> Bool) { waiting = waiting.filter { !isGone($0) } }
 
     /// Returns by when it has to be done.
     mutating func hurries(at now: Date) -> Date {
