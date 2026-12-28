@@ -89,7 +89,8 @@ private extension StageStroke {
 
     /// The points as they are, with more between those that are far apart. So a corner never moves along a side.
     static func filled(_ route: [CGPoint]) -> [CGPoint] {
-        guard let first = route.first else { return [] }
+        let route = route.filter { $0.x.isFinite && $0.y.isFinite }
+        guard let first = route.first, length(route).isFinite else { return [] }
         let spacing = max(Hand.spacing, length(route) / CGFloat(Hand.mostPoints))
         return zip(route, route.dropFirst()).reduce(into: [first]) { points, ends in
             let pieces = max(1, Int((ends.0.distance(to: ends.1) / spacing).rounded(.up)))

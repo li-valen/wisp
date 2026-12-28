@@ -36,7 +36,7 @@ public struct StageRoom: Equatable, Sendable {
         let sheet = isPair ? Self.half(of: page.area, isBelow: isBelow) : page.area
         let area = stage.kind == .plot ? Self.area(in: sheet, for: view) : sheet
         self.area = area
-        func size(_ range: ClosedRange<Double>) -> Double { max(range.upperBound - range.lowerBound, 1e-9) }
+        func size(_ range: ClosedRange<Double>) -> Double { max(range.upperBound - range.lowerBound, .leastNormalMagnitude) }
         let (across, up) = (area.width / size(view.x), area.height / size(view.y))
         let isGeometry = abs(size(view.x) - size(view.y)) < 1e-6 * size(view.x) || abs(view.y.lowerBound + view.y.upperBound) < 1e-6 * size(view.y)
         let isAlike = stage.kind.isTrueToScale || !isPair && max(across, up) < min(across, up) * (isGeometry ? Self.alikeInGeometry : Self.alike)
@@ -64,9 +64,18 @@ public struct StageRoom: Equatable, Sendable {
         return CGRect(x: area.minX + left, y: area.minY, width: area.width - left, height: area.height - below)
     }
 
+    /// Far outside of the paper, a point comes closer along its line from the middle of the picture. From here nobody can tell the difference, and no
+    /// line is ever longer than CoreGraphics can work with. Without a value it is no point.
     public func point(_ spot: Spot) -> CGPoint {
-        CGPoint(x: area.minX + (spot.x - x.lowerBound) * scale.width, y: area.maxY - (spot.y - y.lowerBound) * scale.height)
+        let point = CGPoint(x: area.minX + (spot.x - x.lowerBound) * scale.width, y: area.maxY - (spot.y - y.lowerBound) * scale.height)
+        let far = max(abs(point.x - area.midX), abs(point.y - area.midY))
+        if far <= Self.farthest { return point }
+        guard far.isFinite else { return CGPoint(x: CGFloat.nan, y: .nan) }
+        let part = Self.farthest / far
+        return CGPoint(x: area.midX + (point.x - area.midX) * part, y: area.midY + (point.y - area.midY) * part)
     }
+
+    private static let farthest: CGFloat = 1e7
 
     public func points(_ spots: [Spot]) -> [CGPoint] { spots.map(point) }
 
