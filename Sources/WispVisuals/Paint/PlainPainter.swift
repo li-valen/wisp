@@ -112,11 +112,17 @@ public struct PlainPainter: StagePainter {
     /// The grid as the map leaves it.
     private func movedGrid(_ map: LinearMap, _ figure: Figure, _ brush: Brush) -> [InkMark] {
         let reach = Double(12)
-        let lines = stride(from: -reach, through: reach, by: 1).flatMap { [[Spot($0, -reach), Spot($0, reach)], [Spot(-reach, $0), Spot(reach, $0)]] }
-        let color = brush.theme.lilac.ink
-        return lines.flatMap { brush.room.visible(brush.room.points($0.map(map.callAsFunction))) }
-            .map { .pen(.line($0, StageStroke.Grip(weight: 1.2, wobble: 0), seed: "moved grid"), color).faded(0.5) }
+        let path = CGMutablePath()
+        for (line, offset) in zip(Self.gridHand, stride(from: -reach, through: reach, by: 1)) {
+            for ends in [(Spot(offset, -reach), Spot(offset, reach)), (Spot(-reach, offset), Spot(reach, offset))] {
+                line.add(to: path, from: brush.room.point(map(ends.0)), to: brush.room.point(map(ends.1)), within: brush.room.reach)
+            }
+        }
+        return [.fill(path, brush.theme.paper.mixed(with: brush.theme.ink, by: 0.37))]
     }
+
+    /// One line of the moved grid for each step from the origin, drawn once.
+    private static let gridHand = (0 ... 24).map { InkLine(length: 1200, sight: 640, weight: 1.15, seed: "moved grid \($0)") }
 
     private func span(_ along: Spot, _ figure: Figure, _ brush: Brush) -> [InkMark] {
         guard along.length > 1e-9 else { return [.fill(disc(brush.room.point(.origin), Self.dotRadius), brush.ink(figure))] }
