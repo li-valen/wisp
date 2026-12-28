@@ -25,7 +25,8 @@ extension AppState {
         let isForGuest = door.isBeginning || door.isStopping
         if !isForGuest { stepsTask?.cancel() }
         (isActing, copyWhenDone, endNote) = (false, nil, nil)
-        if notice != nil, !door.isBeginning { notice = nil }
+        let isTheirs = door.isStopping && notice == door.current?.noticeBefore  // what the person was told before, or meanwhile
+        if notice != nil, !door.isBeginning, !isTheirs { notice = nil }
         keepInterruptedReply()
         record.waitIsOver()
         speaker.stop()

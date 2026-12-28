@@ -34,6 +34,25 @@ final class GuestNewsTests: DoorTogetherCase {
         await app.shutdown()
     }
 
+    /// Where their own app has gone is theirs to know, also if whoever had it done has stopped or left by then.
+    func testTheirNewsStaysWhenTheGuestStops() async throws {
+        let hands = SlowHands(), app = try await open(hands)
+        hands.onStep = { _ in
+            app.wentBack(getpid())
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+        }
+        answer("Sure.\n@do key cmd+n\n@do done \"There is a new one.\"")
+        let running = begin(.ask("Make a new one"))
+        try await eventually("they are told") { app.notice?.hasSuffix("is behind your window.") == true }
+        _ = await call(.stop)
+        _ = await running.value
+        try await eventually("the guest has gone") { app.door.guest == nil }
+        XCTAssertTrue(app.notice?.hasSuffix("is behind your window.") == true, "\(app.notice ?? "nothing")")
+        app.cancel()
+        XCTAssertNil(app.notice, "Their own stop takes it away")
+        await app.shutdown()
+    }
+
     // MARK: - The clipboard
 
     /// Steps from the door copied over it without a word, whatever the person was doing.
