@@ -163,6 +163,13 @@ final class AnswerSplitterTests: XCTestCase {
         XCTAssertLessThanOrEqual(labels.max() ?? 0, 3)
     }
 
+    /// The chapter on tasks says to act after one sentence and to mark nothing that is used. What was looked up is an answer like any other.
+    func testThePromptAsksForNoDrawingOfATaskButOfWhatItFindsOut() {
+        let prompt = VoicePrompt.system(isDrawing: true)
+        XCTAssertTrue(prompt.contains("a question back or a task goes without. What a task finds out is shown, too."))
+        XCTAssertFalse(VoicePrompt.system(isDrawing: false).contains("task finds out"))
+    }
+
     /// Without an example of it, a name or a number was only said in 3 of 10 answers. A question about the screen still begins with its mark.
     func testThePromptAsksForABoardForASingleFact() throws {
         let prompt = VoicePrompt.system(isDrawing: true)
@@ -176,6 +183,6 @@ final class AnswerSplitterTests: XCTestCase {
     }
 
     func testThePromptStaysShort() {
-        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1935)
+        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1945)
     }
 }
