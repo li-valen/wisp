@@ -24,6 +24,25 @@ final class DoorPersonTests: DoorAppCase {
         clock.advance(by: time)
     }
 
+    // MARK: - Marks and "Do it for me"
+
+    func testDoItForMeIsAboutWhatThePersonWasShown() async throws {
+        answer(Self.howTo, "@circle 10 10 40 40 \"Close\"\nThere.", "Sure.\n@do key cmd+e\n@do done \"Exported.\"")
+        let app = try opened()
+        try await ask(app, "How do I export this page?")
+        try await pass(.seconds(20))
+        try await eventually("the marks have gone") { marks(app) == [0, 0] }
+        _ = await call(.ask("Do it for me"))
+        XCTAssertFalse(try sent(1).prompt.contains("Click it, and pick PDF."), "That was not for them")
+        try await over(app)
+        XCTAssertEqual(marks(app), [1, 0], "What they wanted to have shown stands there as ever")
+        XCTAssertNil(app.drawings.handover.slip)
+        try await ask(app, "Do it for me")
+        XCTAssertTrue(try sent(2).prompt.contains("Click it, and pick PDF."))
+        XCTAssertFalse(try sent(2).prompt.contains("Close"))
+        await app.shutdown()
+    }
+
     // MARK: - Hints
 
     func testHintsThatWaitAreStillThere() async throws {
@@ -88,6 +107,43 @@ final class DoorPersonTests: DoorAppCase {
         XCTAssertTrue(end.text.hasPrefix("The person stopped it."), end.text)
         try await finish(app)
         XCTAssertEqual(heard.all.last, "Linearity splits the sum.")
+        await app.shutdown()
+    }
+
+    // MARK: - Boards
+
+    func testTheirBoardsStayAsTheyAre() async throws {
+        answer(
+            "@board flow \"Login\"\n@node a \"You sign in\" start\nThat is the way.",
+            "@clear\n@board flow \"Login\"\n@node z \"Something else\" start\nHere.", "@clear\nGone.", "Sure."
+        )
+        let app = try opened()
+        try await ask(app, "Draw how the login works")
+        let theirs = app.drawings.boards
+        XCTAssertEqual(theirs.count, 1)
+        _ = await call(.ask("Draw the login of the other app"))
+        try await over(app)
+        XCTAssertEqual(app.drawings.boards.count, 2, "Beside it, although it has the same name")
+        XCTAssertEqual(app.drawings.boards.first?.board, theirs[0].board)
+        XCTAssertFalse(try sent(1).prompt.contains("You sign in"), "What is on it is not for them")
+        _ = await call(.ask("What is on the screen?"))
+        try await over(app)
+        XCTAssertEqual(app.drawings.boards.map(\.id), theirs.map(\.id), "They can only clear what was drawn for them")
+        try await ask(app, "Make it red")
+        XCTAssertTrue(try sent(3).prompt.contains("You sign in"), "The person goes on with their own")
+        await app.shutdown()
+    }
+
+    /// With many boards, the oldest one makes room for a new one.
+    func testNoBoardOfTheirsMakesRoomForOneOfSomebodyElse() async throws {
+        func board(_ name: String) -> String { "@board flow \"\(name)\"\n@node a \"\(name)\" start\n@node b \"More\"\n@node c \"End\" end\n" }
+        answer((1...5).map { board("Mine \($0)") }.joined() + "There.", (1...4).map { board("Yours \($0)") }.joined() + "There.")
+        let app = try opened()
+        try await ask(app, "Draw them all")
+        let theirs = app.drawings.boards.map(\.id)
+        _ = await call(.ask("Draw yours"))
+        try await over(app)
+        XCTAssertTrue(Set(theirs).isSubset(of: app.drawings.boards.map(\.id)))
         await app.shutdown()
     }
 }

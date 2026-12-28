@@ -53,7 +53,6 @@ extension Door {
         let task = DoorTask(nil, for: visitor)
         begin(task, for: visitor) {
             state.cancel()
-            state.drawings.lookAway()
             state.phase = .thinking
             state.run { [weak self] in try await self?.work(on: steps, task, for: visitor) }
         }

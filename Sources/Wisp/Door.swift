@@ -201,6 +201,7 @@ final class Door: ObservableObject {
     func begin(_ task: DoorTask, for visitor: DoorVisitor, _ start: () -> Void) {
         leave()  // the one before may still be shown something
         (visitor.task, current, guest) = (task, task, visitor)
+        state?.drawings.guestComes(visitor.handover)
         isBeginning = true
         start()
         isBeginning = false
@@ -218,6 +219,7 @@ final class Door: ObservableObject {
         guard let guest, !isBeginning else { return }
         if let current, current.trace?.hasDone == true { news = (DoorWords.news(of: current, for: guest.sender.name), .now) }
         self.guest = nil
+        state?.drawings.guestGoes()
     }
 
     /// What Claude is told with the person's next question, if somebody else has just used the Mac: "go on with that" can mean it. Looking it up
