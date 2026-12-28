@@ -1,3 +1,4 @@
+import HeadStartCore
 import WispCore
 import WispHandsCore
 import XCTest
@@ -28,9 +29,14 @@ final class OneOwnerTests: TogetherTestCase {
         (.instant, [
             "Stop", "Stop it", "Stop that", "Never mind", "Cancel that", "Undo that", "Undo it", "Press command Z", "Scroll down", "Click that", "Next tab", "Go back",
             "Go back again", "Find", "Keep going", "Forward",
+            "Open Notes", "Open github.com", "Switch to Notes", "Type see you at five", "Volume 40", "Mute", "Unmute", "A bit louder", "Make it quieter", "Turn the sound off",
+            "Turn off the sound", "Copy what you just said", "Type it here", "Put that there", "Paste it here", "Write your answer here", "Type your last answer here",
+            "Type remember the milk", "Type stop it",
         ]),
         (.handover, ["Do it for me", "Do step two", "Go ahead"]),
     ]
+
+    private static let names = OpenNames(apps: { [AppName(name: "Notes", isRunning: true)] }, folders: { [] })
 
     private func owners(of sentence: String) -> Set<Owner> {
         let isTaken: [(Owner, Bool)] = [
@@ -38,7 +44,7 @@ final class OneOwnerTests: TogetherTestCase {
             (.tutor, TutorWords.wish(in: sentence) != nil), (.voice, VoiceWords.wish(in: sentence) != nil),
             (.memory, RememberWords.wish(in: sentence, apps: .none) != nil), (.marks, MarkWords.wish(in: sentence) != nil),
             (.plane, PlayAgain.isAsked(in: sentence)), (.presence, PresenceWords.wish(in: sentence) != nil || sentence == "Hide"),
-            (.instant, InstantWords.wish(in: sentence) != nil), (.handover, HandoverWords.scope(of: sentence, after: .offered) != nil),
+            (.instant, InstantWords.wish(in: sentence, isSpoken: true, among: Self.names) != nil), (.handover, HandoverWords.scope(of: sentence, after: .offered) != nil),
         ]
         return Set(isTaken.filter(\.1).map(\.0))
     }
@@ -47,9 +53,10 @@ final class OneOwnerTests: TogetherTestCase {
         for (owner, sentences) in Self.sentences {
             for sentence in sentences { XCTAssertEqual(owners(of: sentence), [owner], sentence) }
         }
-        // Two sentences that two know. The plane comes first, as long as it was shown last, and so does the switch for the voice.
+        // Three sentences that two know. The plane comes first, as long as it was shown last, and so do the switch for the voice and a text on a board.
         XCTAssertEqual(owners(of: "Again"), [.plane, .instant])
         XCTAssertEqual(owners(of: "Stop speaking your answers"), [.voice, .memory])
+        XCTAssertEqual(owners(of: "Copy your answer"), [.copy, .instant])
     }
 
     /// With a text, a ring and something kept, all three things that "that" can be are there.

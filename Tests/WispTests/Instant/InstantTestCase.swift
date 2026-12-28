@@ -92,7 +92,7 @@ class InstantTestCase: HandsTestCase {
     @discardableResult
     func say(_ words: String, to app: AppState, about screen: Bool = false) async throws -> OwnAnswer? {
         let before = window.performed.count
-        let own = app.ownAnswer(to: Sentence(text: words, isAboutScreen: screen, pointer: pointer))
+        let own = app.ownAnswer(to: Sentence(text: words, isAboutScreen: screen, pointer: pointer, isSpoken: true))
         guard own == .done else { return own }
         try await eventually("“\(words)” was done") { (window.performed.count > before || app.notice != nil) && !app.drawings.isActing && app.phase == .idle }
         return own

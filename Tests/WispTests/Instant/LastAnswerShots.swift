@@ -4,7 +4,7 @@ import WispHandsCore
 import XCTest
 @testable import Wisp
 
-/// The two buttons beside "Last answer". No window opens. Set WISP_SHOTS to a folder to get the pictures.
+/// The two buttons beside the last answer. No window opens. Set WISP_SHOTS to a folder to get the pictures.
 @MainActor
 final class LastAnswerShots: InstantTestCase {
     private func picture(_ view: some View) throws -> NSBitmapImageRep {
@@ -49,9 +49,12 @@ final class LastAnswerShots: InstantTestCase {
         let app = try app()
         (app.lastReply, app.hasMemory) = ("It is in the File menu.", true)
         func height(_ view: some View) -> CGFloat { NSHostingView(rootView: view.frame(width: PanelView.width - 36).font(Theme.bodyFont)).fittingSize.height }
-        let row = height(ConversationSection(state: app))
-        let caption = height(Text("Last answer").panelCaption()), answer = height(AnswerText(answer: app.lastReply))
-        XCTAssertLessThanOrEqual(row, caption + answer + 8, "no higher than without them")
+        for question in ["", "Where do I save this?"] {
+            app.lastQuestion = question
+            let head = question.isEmpty ? height(Text("Last answer").panelCaption()) : height(AskedQuestion(words: question))
+            let without = head + height(AnswerText(answer: app.lastReply)) + height(ForgetButton(shelf: app.shelf, diary: app.diary, onForget: {})) + 2 * 6
+            XCTAssertLessThanOrEqual(height(ConversationSection(state: app)), without + 2, "no higher than without them: \(question)")
+        }
         await app.shutdown()
     }
 }
