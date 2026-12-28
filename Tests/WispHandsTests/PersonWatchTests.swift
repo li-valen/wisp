@@ -96,6 +96,25 @@ final class PersonWatchTests: XCTestCase {
         XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(300))
     }
 
+    /// Nobody hears cmd+tab any more then, or the Return in Spotlight. What the tap has heard is known.
+    func testAfterATaskAnyKeyMayHaveChangedApps() {
+        let watch = counters.watch
+        watch.listens(true)
+        watch.posts()
+        counters.pass(300)
+        watch.hears(.key)
+        counters.count(.key)
+        counters.pass(10)
+        watch.listens(false)
+        counters.pass(200)
+        XCTAssertGreaterThan(watch.person.sinceSwitch(), .seconds(1_000), "that was a letter")
+        for kind in [PersonWatch.Kind.key, .modifier] {
+            counters.count(kind)
+            counters.pass(50)
+            XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(50), "\(kind)")
+        }
+    }
+
     /// To close a board. The window of the task was not used by that, and no app has come up.
     func testAClickOnSomethingOfWispsIsNoUseOfTheTasksWindow() {
         let watch = counters.watch

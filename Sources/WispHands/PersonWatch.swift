@@ -29,8 +29,8 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
     /// What was known right before the last click that was heard.
     private var beforeClick: (click: ContinuousClock.Instant?, switched: ContinuousClock.Instant?)
     private var posted: ContinuousClock.Instant?
-    /// Whether the tap is on, which hears everything but moves.
-    private var isListening = false
+    /// Whether the tap is on, which hears everything but moves, and until when it was.
+    private var isListening = false, heardUntil: ContinuousClock.Instant?
     private let counted: @Sendable (Kind) -> Duration
     private let isProtected: @Sendable () -> Bool
     private let isHolding: @Sendable () -> Bool
@@ -67,7 +67,7 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
                 // The counters do not say which key it was.
                 if let key = heard[.key] { switched = max(switched ?? key, key) }
             }
-            isListening = isOn
+            (isListening, heardUntil) = (isOn, isOn ? nil : now)
         }
     }
 
@@ -120,13 +120,16 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
         }
     }
 
-    /// While typing is protected no tap hears a key, so any that was counted may have been the one. If Wisp has typed since, nobody can tell.
+    /// While typing is protected no tap hears a key, and before and after a task there is none, so any that was counted may have been the one. If Wisp has
+    /// typed since, nobody can tell while typing is protected.
     private func sinceSwitch() -> Duration {
-        let now = now(), counted = counted(.key)
+        // cmd+tab ends when Command comes up.
+        let now = now(), counted = min(counted(.key), counted(.modifier)), isProtected = isProtected()
         let key = lock.withLock {
-            guard isProtected() else { return switched?.duration(to: now) ?? Self.never }
+            let known = switched?.duration(to: now) ?? Self.never, wasHeard = isListening || heardUntil.map { now - counted <= $0 } ?? false
+            guard isProtected || !wasHeard else { return known }
             let own = posted?.duration(to: now) ?? Self.never
-            return counted + Self.margin < own ? counted : .zero
+            return min(known, counted + Self.margin < own ? counted : isProtected ? .zero : known)
         }
         return min(key, since(.click))
     }
