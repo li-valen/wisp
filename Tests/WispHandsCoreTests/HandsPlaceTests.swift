@@ -270,6 +270,20 @@ final class HandsPlaceTests: XCTestCase {
         XCTAssertEqual(end, End(app: 1, window: 10, front: 4, needsLook: true))
     }
 
+    /// Esc comes before macOS has told of the swipe. They are not pulled back because of that.
+    func testASwipeIsNotUndoneByAStop() async {
+        let end = await end(front: pages) { scene, runner in
+            scene.at(0.6); scene.bring(safari)
+            let following = Task { await runner.follow() }
+            for happens in [{ following.cancel() }, { scene.clicks() }] {
+                do { try await Task.sleep(for: .milliseconds(40)) } catch { XCTFail("\(error)") }
+                happens()
+            }
+            await following.value
+        }
+        XCTAssertEqual(end, End(app: 1, window: 10, front: 3, needsLook: true))
+    }
+
     /// It is asked for long after it has come up.
     func testWhenItCameUpCounts() async {
         let end = await end(front: pages) { scene, runner in

@@ -86,9 +86,7 @@ final class LateFront: @unchecked Sendable {  // `watches` and `count` are guard
 
     /// Whether they have done nothing since then that can change apps.
     private func hasComeByItself(since moment: ContinuousClock.Instant, toldWithin time: Duration) async -> Bool {
-        do { if time > .zero { try await Task.sleep(for: time) } } catch {
-            // The task was stopped. They get their app back all the same.
-        }
+        if time > .zero { await DesktopNews.arrive(within: time) }
         return sinceSwitch() > moment.duration(to: .now)
     }
 

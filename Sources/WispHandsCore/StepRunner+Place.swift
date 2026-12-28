@@ -154,7 +154,7 @@ extension StepRunner {
     private func hasJustCome(_ front: FrontApp?, since begun: Begun) async -> Bool {
         let rest = HandsTiming.desktop - moment(of: front, since: begun).duration(to: now())
         guard rest > .zero else { return false }
-        do { try await Task.sleep(for: rest) } catch { return false }  // the task was stopped, and nothing of this matters any more
+        await DesktopNews.arrive(within: rest)
         return true
     }
 

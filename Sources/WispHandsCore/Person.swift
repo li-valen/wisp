@@ -26,3 +26,13 @@ public struct Person: Sendable {
     public static let away = Person(quiet: { long }, sinceInput: { long }, sinceScroll: { long }, sinceSwitch: { long }, clipboard: { 0 })
     private static let long: Duration = .seconds(1_000_000)
 }
+
+/// macOS tells that the person has gone to another desktop a moment after another app is in front because of that.
+public enum DesktopNews {
+    /// Returns once it would have told. After a stop as well: whoever gives a front back before that may pull them away from where they have gone.
+    public static func arrive(within time: Duration) async {
+        await Task {
+            do { try await Task.sleep(for: time) } catch { return }  // a task of its own, so nobody cancels it
+        }.value
+    }
+}
