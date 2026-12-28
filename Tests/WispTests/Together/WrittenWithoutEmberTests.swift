@@ -48,7 +48,8 @@ final class WrittenWithoutEmberTests: WrittenTestCase {
         XCTAssertNil(model.bubble)
         try await finish(app)
         try await eventually("the slip went", within: 8) { model.written == nil }
-        XCTAssertEqual(open, 0)
+        XCTAssertEqual(open, TwoDisplays.all.count, "It fades first")
+        try await eventually("its windows went, too") { self.open == 0 }
         await app.shutdown()
     }
 
@@ -81,7 +82,7 @@ final class WrittenWithoutEmberTests: WrittenTestCase {
         XCTAssertEqual(stages.count, 4, "No other windows were made for that")
         app.showCompanion(false)
         app.speaker.stop()
-        XCTAssertEqual(open, 0)
+        try await eventually("its windows went, too") { self.open == 0 }
         withExtendedLifetime(overlay) {}
         await app.shutdown()
     }

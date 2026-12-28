@@ -21,6 +21,9 @@ final class Overlay {
     private var subscriptions: Set<AnyCancellable> = []
     private var noteTimeout: Task<Void, Never>?
     private var homeward: Task<Void, Never>?
+    /// Hidden, the windows go once the last slip has faded.
+    private var leaving: Task<Void, Never>?
+    private static let fade: Duration = .milliseconds(200)
     /// Whether the bubble has something that Wisp said by itself. It stays for as long as it takes to read, also when the voice is done.
     private var hasNotice = false
     /// While Wisp acts, the companion flies from step to step, and what it has to say comes along. The names of the buttons wait until that was
@@ -210,7 +213,7 @@ final class Overlay {
     /// Puts a written slip where it hides nothing that is shown, or takes it away. What Wisp says is written without the ember, too, because nobody
     /// could hear it. The person's own words are not.
     private func write(_ slip: WrittenVoice.Slip?) {
-        let slip = isShown || slip?.isQuestion == false ? slip : nil
+        let slip = isShown || slip?.isQuestion == false ? slip : nil, wasWritten = model.written != nil
         if slip != nil { putUp() }
         var look: WrittenSlip.Look?
         if let slip, let home = home(), let screen = screenFrame(near: motion.goal(home: home)) {
@@ -218,7 +221,19 @@ final class Overlay {
             look = motion.look(of: slip, saying: model.bubble?.text, home: home, in: screen, on: ground, after: model.written)
         }
         if model.written != look { model.written = look }
-        if slip == nil, !isShown { takeDown() }
+        guard slip == nil, !isShown else { return }
+        if wasWritten { takeDownSoon() } else if leaving == nil { takeDown() }
+    }
+
+    private func takeDownSoon() {
+        guard leaving == nil else { return }
+        leaving = Task { [weak self] in
+            // Nothing cancels this. The ember or another slip may be there by then.
+            do { try await Task.sleep(for: Self.fade) } catch { return }
+            guard let self else { return }
+            leaving = nil
+            if !isShown, model.written == nil { takeDown() }
+        }
     }
 
     private func clearBubble() {
