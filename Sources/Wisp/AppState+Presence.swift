@@ -32,7 +32,14 @@ extension AppState {
 
     func companionWentOrCame() {
         drawings.marksPlaces = isHidden
-        if isHidden { overlay?.hide() } else { overlay?.show() }
+        if isHidden {
+            speaker.captions.giveWay()  // first, or it would stand there for a moment without the ember
+            drawings.answer.isPointing = false
+            overlay?.hide()
+        } else {
+            overlay?.show()
+            speaker.captions.look()
+        }
     }
 
     // MARK: - What the companion would have done

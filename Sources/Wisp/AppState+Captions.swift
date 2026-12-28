@@ -10,11 +10,13 @@ extension AppState {
         /// Nobody can hear Wisp now, so every sentence is written anyway.
         static let onLater = "Okay, captions as soon as I talk again."
         static let offLater = "Okay, no captions once I talk again."
+        static let onWhenBack = "Okay, captions once I'm back."
     }
 
     func connectCaptions() {
         let captions = speaker.captions
-        captions.isWanted = { [defaults] in Switch.captions.isOn(in: defaults) }
+        // Hidden, Wisp can be heard. What nobody could hear is written all the same.
+        captions.isWanted = { [weak self, defaults] in self?.isHidden == false && Switch.captions.isOn(in: defaults) }
         captions.isShowing = { [drawings] in drawings.isShowing }
         captions.nextLine = { [drawings] in drawings.nextLine }
         captions.isInPanel = { [weak self] in self?.isInPanel($0) ?? false }
@@ -51,6 +53,7 @@ extension AppState {
         if changesNothing || sentence.isAboutScreen, CaptionWords.mayMeanAVideo(sentence.text) { return nil }
         defaults.set(isOn, forKey: Switch.captions.rawValue)
         speaker.hearing.lookAhead(isNew: true)  // what was found for the last answer may not be true any more
+        if isOn, isHidden { return .says(Reply.onWhenBack) }
         if speaker.hearing.isPossible { return .says(isOn ? Reply.on : Reply.off) }
         return .says(isOn ? Reply.onLater : Reply.offLater)
     }

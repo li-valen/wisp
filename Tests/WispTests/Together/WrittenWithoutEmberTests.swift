@@ -86,4 +86,25 @@ final class WrittenWithoutEmberTests: WrittenTestCase {
         withExtendedLifetime(overlay) {}
         await app.shutdown()
     }
+
+    /// With the sound on Wisp can be heard, so its words go with the ember, and come back with it.
+    func testACaptionGoesWithTheEmber() async throws {
+        let app = try app(voice: patientVoice(6)), overlay = hidden(app)
+        app.isHidden = false
+        StubAPI.answer = ["It's in the File menu."]
+        app.ask("Where is Save?")
+        try await eventually("the words are there") { self.stages.last?.model.written?.slip.isCaption == true }
+        let model = try XCTUnwrap(stages.last?.model)
+        app.showCompanion(false)
+        XCTAssertNil(model.written)
+        XCTAssertEqual(open, 0, "Nothing is left that a window would be for")
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertEqual(open, 0)
+        app.showCompanion()
+        try await eventually("Wisp still talks") { model.written?.slip.text.words == "It's in the File menu." }
+        app.cancel()
+        XCTAssertNil(model.written)
+        withExtendedLifetime(overlay) {}
+        await app.shutdown()
+    }
 }
