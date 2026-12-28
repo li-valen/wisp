@@ -185,6 +185,26 @@ final class WholeTaskPersonTests: XCTestCase {
         XCTAssertEqual(kit.stage.waits, [], "nobody is waited for")
     }
 
+    /// The step is done, and they go on writing there. Whatever Claude gets has to be all of it, and not half a word.
+    func testNobodyIsLookedAtInTheMiddleOfAWord() async throws {
+        let mac = mac, note = desk.note
+        let kit = WholeTaskKit(mac, model: ScriptedModel { turn, _, write in
+            guard turn == 1 else { return write("I see.") }
+            write("@do scroll down 1\n")
+            _ = Task {
+                try await Task.sleep(for: .milliseconds(20))
+                for letter in "Bread and butter" {
+                    mac.personTypes(String(letter))
+                    try await Task.sleep(for: .milliseconds(60))
+                }
+            }
+            try await Task.sleep(for: .milliseconds(200))
+        })
+        _ = try await kit.run("Look at it")
+        XCTAssertEqual(mac.value(note), "Bread and butter")
+        XCTAssertTrue(kit.model.messages[1].contains("Bread and butter"), kit.model.messages[1])
+    }
+
     // MARK: - What is theirs
 
     func testTextDoesNotGoToACursorThatThePersonHasPlaced() async throws {

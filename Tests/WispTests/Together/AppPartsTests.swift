@@ -5,9 +5,9 @@ import XCTest
 /// the app while every other test still passes. So this reads the files.
 @MainActor
 final class AppPartsTests: XCTestCase {
-    private func source(_ name: String) throws -> String {
+    private func source(_ name: String, in target: String = "Wisp") throws -> String {
         let package = (0 ..< 4).reduce(URL(filePath: #filePath)) { file, _ in file.deletingLastPathComponent() }
-        return try String(contentsOf: package.appending(path: "Sources/Wisp/\(name).swift"), encoding: .utf8)
+        return try String(contentsOf: package.appending(path: "Sources/\(target)/\(name).swift"), encoding: .utf8)
     }
 
     func testTheAppHasEveryPartOfTheMac() throws {
@@ -19,6 +19,26 @@ final class AppPartsTests: XCTestCase {
         ] {
             XCTAssertTrue(live.contains(part), part)
         }
+    }
+
+    /// All of them have to be the same ones, or one would not know what another has done.
+    func testTheHandsHaveEveryPartOfTheMac() throws {
+        for (file, lines) in [
+            "HandsTools+Mac": [
+                "MacDesktop(lastTyped: { watch.lastTyped })", "ElementReader(desktop: desktop, waking: waking)", "MacHands(reader: reader, desktop: desktop, person: watch, waking: waking)",
+                "FrontAppEvents(desktop: desktop, person: person)", "StopWatcher(isAllowed: isAllowed, person: watch)", "EventPoster(layout: KeyboardLayout(), person: watch), person: person",
+                "clickedWisp: { watch.clickWasForWisp() }", "letsStay: { hands.mayStay() }", "dropsStarting: { hands.dropStarting() }", "prepare: { MacDesktop.prepare() }",
+            ],
+            "MacHands": [
+                "OwnWindow(mac: lender, windows: .live, opens: Workspace.live.open, view: Workspace.live.view)", "AppLauncher(sinceInput: person.person.sinceUse, fronts: .live, starting: starting, beside: beside)",
+                "apps: apps, starting: starting, fronts: .live, lender: lender, waking: waking", "try await InputMethod.pause()", "starting.isWatched(by: loan.late)",
+            ],
+        ] {
+            let text = try source(file, in: "WispHands")
+            for line in lines { XCTAssertTrue(text.contains(line), "\(file): \(line)") }
+        }
+        let app = try source("Hands")
+        for line in ["(clickedWisp, stays) = (made.clickedWisp, made.letsStay)", "self?.clickedWisp()"] { XCTAssertTrue(app.contains(line), line) }
     }
 
     func testTheWindowsAreConnected() throws {
@@ -35,7 +55,7 @@ final class AppPartsTests: XCTestCase {
             // A click of Wisp's own closes nothing, and one on a board is no use of the window that a task works in.
             "HandoverSlip": ["OutsideClicks.watch(Self.clicks)"], "AppState": ["hands.watchOwnClicks()"],
             // With the sound off, this is all that anybody gets of an answer.
-            "Overlay": ["CompanionNote(words: $0, stays: stays)", "state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
+            "Overlay": ["aside.onLook = { [weak self] in self?.wake() }", "CompanionNote(words: $0, stays: stays)", "state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
             "WispApp": [
                 "statusItem = StatusItem(state: state)", "shelfWindow = ShelfWindow(state: state)", "diaryWindow = DiaryWindow(state: state)",
                 // Without it, Claude Code would open a second Wisp each time it starts.
