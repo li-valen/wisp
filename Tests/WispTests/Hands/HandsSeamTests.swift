@@ -41,6 +41,7 @@ final class HandsSeamTests: HandsTestCase {
     /// What was marked before a step may be somewhere else now.
     func testAStepTakesTheMarksAwayAndLeavesTheBoards() async throws {
         answer("@circle 100 100 80 40 \"Here\"\n" + Self.board + "Look.\n@do key cmd+n\n@point 10 20 \"Gone\"\n")
+        StubAPI.pace = 0.02  // the circle waits a moment for its picture, and is there before the step
         let hands = NotedHands(commandTime: .seconds(30))
         let app = try app(hands)
         app.ask("Make a new message")
