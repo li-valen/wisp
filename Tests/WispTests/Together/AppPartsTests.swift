@@ -27,6 +27,7 @@ final class AppPartsTests: XCTestCase {
                 // Escape silences Wisp while it talks, and only then closes a board.
                 "drawings.$isTalking.removeDuplicates().sink { [weak self] in self?.takeEscape(isTalking: $0) }",
                 "esc.pressed(hasSilenced: drawings.onSilence() || hasStopped)", "drawings.closesShelf()", "drawings.$isActing.removeDuplicates()",
+                "drawings.motion.$isMoving.removeDuplicates()",
             ],
             // With the sound off, this is all that anybody gets of an answer.
             "Overlay": ["state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
@@ -39,6 +40,10 @@ final class AppPartsTests: XCTestCase {
             "BoardCard": ["ScreenNotesView(sheet"],
             "VoicePrompt": ["StagePrompt.rules", "StagePrompt.examples", "ScreenNote.taught"],
             "AnswerSplitter": ["StageLineName.all", "ScreenNote.names"],
+            // Groups and space are only taught to whoever asks about them.
+            "AppState+Question": ["StagePrompt.hint(for: question)"],
+            // A plane is there as the finished picture first, and what was paused leaves Escape to the app in front.
+            "Drawings+Motion": ["motion.planeArrives(id"],
             "RiskPanel": ["self.place.opened(window)", "place.closed()"],
             "DiaryWindow": ["place.opened(panel)", "place.closed()"],
             "ShelfWindow": ["place.opened(panel)", "place.closed()", "state.drawings.$isActing.sink { [weak self] in if $0 { self?.hide() } }"],
