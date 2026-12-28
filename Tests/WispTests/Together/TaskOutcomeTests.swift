@@ -24,6 +24,50 @@ final class TaskOutcomeTests: TogetherTestCase {
         return seen
     }
 
+    private final class NotedStage: CompanionStage {
+        let frame: CGRect, model: CompanionModel
+        init(_ frame: CGRect, _ model: CompanionModel) { (self.frame, self.model) = (frame, model) }
+        func show() {}
+        func close() {}
+        func place(at center: CGPoint, opacity: Double) {}
+    }
+
+    /// What is seen around the ember and beside it.
+    private func overlay(_ app: AppState) throws -> CompanionModel {
+        var stage: NotedStage?
+        let overlay = Overlay(state: app, screens: { [CGRect(x: 0, y: 0, width: 1512, height: 945)] }) { frame, model in
+            let made = NotedStage(frame, model)
+            stage = made
+            return made
+        }
+        app.overlay = overlay
+        overlay.show()
+        return try XCTUnwrap(stage).model
+    }
+
+    // MARK: - While it goes on
+
+    /// The strokes of the voice went on around the ember for all steps, and while Wisp waited for a yes.
+    func testTheEmberOnlyLooksAsIfItTalksWhileItTalks() async throws {
+        voice = patient(0.3)
+        saysYes = true
+        let hands = NotedHands()
+        hands.slows = { if case .type = $0 { .seconds(1) } else { .zero } }
+        let app = try await wisp(hands), model = try overlay(app)
+        var asked: [Bool] = []
+        onAsked = { asked += [model.phase == .thinking, model.isAsking] }
+        script("Sure, one moment.\n@do type \"Milk\"\n@do click e1\n@do done \"It is sent.\"")
+        app.ask("Send it")
+        try await eventually("it talks") { model.phase == .speaking }
+        try await eventually("it works") { app.isActing && !app.speaker.isSpeaking }
+        XCTAssertEqual([app.phase, model.phase], [.thinking, .thinking])
+        try await finish(app)
+        XCTAssertEqual(asked, [true, true], "Nothing goes on while the question is open")
+        XCTAssertFalse(model.isAsking)
+        XCTAssertEqual(heard.all.last, "It is sent.")
+        await app.shutdown()
+    }
+
     // MARK: - All of it was said
 
     /// Claude marks two places, says what is there and has nothing to add. That is no line that makes no sense: another look would take the marks away.

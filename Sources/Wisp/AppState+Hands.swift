@@ -192,8 +192,8 @@ extension AppState {
     /// Whatever has ended a task, the screens are not watched for a moment longer. If nobody said how it ended, it was stopped.
     func actingChanged() {
         (drawings.isActing, isWaitNoticeShown) = (isActing, false)
-        if !isActing { drawings.isLending = false }
-        guard !isActing else { return }
+        guard !isActing else { return worksOn() }
+        drawings.isLending = false
         hands.log.end(.stopped(.app))
         hands.stopWatching()
     }

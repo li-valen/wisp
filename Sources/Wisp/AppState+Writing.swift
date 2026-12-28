@@ -33,11 +33,17 @@ extension AppState {
         // because the first sentence shall not wait for that. While Wisp thinks, pressing it twice is the only way to say that it understood something else.
         // For a guest it thinks for as long as the answer takes, and that is nobody's to stop with one key.
         $phase.map { [weak self] in $0 == .speaking || $0 == .thinking && self?.door.guest == nil }.removeDuplicates().receive(on: DispatchQueue.main).assign(to: &drawings.$isTalking)
-        speaker.onMove = { [weak drawings] in drawings?.voiceMoved() }
+        speaker.onMove = { [weak self, weak drawings] in
+            drawings?.voiceMoved()
+            self?.worksOn()
+        }
         drawings.onSilence = { [weak self] in self?.silence() ?? false }
         drawings.onGivingUp = { [weak self] in self?.giveUpThinking() ?? false }
         connectCaptions()
     }
+
+    /// The voice has said all that there is by now, and the task goes on. The strokes around the ember would say that Wisp still talks.
+    func worksOn() { if isActing, phase == .speaking, !speaker.isSpeaking { phase = .thinking } }
 
     /// `phase` waits a moment longer than the voice, for a sentence that may still come. Nobody can hear that, so an Esc is for the boards then.
     private func silence() -> Bool {
