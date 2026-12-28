@@ -201,8 +201,10 @@ and after that it no longer notices a change that Claude does not know of. `Elem
 nothing. Where that is missing, `ToldElements` remembers what was learnt and refuses a button with a namesake that it cannot vouch
 for.
 
-A listing that wraps another one has to pass on all of its protocol, also what has a default: `inFront`, `workplace`, `work(in:)`, `sight`, `isUsed`, `canBeSeen`, `hasVisited`, `judges` and `taskBegins`, and with
-HeadStart `preview` and `adopt`. Nothing fails without them, but the task would work in whatever the person has in front. The same goes for whoever wraps the hands: `perform` with `mayTakeFront`, and `giveFront` (`HandsWrapperTests`).
+A listing that wraps another one has to pass on all of its protocol, and so does whoever wraps the hands. Without `workplace` the task would work in whatever the person has in front, without `namedWindow` in their own window of the same app, and without `mayTakeFront` it would
+take their mouse unasked. So neither protocol has a default in Sources, and the compiler names what is missing. The tests get theirs from `Tests/WispHandsFakes`.
+
+`aim` and the settler only want to know which way to look, so they go by `lastSight`, which costs the app nothing if somebody has asked a moment ago. The aim itself says once more whether the window is in front.
 
 `TargetFollower` does the same continuously, so that a label or a drawing stays on its thing while the user scrolls. It
 always looks for the first look, not the last one, or small errors add up. `.lost` means hide it; it may come back.
@@ -401,7 +403,7 @@ late a frame arrives. That has to be looked at in the app before `frameWait` and
 ## 12. Known limits
 
 - While the person has something else in front, up to 30 pictures a second are still compared in memory, for nothing. If the Mac gets warm, let `LiveEyes` stop comparing meanwhile.
-- **A window behind another one:** a row that its app has used again for a namesake is only noticed by the hands' own reader. With the switch off, or if macOS refuses `WindowStream`, Claude gets no picture of a covered window: it would be as old as the moment in which it was covered.
+- **A window behind another one:** a row that its app has used again for a namesake is only noticed by the hands' own reader. With the switch off, or if macOS refuses `WindowStream`, Claude gets no picture of a covered window: it would be as old as the moment in which it was covered. One over which nothing lies, as on a second display, is awake without any stream.
 - `WindowStream` together with LiveScreen's streams was never run for longer than a few seconds, and not at all on another desktop, with a second display or for a window with a sheet.
 - Only what can be seen is watched: in the live view, a change behind a window or on another Space is none. Neither is one between two colors of the
   same brightness, as only gray is compared. Protected video is black in the pictures.
