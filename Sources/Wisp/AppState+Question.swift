@@ -56,6 +56,8 @@ extension AppState {
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
             // "Write your answers", "talk to me again".
             KnownSentences(answer: voiceAnswer, mayTake: VoiceWords.mayBecomeWish),
+            // "Captions off", "turn on the captions".
+            KnownSentences(answer: captionsAnswer, mayTake: CaptionWords.mayBecomeWish),
             // "Remember that I use Arc", "forget that", "what do you know about me".
             KnownSentences(answer: memoryAnswer, mayTake: RememberWords.mayBecomeWish),
             // "Keep that there", "clear that", while something is marked.

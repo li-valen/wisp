@@ -116,7 +116,7 @@ final class Overlay {
             .store(in: &subscriptions)
         state.$notice
             // What stands on a written slip already is not shown twice.
-            .sink { [weak self, paper = state.speaker.paper] words in self?.noticeChanged(to: words.flatMap { paper.hasSaid($0) ? nil : $0 }) }
+            .sink { [weak self, speaker = state.speaker] words in self?.noticeChanged(to: words.flatMap { speaker.shows($0) ? nil : $0 }) }
             .store(in: &subscriptions)
         state.drawings.ground(under: state.speaker.paper.$slip)
             .sink { [weak self] slip, ground in

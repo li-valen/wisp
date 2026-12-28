@@ -9,6 +9,7 @@ extension Drawings {
         guard let screen = screens.first(where: { $0.id == number }),
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command),
               !screen.lostGround.contains(where: { $0.contains(CGPoint(x: area.midX, y: area.midY)) }) else { return }
+        onDraw()
         put(command, on: screen)
         answer.hasDrawn = true
         handover.show(command, at: area)

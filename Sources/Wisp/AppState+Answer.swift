@@ -166,6 +166,7 @@ extension AppState {
     private func point(at target: PointTarget, on screens: [CapturedScreen]) {
         guard let destination = screens.place(of: target, on: camera.displayFrames()) else { return }
         drawings.lookAway()
+        drawings.showsPlace()
         onPoint?(destination)
         if isHidden { return drawings.markPlace(target.label, at: destination) }
         speaker.paper.flies(for: overlay?.fly(to: destination, label: target.label, within: .infinity) ?? 0)

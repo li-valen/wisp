@@ -26,6 +26,8 @@ final class NaturalVoice: ObservableObject {
     var onQuiet: (() -> Void)?
     /// Called with every piece that starts to be played, or waits behind one that is.
     var onPlay: (() -> Void)?
+    /// Called when one piece was heard and the next one, which waited behind it, begins.
+    var onTurn: (() -> Void)?
 
     private enum Limit {
         /// Speech is made many times faster than it is spoken. The slowest seen took 2.8 seconds, when Core ML had to load a
@@ -190,10 +192,11 @@ final class NaturalVoice: ObservableObject {
         if status == .ready, !isResting { output.wake() }
     }
 
+    /// How much it says in one breath. Slower speech needs more time for the same words.
+    var breath: Int { Int(Double(BreathGroups.longest) * min(1, style.speed)) }
+
     func speak(_ sentence: String) {
-        // Slower speech needs more time for the same words.
-        let longest = Int(Double(BreathGroups.longest) * min(1, style.speed))
-        waiting += BreathGroups.split(sentence, longest: longest).map { text in
+        waiting += BreathGroups.split(sentence, longest: breath).map { text in
             lastNumber += 1
             return Piece(number: lastNumber, text: text)
         }
@@ -260,7 +263,7 @@ final class NaturalVoice: ObservableObject {
     private func played(_ number: Int) {
         guard playing.contains(where: { $0.number == number }) else { return }  // stopped since
         playing = playing.filter { $0.number != number }
-        if !isSpeaking { onQuiet?() } else if playing.isEmpty, maker != nil { limitMaking() }
+        if !playing.isEmpty { onTurn?() } else if !isSpeaking { onQuiet?() } else if maker != nil { limitMaking() }
     }
 
     // MARK: - Failing

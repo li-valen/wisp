@@ -31,6 +31,7 @@ extension Drawings {
     func screenChanges(_ window: ChangedWindow = .front) {
         lookAway()
         removeMarks()
+        answer.isPointing = false
         keeper.forget()
         switch window {
         case .front: keeper.stepped(in: nil)

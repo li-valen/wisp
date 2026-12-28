@@ -32,6 +32,9 @@ struct AnswerSplitter {
     /// The same as `feed`, line by line, to tell which ones get lost. The math package drops those without a word.
     mutating func lines(in chunk: String) -> [AnswerLine] { read(separated(chunk)) }
 
+    /// What is known about the line that arrives now. At its very beginning nobody knows.
+    var nextLine: Captions.NextLine { !held.isEmpty || line.isDrawn ? .drawing : line.isBlank ? .unknown : .words }
+
     /// Hands over what is left. The start of a command that never came is dropped, like a draw line that was cut off.
     mutating func lastLines() -> [AnswerLine] {
         let isWhole = Self.commands.contains(held.dropFirst().lowercased())

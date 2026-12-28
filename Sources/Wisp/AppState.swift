@@ -95,6 +95,7 @@ final class AppState: ObservableObject {
             refreshSetup()
             guard !isPanelOpen else { return }
             dropTalk()  // or nobody could see that the microphone is on
+            speaker.captions.look()
             shelf.endUndo()
             diary.endUndoForgetting()
             if phase == .idle { notice = nil }
