@@ -173,6 +173,7 @@ extension AppState {
 
     /// What is being said goes on to its end. Whoever only listens hears that Wisp waits for them.
     func confirm(_ question: RiskQuestion) async -> Bool {
+        let question = door.signed(question)
         drawings.lookAway()
         cues.play(.ask)
         hands.log.asked(question)
