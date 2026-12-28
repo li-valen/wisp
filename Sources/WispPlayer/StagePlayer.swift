@@ -47,6 +47,8 @@ public final class StagePlayer: ObservableObject {
     private var wasOpened = false
     /// What the voice pointed at in the answer before. Its places mean nothing in this one.
     private var hasOldLight = false
+    /// Where it was when the last question ended it, and when that was.
+    private var interrupted: (show: Show, at: Double)?
     /// When the board was seen first.
     private var seenAt: Double?
     private var look: Task<Void, Never>?
@@ -99,11 +101,12 @@ public final class StagePlayer: ObservableObject {
         refresh()
     }
 
-    func answerBegins() { (turn, isAsking, isSorry, hasOldLight) = (.open, false, false, true) }
+    func answerBegins() { (turn, isAsking, isSorry, hasOldLight, interrupted) = (.open, false, false, true, nil) }
 
     /// Nothing begins by itself any more until the next answer, and what plays is over.
     func quiet() {
         (turn, isAsking, isSorry) = (.refused, false, false)
+        if show.isOpen { interrupted = (show.paused(at: wall), wall) }
         look?.cancel()
         end()
         refresh()
@@ -146,6 +149,15 @@ public final class StagePlayer: ObservableObject {
     public func pause() {
         show = show.paused(at: wall)
         goOn()
+    }
+
+    /// Whether it moves, or did when a question ended it a moment ago.
+    var mayFreeze: Bool { show.isOpen || interrupted.map { wall - $0.at < MotionDesk.memory && !$0.show.startsOver } ?? false }
+
+    /// Pauses it, or opens it again where it was.
+    func freeze() {
+        guard mayFreeze else { return }
+        if show.isOpen { pause() } else if let interrupted { open(interrupted.show) }
     }
 
     /// What the button does.
@@ -200,7 +212,7 @@ public final class StagePlayer: ObservableObject {
         desk.takeTurn(self)
         coverRest()
         show = next
-        (wasOpened, leftAt, pointer.mayHold, pointer.changedAt) = (true, nil, !pointer.isOver, wall)
+        (wasOpened, leftAt, interrupted, pointer.mayHold, pointer.changedAt) = (true, nil, nil, !pointer.isOver, wall)
         startFade(Show.fade)
         goOn()
     }

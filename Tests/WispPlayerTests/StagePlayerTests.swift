@@ -168,6 +168,29 @@ final class StagePlayerTests: PlayerTestCase {
         XCTAssertEqual(player.show.time(at: clock.now), 0.5, accuracy: 0.05)
     }
 
+    /// "Pause" is a sentence like any other, and the first word of each ends what moves.
+    func testPauseIsWhereItWasWhenSomebodyBeganToTalk() async throws {
+        let player = try open(Self.offered, screen: screen)
+        XCTAssertFalse(desk.mayFreeze)
+        player.play()
+        await pass(1)
+        let time = player.show.time(at: clock.now)
+        desk.quiet()
+        await pass(1.5)
+        desk.quiet()
+        XCTAssertFalse(player.isOpen)
+        XCTAssertTrue(desk.mayFreeze)
+        desk.freeze()
+        XCTAssertEqual(player.show.phase, .paused)
+        await pass(1)
+        XCTAssertEqual(player.show.time(at: clock.now), time, accuracy: 0.02)
+        XCTAssertTrue(screen.isCovering)
+        XCTAssertFalse(clock.isRunning)
+        desk.quiet()
+        await pass(MotionDesk.memory + 1)
+        XCTAssertFalse(desk.mayFreeze, "by now it means something else")
+    }
+
     func testAPressBesideTheStripIsForTheCard() throws {
         let player = try open(Self.offered, screen: screen)
         XCTAssertFalse(player.press(at: CGPoint(x: 200, y: 200)))

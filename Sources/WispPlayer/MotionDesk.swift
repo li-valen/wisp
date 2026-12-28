@@ -21,6 +21,8 @@ public final class MotionDesk: ObservableObject {
     static let pictureFade = 0.2
     static let retry = 0.01
     static let regret = 3.0
+    /// So long after a question has begun, "pause" can still mean what moved then.
+    static let memory = 10.0
 
     /// Whether anything moves or is paused. Escape then ends that before it closes a board.
     @Published public private(set) var isOpen = false
@@ -40,6 +42,7 @@ public final class MotionDesk: ObservableObject {
     /// Whose turn it is, and whose layers lie on a still picture. That can take a moment longer.
     private var current: (any Performer)?
     private weak var covering: StagePlayer?
+    private var planeEndedAt = -Double.infinity
 
     public convenience init() { self.init(clock: DisplayClock()) }
 
@@ -96,9 +99,16 @@ public final class MotionDesk: ObservableObject {
         let wasOpen = isOpen
         (voice, isAnswering) = (.end, false)
         players.values.forEach { $0.quiet() }
+        if plane != nil { planeEndedAt = clock.now }
         endPlane()
         return wasOpen
     }
+
+    /// Whether "pause" means something here. Whoever says it has ended the movement by beginning to talk.
+    public var mayFreeze: Bool { plane != nil || clock.now - planeEndedAt < Self.memory || players.values.contains(where: \.mayFreeze) }
+
+    /// Pauses what moves, or opens it again where it was. A plane is over in a moment and stays at its end.
+    public func freeze() { players.values.first(where: \.mayFreeze)?.freeze() }
 
     // MARK: - One at a time
 
