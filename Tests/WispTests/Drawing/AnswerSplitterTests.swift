@@ -134,7 +134,8 @@ final class AnswerSplitterTests: XCTestCase {
         let prompt = VoicePrompt.system(isDrawing: true)
         for command in Set(taught) {
             XCTAssertTrue(AnswerSplitter.commands.contains(command), command)
-            XCTAssertTrue(prompt.contains("@\(command)"), command)
+            // The highlighter took its place. It is still drawn.
+            XCTAssertEqual(prompt.contains("@\(command)"), command != "underline", command)
         }
     }
 
@@ -148,7 +149,21 @@ final class AnswerSplitterTests: XCTestCase {
         XCTAssertTrue(prompt.hasPrefix(WispPrompt.system))
     }
 
+    /// What is marked is small, comes with its own sentence, and is never a frame around text.
+    func testThePromptAsksForSmallMarksOneForEachSentence() throws {
+        let prompt = VoicePrompt.system(isDrawing: true)
+        for rule in ["Never a paragraph, a column or the page", "One mark, one plain sentence", "never text", "one to three words"] {
+            XCTAssertTrue(prompt.contains(rule), rule)
+        }
+        let page = try XCTUnwrap(prompt.components(separatedBy: "Asked what is on a page:\n").last?.components(separatedBy: "\n\n").first)
+        let lines = page.split(separator: "\n").map { $0.hasPrefix("@") }
+        XCTAssertEqual(lines, [true, false, true, false, true, false, true, false])
+        let labels = prompt.matches(of: #/@(?:circle|marker|box|point) [\d ]+"([^"]+)"/#).map { $0.1.split(separator: " ").count }
+        XCTAssertGreaterThan(labels.count, 4)
+        XCTAssertLessThanOrEqual(labels.max() ?? 0, 3)
+    }
+
     func testThePromptStaysShort() {
-        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1509)
+        XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1670)
     }
 }

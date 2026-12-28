@@ -53,11 +53,11 @@ final class OverlayStage: CompanionStage {
 @MainActor
 final class FrameTicker: NSObject {
     /// Longer gaps, such as after the display slept, count as this much time so that nothing jumps.
-    private static let longestFrame = 0.05
+    private nonisolated static let longestFrame = 0.1
 
     private let onFrame: (Double) -> Bool
     private var link: CADisplayLink?
-    private var previousFrame: CFTimeInterval?
+    private(set) var previousFrame: CFTimeInterval?
 
     init(onFrame: @escaping (Double) -> Bool) {
         self.onFrame = onFrame
@@ -68,6 +68,8 @@ final class FrameTicker: NSObject {
         let newLink = screen.displayLink(target: self, selector: #selector(step))
         newLink.add(to: .main, forMode: .common)
         link = newLink
+        // The ink of a mark counts from now on, too, and the first frame can be a while away.
+        previousFrame = CACurrentMediaTime()
     }
 
     func stop() {
@@ -77,8 +79,13 @@ final class FrameTicker: NSObject {
     }
 
     @objc private func step(_ link: CADisplayLink) {
-        let elapsed = previousFrame.map { link.targetTimestamp - $0 } ?? link.duration
+        let elapsed = Self.time(from: previousFrame, to: link.targetTimestamp, usually: link.duration)
         previousFrame = link.targetTimestamp
-        if !onFrame(min(max(elapsed, 0), Self.longestFrame)) { stop() }
+        if !onFrame(elapsed) { stop() }
+    }
+
+    /// How much time a frame stands for. `previous` is the frame before, or for the first one the moment when all of it began.
+    nonisolated static func time(from previous: CFTimeInterval?, to next: CFTimeInterval, usually: CFTimeInterval) -> Double {
+        min(max(previous.map { next - $0 } ?? usually, 0), longestFrame)
     }
 }

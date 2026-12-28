@@ -53,7 +53,8 @@ struct InkStage<Source: InkSource>: View {
         }
         .task(id: Rest(version: motion.version, displayScale: displayScale)) {
             // A canceled wait means that a newer change has its own.
-            guard (try? await Task.sleep(for: .seconds(motion.isSettled ? 0 : InkMotion.longest + 0.05))) != nil else { return }
+            let rest = motion.isSettled ? 0 : max(0, motion.restsAt.timeIntervalSinceNow) + 0.05
+            guard (try? await Task.sleep(for: .seconds(rest))) != nil else { return }
             let (elements, size, displayScale) = (motion.elements, size, displayScale)
             let resting = await Task.detached(priority: .userInitiated) {
                 InkPicture(of: elements, in: size, displayScale: displayScale)

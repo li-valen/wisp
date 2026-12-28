@@ -117,7 +117,7 @@ final class InkTests: XCTestCase {
                 return index % 2 == 0 ? .step(number: index, at: at, label: "Click this one") : .circle(around: box, label: "Right here")
             }
             let sheet = MarkSheet(marks: marks, size: screen, screenshot: screen, screen: 1)
-            let tags = MarkLabels(bounds: CGRect(origin: .zero, size: screen)).placed(sheet.shapes)
+            let tags = sheet.placed.map(\.tag)
             XCTAssertEqual(tags.count, 4)
             XCTAssertTrue(tags.allSatisfy { CGRect(origin: .zero, size: screen).contains($0.frame) })
             for (index, tag) in tags.enumerated() { XCTAssertFalse(tags[(index + 1)...].contains { $0.frame.intersects(tag.frame) }) }

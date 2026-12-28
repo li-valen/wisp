@@ -82,7 +82,7 @@ final class ProofQuestionTests: ProofTestCase {
         try await ask(app, "Check my proof")
         XCTAssertEqual(notes.sharpPictures, 1)
         XCTAssertEqual(try sent().pictures.map(Self.size), Self.usual)
-        XCTAssertTrue(try sent().prompt.contains("@underline"))
+        XCTAssertTrue(try sent().prompt.contains("@marker"))
         XCTAssertEqual(app.lastReply, "You want to show that T is onto. Zero is left out.")
         await app.shutdown()
     }
@@ -226,7 +226,7 @@ final class ProofQuestionTests: ProofTestCase {
             let gap = "You show it.\n@underline 100 100 200 \"gap\"\nZero is left out. "
             (StubAPI.answer, StubAPI.pace) = ([gap] + Array(repeating: "And so on. ", count: 60), 0.05)
             app.ask("Check my proof")
-            try await eventually("the gap is marked", within: 15) { app.drawings.hasLastingMarks && app.phase == .speaking }
+            try await eventually("the gap is marked", within: 15) { app.drawings.hasNewMarks && app.phase == .speaking }
             app.beginListening()
             try await eventually("the hold took over") { app.phase == .listening }
             XCTAssertEqual(app.drawings.screens.map(\.marks.count), [1, 0], "The person talks about it now")
@@ -261,7 +261,7 @@ final class ProofQuestionTests: ProofTestCase {
         let app = try app()
         try await ask(app, "Check my proof")
         XCTAssertTrue(try sent().prompt.contains("@point"))
-        XCTAssertFalse(try sent().prompt.contains("@underline"))
+        XCTAssertFalse(try sent().prompt.contains("@marker"))
         XCTAssertEqual(places.count, 1)
         await app.shutdown()
     }

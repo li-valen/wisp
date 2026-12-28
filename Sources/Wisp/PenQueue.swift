@@ -1,0 +1,145 @@
+import Foundation
+import WispCanvas
+import WispCore
+
+/// What the companion still has to draw, and which words each thing belongs to.
+///
+/// Claude writes an answer in two seconds, and saying it takes half a minute. So everything waits until the voice comes to its sentence, and
+/// then the companion does one thing after the other. Places are counted in letters and digits: these stay the same however a voice cuts a
+/// sentence, and blanks and commas do not.
+struct PenQueue {
+    struct Job: Equatable {
+        enum Kind: Equatable {
+            /// The mark at this place in its layer.
+            case mark(UUID, Int)
+            case point(PointTarget)
+            /// Everything on the screens goes.
+            case wipe
+        }
+
+        /// How much was said before it.
+        var place: Int
+        let kind: Kind
+    }
+
+    enum Step: Equatable {
+        /// Nothing is due.
+        case none
+        /// The pen is still busy, or its label is still being read.
+        case wait
+        /// The voice is ahead, so what the pen does now has to end quickly.
+        case hurry
+        case begin(Job, Haste)
+    }
+
+    /// How much time there is for one thing. It is always drawn, however little that is.
+    enum Haste {
+        case none
+        /// The voice has just begun its sentence, while the pen was still busy.
+        case some
+        /// The voice is past its sentence already.
+        case most
+
+        /// The longest flight there, and the longest stroke, in seconds.
+        var flight: TimeInterval { [.none: 0.5, .some: 0.28, .most: 0.12][self] ?? 0.5 }
+        var stroke: TimeInterval { [.none: 0.62, .some: 0.42, .most: 0.16][self] ?? 0.62 }
+    }
+
+    enum Pace {
+        /// How long a label stands before the next thing that belongs to the same words.
+        static let reading: TimeInterval = 0.75
+        /// The same once the voice is done and many are left.
+        static let quickReading: TimeInterval = 0.3
+        /// How long a stroke may still take when the voice is ahead.
+        static let hurry: TimeInterval = 0.24
+        /// The same when the person begins to talk.
+        static let stopping: TimeInterval = 0.12
+    }
+
+    /// All that was said so far, as Claude wrote it.
+    private(set) var letters = 0
+    /// Where the words after the last draw line began.
+    private var stretch = 0
+    private var isDrawnLast = false
+    private(set) var waiting: [Job] = []
+    /// The sentence of what was drawn last.
+    private(set) var sentence = 0
+    /// When the stroke is done that is being drawn.
+    private(set) var freeAt = Date.distantPast
+    private var isHurried = false
+    /// Whether what was drawn last has a label to read.
+    private var hasLabel = true
+    /// What was said after each place where something is drawn.
+    private var stretches: [Int: String] = [:]
+    /// No more words come for now.
+    private var isOver = false
+
+    var isEmpty: Bool { waiting.isEmpty }
+
+    mutating func says(_ words: String) {
+        let count = words.letterCount
+        guard count > 0 else { return }
+        if isDrawnLast { (stretch, isDrawnLast) = (letters, false) }
+        stretches[stretch, default: ""] += words
+        isOver = false
+        letters += count
+    }
+
+    /// The words that something at this place belongs to, once there is a whole sentence of them. Nil until then.
+    func words(at place: Int) -> String? {
+        let words = stretches[place] ?? ""
+        return isOver || stretch > place || Self.hasSentence(words) ? words : nil
+    }
+
+    /// Whether one has ended. The point in "4.5" does not end it.
+    private static func hasSentence(_ words: String) -> Bool {
+        words.contains("\n") || zip(words, words.dropFirst()).contains { ".!?…".contains($0) && $1.isWhitespace }
+    }
+
+    /// It comes with the words that follow.
+    mutating func adds(_ kind: Job.Kind) {
+        isDrawnLast = true
+        waiting += [Job(place: letters, kind: kind)]
+    }
+
+    /// No more words come, so what was drawn after the last ones belongs to these. Returns where that is now.
+    mutating func ends() -> Int? {
+        isOver = true
+        guard isDrawnLast, letters > stretch, waiting.last?.place == letters else { return nil }
+        let last = letters, first = stretch
+        waiting = waiting.map { $0.place == last ? Job(place: first, kind: $0.kind) : $0 }
+        return first
+    }
+
+    /// Nothing waits any more.
+    mutating func clears() { waiting = [] }
+
+    /// What to do now.
+    /// - Parameter voice: How much was said so far, with all but the end of the sentence that is being said. Nil once the voice is done:
+    ///   then nothing can be late.
+    func next(voice: Int?, at now: Date) -> Step {
+        let due = voice.map { voice in waiting.prefix { $0.place <= voice } } ?? waiting[...]
+        guard let job = due.first, let newest = due.last else { return .none }
+        let isLate = voice != nil && newest.place > sentence && freeAt != .distantPast
+        if now < freeAt { return isLate && !isHurried ? .hurry : .wait }
+        let reading = !hasLabel ? 0 : voice == nil && waiting.count > 2 ? Pace.quickReading : Pace.reading
+        if !isLate, now < freeAt.addingTimeInterval(reading) { return .wait }
+        // Lines without a label that belong to the same words are one drawing.
+        let goesOn = !hasLabel && job.place == sentence && freeAt != .distantPast
+        return .begin(job, voice != nil && newest.place > job.place ? .most : isHurried || goesOn ? .some : .none)
+    }
+
+    mutating func begins(_ job: Job, until end: Date, hasLabel: Bool = true) {
+        waiting = waiting.filter { $0 != job }
+        (sentence, freeAt, isHurried, self.hasLabel) = (job.place, end, false, hasLabel)
+    }
+
+    /// It is not drawn at all.
+    mutating func skips(_ job: Job) { waiting = waiting.filter { $0 != job } }
+
+    /// Returns by when it has to be done.
+    mutating func hurries(at now: Date) -> Date {
+        (freeAt, isHurried) = (min(freeAt, now.addingTimeInterval(Pace.hurry)), true)
+        return freeAt
+    }
+}

@@ -96,7 +96,7 @@ extension Drawings {
             answer.board = answer.board.writing(kept)
             // One that was closed is still kept up to date, because the user may ask to see more of it.
             if answer.closed == nil {
-                onDraw()
+                willShow()
                 show(answer.board, isDone: false)
             }
         }

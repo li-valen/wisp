@@ -1,6 +1,6 @@
 import AppKit
 import Combine
-import SwiftUI
+import WispCanvas
 import WispCore
 
 /// Draws the companion on top of every screen, next to the pointer or beside an element it was sent to.
@@ -11,6 +11,7 @@ import WispCore
 final class Overlay {
     private let model = CompanionModel()
     private var motion: CompanionMotion
+    private var sway = EmberSway()
     private var stages: [any CompanionStage] = []
     private let screens: () -> [CGRect]
     private let makeStage: MakeStage
@@ -74,14 +75,18 @@ final class Overlay {
 
     /// Sends the companion to a point on the desktop, in AppKit global coordinates, where it shows `label`.
     /// A point that is on no screen is moved to the edge of the closest one.
-    /// - Parameter limit: The longest the flight may take, in seconds, when something waits for it.
+    /// - Parameters:
+    ///   - tint: What can be seen on the screen there.
+    ///   - isRinged: Whether the very place gets a small ring.
+    ///   - limit: The longest the flight may take, in seconds, when something waits for it.
     /// - Returns: How long it takes. 0 when nothing can be seen flying: the companion is hidden, is there already, or only fades.
     @discardableResult
-    func fly(to target: CGPoint, label: String, within limit: Double = .infinity) -> Double {
+    func fly(to target: CGPoint, label: String, tint: MarkTint = .coral, isRinged: Bool = true, within limit: Double = .infinity) -> Double {
         homeward?.cancel()
         guard isShown, target.x.isFinite, target.y.isFinite, let screen = screenFrame(near: target) else { return 0 }
         if !isReading { clearBubble() }
-        let perch = Perch(target: screen.nearestPoint(to: target), label: label, screen: screen)
+        var perch = Perch(target: screen.nearestPoint(to: target), label: label, screen: screen)
+        (perch.spot, perch.tint) = (isRinged ? screen.nearestPoint(to: target) : nil, tint)
         let way = hypot(perch.center.x - motion.position.x, perch.center.y - motion.position.y)
         let flight = FlightPath(from: motion.position, to: perch.center, within: limit)
         motion = motion.departing(for: perch, within: limit)
@@ -89,9 +94,23 @@ final class Overlay {
         return model.isMotionReduced || way <= Self.nearby ? 0 : flight.duration
     }
 
+    /// Flies to a mark, draws it and stays beside it. Returns how long it takes until the pen begins, in seconds.
+    func draw(_ job: PenJob) -> Double {
+        homeward?.cancel()
+        guard isShown else { return 0 }
+        if !isReading { clearBubble() }
+        let next = motion.departing(toDraw: job, isMotionReduced: model.isMotionReduced)
+        motion = next.motion
+        wake()
+        return next.wait
+    }
+
+    /// The voice is ahead: what it draws now has to be done in so many seconds.
+    func hurry(within limit: Double) { motion = motion.hurrying(within: limit) }
+
     /// The same for a place that no answer is about: the companion comes back by itself, unless it is sent elsewhere before.
     func visit(_ target: CGPoint, label: String) {
-        fly(to: target, label: label)
+        fly(to: target, label: label, isRinged: false)
         homeward = Task { [weak self] in
             // Sleeping only fails when it was cancelled, and it can end normally although the cancellation came first.
             do { try await Task.sleep(for: Self.visitLength) } catch { return }
@@ -167,6 +186,7 @@ final class Overlay {
         } else if !motion.isPerched, !(hasNotice && (phase == .idle || isActing)) {
             clearBubble()
         }
+        wake()
     }
 
     private func noticeChanged(to words: String?) {
@@ -203,10 +223,11 @@ final class Overlay {
         min(max(1.5 + Double(text.count) * 0.06, 3), 9)
     }
 
-    private func setBubble(_ text: String) {
+    /// - Parameter tint: For the name of what it points at. A message is a slip of paper.
+    private func setBubble(_ text: String, tint: MarkTint? = nil) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let placement = bubblePlacement() else { return }
-        model.bubble = CompanionModel.Bubble(text: trimmed, placement: placement)
+        model.bubble = CompanionModel.Bubble(text: trimmed, placement: placement, tint: tint)
         write(model.written?.slip)
     }
 
@@ -243,7 +264,7 @@ final class Overlay {
     }
 
     private func bubblePlacement() -> BubblePlacement? {
-        if case .perched(let perch) = motion.mode { return perch.placement }
+        if case .perched(let perch) = motion.mode, !perch.label.isEmpty { return perch.placement }
         return screenFrame(near: motion.position).map { BubblePlacement(beside: motion.position, in: $0) }
     }
 
@@ -264,7 +285,7 @@ final class Overlay {
 
     /// Starts producing frames, unless the companion is already where it belongs.
     private func wake() {
-        guard isUp, let home = home(), motion.isMoving(home: home) else { return }
+        guard isUp, let home = home(), motion.isMoving(home: home) || isSwaying else { return }
         let position = motion.position
         ticker.start(on: NSScreen.screens.first { $0.frame.contains(position) } ?? NSScreen.main)
     }
@@ -274,20 +295,31 @@ final class Overlay {
         guard isUp, let home = home() else { return false }
         let wasPerched = motion.isPerched
         motion = motion.advanced(by: elapsed, home: home, isMotionReduced: model.isMotionReduced)
+        sway = motion.isPerched || sway.isMoving ? sway.advanced(by: elapsed, isOn: isSwaying) : EmberSway()
         render()
-        if !wasPerched, !isReading, case .perched(let perch) = motion.mode { setBubble(perch.label) }
-        return motion.isMoving(home: home)
+        if !wasPerched, !isReading, case .perched(let perch) = motion.mode { setBubble(perch.label, tint: perch.tint) }
+        return motion.isMoving(home: home) || isSwaying || sway.isMoving
     }
 
+    private var isSwaying: Bool { motion.isPerched && model.phase == .speaking && !model.isMotionReduced }
+
     private func render() {
-        for stage in stages { stage.place(at: motion.position, opacity: motion.opacity) }
-        let pose = CompanionModel.Pose(rotation: motion.rotation)
+        let place = CGPoint(x: motion.position.x, y: motion.position.y + sway.offset)
+        for stage in stages { stage.place(at: place, opacity: motion.opacity) }
+        let pose = CompanionModel.Pose(rotation: motion.rotation + sway.turn)
         if model.pose != pose { model.pose = pose }
-        if model.isPointing != motion.isPerched { model.isPointing = motion.isPerched }
+        if model.isPointing != motion.isAtWork { model.isPointing = motion.isAtWork }
+        if model.spot != spot { model.spot = spot }
         if let bubble = model.bubble, let placement = bubblePlacement(), placement != bubble.placement {
             model.bubble = bubble.moved(to: placement)
         }
         if let written = model.written { write(written.slip) }
+    }
+
+    /// The place that it points at, seen from the companion with y down.
+    private var spot: CompanionModel.Spot? {
+        guard case let .perched(perch) = motion.mode, let place = perch.spot else { return nil }
+        return .init(offset: CGSize(width: place.x - perch.center.x, height: perch.center.y - place.y), tint: perch.tint)
     }
 
     private func home() -> CGPoint? {

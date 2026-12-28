@@ -156,6 +156,7 @@ extension CompanionMotion {
     func goal(home: CGPoint) -> CGPoint {
         switch mode {
         case let .flying(_, perch, _), let .perched(perch): perch.center
+        case let .drawing(job, _): job.rest
         case .following, .returning: home
         }
     }
@@ -171,6 +172,8 @@ extension CompanionMotion {
         let place = switch mode {
         case let .flying(_, perch, _), let .perched(perch):
             WrittenPlace(beside: perch, saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
+        case let .drawing(job, _):
+            WrittenPlace(beside: Perch(resting: job), saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
         case .following, .returning:
             WrittenPlace(following: home, saying: words, pointer: pointer, in: screen, on: ground, keeping: last?.spot)
         }

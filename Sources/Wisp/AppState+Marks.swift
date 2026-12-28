@@ -2,6 +2,29 @@ import WispCore
 
 /// "Keep that there" and "clear that", and what Claude is told about its own marks.
 extension AppState {
+    /// Marks come with the voice, and the companion draws them.
+    func connectMarks() {
+        (drawings.voice, drawings.given) = ({ [speaker] in speaker.place }, { [speaker] in speaker.given })
+        connectPen { [weak self] in self?.overlay }
+    }
+
+    /// - Parameter companion: Who draws, or nil while it is hidden. Without these two it draws on while its line is hurried or covered.
+    func connectPen(to companion: @escaping @MainActor () -> (any PenCompanion)?) {
+        drawings.onHurry = { companion()?.hurry(within: $0) }
+        drawings.onCovered = { companion()?.returnHome() }
+    }
+
+    /// Lets the companion draw it. Returns how long it takes until the pen begins, in seconds.
+    func draw(_ job: PenJob) -> Double {
+        overlay?.draw(job) ?? 0
+    }
+
+    /// The voice is done. What it was ahead of is drawn all the same.
+    func tellTheRest() async throws {
+        drawings.tellTheRest()
+        try await drawings.lastMarks()
+    }
+
     static let wordsForKeeping = wordsForKeeping(isOne: true, isFixed: true)
 
     /// Says what will take them away, because nobody would guess that scrolling does.

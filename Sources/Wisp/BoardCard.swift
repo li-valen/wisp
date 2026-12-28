@@ -55,12 +55,14 @@ struct MarksLayer: View {
     let screen: DrawnScreen
     var progress: Double?
 
-    var body: some View {
+    var body: some View { marks.ignoresSafeArea() }
+
+    var marks: MarksView {
         MarksView(
             marks: screen.marks, size: screen.displayFrame.size,
             screenshot: CGSize(width: screen.picture.width, height: screen.picture.height), screen: screen.id,
-            texture: screen.texture, taken: screen.taken, erased: screen.erased, progress: progress
+            texture: screen.texture, taken: screen.taken, erased: screen.erased, cues: screen.cues, controls: screen.controls,
+            progress: progress
         )
-        .ignoresSafeArea()
     }
 }

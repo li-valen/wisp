@@ -28,6 +28,12 @@ extension Drawings {
     struct Answer {
         let id = UUID()
         var splitter = AnswerSplitter()
+        /// What of it waits for the voice.
+        var queue = PenQueue()
+        /// What the voice was given before this answer.
+        var voiceStart = 0
+        /// What is known of its pictures.
+        var reading = Reading(start: .distantPast)
         /// False when the user turned drawing off, and once the answer was stopped.
         var isDrawing = false
         /// Whether its marks stay while the person thinks.
@@ -38,6 +44,8 @@ extension Drawings {
         var pictures: [CapturedScreen] = []
         var pointer = CGPoint.zero
         var pointedAt: [CGRect] = []
+        /// Where the companion rests beside the last mark, with its label.
+        var rest: CGRect?
         var board = LiveBoard()
         /// The open board that this answer draws on, or would change.
         var boardID: OpenBoard.ID?
@@ -76,6 +84,56 @@ extension Drawings {
         var stopped: Answer {
             Answer(board: board, boardID: boardID, drawnID: drawnID, linked: linked, closedID: closedID, hasDrawn: hasDrawn, lostLines: lostLines)
         }
+    }
+}
+
+// MARK: - After an answer
+
+extension Drawings {
+    /// Goes on with the answer that was stopped, on the board that it drew on. What is there keeps its place wherever that is
+    /// possible. A board of this answer that was closed opens again with all that it held, because somebody asked to see more of it.
+    /// Nothing is marked or pointed at any more: the screen may have changed since the pictures.
+    func resume(isDrawing: Bool) {
+        hiding?.cancel()
+        lookAway()
+        (screens, onPoint, onMark, onDraw, isVoiceDone) = ([], nil, nil, nil, false)
+        let last = answer
+        let id = last.boardID ?? last.closedID
+        let open = boards.first { $0.id == id }
+        // The question was about a board that is gone now, and the answer never drew on it.
+        let isGone = open == nil && last.boardID != nil && last.boardID != last.drawnID
+        let board = (last.closedID == nil ? open?.board : nil) ?? (isGone ? LiveBoard() : last.board)
+        answer = Answer(
+            isDrawing: isDrawing, pointer: pointer(), board: board, boardID: isGone ? nil : id, drawnID: last.drawnID, linked: last.linked,
+            before: boards, isGrowing: true, kept: Set(boards.map(\.id)), repeated: RepeatedLines(isLookedFor: true), isRunning: true,
+            lostLines: open == nil ? last.lostLines : 0
+        )
+        answer.voiceStart = given?() ?? 0
+    }
+
+    /// The answer was taken back, and with it everything it drew, cleared or moved.
+    func withdraw() {
+        let isUnanswered = earlier != nil
+        if let before = answer.before { boards = before }
+        // The shelf only has to hear of a pin that one of these got meanwhile.
+        let restored = boards.filter { board in answer.changed.contains { $0.id == board.id } }
+        (answer.hasUnsettledBoard, answer.changed, answer.isRunning) = (false, restored, false)
+        stop()
+        keeper.forget()
+        that.rewritten = nil
+        if !isUnanswered { answer = Answer() }  // nobody can ask for more of it
+    }
+
+    /// Closes everything but pinned boards, which the person keeps whatever becomes of the conversation.
+    func forget() {
+        (answer.hasUnsettledBoard, answer.changed) = (false, [])
+        stop()
+        lookAway()
+        handover.forget()
+        keeper.forget()
+        // A text is one thing, whichever of its sheets was pinned.
+        let pinned = boards.filter { ContinuedText.sheets(of: $0, among: boards).contains(where: \.isPinned) }
+        (screens, boards, answer, that) = ([], pinned, Answer(), WhatIsMeant())
     }
 }
 

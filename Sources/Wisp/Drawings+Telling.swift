@@ -1,0 +1,216 @@
+import Foundation
+import WispCanvas
+import WispCore
+
+/// One mark for the companion to draw, on the desktop in AppKit global coordinates.
+struct PenJob: Equatable {
+    let pen: MarkPen
+    /// Where it stands afterwards, and how far its tip leans clockwise from straight up.
+    let rest: CGPoint
+    let lean: Double
+    /// The longest flight there, in seconds.
+    let limit: TimeInterval
+}
+
+/// Marks and points come when the voice says their words, one after the other, and each makes room for the next. With nobody who talks
+/// along, all of them are there at once.
+extension Drawings {
+    /// How often it looks where the voice is, while something waits for it.
+    private static let look: Duration = .milliseconds(40)
+    /// A point has no stroke, and its label comes with the companion.
+    static let pointTime: TimeInterval = 0.6
+
+    /// Whether marks come with the voice.
+    var isTold: Bool { voice != nil }
+
+    /// How far it is with this answer, see `PenQueue.next(voice:at:)`.
+    private var heard: Int? { isVoiceDone ? nil : voice.map { $0() - answer.voiceStart } }
+
+    /// Call it with each piece of the answer, before that is drawn.
+    func tells(_ piece: ReplyPiece) {
+        if case let .speech(words) = piece { answer.queue.says(words) }
+    }
+
+    /// It is drawn when it is its turn, which can be now.
+    func queue(_ kind: PenQueue.Job.Kind) {
+        answer.queue.adds(kind)
+        goOn()
+    }
+
+    /// The last words are out, so what was drawn behind them belongs to them.
+    func wordsEnded() {
+        guard isTold, let place = answer.queue.ends() else { return }
+        let moved = answer.queue.waiting
+        screens = screens.map { screen in
+            moved.reduce(screen) { screen, job in
+                guard job.place == place, case let .mark(layer, index) = job.kind, layer == screen.layer else { return screen }
+                return screen.cued(index, MarkCue(sentence: place))
+            }
+        }
+        goOn()
+    }
+
+    /// Everything was heard, or the voice has failed. What is left comes one after the other.
+    func tellTheRest() {
+        isVoiceDone = true
+        goOn()
+    }
+
+    /// Returns once everything is drawn.
+    func lastMarks() async throws {
+        while !answer.queue.isEmpty || now() < answer.queue.freeAt {
+            try await Task.sleep(for: Self.look)
+            try Task.checkCancellation()
+        }
+        letGoOfPictures()
+    }
+
+    /// The answer was stopped, or the screen changes. What nobody has seen yet never was there.
+    func forgetTheRest() {
+        following?.cancel()
+        following = nil
+        answer.queue.clears()
+        let now = now(), left = screens.map { $0.stopped(at: now, within: PenQueue.Pace.stopping, keepsLabels: answer.marksStay) }
+        guard left != screens else { return }
+        screens = left
+        onHurry?(PenQueue.Pace.stopping)
+        keeper.changed(to: screens)
+    }
+
+    /// Does what is due now, and looks again and again for as long as something waits.
+    func goOn() {
+        guard isTold else { return }
+        tellNext()
+        guard following == nil, !answer.queue.isEmpty else { return }
+        following = Task { [weak self] in
+            while let self, !answer.queue.isEmpty {
+                // Sleeping only fails when it was cancelled, and it can end normally although the cancellation came first.
+                do { try await Task.sleep(for: Self.look) } catch { return }
+                guard !Task.isCancelled else { return }
+                tellNext()
+            }
+            self?.following = nil
+        }
+    }
+
+    func tellNext() {
+        let now = now()
+        switch answer.queue.next(voice: heard, at: now) {
+        case .none, .wait: return
+        case .hurry:
+            let end = answer.queue.hurries(at: now)
+            screens = screens.map { $0.hurried(to: end, at: now, keepsLabel: answer.marksStay) }
+            onHurry?(end.timeIntervalSince(now))
+        case let .begin(job, haste): if !isTooEarly(for: job) { begin(job, haste, at: now) }
+        }
+    }
+
+    // MARK: - One after the other
+
+    private func begin(_ job: PenQueue.Job, _ haste: PenQueue.Haste, at now: Date) {
+        switch job.kind {
+        case let .mark(layer, index):
+            guard let sent = screens.first(where: { $0.layer == layer }), sent.left.contains(index) else { return answer.queue.skips(job) }  // it was taken away meanwhile
+            let screen = aim(index, on: sent, at: job.place)
+            // A highlighter without any words under it is left out, and the companion stays where it is.
+            guard let area = screen.area(of: screen.marks[index]), let staging = MarksLayer(screen: screen).marks.staging(of: index) else {
+                screens = screens.map { $0.layer == layer ? $0.erasing([index]) : $0 }
+                return answer.queue.skips(job)
+            }
+            willShow()
+            let span = span(of: staging, on: screen, haste, at: now)
+            answer.queue.begins(job, until: span.end, hasLabel: staging.hasLabel)
+            makeRoom(for: job.place, drawing: (layer, index, span))
+            keeper.changed(to: screens)  // Claude only hears of what was seen
+            keeper.leavesPoint()
+            onMark?(CGPoint(x: area.midX, y: area.midY))
+        case let .point(sent):
+            let target = aim(sent, at: job.place)
+            answer.queue.begins(job, until: now.addingTimeInterval(min(Self.pointTime, haste.flight * 2)))
+            answer.rest = nil
+            makeRoom(for: job.place)
+            if let screen = screens.first(where: { $0.id == target.screen }) {
+                let command = DrawCommand.point(at: CGPoint(x: target.x, y: target.y), label: target.label, screen: screen.id)
+                keeper.pointed(at: command, on: screen, isTold: !answer.marksStay)
+            }
+            onPoint?(target)
+        case .wipe:
+            answer.queue.begins(job, until: now)
+            screens = screens.map { $0.erasing($0.seen) }
+            keeper.changed(to: screens)
+        }
+    }
+
+    /// When the pen draws it: as soon as the companion is there. It does not fly over another app that covers the mark now.
+    private func span(of staging: MarkStaging, on screen: DrawnScreen, _ haste: PenQueue.Haste, at now: Date) -> InkSpan {
+        let frame = screen.displayFrame
+        func place(_ point: CGPoint) -> CGPoint { CGPoint(x: frame.minX + point.x, y: frame.maxY - point.y) }
+        let pen = staging.pen.mapped(place).within(haste.stroke), corner = place(CGPoint(x: staging.covers.minX, y: staging.covers.maxY))
+        answer.rest = CGRect(origin: corner, size: staging.covers.size)
+        makeWay()
+        let job = PenJob(pen: pen, rest: place(staging.rest), lean: staging.lean, limit: haste.flight)
+        let flight = keeper.hidden.contains(screen.layer) ? 0 : onDraw?(job) ?? 0
+        return InkSpan(start: now.addingTimeInterval(flight), length: pen.length)
+    }
+
+    /// What was marked before goes, unless both belong to the same words or build one picture. Only one label stands there at a time.
+    private func makeRoom(for sentence: Int, drawing: (layer: UUID, index: Int, span: InkSpan)? = nil) {
+        screens = screens.map { screen in
+            let left = answer.marksStay ? screen : screen.makingRoom(for: sentence)
+            guard let drawing, drawing.layer == screen.layer else { return left }
+            return left.cued(drawing.index, MarkCue(sentence: sentence, pen: drawing.span))
+        }
+    }
+}
+
+// MARK: - The marks of one screen
+
+extension DrawnScreen {
+    /// The places of marks that can be seen, and of those that wait for the voice.
+    var seen: Set<Int> { left.filter { cues.indices.contains($0) ? cues[$0].isSeen : true } }
+    var waiting: Set<Int> { left.filter { cues.indices.contains($0) && cues[$0].pen == nil } }
+    /// Whether something of it is drawn or being drawn, so that nothing may move any more.
+    var isBegun: Bool { cues.isEmpty ? !marks.isEmpty : cues.contains { $0.pen != nil } }
+    /// Without the marks that have made room for others, and without those that never came. They are not shown any more, whoever holds it.
+    var seenOnly: DrawnScreen { erasing(left.subtracting(seen)) }
+
+    func cued(_ index: Int, _ cue: MarkCue) -> DrawnScreen {
+        guard cues.indices.contains(index) else { return self }
+        return with(cues: cues.enumerated().map { $0.offset == index ? cue : $0.element })
+    }
+
+    func makingRoom(for sentence: Int) -> DrawnScreen {
+        with(cues: zip(cues, marks).map { cue, mark in
+            var next = cue
+            guard cue.isSeen else { return cue }
+            next.hasLabel = false
+            next.isGone = cue.sentence != sentence && !mark.buildsPicture
+            return next
+        })
+    }
+
+    /// The person begins to talk, and the companion flies home. What has not begun never comes, and a line does not go on without its pen.
+    func stopped(at now: Date, within limit: TimeInterval, keepsLabels: Bool) -> DrawnScreen {
+        let coming = left.filter { cues.indices.contains($0) && (cues[$0].pen.map { $0.start > now } ?? true) }
+        return erasing(coming).with(labelsUntil: keepsLabels ? .distantFuture : now).hurried(to: now.addingTimeInterval(limit), at: now, keepsLabel: keepsLabels)
+    }
+
+    /// Labels that would come later do not come at all.
+    private func with(labelsUntil end: Date) -> DrawnScreen {
+        with(cues: cues.map { cue in
+            var next = cue
+            if let start = cue.labelStart, start > end { next.hasLabel = false }
+            return next
+        })
+    }
+
+    /// Its label would only flash up before the next one.
+    func hurried(to end: Date, at now: Date, keepsLabel: Bool = false) -> DrawnScreen {
+        with(cues: cues.map { cue in
+            guard let pen = cue.pen, pen.end > now else { return cue }
+            var next = cue
+            (next.pen, next.hasLabel) = (pen.done(by: end, at: now), cue.hasLabel && keepsLabel)
+            return next
+        })
+    }
+}

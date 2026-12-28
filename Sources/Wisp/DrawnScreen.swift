@@ -21,6 +21,10 @@ struct DrawnScreen: Equatable, Identifiable {
     private(set) var erased: Set<Int> = []
     /// Those on something that stays where it is when its window is scrolled.
     private(set) var fixed: Set<Int> = []
+    /// Those that are right on a button or a row, as the app that shows it says.
+    private(set) var controls: Set<Int> = []
+    /// When each of the marks comes and goes, in the same order. Empty while nobody talks along: then all of them are simply there.
+    private(set) var cues: [MarkCue] = []
 
     /// Whether there is anything to see.
     var hasMarks: Bool { erased.count < marks.count }
@@ -30,9 +34,20 @@ struct DrawnScreen: Equatable, Identifiable {
     /// Whether scrolling or another page in the window moves nothing of it.
     var isFixed: Bool { left.isSubset(of: fixed) }
 
-    func adding(_ mark: DrawCommand, isFixed: Bool = false) -> DrawnScreen {
+    func adding(_ mark: DrawCommand, isFixed: Bool = false, isControl: Bool = false, cue: MarkCue? = nil) -> DrawnScreen {
         var next = with(marks: marks + [mark], texture: texture)
         if isFixed { next.fixed.insert(marks.count) }
+        if isControl { next.controls.insert(marks.count) }
+        if let cue { next.cues += [cue] }
+        return next
+    }
+    /// Another mark at this place in the list. Only before anybody has seen the one that is there.
+    func replacing(_ index: Int, with mark: DrawCommand) -> DrawnScreen {
+        with(marks: marks.enumerated().map { $0.offset == index ? mark : $0.element }, texture: texture)
+    }
+    func with(cues: [MarkCue]) -> DrawnScreen {
+        var next = self
+        next.cues = cues
         return next
     }
     func avoiding(_ taken: [CGRect]) -> DrawnScreen {
@@ -57,7 +72,7 @@ struct DrawnScreen: Equatable, Identifiable {
     func cleared() -> DrawnScreen {
         guard !marks.isEmpty else { return self }
         var next = with(marks: [], texture: texture)
-        (next.layer, next.taken, next.erased, next.fixed) = (UUID(), [], [], [])
+        (next.layer, next.taken, next.erased, next.fixed, next.controls, next.cues) = (UUID(), [], [], [], [], [])
         return next
     }
 

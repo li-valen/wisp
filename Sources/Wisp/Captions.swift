@@ -222,6 +222,7 @@ final class Captions {
 }
 
 extension String {
+    /// Letters and digits. These stay the same however a sentence is cut, and blanks and commas do not.
     var letterCount: Int { reduce(0) { $0 + ($1.isLetter || $1.isNumber ? 1 : 0) } }
 
     /// Whether these words are in here, one after the other, whatever blanks are between them.

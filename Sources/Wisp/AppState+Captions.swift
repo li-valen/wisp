@@ -18,7 +18,7 @@ extension AppState {
         captions.isShowing = { [drawings] in drawings.isShowing }
         captions.nextLine = { [drawings] in drawings.nextLine }
         captions.isInPanel = { [weak self] in self?.isInPanel($0) ?? false }
-        drawings.onDraw = { [weak captions] in captions?.giveWay() }
+        drawings.willShow = { [weak captions] in captions?.giveWay() }
         // One moment later, because these are announced before they have changed. More can take the place of the answer in the panel.
         let settings = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).map { _ in }
         drawings.objectWillChange.merge(with: settings, $isShowingMore.map { _ in }).receive(on: DispatchQueue.main)

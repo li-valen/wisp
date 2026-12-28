@@ -158,6 +158,7 @@ final class AppState: ObservableObject {
         connectDiary()
         connectHandover()
         connectVoice(senses.hearing)
+        connectMarks()
     }
 
     // MARK: - Lifecycle

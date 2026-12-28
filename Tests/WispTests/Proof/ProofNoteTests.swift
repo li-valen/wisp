@@ -29,8 +29,8 @@ final class ProofNoteTests: XCTestCase {
     func testTheRulesNameTheMarksThatWork() {
         for request in [ProofRequest.start, .next, .changed, .again] {
             let drawn = ProofNote.rules(for: request, isDrawing: true), pointed = ProofNote.rules(for: request, isDrawing: false)
-            XCTAssertTrue(drawn.contains("@underline") && drawn.contains("@box") && drawn.contains("\"gap\""), drawn)
-            XCTAssertTrue(pointed.contains("@point") && !pointed.contains("@underline") && !pointed.contains("@box"), pointed)
+            XCTAssertTrue(drawn.contains("@circle") && drawn.contains("@marker") && drawn.contains("\"gap\""), drawn)
+            XCTAssertTrue(pointed.contains("@point") && !pointed.contains("@circle") && !pointed.contains("@marker"), pointed)
             for rules in [drawn, pointed] { XCTAssertTrue(rules.contains("\"check this\"") && rules.contains("ever invent"), rules) }
         }
     }
@@ -59,14 +59,14 @@ final class ProofNoteTests: XCTestCase {
     }
 
     func testAnExplanationLooksForNoOtherGaps() {
-        for (isDrawing, mark) in [(true, "@underline"), (false, "@point")] {
+        for (isDrawing, mark) in [(true, "@marker"), (false, "@point")] {
             let rules = ProofNote.rules(for: .why, isDrawing: isDrawing)
             XCTAssertTrue(rules.contains(mark) && rules.contains("no other gaps") && !rules.contains("Then find"), rules)
         }
     }
 
     func testSeeingTheGapAgainMarksThatOneOnly() {
-        for (isDrawing, mark) in [(true, "@underline"), (false, "@point")] {
+        for (isDrawing, mark) in [(true, "@marker"), (false, "@point")] {
             let rules = ProofNote.rules(for: .show, isDrawing: isDrawing)
             XCTAssertTrue(rules.contains(mark) && rules.contains("look for no other gap") && !rules.contains("Then find"), rules)
         }

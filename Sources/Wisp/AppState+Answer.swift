@@ -79,6 +79,7 @@ extension AppState {
         let places = screens.map(\.withoutPicture)  // this stays until the next question, and the pictures must not
         drawings.onPoint = { [weak self] in self?.point(at: $0, on: places) }
         drawings.onMark = { [weak self] in self?.onPoint?($0) }
+        drawings.onDraw = { [weak self] in self?.draw($0) ?? 0 }
     }
 
     /// All of the answer is here, and every step is done. Remembers it and waits until the voice is done, too.
@@ -107,10 +108,11 @@ extension AppState {
         remember(Exchange(user: question, assistant: answer))
         if let target, !drawings.hasPointed, !hasActed, !hasMovedPage { point(at: target, on: screens) }
         try await waitForSpeechToEnd()
+        try await tellTheRest()
         hands.answerWasHeard()
         phase = .idle
         drawings.voiceEnded()
-        guard target != nil || drawings.hasPointed || hasActed else { return }
+        guard target != nil || drawings.hasPointed || drawings.hasMarked || hasActed else { return }
         try await pause(for: Timing.pointLinger)
         leaveThePoint()
     }
@@ -169,7 +171,7 @@ extension AppState {
         drawings.showsPlace()
         onPoint?(destination)
         if isHidden { return drawings.markPlace(target.label, at: destination) }
-        speaker.paper.flies(for: overlay?.fly(to: destination, label: target.label, within: .infinity) ?? 0)
+        speaker.paper.flies(for: overlay?.fly(to: destination, label: target.label, tint: drawings.tint(at: destination), within: Drawings.pointTime) ?? 0)
     }
 }
 

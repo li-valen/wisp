@@ -144,6 +144,7 @@ extension AppState {
 
     private func endTelling() async throws {
         try await waitForSpeechToEnd()
+        try await tellTheRest()
         phase = .idle
         drawings.voiceEnded()
     }

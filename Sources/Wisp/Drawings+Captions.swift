@@ -4,7 +4,7 @@ extension Drawings {
     /// drawings, whatever is left of the answer before, and neither has another hint that is only words: `drawnID` is still from the last one.
     var isShowing: Bool {
         guard let before = answer.before else { return false }
-        return screens.hasMarks || answer.isPointing || boards.contains { board in
+        return hasNewMarks || answer.isPointing || boards.contains { board in
             (answer.hasDrawn && board.id == answer.drawnID) || !before.contains { $0.id == board.id }
         }
     }
@@ -18,7 +18,7 @@ extension Drawings {
 
     /// The ember flies to something that the answer is about.
     func showsPlace() {
-        onDraw()
+        willShow()
         answer.isPointing = true
     }
 }
