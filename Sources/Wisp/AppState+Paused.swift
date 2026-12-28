@@ -29,6 +29,7 @@ extension AppState {
         } else if canPause {
             pauseAnswer()
             overlay?.returnHome()
+            drawings.answer.isPointing = false  // and it does not fly back if this was no question
         } else {
             stopReply(keepsMarks: true)
         }
