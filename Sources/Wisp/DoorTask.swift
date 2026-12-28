@@ -30,6 +30,8 @@ final class DoorTask {
     var said: [String] = []
     /// It did not come to an end, and what was said tells why.
     var hasTrouble = false
+    /// A short command has changed something on the Mac. Nobody keeps a log of those.
+    var hasWorked = false
     /// Whoever wanted it has stopped it, and not the person.
     var isUnwanted = false
     private(set) var report: DoorReport?

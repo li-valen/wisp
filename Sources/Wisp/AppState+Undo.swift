@@ -23,10 +23,16 @@ extension AppState {
         return .says(Self.wordsForPutBack)
     }
 
-    /// What "undo that" is about after a short command. A scroll or another tab leaves that to what was done before.
+    /// What "undo that" is about after a short command. A scroll or another tab leaves that to what was done before. What was done for a guest is nothing that
+    /// the person has done, but they have seen it, and their next question says so.
     func noteDeed(_ wish: InstantWish) {
-        guard door.guest == nil, let deed = deed(of: wish) else { return }
-        ownDeed = deed
+        guard let deed = deed(of: wish) else { return }
+        if door.guest != nil {
+            door.current?.hasWorked = true
+        } else {
+            ownDeed = deed
+            door.somethingElseWasDone()
+        }
     }
 
     private func deed(of wish: InstantWish) -> OwnDeed? {
@@ -40,13 +46,15 @@ extension AppState {
 
     /// It was tried and did not work, so the key would take back something else.
     func noteFailure(_ news: InstantHands.News?, of wish: InstantWish) {
-        if door.guest == nil, case .says = news, wish.isUndoneByKey { ownDeed = .elsewhere }
+        guard case .says = news else { return }
+        if door.guest != nil { door.current?.hasWorked = false } else if wish.isUndoneByKey { ownDeed = .elsewhere }
     }
 
     /// Whether "undo that" is about something that Command+Z would not undo. Then Claude has to find out what.
     func isUndoElsewhere(_ sentence: Sentence) -> Bool {
         guard InstantWords.undoesThat(sentence.text) else { return false }
-        if sentence.isAboutScreen || sentence.board != nil { return true }
+        // What was done for somebody else since then would go first, and that may be what they mean.
+        if sentence.isAboutScreen || sentence.board != nil || door.wasLast { return true }
         if let ownDeed { return ownDeed == .elsewhere }
         return drawings.hasDrawnLast || hands.log.hasWorkedElsewhere(than: drawings.frontApp())
     }

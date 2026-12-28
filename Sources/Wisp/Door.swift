@@ -39,6 +39,8 @@ final class Door: ObservableObject {
     private(set) var isBeginning = false
     /// What was done here since the person's last question.
     private var news: (words: String, at: ContinuousClock.Instant)?
+    /// Whether they have had nothing done since then, not even a short command.
+    private var isNewest = false
     private var lock: AnyCancellable?
 
     /// - Parameter address: Nil for nowhere, so that no test ever opens the user's door.
@@ -220,7 +222,9 @@ final class Door: ObservableObject {
     /// while somebody only comes in, it does nothing.
     func leave() {
         guard let guest, !isBeginning else { return }
-        if let current, current.trace?.hasDone == true { news = (DoorWords.news(of: current, for: guest.sender.name), .now) }
+        if let current, current.hasWorked || current.trace?.hasDone == true {
+            (news, isNewest) = ((DoorWords.news(of: current, for: guest.sender.name), .now), true)
+        }
         self.guest = nil
         state?.drawings.guestGoes()
         state?.speaker.paper.show(task: nil)
@@ -235,4 +239,8 @@ final class Door: ObservableObject {
 
     /// The person has an answer to a question that it went with.
     func newsWasTold() { news = nil }
+
+    /// Whether that was done after everything that the person has had done. Then "undo that" is not about what they have typed themselves.
+    var wasLast: Bool { isNewest && whatWasDone != nil }
+    func somethingElseWasDone() { isNewest = false }
 }
