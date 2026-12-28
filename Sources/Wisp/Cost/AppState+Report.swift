@@ -48,7 +48,12 @@ extension AppState {
         ]
     }
 
-    private var switchLines: [(name: String, value: String)] { Switch.allCases.map { ($0.title, $0.isOn(in: defaults) ? "on" : "off") } }
+    private var switchLines: [(name: String, value: String)] {
+        let microphone = ears.choice.microphone == nil ? "the Mac's microphone" : ears.missingMicrophone == nil ? "a chosen one" : "a chosen one that is not connected"
+        return Switch.allCases.map { ($0.title, $0.isOn(in: defaults) ? "on" : "off") } + [
+            ("Beside the pointer", isHidden ? "hidden" : "shown"), ("Listens with", microphone), ("List of questions", diary.isOn ? "on" : "off"),
+        ]
+    }
 
     // MARK: - Versions
 
