@@ -181,6 +181,20 @@ final class FrontLoanTests: XCTestCase {
         XCTAssertEqual(mac.value(letter), "x")
     }
 
+    /// A call has come up over the window of the task since it was aimed at.
+    func testNothingIsClickedInAWindowOfAnotherApp() async throws {
+        mac.add("AXRow", "Monday", at: row(100), in: mail) { $0.act = { [done] _ in done.all.append("click") } }
+        let bench = try await bench(), call = mac.float("Call", at: CGRect(x: 100, y: 90, width: 200, height: 50))
+        mac.add("AXButton", "Hang up", at: row(100), in: call) { $0.act = { [done] _ in done.all.append("hung up") } }
+        let pixel = HandTarget.pixel(PicturePixel(x: 150, y: 110)), end = HandTarget.pixel(PicturePixel(x: 200, y: 310))
+        for command in [HandCommand.click(pixel, .double), .drag(from: pixel, to: end), .drag(from: end, to: pixel)] {
+            await assertFails(with: HandsFailure.covered) { try await bench.perform(command) }
+        }
+        XCTAssertEqual(done.all, [])
+        XCTAssertEqual(mac.postedToScreen, [])
+        XCTAssertEqual(mac.frontName, "Pages")
+    }
+
     // MARK: - The person's keys
 
     func testAKeyDuringALoanReachesThePersonsAppAndNotTheTasks() async throws {

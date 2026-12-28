@@ -16,6 +16,10 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
         let gate: InputGate
         /// Whether the person's hands are at rest, so that a click may go where they could be clicking themselves.
         let mayTakeFront: Bool
+        /// Whether the window is only in front for this step. Then something else may lie over a place than when it was aimed at.
+        var isLent = false
+
+        var lent: Step { Step(aim: aim, gate: gate, mayTakeFront: mayTakeFront, isLent: true) }
     }
 
     /// How long a page may take to scroll to something.
@@ -123,7 +127,7 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
             // Bringing it up would move the person's whole screen to another desktop.
             if [.elsewhere, .hidden].contains(sight) { throw HandsFailure.onlyInFront }
             guard sight == .behind, step.mayTakeFront, try await !probe.answer(probe.desktop.isKeyboardTaken) else { throw NeedsHands() }
-            let window = try await loan.run(step.gate) { try await pausing($0).carryOut(command, step) }
+            let window = try await loan.run(step.gate) { try await pausing($0).carryOut(command, step.lent) }
             guard let window, let app = try await probe.answer(probe.desktop.eventTarget) else { return .done }
             return .opened(app.pid, window: window)
         }
@@ -154,10 +158,19 @@ public struct MacHands<Desktop: AccessDesktop>: HandsActing {
 
     /// Posts what `InputPlanner` makes of it. It makes nothing of a command that lacks its place.
     func run(_ command: HandCommand, _ step: Step, beforeLast: () async throws -> Void = {}) async throws {
-        if command.usesMouse, !step.mayTakeFront { throw NeedsHands() }
+        if command.usesMouse {
+            guard step.mayTakeFront else { throw NeedsHands() }
+            for point in [step.aim.point, step.aim.end] { try checkIsOurs(point, step) }
+        }
         let steps = InputPlanner.steps(for: command, aim: step.aim)
         guard !steps.isEmpty else { throw HandsFailure.offScreen }
         try await InputRunner(gate: step.gate, sleep: probe.sleep).run(steps, beforeLast: beforeLast)
+    }
+
+    /// In a loan, whether the window on top there belongs to the app of the task. Beside its window lies whatever the person has there by now.
+    func checkIsOurs(_ point: CGPoint?, _ step: Step) throws {
+        guard step.isLent, let point, let windows = probe.desktop.windowOwners(), let own = step.aim.context.app?.pid else { return }
+        if windows.owner(point) != own { throw HandsFailure.covered }
     }
 
     // MARK: - Errors

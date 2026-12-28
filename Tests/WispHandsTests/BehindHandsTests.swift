@@ -286,7 +286,7 @@ final class BehindHandsTests: XCTestCase {
         try await perform(.scroll(.up, steps: 1, at: one))
         XCTAssertEqual(mac.scrolled, ["Mail": 200])
         XCTAssertFalse(mac.posted.contains { if case .move = $0 { return true } else { return false } })
-        await assertNeedsHands(.scroll(.down, at: .pixel(PicturePixel(x: 1500, y: 950))), "beside the window")
+        await assertFails(.scroll(.down, at: .pixel(PicturePixel(x: 1500, y: 950))), with: HandsFailure.gone, "beside the window")
     }
 
     // MARK: - Panels and other desktops

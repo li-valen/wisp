@@ -77,6 +77,16 @@ extension FakeMac: AccessDesktop {
         })
     }
 
+    /// The window of another app that floats over everything belongs to nobody here.
+    func windowOwners() -> WindowOwners? {
+        WindowOwners { [self] point in
+            lock.withLock {
+                let top = ([floating].compactMap { $0 } + order).first { items[$0]?.frame?.contains(point) == true }
+                return top.map { owner(of: $0).flatMap { apps[$0]?.pid } ?? 0 }
+            }
+        }
+    }
+
     func screens() -> [CGRect] { [Self.screen.frame] }
     func label(of node: MacNode) -> MacNode? { self.node(lock.withLock { items[node.id]?.label }) }
 

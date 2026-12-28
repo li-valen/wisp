@@ -174,7 +174,7 @@ public struct Arrangement: Sendable {
 
 /// The windows at one moment, as far as a click has to know them: which process gets it.
 public struct WindowOwners: Sendable {
-    let owner: @Sendable (CGPoint) -> Int32?
+    public let owner: @Sendable (CGPoint) -> Int32?
 
     public init(_ owner: @escaping @Sendable (CGPoint) -> Int32?) { self.owner = owner }
 }

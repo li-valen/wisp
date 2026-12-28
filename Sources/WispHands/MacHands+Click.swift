@@ -41,7 +41,10 @@ extension MacHands {
     func drag(_ from: HandTarget, _ to: HandTarget, _ step: Step) async throws {
         if case let .element(id) = from { try await checkInSight(try await node(id), at: step.aim.point) }
         guard case let .element(id) = to, let end = step.aim.end else {
-            return try await run(.drag(from: from, to: to), step) { try await checkPointer(step) }
+            return try await run(.drag(from: from, to: to), step) {
+                try await checkPointer(step)
+                try checkIsOurs(step.aim.end, step)
+            }
         }
         let target = try await node(id)
         try await checkInSight(target, at: end)

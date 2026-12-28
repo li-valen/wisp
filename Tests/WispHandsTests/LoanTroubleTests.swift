@@ -35,6 +35,22 @@ final class LoanTroubleTests: XCTestCase {
         return kit
     }
 
+    /// What Claude saw beside the window of Mail, and what lies there now.
+    func testAPixelBesideTheWindowIsNotClickedInTheirs() async throws {
+        for step in ["click 900 300", "scroll 900 300 down 3", "drag 200 400 900 300"] {
+            let desk = Desk(area, new), mac = desk.mac, pressed = CallNotes()
+            mac.change(desk.mail) { $0.frame = CGRect(x: 0, y: 0, width: 600, height: 900) }
+            mac.change(desk.note) { $0.frame = CGRect(x: 0, y: 300, width: 500, height: 300) }
+            let pages = MacNode(mac: mac, id: mac.root(of: desk.letter.id))
+            mac.add("AXButton", "Accept All Changes", at: CGRect(x: 800, y: 280, width: 200, height: 40), in: pages) { $0.act = { _ in pressed.all.append("theirs") } }
+            let kit = try await run(step, on: desk)
+            XCTAssertEqual(pressed.all, [], step)
+            XCTAssertEqual(mac.postedToScreen, [], step)
+            XCTAssertEqual(mac.dropped, [], step)
+            XCTAssertTrue(kit.model.messages[1].hasPrefix("Steps: 1 failed (no longer there)"), "\(step): \(kit.model.messages[1])")
+        }
+    }
+
     /// It was asked, says "busy", and comes to the front long after everything was given back.
     func testAnAppThatComesForwardTooLateIsSentBack() async throws {
         let desk = Desk(area, new), mac = desk.mac

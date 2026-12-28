@@ -51,6 +51,7 @@ extension ElementReader {
         case .drag(let from, let to):
             let start = try at(spot(from, true), command, looks)
             let end = try spot(to, true).point
+            try checkIsInWindow(end, of: start.context.app, command)
             return Aim(point: start.point, end: end, label: start.label, context: start.context)
         case .scroll(_, _, let target?):
             return try at(spot(target, true), command, looks)
@@ -165,8 +166,16 @@ extension ElementReader {
         // The other end of a drag is a pixel, and that belongs to whatever is in front.
         let owner = command.hasPixel ? nil : spot.owner
         var context = try context(for: command, kind: spot.facts?.kind, name: spot.name, around: spot.node, of: owner, looks)
+        try checkIsInWindow(spot.point, of: context.app, command)
         context.isUnnamed = spot.isUnnamed
         return Aim(point: spot.point, label: Self.label(spot.name), context: context)
+    }
+
+    /// While something else is in front, a pixel beside the window of the task belongs to whatever lies there, and the picture of Claude's is no proof of
+    /// that any more.
+    private func checkIsInWindow(_ point: CGPoint, of app: FrontApp?, _ command: HandCommand) throws {
+        guard command.hasPixel, let app, app.sight != .inFront, let frame = app.frame, !frame.contains(point) else { return }
+        throw HandsFailure.gone
     }
 
     private func atFocus(_ command: HandCommand, _ looks: Looks) throws -> Aim {
