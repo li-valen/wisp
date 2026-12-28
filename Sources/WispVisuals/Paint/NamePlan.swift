@@ -152,10 +152,6 @@ struct NamePlan: Sendable {
     }
 }
 
-private extension CGPoint {
-    var isFinite: Bool { x.isFinite && y.isFinite }
-}
-
 /// A number of the stage with its name, "h = 0.10".
 struct NumberRow: Sendable {
     private static let blank: CGFloat = 5

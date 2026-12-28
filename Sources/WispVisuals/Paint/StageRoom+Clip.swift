@@ -44,6 +44,12 @@ public extension StageRoom {
         CGPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part)
     }
 
+    /// How much of a straight line lies in a frame.
+    static func length(from: CGPoint, to: CGPoint, in frame: CGRect) -> CGFloat {
+        guard let (start, end) = cut(from, to, frame) else { return 0 }
+        return hypot(end.x - start.x, end.y - start.y)
+    }
+
     /// The part of one side that lies in the box, by the rule of Liang and Barsky. An end that is inside is handed back as it is.
     private static func cut(_ from: CGPoint, _ to: CGPoint, _ box: CGRect) -> (CGPoint, CGPoint)? {
         var (first, last): (CGFloat, CGFloat) = (0, 1)
