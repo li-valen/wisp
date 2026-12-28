@@ -59,7 +59,7 @@ public struct StageScene: Sendable {
         plan = NamePlan(Self.axisNames(ground, room) + still.figures.map { figure in
             NamePlan.Name(
                 id: figure.id, kind: figure.nameKind, size: words[figure.id]?.size ?? numbers[figure.id]?.size,
-                spots: Self.spots(figure, painters, own(figure)), ink: (finished[figure.id] ?? []).flatMap(\.course),
+                spots: Self.spots(figure, painters, own(figure)), places: Self.places(figure, painters, own(figure)), ink: (finished[figure.id] ?? []).flatMap(\.course),
                 dots: (finished[figure.id] ?? []).flatMap(\.dots), area: own(figure).room.area
             )
         }, in: room.page)
@@ -144,13 +144,17 @@ public struct StageScene: Sendable {
         brush.room.points(painters.lazy.compactMap { $0.labelSpots(figure, brush) }.first ?? figure.form.labelSpots(in: brush.room))
     }
 
+    private static func places(_ figure: Figure, _ painters: [any StagePainter], _ brush: Brush) -> [CGPoint] {
+        brush.room.points(painters.lazy.compactMap { $0.labelPlaces(figure, brush) }.first ?? [])
+    }
+
     // MARK: - Its name
 
     private static func words(_ figure: Figure) -> InkWords? {
         if case .number = figure.form { return nil }
         guard !figure.label.isEmpty else { return nil }
         let isText = figure.nameKind == .fixed
-        return InkWords(StageLabel.text(figure.label), .label, width: isText ? 260 : 200, isCentered: isText)
+        return InkWords(StageLabel.text(figure.label), .label, width: isText ? StageLabel.textWidth : StageLabel.width, isCentered: isText)
     }
 
     /// Its lines and fills without its name, and without what a matrix left behind.
@@ -164,10 +168,15 @@ public struct StageScene: Sendable {
 
     /// Where its name is at this moment. Nil without one, or when its thing has left the paper.
     private func frame(of figure: Figure) -> CGRect? {
-        guard let size = words[figure.id]?.size, case let .beside(spot, way)? = plan.seats[figure.id] else { return nil }
-        let spots = Self.spots(figure, painters, brush(of: figure))
-        guard spots.indices.contains(spot), brush(of: figure).room.reach.contains(spots[spot]) else { return nil }
-        return NamePlan.frame(spots[spot], way, size)
+        guard let size = words[figure.id]?.size, let seat = plan.seats[figure.id] else { return nil }
+        let brush = brush(of: figure), (spots, index, way): ([CGPoint], Int, CGVector)
+        switch seat {
+        case .row: return nil
+        case let .at(place): (spots, index, way) = (Self.places(figure, painters, brush), place, .zero)
+        case let .beside(spot, side): (spots, index, way) = (Self.spots(figure, painters, brush), spot, side)
+        }
+        guard spots.indices.contains(index), brush.room.reach.contains(spots[index]) else { return nil }
+        return NamePlan.frame(spots[index], way, size)
     }
 
     private func name(_ figure: Figure) -> [InkMark] {
@@ -218,7 +227,17 @@ extension Figure {
 }
 
 /// How the names on a stage are written.
-enum StageLabel {
+public enum StageLabel {
+    /// Beside its thing.
+    static let width: CGFloat = 200, textWidth: CGFloat = 260
+
+    /// How large a name is on the paper.
+    public static func size(_ label: String) -> CGSize {
+        guard !label.isEmpty else { return .zero }
+        let text = text(label)
+        return text.contains("$") ? InkWords(text, .label, width: width).size : CanvasTheme.measure(text, .note, width)
+    }
+
     /// What can only be math is set as math, also without dollar signs: `u`, `e1`, `v'`, `x^2`, `\sin x`.
     static func text(_ label: String) -> String {
         if label.contains("$") { return label }

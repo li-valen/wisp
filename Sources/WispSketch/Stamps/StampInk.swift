@@ -129,7 +129,7 @@ extension StampInk {
     static func size(of name: String, label: String, height: CGFloat) -> CGSize {
         if let way = Brace.ways[name] { return way.dx == 0 ? CGSize(width: height, height: Brace.depth) : CGSize(width: Brace.depth, height: height) }
         if let stamp = StampBook.stamp(named: name) { return CGSize(width: stamp.width / Stamp.height * height, height: height) }
-        let words = CanvasTheme.measure(label.isEmpty ? name : label, .note, NameSpots.widest)
+        let words = StageLabel.size(label.isEmpty ? name : label)
         return CGSize(width: max(height, words.width + 24), height: height)
     }
 

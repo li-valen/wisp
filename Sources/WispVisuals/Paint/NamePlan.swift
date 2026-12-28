@@ -8,6 +8,8 @@ import WispCanvas
 /// side of it.
 struct NamePlan: Sendable {
     enum Seat: Equatable, Sendable {
+        /// The number of its place among `labelPlaces`.
+        case at(place: Int)
         /// The number of the spot among `labelSpots`, and the way from there to the middle of the name, in points.
         case beside(spot: Int, way: CGVector)
         /// A number in the strip under the picture.
@@ -30,6 +32,8 @@ struct NamePlan: Sendable {
         /// Nil for a thing without a name, whose ink still counts.
         let size: CGSize?
         let spots: [CGPoint]
+        /// Where its middle may be. These come before the spots.
+        var places: [CGPoint] = []
         /// Where the lines of the thing run.
         let ink: [CGPoint]
         /// Names keep away from them too, but no slip of paper may ever hide one.
@@ -76,19 +80,23 @@ struct NamePlan: Sendable {
     // MARK: - Names
 
     private mutating func seat(_ name: Name, _ size: CGSize) {
-        let middle = name.spots.isEmpty || name.kind == .beside ? [] : [(spot: 0, way: CGVector.zero)]
-        let options = middle + (name.kind == .fixed ? [] : Self.around(name.spots, size))
-        let rated = options.enumerated().map { rank, option -> (spot: Int, way: CGVector, frame: CGRect, cost: CGFloat) in
-            let frame = Self.frame(name.spots[option.spot], option.way, size)
-            return (option.spot, option.way, frame, cost(of: frame, in: name.area ?? area) + CGFloat(rank) * 0.35)
+        let rated = Self.options(for: name, size).enumerated().map { rank, option in
+            (option.seat, option.frame, cost: cost(of: option.frame, in: name.area ?? area) + CGFloat(rank) * 0.35)
         }
-        guard let best = rated.min(by: { $0.cost < $1.cost }) else { return }
-        seats[name.id] = .beside(spot: best.spot, way: best.way)
-        frames.append((name.id, best.frame))
+        guard let (seat, frame, _) = rated.min(by: { $0.cost < $1.cost }) else { return }
+        seats[name.id] = seat
+        frames.append((name.id, frame))
+    }
+
+    private static func options(for name: Name, _ size: CGSize) -> [(seat: Seat, frame: CGRect)] {
+        let exact = name.places.enumerated().filter(\.element.isFinite).map { (Seat.at(place: $0), frame($1, .zero, size)) }
+        let middle = name.spots.isEmpty || name.kind == .beside ? [] : [(spot: 0, way: CGVector.zero)]
+        let beside = middle + (name.kind == .fixed ? [] : around(name.spots, size))
+        return exact + beside.map { (.beside(spot: $0.spot, way: $0.way), frame(name.spots[$0.spot], $0.way, size)) }
     }
 
     private static func around(_ spots: [CGPoint], _ size: CGSize) -> [(spot: Int, way: CGVector)] {
-        spots.prefix(mostSpots).indices.filter { spots[$0].x.isFinite && spots[$0].y.isFinite }.flatMap { spot in
+        spots.prefix(mostSpots).indices.filter { spots[$0].isFinite }.flatMap { spot in
             sides.map { side in
                 let isCorner = side.dx != 0 && side.dy != 0
                 let (across, up) = isCorner ? (gap * 0.6, gap * 0.3) : (gap, gap * 0.6)
@@ -128,6 +136,10 @@ struct NamePlan: Sendable {
         let start = (rows.filter { $0.intersects(foot) }.map(\.maxX).max() ?? foot.minX - Self.rowGap) + Self.rowGap
         return CGRect(x: start, y: foot.minY, width: max(0, foot.maxX - Self.controls - start), height: foot.height)
     }
+}
+
+private extension CGPoint {
+    var isFinite: Bool { x.isFinite && y.isFinite }
 }
 
 /// A number of the stage with its name, "h = 0.10".

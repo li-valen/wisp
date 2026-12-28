@@ -3,21 +3,15 @@ import Foundation
 import WispCanvas
 import WispVisuals
 
-/// Puts names exactly where they look best: under a stamp, over the bow of an arrow, in the opening of an angle.
-///
-/// `NamePlan` tries the place up and to the right of a spot first. So the spot that is down and to the left of the wanted place gives just
-/// that place, and the name still moves aside when something is there already.
+/// Puts names exactly where they look best: under a stamp, over the bow of an arrow, in the opening of an angle. The first place that is free is
+/// taken. All of them are the middles of names.
 struct NameSpots {
     let room: StageRoom
     let size: CGSize
 
-    /// From a spot to the corner of its name, as `NamePlan` has it.
-    static let gap = CGSize(width: 4.8, height: 2.4)
-    static let widest: CGFloat = 200
-
     init(_ label: String, _ room: StageRoom) {
         self.room = room
-        size = label.isEmpty ? .zero : CanvasTheme.measure(label, .note, Self.widest)
+        size = StageLabel.size(label)
     }
 
     /// A name that would leave the paper moves back onto it. `thing` is where its thing is: once that has left, the name goes with it.
@@ -27,7 +21,7 @@ struct NameSpots {
             let corner = CGPoint(x: middle.x - size.width / 2, y: middle.y + size.height / 2), area = room.area
             let inside = CGPoint(x: max(area.minX, min(corner.x, area.maxX - size.width)), y: max(area.minY + size.height - 4, min(corner.y, area.maxY + 2)))
             let kept = isHere ? inside : corner
-            return room.spot(CGPoint(x: kept.x - Self.gap.width, y: kept.y + Self.gap.height))
+            return room.spot(CGPoint(x: kept.x + size.width / 2, y: kept.y - size.height / 2))
         }
     }
 

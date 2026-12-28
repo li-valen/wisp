@@ -35,7 +35,7 @@ public struct SketchPainter: StagePainter {
         }
     }
 
-    public func labelSpots(_ figure: Figure, _ brush: Brush) -> [Spot]? {
+    public func labelPlaces(_ figure: Figure, _ brush: Brush) -> [Spot]? {
         let room = brush.room
         let names = NameSpots(figure.label, room)
         switch figure.form {
