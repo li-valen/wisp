@@ -18,7 +18,8 @@ final class DoorPanelTests: ShortcutAppCase {
         XCTAssertTrue(more.contains("It then sees your screens, clicks and types. Risky steps still ask you."), "Before anybody turns it on")
         XCTAssertFalse(app.door.isOn)
         app.door.turn(on: true)
-        XCTAssertTrue(texts(in: window).contains("Run this once in Terminal, then start Claude Code again."))
+        let on = texts(in: window)
+        XCTAssertTrue(on.contains("Copy the command and run it once in Terminal."))
         app.isPanelOpen = false
         await app.shutdown()
     }

@@ -8,8 +8,8 @@ struct DoorRow: View {
     let asksBeforeRisky: Bool
     @State private var copied = false
 
-    /// Of the button. The line below the switch always has it, so nothing moves when the button comes or goes.
-    private static let lineHeight: CGFloat = 26
+    /// Two lines of text, or the button. What is below the switch always has it, so nothing moves when either comes or goes.
+    private static let lineHeight: CGFloat = 30
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -34,7 +34,7 @@ struct DoorRow: View {
         guard door.isOn else { return "It then sees your screens, clicks and types." + (asksBeforeRisky ? " Risky steps still ask you." : "") }
         if let problem = door.problem { return problem }
         if let visit = door.lastVisit { return "\(visit.name) used it at \(visit.at.formatted(date: .omitted, time: .shortened))." }
-        return "Run this once in Terminal, then start Claude Code again."
+        return copied ? "Paste it in Terminal once, then start Claude Code again." : "Copy the command and run it once in Terminal."
     }
 
     private func copy() { copied = clipboard.write(Self.command()) }
