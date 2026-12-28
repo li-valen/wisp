@@ -170,4 +170,31 @@ final class SpokenMarksTests: PlanTestCase {
         XCTAssertEqual(speaker.place, 0)
         speaker.shutdown()
     }
+
+    /// With the sound off, the same letters count: a mark comes with the slip that its words are on.
+    func testThePlaceWhileItIsRead() async throws {
+        let speaker = Speaker(makeSynthesizer: { SlowSynthesizer() }), clock = ManualClock()
+        speaker.hearing = Hearing { true }
+        speaker.paper.clock = clock
+        speaker.hearing.lookAhead(isNew: true)
+        try await eventually("it knows") { !speaker.hearing.isPossible }
+        let long = "That number is the total of all the weeks above it, and it is larger than the one from the same month a year ago, which was the largest one until then."
+        let pieces = SlipText.pieces(of: long).map(\.words.letterCount)
+        XCTAssertGreaterThan(pieces.count, 1)
+        for sentence in ["One two.", long, "Five."] { speaker.enqueue(sentence) }
+        XCTAssertEqual(speaker.given, 6 + long.letterCount + 4)
+        var places: [Int] = []
+        for _ in 0 ... pieces.count + 1 {
+            places += [speaker.place]
+            try await eventually("somebody reads") { clock.sleeping == 1 }
+            clock.advance(by: .seconds(12))
+            try await eventually("the next slip") { speaker.place != places.last }
+        }
+        let ends = pieces.reduce(into: [6]) { $0 += [($0.last ?? 0) + $1] }
+        XCTAssertEqual(places, ends.map { $0 - 1 } + [speaker.given - 1])
+        XCTAssertEqual(speaker.place, speaker.given, "All of it was read")
+        speaker.stop()
+        XCTAssertEqual([speaker.place, speaker.given], [0, 0])
+        speaker.shutdown()
+    }
 }

@@ -35,8 +35,10 @@ class CaptionsTestCase: XCTestCase {
     /// The voice is at this sentence, and so far into it.
     func voice(at sentence: String, past part: String = "") throws {
         let index = try XCTUnwrap(said.firstIndex(of: sentence))
-        captions.hears(Array(said[index...]), after: part, breath: BreathGroups.longest)
+        captions.hears(at: letters(before: index) + part.letterCount, breath: BreathGroups.longest)
     }
+
+    func letters(before index: Int) -> Int { said[..<index].reduce(0) { $0 + $1.letterCount } }
 
     func pass(_ milliseconds: Int) async throws {
         try await until("somebody waits") { clock.sleeping > 0 }

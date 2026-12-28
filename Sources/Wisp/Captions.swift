@@ -76,12 +76,10 @@ final class Captions {
 
     /// The voice has come to another word.
     /// - Parameters:
-    ///   - unheard: What it has not said to its end, in its order.
-    ///   - part: What it has said of the first of these.
+    ///   - place: How many letters it has said until then, see `Speaker.place`.
     ///   - breath: How much it says at once.
-    func hears(_ unheard: [String], after part: String, breath: Int) {
-        let left = unheard.reduce(0) { $0 + $1.letterCount }
-        (place, isTalking, self.breath) = (letters - left + part.letterCount, true, breath)
+    func hears(at place: Int, breath: Int) {
+        (self.place, isTalking, self.breath) = (place, true, breath)
         look()
     }
 

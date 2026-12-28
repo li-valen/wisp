@@ -119,17 +119,29 @@ final class Speaker: NSObject, ObservableObject {
         }
     }
 
-    /// How far it is, in letters and digits of all that it was given: the last one but one of the sentence that is being said, or else all
-    /// that was said.
+    // MARK: - How far it is
+
+    /// In letters and digits of all that it was given since the last `stop()`: the last one but one of the sentence or slip that is there now, or else all
+    /// that was said or read. Marks come by this, whether anybody hears the answer or reads it, and captions turn by it.
     var place: Int {
-        let unheard = natural?.unheard ?? []
-        let isSaying = unheard.isEmpty ? queue.count > held.count : natural?.isPlaying == true
-        let left = (unheard + queue.map(\.speechString)).dropFirst(isSaying ? 1 : 0)
-        return max(0, answer.letterCount - left.reduce(0) { $0 + $1.letterCount } - (isSaying ? 1 : 0))
+        let (now, isThere) = (unheard.first?.letterCount ?? 0, isWriting == true ? paper.isReading : isHeardNow)
+        return passed + (isThere ? max(0, now - 1) : 0)
     }
 
-    /// All that it was given since the last `stop()`, in the same letters.
+    /// All that it was given, in the same letters.
     var given: Int { answer.letterCount }
+
+    /// All of it before what is there now.
+    private var passed: Int { max(0, given - unheard.reduce(0) { $0 + $1.letterCount }) }
+
+    /// What was not said or read to its end, in its order. The first of it counts as a whole.
+    private var unheard: [String] { isWriting == true ? paper.unread : (natural?.unheard ?? []) + queue.map(\.speechString) }
+    private var isHeardNow: Bool { natural?.unheard.isEmpty ?? true ? queue.count > held.count : natural?.isPlaying == true }
+
+    /// The voice begins another piece, or another word of this one.
+    private func voiceMoved(past part: String = "") {
+        if isTalking { captions.hears(at: passed + part.letterCount, breath: natural?.breath ?? BreathGroups.longest) }
+    }
 
     /// Falls silent at once but keeps its place, for a key press that may turn out not to be a question.
     func pause() {
@@ -226,14 +238,6 @@ final class Speaker: NSObject, ObservableObject {
         let count = unheard.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count }
         let (chunker, sentences) = SpeechChunker().appending(answer.split(whereSeparator: \.isWhitespace).suffix(count).joined(separator: " "))
         return sentences + chunker.finish()
-    }
-
-    /// In its order. The one that is being said counts as a whole.
-    private var unheard: [String] { (natural?.unheard ?? []) + queue.map(\.speechString) }
-
-    /// The voice begins another piece, or another word of this one.
-    private func voiceMoved(past part: String = "") {
-        if isTalking { captions.hears(unheard, after: part, breath: natural?.breath ?? BreathGroups.longest) }
     }
 
     /// Whether these words stand on a slip beside the ember, or will.

@@ -59,6 +59,8 @@ final class WrittenVoice: ObservableObject {
     private var waiting: Task<Void, Never>?
 
     var isReading: Bool { if case .reading = stage { true } else { false } }
+    /// What has not been read to its end. The first of it stands there if `isReading`.
+    var unread: [String] { (isReading ? slip.map { [$0.text.words] } ?? [] : []) + row.map(\.words) }
 
     // MARK: - The question
 

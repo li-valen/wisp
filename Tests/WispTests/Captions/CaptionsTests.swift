@@ -53,7 +53,7 @@ final class CaptionsTests: CaptionsTestCase {
         said = breaths
         var slips: [WrittenVoice.Slip] = []
         for (index, breath) in breaths.enumerated() {
-            captions.hears(Array(breaths[index...]), after: "", breath: BreathGroups.longest)
+            captions.hears(at: letters(before: index), breath: BreathGroups.longest)
             let slip = try XCTUnwrap(paper.slip)
             let words = slip.text.lines.joined(separator: " ").replacing(" …", with: "")
             XCTAssertTrue(words.hasWords(of: breath.hasSuffix(",") && !words.contains(breath) ? String(breath.dropLast()) : breath), "\(breath) is not on \(words)")

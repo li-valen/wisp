@@ -1,3 +1,4 @@
+import AVFoundation
 import Combine
 import os
 import WispCore
@@ -16,13 +17,15 @@ class TogetherTestCase: HandsTestCase {
     let companion = NotedCompanion()
     let keyboard = FakeKeyboard()
     let isMuted = OSAllocatedUnfairLock(initialState: false)
+    /// It is over at once, but for whoever needs one that takes its time, see `patient(_:)`.
+    var voice: () -> AVSpeechSynthesizer = { SilentSynthesizer() }
     /// What the person has in front.
     var front: KnownApp? = safari
     /// The windows of this made-up Mac, the frontmost first. Nil if nobody knows them.
     let desk = OSAllocatedUnfairLock<[DeskWindow]?>(initialState: nil)
     private(set) var copied: [String] = []
-    /// What stood on slips of paper beside the ember, in order.
-    private(set) var written: [String] = []
+    /// What stood on slips of paper beside the ember because nobody could hear it, in order, and what stood there while it was said.
+    private(set) var written: [String] = [], captioned: [String] = []
     private var watching: Set<AnyCancellable> = []
 
     /// - Parameter isHeardLate: The words only come after the release, and not one by one.
@@ -44,8 +47,9 @@ class TogetherTestCase: HandsTestCase {
         if let words { (script, script.finalText) = (isHeardLate ? SpokenScript() : EarlyTestCase.script(words), words) }
         let app = AppState(connector: connector, senses: senses(hands, script, pages, natural, defaults), defaults: defaults)
         app.overlay = companion
-        app.speaker.paper.$slip.compactMap { $0 }.filter { !$0.isQuestion }
-            .sink { [weak self] in self?.written += [$0.text.lines.joined(separator: " ")] }.store(in: &watching)
+        app.speaker.paper.$slip.compactMap { $0 }.filter { !$0.isQuestion }.sink { [weak self] slip in
+            if slip.isCaption { self?.captioned += [slip.text.words] } else { self?.written += [slip.text.words] }
+        }.store(in: &watching)
         if keeps { try await eventually("the questions were read") { app.diary.isLoaded } }
         try await eventually("the boards were read") { app.shelf.isLoaded }
         return app
@@ -56,7 +60,7 @@ class TogetherTestCase: HandsTestCase {
     ) -> Senses {
         Senses(
             permissions: Permissions(defaults: defaults, reader: .allGranted), dictation: Dictation(ears: ScriptedEars(script)),
-            speaker: Speaker(natural: natural, makeSynthesizer: { SilentSynthesizer() }),
+            speaker: Speaker(natural: natural, makeSynthesizer: voice),
             camera: Camera(
                 find: { TwoDisplays.shots() }, displayFrames: { TwoDisplays.all.map(\.frame) }, pointer: { [weak self] in self?.pointer ?? .zero },
                 windows: { [desk] in desk.withLock { $0 } }
@@ -81,6 +85,16 @@ class TogetherTestCase: HandsTestCase {
         )
     }
 
+    /// A voice that takes this many seconds for each sentence, as a real one does.
+    /// - Parameter canPause: See `PatientSynthesizer`.
+    func patient(_ length: TimeInterval, canPause: Bool = false) -> () -> AVSpeechSynthesizer {
+        { [heard] in
+            let voice = PatientSynthesizer()
+            (voice.length, voice.canPause, voice.onSpeak) = (length, canPause, { heard.add($0) })
+            return voice
+        }
+    }
+
     /// Holds the keys for a moment. What is said then was given to `wisp(hearing:)`.
     func talk(_ app: AppState) async throws {
         app.beginListening()
@@ -90,7 +104,9 @@ class TogetherTestCase: HandsTestCase {
     }
 
     /// The labels of all marks that can be seen, also of those that are kept.
-    func marks(_ app: AppState) -> [String] { app.drawings.allMarked.flatMap(\.shown).compactMap { $0.shown?.0 } }
+    func marks(_ app: AppState) -> [String] {
+        app.drawings.allMarked.flatMap { screen in screen.seen.sorted().compactMap { screen.marks[$0].shown?.0 } }
+    }
 
     /// All that was written into the folder of the test, once it is written.
     func files(_ app: AppState) async throws -> String {
