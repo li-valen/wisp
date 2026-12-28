@@ -276,7 +276,7 @@ final class AppState: ObservableObject {
             mark(.transcript)
             let question = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
             let sentence = Sentence(
-                text: question, board: pointedAt, isAboutScreen: traced.isOnScreen, pointer: pointer,
+                text: question, board: pointedAt, parts: traced.parts(on: pointedAt), isAboutScreen: traced.isOnScreen, pointer: pointer,
                 hasStoppedTask: press.hasStoppedTask, hasStoppedAnswer: press.hasStoppedAnswer
             )
             guard !question.isEmpty else {

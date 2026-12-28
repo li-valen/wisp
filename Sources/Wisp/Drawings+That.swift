@@ -1,11 +1,43 @@
 import AppKit
 import WispCanvas
 
+/// What "that" can be about once an answer is over: what was brought back, what was changed, and what is not whole.
+struct WhatIsMeant {
+    /// The board that the person had brought back last, since the last answer.
+    var broughtBack: OpenBoard.ID?
+    /// The boards whose answer was stopped in the middle, so there is less on them than Claude meant to write.
+    var cutOff: Set<OpenBoard.ID> = []
+
+    /// Something of the next answer is here.
+    var afterNextAnswer: WhatIsMeant { WhatIsMeant(cutOff: cutOff) }
+}
+
 extension Drawings {
+    var lastAnswer: Answer { earlier ?? answer }
+
     // MARK: - The board that is meant
 
     var isPointerOnPanel: Bool { panelFrame().map { NSMouseInRect(pointer(), $0, false) } ?? false }
 
     /// A board that lies under the panel is not what they point at.
     var boardAtPointer: OpenBoard? { isPointerOnPanel ? nil : boards.last { $0.frame.contains(pointer()) } }
+
+    /// The board of text that the last answer wrote on, while it is open.
+    var newText: OpenBoard? { boards.last { ($0.id == answer.drawnID || $0.id == answer.linked.other) && $0.isText } }
+
+    /// The board that was brought back since then, as long as it is open.
+    var broughtBack: OpenBoard? { that.broughtBack.flatMap { id in boards.first { $0.id == id } } }
+
+    /// The text that was shown last. If something else was, no older text is meant.
+    var shownText: OpenBoard? { broughtBack.map { $0.isText ? $0 : nil } ?? newText }
+
+    // MARK: - A text that is not whole
+
+    /// Call it when an answer is over, before what it changed goes to the shelf.
+    /// - Parameter isWhole: Whether all of it came.
+    func noteEnd(isWhole: Bool) {
+        guard answer.isRunning else { return }
+        if isWhole { return that.cutOff.subtract(answer.changed.map(\.id)) }
+        if !answer.hasGoneOn, let last = answer.drawnID, answer.changed.contains(where: { $0.id == last && $0.isText }) { that.cutOff.insert(last) }
+    }
 }

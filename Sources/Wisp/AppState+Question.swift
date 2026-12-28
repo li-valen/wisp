@@ -1,4 +1,5 @@
 import CoreGraphics
+import WispCanvas
 import WispCore
 import WispHandsCore
 
@@ -7,6 +8,8 @@ struct Sentence {
     let text: String
     /// The board that was circled last, or else the one that the pointer was on when the keys were let go or Return was pressed.
     var board: OpenBoard?
+    /// What was circled on that board. Empty for all of it.
+    var parts: [BoardPart] = []
     /// Something on a screen was circled, so "this" is not a board, whatever the pointer is on.
     var isAboutScreen = false
     /// Where the pointer was when the keys were let go. Nil when it was typed.
@@ -44,7 +47,7 @@ extension AppState {
             // "Copy that as LaTeX".
             KnownSentences(answer: latexAnswer) { [self] in mayCopyLaTeX && LaTeXWords.mayBecomeWish($0) },
             // "Copy that board", "copy the reply". LaTeX comes first, because it has more words.
-            KnownSentences(answer: boardCopyAnswer) { [drawings] in !drawings.boards.isEmpty && CopyWords.mayBecomeWish($0) },
+            KnownSentences(answer: boardCopyAnswer) { [self] in mayCopyBoard && CopyWords.mayBecomeWish($0) },
             // "Another hint", "show me", "hints first".
             KnownSentences(answer: tutorAnswer, mayTake: TutorWords.mayBecomeWish),
             // "Write your answers", "talk to me again".

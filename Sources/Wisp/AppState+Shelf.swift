@@ -77,7 +77,10 @@ extension AppState {
     func reopen(_ entry: ShelfEntry) -> Bool {
         let board = entry.board
         guard board.hasContent else { return false }
-        defer { drawings.look(at: entry.id) }
+        defer {
+            drawings.look(at: entry.id)
+            drawings.that.broughtBack = entry.id
+        }
         if drawings.open(board, id: entry.id, isPinned: entry.isPinned, lostLines: entry.lostLines, continues: entry.continues) {
             openRest(of: entry)
             Announcer.announce("Opened the board \(entry.title)")

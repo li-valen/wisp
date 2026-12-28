@@ -64,6 +64,8 @@ extension Drawings {
         /// What it drew or changed, as it is now, also if that has left the screen.
         var changed: [OpenBoard] = []
         var isRunning = false
+        /// Words came after the last line that was drawn, so what is on the board is all of it.
+        var hasGoneOn = false
         var hasPointed = false, hasDrawn = false, hasUnsettledBoard = false
         /// How many boards it started, and how many lines of math the last one lost.
         var newBoards = 0, lostLines = 0
@@ -74,6 +76,12 @@ extension Drawings {
 }
 
 extension ReplyPiece {
+    /// Whether it is said and not drawn. Nil for nothing but blanks.
+    var isWords: Bool? {
+        guard case let .speech(text) = self else { return false }
+        return text.allSatisfy(\.isWhitespace) ? nil : true
+    }
+
     /// The title of the board that this line starts, or nil for any other line.
     var newTitle: String? {
         switch self {

@@ -20,7 +20,7 @@ extension Drawings {
         let place = BoardQuestion.subject(
             of: question, among: boards.map(\.board), underPointer: isPointerOnPanel ? nil : boards.lastIndex { $0.frame.contains(pointer) }
         )
-        let asked = boards.last { $0.id == circled.last } ?? place.map { boards[$0] }
+        let asked = boards.last { $0.id == circled.last } ?? place.map { boards[$0] } ?? broughtBack
         let sheets = asked.map { ContinuedText.sheets(of: $0, among: boards).map(\.id) } ?? []
         let staying = isDrawing ? boards : boards.filter { $0.isPinned || sheets.contains($0.id) || circled.contains($0.id) }
         let isAbout = asked != nil || staying.last.map { wasJustWritten($0) || $0.frame.contains(pointer) } ?? false
