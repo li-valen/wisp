@@ -60,7 +60,7 @@ extension AppState {
         guard let request = MotionRequest(sentence.text), !sentence.isAboutScreen else { return nil }
         switch request {
         case .stop:
-            guard drawings.motion.mayFreeze else { return nil }
+            guard drawings.motion.mayFreeze else { return sentence.hasStoppedTask ? stops() : nil }
             cancel()
             instant.forget()
             drawings.motion.freeze()
@@ -73,6 +73,13 @@ extension AppState {
     }
 
     private func moving(_ sentence: Sentence) -> OpenBoard? { drawings.moving(sentence.board) ?? movedLast }
+
+    /// "Pause", and nothing moves but the task, which is over with that. Claude has nothing to say about it.
+    private func stops() -> OwnAnswer {
+        cancel()
+        hands.dropStarting()
+        return .done
+    }
 
     private func play(_ board: OpenBoard) -> OwnAnswer {
         guard drawings.motion.setting() != .never else { return .says(Reply.off) }

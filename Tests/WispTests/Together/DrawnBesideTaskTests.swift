@@ -289,5 +289,14 @@ final class DrawnBesideTaskTests: DoorTogetherCase {
     }
 
     /// With nothing that moves it is said to the task.
+    func testPauseWithoutABoardStopsTheTask() async throws {
+        let app = try await working(after: "It is that.", hearing: "Pause")
+        try await say("Pause", to: app, isTyped: false)
+        try await eventually("it is over") { app.phase == .idle && !app.isActing }
+        XCTAssertEqual(app.notice, "Stopped. Part of it is done.")
+        XCTAssertEqual(StubAPI.questions.count, 2, "Claude has nothing to say about it")
+        await app.shutdown()
+    }
+
     /// "Stop" is the first word of it, and the recognizer hands on one word after the other.
 }
