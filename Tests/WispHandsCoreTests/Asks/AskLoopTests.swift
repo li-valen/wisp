@@ -86,6 +86,7 @@ final class AskLoopTests: XCTestCase {
         XCTAssertLessThan(text.count, 260)
         XCTAssertTrue(text.hasPrefix("“sudo cat /very-long-folder/"), text)
         XCTAssertTrue(text.contains("notes.txt | tee copy.txt” in Terminal runs with"), "nothing in it ends the quote: \(text)")
+        XCTAssertFalse(text.contains("\n"), "it is one sentence")
     }
 
     func testOwnStepsAreTheirOwnWish() async throws {

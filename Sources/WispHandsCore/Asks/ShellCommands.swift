@@ -1,3 +1,5 @@
+import Foundation
+
 /// A line for the terminal, cut into its commands as a shell would: what is in quotes stays together, and what is in "$(...)" as well.
 struct ShellCommands {
     /// Words of one command.
@@ -5,6 +7,8 @@ struct ShellCommands {
 
     /// What ";", "&&", "||", "&", brackets and line breaks set apart, each with the commands that "|" joins.
     private(set) var pipes: [[Command]] = [[[]]]
+    /// Each of them as it was written. The last one of `pipes` is empty if the line ends with a ";".
+    private(set) var texts: [String] = []
     private var word: String?
     private var quote: Character?
     /// How many brackets of a "$(" or "<(" are open.
@@ -12,10 +16,21 @@ struct ShellCommands {
     private var isInBackticks = false
 
     init(_ line: String) {
-        var rest = Substring(line.prefix(Self.longest))
-        while let sign = rest.popFirst() { take(sign, before: &rest) }
+        var rest = line.prefix(Self.longest)
+        var start = rest
+        while let sign = rest.first {
+            let (end, count) = (rest.startIndex, pipes.count)
+            take(rest.removeFirst(), before: &rest)
+            guard pipes.count > count || pipes.last == [[]] && word == nil && Self.joins(sign) else { continue }
+            if pipes.count > count { texts.append(Self.trimmed(start[..<end])) }
+            start = rest
+        }
         endWord()
+        if pipes.last != [[]] { texts.append(Self.trimmed(start)) }
     }
+
+    private static func joins(_ sign: Character) -> Bool { ";&|(){}".contains(sign) || sign.isNewline }
+    private static func trimmed(_ text: Substring) -> String { text.split(omittingEmptySubsequences: false, whereSeparator: \.isWhitespace).joined(separator: " ").trimmingCharacters(in: .whitespaces) }
 
     /// Longer ones are no commands. Nobody waits for the end of one.
     private static let longest = 10_000

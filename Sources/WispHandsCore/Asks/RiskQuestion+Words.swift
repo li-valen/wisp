@@ -1,3 +1,5 @@
+import Foundation
+
 /// What else there is to say in a question before a step.
 public struct RiskNote: Equatable, Sendable {
     /// What the step would change about the Mac itself, if that is why Wisp asks.
@@ -7,7 +9,7 @@ public struct RiskNote: Equatable, Sendable {
     public var isSigning = false
     /// Whether it only leads to spending money.
     public var mayCost = false
-    /// The command that Return would run in a terminal. Only shown: neither Claude nor the list of questions gets it.
+    /// The command that Return would run in a terminal, or several, each in a line of its own. Only shown: neither Claude nor the list of questions gets it.
     public var command = ""
 
     public init(change: MacChange? = nil, isAgain: Bool = false, isSigning: Bool = false, mayCost: Bool = false, command: String = "") {
@@ -30,17 +32,8 @@ extension RiskQuestion {
         note.mayCost = risk == .pay && RiskJudge.onlyMayCost(aim.context.name, in: aim.context)
         // Ten documents can wait to be signed.
         if note.isSigning { window = Self.short(aim.context.app?.window ?? "") }
-        if RiskJudge.isTerminal(aim.context) { note.command = Self.cut(RiskJudge.riskyCommands(of: command, in: aim.context, typed: typed)) }
+        if RiskJudge.isTerminal(aim.context) { note.command = ShownCommand.text(of: RiskJudge.commands(of: command, in: aim.context, typed: typed)) }
     }
-
-    /// Long ones lose their middle: the address begins with whose it is, and the end says what becomes of it.
-    private static func cut(_ line: String) -> String {
-        let line = ElementListText.oneLine(line, limit: 2_000).filter { !"“”".contains($0) }
-        guard line.count > longestCommand else { return line }
-        return line.prefix(longestCommand * 2 / 3) + "…" + line.suffix(longestCommand / 3)
-    }
-
-    private static let longestCommand = 160
 
     // MARK: - In words
 
@@ -52,7 +45,7 @@ extension RiskQuestion {
 
     /// What the step is called, and where it is.
     var what: String {
-        if !note.command.isEmpty { return "“\(note.command)”" + (app.isEmpty ? "" : " in \(app)") }
+        if !note.command.isEmpty { return "“\(note.command.replacingOccurrences(of: "\n", with: "; "))”" + (app.isEmpty ? "" : " in \(app)") }
         if note.change?.isAboutTheWholeMac == true { return "“\(name)”" }
         return "“\(name)”" + (app.isEmpty ? "" : " in \(app)") + (window.isEmpty ? "" : " (\(window))")
     }
@@ -82,13 +75,7 @@ extension RiskQuestion {
 extension RiskJudge {
     /// What a change of the Mac is about: the command that is run, or the name of what is pressed.
     static func thing(of command: HandCommand, in context: ActionContext, typed: String) -> String {
-        isTerminal(context) ? riskyCommands(of: command, in: context, typed: typed) : context.name
-    }
-
-    /// The commands that make the step worth a question. One yes is for all of them, so all of them are named.
-    static func riskyCommands(of command: HandCommand, in context: ActionContext, typed: String) -> String {
-        let isRisky = { (line: String) in ShellLine.deletesForGood(line) || !ShellCommands.changes(of: line).isEmpty }
-        let entered = (command.isTyping ? enteredLines(of: command, typed: typed) : [typed]).filter(isRisky)
-        return (entered.isEmpty ? [context.line].compactMap { $0 }.filter(isRisky) : entered).joined(separator: "; ")
+        guard isTerminal(context) else { return context.name }
+        return commands(of: command, in: context, typed: typed).filter(\.isRisky).flatMap(\.pieces).filter { $0 != ShownCommand.gap }.joined(separator: "; ")
     }
 }
