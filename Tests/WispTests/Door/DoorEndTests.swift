@@ -60,6 +60,18 @@ final class DoorEndTests: DoorAppCase {
         await app.shutdown()
     }
 
+    /// `Duration.seconds` ends the whole app for a number that it cannot hold.
+    func testNoNumberInACallEndsWisp() async throws {
+        let app = try openApp(cues: NotedCues())
+        for patience in [1e300, -1e300, 0] {
+            let answer = await call(.status, patience: patience)
+            XCTAssertTrue(answer.text.hasPrefix("No task of yours is known here."), answer.text)
+        }
+        let steps = await call(.steps(["key cmd+n"]), patience: 1e300)
+        XCTAssertFalse(steps.hasFailed, "They are waited for")
+        await app.shutdown()
+    }
+
     // MARK: - Whoever lets go
 
     func testOnlyWhoeverWaitsForATaskCanEndItByLettingGo() async throws {
