@@ -46,7 +46,7 @@ struct ConversationSection: View {
 
     private var lastLine: some View {
         HStack(alignment: .firstTextBaseline) {
-            if state.lastReply.isEmpty { Text("No answer yet").panelCaption() } else { CostLine(record: state.record) }
+            if state.lastReply.isEmpty { Text("No answer yet").panelCaption() } else { CostLine(record: state.ownRecord) }
             Spacer(minLength: 8)
             ForgetButton(shelf: shelf, diary: diary, onForget: state.clearHistory)
         }

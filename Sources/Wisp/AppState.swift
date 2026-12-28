@@ -55,7 +55,7 @@ final class AppState: ObservableObject {
     let ears: EarSettings
     let connector: Connector
     let drawings: Drawings
-    /// The person's own. An answer goes by `proofs` and `tutor`, which are somebody else's while a guest is answered: DoorVisitor.swift.
+    /// The person's own. An answer goes by `proofs`, `tutor` and `record`, which are somebody else's while a guest is answered: DoorVisitor.swift.
     let ownProofs: ProofDesk, ownTutor: Tutor
     let shelf: BoardShelf
     let diary: Diary
@@ -67,7 +67,7 @@ final class AppState: ObservableObject {
     /// Looks and asks while the person is still talking, see AppState+HeadStart.swift.
     let headStart: HeadStart<EarlyWork>
     let early: EarlyWork
-    let record = AnswerRecord()  // what the last answer cost, how long it took and what went wrong
+    let ownRecord = AnswerRecord()  // what the last answer cost, how long it took and what went wrong
     /// What clicks, types and opens things.
     let hands: Hands
     /// Does short commands without Claude, see AppState+Instant.swift.

@@ -17,6 +17,8 @@ final class DoorVisitor {
     /// What became of its tasks.
     let log = TaskLog()
     let proofs = ProofDesk()
+    /// What it costs and how long it takes does not stand under the person's last answer.
+    let record = AnswerRecord()
     /// Nobody there learns or looks at the screen, so these hold nothing back and offer nothing.
     let tutor = Tutor(window: { nil }), handover = Handover()
 
@@ -40,6 +42,7 @@ final class DoorVisitor {
 extension AppState {
     var tutor: Tutor { door.guest?.tutor ?? ownTutor }
     var proofs: ProofDesk { door.guest?.proofs ?? ownProofs }
+    var record: AnswerRecord { door.guest?.record ?? ownRecord }
 
     var conversation: Conversation {
         get { door.guest?.conversation ?? ownConversation }

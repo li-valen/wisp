@@ -82,7 +82,7 @@ extension AppState {
             return true
         } catch {
             let problem = Problem(error.localizedDescription, cause: error)
-            if isAtTheKey { fail(problem) } else { record.failed(problem.troubleName) }
+            if isAtTheKey { fail(problem) } else { ownRecord.failed(problem.troubleName) }
             return false
         }
     }
