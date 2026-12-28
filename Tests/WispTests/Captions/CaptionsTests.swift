@@ -204,10 +204,10 @@ final class CaptionsTests: XCTestCase {
         next = .unknown
         give("It is up here.")
         try voice(at: "It is up here.")
-        for _ in 0 ..< 3 { try await pass(50) }
+        for _ in 0 ..< 6 { try await pass(50) }
         XCTAssertNil(shown)
         try await pass(50)
-        XCTAssertEqual(shown, "It is up here.", "after 0.2 s")
+        XCTAssertEqual(shown, "It is up here.", "after 0.35 s")
     }
 
     func testALineThatNeverDrawsIsNotWaitedForForever() async throws {

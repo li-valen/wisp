@@ -15,9 +15,9 @@ final class Captions {
 
     private enum Pace {
         static let look: Duration = .milliseconds(50)
-        /// How often it looks before it comes up all the same. A line that draws takes Claude some 200 ms to write, and a caption that is gone
-        /// again after a moment only flickers.
-        static let looks: [NextLine: Int] = [.words: 0, .unknown: 4, .drawing: 12]
+        /// How often it looks before it comes up all the same. With the plan, an answer comes in pieces up to 0.5 s apart, and a caption that is
+        /// gone again after a moment only flickers.
+        static let looks: [NextLine: Int] = [.words: 0, .unknown: 7, .drawing: 12]
         /// What goes away often only makes room, such as marks before a step and a board before another one.
         static let back: Duration = .milliseconds(600)
     }
