@@ -41,7 +41,7 @@ extension HandCommand {
     }
 
     /// Whether it can bring another app or window to the front.
-    var mayBringSomethingUp: Bool {
+    public var mayBringSomethingUp: Bool {
         switch self {
         case .click, .key, .open, .drag, .menu, .focus: return true
         case .type: return pressesReturn

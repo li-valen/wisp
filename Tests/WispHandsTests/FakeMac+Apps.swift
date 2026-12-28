@@ -17,6 +17,8 @@ extension FakeMac {
         var shortcuts: [KeyChord: Action] = [:]
         /// In its pages a press does nothing, and a click that is sent to it arrives.
         var isChromium = false
+        /// Nil for one that has been running all the time.
+        var launched: ContinuousClock.Instant?
     }
 
     static let windowFrame = CGRect(x: 0, y: 0, width: 1200, height: 900)

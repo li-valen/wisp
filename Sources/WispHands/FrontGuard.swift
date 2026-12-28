@@ -2,8 +2,8 @@ import Foundation
 import WispHandsCore
 
 /// Keeps what the person goes back to as they have left it, as long as a task goes on.
-/// - An app that comes to the front by itself in the middle of what they are typing goes back at once, whatever has brought it up: a link that takes three
-///   seconds to start something, or a call.
+/// - An app that Wisp has brought to the front in the middle of what they are typing goes back at once, such as a link that takes three seconds to start
+///   something. Everything else stays there: it may be a call, a reminder or something that they have started themselves. See `FrontCauses`.
 /// - Before Wisp gives the keys of an app to the window that it works in, it is noted which window had them. That one has them again when the person comes back
 ///   to the app, and at the end at the latest, or cmd+tab would take them to Wisp's window and not to their essay.
 final class FrontGuard: @unchecked Sendable {  // everything mutable is guarded by `lock`
@@ -24,6 +24,7 @@ final class FrontGuard: @unchecked Sendable {  // everything mutable is guarded 
     private var keys: [pid_t: Keys] = [:]
     /// Whether Wisp itself has something else in front for a moment.
     private var isBorrowed = false
+    private var causes = FrontCauses()
 
     init(_ fronts: FrontSwitch, _ mac: LoanMac, isPointerOn: @escaping @Sendable (pid_t) -> Bool) {
         (self.fronts, self.mac, self.isPointerOn) = (fronts, mac, isPointerOn)
@@ -36,7 +37,7 @@ final class FrontGuard: @unchecked Sendable {  // everything mutable is guarded 
         let front = fronts.front()
         lock.withLock {
             work?.cancel()
-            (known, isBorrowed) = (front, false)
+            (known, isBorrowed, causes) = (front, false, FrontCauses())
             work = Task { [weak self] in
                 var seen = ContinuousClock.now
                 while !Task.isCancelled {
@@ -60,12 +61,26 @@ final class FrontGuard: @unchecked Sendable {  // everything mutable is guarded 
     /// Wisp brings this app forward, and there it belongs.
     func expects(_ app: pid_t?) { lock.withLock { if let app { known = app } } }
 
+    /// They have just asked for something to come forward, also if it is the very app that the task works in.
+    func letsStay() { lock.withLock { causes = causes.welcoming(until: .now + HandsTiming.launch) } }
+
     /// Whatever is in front meanwhile is there because of Wisp, and is gone again afterwards.
     func borrows<Value>(_ work: () async throws -> Value) async rethrows -> Value {
         lock.withLock { isBorrowed = true }
         defer { lock.withLock { isBorrowed = false } }
         return try await work()
     }
+
+    /// A step of the task. What comes up while it is done, or a moment later, comes from it.
+    func during<Value>(_ command: HandCommand, at aim: Aim, _ step: () async throws -> Value) async rethrows -> Value {
+        let app = aim.context.app?.pid
+        lock.withLock { causes = causes.working(in: app).beginning(command, isLink: command.opensSomething || aim.context.kind == .link) }
+        defer { lock.withLock { causes = causes.ending() } }
+        return try await step()
+    }
+
+    /// The task has opened this and goes on there.
+    func opened(_ app: pid_t?) { lock.withLock { causes = causes.working(in: app) } }
 
     // MARK: - What comes to the front
 
@@ -80,7 +95,7 @@ final class FrontGuard: @unchecked Sendable {  // everything mutable is guarded 
             return .now
         }
         let came = ContinuousClock.now
-        if isTyping(since: moment), await hasComeByItself(since: seen - HandsTiming.before), isStill(front, not: known) {
+        if isTyping(since: moment), isCausedByWisp(front, at: came), await hasComeByItself(since: seen - HandsTiming.before), isStill(front, not: known) {
             await fronts.give(to: known)
             onReturn(front, came)
             return .now
@@ -89,6 +104,10 @@ final class FrontGuard: @unchecked Sendable {  // everything mutable is guarded 
         expects(front)
         if let keys = lock.withLock({ keys.removeValue(forKey: front) }) { returns(keys, to: front, isComing: true) }
         return .now
+    }
+
+    private func isCausedByWisp(_ app: pid_t, at moment: ContinuousClock.Instant) -> Bool {
+        lock.withLock { causes }.include(app, fronts.running(app), at: moment, sinceSwitch: mac.sinceSwitch())
     }
 
     private func isTyping(since moment: ContinuousClock.Instant) -> Bool {

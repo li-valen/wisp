@@ -207,7 +207,9 @@ none across desktops: that would move the whole screen, and a full-screen deskto
 - **In the app that the person uses** anything that may open a window (button, link, menu item, Return on a dialog) is done in a loan, also where a press would do from behind: the new window would have their keys at once. The same goes for the very window of the task if they have used it since the question (`TheirHands.useWindow`): the task goes on in the new one behind theirs. Only a menu that is to stay open is opened in place. The loan waits up to 250 ms for one to come up, and says which it is.
 - **One that comes too late** (`LateFront`). If the app was busy, it may still come forward after the loan, once it has worked off what came before: too late, or a second time. For five seconds after each loan it is sent back at once, and they get whatever they had in front last. It stays if they did something in the half second before that can change apps, and nothing else has come up because of that: then they have gone there themselves. The same goes for an app that was opened behind (section 4, `open`): for eight seconds, and one that has not come up yet for a minute, but after those eight seconds only somebody who is typing gets their front back. The watch for an app ends once it borrows the front again or they are to see it, and every watch once a step works in the window in front. Whatever goes by what is in front asks `LateFront.decides` first: letters for an app that is about to go back would land in theirs.
   An app that somebody waits for is started behind and called to the front once it is there (`FrontCalls`). If they go on with something else before it has come, it goes back as well when it comes at last (`LateFront.comesForward`). Whoever brings an app forward in another way calls `HandsTools.letsStay` first, as the head start does, which brings up the app that they name: a task may have opened that behind a moment ago.
-- **What comes up by itself** (`FrontGuard`). As long as a task goes on, whatever comes to the front in the middle of what they type goes back at once: a link that takes three seconds to start something, or a call. They count as typing for two seconds after a letter, and not if they did something in the half second before that can change apps. If a step has brought it up, the task goes on there all the same (`SentBack`). Otherwise they are told which app it was (`HandsStage.wentBack`).
+- **What Wisp has brought up** (`FrontGuard`, `FrontCauses`). As long as a task goes on, an app that it has brought to the front in the middle of what they type goes back at once. They count as typing for two seconds after a letter, and not if they did something in the half second before that can change apps. If a step has brought it up, the task goes on there all the same (`SentBack`). Otherwise they are told which app it was (`HandsStage.wentBack`).
+  What Wisp has brought up is only this: an app that the task works in or has opened, and one that comes within two seconds after a step that can open something, or that was started within two seconds after it, however long it takes from there. If they did something since half a second before that step that can start an app, it may be theirs. **Whatever nobody can tell stays in front.**
+  Never one that is there for calls (`ComingApps`), unless the task itself works in it, also if it comes right after a click. One for reminders and dates, and a browser, which may have begun to ring, only goes back if a link or `open` has opened it, or once the task works there. `follow` gives the front back from neither a call nor a reminder. What they ask for by name is welcome for eight seconds, also if it is the very app of the task (`HandsTools.letsStay`).
 - **Which window of an app has its keys.** Before Wisp gives them to the window of the task, behind or for a loan, `FrontGuard` notes which one had them. That one has them again as soon as the person comes back to the app, and at the end of the task (`HandsActing.taskEnds`). Otherwise cmd+tab would take them to Wisp's window and not to their essay. Whoever clicks on Wisp's window stays there.
 - **Their keys** (`KeyHold`): an event tap that keeps every key and click without `HandsEventTag`, on a thread of its own, behind the one of `StopWatcher`, which still hears Esc first. The keys go to the person's app in order. If they press anything, the step ends at its next pause
   as `.interrupted`, a drag goes back, or it is put off if nothing was posted yet. Their clicks go out with the keys, at the place where they were made, but not if Wisp has moved the pointer meanwhile (`Posted.moves`): then they would hit something else.
@@ -394,12 +396,12 @@ If more than one fits, the order is pays, deletes, sends, submits. Words in the 
 Esc twice within a second, "stop" in words, Stop in the panel, and a question or another task for Claude (CONTRACT.md, "A task goes on"). Nothing else: the mouse is the person's (`StopRule`), and so are the keys to talk. `InputGate.stop` returns with everything let go and nothing more possible, from any thread; a drag goes back to where
 it began. One gate per task. While a question is on the screen, and while Wisp waits for the person, the clock stands still.
 
-`StopWatcher` is a listen-only event tap on the main run loop that exists only while a task acts. Moves of the mouse do not pass through it. It compares key codes with Esc and with those that can change apps (Return, the function keys, Command, Control and Option)
-and nothing else, the latter only for the time when the person may have done that, skips events with `HandsEventTag` and trackpad glide (`scrollWheelEventMomentumPhase`), and turns itself on
 **Resting** (`HandsRest`). From the press of the talk shortcut until it is known what was said, and until that is done, the hands of a task rest. No step begins, none is asked about, and nobody looks. A text that is being typed waits before its next letters, 200 at most (`InputGate.waitsForRest`), and then looks where the cursor is, as ever. What else is under way is finished: a click, a drag, a loan, an app that opens.
 The time of the task stands still. All three ways to stop work meanwhile. Afterwards the step is aimed anew, as after a yes, and if they have used the window, Claude looks first. Something that is done for them in between waits until no step is under way (`isAtRest`), and has a set of tools of its own: `HandsTools.mac()` once more, with its own workplace, watcher and numbers. The task hears of it as of something that they have done themselves
 (`HandsTools.didForThem`). If the hold turns out to be nothing, nobody ever hears of it.
 
+`StopWatcher` is a listen-only event tap on the main run loop that exists only while a task acts. Moves of the mouse do not pass through it. It compares key codes with Esc and with those that can change apps (Return, the function keys, Command, Control and Option)
+and nothing else, the latter only for the time when the person may have done that, skips events with `HandsEventTag` and trackpad glide (`scrollWheelEventMomentumPhase`), and turns itself on
 again if macOS switches it off. The Accessibility permission Wisp already has covers reading, posting and this tap: check it
 quietly, never prompt.
 
@@ -422,7 +424,8 @@ quietly, never prompt.
 | Own/SeeingWords, CopyingWords | whether their words ask to see what is opened, and for something on the clipboard |
 | Own/OwnLook, GuardedHands | the list and the lines of steps for somebody outside of Wisp, and where they must not act: DOOR.md |
 | Own/OwnSteps, ScrollSight | section 11: carrying them out, and how far something is scrolled, which `WispHands/Own/AXHandle+Scroll` reads from the scroll bars |
-| TaskClock, TaskStop | the time limit, which can stand still; ending a task from any thread |
+| TaskClock, TaskStop, HandsRest | the time limit, which can stand still; ending a task from any thread; whether its hands rest, because the person talks to Wisp |
+| ComingApps | which apps come to the front because somebody calls or it is time for something |
 | Risk, RiskJudge, RiskPlaces, RiskText, RiskWords, RiskWords+More, ShellLine, AnswerClick | section 5 |
 | Asks/PriceTag, RiskJudge+Money, RiskJudge+Signing, RiskWords+Money, LookalikeLetters | section 5: prices, trials, upgrades, bids, charges and signatures, and letters that look like others |
 | Asks/MacChange, RiskJudge+Mac, SystemItems, PrivacyPane, ShellCommands, ShellCommands+Mac | what changes the Mac itself: why a step asks (`Concern`), where that is, and a line of a shell cut into its commands |
@@ -446,7 +449,7 @@ quietly, never prompt.
 | LetterChoice | choosing in a `<select>` of Chromium by its letters |
 | BehindHands, BehindHands+Keys | carrying it out while the person has something else in front |
 | FrontLoan, LateFront, LoanMac, MacDesktop+Loan | borrowing the front for a step and giving everything back; sending back an app that comes forward unasked; what that takes of macOS, and holding the keys meanwhile; the windows |
-| FrontGuard, StillStarting | what comes up while they type, and which window of an app has its keys; an app that is still starting when they say the next thing |
+| FrontGuard, FrontCauses, StillStarting | what Wisp has brought up while they type, and how that is known, and which window of an app has its keys; an app that is still starting when they say the next thing |
 | KeyHold, KeyHold+Mac | the person's keys, held back meanwhile and handed on; the event tap and the alarm |
 | Typist, KeyWay, ScreenProbe | typing with an eye on the focus, how letters and keys get to the app, looking right before acting |
 | EventPoster, KeyboardLayout, InputMethod | real events, the user's layout, turning off an input method while typing |
@@ -559,15 +562,15 @@ Tests cannot tell these. In this order, because each needs the one before:
 45. The list and your essay as two windows of TextEdit or Chrome: "put milk on this list", go on in the essay, then to Safari, and back with cmd+tab. **If the list is in front and not the essay**, the app does nothing with `AXMain` while it is not active: `FrontGuard.returns`.
 46. "Write a letter to Ann in a new document" while you write in Pages. The new document may flash, and your next words have to be in the essay.
 47. Ask about one tab, press cmd+2 and write in the next one. Claude has to open a window of its own and leave your tab alone.
-48. Let somebody call you while you type and Wisp works. The call goes behind your window at once, and a note says so. **If you miss calls that way**, `HandsTiming.typing` is too long.
+48. Let somebody call you while you type and Wisp works, in FaceTime and in what you use otherwise. It has to stay in front. **If it goes behind your window**, its bundle id is missing in `ComingApps`. Start an app from the Dock and write on until it is there: it has to come, too.
 49. A click into another paragraph in the very moment in which Wisp needs your keyboard: the cursor has to be there, and your words as well.
 50. "Scroll down" with the pointer on a PDF beside the text that you are typing.
 51. "Open Word" with Word quit, and "volume 40" right after it: Word comes forward once it is there.
+52. While Wisp fills in a form behind your window: "volume 40", "scroll down", "press command S", "open Calculator", and a tap of the keys. Each has to be done in the window that you see, and Wisp has to go on. Then "stop": it has to be over before the keys are up.
+53. "Copy your answer" while Wisp copies something from one window into another: what is on the clipboard has to be yours.
 
 
 ## 9. Speed
-52. While Wisp fills in a form behind your window: "volume 40", "scroll down", "press command S", "open Calculator", and a tap of the keys. Each has to be done in the window that you see, and Wisp has to go on. Then "stop": it has to be over before the keys are up.
-53. "Copy your answer" while Wisp copies something from one window into another: what is on the clipboard has to be yours.
 
 What the runner itself costs, without the apps, the flight and the pauses. `OverheadTests`, release build, Apple M5 Pro under
 load, median:
@@ -608,7 +611,8 @@ a native form has a name only if the app connects it with its label. While macOS
 not heard, and the talk shortcut may not be: then only Stop in the panel is sure. Esc twice in vim stops the task by accident. Chat and mail on web pages are known by the title of the window and the name of the field, so
 a service that is on no list is only recognized by the name of a button and Claude's own mark. Opening an address is not asked about. Risk words
 for sending, paying and deleting cover thirteen languages, those for handing in a form five; in others only Claude's mark counts. If the user types while Wisp types in the same window, a letter or two can end up in the text before Wisp stops. Whoever clicked there without typing, and left again before the next step, is not noticed.
-An app that comes up by itself within two seconds after a click or key of Wisp is taken for its effect. A call that comes while they type goes behind their window for as long as a task goes on. A tab that they have gone to is only noticed by the title of the window. In an app with one title for all chats, such as WhatsApp, going to another chat while Claude writes
+An app that comes up by itself within two seconds after a click or key of Wisp is taken for its effect. If it is there for calls it stays in front all the same, but a program for calls that `ComingApps` does not know goes behind their window then. A browser that a button and not a link has opened gets what they type until the step has settled, up to 0.7 s, because it may have begun to ring.
+"Stop" that is said into a hold of less than a third of a second is not heard: that is a tap. A tab that they have gone to is only noticed by the title of the window. In an app with one title for all chats, such as WhatsApp, going to another chat while Claude writes
 is not noticed: the text lands there, and the question before it is sent can only name the app. While that question is open, another draft in the field takes back a yes to Return, but not one to a click on "Send". A window title that changes its words by itself before the first step costs a look. A page counts as
 there when the tab or its title changes, which can be before all of it is loaded. Elements with the same name and no text beside them
 are only told apart by their place in the app's tree.

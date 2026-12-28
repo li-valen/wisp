@@ -17,7 +17,7 @@ extension FakeMac {
         }, activate: { _ in }, bringUp: { [self] _, window in lock.withLock { if items[window] != nil { bringUp(window) } } },
         named: { [self] pid in lock.withLock { apps.values.first { $0.pid == pid }?.window } }, giveKeys: { [self] pid, window in
             lock.withLock { if let name = apps.values.first(where: { $0.pid == pid })?.name, items[window] != nil { apps[name]?.window = window } }
-        }, sleep: { _ in })
+        }, running: { [self] pid in lock.withLock { apps.values.first { $0.pid == pid }.map { RunningApp(name: $0.name, bundleID: $0.bundleID, launched: $0.launched) } } }, sleep: { _ in })
     }
 
     var lender: LoanMac {

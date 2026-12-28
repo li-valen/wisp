@@ -124,6 +124,8 @@ final class FakeMac: @unchecked Sendable {
     var trips = 0, seenInFrontAt: ContinuousClock.Instant?
 
     var quirks = Quirks()
+    /// What a test has seen in front at the end.
+    var seenAtLast: String?
 
     /// How long an app takes to open.
     var launchTime: Duration
