@@ -156,6 +156,6 @@ public enum StageLimits {
     public static let places = 40
     /// Seconds of movement in one play, however many steps there are.
     public static let seconds = 6.0
-    /// Coordinates, and the ends of views.
-    public static let range = -1e6 ... 1e6
+    /// Coordinates, and the ends of views. Beyond this, two neighbours on the paper would be the same number.
+    public static let range = -1e12 ... 1e12
 }

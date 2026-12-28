@@ -108,15 +108,19 @@ extension Actor {
 }
 
 extension StageForm {
-    /// False while a formula in it has no value, such as a dot at 1/0.
+    /// False while a formula in it has no value, such as a dot at 1/0, and for what is so far away that numbers cannot tell two places apart.
     var isWhole: Bool {
         switch self {
-        case let .grid(map): return [map.a, map.b, map.c, map.d].allSatisfy(\.isFinite)
-        case let .span(along): return along.isFinite
-        case let .oval(center, first, second): return center.isFinite && first.isFinite && second.isFinite
-        case let .stamp(_, spot, size, _): return spot.isFinite && size.isFinite && size > 0
+        case let .grid(map): return [map.a, map.b, map.c, map.d].allSatisfy { StageLimits.range.contains($0) }
+        case let .span(along): return along.isNear
+        case let .oval(center, first, second): return center.isNear && first.isNear && second.isNear
+        case let .stamp(_, spot, size, _): return spot.isNear && size.isFinite && size > 0
         case let .trail(trail): return trail.from.isFinite && trail.to.isFinite
-        default: return corners.allSatisfy(\.isFinite)
+        default: return corners.allSatisfy(\.isNear)
         }
     }
+}
+
+private extension Spot {
+    var isNear: Bool { StageLimits.range.contains(x) && StageLimits.range.contains(y) }
 }

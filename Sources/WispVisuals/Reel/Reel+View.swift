@@ -9,6 +9,8 @@ extension Reel {
         static let share = 0.06
         static let plot = StageView(x: -5 ... 5, y: -3 ... 3)
         static let grid = StageView(x: -4 ... 4, y: -3 ... 3)
+        /// Relative to its numbers, a range smaller than this is one number.
+        static let nothing = 1e-9
     }
 
     public func fittingView() -> StageView {
@@ -18,9 +20,9 @@ extension Reel {
         let corners = forms.flatMap(Self.corners)
         let ends = forms.flatMap(Self.graphs).flatMap { [$0.from, $0.to].compactMap { $0 } }
         guard let across = Self.range(corners.map(\.x) + ends) ?? (forms.flatMap(Self.graphs).isEmpty ? nil : usual.x) else { return usual }
-        let x = Self.aired(across, usual.x)
+        let x = Self.aired(across)
         let heights = forms.flatMap(Self.graphs).flatMap { Self.heights($0, x) }
-        let y = Self.aired(Self.range(corners.map(\.y) + heights) ?? usual.y, usual.y)
+        let y = Self.aired(Self.range(corners.map(\.y) + heights) ?? usual.y)
         // Vectors start at the origin, so it has to be there.
         return stage.kind == .grid ? StageView(x: Self.around(x, 0), y: Self.around(y, 0)) : StageView(x: x, y: y)
     }
@@ -51,19 +53,21 @@ extension Reel {
         guard let low = heights.first, let high = heights.last else { return [] }
         let cut = Int(Double(heights.count) * Fit.share)
         let (first, last) = (heights[cut], heights[heights.count - 1 - cut])
-        let room = max(last - first, 1e-9) * 0.6
+        let room = max(last - first, Fit.nothing * abs(last)) * 0.6
         return [max(low, first - room), min(high, last + room)]
     }
 
     private static func range(_ values: [Double]) -> ClosedRange<Double>? {
         guard let low = values.min(), let high = values.max() else { return nil }
-        return max(low, StageLimits.range.lowerBound) ... min(max(high, low), StageLimits.range.upperBound)
+        let limits = StageLimits.range
+        func inside(_ value: Double) -> Double { min(max(value, limits.lowerBound), limits.upperBound) }
+        return inside(low) ... inside(high)
     }
 
-    private static func aired(_ range: ClosedRange<Double>, _ usual: ClosedRange<Double>) -> ClosedRange<Double> {
-        let size = range.upperBound - range.lowerBound
-        guard size > 1e-9 else { return range.lowerBound - 1 ... range.upperBound + 1 }
-        return range.lowerBound - size * Fit.air ... range.upperBound + size * Fit.air
+    private static func aired(_ range: ClosedRange<Double>) -> ClosedRange<Double> {
+        let size = range.upperBound - range.lowerBound, far = max(abs(range.lowerBound), abs(range.upperBound))
+        let air = size > Fit.nothing * far ? size * Fit.air : max(1, far / 10)
+        return range.lowerBound - air ... range.upperBound + air
     }
 
     private static func around(_ range: ClosedRange<Double>, _ value: Double) -> ClosedRange<Double> {
