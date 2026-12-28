@@ -11,6 +11,7 @@ extension Drawings {
     ///   - isControl: It is right on a button or a row, see `fitted(to:on:)`.
     ///   - note: What it is, if it is more than a line.
     func mark(_ command: DrawCommand, onScreen number: Int, isControl: Bool = false, as note: ScreenNote? = nil) {
+        guard !answer.isBlind else { return }
         takeScreens()
         guard let screen = screens.first(where: { $0.id == number }),
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command),

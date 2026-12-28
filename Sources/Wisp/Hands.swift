@@ -166,6 +166,12 @@ final class Hands {
         watch?.start(asLongAs: isWanted)
     }
 
+    /// Whether what this opens lies behind the window that they look at. A page or a folder can go into that very window.
+    func opensBehind(_ command: HandCommand) -> Bool {
+        let isForGuest = link.state?.door.guest != nil
+        return command.opensApp && (isForGuest || loop.settings.showing != .atOnce)
+    }
+
     /// Returns once a task that may just be ending has let go of everything.
     func isOver() async { await loop.isOver() }
 

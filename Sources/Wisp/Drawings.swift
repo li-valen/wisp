@@ -274,6 +274,7 @@ final class Drawings: ObservableObject {
         let fit = keeper.fit(), command = sent.fitted(to: fit, on: screens)
         if case let .point(at, label, screen) = command {
             answer.hasPointed = true
+            guard !answer.isBlind else { return }
             lookAway()
             takeScreens()
             if marksPlaces { return markPlace(of: command) }

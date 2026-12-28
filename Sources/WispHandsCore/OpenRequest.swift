@@ -72,3 +72,16 @@ public enum OpenRequest: Equatable, Sendable {
         }
     }
 }
+
+extension HandCommand {
+    /// Whether it brings up an app, and not a page or a folder. What is refused brings up nothing.
+    public var opensApp: Bool {
+        switch self {
+        case .focus: return true
+        case let .open(text):
+            guard case let .app(name)? = try? OpenRequest.reading(text) else { return false }
+            return (try? OpenRequest.site(named: name)) == nil
+        case .click, .type, .key, .scroll, .drag, .menu, .wait, .done: return false
+        }
+    }
+}

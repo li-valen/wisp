@@ -206,7 +206,7 @@ extension AppState {
     /// stays with them.
     func approach(_ aim: Aim, for command: HandCommand) async {
         guard isActing else { return }  // it was stopped a moment ago
-        let isInFront = (aim.context.app?.sight ?? .inFront) == .inFront
+        let isInFront = (aim.context.app?.sight ?? .inFront) == .inFront && !hands.opensBehind(command)
         if command.changesScreen, !aim.isAskedAbout {
             drawings.screenChanges(command.changedWindow(numbered: aim.context.app?.windowNumber), isCovered: !isInFront)
         }

@@ -45,6 +45,8 @@ extension Drawings {
         var app: pid_t?
         /// What the marks are measured in. Dropped as soon as the answer is complete.
         var pictures: [CapturedScreen] = []
+        /// Claude sees another window by now than the person, so nothing new is marked or pointed at.
+        var isBlind = false
         var pointer = CGPoint.zero
         var pointedAt: [CGRect] = []
         /// Where the companion rests beside the last mark, with its label.

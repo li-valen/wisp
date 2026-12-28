@@ -202,6 +202,19 @@ final class MarkKeeper: ObservableObject {
         return MarkFooting().standing(on: [spot], in: pictured).states(in: latest) != [.inSight]
     }
 
+    /// Whether anybody knows which windows were in the pictures.
+    var knowsWindows: Bool { pictured?.isEmpty == false }
+
+    /// Whether this spot in the pictures was in that window.
+    func stands(_ spot: CGPoint, in window: UInt32) -> Bool { pictured.map { MarkFooting().standing(on: [spot], in: $0).window(of: 0)?.number == window } ?? false }
+
+    /// The marks on this screen that stand in that window, but for those on something that stays where it is.
+    func marks(on screen: DrawnScreen, in window: UInt32) -> Set<Int> {
+        guard let pictured else { return [] }
+        let footing = MarkFooting().standing(on: screen.middles, in: pictured)
+        return screen.left.filter { footing.window(of: $0)?.number == window && !screen.fixed.contains($0) }
+    }
+
     // MARK: - What moves under kept marks
 
     /// Something was scrolled in the window at this place, so what is marked there is somewhere else. A button in a toolbar is not.
