@@ -14,9 +14,12 @@ extension Drawings {
         var note: String? { board.map { TextNote.note(for: $0, among: staying, isAbout: isAbout) } }
     }
 
+    /// The newest of these is what the person has seen last of their own answers. What was drawn for a guest since then has to be named or pointed at.
+    private var ownBoardsLast: [OpenBoard] { boards.filter(isOfGuest) + boards.filter { !isOfGuest($0) } }
+
     /// - Parameter circled: The boards that were circled while asking. The last one is what the question is about.
     func subject(of question: String, isDrawing: Bool, circled: [OpenBoard.ID] = []) -> Subject {
-        let pointer = pointer()
+        let pointer = pointer(), boards = ownBoardsLast
         let place = BoardQuestion.subject(
             of: question, among: boards.map(\.board), underPointer: isPointerOnPanel ? nil : boards.lastIndex { $0.frame.contains(pointer) }
         )

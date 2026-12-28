@@ -34,7 +34,11 @@ extension Drawings {
     var boardAtPointer: OpenBoard? { isPointerOnPanel ? nil : boards.last { $0.frame.contains(pointer()) } }
 
     /// The board of text that the last answer wrote on, while it is open.
-    var newText: OpenBoard? { boards.last { ($0.id == answer.drawnID || $0.id == answer.linked.other) && $0.isText } }
+    var newText: OpenBoard? { text(of: answer) }
+    /// The same for the person's last answer, also while a guest is answered.
+    var ownText: OpenBoard? { text(of: aside?.answer ?? answer) }
+
+    private func text(of answer: Answer) -> OpenBoard? { boards.last { ($0.id == answer.drawnID || $0.id == answer.linked.other) && $0.isText } }
 
     /// The board that was brought back since then, as long as it is open.
     var broughtBack: OpenBoard? { that.broughtBack.flatMap { id in boards.first { $0.id == id } } }

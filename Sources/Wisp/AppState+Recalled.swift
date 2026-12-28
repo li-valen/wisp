@@ -19,8 +19,8 @@ extension AppState {
     /// Whether this was drawn in the conversation, and is closed because Wisp was quit.
     func isFromRecalledTalk(_ entry: ShelfEntry) -> Bool { recalled.map { entry.date >= $0.began } ?? false }
 
-    /// The first sheet of the text that the last answer wrote, as long as it is closed.
-    var recalledText: ShelfEntry? { drawings.boards.isEmpty ? textFromBefore : nil }
+    /// The first sheet of the text that the last answer wrote, as long as it is closed. A board that was drawn for a guest is no newer one of theirs.
+    var recalledText: ShelfEntry? { drawings.boards.allSatisfy(drawings.isOfGuest) ? textFromBefore : nil }
 
     private var textFromBefore: ShelfEntry? {
         guard let last = recalled?.last, let text = shelf.entries.first(where: { $0.isText && $0.date >= last }) else { return nil }
@@ -29,7 +29,7 @@ extension AppState {
 
     /// The text that the last answer wrote, if it is open. After a restart that is the one from before, once it was opened.
     var writtenText: OpenBoard? {
-        drawings.newText ?? textFromBefore.flatMap { text in drawings.boards.first { $0.id == text.id } }
+        drawings.ownText ?? textFromBefore.flatMap { text in drawings.boards.first { $0.id == text.id } }
     }
 
     /// Whether "it" can be a text of Wisp's.

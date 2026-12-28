@@ -80,7 +80,7 @@ final class Drawings: ObservableObject {
     let keeper = MarkKeeper()
     /// While a guest is answered, see Drawings+Guest.swift.
     var aside: Aside?
-    /// The boards that guests have drawn since the person's last question, and whether the marks are for one.
+    /// The boards that guests have drawn since the person's last answer, and whether the marks are for one.
     var guestBoards: Set<OpenBoard.ID> = [], areMarksOfGuest = false
     let displays: @MainActor () -> [Display]
     let pointer: () -> CGPoint
@@ -145,6 +145,7 @@ final class Drawings: ObservableObject {
     /// that comes to nothing closes no board.
     func arrive() {
         (earlier, that) = (nil, that.afterNextAnswer)
+        if aside == nil { guestBoards = [] }  // everything that is open is the person's again
         guard !answer.unrelated.isEmpty else { return }
         boards = boards.filter { $0.isPinned || !answer.unrelated.contains($0.id) }
         answer.unrelated = []
