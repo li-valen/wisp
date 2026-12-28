@@ -57,6 +57,9 @@ You need macOS 14.2 or later, Xcode 16 or later to build it (which needs macOS 1
 
    Until you choose, Wisp uses the API key if you saved one, and otherwise the plan. Your first question settles it.
 
+   Once all of this is done, it is out of the way: you find the connection and the permissions under More in the panel, behind Connection.
+   If something of it stops working, it is on top again.
+
 ### Let Wisp read the code of web pages, if you want that
 
 The text of a page works without any setup. For questions about its code, such as "why is this button off-center?", your browser has to allow it, once:
@@ -86,7 +89,7 @@ After your first question, only you change the connection. When the plan is sign
 and stops there. It does not turn to a saved API key, because that would bill a different account.
 
 With "Head start" on, some questions are sent twice, because you went on talking or the screen changed after the first time. The one that was sent
-in vain costs as much as any other question. Rest the pointer on "Head start" in the panel to see how often that happened and about how many
+in vain costs as much as any other question. Rest the pointer on "Head start" under More in the panel to see how often that happened and about how many
 tokens it cost. When more than half of the early ones were wrong lately, Wisp stops trying for a while.
 
 Each question sends one picture per display, so a second monitor makes every question cost more. While Wisp does something for you, it
@@ -111,7 +114,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
 - **Head start:** Wisp does not wait for you to let go. As soon as you pause, it looks at the screens and asks Claude, and when you
   let go, the answer may already be there. You see and hear nothing of it before, and nothing is clicked or typed. If you go on talking, circle something, or anything on
   the screen changes, that answer is thrown away and Wisp asks again. If you begin with "open Notes and ...", Notes comes to the front while
-  you are still talking, and what was on the screen before goes along if you may be talking about it. Turn off "Head start" in the panel if you don't want this. Then nothing happens before you let go.
+  you are still talking, and what was on the screen before goes along if you may be talking about it. Turn off "Head start" under More in the panel if you don't want this. Then nothing happens before you let go.
 - **Web pages:** ask about the page in front, also about what is not scrolled into view: "summarize this article", "find the refund policy", "what does the table
   further down say about the Pro plan?". Wisp reads its text, headings, links with their addresses, lists and tables, only when your question needs it. For most questions it first
   says a few words and then has the page a moment later. "Summarize this page" and the like bring it along at once, also if you go on with "... and write it into Notes". Ask "why is this button off-center?", and it
@@ -150,7 +153,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
   and answers with a board have no slip.
 - **The sharing sign:** from its first step until it is done, Wisp follows what happens on the screen. It then waits for a page that is still
   loading, and clicks a thing where it is now, also if it has moved. For that time, and never for a mere question, macOS shows that your screen is being
-  shared. Nobody else sees it. Turn off "Watch the screen during tasks" in the panel if you don't want this: Wisp then does the same with single pictures. If you
+  shared. Nobody else sees it. Turn off "Watch the screen during tasks" under More in the panel if you don't want this: Wisp then does the same with single pictures. If you
   end the sharing in the menu bar instead, Wisp stops what it is doing. While another window lies over the one that Wisp works in, macOS puts its sign on that window, too: Wisp keeps it awake then,
   because a covered browser stops to load and to scroll.
 - **Stop it:** press Esc twice, click, scroll, or press your shortcut. Moving the mouse stops it only while it drags something. Wisp lets go of every key and button at once.
@@ -159,7 +162,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
 - **Risky steps:** Wisp asks before it sends, pays, deletes for good or hands in your personal details, and does everything else without
   asking. You hear a short sound, and the question comes up on the screen where it happens. Before something is sent it names the window, which mostly says to whom. Click Go ahead or No. The question never takes your keyboard, so a Return that you type cannot
   answer it. It never comes up under the pointer, and for the first second a click is no yes, because it may have been meant for something else. Drag it aside if it is in the way. A no ends the whole task, and so does no answer within
-  two minutes: say what is left to do if you want the rest. Turn off "Ask before risky steps" in the panel if you want no questions. It never types into a password field.
+  two minutes: say what is left to do if you want the rest. Turn off "Ask before risky steps" under More in the panel if you want no questions. It never types into a password field.
 - **Interrupt:** hold the shortcut again. Wisp stops talking and listens.
 - **Silence it:** press Esc once while Wisp talks. It falls silent and its marks go. Boards stay, and the next Esc closes one. While Wisp talks, Esc goes to it and not to the app in front.
 - **Marks:** rings and frames sit exactly on their button. Wisp also draws freehand, such as a tangent on a graph, and goes over a line of text with a highlighter. Marks go about 20 seconds
@@ -183,7 +186,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
   oldest one goes. Close a board yourself with its button or Esc; while Wisp talks, the first Esc only silences it. Pin it to keep it whatever you ask; then Esc closes it only
   while the pointer is on it. To change a board, just ask, for example "add a step after this". With several open, name the one you
   mean or put the pointer on it, or else it is the newest. While a board is open, Esc goes to Wisp and not to the app in front;
-  if Wisp's panel is open and has your typing, Esc closes the panel first. While you press a new shortcut there, it only ends that.
+  if Wisp's panel is open and has your typing, Esc closes the panel first. While you choose a new shortcut there, or while it asks before it deletes something, Esc only ends that.
 - **In writing:** ask for steps, a list, a reply, a translation or a command, for example "write me a reply to this", and it stands on a sheet
   of paper while Wisp says one sentence. Say "make it shorter" or "change Friday to Monday" to change it. "Copy that" puts the text on your
   clipboard, and so does the copy button above it. "Copy the command" leaves out the words around it, and takes the last
@@ -192,7 +195,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
   last text that you closed.
 - **Boards in your notes:** say "copy that board", or use the buttons above it, which copy it, as a picture and a PDF, or save it as a picture in `~/Pictures/Wisp`.
   Hold Option while you click Save to get a PDF. You can pick another folder under More in the panel.
-- **Boards from before:** Wisp keeps every board it drew. Click Boards in the panel, or say "show my boards", to see them all
+- **Boards from before:** Wisp keeps every board it drew. Click the boards beside Kept in the panel, or say "show my boards", to see them all
   and search the words on them. "Bring back the rank nullity board" opens one at once, without asking Claude, and "bring back
   the board" or "reopen it" the one that was closed last. If it is open already, the ember flies to it. A board that is open
   again can be changed by asking, like any other.
@@ -204,7 +207,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
   solution first, then copy it.
 - **Matrices:** ask what a 2 by 2 matrix does, and the plane moves with it. Click the play button above it or the paper, or say
   "play it again", to see it once more. With several planes, put the pointer on the one you mean.
-- **Quiet or plain:** the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
+- **Quiet or plain:** under More, the panel has a switch for the sounds and one for drawing while talking. With drawing off, the ember still
   flies to what the answer is about, and a question about something else closes the boards that are not pinned.
 - **In a lecture:** mute your Mac, or turn the volume all the way down. Wisp then writes: each sentence stands on a slip of paper beside the ember, long enough
   to read. If you mute it in the middle of an answer, the rest is written. To have that always, say "write your answers" or turn off "Speak answers" in the
@@ -224,10 +227,10 @@ numbers, and for how much was kept from before, which costs less. An answer that
 - **Follow up:** Wisp remembers your last 10 questions and answers until you quit it or click Forget conversation. When you
   interrupt an answer, it remembers the part it had started to say.
 - **Your questions from before:** turn on "Keep my questions" under More in the panel, which is off at first. Wisp then keeps your last 200 questions by day, with
-  the answers, what it did and how it ended. Click Questions there to see and search them. Click one, and it stands in the question field again, so that you can
+  the answers, what it did and how it ended. Click them beside Kept in the panel to see and search them. Click one, and it stands in the question field again, so that you can
   change it before you ask. If you were writing something there, it is put aside: Undo brings it back at once, and otherwise it is there again when you have asked. The arrow shows all of
   the answer and each step, and the buttons beside it copy or delete one. Wisp also still knows the conversation after you quit and open it again, if your last question is less than a day
-  old. Forget conversation deletes its questions, says so beforehand and has an Undo. Turning the switch off deletes all of them, after asking.
+  old. Forget conversation deletes its questions, says so when the pointer rests on it, and has an Undo. Turning the switch off deletes all of them, after asking.
 - **Remember:** say "remember that I use Arc", "remember that Anna works at Google", "call me Sam", "from now on answer in French" or "never use emojis". Wisp says back what it understood, and goes by it from
   then on, also after a restart. "Remember that in Mail I sign with Best, Sam" only counts in Mail: while Mail is in front, when you name it, as in "open Mail and
   write to Anna" or "mail Anna", and once Wisp works in it. "In this app" is the one in front. Say "forget that" right after it, or later "forget that I use Arc", "stop answering in French", "forget the
@@ -244,7 +247,7 @@ question, with a voice for that language if one is installed.
 **Microphone and language.** Both are under More in the panel, and both count from the next time you hold the keys. "Automatic" goes by your Mac.
 If the microphone you chose is not connected, Wisp takes the one of the Mac until it is back, also in the middle of a question. It does the same
 for that question when the chosen one gives no sound for a second and a half. A wireless one takes a second before it hears you, and the built-in
-one starts at once, so choosing that one is quicker with a headset on. Under the menus it says whether your voice stays on this Mac. If your Mac
+one starts at once, so choosing that one is quicker with a headset on. Rest the pointer on Language to see that your voice stays on this Mac. If your Mac
 cannot turn a language into text by itself, the menu lists it under "Goes to Apple", and the panel says how to add it to your Mac.
 
 **Voice.** English answers are spoken by a natural voice that runs on this Mac. It needs Apple silicon and macOS 15 or later
@@ -310,7 +313,7 @@ pictures when you have held the keys for a third of a second and pause, and send
 rested for a moment, at most twice while you hold the keys. If you then say something else, let go without wanting an answer, or press
 another app's shortcut, Wisp drops that answer and shows you nothing of it. But Anthropic has received what you said until then, the
 pictures and everything else that goes with a question in the table below. So the time to hide something is before you
-hold the keys. After a click on the microphone in the panel all of this is the same until the click that ends it. A sentence that Wisp answers by itself, such as "show my boards" or "scroll down", is not sent. **Turn "Head start" off in the panel, and nothing is sent and no picture is taken before
+hold the keys. After a click on the microphone in the panel all of this is the same until the click that ends it. A sentence that Wisp answers by itself, such as "show my boards" or "scroll down", is not sent. **Turn "Head start" off under More in the panel, and nothing is sent and no picture is taken before
 you let go.** The pictures are then taken the moment you let go of the keys, and if Wisp hears no question, it drops them and sends nothing.
 
 With "Head start" on, one more picture is taken when you let go, to see whether the screen is still the same. All of these are single pictures, so macOS shows no sign that the screen is shared.
@@ -329,7 +332,7 @@ that window once a second, only to keep it awake, and looks at none of them. Apa
 | What Wisp typed and clicked for you | Claude writes it, so Anthropic has it like every answer. Wisp keeps it only while it works on it, and remembers just what it said. If a task did not end by itself, the names of its steps go along with your next question, with how long a typed text was and not what it said. Forgotten after that, with Forget conversation, and when the Mac is locked. With "Keep my questions" on, the names of the steps of every task also stay in that list, and Wisp remembers what it typed until you click Forget conversation or quit it, only to know it again in a later answer. |
 | Your question, and up to 10 earlier questions and answers | To Anthropic, as text. With "Head start" on, also what you had said when you paused, even if you never finished the question. While boards are open, the text of one of them and the titles of the others go along. With "do it for me", the question before it, Wisp's answer, the names it wrote beside things and the name of the app go along once more, but no old places. Wisp keeps them in memory and forgets them when it quits, unless you turned on "Keep my questions". With the Claude plan, a question you interrupted stays in Claude Code's memory for as long as the pictures do, even if you stopped it before the first word. A question that failed does not. |
 | Your questions, if you turn on "Keep my questions" | Kept on this Mac, in one file in `~/Library/Application Support/Wisp/questions` that Time Machine leaves out: the last 200 questions as you asked them, when that was, what you heard of the answer, the names of the steps, how it ended and which boards it drew. Never a picture, and of a text that Wisp typed only the length. Where an answer or a name on the screen repeats that text word for word, or a line or a sentence of it, the length stands there instead. An answer that says it in other words, or names only one or two words of it, is kept as it is, and so is one after a restart, because Wisp does not know the text any more. What you say in the question itself is kept as you said it. A question that went out before you let go of the keys and was then dropped is not kept. After a restart the last 10 go to Anthropic with your next question as usual, if the last one is less than a day old. Forget conversation also deletes the questions of that conversation. The panel says beforehand how many that is, and has an Undo until you close it, which puts them back into the list only. One that you delete in the list is gone from the disk at once, with the note about its task, and stays in memory for Undo until you close the list. **With the switch off, as it is at first, there is no such file**, and turning it off deletes it. |
-| The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. The files of the boards never have your question, the answer, pictures or marks. At most 500 stay. Forget conversation also deletes the boards of that conversation, which is the last 10 answers, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are, and pinned ones stay open. The panel says beforehand how many boards that is, and has an Undo until you close it. If the conversation went on after a restart ("Keep my questions"), older boards that it changed before that stay as they are now. A board that you delete on the shelf is gone from the disk at once, and stays in memory for Undo until your next question. Turn off "Keep my boards" in the panel, and no new ones are kept. |
+| The boards Wisp draws | Kept on this Mac, in `~/Library/Application Support/Wisp/boards`, until you delete them: the drawing, its title, its day and whether it is pinned. The words on a board are Claude's and can repeat what was on your screen. The files of the boards never have your question, the answer, pictures or marks. At most 500 stay. Forget conversation also deletes the boards of that conversation, which is the last 10 answers, and puts older boards that it changed back as they were. Those you pinned, copied or saved stay as they are, and pinned ones stay open. Rest the pointer on Forget conversation to see how many boards that is. The panel has an Undo until you close it. If the conversation went on after a restart ("Keep my questions"), older boards that it changed before that stay as they are now. A board that you delete on the shelf is gone from the disk at once, and stays in memory for Undo until your next question. Turn off "Keep my boards" in the panel, and no new ones are kept. |
 | Text you selected in the app in front | Only when you ask for a check and call it a proof, as in "check my proof", and with what you say to go on with that check, such as "next gap" or "I fixed it": to Anthropic with that question, up to 6,000 characters, including what is scrolled out of view, and with "Head start" on also before you let go. Not with "check my work" or "check this solution". Never from a password field, and Wisp never reads the clipboard. With the Claude plan, Claude Code keeps it in memory as long as the pictures. |
 | What you ask Wisp to remember | Kept on this Mac, in `~/Library/Application Support/Wisp/memory.json`, as plain text that only your user account can read, until you take it off the list. It is then gone from the disk at once, and stays in memory for Undo until you close the list. To Anthropic with each question. What counts for one app only goes along when a question or a task is about that app; Wisp then looks up which app is in front. Only a sentence that you say or type yourself gets there, never an answer or something on a screen. A sentence that asks for it goes nowhere at all if it sounds like a password. With the Claude plan, Claude Code gets it when it is started, so your other programs can see it in the list of processes, like the rest of Wisp's instructions. |
 | Hints that you have not asked for yet | In memory on this Mac only, until you ask for them, ask something else or click Forget conversation. They are not on the shelf, in the panel or in anything you copy. "Another hint" sends nothing, unless the connection was lost before all hints were here: the pictures taken when the keys went up are dropped. With the Claude plan, Claude Code remembers the whole answer that it wrote. |
@@ -430,7 +433,7 @@ To time real questions, ask some and then run this. It shows when each step was 
 
 ## Uninstall
 
-If you saved an API key, click Remove next to it in the panel. If "Open at login" is on under More, turn it off. Quit Wisp, and delete it from Applications. To sign out of the
+If you saved an API key, open More and Connection in the panel and click Remove. If "Open at login" is on under More, turn it off. Quit Wisp, and delete it from Applications. To sign out of the
 Claude plan and clear Wisp's permissions, settings, boards, questions and what it remembers as well (pictures you saved stay in `~/Pictures/Wisp`):
 
 ```sh
