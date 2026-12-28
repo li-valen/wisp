@@ -98,6 +98,7 @@ extension AppState {
         warmNextHeadStart()
         (draft, answering) = (nil, nil)
         remember(Exchange(user: question, assistant: answer))
+        door.answered(answer)
         if let target, !drawings.hasPointed, !hasActed { point(at: target, on: screens) }
         try await waitForSpeechToEnd()
         hands.answerWasHeard()
@@ -126,7 +127,7 @@ extension AppState {
     func say(_ sentence: String) {
         let isFirst = phase != .speaking
         if isFirst { phase = .speaking }
-        speaker.enqueue(sentence)
+        if !door.hears(sentence) { speaker.enqueue(sentence) }
         if isFirst { mark(.firstSpeech) }
     }
 
