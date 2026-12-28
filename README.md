@@ -136,8 +136,8 @@ numbers, and for how much was kept from before, which costs less. An answer that
   count. More has an orange dot when Rectangle, Magnet or a similar app uses the same keys. It opens by itself when the shortcut
   does not work, or when the Globe key does something of its own.
 - **Let it do things:** say what you want done, such as "open Notes and write a list with milk and eggs" or "reply that I'm coming".
-  Wisp says one sentence, does it, looks again when it has to, and says when it is done. How it went is also shown beside the ember, because
-  the panel closes with the first step and the sound may be off. If it gives up, it says why, and whether part of it was done. Ask *how* to do something, and it shows
+  Wisp says one sentence, does it, looks again when it has to, and says when it is done. How it went stands in the panel afterwards, which closes with the
+  first step, and where something is that stays behind your window is shown beside the ember. If it gives up, it says why, and whether part of it was done. Ask *how* to do something, and it shows
   and explains instead of doing it. There are no apps to allow. You can go on with your own work meanwhile: Wisp goes on in the app and window it began in, and presses, chooses and types there without your
   mouse and keyboard. If you go to another tab or chat of the app it works in, what was meant for the first one is not typed there: Wisp looks again.
   An app with the same window title for every chat, such as WhatsApp, does not tell Wisp that you switched, so stay in the chat there until it is written.
@@ -185,7 +185,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
   after Wisp stops talking, with your next question, when you scroll there, and when their window moves or closes. If another window covers them, they are hidden and come back. "You marked the wrong one" works, too.
 - **Keep marks:** say "keep that there", and they stay, also through more questions. What Wisp only pointed at gets a mark then. Esc and "clear that" take away the newest, "clear the
   marks" takes all, and "clear the Share ring" or "remove number two" a single one. They are hidden while another window covers them or their window shows another page. Once you scroll there, or say "zoom in", only
-  what sits on a toolbar stays. Marks also go when Wisp itself clicks or types in their window, and after four hours out of sight. Wisp does not notice when you scroll or zoom with the keys, or
+  what sits on a toolbar stays. They stay when Wisp itself presses a button or fills in a field there, and go when it follows a link, scrolls or sends something in their window, and after four hours out of sight. Wisp does not notice when you scroll or zoom with the keys, or
   when another page has the same title.
 - **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that
   does not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I
@@ -264,7 +264,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
   something off, and Undo brings it back until you close the list. There is room for 12 things, and for 5 more in each of 10 apps, with up to 200 characters each.
   - Say it as a sentence of its own. If you ask something behind it, Claude answers that, and nothing is kept. When in doubt, Wisp takes it for a question.
   - What belongs to the exercise or only to today is not kept: "remember that V is finite-dimensional", "my deadline is tomorrow". Claude knows that for the last 10 questions. With "my exam is on Friday", Wisp also writes down on which day you said it.
-  - What sounds like a password, a code, a key or a card number is neither kept nor sent to Claude, and a question or an answer with one in it is left out of the list of your questions. How Wisp speaks and whether it asks before a risky step is set in the panel and not by a sentence.
+  - What sounds like a password, a code, a key or a card number is neither kept nor sent to Claude, and a question or an answer with one in it is left out of the list of your questions. Which voice Wisp has and whether it asks before a risky step is set in the panel and not by a sentence.
   - Forget conversation leaves the list alone.
 - **From Claude Code:** under More in the panel, open "Claude Code", turn on "Let Claude Code use Wisp", which is off at first, click Copy, and run what was copied once in Terminal. Then start Claude Code again and say, for example, "ask Wisp to open
   the preview and tell me what you see". Claude Code can give Wisp a task, look at your screens, and send single steps. Nothing is said aloud: the answer goes back to Claude Code. If it is to show you something, the ember draws it on your screen, with a name at each place. A slip beside it says what it wants for as long as that takes, and Esc twice or
