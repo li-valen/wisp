@@ -36,6 +36,8 @@ final class Captions {
     var nextLine: () -> NextLine = { .end }
     /// Whether the open panel has these words already.
     var isInPanel: (String) -> Bool = { _ in false }
+    /// A sentence that hangs in the bubble, so it gets no slip. Until `forget()`.
+    var inBubble: String?
     /// Ends the watch on what the answer shows, and on the switch, see `AppState.connectCaptions`.
     var watching: Set<AnyCancellable> = []
 
@@ -91,7 +93,7 @@ final class Captions {
     /// The answer is over, or it is written from here on.
     func forget() {
         stopWaiting()
-        (sentences, place, isTalking, shown) = ([], 0, false, nil)
+        (sentences, place, isTalking, shown, inBubble) = ([], 0, false, nil, nil)
         (hasGivenWay, isPaused) = (false, false)
     }
 
@@ -119,7 +121,7 @@ final class Captions {
         var end = 0
         let unheard = sentences.filter { sentence in
             end += sentence.letters
-            return end > place
+            return end > place && sentence.text != inBubble
         }
         return ([standing].compactMap { $0 } + unheard.map(\.text)).joined(separator: " ").hasWords(of: words)
     }
@@ -141,9 +143,9 @@ final class Captions {
     /// At once, in the place of the slip before.
     private func putUp() {
         guard let line = line(at: place) else { return }
-        let inPanel = isInPanel(line.sentence) ? line.sentence : nil
-        (shown, looks) = ((line.letters, inPanel), 0)
-        if inPanel != nil { paper.takeDownCaption() } else { paper.putUp(caption: line.slip) }
+        let (hangsInBubble, inPanel) = (line.sentence == inBubble, isInPanel(line.sentence) ? line.sentence : nil)
+        (shown, looks) = ((line.letters, hangsInBubble ? nil : inPanel), 0)
+        if hangsInBubble || inPanel != nil { paper.takeDownCaption() } else { paper.putUp(caption: line.slip) }
     }
 
     /// The slip with this letter. Nil after the last one.

@@ -83,7 +83,10 @@ extension AppState {
         run { [self] in
             // The answer so far tells the language better than "another hint" does.
             speaker.expectAnswer(to: lastReply.isEmpty ? wish : lastReply)
-            if let opening { note(opening) }
+            if let opening {
+                speaker.captions.inBubble = opening  // the rest may be drawn at once, and no caption stands beside that
+                note(opening)
+            }
             drawings.resume(isDrawing: isDrawing)
             var told: [String] = []
             while all || (told.isEmpty && !drawings.hasDrawn), let rung = try await nextRung(all: all) { told = try await tell(rung, after: told) }

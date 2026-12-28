@@ -276,6 +276,20 @@ final class CaptionsTests: CaptionsTestCase {
         XCTAssertNil(shown)
     }
 
+    func testWhatHangsInTheBubbleHasNoSlip() async throws {
+        captions.inBubble = "Hints first is off."
+        give("Hints first is off.", "Open the File menu.")
+        XCTAssertFalse(captions.has("Hints first is off."), "or the bubble would be left out")
+        try voice(at: "Hints first is off.")
+        captions.look()
+        XCTAssertNil(shown)
+        try voice(at: "Open the File menu.")
+        XCTAssertEqual(shown, "Open the File menu.")
+        captions.forget()
+        give("Hints first is off.")
+        XCTAssertTrue(captions.has("Hints first is off."), "The next answer may have it on a slip")
+    }
+
     func testItKnowsWhatItSays() throws {
         give("I saved it.", "Shall I send it, too?")
         for words in ["I saved it.", "Shall I send it, too?", "I saved it.\nShall I send it, too?"] { XCTAssertTrue(captions.has(words), words) }
