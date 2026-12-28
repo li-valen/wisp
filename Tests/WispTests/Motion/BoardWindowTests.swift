@@ -135,8 +135,10 @@ final class BoardWindowTests: XCTestCase {
         _ = drawings.words(in: "@board flow \"Beside\"\n@node a \"One\"\nSo.\n")
         let board = try XCTUnwrap(drawings.boards.first)
         let place = drawings.screens[0].inPicture(board.sheet)
-        _ = drawings.words(in: "@bracket \(Int(place.minX - 90)) \(Int(place.minY + 40)) 60 200 \"these belong together\"\nLook.\n")
+        // The area is clear of the board, and only its brace and label are not.
+        _ = drawings.words(in: "@bracket \(Int(place.minX - 130)) \(Int(place.minY + 40)) 70 200 \"these belong together\"\nLook.\n")
         let before = drawings.boards[0].frame
+        XCTAssertEqual(before, board.frame)
         for _ in 0 ..< 400 where drawings.screens[0].notes.values.contains(where: { $0.sheet == nil }) { try await Task.sleep(for: .milliseconds(5)) }
         let zones = drawings.screens[0].markedAreas
         XCTAssertFalse(zones.contains { $0.intersects(drawings.boards[0].frame) }, "\(before) and then \(drawings.boards[0].frame), marks \(zones)")

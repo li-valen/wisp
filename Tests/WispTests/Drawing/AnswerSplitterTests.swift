@@ -163,6 +163,18 @@ final class AnswerSplitterTests: XCTestCase {
         XCTAssertLessThanOrEqual(labels.max() ?? 0, 3)
     }
 
+    /// Without an example of it, a name or a number was only said in 3 of 10 answers. A question about the screen still begins with its mark.
+    func testThePromptAsksForABoardForASingleFact() throws {
+        let prompt = VoicePrompt.system(isDrawing: true)
+        XCTAssertTrue(prompt.contains("always a board, also for a name, a number, a word or a yes"))
+        XCTAssertTrue(prompt.contains("Only with a board, one short sentence with the answer comes first"))
+        let fact = try XCTUnwrap(prompt.components(separatedBy: "Asked who wrote Emma:\n").last?.components(separatedBy: "\n\n").first)
+        let lines = fact.split(separator: "\n")
+        XCTAssertEqual(lines.filter { $0.hasPrefix("@node") }.count, 2)
+        XCTAssertFalse(try XCTUnwrap(lines.first).hasPrefix("@"))
+        XCTAssertFalse(try XCTUnwrap(lines.last).hasPrefix("@"))
+    }
+
     func testThePromptStaysShort() {
         XCTAssertLessThan(VoicePrompt.system(isDrawing: true).split(whereSeparator: \.isWhitespace).count, 1935)
     }

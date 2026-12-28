@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import WispCanvas
 import WispCore
@@ -55,6 +56,29 @@ final class ReadingTests: XCTestCase {
         try await eventually("it is drawn") { self.flown.count == 1 }
         XCTAssertNotNil(drawings.screens[0].texture)
         XCTAssertNotEqual(drawings.tint(at: CGPoint(x: 340, y: 600)), .coral)
+    }
+
+    /// The voice has the beginning of a sentence already, and the mark waits for all of it. Written words wait with it, or they would come up elsewhere first.
+    func testWrittenWordsWaitAsLongAsTheirMark() throws {
+        let drawings = drawings(), slip = WrittenVoice.Slip(text: try XCTUnwrap(SlipText.pieces(of: "For most desks,").first))
+        func waits() -> Bool {
+            var last = false
+            drawings.ground(under: Just(slip)).sink { last = $0.ground.isBeforeMark }.cancel()
+            return last
+        }
+        _ = drawings.begin(question: "What is this?", on: TwoDisplays.pictures(), isDrawing: true)
+        XCTAssertFalse(waits())
+        drawings.answer.reading.pages = [1: Self.page]
+        _ = drawings.words(in: "@circle 95 292 420 22 \"this one\"\nFor most desks, ")
+        drawings.tellNext()
+        XCTAssertEqual(flown.count, 0, "which words these are is not known yet")
+        XCTAssertTrue(waits())
+        XCTAssertTrue(drawings.holdsWords)
+        _ = drawings.words(in: "its metabolism drops.\nNext.\n")
+        drawings.tellNext()
+        XCTAssertEqual(flown.count, 1)
+        XCTAssertFalse(waits(), "the ember is on its way, and the words come up when it rests")
+        XCTAssertFalse(drawings.holdsWords)
     }
 
     /// Its ink was worked out for the place that Claude sent.

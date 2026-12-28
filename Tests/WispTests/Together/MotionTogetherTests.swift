@@ -211,6 +211,23 @@ final class MotionTogetherTests: TogetherTestCase {
         }
     }
 
+    /// The same with one that they bring back from the shelf while the voice is still on its way to the place.
+    func testAgainIsAboutABoardFromTheShelfAlsoWhenAPlaceComesAfterIt() async throws {
+        voice = patient(0.8)
+        let app = try await moving()
+        let (old, _) = told(Self.slope, aside: "")
+        answer("First look at this.\n@point 300 300 \"Here\"\nThat is the formula for it.\n")
+        app.ask("Where is it?")
+        try await eventually("all of it is here") { self.heard.all.count == 1 && !app.drawings.answer.isRunning }
+        let board = try XCTUnwrap(old.boards.first)
+        XCTAssertTrue(app.drawings.open(board.board, id: board.id, isPinned: false))
+        app.drawings.look(at: board.id)
+        try await finish(app)
+        XCTAssertTrue(companion.calls.contains { $0.contains("Here") }, "it pointed: \(companion.calls)")
+        XCTAssertEqual(app.drawings.shownMotion, board.id)
+        await app.shutdown()
+    }
+
     // MARK: - Captions
 
     /// A picture without ranges is only there once its first words come, which is late for a caption to make way.

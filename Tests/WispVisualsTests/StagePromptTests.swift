@@ -71,6 +71,15 @@ final class StagePromptTests: XCTestCase {
         for motion in short.components(separatedBy: ", ") { XCTAssertNoThrow(try StageLine.command(in: "@move " + motion), motion) }
     }
 
+    /// Asked with other words, a real Claude had half of its numbers run the wrong way, and a picture that should move stood still in 8 of 30 answers.
+    func testSaysWhichEndOfAMovementIsWhich() throws {
+        for rule in ["If something grows, shifts, turns or closes in", "say where it starts", "@put the last value", "run h 2 (starts at 2)"] { XCTAssertTrue(StagePrompt.rules.contains(rule), rule) }
+        let reel = try reel(StagePrompt.examples.split(separator: "\n").dropFirst().joined(separator: "\n"))
+        func gap(_ time: Double) -> Double? { if case let .number(value)? = reel.frame(at: time).figure("h")?.form { value } else { nil } }
+        XCTAssertEqual(try XCTUnwrap(gap(0)), 1.5, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(gap(reel.length)), 0.01, accuracy: 1e-9)
+    }
+
     /// The rule of CONTRACT.md: only the instructions for the hands may name the lines that act on the Mac.
     func testNeverNamesTheLinesThatAct() {
         let all = StagePrompt.rules + StagePrompt.examples + StagePrompt.request(for: Stage(kind: .grid))
