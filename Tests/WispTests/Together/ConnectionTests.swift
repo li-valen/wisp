@@ -31,12 +31,18 @@ final class ConnectionTests: EarlyTestCase {
     func testAShortCommandIsNotWaitedFor() async throws {
         let app = try app("scroll down", isOn: false)
         ears.script.finalLag = .seconds(3)
-        app.beginListening()
-        try await Task.sleep(for: .milliseconds(700))
-        let released = ContinuousClock.now
-        app.finishListening()
-        try await eventually("it scrolled") { hands.performed.count == 1 }
-        XCTAssertLessThan(released.duration(to: .now), .milliseconds(1000))
+        var times: [Duration] = []
+        for count in 1 ... 3 {
+            app.beginListening()
+            try await Task.sleep(for: .milliseconds(700))
+            let released = ContinuousClock.now
+            app.finishListening()
+            try await eventually("it scrolled") { hands.performed.count == count }
+            times += [released.duration(to: .now)]
+            try await eventually("it is over") { app.phase == .idle }
+        }
+        // The fastest one: another process can only make it longer. With the usual wait it takes 0.93 s.
+        XCTAssertLessThan(times.min() ?? .seconds(1), .milliseconds(800))
         await app.shutdown()
     }
 

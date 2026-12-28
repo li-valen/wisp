@@ -33,10 +33,10 @@ extension AppState {
         return BoardText.note(for: whole, opening: BoardText.closed)
     }
 
-    /// Opens it for the first line that changes it.
-    func expectChange() {
+    /// Opens it for the first line that changes it, if Claude knows of it.
+    func expectChange(isTold: Bool) {
         drawings.that.closed = nil
-        guard let text = recalledText else { return }
+        guard isTold, let text = recalledText else { return }
         drawings.that.closed = ClosedText(title: text.board.title) { [weak self] in self?.openRecalled(text) }
     }
 

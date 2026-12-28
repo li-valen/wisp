@@ -30,6 +30,7 @@ extension AppState {
             pauseAnswer()
             // They go at once, so that nothing is in the way of what is circled now. The gap in a proof stays in view.
             if !drawings.hasLastingMarks { drawings.removeMarks() }
+            overlay?.returnHome()
         } else {
             stopReply(keepsLastingMarks: true)
         }
