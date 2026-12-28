@@ -104,15 +104,12 @@ extension AppState {
         guard let command = commandBeside(sentence) else { return false }
         headStart.stopAnswer()
         instant.remember(command)
-        noteDeed(command.again)
-        if !command.wish.isAboutSound {
+        let news = try await carryOut(command, for: sentence) { [self] in
             // What the answer has marked moves away under the marks, and what it would mark from here on has moved already.
             drawings.screenChanges(.none)
-            takeMarksAlong(with: command.wish, at: sentence.pointer)
             overlay?.returnHome()
             hasMovedPage = true
         }
-        let news = try await instant.carryOut(command.wish, at: sentence.pointer, askedAt: sentence.askedAt)
         goOn()
         guard let news else { return true }
         // How loud it is they hear, because Wisp talks on.

@@ -33,6 +33,11 @@ extension AppState {
         }
     }
 
+    /// It was tried and did not work, so the key would take back something else.
+    func noteFailure(_ news: InstantHands.News?, of wish: InstantWish) {
+        if case .says = news, wish.isUndoneByKey { ownDeed = .elsewhere }
+    }
+
     /// Whether "undo that" is about something that Command+Z would not undo. Then Claude has to find out what.
     func isUndoElsewhere(_ sentence: Sentence) -> Bool {
         guard InstantWords.undoesThat(sentence.text) else { return false }

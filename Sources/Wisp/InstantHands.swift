@@ -66,8 +66,12 @@ final class InstantHands {
     // MARK: - Doing it
 
     /// Returns once it is done, and nil if there is nothing to tell. Throws when Wisp must not act at all.
-    /// - Parameter pointer: Where it was when the keys were let go, in AppKit global coordinates. Nil when the command was typed.
-    func carryOut(_ wish: InstantWish, at pointer: CGPoint?, askedAt: ContinuousClock.Instant = .now) async throws -> News? {
+    /// - Parameters:
+    ///   - pointer: Where it was when the keys were let go, in AppKit global coordinates. Nil when the command was typed.
+    ///   - onChange: Called right before something changes on the screen, and never if they say no to that.
+    func carryOut(
+        _ wish: InstantWish, at pointer: CGPoint?, askedAt: ContinuousClock.Instant = .now, onChange: @escaping () -> Void = {}
+    ) async throws -> News? {
         guard let state, let steps else { return nil }
         if case let .volume(change) = wish { return await turn(change) }
         let map = PointerMap(displays: state.camera.displayFrames())
@@ -75,7 +79,7 @@ final class InstantHands {
             if state.drawings.boards.contains(where: { $0.frame.contains(pointer) }) { return try await clickBoard(kind, at: map.place(of: pointer)) }
             if map.target(at: map.place(of: pointer)) == nil { return .says(HandsFailure.offScreen.inFewWords(for: wish)) }
         }
-        stage.begin(wish)
+        stage.begin(wish, onChange: onChange)
         defer { stage.end() }
         var scroll: InstantScroll?
         do {
@@ -147,7 +151,7 @@ private final class InstantStage: HandsStage {
     private static let boardTime: Duration = .milliseconds(20)
 
     private weak var state: AppState?
-    private var isScroll = false
+    private var isScroll = false, onChange: () -> Void = {}
     /// A click is meant for what is seen there, and boards are in nobody's way while an app opens, which can take some seconds.
     private var needsBoardsAside = false
     /// What the person was asked last.
@@ -155,8 +159,8 @@ private final class InstantStage: HandsStage {
 
     init(_ state: AppState?) { self.state = state }
 
-    func begin(_ wish: InstantWish) {
-        (isScroll, needsBoardsAside) = (false, true)
+    func begin(_ wish: InstantWish, onChange: @escaping () -> Void) {
+        (isScroll, needsBoardsAside, self.onChange) = (false, true, onChange)
         switch wish {
         case .click, .open: needsBoardsAside = false
         case .scroll: isScroll = true
@@ -164,7 +168,10 @@ private final class InstantStage: HandsStage {
         }
     }
 
-    func end() { if state?.isActing == false { state?.drawings.isActing = false } }
+    func end() {
+        onChange = {}
+        if state?.isActing == false { state?.drawings.isActing = false }
+    }
 
     /// The panel would get the keys. Boards let the wheel through, and leave Escape to the app in front.
     func willAct() async {
@@ -187,7 +194,10 @@ private final class InstantStage: HandsStage {
         return isYes
     }
 
-    func approach(_ aim: Aim, for command: HandCommand) {}
+    /// It comes by here once more after a yes.
+    func approach(_ aim: Aim, for command: HandCommand) {
+        if !aim.isAskedAbout { onChange() }
+    }
     func hear(_ text: String) {}
     func replyEnded() {}
 }

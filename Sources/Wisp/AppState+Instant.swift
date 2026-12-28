@@ -25,17 +25,27 @@ extension AppState {
         }
         cancel()
         drawings.lookAway()
-        takeMarksAlong(with: command.wish, at: sentence.pointer)
         instant.remember(command)
-        noteDeed(command.again)
         if case let .open(wish) = command.wish, wish.isBoard {
+            noteDeed(command.again)
             openBoard(called: wish.name)
             return .done
         }
-        run { [self] in
-            try await pass(on: try await instant.carryOut(command.wish, at: sentence.pointer, askedAt: sentence.askedAt), answering: sentence.text)
-        }
+        run { [self] in try await pass(on: try await carryOut(command, for: sentence), answering: sentence.text) }
         return .done
+    }
+
+    /// Does it. What is marked goes, and "undo that" is about this one, from when something really changes: not if they say no to it, nor if it cannot
+    /// be done.
+    func carryOut(_ command: InstantHands.Command, for sentence: Sentence, onChange: @escaping () -> Void = {}) async throws -> InstantHands.News? {
+        if command.wish.isAboutSound { noteDeed(command.again) }
+        let news = try await instant.carryOut(command.wish, at: sentence.pointer, askedAt: sentence.askedAt) { [self] in
+            onChange()
+            takeMarksAlong(with: command.wish, at: sentence.pointer)
+            noteDeed(command.again)
+        }
+        noteFailure(news, of: command.again)
+        return news
     }
 
     /// Marks that are kept go with what is under them. A scroll is where the pointer is, and a click, a zoom or a text in the window in front.
