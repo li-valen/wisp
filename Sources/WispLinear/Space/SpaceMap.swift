@@ -59,21 +59,41 @@ struct SpaceMap: Equatable, Sendable {
     // MARK: - Whether it turns
 
     /// Whether only one line stays, or space makes half a turn around it. The same question that the plane asks.
-    var isTurn: Bool {
-        guard size > 0 else { return false }
-        let matrix = matrix * (1 / size)
-        let (first, second, third) = matrix.columns
-        // The characteristic polynomial, x^3 + b x^2 + c x + d.
-        let b = -(first.x + second.y + third.z)
-        let c = first.x * second.y - second.x * first.y + first.x * third.z - third.x * first.z + second.y * third.z - third.y * second.z
-        let d = -matrix.determinant
+    var isTurn: Bool { turnedAround != nil }
+
+    /// The line that stays while everything else turns. Nil for a map that keeps more of its lines, which then moves straight.
+    var turnedAround: Place3? {
+        guard size > 0 else { return nil }
+        let even = SpaceMap(matrix * (1 / size)), (b, c, d) = even.characteristic
         let discriminant = b * b * c * c - 4 * c * c * c - 4 * b * b * b * d - 27 * d * d + 18 * b * c * d
-        if discriminant < -1e-12 { return true }
+        if discriminant < -1e-12 { return even.stays(times: Self.root(b, c, d)) }
         let spread = b * b - 3 * c
-        guard discriminant < 1e-9, spread > 1e-6 else { return false }
+        guard discriminant < 1e-9, spread > 1e-6 else { return nil }
         // Two equal factors. When they are negative, and a whole plane has them, that plane is turned around.
         let double = (9 * d - b * c) / (2 * spread)
-        return double < -1e-6 && SpaceMap(matrix - matrix_identity_double3x3 * double).image.count == 1
+        guard double < -1e-6, SpaceMap(even.matrix - matrix_identity_double3x3 * double).image.count == 1 else { return nil }
+        return even.stays(times: -b - 2 * double)
+    }
+
+    /// A direction that the map only makes so many times as long.
+    private func stays(times factor: Double) -> Place3? { SpaceMap(matrix - matrix_identity_double3x3 * factor).kernel.first }
+
+    /// The characteristic polynomial, x^3 + b x^2 + c x + d.
+    private var characteristic: (b: Double, c: Double, d: Double) {
+        let (first, second, third) = matrix.columns
+        let minors = first.x * second.y - second.x * first.y + first.x * third.z - third.x * first.z + second.y * third.z - third.y * second.z
+        return (-(first.x + second.y + third.z), minors, -matrix.determinant)
+    }
+
+    /// The only real one, by halves.
+    private static func root(_ b: Double, _ c: Double, _ d: Double) -> Double {
+        func value(_ x: Double) -> Double { ((x + b) * x + c) * x + d }
+        let reach = 1 + max(abs(b), abs(c), abs(d))
+        let ends = (0 ..< 90).reduce((low: -reach, high: reach)) { ends, _ in
+            let middle = (ends.low + ends.high) / 2
+            return value(middle) < 0 ? (middle, ends.high) : (ends.low, middle)
+        }
+        return (ends.low + ends.high) / 2
     }
 }
 

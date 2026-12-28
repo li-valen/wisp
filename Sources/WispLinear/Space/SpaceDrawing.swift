@@ -47,6 +47,8 @@ struct SpaceDrawing: WrittenDrawing {
     /// What a matrix leaves, and what it takes to zero. Nil when it keeps all of space.
     let image: Flat?
     let kernel: Flat?
+    /// The line that space turns around, if it does.
+    let hinge: Flat?
     let floor: (x: ClosedRange<Double>, y: ClosedRange<Double>)
     let axes: Place3
     let labels: [SpaceLabel]
@@ -63,17 +65,18 @@ struct SpaceDrawing: WrittenDrawing {
         side = 1 / unit
         vectors = word.vectors.enumerated().map { Pointer(name: $1.name, tip: tips[$0], color: word.map == nil ? $0 : nil) }
         spans = word.spans.compactMap { numbers in Self.flat(numbers.map { tips[$0] }, holding: tips) }
-        image = word.map.flatMap { $0.image.count == 3 ? nil : Self.flat($0.image.map { $0 / unit }, holding: ends) }
+        image = word.map.flatMap { $0.image.count == 3 ? nil : Self.flat($0.image.map { $0 / unit }, holding: ends + Self.cube($0).map { $0 / unit }) }
         kernel = word.map.flatMap { Self.flat($0.kernel, holding: []) }
+        hinge = kernel == nil ? word.map?.turnedAround.flatMap { Self.flat([$0], holding: ends) } : nil
         let inside = numbers.map { $0 / unit } + [Metrics.least]
         let far = inside.reduce(Place3.zero) { simd_max($0, $1) }, near = inside.reduce(Place3.zero) { simd_min($0, $1) }
         let floor = (x: min(-1, near.x.rounded(.down)) ... far.x.rounded(.up), y: min(-1, near.y.rounded(.down)) ... far.y.rounded(.up))
         axes = Place3(floor.x.upperBound, floor.y.upperBound, far.z) + Place3(repeating: Metrics.axis)
         self.floor = floor
-        lookout = Self.lookout(word, tips + ends, spans + [image, kernel].compactMap { $0 })
+        let flats: [Flat] = spans + [image, kernel, hinge].compactMap { $0 }
+        lookout = Self.lookout(word, tips + ends, flats)
         // Everything that will ever be seen, so that nothing has to be cut or moved later.
         let ground: [Place3] = [floor.x.lowerBound, floor.x.upperBound].flatMap { x in [floor.y.lowerBound, floor.y.upperBound].map { Place3(x, $0, 0) } }
-        let flats: [Flat] = spans + [image, kernel].compactMap { $0 }
         let ends3 = [Place3(axes.x, 0, 0), Place3(0, axes.y, 0), Place3(0, 0, axes.z)]
         let all: [Place3] = Array(inside.dropLast()) + ground + flats.flatMap(\.corners) + ends3
         let places = all.map(SpaceCamera(lookout).point)
@@ -84,7 +87,7 @@ struct SpaceDrawing: WrittenDrawing {
         size = CGSize(width: (right - left) * scale + Metrics.margin.width * 2, height: (bottom - top) * scale + Metrics.margin.height * 2)
         origin = CGVector(dx: -(left + right) / 2 * scale, dy: -(top + bottom) / 2 * scale)
         labels = SpaceLabelPlan(camera: SpaceCamera(lookout, scale: Double(scale)), unit: unit)
-            .labels(word, tips: tips, ends: ends, image: image, kernel: kernel, spans: spans, floor: floor, axes: axes)
+            .labels(word, tips: tips, ends: ends, image: image, kernel: kernel, others: spans + [hinge].compactMap { $0 }, floor: floor, axes: axes)
     }
 
     /// `turn` is how far it still is from where one looks at it in the end.

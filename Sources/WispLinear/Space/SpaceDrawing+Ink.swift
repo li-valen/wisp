@@ -36,7 +36,8 @@ extension SpaceDrawing {
     private func moved(_ pen: SpacePen, _ map: SpaceMap, _ reach: Double) -> [InkMark] {
         let presence = Ease.ramp(reach, Self.revealing.from, Self.revealing.to)
         func half(_ above: Bool) -> [InkMark] {
-            (image.map { pen.flat($0, above: above, isDotted: false) } ?? []).map { $0.faded(presence) } + (kernel.map { pen.flat($0, above: above, isDotted: true) } ?? [])
+            (image.map { pen.flat($0, above: above, isDotted: false) } ?? []).map { $0.faded(presence) }
+                + (hinge.map { pen.flat($0, above: above, isDotted: false) } ?? []) + (kernel.map { pen.flat($0, above: above, isDotted: true) } ?? [])
         }
         let before = vectors.map { pen.thin($0.tip) }.flatMap { $0 }
         let paths = image == nil ? [] : vectors.flatMap { pen.path(from: $0.tip, to: map($0.tip)) }

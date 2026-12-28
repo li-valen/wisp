@@ -34,6 +34,15 @@ final class SpaceTests: XCTestCase {
         }
     }
 
+    func testFindsTheLineThatATurnTurnsAround() throws {
+        for (rows, line) in [([0, 0, 1, 1, 0, 0, 0, 1, 0], Place3(1, 1, 1)), ([-1, 0, 0, 0, -1, 0, 0, 0, 1], Place3(0, 0, 1)), ([0, -2, 0, 2, 0, 0, 0, 0, 3], Place3(0, 0, 1))] as [([Double], Place3)] {
+            let found = try XCTUnwrap(map(rows).turnedAround)
+            XCTAssertLessThan(simd_length(simd_cross(found, line)), 1e-7)
+        }
+        for item in maps { if let line = item.turnedAround { XCTAssertLessThan(simd_length(simd_cross(item(line), line)), 1e-6 * max(1, item.size)) } }
+        XCTAssertNil(map([1, 1, 0, 0, 1, 0, 0, 0, 1]).turnedAround)
+    }
+
     /// The floor moves as the plane does under the same matrix.
     func testMovesTheFloorByTheLawOfThePlane() {
         var random = SeededRandom(seed: 4)

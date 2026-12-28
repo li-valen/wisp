@@ -41,14 +41,16 @@ struct SpaceLabelPlan {
     let unit: Double
 
     func labels(
-        _ word: SpaceWord, tips: [Place3], ends: [Place3], image: SpaceDrawing.Flat?, kernel: SpaceDrawing.Flat?, spans: [SpaceDrawing.Flat],
+        _ word: SpaceWord, tips: [Place3], ends: [Place3], image: SpaceDrawing.Flat?, kernel: SpaceDrawing.Flat?, others: [SpaceDrawing.Flat],
         floor: (x: ClosedRange<Double>, y: ClosedRange<Double>), axes: Place3
     ) -> [SpaceLabel] {
         let columns = word.map?.columns.map { $0 / unit } ?? []
         let axisEnds = [Place3(axes.x, 0, 0), Place3(0, axes.y, 0), Place3(0, 0, axes.z)]
-        let flats: [SpaceDrawing.Flat] = spans + [image, kernel].compactMap { $0 }
+        let flats: [SpaceDrawing.Flat] = others + [image, kernel].compactMap { $0 }
         let arrows: [Place3] = tips + ends + columns + axisEnds
-        let ink: [CGPoint] = arrows.flatMap { dots(.zero, $0) }
+        // The dotted lines from a tip, down to its shadow or to where the matrix takes it.
+        let ways: [Edge] = zip(tips, word.map == nil ? tips.map { Place3($0.x, $0.y, 0) } : ends).map { ($0, $1) }
+        let ink: [CGPoint] = arrows.flatMap { dots(.zero, $0) } + ways.flatMap { dots($0.from, $0.to) }
         let thin: [CGPoint] = (flats.flatMap { Self.border($0.corners) } + Self.cubeEdges(columns)).flatMap { dots($0.from, $0.to) }
         let wishes = names(word, tips, ends) + flatNames(image, kernel) + axisNames(axisEnds) + scaleNames(floor)
         return wishes.reduce(into: (labels: [SpaceLabel](), frames: [CGRect]())) { result, wish in
@@ -79,7 +81,7 @@ struct SpaceLabelPlan {
             let frame = CGRect(x: spot.x + way.dx - size.width / 2, y: spot.y + way.dy - size.height / 2, width: size.width, height: size.height)
             let covered = frames.map { $0.insetBy(dx: -4, dy: -1).intersection(frame) }.reduce(0) { $0 + ($1.isNull ? 0 : $1.width * $1.height) }
             let inner = frame.insetBy(dx: -3, dy: 1)
-            let crossed = CGFloat(ink.filter(inner.contains).count) * 6 + CGFloat(thin.filter(inner.contains).count) * 3
+            let crossed = CGFloat(ink.filter(inner.contains).count) * 14 + CGFloat(thin.filter(inner.contains).count) * 4
             return (way, frame, covered + crossed + CGFloat(rank))
         }
         let best = options.min { $0.cost < $1.cost } ?? options[0]
