@@ -12,7 +12,7 @@ types it. What the tools promise is adapted from Freefall (THIRD_PARTY.md).
 
 - `WispDoor` has no app code. `Wisp --mcp` and `Wisp --do` are only this: no window, no permission, no network. `WispApp.main` asks `DoorCommand` before it touches AppKit. **Without that line `Wisp --mcp` opens a
   second Wisp**, so the tests that start the program look for it first.
-- The file is `~/Library/Application Support/Wisp/door/wisp.sock`: the folder 700, the file 600, and both made anew each time. No port. Both sides ask macOS whose program is at the other end (`getpeereid`) and hang
+- The file is `~/Library/Application Support/Wisp/door/wisp.sock`: the folder 700, also if it was open to others before, and the file 600. No port. Both sides ask macOS whose program is at the other end (`getpeereid`) and hang
   up on another user, root included. A test gives the program another folder with `WISP_DOOR`.
 - With the switch off nothing of it exists: no file, no thread, no folder. On, a source waits for somebody to knock.
 - One line of JSON each way (`DoorCall`, `DoorAnswer`), several calls at once. A call of more than 1 MB, or one that is no call, ends the connection. 32 connections at most: each Claude Code that has used Wisp keeps one.
@@ -34,6 +34,7 @@ types it. What the tools promise is adapted from Freefall (THIRD_PARTY.md).
 - **Nobody hears it.** `AppState.say` asks `Door.hears`, so the words neither go to the voice nor on slips. What the person sees: the slip "Claude Code: “open the preview ...”" until the answer begins, the companion, the
   panel with Stop, and the last answer there.
 - Claude is told who asks (`Door.note`, a line in `AppState.prompt`), and only then. The instructions did not grow. Hints first does not count, because nobody who learns is listening, and the sentences that turn a switch of the person are left to Claude.
+- If Claude writes on a board of text all the same, that text goes back behind its words (`Drawings.newText`).
 - The conversation is the same one, so "go on with that" works for the person. With "Keep my questions" on, these are in the list, too. Steps are in neither.
 - An id or a pixel is about the last look of that connection. `OwnSteps.run(seen:)` puts the meaning of its numbers back (`adopt`) and compares window and title as for Claude's first step. After steps the numbers go on.
 - `steps` waits for the screen after each step and lets the companion fly ahead (`OwnSteps(isTask:)`, `DoorStage`), but nothing watches the screens, so the sharing sign stays away.
@@ -52,8 +53,8 @@ wait, and an order from five minutes ago is a surprise. The person never waits: 
 - **The window that it runs in.** Claude Code asks its own questions in a terminal, and Wisp could type "yes" there. So nobody at the door clicks, types, presses keys, drags or uses menus in the app that they run in, not even in words:
   `GuardedHands` is around the hands of every step and asks `Door.refusal(of:at:)`. Which app that is: the parents of the process as macOS says, and what macOS told it about its app (`__CFBundleIdentifier`), for tmux and iTerm. In an
   editor with a terminal that means all of the editor.
-- **`DoorSight` is the one place for password managers and for apps that are never to be looked at.** `look` and `steps` ask it about the app in front, and about the app that steps have led to, before anything goes out or is done. It goes by `LeftOutApps` now, which is empty. `do`
-  needs no question there: its pictures and lists are made where the same apps are left out for everybody.
+- **`DoorSight` is the one place for password managers and for apps that are never to be looked at.** It is asked about the app in front and the one that steps have led to, before a look goes out and before steps begin, and in `Door.refusal(of:at:)` about the app of each step that sets
+  something off, also of a task in words. It goes by `LeftOutApps`, which is empty now. What pictures and lists leave out for everybody is not in those that go through the door either.
 - A locked Mac: nothing, and what was seen before does not count any more.
 
 ## 5. Files
