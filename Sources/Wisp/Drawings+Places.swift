@@ -41,7 +41,7 @@ extension Drawings {
         let others = boards.filter { $0.id != id }.map(\.frame)
         return BoardPlacement(
             displays: home + all.filter { !home.contains($0) },
-            keepClear: allMarked.flatMap(\.markedAreas) + answer.pointedAt + others + aroundPointer + windowFrames + [handover.slip, answer.rest].compactMap { $0 },
+            keepClear: allMarked.flatMap(\.markedAreas) + answer.pointedAt + others + aroundPointer + windowFrames + [handover.slip, answer.rest, waitingPlace()].compactMap { $0 },
             busy: { [screens] area in screens.filter { $0.displayFrame.intersects(area) }.reduce(0) { $0 + $1.words(in: area) } }
         )
     }

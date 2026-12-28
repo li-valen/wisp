@@ -140,6 +140,57 @@ final class CompanionAsideTests: HandsTestCase {
         }
     }
 
+    // MARK: - Boards
+
+    func testItKeepsOffTheBoardsInItsCorner() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 945), corner = CompanionMotion.aside(in: screen)
+        func aside(_ papers: CGRect...) -> CGPoint { CompanionMotion.aside(in: screen, clearOf: papers) }
+        XCTAssertEqual(aside(CGRect(x: 24, y: 500, width: 600, height: 400)), corner)
+        let right = CGRect(x: 900, y: 24, width: 588, height: 420), left = CGRect(x: 24, y: 24, width: 500, height: 420)
+        XCTAssertEqual(aside(right), CGPoint(x: screen.maxX - corner.x, y: corner.y), "The other corner is free")
+        let above = aside(right, left)
+        XCTAssertEqual(above.x, corner.x)
+        XCTAssertFalse(CompanionMotion.room(at: above, in: screen).intersects(right))
+        XCTAssertEqual(aside(screen), corner, "There is no room anywhere")
+    }
+
+    /// The boards that are open count when it goes aside, and it stays there when they are closed.
+    func testItWaitsInTheOtherCornerIfABoardIsThere() async throws {
+        let app = try opened()
+        answer("@board flow \"Login\"\n@node a \"You sign in\" start\nIt goes like this.")
+        try await ask(app, "How does it work?")
+        let screen = try XCTUnwrap(stage).frame, corner = CompanionMotion.aside(in: screen), board = try XCTUnwrap(app.drawings.boards.first)
+        app.drawings.move(board.id, to: CGPoint(x: screen.maxX - board.frame.width - 24, y: screen.minY + 24))
+        hands.isWriting = true
+        app.isActing = true
+        let place = CGPoint(x: screen.minX + screen.maxX - corner.x, y: corner.y)
+        func isThere() -> Bool { stage.map { hypot($0.place.x - place.x, $0.place.y - place.y) < 2 } ?? false }
+        try await eventually("it is in the other corner") { isThere() }
+        app.drawings.close(board.id)
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertTrue(isThere(), "It does not move about")
+        app.isActing = false
+        await app.shutdown()
+    }
+
+    /// It has found its place when it went aside. What opens later goes somewhere else.
+    func testABoardThatOpensMeanwhileLeavesItsPlaceAlone() async throws {
+        let app = try opened()
+        app.isActing = true
+        XCTAssertNil(app.drawings.waitingPlace())
+        hands.isWriting = true
+        try await eventually("it goes aside") { self.isAside }
+        let place = try XCTUnwrap(app.drawings.waitingPlace()), size = CGSize(width: 560, height: 420)
+        XCTAssertTrue(app.drawings.placement(for: nil).keepClear.contains(place))
+        let displays = [Display(frame: try XCTUnwrap(stage).frame, visibleFrame: try XCTUnwrap(stage).frame)]
+        XCTAssertFalse(try XCTUnwrap(BoardPlacement(displays: displays, keepClear: [place]).opening(for: size, upTo: size)).intersects(place))
+        app.isActing = false
+        hands.isWriting = false
+        try await eventually("it is back") { !self.isAside }
+        XCTAssertNil(app.drawings.waitingPlace())
+        await app.shutdown()
+    }
+
     /// They write, and hold the keys in between. Whatever Wisp does for them then, their hands are still at the text.
     func testItStaysInTheCornerWhileTheyTalkToIt() async throws {
         let app = try opened(), task = Task<Void, Never> { try? await Task.sleep(for: .seconds(30)) }

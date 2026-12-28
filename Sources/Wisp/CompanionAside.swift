@@ -22,12 +22,32 @@ final class CompanionAside {
     var onLook: () -> Void = {}
     /// Whether Wisp still says or shows something.
     var isRead: () -> Bool = { true }
+    /// The boards and the panel, which it must not lie on.
+    var papers: () -> [CGRect] = { [] }
     private let isWriting: () -> Bool
+    /// Settled when it goes aside, so that it does not move about when a board opens or goes.
+    private var settled: (screen: CGRect, place: CGPoint)?
     private var looks: Task<Void, Never>?
 
     init(isWriting: @escaping () -> Bool) { self.isWriting = isWriting }
 
     var isOn: Bool { isNeeded && isWriting() }
+
+    /// Where it waits. Nil if it is beside the pointer.
+    func place(in screen: CGRect) -> CGPoint? {
+        guard isOn else {
+            if !isWriting() { isEnding = false }
+            settled = nil
+            return nil
+        }
+        if let settled, settled.screen == screen { return settled.place }
+        let place = CompanionMotion.aside(in: screen, clearOf: papers())
+        settled = (screen, place)
+        return place
+    }
+
+    /// What it needs there, with what hangs beside it. A board that opens keeps off that.
+    var room: CGRect? { isOn ? settled.map { CompanionMotion.room(at: $0.place, in: $0.screen) } : nil }
     private var isNeeded: Bool { isActing || hasTask || isEnding }
 
     /// They have asked for something new. The answer to that is read where the pointer is.
@@ -73,8 +93,24 @@ extension CompanionModel {
 extension CompanionMotion {
     private static let edge = CGSize(width: 44, height: 120)
 
-    /// The lower right corner, above the Dock.
-    static func aside(in screen: CGRect) -> CGPoint { CGPoint(x: screen.maxX - edge.width, y: screen.minY + edge.height) }
+    /// The lower right corner, above the Dock. If a board is there, the lower left one, or else right above that board.
+    static func aside(in screen: CGRect, clearOf papers: [CGRect] = []) -> CGPoint {
+        let right = CGPoint(x: screen.maxX - edge.width, y: screen.minY + edge.height), left = CGPoint(x: screen.minX + edge.width, y: right.y)
+        let inTheWay = papers.filter { $0.intersects(room(at: right, in: screen)) }
+        let above = CGPoint(x: right.x, y: (inTheWay.map(\.maxY).max() ?? 0) + CompanionMetrics.bubbleHalfHeight + clearance)
+        return [right, left, above].first { place in
+            let room = room(at: place, in: screen)
+            return screen.contains(room) && !papers.contains { $0.intersects(room) }
+        } ?? right
+    }
+
+    private static let clearance: CGFloat = 8
+
+    /// The ember and the widest slip beside it, towards the middle of the screen.
+    static func room(at place: CGPoint, in screen: CGRect) -> CGRect {
+        let (ember, slip, half) = (CompanionMetrics.auraRadius, CompanionMetrics.slipReach, CompanionMetrics.bubbleHalfHeight)
+        return CGRect(x: place.x > screen.midX ? place.x - slip : place.x - ember, y: place.y - half, width: slip + ember, height: half * 2)
+    }
 }
 
 extension AppState {

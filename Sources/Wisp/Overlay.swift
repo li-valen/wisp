@@ -56,6 +56,8 @@ final class Overlay {
         model.isMotionReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         aside.onLook = { [weak self] in self?.wake() }
         aside.isRead = { [model] in model.isRead }
+        aside.papers = { [weak state] in state.map { $0.drawings.boards.map(\.frame) + [$0.drawings.panelFrame()].compactMap { $0 } } ?? [] }
+        state.drawings.waitingPlace = { [weak aside] in aside?.room }
         observe(state)
         observeSystem()
     }
@@ -350,7 +352,7 @@ final class Overlay {
 
     private func home() -> CGPoint? {
         let pointer = NSEvent.mouseLocation
-        return screenFrame(near: pointer).map { aside.isOn ? CompanionMotion.aside(in: $0) : ground.home(beside: pointer, in: $0, clearOf: circled) }
+        return screenFrame(near: pointer).map { aside.place(in: $0) ?? ground.home(beside: pointer, in: $0, clearOf: circled) }
     }
 
     // MARK: - Screens

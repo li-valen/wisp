@@ -59,6 +59,8 @@ final class Drawings: ObservableObject {
     var hasNewCaption: () -> Bool = { false }
     /// Wisp's own panel while it is open, which a board should not cover.
     var panelFrame: () -> CGRect? = { nil }
+    /// Where the companion waits in a corner while the person writes, see `CompanionAside`.
+    var waitingPlace: () -> CGRect? = { nil }
     /// Whether the companion is hidden, so that places are marked, see Drawings+Hidden.swift.
     var marksPlaces = false
     /// The frame around a board that is pointed out while it is hidden. It is no mark: nobody keeps it, and Claude knows nothing of it.
