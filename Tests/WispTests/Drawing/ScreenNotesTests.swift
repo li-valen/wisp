@@ -2,6 +2,7 @@ import AppKit
 import LiveWatchCore
 import WispCanvas
 import WispCore
+import WispSketch
 import WispVisuals
 import XCTest
 @testable import Wisp
@@ -74,6 +75,18 @@ final class ScreenNotesTests: XCTestCase {
         }
         let areas = await taken.areas
         XCTAssertEqual(areas.count, 1)
+    }
+
+    /// Where a brace would lie on words, the area is shown like every other one, with the label of that.
+    func testABracketWithoutRoomIsATint() {
+        let note = ScreenNote(.bracket, CGRect(x: 400, y: 200, width: 200, height: 100), label: "same day")
+        let screen = DrawnScreen(id: 1, displayFrame: CGRect(x: 0, y: 0, width: 1600, height: 1000), picture: PixelSize(width: 1600, height: 1000))
+            .adding(note.frame, note: DrawnNote(note: note, sent: .now))
+        let crowded = ScreenGround(size: screen.displayFrame.size, busy: { $0.width * $0.height })
+        let drawn = screen.noting(0, on: ScreenSheet([note], on: crowded))
+        XCTAssertEqual(drawn.shown, [note.frame])
+        XCTAssertEqual(drawn.notes.count, 0)
+        XCTAssertEqual(screen.noting(0, on: ScreenSheet([note], on: ScreenGround(size: screen.displayFrame.size))).notes.count, 1)
     }
 
     func testAPartOfAScreenIsPutWhereItBelongs() {

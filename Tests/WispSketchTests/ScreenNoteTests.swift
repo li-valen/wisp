@@ -115,6 +115,44 @@ final class ScreenNoteTests: XCTestCase {
         XCTAssertEqual(try lines(ScreenNote(.zoom, MadeUpScreen.formula, label: "Two")), MarkLook.layers(.coral).count, "one line around the words, with its glow")
     }
 
+    // MARK: - Brackets
+
+    /// A page with words in these places, ten edges for each letter.
+    private func page(_ words: [CGRect]) -> ScreenGround {
+        ScreenGround(size: MadeUpScreen.size, busy: { area in words.reduce(0) { $0 + max(0, $1.intersection(area).width) * max(0, $1.intersection(area).height) / 10 } })
+    }
+
+    /// Claude sends whole rows of the window. The brace stands right behind the longest line, and there is room for its label.
+    func testABracketHoldsTheWordsAndNotTheRows() throws {
+        let lines = [300, 420, 260].enumerated().map { CGRect(x: 60, y: 200 + CGFloat($0) * 24, width: CGFloat($1), height: 16) }
+        let plan = try plan(.bracket, CGRect(x: 0, y: 194, width: 1240, height: 76), "replaced", on: page(lines))
+        guard case let .bracket(route) = plan.shape else { return XCTFail("no brace") }
+        XCTAssertEqual(try XCTUnwrap(route.map(\.x).min()), 480 + 8, accuracy: 4)
+        XCTAssertTrue(ground.bounds.contains(try XCTUnwrap(plan.tags.first).frame))
+    }
+
+    /// Its label lay on the date that the sentence was about, or was cut off by the edge of the screen.
+    func testItsLabelIsNeverOnWordsAndNeverPastTheEdge() throws {
+        let rows = [CGRect(x: 400, y: 200, width: 120, height: 16), CGRect(x: 400, y: 240, width: 120, height: 16)], area = CGRect(x: 396, y: 194, width: 130, height: 68)
+        let beside = CGRect(x: 580, y: 190, width: 300, height: 80), further = CGRect(x: 560, y: 205, width: 40, height: 40)
+        for words in [[beside], [further], [beside, CGRect(x: 200, y: 190, width: 120, height: 80)]] {
+            let ground = page(rows + words), plan = ScreenPlan(ScreenNote(.bracket, area, label: "same day"), on: ground)
+            guard let plan else { continue }
+            for zone in plan.zones.dropFirst() { XCTAssertLessThan(ground.busy(zone.insetBy(dx: 5, dy: 5)), 17, "\(words): \(zone)") }
+        }
+        XCTAssertNotNil(ScreenPlan(ScreenNote(.bracket, area, label: "same day"), on: page(rows + [beside])))
+        let everywhere = page([CGRect(origin: .zero, size: MadeUpScreen.size)])
+        XCTAssertNil(ScreenPlan(ScreenNote(.bracket, area, label: "same day"), on: everywhere), "then the area gets the tint that every other one has")
+    }
+
+    /// It hid two words of the table that stood beside the formula.
+    func testAnEnlargedPartRatherGoesFurtherAwayThanOnOtherWords() throws {
+        let area = CGRect(x: 400, y: 300, width: 140, height: 20), near = [CGRect(x: 380, y: 340, width: 400, height: 60), CGRect(x: 380, y: 200, width: 400, height: 80), CGRect(x: 560, y: 290, width: 300, height: 40)]
+        let ground = page([area] + near)
+        guard case let .zoom(slip) = try plan(.zoom, area, on: ground).shape else { return XCTFail("no slip") }
+        XCTAssertLessThan(ground.busy(slip), 30)
+    }
+
     /// It has to be there within a tenth of a second of its line. This is a build for tests on a Mac that may be busy, so the app is several times
     /// faster: 43 ms on a quiet one even so.
     func testIsReadyInNoTime() throws {

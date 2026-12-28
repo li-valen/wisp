@@ -90,10 +90,14 @@ extension DrawnScreen {
         }
     }
 
-    /// The same marks with the ink of this one. One without a place is left out.
+    /// The same marks with the ink of this one. One without a place is left out, and a bracket is the tint that every other area gets.
     func noting(_ index: Int, on sheet: ScreenSheet) -> DrawnScreen {
-        guard !sheet.isEmpty else { return erasing([index]) }
         var next = self
+        guard !sheet.isEmpty else {
+            guard notes[index]?.note.kind == .bracket else { return erasing([index]) }
+            next.notes[index] = nil
+            return next
+        }
         next.notes[index]?.sheet = sheet
         return next
     }

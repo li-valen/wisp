@@ -69,11 +69,10 @@ public struct ScreenGround: Sendable {
         return CGRect(x: left, y: top, width: right - left, height: foot - top)
     }
 
-    /// How much of a frame is off the screen, in square points.
-    func outside(_ frame: CGRect) -> CGFloat {
-        let seen = frame.intersection(bounds)
-        return frame.width * frame.height - (seen.isNull ? 0 : seen.width * seen.height)
-    }
+    /// Whether something here would hide nothing: no words, nothing that is there already, and not past the edge.
+    func isFree(_ frame: CGRect) -> Bool { bounds.insetBy(dx: -1, dy: -1).contains(frame) && busy(frame) <= Self.dirt && !taken.contains { $0.intersects(frame) } }
+    /// Less than two letters.
+    private static let dirt: CGFloat = 16
 
     /// Beside a frame: right, left, below and above, for something of this size.
     static func around(_ frame: CGRect, _ size: CGSize, gap: CGFloat) -> [CGRect] {

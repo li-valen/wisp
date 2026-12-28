@@ -65,33 +65,34 @@ struct ScreenPlan: Sendable {
         self.init(note, target, .spotlight, [Self.tag(note.label, at: target, sparing: area, ground)])
     }
 
-    private init(bracket note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
-        // One row is held from below, and everything higher from the side.
-        let isRow = area.height < 44 && area.width > area.height * 1.5
+    /// Nil when the brace or its label would lie on words or off the screen, whichever side it is on. The area is shown as a tint then.
+    private init?(bracket note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
+        // Right behind the longest line, however much wider the area is that Claude has sent.
+        let held = ground.ink(in: area).flatMap { $0.width > 8 && $0.height > 5 ? $0 : nil } ?? area
+        // One row is held from below, and everything higher from the side. The other two sides are only for when these have no room.
+        let isRow = held.height < 44 && held.width > held.height * 1.5
         let (across, down) = ([CGVector(dx: 1, dy: 0), CGVector(dx: -1, dy: 0)], [CGVector(dx: 0, dy: 1), CGVector(dx: 0, dy: -1)])
-        let holds = (isRow ? down + across : across + down).map { Self.hold(area, toward: $0, note.label, ground) }
-        func cost(_ hold: Hold, _ rank: Int) -> CGFloat {
-            let shared = ground.taken.map { $0.intersection(hold.frame) }.filter { !$0.isNull }.reduce(0) { $0 + $1.width * $1.height + 200 }
-            // The other two sides are only for when these have no room.
-            return ground.outside(hold.frame) * 10 + shared + ground.busy(hold.frame) + CGFloat(rank > 1 ? 400 : rank)
+        for way in isRow ? down + across : across + down {
+            guard let hold = Self.hold(held, toward: way, note.label, ground) else { continue }
+            self.init(note, held, .bracket(route: hold.route), [hold.tag])
+            return
         }
-        let best = holds.enumerated().min { cost($0.element, $0.offset) < cost($1.element, $1.offset) }?.element ?? holds[0]
-        self.init(note, area, .bracket(route: best.route), [best.tag])
+        return nil
     }
 
-    /// A brace on one side of an area, with its label at the tip.
-    private struct Hold {
-        let route: [CGPoint]
-        let tag: Tag?
-        var frame: CGRect { CGPath.ring(route).boundingBoxOfPath.union(tag?.frame ?? .null) }
-    }
-
-    private static func hold(_ area: CGRect, toward way: CGVector, _ label: String, _ ground: ScreenGround) -> Hold {
+    /// A brace on one side of an area, with its label at the tip, or a little further away where that is free. Nil without a free place.
+    private static func hold(_ area: CGRect, toward way: CGVector, _ label: String, _ ground: ScreenGround) -> (route: [CGPoint], tag: Tag?)? {
         let (reach, side) = way.dx == 0 ? (area.height / 2, area.width) : (area.width / 2, area.height)
         let length = max(side, 24), depth = min(braceDepth, length * Brace.share)
         let middle = CGPoint(x: area.midX + way.dx * (reach + 8 + depth / 2), y: area.midY + way.dy * (reach + 8 + depth / 2))
         let tip = CGPoint(x: middle.x + way.dx * depth / 2, y: middle.y + way.dy * depth / 2)
-        return Hold(route: Brace.route(at: middle, length: length, way: way, depth: braceDepth), tag: tag(label, at: tip, toward: way, ground))
+        let route = Brace.route(at: middle, length: length, way: way, depth: braceDepth)
+        guard ground.isFree(CGPath.ring(route).boundingBoxOfPath.insetBy(dx: 3, dy: 3)) else { return nil }
+        guard !label.isEmpty else { return (route, nil) }
+        let tags = stride(from: 0, through: farthestTag, by: 10).lazy.compactMap { away in
+            tag(label, at: CGPoint(x: tip.x + way.dx * away, y: tip.y + way.dy * away), toward: way, ground)
+        }
+        return tags.first { ground.isFree($0.frame) }.map { (route, $0) }
     }
 
     private init?(zoom note: ScreenNote, _ area: CGRect, _ ground: ScreenGround) {
@@ -105,7 +106,9 @@ struct ScreenPlan: Sendable {
         let factor = min(wanted, Self.mostZoom, most.width / target.width, most.height / target.height)
         guard factor > 1.25 else { return nil }
         let size = CGSize(width: (target.width * factor).rounded(), height: (target.height * factor).rounded())
-        guard let slip = ground.best(Self.places(target, size), sparing: target.insetBy(dx: -8, dy: -8)) else { return nil }
+        // Near the words, but rather a little further away than on other ones.
+        let places = [Self.gap, Self.gap * 3, Self.gap * 5].flatMap { Self.places(target, size, gap: $0) }
+        guard let slip = ground.best(places, sparing: target.insetBy(dx: -8, dy: -8), busyCost: 1) else { return nil }
         self.init(note, target, .zoom(slip: slip), [Self.tag(note.label, beside: slip, ground.taking([target]), gap: 9)])
     }
 
@@ -140,6 +143,8 @@ struct ScreenPlan: Sendable {
 
     private static let zoom: CGFloat = 2.4, mostZoom: CGFloat = 6
     private static let braceDepth: CGFloat = 20
+    /// How far from the tip of a brace its label may be.
+    private static let farthestTag: CGFloat = 80
     private static let gap: CGFloat = 30
     /// With room for an arrow.
     private static let wayGap: CGFloat = 64
@@ -178,7 +183,7 @@ struct ScreenPlan: Sendable {
         guard let (words, size) = words(text) else { return nil }
         let middle = CGPoint(x: tip.x + way.dx * (size.width / 2 + 9), y: tip.y + way.dy * (size.height / 2 + 9))
         let frame = CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height)
-        // Along the brace it may move a little to stay on the screen, and away from it not at all.
+        // Along the brace it may move a little to stay on the screen.
         let inside = ground.inside(frame)
         return Tag(words: words, frame: way.dx == 0 ? CGRect(origin: CGPoint(x: inside.minX, y: frame.minY), size: size) : CGRect(origin: CGPoint(x: frame.minX, y: inside.minY), size: size))
     }
