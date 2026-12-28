@@ -165,13 +165,13 @@ numbers, and for how much was kept from before, which costs less. An answer that
   asking. You hear a short sound, and the question comes up on the screen where it happens. Before something is sent it names the window, which mostly says to whom. Click Go ahead or No. The question never takes your keyboard, so a Return that you type cannot
   answer it. It never comes up under the pointer, and for the first second a click is no yes, because it may have been meant for something else. Drag it aside if it is in the way. A no ends the whole task, and so does no answer within
   two minutes: say what is left to do if you want the rest. Turn off "Ask before risky steps" under More in the panel if you want no questions. It never types into a password field.
-- **Interrupt:** hold the shortcut again. Wisp stops talking and listens. Only after a short command such as "scroll down" the answer goes on.
+- **Interrupt:** hold the shortcut again. Wisp stops talking and listens. Only after a short command such as "scroll down" the answer goes on, and what you have open in the panel stays as it was.
 - **Silence it:** press Esc once while Wisp talks. It falls silent and its marks go. Boards stay, and the next Esc closes one. While Wisp talks, Esc goes to it and not to the app in front.
 - **Marks:** rings and frames sit exactly on their button. Wisp also draws freehand, such as a tangent on a graph, and goes over a line of text with a highlighter. Marks go about 20 seconds
   after Wisp stops talking, with your next question, and when their window moves or closes. If another window covers them, they are hidden and come back. "You marked the wrong one" works, too.
 - **Keep marks:** say "keep that there", and they stay, also through more questions. What Wisp only pointed at gets a mark then. Esc and "clear that" take away the newest, "clear the
-  marks" takes all, and "clear the Share ring" or "remove number two" a single one. They are hidden while another window covers them or their window shows another page. Once you scroll there, only
-  what sits on a toolbar stays. Marks also go when Wisp itself clicks or types in their window, and after four hours out of sight. Wisp does not notice when you scroll with the keys, or
+  marks" takes all, and "clear the Share ring" or "remove number two" a single one. They are hidden while another window covers them or their window shows another page. Once you scroll there, or say "zoom in", only
+  what sits on a toolbar stays. Marks also go when Wisp itself clicks or types in their window, and after four hours out of sight. Wisp does not notice when you scroll or zoom with the keys, or
   when another page has the same title.
 - **Check a proof:** put it on the screen and say "check my proof", and anything you want to add. Wisp marks the first step that
   does not follow and says what is missing, but does not write the proof. Then say "next gap", "why is that a gap", "how do I
@@ -216,7 +216,7 @@ numbers, and for how much was kept from before, which costs less. An answer that
   panel, and "talk to me again" turns the voice back on. With the voice on, answers are not written beside the ember, only your own question and short notes such as "Copied."
 - **What it understood:** after you spoke, your words stand beside the ember until the answer begins, and later above the last answer in the panel.
 - **Hide it:** for a talk, say "hide yourself". The ember beside the pointer goes. Answers, marks and boards still come, and what the ember would fly to is marked with the pen, also
-  with drawing off. What goes wrong and why a task stopped is said aloud. With the sound off, answers are still written, on slips without the ember. "Come back", or Come back in the panel, brings it back, and so does starting Wisp again. There is a switch for it under More, too.
+  with drawing off. What goes wrong, why a task stopped and notes such as "I'll copy it when it is all there." are said aloud. With the sound off, answers are still written, on slips without the ember. "Come back", or Come back in the panel, brings it back, and so does starting Wisp again. There is a switch for it under More, too.
 - **No icon in the menu bar?** On a Mac with a notch it can be hidden. Tap the shortcut twice, quickly, to open the panel. It comes up on the display with the pointer.
 - **Open at login:** turn it on under More. It is off at first. macOS may want you to allow it once, and the panel then leads you there.
 - **Talk without the keys:** click the microphone in the panel, talk as long as you like, and click it again or press Return. The panel stays open meanwhile, also when you
