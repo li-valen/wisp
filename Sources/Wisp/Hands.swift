@@ -54,6 +54,7 @@ final class Hands {
         link.state = state
         state.drawings.parts = { [weak self] in self?.watch?.eyes.parts.origins ?? [:] }
         state.drawings.keeper.fit = { [weak self] in self?.fit ?? .nothing }
+        state.drawings.keeper.desk = state.camera.windows
         loop.openConnection = { [weak state] in state?.openConnection() }
     }
 
@@ -123,9 +124,8 @@ final class Hands {
     /// What a mark can sit on: the controls of that list, in AppKit global coordinates. Nothing for an answer that got none.
     var fit: MarkFit {
         let height = TaskCamera.mainHeight
-        return MarkFit(
-            controls: link.controls.map { QuartzSpace.flipped($0, mainHeight: height) }, window: link.window.map { QuartzSpace.flipped($0, mainHeight: height) }
-        )
+        func onDesktop(_ rect: CGRect) -> CGRect { QuartzSpace.flipped(rect, mainHeight: height) }
+        return MarkFit(controls: link.controls.map(onDesktop), fixed: link.fixed.map(onDesktop), window: link.window.map(onDesktop))
     }
 }
 
@@ -138,14 +138,16 @@ final class HandsLink: HandsBrain, HandsStage {
     weak var state: AppState?
     /// Where the controls of the newest list are, and nothing else of it.
     private(set) var controls: [CGRect] = []
-    /// And the window they are in.
+    /// Those that do not scroll, and the window they are in.
+    private(set) var fixed: [CGRect] = []
     private(set) var window: CGRect?
 
     init(camera: TaskCamera) { self.camera = camera }
 
     func reply(to turn: HandsTurn) async throws -> AsyncThrowingStream<String, Error> {
         guard let state else { throw CancellationError() }
-        (controls, window) = (turn.look.list.elements.map(\.frame), turn.look.list.app?.frame)
+        let list = turn.look.list
+        (controls, fixed, window) = (list.elements.map(\.frame), list.elements.filter(\.isFixed).map(\.frame), list.app?.frame)
         return try await state.reply(to: turn)
     }
 

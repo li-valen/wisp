@@ -21,6 +21,21 @@ extension DrawCommand {
         }
     }
 
+    /// The place that it is about, in pixels. Nil for a line on a graph, which is about all of its places, and for one on a board.
+    private var target: CGPoint? {
+        switch self {
+        case let .circle(around, _, _), let .box(around, _, _), let .marker(around, _, _): return CGPoint(x: around.midX, y: around.midY)
+        case let .step(_, at, _, _), let .point(at, _, _), let .arrow(_, at, _, _): return at
+        case let .underline(at, width, _, _): return CGPoint(x: at.x + width / 2, y: at.y)
+        case .pen, .board, .node, .edge, .group, .bar, .dot, .axis, .col, .item, .focus, .clear: return nil
+        }
+    }
+
+    /// Whether it is on something that stays where it is when its window is scrolled.
+    func isFixed(on shown: DrawnScreen, by fit: MarkFit) -> Bool {
+        target.map { fit.isFixed(at: shown.onDesktop(CGRect(origin: $0, size: .zero)).origin) } ?? false
+    }
+
     /// The line that draws this in a picture of another size. Nil for a line on a board.
     func line(across: CGFloat, down: CGFloat, screen number: Int) -> String? {
         func at(_ points: CGPoint...) -> String { points.map { "\(Int(($0.x * across).rounded())) \(Int(($0.y * down).rounded()))" }.joined(separator: " ") }
@@ -59,14 +74,21 @@ extension DrawnScreen {
         )
     }
 
-    /// The middle of each mark on the desktop, in the order they were drawn.
-    var middles: [CGPoint] { markedAreas.map { CGPoint(x: $0.midX, y: $0.midY) } }
+    /// The middle of each mark on the desktop, in the order they were drawn, those that are erased as well.
+    var middles: [CGPoint] { marks.compactMap(area).map { CGPoint(x: $0.midX, y: $0.midY) } }
 
     /// What its marks and their labels cover, in points from the top left corner of the display.
     var room: [CGRect] {
         MarksView.room(
             of: marks, size: displayFrame.size, screenshot: CGSize(width: picture.width, height: picture.height), screen: id, texture: texture,
-            taken: taken
+            taken: taken, erased: erased
         )
+    }
+
+    /// Another layer on this screen, with a ring for what the companion points at. Nil for anything else.
+    func ringing(_ command: DrawCommand, by fit: MarkFit) -> DrawnScreen? {
+        guard case let .point(at, label, _) = command else { return nil }
+        let ring = DrawCommand.circle(around: inPicture(fit.ring(around: onDesktop(CGRect(origin: at, size: .zero)).origin)), label: label, screen: id)
+        return DrawnScreen(id: id, displayFrame: displayFrame, picture: picture, texture: texture).adding(ring, isFixed: ring.isFixed(on: self, by: fit))
     }
 }

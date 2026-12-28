@@ -103,7 +103,7 @@ extension [CapturedScreen] {
                 jpeg: try ScreenCapture.jpeg(from: picture), label: first.image.label,
                 size: PixelSize(width: picture.width, height: picture.height)
             )
-            return [CapturedScreen(image: image, displayFrame: first.displayFrame, hasCursor: first.hasCursor)] + dropFirst()
+            return [CapturedScreen(image: image, displayFrame: first.displayFrame, hasCursor: first.hasCursor, desk: first.desk)] + dropFirst()
         } catch {
             Self.log.error("No sharper picture, so the usual one is sent: \(String(describing: type(of: error)), privacy: .public)")
             return self

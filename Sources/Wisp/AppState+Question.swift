@@ -7,6 +7,8 @@ struct Sentence {
     var board: OpenBoard?
     /// Something on a screen was circled, so "this" is not a board, whatever the pointer is on.
     var isAboutScreen = false
+    /// The board was circled. Otherwise the pointer only happens to be on it.
+    var isBoardCircled = false
 }
 
 /// What Wisp makes of a sentence by itself, without Claude.

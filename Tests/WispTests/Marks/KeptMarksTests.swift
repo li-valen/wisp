@@ -125,14 +125,15 @@ final class KeptMarksTests: XCTestCase {
     // MARK: What moves under them
 
     func testMarksGoWhenTheirWindowMovesOrCloses() {
-        for change in [[editor(movedBy: 30), browser], [browser], [browser, editor()], [browser, editor(isOnScreen: false)]] {
+        for change in [[editor(movedBy: 30), browser], [browser]] {
             answer(Self.ring + "\n@circle 10 20 30 40 s2\n")
             drawings.looked(at: [editor(), browser])
             drawings.looked(at: [editor(), browser])
             XCTAssertEqual(counts, [1, 1])
             drawings.looked(at: change)
             XCTAssertEqual(counts, [0, 1], "Only on that screen: \(change)")
-            XCTAssertNil(keeper.note(on: TwoDisplays.pictures()), "Its places are out of date")
+            let note = keeper.note(on: TwoDisplays.pictures()) ?? ""
+            XCTAssertTrue(note.contains("s2") && !note.contains("Save"), "Its place is out of date: \(note)")
         }
     }
 
@@ -172,7 +173,7 @@ final class KeptMarksTests: XCTestCase {
         XCTAssertTrue(drawings.keepMarks())
         drawings.looked(at: [editor()])
         drawings.looked(at: [editor(isOnScreen: false)])
-        time += .seconds(599)
+        time += MarkKeeper.patience
         drawings.looked(at: [editor(isOnScreen: false)])
         XCTAssertEqual(keeper.kept.count, 1)
         time += .seconds(2)

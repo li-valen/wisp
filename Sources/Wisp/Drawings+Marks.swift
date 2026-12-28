@@ -10,9 +10,9 @@ extension Drawings {
               displays().contains(where: { $0.frame == screen.displayFrame }), let area = screen.area(of: command),
               !screen.lostGround.contains(where: { $0.contains(CGPoint(x: area.midX, y: area.midY)) }) else { return }
         let taken = screen.marks.isEmpty ? keeper.room(on: screen.displayFrame) : screen.taken
-        screens = screens.map { $0.id == number ? $0.adding(command).avoiding(taken) : $0 }
-        // A check of a proof remembers its gaps itself, and the next question may have nothing to do with them.
-        if answer.marksStay { keeper.forget() } else { keeper.drew(on: screens) }
+        let isFixed = command.isFixed(on: screen, by: keeper.fit())
+        screens = screens.map { $0.id == number ? $0.adding(command, isFixed: isFixed).avoiding(taken) : $0 }
+        keeper.drew(on: screens, isTold: !answer.marksStay)
         answer.hasDrawn = true
         handover.show(command, at: area)
         lookAway()
@@ -38,7 +38,7 @@ extension Drawings {
     func voiceEnded() {
         hiding?.cancel()
         offerToDoIt()
-        guard screens.hasMarks else { return }
+        guard screens.hasMarks || keeper.pointed != nil else { return }
         hiding = Task { [weak self, clock, marksStay = answer.marksStay] in
             // This only fails when it was cancelled, because a new answer draws now. Sleeping can end normally after that.
             do {
@@ -54,6 +54,7 @@ extension Drawings {
 
     func removeMarks() {
         handover.takeAway()
+        keeper.stopPointing()
         guard screens.hasMarks else { return }
         screens = screens.map { $0.cleared() }
         dropTextures()
@@ -71,8 +72,12 @@ extension Drawings {
 
     // MARK: - What moves away from under them
 
-    /// Another desktop or full-screen app is in front, so the marks point at nothing any more.
-    func desktopChanged() { removeMarks() }
+    /// Another desktop or full-screen app is in front. Marks go out of sight with their windows if those are known, and come back with them.
+    /// Those of a check do not, and neither does the slip of a handover.
+    func desktopChanged() {
+        handover.takeAway()
+        if answer.marksStay || !keeper.followsAll(screens) { removeMarks() }
+    }
 
     /// The text has moved from under the marks that stay on this screen, and a gap must not be shown at another line.
     func scrolled(at place: CGPoint) {

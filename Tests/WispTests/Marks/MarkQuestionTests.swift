@@ -13,7 +13,7 @@ final class MarkQuestionTests: HandsTestCase {
         override func read() async throws -> ElementList {
             let window = CGRect(x: button.minX - 500, y: button.minY - 200, width: 1200, height: 800)
             let app = FrontApp(name: "Pages", bundleID: "com.apple.pages", window: "Letter", frame: window)
-            return ElementList(app: app, elements: [ScreenElement(id: ElementID(1), kind: .button, name: "Share", frame: button)])
+            return ElementList(app: app, elements: [ScreenElement(id: ElementID(1), kind: .button, name: "Share", frame: button, isFixed: true)])
         }
     }
 

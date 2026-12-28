@@ -2,22 +2,33 @@ import WispCore
 
 /// "Keep that there" and "clear that", and what Claude is told about its own marks.
 extension AppState {
-    static let wordsForKeeping = "It stays until you press Escape."
+    static let wordsForKeeping = wordsForKeeping(isOne: true, isFixed: true)
+
+    /// Says what will take them away, because nobody would guess that scrolling does.
+    private static func wordsForKeeping(isOne: Bool, isFixed: Bool) -> String {
+        "\(isOne ? "It stays" : "They stay") until you \(isFixed ? "" : "scroll there or ")press Escape."
+    }
 
     /// Nil without marks, and when "that" is a board or something that was circled on a screen. Claude then gets the sentence.
     func marksAnswer(to sentence: Sentence) -> OwnAnswer? {
         guard drawings.hasAnyMarks, !sentence.isAboutScreen, let wish = MarkWords.wish(in: sentence.text) else { return nil }
+        // The pointer has to be somewhere, so a board under it only counts if nothing newer is marked.
+        let isAboutBoard = sentence.board != nil && (sentence.isBoardCircled || !drawings.hasNewMarks)
         switch wish {
         case .keep:
-            return sentence.board == nil && drawings.keepMarks() ? .says(Self.wordsForKeeping) : nil
-        case .clear(.marks): break
-        case .clear(.everything): drawings.closeLooseBoards()
+            guard !isAboutBoard, drawings.keepMarks() else { return nil }
+            let newest = drawings.keeper.newest.map(\.screen)
+            return .says(Self.wordsForKeeping(isOne: newest.flatMap(\.shown).count == 1, isFixed: newest.allSatisfy(\.isFixed)))
+        case .clear(.marks): drawings.wipeMarks()
+        case .clear(.everything):
+            drawings.closeLooseBoards()
+            drawings.wipeMarks()
         case .clear(.that):
             let board = drawings.lastLooseBoard
-            guard sentence.board == nil, board == nil || drawings.screens.hasMarks else { return nil }
+            guard !isAboutBoard, board == nil || drawings.hasNewMarks else { return nil }
             if let board { drawings.close(board.id) }
+            drawings.wipeNewest()
         }
-        drawings.wipeMarks()
         cancel()
         return .done
     }

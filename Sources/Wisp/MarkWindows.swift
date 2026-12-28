@@ -7,14 +7,14 @@ import SwiftUI
 final class MarkWindows {
     private var panels: [UUID: (frame: CGRect, panel: NSPanel)] = [:]
 
-    /// All that is marked, each once: for a moment, marks that are being kept are in both.
-    static func layers(_ screens: [DrawnScreen], kept: [KeptMarks]) -> [(screen: DrawnScreen, isInSight: Bool)] {
+    /// All that is marked, each once: for a moment, marks that are being kept are in both. What is hidden waits for its window.
+    static func layers(_ screens: [DrawnScreen], kept: [KeptMarks], hidden: Set<UUID> = []) -> [(screen: DrawnScreen, isInSight: Bool)] {
         let staying = Set(kept.map(\.screen.layer))
-        return kept.map { ($0.screen, $0.isInSight) } + screens.filter { !$0.marks.isEmpty && !staying.contains($0.layer) }.map { ($0, true) }
+        return kept.map { ($0.screen, $0.isInSight) } + screens.filter { $0.hasMarks && !staying.contains($0.layer) }.map { ($0, !hidden.contains($0.layer)) }
     }
 
-    func show(_ screens: [DrawnScreen], kept: [KeptMarks]) {
-        let drawn = Self.layers(screens, kept: kept)
+    func show(_ screens: [DrawnScreen], kept: [KeptMarks], hidden: Set<UUID>) {
+        let drawn = Self.layers(screens, kept: kept, hidden: hidden)
         for (layer, window) in panels where !drawn.contains(where: { $0.screen.layer == layer && $0.screen.displayFrame == window.frame }) {
             window.panel.close()
             panels[layer] = nil

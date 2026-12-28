@@ -112,6 +112,7 @@ final class Drawings: ObservableObject {
             underPointer: Set(staying.filter { $0.frame.contains(pointer) }.map(\.id)), isGrowing: isGrowing, isReading: isReading, isRunning: true
         )
         marksTakeEscape = marksStay
+        keeper.begins(with: pictures)
         if isDrawing { screens.forEach(readPicture) }
         return about.note
     }
@@ -149,7 +150,7 @@ final class Drawings: ObservableObject {
         hiding?.cancel()
         settleBoard()
         answer.isRunning = false
-        let staying = keepsMarks && screens.hasMarks ? answer : nil
+        let staying = keepsMarks && (screens.hasMarks || keeper.pointed != nil) ? answer : nil
         if staying == nil { removeMarks() } else { handover.takeAway() }
         dropTextures()
         keep()
@@ -223,7 +224,8 @@ final class Drawings: ObservableObject {
         if case let .point(at, label, screen) = command {
             answer.hasPointed = true
             lookAway()
-            if let area = screens.first(where: { $0.id == screen })?.area(of: command) {
+            if let shown = screens.first(where: { $0.id == screen }), let area = shown.area(of: command) {
+                keeper.pointed(at: command, on: shown, isTold: !answer.marksStay)
                 answer.pointedAt += [CGRect(center: area, size: Layout.pointArea)]
                 handover.show(command, at: area)
                 makeWay()

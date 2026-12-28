@@ -17,15 +17,38 @@ struct DrawnScreen: Equatable, Identifiable {
     var taken: [CGRect] = []
     /// Where windows were that have moved away since the picture was taken. Nothing more is marked there.
     var lostGround: [CGRect] = []
+    /// The places in `marks` of those that are not shown any more. The labels of the others keep clear of them, so they stay in the list.
+    private(set) var erased: Set<Int> = []
+    /// Those on something that stays where it is when its window is scrolled.
+    private(set) var fixed: Set<Int> = []
 
-    func adding(_ mark: DrawCommand) -> DrawnScreen { with(marks: marks + [mark], texture: texture) }
+    /// Whether there is anything to see.
+    var hasMarks: Bool { erased.count < marks.count }
+    /// Those that are not erased, by their place in `marks`.
+    var left: Set<Int> { Set(marks.indices).subtracting(erased) }
+    var shown: [DrawCommand] { marks.indices.filter(left.contains).map { marks[$0] } }
+    /// Whether scrolling or another page in the window moves nothing of it.
+    var isFixed: Bool { left.isSubset(of: fixed) }
+
+    func adding(_ mark: DrawCommand, isFixed: Bool = false) -> DrawnScreen {
+        var next = with(marks: marks + [mark], texture: texture)
+        if isFixed { next.fixed.insert(marks.count) }
+        return next
+    }
     func avoiding(_ taken: [CGRect]) -> DrawnScreen {
         var next = self
         next.taken = taken
         return next
     }
-    func without(_ ground: [CGRect]) -> DrawnScreen {
-        var next = cleared()
+    /// Without the marks at these places. The others do not move.
+    func erasing(_ places: Set<Int>) -> DrawnScreen {
+        guard !places.isDisjoint(with: left) else { return self }
+        var next = self
+        next.erased.formUnion(places.intersection(marks.indices))
+        return next.hasMarks ? next : cleared()
+    }
+    func losing(_ ground: [CGRect]) -> DrawnScreen {
+        var next = self
         next.lostGround += ground
         return next
     }
@@ -34,7 +57,7 @@ struct DrawnScreen: Equatable, Identifiable {
     func cleared() -> DrawnScreen {
         guard !marks.isEmpty else { return self }
         var next = with(marks: [], texture: texture)
-        (next.layer, next.taken) = (UUID(), [])
+        (next.layer, next.taken, next.erased, next.fixed) = (UUID(), [], [], [])
         return next
     }
 
@@ -45,7 +68,7 @@ struct DrawnScreen: Equatable, Identifiable {
     }
 
     /// Where the marks are on the desktop, each with some room for its label.
-    var markedAreas: [CGRect] { marks.compactMap(area) }
+    var markedAreas: [CGRect] { shown.compactMap(area) }
 
     static let labelRoom: CGFloat = 36
 
@@ -76,7 +99,7 @@ struct DrawnScreen: Equatable, Identifiable {
 }
 
 extension [DrawnScreen] {
-    var hasMarks: Bool { contains { !$0.marks.isEmpty } }
+    var hasMarks: Bool { contains(where: \.hasMarks) }
 
     /// Without the marks on the screen that has this place.
     func cleared(at place: CGPoint) -> [DrawnScreen] { map { NSMouseInRect(place, $0.displayFrame, false) ? $0.cleared() : $0 } }

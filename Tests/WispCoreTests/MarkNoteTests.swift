@@ -15,6 +15,7 @@ final class MarkNoteTests: XCTestCase {
     func testWhatIsKept() throws {
         let note = try XCTUnwrap(MarkNote.kept([ring]))
         XCTAssertTrue(note.contains("again"), note)
+        XCTAssertTrue(note.contains("Only they can take them away, with Escape or \"clear the marks\"."), "Its own @clear does not, and it must not say so: \(note)")
         XCTAssertNil(MarkNote.kept([]))
     }
 

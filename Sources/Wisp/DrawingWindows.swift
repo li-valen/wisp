@@ -29,6 +29,7 @@ final class DrawingWindows {
         // @Published announces a value before storing it, so only the value passed in is current.
         drawings.$screens.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
         drawings.keeper.$kept.sink { [weak self] kept in self.map { $0.show($0.drawings.screens, kept: kept) } }.store(in: &subscriptions)
+        drawings.keeper.$hidden.sink { [weak self] hidden in self.map { $0.show($0.drawings.screens, hidden: hidden) } }.store(in: &subscriptions)
         drawings.$boards.sink { [weak self] in self?.show($0) }.store(in: &subscriptions)
         drawings.$isPanelTyping.sink { [weak self] in self?.takeEscape(isPanelTyping: $0) }.store(in: &subscriptions)
         drawings.$isActing.removeDuplicates().sink { [weak self] in self?.standBack($0) }.store(in: &subscriptions)
@@ -50,9 +51,9 @@ final class DrawingWindows {
 
     // MARK: - Marks
 
-    private func show(_ screens: [DrawnScreen], kept: [KeptMarks]? = nil) {
+    private func show(_ screens: [DrawnScreen], kept: [KeptMarks]? = nil, hidden: Set<UUID>? = nil) {
         let kept = kept ?? drawings.keeper.kept
-        marks.show(screens, kept: kept)
+        marks.show(screens, kept: kept, hidden: hidden ?? drawings.keeper.hidden)
         watch.set(isOn: screens.hasMarks || !kept.isEmpty)
         takeEscape(on: screens, keeping: kept)
         scrolling.set(isOn: drawings.hasLastingMarks(on: screens) || !kept.isEmpty)
@@ -119,7 +120,7 @@ final class DrawingWindows {
 
     private func closeOne() {
         guard !drawings.closesShelf() else { return }
-        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return drawings.wipeMarks() }
+        guard let id = hovered ?? drawings.boards.last(where: { !$0.isPinned })?.id else { return drawings.wipeNewest() }
         drawings.close(id)
     }
 }

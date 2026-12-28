@@ -15,7 +15,7 @@ public enum MarkNote {
 
     /// - Parameter lines: The marks that the person keeps on the screen.
     public static func kept(_ lines: [String]) -> String? {
-        note(lines, "The person keeps these marks of yours on the screen, so don't draw them again.")
+        note(lines, "The person keeps these marks of yours on the screen, so don't draw them again. Only they can take them away, with Escape or \"clear the marks\".")
     }
 
     private static func note(_ lines: [String], _ words: String) -> String? {
