@@ -1,5 +1,6 @@
 import WispCanvas
 import WispCore
+import WispHandsCore
 import WispVisuals
 import XCTest
 @testable import Wisp
@@ -87,6 +88,19 @@ final class ScrolledByHandTests: XCTestCase {
             XCTAssertEqual([flown, pointed, home], [2, 1, 0])
             drawings.stop()
         }
+    }
+
+    /// While Wisp or Claude Code scrolls in a window behind, the pointer is over the page that they read.
+    func testTheWheelThatWispTurnsMovesNothingHere() throws {
+        let watch = ScrollWatch()
+        var scrolled = 0
+        watch.onScroll = { _ in scrolled += 1 }
+        let wheel = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -40, wheel2: 0, wheel3: 0))
+        watch.saw(try XCTUnwrap(NSEvent(cgEvent: wheel)))
+        XCTAssertEqual(scrolled, 1, "It is theirs")
+        wheel.setIntegerValueField(.eventSourceUserData, value: HandsEventTag.value)
+        watch.saw(try XCTUnwrap(NSEvent(cgEvent: wheel)))
+        XCTAssertEqual(scrolled, 1)
     }
 
     // MARK: - Windows

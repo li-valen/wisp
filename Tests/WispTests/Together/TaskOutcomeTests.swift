@@ -167,16 +167,22 @@ final class TaskOutcomeTests: TogetherTestCase {
 
     // MARK: - At the end
 
-    /// What a task finds out goes on a board, and captions make way for that. The last sentence stood there while the voice was still at the first.
-    func testTheLastSentenceIsShownWhenItIsSaid() async throws {
+    /// What a task finds out goes on a board, and captions make way for that. The last sentence stood there while the voice was still at the first. The panel has
+    /// it at once, for whoever opens it.
+    func testTheLastSentenceIsNotShownBeforeItIsSaid() async throws {
         voice = patient(0.5)
-        let app = try await wisp(), last = "Tomorrow it opens again at ten."
-        var saidThen: [String] = []
-        let watching = app.$notice.sink { [heard] in if $0?.hasPrefix(last) == true { saidThen += [heard.all.last ?? ""] } }
+        let app = try await wisp(), model = try overlay(app), last = "Tomorrow it opens again at ten."
+        var shownEarly: [String] = []
+        let watching = model.$bubble.map { $0?.text }.merge(with: model.$written.map { $0?.slip.text.words }).sink { [heard] text in
+            if let text, text.contains(last), heard.all.last != last { shownEarly += [heard.all.last ?? ""] }
+        }
         script("One moment.\n@do key cmd+n\n", "The library closes at nine tonight.\n@board flow \"Library\"\n@node a \"Open\" start\n@node b \"Closed\"\n@edge a b\nIt is on the board.\n" + last)
         app.ask("Look up when the library closes")
+        try await eventually("the task is over") { app.notice == last }
+        XCTAssertNotEqual(heard.all.last, last)
         try await finish(app)
-        XCTAssertEqual(saidThen, [last])
+        XCTAssertEqual(heard.all.last, last)
+        XCTAssertEqual(shownEarly, [])
         XCTAssertEqual(app.notice, last)
         watching.cancel()
         await app.shutdown()

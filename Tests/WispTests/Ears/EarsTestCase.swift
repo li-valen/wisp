@@ -10,12 +10,13 @@ final class ChoosyEars: Ears {
     /// For each chosen language. "" is without a choice.
     var ways: [String: SpeechWay] = ["": .onThisMac(Locale(identifier: "en-US"))]
     private(set) var used: [EarChoice] = []
-    private(set) var looks = 0
+    private(set) var looks = 0, expected: [String] = []
     private(set) var language: Locale?
 
     func check() throws {}
     func use(_ choice: EarChoice) { used += [choice] }
     func lookAgain() { looks += 1 }
+    func expect(_ words: [String]) { expected = words }
     func way() -> SpeechWay? { ways[used.last?.language ?? ""] }
 
     func recognize(_ onHeard: @escaping @MainActor (Heard) -> Void) throws -> any Recognition {

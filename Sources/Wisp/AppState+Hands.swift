@@ -1,3 +1,4 @@
+import CoreGraphics
 import WispCore
 import WispHandsCore
 
@@ -56,7 +57,7 @@ extension AppState {
         // The person has something else in front, and a mark would sit on that.
         guard (look.list.app?.sight ?? .inFront) == .inFront else { return drawings.screenChanges(.none, isCovered: true) }
         let screens = hands.screens(of: look)
-        drawings.lookAnew(at: screens)
+        drawings.lookAnew(at: screens, isSamePage: hands.isOnSamePage)
         aimDrawings(at: screens)
     }
 
@@ -131,7 +132,7 @@ extension AppState {
         // Something is done beside this answer, or they are talking. If that ends the answer, it is cancelled.
         do { try await waitWhileTheyTalk() } catch { return }
         guard !Task.isCancelled else { return }
-        (isActing, whereItIs) = (true, nil)
+        (isActing, whereItIs, drawings.isStoppedByEscape) = (true, nil, false)
         showHowToStop()
         drawings.handover.willAct()
         drawings.arrive()
@@ -206,17 +207,28 @@ extension AppState {
     /// stays with them.
     func approach(_ aim: Aim, for command: HandCommand) async {
         guard isActing else { return }  // it was stopped a moment ago
-        let isInFront = (aim.context.app?.sight ?? .inFront) == .inFront && !hands.opensBehind(command)
-        if command.changesScreen, !aim.isAskedAbout {
-            drawings.screenChanges(command.changedWindow(numbered: aim.context.app?.windowNumber), isCovered: !isInFront)
-        }
-        guard let place = aim.point, let overlay, isInFront else { return }
-        let target = QuartzSpace.flipped(place, mainHeight: TaskCamera.mainHeight)
+        let isInFront = isInFront(command, aim.context)
+        let target = aim.point.map { QuartzSpace.flipped($0, mainHeight: TaskCamera.mainHeight) }
+        if command.changesScreen, !aim.isAskedAbout { screenChanges(with: command, at: target, aim.context) }
+        guard let target, let overlay, isInFront, !drawings.isPenBusy else { return }
+        drawings.answer.isPointing = false  // it leaves whatever it stands beside
         let flight = overlay.fly(to: target, label: aim.label, within: HandsTiming.flight / .seconds(1))
         guard flight > 0 else { return }
         speaker.paper.flies(for: flight)
         // Being cancelled is no error here: the loop notices it by itself.
         try? await Task.sleep(for: .seconds(flight))
+    }
+
+    private func isInFront(_ command: HandCommand, _ context: ActionContext) -> Bool { (context.app?.sight ?? .inFront) == .inFront && !hands.opensBehind(command) }
+
+    /// What is marked goes with what it is about: with all of the page, or only where a button is pressed or a text goes in.
+    func screenChanges(with command: HandCommand, at target: CGPoint?, _ context: ActionContext) {
+        let window = context.app?.windowNumber, isInFront = isInFront(command, context)
+        if isInFront, let window, command.staysOnPage(at: context.kind) {
+            let touched = target.map { hands.control(at: $0) ?? CGRect(origin: $0, size: .zero) } ?? .null
+            if drawings.touches(touched, in: UInt32(window)) { return }
+        }
+        drawings.screenChanges(command.changedWindow(numbered: window), isCovered: !isInFront)
     }
 
     /// What is being said goes on to its end. Whoever only listens hears that Wisp waits for them.
@@ -259,6 +271,7 @@ extension AppState {
     /// - Parameter words: What Wisp says about it by itself.
     func noteEnd(_ end: HandsOutcome, saying words: String?) {
         record.ended(end)
+        drawings.isStoppedByEscape = end == .stopped(.escape)
         switch end {
         case .answered, .done: hands.log.end(words == nil ? .finished : .nothingDone)
         case let .stopped(reason): hands.log.end(.stopped(reason))
@@ -300,6 +313,16 @@ private extension HandCommand {
         switch self {
         case .wait, .done: false
         case .click, .type, .key, .open, .scroll, .drag, .menu, .focus: true
+        }
+    }
+
+    /// Whether the page is the same afterwards. A link, a tab, a row, a menu or a key can lead anywhere, and so can Return in a field and what a search finds.
+    func staysOnPage(at kind: ElementKind?) -> Bool {
+        switch (self, kind) {
+        case (.click(_, .right), _), (_, nil): false
+        case let (.click, kind?): [.button, .checkbox, .switch, .radio, .slider, .stepper, .field, .area].contains(kind)
+        case let (.type(text, _), kind?): kind == .area || kind == .field && !text.contains(where: \.isNewline)
+        default: false
         }
     }
 

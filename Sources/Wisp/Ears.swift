@@ -21,6 +21,8 @@ protocol Ears {
     func way() -> SpeechWay?
     /// The person may have got the language for this Mac meanwhile.
     func lookAgain()
+    /// What may well be said the next time, although it is seldom said.
+    func expect(_ words: [String])
 }
 
 /// News from the recognizer.
@@ -55,6 +57,7 @@ extension MicrophoneFeed: Microphone {}
 final class SystemEars: Ears {
     private var recognizer: SFSpeechRecognizer?
     private var choice = EarChoice()
+    private var expected: [String] = []
     private let microphones: Microphones
     private let makeSource: @Sendable () -> any SoundSource
     private var pick: MicrophonePick { MicrophonePick(chosen: choice.microphone?.id, microphones: microphones) }
@@ -67,6 +70,8 @@ final class SystemEars: Ears {
         if choice.language != self.choice.language { recognizer = nil }
         self.choice = choice
     }
+
+    func expect(_ words: [String]) { expected = words }
 
     var language: Locale? { recognizer?.locale }
 
@@ -94,7 +99,9 @@ final class SystemEars: Ears {
 
     func recognize(_ onHeard: @escaping @MainActor (Heard) -> Void) throws -> any Recognition {
         guard let recognizer else { throw DictationError.recognizerUnavailable }
-        return AppleRecognition(recognizer: recognizer, onHeard: onHeard)
+        // These are English words, and in another language they would only be in the way.
+        let isEnglish = recognizer.locale.language.languageCode == .english
+        return AppleRecognition(recognizer: recognizer, expecting: isEnglish ? expected : [], onHeard: onHeard)
     }
 
     func microphone(
@@ -127,10 +134,11 @@ private final class AppleRecognition: Recognition, @unchecked Sendable {
     private let task: SFSpeechRecognitionTask
 
     @MainActor
-    init(recognizer: SFSpeechRecognizer, onHeard: @escaping @MainActor (Heard) -> Void) {
+    init(recognizer: SFSpeechRecognizer, expecting words: [String], onHeard: @escaping @MainActor (Heard) -> Void) {
         self.recognizer = recognizer
         request.taskHint = .dictation
         request.addsPunctuation = true
+        request.contextualStrings = words
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
         // The recognizer calls back on the main queue unless told otherwise.
         task = recognizer.recognitionTask(with: request) { result, error in

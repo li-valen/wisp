@@ -27,6 +27,8 @@ extension AppState {
 
     /// What keeps it closed, if anything.
     func openMicrophone() -> Problem? {
+        // "Bring back the rank nullity board."
+        dictation.expect(RareWords.expected(with: drawings.boards.reversed().map(\.board.title) + shelf.entries.map(\.title)))
         do {
             try dictation.start()
             return nil

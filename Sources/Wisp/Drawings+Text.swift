@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import WispCanvas
 import WispVisuals
 
@@ -96,15 +97,40 @@ extension Drawings {
             answer.repeated = RepeatedLines(isLookedFor: answer.repeated.isLookedFor)
             answer.board = answer.board.writing(kept)
             // One that was closed is still kept up to date, because the user may ask to see more of it.
-            if answer.closed == nil {
-                willShow()
-                show(answer.board, isDone: false)
-            }
+            if answer.closed == nil, !waitsForMore { bringsText() }
         }
         guard !rest.isEmpty else { return }
+        if answer.textSince != nil, answer.boardID == nil { bringsText() }  // the next sheet goes beside this one
         turnToNextSheet()
         lay(TextPage(lines: rest.lines + answer.board.math.page.lines))
     }
+
+    /// How long a text may keep its paper waiting, in seconds. Claude writes a short one in less, and then it opens as large as it is, where it is least in the
+    /// way. A longer one opens with room to grow.
+    private static let patienceForText: TimeInterval = 0.6
+
+    /// Whether a text that nobody can see yet is given a moment to be whole.
+    private var waitsForMore: Bool {
+        guard isTold, answer.boardID == nil, answer.linked.continues == nil, !answer.isGrowing else { return false }
+        if let since = answer.textSince { return now().timeIntervalSince(since) < Self.patienceForText }
+        answer.textSince = now()
+        Task { [weak self, id = answer.id] in
+            // Nothing cancels this. By then it may be open, or never come.
+            do { try await Task.sleep(for: .seconds(Self.patienceForText + 0.02)) } catch { return }
+            if let self, answer.id == id, answer.textSince != nil { bringsText() }
+        }
+        return true
+    }
+
+    /// Shows the text at hand.
+    private func bringsText(isWhole: Bool = false) {
+        answer.textSince = nil
+        willShow()
+        show(answer.board, isDone: isWhole)
+    }
+
+    /// Something else comes now, so a text that has waited for more is all here.
+    func textEnds() { if answer.textSince != nil, answer.boardID == nil { bringsText(isWhole: true) } }
 
     private func linesWithRoom(on page: TextPage) -> Int {
         let open = sheetAtHand

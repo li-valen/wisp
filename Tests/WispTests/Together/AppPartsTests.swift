@@ -49,6 +49,7 @@ final class AppPartsTests: XCTestCase {
                 // Escape silences Wisp while it talks, and only then closes a board.
                 "drawings.$isTalking.removeDuplicates().sink { [weak self] in self?.takeEscape(isTalking: $0) }",
                 "$0.esc = $0.drawings.escape(over: $0.hovered, after: $0.esc)", "drawings.$isActing.removeDuplicates()",
+                "if !isActing, drawings.isStoppedByEscape { esc = SilencingEsc(stoppedAt: .now) }",
                 // Escape ends what moves on a board, a click on its paper too, and its line with the buttons is no place to drag it by.
                 "drawings.motion.$isMoving.removeDuplicates().sink { [weak self] in self?.takeEscape(isMoving: $0) }", "stage.onClick = { drawings.clicked(board.id) }",
                 "stage.player = { drawings.motion.player(for: board.id) }", "BoardStage(BoardCard(board, in: drawings))", "host.rootView = BoardCard(board, in: drawings)",
@@ -62,7 +63,7 @@ final class AppPartsTests: XCTestCase {
             // A click of Wisp's own closes nothing, and one on a board is no use of the window that a task works in.
             "HandoverSlip": ["OutsideClicks.watch(Self.clicks)"], "AppState": ["hands.watchOwnClicks()"],
             // With the sound off, this is all that anybody gets of an answer.
-            "Overlay": ["aside.onLook = { [weak self] in self?.wake() }", "speaker.shows($0) ? nil : CompanionNote(words: $0, stays: stays)", "state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
+            "Overlay": ["aside.onLook = { [weak self] in self?.wake() }", "words.flatMap { state?.besideCompanion($0) }", "state.drawings.ground(under: state.speaker.paper.$slip)", "self?.ground = ground", "self?.write(slip)", "state.trail.$marks"],
             "WispApp": [
                 "statusItem = StatusItem(state: state)", "shelfWindow = ShelfWindow(state: state)", "diaryWindow = DiaryWindow(state: state)",
                 // Without it, Claude Code would open a second Wisp each time it starts.

@@ -27,9 +27,12 @@ extension AppState {
     private func keep(_ boards: [OpenBoard]) {
         let isKeeping = Switch.boards.isOn(in: defaults)
         for board in boards {
-            if isKeeping { shelf.keep(ShelfEntry(board)) } else { shelf.notePin(of: board.id, board.isPinned) }
+            if isKeeping, mayKeep(board) { shelf.keep(ShelfEntry(board)) } else { shelf.notePin(of: board.id, board.isPinned) }
         }
     }
+
+    /// Nobody expects a password in a file that they have only had shown to them. Whoever pins that board wants it kept.
+    private func mayKeep(_ board: OpenBoard) -> Bool { board.isPinned || !BoardText.lines(of: board.board).contains(where: Secrets.isShown) }
 
     /// Forgets the boards of the conversation, but not those that the user pinned, copied or saved. Pinned ones also stay open.
     func forgetBoards() {

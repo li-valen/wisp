@@ -252,6 +252,9 @@ final class Dictation: ObservableObject {
     /// What was chosen counts from the next `start()` on.
     func use(_ choice: EarChoice) { ears.use(choice) }
 
+    /// Counts from the next `start()` on, too.
+    func expect(_ words: [String]) { ears.expect(words) }
+
     /// The language that is listened for, or nil if nobody knows.
     var language: Locale? { ears.language }
 

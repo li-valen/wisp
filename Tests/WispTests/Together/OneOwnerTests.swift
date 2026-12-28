@@ -9,7 +9,7 @@ import XCTest
 /// takes it, whatever is on the screen, and not only the first one in the list.
 @MainActor
 final class OneOwnerTests: TogetherTestCase {
-    private enum Owner: String { case shelf, close, latex, copy, tutor, voice, captions, memory, marks, plane, motion, presence, instant, handover }
+    private enum Owner: String { case shelf, close, latex, copy, tutor, voice, pace, captions, memory, marks, plane, motion, presence, instant, handover }
 
     private static let sentences: [(Owner, [String])] = [
         (.shelf, ["Show my boards", "Bring back that one", "Reopen it"]),
@@ -18,6 +18,9 @@ final class OneOwnerTests: TogetherTestCase {
         (.copy, ["Copy that", "Copy it", "Copy that board", "Copy the reply"]),
         (.tutor, ["Another hint", "Show me the answer", "Turn hints first on"]),
         (.voice, ["Write your answers", "Talk to me again", "Answer out loud from now on"]),
+        (.pace, [
+            "Speak slower", "Talk faster", "Speak a bit faster", "You talk too fast", "Slow down", "Speed up a bit", "Say that again", "Say it once more", "Repeat that", "What did you say?",
+        ]),
         (.captions, [
             "Captions off", "Captions on", "Turn on your captions", "Show me the captions", "Hide the captions", "Stop showing captions", "Get rid of the captions", "No captions",
         ]),
@@ -31,7 +34,7 @@ final class OneOwnerTests: TogetherTestCase {
         ]),
         (.plane, ["Play it again"]),
         (.motion, [
-            "Animate it", "Show me it moving", "Play", "Pause", "Pause it", "Stop the animation", "Make a video", "Save it as a video", "Make a silent video", "Save the video", "Stop the video", "Slower", "Play it slower", "Faster",
+            "Animate it", "Show me it moving", "Play", "Pause", "Pause it", "Stop the animation", "Make a video", "Save it as a video", "Make a silent video", "Save the video", "Stop the video", "Play it slower",
         ]),
         (.presence, ["Hide yourself", "Hide", "Go away", "Go away, Wisp", "Come back", "Show yourself", "Get out of the way", "Where are you?", "Stop hiding"]),
         (.instant, [
@@ -50,6 +53,7 @@ final class OneOwnerTests: TogetherTestCase {
         let isTaken: [(Owner, Bool)] = [
             (.shelf, ShelfPhrase(sentence) != nil), (.close, CloseWords.wish(in: sentence) != nil), (.latex, LaTeXWords.wish(in: sentence) != nil), (.copy, CopyWords.wish(in: sentence) != nil),
             (.tutor, TutorWords.wish(in: sentence) != nil), (.voice, VoiceWords.wish(in: sentence) != nil),
+            (.pace, PaceWords.wish(in: sentence) != nil),
             (.captions, CaptionWords.wish(in: sentence) != nil),
             (.memory, RememberWords.wish(in: sentence, apps: .none) != nil), (.marks, MarkWords.wish(in: sentence) != nil),
             (.plane, PlayAgain.isAsked(in: sentence)), (.motion, MotionRequest(sentence) != nil), (.presence, PresenceWords.wish(in: sentence) != nil || sentence == "Hide"),
@@ -66,6 +70,7 @@ final class OneOwnerTests: TogetherTestCase {
         // on a board.
         XCTAssertEqual(owners(of: "Again"), [.plane, .instant])
         for sentence in ["Stop it", "Freeze"] { XCTAssertEqual(owners(of: sentence), [.motion, .instant], sentence) }
+        for sentence in ["Slower", "A bit slower", "Faster"] { XCTAssertEqual(owners(of: sentence), [.motion, .pace], sentence) }
         XCTAssertEqual(owners(of: "Stop speaking your answers"), [.voice, .memory])
         XCTAssertEqual(owners(of: "Copy your answer"), [.copy, .instant])
     }

@@ -80,7 +80,7 @@ public enum LaTeXWords {
     /// Whether someone asks for a copy as LaTeX in a way that is not understood. Wisp has to say that it made none.
     public static func isUnclearCopy(_ question: String) -> Bool {
         let all = LaTeXSentence.split(question)
-        guard all.contains(latex), isMeantForWisp(all), asksForCopy(all) else { return false }
+        guard all.count <= LaTeXSentence.longest, all.contains(latex), isMeantForWisp(all), asksForCopy(all) else { return false }
         return wish(in: question) == nil
     }
 

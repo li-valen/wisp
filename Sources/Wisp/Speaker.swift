@@ -138,9 +138,6 @@ final class Speaker: NSObject, ObservableObject {
     /// All that it was given, in the same letters.
     var given: Int { answer.letterCount }
 
-    /// Whether the voice has something to say before these words, which are the last that it was given.
-    func isBefore(_ words: String) -> Bool { isTalking && place < given - words.letterCount }
-
     /// All of it before what is there now.
     private var passed: Int { max(0, given - unheard.reduce(0) { $0 + $1.letterCount }) }
 

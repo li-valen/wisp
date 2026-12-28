@@ -23,15 +23,19 @@ final class ScrollWatch {
         guard isOn != (monitor != nil) else { return }
         if isOn {
             offset = .zero
-            monitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-                let step = event.hasPreciseScrollingDeltas ? 1 : Self.line
-                self?.moved(by: CGVector(dx: event.scrollingDeltaX * step, dy: event.scrollingDeltaY * step), at: NSEvent.mouseLocation)
-            }
+            monitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] in self?.saw($0) }
             if monitor == nil { Self.log.error("Scrolling cannot be watched") }  // the marks then go after a few minutes
         } else {
             monitor.map(NSEvent.removeMonitor)
             monitor = nil
         }
+    }
+
+    /// A wheel that Wisp turns can be meant for a window behind this one, and whoever turns it takes away the marks that go with it.
+    func saw(_ event: NSEvent) {
+        guard OutsideClicks.isTheirs(event) else { return }
+        let step = event.hasPreciseScrollingDeltas ? 1 : Self.line
+        moved(by: CGVector(dx: event.scrollingDeltaX * step, dy: event.scrollingDeltaY * step), at: NSEvent.mouseLocation)
     }
 
     func moved(by distance: CGVector, at place: CGPoint) {

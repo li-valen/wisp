@@ -13,6 +13,7 @@ extension Drawings {
             return true
         }
         guard !isAtHome(piece) else { return true }
+        textEnds()
         let (here, newBoards) = (answer.boardID, answer.newBoards)
         if let other = answer.linked.other {
             if let board = boards.first(where: { $0.id == other }) { turn(to: board) } else if !turn(toComing: other) { return false }

@@ -50,4 +50,24 @@ final class SecretsTests: XCTestCase {
         XCTAssertThrowsError(try Remembered().keeping("My PIN is 4821", in: nil)) { XCTAssertEqual($0 as? Remembered.Refusal, .secret) }
         XCTAssertThrowsError(try Remembered().keeping("The code for the gate is 4821", in: RememberWordsTests.mail)) { XCTAssertEqual($0 as? Remembered.Refusal, .secret) }
     }
+
+    // MARK: - On a board, and in an answer
+
+    func testAPasswordThatStandsThereIsKnown() {
+        for text in [
+            "@text \"Password: hunter2-blue-horse\"", "@text 2 \"**Password:** bluehorse\"", "@item \"Wifi password: blue-horse\"", "@node a \"PIN 4821\"", "@node a \"Door code is 4821\" data",
+            "@code \"export DB_PASSWORD=hunter2\"", "@code \"API_KEY = 'abc123def'\"", "@text \"`sk-ant-api03-AbCdEf0123456789xyz`\"", "@text \"Card 4111 1111 1111 1111\"",
+            "Your wifi password is hunter2-blue-horse.", "The password for the guest network is hunter2.", "hunter2 is the wifi password.", "Your PIN is 4 8 2 1.", "The recovery code: 9911-2204",
+        ] { XCTAssertTrue(Secrets.isShown(in: text), text) }
+    }
+
+    func testTalkAboutPasswordsIsNone() {
+        for text in [
+            "@node b \"Check the password\"", "@edge a b \"password is valid\"", "@text \"Password: at least 8 characters\"", "@text \"Password: required\"", "@node a \"Password is hashed\" step",
+            "@text \"The password is 12 characters long\"", "@code \"let password: String\"", "@code \"password = req.body.password\"", "@code \"password = input()\"", "@code \"hash = sha256(password)\"",
+            "@code \"git checkout 3f2a9c1b7e8d4f6a0b1c2d3e4f5a6b7c8d9e0f1a\"", "@node a \"Pin 2 is GPIO23\"", "@text \"3.14159265358979323846\"", "@math \"\\\\pi \\\\approx 3.14159265358979\" \"digits\"",
+            "The password is checked on the server.", "Your password was changed yesterday.", "Your key is under the mat.", "It keeps your passwords in 1Password.", "Step 2 is the password reset.",
+            "An API key is 32 bytes long.", "They pinned 2048 bits as the key size.",
+        ] { XCTAssertFalse(Secrets.isShown(in: text), text) }
+    }
 }

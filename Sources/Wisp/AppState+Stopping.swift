@@ -20,15 +20,16 @@ extension AppState {
     }
 
     /// Takes away what an answer that was stopped has left. Nobody waits any more for the steps of one of its boards either, unless it is a guest who asks
-    /// something now.
+    /// something now, or stops what they have asked for.
     func windDown(keepsMarks: Bool) {
-        if !door.isBeginning { stepsTask?.cancel() }
-        (isActing, copyWhenDone) = (false, nil)
+        let isForGuest = door.isBeginning || door.isStopping
+        if !isForGuest { stepsTask?.cancel() }
+        (isActing, copyWhenDone, endNote) = (false, nil, nil)
         if notice != nil, !door.isBeginning { notice = nil }
         keepInterruptedReply()
         record.waitIsOver()
         speaker.stop()
-        drawings.stop(keepsMarks: keepsMarks, isForGuest: door.isBeginning)
+        drawings.stop(keepsMarks: keepsMarks, isForGuest: isForGuest)
         trail.fade()
         overlay?.returnHome()
     }
@@ -48,7 +49,7 @@ extension AppState {
         paused = nil
         speaker.stop()
         isActing = false
-        drawings.stop()
+        drawings.stop(isForGuest: door.guest != nil)
         overlay?.returnHome()
         shownProblem = problem
         typed.failed()

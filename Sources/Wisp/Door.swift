@@ -45,6 +45,8 @@ final class Door: ObservableObject {
     private(set) var current: DoorTask?
     /// Something was handed to Wisp a moment ago, and its work has no name yet.
     private(set) var isBeginning = false
+    /// Whoever has asked for something stops it themselves or has left, or it cannot go on.
+    private(set) var isStopping = false
     /// What was done here since the person's last question.
     private var news: (words: String, at: ContinuousClock.Instant)?
     /// Whether they have had nothing done since then, not even a short command.
@@ -202,7 +204,14 @@ final class Door: ObservableObject {
     private func stop(_ visitor: DoorVisitor) {
         guard let task = visitor.task, !task.isOver, task === current, isAsking else { return }
         task.isUnwanted = true
-        state?.cancel()
+        stops { state?.cancel() }
+    }
+
+    /// - Parameter work: Ends what goes on for the guest, and nothing that the person has on their screen.
+    func stops(_ work: () -> Void) {
+        isStopping = true
+        work()
+        isStopping = false
     }
 
     /// Whether what Wisp does now is for somebody at the door. False as soon as they have their answer, or anything else has begun.

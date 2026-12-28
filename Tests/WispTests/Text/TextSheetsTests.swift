@@ -272,9 +272,11 @@ final class TextSheetsTests: LaTeXTestCase {
     func testASheetGrowsInFewStepsAndItsTopStays() async throws {
         let app = try app()
         _ = app.drawings.begin(question: "Write it down", on: TwoDisplays.pictures(), isDrawing: true)
-        var frames: [CGRect] = []
+        var frames: [CGRect] = [], late = 0.0
+        app.drawings.now = { .now.addingTimeInterval(late) }
         for line in list(25).split(separator: "\n") {
             _ = app.drawings.words(in: line + "\n")
+            late += 1  // slower than a short text, so it is there while it is written
             if let frame = app.drawings.boards.first?.frame, frame != frames.last { frames.append(frame) }
         }
         XCTAssertLessThanOrEqual(frames.count, 3, "\(frames)")

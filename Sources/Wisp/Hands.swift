@@ -218,6 +218,9 @@ final class Hands {
     /// The screens that a turn is about, with the pictures that came with it.
     func screens(of look: ScreenLook) -> [CapturedScreen] { link.camera.screens(with: look.pictures) }
 
+    /// Whether the window in front is still called what it was at the look before.
+    var isOnSamePage: Bool { link.isOnSamePage }
+
     /// The smallest control at a place on the desktop, in the list that Claude got last. Both in AppKit global coordinates.
     func control(at place: CGPoint) -> CGRect? {
         let height = TaskCamera.mainHeight
@@ -248,6 +251,11 @@ final class HandsLink: HandsBrain, HandsStage {
     /// Those that do not scroll, and the window they are in.
     private(set) var fixed: [CGRect] = []
     private(set) var window: CGRect?
+    /// The app and window that were in front at the last look, and whether it was the same page as at the one before.
+    private var page: WispHandsCore.FrontApp?
+    private(set) var isOnSamePage = false
+    /// The step that the companion has heard of last.
+    private var approached: HandCommand?
 
     init(camera: TaskCamera) { self.camera = camera }
 
@@ -255,7 +263,14 @@ final class HandsLink: HandsBrain, HandsStage {
         guard let state else { throw CancellationError() }
         let list = turn.look.list
         (controls, fixed, window) = (list.elements.map(\.frame), list.elements.filter(\.isFixed).map(\.frame), list.app?.frame)
+        notePage(list.app)
         return try await state.reply(to: turn)
+    }
+
+    private func notePage(_ app: WispHandsCore.FrontApp?) {
+        let next = app.flatMap { $0.sight == .inFront && $0.windowNumber != nil ? $0 : nil }
+        isOnSamePage = if let page, let next { page.windowNumber == next.windowNumber && MarkFooting.showsSame(page.window, next.window) } else { false }
+        page = next
     }
 
     var isHoldingBack: Bool { state?.answering?.isHoldingBack ?? false }
@@ -271,6 +286,8 @@ final class HandsLink: HandsBrain, HandsStage {
     func note(_ news: HandsNews) {
         log.note(news)
         state?.diary.note(news)
+        // A Return at the end of a text is a step of its own, and nobody flies to that.
+        if case let .began(command, aim) = news, command != approached, case .type(_, nil) = command { state?.screenChanges(with: command, at: nil, aim.context) }
         if case let .ended(hasWorked) = news { state?.drawings.handover.tried(hasWorked: hasWorked) }
     }
     func stepFailed(_ failure: HandsFailure) { log.failed(failure) }
@@ -278,7 +295,10 @@ final class HandsLink: HandsBrain, HandsStage {
         await state?.door.hasLooked()  // from here on the reader is about the window of this task
         await state?.willAct()
     }
-    func approach(_ aim: Aim, for command: HandCommand) async { await state?.approach(aim, for: command) }
+    func approach(_ aim: Aim, for command: HandCommand) async {
+        approached = command
+        await state?.approach(aim, for: command)
+    }
     func confirm(_ question: RiskQuestion) async -> Bool { await confirm(question) {} }
     func confirm(_ question: RiskQuestion, show: @escaping @MainActor () async -> Void) async -> Bool {
         await state?.confirm(question, show: show) ?? false

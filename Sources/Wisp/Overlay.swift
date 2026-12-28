@@ -129,10 +129,11 @@ final class Overlay {
         }
     }
 
-    /// Brings the companion back to the pointer and clears its label. Does nothing more when it is already there.
+    /// Brings the companion back to the pointer and clears its label. A message that is still being read comes along. Does nothing more when it is already there.
     func returnHome() {
         homeward?.cancel()
-        clearBubble()
+        let isRead = note?.stays == false && noteTimeout != nil
+        if !isRead { clearBubble() }
         motion = motion.headingHome()
         // Wisp still waits for them.
         if isShown, let left = note?.afterReading { setBubble(left) }
@@ -148,12 +149,9 @@ final class Overlay {
             .sink { [weak self] phase in self?.phaseChanged(to: phase) }
             .store(in: &subscriptions)
         state.$notice
-            // What stands on a written slip already is not shown twice.
-            .sink { [weak self, weak state, speaker = state.speaker] words in
-                let stays = state?.isWaitNoticeShown ?? false
-                self?.noticeChanged(to: words.flatMap { speaker.shows($0) ? nil : CompanionNote(words: $0, stays: stays) })
-            }
+            .sink { [weak self, weak state] words in self?.noticeChanged(to: words.flatMap { state?.besideCompanion($0) }) }
             .store(in: &subscriptions)
+        state.endNotes.sink { [weak self] in self?.noticeChanged(to: $0) }.store(in: &subscriptions)
         state.drawings.ground(under: state.speaker.paper.$slip)
             .sink { [weak self] slip, ground in
                 self?.ground = ground

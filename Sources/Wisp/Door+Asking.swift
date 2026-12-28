@@ -4,10 +4,14 @@ import WispHandsCore
 /// A task in plain words. It takes the way of a typed question, so everything that Wisp can do is there, also what it does without Claude. But
 /// nobody hears the answer: it goes back through the door.
 extension Door {
+    /// In bytes. A task takes a few sentences, and much more than this would hold up the whole app, with the person's Stop.
+    private static let longestAsk = 50_000
+
     func ask(_ words: String, for visitor: DoorVisitor) -> Result<DoorTask, DoorReport> {
         guard let state else { return .failure(DoorReport("Wisp is being closed.", hasFailed: true)) }
         if let refusal = refusal(for: visitor) { return .failure(refusal) }
         guard words.contains(where: { !$0.isWhitespace }) else { return .failure(DoorReport("Say what Wisp should do.", hasFailed: true)) }
+        guard words.utf8.count <= Self.longestAsk else { return .failure(DoorReport("That is too long for Wisp. Say in a few sentences what it should do.", hasFailed: true)) }
         let task = DoorTask(words, for: visitor, after: state.notice)
         begin(task, for: visitor) { state.ask(words) }
         // Wisp answers some things by itself, and those are over at once.

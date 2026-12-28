@@ -19,6 +19,7 @@ extension Drawings {
         // A board only opens with the first thing on it.
         let hasBegunBoard = answer.newBoards > 0 && answer.closed == nil && !answer.board.hasContent
         if bringsBoardSoon { return .board }
+        if answer.textSince != nil { return .drawing }
         return hasBegunBoard || answer.queue.hasDrawnLast ? .drawing : answer.splitter.nextLine
     }
 

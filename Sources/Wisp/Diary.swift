@@ -146,6 +146,7 @@ final class Diary: ObservableObject {
         guard let page else { return }
         self.page = nil
         let typed = readTyped()
+        if let answer, Secrets.isShown(in: answer) { return }  // as with a password in the question
         let entry = DiaryEntry(date: page.date, question: page.question, answer: answer, steps: steps, ending: ending, boards: page.boards, typed: typed)
         change { $0.adding(entry, note: note.map(typed.hiddenInNames), keepsNote: keepsNote) }
     }

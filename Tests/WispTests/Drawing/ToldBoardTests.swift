@@ -188,10 +188,10 @@ final class ToldBoardTests: XCTestCase {
 
     // MARK: - When it opens
 
-    /// A text is there to be read, and a picture with numbers is whole with its first words.
+    /// A text is there to be read, whether anybody has said a word of it, and a picture with numbers is whole with its first words.
     func testWhatWaitsForNothing() {
         begin()
-        _ = drawings.words(in: "It says yes.\n@board text \"To Anna\"\n@text \"Friday works.\"\n")
+        _ = drawings.words(in: "It says yes.\n@board text \"To Anna\"\n@text \"Friday works.\"\nYou can send it.\n")
         XCTAssertEqual(drawings.boards.count, 1)
         drawings.forget()
         begin()

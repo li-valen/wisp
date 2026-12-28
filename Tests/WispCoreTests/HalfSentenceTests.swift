@@ -24,6 +24,12 @@ final class HalfSentenceTests: XCTestCase {
         }
     }
 
+    func testEveryBeginningOfAWishAboutThePaceIsNoticed() {
+        for sentence in PaceWordsTests.slower + PaceWordsTests.faster + PaceWordsTests.again {
+            for soFar in beginnings(of: sentence) { XCTAssertTrue(PaceWords.mayBecomeWish(soFar), soFar) }
+        }
+    }
+
     func testEveryBeginningOfAWishAboutCaptionsIsNoticed() {
         for sentence in CaptionWordsTests.on + CaptionWordsTests.off {
             for soFar in beginnings(of: sentence) { XCTAssertTrue(CaptionWords.mayBecomeWish(soFar), soFar) }

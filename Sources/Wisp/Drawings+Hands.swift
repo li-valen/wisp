@@ -1,4 +1,7 @@
+import CoreGraphics
+import Foundation
 import WispCanvas
+import WispCore
 
 /// What drawing has to know about an answer that also does things on the Mac. It can have several replies, because Claude looks at the
 /// screen again in between. All of them draw on the same boards.
@@ -12,8 +15,14 @@ extension Drawings {
     }
 
     /// The next reply is about these pictures, so its marks count in their pixels. One that was not taken anew is empty.
-    func lookAnew(at pictures: [CapturedScreen]) {
+    /// - Parameter isSamePage: The window in front shows what it did in the last ones. What is marked there stays, and what waits for its words still comes.
+    func lookAnew(at pictures: [CapturedScreen], isSamePage: Bool = false) {
         lookAway()
+        if isSamePage, screens.hasMarks || !answer.queue.isEmpty, screens.map(\.picture) == pictures.map(\.image.size) {
+            (answer.pictures, answer.isBlind) = (pictures, false)
+            keeper.goesOn(with: pictures)
+            return readPictures(isAnew: true)
+        }
         forgetTheRest()
         removeMarks()
         screens = Self.screens(for: pictures)
@@ -45,7 +54,9 @@ extension Drawings {
         case let .numbered(number): keeper.stepped(in: number)
         case .none: break
         }
-        (screens, answer.pictures, onPoint, onMark, onDraw) = ([], [], nil, nil, nil)
+        // What they can read there is as good as known until somebody has looked again, and boards keep off it.
+        screens = screens.map { $0.cleared() }
+        (answer.isBlind, answer.pictures, onPoint, onMark, onDraw) = (true, [], nil, nil, nil)
     }
 
     /// What they have in front is as it was in the pictures. So what is marked there stays, and what waits for its words still comes. Only what stands in the
@@ -55,14 +66,38 @@ extension Drawings {
         answer.isBlind = true
         guard case let .numbered(number) = window else { return }
         keeper.stepped(in: number)
-        changesMarks { $0.map { $0.erasing(keeper.marks(on: $0, in: number)) } }
+        erases({ keeper.marks(on: $0, in: number) }, andPlaces: { keeper.stands($0, in: number) })
+    }
+
+    /// Takes away these marks, and what still waits for its words at such places.
+    func erases(_ marks: (DrawnScreen) -> Set<Int>, andPlaces isGone: (CGPoint) -> Bool) {
+        changesMarks { $0.map { $0.erasing(marks($0)) } }
         keeper.changed(to: screens)
         answer.queue.drops { job in
             switch job.kind {
             case let .mark(layer, index): !screens.contains { $0.layer == layer && $0.left.contains(index) }
-            case let .point(target): spot(of: target).map { keeper.stands($0.0, in: number) } ?? false
+            case let .point(target): spot(of: target).map { isGone($0.0) } ?? false
             case .wipe: false
             }
         }
+    }
+
+    /// A button is pressed there, or a text goes in, on the page that they have in front. Only what is marked on that very thing goes. As soon as the window is
+    /// scrolled, or shows something else, the rest does.
+    /// - Parameter touched: On the desktop. Null if nobody knows where.
+    /// - Returns: False if nobody knows the windows, and then all of it has to go.
+    func touches(_ touched: CGRect, in window: UInt32) -> Bool {
+        guard keeper.knowsWindows else { return false }
+        keeper.follows(window)
+        func isGone(_ spot: CGPoint) -> Bool { touched.contains(spot) }
+        erases({ screen in Set(zip(screen.marks.indices, screen.middles).filter { isGone($1) }.map(\.0)) }, andPlaces: isGone)
+        return true
+    }
+
+    /// Whether the companion draws something, or is on its way to do that. A step does not call it away, and does not wait for it.
+    var isPenBusy: Bool {
+        let now = now()
+        return screens.contains { screen in screen.left.contains { screen.cues.indices.contains($0) && now < screen.cues[$0].pen?.end ?? .distantPast } }
+            || answer.isPointing && now < answer.arrival
     }
 }

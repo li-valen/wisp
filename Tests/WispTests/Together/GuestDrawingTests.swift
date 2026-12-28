@@ -217,6 +217,36 @@ final class GuestDrawingTests: DoorTogetherCase {
         await app.shutdown()
     }
 
+    /// Claude Code stops what it has asked for, or its answer fails. The person's board goes on, or stays where they have paused it to think.
+    func testThePersonsBoardStaysAsItIsWhenAGuestStopsOrFails() async throws {
+        for (isPaused, fails) in [(false, false), (true, false), (false, true), (true, true)] {
+            StubAPI.reset()
+            let app = try await moving(), what = "paused \(isPaused), fails \(fails)"
+            StubAPI.script([[Self.slope]])
+            try await ask(app, "What is a slope?")
+            let player = try await player(app, "Closing in")
+            player.replay()
+            if isPaused { player.pause() }
+            let steps = Task<Void, Never> { try? await Task.sleep(for: .seconds(30)) }
+            app.stepsTask = steps
+            (StubAPI.answer, StubAPI.pace, StubAPI.stop) = fails ? ([], 0, nil) : (Array(repeating: "And so on. ", count: 60), 0.1, StubAPI.stop)
+            let running = begin(.ask("What is on the screen?"))
+            if !fails {
+                try await eventually("it arrives") { app.door.current?.said.isEmpty == false }
+                _ = await call(.stop)
+            }
+            _ = await running.value
+            try await eventually("the guest has gone") { app.door.guest == nil }
+            XCTAssertTrue(player.isOpen, what)
+            XCTAssertEqual(player.pausedAt != nil, isPaused, what)
+            XCTAssertFalse(steps.isCancelled, what)
+            steps.cancel()
+            app.cancel()
+            XCTAssertFalse(player.isOpen, "Their own stop ends it")
+            await app.shutdown()
+        }
+    }
+
     /// They click on "Open animation" while Claude Code is answered, and it asks the next thing while the steps are still being fetched.
     func testThePersonGetsTheStepsOfTheirBoardMeanwhile() async throws {
         let app = try await moving()
