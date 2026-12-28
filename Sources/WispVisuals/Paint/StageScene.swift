@@ -60,7 +60,7 @@ public struct StageScene: Sendable {
             NamePlan.Name(
                 id: figure.id, kind: figure.nameKind, size: words[figure.id]?.size ?? numbers[figure.id]?.size,
                 spots: Self.spots(figure, painters, own(figure)), places: Self.places(figure, painters, own(figure)), ink: (finished[figure.id] ?? []).flatMap(\.course),
-                dots: (finished[figure.id] ?? []).flatMap(\.dots), area: own(figure).room.area
+                dots: (finished[figure.id] ?? []).flatMap(\.dots), body: Self.body(of: figure, finished[figure.id] ?? []), area: own(figure).room.area
             )
         }, in: room.page)
         let drawn = (stage.things.filter(\.isMatrix) + stage.things.filter(\.isArea) + stage.things.filter { !$0.isMatrix && !$0.isArea }).map(\.id)
@@ -148,6 +148,12 @@ public struct StageScene: Sendable {
         brush.room.points(painters.lazy.compactMap { $0.labelSpots(figure, brush) }.first ?? figure.form.labelSpots(in: brush.room))
     }
 
+    private static func body(of figure: Figure, _ marks: [InkMark]) -> CGRect? {
+        guard case .stamp = figure.form else { return nil }
+        let bounds = marks.map(\.bounds).filter { !$0.isNull }.reduce(CGRect.null) { $0.union($1) }
+        return bounds.isNull ? nil : bounds
+    }
+
     private static func places(_ figure: Figure, _ painters: [any StagePainter], _ brush: Brush) -> [CGPoint] {
         brush.room.points(painters.lazy.compactMap { $0.labelPlaces(figure, brush) }.first ?? [])
     }
@@ -197,7 +203,7 @@ public struct StageScene: Sendable {
     }
 
     private func slip(_ figure: Figure) -> [InkMark] {
-        if case let .row(frame)? = plan.seats[figure.id] { return frame.minY < room.page.foot.minY - 4 ? [.slip(frame, brush)] : [] }
+        if case let .row(frame)? = plan.seats[figure.id] { return frame.minY < room.page.foot.minY - 4 && frame.minY > room.page.besideTitle.maxY ? [.slip(frame, brush)] : [] }
         // Squares run through every name beside a thing. One inside of a shape stands on its color.
         let isOnSquares = room.kind == .grid && figure.nameKind == .beside
         guard plan.crossed.contains(figure.id) || isOnSquares, let frame = frame(of: figure) else { return [] }

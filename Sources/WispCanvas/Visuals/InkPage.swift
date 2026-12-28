@@ -9,13 +9,20 @@ public struct InkPage: Equatable, Sendable {
     public let area: CGRect
     /// A strip along the bottom for a caption and the controls. It is there from the start, so nothing moves when they appear.
     public let foot: CGRect
+    /// What the title leaves free of its line, on the right.
+    public let besideTitle: CGRect
 
+    private static let titleAir: CGFloat = 24
     private static let footHeight: CGFloat = 30
     private static let footGap: CGFloat = 6
 
     public init(size: CGSize, title: String, hasFoot: Bool = true) {
         let page = Page(size: size, title: title)
         (self.size, self.title) = (size, title)
+        besideTitle = page.title.map { label in
+            let end = min(label.frame.maxX, label.frame.minX + InkWords(title, .heading).size.width + Self.titleAir)
+            return CGRect(x: end, y: label.frame.minY, width: label.frame.maxX - end, height: label.frame.height)
+        } ?? .zero
         guard hasFoot, page.area.height > Self.footHeight * 3 else {
             (area, foot) = (page.area, .zero)
             return

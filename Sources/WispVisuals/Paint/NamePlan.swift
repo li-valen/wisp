@@ -38,6 +38,8 @@ struct NamePlan: Sendable {
         let ink: [CGPoint]
         /// Names keep away from them too, but no slip of paper may ever hide one.
         var dots: [CGPoint] = []
+        /// A drawing that no other name should lie on.
+        var body: CGRect?
         /// The plot it belongs to, if there are two.
         var area: CGRect?
     }
@@ -58,18 +60,23 @@ struct NamePlan: Sendable {
 
     private var frames: [(id: String, frame: CGRect)] = []
     private var ink: [CGPoint] = []
+    private var bodies: [CGRect] = []
     private var rows: [CGRect] = []
+    /// The part of the title's line that is still free.
+    private var besideTitle: CGRect
     private let area: CGRect
     private let foot: CGRect
 
     init(_ names: [Name], in page: InkPage) {
-        (area, foot) = (page.area, page.foot)
+        (area, foot, besideTitle) = (page.area, page.foot, page.besideTitle)
         for name in names {
             let through = frames.filter { item in name.ink.contains { item.frame.insetBy(dx: 1, dy: 2).contains($0) } }
             crossed.formUnion(through.map(\.id))
             ink += name.ink + name.dots
-            guard let size = name.size else { continue }
-            if name.kind == .number { addRow(name.id, size) } else { seat(name, size) }
+            if let size = name.size {
+                if name.kind == .number { addRow(name.id, size) } else { seat(name, size) }
+            }
+            bodies += name.body.map { [$0] } ?? []
         }
     }
 
@@ -109,7 +116,7 @@ struct NamePlan: Sendable {
         func size(_ rect: CGRect) -> CGFloat { rect.isNull ? 0 : rect.width * rect.height }
         let covered = frames.reduce(0) { $0 + size($1.frame.insetBy(dx: -4, dy: -2).intersection(frame)) }
         let outside = size(frame) - size(frame.intersection(area.insetBy(dx: -8, dy: -8)))
-        return covered * 2 + outside * 4 + crossings(frame) * 2
+        return covered * 2 + outside * 4 + crossings(frame) * 2 + bodies.reduce(0) { $0 + size($1.intersection(frame)) }
     }
 
     private func crossings(_ frame: CGRect) -> CGFloat {
@@ -119,10 +126,17 @@ struct NamePlan: Sendable {
 
     // MARK: - Numbers
 
-    /// In the strip under the picture, from left to right, where nothing else is. More than fit there stand in a row above it.
+    /// In the strip under the picture, from left to right, where nothing else is. What does not fit there stands to the right of the title, and only
+    /// after that in a row over the picture.
     private mutating func addRow(_ id: String, _ size: CGSize) {
         let last = rows.last ?? CGRect(x: foot.minX - Self.rowGap, y: foot.midY - size.height / 2, width: 0, height: size.height)
         let isFull = last.maxX + Self.rowGap + size.width > foot.maxX - Self.controls
+        if isFull, size.width <= besideTitle.width {
+            let frame = CGRect(x: besideTitle.maxX - size.width, y: besideTitle.midY - size.height / 2, width: size.width, height: size.height)
+            besideTitle.size.width -= size.width + Self.rowGap
+            frames.append((id, frame))
+            return seats[id] = .row(frame)
+        }
         let frame = isFull
             ? CGRect(origin: CGPoint(x: foot.minX, y: last.minY - size.height - 2), size: size)
             : CGRect(origin: CGPoint(x: last.maxX + Self.rowGap, y: last.midY - size.height / 2), size: size)
