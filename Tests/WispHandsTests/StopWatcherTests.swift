@@ -72,11 +72,17 @@ final class StopWatcherTests: XCTestCase {
             return (isNow(person.person.sinceInput()), isNow(person.person.sinceScroll()), isNow(person.person.sinceSwitch()))
         }
         XCTAssertTrue(times(.keyDown, try key(0)) == (true, false, false))
+        for (code, flags) in [(124, CGEventFlags.maskControl), (48, .maskAlternate), (99, []), (160, [])] as [(UInt16, CGEventFlags)] {
+            let press = try key(code)
+            press.flags = flags
+            XCTAssertTrue(times(.keyDown, press) == (true, false, true), "another desktop, a switch of their own, F3, Mission Control: \(code)")
+        }
         XCTAssertTrue(times(.keyDown, try key(36)) == (true, false, true), "Return opens things")
         let shortcut = try key(48)
         shortcut.flags = .maskCommand
         XCTAssertTrue(times(.keyDown, shortcut) == (true, false, true))
         XCTAssertTrue(times(.flagsChanged, try key(55)) == (false, false, true), "cmd+tab ends when Command comes up")
+        XCTAssertTrue(times(.flagsChanged, try key(58)) == (false, false, true), "and so may Option")
         XCTAssertTrue(times(.flagsChanged, try key(56)) == (false, false, false), "Shift alone types nothing")
         XCTAssertTrue(times(.leftMouseDown, try mouse(.leftMouseDown)) == (true, false, true))
         XCTAssertTrue(times(.scrollWheel, try scroll(by: 3)) == (false, true, false))

@@ -3,8 +3,8 @@ import ApplicationServices
 import WispHandsCore
 
 /// Notices when the user wants Wisp to stop, and tells `PersonWatch` when they did something. It listens only while a task acts, changes
-/// nothing, and compares keys only with Esc, Return and Command. Moves of the mouse do not pass through it, and nothing that the mouse does stops
-/// a task: they go on with their own work meanwhile.
+/// nothing, and compares keys only with Esc and with those that can change apps: Return, the function keys, and anything with Command, Control or
+/// Option. Moves of the mouse do not pass through it, and nothing that the mouse does stops a task: they go on with their own work meanwhile.
 /// While macOS protects typing, as in a password field, it does not get to see Esc. Then only Stop in the panel is sure.
 @MainActor
 public final class StopWatcher: StopWatching {
@@ -89,19 +89,26 @@ public final class StopWatcher: StopWatching {
         if isStop { onStop?(.escape) }
     }
 
-    /// Only when, and whether it can have changed the app in front: a click, Return, or a key with Command. cmd+tab ends when Command comes up.
+    /// Only when, and whether it can have changed the app in front or the desktop: a click, Return, a function key, or a key with Command, Control or
+    /// Option. cmd+tab ends when Command comes up, and some have such a switch on Option.
     private func notePerson(_ type: CGEventType, _ event: CGEvent) {
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         switch type {
-        case .keyDown: person?.hears(.key, maySwitch: event.flags.contains(.maskCommand) || Self.returnKeys.contains(code))
-        case .flagsChanged: person?.hears(.modifier, maySwitch: Self.commandKeys.contains(code))
+        case .keyDown: person?.hears(.key, maySwitch: !event.flags.isDisjoint(with: Self.switching) || Self.switchingKeys.contains(code))
+        case .flagsChanged: person?.hears(.modifier, maySwitch: Self.modifierKeys.contains(code))
         case .leftMouseDown, .rightMouseDown, .otherMouseDown: person?.hears(.click, maySwitch: true)
         case .scrollWheel: if Self.isScroll(event) { person?.hears(.scroll) }
         default: break
         }
     }
 
-    private static let returnKeys: Set<Int64> = [36, 76], commandKeys: Set<Int64> = [54, 55]
+    private static let switching: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate]
+    /// Return and Enter, F1 to F20, Mission Control and Launchpad.
+    private static let switchingKeys: Set<Int64> = [
+        36, 76, 122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90, 160, 131,
+    ]
+    /// Command, Option and Control, left and right.
+    private static let modifierKeys: Set<Int64> = [54, 55, 58, 61, 59, 62]
 
     /// For tests: listens to `handle` without a tap.
     func listen(_ onStop: @escaping (StopReason) -> Void) {

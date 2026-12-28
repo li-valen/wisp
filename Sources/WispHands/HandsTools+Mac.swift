@@ -2,7 +2,7 @@ import ApplicationServices
 import WispHandsCore
 
 extension HandsTools {
-    /// The real screen, mouse and keyboard. Making them asks for no permission, listens to nothing and posts nothing: that
+    /// The real screen, mouse and keyboard. Making them asks for no permission, listens to nothing but changes of the desktop, and posts nothing: that
     /// begins with the first step of a task. On the main thread, because the keyboard layout can only be read there.
     /// - Parameters:
     ///   - isAllowed: Whether the app has the Accessibility permission. Must not make macOS ask the user.

@@ -3,6 +3,18 @@ import Foundation
 import WispHandsCore
 @testable import WispHands
 
+/// What goes wrong now and then on a real Mac.
+extension FakeMac {
+
+    /// With three fingers, to an app in full screen. That is neither a key nor a click, and macOS only tells that the desktop has changed.
+    func personSwipes(to app: String) {
+        lock.withLock {
+            touches.change = .now
+            bringForward(app)
+        }
+    }
+}
+
 /// Pictures of a `FakeMac`, whose person may do something while they are taken.
 struct MacCamera: PictureTaking {
     let mac: FakeMac

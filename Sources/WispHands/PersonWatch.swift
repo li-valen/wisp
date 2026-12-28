@@ -53,9 +53,19 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
         // What was counted until now, nobody tells of any more.
         let (now, before) = (now(), Kind.allCases.map { ($0, since($0)) })
         lock.withLock {
-            if isOn { for (kind, time) in before where time < Self.never { heard[kind] = now - time } }
+            if isOn {
+                for (kind, time) in before where time < Self.never { heard[kind] = now - time }
+                // The counters do not say which key it was.
+                if let key = heard[.key] { switched = max(switched ?? key, key) }
+            }
             isListening = isOn
         }
+    }
+
+    /// Another desktop is there. Three fingers do that, and no key or click tells of it.
+    func changesDesktop() {
+        let now = now()
+        lock.withLock { switched = now }
     }
 
     /// Wisp posts something to the screen.
@@ -103,7 +113,7 @@ final class PersonWatch: @unchecked Sendable {  // everything mutable is guarded
 extension PersonWatch {
     /// The Mac's own counters. Asking them needs no permission. Never for all kinds of events at once, which some states never answer.
     static func live() -> PersonWatch {
-        PersonWatch(
+        let watch = PersonWatch(
             counted: { kind in
                 kind.types.map { .seconds(CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0)) }.min() ?? never
             }, isProtected: { IsSecureEventInputEnabled() }, isHolding: {
@@ -112,6 +122,11 @@ extension PersonWatch {
                     || [CGMouseButton.left, .right, .center].contains { CGEventSource.buttonState(.hidSystemState, button: $0) }
             }
         )
+        // Always, because they may be gone before the first step. It says that the desktop is another one, and nothing else.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: nil
+        ) { [weak watch] _ in watch?.changesDesktop() }
+        return watch
     }
 }
 

@@ -76,6 +76,25 @@ final class PersonWatchTests: XCTestCase {
         XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(20))
     }
 
+    /// Three fingers on the trackpad are neither a key nor a click.
+    func testAnotherDesktopMayBeAnotherAppButIsNoInput() {
+        let watch = counters.watch
+        watch.changesDesktop()
+        counters.pass(80)
+        XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(80))
+        XCTAssertGreaterThan(watch.person.sinceInput(), .seconds(1_000))
+    }
+
+    /// It may have been cmd+tab, right before the first step.
+    func testAKeyFromBeforeTheTapMayHaveChangedApps() {
+        let watch = counters.watch
+        counters.count(.key)
+        counters.pass(200)
+        watch.listens(true)
+        counters.pass(100)
+        XCTAssertEqual(watch.person.sinceSwitch(), .milliseconds(300))
+    }
+
     func testAKeyAfterWispsLastOneIsTheirs() {
         let watch = counters.watch
         watch.posts()

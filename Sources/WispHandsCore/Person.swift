@@ -5,7 +5,7 @@ public struct Person: Sendable {
     /// Since a key or a click.
     public let sinceInput: @Sendable () -> Duration
     public let sinceScroll: @Sendable () -> Duration
-    /// Since something that can change apps: a click, a key with Command, or Return.
+    /// Since something that can change apps: a click, Return, a key with Command, Control or Option, a function key, or another desktop.
     public let sinceSwitch: @Sendable () -> Duration
     /// How often the clipboard has changed, and never what is on it.
     public let clipboard: @Sendable () -> Int
