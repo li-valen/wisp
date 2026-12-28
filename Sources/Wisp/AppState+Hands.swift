@@ -90,7 +90,7 @@ extension AppState {
 
     private func firstPiece(of reply: ArrivingReply) {
         reply.isNew = false
-        recalled?.last = nil
+        if door.guest == nil { recalled?.last = nil }
         mark(.firstText)
         speaker.answerBegins()
         typed.answered()

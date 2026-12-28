@@ -25,17 +25,22 @@ extension AppState {
 
     /// What "undo that" is about after a short command. A scroll or another tab leaves that to what was done before.
     func noteDeed(_ wish: InstantWish) {
+        guard door.guest == nil, let deed = deed(of: wish) else { return }
+        ownDeed = deed
+    }
+
+    private func deed(of wish: InstantWish) -> OwnDeed? {
         switch wish {
         // The key would take back what the person has written in the app that has come up, or while they turned the sound.
-        case .open, .volume, .answer(.copy): ownDeed = .elsewhere
-        case .key, .click, .type, .answer(.insert), .answer(.paste): if wish.isUndoneByKey { ownDeed = .inFront }
-        case .scroll, .browserKey, .again, .stop: break
+        case .open, .volume, .answer(.copy): .elsewhere
+        case .key, .click, .type, .answer(.insert), .answer(.paste): wish.isUndoneByKey ? .inFront : nil
+        case .scroll, .browserKey, .again, .stop: nil
         }
     }
 
     /// It was tried and did not work, so the key would take back something else.
     func noteFailure(_ news: InstantHands.News?, of wish: InstantWish) {
-        if case .says = news, wish.isUndoneByKey { ownDeed = .elsewhere }
+        if door.guest == nil, case .says = news, wish.isUndoneByKey { ownDeed = .elsewhere }
     }
 
     /// Whether "undo that" is about something that Command+Z would not undo. Then Claude has to find out what.

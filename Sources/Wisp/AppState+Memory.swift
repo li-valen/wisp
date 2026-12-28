@@ -99,8 +99,9 @@ extension AppState {
     // MARK: - With a question
 
     /// The notes for the app that was in front when the pictures were taken, or that the question names, and what did not come of the
-    /// question itself. Looks and changes nothing.
+    /// question itself. Looks and changes nothing. A guest hears nothing of it.
     func memoryNote(for question: String, on screens: [CapturedScreen]) -> String? {
+        guard door.guest == nil else { return nil }
         let notes = [
             memory.kept.note(for: question, inFront: screens.lazy.compactMap(\.app).first),
             memory.today, RememberWords.notKept(question).map(memory.kept.note(about:)),

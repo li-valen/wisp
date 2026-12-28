@@ -37,7 +37,7 @@ extension AppState {
 
     /// The closed text as draw lines. A long one only goes along when the question seems to be about it: nobody can point at it.
     func recalledNote(for question: String) -> String? {
-        guard let text = recalledText else { return nil }
+        guard door.guest == nil, let text = recalledText else { return nil }
         let whole = ContinuedText.whole(ContinuedText.sheets(of: text, among: shelf.entries))
         guard TextNote.isShort(whole) || BoardQuestion.subject(of: question, among: [whole]) != nil else { return nil }
         return BoardText.note(for: whole, opening: BoardText.closed)

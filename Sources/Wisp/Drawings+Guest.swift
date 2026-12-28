@@ -6,6 +6,8 @@ extension Drawings {
     /// What belongs to the person until the guest has gone.
     struct Aside {
         let answer: Answer
+        /// What "that" is for them.
+        let that: WhatIsMeant
         let shownPlane: OpenBoard.ID?
         /// The boards that a guest neither clears nor changes, and that make no room for one of theirs.
         var boards: Set<OpenBoard.ID>
@@ -17,7 +19,7 @@ extension Drawings {
 
     func guestComes(_ handover: Handover) {
         aside = Aside(
-            answer: earlier ?? answer, shownPlane: shownPlane, boards: Set(boards.map(\.id)).subtracting(guestBoards), handover: handover
+            answer: lastAnswer, that: that, shownPlane: shownPlane, boards: Set(boards.map(\.id)).subtracting(guestBoards), handover: handover
         )
     }
 
@@ -26,7 +28,9 @@ extension Drawings {
         guard let aside else { return }
         let hasDrawn = answer.drawnID != nil, hasTheirMarks = hasLastingMarks && !areMarksOfGuest
         guestBoards = Set(boards.map(\.id)).subtracting(aside.boards)
-        (answer, earlier, self.aside) = (aside.answer, nil, nil)
+        let cutOff = that.cutOff  // the guest's boards can be copied as well
+        (answer, earlier, that, self.aside) = (aside.answer, nil, aside.that, nil)
+        that.cutOff.formUnion(cutOff)
         // They went with the first step, or the guest's took their place.
         if !hasTheirMarks { answer.marksStay = false }
         if !hasDrawn { shownPlane = aside.shownPlane.flatMap { id in boards.contains { $0.id == id } ? id : nil } }

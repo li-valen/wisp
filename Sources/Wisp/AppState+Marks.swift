@@ -49,8 +49,9 @@ extension AppState {
         return true
     }
 
-    /// "Do it for me" wants no place from before, whether or not something was shown for it, and a check of a proof looks with fresh eyes.
+    /// "Do it for me" wants no place from before, whether or not something was shown for it, and a check of a proof looks with fresh eyes. The marks are
+    /// the person's, and no guest is told of them.
     func marksNote(for question: String, check: String?, on screens: [CapturedScreen]) -> String? {
-        check == nil && HandoverWords.scope(of: question, after: .offered) == nil ? drawings.keeper.note(on: screens) : nil
+        door.guest == nil && check == nil && HandoverWords.scope(of: question, after: .offered) == nil ? drawings.keeper.note(on: screens) : nil
     }
 }
