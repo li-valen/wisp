@@ -53,8 +53,9 @@ extension AppState {
             drawings.motion.freeze()
             return .done
         }
+        if request == .stopVideo { return stopFilm() }
         guard let board = drawings.moving(sentence.board) else { return nil }
-        return request == .play ? play(board) : film(board)
+        return request == .play ? play(board) : film(board, isSilent: request == .silentVideo)
     }
 
     private func play(_ board: OpenBoard) -> OwnAnswer {
@@ -64,10 +65,18 @@ extension AppState {
         return .done
     }
 
-    private func film(_ board: OpenBoard) -> OwnAnswer {
+    private func film(_ board: OpenBoard, isSilent: Bool) -> OwnAnswer {
         guard board.laidOut.picture != nil else { return .says(Reply.nothing) }
         cancel()
-        film(board, isSilent: false)
+        drawings.onFilm?(board, isSilent)
+        return .done
+    }
+
+    /// Nil when none is being made.
+    private func stopFilm() -> OwnAnswer? {
+        let making = drawings.films.films.keys.filter(drawings.films.isMaking)
+        guard !making.isEmpty else { return nil }
+        making.forEach(drawings.films.cancel)
         return .done
     }
 }

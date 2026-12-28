@@ -198,6 +198,44 @@ final class MotionAnswerTests: LaTeXTestCase {
         await app.shutdown()
     }
 
+    // MARK: - Pictures and videos
+
+    /// What is saved is what is seen: the moment at which it was paused, and the finished picture otherwise.
+    func testAPausedMomentIsSavedAsItIsSeen() async throws {
+        let app = try motionApp(.whenAsked)
+        open(Self.slope, on: app)
+        let board = try XCTUnwrap(app.drawings.boards.first), player = try XCTUnwrap(app.drawings.motion.player(for: board.id))
+        XCTAssertNil(player.pausedAt)
+        player.play()
+        XCTAssertNil(player.pausedAt)
+        player.pause()
+        func png(_ moment: Double?) throws -> Data { try BoardExport.png(BoardSheet(title: "A", date: .now, laidOut: board.laidOut, paper: board.paper, moment: moment)) }
+        XCTAssertNotEqual(try png(try XCTUnwrap(player.pausedAt)), try png(nil))
+        player.end()
+        XCTAssertNil(player.pausedAt)
+        await app.shutdown()
+    }
+
+    func testAVideoCanBeSilentAndCanBeStopped() async throws {
+        let app = try motionApp(.whenAsked)
+        open(Self.slope, on: app)
+        var orders: [Bool] = []
+        app.drawings.onFilm = { orders.append($1) }
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Make a video")), .done)
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "Make a silent video")), .done)
+        XCTAssertEqual(orders, [false, true])
+        XCTAssertNil(app.motionAnswer(to: Sentence(text: "Stop the video")), "none is being made")
+        let board = try XCTUnwrap(app.drawings.boards.first)
+        app.drawings.films.make(VideoOrder(try XCTUnwrap(board.laidOut.picture), title: "A", id: board.id), with: Endless())
+        XCTAssertEqual(app.motionAnswer(to: Sentence(text: "Stop the video")), .done)
+        XCTAssertFalse(app.drawings.films.isMaking(board.id))
+        await app.shutdown()
+    }
+
+    private struct Endless: VideoMaker {
+        func progress(of _: VideoOrder) -> AsyncStream<VideoProgress> { AsyncStream { $0.yield(.making(0.1)) } }
+    }
+
     // MARK: - What Claude is told
 
     func testTheInstructionsTeachStagesAndNoMore() {
