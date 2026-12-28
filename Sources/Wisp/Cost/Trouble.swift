@@ -17,7 +17,8 @@ extension Trouble {
         case let error as ClaudeError: name(of: error)
         case let error as PlanError: name(of: error)
         case is NothingHeard: "no words were heard"
-        case is KeyRefused: name(of: ClaudeError.badKey)
+        case KeyRefused.unknown: name(of: ClaudeError.badKey)
+        case KeyRefused.organization: "the API key is for the whole organization"
         default: code(of: error)
         }
     }

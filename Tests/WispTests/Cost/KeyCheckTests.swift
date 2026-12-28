@@ -26,11 +26,11 @@ final class KeyCheckTests: CostTestCase {
     }
 
     func testARefusedKeyIsNotSaved() async throws {
-        for status in [401, 403] {
-            let (app, vault, isSaved) = try await save(answer: .init(status: status))
+        for reply in [CountedAPI.Reply(status: 401), .refusal(401, "authentication_error", "invalid x-api-key"), .refusal(403, "authentication_error", "x")] {
+            let (app, vault, isSaved) = try await save(answer: reply)
             XCTAssertFalse(isSaved)
             XCTAssertNil(vault.key)
-            XCTAssertEqual(app.phase, .failed(KeyRefused().localizedDescription))
+            XCTAssertEqual(app.phase, .failed(KeyRefused.unknown.localizedDescription))
             XCTAssertEqual(app.record.trouble?.name, "Anthropic did not accept the API key")
             await app.shutdown()
         }
@@ -49,6 +49,80 @@ final class KeyCheckTests: CostTestCase {
             XCTAssertEqual(app.phase, .idle)
             await app.shutdown()
         }
+    }
+
+    /// A region, a role or a filter between here and Anthropic. A new key would not help, so nobody is sent for one.
+    func testAKeyThatIsNotAllowedHereIsSavedWithTheReason() async throws {
+        let (app, vault, isSaved) = try await save(answer: .refusal(403, "permission_error", "Not allowed in this region"))
+        XCTAssertTrue(isSaved)
+        XCTAssertEqual(vault.key, Self.key)
+        XCTAssertEqual(app.phase, .idle)
+        XCTAssertEqual(app.notice, "The key is saved, but Anthropic says: Not allowed in this region")
+        await app.shutdown()
+
+        let filtered = try await save(answer: .init(status: 403, body: "<html>Blocked</html>"))
+        XCTAssertTrue(filtered.isSaved)
+        XCTAssertEqual(filtered.app.notice, AppState.savedUnchecked)
+        await filtered.app.shutdown()
+    }
+
+    /// From Anthropic's documentation: every request with such a key has to name a workspace, and Wisp's never do.
+    func testAKeyForTheWholeOrganizationIsNotSaved() async throws {
+        let words = "This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header with the ID of the workspace to use."
+        let (app, vault, isSaved) = try await save(answer: .refusal(400, "invalid_request_error", words))
+        XCTAssertFalse(isSaved)
+        XCTAssertNil(vault.key)
+        XCTAssertEqual(app.phase, .failed("This key is for the whole organization. Wisp needs one for a single workspace."))
+        XCTAssertEqual(app.record.trouble?.name, "the API key is for the whole organization")
+        await app.shutdown()
+    }
+
+    // MARK: Late
+
+    /// The check can take seconds, and the person may be somewhere else by then.
+    func testALateRefusalLeavesAQuestionToThePlanAlone() async throws {
+        let answer = String(repeating: "Save is up here. ", count: 90)
+        try setMode("say", to: answer)
+        let vault = Vault(nil)
+        let app = try app(CountedAPI.session(.init(status: 401, after: 0.5)), vault: vault)
+        let saving = Task { await app.checkAndSaveKey(Self.key) }
+        try await Task.sleep(for: .milliseconds(50))
+        app.use(.plan)
+        app.ask("Where is Save?")
+        let isSaved = await saving.value
+        XCTAssertFalse(isSaved)
+        XCTAssertNil(vault.key)
+        XCTAssertTrue(app.phase == .thinking || app.phase == .speaking, "\(app.phase)")
+        try await finish(app)
+        XCTAssertEqual(app.lastReply.count, answer.count - 1, "all of it was told")
+        await app.shutdown()
+    }
+
+    func testALateGoodKeyLeavesWhatCameUpMeanwhile() async throws {
+        let vault = Vault(nil)
+        let app = try app(CountedAPI.session(.init(after: 0.3)), vault: vault)
+        let saving = Task { await app.checkAndSaveKey(Self.key) }
+        try await Task.sleep(for: .milliseconds(50))
+        app.use(.plan)
+        app.fail("Something else went wrong.")
+        app.notice = "Something else happened."
+        let isSaved = await saving.value
+        XCTAssertTrue(isSaved)
+        XCTAssertEqual(vault.key, Self.key)
+        XCTAssertEqual(app.phase, .failed("Something else went wrong."))
+        XCTAssertEqual(app.notice, "Something else happened.")
+        await app.shutdown()
+    }
+
+    /// A key that could not be read is replaced while an answer is being told.
+    func testARefusalDoesNotCutOffAnAnswer() async throws {
+        let app = try app(CountedAPI.session(.init(status: 401)), vault: Vault("x", refusal: .unreadable))
+        app.phase = .speaking
+        let isSaved = await app.checkAndSaveKey(Self.key)
+        XCTAssertFalse(isSaved)
+        XCTAssertEqual(app.phase, .speaking)
+        XCTAssertEqual(app.record.trouble?.name, "Anthropic did not accept the API key", "the report knows it all the same")
+        await app.shutdown()
     }
 
     /// Nothing is claimed about the credit: that shows with the first question.
@@ -116,7 +190,7 @@ final class KeyCheckTests: CostTestCase {
     func testARefusedKeyStaysInTheField() async throws {
         let app = try app(CountedAPI.session(.init(status: 401)), vault: Vault(nil))
         let window = try await typeKey(app)
-        try await eventually("it was refused") { app.phase == .failed(KeyRefused().localizedDescription) }
+        try await eventually("it was refused") { app.phase == .failed(KeyRefused.unknown.localizedDescription) }
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(field(in: try XCTUnwrap(window.contentView))?.stringValue, Self.key)
         await app.shutdown()

@@ -137,7 +137,7 @@ struct KeySection: View {
     /// Whether this is what the user should do next.
     let isNext: Bool
     @State var draft = ""
-    @State var isChecking = false
+    @State var check = Check.none
     @State private var isConfirmingRemoval = false
 
     var body: some View {
@@ -153,7 +153,7 @@ struct KeySection: View {
             case .missing:
                 Text("Use a key that belongs to one workspace. It is billed apart from any claude.ai plan.").panelCaption()
                 entryRow
-                Text(isChecking ? Self.checking : Self.storage).panelCaption()
+                Text(check.caption).panelCaption()
                 LinkPill(
                     title: "Open the Claude Console", address: "https://platform.claude.com/keys/api-keys",
                     isProminent: isNext && draft.isEmpty, onFailure: state.fail
@@ -163,15 +163,29 @@ struct KeySection: View {
     }
 
     private static let storage = "Kept in your Keychain and sent only to Anthropic."
-    private static let checking = "Asking Anthropic whether it knows the key\u{2026}"
+
+    /// How it stands with the key in the field.
+    enum Check {
+        case none, running, refused
+
+        /// One line each, so that nothing moves.
+        var caption: String {
+            switch self {
+            case .none: KeySection.storage
+            case .running: "Asking Anthropic whether it knows the key\u{2026}"
+            case .refused: "This key is not saved."
+            }
+        }
+    }
 
     private var entryRow: some View {
         HStack(spacing: 8) {
             InkTextField(hint: "Anthropic API key", text: $draft, isSecret: true, seed: "key", onSubmit: save)
             Button("Save", action: save)
                 .buttonStyle(PillStyle(isProminent: true, seed: "Save"))
-                .disabled(draft.isEmpty || isChecking)
+                .disabled(draft.isEmpty || check == .running)
         }
+        .onChange(of: draft) { if check == .refused { check = .none } }
     }
 
     @ViewBuilder private func savedRow(_ text: String, isUsable: Bool = true) -> some View {
@@ -190,12 +204,13 @@ struct KeySection: View {
     }
 
     private func save() {
-        guard !draft.isEmpty, !isChecking else { return }
-        isChecking = true
+        guard !draft.isEmpty, check != .running else { return }
+        check = .running
         Task { [key = draft] in
             // One that is refused stays in the field, to be corrected, and so does what was typed meanwhile.
-            if await state.checkAndSaveKey(key), draft == key { draft = "" }
-            isChecking = false
+            let isSaved = await state.checkAndSaveKey(key)
+            if isSaved, draft == key { draft = "" }
+            check = isSaved ? .none : .refused
         }
     }
 

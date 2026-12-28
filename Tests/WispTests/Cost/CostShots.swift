@@ -80,7 +80,8 @@ final class CostShots: CostTestCase {
         _ = try shots()
         let empty = try app(CountedAPI.session(.init()), vault: Vault(nil))
         try await save(piece(KeySection(state: empty, isNext: true)), "key-empty")
-        try await save(piece(KeySection(state: empty, isNext: true, draft: "sk-ant-api03-something-long-that-does-not-fit", isChecking: true)), "key-checking")
+        try await save(piece(KeySection(state: empty, isNext: true, draft: "sk-ant-api03-something-long-that-does-not-fit", check: .running)), "key-checking")
+        try await save(piece(KeySection(state: empty, isNext: true, draft: "sk-ant-api03-something-long-that-does-not-fit", check: .refused)), "key-refused-field")
         await empty.shutdown()
 
         let refused = try app(CountedAPI.session(.init(status: 401)), vault: Vault(nil))

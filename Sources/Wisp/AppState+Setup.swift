@@ -71,6 +71,6 @@ extension AppState {
     func removeKey() {
         cancel()
         tutor.cut()
-        do { try connector.removeKey() } catch { fail(error.localizedDescription) }
+        do { try connector.removeKey() } catch { fail(Problem(error.localizedDescription, cause: error)) }
     }
 }
