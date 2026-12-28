@@ -71,7 +71,7 @@ final class OpenCommandTests: EarlyTestCase {
         let app = try app(), only = EarlyLeave(mayAsk: false, mayOpen: true)
         for (words, leave) in [
             ("open Notes", only), ("switch to Safari please", only), ("open Slack", .none), ("open", .none), ("open the", .none), ("open YouTube", .none), ("open Notes and write a list", .all),
-            ("open the second link", .all),
+            ("open the second link", .all), ("type hello", .none), ("volume", .none), ("copy your answer", .none),
         ] as [(String, EarlyLeave)] {
             XCTAssertEqual(app.earlyLeave(for: words), leave, words)
         }

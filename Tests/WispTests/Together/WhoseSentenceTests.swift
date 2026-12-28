@@ -76,7 +76,7 @@ final class WhoseSentenceTests: InstantTestCase {
         try await say("scroll down", to: app)
         for sentence in [
             "Write", "Write it", "Write that down", "Write it again", "Write the answers", "Read it back", "Read that back to me", "Read back what you typed",
-            "Read this page", "Copy that into Notes", "Undo what you wrote", "Type it here",
+            "Read this page", "Copy that into Notes", "Undo what you wrote", "Type a reply",
         ] {
             XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), sentence)
         }
@@ -84,6 +84,17 @@ final class WhoseSentenceTests: InstantTestCase {
         XCTAssertEqual(pasted, [])
         XCTAssertNotNil(app.ownAnswer(to: Sentence(text: "Write your answers", pointer: pointer)))
         XCTAssertFalse(isSpeaking(app))
+        await app.shutdown()
+    }
+
+    /// With a text open, "it" is that text, and without one something that only Claude can see.
+    func testTypeItHereBelongsToTheText() async throws {
+        let app = try await app(after: Self.reply)
+        try await say("Type it here", to: app)
+        XCTAssertEqual(window.performed, [.type(text: "Friday works.")])
+        app.drawings.close(app.drawings.boards[0].id)
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Type it here", pointer: pointer)))
+        XCTAssertEqual(pasted, [])
         await app.shutdown()
     }
 

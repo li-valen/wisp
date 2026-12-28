@@ -101,8 +101,8 @@ final class InstantHands {
         case let .click(kind, _): target.map { [HandStep(.click($0, kind), isSafe: true)] } ?? []
         case let .open(wish): [HandStep(.open(wish.address), isSafe: true)]
         case let .type(text): [HandStep(.type(text: text), isSafe: true)]
-        // `carryOut` and `command(in:)` have made something else of these.
-        case .scroll, .browserKey, .again, .stop, .volume: []
+        // `carryOut`, `command(in:)` and `AppState` have made something else of these.
+        case .scroll, .browserKey, .again, .stop, .volume, .answer: []
         }
     }
 
@@ -149,7 +149,7 @@ private final class InstantStage: HandsStage {
         switch wish {
         case .click, .open: needsBoardsAside = false
         case .scroll: isScroll = true
-        case .key, .browserKey, .again, .stop, .type, .volume: break
+        case .key, .browserKey, .again, .stop, .type, .volume, .answer: break
         }
     }
 

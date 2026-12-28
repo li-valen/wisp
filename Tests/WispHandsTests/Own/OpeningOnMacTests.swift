@@ -73,4 +73,20 @@ final class OpeningOnMacTests: XCTestCase {
         }
         XCTAssertEqual(mac.posted, [])
     }
+
+    // MARK: - What has the cursor
+
+    func testWhatHasTheCursorIsKnownBeforeAnythingIsPasted() async throws {
+        let window = try XCTUnwrap(mac.frontWindow()), reader = own().reader
+        let page = mac.add("AXWebArea", "Mail", at: field, in: window)
+        for (node, place) in [
+            (mac.add("AXTextArea", at: field, in: window), CursorPlace.text(isOneLine: false)), (mac.add("AXTextField", at: field, in: window), .text(isOneLine: true)),
+            (mac.add("AXTextField", at: field, in: window) { $0.subrole = "AXSecureTextField" }, .password), (mac.add("AXButton", "Send", at: field, in: window), .elsewhere),
+            (mac.add("AXGroup", at: field, in: page), .elsewhere), (mac.add("AXGroup", at: field, in: window), .unknown),
+        ] {
+            mac.putFocus(on: node)
+            let found = await reader.cursorPlace()
+            XCTAssertEqual(found, place)
+        }
+    }
 }

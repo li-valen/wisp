@@ -1,9 +1,11 @@
 import WispHandsCore
 
-/// The short commands that are more than keys, clicks and the wheel: the sound, what was opened behind something, and typing where the cursor is.
+/// The short commands that are more than keys, clicks and the wheel: the sound, what was opened behind something, and putting a text where the cursor is.
 extension InstantHands {
     static let withoutVolume = "This sound output has no volume of its own."
     static let withoutCursor = "Click where it should go, then say it again."
+    static let onlyCopied = "Copied. In a terminal each line would run, so paste it yourself."
+    static let copiedAsWell = "It’s on your clipboard, too."
 
     // MARK: - The words
 
@@ -38,6 +40,39 @@ extension InstantHands {
         guard let change else { return .says(Self.withoutVolume) }
         if let volume = change.from.volume, volume > 0 { loudness = volume }
         return .shows(change.to.words)
+    }
+
+    // MARK: - At the cursor
+
+    /// How long the app in front may take to have the keyboard back once Wisp's panel is gone.
+    private static let looks = 10, betweenLooks: Duration = .milliseconds(20)
+    private static let paste = KeyChord(.character("v"), .command)
+
+    /// Puts a text where the cursor is, as if they had typed or pasted it. Nothing is pressed after it, so nothing is sent.
+    func insert(_ text: HandedText, askedAt: ContinuousClock.Instant) async throws -> News? {
+        guard let state else { return nil }
+        guard state.permissions.accessibility else { throw AccessError.notAllowed }
+        state.onAct?()
+        let listing = state.hands.plainTools.listing
+        switch CursorWay(for: text.whole, code: text.code, at: try await place(in: listing), in: await listing.inFront()) {
+        case let .types(text): return try await carryOut(.type(text), at: nil, askedAt: askedAt)
+        case let .pastes(text):
+            guard state.clipboard.write(text) else { return .says(LaTeXCopy.notWritten.words) }
+            return try await carryOut(.key(Self.paste), at: nil, askedAt: askedAt) ?? .shows(Self.copiedAsWell)
+        case let .copies(text): return .says(state.clipboard.write(text) ? Self.onlyCopied : LaTeXCopy.notWritten.words)
+        case .password: return .says(HandsFailure.passwordField.inFewWords(for: .type("")))
+        case .nowhere: return .says(Self.withoutCursor)
+        }
+    }
+
+    private func place(in listing: any ElementListing) async throws -> CursorPlace {
+        guard let listing = listing as? any CursorReading else { return .unknown }
+        for _ in 1 ..< Self.looks {
+            let place = await listing.cursorPlace()
+            guard [.elsewhere, .unknown].contains(place) else { return place }
+            try await Task.sleep(for: Self.betweenLooks)
+        }
+        return await listing.cursorPlace()
     }
 }
 

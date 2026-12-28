@@ -4,9 +4,14 @@ import WispCore
 import XCTest
 @testable import Wisp
 
-/// "Type see you at five".
+/// "Type see you at five", "copy your answer", "type your answer here", "type it here".
 @MainActor
 final class TextCommandTests: InstantTestCase {
+    private static let line = "@board text \"To Anna\"\n@text \"Friday works.\"\nIt says yes to Friday."
+    private static let letter = "@board text \"To Anna\"\n@text \"Dear Anna,\"\n@text \"Friday works.\"\nIt says yes to Friday."
+    private static let command = "@board text \"Tests\"\n@text \"Run all tests:\"\n@code \"swift test\"\nThis runs them."
+    private static let commands = "@board text \"Tests\"\n@code \"cd wisp\"\n@code \"swift test\"\nThis runs them."
+    private let paste = HandCommand.key(KeyChord(parsing: "cmd+v")!)
     private var copied: [String] = []
 
     private func app(after answers: String...) async throws -> AppState {
@@ -51,6 +56,118 @@ final class TextCommandTests: InstantTestCase {
         for sentence in ["Type a reply to Anna", "type the date", "type hello and send it"] { XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), sentence) }
         XCTAssertNil(app.ownAnswer(to: Sentence(text: "type hello", isAboutScreen: true, pointer: pointer)), "It belongs into what was circled")
         XCTAssertEqual(window.performed, [])
+        await app.shutdown()
+    }
+
+    // MARK: - Copying
+
+    func testTheLastAnswerIsCopied() async throws {
+        let app = try await app(after: "It is in the File menu.")
+        try await ask(app, "Copy your answer")
+        try await ask(app, "copy what you just said")
+        XCTAssertEqual(copied, ["It is in the File menu.", "It is in the File menu."])
+        XCTAssertEqual(heard.all.last, "Copied.")
+        XCTAssertEqual(app.lastReply, "It is in the File menu.", "What Wisp says by itself is no answer")
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "Copy that")), "That can be anything on the screen")
+        await app.shutdown()
+    }
+
+    /// The sentence about it is not what they want to have.
+    func testATextOnABoardIsTheAnswer() async throws {
+        let app = try await app(after: Self.line)
+        XCTAssertNil(app.copyLastAnswer())
+        XCTAssertEqual(copied, ["Friday works."])
+        app.drawings.close(app.drawings.boards[0].id)
+        XCTAssertNil(app.copyLastAnswer())
+        XCTAssertEqual(copied.last, "It says yes to Friday.", "Without the board there is only that")
+        await app.shutdown()
+    }
+
+    func testWithoutAnAnswerItSaysSo() async throws {
+        let app = try await app()
+        for sentence in ["Copy your answer", "Type your answer here"] { XCTAssertEqual(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), .says(AppState.withoutAnswer), sentence) }
+        XCTAssertEqual(app.copyLastAnswer(), AppState.withoutAnswer)
+        XCTAssertEqual(copied, [])
+        await app.shutdown()
+    }
+
+    // MARK: - At the cursor
+
+    func testOneLineIsTypedAndTheClipboardStays() async throws {
+        let app = try await app(after: "It is in the File menu.", Self.line)
+        try await say("type it here", to: app)
+        app.drawings.close(app.drawings.boards[0].id)
+        try await say("type your answer here", to: app)
+        XCTAssertEqual(window.performed, [.type(text: "Friday works."), .type(text: "It says yes to Friday.")])
+        XCTAssertEqual(copied, [])
+        XCTAssertNil(app.notice)
+        XCTAssertEqual(StubAPI.questions.count, 2)
+        await app.shutdown()
+    }
+
+    /// Typed, a line break is a press of Return, which sends in a chat.
+    func testSeveralLinesArePasted() async throws {
+        let app = try await app(after: Self.letter)
+        window.cursor = .text(isOneLine: false)
+        try await say("type it here", to: app)
+        XCTAssertEqual(copied, ["Dear Anna,\n\nFriday works."])
+        XCTAssertEqual(window.performed, [paste])
+        XCTAssertEqual(app.notice, InstantHands.copiedAsWell)
+        window.cursor = .text(isOneLine: true)
+        try await say("type it here", to: app)
+        XCTAssertEqual(window.performed.last, .type(text: "Dear Anna, Friday works."))
+        XCTAssertEqual(copied.count, 1)
+        await app.shutdown()
+    }
+
+    /// The clipboard must not be lost for nothing.
+    func testNothingIsCopiedWhereItCannotGo() async throws {
+        let app = try await app(after: Self.letter)
+        for (place, words) in [(CursorPlace.elsewhere, InstantHands.withoutCursor), (.password, "Passwords are yours to type.")] {
+            window.cursor = place
+            XCTAssertEqual(app.ownAnswer(to: Sentence(text: "type it here", pointer: pointer)), .done)
+            try await eventually(words) { app.notice == words && app.phase == .idle }
+        }
+        XCTAssertEqual(copied, [])
+        XCTAssertEqual(window.performed, [])
+        await app.shutdown()
+    }
+
+    func testATerminalGetsOnlyTheCommand() async throws {
+        let app = try await app(after: Self.command)
+        window.app = MadeUpWindow.App(name: "Terminal", bundleID: "com.apple.Terminal", window: "zsh")
+        try await say("type it here", to: app)
+        XCTAssertEqual(window.performed, [.type(text: "swift test")])
+        try await say("type the command", to: app)
+        XCTAssertEqual(window.performed.last, .type(text: "swift test"))
+        XCTAssertEqual(copied, [])
+        await app.shutdown()
+    }
+
+    func testSeveralCommandsAreTheirsToPasteIntoATerminal() async throws {
+        let app = try await app(after: Self.commands)
+        window.app = MadeUpWindow.App(name: "Terminal", bundleID: "com.apple.Terminal", window: "zsh")
+        XCTAssertEqual(app.ownAnswer(to: Sentence(text: "type it here", pointer: pointer)), .done)
+        try await eventually("it was copied") { app.notice == InstantHands.onlyCopied && app.phase == .idle }
+        XCTAssertEqual(copied, ["cd wisp\nswift test"])
+        XCTAssertEqual(window.performed, [], "Each line would run")
+        await app.shutdown()
+    }
+
+    /// "It" is then something on the screen, or on a board without a text.
+    func testWithoutATextTypeItHereIsForClaude() async throws {
+        let app = try await app(after: "It is in the File menu.")
+        for sentence in ["type it here", "put that in there", "type the command"] { XCTAssertNil(app.ownAnswer(to: Sentence(text: sentence, pointer: pointer)), sentence) }
+        XCTAssertNil(app.ownAnswer(to: Sentence(text: "type your answer here", isAboutScreen: true, pointer: pointer)), "Claude sees the field that was circled")
+        await app.shutdown()
+    }
+
+    /// The one that is pointed at comes before the newest.
+    func testTheTextThatIsPointedAtIsMeant() async throws {
+        let app = try await app(after: Self.line, "@board text \"To Ben\"\n@text \"Monday works.\"\nAnd one for Ben.")
+        let anna = try XCTUnwrap(app.drawings.boards.first { $0.board.title == "To Anna" })
+        XCTAssertEqual(app.handedText(for: .text, pointingAt: anna)?.whole, "Friday works.")
+        XCTAssertEqual(app.handedText(for: .answer)?.whole, "Monday works.")
         await app.shutdown()
     }
 }

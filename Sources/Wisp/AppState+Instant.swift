@@ -14,6 +14,7 @@ extension AppState {
         }
         if command.wish == .stop { return stopped(saidIn: sentence) }
         if case .click = command.wish, sentence.pointer == nil { return .says(Self.wordsWithoutPointer) }
+        if case let .answer(use) = command.wish { return answer(use, saidIn: sentence) }
         cancel()
         drawings.lookAway()
         instant.remember(command)
@@ -48,7 +49,7 @@ extension AppState {
         case .stop: return sentence.isAboutScreen && InstantWords.pointsAtSomething(sentence.text)
         // Somebody who circles a field wants it in there.
         case .type: return sentence.isAboutScreen
-        case .scroll, .key, .browserKey, .again, .open, .volume: return false
+        case .scroll, .key, .browserKey, .again, .open, .volume, .answer: return false
         }
     }
 }

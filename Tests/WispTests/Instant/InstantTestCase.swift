@@ -4,7 +4,7 @@ import XCTest
 @testable import Wisp
 
 /// A window that scrolls, on a Mac that is made up: it notes what is done to it and posts nothing.
-final class MadeUpWindow: ElementListing, ScrollReading, HandsActing, EventPosting, @unchecked Sendable {
+final class MadeUpWindow: ElementListing, ScrollReading, CursorReading, HandsActing, EventPosting, @unchecked Sendable {
     typealias App = WispHandsCore.FrontApp
 
     private let lock = NSLock()
@@ -16,6 +16,7 @@ final class MadeUpWindow: ElementListing, ScrollReading, HandsActing, EventPosti
     var failure: (any Error)?
     /// What the scroll bars say at each look. The last one stays. Without any, the app says nothing about scrolling.
     var sights: [ScrollSight] = []
+    var cursor = CursorPlace.unknown
     /// Where something scrolls outside of the window in front.
     var other: CGRect?
     var commandTime: Duration = .zero
@@ -29,6 +30,7 @@ final class MadeUpWindow: ElementListing, ScrollReading, HandsActing, EventPosti
     func begin() {}
     func read() -> ElementList { ElementList(app: app, elements: []) }
     func inFront() async -> App? { app }
+    func cursorPlace() async -> CursorPlace { cursor }
 
     func aim(_ command: HandCommand, on screens: [ScreenFrame]) throws -> Aim {
         if let failure { throw failure }
