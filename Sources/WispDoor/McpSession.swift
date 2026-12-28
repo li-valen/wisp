@@ -40,7 +40,14 @@ public final class McpSession: @unchecked Sendable {  // everything that changes
     private func note(_ method: String, _ details: [String: Any]) {
         guard method == "notifications/cancelled", let id = details["requestId"] else { return }
         let call = lock.withLock { running.removeValue(forKey: Self.key(id)) }
-        if let call { door.letGo(call) }
+        // A program with a short time limit gives up on the call and not on the task: it can still ask for the status.
+        if let call, !Self.saysTimeIsUp(details["reason"]) { door.letGo(call) }
+    }
+
+    /// As the libraries write it that most programs are made with: "MCP error -32001: Request timed out", "request timeout".
+    private static func saysTimeIsUp(_ reason: Any?) -> Bool {
+        guard let reason = (reason as? String)?.lowercased() else { return false }
+        return reason.contains("timed out") || reason.contains("timeout")
     }
 
     private func answer(_ method: String, _ details: [String: Any], _ id: Any) {

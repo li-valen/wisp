@@ -110,6 +110,17 @@ final class McpSessionTests: DoorTestCase {
         XCTAssertEqual(try answers().count, 0)
     }
 
+    /// The status was meant to go on waiting for it.
+    func testATaskGoesOnWhenAProgramHasGivenUpOnTheCall() throws {
+        for (index, reason) in ["McpError: MCP error -32001: Request timed out", "request timeout", "AbortError: The user aborted a request."].enumerated() {
+            send(#"{"jsonrpc":"2.0","id":\#(index),"method":"tools/call","params":{"name":"do","arguments":{"task":"work"}}}"#)
+            send(#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":\#(index),"reason":"\#(reason)"}}"#)
+        }
+        XCTAssertEqual(door.gone.all, [3], "Only the person")
+        for call in 1 ... 3 { door.answer(call, [.text("Too late.")]) }
+        XCTAssertEqual(try answers().count, 0)
+    }
+
     func testAWrongCallGetsASentenceThatSaysWhatToMend() throws {
         let wrong = [#""name":"do""#, #""name":"do","arguments":{"task":"  "}"#, #""name":"steps","arguments":{"lines":[]}"#, #""name":"steps","arguments":{"lines":"click e1"}"#]
         for (index, call) in wrong.enumerated() {
