@@ -135,7 +135,7 @@ extension AppState {
         }
         if way == .copy, open.board.page != nil { return copyText(of: ContinuedText.sheets(of: open, among: drawings.boards)) }
         let entry = shelf.entries.first { $0.id == open.id } ?? ShelfEntry(open)
-        let sheet = BoardSheet(title: entry.title, date: entry.date, laidOut: open.laidOut, paper: open.paperOfFile)
+        let sheet = BoardSheet(title: entry.title, date: entry.date, laidOut: open.laidOut, paper: open.paperOfFile, moment: drawings.motion.player(for: open.id)?.pausedAt)
         let folder = boardFolder
         do {
             // Drawing and packing takes a tenth of a second, which would stop everything that moves.

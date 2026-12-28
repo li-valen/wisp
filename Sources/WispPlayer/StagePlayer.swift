@@ -64,6 +64,8 @@ public final class StagePlayer: ObservableObject {
     private var reel: Reel { scene.reel }
 
     public var isOpen: Bool { show.isOpen }
+    /// Where it stands still on its way, for a picture of what is seen. Nil while it moves, and when the finished picture is there.
+    public var pausedAt: Double? { show.phase == .paused ? show.time(at: wall) : nil }
     /// Whether the card has its button.
     public var isOffered: Bool { BoardMotion(reel).isOffered && desk.setting() != .never }
 
